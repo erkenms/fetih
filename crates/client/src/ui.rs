@@ -14,10 +14,11 @@ use crate::gfx::{Frame, Gfx};
 use crate::text::{Font, PX};
 
 pub const BAG: usize = 40;
-/// The bag's cells: 42 px, 1 px apart.
 const CELL: f32 = 43.0;
-/// A dragged icon, as big as one in a bag cell.
-const ICON: f32 = 39.0;
+/// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
+const FRAME: Vec2 = Vec2::new(2.0, -1.0);
+/// Item icons are 64 × 64, shown at this size inside a 40 px frame.
+const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
 /// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
 const LINE: f32 = 16.0;
@@ -257,12 +258,6 @@ impl Ui {
         }
     }
 
-    /// `CMyGrid::ShowCellAni`: the icon fills the cell less 3 px, 2 px right and 4 px down.
-    fn cell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, cell: Vec2, size: Vec2) {
-        let at = cell + Vec2::new(2.0, 4.0);
-        self.icon_at(gfx, f, id, at, size - 3.0, size.x - 3.0);
-    }
-
     fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2, size: f32) {
         if let Some(path) = self.icon(id) {
             let at = at + ((box_size - size) / 2.0).floor();
@@ -395,7 +390,7 @@ impl Ui {
                 if self.drag != Some(Spot::Bag(i))
                     && let Some(id) = self.inv.bag[i]
                 {
-                    self.cell_icon(gfx, f, id, at, Vec2::splat(CELL - 1.0));
+                    self.icon_at(gfx, f, id, at + FRAME, Vec2::splat(40.0), ICON);
                 }
             }
         }
@@ -458,7 +453,7 @@ impl Ui {
             return;
         }
         if let Some(id) = id {
-            self.cell_icon(gfx, f, id, at, size);
+            self.icon_at(gfx, f, id, at, size, ICON);
         }
     }
 
