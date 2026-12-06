@@ -88,11 +88,11 @@ struct Game {
 }
 
 /// A bag to try the looks with until items drop.
-const STARTER: [u32; 36] = [
+const STARTER: [u32; 38] = [
     131159, 133159, 134159, 135159, 136159, 139259, 130309, 111159, 112159, 113159, 114159,
     117159, 118159, 123159, 410209, 421309, 430209, 450309, 460209, 480209, 490209, 500209,
     510309, 530309, 560309, 561309, 580309, 601309, 610309, 120259, 150259, 160249, 152279,
-    900309, 900159, 1000000,
+    900309, 900159, 360001, 380001, 1000000,
 ];
 const HAIR: u32 = 321;
 
@@ -102,8 +102,9 @@ fn look(inv: &Inventory) -> Look {
         body: 3,
         armor: inv.worn(Gear::Body).map_or(0, round),
         head: inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
-        weapon: inv.worn(Gear::Right),
-        shield: inv.worn(Gear::Left),
+        // An accessory shows instead of what it dresses.
+        weapon: inv.worn(Gear::Right).map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
+        shield: inv.worn(Gear::Left).map(|s| inv.worn(Gear::LeftAccessory).unwrap_or(s)),
     }
 }
 
