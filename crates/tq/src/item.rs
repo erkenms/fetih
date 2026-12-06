@@ -15,6 +15,15 @@ pub struct Item {
     pub mp: u32,
     pub magic_attack: u32,
     pub magic_defense: u32,
+    pub attack_range: u32,
+}
+
+pub fn is_arrow(id: u32) -> bool {
+    id / 10_000 == 105
+}
+
+pub fn is_bow(id: u32) -> bool {
+    id / 1000 == 500
 }
 
 pub fn items(data: &[u8]) -> Vec<Item> {
@@ -47,5 +56,6 @@ fn parse(line: &str) -> Option<Item> {
         mp: n(20),
         magic_attack: n(30),
         magic_defense: n(31),
+        attack_range: n(32),
     })
 }

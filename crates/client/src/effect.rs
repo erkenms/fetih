@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
 use tq::Vfs;
 use tq::c3::C3;
-use tq::dbc::{self, EffectDef};
+use tq::dbc::{self, EffectDef, EffectPart};
 
 use crate::gfx::{Frame, Gfx, Vertex};
 
@@ -17,10 +17,18 @@ pub struct RoleEffect {
     pub attach: Option<(String, String)>,
 }
 
+#[derive(Clone, Default)]
+pub struct ArrowArt {
+    pub model: String,
+    pub trail: Option<String>,
+    pub sound: Option<String>,
+}
+
 pub struct EffectDb {
     defs: HashMap<String, EffectDef>,
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
+    arrows: HashMap<(u32, u32), ArrowArt>,
     /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`.
     role_tables: [HashMap<u64, (String, Vec3)>; 3],
     /// `EffectPartPhy.ini`: `_p_<id>_*` -> `(part, dummy)`.
@@ -33,13 +41,13 @@ pub struct EffectDb {
 
 impl EffectDb {
     pub fn load(vfs: &Vfs) -> Result<Self> {
-        let defs = if let Some(d) = vfs.read("ini/3DEffect.dbc") {
+        let mut defs = if let Some(d) = vfs.read("ini/3DEffect.dbc") {
             dbc::effects(&d)?
         } else {
             let d = vfs.read("ini/3DEffect.ini").context("no 3DEffect.dbc or .ini")?;
             dbc::effects_ini(&d)
         };
-        let objects = if let Some(d) = vfs.read("ini/3DEffectobj.dbc") {
+        let mut objects = if let Some(d) = vfs.read("ini/3DEffectobj.dbc") {
             dbc::paths(&d, false)?
         } else {
             let d = vfs
@@ -61,10 +69,45 @@ impl EffectDb {
             .read("ini/EffectPartPhy.ini")
             .map(|d| parse_part_phy(&d))
             .unwrap_or_default();
+        let flying = vfs.read("ini/3DFlyingObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let simple = vfs.read("ini/3DSimpleObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let meshes = vfs.read("ini/3DObj.dbc")
+            .and_then(|d| dbc::paths(&d, false).ok())
+            .unwrap_or_default();
+        let arrows = flying.into_iter().filter_map(|(key, fields)| {
+            let (bow, ammo) = key.split_once('.')?;
+            let key = (bow.parse().ok()?, ammo.parse().ok()?);
+            let id = fields.get("simpleobjid")?;
+            let model = format!("simpleobj{id}");
+            if !defs.contains_key(&model)
+                && let Some(section) = simple.get(&format!("ObjIDType{id}"))
+                && let Some(amount) = section.get("partamount").and_then(|v| v.parse::<usize>().ok())
+            {
+                let parts = (0..amount).filter_map(|i| {
+                    let effect = section.get(&format!("part{i}"))?.parse::<u32>().ok()?;
+                    let texture = section.get(&format!("texture{i}"))?.parse().ok()?;
+                    objects.insert(effect as u64, meshes.get(&(effect as u64))?.clone());
+                    Some(EffectPart { effect, texture, scale: 1.0, asb: 5, adb: 6 })
+                }).collect();
+                defs.insert(model.clone(), EffectDef {
+                    frame_interval: 33,
+                    loop_interval: 0,
+                    offset: [0.0; 3],
+                    parts,
+                });
+            }
+            let value = |key| fields.get(key).filter(|v| !v.eq_ignore_ascii_case("NULL")).cloned();
+            Some((key, ArrowArt {
+                model,
+                trail: value("effectindex"),
+                sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
+            }))
+        }).collect();
         Ok(Self {
             defs,
             objects,
             textures,
+            arrows,
             role_tables,
             part_phy,
             cache: HashMap::new(),
@@ -72,6 +115,13 @@ impl EffectDb {
             verts: Vec::new(),
             tris: Vec::new(),
         })
+    }
+
+    pub fn arrow(&self, bow: u32, ammo: u32) -> ArrowArt {
+        [(bow, ammo), (999999, ammo), (999999, 1050000)]
+            .into_iter()
+            .find_map(|key| self.arrows.get(&key).cloned())
+            .unwrap_or_default()
     }
 
     /// Effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).

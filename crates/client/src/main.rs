@@ -16,21 +16,21 @@ use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
-use glam::{IVec2, Vec2};
-use tq::{Vfs, cursor::CursorArt};
+use glam::{IVec2, Mat4, Vec2, Vec3};
+use tq::{Vfs, cursor::CursorArt, item::{is_arrow, is_bow}};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
-use effect::EffectDb;
+use effect::{ArrowArt, EffectDb};
 use gfx::{Camera, Frame, Gfx};
 use hero::Hero;
 use monster::{Kind, Monster, Rng};
 use role::{Look, Model, Pose, RoleDb};
 use sound::Sound;
-use ui::{Gear, Hit, Inventory, Ui};
+use ui::{Gear, Hit, Inventory, Stack, Ui};
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
@@ -86,8 +86,40 @@ fn pair(s: &str) -> Result<IVec2> {
 }
 
 struct GroundItem {
-    item: u32,
+    item: Stack,
     cell: IVec2,
+}
+
+struct Arrow {
+    target: usize,
+    damage: u32,
+    art: ArrowArt,
+    from: Vec2,
+    lift: f32,
+    release: f64,
+    launched: bool,
+}
+
+impl Arrow {
+    fn destination(monster: &Monster) -> Vec2 {
+        monster.pos - Vec2::new(0.0, monster.lift + 60.0)
+    }
+
+    fn origin(&self, to: Vec2) -> Vec2 {
+        // CalcuPos steps 25 px from the feet toward the raised target, then raises the launch point.
+        let feet = self.from - Vec2::new(0.0, self.lift);
+        let raised = feet - Vec2::new(0.0, 60.0);
+        raised + (to - feet).normalize_or_zero() * raised.distance(to).min(25.0)
+    }
+
+    // S2DBMGetPos flies at 1600 px/s.
+    fn flight(&self, to: Vec2, now: f64) -> (Vec2, f32) {
+        let from = self.origin(to);
+        let delta = to - from;
+        let length = delta.length().max(1.0);
+        let travelled = ((now - self.release) as f32).max(0.0) * 1.6;
+        (from + delta * (travelled / length).min(1.0), travelled / length)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -139,6 +171,7 @@ struct Game {
     /// The monster the hero is after, and the blow on its way: when it lands, and on whom.
     target: Option<usize>,
     strike: Option<(f64, usize)>,
+    arrow: Option<Arrow>,
     next_swing: f64,
     hunted: u32,
     kills: KillCount,
@@ -154,11 +187,11 @@ struct Game {
 }
 
 /// A bag to try the looks with until items drop.
-const STARTER: [u32; 38] = [
+const STARTER: [u32; 40] = [
     131159, 133159, 134159, 135159, 136159, 139259, 130309, 111159, 112159, 113159, 114159,
     117159, 118159, 123159, 410209, 421309, 430209, 450309, 460209, 480209, 490209, 500209,
     510309, 530309, 560309, 561309, 580309, 601309, 610309, 120259, 150259, 160249, 152279,
-    900309, 900159, 360001, 380001, 1000000,
+    900309, 900159, 360001, 380001, 1000000, 1050000, 1050000,
 ];
 const HAIR: u32 = 321;
 /// Who lives around the hero until a server says otherwise.
@@ -173,7 +206,7 @@ const SWING_MS: f32 = 800.0;
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
     let right = inv.worn(Gear::Right);
-    let left = inv.worn(Gear::Left);
+    let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
     let solo = |id| match id / 1000 {
         611 => 675,
         613 => 677,
@@ -211,10 +244,10 @@ impl Game {
         let mut ui = Ui::new(&vfs)?;
         let kit: Vec<u32> = STARTER.into_iter().filter(|id| ui.items.contains_key(id)).collect();
         for (slot, id) in ui.inv.bag.iter_mut().zip(kit) {
-            *slot = Some(id);
+            *slot = Some(Stack { id, amount: if is_arrow(id) { 20 } else { 1 } });
         }
-        ui.inv.worn[Gear::Body as usize] = Some(130259);
-        ui.inv.worn[Gear::Right as usize] = Some(420309);
+        ui.inv.worn[Gear::Body as usize] = Some(Stack { id: 130259, amount: 1 });
+        ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 420309, amount: 1 });
         let stats = hero.stats(ui.worn_items());
         hero.hp = stats.max_hp;
         hero.mp = stats.max_mp;
@@ -246,6 +279,7 @@ impl Game {
             rng: Rng(0x2537),
             target: None,
             strike: None,
+            arrow: None,
             next_swing: 0.0,
             hunted: 0,
             kills: KillCount::new(),
@@ -265,6 +299,7 @@ impl Game {
         self.monsters.clear();
         self.target = None;
         self.strike = None;
+        self.arrow = None;
         let centre = self.hero.cell;
         for name in SPAWNS.iter().cycle().take(SPAWN_COUNT) {
             let Some(kind) = self.kinds.get(*name) else { continue };
@@ -308,47 +343,92 @@ impl Game {
         self.click_ground(p)
     }
 
-    /// Walks up to the target and swings at it; the blow lands halfway through the swing.
-    fn fight(&mut self, now: f64) {
+    fn hit_monster(&mut self, i: usize, damage: u32, from: Vec2, now: f64) {
+        let m = &mut self.monsters[i];
+        if !m.alive() {
+            return;
+        }
+        let dealt = damage.min(m.hp);
+        let killed = m.hurt(now, damage, from, &self.world, &self.vfs, &self.db);
+        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        m.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+        self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
+        self.hero.gain_exp(dealt as u64, self.ui.worn_items());
+        if killed {
+            self.hunted += 1;
+            if self.kills.set(self.hunted, now) {
+                self.sound.play(&self.vfs, "sound/KOflash.wav");
+            }
+            if self.target == Some(i) {
+                self.target = None;
+            }
+        }
+    }
+
+    fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
+        if let Some(bow) = bow.and_then(|id| self.ui.items.get(&id))
+            && let Some(ammo) = ammo.and_then(|s| self.ui.items.get(&s.id))
+        {
+            return bow.attack_range.midpoint(ammo.attack_range).max(1) as i32;
+        }
+        hero::MELEE_RANGE
+    }
+
+    fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
         if let Some((at, i)) = self.strike
             && now >= at
         {
             self.strike = None;
             let s = self.hero.stats(self.ui.worn_items());
             let damage = self.rng.range(s.min_attack, s.max_attack).max(1);
-            let m = &mut self.monsters[i];
-            if m.alive() {
-                let dealt = damage.min(m.hp);
-                let killed = m.hurt(now, damage, self.hero.pos, &self.world, &self.vfs, &self.db);
-                let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                m.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
-                self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
-                self.hero.gain_exp(dealt as u64, self.ui.worn_items());
-                if killed {
-                    self.hunted += 1;
-                    if self.kills.set(self.hunted, now) {
-                        self.sound.play(&self.vfs, "sound/KOflash.wav");
+            self.hit_monster(i, damage, self.hero.pos, now);
+        }
+        if let Some(arrow) = &mut self.arrow {
+            let monster = &self.monsters[arrow.target];
+            if !monster.alive() {
+                self.arrow = None;
+            } else if now >= arrow.release {
+                if !arrow.launched {
+                    arrow.launched = true;
+                    if let Some(path) = &arrow.art.sound {
+                        self.sound.play(&self.vfs, path);
                     }
-                    self.target = None;
+                }
+                if arrow.flight(Arrow::destination(monster), now).1 >= 1.0 {
+                    let arrow = self.arrow.take().unwrap();
+                    self.hit_monster(arrow.target, arrow.damage, arrow.from, now);
                 }
             }
         }
         let Some(i) = self.target else { return };
-        let m = &self.monsters[i];
-        if !m.alive() {
-            self.target = None;
+        let monster = &self.monsters[i];
+        if (monster.cell - self.hero.cell).abs().max_element() > range
+            || self.hero.busy()
+            || now < self.next_swing
+            || self.arrow.is_some()
+            || (bow.is_some() && ammo.is_none())
+        {
             return;
         }
-        let (cell, pos) = (m.cell, m.pos);
-        if (cell - self.hero.cell).abs().max_element() <= hero::MELEE_RANGE {
-            self.hero.halt();
-            if !self.hero.busy() && now >= self.next_swing {
-                let (action, ms) =
-                    self.hero.attack(now, pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
-                self.strike = Some((now + ms as f64 / 2.0, i));
-                self.next_swing = now + ms.max(SWING_MS) as f64;
-                self.sound.action(&self.vfs, 3, self.model.stance(), action);
-            }
+        let (action, ms) = self.hero.attack(now, monster.pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
+        self.next_swing = now + ms.max(SWING_MS) as f64;
+        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        if let Some((bow, ammo)) = bow.zip(ammo) {
+            let stats = self.hero.stats(self.ui.worn_items());
+            let damage = self.rng.range(stats.min_attack, stats.max_attack).max(1);
+            self.ui.inv.spend_arrow();
+            self.arrow = Some(Arrow {
+                target: i,
+                damage,
+                art: self.effects.arrow(bow, ammo.id),
+                from: self.hero.pos,
+                lift: self.world.stacked(self.hero.cell) as f32,
+                // CMagicEffect::ProcessArrow waits for the bow draw before launching the mesh.
+                release: now + 800.0,
+                launched: false,
+            });
+        } else {
+            self.strike = Some((now + ms as f64 / 2.0, i));
         }
     }
 
@@ -369,14 +449,29 @@ impl Game {
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
-        let melee_target = self.target
-            .and_then(|i| self.monsters.get(i))
-            .filter(|m| m.alive())
-            .map(|m| m.cell);
+        let bow = self.ui.inv.worn(Gear::Right).filter(|&id| is_bow(id));
+        let ammo = if bow.is_some() && self.target.is_some() && self.arrow.is_none() {
+            self.ui.ready_arrows(self.hero.level)
+        } else {
+            self.ui.inv.arrows()
+        };
+        let range = self.attack_range(bow, ammo);
+        let mut chase = None;
+        if let Some(i) = self.target {
+            let target = &self.monsters[i];
+            if !target.alive() || (bow.is_some() && ammo.is_none() && self.arrow.is_none()) {
+                self.hero.halt();
+                self.target = None;
+            } else if (target.cell - self.hero.cell).abs().max_element() <= range {
+                self.hero.halt();
+            } else if bow.is_none() || ammo.is_some() {
+                chase = Some((target.cell, range));
+            }
+        }
         let prev = self.hero.cell;
         if let Some(action) = self
             .hero
-            .update(now, &self.world, melee_target, &self.vfs, &self.db, &mut self.model)
+            .update(now, &self.world, chase, &self.vfs, &self.db, &mut self.model)
         {
             self.sound
                 .action(&self.vfs, 3, self.model.stance(), action);
@@ -388,7 +483,7 @@ impl Game {
             eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
-        self.fight(now);
+        self.fight(now, bow, ammo, range);
         if self.kills.update(now) {
             self.sound.play(&self.vfs, "sound/KOflash.wav");
         }
@@ -443,15 +538,15 @@ impl Game {
     }
 
     fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
-        let Some(id) = self.ui.inv.bag[slot] else {
+        let Some(item) = self.ui.inv.bag[slot] else {
             return;
         };
         let Some(cell) = self.drop_cell(self.world.world_to_cell(world_pos)) else {
             return;
         };
         self.ui.inv.bag[slot] = None;
-        self.ground.push(GroundItem { item: id, cell });
-        self.sound.drop_item(&self.vfs, id);
+        self.ground.push(GroundItem { item, cell });
+        self.sound.drop_item(&self.vfs, item.id);
     }
 
     fn try_pickup(&mut self, cell: IVec2, now: f64) -> bool {
@@ -490,8 +585,8 @@ impl Game {
         now: f64,
     ) {
         let Some(frames) = map_icons
-            .get(&g.item.to_string())
-            .or_else(|| map_icons.get(&(3_000_000 + g.item).to_string()))
+            .get(&g.item.id.to_string())
+            .or_else(|| map_icons.get(&(3_000_000 + g.item.id).to_string()))
             .or_else(|| map_icons.get("default"))
             .filter(|fs| !fs.is_empty())
         else {
@@ -589,6 +684,15 @@ impl Game {
         bases.extend(visible_effects.iter().map(|e| e.base));
         let item_start = bases.len();
         bases.extend(free_items.iter().map(|g| world::Base::new(g.cell.x, g.cell.y, (1, 1))));
+        let arrow_draw = self.arrow.as_ref().filter(|arrow| arrow.launched).map(|arrow| {
+            let monster = &self.monsters[arrow.target];
+            let to = Arrow::destination(monster);
+            let (pos, progress) = arrow.flight(to, now);
+            let cell = w.world_to_cell(arrow.from.lerp(monster.pos, progress.min(1.0)));
+            let slot = bases.len();
+            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+            (slot, arrow, pos, role::facing(to - arrow.origin(to)))
+        });
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
@@ -621,6 +725,16 @@ impl Game {
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
                 self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, now);
+            } else if let Some((slot, arrow, pos, angle)) = arrow_draw
+                && i == slot
+            {
+                let age = now - arrow.release;
+                for name in std::iter::once(arrow.art.model.as_str()).chain(arrow.art.trail.as_deref()) {
+                    self.effects.draw_attached(
+                        // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
+                        &self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, angle, pos, 0.65, None, age,
+                    );
+                }
             } else if i >= item_start && i < role_start {
                 Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }
@@ -690,6 +804,9 @@ impl Game {
         let f = &mut self.hud_frame;
         self.ui.build(gfx, f, screen / UI_SCALE, ui_dpi, now, &self.world, &self.hero);
         self.ui_frame.clear();
+        if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
+            self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
+        }
         let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
         self.ui.speech_bubble(gfx, &mut self.ui_frame, hero_head, self.hero.facing_right(), screen, dpi, now);
         if let Some(feet) = self.ui.figure() {
@@ -720,7 +837,7 @@ impl Game {
         if let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten() {
             let g = &self.ground[i];
             let top = to_screen(self.world.cell_to_world(g.cell) - Vec2::new(0.0, 32.0));
-            self.ui.ground_label(gfx, &mut self.ui_frame, g.item, top, dpi);
+            self.ui.ground_label(gfx, &mut self.ui_frame, g.item.id, top, dpi);
         }
         let focus = free.then(|| self.monster_at(world_mouse)).flatten();
         if let Some(m) = focus.map(|i| &self.monsters[i]) {
@@ -941,7 +1058,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     while !game.quit {
-        let idle = !game.hero.busy() && game.target.is_none();
+        let idle = !game.hero.busy() && game.target.is_none() && game.arrow.is_none();
         if now >= wait_until && commands.is_empty() {
             held = false;
             if idle {
@@ -1417,4 +1534,57 @@ impl App {
             (*frames, *since, *worst) = (0, now, 0.0);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
+    let client = PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+        .join("Developer/co-clients/win/5939");
+    if !client.join("c3.wdf").exists() {
+        return;
+    }
+    let mut game = Game::new(&Args {
+        client,
+        map: 1002,
+        cell: None,
+        shot: Some(PathBuf::new()),
+        frames: None,
+        size: (960, 600),
+        script: String::new(),
+        zoom: 1.0,
+    }).unwrap();
+    let bow = 500209;
+    let ammo = Stack { id: 1050000, amount: 1 };
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
+    game.ui.inv.bag = [None; ui::BAG];
+    game.ui.inv.bag[0] = Some(ammo);
+    game.model = Model::load(&game.vfs, &game.db, &look(&game.ui.inv)).unwrap();
+
+    let origin = game.hero.cell;
+    let target = 0;
+    let gap = (game.monsters[target].cell - origin).abs().max_element();
+    assert_eq!(game.attack_range(Some(bow), Some(ammo)), 23);
+    assert!(gap > hero::MELEE_RANGE && gap <= 23);
+    game.monsters[target].hp = 10_000;
+    game.target = Some(target);
+    game.update(0.0);
+    let arrow = game.arrow.as_ref().unwrap();
+    assert_eq!(arrow.release, 800.0);
+    assert_eq!(arrow.art.trail.as_deref(), Some("arrow500209"));
+    assert_eq!(game.hero.cell, origin);
+    assert!(game.ui.inv.bag[0].is_none() && game.ui.inv.arrows().is_none());
+
+    game.update(800.0);
+    assert!(game.arrow.as_ref().unwrap().launched);
+    assert_eq!(game.monsters[target].hp, 10_000);
+
+    game.update(2000.0);
+    assert!(game.arrow.is_none());
+    assert!(game.monsters[target].hp < 10_000);
+    let hp = game.monsters[target].hp;
+    game.update(2010.0);
+    assert!(game.target.is_none() && game.strike.is_none());
+    assert_eq!(game.monsters[target].hp, hp);
+    assert_eq!(game.hero.cell, origin);
 }

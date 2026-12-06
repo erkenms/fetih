@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use glam::Vec2;
 use tq::Vfs;
-use tq::item::Item;
+use tq::item::{Item, is_arrow, is_bow};
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
@@ -164,7 +164,7 @@ impl Gear {
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
             160 => Gear::Boots,
-            900 => Gear::Left,
+            900 | 1050..=1059 => Gear::Left,
             350..=370 => Gear::RightAccessory,
             380 => Gear::LeftAccessory,
             400..=699 => Gear::Right,
@@ -192,32 +192,52 @@ enum Spot {
 
 #[derive(Clone, Copy)]
 pub struct Inventory {
-    pub bag: [Option<u32>; BAG],
-    pub worn: [Option<u32>; GEAR.len()],
+    pub bag: [Option<Stack>; BAG],
+    pub worn: [Option<Stack>; GEAR.len()],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stack {
+    pub id: u32,
+    pub amount: u32,
 }
 
 impl Inventory {
     pub fn worn(&self, g: Gear) -> Option<u32> {
-        self.worn[g as usize]
+        self.worn[g as usize].map(|s| s.id)
     }
 
-    fn get(&self, s: Spot) -> Option<u32> {
+    fn get(&self, s: Spot) -> Option<Stack> {
         match s {
             Spot::Bag(i) => self.bag[i],
             Spot::Worn(g) => self.worn[g as usize],
         }
     }
 
-    fn set(&mut self, s: Spot, id: Option<u32>) {
+    fn set(&mut self, s: Spot, stack: Option<Stack>) {
         match s {
-            Spot::Bag(i) => self.bag[i] = id,
-            Spot::Worn(g) => self.worn[g as usize] = id,
+            Spot::Bag(i) => self.bag[i] = stack,
+            Spot::Worn(g) => self.worn[g as usize] = stack,
+        }
+    }
+
+    pub fn arrows(&self) -> Option<Stack> {
+        self.worn[Gear::Left as usize].filter(|s| is_arrow(s.id))
+    }
+
+    pub fn spend_arrow(&mut self) {
+        let slot = &mut self.worn[Gear::Left as usize];
+        if let Some(stack) = slot.as_mut().filter(|s| is_arrow(s.id)) {
+            stack.amount -= 1;
+            if stack.amount == 0 {
+                *slot = None;
+            }
         }
     }
 
     /// Swaps two places, returning an incompatible offhand to the bag when the main hand changes.
     fn swap(&mut self, a: Spot, b: Spot) -> bool {
-        let fits = |s: Spot, id: Option<u32>| match (s, id) {
+        let fits = |s: Spot, stack: Option<Stack>| match (s, stack.map(|stack| stack.id)) {
             (Spot::Worn(Gear::Left), Some(id)) => matches!(Gear::of(id), Some(Gear::Left | Gear::Right)),
             (Spot::Worn(Gear::Right), Some(id)) if id / 1000 == 612 => false,
             (Spot::Worn(g), Some(id)) => Gear::of(id) == Some(g),
@@ -230,13 +250,17 @@ impl Inventory {
         let mut next = *self;
         next.set(a, y);
         next.set(b, x);
-        if let Some(left) = next.worn(Gear::Left)
-            && Gear::of(left) == Some(Gear::Right)
-        {
+        if let Some(left) = next.get(Spot::Worn(Gear::Left)) {
             let right = next.worn(Gear::Right);
-            let paired = right.is_some_and(|right| Gear::dual_stance(right, left).is_some());
-            let moving_left = self.worn(Gear::Left) != Some(left);
-            if !paired && (moving_left || right.is_some() || left / 1000 == 612) {
+            let moving_left = matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
+            let incompatible = if is_arrow(left.id) || right.is_some_and(is_bow) {
+                is_arrow(left.id) != right.is_some_and(is_bow)
+            } else {
+                Gear::of(left.id) == Some(Gear::Right)
+                    && !right.is_some_and(|r| Gear::dual_stance(r, left.id).is_some())
+                    && (moving_left || right.is_some() || left.id / 1000 == 612)
+            };
+            if incompatible {
                 if moving_left {
                     return false;
                 }
@@ -256,32 +280,60 @@ impl Inventory {
 mod inventory_tests {
     use super::*;
 
+    fn stack(id: u32) -> Option<Stack> {
+        Some(Stack { id, amount: 1 })
+    }
+
     #[test]
     fn replacing_a_dual_wield_pair_respects_bag_capacity() {
-        let mut inv = Inventory { bag: [Some(500209); BAG], worn: [None; GEAR.len()] };
+        let mut inv = Inventory { bag: [stack(500209); BAG], worn: [None; GEAR.len()] };
         let right = Spot::Worn(Gear::Right);
         let left = Spot::Worn(Gear::Left);
-        inv.set(right, Some(420309));
-        inv.set(Spot::Bag(0), Some(410209));
+        inv.set(right, stack(420309));
+        inv.set(Spot::Bag(0), stack(410209));
 
         assert!(inv.swap(Spot::Bag(0), left));
         assert!(!inv.swap(Spot::Bag(1), left));
-        assert_eq!(inv.get(left), Some(410209));
-        assert_eq!(inv.bag[1], Some(500209));
+        assert_eq!(inv.get(left), stack(410209));
+        assert_eq!(inv.bag[1], stack(500209));
 
-        inv.bag[0] = Some(1000000);
+        inv.bag[0] = stack(1000000);
         let full_bag = inv.bag;
         assert!(!inv.swap(Spot::Bag(1), right));
         assert_eq!(inv.bag, full_bag);
-        assert_eq!(inv.get(right), Some(420309));
-        assert_eq!(inv.get(left), Some(410209));
+        assert_eq!(inv.get(right), stack(420309));
+        assert_eq!(inv.get(left), stack(410209));
 
         inv.bag[0] = None;
         assert!(inv.swap(Spot::Bag(1), right));
-        assert_eq!(inv.get(right), Some(500209));
+        assert_eq!(inv.get(right), stack(500209));
         assert_eq!(inv.get(left), None);
-        assert_eq!(inv.bag[0], Some(410209));
-        assert_eq!(inv.bag[1], Some(420309));
+        assert_eq!(inv.bag[0], stack(410209));
+        assert_eq!(inv.bag[1], stack(420309));
+    }
+
+    #[test]
+    fn arrows_require_a_bow_and_keep_their_count_when_moved() {
+        let ammo = Spot::Bag(0);
+        let bow = Spot::Bag(1);
+        let sword = Spot::Bag(2);
+        let left = Spot::Worn(Gear::Left);
+        let right = Spot::Worn(Gear::Right);
+        let mut inv = Inventory { bag: [None; BAG], worn: [None; GEAR.len()] };
+        inv.set(ammo, Some(Stack { id: 1050000, amount: 2 }));
+        inv.set(bow, stack(500209));
+        inv.set(sword, stack(420309));
+        assert!(!inv.swap(ammo, left));
+        assert!(inv.swap(bow, right));
+        assert!(inv.swap(ammo, left));
+        inv.spend_arrow();
+        assert!(inv.swap(sword, right));
+        assert_eq!(inv.get(left), None);
+        assert_eq!(inv.get(ammo), stack(1050000));
+        assert!(inv.swap(sword, right));
+        assert!(inv.swap(ammo, left));
+        inv.spend_arrow();
+        assert_eq!(inv.arrows(), None);
     }
 }
 
@@ -457,6 +509,8 @@ pub struct Ui {
     slot_fx: HashMap<String, Vec<String>>,
     hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
+    arrow_icon: Option<String>,
+    arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
@@ -534,10 +588,14 @@ impl Ui {
             .read("ani/MiniMap.Ani")
             .and_then(|d| tq::map::ani(&d).remove("hero"))
             .and_then(|mut f| f.drain(..).next());
-        let dialog_bubble = vfs
-            .read("ani/common.ani")
-            .and_then(|d| tq::map::ani(&d).remove("dialog"))
-            .unwrap_or_default();
+        let mut common = vfs.read("ani/common.ani").map(|d| tq::map::ani(&d)).unwrap_or_default();
+        let dialog_bubble = common.remove("dialog").unwrap_or_default();
+        let arrow_icon = common.remove("noarrow").and_then(|frames| frames.into_iter().next());
+        let info = vfs.read("ini/Info.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let offset = |key, default| {
+            info.get("ArrowShowOffset").and_then(|s| s.get(key)).and_then(|v| v.parse().ok()).unwrap_or(default)
+        };
+        let arrow_offset = Vec2::new(offset("offsetx", 100.0), offset("offsety", 126.0));
         let emotion_ani = vfs.read("ani/emotionico.ani").map(|d| tq::map::ani(&d)).unwrap_or_default();
         let emotions = (0..).map_while(|i| emotion_ani.get(&format!("icon{i}")).cloned()).collect();
         Ok(Self {
@@ -547,6 +605,8 @@ impl Ui {
             slot_fx,
             hero_icon,
             dialog_bubble,
+            arrow_icon,
+            arrow_offset,
             emotions,
             items,
             inv: Inventory {
@@ -696,7 +756,32 @@ impl Ui {
     }
 
     pub fn worn_items(&self) -> impl Iterator<Item = &Item> {
-        self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id))
+        self.inv.worn.iter().flatten().filter_map(|stack| self.items.get(&stack.id))
+    }
+
+    pub fn ready_arrows(&mut self, level: u32) -> Option<Stack> {
+        if self.inv.arrows().is_none()
+            && self.inv.worn(Gear::Left).is_none()
+            && let Some((slot, _)) = self.inv.bag.iter().enumerate().filter_map(|(i, slot)| {
+                let stack = slot.filter(|s| is_arrow(s.id))?;
+                let item = self.items.get(&stack.id)?;
+                (item.level <= level).then_some((i, (item.level, stack.amount)))
+            }).max_by_key(|&(_, priority)| priority)
+        {
+            self.inv.swap(Spot::Bag(slot), Spot::Worn(Gear::Left));
+        }
+        self.inv.arrows()
+    }
+
+    pub fn arrow_count(&self, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, dpi: f32) {
+        let Some(icon) = &self.arrow_icon else { return };
+        // CHero::ShowArrow uses the bottom-centred anchor on the standard client viewport.
+        let width = if screen.x >= 1024.0 && screen.y >= 768.0 { 1024.0 } else { 800.0 };
+        let at = Vec2::new(self.arrow_offset.x + ((screen.x - width) / 2.0).floor(), screen.y - self.arrow_offset.y);
+        self.pic(gfx, f, icon, at);
+        let amount = self.inv.arrows().map_or(0, |s| s.amount).to_string();
+        self.font.draw(gfx, f, &amount, at - Vec2::ONE, PX, BLACK, dpi);
+        self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
     /// Vertical orb fill (`CMyProgress::Show` mode 0).
@@ -820,8 +905,7 @@ impl Ui {
                         self.pic(gfx, f, &path, at - 1.0);
                     }
                     for (g, key) in GEAR {
-                        let id = self.inv.worn(g);
-                        self.slot(gfx, f, key, Spot::Worn(g), id, now);
+                        self.slot(gfx, f, key, Spot::Worn(g), now);
                     }
                 }
             }
@@ -843,12 +927,13 @@ impl Ui {
                 let key = format!("bag {i}");
                 self.hot.push((key, at, Vec2::splat(CELL), false));
                 if self.drag != Some(Spot::Bag(i))
-                    && let Some(id) = self.inv.bag[i]
+                    && let Some(stack) = self.inv.bag[i]
                 {
                     let box_at = at + FRAME;
                     let box_size = Vec2::splat(40.0);
-                    self.slot_light(gfx, f, id, box_at, box_size, now);
-                    self.icon_at(gfx, f, id, box_at, box_size, ICON);
+                    self.slot_light(gfx, f, stack.id, box_at, box_size, now);
+                    self.icon_at(gfx, f, stack.id, box_at, box_size, ICON);
+                    self.stack_count(gfx, f, stack, box_at + box_size);
                 }
             }
         }
@@ -1488,7 +1573,7 @@ impl Ui {
         }
     }
 
-    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, id: Option<u32>, now: f64) {
+    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size, false));
@@ -1498,13 +1583,28 @@ impl Ui {
         // The equipment picture frames each slot round a 38 px hole 1 px below its control and
         // centred 1 px right of it, whether GUI.ini makes the control 38 or 40 px.
         let hole = Vec2::new(at.x + ((size.x - 38.0) / 2.0).floor() + 1.0, at.y + 1.0);
-        if let Some(id) = id {
-            self.slot_light(gfx, f, id, hole, Vec2::splat(38.0), now);
-            if let Some(path) = self.icon(id)
+        if let Some(stack) = self.inv.get(spot) {
+            self.slot_light(gfx, f, stack.id, hole, Vec2::splat(38.0), now);
+            if let Some(path) = self.icon(stack.id)
                 && gfx.texture_size(path).is_some()
             {
                 f.sprite(path, hole, Vec2::splat(38.0));
             }
+            self.stack_count(gfx, f, stack, hole + Vec2::splat(38.0));
+        }
+    }
+
+    fn stack_count(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, bottom_right: Vec2) {
+        if !is_arrow(stack.id) || stack.amount < 2 {
+            return;
+        }
+        // GridNum and ImageNum use 16 px digit sprites, spaced 8 px at the bottom right.
+        let mut at = bottom_right - Vec2::new(10.0, 16.0);
+        for digit in stack.amount.to_string().chars().rev() {
+            if let Some(path) = self.picture(&format!("main3_num{digit}pic"), 0) {
+                self.pic(gfx, f, path, at);
+            }
+            at.x -= 8.0;
         }
     }
 
@@ -1547,12 +1647,12 @@ impl Ui {
     /// What's dragged, and the tip of the item under the mouse.
     pub fn overlay(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         if let Some(spot) = self.drag {
-            if let Some(id) = self.inv.get(spot) {
-                self.icon_at(gfx, f, id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
+            if let Some(stack) = self.inv.get(spot) {
+                self.icon_at(gfx, f, stack.id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
             }
             return;
         }
-        let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|id| self.items.get(&id)) else {
+        let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|stack| self.items.get(&stack.id)) else {
             return;
         };
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
@@ -1712,7 +1812,7 @@ impl Ui {
         let Some(spot) = self.spot_at(self.mouse) else {
             return if self.hit(self.mouse).is_some() { Hit::Handled } else { Hit::Missed };
         };
-        let Some(id) = self.inv.get(spot) else { return Hit::Handled };
+        let Some(Stack { id, .. }) = self.inv.get(spot) else { return Hit::Handled };
         let to = match spot {
             Spot::Bag(_) => {
                 let paired = self.inv.worn(Gear::Right)

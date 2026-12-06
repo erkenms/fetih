@@ -96,7 +96,7 @@ pub struct Hero {
     route: VecDeque<Vec2>,
     /// The cell the last A* search went to, so steering within it doesn't search again.
     searched: Option<(IVec2, i32)>,
-    chasing: Option<IVec2>,
+    chasing: Option<(IVec2, i32)>,
     queued_jump: Option<IVec2>,
     queued_turn: Option<f32>,
     foot: usize,
@@ -294,6 +294,7 @@ impl Hero {
         }
         let action = match self.last_attack {
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
+                500 => 401 + (action - 400) % 3,
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
                 610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
                 610 | 673 => 401 + 3 * rng.below(3),
@@ -332,7 +333,7 @@ impl Hero {
         &mut self,
         now: f64,
         world: &World,
-        melee_target: Option<IVec2>,
+        chase: Option<(IVec2, i32)>,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
@@ -411,10 +412,10 @@ impl Hero {
             return Some(JUMP);
         }
 
-        match melee_target {
-            Some(t) if self.chasing != Some(t) => {
-                self.goal = Some((world.cell_to_world(t), MELEE_RANGE));
-                self.chasing = Some(t);
+        match chase {
+            Some((cell, range)) if self.chasing != chase => {
+                self.goal = Some((world.cell_to_world(cell), range));
+                self.chasing = chase;
             }
             None => self.chasing = None,
             _ => {}
