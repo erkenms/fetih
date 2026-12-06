@@ -11,6 +11,7 @@ use tq::Vfs;
 use tq::item::Item;
 
 use crate::gfx::{Frame, Gfx};
+use crate::hero::{Hero, Stats};
 use crate::text::{Font, PX};
 use crate::world::World;
 
@@ -29,6 +30,12 @@ const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
 const GOLD: [f32; 4] = [0.969, 0.922, 0.580, 1.0];
+/// `CMyProgress::SetWidthAndHeight(_, 74, _)` for `Progress40`/`Progress41`.
+const ORB_H: f32 = 74.0;
+/// `CMyProgress::Show` mode 10 strip colours for the EXP bar (`130-1019`).
+const EXP_TOP: [f32; 4] = [0xF1 as f32 / 255.0, 0xD0 as f32 / 255.0, 0x6E as f32 / 255.0, 1.0];
+const EXP_MID: [f32; 4] = [0xE8 as f32 / 255.0, 0xA3 as f32 / 255.0, 0x26 as f32 / 255.0, 1.0];
+const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32 / 255.0, 1.0];
 /// Windows that move together; the rest stay put.
 const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "451"]), ("153", &["153"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
@@ -380,6 +387,52 @@ impl Ui {
         }
     }
 
+    pub fn worn_items(&self) -> impl Iterator<Item = &Item> {
+        self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id))
+    }
+
+    /// Vertical orb fill (`CMyProgress::Show` mode 0).
+    fn orb(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, ratio: f32) {
+        let (Some(at), Some(path)) = (self.at(key), self.picture(section, 0)) else { return };
+        let Some(tex) = gfx.texture_size(path) else { return };
+        let full = [0.0, 0.0, 1.0, ORB_H / tex.y];
+        f.quad(path, at, Vec2::new(tex.x, ORB_H), full, [0.15, 0.15, 0.18, 0.9]);
+        let fill = (ORB_H * ratio.clamp(0.0, 1.0)).round();
+        if fill > 0.0 {
+            let top = ORB_H - fill;
+            let uv = [0.0, top / tex.y, 1.0, ORB_H / tex.y];
+            f.quad(path, at + Vec2::new(0.0, top), Vec2::new(tex.x, fill), uv, WHITE);
+        }
+    }
+
+    /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
+    fn exp_bar(&self, gfx: &mut Gfx, f: &mut Frame, ratio: f32) {
+        let Some(at) = self.at("130-1019") else { return };
+        let size = self.size("130-1019");
+        let w = (size.x * ratio.clamp(0.0, 1.0)).floor();
+        if w <= 0.0 {
+            return;
+        }
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        let y = at.y - 1.0;
+        let h = size.y.min((self.screen.y - y).max(0.0));
+        if h <= 0.0 {
+            return;
+        }
+        let full = [0.0, 0.0, 1.0, 1.0];
+        let q1 = (h / 4.0).floor().max(1.0);
+        let q3 = (h * 3.0 / 4.0).floor().max(q1);
+        f.quad("white", Vec2::new(at.x, y), Vec2::new(w, q1), full, EXP_TOP);
+        if q3 > q1 {
+            f.quad("white", Vec2::new(at.x, y + q1), Vec2::new(w, q3 - q1), full, EXP_MID);
+        }
+        if h > q3 {
+            f.quad("white", Vec2::new(at.x, y + q3), Vec2::new(w, h - q3), full, EXP_BOT);
+        }
+    }
+
     /// Where the equipment page stands its figure, when it's open.
     pub fn figure(&self) -> Option<Vec2> {
         (self.sheet == Some(Page::Equipment))
@@ -396,10 +449,8 @@ impl Ui {
         screen: Vec2,
         dpi: f32,
         now: f64,
-        run: bool,
         world: &World,
-        hero_pos: Vec2,
-        hero_path: &VecDeque<IVec2>,
+        hero: &Hero,
     ) {
         self.screen = screen;
         self.hot.clear();
@@ -419,32 +470,33 @@ impl Ui {
             self.offsets.insert(group, offset);
         }
 
+        let stats = hero.stats(self.worn_items());
+
         // Bar: the orbs show through the picture above them.
-        for (key, section) in [("130-1501", "progress40"), ("130-1502", "progress41")] {
-            if let (Some(at), Some(path)) = (self.at(key), self.picture(section, 0).cloned()) {
-                self.pic(gfx, f, &path, at);
-            }
-        }
+        self.orb(gfx, f, "130-1501", "progress40", hero.hp as f32 / stats.max_hp.max(1) as f32);
+        self.orb(gfx, f, "130-1502", "progress41", hero.mp as f32 / stats.max_mp.max(1) as f32);
         self.control(gfx, f, "0-130", false);
+        self.exp_bar(gfx, f, hero.exp_ratio());
         for key in ["130-1009", "130-1010", "130-1011", "130-5228", "130-1006", "130-1024"] {
             self.control(gfx, f, key, false);
         }
         let sheet = self.sheet.is_some();
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
-        self.minimap(gfx, f, run, world, hero_pos, hero_path);
+        self.minimap(gfx, f, hero.run, world, hero.pos, hero.path());
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
             self.button(gfx, f, "131-1027", "public_closesignbtn");
-            self.attributes(gfx, f, dpi);
+            self.attributes(gfx, f, &stats, dpi);
             match page {
                 Page::Role => {
                     self.control(gfx, f, "0-132", false);
-                    self.text(gfx, f, "132-1130", "Hero", dpi);
-                    self.text(gfx, f, "132-1131", "1", dpi);
+                    self.text(gfx, f, "132-1130", &hero.name, dpi);
+                    self.text(gfx, f, "132-1131", &hero.level.to_string(), dpi);
+                    self.text(gfx, f, "132-1132", &hero.class, dpi);
                 }
                 Page::Equipment => {
                     self.control(gfx, f, "0-135", false);
@@ -671,22 +723,20 @@ impl Ui {
     }
 
     /// The attribute panel that opens beside the character window.
-    fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
         self.control(gfx, f, "0-451", false);
         self.button(gfx, f, "451-1180", "public_closesignbtn");
-        let worn: Vec<&Item> = self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id)).collect();
-        let sum = |stat: fn(&Item) -> u32| worn.iter().map(|i| stat(i)).sum::<u32>();
         let n = |v: u32| v.to_string();
         let sections: [(&str, Vec<(&str, String)>); 3] = [
-            ("451-3038", vec![("HP:", n(sum(|i| i.hp))), ("Magic:", n(sum(|i| i.mp)))]),
+            ("451-3038", vec![("HP:", n(stats.max_hp)), ("Magic:", n(stats.max_mp))]),
             (
                 "451-3039",
                 vec![
-                    ("Attack:", format!("{}---{}", sum(|i| i.min_attack), sum(|i| i.max_attack))),
-                    ("Defense:", n(sum(|i| i.defense))),
-                    ("M-Attack:", n(sum(|i| i.magic_attack))),
-                    ("M-Defense:", n(sum(|i| i.magic_defense))),
-                    ("Dodge:", n(sum(|i| i.dodge))),
+                    ("Attack:", format!("{}---{}", stats.min_attack, stats.max_attack)),
+                    ("Defense:", n(stats.defense)),
+                    ("M-Attack:", n(stats.magic_attack)),
+                    ("M-Defense:", n(stats.magic_defense)),
+                    ("Dodge:", n(stats.dodge)),
                     ("Agility:", n(0)),
                     ("Accuracy:", n(0)),
                     ("Critical Strike:", "0.00%".into()),

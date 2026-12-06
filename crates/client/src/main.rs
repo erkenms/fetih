@@ -124,7 +124,7 @@ impl Game {
         let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
-        let hero = Hero::new(&world, cell);
+        let mut hero = Hero::new(&world, cell);
         let mut ui = Ui::new(&vfs)?;
         let kit: Vec<u32> = STARTER.into_iter().filter(|id| ui.items.contains_key(id)).collect();
         for (slot, id) in ui.inv.bag.iter_mut().zip(kit) {
@@ -132,6 +132,9 @@ impl Game {
         }
         ui.inv.worn[Gear::Body as usize] = Some(130259);
         ui.inv.worn[Gear::Right as usize] = Some(420309);
+        let stats = hero.stats(ui.worn_items());
+        hero.hp = stats.max_hp;
+        hero.mp = stats.max_mp;
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
@@ -273,17 +276,7 @@ impl Game {
             self.minimap = None;
         }
         let f = &mut self.ui_frame;
-        self.ui.build(
-            gfx,
-            f,
-            screen,
-            dpi,
-            now,
-            self.hero.run,
-            &self.world,
-            self.hero.pos,
-            self.hero.path(),
-        );
+        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -319,6 +312,8 @@ impl Game {
                 if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
                     self.model = m;
                 }
+                let stats = self.hero.stats(self.ui.worn_items());
+                self.hero.clamp_vitals(&stats);
             }
             Hit::Walk(pos) => self.hero.walk_to(self.world.world_to_cell(pos)),
             Hit::Missed | Hit::Handled => {}
@@ -473,6 +468,26 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         let hit = game.ui.release();
                         game.hit(hit);
                     }
+                }
+                "hp" => {
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.hp = n.first().copied().unwrap_or(0).max(0) as u32;
+                    game.hero.clamp_vitals(&stats);
+                }
+                "mp" => {
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.mp = n.first().copied().unwrap_or(0).max(0) as u32;
+                    game.hero.clamp_vitals(&stats);
+                }
+                "exp" => {
+                    let amount = n.first().copied().unwrap_or(0).max(0) as u64;
+                    game.hero.gain_exp(amount, game.ui.worn_items());
+                }
+                "level" => {
+                    game.hero.level = n.first().copied().unwrap_or(1).max(1) as u32;
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.hp = stats.max_hp;
+                    game.hero.mp = stats.max_mp;
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
