@@ -7,7 +7,7 @@
 - Anything the client shows on screen, show it the way the client does, with its own assets:
   read how it draws it (sizes, colours, timings, when it shows) before writing it; never make up a look.
 - Show visible changes with `--shot` or `--frames`.
-- Commits: one short line, no trailers.
+- Commits: Conventional, one short line, no trailers.
 
 What the server decides (monster lookfaces, stats, spawns, drops) is in the old codebase,
 `~/Developer/fetih-legacy/data/*.json`; it targets another client version, so check its numbers
