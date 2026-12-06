@@ -295,6 +295,10 @@ impl World {
 
     /// 8-way A*; when the goal can't be reached, the path to the closest cell found.
     pub fn path(&self, from: IVec2, to: IVec2) -> Vec<IVec2> {
+        self.path_within(from, to, 0)
+    }
+
+    pub fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
             IVec2::new(-1, 0),
@@ -312,21 +316,25 @@ impl World {
         let mut g_score = vec![i32::MAX; n];
         let mut parent = vec![u32::MAX; n];
         let h = |c: IVec2| {
-            let d = (c - to).abs();
+            let d = ((c - to).abs() - IVec2::splat(range)).max(IVec2::ZERO);
             10 * d.x.max(d.y) + 4 * d.x.min(d.y)
         };
+        if h(from) == 0 {
+            return Vec::new();
+        }
         g_score[start_i] = 0;
         parent[start_i] = start_i as u32;
         let mut open = BinaryHeap::from([Reverse((h(from), 0, from.x, from.y))]);
         let mut best = (h(from), from);
-        while let Some(Reverse((_, g, x, y))) = open.pop() {
+        while let Some(Reverse((f, g, x, y))) = open.pop() {
             let c = IVec2::new(x, y);
-            if c == to {
-                break;
-            }
             let ci = (y * self.width + x) as usize;
             if g_score[ci] < g {
                 continue;
+            }
+            if f == g {
+                best = (0, c);
+                break;
             }
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
@@ -344,11 +352,7 @@ impl World {
                 open.push(Reverse((ng + nh, ng, nb.x, nb.y)));
             }
         }
-        let mut c = if self.at(to).is_some_and(|i| parent[i] != u32::MAX) {
-            to
-        } else {
-            best.1
-        };
+        let mut c = best.1;
         let mut path = Vec::new();
         while c != from {
             path.push(c);
@@ -544,6 +548,36 @@ impl AniCache<'_> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn melee_path_stops_at_the_cheapest_reachable_neighbor() {
+        let mut world = World {
+            id: 0,
+            width: 5,
+            height: 5,
+            blocked: vec![false; 25],
+            altitude: vec![0; 25],
+            ground: vec![0; 25],
+            tile_px: 0.0,
+            tile_origin: Vec2::ZERO,
+            tiles_w: 0,
+            tiles_h: 0,
+            tiles: vec![],
+            sprites: vec![],
+            effects: vec![],
+            portals: vec![],
+        };
+        let mob = IVec2::new(3, 2);
+        let start = IVec2::new(1, 2);
+        let adjacent = IVec2::new(2, 2);
+        assert_eq!(world.path(start, mob), [adjacent, mob]);
+        assert_eq!(world.path_within(start, mob, 1), [adjacent]);
+        assert!(world.path_within(adjacent, mob, 1).is_empty());
+
+        let blocked = world.at(adjacent).unwrap();
+        world.blocked[blocked] = true;
+        assert_eq!(world.path_within(start, mob, 1), [IVec2::new(2, 1)]);
+    }
 
     #[test]
     fn client_portals_resolve_and_trigger() {

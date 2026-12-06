@@ -320,7 +320,7 @@ impl Game {
             return;
         }
         let (cell, pos) = (m.cell, m.pos);
-        if (cell - self.hero.cell).abs().max_element() <= 1 {
+        if (cell - self.hero.cell).abs().max_element() <= hero::MELEE_RANGE {
             self.hero.halt();
             if !self.hero.busy() && now >= self.next_swing {
                 let action = 401 + self.rng.below(3);
@@ -329,8 +329,6 @@ impl Game {
                 self.next_swing = now + ms.max(SWING_MS) as f64;
                 self.sound.action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
             }
-        } else if !self.hero.attacking() {
-            self.hero.walk_to(cell);
         }
     }
 
@@ -348,10 +346,17 @@ impl Game {
     }
 
     fn update(&mut self, now: f64) {
+        for m in &mut self.monsters {
+            m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
+        }
+        let melee_target = self.target
+            .and_then(|i| self.monsters.get(i))
+            .filter(|m| m.alive())
+            .map(|m| m.cell);
         let prev = self.hero.cell;
         if let Some(action) = self
             .hero
-            .update(now, &self.world, &self.vfs, &self.db, &mut self.model)
+            .update(now, &self.world, melee_target, &self.vfs, &self.db, &mut self.model)
         {
             self.sound
                 .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
@@ -363,9 +368,6 @@ impl Game {
             eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
-        for m in &mut self.monsters {
-            m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
-        }
         self.fight(now);
         if self.kills.update(now) {
             self.sound.play(&self.vfs, "sound/KOflash.wav");

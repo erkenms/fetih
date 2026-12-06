@@ -17,6 +17,7 @@ const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
+pub const MELEE_RANGE: i32 = 1;
 
 enum Act {
     Stand {
@@ -73,7 +74,6 @@ pub struct Hero {
     pub run: bool,
     facing: f32,
     act: Act,
-    /// Where the mouse asked to go; the path is found again at every step.
     goal: Option<IVec2>,
     path: VecDeque<IVec2>,
     queued_jump: Option<IVec2>,
@@ -233,10 +233,6 @@ impl Hero {
         self.queued_jump = None;
     }
 
-    pub fn attacking(&self) -> bool {
-        matches!(self.act, Act::Attack { .. })
-    }
-
     /// Swings `action` (401 and on) toward `target`; returns how long the swing takes.
     pub fn attack(&mut self, now: f64, target: Vec2, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
         self.halt();
@@ -264,6 +260,7 @@ impl Hero {
         &mut self,
         now: f64,
         world: &World,
+        melee_target: Option<IVec2>,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
@@ -291,7 +288,11 @@ impl Hero {
                 return None;
             }
         }
-        if let Some(goal) = self.goal.take() {
+        if let Some(target) = melee_target {
+            self.goal = None;
+            self.queued_jump = None;
+            self.path = world.path_within(self.cell, target, MELEE_RANGE).into();
+        } else if let Some(goal) = self.goal.take() {
             self.path = world.path(self.cell, goal).into();
         }
         if let Some(f) = self.queued_turn.take() {
