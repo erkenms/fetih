@@ -132,7 +132,7 @@ impl World {
             }
         }
 
-        let effects = dmap
+        let mut effects: Vec<MapEffect> = dmap
             .effects
             .into_iter()
             .map(|e| {
@@ -145,6 +145,12 @@ impl World {
                 }
             })
             .collect();
+        // `CTerrainLayer::LoadDataPassage` spawns the "Exit" 3D effect at every DMap portal.
+        effects.extend(dmap.portals.iter().map(|p| MapEffect {
+            name: "Exit".into(),
+            pos: to_world(p.x, p.y),
+            base: Base::new(p.x, p.y, (1, 1)),
+        }));
 
         let relations = vfs
             .read("ini/MapRelationInfo.ini")
