@@ -56,13 +56,14 @@ const CHAT_MAX_MESSAGES: usize = 200;
 /// `CDlgTalk::OnInitDialog` limits: `0x58` for `145-1542`, `0x20` for `145-1544`.
 const CHAT_MSG_LIMIT: usize = 88;
 const CHAT_NAME_LIMIT: usize = 32;
-/// `CSayHello::ShowWords`: 6000 ms duration (`0x176f`), 130 px wrap (`0x82`), offsets `(-170, -100)` / `(0, -100)` above head.
+/// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
+/// 100 px over the zoomed head, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
+/// in and 8 px down, one font size apart.
 const BUBBLE_MS: f64 = 6000.0;
 const BUBBLE_WRAP_W: f32 = 130.0;
-const BUBBLE_Y: f32 = -155.0;
+const BUBBLE_Y: f32 = -100.0;
 const BUBBLE_LEFT_X: f32 = -170.0;
 const BUBBLE_TEXT_PAD: Vec2 = Vec2::new(12.0, 8.0);
-const BUBBLE_MAX_LINES: usize = 5;
 /// `CGameMsgUnit::Show` segment colours (`0xb8`, `0xc0`, `0xc4`, `0xffff00ff`, `CGameMsg` default `0xffffff00`).
 const MSG_TAG: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
@@ -732,6 +733,7 @@ impl Ui {
         self.button(gfx, f, "145-1543", "button511");
         self.button(gfx, f, "145-1092", "button514");
         self.button(gfx, f, "145-1095", "button512");
+                let mut x = CHAT_X;
 
         self.draw_input(gfx, f, "145-1544", self.chat_focus == ChatFocus::Target, dpi, now);
         self.draw_input(gfx, f, "145-1542", self.chat_focus == ChatFocus::Message, dpi, now);
@@ -785,7 +787,6 @@ impl Ui {
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             for (i, row) in visible.iter().enumerate() {
-                let mut x = CHAT_X;
                 let y = top_y + i as f32 * CHAT_LINE;
                 for (color, text) in row {
                     let p = Vec2::new(x, y);
@@ -956,13 +957,16 @@ impl Ui {
         true
     }
 
-    /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`).
+    /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
+    /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces.
+    #[allow(clippy::too_many_arguments)]
     pub fn speech_bubble(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        feet: Vec2,
+        head: Vec2,
         facing_right: bool,
+        screen: Vec2,
         dpi: f32,
         now: f64,
     ) {
@@ -972,13 +976,13 @@ impl Ui {
         if now - *since > BUBBLE_MS || self.dialog_bubble.len() < 2 {
             return;
         }
-        let right_side = facing_right && feet.x + 170.0 <= self.screen.x;
+        let right_side = head.x < 100.0 || (head.x <= screen.x - 100.0 && facing_right);
         let (frame, dx) = if right_side { (0, 0.0) } else { (1, BUBBLE_LEFT_X) };
-        let at = Vec2::new((feet.x + dx).round(), (feet.y + BUBBLE_Y).round());
+        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y);
         self.pic(gfx, f, &self.dialog_bubble[frame], at);
         let text_at = at + BUBBLE_TEXT_PAD;
-        for (i, line) in self.font.wrap(text, BUBBLE_WRAP_W, PX).into_iter().take(BUBBLE_MAX_LINES).enumerate() {
-            let p = text_at + Vec2::new(0.0, i as f32 * CHAT_LINE);
+        for (i, line) in self.font.wrap(text, BUBBLE_WRAP_W, PX).into_iter().enumerate() {
+            let p = text_at + Vec2::new(0.0, i as f32 * PX);
             self.font.draw(gfx, f, &line, p + Vec2::ONE, PX, BLACK, dpi);
             self.font.draw(gfx, f, &line, p, PX, MSG_BODY, dpi);
         }
@@ -1267,22 +1271,11 @@ impl Ui {
         f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
     }
 
-    /// Name label above a hovered ground item, centred on `pos` in screen pixels.
-    pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, pos: Vec2, dpi: f32) {
+    /// `C2DMapItem::Show` for the item under the mouse: its name in `0xffff00`, centred on `top`.
+    pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
         let Some(item) = self.items.get(&id) else { return };
-        let (text, color) = match quality(id) {
-            Some((prefix, c, _)) => (format!("{prefix} {}", item.name), c),
-            None => (item.name.clone(), [1.0, 1.0, 0.0, 1.0]),
-        };
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
-        let w = self.font.width(&text, PX).ceil();
-        let pad = Vec2::new(4.0, 2.0);
-        let size = Vec2::new(w, LINE) + pad * 2.0;
-        let at = Vec2::new((pos.x - size.x / 2.0).round(), (pos.y - size.y).round());
-        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.6]);
-        self.font.draw(gfx, f, &text, at + pad, PX, color, dpi);
+        let at = Vec2::new(top.x - (self.font.width(&item.name, PX) / 2.0).trunc(), top.y);
+        self.font.draw(gfx, f, &item.name, at, PX, [1.0, 1.0, 0.0, 1.0], dpi);
     }
 
     pub fn over_ui(&self) -> bool {

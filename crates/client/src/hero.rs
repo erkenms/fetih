@@ -190,8 +190,9 @@ impl Hero {
         &self.path
     }
 
+    /// `CRole::Show` hangs `CSayHello` its `ZoomPercent` (100 for players) above the lifted feet.
     pub fn bubble_world_pos(&self) -> Vec2 {
-        self.pos - Vec2::new(0.0, self.lift)
+        self.pos - Vec2::new(0.0, self.lift + 100.0)
     }
 
     /// True when the hero faces the right half of the screen (`CSayHello::ShowWords` picks `DialogL`).

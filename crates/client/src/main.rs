@@ -340,15 +340,6 @@ impl Game {
         }
     }
 
-    fn map_icon(&self, id: u32) -> Option<&[String]> {
-        self.map_icons
-            .get(&id.to_string())
-            .or_else(|| self.map_icons.get(&(3_000_000 + id).to_string()))
-            .or_else(|| self.map_icons.get("default"))
-            .map(Vec::as_slice)
-            .filter(|f| !f.is_empty())
-    }
-
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
         self.world.cell_to_world(cell) - Vec2::new(0.0, self.world.stacked(cell) as f32)
     }
@@ -603,13 +594,20 @@ impl Game {
                             .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
                             .map(|t| [at(t[0]), at(t[1]), at(t[2])])
                             .collect();
-                        m.set_hull(hull);
+                        m.set_hull(hull, now);
                         for b in &f.role_batches {
                             gfx.texture_size(&b.texture);
                         }
                         f.take_role();
                     }
                 }
+            }
+        }
+        // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
+        // there in the scene, so the zoom sizes them with everything else.
+        for m in &self.monsters {
+            for n in &m.numbers {
+                n.draw(&self.effects, gfx, f, m.pos - Vec2::new(0.0, zoomnum::ABOVE_FEET), now);
             }
         }
     }
@@ -626,8 +624,8 @@ impl Game {
         }
         let f = &mut self.ui_frame;
         self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
-        let hero_feet = (self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi;
-        self.ui.speech_bubble(gfx, f, hero_feet, self.hero.facing_right(), dpi, now);
+        let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+        self.ui.speech_bubble(gfx, f, hero_head, self.hero.facing_right(), screen, dpi, now);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -649,53 +647,41 @@ impl Game {
             draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, now);
         }
         self.ui.overlay(gfx, f, dpi);
-        let hovered = (!self.ui.over_ui() && !self.ui.dragging()).then(|| {
-            let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
-            let g = &self.ground[self.ground_at(world_mouse)?];
-            let icon_h = self
-                .map_icon(g.item)
-                .and_then(|fs| fs.first())
-                .and_then(|p| gfx.texture_size(p))
-                .map_or(32.0, |s| s.y);
-            let top = self.ground_pos(g.cell) - Vec2::new(0.0, icon_h / 2.0 + 4.0);
-            Some((g.item, (top - camera.origin) * camera.scale / dpi))
-        }).flatten();
-        if let Some((item, at)) = hovered {
-            self.ui.ground_label(gfx, &mut self.ui_frame, item, at, dpi);
-        }
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
-        let focus = (!self.ui.over_ui() && !self.ui.dragging()).then(|| self.monster_at(world_mouse)).flatten();
-        for (i, m) in self.monsters.iter().enumerate() {
-            let feet = to_screen(m.pos - Vec2::new(0.0, m.lift));
-            if focus == Some(i) {
-                let zoom = m.kind.zoom as f32;
-                // `CPlayer::ShowLife` for a monster: 50 × 4 px, 7 px under its zoom height.
-                let top = feet.y - zoom + 7.0;
-                let left = feet.x - 25.0;
-                self.ui.block(gfx, &mut self.ui_frame, Vec2::new(left, top), Vec2::new(50.0, 4.0), [0x7f as f32 / 255.0, 0x7f as f32 / 255.0, 0x7f as f32 / 255.0, 0x55 as f32 / 255.0]);
-                let fill = (m.hp as u64 * 50 / m.kind.life as u64) as f32;
-                self.ui.block(gfx, &mut self.ui_frame, Vec2::new(left, top), Vec2::new(fill, 4.0), [0xb8 as f32 / 255.0, 0x03 as f32 / 255.0, 0x03 as f32 / 255.0, 1.0]);
-                // `CPlayer::ShowName`: coloured by level against the hero's.
-                let (hero, lv) = (self.hero.level, m.kind.level);
-                let color = if lv >= hero + 5 {
-                    [0.0, 0.0, 0.0, 1.0]
-                } else if lv > hero {
-                    [1.0, 0.0, 0.0, 1.0]
-                } else if hero < lv + 5 {
-                    [1.0, 1.0, 1.0, 1.0]
-                } else {
-                    [0.0, 1.0, 0.0, 1.0]
-                };
-                // A name too dark to read gets a 0xaaaaaa shadow.
-                let shadow = if lv >= hero + 5 { [0xaa as f32 / 255.0, 0xaa as f32 / 255.0, 0xaa as f32 / 255.0, 1.0] } else { [0.0, 0.0, 0.0, 1.0] };
-                let top = feet.y - zoom - text::PX;
-                self.ui.role_name(gfx, &mut self.ui_frame, &m.kind.name, color, shadow, Vec2::new(feet.x, top), dpi);
-            }
-            let anchor = feet - Vec2::new(0.0, zoomnum::ABOVE_FEET);
-            for n in &m.numbers {
-                n.draw(&self.effects, gfx, &mut self.ui_frame, anchor, now);
-            }
+        let free = !self.ui.over_ui() && !self.ui.dragging();
+        // `C2DMapItem::Show`: the name 32 px over the cell, which the zoom moves but doesn't size.
+        if let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten() {
+            let g = &self.ground[i];
+            let top = to_screen(self.world.cell_to_world(g.cell) - Vec2::new(0.0, 32.0));
+            self.ui.ground_label(gfx, &mut self.ui_frame, g.item, top, dpi);
+        }
+        let focus = free.then(|| self.monster_at(world_mouse)).flatten();
+        if let Some(m) = focus.map(|i| &self.monsters[i]) {
+            // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
+            // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
+            // and colours, zoomed), then the name, each a few pixels clear of what's under it.
+            let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
+            let size = (Vec2::new(50.0, 4.0) * camera.scale / dpi).round();
+            let at = Vec2::new(head.x - (size.x / 2.0).round(), head.y - 4.0 - size.y);
+            self.ui.block(gfx, &mut self.ui_frame, at, size, argb(0x557f7f7f));
+            let fill = (size.x * m.hp as f32 / m.kind.life as f32).round();
+            self.ui.block(gfx, &mut self.ui_frame, at, Vec2::new(fill, size.y), argb(0xffb80303));
+            // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
+            // gets a 0xaaaaaa shadow.
+            let (hero, lv) = (self.hero.level, m.kind.level);
+            let color = if lv >= hero + 5 {
+                0xff000000
+            } else if lv > hero {
+                0xffff0000
+            } else if hero < lv + 5 {
+                0xffffffff
+            } else {
+                0xff00ff00
+            };
+            let shadow = if lv >= hero + 5 { 0xffaaaaaa } else { 0xff000000 };
+            let top = Vec2::new(head.x, at.y - 2.0 - text::PX);
+            self.ui.role_name(gfx, &mut self.ui_frame, &m.kind.name, argb(color), argb(shadow), top, dpi);
         }
         self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
@@ -729,6 +715,12 @@ impl Game {
             Hit::Missed | Hit::Handled => {}
         }
     }
+}
+
+/// A client colour, `0xAARRGGBB`.
+fn argb(c: u32) -> [f32; 4] {
+    let ch = |s: u32| ((c >> s) & 0xff) as f32 / 255.0;
+    [ch(16), ch(8), ch(0), ch(24)]
 }
 
 fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {

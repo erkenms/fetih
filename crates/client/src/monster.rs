@@ -95,6 +95,12 @@ pub struct Monster {
     model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
     hull: Vec<[Vec2; 3]>,
+    /// How far its figure reaches over its lifted feet: the lowest top of the motion it's in, so
+    /// a bird's body rather than the wings it flaps over it; eased, so its name doesn't jump
+    /// when the motion changes. With the motion's start time, to tell a new one.
+    loop_top: (f64, f32),
+    top: f32,
+    drawn: f64,
     pub numbers: Vec<ZoomNum>,
 }
 
@@ -116,6 +122,9 @@ impl Monster {
             lift: world.stacked(cell) as f32,
             model,
             hull: Vec::new(),
+            loop_top: (f64::NAN, 0.0),
+            top: 0.0,
+            drawn: 0.0,
             numbers: Vec::new(),
         })
     }
@@ -137,8 +146,32 @@ impl Monster {
         })
     }
 
-    pub fn set_hull(&mut self, hull: Vec<[Vec2; 3]>) {
+    /// Takes the triangles just drawn.
+    pub fn set_hull(&mut self, hull: Vec<[Vec2; 3]>, now: f64) {
+        let dt = (now - std::mem::replace(&mut self.drawn, now)) as f32;
+        if let Some(top) = hull.iter().flatten().map(|v| v.y).reduce(f32::min) {
+            let top = self.pos.y - self.lift - top;
+            let start = match self.act {
+                Act::Stand { since } | Act::Dead { since } => since,
+                Act::Step { start, .. } | Act::Once { start, .. } => start,
+            };
+            if self.loop_top.0 != start {
+                self.loop_top = (start, top);
+            }
+            self.loop_top.1 = self.loop_top.1.min(top);
+            self.top = if self.top == 0.0 {
+                self.loop_top.1
+            } else {
+                self.top + (self.loop_top.1 - self.top) * (1.0 - (-dt / 150.0).exp())
+            };
+        }
         self.hull = hull;
+    }
+
+    /// How high over its lifted feet its name and life bar stand: over its figure, or its
+    /// `ZoomPercent` until it's drawn.
+    pub fn height(&self) -> f32 {
+        if self.top > 0.0 { self.top } else { self.kind.zoom as f32 }
     }
 
     pub fn look(&self) -> u32 {

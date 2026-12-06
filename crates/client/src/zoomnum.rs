@@ -21,7 +21,7 @@ const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
 pub const SPREAD: u32 = 30;
-/// `CPlayer::Show` hangs a role's numbers this far above its feet.
+/// `CPlayer::Show` hangs a role's numbers this far above its feet, in world pixels.
 pub const ABOVE_FEET: f32 = 100.0;
 /// `CMsgInteract::Process`: the hero's own blows are `0xffff00`, everyone else's white.
 pub const HERO_BLOW: [f32; 3] = [1.0, 1.0, 0.0];
@@ -39,7 +39,7 @@ impl ZoomNum {
         now - self.start > DELAY_MS + POP_MS + RISE_MS
     }
 
-    /// Draws around `anchor`, in screen pixels.
+    /// Draws around `anchor`, in world pixels.
     pub fn draw(&self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, anchor: Vec2, now: f64) {
         let e = now - self.start - DELAY_MS;
         if e < 0.0 {
