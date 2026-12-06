@@ -850,7 +850,7 @@ mod tests {
         }
         let vfs = Vfs::open(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
-        let look = Look { body: 3, armor: 130250, head: 0, weapon: Some(420309), shield: None };
+        let look = Look { body: 3, armor: 130250, head: 0, stance: 420, right: Some(420309), left: None };
         let mut model = Model::load(&vfs, &db, &look).unwrap();
         let world = flat_world(9);
         let mut hero = Hero::new(&world, IVec2::splat(4));

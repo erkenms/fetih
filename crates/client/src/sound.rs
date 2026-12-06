@@ -115,9 +115,9 @@ impl Sound {
     }
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
-    pub fn action(&mut self, vfs: &Vfs, body: u32, weapon: Option<u32>, action: u32) {
-        let path = weapon
-            .and_then(|id| self.actions.get(&format!("{body}.{}.{action}", id / 1000)))
+    pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
+        let path = self.actions
+            .get(&format!("{body}.{stance}.{action}"))
             .or_else(|| self.actions.get(&format!("{body}.999.{action}")))
             .cloned();
         if let Some(path) = path {

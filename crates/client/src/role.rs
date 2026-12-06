@@ -54,8 +54,9 @@ pub struct Look {
     pub body: u32,
     pub armor: u32,
     pub head: u32,
-    pub weapon: Option<u32>,
-    pub shield: Option<u32>,
+    pub stance: u32,
+    pub right: Option<u32>,
+    pub left: Option<u32>,
 }
 
 struct SubMesh {
@@ -73,12 +74,12 @@ pub struct Model {
     look: u32,
     stance: u32,
     armor: u32,
-    weapon_id: Option<u32>,
-    shield_id: Option<u32>,
+    right_id: Option<u32>,
+    left_id: Option<u32>,
     body: Vec<SubMesh>,
     head: Vec<SubMesh>,
-    weapon: Vec<SubMesh>,
-    shield: Vec<SubMesh>,
+    right: Vec<SubMesh>,
+    left: Vec<SubMesh>,
     clips: HashMap<u32, Option<Clip>>,
     dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
@@ -119,17 +120,16 @@ impl Model {
             id.and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
                 .unwrap_or_default()
         };
-        let (weapon, shield) = (held(look.weapon), held(look.shield));
         Ok(Self {
             look: look.body,
-            stance: look.weapon.map_or(0, |w| w / 1000),
+            stance: look.stance,
             armor: look.armor,
-            weapon_id: look.weapon,
-            shield_id: look.shield,
+            right_id: look.right,
+            left_id: look.left,
             body,
             head,
-            weapon,
-            shield,
+            right: held(look.right),
+            left: held(look.left),
             clips: HashMap::new(),
             dummies: HashMap::new(),
             scratch: Vec::new(),
@@ -140,11 +140,15 @@ impl Model {
         self.look
     }
 
+    pub fn stance(&self) -> u32 {
+        self.stance
+    }
+
     pub fn glow_parts(&self) -> [(&'static str, Option<u32>); 3] {
         [
             ("body", (self.armor != 0).then_some(self.armor)),
-            ("r_weapon", self.weapon_id),
-            ("l_weapon", self.shield_id),
+            ("r_weapon", self.right_id),
+            ("l_weapon", self.left_id),
         ]
     }
 
@@ -167,17 +171,20 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
-                // Some stances list their walk or run under only one of the two foot actions, and
-                // one-handed ones leave the rest to 410's.
+                // Some stances list their walk or run under only one of the two foot actions.
                 let partner = match action {
                     110 | 120 => action + 1,
                     111 | 121 => action - 1,
                     _ => action,
                 };
-                let path = db
-                    .motion_path(look, stance, action)
-                    .or_else(|| db.motion_path(look, stance, partner))
-                    .or_else(|| (400..500).contains(&stance).then(|| db.motion_path(look, 410, action)).flatten())
+                let motion = |stance| db.motion_path(look, stance, action)
+                    .or_else(|| db.motion_path(look, stance, partner));
+                let path = motion(stance)
+                    .or_else(|| match stance {
+                        400..=499 => motion(410),
+                        611..=699 if self.right_id.is_some() && self.left_id.is_some() => motion(611),
+                        _ => None,
+                    })
                     .or_else(|| db.motion_path(look, 0, action))?;
                 let c3 = C3::parse(&vfs.read(path)?).ok()?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
@@ -248,17 +255,17 @@ impl Model {
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         groups.extend(
-            self.shield
+            self.left
                 .iter()
                 .map(|sm| (sm, sm.own_motion.as_ref(), left)),
         );
         let hand = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
         groups.extend(
-            self.weapon
+            self.right
                 .iter()
                 .map(|sm| (sm, sm.own_motion.as_ref(), hand)),
         );
-        for (part, list, root) in [("r_weapon", &self.weapon, hand), ("l_weapon", &self.shield, left)] {
+        for (part, list, root) in [("r_weapon", &self.right, hand), ("l_weapon", &self.left, left)] {
             for sm in list {
                 let name = sm.mesh.name.to_ascii_lowercase();
                 if name.starts_with("v_") {

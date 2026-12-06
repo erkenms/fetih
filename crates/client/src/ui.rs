@@ -171,6 +171,17 @@ impl Gear {
             _ => return None,
         })
     }
+
+    // C3DRole::GetWeaponActionData keys ordinary pairs by the two weapon families.
+    pub fn dual_stance(right: u32, left: u32) -> Option<u32> {
+        Some(match (right / 1000, left / 1000) {
+            (right @ 410..=499, left @ 410..=499) => 600 + right / 10 % 10 * 10 + left / 10 % 10,
+            (601, 601) => 672,
+            (610, 610) => 673,
+            (611, 612) => 674,
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -179,6 +190,7 @@ enum Spot {
     Worn(Gear),
 }
 
+#[derive(Clone, Copy)]
 pub struct Inventory {
     pub bag: [Option<u32>; BAG],
     pub worn: [Option<u32>; GEAR.len()],
@@ -203,9 +215,11 @@ impl Inventory {
         }
     }
 
-    /// Swaps two places if what lands in a worn slot belongs there.
+    /// Swaps two places, returning an incompatible offhand to the bag when the main hand changes.
     fn swap(&mut self, a: Spot, b: Spot) -> bool {
         let fits = |s: Spot, id: Option<u32>| match (s, id) {
+            (Spot::Worn(Gear::Left), Some(id)) => matches!(Gear::of(id), Some(Gear::Left | Gear::Right)),
+            (Spot::Worn(Gear::Right), Some(id)) if id / 1000 == 612 => false,
             (Spot::Worn(g), Some(id)) => Gear::of(id) == Some(g),
             _ => true,
         };
@@ -213,9 +227,61 @@ impl Inventory {
         if a == b || !fits(a, y) || !fits(b, x) {
             return false;
         }
-        self.set(a, y);
-        self.set(b, x);
+        let mut next = *self;
+        next.set(a, y);
+        next.set(b, x);
+        if let Some(left) = next.worn(Gear::Left)
+            && Gear::of(left) == Some(Gear::Right)
+        {
+            let right = next.worn(Gear::Right);
+            let paired = right.is_some_and(|right| Gear::dual_stance(right, left).is_some());
+            let moving_left = self.worn(Gear::Left) != Some(left);
+            if !paired && (moving_left || right.is_some() || left / 1000 == 612) {
+                if moving_left {
+                    return false;
+                }
+                let Some(free) = next.bag.iter_mut().find(|slot| slot.is_none()) else {
+                    return false;
+                };
+                *free = Some(left);
+                next.set(Spot::Worn(Gear::Left), None);
+            }
+        }
+        *self = next;
         true
+    }
+}
+
+#[cfg(test)]
+mod inventory_tests {
+    use super::*;
+
+    #[test]
+    fn replacing_a_dual_wield_pair_respects_bag_capacity() {
+        let mut inv = Inventory { bag: [Some(500209); BAG], worn: [None; GEAR.len()] };
+        let right = Spot::Worn(Gear::Right);
+        let left = Spot::Worn(Gear::Left);
+        inv.set(right, Some(420309));
+        inv.set(Spot::Bag(0), Some(410209));
+
+        assert!(inv.swap(Spot::Bag(0), left));
+        assert!(!inv.swap(Spot::Bag(1), left));
+        assert_eq!(inv.get(left), Some(410209));
+        assert_eq!(inv.bag[1], Some(500209));
+
+        inv.bag[0] = Some(1000000);
+        let full_bag = inv.bag;
+        assert!(!inv.swap(Spot::Bag(1), right));
+        assert_eq!(inv.bag, full_bag);
+        assert_eq!(inv.get(right), Some(420309));
+        assert_eq!(inv.get(left), Some(410209));
+
+        inv.bag[0] = None;
+        assert!(inv.swap(Spot::Bag(1), right));
+        assert_eq!(inv.get(right), Some(500209));
+        assert_eq!(inv.get(left), None);
+        assert_eq!(inv.bag[0], Some(410209));
+        assert_eq!(inv.bag[1], Some(420309));
     }
 }
 
@@ -1648,7 +1714,15 @@ impl Ui {
         };
         let Some(id) = self.inv.get(spot) else { return Hit::Handled };
         let to = match spot {
-            Spot::Bag(_) => Gear::of(id).map(Spot::Worn),
+            Spot::Bag(_) => {
+                let paired = self.inv.worn(Gear::Right)
+                    .is_some_and(|right| Gear::dual_stance(right, id).is_some());
+                if paired && (self.inv.worn(Gear::Left).is_none() || id / 1000 == 612) {
+                    Some(Spot::Worn(Gear::Left))
+                } else {
+                    Gear::of(id).map(Spot::Worn)
+                }
+            }
             Spot::Worn(_) => self.inv.bag.iter().position(Option::is_none).map(Spot::Bag),
         };
         match to {

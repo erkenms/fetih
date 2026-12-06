@@ -172,13 +172,22 @@ const SWING_MS: f32 = 800.0;
 
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
+    let right = inv.worn(Gear::Right);
+    let left = inv.worn(Gear::Left);
+    let stance = match (right, left) {
+        (Some(r), Some(l)) => Gear::dual_stance(r, l).unwrap_or(r / 1000),
+        (Some(r), None) => r / 1000,
+        (None, Some(l)) if Gear::of(l) == Some(Gear::Right) => 700,
+        _ => 0,
+    };
     Look {
         body: 3,
         armor: inv.worn(Gear::Body).map_or(0, round),
         head: inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
+        stance,
         // An accessory shows instead of what it dresses.
-        weapon: inv.worn(Gear::Right).map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
-        shield: inv.worn(Gear::Left).map(|s| inv.worn(Gear::LeftAccessory).unwrap_or(s)),
+        right: right.map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
+        left: left.map(|w| inv.worn(Gear::LeftAccessory).unwrap_or(w)),
     }
 }
 
@@ -304,7 +313,7 @@ impl Game {
                 let killed = m.hurt(now, damage, self.hero.pos, &self.world, &self.vfs, &self.db);
                 let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
                 m.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
-                self.sound.action(&self.vfs, m.look(), None, if killed { 330 } else { 320 });
+                self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
                 self.hero.gain_exp(dealt as u64, self.ui.worn_items());
                 if killed {
                     self.hunted += 1;
@@ -329,7 +338,7 @@ impl Game {
                 let ms = self.hero.attack(now, pos, action, &self.vfs, &self.db, &mut self.model);
                 self.strike = Some((now + ms as f64 / 2.0, i));
                 self.next_swing = now + ms.max(SWING_MS) as f64;
-                self.sound.action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+                self.sound.action(&self.vfs, 3, self.model.stance(), action);
             }
         }
     }
@@ -361,7 +370,7 @@ impl Game {
             .update(now, &self.world, melee_target, &self.vfs, &self.db, &mut self.model)
         {
             self.sound
-                .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+                .action(&self.vfs, 3, self.model.stance(), action);
         }
         if self.hero.cell != prev
             && let Some(portal) = self.world.portal(prev, self.hero.cell)
@@ -403,7 +412,7 @@ impl Game {
     }
 
     fn drop_cell(&self, near: IVec2) -> Option<IVec2> {
-        let center = if (near - self.hero.cell).abs().max_element() <= 2 {
+        let center = if (near - self.hero.cell).abs().max_element() <= 8 {
             near
         } else {
             self.hero.cell
