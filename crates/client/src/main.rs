@@ -133,7 +133,7 @@ impl Game {
         let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
-        let hero = Hero::new(&world, cell);
+        let mut hero = Hero::new(&world, cell);
         let mut ui = Ui::new(&vfs)?;
         let kit: Vec<u32> = STARTER.into_iter().filter(|id| ui.items.contains_key(id)).collect();
         for (slot, id) in ui.inv.bag.iter_mut().zip(kit) {
@@ -141,6 +141,9 @@ impl Game {
         }
         ui.inv.worn[Gear::Body as usize] = Some(130259);
         ui.inv.worn[Gear::Right as usize] = Some(420309);
+        let stats = hero.stats(ui.worn_items());
+        hero.hp = stats.max_hp;
+        hero.mp = stats.max_mp;
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
@@ -148,13 +151,7 @@ impl Game {
             &vfs.read("ani/MapItemIcon.Ani")
                 .context("no ani/MapItemIcon.Ani")?,
         );
-        let (tx, rx) = std::sync::mpsc::channel();
-        {
-            let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
-            std::thread::spawn(move || {
-                let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
-            });
-        }
+        let minimap = Some(bake_minimap(&vfs, &world));
         Ok(Self {
             vfs,
             db,
@@ -167,7 +164,7 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             pickup: None,
-            minimap: Some(rx),
+            minimap,
             frame: Frame::default(),
             ui_frame: Frame::default(),
             stats: String::new(),
@@ -175,13 +172,32 @@ impl Game {
         })
     }
 
+    fn change_map(&mut self, map_id: u32, cell: IVec2, now: f64) -> Result<()> {
+        let world = World::load(&self.vfs, map_id)?;
+        let cell = world.nearest_walkable(cell);
+        self.hero.teleport(&world, cell, now);
+        self.world = world;
+        self.ground.clear();
+        self.pickup = None;
+        self.sound.set_map(&self.vfs, map_id);
+        self.minimap = Some(bake_minimap(&self.vfs, &self.world));
+        Ok(())
+    }
+
     fn update(&mut self, now: f64) {
+        let prev = self.hero.cell;
         if let Some(action) = self
             .hero
             .update(now, &self.world, &self.vfs, &self.db, &mut self.model)
         {
             self.sound
                 .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+        }
+        if self.hero.cell != prev
+            && let Some(portal) = self.world.portal(prev, self.hero.cell)
+            && let Err(e) = self.change_map(portal.dest_map, portal.dest_cell, now)
+        {
+            eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
         if let Some(target) = self.pickup {
@@ -436,24 +452,16 @@ impl Game {
 
     /// The windows, the figure on the equipment page, then the tip.
     fn build_ui(&mut self, gfx: &mut Gfx, camera: &Camera, screen: Vec2, dpi: f32, now: f64) {
-        if let Some(rx) = &self.minimap
-            && let Ok(img) = rx.try_recv()
-        {
-            gfx.upload_mipmapped("minimap", &img);
-            self.minimap = None;
+        if let Some(rx) = &self.minimap {
+            if let Ok(img) = rx.try_recv() {
+                gfx.upload_mipmapped("minimap", &img);
+                self.minimap = None;
+            } else {
+                gfx.remove("minimap");
+            }
         }
         let f = &mut self.ui_frame;
-        self.ui.build(
-            gfx,
-            f,
-            screen,
-            dpi,
-            now,
-            self.hero.run,
-            &self.world,
-            self.hero.pos,
-            self.hero.path(),
-        );
+        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -503,6 +511,8 @@ impl Game {
                 if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
                     self.model = m;
                 }
+                let stats = self.hero.stats(self.ui.worn_items());
+                self.hero.clamp_vitals(&stats);
             }
             Hit::Walk(pos) => {
                 self.pickup = None;
@@ -512,6 +522,15 @@ impl Game {
             Hit::Missed | Hit::Handled => {}
         }
     }
+}
+
+fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
+    });
+    rx
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -672,6 +691,26 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         game.hit(hit, world_mouse);
                     }
                 }
+                "hp" => {
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.hp = n.first().copied().unwrap_or(0).max(0) as u32;
+                    game.hero.clamp_vitals(&stats);
+                }
+                "mp" => {
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.mp = n.first().copied().unwrap_or(0).max(0) as u32;
+                    game.hero.clamp_vitals(&stats);
+                }
+                "exp" => {
+                    let amount = n.first().copied().unwrap_or(0).max(0) as u64;
+                    game.hero.gain_exp(amount, game.ui.worn_items());
+                }
+                "level" => {
+                    game.hero.level = n.first().copied().unwrap_or(1).max(1) as u32;
+                    let stats = game.hero.stats(game.ui.worn_items());
+                    game.hero.hp = stats.max_hp;
+                    game.hero.mp = stats.max_mp;
+                }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
             }
@@ -690,8 +729,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     if let Some(out) = &args.shot {
         settle(&mut gfx, game, args.size, now)?.save(out)?;
         println!(
-            "{} at cell {},{}",
+            "{} on map {} at cell {},{}",
             out.display(),
+            game.world.id,
             game.hero.cell.x,
             game.hero.cell.y
         );

@@ -3,6 +3,7 @@ use std::f32::consts::PI;
 
 use glam::{IVec2, Vec2};
 use tq::Vfs;
+use tq::item::Item;
 
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb, facing};
 use crate::world::World;
@@ -36,7 +37,25 @@ enum Act {
     },
 }
 
+#[derive(Default, Clone, Copy)]
+pub struct Stats {
+    pub max_hp: u32,
+    pub max_mp: u32,
+    pub min_attack: u32,
+    pub max_attack: u32,
+    pub defense: u32,
+    pub magic_attack: u32,
+    pub magic_defense: u32,
+    pub dodge: u32,
+}
+
 pub struct Hero {
+    pub name: String,
+    pub class: String,
+    pub level: u32,
+    pub hp: u32,
+    pub mp: u32,
+    pub exp: u64,
     pub cell: IVec2,
     pub pos: Vec2,
     pub run: bool,
@@ -54,7 +73,14 @@ pub struct Hero {
 
 impl Hero {
     pub fn new(world: &World, cell: IVec2) -> Self {
-        Self {
+        let h = world.stacked(cell) as f32;
+        let mut hero = Self {
+            name: "Hero".into(),
+            class: "Trojan".into(),
+            level: 1,
+            hp: 0,
+            mp: 0,
+            exp: 0,
             cell,
             pos: world.cell_to_world(cell),
             run: true,
@@ -65,8 +91,79 @@ impl Hero {
             queued_jump: None,
             queued_turn: None,
             foot: 0,
-            lift: 0.0,
-            ground: 0.0,
+            lift: h,
+            ground: h,
+        };
+        let s = hero.stats([]);
+        hero.hp = s.max_hp;
+        hero.mp = s.max_mp;
+        hero
+    }
+
+    pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
+        let h = world.stacked(cell) as f32;
+        self.cell = cell;
+        self.pos = world.cell_to_world(cell);
+        self.act = Act::Stand { since: now };
+        self.goal = None;
+        self.path.clear();
+        self.queued_jump = None;
+        self.queued_turn = None;
+        self.lift = h;
+        self.ground = h;
+    }
+
+    pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
+        let lvl = self.level.saturating_sub(1);
+        let mut s = Stats {
+            max_hp: 120 + lvl * 30,
+            max_mp: 40 + lvl * 5,
+            min_attack: 5 + lvl * 2,
+            max_attack: 10 + lvl * 3,
+            defense: 5 + lvl,
+            magic_attack: 0,
+            magic_defense: 0,
+            dodge: 0,
+        };
+        for item in worn {
+            s.max_hp += item.hp;
+            s.max_mp += item.mp;
+            s.min_attack += item.min_attack;
+            s.max_attack += item.max_attack;
+            s.defense += item.defense;
+            s.magic_attack += item.magic_attack;
+            s.magic_defense += item.magic_defense;
+            s.dodge += item.dodge;
+        }
+        s
+    }
+
+    pub fn next_exp(&self) -> u64 {
+        let l = self.level.max(1) as u64;
+        100 * l * l
+    }
+
+    pub fn exp_ratio(&self) -> f32 {
+        (self.exp as f64 / self.next_exp() as f64).clamp(0.0, 1.0) as f32
+    }
+
+    pub fn clamp_vitals(&mut self, stats: &Stats) {
+        self.hp = self.hp.min(stats.max_hp);
+        self.mp = self.mp.min(stats.max_mp);
+    }
+
+    pub fn gain_exp<'a>(&mut self, amount: u64, worn: impl IntoIterator<Item = &'a Item>) {
+        self.exp = self.exp.saturating_add(amount);
+        let mut leveled = false;
+        while self.exp >= self.next_exp() {
+            self.exp -= self.next_exp();
+            self.level += 1;
+            leveled = true;
+        }
+        if leveled {
+            let s = self.stats(worn);
+            self.hp = s.max_hp;
+            self.mp = s.max_mp;
         }
     }
 
@@ -122,9 +219,17 @@ impl Hero {
             self.follow(now, world);
             return None;
         }
-        if let Act::Step { to, .. } | Act::Jump { to, .. } = self.act {
+        if let Act::Step { from, to, .. } | Act::Jump { from, to, .. } = self.act {
             self.cell = to;
             self.pos = world.cell_to_world(to);
+            if world.portal(from, to).is_some() {
+                self.goal = None;
+                self.path.clear();
+                self.queued_jump = None;
+                self.act = Act::Stand { since: now };
+                self.follow(now, world);
+                return None;
+            }
         }
         if let Some(goal) = self.goal.take() {
             self.path = world.path(self.cell, goal).into();

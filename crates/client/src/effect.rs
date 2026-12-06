@@ -206,7 +206,15 @@ impl EffectDb {
                         color: [1.0, 1.0, 1.0, alpha],
                     });
                 }
-                self.tris.extend(mesh.indices.iter().map(|&idx| idx as u32));
+                for tri in mesh.indices.chunks_exact(3) {
+                    let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                    let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
+                    // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
+                    let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+                    if area < 0.0 {
+                        self.tris.extend([a as u32, b as u32, c as u32]);
+                    }
+                }
                 f.effect(&tex, additive, &self.verts, &self.tris);
             }
 

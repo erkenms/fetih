@@ -514,6 +514,10 @@ impl Gfx {
         matches!(self.textures.get(key), Some(Slot::Ready { .. }))
     }
 
+    pub fn remove(&mut self, key: &str) {
+        self.textures.remove(key);
+    }
+
     pub fn loading(&self) -> usize {
         self.textures
             .values()
