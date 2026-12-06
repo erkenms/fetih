@@ -184,6 +184,16 @@ impl Hero {
         &self.path
     }
 
+    pub fn bubble_world_pos(&self) -> Vec2 {
+        self.pos - Vec2::new(0.0, self.lift)
+    }
+
+    /// True when the hero faces the right half of the screen (`CSayHello::ShowWords` picks `DialogL`).
+    pub fn facing_right(&self) -> bool {
+        let dir = ((self.facing / 45.0).round() as i32).rem_euclid(8);
+        (dir + 7) % 8 <= 3
+    }
+
     pub fn walk_to(&mut self, target: IVec2) {
         if self.goal != Some(target) || self.path.is_empty() {
             self.goal = Some(target);

@@ -457,6 +457,8 @@ impl Game {
         }
         let f = &mut self.ui_frame;
         self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
+        let hero_feet = (self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi;
+        self.ui.speech_bubble(gfx, f, hero_feet, self.hero.facing_right(), dpi, now);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -495,12 +497,17 @@ impl Game {
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
-    fn hit(&mut self, hit: Hit, world_mouse: Vec2) {
+    fn hit(&mut self, hit: Hit, world_mouse: Vec2, now: f64) {
         match hit {
             Hit::Click => self.sound.click(&self.vfs),
             Hit::ToggleRun => {
                 self.hero.run = !self.hero.run;
                 self.sound.click(&self.vfs);
+            }
+            Hit::SendChat => {
+                if self.ui.submit_chat(&self.hero.name, now) {
+                    self.sound.click(&self.vfs);
+                }
             }
             Hit::Gear => {
                 if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
@@ -619,15 +626,20 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         .script
         .split(';')
         .filter_map(|c| {
-            let mut it = c.split_whitespace();
-            let name = it.next()?.to_string();
-            let arg = it.next().map(str::to_string);
-            let nums = arg
+            let trimmed = c.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            let (name, rest) = match trimmed.split_once(char::is_whitespace) {
+                Some((n, r)) => (n.to_string(), Some(r.trim().to_string())),
+                None => (trimmed.to_string(), None),
+            };
+            let nums = rest
                 .iter()
                 .flat_map(|s| s.split(','))
-                .filter_map(|n| n.parse().ok())
+                .filter_map(|n| n.trim().parse().ok())
                 .collect();
-            Some((name, arg, nums))
+            Some((name, rest, nums))
         })
         .collect();
     commands.reverse();
@@ -654,7 +666,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "press" => {
                     let key = text.unwrap_or_default();
                     let hit = game.ui.activate(&key);
-                    game.hit(hit, Vec2::ZERO);
+                    game.hit(hit, Vec2::ZERO, now);
+                }
+                "say" => {
+                    game.ui.focus_chat();
+                    game.ui.chat_text(&text.unwrap_or_default());
+                    game.ui.submit_chat(&game.hero.name, now);
+                }
+                "type" => {
+                    game.ui.focus_chat();
+                    game.ui.chat_text(&text.unwrap_or_default());
                 }
                 "mouse" => game.ui.mouse = target.as_vec2(),
                 "rclick" => {
@@ -662,7 +683,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let camera = game.camera(args.size, 1.0);
                     game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                     let hit = game.ui.use_item();
-                    game.hit(hit, camera.origin + game.ui.mouse / camera.scale);
+                    game.hit(hit, camera.origin + game.ui.mouse / camera.scale, now);
                 }
                 "down" | "up" | "click" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
@@ -677,13 +698,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                                 game.hero.walk_to(game.world.world_to_cell(world_mouse));
                             }
                         } else {
-                            game.hit(hit, world_mouse);
+                            game.hit(hit, world_mouse, now);
                         }
                     }
                     if name != "down" {
                         game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                         let hit = game.ui.release();
-                        game.hit(hit, world_mouse);
+                        game.hit(hit, world_mouse, now);
                     }
                 }
                 "hp" => {
@@ -885,6 +906,7 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
+                let now = self.now();
                 let world_mouse = self.cursor_world().unwrap_or_default();
                 if state == ElementState::Pressed {
                     let hit = self.game.ui.press();
@@ -900,12 +922,12 @@ impl ApplicationHandler for App {
                         }
                     } else {
                         self.held = false;
-                        self.game.hit(hit, world_mouse);
+                        self.game.hit(hit, world_mouse, now);
                     }
                 } else {
                     self.held = false;
                     let hit = self.game.ui.release();
-                    self.game.hit(hit, world_mouse);
+                    self.game.hit(hit, world_mouse, now);
                 }
             }
             WindowEvent::MouseInput {
@@ -913,22 +935,63 @@ impl ApplicationHandler for App {
                 button: MouseButton::Right,
                 ..
             } => {
+                let now = self.now();
                 let world_mouse = self.cursor_world().unwrap_or_default();
                 let hit = self.game.ui.use_item();
-                self.game.hit(hit, world_mouse);
+                self.game.hit(hit, world_mouse, now);
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                let lines = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y.signum() as i32,
+                    MouseScrollDelta::PixelDelta(p) => (p.y / 20.0).round() as i32,
+                };
+                if lines != 0 && self.game.ui.scroll_chat(lines) {
+                    return;
+                }
                 let d = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y * 0.1,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 * 0.002,
                 };
                 self.game.zoom = (self.game.zoom * (1.0 + d)).clamp(0.5, 3.0);
             }
-            WindowEvent::KeyboardInput { event, .. }
-                if event.state == ElementState::Pressed && !event.repeat =>
-            {
-                if event.physical_key == PhysicalKey::Code(KeyCode::Escape) {
-                    el.exit();
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                if self.game.ui.chat_focused() {
+                    if let PhysicalKey::Code(code) = event.physical_key {
+                        let now = self.now();
+                        if self.game.ui.chat_key(code, &self.game.hero.name, now) {
+                            self.game.sound.click(&self.game.vfs);
+                        }
+                        if matches!(
+                            code,
+                            KeyCode::Escape
+                                | KeyCode::Enter
+                                | KeyCode::NumpadEnter
+                                | KeyCode::Tab
+                                | KeyCode::Backspace
+                                | KeyCode::Delete
+                                | KeyCode::ArrowLeft
+                                | KeyCode::ArrowRight
+                                | KeyCode::Home
+                                | KeyCode::End
+                        ) {
+                            return;
+                        }
+                    }
+                    if !self.mods.control_key()
+                        && !self.mods.super_key()
+                        && !self.mods.alt_key()
+                        && let Some(t) = event.text.as_deref()
+                    {
+                        self.game.ui.chat_text(t);
+                    }
+                } else if !event.repeat {
+                    match event.physical_key {
+                        PhysicalKey::Code(KeyCode::Escape) => el.exit(),
+                        PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                            self.game.ui.focus_chat();
+                        }
+                        _ => {}
+                    }
                 }
             }
             WindowEvent::RedrawRequested => self.redraw(),

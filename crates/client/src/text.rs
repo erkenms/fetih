@@ -28,16 +28,32 @@ impl Font {
         s.chars().map(|c| self.0.metrics(c, px).advance_width).sum()
     }
 
-    /// Lines of at most `max` wide, broken at spaces.
+    /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
     pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
         let mut lines = vec![String::new()];
         for word in s.split(' ') {
             let line = lines.last_mut().unwrap();
             let next = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-            if self.width(&next, px) > max && !line.is_empty() {
-                lines.push(word.to_string());
-            } else {
+            if self.width(&next, px) <= max {
                 *line = next;
+                continue;
+            }
+            if !line.is_empty() {
+                lines.push(String::new());
+            }
+            if self.width(word, px) <= max {
+                *lines.last_mut().unwrap() = word.to_string();
+            } else {
+                for ch in word.chars() {
+                    let line = lines.last_mut().unwrap();
+                    let mut cand = line.clone();
+                    cand.push(ch);
+                    if self.width(&cand, px) > max && !line.is_empty() {
+                        lines.push(ch.to_string());
+                    } else {
+                        line.push(ch);
+                    }
+                }
             }
         }
         lines

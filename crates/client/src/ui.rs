@@ -9,6 +9,7 @@ use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
 use tq::item::Item;
+use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Stats};
@@ -46,6 +47,28 @@ const MINIMAP_MAX_SCALE: f32 = 4.0;
 const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
+/// `CGameMsg::ShowNormalMsg`: `SetStartX(2)`, bottom at `screen.y - 141`, step `font_size + 2`.
+const CHAT_X: f32 = 2.0;
+const CHAT_BOTTOM_OFFSET: f32 = 141.0;
+const CHAT_LINE: f32 = PX + 2.0;
+const CHAT_VISIBLE_LINES: usize = 8;
+const CHAT_MAX_MESSAGES: usize = 200;
+/// `CDlgTalk::OnInitDialog` limits: `0x58` for `145-1542`, `0x20` for `145-1544`.
+const CHAT_MSG_LIMIT: usize = 88;
+const CHAT_NAME_LIMIT: usize = 32;
+/// `CSayHello::ShowWords`: 6000 ms duration (`0x176f`), 130 px wrap (`0x82`), offsets `(-170, -100)` / `(0, -100)` above head.
+const BUBBLE_MS: f64 = 6000.0;
+const BUBBLE_WRAP_W: f32 = 130.0;
+const BUBBLE_Y: f32 = -155.0;
+const BUBBLE_LEFT_X: f32 = -170.0;
+const BUBBLE_TEXT_PAD: Vec2 = Vec2::new(12.0, 8.0);
+const BUBBLE_MAX_LINES: usize = 5;
+/// `CGameMsgUnit::Show` segment colours (`0xb8`, `0xc0`, `0xc4`, `0xffff00ff`, `CGameMsg` default `0xffffff00`).
+const MSG_TAG: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
+const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
+const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
+const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
@@ -166,6 +189,135 @@ impl Inventory {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Channel {
+    Talk,
+    Whisper,
+    Team,
+    Guild,
+    Clan,
+    Friend,
+    Service,
+    Broadcast,
+    World,
+    Ally,
+}
+
+/// `CMenuTalk` (window `174`) buttons, their `Control.Ani` sections, and `StrRes.ini` channel tags.
+const CHANNELS: [(Channel, &str, &str, &str); 10] = [
+    (Channel::Talk, "174-1182", "button50", "[Talk]"),
+    (Channel::Whisper, "174-1183", "button51", "[Whisper]"),
+    (Channel::Team, "174-1184", "button52", "[Team]"),
+    (Channel::Guild, "174-1546", "button53", "[Guild]"),
+    (Channel::Clan, "174-1550", "main3_familybtn", "[Clan]"),
+    (Channel::Friend, "174-1547", "button54", "[Friend]"),
+    (Channel::Service, "174-1548", "button55", "[GM]"),
+    (Channel::Broadcast, "174-1549", "ad_channel", "[Broadcast]"),
+    (Channel::World, "174-2444", "main3_worldbtn", "[World]"),
+    (Channel::Ally, "174-1185", "button60", "[Ally]"),
+];
+
+impl Channel {
+    fn ani(self) -> &'static str {
+        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("button50", |(_, _, a, _)| *a)
+    }
+
+    fn tag(self) -> &'static str {
+        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("[Talk]", |(_, _, _, t)| *t)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ChatFocus {
+    None,
+    Message,
+    Target,
+}
+
+struct TextInput {
+    text: String,
+    cursor: usize,
+    limit: usize,
+}
+
+impl TextInput {
+    fn new(limit: usize) -> Self {
+        Self { text: String::new(), cursor: 0, limit }
+    }
+
+    fn insert(&mut self, s: &str) {
+        let mut count = self.text.chars().count();
+        for ch in s.chars() {
+            if ch.is_control() || count >= self.limit {
+                continue;
+            }
+            self.text.insert(self.cursor, ch);
+            self.cursor += ch.len_utf8();
+            count += 1;
+        }
+    }
+
+    fn backspace(&mut self) {
+        if self.cursor == 0 {
+            return;
+        }
+        let prev = self.text[..self.cursor]
+            .char_indices()
+            .next_back()
+            .map_or(0, |(i, _)| i);
+        self.text.drain(prev..self.cursor);
+        self.cursor = prev;
+    }
+
+    fn delete(&mut self) {
+        if self.cursor >= self.text.len() {
+            return;
+        }
+        let next = self.text[self.cursor..]
+            .chars()
+            .next()
+            .map_or(self.cursor, |c| self.cursor + c.len_utf8());
+        self.text.drain(self.cursor..next);
+    }
+
+    fn left(&mut self) {
+        if self.cursor > 0 {
+            self.cursor = self.text[..self.cursor]
+                .char_indices()
+                .next_back()
+                .map_or(0, |(i, _)| i);
+        }
+    }
+
+    fn right(&mut self) {
+        if self.cursor < self.text.len()
+            && let Some(c) = self.text[self.cursor..].chars().next()
+        {
+            self.cursor += c.len_utf8();
+        }
+    }
+
+    fn home(&mut self) {
+        self.cursor = 0;
+    }
+
+    fn end(&mut self) {
+        self.cursor = self.text.len();
+    }
+
+    fn clear(&mut self) {
+        self.text.clear();
+        self.cursor = 0;
+    }
+}
+
+struct ChatMessage {
+    channel: Channel,
+    sender: String,
+    target: String,
+    body: String,
+}
+
 /// What a click on the interface did.
 #[derive(PartialEq)]
 pub enum Hit {
@@ -173,6 +325,7 @@ pub enum Hit {
     Handled,
     Click,
     ToggleRun,
+    SendChat,
     Gear,
     Walk(Vec2),
     Drop(usize),
@@ -199,6 +352,7 @@ pub struct Ui {
     icons: HashMap<String, Vec<String>>,
     slot_fx: HashMap<String, Vec<String>>,
     hero_icon: Option<String>,
+    dialog_bubble: Vec<String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     font: Font,
@@ -216,12 +370,21 @@ pub struct Ui {
     down: Option<String>,
     drag: Option<Spot>,
     hot: Vec<(String, Vec2, Vec2)>,
+    chat_channel: Channel,
+    chat_menu: bool,
+    chat_input: TextInput,
+    chat_target: TextInput,
+    chat_focus: ChatFocus,
+    chat_messages: Vec<ChatMessage>,
+    chat_bubble: Option<(String, f64)>,
+    chat_scroll: usize,
+    chat_log_rect: Option<(Vec2, Vec2)>,
 }
 
 impl Ui {
     pub fn new(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
-        let controls = tq::ini(&read("ini/GUI.ini")?)
+        let mut controls: HashMap<String, Control> = tq::ini(&read("ini/GUI.ini")?)
             .into_iter()
             .map(|(name, kv)| {
                 let n = |k: &str| kv.get(k).and_then(|v| v.parse().ok()).unwrap_or(0.0);
@@ -235,6 +398,10 @@ impl Ui {
                 (name, control)
             })
             .collect();
+        // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
+        if let Some(menu) = controls.get_mut("0-174") {
+            menu.pos.y += 20.0;
+        }
         let items = tq::item::items(&read("ini/itemtype.dat")?)
             .into_iter()
             .map(|i| (i.id, i))
@@ -248,12 +415,17 @@ impl Ui {
             .read("ani/MiniMap.Ani")
             .and_then(|d| tq::map::ani(&d).remove("hero"))
             .and_then(|mut f| f.drain(..).next());
+        let dialog_bubble = vfs
+            .read("ani/common.ani")
+            .and_then(|d| tq::map::ani(&d).remove("dialog"))
+            .unwrap_or_default();
         Ok(Self {
             controls,
             pictures,
             icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
             slot_fx,
             hero_icon,
+            dialog_bubble,
             items,
             inv: Inventory {
                 bag: [None; BAG],
@@ -274,6 +446,15 @@ impl Ui {
             down: None,
             drag: None,
             hot: Vec::new(),
+            chat_channel: Channel::Talk,
+            chat_menu: false,
+            chat_input: TextInput::new(CHAT_MSG_LIMIT),
+            chat_target: TextInput::new(CHAT_NAME_LIMIT),
+            chat_focus: ChatFocus::None,
+            chat_messages: Vec::new(),
+            chat_bubble: None,
+            chat_scroll: 0,
+            chat_log_rect: None,
         })
     }
 
@@ -484,6 +665,7 @@ impl Ui {
         let sheet = self.sheet.is_some();
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
+        self.chat(gfx, f, dpi, now);
         self.minimap(gfx, f, hero.run, world, hero.pos, hero.path());
 
         if let Some(page) = self.sheet {
@@ -538,6 +720,283 @@ impl Ui {
                 }
             }
         }
+    }
+
+    /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
+    /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
+    fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        self.button(gfx, f, "145-1185", "button510");
+        self.button(gfx, f, "145-1545", "button57");
+        self.button(gfx, f, "145-1094", self.chat_channel.ani());
+        self.button(gfx, f, "145-1096", "button513");
+        self.button(gfx, f, "145-1543", "button511");
+        self.button(gfx, f, "145-1092", "button514");
+        self.button(gfx, f, "145-1095", "button512");
+
+        self.draw_input(gfx, f, "145-1544", self.chat_focus == ChatFocus::Target, dpi, now);
+        self.draw_input(gfx, f, "145-1542", self.chat_focus == ChatFocus::Message, dpi, now);
+
+        // Floating messages stacked bottom-up from `screen.y - 141`, x = 2, line step 14 px.
+        let max_w = (self.screen.x - 12.0).max(200.0);
+        let mut lines: Vec<Vec<([f32; 4], String)>> = Vec::new();
+        for msg in &self.chat_messages {
+            let target = if msg.target.is_empty() { "All" } else { &msg.target };
+            let spans: [([f32; 4], &str); 6] = [
+                (MSG_TAG, msg.channel.tag()),
+                (MSG_SELF, &msg.sender),
+                (MSG_LINK, " speaks to "),
+                (WHITE, target),
+                (MSG_LINK, ": "),
+                (MSG_BODY, &msg.body),
+            ];
+            let mut cur: Vec<([f32; 4], String)> = Vec::new();
+            let mut x = 0.0f32;
+            for (color, text) in spans {
+                for ch in text.chars() {
+                    let s = ch.to_string();
+                    let w = self.font.width(&s, PX);
+                    if x + w > max_w && x > 0.0 {
+                        lines.push(std::mem::take(&mut cur));
+                        x = 0.0;
+                    }
+                    if let Some((c, buf)) = cur.last_mut()
+                        && *c == color
+                    {
+                        buf.push(ch);
+                    } else {
+                        cur.push((color, s));
+                    }
+                    x += w;
+                }
+            }
+            if !cur.is_empty() {
+                lines.push(cur);
+            }
+        }
+        if !lines.is_empty() {
+            let max_scroll = lines.len().saturating_sub(CHAT_VISIBLE_LINES);
+            self.chat_scroll = self.chat_scroll.min(max_scroll);
+            let end = lines.len() - self.chat_scroll;
+            let start = end.saturating_sub(CHAT_VISIBLE_LINES);
+            let visible = &lines[start..end];
+
+            let total_h = visible.len() as f32 * CHAT_LINE;
+            let top_y = (self.screen.y - CHAT_BOTTOM_OFFSET - total_h).max(4.0);
+            self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
+
+            for (i, row) in visible.iter().enumerate() {
+                let mut x = CHAT_X;
+                let y = top_y + i as f32 * CHAT_LINE;
+                for (color, text) in row {
+                    let p = Vec2::new(x, y);
+                    self.font.draw(gfx, f, text, p + Vec2::ONE, PX, BLACK, dpi);
+                    self.font.draw(gfx, f, text, p, PX, *color, dpi);
+                    x += self.font.width(text, PX);
+                }
+            }
+        } else {
+            self.chat_scroll = 0;
+            self.chat_log_rect = None;
+        }
+
+        if self.chat_menu {
+            for (_, key, ani, _) in CHANNELS {
+                self.button(gfx, f, key, ani);
+            }
+        }
+    }
+
+    fn draw_input(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, focused: bool, dpi: f32, now: f64) {
+        let Some(at) = self.at(key) else { return };
+        let size = self.size(key);
+        self.hot.push((key.to_string(), at, size));
+
+        let input = if key == "145-1544" { &self.chat_target } else { &self.chat_input };
+        let pad_x = 4.0;
+        let inner_w = (size.x - pad_x * 2.0).max(1.0);
+
+        let mut start = 0;
+        while start < input.cursor && self.font.width(&input.text[start..input.cursor], PX) > inner_w {
+            let Some(ch) = input.text[start..].chars().next() else { break };
+            start += ch.len_utf8();
+        }
+        let mut end = start;
+        for (off, ch) in input.text[start..].char_indices() {
+            let next = start + off + ch.len_utf8();
+            if self.font.width(&input.text[start..next], PX) > inner_w {
+                break;
+            }
+            end = next;
+        }
+
+        let text_y = at.y + ((size.y - PX) / 2.0).floor();
+        if start < end {
+            self.font.draw(gfx, f, &input.text[start..end], Vec2::new(at.x + pad_x, text_y), PX, WHITE, dpi);
+        }
+        if focused && ((now as u64) / 500).is_multiple_of(2) {
+            if !gfx.has("white") {
+                gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+            }
+            let cx = at.x + pad_x + self.font.width(&input.text[start..input.cursor], PX).round();
+            f.quad("white", Vec2::new(cx, at.y + 3.0), Vec2::new(1.0, (size.y - 6.0).max(1.0)), [0.0, 0.0, 1.0, 1.0], WHITE);
+        }
+    }
+
+    pub fn chat_focused(&self) -> bool {
+        self.chat_focus != ChatFocus::None
+    }
+
+    pub fn focus_chat(&mut self) {
+        self.chat_focus = ChatFocus::Message;
+    }
+
+    fn active_input(&mut self) -> Option<&mut TextInput> {
+        match self.chat_focus {
+            ChatFocus::Message => Some(&mut self.chat_input),
+            ChatFocus::Target => Some(&mut self.chat_target),
+            ChatFocus::None => None,
+        }
+    }
+
+    pub fn chat_text(&mut self, s: &str) {
+        if let Some(input) = self.active_input() {
+            input.insert(s);
+        }
+    }
+
+    pub fn chat_key(&mut self, key: KeyCode, sender: &str, now: f64) -> bool {
+        match key {
+            KeyCode::Escape => {
+                self.chat_focus = ChatFocus::None;
+                false
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => match self.chat_focus {
+                ChatFocus::Target => {
+                    self.chat_focus = ChatFocus::Message;
+                    false
+                }
+                ChatFocus::Message => {
+                    if self.submit_chat(sender, now) {
+                        true
+                    } else {
+                        self.chat_focus = ChatFocus::None;
+                        false
+                    }
+                }
+                ChatFocus::None => false,
+            },
+            KeyCode::Tab => {
+                self.chat_focus = match self.chat_focus {
+                    ChatFocus::Message => ChatFocus::Target,
+                    ChatFocus::Target => ChatFocus::Message,
+                    ChatFocus::None => ChatFocus::None,
+                };
+                false
+            }
+            KeyCode::Backspace => {
+                if let Some(input) = self.active_input() {
+                    input.backspace();
+                }
+                false
+            }
+            KeyCode::Delete => {
+                if let Some(input) = self.active_input() {
+                    input.delete();
+                }
+                false
+            }
+            KeyCode::ArrowLeft => {
+                if let Some(input) = self.active_input() {
+                    input.left();
+                }
+                false
+            }
+            KeyCode::ArrowRight => {
+                if let Some(input) = self.active_input() {
+                    input.right();
+                }
+                false
+            }
+            KeyCode::Home => {
+                if let Some(input) = self.active_input() {
+                    input.home();
+                }
+                false
+            }
+            KeyCode::End => {
+                if let Some(input) = self.active_input() {
+                    input.end();
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    pub fn submit_chat(&mut self, sender: &str, now: f64) -> bool {
+        let body = self.chat_input.text.trim();
+        if body.is_empty() {
+            return false;
+        }
+        let target = self.chat_target.text.trim().to_string();
+        let body = body.to_string();
+        self.chat_bubble = Some((body.clone(), now));
+        self.chat_messages.push(ChatMessage {
+            channel: self.chat_channel,
+            sender: sender.to_string(),
+            target,
+            body,
+        });
+        if self.chat_messages.len() > CHAT_MAX_MESSAGES {
+            let drop = self.chat_messages.len() - CHAT_MAX_MESSAGES;
+            self.chat_messages.drain(..drop);
+        }
+        self.chat_scroll = 0;
+        self.chat_input.clear();
+        true
+    }
+
+    /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`).
+    pub fn speech_bubble(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        feet: Vec2,
+        facing_right: bool,
+        dpi: f32,
+        now: f64,
+    ) {
+        let Some((text, since)) = &self.chat_bubble else {
+            return;
+        };
+        if now - *since > BUBBLE_MS || self.dialog_bubble.len() < 2 {
+            return;
+        }
+        let right_side = facing_right && feet.x + 170.0 <= self.screen.x;
+        let (frame, dx) = if right_side { (0, 0.0) } else { (1, BUBBLE_LEFT_X) };
+        let at = Vec2::new((feet.x + dx).round(), (feet.y + BUBBLE_Y).round());
+        self.pic(gfx, f, &self.dialog_bubble[frame], at);
+        let text_at = at + BUBBLE_TEXT_PAD;
+        for (i, line) in self.font.wrap(text, BUBBLE_WRAP_W, PX).into_iter().take(BUBBLE_MAX_LINES).enumerate() {
+            let p = text_at + Vec2::new(0.0, i as f32 * CHAT_LINE);
+            self.font.draw(gfx, f, &line, p + Vec2::ONE, PX, BLACK, dpi);
+            self.font.draw(gfx, f, &line, p, PX, MSG_BODY, dpi);
+        }
+    }
+
+    pub fn scroll_chat(&mut self, delta: i32) -> bool {
+        let Some((at, size)) = self.chat_log_rect else {
+            return false;
+        };
+        if !(self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all()) {
+            return false;
+        }
+        if delta > 0 {
+            self.chat_scroll = self.chat_scroll.saturating_add(delta as usize);
+        } else {
+            self.chat_scroll = self.chat_scroll.saturating_sub(delta.unsigned_abs() as usize);
+        }
+        true
     }
 
     fn minimap_rect(&self, inner_size: Vec2) -> (Vec2, Vec2, Vec2) {
@@ -912,8 +1371,24 @@ impl Ui {
 
     pub fn press(&mut self) -> Hit {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
+            self.chat_focus = ChatFocus::None;
+            self.chat_menu = false;
             return Hit::Missed;
         };
+        if !key.starts_with("145-") && !key.starts_with("174-") {
+            self.chat_focus = ChatFocus::None;
+        }
+        if key != "145-1094" && !key.starts_with("174-") {
+            self.chat_menu = false;
+        }
+        if key == "145-1542" {
+            self.chat_focus = ChatFocus::Message;
+            return Hit::Handled;
+        }
+        if key == "145-1544" {
+            self.chat_focus = ChatFocus::Target;
+            return Hit::Handled;
+        }
         if key == "minimap" {
             let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
             return Hit::Walk(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale);
@@ -982,6 +1457,12 @@ impl Ui {
         match key {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
             "130-1007" => self.bag = !self.bag,
+            "145-1094" => self.chat_menu = !self.chat_menu,
+            "145-1543" => return Hit::SendChat,
+            "145-1092" => {
+                self.chat_messages.clear();
+                self.chat_scroll = 0;
+            }
             "579-4167" => return Hit::ToggleRun,
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
@@ -990,7 +1471,12 @@ impl Ui {
             "579-4166" => self.minimap_open = !self.minimap_open,
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
             "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),
-            _ => {}
+            other => {
+                if let Some((ch, ..)) = CHANNELS.iter().find(|(_, k, ..)| *k == other) {
+                    self.chat_channel = *ch;
+                    self.chat_menu = false;
+                }
+            }
         }
         Hit::Click
     }
