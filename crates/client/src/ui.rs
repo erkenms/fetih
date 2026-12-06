@@ -56,7 +56,22 @@ const FRAME_CORNER: f32 = 15.0;
 const CHAT_X: f32 = 2.0;
 const CHAT_BOTTOM_OFFSET: f32 = 141.0;
 const CHAT_LINE: f32 = PX + 2.0;
-const CHAT_VISIBLE_LINES: usize = 8;
+/// `CDlgGameMsgPrefix` (window 357): its `Slider0` handle runs 300 px down from the window's
+/// top, and the messages show `(300 - handle) / (font size + 2) + 1` lines; it starts 5 lines
+/// and 10 px above the bottom, at 6.
+const CHAT_SLIDER: f32 = 300.0;
+const CHAT_SLIDER_START: f32 = CHAT_SLIDER - 5.0 * PX - 10.0;
+/// `CDlgTalkAct` (window 274) under `CDlgEmotionAndAct`'s tabs (window 367): `ani/
+/// emotionico.ani` icons, 20 px, 8 to a row and 20 px down, 48 to a page, each frame
+/// `TimeGet() / 300`. A row spreads over the dialog's width, `(width / 8 - 20) / 2` px either
+/// side of each icon.
+const EMOTION: f32 = 20.0;
+const EMOTION_PAGE: usize = 48;
+/// `Action_DialogActBG`'s picture (227 × 152 of its texture) sits 20 px under the tabs,
+/// stretched 30 px wider (`CDlgEmotionAndAct::ShowBg`) to take all four. GUI.ini's 226 px
+/// window 274 would bunch the icons and pager to its left, so they spread over this instead.
+const EMOTION_BG: Vec2 = Vec2::new(227.0, 152.0);
+const EMOTION_W: f32 = EMOTION_BG.x + 30.0;
 const CHAT_MAX_MESSAGES: usize = 200;
 /// `CDlgTalk::OnInitDialog` limits: `0x58` for `145-1542`, `0x20` for `145-1544`.
 const CHAT_MSG_LIMIT: usize = 88;
@@ -324,6 +339,12 @@ struct ChatMessage {
     body: String,
 }
 
+/// A run of chat text in one colour, or an emotion icon.
+enum Piece {
+    Text([f32; 4], String),
+    Emotion(usize),
+}
+
 /// What a click on the interface did.
 #[derive(PartialEq)]
 pub enum Hit {
@@ -359,6 +380,7 @@ pub struct Ui {
     slot_fx: HashMap<String, Vec<String>>,
     hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
+    emotions: Vec<Vec<String>>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     font: Font,
@@ -385,6 +407,9 @@ pub struct Ui {
     chat_bubble: Option<(String, f64)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
+    chat_slider: f32,
+    slider_grab: f32,
+    emotion_page: Option<usize>,
 }
 
 impl Ui {
@@ -411,6 +436,10 @@ impl Ui {
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
+        // The pager centred on the widened emotion panel, as it is on the window.
+        for key in ["274-1721", "274-1722"] {
+            controls.entry(key.into()).and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
+        }
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
         }
@@ -431,6 +460,8 @@ impl Ui {
             .read("ani/common.ani")
             .and_then(|d| tq::map::ani(&d).remove("dialog"))
             .unwrap_or_default();
+        let emotion_ani = vfs.read("ani/emotionico.ani").map(|d| tq::map::ani(&d)).unwrap_or_default();
+        let emotions = (0..).map_while(|i| emotion_ani.get(&format!("icon{i}")).cloned()).collect();
         Ok(Self {
             controls,
             pictures,
@@ -438,6 +469,7 @@ impl Ui {
             slot_fx,
             hero_icon,
             dialog_bubble,
+            emotions,
             items,
             inv: Inventory {
                 bag: [None; BAG],
@@ -467,6 +499,9 @@ impl Ui {
             chat_bubble: None,
             chat_scroll: 0,
             chat_log_rect: None,
+            chat_slider: CHAT_SLIDER_START,
+            slider_grab: 0.0,
+            emotion_page: None,
         })
     }
 
@@ -664,6 +699,12 @@ impl Ui {
             self.offsets.insert(group, offset);
         }
 
+        if self.down.as_deref() == Some("357-1198")
+            && let Some(top) = self.at("0-357")
+        {
+            self.chat_slider = (self.mouse.y - self.slider_grab - top.y).clamp(0.0, CHAT_SLIDER);
+        }
+
         let stats = hero.stats(self.worn_items());
 
         // Bar: the orbs show through the picture above them.
@@ -744,14 +785,14 @@ impl Ui {
         self.button(gfx, f, "145-1543", "button511");
         self.button(gfx, f, "145-1092", "button514");
         self.button(gfx, f, "145-1095", "button512");
-                let mut x = CHAT_X;
 
         self.draw_input(gfx, f, "145-1544", self.chat_focus == ChatFocus::Target, dpi, now);
         self.draw_input(gfx, f, "145-1542", self.chat_focus == ChatFocus::Message, dpi, now);
 
-        // Floating messages stacked bottom-up from `screen.y - 141`, x = 2, line step 14 px.
+        // Floating messages stacked bottom-up from `screen.y - 141`, x = 2, line step 14 px,
+        // as many as the slider asks for.
         let max_w = (self.screen.x - 12.0).max(200.0);
-        let mut lines: Vec<Vec<([f32; 4], String)>> = Vec::new();
+        let mut lines: Vec<Vec<Piece>> = Vec::new();
         for msg in &self.chat_messages {
             let target = if msg.target.is_empty() { "All" } else { &msg.target };
             let spans: [([f32; 4], &str); 6] = [
@@ -762,22 +803,18 @@ impl Ui {
                 (MSG_LINK, ": "),
                 (MSG_BODY, &msg.body),
             ];
-            let mut cur: Vec<([f32; 4], String)> = Vec::new();
+            let mut cur: Vec<Piece> = Vec::new();
             let mut x = 0.0f32;
             for (color, text) in spans {
-                for ch in text.chars() {
-                    let s = ch.to_string();
-                    let w = self.font.width(&s, PX);
+                for piece in self.pieces(text, color) {
+                    let w = self.piece_width(&piece);
                     if x + w > max_w && x > 0.0 {
                         lines.push(std::mem::take(&mut cur));
                         x = 0.0;
                     }
-                    if let Some((c, buf)) = cur.last_mut()
-                        && *c == color
-                    {
-                        buf.push(ch);
-                    } else {
-                        cur.push((color, s));
+                    match (cur.last_mut(), piece) {
+                        (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => buf.push_str(&ps),
+                        (_, piece) => cur.push(piece),
                     }
                     x += w;
                 }
@@ -786,11 +823,12 @@ impl Ui {
                 lines.push(cur);
             }
         }
+        let shown = ((CHAT_SLIDER - self.chat_slider) / CHAT_LINE) as usize + 1;
         if !lines.is_empty() {
-            let max_scroll = lines.len().saturating_sub(CHAT_VISIBLE_LINES);
+            let max_scroll = lines.len().saturating_sub(shown);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
             let end = lines.len() - self.chat_scroll;
-            let start = end.saturating_sub(CHAT_VISIBLE_LINES);
+            let start = end.saturating_sub(shown);
             let visible = &lines[start..end];
 
             let total_h = visible.len() as f32 * CHAT_LINE;
@@ -799,16 +837,22 @@ impl Ui {
 
             for (i, row) in visible.iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
-                for (color, text) in row {
-                    let p = Vec2::new(x, y);
-                    self.font.draw(gfx, f, text, p + Vec2::ONE, PX, BLACK, dpi);
-                    self.font.draw(gfx, f, text, p, PX, *color, dpi);
-                    x += self.font.width(text, PX);
-                }
+                self.rich(gfx, f, row, Vec2::new(CHAT_X, y), dpi, now);
             }
         } else {
             self.chat_scroll = 0;
             self.chat_log_rect = None;
+        }
+
+        if let Some(at) = self.at("357-1198") {
+            let at = at + Vec2::new(0.0, self.chat_slider);
+            if let Some(path) = self.picture("slider0", 0).cloned() {
+                self.pic(gfx, f, &path, at);
+            }
+            self.hot.push(("357-1198".into(), at, self.size("357-1198")));
+        }
+        if let Some(page) = self.emotion_page {
+            self.emotion_panel(gfx, f, page, now);
         }
 
         if self.chat_menu {
@@ -993,10 +1037,103 @@ impl Ui {
         self.pic(gfx, f, &self.dialog_bubble[frame], at);
         let text_at = at + BUBBLE_TEXT_PAD;
         for (i, line) in self.font.wrap(text, BUBBLE_WRAP_W, PX).into_iter().enumerate() {
-            let p = text_at + Vec2::new(0.0, i as f32 * PX);
-            self.font.draw(gfx, f, &line, p + Vec2::ONE, PX, BLACK, dpi);
-            self.font.draw(gfx, f, &line, p, PX, MSG_BODY, dpi);
+            let pieces = self.pieces(&line, MSG_BODY);
+            self.rich(gfx, f, &pieces, text_at + Vec2::new(0.0, i as f32 * PX), dpi, now);
         }
+    }
+
+    /// Text split into runs and `#NN` emotions (`CMyBitmap::ShowEmotionStringEx`).
+    fn pieces(&self, text: &str, color: [f32; 4]) -> Vec<Piece> {
+        let mut out: Vec<Piece> = Vec::new();
+        let mut rest = text;
+        while let Some(c) = rest.chars().next() {
+            let code = rest.strip_prefix('#').and_then(|r| r.get(..2)).filter(|d| d.bytes().all(|b| b.is_ascii_digit()));
+            if let Some(n) = code.and_then(|d| d.parse::<usize>().ok()).filter(|&n| n < self.emotions.len()) {
+                out.push(Piece::Emotion(n));
+                rest = &rest[3..];
+                continue;
+            }
+            match out.last_mut() {
+                Some(Piece::Text(_, s)) => s.push(c),
+                _ => out.push(Piece::Text(color, c.to_string())),
+            }
+            rest = &rest[c.len_utf8()..];
+        }
+        // One piece per character, so a line can break anywhere.
+        out.into_iter()
+            .flat_map(|p| match p {
+                Piece::Text(c, s) => s.chars().map(|ch| Piece::Text(c, ch.to_string())).collect(),
+                e => vec![e],
+            })
+            .collect()
+    }
+
+    fn piece_width(&self, p: &Piece) -> f32 {
+        match p {
+            Piece::Text(_, s) => self.font.width(s, PX),
+            Piece::Emotion(_) => EMOTION,
+        }
+    }
+
+    /// A line of pieces, black-shadowed, emotions centred on the text.
+    fn rich(&self, gfx: &mut Gfx, f: &mut Frame, pieces: &[Piece], at: Vec2, dpi: f32, now: f64) {
+        let mut x = at.x;
+        for p in pieces {
+            match p {
+                Piece::Text(color, text) => {
+                    let p = Vec2::new(x, at.y);
+                    self.font.draw(gfx, f, text, p + Vec2::ONE, PX, BLACK, dpi);
+                    self.font.draw(gfx, f, text, p, PX, *color, dpi);
+                }
+                Piece::Emotion(n) => {
+                    let p = Vec2::new(x, at.y + ((PX - EMOTION) / 2.0).floor());
+                    self.emotion(gfx, f, *n, p, now);
+                }
+            }
+            x += self.piece_width(p);
+        }
+    }
+
+    fn emotion(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, now: f64) {
+        let Some(frames) = self.emotions.get(n).filter(|fs| !fs.is_empty()) else { return };
+        let path = &frames[(now as u64 / 300) as usize % frames.len()];
+        if gfx.texture_size(path).is_some() {
+            f.quad(path, at, Vec2::splat(EMOTION), [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0], WHITE);
+        }
+        for other in frames {
+            gfx.texture_size(other);
+        }
+    }
+
+    /// The emotion page of `CDlgEmotionAndAct`: its tabs, background, the icons and the pager.
+    fn emotion_panel(&mut self, gfx: &mut Gfx, f: &mut Frame, page: usize, now: f64) {
+        if let (Some(at), Some(path)) = (self.at("0-367"), self.picture("action_dialogactbg", 0).cloned())
+            && let Some(tex) = gfx.texture_size(&path)
+        {
+            let at = at + Vec2::new(0.0, 20.0);
+            let size = Vec2::new(EMOTION_W, EMOTION_BG.y);
+            f.quad(&path, at, size, [0.0, 0.0, EMOTION_BG.x / tex.x, EMOTION_BG.y / tex.y], WHITE);
+            self.hot.push(("0-367".into(), at, size));
+        }
+        for (key, section) in [
+            ("367-2475", "action_actbtn"),
+            ("367-2476", "action_phizbtn"),
+            ("367-2477", "action_mutbtn"),
+            ("367-2718", "action_dancebtn"),
+        ] {
+            self.control_as(gfx, f, key, Some(section), key == "367-2476");
+        }
+        let Some(at) = self.at("0-274") else { return };
+        let first = page * EMOTION_PAGE;
+        let gap = ((EMOTION_W / 8.0 - EMOTION) / 2.0).trunc();
+        let step = Vec2::new(2.0 * gap + EMOTION, EMOTION);
+        for i in 0..EMOTION_PAGE.min(self.emotions.len().saturating_sub(first)) {
+            let cell = at + step * Vec2::new((i % 8) as f32, (i / 8) as f32);
+            self.emotion(gfx, f, first + i, cell + Vec2::new(gap, 0.0), now);
+            self.hot.push((format!("emotion {}", first + i), cell, step));
+        }
+        self.button(gfx, f, "274-1721", "button500");
+        self.button(gfx, f, "274-1722", "button501");
     }
 
     pub fn scroll_chat(&mut self, delta: i32) -> bool {
@@ -1498,6 +1635,17 @@ impl Ui {
                 self.chat_scroll = 0;
             }
             "579-4167" => return Hit::ToggleRun,
+            "357-1198" => {
+                let top = self.at("0-357").map_or(0.0, |a| a.y);
+                self.slider_grab = self.mouse.y - top - self.chat_slider;
+                return Hit::Handled;
+            }
+            "145-1096" => self.emotion_page = if self.emotion_page.is_some() { None } else { Some(0) },
+            "274-1721" => self.emotion_page = self.emotion_page.map(|p| p.saturating_sub(1)),
+            "274-1722" => {
+                let last = self.emotions.len().saturating_sub(1) / EMOTION_PAGE;
+                self.emotion_page = self.emotion_page.map(|p| (p + 1).min(last));
+            }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1027" | "451-1180" => self.sheet = None,
@@ -1505,6 +1653,14 @@ impl Ui {
             "579-4166" => self.minimap_open = !self.minimap_open,
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
             "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),
+            other if other.starts_with("emotion ") => {
+                // `CDlgTalk::OnEmotionSelected`: `#NN` at the cursor while it fits.
+                let n: usize = other[8..].parse().unwrap_or(0);
+                if self.chat_input.text.chars().count() + 3 <= CHAT_MSG_LIMIT {
+                    self.chat_input.insert(&format!("#{n:02}"));
+                }
+                self.chat_focus = ChatFocus::Message;
+            }
             other => {
                 if let Some((ch, ..)) = CHANNELS.iter().find(|(_, k, ..)| *k == other) {
                     self.chat_channel = *ch;
