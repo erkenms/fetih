@@ -1,0 +1,506 @@
+//! The client's windows as `ini/GUI.ini` lays them out on 1024 × 768: `[0-<window>]` and
+//! `[<window>-<control>]` give x, y, w, h and an `AniSection` of `ani/Control.Ani`, drawn
+//! whole from the corner (textures are padded to powers of two, transparent past the picture).
+//! A window's `Base` keeps it to a side of a bigger screen.
+
+use std::collections::HashMap;
+
+use anyhow::{Context, Result};
+use glam::Vec2;
+use tq::Vfs;
+use tq::item::Item;
+
+use crate::gfx::{Frame, Gfx};
+use crate::text::{Font, LINE};
+
+pub const BAG: usize = 40;
+const CELL: f32 = 43.0;
+/// Item icons are 64 × 64, shown at this size.
+const ICON: f32 = 40.0;
+const WHITE: [f32; 4] = [1.0; 4];
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Gear {
+    Head,
+    Neck,
+    Ring,
+    Right,
+    Left,
+    Body,
+    Boots,
+}
+
+/// Equipment slots on the character window's equipment page.
+const GEAR: [(Gear, &str); 7] = [
+    (Gear::Head, "135-1672"),
+    (Gear::Neck, "135-1674"),
+    (Gear::Ring, "135-1673"),
+    (Gear::Right, "135-1677"),
+    (Gear::Left, "135-1675"),
+    (Gear::Body, "135-1678"),
+    (Gear::Boots, "135-1676"),
+];
+
+impl Gear {
+    /// Where an item goes, by the thousands of its id.
+    pub fn of(id: u32) -> Option<Self> {
+        Some(match id / 1000 {
+            111..=119 | 123 => Gear::Head,
+            120..=121 => Gear::Neck,
+            150..=152 => Gear::Ring,
+            130..=139 => Gear::Body,
+            160 => Gear::Boots,
+            900 => Gear::Left,
+            400..=699 => Gear::Right,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Spot {
+    Bag(usize),
+    Worn(Gear),
+}
+
+pub struct Inventory {
+    pub bag: [Option<u32>; BAG],
+    pub worn: [Option<u32>; GEAR.len()],
+}
+
+impl Inventory {
+    pub fn worn(&self, g: Gear) -> Option<u32> {
+        self.worn[g as usize]
+    }
+
+    fn get(&self, s: Spot) -> Option<u32> {
+        match s {
+            Spot::Bag(i) => self.bag[i],
+            Spot::Worn(g) => self.worn[g as usize],
+        }
+    }
+
+    fn set(&mut self, s: Spot, id: Option<u32>) {
+        match s {
+            Spot::Bag(i) => self.bag[i] = id,
+            Spot::Worn(g) => self.worn[g as usize] = id,
+        }
+    }
+
+    /// Swaps two places if what lands in a worn slot belongs there.
+    fn swap(&mut self, a: Spot, b: Spot) -> bool {
+        let fits = |s: Spot, id: Option<u32>| match (s, id) {
+            (Spot::Worn(g), Some(id)) => Gear::of(id) == Some(g),
+            _ => true,
+        };
+        let (x, y) = (self.get(a), self.get(b));
+        if a == b || !fits(a, y) || !fits(b, x) {
+            return false;
+        }
+        self.set(a, y);
+        self.set(b, x);
+        true
+    }
+}
+
+/// What a click on the interface did.
+#[derive(PartialEq)]
+pub enum Hit {
+    Missed,
+    Handled,
+    ToggleRun,
+    Gear,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Role,
+    Equipment,
+}
+
+struct Control {
+    pos: Vec2,
+    size: Vec2,
+    base: u32,
+    ani: Option<String>,
+}
+
+pub struct Ui {
+    controls: HashMap<String, Control>,
+    pictures: HashMap<String, Vec<String>>,
+    icons: HashMap<String, Vec<String>>,
+    pub items: HashMap<u32, Item>,
+    pub inv: Inventory,
+    font: Font,
+    screen: Vec2,
+    pub mouse: Vec2,
+    bag: bool,
+    sheet: Option<Page>,
+    more: bool,
+    down: Option<String>,
+    drag: Option<Spot>,
+    last_click: (f64, Option<Spot>),
+    hot: Vec<(String, Vec2, Vec2)>,
+}
+
+impl Ui {
+    pub fn new(vfs: &Vfs) -> Result<Self> {
+        let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
+        let controls = tq::ini(&read("ini/GUI.ini")?)
+            .into_iter()
+            .map(|(name, kv)| {
+                let n = |k: &str| kv.get(k).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                let control = Control {
+                    pos: Vec2::new(n("x"), n("y")),
+                    size: Vec2::new(n("w"), n("h")),
+                    base: n("base") as u32,
+                    ani: kv.get("anisection").map(|s| s.to_ascii_lowercase()),
+                };
+                (name, control)
+            })
+            .collect();
+        let items = tq::item::items(&read("ini/itemtype.dat")?)
+            .into_iter()
+            .map(|i| (i.id, i))
+            .collect();
+        Ok(Self {
+            controls,
+            pictures: tq::map::ani(&read("ani/Control.Ani")?),
+            icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
+            items,
+            inv: Inventory {
+                bag: [None; BAG],
+                worn: [None; GEAR.len()],
+            },
+            font: Font::load()?,
+            screen: Vec2::new(1024.0, 768.0),
+            mouse: Vec2::ZERO,
+            bag: false,
+            sheet: None,
+            more: true,
+            down: None,
+            drag: None,
+            last_click: (0.0, None),
+            hot: Vec::new(),
+        })
+    }
+
+    /// A window's or control's corner on screen.
+    fn at(&self, key: &str) -> Option<Vec2> {
+        let (window, _) = key.split_once('-')?;
+        let c = self.controls.get(key)?;
+        if window != "0" {
+            return Some(self.at(&format!("0-{window}"))? + c.pos);
+        }
+        let extra = self.screen - Vec2::new(1024.0, 768.0);
+        let x = match c.base {
+            2 | 5 | 8 => (extra.x / 2.0).floor(),
+            3 | 6 | 9 => extra.x,
+            _ => 0.0,
+        };
+        let y = match c.base {
+            5 => (extra.y / 2.0).floor(),
+            7..=9 => extra.y,
+            _ => 0.0,
+        };
+        Some(c.pos + Vec2::new(x, y))
+    }
+
+    fn size(&self, key: &str) -> Vec2 {
+        self.controls.get(key).map_or(Vec2::ZERO, |c| c.size)
+    }
+
+    fn picture(&self, section: &str, frame: usize) -> Option<&String> {
+        let frames = self.pictures.get(&section.to_ascii_lowercase())?;
+        frames.get(frame).or(frames.first())
+    }
+
+    /// Worn items have an icon per body: 3 in front for this one.
+    fn icon(&self, id: u32) -> Option<&String> {
+        self.icons
+            .get(&format!("item{id}"))
+            .or_else(|| self.icons.get(&format!("item{}", 3_000_000 + id)))
+            .or_else(|| self.icons.get("itemdefault"))?
+            .first()
+    }
+
+    /// Draws a picture; nothing while it loads.
+    fn pic(&self, gfx: &mut Gfx, f: &mut Frame, path: &str, at: Vec2) {
+        if let Some(size) = gfx.texture_size(path) {
+            f.sprite(path, at, size);
+        }
+    }
+
+    fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2) {
+        if let Some(path) = self.icon(id) {
+            let at = at + ((box_size - ICON) / 2.0).floor();
+            if gfx.texture_size(path).is_some() {
+                f.sprite(path, at, Vec2::splat(ICON));
+            }
+        }
+    }
+
+    /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
+    fn control(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, on: bool) {
+        let section = self.controls.get(key).and_then(|c| c.ani.clone());
+        self.control_as(gfx, f, key, section.as_deref(), on);
+    }
+
+    /// The same with a picture GUI.ini doesn't name.
+    fn control_as(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: Option<&str>, on: bool) {
+        let Some(at) = self.at(key) else { return };
+        let size = self.size(key);
+        if let Some(path) = section.and_then(|a| self.picture(a, on as usize)).cloned() {
+            self.pic(gfx, f, &path, at);
+        }
+        self.hot.push((key.to_string(), at, size));
+    }
+
+    fn text(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, s: &str, dpi: f32) {
+        if let Some(at) = self.at(key) {
+            self.font.draw(gfx, f, s, at, WHITE, dpi);
+        }
+    }
+
+    /// Where the equipment page stands its figure, when it's open.
+    pub fn figure(&self) -> Option<Vec2> {
+        (self.sheet == Some(Page::Equipment))
+            .then(|| self.at("0-135"))
+            .flatten()
+            .map(|p| p + Vec2::new(110.0, 225.0))
+    }
+
+    /// The windows, under the figure and the tip.
+    pub fn build(&mut self, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, dpi: f32, run: bool) {
+        self.screen = screen;
+        self.hot.clear();
+        f.clear();
+
+        // Bar: the orbs show through the picture above them.
+        for (key, section) in [("130-1501", "progress40"), ("130-1502", "progress41")] {
+            if let (Some(at), Some(path)) = (self.at(key), self.picture(section, 0).cloned()) {
+                self.pic(gfx, f, &path, at);
+            }
+        }
+        self.control(gfx, f, "0-130", false);
+        for key in ["130-1009", "130-1010", "130-1011", "130-5228", "130-1006", "130-1024"] {
+            self.control(gfx, f, key, false);
+        }
+        let sheet = self.sheet.is_some();
+        self.control(gfx, f, "130-1503", sheet);
+        self.control(gfx, f, "130-1007", self.bag);
+        // Frame 0 stands, frame 1 runs; both say "Walk".
+        self.control_as(gfx, f, "130-1012", Some("check40"), run);
+
+        if let Some(page) = self.sheet {
+            self.control(gfx, f, "0-131", false);
+            self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
+            self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
+            for key in ["131-1027", "131-1029"] {
+                self.control(gfx, f, key, false);
+            }
+            match page {
+                Page::Role => self.role(gfx, f, dpi),
+                Page::Equipment => {
+                    self.control(gfx, f, "0-135", false);
+                    for (g, key) in GEAR {
+                        let id = self.inv.worn(g);
+                        self.slot(gfx, f, key, Spot::Worn(g), id);
+                    }
+                }
+            }
+        }
+
+        if self.bag {
+            self.control(gfx, f, "0-153", false);
+            self.control(gfx, f, "153-1128", false);
+            let grid = self.at("153-1126").unwrap_or_default();
+            for i in 0..BAG {
+                let at = grid + CELL * Vec2::new((i % 5) as f32, (i / 5) as f32);
+                let key = format!("bag {i}");
+                self.hot.push((key, at, Vec2::splat(CELL)));
+                if self.drag != Some(Spot::Bag(i))
+                    && let Some(id) = self.inv.bag[i]
+                {
+                    self.icon_at(gfx, f, id, at, Vec2::splat(CELL));
+                }
+            }
+        }
+    }
+
+    fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        self.control(gfx, f, "0-132", false);
+        self.control(gfx, f, "132-1150", false);
+        self.control(gfx, f, "132-1151", false);
+        self.text(gfx, f, "132-1130", "Hero", dpi);
+        self.text(gfx, f, "132-1131", "1", dpi);
+        if !self.more {
+            return;
+        }
+        self.control(gfx, f, "132-2553", false);
+        let worn: Vec<&Item> = self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id)).collect();
+        let sum = |stat: fn(&Item) -> u32| worn.iter().map(|i| stat(i)).sum::<u32>();
+        let attack = format!("{} - {}", sum(|i| i.min_attack), sum(|i| i.max_attack));
+        for (key, value) in [
+            ("132-1152", attack),
+            ("132-1153", sum(|i| i.defense).to_string()),
+            ("132-1154", sum(|i| i.magic_attack).to_string()),
+            ("132-1155", sum(|i| i.magic_defense).to_string()),
+        ] {
+            self.text(gfx, f, key, &value, dpi);
+        }
+    }
+
+    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, id: Option<u32>) {
+        let Some(at) = self.at(key) else { return };
+        let size = self.size(key);
+        self.hot.push((key.to_string(), at, size));
+        if self.drag == Some(spot) {
+            return;
+        }
+        if let Some(id) = id {
+            self.icon_at(gfx, f, id, at, size);
+        }
+    }
+
+    /// What's dragged, and the tip of the item under the mouse.
+    pub fn overlay(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        if let Some(spot) = self.drag {
+            if let Some(id) = self.inv.get(spot) {
+                self.icon_at(gfx, f, id, self.mouse - ICON / 2.0, Vec2::splat(ICON));
+            }
+            return;
+        }
+        let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|id| self.items.get(&id)) else {
+            return;
+        };
+        let mut lines = vec![item.name.clone()];
+        if !item.kind.is_empty() {
+            lines.push(item.kind.clone());
+        }
+        for (label, v) in [
+            ("Level", item.level),
+            ("Defense", item.defense),
+            ("Magic Attack", item.magic_attack),
+            ("Magic Defense", item.magic_defense),
+            ("Dodge", item.dodge),
+            ("HP", item.hp),
+            ("MP", item.mp),
+        ] {
+            if v > 0 {
+                lines.push(format!("{label}: {v}"));
+            }
+        }
+        if item.max_attack > 0 {
+            lines.insert(lines.len().min(3), format!("Attack: {} - {}", item.min_attack, item.max_attack));
+        }
+        if !item.description.is_empty() {
+            lines.extend(self.font.wrap(&item.description, 300.0));
+        }
+        self.tip(gfx, f, &lines, dpi);
+    }
+
+    /// `CDlgItemTip`: half-black in a white frame, 30 px right of and below the mouse.
+    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, lines: &[String], dpi: f32) {
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        let w = (lines.iter().map(|l| self.font.width(l)).fold(0.0, f32::max) + 12.0).min(500.0).ceil();
+        let size = Vec2::new(w, lines.len() as f32 * LINE + 8.0);
+        let mut at = self.mouse + 30.0;
+        if at.x + size.x > self.screen.x {
+            at.x = (self.mouse.x - size.x - 12.0).max(0.0);
+        }
+        at.y = at.y.min(self.screen.y - size.y).max(0.0);
+        let full = [0.0, 0.0, 1.0, 1.0];
+        f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
+        for (p, s) in [
+            (at, Vec2::new(size.x, 1.0)),
+            (at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0)),
+            (at, Vec2::new(1.0, size.y)),
+            (at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y)),
+        ] {
+            f.quad("white", p, s, full, WHITE);
+        }
+        for (i, line) in lines.iter().enumerate() {
+            let color = if i == 0 { [1.0, 1.0, 0.0, 1.0] } else { WHITE };
+            self.font.draw(gfx, f, line, at + Vec2::new(6.0, 4.0 + i as f32 * LINE), color, dpi);
+        }
+    }
+
+    fn hit(&self, p: Vec2) -> Option<&str> {
+        self.hot
+            .iter()
+            .rev()
+            .find(|(_, at, size)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
+            .map(|(k, ..)| k.as_str())
+    }
+
+    fn spot_at(&self, p: Vec2) -> Option<Spot> {
+        let key = self.hit(p)?;
+        if let Some(i) = key.strip_prefix("bag ") {
+            return i.parse().ok().map(Spot::Bag);
+        }
+        GEAR.iter().find(|(_, k)| *k == key).map(|(g, _)| Spot::Worn(*g))
+    }
+
+    pub fn press(&mut self, now: f64) -> Hit {
+        let Some(key) = self.hit(self.mouse).map(str::to_string) else {
+            return Hit::Missed;
+        };
+        if let Some(spot) = self.spot_at(self.mouse) {
+            let double = self.last_click.1 == Some(spot) && now - self.last_click.0 < 400.0;
+            self.last_click = (now, Some(spot));
+            if double {
+                return self.quick_equip(spot);
+            }
+            if self.inv.get(spot).is_some() {
+                self.drag = Some(spot);
+            }
+            return Hit::Handled;
+        }
+        self.down = Some(key.clone());
+        self.activate(&key)
+    }
+
+    pub fn release(&mut self) -> Hit {
+        self.down = None;
+        let Some(from) = self.drag.take() else {
+            return Hit::Handled;
+        };
+        match self.spot_at(self.mouse) {
+            Some(to) if self.inv.swap(from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) => Hit::Gear,
+            _ => Hit::Handled,
+        }
+    }
+
+    /// A double click wears a bagged item or puts a worn one back in the bag.
+    fn quick_equip(&mut self, spot: Spot) -> Hit {
+        let Some(id) = self.inv.get(spot) else { return Hit::Handled };
+        let to = match spot {
+            Spot::Bag(_) => Gear::of(id).map(Spot::Worn),
+            Spot::Worn(_) => self.inv.bag.iter().position(Option::is_none).map(Spot::Bag),
+        };
+        match to {
+            Some(to) if self.inv.swap(spot, to) => Hit::Gear,
+            _ => Hit::Handled,
+        }
+    }
+
+    /// What clicking a control does; scripts call it by the control's GUI.ini name.
+    pub fn activate(&mut self, key: &str) -> Hit {
+        match key {
+            "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
+            "130-1007" => self.bag = !self.bag,
+            "130-1012" => return Hit::ToggleRun,
+            "131-1504" => self.sheet = Some(Page::Role),
+            "131-1506" => self.sheet = Some(Page::Equipment),
+            "131-1027" | "131-1029" => self.sheet = None,
+            "153-1128" => self.bag = false,
+            "132-1150" => self.more = false,
+            "132-1151" => self.more = true,
+            _ => {}
+        }
+        Hit::Handled
+    }
+}

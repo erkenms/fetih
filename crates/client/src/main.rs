@@ -2,6 +2,7 @@ mod gfx;
 mod hero;
 mod role;
 mod text;
+mod ui;
 mod world;
 
 use std::path::PathBuf;
@@ -19,7 +20,8 @@ use winit::window::{Window, WindowId};
 
 use gfx::{Camera, Frame, Gfx};
 use hero::Hero;
-use role::{Look, Model, RoleDb};
+use role::{Look, Model, Pose, RoleDb};
+use ui::{Gear, Hit, Inventory, Ui};
 use world::World;
 
 struct Args {
@@ -31,7 +33,6 @@ struct Args {
     size: (u32, u32),
     script: String,
     zoom: f32,
-    look: Option<[u32; 3]>,
 }
 
 fn args() -> Result<Args> {
@@ -45,7 +46,6 @@ fn args() -> Result<Args> {
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
-        look: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -62,15 +62,8 @@ fn args() -> Result<Args> {
             }
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
-            "--look" => {
-                let v: Vec<u32> = value()?
-                    .split(',')
-                    .map(|n| n.trim().parse())
-                    .collect::<Result<_, _>>()?;
-                a.look = Some([v[0], v[1], v[2]]);
-            }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --look ARMOR,HAIR,WEAPON --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click\""
             ),
         }
     }
@@ -88,16 +81,29 @@ struct Game {
     world: World,
     hero: Hero,
     model: Model,
-    looks: Looks,
+    ui: Ui,
     frame: Frame,
+    ui_frame: Frame,
     zoom: f32,
 }
 
-struct Looks {
-    armors: Vec<u32>,
-    hairs: Vec<u32>,
-    weapons: Vec<u32>,
-    pick: [usize; 3],
+/// A bag to try the looks with until items drop.
+const STARTER: [u32; 34] = [
+    131159, 133159, 134159, 135159, 136159, 139259, 130309, 111159, 112159, 113159, 114159,
+    117159, 118159, 123159, 410209, 421309, 430209, 450309, 460209, 480209, 490209, 500209,
+    510309, 530309, 560309, 561309, 580309, 601309, 610309, 120259, 150259, 160249, 152279,
+    1000000,
+];
+const HAIR: u32 = 321;
+
+fn look(inv: &Inventory) -> Look {
+    let round = |id: u32| id / 10 * 10;
+    Look {
+        body: 3,
+        armor: inv.worn(Gear::Body).map_or(0, round),
+        head: inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
+        weapon: inv.worn(Gear::Right),
+    }
 }
 
 impl Game {
@@ -107,23 +113,23 @@ impl Game {
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
         let hero = Hero::new(&world, cell);
-        let mut looks = Looks::new(&vfs)?;
-        if let Some([a, h, w]) = args.look {
-            looks.pick = [
-                looks.armors.iter().position(|&k| k == a).unwrap_or(0),
-                looks.hairs.iter().position(|&k| k == h).unwrap_or(0),
-                looks.weapons.iter().position(|&k| k == w).unwrap_or(0),
-            ];
+        let mut ui = Ui::new(&vfs)?;
+        let kit: Vec<u32> = STARTER.into_iter().filter(|id| ui.items.contains_key(id)).collect();
+        for (slot, id) in ui.inv.bag.iter_mut().zip(kit) {
+            *slot = Some(id);
         }
-        let model = Model::load(&vfs, &db, &looks.current())?;
+        ui.inv.worn[Gear::Body as usize] = Some(130259);
+        ui.inv.worn[Gear::Right as usize] = Some(420309);
+        let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         Ok(Self {
             vfs,
             db,
             world,
             hero,
             model,
-            looks,
+            ui,
             frame: Frame::default(),
+            ui_frame: Frame::default(),
             zoom: args.zoom,
         })
     }
@@ -215,10 +221,41 @@ impl Game {
         }
     }
 
-    fn cycle(&mut self, which: usize) {
-        self.looks.pick[which] += 1;
-        if let Ok(m) = Model::load(&self.vfs, &self.db, &self.looks.current()) {
-            self.model = m;
+    /// The windows, the figure on the equipment page, then the tip.
+    fn build_ui(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
+        let f = &mut self.ui_frame;
+        self.ui.build(gfx, f, screen, dpi, self.hero.run);
+        if let Some(feet) = self.ui.figure() {
+            let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
+            let pose = Pose {
+                action: 100,
+                frame: (now as f32 / 66.0) % frames,
+                facing_deg: 0.0,
+                feet,
+                lift: 0.0,
+                ground: 0.0,
+                scale: 1.0,
+            };
+            self.model
+                .build(&pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+            f.role_batches.retain(|b| !b.shadow);
+            for b in &f.role_batches {
+                gfx.texture_size(&b.texture);
+            }
+            f.take_role();
+        }
+        self.ui.overlay(gfx, f, dpi);
+    }
+
+    fn hit(&mut self, hit: Hit) {
+        match hit {
+            Hit::ToggleRun => self.hero.run = !self.hero.run,
+            Hit::Gear => {
+                if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
+                    self.model = m;
+                }
+            }
+            Hit::Missed | Hit::Handled => {}
         }
     }
 }
@@ -243,46 +280,6 @@ fn draw_hero(
         gfx.texture_size(&b.texture);
     }
     f.take_role();
-}
-
-impl Looks {
-    fn new(vfs: &Vfs) -> Result<Self> {
-        let keys = |file: &str, lo: u32, hi: u32| -> Result<Vec<u32>> {
-            let mut k: Vec<u32> = tq::dbc::parts(&vfs.read(file).context("no role table")?)?
-                .into_keys()
-                .filter(|k| (lo..hi).contains(k))
-                .collect();
-            k.sort();
-            Ok(k)
-        };
-        let armors = keys("ini/armor.dbc", 3_130_000, 3_140_000)?
-            .into_iter()
-            .map(|k| k - 3_000_000)
-            .collect();
-        let hairs = keys("ini/armet.dbc", 3_119_000, 3_120_000)?
-            .into_iter()
-            .map(|k| k - 3_119_000)
-            .collect();
-        let weapons = keys("ini/weapon.dbc", 410_000, 900_000)?;
-        let at = |v: &Vec<u32>, k: u32| v.iter().position(|&x| x == k).unwrap_or(0);
-        let pick = [at(&armors, 130_250), at(&hairs, 321), at(&weapons, 420_309)];
-        Ok(Self {
-            armors,
-            hairs,
-            weapons,
-            pick,
-        })
-    }
-
-    fn current(&self) -> Look {
-        let at = |v: &Vec<u32>, i: usize| v.get(i % v.len().max(1)).copied().unwrap_or(0);
-        Look {
-            body: 3,
-            armor: at(&self.armors, self.pick[0]),
-            hair: at(&self.hairs, self.pick[1]),
-            weapon: Some(at(&self.weapons, self.pick[2])),
-        }
-    }
 }
 
 fn main() -> Result<()> {
@@ -313,17 +310,19 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None))?;
     let mut gfx = Gfx::new(device, queue, game.vfs.clone());
-    let mut commands: Vec<(String, Vec<i32>)> = args
+    let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
         .split(';')
         .filter_map(|c| {
             let mut it = c.split_whitespace();
             let name = it.next()?.to_string();
-            let nums = it
+            let arg = it.next().map(str::to_string);
+            let nums = arg
+                .iter()
                 .flat_map(|s| s.split(','))
                 .filter_map(|n| n.parse().ok())
                 .collect();
-            Some((name, nums))
+            Some((name, arg, nums))
         })
         .collect();
     commands.reverse();
@@ -336,7 +335,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     }
     loop {
         if !game.hero.busy() && now >= wait_until {
-            let Some((name, n)) = commands.pop() else {
+            let Some((name, text, n)) = commands.pop() else {
                 break;
             };
             let target = IVec2::new(*n.first().unwrap_or(&0), *n.get(1).unwrap_or(&0));
@@ -347,6 +346,20 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 }
                 "jump" => game.hero.jump_to(target),
                 "turn" => game.hero.turn_to(&game.world, target),
+                "press" => {
+                    let key = text.unwrap_or_default();
+                    let hit = game.ui.activate(&key);
+                    game.hit(hit);
+                }
+                "mouse" => game.ui.mouse = target.as_vec2(),
+                "click" => {
+                    let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
+                    game.build_ui(&mut gfx, screen, 1.0, now);
+                    let hit = game.ui.press(now);
+                    game.hit(hit);
+                    let hit = game.ui.release();
+                    game.hit(hit);
+                }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
             }
@@ -377,8 +390,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
 /// Renders once every texture the view needs has loaded.
 fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<image::RgbaImage> {
     let camera = game.camera(size, 1.0);
+    let screen = Vec2::new(size.0 as f32, size.1 as f32);
     for _ in 0..1000 {
         game.build(gfx, &camera, size, now);
+        game.build_ui(gfx, screen, 1.0, now);
         if gfx.loading() == 0 {
             break;
         }
@@ -386,7 +401,9 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
         gfx.receive();
     }
     game.build(gfx, &camera, size, now);
-    gfx.screenshot(size, &[(&camera, &game.frame)])
+    game.build_ui(gfx, screen, 1.0, now);
+    let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
+    gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame)])
 }
 
 struct WindowState {
@@ -506,16 +523,28 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
             WindowEvent::CursorMoved { position, .. } => {
-                self.mouse = Vec2::new(position.x as f32, position.y as f32)
+                self.mouse = Vec2::new(position.x as f32, position.y as f32);
+                let dpi = self.state.as_ref().map_or(1.0, |s| s.window.scale_factor() as f32);
+                self.game.ui.mouse = self.mouse / dpi;
             }
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,
                 ..
             } => {
-                self.held = state == ElementState::Pressed;
-                if self.held {
-                    self.click();
+                let now = self.now();
+                if state == ElementState::Pressed {
+                    let hit = self.game.ui.press(now);
+                    self.held = hit == Hit::Missed;
+                    if self.held {
+                        self.click();
+                    } else {
+                        self.game.hit(hit);
+                    }
+                } else {
+                    self.held = false;
+                    let hit = self.game.ui.release();
+                    self.game.hit(hit);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -528,13 +557,8 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed && !event.repeat =>
             {
-                match event.physical_key {
-                    PhysicalKey::Code(KeyCode::KeyR) => self.game.hero.run = !self.game.hero.run,
-                    PhysicalKey::Code(KeyCode::Digit1) => self.game.cycle(0),
-                    PhysicalKey::Code(KeyCode::Digit2) => self.game.cycle(1),
-                    PhysicalKey::Code(KeyCode::Digit3) => self.game.cycle(2),
-                    PhysicalKey::Code(KeyCode::Escape) => el.exit(),
-                    _ => {}
+                if event.physical_key == PhysicalKey::Code(KeyCode::Escape) {
+                    el.exit();
                 }
             }
             WindowEvent::RedrawRequested => self.redraw(),
@@ -557,14 +581,18 @@ impl App {
         let Some(s) = &mut self.state else { return };
         s.gfx.receive();
         let size = (s.config.width, s.config.height);
-        let camera = self.game.camera(size, s.window.scale_factor() as f32);
+        let dpi = s.window.scale_factor() as f32;
+        let camera = self.game.camera(size, dpi);
         self.game.build(&mut s.gfx, &camera, size, now);
+        let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
+        self.game.build_ui(&mut s.gfx, screen, dpi, now);
+        let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
         let Ok(out) = s.surface.get_current_texture() else {
             s.surface.configure(&s.gfx.device, &s.config);
             return;
         };
         let view = out.texture.create_view(&Default::default());
-        s.gfx.render(&view, size, &[(&camera, &self.game.frame)]);
+        s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame)]);
         out.present();
 
         self.fps.0 += 1;

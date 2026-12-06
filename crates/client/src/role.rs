@@ -42,10 +42,11 @@ impl RoleDb {
     }
 }
 
+/// Keys into the role tables; `head` is a helmet, or 119000 + a hair style.
 pub struct Look {
     pub body: u32,
     pub armor: u32,
-    pub hair: u32,
+    pub head: u32,
     pub weapon: Option<u32>,
 }
 
@@ -100,12 +101,10 @@ impl Model {
         };
         let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
             .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
-        let head =
-            parts(&db.armet, look.body * 1_000_000 + 119_000 + look.hair).unwrap_or_default();
+        let head = parts(&db.armet, look.body * 1_000_000 + look.head).unwrap_or_default();
         let weapon = look
             .weapon
-            .map(|w| parts(&db.weapon, w))
-            .transpose()?
+            .and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
             .unwrap_or_default();
         Ok(Self {
             look: look.body,
