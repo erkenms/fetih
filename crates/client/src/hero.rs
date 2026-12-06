@@ -12,7 +12,6 @@ const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
-pub const JUMP_RANGE: f32 = 16.0;
 
 enum Act {
     Stand {
@@ -79,11 +78,8 @@ impl Hero {
         self.queued_jump = None;
     }
 
-    pub fn jump_to(&mut self, world: &World, target: IVec2) {
-        let d = (target - self.cell).as_vec2().length();
-        if d < 0.5 || d.round() > JUMP_RANGE || !world.walkable(target) {
-            return;
-        }
+    /// Jumps toward `target`, as far as the ground allows.
+    pub fn jump_to(&mut self, target: IVec2) {
         self.path.clear();
         self.queued_jump = Some(target);
     }
@@ -103,7 +99,9 @@ impl Hero {
         }
         self.lift = 0.0;
         let from = self.pos;
-        if let Some(target) = self.queued_jump.take() {
+        if let Some(target) = self.queued_jump.take()
+            && let Some(target) = world.jump_target(self.cell, target)
+        {
             let to = world.cell_to_world(target);
             let d = from.distance(to);
             let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0);

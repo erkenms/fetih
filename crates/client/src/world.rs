@@ -159,6 +159,51 @@ impl World {
         self.walkable(to) && (self.altitude(to) - self.altitude(from)).abs() <= 25
     }
 
+    /// The cell with the highest ground on the line to `to`.
+    pub fn highest(&self, from: IVec2, to: IVec2) -> IVec2 {
+        line(from, to)
+            .into_iter()
+            .rev()
+            .max_by_key(|&c| self.altitude(c))
+            .unwrap_or(from)
+    }
+
+    /// A jump may climb at most 200 over the highest ground it crosses, up to 16 cells.
+    fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
+        to != from
+            && (to - from).as_vec2().length().round() <= JUMP_RANGE
+            && self.walkable(to)
+            && self.altitude(self.highest(from, to)) - self.altitude(from) <= 200
+    }
+
+    /// Where a jump toward `target` lands: the target itself, or the farthest cell that can
+    /// be reached in its direction, or a neighbour of a blocked cell on the way.
+    pub fn jump_target(&self, from: IVec2, target: IVec2) -> Option<IVec2> {
+        if self.can_jump(from, target) {
+            return Some(target);
+        }
+        let d = (target - from).as_vec2();
+        let end = if d.length() > JUMP_RANGE {
+            from + (d * JUMP_RANGE / d.length()).round().as_ivec2()
+        } else {
+            target
+        };
+        for c in line(from, end).into_iter().rev() {
+            if self.can_jump(from, c) {
+                return Some(c);
+            }
+            let side = [IVec2::X, IVec2::NEG_X, IVec2::Y, IVec2::NEG_Y]
+                .map(|o| c + o)
+                .into_iter()
+                .filter(|&n| self.can_jump(from, n))
+                .min_by_key(|&n| (n - target).length_squared());
+            if side.is_some() {
+                return side;
+            }
+        }
+        None
+    }
+
     pub fn nearest_walkable(&self, c: IVec2) -> IVec2 {
         for r in 0..64 {
             for dy in -r..=r {
@@ -222,6 +267,23 @@ impl World {
         path.reverse();
         path
     }
+}
+
+pub const JUMP_RANGE: f32 = 16.0;
+
+/// The client's line of cells from `from` (left out) to `to`.
+fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
+    let d = to - from;
+    let steep = d.x.abs() <= d.y.abs();
+    let (major, minor) = if steep { (d.y, d.x) } else { (d.x, d.y) };
+    let n = major.abs();
+    (1..=n)
+        .map(|k| {
+            let m = (minor.signum() * n + 2 * minor * k) / (2 * n);
+            let a = major.signum() * k;
+            from + if steep { IVec2::new(m, a) } else { IVec2::new(a, m) }
+        })
+        .collect()
 }
 
 pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {

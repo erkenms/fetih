@@ -343,7 +343,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.run = name == "run";
                     game.hero.walk_to(&game.world, target);
                 }
-                "jump" => game.hero.jump_to(&game.world, target),
+                "jump" => game.hero.jump_to(target),
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
             }
@@ -422,7 +422,7 @@ impl App {
         };
         let g = &mut self.game;
         if self.mods.control_key() || self.mods.super_key() {
-            g.hero.jump_to(&g.world, cell);
+            g.hero.jump_to(cell);
         } else {
             g.hero.walk_to(&g.world, cell);
         }
