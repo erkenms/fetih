@@ -1,6 +1,7 @@
 mod gfx;
 mod hero;
 mod role;
+mod text;
 mod world;
 
 use std::path::PathBuf;
@@ -385,7 +386,7 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
         gfx.receive();
     }
     game.build(gfx, &camera, size, now);
-    gfx.screenshot(size, &camera, &game.frame)
+    gfx.screenshot(size, &[(&camera, &game.frame)])
 }
 
 struct WindowState {
@@ -563,7 +564,7 @@ impl App {
             return;
         };
         let view = out.texture.create_view(&Default::default());
-        s.gfx.render(&view, size, &camera, &self.game.frame);
+        s.gfx.render(&view, size, &[(&camera, &self.game.frame)]);
         out.present();
 
         self.fps.0 += 1;

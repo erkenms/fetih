@@ -9,6 +9,7 @@ publish = false
 [workspace.dependencies]
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
+fontdue = "0.9"
 glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
 pollster = "0.4"

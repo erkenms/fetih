@@ -235,6 +235,7 @@ impl Model {
                         ((q.y + 500.0) / 1000.0).clamp(0.0, 1.0),
                     ],
                     uv: [v.uv.x, v.uv.y],
+                    color: [1.0; 4],
                 });
             }
             let first = indices.len() as u32;

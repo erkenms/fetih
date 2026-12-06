@@ -17,6 +17,7 @@ const BANDS: f32 = 8192.0;
 pub struct Vertex {
     pub pos: [f32; 3],
     pub uv: [f32; 2],
+    pub color: [f32; 4],
 }
 
 /// Triangles of one texture; for a role, opaque indices come first.
@@ -64,12 +65,21 @@ impl Frame {
     }
 
     pub fn sprite(&mut self, texture: &str, pos: Vec2, size: Vec2) {
+        self.quad(texture, pos, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+    }
+
+    /// A tinted rectangle showing the texture between `uv` (u0, v0, u1, v1).
+    pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
         let base = self.vertices.len() as u32;
         for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
             let p = pos + size * Vec2::new(x, y);
             self.vertices.push(Vertex {
                 pos: [p.x, p.y, 0.0],
-                uv: [x, y],
+                uv: [
+                    uv[0] + (uv[2] - uv[0]) * x,
+                    uv[1] + (uv[3] - uv[1]) * y,
+                ],
+                color,
             });
         }
         let first = self.indices.len() as u32;
@@ -139,16 +149,22 @@ pub struct Gfx {
     texture_layout: wgpu::BindGroupLayout,
     clamp: wgpu::BindGroup,
     repeat: wgpu::BindGroup,
-    camera: wgpu::Buffer,
-    camera_group: wgpu::BindGroup,
+    camera_layout: wgpu::BindGroupLayout,
+    layers: Vec<Layer>,
     pipelines: HashMap<u8, wgpu::RenderPipeline>,
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
     loaded: Receiver<(String, Option<tq::tex::Rgba>)>,
-    vertex_buf: wgpu::Buffer,
-    index_buf: wgpu::Buffer,
     depth: Option<(wgpu::TextureView, (u32, u32))>,
     tick: u64,
+}
+
+/// A camera and buffers for one frame drawn on top of the last.
+struct Layer {
+    camera: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
 }
 
 impl Gfx {
@@ -222,20 +238,6 @@ impl Gfx {
         };
         let clamp = sampler_group(wgpu::AddressMode::ClampToEdge);
         let repeat = sampler_group(wgpu::AddressMode::Repeat);
-        let camera = device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: 16,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let camera_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &camera_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera.as_entire_binding(),
-            }],
-        });
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: None,
@@ -302,7 +304,7 @@ impl Gfx {
                     buffers: &[wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2],
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x4],
                     }],
                 },
                 fragment: Some(wgpu::FragmentState {
@@ -334,36 +336,18 @@ impl Gfx {
             });
             pipelines.insert(kind as u8, pipeline);
         }
-        let buffer = |usage, size| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: None,
-                size,
-                usage,
-                mapped_at_creation: false,
-            })
-        };
-        let vertex_buf = buffer(
-            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            1 << 20,
-        );
-        let index_buf = buffer(
-            wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-            1 << 20,
-        );
         Self {
             device,
             queue,
             texture_layout,
             clamp,
             repeat,
-            camera,
-            camera_group,
+            camera_layout,
+            layers: Vec::new(),
             pipelines,
             textures: HashMap::new(),
             requests,
             loaded,
-            vertex_buf,
-            index_buf,
             depth: None,
             tick: 0,
         }
@@ -385,6 +369,16 @@ impl Gfx {
         }
     }
 
+    /// Makes a texture from pixels made here, such as text.
+    pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
+        let slot = self.slot(img);
+        self.textures.insert(key.to_string(), slot);
+    }
+
+    pub fn has(&self, key: &str) -> bool {
+        matches!(self.textures.get(key), Some(Slot::Ready { .. }))
+    }
+
     pub fn loading(&self) -> usize {
         self.textures
             .values()
@@ -395,41 +389,7 @@ impl Gfx {
     pub fn receive(&mut self) {
         while let Ok((path, img)) = self.loaded.try_recv() {
             let slot = match img {
-                Some(img) if img.width > 0 && img.height > 0 => {
-                    let tex = self.device.create_texture_with_data(
-                        &self.queue,
-                        &wgpu::TextureDescriptor {
-                            label: None,
-                            size: wgpu::Extent3d {
-                                width: img.width,
-                                height: img.height,
-                                depth_or_array_layers: 1,
-                            },
-                            mip_level_count: 1,
-                            sample_count: 1,
-                            dimension: wgpu::TextureDimension::D2,
-                            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                            usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                            view_formats: &[],
-                        },
-                        wgpu::util::TextureDataOrder::LayerMajor,
-                        &img.pixels,
-                    );
-                    let view = tex.create_view(&Default::default());
-                    let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: None,
-                        layout: &self.texture_layout,
-                        entries: &[wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&view),
-                        }],
-                    });
-                    Slot::Ready {
-                        group,
-                        size: Vec2::new(img.width as f32, img.height as f32),
-                        used: self.tick,
-                    }
-                }
+                Some(img) if img.width > 0 && img.height > 0 => self.slot(&img),
                 _ => Slot::Missing,
             };
             self.textures.insert(path, slot);
@@ -441,12 +401,47 @@ impl Gfx {
         }
     }
 
+    fn slot(&self, img: &tq::tex::Rgba) -> Slot {
+        let tex = self.device.create_texture_with_data(
+            &self.queue,
+            &wgpu::TextureDescriptor {
+                label: None,
+                size: wgpu::Extent3d {
+                    width: img.width,
+                    height: img.height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &img.pixels,
+        );
+        let view = tex.create_view(&Default::default());
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.texture_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        Slot::Ready {
+            group,
+            size: Vec2::new(img.width as f32, img.height as f32),
+            used: self.tick,
+        }
+    }
+
     pub fn render(
         &mut self,
         target: &wgpu::TextureView,
         size: (u32, u32),
-        camera: &Camera,
-        frame: &Frame,
+        layers: &[(&Camera, &Frame)],
     ) {
         self.tick += 1;
         if self.depth.as_ref().is_none_or(|d| d.1 != size) {
@@ -466,48 +461,89 @@ impl Gfx {
             });
             self.depth = Some((tex.create_view(&Default::default()), size));
         }
-        let cam = [
-            camera.origin.x,
-            camera.origin.y,
-            2.0 * camera.scale / size.0 as f32,
-            2.0 * camera.scale / size.1 as f32,
-        ];
-        self.queue
-            .write_buffer(&self.camera, 0, bytemuck::cast_slice(&cam));
-        let vbytes: &[u8] = bytemuck::cast_slice(&frame.vertices);
-        let ibytes: &[u8] = bytemuck::cast_slice(&frame.indices);
-        if vbytes.len() as u64 > self.vertex_buf.size() {
-            self.vertex_buf = self
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        while self.layers.len() < layers.len() {
+            let buffer = |usage, size| {
+                self.device.create_buffer(&wgpu::BufferDescriptor {
                     label: None,
-                    contents: &vec![0u8; vbytes.len().next_power_of_two()],
-                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                });
+                    size,
+                    usage,
+                    mapped_at_creation: false,
+                })
+            };
+            let camera = buffer(
+                wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                16,
+            );
+            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.camera_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                }],
+            });
+            self.layers.push(Layer {
+                camera,
+                group,
+                vertices: buffer(
+                    wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    1 << 20,
+                ),
+                indices: buffer(
+                    wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                    1 << 20,
+                ),
+            });
         }
-        if ibytes.len() as u64 > self.index_buf.size() {
-            self.index_buf = self
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: None,
-                    contents: &vec![0u8; ibytes.len().next_power_of_two()],
-                    usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                });
-        }
-        if !vbytes.is_empty() {
-            self.queue.write_buffer(&self.vertex_buf, 0, vbytes);
-            self.queue.write_buffer(&self.index_buf, 0, ibytes);
-        }
-
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        {
+        for (n, (camera, frame)) in layers.iter().enumerate() {
+            let cam = [
+                camera.origin.x,
+                camera.origin.y,
+                2.0 * camera.scale / size.0 as f32,
+                2.0 * camera.scale / size.1 as f32,
+            ];
+            let layer = &mut self.layers[n];
+            self.queue
+                .write_buffer(&layer.camera, 0, bytemuck::cast_slice(&cam));
+            let vbytes: &[u8] = bytemuck::cast_slice(&frame.vertices);
+            let ibytes: &[u8] = bytemuck::cast_slice(&frame.indices);
+            let grow = |buf: &mut wgpu::Buffer, len: usize, usage| {
+                if len as u64 > buf.size() {
+                    *buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                        label: None,
+                        size: len.next_power_of_two() as u64,
+                        usage,
+                        mapped_at_creation: false,
+                    });
+                }
+            };
+            grow(
+                &mut layer.vertices,
+                vbytes.len(),
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            );
+            grow(
+                &mut layer.indices,
+                ibytes.len(),
+                wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            );
+            if !vbytes.is_empty() {
+                self.queue.write_buffer(&layer.vertices, 0, vbytes);
+                self.queue.write_buffer(&layer.indices, 0, ibytes);
+            }
+
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        load: if n == 0 {
+                            wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -524,32 +560,34 @@ impl Gfx {
                 }),
                 ..Default::default()
             });
-            if !frame.indices.is_empty() {
-                pass.set_vertex_buffer(0, self.vertex_buf.slice(..));
-                pass.set_index_buffer(self.index_buf.slice(..), wgpu::IndexFormat::Uint32);
-                pass.set_bind_group(0, &self.camera_group, &[]);
-                pass.set_stencil_reference(0);
-                let mut current: Option<Kind> = None;
-                for d in &frame.draws {
-                    let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
-                        continue;
-                    };
-                    if current != Some(d.kind) {
-                        pass.set_pipeline(&self.pipelines[&(d.kind as u8)]);
-                        pass.set_bind_group(
-                            2,
-                            if d.kind == Kind::Sprite {
-                                &self.clamp
-                            } else {
-                                &self.repeat
-                            },
-                            &[],
-                        );
-                        current = Some(d.kind);
-                    }
-                    pass.set_bind_group(1, group, &[]);
-                    pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+            if frame.indices.is_empty() {
+                continue;
+            }
+            let layer = &self.layers[n];
+            pass.set_vertex_buffer(0, layer.vertices.slice(..));
+            pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.set_bind_group(0, &layer.group, &[]);
+            pass.set_stencil_reference(0);
+            let mut current: Option<Kind> = None;
+            for d in &frame.draws {
+                let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
+                    continue;
+                };
+                if current != Some(d.kind) {
+                    pass.set_pipeline(&self.pipelines[&(d.kind as u8)]);
+                    pass.set_bind_group(
+                        2,
+                        if d.kind == Kind::Sprite {
+                            &self.clamp
+                        } else {
+                            &self.repeat
+                        },
+                        &[],
+                    );
+                    current = Some(d.kind);
                 }
+                pass.set_bind_group(1, group, &[]);
+                pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
             }
         }
         self.queue.submit([encoder.finish()]);
@@ -558,8 +596,7 @@ impl Gfx {
     pub fn screenshot(
         &mut self,
         size: (u32, u32),
-        camera: &Camera,
-        frame: &Frame,
+        layers: &[(&Camera, &Frame)],
     ) -> Result<image::RgbaImage> {
         let tex = self.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -575,7 +612,7 @@ impl Gfx {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        self.render(&tex.create_view(&Default::default()), size, camera, frame);
+        self.render(&tex.create_view(&Default::default()), size, layers);
         let row = (size.0 * 4).next_multiple_of(256);
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -633,20 +670,25 @@ struct Camera { origin: vec2<f32>, scale: vec2<f32> };
 @group(1) @binding(0) var tex: texture_2d<f32>;
 @group(2) @binding(0) var smp: sampler;
 
-struct Out { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+struct Out {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
 
 @vertex
-fn vs(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>) -> Out {
+fn vs(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>, @location(2) color: vec4<f32>) -> Out {
     var o: Out;
     let s = (p.xy - cam.origin) * cam.scale;
     o.pos = vec4<f32>(s.x - 1.0, 1.0 - s.y, p.z, 1.0);
     o.uv = uv;
+    o.color = color;
     return o;
 }
 
 @fragment
 fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
-    return textureSample(tex, smp, i.uv);
+    return textureSample(tex, smp, i.uv) * i.color;
 }
 
 @fragment
