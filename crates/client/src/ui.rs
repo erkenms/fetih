@@ -37,6 +37,11 @@ const ORB_H: f32 = 74.0;
 const EXP_TOP: [f32; 4] = [0xF1 as f32 / 255.0, 0xD0 as f32 / 255.0, 0x6E as f32 / 255.0, 1.0];
 const EXP_MID: [f32; 4] = [0xE8 as f32 / 255.0, 0xA3 as f32 / 255.0, 0x26 as f32 / 255.0, 1.0];
 const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32 / 255.0, 1.0];
+/// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
+/// shows these bands of it, top to bottom: the header and first block, the first gold rule
+/// (row 122), the second block's top, the second rule (row 414), and the third block with the
+/// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
+const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0), (410.0, 418.0), (418.0, 507.0)];
 /// Windows that move together; the rest stay put.
 const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "451"]), ("153", &["153"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
@@ -402,6 +407,12 @@ impl Ui {
         // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
         if let Some(menu) = controls.get_mut("0-174") {
             menu.pos.y += 20.0;
+        }
+        for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
+            controls.entry(key.into()).and_modify(|c| c.pos.y = y);
+        }
+        if let Some(panel) = controls.get_mut("0-451") {
+            panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
         }
         let items = tq::item::items(&read("ini/itemtype.dat")?)
             .into_iter()
@@ -1188,7 +1199,18 @@ impl Ui {
 
     /// The attribute panel that opens beside the character window.
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
-        self.control(gfx, f, "0-451", false);
+        if let (Some(at), Some(path)) = (self.at("0-451"), self.picture("main3_rolebg", 0).cloned())
+            && let Some(tex) = gfx.texture_size(&path)
+        {
+            let mut y = 0.0;
+            for (top, bottom) in ATTR_BANDS {
+                let w = 204.0;
+                let uv = [0.0, top / tex.y, w / tex.x, bottom / tex.y];
+                f.quad(&path, at + Vec2::new(0.0, y), Vec2::new(w, bottom - top), uv, WHITE);
+                y += bottom - top;
+            }
+        }
+        self.hot.push(("0-451".into(), self.at("0-451").unwrap_or_default(), self.size("0-451")));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
         let sections: [(&str, Vec<(&str, String)>); 3] = [
@@ -1240,12 +1262,15 @@ impl Ui {
         if self.drag == Some(spot) {
             return;
         }
+        // The equipment picture frames each slot round a 38 px hole 1 px below its control and
+        // centred 1 px right of it, whether GUI.ini makes the control 38 or 40 px.
+        let hole = Vec2::new(at.x + ((size.x - 38.0) / 2.0).floor() + 1.0, at.y + 1.0);
         if let Some(id) = id {
-            self.slot_light(gfx, f, id, at, size, now);
+            self.slot_light(gfx, f, id, hole, Vec2::splat(38.0), now);
             if let Some(path) = self.icon(id)
                 && gfx.texture_size(path).is_some()
             {
-                f.sprite(path, at, size);
+                f.sprite(path, hole, Vec2::splat(38.0));
             }
         }
     }

@@ -113,7 +113,10 @@ struct Game {
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
+    /// Names, bars and bubbles over the scene, at full size.
     ui_frame: Frame,
+    /// The windows, at `UI_SCALE`.
+    hud_frame: Frame,
     zoom: f32,
     stats: String,
 }
@@ -129,6 +132,9 @@ const HAIR: u32 = 321;
 /// Who lives around the hero until a server says otherwise.
 const SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
 const SPAWN_COUNT: usize = 8;
+/// The windows are drawn this much smaller than GUI.ini's 1024 × 768 sizes, which crowd a
+/// bigger screen.
+const UI_SCALE: f32 = 0.85;
 /// Shortest time between swings, however quick the motion.
 const SWING_MS: f32 = 800.0;
 
@@ -194,6 +200,7 @@ impl Game {
             minimap,
             frame: Frame::default(),
             ui_frame: Frame::default(),
+            hud_frame: Frame::default(),
             stats: String::new(),
             zoom: args.zoom,
         };
@@ -622,10 +629,12 @@ impl Game {
                 gfx.remove("minimap");
             }
         }
-        let f = &mut self.ui_frame;
-        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
+        let ui_dpi = dpi * UI_SCALE;
+        let f = &mut self.hud_frame;
+        self.ui.build(gfx, f, screen / UI_SCALE, ui_dpi, now, &self.world, &self.hero);
+        self.ui_frame.clear();
         let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
-        self.ui.speech_bubble(gfx, f, hero_head, self.hero.facing_right(), screen, dpi, now);
+        self.ui.speech_bubble(gfx, &mut self.ui_frame, hero_head, self.hero.facing_right(), screen, dpi, now);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -646,9 +655,9 @@ impl Game {
             f.take_role();
             draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, now);
         }
-        self.ui.overlay(gfx, f, dpi);
+        self.ui.overlay(gfx, f, ui_dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
-        let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
+        let world_mouse = camera.origin + self.ui.mouse * ui_dpi / camera.scale;
         let free = !self.ui.over_ui() && !self.ui.dragging();
         // `C2DMapItem::Show`: the name 32 px over the cell, which the zoom moves but doesn't size.
         if let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten() {
@@ -879,12 +888,12 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let camera = game.camera(args.size, 1.0);
                     game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                     let hit = game.ui.use_item();
-                    game.hit(hit, camera.origin + game.ui.mouse / camera.scale, now);
+                    game.hit(hit, camera.origin + game.ui.mouse * UI_SCALE / camera.scale, now);
                 }
                 "down" | "up" | "click" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
                     let camera = game.camera(args.size, 1.0);
-                    let world_mouse = camera.origin + game.ui.mouse / camera.scale;
+                    let world_mouse = camera.origin + game.ui.mouse * UI_SCALE / camera.scale;
                     game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                     if name != "up" {
                         let hit = game.ui.press();
@@ -976,7 +985,8 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
     game.build(gfx, &camera, size, now);
     game.build_ui(gfx, &camera, screen, 1.0, now);
     let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
-    gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame)])
+    let hud_camera = Camera { origin: Vec2::ZERO, scale: UI_SCALE };
+    gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame), (&hud_camera, &game.hud_frame)])
 }
 
 struct WindowState {
@@ -1105,7 +1115,7 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
                 let dpi = self.state.as_ref().map_or(1.0, |s| s.window.scale_factor() as f32);
-                self.game.ui.mouse = self.mouse / dpi;
+                self.game.ui.mouse = self.mouse / (dpi * UI_SCALE);
             }
             WindowEvent::MouseInput {
                 state,
@@ -1232,8 +1242,9 @@ impl App {
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.game.build_ui(&mut s.gfx, &camera, screen, dpi, now);
         let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
+        let hud_camera = Camera { origin: Vec2::ZERO, scale: dpi * UI_SCALE };
         let view = out.texture.create_view(&Default::default());
-        s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame)]);
+        s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame), (&hud_camera, &self.game.hud_frame)]);
         out.present();
 
         // Frames and the slowest one, each second; the title stays put, as setting it costs a hitch.
