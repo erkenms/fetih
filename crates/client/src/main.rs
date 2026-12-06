@@ -7,6 +7,7 @@ mod text;
 mod ui;
 mod world;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -80,6 +81,11 @@ fn pair(s: &str) -> Result<IVec2> {
     Ok(IVec2::new(x.trim().parse()?, y.trim().parse()?))
 }
 
+struct GroundItem {
+    item: u32,
+    cell: IVec2,
+}
+
 struct Game {
     vfs: Arc<Vfs>,
     db: RoleDb,
@@ -89,6 +95,9 @@ struct Game {
     model: Model,
     ui: Ui,
     sound: Sound,
+    map_icons: HashMap<String, Vec<String>>,
+    ground: Vec<GroundItem>,
+    pickup: Option<IVec2>,
     minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
     ui_frame: Frame,
@@ -135,6 +144,10 @@ impl Game {
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
+        let map_icons = tq::map::ani(
+            &vfs.read("ani/MapItemIcon.Ani")
+                .context("no ani/MapItemIcon.Ani")?,
+        );
         let (tx, rx) = std::sync::mpsc::channel();
         {
             let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
@@ -151,6 +164,9 @@ impl Game {
             model,
             ui,
             sound,
+            map_icons,
+            ground: Vec::new(),
+            pickup: None,
             minimap: Some(rx),
             frame: Frame::default(),
             ui_frame: Frame::default(),
@@ -168,6 +184,131 @@ impl Game {
                 .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
+        if let Some(target) = self.pickup {
+            if self.hero.cell == target
+                || (!self.hero.busy() && (self.hero.cell - target).abs().max_element() <= 1)
+            {
+                self.pickup = None;
+                self.try_pickup(target);
+            } else if !self.hero.busy() {
+                self.pickup = None;
+            }
+        }
+    }
+
+    fn map_icon(&self, id: u32) -> Option<&[String]> {
+        self.map_icons
+            .get(&id.to_string())
+            .or_else(|| self.map_icons.get(&(3_000_000 + id).to_string()))
+            .or_else(|| self.map_icons.get("default"))
+            .map(Vec::as_slice)
+            .filter(|f| !f.is_empty())
+    }
+
+    fn ground_pos(&self, cell: IVec2) -> Vec2 {
+        self.world.cell_to_world(cell) - Vec2::new(0.0, self.world.stacked(cell) as f32)
+    }
+
+    /// Closest ground item within 32 px (`CMapItemManager::GetFocusItem`).
+    fn ground_at(&self, world_pos: Vec2) -> Option<usize> {
+        const RADIUS_SQ: f32 = 32.0 * 32.0;
+        self.ground
+            .iter()
+            .enumerate()
+            .filter_map(|(i, g)| {
+                let d2 = self.ground_pos(g.cell).distance_squared(world_pos);
+                (d2 < RADIUS_SQ).then_some((i, d2))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
+    fn drop_cell(&self, near: IVec2) -> Option<IVec2> {
+        let center = if (near - self.hero.cell).abs().max_element() <= 2 {
+            near
+        } else {
+            self.hero.cell
+        };
+        for r in 0i32..=4 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if dx.abs() != r && dy.abs() != r {
+                        continue;
+                    }
+                    let c = center + IVec2::new(dx, dy);
+                    if self.world.walkable(c) && !self.ground.iter().any(|g| g.cell == c) {
+                        return Some(c);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
+        let Some(id) = self.ui.inv.bag[slot] else {
+            return;
+        };
+        let Some(cell) = self.drop_cell(self.world.world_to_cell(world_pos)) else {
+            return;
+        };
+        self.ui.inv.bag[slot] = None;
+        self.ground.push(GroundItem { item: id, cell });
+        self.sound.drop_item(&self.vfs, Gear::of(id).is_some());
+    }
+
+    fn try_pickup(&mut self, cell: IVec2) -> bool {
+        let Some(i) = self.ground.iter().position(|g| g.cell == cell) else {
+            return false;
+        };
+        let Some(slot) = self.ui.inv.bag.iter_mut().find(|s| s.is_none()) else {
+            return false;
+        };
+        let g = self.ground.remove(i);
+        *slot = Some(g.item);
+        self.sound.pick_up(&self.vfs);
+        true
+    }
+
+    fn click_ground(&mut self, world_pos: Vec2) -> bool {
+        let Some(i) = self.ground_at(world_pos) else {
+            return false;
+        };
+        let cell = self.ground[i].cell;
+        if (self.hero.cell - cell).abs().max_element() <= 1 {
+            self.pickup = None;
+            self.try_pickup(cell);
+        } else {
+            self.pickup = Some(cell);
+            self.hero.walk_to(cell);
+        }
+        true
+    }
+
+    fn draw_ground_item(
+        map_icons: &HashMap<String, Vec<String>>,
+        world: &World,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        g: &GroundItem,
+        now: f64,
+    ) {
+        let Some(frames) = map_icons
+            .get(&g.item.to_string())
+            .or_else(|| map_icons.get(&(3_000_000 + g.item).to_string()))
+            .or_else(|| map_icons.get("default"))
+            .filter(|fs| !fs.is_empty())
+        else {
+            return;
+        };
+        let path = &frames[(now as u64 / 100) as usize % frames.len()];
+        if let Some(size) = gfx.texture_size(path) {
+            let pos = (world.cell_to_world(g.cell) - Vec2::new(0.0, world.stacked(g.cell) as f32) - size / 2.0).round();
+            f.sprite(path, pos, size);
+        }
+        for other in frames {
+            gfx.texture_size(other);
+        }
     }
 
     fn camera(&self, size: (u32, u32), dpi: f32) -> Camera {
@@ -222,9 +363,28 @@ impl Game {
         let host = visible
             .iter()
             .position(|s| s.part && s.base.contains(hero_cell));
+        let item_margin = Vec2::splat(64.0);
+        let mut hosted_items: Vec<(usize, &GroundItem)> = Vec::new();
+        let mut hero_items: Vec<&GroundItem> = Vec::new();
+        let mut free_items: Vec<&GroundItem> = Vec::new();
+        for g in &self.ground {
+            let p = w.cell_to_world(g.cell) - Vec2::new(0.0, w.stacked(g.cell) as f32);
+            if !(p.cmpge(view_min - item_margin).all() && p.cmple(view_max + item_margin).all()) {
+                continue;
+            }
+            if let Some(h) = visible.iter().position(|s| s.part && s.base.contains(g.cell)) {
+                hosted_items.push((h, g));
+            } else if g.cell == hero_cell {
+                hero_items.push(g);
+            } else {
+                free_items.push(g);
+            }
+        }
         let mut bases: Vec<world::Base> = visible.iter().map(|s| s.base).collect();
         let eff_start = bases.len();
         bases.extend(visible_effects.iter().map(|e| e.base));
+        let item_start = bases.len();
+        bases.extend(free_items.iter().map(|g| world::Base::new(g.cell.x, g.cell.y, (1, 1))));
         let hero_slot = bases.len();
         if host.is_none() {
             bases.push(world::Base::new(hero_cell.x, hero_cell.y, (1, 1)));
@@ -244,12 +404,22 @@ impl Game {
                         gfx.texture_size(other);
                     }
                 }
-            } else if i >= eff_start && i < hero_slot {
+                for &(h, g) in &hosted_items {
+                    if h == i {
+                        Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                    }
+                }
+            } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
                 self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, now);
+            } else if i >= item_start && i < hero_slot {
+                Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }
             // A role standing on a part's base is drawn right after that part.
             if i == host.unwrap_or(hero_slot) {
+                for g in &hero_items {
+                    Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                }
                 draw_hero(
                     &mut self.hero,
                     &mut self.model,
@@ -265,7 +435,7 @@ impl Game {
     }
 
     /// The windows, the figure on the equipment page, then the tip.
-    fn build_ui(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
+    fn build_ui(&mut self, gfx: &mut Gfx, camera: &Camera, screen: Vec2, dpi: f32, now: f64) {
         if let Some(rx) = &self.minimap
             && let Ok(img) = rx.try_recv()
         {
@@ -305,10 +475,24 @@ impl Game {
             draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, now);
         }
         self.ui.overlay(gfx, f, dpi);
-        self.ui.note(gfx, f, &self.stats, dpi);
+        let hovered = (!self.ui.over_ui() && !self.ui.dragging()).then(|| {
+            let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
+            let g = &self.ground[self.ground_at(world_mouse)?];
+            let icon_h = self
+                .map_icon(g.item)
+                .and_then(|fs| fs.first())
+                .and_then(|p| gfx.texture_size(p))
+                .map_or(32.0, |s| s.y);
+            let top = self.ground_pos(g.cell) - Vec2::new(0.0, icon_h / 2.0 + 4.0);
+            Some((g.item, (top - camera.origin) * camera.scale / dpi))
+        }).flatten();
+        if let Some((item, at)) = hovered {
+            self.ui.ground_label(gfx, &mut self.ui_frame, item, at, dpi);
+        }
+        self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
-    fn hit(&mut self, hit: Hit) {
+    fn hit(&mut self, hit: Hit, world_mouse: Vec2) {
         match hit {
             Hit::Click => self.sound.click(&self.vfs),
             Hit::ToggleRun => {
@@ -320,7 +504,11 @@ impl Game {
                     self.model = m;
                 }
             }
-            Hit::Walk(pos) => self.hero.walk_to(self.world.world_to_cell(pos)),
+            Hit::Walk(pos) => {
+                self.pickup = None;
+                self.hero.walk_to(self.world.world_to_cell(pos));
+            }
+            Hit::Drop(slot) => self.drop_item(slot, world_mouse),
             Hit::Missed | Hit::Handled => {}
         }
     }
@@ -452,26 +640,36 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "press" => {
                     let key = text.unwrap_or_default();
                     let hit = game.ui.activate(&key);
-                    game.hit(hit);
+                    game.hit(hit, Vec2::ZERO);
                 }
                 "mouse" => game.ui.mouse = target.as_vec2(),
                 "rclick" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
-                    game.build_ui(&mut gfx, screen, 1.0, now);
+                    let camera = game.camera(args.size, 1.0);
+                    game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                     let hit = game.ui.use_item();
-                    game.hit(hit);
+                    game.hit(hit, camera.origin + game.ui.mouse / camera.scale);
                 }
                 "down" | "up" | "click" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
-                    game.build_ui(&mut gfx, screen, 1.0, now);
+                    let camera = game.camera(args.size, 1.0);
+                    let world_mouse = camera.origin + game.ui.mouse / camera.scale;
+                    game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                     if name != "up" {
                         let hit = game.ui.press();
-                        game.hit(hit);
+                        if hit == Hit::Missed {
+                            if !game.click_ground(world_mouse) {
+                                game.pickup = None;
+                                game.hero.walk_to(game.world.world_to_cell(world_mouse));
+                            }
+                        } else {
+                            game.hit(hit, world_mouse);
+                        }
                     }
                     if name != "down" {
-                        game.build_ui(&mut gfx, screen, 1.0, now);
+                        game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                         let hit = game.ui.release();
-                        game.hit(hit);
+                        game.hit(hit, world_mouse);
                     }
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
@@ -507,7 +705,7 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
     let screen = Vec2::new(size.0 as f32, size.1 as f32);
     for _ in 0..1000 {
         game.build(gfx, &camera, size, now);
-        game.build_ui(gfx, screen, 1.0, now);
+        game.build_ui(gfx, &camera, screen, 1.0, now);
         if gfx.loading() == 0 && game.minimap.is_none() {
             break;
         }
@@ -515,7 +713,7 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
         gfx.receive();
     }
     game.build(gfx, &camera, size, now);
-    game.build_ui(gfx, screen, 1.0, now);
+    game.build_ui(gfx, &camera, screen, 1.0, now);
     let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
     gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame)])
 }
@@ -543,12 +741,15 @@ impl App {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
 
-    fn cursor_cell(&self) -> Option<IVec2> {
+    fn cursor_world(&self) -> Option<Vec2> {
         let s = self.state.as_ref()?;
         let size = (s.config.width, s.config.height);
         let camera = self.game.camera(size, s.window.scale_factor() as f32);
-        let world = camera.origin + self.mouse / camera.scale;
-        Some(self.game.world.world_to_cell(world))
+        Some(camera.origin + self.mouse / camera.scale)
+    }
+
+    fn cursor_cell(&self) -> Option<IVec2> {
+        Some(self.game.world.world_to_cell(self.cursor_world()?))
     }
 
     fn click(&mut self) {
@@ -556,6 +757,7 @@ impl App {
             return;
         };
         let g = &mut self.game;
+        g.pickup = None;
         if self.mods.shift_key() {
             g.hero.turn_to(&g.world, cell);
         } else if self.mods.control_key() || self.mods.super_key() {
@@ -648,18 +850,27 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
+                let world_mouse = self.cursor_world().unwrap_or_default();
                 if state == ElementState::Pressed {
                     let hit = self.game.ui.press();
-                    self.held = hit == Hit::Missed;
-                    if self.held {
-                        self.click();
+                    if hit == Hit::Missed {
+                        let plain = !self.mods.shift_key()
+                            && !self.mods.control_key()
+                            && !self.mods.super_key();
+                        if plain && self.game.click_ground(world_mouse) {
+                            self.held = false;
+                        } else {
+                            self.held = true;
+                            self.click();
+                        }
                     } else {
-                        self.game.hit(hit);
+                        self.held = false;
+                        self.game.hit(hit, world_mouse);
                     }
                 } else {
                     self.held = false;
                     let hit = self.game.ui.release();
-                    self.game.hit(hit);
+                    self.game.hit(hit, world_mouse);
                 }
             }
             WindowEvent::MouseInput {
@@ -667,8 +878,9 @@ impl ApplicationHandler for App {
                 button: MouseButton::Right,
                 ..
             } => {
+                let world_mouse = self.cursor_world().unwrap_or_default();
                 let hit = self.game.ui.use_item();
-                self.game.hit(hit);
+                self.game.hit(hit, world_mouse);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let d = match delta {
@@ -714,7 +926,7 @@ impl App {
         let camera = self.game.camera(size, dpi);
         self.game.build(&mut s.gfx, &camera, size, now);
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
-        self.game.build_ui(&mut s.gfx, screen, dpi, now);
+        self.game.build_ui(&mut s.gfx, &camera, screen, dpi, now);
         let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
         let view = out.texture.create_view(&Default::default());
         s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame)]);

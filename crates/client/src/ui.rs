@@ -168,6 +168,7 @@ pub enum Hit {
     ToggleRun,
     Gear,
     Walk(Vec2),
+    Drop(usize),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -741,6 +742,32 @@ impl Ui {
         self.font.draw(gfx, f, s, Vec2::new(4.0, 4.0), PX, WHITE, dpi);
     }
 
+    /// Name label above a hovered ground item, centred on `pos` in screen pixels.
+    pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, pos: Vec2, dpi: f32) {
+        let Some(item) = self.items.get(&id) else { return };
+        let (text, color) = match quality(id) {
+            Some((prefix, c, _)) => (format!("{prefix} {}", item.name), c),
+            None => (item.name.clone(), [1.0, 1.0, 0.0, 1.0]),
+        };
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        let w = self.font.width(&text, PX).ceil();
+        let pad = Vec2::new(4.0, 2.0);
+        let size = Vec2::new(w, LINE) + pad * 2.0;
+        let at = Vec2::new((pos.x - size.x / 2.0).round(), (pos.y - size.y).round());
+        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.6]);
+        self.font.draw(gfx, f, &text, at + pad, PX, color, dpi);
+    }
+
+    pub fn over_ui(&self) -> bool {
+        self.hit(self.mouse).is_some()
+    }
+
+    pub fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// What's dragged, and the tip of the item under the mouse.
     pub fn overlay(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         if let Some(spot) = self.drag {
@@ -867,10 +894,18 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
-        match self.spot_at(self.mouse) {
-            Some(to) if self.inv.swap(from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) => Hit::Gear,
-            _ => Hit::Handled,
+        if let Some(to) = self.spot_at(self.mouse) {
+            if self.inv.swap(from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
+                return Hit::Gear;
+            }
+            return Hit::Handled;
         }
+        if let Spot::Bag(i) = from
+            && self.hit(self.mouse).is_none()
+        {
+            return Hit::Drop(i);
+        }
+        Hit::Handled
     }
 
     /// A right click wears a bagged item or puts a worn one back in the bag.
