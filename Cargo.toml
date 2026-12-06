@@ -10,6 +10,7 @@ publish = false
 anyhow = "1"
 glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
+sevenz-rust = "0.6"
 
 [profile.dev]
 opt-level = 1
