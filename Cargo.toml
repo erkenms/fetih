@@ -8,6 +8,7 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
 
 [profile.dev]
 opt-level = 1
