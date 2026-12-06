@@ -42,8 +42,11 @@ pub struct Hero {
     pub run: bool,
     facing: f32,
     act: Act,
+    /// Where the mouse asked to go; the path is found again at every step.
+    goal: Option<IVec2>,
     path: VecDeque<IVec2>,
     queued_jump: Option<IVec2>,
+    queued_turn: Option<f32>,
     foot: usize,
     lift: f32,
     ground: f32,
@@ -57,8 +60,10 @@ impl Hero {
             run: true,
             facing: 0.0,
             act: Act::Stand { since: 0.0 },
+            goal: None,
             path: VecDeque::new(),
             queued_jump: None,
+            queued_turn: None,
             foot: 0,
             lift: 0.0,
             ground: 0.0,
@@ -67,23 +72,34 @@ impl Hero {
 
     pub fn busy(&self) -> bool {
         !matches!(self.act, Act::Stand { .. })
+            || self.goal.is_some()
             || !self.path.is_empty()
             || self.queued_jump.is_some()
     }
 
-    pub fn walk_to(&mut self, world: &World, target: IVec2) {
-        let from = match self.act {
-            Act::Step { to, .. } | Act::Jump { to, .. } => to,
-            Act::Stand { .. } => self.cell,
-        };
-        self.path = world.path(from, target).into();
+    pub fn walk_to(&mut self, target: IVec2) {
+        if self.goal != Some(target) || self.path.is_empty() {
+            self.goal = Some(target);
+        }
         self.queued_jump = None;
     }
 
     /// Jumps toward `target`, as far as the ground allows.
     pub fn jump_to(&mut self, target: IVec2) {
+        self.goal = None;
         self.path.clear();
         self.queued_jump = Some(target);
+    }
+
+    /// Turns to face a screen point without moving.
+    pub fn turn_to(&mut self, world: &World, target: IVec2) {
+        self.goal = None;
+        self.path.clear();
+        self.queued_jump = None;
+        let d = world.cell_to_world(target) - world.cell_to_world(self.cell);
+        if d != Vec2::ZERO {
+            self.queued_turn = Some(facing(d, true));
+        }
     }
 
     pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
@@ -98,6 +114,12 @@ impl Hero {
         if let Act::Step { to, .. } | Act::Jump { to, .. } = self.act {
             self.cell = to;
             self.pos = world.cell_to_world(to);
+        }
+        if let Some(goal) = self.goal.take() {
+            self.path = world.path(self.cell, goal).into();
+        }
+        if let Some(f) = self.queued_turn.take() {
+            self.facing = f;
         }
         let from = self.pos;
         if let Some(target) = self.queued_jump.take()

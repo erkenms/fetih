@@ -69,7 +69,7 @@ fn args() -> Result<Args> {
                 a.look = Some([v[0], v[1], v[2]]);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --look ARMOR,HAIR,WEAPON --script \"walk X,Y; run X,Y; jump X,Y; wait MS\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --look ARMOR,HAIR,WEAPON --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS\""
             ),
         }
     }
@@ -298,6 +298,7 @@ fn main() -> Result<()> {
         start: Instant::now(),
         mouse: Vec2::ZERO,
         held: false,
+        last: None,
         mods: ModifiersState::empty(),
         fps: (0, Instant::now()),
     };
@@ -341,9 +342,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             match name.as_str() {
                 "walk" | "run" => {
                     game.hero.run = name == "run";
-                    game.hero.walk_to(&game.world, target);
+                    game.hero.walk_to(target);
                 }
                 "jump" => game.hero.jump_to(target),
+                "turn" => game.hero.turn_to(&game.world, target),
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
             }
@@ -399,6 +401,7 @@ struct App {
     start: Instant,
     mouse: Vec2,
     held: bool,
+    last: Option<(IVec2, IVec2)>,
     mods: ModifiersState,
     fps: (u32, Instant),
 }
@@ -421,10 +424,26 @@ impl App {
             return;
         };
         let g = &mut self.game;
-        if self.mods.control_key() || self.mods.super_key() {
+        if self.mods.shift_key() {
+            g.hero.turn_to(&g.world, cell);
+        } else if self.mods.control_key() || self.mods.super_key() {
             g.hero.jump_to(cell);
         } else {
-            g.hero.walk_to(&g.world, cell);
+            g.hero.walk_to(cell);
+        }
+        self.last = Some((cell, g.hero.cell));
+    }
+
+    /// Holding the button steers: a new cursor cell or a finished step asks again.
+    fn steer(&mut self) {
+        if !self.held || self.mods.shift_key() {
+            return;
+        }
+        let jump = self.mods.control_key() || self.mods.super_key();
+        let cell = self.cursor_cell();
+        let moved = cell.map(|c| (c, self.game.hero.cell)) != self.last;
+        if (jump && !self.game.hero.busy()) || (!jump && moved) {
+            self.click();
         }
     }
 }
@@ -532,9 +551,7 @@ impl ApplicationHandler for App {
 impl App {
     fn redraw(&mut self) {
         let now = self.now();
-        if self.held && !self.game.hero.busy() {
-            self.click();
-        }
+        self.steer();
         self.game.update(now);
         let Some(s) = &mut self.state else { return };
         s.gfx.receive();
