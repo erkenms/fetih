@@ -377,6 +377,10 @@ impl Ui {
             // Silver in the first box; the CP boxes below it stay empty.
             self.control_as(gfx, f, "153-1561", Some("button120"), false);
             self.text(gfx, f, "153-1127", "0", dpi);
+            // Close takes Help's place on the left, clear of the boxes; we have no help.
+            if let Some(c) = self.controls.get("153-1667").map(|c| c.pos) {
+                self.controls.entry("153-1128".into()).and_modify(|close| close.pos = c);
+            }
             self.button(gfx, f, "153-1128", "public_closebtn");
             let grid = self.at("153-1126").unwrap_or_default();
             for i in 0..BAG {
