@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
@@ -293,12 +293,165 @@ impl World {
         c
     }
 
+    /// Whether a straight walk from `from` to `to` crosses only cells it could step through.
+    pub fn clear_walk(&self, from: Vec2, to: Vec2) -> bool {
+        self.reach(from, to) >= 1.0 && self.walkable(self.world_to_cell(to))
+    }
+
+    /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
+    fn reach(&self, from: Vec2, to: Vec2) -> f32 {
+        let mut cell = self.world_to_cell(from);
+        let end = self.world_to_cell(to);
+        let delta = cell_delta(to - from);
+        let step = (end - cell).signum();
+        // Where along the walk (0 to 1) it crosses the next cell edge on each axis.
+        let offset = cell_delta(from - self.cell_to_world(cell));
+        let finite = |e: f32| if e.is_finite() { e } else { f32::INFINITY };
+        let mut edge = Vec2::new(
+            finite((step.x as f32 * 0.5 - offset.x) / delta.x),
+            finite((step.y as f32 * 0.5 - offset.y) / delta.y),
+        );
+        let interval = Vec2::new(finite(delta.x.abs().recip()), finite(delta.y.abs().recip()));
+        for _ in 0..(end - cell).abs().element_sum() {
+            if cell == end {
+                break;
+            }
+            let x = if cell.x == end.x { f32::INFINITY } else { edge.x };
+            let y = if cell.y == end.y { f32::INFINITY } else { edge.y };
+            let mut next = cell;
+            if x <= y {
+                next.x += step.x;
+                edge.x += interval.x;
+            }
+            if y <= x {
+                next.y += step.y;
+                edge.y += interval.y;
+            }
+            if !self.can_step(cell, next) {
+                return x.min(y).clamp(0.0, 1.0);
+            }
+            cell = next;
+        }
+        1.0
+    }
+
+    /// Points to walk through from `from` to `to`, or to within `range` cells of its cell.
+    /// Straight when nothing is in the way; round it when the way round is short; otherwise
+    /// `to` only gives the direction, walked until a wall and then along it.
+    pub fn route(&self, from: Vec2, to: Vec2, range: i32) -> Vec<Vec2> {
+        if range == 0 && self.clear_walk(from, to) {
+            return vec![to];
+        }
+        let start = self.world_to_cell(from);
+        let goal = self.world_to_cell(to);
+        if range == 0 && !self.walkable(goal) {
+            return self.toward(from, to).into_iter().collect();
+        }
+        let max_cost = if range == 0 { (MAX_DETOUR * 10.0) as i32 } else { i32::MAX };
+        let mut points: Vec<Vec2> = self
+            .search(start, goal, range, max_cost, BUDGET)
+            .into_iter()
+            .map(|c| self.cell_to_world(c))
+            .collect();
+        if range == 0 {
+            // A detour past a screen's walk, or more than twice the straight way, is not
+            // what a click or a held cursor means.
+            let straight = cells_between(from, to);
+            let long = std::iter::once(from)
+                .chain(points.iter().copied())
+                .collect::<Vec<_>>()
+                .windows(2)
+                .map(|w| cells_between(w[0], w[1]))
+                .sum::<f32>();
+            let reached = points.last() == Some(&self.cell_to_world(goal));
+            if !reached || long > MAX_DETOUR || long > 2.0 * straight + 4.0 {
+                return self.toward(from, to).into_iter().collect();
+            }
+            if let Some(last) = points.last_mut() {
+                *last = to;
+            }
+        }
+        self.taut(from, &points)
+    }
+
+    /// The whole way to `to`, however far round, for a goal picked on the minimap: an A* path
+    /// pulled taut, or the way to the closest cell it can reach.
+    pub fn travel(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        if self.clear_walk(from, to) {
+            return vec![to];
+        }
+        let goal = self.world_to_cell(to);
+        let mut points: Vec<Vec2> = self
+            .hops(from, to)
+            .into_iter()
+            .map(|c| self.cell_to_world(c))
+            .collect();
+        if let Some(last) = points.last_mut()
+            && self.world_to_cell(*last) == goal
+        {
+            *last = to;
+        }
+        self.taut(from, &points)
+    }
+
+    /// The cells of the whole way to `to`, however far round.
+    pub fn hops(&self, from: Vec2, to: Vec2) -> Vec<IVec2> {
+        self.search(self.world_to_cell(from), self.world_to_cell(to), 0, i32::MAX, usize::MAX)
+    }
+
+    /// `points` from `from` with each corner the straight walk can skip left out.
+    fn taut(&self, from: Vec2, points: &[Vec2]) -> Vec<Vec2> {
+        let mut out = Vec::new();
+        let mut at = from;
+        let mut i = 0;
+        while i < points.len() {
+            let mut j = i;
+            while j + 1 < points.len() && self.clear_walk(at, points[j + 1]) {
+                j += 1;
+            }
+            at = points[j];
+            out.push(at);
+            i = j + 1;
+        }
+        out
+    }
+
+    /// As far as a straight walk toward `to` goes; when a wall is right ahead, along it, the
+    /// way the cursor leans.
+    pub fn toward(&self, from: Vec2, to: Vec2) -> Option<Vec2> {
+        const SHY: f32 = 0.05;
+        let d = cell_delta(to - from);
+        let mut best: Option<(f32, Vec2)> = None;
+        for dir in [d, Vec2::new(d.x, 0.0), Vec2::new(0.0, d.y)] {
+            let len = dir.length();
+            if len < STILL {
+                continue;
+            }
+            let go = len * self.reach(from, from + world_delta(dir)) - SHY;
+            if go < STILL || best.is_some_and(|(b, _)| b >= go) {
+                continue;
+            }
+            best = Some((go, from + world_delta(dir) * (go / len)));
+            // Straight ahead wins when it gets anywhere at all.
+            if dir == d && go >= 0.5 {
+                break;
+            }
+        }
+        best.map(|(_, p)| p)
+    }
+
     /// 8-way A*; when the goal can't be reached, the path to the closest cell found.
     pub fn path(&self, from: IVec2, to: IVec2) -> Vec<IVec2> {
         self.path_within(from, to, 0)
     }
 
     pub fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
+        self.search(from, to, range, i32::MAX, BUDGET)
+    }
+
+    /// A* that gives up on ways costing more than `max_cost` (10 a straight step), or after
+    /// looking at `budget` cells.
+    fn search(&self, from: IVec2, to: IVec2, range: i32, max_cost: i32, budget: usize) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
             IVec2::new(-1, 0),
@@ -309,12 +462,9 @@ impl World {
             IVec2::new(1, -1),
             IVec2::new(-1, 1),
         ];
-        let Some(start_i) = self.at(from) else {
+        if self.at(from).is_none() {
             return Vec::new();
-        };
-        let n = (self.width * self.height) as usize;
-        let mut g_score = vec![i32::MAX; n];
-        let mut parent = vec![u32::MAX; n];
+        }
         let h = |c: IVec2| {
             let d = ((c - to).abs() - IVec2::splat(range)).max(IVec2::ZERO);
             10 * d.x.max(d.y) + 4 * d.x.min(d.y)
@@ -322,30 +472,35 @@ impl World {
         if h(from) == 0 {
             return Vec::new();
         }
-        g_score[start_i] = 0;
-        parent[start_i] = start_i as u32;
+        // Cost so far and where it came from.
+        let mut seen: HashMap<IVec2, (i32, IVec2)> = HashMap::from([(from, (0, from))]);
         let mut open = BinaryHeap::from([Reverse((h(from), 0, from.x, from.y))]);
         let mut best = (h(from), from);
+        let mut expanded = 0;
         while let Some(Reverse((f, g, x, y))) = open.pop() {
             let c = IVec2::new(x, y);
-            let ci = (y * self.width + x) as usize;
-            if g_score[ci] < g {
+            if seen[&c].0 < g {
                 continue;
             }
             if f == g {
                 best = (0, c);
                 break;
             }
+            expanded += 1;
+            if expanded > budget {
+                break;
+            }
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
-                let Some(ni) = self.at(nb) else { continue };
                 let ng = g + if i < 4 { 10 } else { 14 };
-                if !self.can_step(c, nb) || g_score[ni] <= ng {
+                if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || !self.can_step(c, nb) {
                     continue;
                 }
-                g_score[ni] = ng;
-                parent[ni] = ci as u32;
                 let nh = h(nb);
+                if ng + nh > max_cost {
+                    continue;
+                }
+                seen.insert(nb, (ng, c));
                 if nh < best.0 {
                     best = (nh, nb);
                 }
@@ -356,12 +511,45 @@ impl World {
         let mut path = Vec::new();
         while c != from {
             path.push(c);
-            let p = parent[(c.y * self.width + c.x) as usize] as i32;
-            c = IVec2::new(p % self.width, p / self.width);
+            c = seen[&c].1;
         }
         path.reverse();
         path
     }
+}
+
+/// Moves `pos` up to `cells` (in ground cells) along `route`, dropping the points it reaches;
+/// returns the direction it last moved in.
+pub fn advance(pos: &mut Vec2, route: &mut VecDeque<Vec2>, mut cells: f32) -> Option<Vec2> {
+    let mut dir = None;
+    while cells > 0.0
+        && let Some(&next) = route.front()
+    {
+        let d = next - *pos;
+        let len = cell_delta(d).length();
+        if d != Vec2::ZERO {
+            dir = Some(d);
+        }
+        if len <= cells {
+            *pos = next;
+            route.pop_front();
+            cells -= len;
+        } else {
+            *pos += d * (cells / len);
+            cells = 0.0;
+        }
+    }
+    dir
+}
+
+/// The world offset of a step of `d` cells.
+fn world_delta(d: Vec2) -> Vec2 {
+    Vec2::new(32.0 * (d.x - d.y), 16.0 * (d.x + d.y))
+}
+
+/// Ground cells between two world points.
+pub fn cells_between(a: Vec2, b: Vec2) -> f32 {
+    cell_delta(b - a).length()
 }
 
 /// Box-filters the map's ground tiles into one whole-map image for the minimap.
@@ -436,6 +624,13 @@ fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
 }
 
 pub const JUMP_RANGE: f32 = 16.0;
+/// Cells A* looks at before settling for the closest: a goal walled off from the hero
+/// otherwise floods the whole town, 30 ms on Twin City.
+const BUDGET: usize = 4000;
+/// The longest way round (in cells) a walk order takes: about a screen across.
+const MAX_DETOUR: f32 = 30.0;
+/// Shorter than this (in cells) a walk is no move at all.
+pub const STILL: f32 = 0.25;
 
 /// The client's line of cells from `from` (left out) to `to`.
 fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
@@ -459,13 +654,12 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     )
 }
 
+fn cell_delta(p: Vec2) -> Vec2 {
+    Vec2::new(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0)
+}
+
 fn world_to_cell(width: i32, p: Vec2) -> IVec2 {
-    let a = (p.x - 32.0 * width as f32) / 32.0;
-    let b = (p.y - 16.0) / 16.0;
-    IVec2::new(
-        ((a + b) / 2.0).round() as i32,
-        ((b - a) / 2.0).round() as i32,
-    )
+    cell_delta(p - cell_to_world(width, IVec2::ZERO)).round().as_ivec2()
 }
 
 /// A map object's base: cells x in (x − w, x], y in (y − h, y].
@@ -549,15 +743,15 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    #[test]
-    fn melee_path_stops_at_the_cheapest_reachable_neighbor() {
-        let mut world = World {
+    fn flat_world(n: i32) -> World {
+        let cells = (n * n) as usize;
+        World {
             id: 0,
-            width: 5,
-            height: 5,
-            blocked: vec![false; 25],
-            altitude: vec![0; 25],
-            ground: vec![0; 25],
+            width: n,
+            height: n,
+            blocked: vec![false; cells],
+            altitude: vec![0; cells],
+            ground: vec![0; cells],
             tile_px: 0.0,
             tile_origin: Vec2::ZERO,
             tiles_w: 0,
@@ -566,7 +760,12 @@ mod tests {
             sprites: vec![],
             effects: vec![],
             portals: vec![],
-        };
+        }
+    }
+
+    #[test]
+    fn melee_path_stops_at_the_cheapest_reachable_neighbor() {
+        let mut world = flat_world(5);
         let mob = IVec2::new(3, 2);
         let start = IVec2::new(1, 2);
         let adjacent = IVec2::new(2, 2);
@@ -577,6 +776,115 @@ mod tests {
         let blocked = world.at(adjacent).unwrap();
         world.blocked[blocked] = true;
         assert_eq!(world.path_within(start, mob, 1), [IVec2::new(2, 1)]);
+    }
+
+    #[test]
+    fn straight_walk_checks_each_crossed_cell() {
+        let mut world = flat_world(5);
+        let from = world.cell_to_world(IVec2::new(1, 1)) + Vec2::new(2.0, 1.0);
+        let to = world.cell_to_world(IVec2::new(3, 2)) + Vec2::new(3.0, 2.0);
+        assert!(world.clear_walk(from, to));
+        for middle in [IVec2::new(2, 1), IVec2::new(2, 2)] {
+            let index = world.at(middle).unwrap();
+            world.blocked[index] = true;
+            assert!(!world.clear_walk(from, to));
+            assert!(!world.clear_walk(to, from));
+            world.blocked[index] = false;
+        }
+        // Straight along a cell axis, where one of the edge distances divides by zero.
+        let a = world.cell_to_world(IVec2::new(0, 2));
+        assert!(world.clear_walk(a, world.cell_to_world(IVec2::new(4, 2))));
+    }
+
+    #[test]
+    fn route_goes_round_a_short_wall_but_not_a_long_one() {
+        let mut world = flat_world(12);
+        let wall = |world: &mut World, ys: std::ops::Range<i32>| {
+            for y in ys {
+                let i = world.at(IVec2::new(4, y)).unwrap();
+                world.blocked[i] = true;
+            }
+        };
+        wall(&mut world, 0..3);
+        let from = world.cell_to_world(IVec2::new(1, 1));
+        let to = world.cell_to_world(IVec2::new(7, 1)) + Vec2::new(5.0, 3.0);
+        let route = world.route(from, to, 0);
+        assert_eq!(route.last(), Some(&to));
+        let cells = world.path(IVec2::new(1, 1), IVec2::new(7, 1)).len();
+        assert!(route.len() * 2 < cells, "{route:?}");
+        let mut at = from;
+        for &p in &route {
+            assert!(world.clear_walk(at, p));
+            at = p;
+        }
+
+        // Walled off nearly to the edge: it walks up to the wall rather than all the way round.
+        wall(&mut world, 3..11);
+        let route = world.route(from, to, 0);
+        assert_eq!(route.len(), 1);
+        assert_eq!(world.world_to_cell(route[0]), IVec2::new(3, 1));
+
+        // A blocked goal is walked toward, up to the wall.
+        let goal = world.cell_to_world(IVec2::new(4, 2));
+        let near = world.route(world.cell_to_world(IVec2::new(1, 2)), goal, 0);
+        assert_eq!(near.last().map(|&p| world.world_to_cell(p)), Some(IVec2::new(3, 2)));
+
+        // At the wall, a cursor beyond it slides the hero along it.
+        let at_wall = near[0];
+        let slide = world.route(at_wall, world.cell_to_world(IVec2::new(6, 6)), 0);
+        assert_eq!(slide.len(), 1);
+        let cell = world.world_to_cell(slide[0]);
+        assert_eq!(cell.x, 3);
+        assert!(cell.y > 2, "{cell:?}");
+    }
+
+    #[test]
+    fn hero_walks_any_way_and_turns_back_at_once() {
+        use crate::hero::Hero;
+        use crate::role::{Look, Model, RoleDb};
+
+        let root = PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join("Developer/co-clients/win/5939");
+        if !root.join("c3.wdf").exists() {
+            return;
+        }
+        let vfs = Vfs::open(&root).unwrap();
+        let db = RoleDb::load(&vfs).unwrap();
+        let look = Look { body: 3, armor: 130250, head: 0, weapon: Some(420309), shield: None };
+        let mut model = Model::load(&vfs, &db, &look).unwrap();
+        let world = flat_world(9);
+        let mut hero = Hero::new(&world, IVec2::splat(4));
+        let origin = hero.pos;
+        let mut now = 0.0;
+        let tick = |hero: &mut Hero, model: &mut Model, now: &mut f64| {
+            *now += 8.0;
+            hero.update(*now, &world, None, &vfs, &db, model);
+        };
+
+        hero.walk_to_point(origin + Vec2::new(40.0, 7.0));
+        tick(&mut hero, &mut model, &mut now);
+        tick(&mut hero, &mut model, &mut now);
+        assert!(hero.pos.x > origin.x);
+
+        let previous = hero.pos;
+        let back = origin - Vec2::new(30.0, 11.0);
+        hero.walk_to_point(back);
+        tick(&mut hero, &mut model, &mut now);
+        assert!(hero.pos.x < previous.x);
+        for _ in 0..200 {
+            tick(&mut hero, &mut model, &mut now);
+        }
+        assert_eq!(hero.pos, back);
+        assert!(!hero.busy());
+
+        // A cursor held on the hero doesn't move or turn it.
+        let facing = hero.pose(now, &mut model, &vfs, &db).facing_deg;
+        for offset in [Vec2::X * 2.0, Vec2::NEG_X * 3.0, Vec2::Y] {
+            hero.walk_to_point(back + offset);
+            tick(&mut hero, &mut model, &mut now);
+            assert_eq!(hero.pos, back);
+            assert_eq!(hero.pose(now, &mut model, &vfs, &db).facing_deg, facing);
+        }
     }
 
     #[test]

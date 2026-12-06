@@ -353,11 +353,14 @@ pub struct Pose {
     pub scale: f32,
 }
 
-/// Model angle for a screen-space direction; 0 faces the viewer.
-pub fn facing(delta: Vec2, snap: bool) -> f32 {
-    let mut a = delta.y.atan2(delta.x).to_degrees();
-    if snap {
-        a = (a / 45.0).round() * 45.0;
-    }
-    -a - 270.0
+/// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
+/// height (the 30° tilt), so a screen direction's ground angle doubles its rise.
+pub fn facing(delta: Vec2) -> f32 {
+    -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
+}
+
+/// Turns `from` toward `to` by at most `deg`, the short way round.
+pub fn turn(from: f32, to: f32, deg: f32) -> f32 {
+    let d = (to - from + 180.0).rem_euclid(360.0) - 180.0;
+    from + d.clamp(-deg, deg)
 }

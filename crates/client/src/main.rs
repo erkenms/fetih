@@ -73,7 +73,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
             ),
         }
     }
@@ -256,7 +256,7 @@ impl Game {
                 if off.abs().max_element() < 4
                     || !self.world.walkable(cell)
                     || self.monsters.iter().any(|m| m.cell == cell)
-                    || self.world.path(centre, cell).is_empty()
+                    || self.world.path(centre, cell).last() != Some(&cell)
                 {
                     continue;
                 }
@@ -456,7 +456,9 @@ impl Game {
         let cell = self.ground[i].cell;
         self.pickup = Some(cell);
         if self.hero.cell != cell {
-            self.hero.walk_to(cell);
+            self.hero.walk_to(&self.world, cell);
+        } else {
+            self.hero.halt();
         }
         true
     }
@@ -775,10 +777,10 @@ impl Game {
                 let stats = self.hero.stats(self.ui.worn_items());
                 self.hero.clamp_vitals(&stats);
             }
-            Hit::Walk(pos) => {
+            Hit::Walk(pos, leap) => {
                 self.pickup = None;
                 self.target = None;
-                self.hero.walk_to(self.world.world_to_cell(pos));
+                self.hero.travel_to(pos, leap);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
             Hit::Quit => self.quit = true,
@@ -874,7 +876,6 @@ fn main() -> Result<()> {
         start: Instant::now(),
         mouse: Vec2::ZERO,
         held: false,
-        last: None,
         mods: ModifiersState::empty(),
         fps: (0, 0.0, 0.0, 0.0),
     };
@@ -914,23 +915,35 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let mut wait_until = 0.0;
     let mut index = 0;
     let mut show_cursor = false;
+    let mut held = false;
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
     }
     while !game.quit {
-        if !game.hero.busy() && game.target.is_none() && now >= wait_until {
-            let Some((name, text, n)) = commands.pop() else {
+        let idle = !game.hero.busy() && game.target.is_none();
+        if now >= wait_until && commands.is_empty() {
+            held = false;
+            if idle {
                 break;
-            };
+            }
+        }
+        let mouse_command = commands.last().is_some_and(|(name, _, _)| {
+            matches!(name.as_str(), "mouse" | "click" | "down" | "up")
+                || (held && name == "wait")
+        });
+        if now >= wait_until && (mouse_command || idle)
+            && let Some((name, text, n)) = commands.pop()
+        {
             let target = IVec2::new(*n.first().unwrap_or(&0), *n.get(1).unwrap_or(&0));
             match name.as_str() {
                 "walk" | "run" => {
                     game.hero.run = name == "run";
-                    game.hero.walk_to(target);
+                    game.hero.walk_to(&game.world, target);
                 }
                 "jump" => game.hero.jump_to(target),
+                "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
                 "esc" => game.ui.toggle_exit(),
-                "turn" => game.hero.turn_to(&game.world, target),
+                "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
                 "press" => {
                     let key = text.unwrap_or_default();
                     let hit = game.ui.activate(&key);
@@ -970,13 +983,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         if hit == Hit::Missed {
                             if !game.click_world(world_mouse) {
                                 game.pickup = None;
-                                game.hero.walk_to(game.world.world_to_cell(world_mouse));
+                                game.target = None;
+                                game.hero.walk_to_point(world_mouse);
+                                held = name == "down";
                             }
                         } else {
                             game.hit(hit, world_mouse, now);
                         }
                     }
                     if name != "down" {
+                        held = false;
                         game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                         let hit = game.ui.release();
                         game.hit(hit, world_mouse, now);
@@ -1017,6 +1033,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
             }
+        }
+        if held {
+            let camera = game.camera(args.size, 1.0);
+            let pos = camera.origin + game.ui.mouse * UI_SCALE / camera.scale;
+            game.hero.walk_to_point(pos);
         }
         game.update(now);
         if let Some(dir) = &args.frames {
@@ -1094,7 +1115,6 @@ struct App {
     start: Instant,
     mouse: Vec2,
     held: bool,
-    last: Option<(IVec2, IVec2)>,
     mods: ModifiersState,
     fps: (u32, f64, f64, f64),
 }
@@ -1111,37 +1131,33 @@ impl App {
         Some(camera.origin + self.mouse / camera.scale)
     }
 
-    fn cursor_cell(&self) -> Option<IVec2> {
-        Some(self.game.world.world_to_cell(self.cursor_world()?))
-    }
-
     fn click(&mut self) {
-        let Some(cell) = self.cursor_cell() else {
+        let Some(pos) = self.cursor_world() else {
             return;
         };
         let g = &mut self.game;
         g.pickup = None;
         g.target = None;
         if self.mods.shift_key() {
-            g.hero.turn_to(&g.world, cell);
+            g.hero.turn_to(pos);
         } else if self.mods.control_key() || self.mods.super_key() {
-            g.hero.jump_to(cell);
+            g.hero.jump_to(g.world.world_to_cell(pos));
         } else {
-            g.hero.walk_to(cell);
+            g.hero.walk_to_point(pos);
         }
-        self.last = Some((cell, g.hero.cell));
     }
 
-    /// Holding the button steers: a new cursor cell or a finished step asks again.
     fn steer(&mut self) {
         if !self.held || self.mods.shift_key() {
             return;
         }
         let jump = self.mods.control_key() || self.mods.super_key();
-        let cell = self.cursor_cell();
-        let moved = cell.map(|c| (c, self.game.hero.cell)) != self.last;
-        if (jump && !self.game.hero.busy()) || (!jump && moved) {
-            self.click();
+        if jump {
+            if !self.game.hero.busy() {
+                self.click();
+            }
+        } else if let Some(pos) = self.cursor_world() {
+            self.game.hero.walk_to_point(pos);
         }
     }
 }
@@ -1245,6 +1261,10 @@ impl ApplicationHandler for App {
                         }
                     } else {
                         self.held = false;
+                        let hit = match hit {
+                            Hit::Walk(p, _) => Hit::Walk(p, self.mods.control_key() || self.mods.super_key()),
+                            hit => hit,
+                        };
                         self.game.hit(hit, world_mouse, now);
                     }
                 } else {

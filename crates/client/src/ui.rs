@@ -3,10 +3,10 @@
 //! whole from the corner (textures are padded to powers of two, transparent past the picture).
 //! A window's `Base` keeps it to a side of a bigger screen.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 use anyhow::{Context, Result};
-use glam::{IVec2, Vec2};
+use glam::Vec2;
 use tq::Vfs;
 use tq::item::Item;
 use winit::keyboard::KeyCode;
@@ -363,7 +363,8 @@ pub enum Hit {
     ToggleRun,
     SendChat,
     Gear,
-    Walk(Vec2),
+    /// A minimap point to go to; `true` to jump there (Ctrl).
+    Walk(Vec2, bool),
     Drop(usize),
     Quit,
 }
@@ -731,7 +732,7 @@ impl Ui {
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
         self.chat(gfx, f, dpi, now);
-        self.minimap(gfx, f, hero.run, world, hero.pos, hero.path());
+        self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
@@ -1199,7 +1200,7 @@ impl Ui {
         run: bool,
         world: &World,
         hero_pos: Vec2,
-        hero_path: &VecDeque<IVec2>,
+        hero_route: &[Vec2],
     ) {
         let bg_size = Vec2::new(world.tiles_w.max(1) as f32, world.tiles_h.max(1) as f32) * world.tile_px;
         let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
@@ -1283,29 +1284,31 @@ impl Ui {
             }
         }
 
-        if !hero_path.is_empty() {
-            let to_map = |c: IVec2| inner_pos + (world.cell_to_world(c) - origin) * scale;
-            // Anchor spacing from the fixed goal so dots stay put as front cells are popped.
-            let mut last: Option<Vec2> = None;
-            for &cell in hero_path.iter().rev() {
-                let p = to_map(cell);
-                if last.is_some_and(|d| d.distance(p) < 4.0) {
-                    continue;
+        if let Some(&goal) = hero_route.last() {
+            let to_map = |p: Vec2| inner_pos + (p - origin) * scale;
+            // A dot every 4 px back from the goal, so they stay put as the hero walks.
+            let corners: Vec<Vec2> =
+                hero_route.iter().rev().copied().chain([hero_pos]).map(to_map).collect();
+            let mut gap = 0.0;
+            for pair in corners.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let len = a.distance(b);
+                while gap <= len {
+                    let p = a.lerp(b, gap / len.max(1e-3));
+                    if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
+                        let q = p.round();
+                        f.quad("white", q - 2.0, Vec2::splat(4.0), full, [0.0, 0.0, 0.0, 0.5]);
+                        f.quad("white", q - 1.0, Vec2::splat(2.0), full, [1.0, 0.88, 0.25, 0.95]);
+                    }
+                    gap += 4.0;
                 }
-                if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
-                    let q = p.round();
-                    f.quad("white", q - 2.0, Vec2::splat(4.0), full, [0.0, 0.0, 0.0, 0.5]);
-                    f.quad("white", q - 1.0, Vec2::splat(2.0), full, [1.0, 0.88, 0.25, 0.95]);
-                    last = Some(p);
-                }
+                gap -= len;
             }
-            if let Some(&goal) = hero_path.back() {
-                let p = to_map(goal);
-                if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
-                    let q = p.round();
-                    f.quad("white", q - 3.0, Vec2::splat(6.0), full, [0.0, 0.0, 0.0, 0.8]);
-                    f.quad("white", q - 2.0, Vec2::splat(4.0), full, [1.0, 0.35, 0.15, 1.0]);
-                }
+            let p = to_map(goal);
+            if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
+                let q = p.round();
+                f.quad("white", q - 3.0, Vec2::splat(6.0), full, [0.0, 0.0, 0.0, 0.8]);
+                f.quad("white", q - 2.0, Vec2::splat(4.0), full, [1.0, 0.35, 0.15, 1.0]);
             }
         }
 
@@ -1596,7 +1599,7 @@ impl Ui {
         }
         if key == "minimap" {
             let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
-            return Hit::Walk(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale);
+            return Hit::Walk(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale, false);
         }
         if key == "minimap-frame" {
             return Hit::Handled;

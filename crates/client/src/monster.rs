@@ -7,8 +7,9 @@ use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
 
-use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing};
-use crate::world::World;
+use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
+use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::world::{self, World};
 use crate::zoomnum::ZoomNum;
 
 const STAND: u32 = 100;
@@ -76,7 +77,8 @@ impl Rng {
 
 enum Act {
     Stand { since: f64 },
-    Step { from: IVec2, to: IVec2, start: f64, ms: f32 },
+    /// Walking along `route` since `since`.
+    Move { since: f64 },
     Once { action: u32, start: f64, ms: f32 },
     Dead { since: f64 },
 }
@@ -88,9 +90,11 @@ pub struct Monster {
     pub pos: Vec2,
     home: IVec2,
     facing: f32,
+    aim: f32,
     act: Act,
-    path: VecDeque<IVec2>,
+    route: VecDeque<Vec2>,
     next_wander: f64,
+    last_update: f64,
     pub lift: f32,
     model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
@@ -114,9 +118,11 @@ impl Monster {
             pos: world.cell_to_world(cell),
             home: cell,
             facing: 0.0,
+            aim: 0.0,
             act: Act::Stand { since: 0.0 },
-            path: VecDeque::new(),
+            route: VecDeque::new(),
             next_wander: 0.0,
+            last_update: 0.0,
             lift: world.stacked(cell) as f32,
             model,
             hull: Vec::new(),
@@ -161,15 +167,12 @@ impl Monster {
         }
         self.hp = self.hp.saturating_sub(damage);
         if self.pos != from {
-            self.facing = facing(from - self.pos, true);
+            self.aim = facing(from - self.pos);
+            self.facing = self.aim;
         }
-        self.path.clear();
+        self.route.clear();
         self.next_wander = now + 4000.0;
-        if let Act::Step { to, .. } = self.act {
-            self.cell = to;
-            self.pos = world.cell_to_world(to);
-            self.lift = world.stacked(to) as f32;
-        }
+        self.lift = world.stacked(self.cell) as f32;
         if self.alive() {
             let ms = self.model.frames(vfs, db, HURT) as f32 * FRAME_MS;
             self.act = Act::Once { action: HURT, start: now, ms };
@@ -182,6 +185,7 @@ impl Monster {
     }
 
     pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, rng: &mut Rng) {
+        let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
         match self.act {
             Act::Dead { since } => {
@@ -195,38 +199,35 @@ impl Monster {
                 }
                 return;
             }
-            Act::Step { from, to, start, ms } => {
-                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                self.pos = world.cell_to_world(from).lerp(world.cell_to_world(to), t);
-                let h = |c| world.stacked(c) as f32;
-                self.lift = h(from) + (h(to) - h(from)) * t;
-                if t < 1.0 {
-                    return;
-                }
-                self.cell = to;
-            }
             Act::Once { start, ms, .. } if now - start < ms as f64 => return,
             _ => {}
         }
-        if let Some(next) = self.path.pop_front()
-            && world.can_step(self.cell, next)
-        {
-            let ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
-            self.facing = facing(world.cell_to_world(next) - self.pos, true);
-            self.act = Act::Step { from: self.cell, to: next, start: now, ms };
+        if !self.route.is_empty() {
+            if !matches!(self.act, Act::Move { .. }) {
+                self.act = Act::Move { since: now };
+            }
+            let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
+            let cells = dt * CELLS_PER_CLIP / clip_ms;
+            if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
+                self.aim = facing(dir);
+            }
+            self.cell = world.world_to_cell(self.pos);
+            let h = world.stacked(self.cell) as f32;
+            self.lift += (h - self.lift).clamp(-cells * 50.0, cells * 50.0);
+            self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
             return;
         }
-        self.path.clear();
         if !matches!(self.act, Act::Stand { .. }) {
             self.act = Act::Stand { since: now };
         }
+        self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
         if now >= self.next_wander {
             self.next_wander = now + rng.range(2500, 7000) as f64;
             let r = WANDER * 2 + 1;
             let goal = self.home
                 + IVec2::new(rng.below(r as u32) as i32 - WANDER, rng.below(r as u32) as i32 - WANDER);
             if world.walkable(goal) {
-                self.path = world.path(self.cell, goal).into_iter().take(4).collect();
+                self.route = world.route(self.pos, world.cell_to_world(goal), 0).into();
             }
         }
     }
@@ -237,7 +238,11 @@ impl Monster {
                 let frames = self.model.frames(vfs, db, STAND) as f32;
                 (STAND, ((now - since) as f32 / STAND_MS) % frames)
             }
-            Act::Step { start, .. } => (WALK, (now - start) as f32 / FRAME_MS),
+            Act::Move { since } => {
+                // A walk loops its clip for as long as the route lasts.
+                let frames = self.model.frames(vfs, db, WALK) as f32;
+                (WALK, ((now - since) as f32 / FRAME_MS) % frames)
+            }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
             Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
         };
