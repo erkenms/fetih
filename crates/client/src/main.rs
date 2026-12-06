@@ -1,3 +1,4 @@
+mod effect;
 mod gfx;
 mod hero;
 mod role;
@@ -18,6 +19,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+use effect::EffectDb;
 use gfx::{Camera, Frame, Gfx};
 use hero::Hero;
 use role::{Look, Model, Pose, RoleDb};
@@ -78,6 +80,7 @@ fn pair(s: &str) -> Result<IVec2> {
 struct Game {
     vfs: Arc<Vfs>,
     db: RoleDb,
+    effects: EffectDb,
     world: World,
     hero: Hero,
     model: Model,
@@ -113,6 +116,7 @@ impl Game {
     fn new(args: &Args) -> Result<Self> {
         let vfs = Arc::new(Vfs::open(&args.client)?);
         let db = RoleDb::load(&vfs)?;
+        let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
         let hero = Hero::new(&world, cell);
@@ -127,6 +131,7 @@ impl Game {
         Ok(Self {
             vfs,
             db,
+            effects,
             world,
             hero,
             model,
@@ -186,11 +191,19 @@ impl Game {
             .iter()
             .filter(|s| s.pos.cmpge(view_min - margin).all() && s.pos.cmple(view_max).all())
             .collect();
+        let visible_effects: Vec<&world::MapEffect> = w
+            .effects
+            .iter()
+            .filter(|e| e.pos.cmpge(view_min - margin).all() && e.pos.cmple(view_max + margin).all())
+            .collect();
         let hero_cell = self.hero.visual_cell(w);
         let host = visible
             .iter()
             .position(|s| s.part && s.base.contains(hero_cell));
         let mut bases: Vec<world::Base> = visible.iter().map(|s| s.base).collect();
+        let eff_start = bases.len();
+        bases.extend(visible_effects.iter().map(|e| e.base));
+        let hero_slot = bases.len();
         if host.is_none() {
             bases.push(world::Base::new(hero_cell.x, hero_cell.y, (1, 1)));
         }
@@ -209,9 +222,12 @@ impl Game {
                         gfx.texture_size(other);
                     }
                 }
+            } else if i >= eff_start && i < hero_slot {
+                let e = visible_effects[i - eff_start];
+                self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, now);
             }
             // A role standing on a part's base is drawn right after that part.
-            if i == host.unwrap_or(visible.len()) {
+            if i == host.unwrap_or(hero_slot) {
                 draw_hero(
                     &mut self.hero,
                     &mut self.model,

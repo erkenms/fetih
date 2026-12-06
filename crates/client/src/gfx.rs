@@ -36,6 +36,8 @@ enum Kind {
     Shadow,
     Opaque,
     Alpha,
+    EffectAlpha,
+    EffectAdd,
 }
 
 struct Draw {
@@ -90,6 +92,27 @@ impl Frame {
             texture: texture.to_string(),
             first,
             count: 6,
+        });
+    }
+
+    /// Appends a 3D effect batch (painter's order, no depth write).
+    pub fn effect(&mut self, texture: &str, additive: bool, verts: &[Vertex], tris: &[u32]) {
+        if tris.is_empty() {
+            return;
+        }
+        let base = self.vertices.len() as u32;
+        let first = self.indices.len() as u32;
+        self.vertices.extend_from_slice(verts);
+        self.indices.extend(tris.iter().map(|&i| base + i));
+        self.draws.push(Draw {
+            kind: if additive {
+                Kind::EffectAdd
+            } else {
+                Kind::EffectAlpha
+            },
+            texture: texture.to_string(),
+            first,
+            count: tris.len() as u32,
         });
     }
 
@@ -250,6 +273,18 @@ impl Gfx {
             push_constant_ranges: &[],
         });
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
+        let additive = Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::SrcAlpha,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        });
         let mut pipelines = HashMap::new();
         for (kind, fs, blend, depth_write, depth_cmp, stencil) in [
             (
@@ -282,6 +317,22 @@ impl Gfx {
                 blend,
                 false,
                 wgpu::CompareFunction::Less,
+                false,
+            ),
+            (
+                Kind::EffectAlpha,
+                "fs_sprite",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+                false,
+            ),
+            (
+                Kind::EffectAdd,
+                "fs_sprite",
+                additive,
+                false,
+                wgpu::CompareFunction::Always,
                 false,
             ),
         ] {

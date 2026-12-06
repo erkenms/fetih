@@ -71,6 +71,13 @@ pub struct Cover {
     pub interval: u32,
 }
 
+pub struct MapEffect {
+    pub name: String,
+    /// World pixel coordinates (same space as `cell_to_world`).
+    pub x: i32,
+    pub y: i32,
+}
+
 pub struct DMap {
     pub puzzle: String,
     pub width: u32,
@@ -79,6 +86,7 @@ pub struct DMap {
     pub portals: Vec<Portal>,
     pub terrains: Vec<Terrain>,
     pub covers: Vec<Cover>,
+    pub effects: Vec<MapEffect>,
 }
 
 impl DMap {
@@ -129,7 +137,7 @@ impl DMap {
             at += 12;
         }
         at += 4;
-        let (mut terrains, mut covers) = (Vec::new(), Vec::new());
+        let (mut terrains, mut covers, mut effects) = (Vec::new(), Vec::new(), Vec::new());
         let objects = u32_at(d, at)?;
         at += 4;
         for _ in 0..objects {
@@ -157,7 +165,14 @@ impl DMap {
                     });
                     at += 416;
                 }
-                10 => at += 72,
+                10 => {
+                    effects.push(MapEffect {
+                        name: cstr(d.get(at..at + 64).context("short DMap effect")?),
+                        x: i32_at(d, at + 64)?,
+                        y: i32_at(d, at + 68)?,
+                    });
+                    at += 72;
+                }
                 15 => at += 276,
                 other => bail!("unknown DMap object type {other}"),
             }
@@ -170,6 +185,7 @@ impl DMap {
             portals,
             terrains,
             covers,
+            effects,
         })
     }
 }

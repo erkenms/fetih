@@ -15,6 +15,12 @@ pub struct Sprite {
     pub part: bool,
 }
 
+pub struct MapEffect {
+    pub name: String,
+    pub pos: Vec2,
+    pub base: Base,
+}
+
 pub struct World {
     pub width: i32,
     pub height: i32,
@@ -28,6 +34,7 @@ pub struct World {
     pub tiles_h: i32,
     pub tiles: Vec<Option<String>>,
     pub sprites: Vec<Sprite>,
+    pub effects: Vec<MapEffect>,
 }
 
 impl World {
@@ -116,6 +123,20 @@ impl World {
             }
         }
 
+        let effects = dmap
+            .effects
+            .into_iter()
+            .map(|e| {
+                let pos = Vec2::new(e.x as f32, e.y as f32);
+                let cell = world_to_cell(width, pos);
+                MapEffect {
+                    name: e.name,
+                    pos,
+                    base: Base::new(cell.x, cell.y, (1, 1)),
+                }
+            })
+            .collect();
+
         Ok(Self {
             width,
             height,
@@ -128,6 +149,7 @@ impl World {
             tiles_h,
             tiles,
             sprites,
+            effects,
         })
     }
 
@@ -136,12 +158,7 @@ impl World {
     }
 
     pub fn world_to_cell(&self, p: Vec2) -> IVec2 {
-        let a = (p.x - 32.0 * self.width as f32) / 32.0;
-        let b = (p.y - 16.0) / 16.0;
-        IVec2::new(
-            ((a + b) / 2.0).round() as i32,
-            ((b - a) / 2.0).round() as i32,
-        )
+        world_to_cell(self.width, p)
     }
 
     fn at(&self, c: IVec2) -> Option<usize> {
@@ -298,6 +315,15 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     Vec2::new(
         (32 * (c.x - c.y) + 32 * width) as f32,
         (16 * (c.x + c.y) + 16) as f32,
+    )
+}
+
+fn world_to_cell(width: i32, p: Vec2) -> IVec2 {
+    let a = (p.x - 32.0 * width as f32) / 32.0;
+    let b = (p.y - 16.0) / 16.0;
+    IVec2::new(
+        ((a + b) / 2.0).round() as i32,
+        ((b - a) / 2.0).round() as i32,
     )
 }
 

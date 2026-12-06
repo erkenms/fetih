@@ -4,6 +4,26 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 pub struct C3 {
     pub meshes: Vec<Mesh>,
     pub motions: Vec<Motion>,
+    pub ptcls: Vec<Ptcl>,
+    pub shapes: Vec<Shape>,
+}
+
+pub struct PtclFrame {
+    pub pos: Vec<Vec3>,
+    pub age: Vec<f32>,
+    pub size: Vec<f32>,
+    pub matrix: Mat4,
+}
+
+pub struct Ptcl {
+    pub row: u32,
+    pub frames: Vec<PtclFrame>,
+}
+
+pub struct Shape {
+    pub lines: Vec<Vec<Vec3>>,
+    pub segment: u32,
+    pub frames: Vec<Mat4>,
 }
 
 pub struct Vertex {
@@ -20,6 +40,11 @@ pub struct Mesh {
     /// Indices before this one are opaque, the rest blended.
     pub opaque_indices: usize,
     pub initial: Mat4,
+    pub tex_row: u32,
+    pub alpha_keys: Vec<(f32, f32)>,
+    pub draw_keys: Vec<(f32, bool)>,
+    pub tex_keys: Vec<(f32, u32)>,
+    pub uv_step: Vec2,
 }
 
 #[derive(Clone, Copy)]
@@ -48,7 +73,8 @@ impl C3 {
         if !data.starts_with(b"MAXFILE C3") {
             bail!("not a C3 file");
         }
-        let (mut meshes, mut motions) = (Vec::new(), Vec::new());
+        let (mut meshes, mut motions, mut ptcls, mut shapes) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut at = 16;
         while at + 8 <= data.len() {
             let tag = &data[at..at + 4];
@@ -61,10 +87,23 @@ impl C3 {
                 meshes.push(mesh(&mut r, if tag == b"PHY4" { 1 } else { 4 })?);
             } else if tag == b"MOTI" {
                 motions.push(motion(&mut r)?);
+            } else if tag == b"PTCL" {
+                ptcls.push(ptcl(&mut r)?);
+            } else if tag == b"SHAP" {
+                shapes.push(shape(&mut r)?);
+            } else if tag == b"SMOT"
+                && let Some(s) = shapes.last_mut()
+            {
+                s.frames = smot(&mut r)?;
             }
             at += 8 + size;
         }
-        Ok(Self { meshes, motions })
+        Ok(Self {
+            meshes,
+            motions,
+            ptcls,
+            shapes,
+        })
     }
 }
 
@@ -127,13 +166,140 @@ fn mesh(r: &mut Reader, morphs: usize) -> Result<Mesh> {
     r.string()?;
     r.skip(24)?;
     let initial = r.mat4()?;
+    let (mut tex_row, mut alpha_keys, mut draw_keys, mut tex_keys, mut uv_step) =
+        (1, Vec::new(), Vec::new(), Vec::new(), Vec2::ZERO);
+    // Optional keyframe tail: u32 tex_row, three counted arrays of 16-byte C3Frame
+    // (u32 frame, f32 fParam, i32 bParam, i32 nParam), then optional "STEP" + Vec2 uv_step.
+    if r.rem() >= 16 {
+        tex_row = r.u32()?.max(1);
+        let na = r.u32()? as usize;
+        for _ in 0..na {
+            let (f, a) = (r.u32()? as f32, r.f32()?);
+            r.skip(8)?;
+            alpha_keys.push((f, a));
+        }
+        let nd = r.u32()? as usize;
+        for _ in 0..nd {
+            let f = r.u32()? as f32;
+            r.skip(4)?;
+            let draw = r.i32()? != 0;
+            r.skip(4)?;
+            draw_keys.push((f, draw));
+        }
+        let nt = r.u32()? as usize;
+        for _ in 0..nt {
+            let f = r.u32()? as f32;
+            r.skip(8)?;
+            let cell = r.i32()?.max(0) as u32;
+            tex_keys.push((f, cell));
+        }
+        if r.rem() >= 12 && &r.peek4() == b"STEP" {
+            r.skip(4)?;
+            uv_step = Vec2::new(r.f32()?, r.f32()?);
+        }
+    }
     Ok(Mesh {
         name,
         vertices,
         indices,
         opaque_indices: opaque * 3,
         initial,
+        tex_row,
+        alpha_keys,
+        draw_keys,
+        tex_keys,
+        uv_step,
     })
+}
+
+impl Mesh {
+    pub fn alpha(&self, frame: f32) -> f32 {
+        let Some(&last) = self.alpha_keys.last() else {
+            return 1.0;
+        };
+        match self.alpha_keys.iter().position(|&(f, _)| f > frame) {
+            None => last.1,
+            Some(0) => self.alpha_keys[0].1,
+            Some(i) => {
+                let (a, b) = (self.alpha_keys[i - 1], self.alpha_keys[i]);
+                let t = ((frame - a.0) / (b.0 - a.0).max(1e-3)).clamp(0.0, 1.0);
+                a.1 + (b.1 - a.1) * t
+            }
+        }
+    }
+
+    pub fn visible(&self, frame: f32) -> bool {
+        self.draw_keys
+            .iter()
+            .rfind(|&&(f, _)| f <= frame)
+            .map_or(true, |&(_, v)| v)
+    }
+
+    pub fn tex_offset(&self, frame: f32) -> Vec2 {
+        let grid = if self.tex_row > 1
+            && let Some(&(_, cell)) = self.tex_keys.iter().rfind(|&&(f, _)| f <= frame)
+        {
+            let r = self.tex_row;
+            Vec2::new((cell % r) as f32 / r as f32, (cell / r) as f32 / r as f32)
+        } else {
+            Vec2::ZERO
+        };
+        grid + self.uv_step * frame
+    }
+}
+
+fn ptcl(r: &mut Reader) -> Result<Ptcl> {
+    let _name = r.string()?;
+    let _tex = r.string()?;
+    let row = r.u32()?.max(1);
+    let _max_count = r.u32()?;
+    let count = r.u32()? as usize;
+    let mut frames = Vec::with_capacity(count);
+    for _ in 0..count {
+        let active = r.u32()? as usize;
+        if active == 0 {
+            frames.push(PtclFrame {
+                pos: Vec::new(),
+                age: Vec::new(),
+                size: Vec::new(),
+                matrix: Mat4::IDENTITY,
+            });
+        } else {
+            let pos = (0..active).map(|_| r.vec3()).collect::<Result<_>>()?;
+            let age = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
+            let size = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
+            let matrix = r.mat4()?;
+            frames.push(PtclFrame {
+                pos,
+                age,
+                size,
+                matrix,
+            });
+        }
+    }
+    Ok(Ptcl { row, frames })
+}
+
+fn shape(r: &mut Reader) -> Result<Shape> {
+    let _name = r.string()?;
+    let line_count = r.u32()? as usize;
+    let mut lines = Vec::with_capacity(line_count);
+    for _ in 0..line_count {
+        let vc = r.u32()? as usize;
+        lines.push((0..vc).map(|_| r.vec3()).collect::<Result<_>>()?);
+    }
+    let _tex = r.string()?;
+    let segment = r.u32()?.max(1);
+    Ok(Shape {
+        lines,
+        segment,
+        frames: Vec::new(),
+    })
+}
+
+fn smot(r: &mut Reader) -> Result<Vec<Mat4>> {
+    let count = r.u32()? as usize;
+    (0..count).map(|_| r.mat4()).collect()
 }
 
 fn motion(r: &mut Reader) -> Result<Motion> {
@@ -218,6 +384,9 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    fn rem(&self) -> usize {
+        self.d.len().saturating_sub(self.at)
+    }
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         let Some(s) = self.d.get(self.at..self.at + n) else {
             bail!("C3 chunk ends early");
