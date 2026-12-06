@@ -23,7 +23,7 @@ const WHITE: [f32; 4] = [1.0; 4];
 /// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
 const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
-const TIP_LINE: f32 = 18.0;
+const TIP_LINE: f32 = 16.0;
 const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
@@ -492,28 +492,36 @@ impl Ui {
         add(item.hp, format!("HP: +{}", item.hp));
         add(item.mp, format!("MP: +{}", item.mp));
         if !item.description.is_empty() {
-            lines.extend(self.font.wrap(&item.description, TIP_TEXT.x, TIP_PX));
+            lines.push(item.description.clone());
         }
         let id = item.id;
         self.tip(gfx, f, id, &lines, dpi);
     }
 
-    /// `CDlgItemTip`, window 447: the icon at (10, 10), text at (75, 2) in 14 px; half-black in
-    /// a white frame, 30 px right of and below the mouse (`[MouseTip]`).
+    /// `CDlgItemTip`, window 447: the icon at (10, 10), 14 px text from (75, 2) wrapped at 165;
+    /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
+    /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
     fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[String], dpi: f32) {
         if !gfx.has("white") {
             gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
         }
-        let text_w = lines.iter().map(|l| self.font.width(l, TIP_PX)).fold(0.0, f32::max);
+        let lines: Vec<(usize, String)> = lines
+            .iter()
+            .enumerate()
+            .flat_map(|(i, l)| self.font.wrap(l, TIP_TEXT.x, TIP_PX).into_iter().map(move |w| (i, w)))
+            .collect();
+        let text_w = lines.iter().map(|(_, l)| self.font.width(l, TIP_PX)).fold(0.0, f32::max);
         let size = Vec2::new(
-            (75.0 + text_w.min(TIP_TEXT.x) + 8.0).ceil(),
-            (lines.len() as f32 * TIP_LINE + 6.0).max(84.0),
+            (75.0 + text_w.min(TIP_TEXT.x)).ceil(),
+            (lines.len() as f32 * TIP_LINE + 2.0).max(74.0),
         );
-        let mut at = self.mouse + 30.0;
-        if at.x + size.x > self.screen.x {
-            at.x = (self.mouse.x - size.x - 12.0).max(0.0);
+        let mut at = self.mouse + Vec2::new(0.0, 42.0);
+        if at.x + size.x + 12.0 >= self.screen.x {
+            at.x = (self.screen.x - size.x - 12.0).max(1.0);
         }
-        at.y = at.y.min(self.screen.y - size.y).max(0.0);
+        if at.y + size.y >= self.screen.y {
+            at.y = self.screen.y - 1.0 - size.y;
+        }
         let full = [0.0, 0.0, 1.0, 1.0];
         f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
         for (p, s) in [
@@ -525,9 +533,9 @@ impl Ui {
             f.quad("white", p, s, full, WHITE);
         }
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
-        for (i, line) in lines.iter().enumerate() {
-            let color = if i == 0 { [1.0, 1.0, 0.0, 1.0] } else { WHITE };
-            let p = at + Vec2::new(75.0, 4.0 + i as f32 * TIP_LINE);
+        for (row, (i, line)) in lines.iter().enumerate() {
+            let color = if *i == 0 { [1.0, 1.0, 0.0, 1.0] } else { WHITE };
+            let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);
             self.font.draw(gfx, f, line, p, TIP_PX, color, dpi);
         }
     }
