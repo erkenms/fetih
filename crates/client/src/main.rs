@@ -804,7 +804,7 @@ impl Game {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
         }
         let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
-        self.ui.speech_bubble(gfx, &mut self.ui_frame, hero_head, self.hero.facing_right(), screen, dpi, now);
+        self.ui.speech_bubble(gfx, &mut self.ui_frame, hero_head, self.hero.dir(), screen, dpi, now);
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {

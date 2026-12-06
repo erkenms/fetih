@@ -6,7 +6,7 @@ use tq::Vfs;
 use tq::item::Item;
 
 use crate::monster::Rng;
-use crate::role::{Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::world::{self, JUMP_RANGE, STILL, World};
 
 const STAND: u32 = 100;
@@ -228,10 +228,8 @@ impl Hero {
         self.pos - Vec2::new(0.0, self.lift + 100.0)
     }
 
-    /// True when the hero faces the right half of the screen (`CSayHello::ShowWords` picks `DialogL`).
-    pub fn facing_right(&self) -> bool {
-        let dir = ((self.facing / 45.0).round() as i32).rem_euclid(8);
-        (dir + 7) % 8 <= 3
+    pub fn dir(&self) -> u8 {
+        role::dir(self.facing)
     }
 
     /// Walks to a world point, any direction; called every frame while the button is held.

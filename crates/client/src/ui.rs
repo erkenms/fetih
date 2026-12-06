@@ -1199,7 +1199,7 @@ impl Ui {
         gfx: &mut Gfx,
         f: &mut Frame,
         head: Vec2,
-        facing_right: bool,
+        dir: u8,
         screen: Vec2,
         dpi: f32,
         now: f64,
@@ -1210,7 +1210,8 @@ impl Ui {
         if now - *since > BUBBLE_MS || self.dialog_bubble.len() < 2 {
             return;
         }
-        let right_side = head.x < 100.0 || (head.x <= screen.x - 100.0 && facing_right);
+        // `CSayHello::ShowWords` opens `DialogL` (to the right) for directions 1 to 4.
+        let right_side = head.x < 100.0 || (head.x <= screen.x - 100.0 && (dir + 7) % 8 <= 3);
         let (frame, dx) = if right_side { (0, 0.0) } else { (1, BUBBLE_LEFT_X) };
         let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y);
         self.pic(gfx, f, &self.dialog_bubble[frame], at);

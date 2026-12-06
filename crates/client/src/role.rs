@@ -446,6 +446,12 @@ pub fn facing(delta: Vec2) -> f32 {
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }
 
+/// The client's 8-way direction for a facing, for what still asks for one: 0 faces the viewer
+/// and each step is 45° the way `facing` turns.
+pub fn dir(facing: f32) -> u8 {
+    ((facing / 45.0).round() as i32).rem_euclid(8) as u8
+}
+
 /// Turns `from` toward `to` by at most `deg`, the short way round.
 pub fn turn(from: f32, to: f32, deg: f32) -> f32 {
     let d = (to - from + 180.0).rem_euclid(360.0) - 180.0;
