@@ -169,12 +169,38 @@ impl Game {
             }
         }
 
-        let hero_cell = self.hero.visual_cell(w);
-        let hero_depth = world::depth(hero_cell.x, hero_cell.y, (1, 1));
-        let mut hero_drawn = false;
         let margin = Vec2::splat(800.0);
-        for s in &w.sprites {
-            if !hero_drawn && s.depth > hero_depth {
+        let visible: Vec<&world::Sprite> = w
+            .sprites
+            .iter()
+            .filter(|s| s.pos.cmpge(view_min - margin).all() && s.pos.cmple(view_max).all())
+            .collect();
+        let hero_cell = self.hero.visual_cell(w);
+        let host = visible
+            .iter()
+            .position(|s| s.part && s.base.contains(hero_cell));
+        let mut bases: Vec<world::Base> = visible.iter().map(|s| s.base).collect();
+        if host.is_none() {
+            bases.push(world::Base::new(hero_cell.x, hero_cell.y, (1, 1)));
+        }
+        for i in world::order(&bases) {
+            if let Some(s) = visible.get(i) {
+                let at = if s.frames.len() > 1 && s.interval > 0 {
+                    (now / s.interval as f64) as usize % s.frames.len()
+                } else {
+                    0
+                };
+                if let Some(size) = gfx.texture_size(&s.frames[at]) {
+                    if (s.pos + size).cmpgt(view_min).all() {
+                        f.sprite(&s.frames[at], s.pos, size);
+                    }
+                    for other in &s.frames {
+                        gfx.texture_size(other);
+                    }
+                }
+            }
+            // A role standing on a part's base is drawn right after that part.
+            if i == host.unwrap_or(visible.len()) {
                 draw_hero(
                     &mut self.hero,
                     &mut self.model,
@@ -184,36 +210,7 @@ impl Game {
                     f,
                     now,
                 );
-                hero_drawn = true;
             }
-            if s.pos.cmplt(view_min - margin).any() || s.pos.cmpgt(view_max).any() {
-                continue;
-            }
-            let i = if s.frames.len() > 1 && s.interval > 0 {
-                (now / s.interval as f64) as usize % s.frames.len()
-            } else {
-                0
-            };
-            let path = &s.frames[i];
-            if let Some(size) = gfx.texture_size(path) {
-                if (s.pos + size).cmpgt(view_min).all() {
-                    f.sprite(path, s.pos, size);
-                }
-                for other in &s.frames {
-                    gfx.texture_size(other);
-                }
-            }
-        }
-        if !hero_drawn {
-            draw_hero(
-                &mut self.hero,
-                &mut self.model,
-                &self.vfs,
-                &self.db,
-                gfx,
-                f,
-                now,
-            );
         }
     }
 

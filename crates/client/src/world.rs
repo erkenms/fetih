@@ -10,7 +10,9 @@ pub struct Sprite {
     pub pos: Vec2,
     pub frames: Vec<String>,
     pub interval: u32,
-    pub depth: i32,
+    pub base: Base,
+    /// Scene parts host the roles standing on their base; covers don't.
+    pub part: bool,
 }
 
 pub struct World {
@@ -94,7 +96,8 @@ impl World {
                             + Vec2::new(part.offset.0 as f32, part.offset.1 as f32),
                         frames,
                         interval: part.interval,
-                        depth: depth(cx, cy, part.base),
+                        base: Base::new(cx, cy, part.base),
+                        part: true,
                     });
                 }
             }
@@ -105,11 +108,11 @@ impl World {
                     pos: to_world(c.x, c.y) - Vec2::new(c.offset.0 as f32, c.offset.1 as f32),
                     frames,
                     interval: c.interval,
-                    depth: depth(c.x, c.y, c.base),
+                    base: Base::new(c.x, c.y, c.base),
+                    part: false,
                 });
             }
         }
-        sprites.sort_by_key(|s| s.depth);
 
         Ok(Self {
             id,
@@ -228,9 +231,61 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     )
 }
 
-/// Sort key for the interactive layer: twice the base's centre on x + y.
-pub fn depth(x: i32, y: i32, base: (i32, i32)) -> i32 {
-    2 * (x + y) - (base.0.max(1) - 1) - (base.1.max(1) - 1)
+/// A map object's base: cells x in (x − w, x], y in (y − h, y].
+#[derive(Clone, Copy)]
+pub struct Base {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+impl Base {
+    pub fn new(x: i32, y: i32, (w, h): (i32, i32)) -> Self {
+        Self {
+            x,
+            y,
+            w: w.max(1),
+            h: h.max(1),
+        }
+    }
+
+    pub fn contains(&self, c: IVec2) -> bool {
+        c.x <= self.x && c.y <= self.y && c.x > self.x - self.w && c.y > self.y - self.h
+    }
+
+    /// The client's rule: a base wholly past the other on x, then on y, is in front;
+    /// overlapping ones go by x + y.
+    fn before(&self, o: &Base) -> bool {
+        if o.x - o.w >= self.x {
+            return true;
+        }
+        if self.x - self.w >= o.x {
+            return false;
+        }
+        if o.y - o.h >= self.y {
+            return true;
+        }
+        if self.y - self.h >= o.y {
+            return false;
+        }
+        self.x + self.y < o.x + o.y
+    }
+}
+
+/// Draw order: each base goes after the last one it must follow, starting from x + y order.
+pub fn order(bases: &[Base]) -> Vec<usize> {
+    let mut start: Vec<usize> = (0..bases.len()).collect();
+    start.sort_by_key(|&i| (bases[i].x + bases[i].y, bases[i].x));
+    let mut out: Vec<usize> = Vec::with_capacity(bases.len());
+    for i in start {
+        let at = out
+            .iter()
+            .rposition(|&j| bases[j].before(&bases[i]))
+            .map_or(0, |p| p + 1);
+        out.insert(at, i);
+    }
+    out
 }
 
 struct AniCache<'a> {
