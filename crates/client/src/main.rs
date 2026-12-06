@@ -174,10 +174,19 @@ fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
     let right = inv.worn(Gear::Right);
     let left = inv.worn(Gear::Left);
+    let solo = |id| match id / 1000 {
+        611 => 675,
+        613 => 677,
+        kind => kind,
+    };
     let stance = match (right, left) {
-        (Some(r), Some(l)) => Gear::dual_stance(r, l).unwrap_or(r / 1000),
-        (Some(r), None) => r / 1000,
-        (None, Some(l)) if Gear::of(l) == Some(Gear::Right) => 700,
+        (Some(r), Some(l)) if Gear::of(l) == Some(Gear::Left) => match r / 10_000 {
+            40..=49 | 56 => 700 + r / 10_000,
+            _ => solo(r),
+        },
+        (Some(r), Some(l)) => Gear::dual_stance(r, l).unwrap_or(solo(r)),
+        (Some(r), None) => solo(r),
+        (None, Some(_)) => 700,
         _ => 0,
     };
     Look {
@@ -334,8 +343,8 @@ impl Game {
         if (cell - self.hero.cell).abs().max_element() <= hero::MELEE_RANGE {
             self.hero.halt();
             if !self.hero.busy() && now >= self.next_swing {
-                let action = 401 + self.rng.below(3);
-                let ms = self.hero.attack(now, pos, action, &self.vfs, &self.db, &mut self.model);
+                let (action, ms) =
+                    self.hero.attack(now, pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
                 self.strike = Some((now + ms as f64 / 2.0, i));
                 self.next_swing = now + ms.max(SWING_MS) as f64;
                 self.sound.action(&self.vfs, 3, self.model.stance(), action);

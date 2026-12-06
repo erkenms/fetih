@@ -16,6 +16,7 @@ pub struct RoleDb {
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
     motions: HashMap<u64, String>,
+    weapon_motions: HashMap<u64, String>,
     armor: HashMap<u32, Vec<Part>>,
     armet: HashMap<u32, Vec<Part>>,
     weapon: HashMap<u32, Vec<Part>>,
@@ -30,6 +31,10 @@ impl RoleDb {
             objects: dbc::paths(&read("ini/3DObj.dbc")?, false)?,
             textures: dbc::paths(&read("ini/3DTexture.dbc")?, false)?,
             motions: dbc::paths(&read("ini/3dmotion.dbc")?, true)?,
+            weapon_motions: vfs.read("ini/weaponmotion.dbc")
+                .map(|data| dbc::paths(&data, true))
+                .transpose()?
+                .unwrap_or_default(),
             armor: dbc::parts(&read("ini/armor.dbc")?)?,
             armet: dbc::parts(&read("ini/armet.dbc")?)?,
             weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
@@ -46,6 +51,41 @@ impl RoleDb {
                 .or_else(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
         };
         get(look).or_else(|| get(*self.motion_looks.get(&look)?))
+    }
+
+    // GetWeaponMotion uses the item and body, with 999 for a shared body and 9999 for a shared action.
+    fn weapon_motion(
+        &self,
+        vfs: &Vfs,
+        look: u32,
+        id: Option<u32>,
+        action: u32,
+        partner: u32,
+    ) -> Vec<Motion> {
+        let Some(id) = id else { return Vec::new() };
+        let body = (look % 1000) as u64 * 10_000;
+        for id in [id, id / 10 * 10, id / 1000 * 1000] {
+            let base = id as u64 * 10_000_000;
+            for key in [
+                base + body + action as u64,
+                base + 999 * 10_000 + action as u64,
+                base + body + partner as u64,
+                base + 999 * 10_000 + partner as u64,
+                base + body + 9999,
+                base + 999 * 10_000 + 9999,
+            ] {
+                if let Some(c3) = self
+                    .weapon_motions
+                    .get(&key)
+                    .and_then(|path| vfs.read(path))
+                    .and_then(|data| C3::parse(&data).ok())
+                    && !c3.motions.is_empty()
+                {
+                    return c3.motions;
+                }
+            }
+        }
+        Vec::new()
     }
 }
 
@@ -68,6 +108,8 @@ struct SubMesh {
 pub struct Clip {
     pub frames: u32,
     tracks: Vec<Motion>,
+    right: Vec<Motion>,
+    left: Vec<Motion>,
 }
 
 pub struct Model {
@@ -159,6 +201,7 @@ impl Model {
             return m;
         }
         match part {
+            "r_weapon" if self.stance == 500 => self.dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY),
             "r_weapon" => self.dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY),
             "l_weapon" => self.dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY),
             "armet" => self.dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY),
@@ -171,26 +214,41 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
-                // Some stances list their walk or run under only one of the two foot actions.
                 let partner = match action {
                     110 | 120 => action + 1,
                     111 | 121 => action - 1,
+                    404..=409 => 401 + (action - 401) % 3,
                     _ => action,
                 };
-                let motion = |stance| db.motion_path(look, stance, action)
-                    .or_else(|| db.motion_path(look, stance, partner));
-                let path = motion(stance)
-                    .or_else(|| match stance {
-                        400..=499 => motion(410),
-                        611..=699 if self.right_id.is_some() && self.left_id.is_some() => motion(611),
-                        _ => None,
+                let fallback = match stance {
+                    400..=499 => 410,
+                    // These weapons share the spear's body clips in 3dmotion.ini.
+                    530 | 561 | 562 | 580 => 560,
+                    673 => 610,
+                    677 => 676,
+                    611..=699 if self.right_id.is_some() && self.left_id.is_some() => 611,
+                    741..=749 => 700,
+                    _ => stance,
+                };
+                let c3 = [stance, fallback, 0].into_iter().find_map(|stance| {
+                    [action, partner].into_iter().find_map(|action| {
+                        let path = db.motion_path(look, stance, action)?;
+                        C3::parse(&vfs.read(path)?).ok()
                     })
-                    .or_else(|| db.motion_path(look, 0, action))?;
-                let c3 = C3::parse(&vfs.read(path)?).ok()?;
+                })?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
+                let weapon = |id| {
+                    if matches!(action, 300 | 401..=409) {
+                        db.weapon_motion(vfs, look, id, action, partner)
+                    } else {
+                        Vec::new()
+                    }
+                };
                 Some(Clip {
                     frames,
                     tracks: c3.motions,
+                    right: weapon(self.right_id),
+                    left: weapon(self.left_id),
                 })
             })
             .as_ref()
@@ -254,22 +312,19 @@ impl Model {
                 .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
-        groups.extend(
-            self.left
-                .iter()
-                .map(|sm| (sm, sm.own_motion.as_ref(), left)),
-        );
-        let hand = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
-        groups.extend(
-            self.right
-                .iter()
-                .map(|sm| (sm, sm.own_motion.as_ref(), hand)),
-        );
-        for (part, list, root) in [("r_weapon", &self.right, hand), ("l_weapon", &self.left, left)] {
-            for sm in list {
+        let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
+        let hand = if self.stance == 500 { left } else { right };
+        let weapons = [
+            ("l_weapon", &self.left, left, clip.map(|c| &c.left)),
+            ("r_weapon", &self.right, hand, clip.map(|c| &c.right)),
+        ];
+        for (part, list, root, tracks) in weapons {
+            for (i, sm) in list.iter().enumerate() {
+                let motion = tracks.and_then(|tracks| tracks.get(i)).or(sm.own_motion.as_ref());
+                groups.push((sm, motion, root));
                 let name = sm.mesh.name.to_ascii_lowercase();
                 if name.starts_with("v_") {
-                    sample(sm.own_motion.as_ref(), pose.frame, &mut scratch);
+                    sample(motion, pose.frame, &mut scratch);
                     let m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
                     dummies.insert(format!("{part}:{name}"), root * m * sm.mesh.initial);
                 }
@@ -370,4 +425,41 @@ pub fn facing(delta: Vec2) -> f32 {
 pub fn turn(from: f32, to: f32, deg: f32) -> f32 {
     let d = (to - from + 180.0).rem_euclid(360.0) - 180.0;
     from + d.clamp(-deg, deg)
+}
+
+#[cfg(test)]
+#[test]
+fn melee_clips_stay_in_the_equipped_stance() {
+    let path = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+        .join("Developer/co-clients/win/5939");
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    for id in [530309, 560309, 561309, 580309] {
+        let mut model = Model::load(&vfs, &db, &Look {
+            body: 3,
+            armor: 130250,
+            head: 0,
+            stance: id / 1000,
+            right: Some(id),
+            left: None,
+        }).unwrap();
+        assert_eq!(
+            [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
+            [31, 41, 36, 31],
+            "{id}",
+        );
+        assert!(!model.clip(&vfs, &db, 401).unwrap().right.is_empty(), "{id}");
+    }
+    let mut model = Model::load(&vfs, &db, &Look {
+        body: 3,
+        armor: 130250,
+        head: 0,
+        stance: 673,
+        right: Some(610309),
+        left: Some(610309),
+    }).unwrap();
+    assert_eq!([401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)), [15; 4]);
 }

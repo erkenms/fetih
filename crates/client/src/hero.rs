@@ -5,6 +5,7 @@ use glam::{IVec2, Vec2};
 use tq::Vfs;
 use tq::item::Item;
 
+use crate::monster::Rng;
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::world::{self, JUMP_RANGE, STILL, World};
 
@@ -13,10 +14,14 @@ const WALK: u32 = 110;
 const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
 const PICK: u32 = 280;
+const BATTLE_STAND: u32 = 300;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
+// The standard sword's long swing is 36 frames.
+const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
+const BATTLE_MS: f64 = 10_000.0;
 pub const MELEE_RANGE: i32 = 1;
 /// Ground cells one walk or run clip covers: Conquer's step left, right, up or down the
 /// screen, which crossed a cell corner to corner.
@@ -51,6 +56,7 @@ enum Act {
         action: u32,
         start: f64,
         ms: f32,
+        frame_ms: f32,
     },
 }
 
@@ -80,6 +86,7 @@ pub struct Hero {
     /// Where the model is turning to.
     aim: f32,
     act: Act,
+    last_attack: Option<(f64, u32)>,
     /// A walk order not yet routed: a point, and how many cells short of it will do.
     goal: Option<(Vec2, i32)>,
     /// A minimap order not yet routed: a point, and whether to get there by jumps.
@@ -114,6 +121,7 @@ impl Hero {
             facing: 0.0,
             aim: 0.0,
             act: Act::Stand { since: 0.0 },
+            last_attack: None,
             goal: None,
             far: None,
             hops: VecDeque::new(),
@@ -138,6 +146,7 @@ impl Hero {
         self.cell = cell;
         self.pos = world.cell_to_world(cell);
         self.act = Act::Stand { since: now };
+        self.last_attack = None;
         self.halt();
         self.queued_turn = None;
         self.lift = h;
@@ -269,16 +278,43 @@ impl Hero {
         self.queued_jump = None;
     }
 
-    /// Swings `action` (401 and on) toward `target`; returns how long the swing takes.
-    pub fn attack(&mut self, now: f64, target: Vec2, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+    pub fn attack(
+        &mut self,
+        now: f64,
+        target: Vec2,
+        vfs: &Vfs,
+        db: &RoleDb,
+        model: &mut Model,
+        rng: &mut Rng,
+    ) -> (u32, f32) {
         self.halt();
         if target != self.pos {
             self.aim = facing(target - self.pos);
             self.facing = self.aim;
         }
-        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
-        self.act = Act::Attack { action, start: now, ms };
-        ms
+        let action = match self.last_attack {
+            Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
+                // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
+                610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
+                610 | 673 => 401 + 3 * rng.below(3),
+                _ => 401 + (action - 400) % 4,
+            },
+            _ => 401,
+        };
+        let frames = model.frames(vfs, db, action) as f32;
+        let mut ms = frames * ATTACK_FRAME_MS;
+        if model.stance() == 0 {
+            ms = ms.max(UNARMED_ATTACK_MS);
+        }
+        let frame_ms = ms / frames;
+        self.last_attack = Some((now, action));
+        self.act = Act::Attack {
+            action,
+            start: now,
+            ms,
+            frame_ms,
+        };
+        (action, ms)
     }
 
     /// Bends down to pick up an item on the hero's cell (action 280).
@@ -490,15 +526,21 @@ impl Hero {
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let (action, frame) = match self.act {
             Act::Stand { since } => {
-                let frames = model.frames(vfs, db, STAND) as f32;
-                (STAND, (((now - since) as f32 / STAND_MS) % frames).max(0.0))
+                let battle = self.last_attack.is_some_and(|(last, _)| now - last < BATTLE_MS);
+                let (action, frame_ms) = if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
+                    (BATTLE_STAND, ATTACK_FRAME_MS)
+                } else {
+                    (STAND, STAND_MS)
+                };
+                let frames = model.frames(vfs, db, action) as f32;
+                (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
             Act::Move { since, action } => (action, ((now - since) as f32 / STEP_FRAME_MS).max(0.0)),
             Act::Jump {
                 start, frame_ms, ..
             } => (JUMP, (now - start) as f32 / frame_ms),
             Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
-            Act::Attack { action, start, .. } => (action, (now - start) as f32 / ATTACK_FRAME_MS),
+            Act::Attack { action, start, frame_ms, .. } => (action, (now - start) as f32 / frame_ms),
         };
         model.clip(vfs, db, action);
         Pose {
