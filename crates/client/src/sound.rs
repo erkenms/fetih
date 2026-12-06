@@ -73,6 +73,16 @@ impl Sound {
         }
     }
 
+    pub fn set_map(&mut self, vfs: &Vfs, map_id: u32) {
+        self.regions = vfs
+            .read("ini/MusicRegion.ini")
+            .map(|d| parse_regions(&d, map_id))
+            .unwrap_or_default();
+        self.music = None;
+        self.region = None;
+        self.track = None;
+    }
+
     /// Plays a one-shot sound effect from the client's sound folder.
     pub fn play(&mut self, vfs: &Vfs, path: &str) {
         let Some(sink) = &self.sink else { return };

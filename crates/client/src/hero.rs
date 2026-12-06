@@ -73,6 +73,7 @@ pub struct Hero {
 
 impl Hero {
     pub fn new(world: &World, cell: IVec2) -> Self {
+        let h = world.stacked(cell) as f32;
         let mut hero = Self {
             name: "Hero".into(),
             class: "Trojan".into(),
@@ -90,13 +91,26 @@ impl Hero {
             queued_jump: None,
             queued_turn: None,
             foot: 0,
-            lift: 0.0,
-            ground: 0.0,
+            lift: h,
+            ground: h,
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
+    }
+
+    pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
+        let h = world.stacked(cell) as f32;
+        self.cell = cell;
+        self.pos = world.cell_to_world(cell);
+        self.act = Act::Stand { since: now };
+        self.goal = None;
+        self.path.clear();
+        self.queued_jump = None;
+        self.queued_turn = None;
+        self.lift = h;
+        self.ground = h;
     }
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
@@ -205,9 +219,17 @@ impl Hero {
             self.follow(now, world);
             return None;
         }
-        if let Act::Step { to, .. } | Act::Jump { to, .. } = self.act {
+        if let Act::Step { from, to, .. } | Act::Jump { from, to, .. } = self.act {
             self.cell = to;
             self.pos = world.cell_to_world(to);
+            if world.portal(from, to).is_some() {
+                self.goal = None;
+                self.path.clear();
+                self.queued_jump = None;
+                self.act = Act::Stand { since: now };
+                self.follow(now, world);
+                return None;
+            }
         }
         if let Some(goal) = self.goal.take() {
             self.path = world.path(self.cell, goal).into();

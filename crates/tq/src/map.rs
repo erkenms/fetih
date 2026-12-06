@@ -20,6 +20,35 @@ pub struct MapInfo {
     pub puzzle_size: u32,
 }
 
+pub struct MapRelation {
+    pub map_id: u32,
+    pub index: u32,
+    pub link_map_id: u32,
+    pub link_index: u32,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// `ini/MapRelationInfo.ini`: pairs each `(MapID, Index)` portal with its `(LinkMapID, LinkIndex)`
+/// and the landing cell `(CellX, CellY)` on `MapID`.
+pub fn map_relations(data: &[u8]) -> Vec<MapRelation> {
+    crate::ini(data)
+        .into_values()
+        .filter_map(|kv| {
+            let u = |k| kv.get(k)?.parse().ok();
+            let i = |k| kv.get(k)?.parse().ok();
+            Some(MapRelation {
+                map_id: u("mapid")?,
+                index: u("index")?,
+                link_map_id: u("linkmapid")?,
+                link_index: u("linkindex")?,
+                x: i("cellx")?,
+                y: i("celly")?,
+            })
+        })
+        .collect()
+}
+
 pub fn game_maps(data: &[u8]) -> Result<Vec<MapInfo>> {
     let count = u32_at(data, 0)? as usize;
     let mut at = 4;

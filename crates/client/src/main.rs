@@ -138,13 +138,7 @@ impl Game {
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
-        let (tx, rx) = std::sync::mpsc::channel();
-        {
-            let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
-            std::thread::spawn(move || {
-                let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
-            });
-        }
+        let minimap = Some(bake_minimap(&vfs, &world));
         Ok(Self {
             vfs,
             db,
@@ -154,7 +148,7 @@ impl Game {
             model,
             ui,
             sound,
-            minimap: Some(rx),
+            minimap,
             frame: Frame::default(),
             ui_frame: Frame::default(),
             stats: String::new(),
@@ -162,13 +156,30 @@ impl Game {
         })
     }
 
+    fn change_map(&mut self, map_id: u32, cell: IVec2, now: f64) -> Result<()> {
+        let world = World::load(&self.vfs, map_id)?;
+        let cell = world.nearest_walkable(cell);
+        self.hero.teleport(&world, cell, now);
+        self.world = world;
+        self.sound.set_map(&self.vfs, map_id);
+        self.minimap = Some(bake_minimap(&self.vfs, &self.world));
+        Ok(())
+    }
+
     fn update(&mut self, now: f64) {
+        let prev = self.hero.cell;
         if let Some(action) = self
             .hero
             .update(now, &self.world, &self.vfs, &self.db, &mut self.model)
         {
             self.sound
                 .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+        }
+        if self.hero.cell != prev
+            && let Some(portal) = self.world.portal(prev, self.hero.cell)
+            && let Err(e) = self.change_map(portal.dest_map, portal.dest_cell, now)
+        {
+            eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
     }
@@ -269,11 +280,13 @@ impl Game {
 
     /// The windows, the figure on the equipment page, then the tip.
     fn build_ui(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
-        if let Some(rx) = &self.minimap
-            && let Ok(img) = rx.try_recv()
-        {
-            gfx.upload_mipmapped("minimap", &img);
-            self.minimap = None;
+        if let Some(rx) = &self.minimap {
+            if let Ok(img) = rx.try_recv() {
+                gfx.upload_mipmapped("minimap", &img);
+                self.minimap = None;
+            } else {
+                gfx.remove("minimap");
+            }
         }
         let f = &mut self.ui_frame;
         self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero);
@@ -319,6 +332,15 @@ impl Game {
             Hit::Missed | Hit::Handled => {}
         }
     }
+}
+
+fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
+    });
+    rx
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -507,8 +529,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     if let Some(out) = &args.shot {
         settle(&mut gfx, game, args.size, now)?.save(out)?;
         println!(
-            "{} at cell {},{}",
+            "{} on map {} at cell {},{}",
             out.display(),
+            game.world.id,
             game.hero.cell.x,
             game.hero.cell.y
         );
