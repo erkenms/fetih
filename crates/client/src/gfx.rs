@@ -249,6 +249,7 @@ impl Gfx {
                 address_mode_v: mode,
                 mag_filter: wgpu::FilterMode::Linear,
                 min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::FilterMode::Linear,
                 ..Default::default()
             });
             device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -425,6 +426,88 @@ impl Gfx {
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
         let slot = self.slot(img);
         self.textures.insert(key.to_string(), slot);
+    }
+
+    /// Makes a texture with a box-filtered mipmap chain so minified views don't moiré.
+    pub fn upload_mipmapped(&mut self, key: &str, img: &tq::tex::Rgba) {
+        let mut levels = vec![(img.width, img.height, img.pixels.clone())];
+        while let &(w, h, ref prev) = levels.last().unwrap()
+            && (w > 1 || h > 1)
+        {
+            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+            let mut next = vec![0u8; (nw * nh * 4) as usize];
+            for y in 0..nh {
+                for x in 0..nw {
+                    let (mut r, mut g, mut b, mut a) = (0u32, 0u32, 0u32, 0u32);
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            let sx = (x * 2 + dx).min(w - 1);
+                            let sy = (y * 2 + dy).min(h - 1);
+                            let i = ((sy * w + sx) * 4) as usize;
+                            r += prev[i] as u32;
+                            g += prev[i + 1] as u32;
+                            b += prev[i + 2] as u32;
+                            a += prev[i + 3] as u32;
+                        }
+                    }
+                    let o = ((y * nw + x) * 4) as usize;
+                    next[o..o + 4].copy_from_slice(&[(r / 4) as u8, (g / 4) as u8, (b / 4) as u8, (a / 4) as u8]);
+                }
+            }
+            levels.push((nw, nh, next));
+        }
+        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d {
+                width: img.width,
+                height: img.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: levels.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        for (mip, (w, h, data)) in levels.iter().enumerate() {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &tex,
+                    mip_level: mip as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width: *w,
+                    height: *h,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+        let view = tex.create_view(&Default::default());
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.texture_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        self.textures.insert(
+            key.to_string(),
+            Slot::Ready {
+                group,
+                size: Vec2::new(img.width as f32, img.height as f32),
+                used: self.tick,
+            },
+        );
     }
 
     pub fn has(&self, key: &str) -> bool {

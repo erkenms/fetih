@@ -255,43 +255,130 @@ impl World {
             IVec2::new(1, -1),
             IVec2::new(-1, 1),
         ];
+        let Some(start_i) = self.at(from) else {
+            return Vec::new();
+        };
+        let n = (self.width * self.height) as usize;
+        let mut g_score = vec![i32::MAX; n];
+        let mut parent = vec![u32::MAX; n];
         let h = |c: IVec2| {
             let d = (c - to).abs();
             10 * d.x.max(d.y) + 4 * d.x.min(d.y)
         };
+        g_score[start_i] = 0;
+        parent[start_i] = start_i as u32;
         let mut open = BinaryHeap::from([Reverse((h(from), 0, from.x, from.y))]);
-        let mut came: HashMap<IVec2, (IVec2, i32)> = HashMap::from([(from, (from, 0))]);
         let mut best = (h(from), from);
         while let Some(Reverse((_, g, x, y))) = open.pop() {
             let c = IVec2::new(x, y);
-            if c == to || came.len() > 20_000 {
+            if c == to {
                 break;
             }
-            if came[&c].1 < g {
+            let ci = (y * self.width + x) as usize;
+            if g_score[ci] < g {
                 continue;
             }
             for (i, d) in DIRS.iter().enumerate() {
-                let n = c + *d;
+                let nb = c + *d;
+                let Some(ni) = self.at(nb) else { continue };
                 let ng = g + if i < 4 { 10 } else { 14 };
-                if !self.can_step(c, n) || came.get(&n).is_some_and(|&(_, og)| og <= ng) {
+                if !self.can_step(c, nb) || g_score[ni] <= ng {
                     continue;
                 }
-                came.insert(n, (c, ng));
-                if h(n) < best.0 {
-                    best = (h(n), n);
+                g_score[ni] = ng;
+                parent[ni] = ci as u32;
+                let nh = h(nb);
+                if nh < best.0 {
+                    best = (nh, nb);
                 }
-                open.push(Reverse((ng + h(n), ng, n.x, n.y)));
+                open.push(Reverse((ng + nh, ng, nb.x, nb.y)));
             }
         }
-        let mut c = if came.contains_key(&to) { to } else { best.1 };
+        let mut c = if self.at(to).is_some_and(|i| parent[i] != u32::MAX) {
+            to
+        } else {
+            best.1
+        };
         let mut path = Vec::new();
         while c != from {
             path.push(c);
-            c = came[&c].0;
+            let p = parent[(c.y * self.width + c.x) as usize] as i32;
+            c = IVec2::new(p % self.width, p / self.width);
         }
         path.reverse();
         path
     }
+}
+
+/// Box-filters the map's ground tiles into one whole-map image for the minimap.
+pub fn bake_minimap(vfs: &Vfs, tiles_w: i32, tiles_h: i32, tiles: &[Option<String>]) -> tq::tex::Rgba {
+    let (tw, th) = (tiles_w.max(1) as u32, tiles_h.max(1) as u32);
+    let s = (1024 / tw.max(th)).clamp(4, 32);
+    let mut unique: Vec<&str> = tiles.iter().filter_map(|t| t.as_deref()).collect();
+    unique.sort_unstable();
+    unique.dedup();
+
+    let jobs = std::sync::Mutex::new(unique.into_iter());
+    let decoded = std::sync::Mutex::new(HashMap::<&str, Vec<u8>>::new());
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while let Some(path) = jobs.lock().unwrap().next() {
+                    if let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                        && img.width > 0
+                        && img.height > 0
+                    {
+                        decoded.lock().unwrap().insert(path, downsample_tile(&img, s));
+                    }
+                }
+            });
+        }
+    });
+    let decoded = decoded.into_inner().unwrap();
+
+    let (w, h) = (tw * s, th * s);
+    let mut pixels = vec![0u8; (w * h * 4) as usize];
+    for ty in 0..th {
+        for tx in 0..tw {
+            let Some(path) = tiles[(ty * tw + tx) as usize].as_deref() else {
+                continue;
+            };
+            let Some(block) = decoded.get(path) else {
+                continue;
+            };
+            for y in 0..s {
+                let dst = (((ty * s + y) * w + tx * s) * 4) as usize;
+                let src = (y * s * 4) as usize;
+                pixels[dst..dst + (s * 4) as usize].copy_from_slice(&block[src..src + (s * 4) as usize]);
+            }
+        }
+    }
+    tq::tex::Rgba { width: w, height: h, pixels }
+}
+
+fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
+    let mut out = vec![0u8; (s * s * 4) as usize];
+    let (w, h) = (img.width, img.height);
+    for oy in 0..s {
+        let (y0, y1) = (oy * h / s, ((oy + 1) * h / s).max(oy * h / s + 1));
+        for ox in 0..s {
+            let (x0, x1) = (ox * w / s, ((ox + 1) * w / s).max(ox * w / s + 1));
+            let (mut r, mut g, mut b, mut a, mut n) = (0u32, 0u32, 0u32, 0u32, 0u32);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = ((y * w + x) * 4) as usize;
+                    r += img.pixels[i] as u32;
+                    g += img.pixels[i + 1] as u32;
+                    b += img.pixels[i + 2] as u32;
+                    a += img.pixels[i + 3] as u32;
+                    n += 1;
+                }
+            }
+            let o = ((oy * s + ox) * 4) as usize;
+            out[o..o + 4].copy_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8, (a / n) as u8]);
+        }
+    }
+    out
 }
 
 pub const JUMP_RANGE: f32 = 16.0;

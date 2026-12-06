@@ -3,15 +3,16 @@
 //! whole from the corner (textures are padded to powers of two, transparent past the picture).
 //! A window's `Base` keeps it to a side of a bigger screen.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use anyhow::{Context, Result};
-use glam::Vec2;
+use glam::{IVec2, Vec2};
 use tq::Vfs;
 use tq::item::Item;
 
 use crate::gfx::{Frame, Gfx};
 use crate::text::{Font, PX};
+use crate::world::World;
 
 pub const BAG: usize = 40;
 const CELL: f32 = 43.0;
@@ -30,6 +31,14 @@ const FIGURE_X: f32 = 100.0;
 const GOLD: [f32; 4] = [0.969, 0.922, 0.580, 1.0];
 /// Windows that move together; the rest stay put.
 const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "451"]), ("153", &["153"])];
+/// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
+const MINIMAP_MAX: f32 = 160.0;
+const MINIMAP_MARGIN: f32 = 4.0;
+const MINIMAP_MAX_ZOOM: u8 = 3;
+const MINIMAP_MAX_SCALE: f32 = 4.0;
+const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
+const FRAME_EDGE: f32 = 8.0;
+const FRAME_CORNER: f32 = 15.0;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Gear {
@@ -129,6 +138,7 @@ pub enum Hit {
     Click,
     ToggleRun,
     Gear,
+    Walk(Vec2),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -150,11 +160,17 @@ pub struct Ui {
     controls: HashMap<String, Control>,
     pictures: HashMap<String, Vec<String>>,
     icons: HashMap<String, Vec<String>>,
+    hero_icon: Option<String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     font: Font,
     screen: Vec2,
     pub mouse: Vec2,
+    minimap_open: bool,
+    minimap_zoom: u8,
+    minimap_inner: Vec2,
+    minimap_origin: Vec2,
+    minimap_scale: f32,
     bag: bool,
     sheet: Option<Page>,
     offsets: HashMap<&'static str, Vec2>,
@@ -186,10 +202,15 @@ impl Ui {
             .map(|i| (i.id, i))
             .collect();
         let pictures = tq::map::ani(&read("ani/Control.Ani")?);
+        let hero_icon = vfs
+            .read("ani/MiniMap.Ani")
+            .and_then(|d| tq::map::ani(&d).remove("hero"))
+            .and_then(|mut f| f.drain(..).next());
         Ok(Self {
             controls,
             pictures,
             icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
+            hero_icon,
             items,
             inv: Inventory {
                 bag: [None; BAG],
@@ -198,6 +219,11 @@ impl Ui {
             font: Font::load()?,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
+            minimap_open: true,
+            minimap_zoom: 0,
+            minimap_inner: Vec2::splat(MINIMAP_MAX),
+            minimap_origin: Vec2::ZERO,
+            minimap_scale: 1.0,
             bag: false,
             sheet: None,
             offsets: HashMap::new(),
@@ -312,7 +338,17 @@ impl Ui {
     }
 
     /// The windows, under the figure and the tip.
-    pub fn build(&mut self, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, dpi: f32, run: bool) {
+    pub fn build(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        screen: Vec2,
+        dpi: f32,
+        run: bool,
+        world: &World,
+        hero_pos: Vec2,
+        hero_path: &VecDeque<IVec2>,
+    ) {
         self.screen = screen;
         self.hot.clear();
         f.clear();
@@ -344,8 +380,7 @@ impl Ui {
         let sheet = self.sheet.is_some();
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
-        // 5939 moved the walk/run box to the strip over the minimap; frame 1 runs, both say "Walk".
-        self.control(gfx, f, "579-4167", run);
+        self.minimap(gfx, f, run, world, hero_pos, hero_path);
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
@@ -394,6 +429,189 @@ impl Ui {
                     self.icon_at(gfx, f, id, at + FRAME, Vec2::splat(40.0), ICON);
                 }
             }
+        }
+    }
+
+    fn minimap_rect(&self, inner_size: Vec2) -> (Vec2, Vec2, Vec2) {
+        let outer_size = inner_size + Vec2::splat(2.0 * FRAME_EDGE);
+        let outer_pos = Vec2::new(self.screen.x - outer_size.x - MINIMAP_MARGIN, MINIMAP_MARGIN);
+        let inner_pos = outer_pos + Vec2::splat(FRAME_EDGE);
+        (outer_pos, outer_size, inner_pos)
+    }
+
+    fn minimap_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, at: Vec2, size: Vec2, on: bool) {
+        if let Some(path) = self.picture(section, on as usize).cloned() {
+            self.pic(gfx, f, &path, at);
+        }
+        self.hot.push((key.to_string(), at, size));
+    }
+
+    fn minimap(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        run: bool,
+        world: &World,
+        hero_pos: Vec2,
+        hero_path: &VecDeque<IVec2>,
+    ) {
+        let bg_size = Vec2::new(world.tiles_w.max(1) as f32, world.tiles_h.max(1) as f32) * world.tile_px;
+        let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
+            .round()
+            .clamp(Vec2::splat(64.0), Vec2::splat(MINIMAP_MAX));
+        self.minimap_inner = inner_size;
+        let (outer_pos, outer_size, inner_pos) = self.minimap_rect(inner_size);
+
+        // Walk/Run (Check40, 38 × 37) and Map Close/Open (Check43, 36 × 36) sit tightly beside
+        // the minimap when open, and together at the top-right corner when closed.
+        let right = if self.minimap_open {
+            outer_pos.x - 6.0
+        } else {
+            self.screen.x - MINIMAP_MARGIN
+        };
+        let top = MINIMAP_MARGIN + 2.0;
+        self.minimap_button(
+            gfx,
+            f,
+            "579-4167",
+            "check40",
+            Vec2::new(right - 80.0, top),
+            Vec2::new(38.0, 37.0),
+            run,
+        );
+        self.minimap_button(
+            gfx,
+            f,
+            "579-4166",
+            "check43",
+            Vec2::new(right - 36.0, top + if self.minimap_open { 4.0 } else { 0.0 }),
+            Vec2::new(36.0, if self.minimap_open { 26.0 } else { 36.0 }),
+            self.minimap_open,
+        );
+        if !self.minimap_open {
+            return;
+        }
+
+        let inner_max = inner_pos + inner_size;
+        self.hot.push(("minimap-frame".into(), outer_pos, outer_size));
+        self.hot.push(("minimap".into(), inner_pos, inner_size));
+
+        let bg_min = world.tile_origin;
+        let bg_max = bg_min + bg_size;
+        // Cover the inner rect with no gaps; inner_size already matches bg_size's aspect ratio.
+        let base_scale = (inner_size.x / bg_size.x).max(inner_size.y / bg_size.y);
+        let zoom = MINIMAP_MAX_SCALE.powf(self.minimap_zoom as f32 / MINIMAP_MAX_ZOOM as f32);
+        let scale = base_scale * zoom;
+        let view = inner_size / scale;
+        let desired = hero_pos - view / 2.0;
+        let clamp_axis = |d: f32, lo: f32, hi: f32, span: f32, v: f32| {
+            if span <= v { lo - (v - span) / 2.0 } else { d.clamp(lo, hi - v) }
+        };
+        let origin = Vec2::new(
+            clamp_axis(desired.x, bg_min.x, bg_max.x, bg_size.x, view.x),
+            clamp_axis(desired.y, bg_min.y, bg_max.y, bg_size.y, view.y),
+        );
+        self.minimap_origin = origin;
+        self.minimap_scale = scale;
+
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        let full = [0.0, 0.0, 1.0, 1.0];
+        f.quad("white", inner_pos, inner_size, full, [0.04, 0.06, 0.09, 0.85]);
+
+        if gfx.has("minimap") {
+            let p0 = inner_pos + (bg_min - origin) * scale;
+            let p1 = p0 + bg_size * scale;
+            let c0 = p0.max(inner_pos);
+            let c1 = p1.min(inner_max);
+            if c0.x < c1.x && c0.y < c1.y {
+                let span = p1 - p0;
+                let uv = [
+                    (c0.x - p0.x) / span.x,
+                    (c0.y - p0.y) / span.y,
+                    (c1.x - p0.x) / span.x,
+                    (c1.y - p0.y) / span.y,
+                ];
+                f.quad("minimap", c0, c1 - c0, uv, WHITE);
+            }
+        }
+
+        if !hero_path.is_empty() {
+            let to_map = |c: IVec2| inner_pos + (world.cell_to_world(c) - origin) * scale;
+            // Anchor spacing from the fixed goal so dots stay put as front cells are popped.
+            let mut last: Option<Vec2> = None;
+            for &cell in hero_path.iter().rev() {
+                let p = to_map(cell);
+                if last.is_some_and(|d| d.distance(p) < 4.0) {
+                    continue;
+                }
+                if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
+                    let q = p.round();
+                    f.quad("white", q - 2.0, Vec2::splat(4.0), full, [0.0, 0.0, 0.0, 0.5]);
+                    f.quad("white", q - 1.0, Vec2::splat(2.0), full, [1.0, 0.88, 0.25, 0.95]);
+                    last = Some(p);
+                }
+            }
+            if let Some(&goal) = hero_path.back() {
+                let p = to_map(goal);
+                if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
+                    let q = p.round();
+                    f.quad("white", q - 3.0, Vec2::splat(6.0), full, [0.0, 0.0, 0.0, 0.8]);
+                    f.quad("white", q - 2.0, Vec2::splat(4.0), full, [1.0, 0.35, 0.15, 1.0]);
+                }
+            }
+        }
+
+        if let Some(path) = self.hero_icon.as_deref()
+            && let Some(size) = gfx.texture_size(path)
+        {
+            let p0 = (inner_pos + (hero_pos - origin) * scale - size / 2.0).round();
+            let p1 = p0 + size;
+            let c0 = p0.max(inner_pos);
+            let c1 = p1.min(inner_max);
+            if c0.x < c1.x && c0.y < c1.y {
+                let uv = [
+                    (c0.x - p0.x) / size.x,
+                    (c0.y - p0.y) / size.y,
+                    (c1.x - p0.x) / size.x,
+                    (c1.y - p0.y) / size.y,
+                ];
+                f.quad(path, c0, c1 - c0, uv, WHITE);
+            }
+        }
+
+        if let Some(path) = self.picture("smallwindow_smallwindowbg", 0).cloned()
+            && let Some(tex) = gfx.texture_size(&path)
+        {
+            let (cw, ch) = (FRAME_CONTENT.x, FRAME_CONTENT.y);
+            let (c, e) = (FRAME_CORNER, FRAME_EDGE);
+            let (ew, eh) = (outer_size.x - 2.0 * c, outer_size.y - 2.0 * c);
+            let slice = |f: &mut Frame, pos: Vec2, size: Vec2, x0: f32, y0: f32, x1: f32, y1: f32| {
+                f.quad(&path, pos, size, [x0 / tex.x, y0 / tex.y, x1 / tex.x, y1 / tex.y], WHITE);
+            };
+            slice(f, outer_pos, Vec2::splat(c), 0.0, 0.0, c, c);
+            slice(f, outer_pos + Vec2::new(outer_size.x - c, 0.0), Vec2::splat(c), cw - c, 0.0, cw, c);
+            slice(f, outer_pos + Vec2::new(0.0, outer_size.y - c), Vec2::splat(c), 0.0, ch - c, c, ch);
+            slice(f, outer_pos + outer_size - Vec2::splat(c), Vec2::splat(c), cw - c, ch - c, cw, ch);
+            slice(f, outer_pos + Vec2::new(c, 0.0), Vec2::new(ew, e), c, 0.0, c + ew, e);
+            slice(f, outer_pos + Vec2::new(c, outer_size.y - e), Vec2::new(ew, e), c, ch - e, c + ew, ch);
+            slice(f, outer_pos + Vec2::new(0.0, c), Vec2::new(e, eh), 0.0, c, e, c + eh);
+            slice(f, outer_pos + Vec2::new(outer_size.x - e, c), Vec2::new(e, eh), cw - e, c, cw, c + eh);
+        }
+
+        // Original client overlays the magnifying-glass buttons (0-1199 / 0-1200) inside the top-right.
+        for (key, section, dx) in [("minimap-in", "button00", -42.0), ("minimap-out", "button01", -22.0)] {
+            let held = self.down.as_deref() == Some(key);
+            self.minimap_button(
+                gfx,
+                f,
+                key,
+                section,
+                Vec2::new(inner_max.x + dx, inner_pos.y + 4.0),
+                Vec2::new(18.0, 20.0),
+                held,
+            );
         }
     }
 
@@ -561,6 +779,13 @@ impl Ui {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             return Hit::Missed;
         };
+        if key == "minimap" {
+            let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
+            return Hit::Walk(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale);
+        }
+        if key == "minimap-frame" {
+            return Hit::Handled;
+        }
         if let Some(spot) = self.spot_at(self.mouse) {
             if self.inv.get(spot).is_some() {
                 self.drag = Some(spot);
@@ -619,6 +844,9 @@ impl Ui {
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1027" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
+            "579-4166" => self.minimap_open = !self.minimap_open,
+            "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
+            "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),
             _ => {}
         }
         Hit::Click

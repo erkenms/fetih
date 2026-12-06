@@ -77,6 +77,10 @@ impl Hero {
             || self.queued_jump.is_some()
     }
 
+    pub fn path(&self) -> &VecDeque<IVec2> {
+        &self.path
+    }
+
     pub fn walk_to(&mut self, target: IVec2) {
         if self.goal != Some(target) || self.path.is_empty() {
             self.goal = Some(target);

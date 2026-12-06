@@ -9,6 +9,7 @@ mod world;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -88,6 +89,7 @@ struct Game {
     model: Model,
     ui: Ui,
     sound: Sound,
+    minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
     ui_frame: Frame,
     zoom: f32,
@@ -133,6 +135,13 @@ impl Game {
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
+        let (tx, rx) = std::sync::mpsc::channel();
+        {
+            let (vfs, tw, th, tiles) = (vfs.clone(), world.tiles_w, world.tiles_h, world.tiles.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
+            });
+        }
         Ok(Self {
             vfs,
             db,
@@ -142,6 +151,7 @@ impl Game {
             model,
             ui,
             sound,
+            minimap: Some(rx),
             frame: Frame::default(),
             ui_frame: Frame::default(),
             stats: String::new(),
@@ -255,8 +265,23 @@ impl Game {
 
     /// The windows, the figure on the equipment page, then the tip.
     fn build_ui(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
+        if let Some(rx) = &self.minimap
+            && let Ok(img) = rx.try_recv()
+        {
+            gfx.upload_mipmapped("minimap", &img);
+            self.minimap = None;
+        }
         let f = &mut self.ui_frame;
-        self.ui.build(gfx, f, screen, dpi, self.hero.run);
+        self.ui.build(
+            gfx,
+            f,
+            screen,
+            dpi,
+            self.hero.run,
+            &self.world,
+            self.hero.pos,
+            self.hero.path(),
+        );
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -292,6 +317,7 @@ impl Game {
                     self.model = m;
                 }
             }
+            Hit::Walk(pos) => self.hero.walk_to(self.world.world_to_cell(pos)),
             Hit::Missed | Hit::Handled => {}
         }
     }
@@ -442,7 +468,7 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
     for _ in 0..1000 {
         game.build(gfx, &camera, size, now);
         game.build_ui(gfx, screen, 1.0, now);
-        if gfx.loading() == 0 {
+        if gfx.loading() == 0 && game.minimap.is_none() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
