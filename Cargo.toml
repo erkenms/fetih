@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/tq"]
+members = ["crates/tq", "crates/client"]
 
 [workspace.package]
 edition = "2024"
@@ -8,9 +8,13 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+bytemuck = { version = "1", features = ["derive"] }
 glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
+pollster = "0.4"
 sevenz-rust = "0.6"
+wgpu = "24"
+winit = "0.30"
 
 [profile.dev]
 opt-level = 1

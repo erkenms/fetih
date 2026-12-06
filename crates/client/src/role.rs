@@ -1,0 +1,274 @@
+use std::collections::HashMap;
+
+use anyhow::{Context, Result};
+use glam::{Mat4, Vec2, Vec3};
+use tq::Vfs;
+use tq::c3::{C3, Mesh, Motion};
+use tq::dbc::{self, Part};
+
+use crate::gfx::{Batch, Vertex};
+
+pub const ROLE_SCALE: f32 = 0.75;
+const TILT_DEG: f32 = -30.0;
+const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
+
+pub struct RoleDb {
+    objects: HashMap<u64, String>,
+    textures: HashMap<u64, String>,
+    motions: HashMap<u64, String>,
+    armor: HashMap<u32, Vec<Part>>,
+    armet: HashMap<u32, Vec<Part>>,
+    weapon: HashMap<u32, Vec<Part>>,
+}
+
+impl RoleDb {
+    pub fn load(vfs: &Vfs) -> Result<Self> {
+        let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
+        Ok(Self {
+            objects: dbc::paths(&read("ini/3DObj.dbc")?, false)?,
+            textures: dbc::paths(&read("ini/3DTexture.dbc")?, false)?,
+            motions: dbc::paths(&read("ini/3dmotion.dbc")?, true)?,
+            armor: dbc::parts(&read("ini/armor.dbc")?)?,
+            armet: dbc::parts(&read("ini/armet.dbc")?)?,
+            weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
+        })
+    }
+
+    fn motion_path(&self, look: u32, stance: u32, action: u32) -> Option<&String> {
+        let (l, s, a) = (look as u64, stance as u64, action as u64);
+        self.motions
+            .get(&(l * 10_000_000 + s * 10_000 + a))
+            .or_else(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
+    }
+}
+
+pub struct Look {
+    pub body: u32,
+    pub armor: u32,
+    pub hair: u32,
+    pub weapon: Option<u32>,
+}
+
+struct SubMesh {
+    mesh: Mesh,
+    texture: Option<String>,
+    own_motion: Option<Motion>,
+}
+
+pub struct Clip {
+    pub frames: u32,
+    tracks: Vec<Motion>,
+}
+
+pub struct Model {
+    look: u32,
+    stance: u32,
+    body: Vec<SubMesh>,
+    head: Vec<SubMesh>,
+    weapon: Vec<SubMesh>,
+    clips: HashMap<u32, Option<Clip>>,
+    scratch: Vec<Mat4>,
+}
+
+impl Model {
+    pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
+        let parts = |table: &HashMap<u32, Vec<Part>>, key: u32| -> Result<Vec<SubMesh>> {
+            let list = table
+                .get(&key)
+                .with_context(|| format!("no parts for {key}"))?;
+            let mut out = Vec::new();
+            for part in list {
+                let Some(path) = db.objects.get(&(part.mesh as u64)) else {
+                    continue;
+                };
+                let Some(bytes) = vfs.read(path) else {
+                    continue;
+                };
+                let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
+                let texture = db.textures.get(&(part.texture as u64)).cloned();
+                let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
+                for (i, mesh) in c3.meshes.into_iter().enumerate() {
+                    let own_motion = motions.get_mut(i).and_then(Option::take);
+                    out.push(SubMesh {
+                        mesh,
+                        texture: texture.clone(),
+                        own_motion,
+                    });
+                }
+            }
+            Ok(out)
+        };
+        let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
+            .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
+        let head =
+            parts(&db.armet, look.body * 1_000_000 + 119_000 + look.hair).unwrap_or_default();
+        let weapon = look
+            .weapon
+            .map(|w| parts(&db.weapon, w))
+            .transpose()?
+            .unwrap_or_default();
+        Ok(Self {
+            look: look.body,
+            stance: look.weapon.map_or(0, |w| w / 1000),
+            body,
+            head,
+            weapon,
+            clips: HashMap::new(),
+            scratch: Vec::new(),
+        })
+    }
+
+    pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
+        let (look, stance) = (self.look, self.stance);
+        self.clips
+            .entry(action)
+            .or_insert_with(|| {
+                let path = db
+                    .motion_path(look, stance, action)
+                    .or_else(|| db.motion_path(look, 0, action))?;
+                let c3 = C3::parse(&vfs.read(path)?).ok()?;
+                let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
+                Some(Clip {
+                    frames,
+                    tracks: c3.motions,
+                })
+            })
+            .as_ref()
+    }
+
+    pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
+        self.clip(vfs, db, action).map_or(1, |c| c.frames)
+    }
+
+    /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.
+    pub fn build(
+        &mut self,
+        pose: &Pose,
+        out: &mut Vec<Vertex>,
+        indices: &mut Vec<u32>,
+        batches: &mut Vec<Batch>,
+    ) {
+        let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
+            * Mat4::from_rotation_z(pose.facing_deg.to_radians());
+        let light =
+            Mat4::from_rotation_z(-pose.facing_deg.to_radians()).transform_point3(SHADOW_LIGHT);
+        let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
+        let mut scratch = std::mem::take(&mut self.scratch);
+
+        let mut dummies: HashMap<String, Mat4> = HashMap::new();
+        for (i, sm) in self.body.iter().enumerate() {
+            let name = sm.mesh.name.to_ascii_lowercase();
+            if name.starts_with("v_") && name != "v_body" {
+                sample(
+                    clip.and_then(|c| c.tracks.get(i))
+                        .or(sm.own_motion.as_ref()),
+                    pose.frame,
+                    &mut scratch,
+                );
+                dummies.insert(
+                    name,
+                    scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial,
+                );
+            }
+        }
+
+        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4)> = Vec::new();
+        for (i, sm) in self.body.iter().enumerate() {
+            let name = sm.mesh.name.to_ascii_lowercase();
+            if !(name.starts_with("v_") && name != "v_body") {
+                groups.push((
+                    sm,
+                    clip.and_then(|c| c.tracks.get(i))
+                        .or(sm.own_motion.as_ref()),
+                    Mat4::IDENTITY,
+                ));
+            }
+        }
+        let armet = dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY);
+        groups.extend(
+            self.head
+                .iter()
+                .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
+        );
+        let hand = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
+        groups.extend(
+            self.weapon
+                .iter()
+                .map(|sm| (sm, sm.own_motion.as_ref(), hand)),
+        );
+
+        for (shadow, (sm, motion, parent)) in [true, false]
+            .into_iter()
+            .flat_map(|s| groups.iter().map(move |g| (s, g)))
+        {
+            let Some(texture) = &sm.texture else { continue };
+            sample(*motion, pose.frame, &mut scratch);
+            let base = out.len() as u32;
+            for v in &sm.mesh.vertices {
+                let bone = |b: u32| {
+                    scratch.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
+                };
+                let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
+                if v.weights[1] > 0.0 {
+                    p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
+                }
+                let mut world = parent.transform_point3(p);
+                if shadow {
+                    world.z -= pose.lift / pose.scale;
+                    let s = -light.z / (world.z - light.z).max(1.0);
+                    let q = light + (world - light) * s;
+                    world = Vec3::new(q.x, q.y, 0.0);
+                }
+                let q = view.transform_point3(world);
+                let lift = if shadow { 0.0 } else { pose.lift };
+                out.push(Vertex {
+                    pos: [
+                        pose.feet.x + q.x * pose.scale,
+                        pose.feet.y - lift + q.z * pose.scale,
+                        ((q.y + 500.0) / 1000.0).clamp(0.0, 1.0),
+                    ],
+                    uv: [v.uv.x, v.uv.y],
+                });
+            }
+            let first = indices.len() as u32;
+            indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
+            batches.push(Batch {
+                texture: texture.clone(),
+                first,
+                opaque: if shadow {
+                    sm.mesh.indices.len()
+                } else {
+                    sm.mesh.opaque_indices
+                } as u32,
+                count: sm.mesh.indices.len() as u32,
+                shadow,
+            });
+        }
+        self.scratch = scratch;
+    }
+}
+
+fn sample(motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
+    match motion {
+        Some(m) => m.pose(frame, out),
+        None => out.clear(),
+    }
+}
+
+pub struct Pose {
+    pub action: u32,
+    pub frame: f32,
+    pub facing_deg: f32,
+    pub feet: Vec2,
+    pub lift: f32,
+    pub scale: f32,
+}
+
+/// Model angle for a screen-space direction; 0 faces the viewer.
+pub fn facing(delta: Vec2, snap: bool) -> f32 {
+    let mut a = delta.y.atan2(delta.x).to_degrees();
+    if snap {
+        a = (a / 45.0).round() * 45.0;
+    }
+    -a - 270.0
+}
