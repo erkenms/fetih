@@ -221,13 +221,13 @@ impl Model {
                 }
                 let mut world = parent.transform_point3(p);
                 if shadow {
-                    world.z -= pose.lift / pose.scale;
+                    world.z -= (pose.lift - pose.ground) / pose.scale;
                     let s = -light.z / (world.z - light.z).max(1.0);
                     let q = light + (world - light) * s;
                     world = Vec3::new(q.x, q.y, 0.0);
                 }
                 let q = view.transform_point3(world);
-                let lift = if shadow { 0.0 } else { pose.lift };
+                let lift = if shadow { pose.ground } else { pose.lift };
                 out.push(Vertex {
                     pos: [
                         pose.feet.x + q.x * pose.scale,
@@ -267,7 +267,9 @@ pub struct Pose {
     pub frame: f32,
     pub facing_deg: f32,
     pub feet: Vec2,
+    /// Screen pixels the model and its shadow are raised by.
     pub lift: f32,
+    pub ground: f32,
     pub scale: f32,
 }
 

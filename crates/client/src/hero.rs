@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::f32::consts::PI;
 
 use glam::{IVec2, Vec2};
 use tq::Vfs;
@@ -18,21 +19,20 @@ enum Act {
         since: f64,
     },
     Step {
-        from: Vec2,
-        to: Vec2,
-        cell: IVec2,
+        from: IVec2,
+        to: IVec2,
         start: f64,
         ms: f32,
         action: u32,
     },
     Jump {
-        from: Vec2,
-        to: Vec2,
-        cell: IVec2,
+        from: IVec2,
+        to: IVec2,
         start: f64,
         ms: f32,
         frame_ms: f32,
-        peak: f32,
+        /// Bridge heights at take-off, landing and the top of the arc.
+        heights: [f32; 3],
     },
 }
 
@@ -46,6 +46,7 @@ pub struct Hero {
     queued_jump: Option<IVec2>,
     foot: usize,
     lift: f32,
+    ground: f32,
 }
 
 impl Hero {
@@ -60,6 +61,7 @@ impl Hero {
             queued_jump: None,
             foot: 0,
             lift: 0.0,
+            ground: 0.0,
         }
     }
 
@@ -71,7 +73,7 @@ impl Hero {
 
     pub fn walk_to(&mut self, world: &World, target: IVec2) {
         let from = match self.act {
-            Act::Step { cell, .. } | Act::Jump { cell, .. } => cell,
+            Act::Step { to, .. } | Act::Jump { to, .. } => to,
             Act::Stand { .. } => self.cell,
         };
         self.path = world.path(from, target).into();
@@ -90,31 +92,31 @@ impl Hero {
             Act::Stand { .. } => true,
         };
         if !done {
-            self.follow(now);
+            self.follow(now, world);
             return;
         }
-        if let Act::Step { cell, to, .. } | Act::Jump { cell, to, .. } = self.act {
-            self.cell = cell;
-            self.pos = to;
+        if let Act::Step { to, .. } | Act::Jump { to, .. } = self.act {
+            self.cell = to;
+            self.pos = world.cell_to_world(to);
         }
-        self.lift = 0.0;
         let from = self.pos;
         if let Some(target) = self.queued_jump.take()
-            && let Some(target) = world.jump_target(self.cell, target)
+            && let Some(cell) = world.jump_target(self.cell, target)
         {
-            let to = world.cell_to_world(target);
+            let to = world.cell_to_world(cell);
             let d = from.distance(to);
             let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0);
             let frames = model.frames(vfs, db, JUMP) as f32;
+            let top = world.highest(self.cell, cell);
+            let h = |c| world.stacked(c) as f32;
             self.facing = facing(to - from, false);
             self.act = Act::Jump {
-                from,
-                to,
-                cell: target,
+                from: self.cell,
+                to: cell,
                 start: now,
                 ms: frames * frame_ms,
                 frame_ms,
-                peak: (d / 3.0).trunc() + 20.0,
+                heights: [h(self.cell), h(cell), (h(top) + d / 3.0).trunc() + 20.0],
             };
         } else if let Some(next) = self.path.pop_front() {
             if !world.can_step(self.cell, next) {
@@ -122,7 +124,6 @@ impl Hero {
                 self.act = Act::Stand { since: now };
                 return;
             }
-            let to = world.cell_to_world(next);
             self.foot ^= 1;
             let action = match self.run {
                 true if model.clip(vfs, db, RUN[self.foot]).is_some() => RUN[self.foot],
@@ -130,11 +131,10 @@ impl Hero {
                 false => WALK,
             };
             let ms = model.frames(vfs, db, action) as f32 * STEP_FRAME_MS;
-            self.facing = facing(to - from, true);
+            self.facing = facing(world.cell_to_world(next) - from, true);
             self.act = Act::Step {
-                from,
-                to,
-                cell: next,
+                from: self.cell,
+                to: next,
                 start: now,
                 ms,
                 action,
@@ -143,10 +143,11 @@ impl Hero {
             model.clip(vfs, db, STAND);
             self.act = Act::Stand { since: now };
         }
-        self.follow(now);
+        self.follow(now, world);
     }
 
-    fn follow(&mut self, now: f64) {
+    fn follow(&mut self, now: f64, world: &World) {
+        let h = |c| world.stacked(c) as f32;
         match self.act {
             Act::Step {
                 from,
@@ -155,21 +156,33 @@ impl Hero {
                 ms,
                 ..
             } => {
-                self.pos = from.lerp(to, ((now - start) as f32 / ms).clamp(0.0, 1.0));
+                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                self.pos = world.cell_to_world(from).lerp(world.cell_to_world(to), t);
+                self.lift = h(from) + (h(to) - h(from)) * t;
+                self.ground = self.lift;
             }
             Act::Jump {
                 from,
                 to,
                 start,
                 ms,
-                peak,
+                heights: [start_h, end_h, peak],
                 ..
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                self.pos = from.lerp(to, t);
-                self.lift = peak * (std::f32::consts::PI * t).sin();
+                self.pos = world.cell_to_world(from).lerp(world.cell_to_world(to), t);
+                self.lift = if t <= 0.5 {
+                    start_h + (peak - start_h) * (PI * t).sin()
+                } else {
+                    end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
+                }
+                .trunc();
+                self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Stand { .. } => {}
+            Act::Stand { .. } => {
+                self.lift = h(self.cell);
+                self.ground = self.lift;
+            }
         }
     }
 
@@ -191,6 +204,7 @@ impl Hero {
             facing_deg: self.facing,
             feet: self.pos,
             lift: self.lift,
+            ground: self.ground,
             scale: ROLE_SCALE,
         }
     }

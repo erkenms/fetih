@@ -21,6 +21,8 @@ pub struct World {
     pub height: i32,
     blocked: Vec<bool>,
     altitude: Vec<i16>,
+    /// The map's own altitude, before scene parts stack bridges and stairs on it.
+    ground: Vec<i16>,
     pub tile_px: f32,
     pub tile_origin: Vec2,
     pub tiles_w: i32,
@@ -51,7 +53,8 @@ impl World {
 
         let (width, height) = (dmap.width as i32, dmap.height as i32);
         let mut blocked: Vec<bool> = dmap.cells.iter().map(|c| c.access != 0).collect();
-        let mut altitude: Vec<i16> = dmap.cells.iter().map(|c| c.altitude).collect();
+        let ground: Vec<i16> = dmap.cells.iter().map(|c| c.altitude).collect();
+        let mut altitude = ground.clone();
 
         let tile_px = info.puzzle_size as f32;
         let (tiles_w, tiles_h) = (puzzle.width as i32, puzzle.height as i32);
@@ -120,6 +123,7 @@ impl World {
             height,
             blocked,
             altitude,
+            ground,
             tile_px,
             tile_origin,
             tiles_w,
@@ -153,6 +157,12 @@ impl World {
 
     pub fn altitude(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| self.altitude[i] as i32)
+    }
+
+    /// Height of a bridge or stair above the map's own ground, in pixels.
+    pub fn stacked(&self, c: IVec2) -> i32 {
+        self.at(c)
+            .map_or(0, |i| (self.altitude[i] - self.ground[i]) as i32)
     }
 
     pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
