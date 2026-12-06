@@ -112,7 +112,7 @@ impl EffectDb {
     }
 
     pub fn draw(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, now: f64) {
-        self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, now);
+        self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, now);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -127,6 +127,7 @@ impl EffectDb {
         facing_deg: f32,
         origin: Vec2,
         role_scale: f32,
+        role_layer: Option<u32>,
         now: f64,
     ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
@@ -206,7 +207,7 @@ impl EffectDb {
                         pos: [
                             origin.x + (q.x + off.x) * role_scale,
                             origin.y + (q.z + off.y) * role_scale,
-                            0.0,
+                            q.y,
                         ],
                         uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
                         color: [1.0, 1.0, 1.0, alpha],
@@ -221,7 +222,7 @@ impl EffectDb {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
-                f.effect(&tex, additive, &self.verts, &self.tris);
+                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
             }
 
             // PTCL billboards
@@ -250,14 +251,14 @@ impl EffectDb {
                     let (u1, v1) = (u0 + step, v0 + step);
                     let base = self.verts.len() as u32;
                     self.verts.extend([
-                        Vertex { pos: [cx - half, cy - half, 0.0], uv: [u0, v0], color: [1.0; 4] },
-                        Vertex { pos: [cx + half, cy - half, 0.0], uv: [u1, v0], color: [1.0; 4] },
-                        Vertex { pos: [cx + half, cy + half, 0.0], uv: [u1, v1], color: [1.0; 4] },
-                        Vertex { pos: [cx - half, cy + half, 0.0], uv: [u0, v1], color: [1.0; 4] },
+                        Vertex { pos: [cx - half, cy - half, q.y], uv: [u0, v0], color: [1.0; 4] },
+                        Vertex { pos: [cx + half, cy - half, q.y], uv: [u1, v0], color: [1.0; 4] },
+                        Vertex { pos: [cx + half, cy + half, q.y], uv: [u1, v1], color: [1.0; 4] },
+                        Vertex { pos: [cx - half, cy + half, q.y], uv: [u0, v1], color: [1.0; 4] },
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
-                f.effect(&tex, additive, &self.verts, &self.tris);
+                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
             }
 
             // SHAP + SMOT ribbons
@@ -288,7 +289,7 @@ impl EffectDb {
                                 pos: [
                                     origin.x + (q.x + off.x) * role_scale,
                                     origin.y + (q.z + off.y) * role_scale,
-                                    0.0,
+                                    q.y,
                                 ],
                                 uv: [u, v],
                                 color: [1.0; 4],
@@ -305,7 +306,7 @@ impl EffectDb {
                         }
                     }
                 }
-                f.effect(&tex, additive, &self.verts, &self.tris);
+                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
             }
         }
     }

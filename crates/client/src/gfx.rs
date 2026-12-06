@@ -13,6 +13,11 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 /// Each role gets 1/BANDS of the depth range; more bands leave hair fighting the scalp.
 const BANDS: f32 = 256.0;
 
+fn role_depth(layer: u32, view_y: f32) -> f32 {
+    let depth = ((view_y + 500.0) / 1000.0).clamp(0.0, 1.0);
+    1.0 - (layer as f32 + 1.0 - depth) / BANDS
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Vertex {
@@ -95,14 +100,24 @@ impl Frame {
         });
     }
 
-    /// Appends a 3D effect batch (painter's order, no depth write).
-    pub fn effect(&mut self, texture: &str, additive: bool, verts: &[Vertex], tris: &[u32]) {
+    /// Attached effects share the role's depth band. Standalone effects use painter's order.
+    pub fn effect(
+        &mut self,
+        texture: &str,
+        additive: bool,
+        role_layer: Option<u32>,
+        verts: &[Vertex],
+        tris: &[u32],
+    ) {
         if tris.is_empty() {
             return;
         }
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
-        self.vertices.extend_from_slice(verts);
+        self.vertices.extend(verts.iter().copied().map(|mut v| {
+            v.pos[2] = role_layer.map_or(0.0, |layer| role_depth(layer, v.pos[2]));
+            v
+        }));
         self.indices.extend(tris.iter().map(|&i| base + i));
         self.draws.push(Draw {
             kind: if additive {
@@ -117,15 +132,14 @@ impl Frame {
     }
 
     /// Moves the role geometry built into `role_*` into the frame, in its own depth band.
-    pub fn take_role(&mut self) {
-        let hi = 1.0 - self.layer as f32 / BANDS;
-        let lo = hi - 1.0 / BANDS;
+    pub fn take_role(&mut self) -> u32 {
+        let layer = self.layer;
         self.layer += 1;
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
         self.vertices
             .extend(self.role_vertices.drain(..).map(|mut v| {
-                v.pos[2] = lo + v.pos[2] * (hi - lo);
+                v.pos[2] = role_depth(layer, v.pos[2]);
                 v
             }));
         self.indices
@@ -149,6 +163,7 @@ impl Frame {
                 }
             }
         }
+        layer
     }
 }
 
@@ -325,7 +340,7 @@ impl Gfx {
                 "fs_sprite",
                 blend,
                 false,
-                wgpu::CompareFunction::Always,
+                wgpu::CompareFunction::LessEqual,
                 false,
             ),
             (
@@ -333,7 +348,7 @@ impl Gfx {
                 "fs_sprite",
                 additive,
                 false,
-                wgpu::CompareFunction::Always,
+                wgpu::CompareFunction::LessEqual,
                 false,
             ),
         ] {

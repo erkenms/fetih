@@ -298,7 +298,7 @@ impl Model {
                     pos: [
                         pose.feet.x + q.x * pose.scale,
                         pose.feet.y - lift + q.z * pose.scale,
-                        ((q.y + 500.0) / 1000.0).clamp(0.0, 1.0),
+                        q.y,
                     ],
                     uv: [v.uv.x, v.uv.y],
                     color: [1.0; 4],

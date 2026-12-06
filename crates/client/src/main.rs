@@ -691,8 +691,8 @@ impl Game {
             for b in &f.role_batches {
                 gfx.texture_size(&b.texture);
             }
-            f.take_role();
-            draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, now);
+            let layer = f.take_role();
+            draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
         }
         self.ui.overlay(gfx, f, ui_dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
@@ -816,18 +816,19 @@ fn draw_hero(
     now: f64,
 ) {
     let pose = hero.pose(now, model, vfs, db);
-    draw_model(model, &pose, gfx, f);
-    draw_role_effects(model, &pose, effects, vfs, gfx, f, now);
+    let layer = draw_model(model, &pose, gfx, f);
+    draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
 }
 
-fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) {
+fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
     model.build(pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
     for b in &f.role_batches {
         gfx.texture_size(&b.texture);
     }
-    f.take_role();
+    f.take_role()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_role_effects(
     model: &Model,
     pose: &Pose,
@@ -835,6 +836,7 @@ fn draw_role_effects(
     vfs: &Vfs,
     gfx: &mut Gfx,
     f: &mut Frame,
+    layer: u32,
     now: f64,
 ) {
     let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
@@ -856,6 +858,7 @@ fn draw_role_effects(
                 pose.facing_deg,
                 origin,
                 pose.scale,
+                Some(layer),
                 now,
             );
         }

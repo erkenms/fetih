@@ -223,7 +223,7 @@ fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2,
             Vertex { pos: [p.x, p.y, 0.0], uv, color }
         })
         .collect();
-    f.effect(path, false, &verts, &[0, 1, 2, 0, 2, 3]);
+    f.effect(path, false, None, &verts, &[0, 1, 2, 0, 2, 3]);
 }
 
 fn string(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, text: &str, at: Vec2, scale: f32, color: [f32; 4]) {
