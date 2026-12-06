@@ -103,12 +103,15 @@ impl Sound {
         self.play(vfs, CLICK);
     }
 
-    pub fn drop_item(&mut self, vfs: &Vfs, equip: bool) {
-        self.play(vfs, if equip { "sound/dropequip.wav" } else { "sound/DropItem.wav" });
-    }
-
-    pub fn pick_up(&mut self, vfs: &Vfs) {
-        self.play(vfs, "sound/get.wav");
+    pub fn drop_item(&mut self, vfs: &Vfs, id: u32) {
+        let path = match id / 1000 {
+            400..=699 | 350..=389 => "sound/dropequip.wav",
+            111..=139 | 150..=160 | 900 => "sound/dropequip1.wav",
+            1000..=1019 => "sound/DropMedicine.wav",
+            1030..=1039 => "sound/DropBook.wav",
+            _ => "sound/DropItem.wav",
+        };
+        self.play(vfs, path);
     }
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
@@ -301,8 +304,10 @@ mod tests {
         for path in [
             CLICK,
             "sound/DropItem.wav",
+            "sound/DropMedicine.wav",
+            "sound/DropBook.wav",
             "sound/dropequip.wav",
-            "sound/get.wav",
+            "sound/dropequip1.wav",
             "sound/walk.wav",
             "sound/runL.wav",
             "sound/runR.wav",

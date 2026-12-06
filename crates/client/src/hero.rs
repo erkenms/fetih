@@ -12,8 +12,10 @@ const STAND: u32 = 100;
 const WALK: u32 = 110;
 const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
+const PICK: u32 = 280;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
+const PICK_FRAME_MS: f32 = 33.0;
 
 enum Act {
     Stand {
@@ -34,6 +36,10 @@ enum Act {
         frame_ms: f32,
         /// Bridge heights at take-off, landing and the top of the arc.
         heights: [f32; 3],
+    },
+    Pick {
+        start: f64,
+        ms: f32,
     },
 }
 
@@ -203,6 +209,18 @@ impl Hero {
         }
     }
 
+    /// Bends down to pick up an item on the hero's cell (action 280).
+    pub fn start_pick(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        self.goal = None;
+        self.path.clear();
+        self.queued_jump = None;
+        let frames = model.frames(vfs, db, PICK) as f32;
+        self.act = Act::Pick {
+            start: now,
+            ms: frames * PICK_FRAME_MS,
+        };
+    }
+
     pub fn update(
         &mut self,
         now: f64,
@@ -212,7 +230,9 @@ impl Hero {
         model: &mut Model,
     ) -> Option<u32> {
         let done = match &self.act {
-            Act::Step { start, ms, .. } | Act::Jump { start, ms, .. } => now - start >= *ms as f64,
+            Act::Step { start, ms, .. }
+            | Act::Jump { start, ms, .. }
+            | Act::Pick { start, ms } => now - start >= *ms as f64,
             Act::Stand { .. } => true,
         };
         if !done {
@@ -321,7 +341,7 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Stand { .. } => {
+            Act::Stand { .. } | Act::Pick { .. } => {
                 self.lift = h(self.cell);
                 self.ground = self.lift;
             }
@@ -338,6 +358,7 @@ impl Hero {
             Act::Jump {
                 start, frame_ms, ..
             } => (JUMP, (now - start) as f32 / frame_ms),
+            Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
         };
         model.clip(vfs, db, action);
         Pose {

@@ -200,14 +200,12 @@ impl Game {
             eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
-        if let Some(target) = self.pickup {
-            if self.hero.cell == target
-                || (!self.hero.busy() && (self.hero.cell - target).abs().max_element() <= 1)
-            {
-                self.pickup = None;
-                self.try_pickup(target);
-            } else if !self.hero.busy() {
-                self.pickup = None;
+        if !self.hero.busy()
+            && let Some(target) = self.pickup
+        {
+            self.pickup = None;
+            if self.hero.cell == target {
+                self.try_pickup(target, now);
             }
         }
     }
@@ -270,10 +268,10 @@ impl Game {
         };
         self.ui.inv.bag[slot] = None;
         self.ground.push(GroundItem { item: id, cell });
-        self.sound.drop_item(&self.vfs, Gear::of(id).is_some());
+        self.sound.drop_item(&self.vfs, id);
     }
 
-    fn try_pickup(&mut self, cell: IVec2) -> bool {
+    fn try_pickup(&mut self, cell: IVec2, now: f64) -> bool {
         let Some(i) = self.ground.iter().position(|g| g.cell == cell) else {
             return false;
         };
@@ -282,7 +280,7 @@ impl Game {
         };
         let g = self.ground.remove(i);
         *slot = Some(g.item);
-        self.sound.pick_up(&self.vfs);
+        self.hero.start_pick(now, &self.vfs, &self.db, &mut self.model);
         true
     }
 
@@ -291,11 +289,8 @@ impl Game {
             return false;
         };
         let cell = self.ground[i].cell;
-        if (self.hero.cell - cell).abs().max_element() <= 1 {
-            self.pickup = None;
-            self.try_pickup(cell);
-        } else {
-            self.pickup = Some(cell);
+        self.pickup = Some(cell);
+        if self.hero.cell != cell {
             self.hero.walk_to(cell);
         }
         true
