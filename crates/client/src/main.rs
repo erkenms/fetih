@@ -1149,7 +1149,8 @@ impl ApplicationHandler for App {
             el.create_window(
                 Window::default_attributes()
                     .with_title("fetih")
-                    .with_inner_size(winit::dpi::LogicalSize::new(1280, 800)),
+                    .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
+                    .with_maximized(true),
             )
             .expect("window"),
         );
