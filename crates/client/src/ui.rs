@@ -40,6 +40,35 @@ const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
 
+/// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
+fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
+    if id >= 1_000_000 || (700_000..=800_000).contains(&id) || (350..=389).contains(&(id / 1000)) {
+        return None;
+    }
+    Some(match id % 10 {
+        6 => ("Refined", [0.369, 0.529, 0.792, 1.0], "royalbluelight"),
+        7 => ("Unique", [0.0, 1.0, 0.0, 1.0], "bluelight"),
+        8 => ("Elite", [0.910, 0.016, 0.992, 1.0], "redlight"),
+        9 => ("Super", [0.922, 0.898, 0.498, 1.0], "firelight"),
+        _ => return None,
+    })
+}
+
+fn border(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+    if !gfx.has("white") {
+        gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+    }
+    let full = [0.0, 0.0, 1.0, 1.0];
+    for (p, s) in [
+        (at, Vec2::new(size.x, 1.0)),
+        (at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0)),
+        (at, Vec2::new(1.0, size.y)),
+        (at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y)),
+    ] {
+        f.quad("white", p, s, full, color);
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Gear {
     Head,
@@ -160,6 +189,7 @@ pub struct Ui {
     controls: HashMap<String, Control>,
     pictures: HashMap<String, Vec<String>>,
     icons: HashMap<String, Vec<String>>,
+    slot_fx: HashMap<String, Vec<String>>,
     hero_icon: Option<String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
@@ -202,6 +232,10 @@ impl Ui {
             .map(|i| (i.id, i))
             .collect();
         let pictures = tq::map::ani(&read("ani/Control.Ani")?);
+        let slot_fx = vfs
+            .read("ani/effect.ani")
+            .map(|d| tq::map::ani(&d))
+            .unwrap_or_default();
         let hero_icon = vfs
             .read("ani/MiniMap.Ani")
             .and_then(|d| tq::map::ani(&d).remove("hero"))
@@ -210,6 +244,7 @@ impl Ui {
             controls,
             pictures,
             icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
+            slot_fx,
             hero_icon,
             items,
             inv: Inventory {
@@ -294,6 +329,22 @@ impl Ui {
         }
     }
 
+    /// Quality background animation (`ani/effect.ani`, 100 ms per frame) behind a slot's icon.
+    fn slot_light(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, now: f64) {
+        let Some((_, _, ani)) = quality(id) else { return };
+        let Some(frames) = self.slot_fx.get(ani) else { return };
+        if frames.is_empty() {
+            return;
+        }
+        let path = &frames[(now as u64 / 100) as usize % frames.len()];
+        if gfx.texture_size(path).is_some() {
+            f.sprite(path, at, size);
+        }
+        for other in frames {
+            gfx.texture_size(other);
+        }
+    }
+
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
     fn control(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, on: bool) {
         let section = self.controls.get(key).and_then(|c| c.ani.clone());
@@ -344,6 +395,7 @@ impl Ui {
         f: &mut Frame,
         screen: Vec2,
         dpi: f32,
+        now: f64,
         run: bool,
         world: &World,
         hero_pos: Vec2,
@@ -402,7 +454,7 @@ impl Ui {
                     }
                     for (g, key) in GEAR {
                         let id = self.inv.worn(g);
-                        self.slot(gfx, f, key, Spot::Worn(g), id);
+                        self.slot(gfx, f, key, Spot::Worn(g), id, now);
                     }
                 }
             }
@@ -426,7 +478,10 @@ impl Ui {
                 if self.drag != Some(Spot::Bag(i))
                     && let Some(id) = self.inv.bag[i]
                 {
-                    self.icon_at(gfx, f, id, at + FRAME, Vec2::splat(40.0), ICON);
+                    let box_at = at + FRAME;
+                    let box_size = Vec2::splat(40.0);
+                    self.slot_light(gfx, f, id, box_at, box_size, now);
+                    self.icon_at(gfx, f, id, box_at, box_size, ICON);
                 }
             }
         }
@@ -664,7 +719,7 @@ impl Ui {
         }
     }
 
-    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, id: Option<u32>) {
+    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, id: Option<u32>, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size));
@@ -672,7 +727,12 @@ impl Ui {
             return;
         }
         if let Some(id) = id {
-            self.icon_at(gfx, f, id, at, size, ICON);
+            self.slot_light(gfx, f, id, at, size, now);
+            if let Some(path) = self.icon(id)
+                && gfx.texture_size(path).is_some()
+            {
+                f.sprite(path, at, size);
+            }
         }
     }
 
@@ -693,7 +753,11 @@ impl Ui {
             return;
         };
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
-        let mut lines = vec![item.name.clone()];
+        let title = match quality(item.id) {
+            Some((prefix, _, _)) => format!("{prefix} {}", item.name),
+            None => item.name.clone(),
+        };
+        let mut lines = vec![title];
         if !item.kind.is_empty() {
             lines.push(item.kind.clone());
         }
@@ -743,17 +807,11 @@ impl Ui {
         }
         let full = [0.0, 0.0, 1.0, 1.0];
         f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
-        for (p, s) in [
-            (at, Vec2::new(size.x, 1.0)),
-            (at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0)),
-            (at, Vec2::new(1.0, size.y)),
-            (at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y)),
-        ] {
-            f.quad("white", p, s, full, WHITE);
-        }
+        border(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
+        let name_color = quality(id).map_or(WHITE, |(_, c, _)| c);
         for (row, (i, line)) in lines.iter().enumerate() {
-            let color = if *i == 0 { [1.0, 1.0, 0.0, 1.0] } else { WHITE };
+            let color = if *i == 0 { name_color } else { WHITE };
             let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);
             self.font.draw(gfx, f, line, p, TIP_PX, color, dpi);
         }

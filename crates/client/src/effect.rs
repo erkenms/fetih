@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec3};
 use tq::Vfs;
 use tq::c3::C3;
 use tq::dbc::{self, EffectDef};
@@ -10,10 +10,21 @@ use crate::gfx::{Frame, Gfx, Vertex};
 
 const TILT_DEG: f32 = -30.0;
 
+#[derive(Clone)]
+pub struct RoleEffect {
+    pub name: String,
+    pub scale: Vec3,
+    pub attach: Option<(String, String)>,
+}
+
 pub struct EffectDb {
     defs: HashMap<String, EffectDef>,
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
+    /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`.
+    role_tables: [HashMap<u64, (String, Vec3)>; 3],
+    /// `EffectPartPhy.ini`: `_p_<id>_*` -> `(part, dummy)`.
+    part_phy: HashMap<u32, (String, String)>,
     cache: HashMap<u32, Option<C3>>,
     bones: Vec<Mat4>,
     verts: Vec<Vertex>,
@@ -40,10 +51,22 @@ impl EffectDb {
             &vfs.read("ini/3DTexture.dbc").context("no 3DTexture.dbc")?,
             false,
         )?;
+        let role_tables = [
+            "ini/Action3DEffect.ini",
+            "ini/Action3DEffect1.ini",
+            "ini/Action3DEffect2.ini",
+        ]
+        .map(|p| vfs.read(p).map(|d| parse_role_effects(&d)).unwrap_or_default());
+        let part_phy = vfs
+            .read("ini/EffectPartPhy.ini")
+            .map(|d| parse_part_phy(&d))
+            .unwrap_or_default();
         Ok(Self {
             defs,
             objects,
             textures,
+            role_tables,
+            part_phy,
             cache: HashMap::new(),
             bones: Vec::new(),
             verts: Vec::new(),
@@ -51,14 +74,63 @@ impl EffectDb {
         })
     }
 
+    /// Effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).
+    pub fn role_effects(&self, look: u32, action: u32, item_id: u32) -> Vec<RoleEffect> {
+        let hi = item_id / 1000;
+        let lo = item_id % 1000;
+        let look_w = look - (look % 1000) + 999;
+        let keys = [
+            role_key(look, action, hi, lo),
+            role_key(look_w, action, hi, lo),
+            role_key(look_w, 9999, hi, lo),
+            role_key(look_w, action, 999, lo),
+            role_key(look_w, action, hi, 999),
+            role_key(look, 9999, hi, lo),
+        ];
+        let mut out = Vec::new();
+        for table in &self.role_tables {
+            if let Some((name, scale)) = keys.iter().find_map(|k| table.get(k)) {
+                let attach = name
+                    .strip_prefix("_p_")
+                    .and_then(|s| s.split_once('_'))
+                    .and_then(|(id, _)| id.parse().ok())
+                    .and_then(|id| self.part_phy.get(&id).cloned());
+                out.push(RoleEffect {
+                    name: name.clone(),
+                    scale: *scale,
+                    attach,
+                });
+            }
+        }
+        out
+    }
+
     pub fn draw(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, now: f64) {
+        self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, now);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_attached(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        part_scale: Vec3,
+        parent: Mat4,
+        facing_deg: f32,
+        origin: Vec2,
+        role_scale: f32,
+        now: f64,
+    ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
             return;
         };
         let interval = def.frame_interval.max(1) as f64;
         let loop_gap = def.loop_interval as f64;
         let off = Vec2::new(def.offset[0], def.offset[1]);
-        let view = Mat4::from_rotation_x(TILT_DEG.to_radians());
+        let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
+            * Mat4::from_rotation_z(facing_deg.to_radians());
 
         let parts = def.parts.clone();
         for part in parts {
@@ -89,8 +161,9 @@ impl EffectDb {
                 continue;
             }
             let frame = (t / interval) as f32;
-            let additive = part.adb == 2;
-            let scale = if part.scale > 0.0 { part.scale } else { 1.0 };
+            // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
+            let additive = matches!(part.adb, 2 | 7);
+            let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
 
             // PHY meshes
             for (i, mesh) in c3.meshes.iter().enumerate() {
@@ -122,9 +195,13 @@ impl EffectDb {
                     } else {
                         bone(0).transform_point3(v.pos)
                     };
-                    let q = view.transform_point3(p * scale);
+                    let q = view.transform_point3(parent.transform_point3(p * scale));
                     self.verts.push(Vertex {
-                        pos: [pos.x + q.x + off.x, pos.y + q.z + off.y, 0.0],
+                        pos: [
+                            origin.x + (q.x + off.x) * role_scale,
+                            origin.y + (q.z + off.y) * role_scale,
+                            0.0,
+                        ],
                         uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
                         color: [1.0, 1.0, 1.0, alpha],
                     });
@@ -148,11 +225,11 @@ impl EffectDb {
                 self.verts.clear();
                 self.tris.clear();
                 for k in 0..pf.pos.len() {
-                    let p = pf.matrix.transform_point3(pf.pos[k]) * scale;
+                    let p = parent.transform_point3(pf.matrix.transform_point3(pf.pos[k]) * scale);
                     let q = view.transform_point3(p);
-                    let cx = pos.x + q.x + off.x;
-                    let cy = pos.y + q.z + off.y;
-                    let half = pf.size[k] * scale * 0.5;
+                    let cx = origin.x + (q.x + off.x) * role_scale;
+                    let cy = origin.y + (q.z + off.y) * role_scale;
+                    let half = pf.size[k] * scale.x * role_scale * 0.5;
                     let cell = ((pf.age[k] * cells as f32).max(0.0) as u32).min(cells - 1);
                     let u0 = (cell % row) as f32 * step;
                     let v0 = (cell / row) as f32 * step;
@@ -189,10 +266,16 @@ impl EffectDb {
                         let m = shape.frames[(f_idx + n - (s % n)) % n];
                         let u = s as f32 / seg as f32;
                         for (k, &pt) in line.iter().enumerate() {
-                            let q = view.transform_point3(m.transform_point3(pt) * scale);
+                            let q = view.transform_point3(
+                                parent.transform_point3(m.transform_point3(pt) * scale),
+                            );
                             let v = k as f32 / (cols - 1) as f32;
                             self.verts.push(Vertex {
-                                pos: [pos.x + q.x + off.x, pos.y + q.z + off.y, 0.0],
+                                pos: [
+                                    origin.x + (q.x + off.x) * role_scale,
+                                    origin.y + (q.z + off.y) * role_scale,
+                                    0.0,
+                                ],
                                 uv: [u, v],
                                 color: [1.0; 4],
                             });
@@ -212,6 +295,47 @@ impl EffectDb {
             }
         }
     }
+}
+
+fn role_key(look: u32, action: u32, hi: u32, lo: u32) -> u64 {
+    look as u64 * 10_000_000_000 + action as u64 * 1_000_000 + hi as u64 * 1_000 + lo as u64
+}
+
+fn parse_role_effects(data: &[u8]) -> HashMap<u64, (String, Vec3)> {
+    let mut out = HashMap::new();
+    let text = String::from_utf8_lossy(data);
+    for line in text.lines() {
+        let Some((lhs, rhs)) = line.trim().split_once('=') else { continue };
+        let mut nums = lhs.trim().split('.').filter_map(|s| s.parse::<u32>().ok());
+        let (Some(look), Some(action), Some(hi), Some(lo)) =
+            (nums.next(), nums.next(), nums.next(), nums.next())
+        else {
+            continue;
+        };
+        let mut parts = rhs.trim().split('~');
+        let name = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+        if name.is_empty() || name == "none" {
+            continue;
+        }
+        let s = |p: Option<&str>| p.and_then(|v| v.parse::<f32>().ok()).map_or(1.0, |v| v / 100.0);
+        let scale = Vec3::new(s(parts.next()), s(parts.next()), s(parts.next()));
+        out.insert(role_key(look, action, hi, lo), (name, scale));
+    }
+    out
+}
+
+fn parse_part_phy(data: &[u8]) -> HashMap<u32, (String, String)> {
+    let mut out = HashMap::new();
+    let text = String::from_utf8_lossy(data);
+    for line in text.lines() {
+        let mut it = line.split_whitespace();
+        if let (Some(id), Some(part), Some(dummy)) = (it.next(), it.next(), it.next())
+            && let Ok(id) = id.parse()
+        {
+            out.insert(id, (part.to_ascii_lowercase(), dummy.to_ascii_lowercase()));
+        }
+    }
+    out
 }
 
 fn ini_paths(data: &[u8]) -> HashMap<u64, String> {

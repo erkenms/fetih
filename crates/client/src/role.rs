@@ -65,11 +65,15 @@ pub struct Clip {
 pub struct Model {
     look: u32,
     stance: u32,
+    armor: u32,
+    weapon_id: Option<u32>,
+    shield_id: Option<u32>,
     body: Vec<SubMesh>,
     head: Vec<SubMesh>,
     weapon: Vec<SubMesh>,
     shield: Vec<SubMesh>,
     clips: HashMap<u32, Option<Clip>>,
+    dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
 }
 
@@ -112,13 +116,43 @@ impl Model {
         Ok(Self {
             look: look.body,
             stance: look.weapon.map_or(0, |w| w / 1000),
+            armor: look.armor,
+            weapon_id: look.weapon,
+            shield_id: look.shield,
             body,
             head,
             weapon,
             shield,
             clips: HashMap::new(),
+            dummies: HashMap::new(),
             scratch: Vec::new(),
         })
+    }
+
+    pub fn look(&self) -> u32 {
+        self.look
+    }
+
+    pub fn glow_parts(&self) -> [(&'static str, Option<u32>); 3] {
+        [
+            ("body", (self.armor != 0).then_some(self.armor)),
+            ("r_weapon", self.weapon_id),
+            ("l_weapon", self.shield_id),
+        ]
+    }
+
+    pub fn part_matrix(&self, part: &str, dummy: Option<&str>) -> Mat4 {
+        if let Some(d) = dummy
+            && let Some(&m) = self.dummies.get(&format!("{part}:{d}")).or_else(|| self.dummies.get(d))
+        {
+            return m;
+        }
+        match part {
+            "r_weapon" => self.dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY),
+            "l_weapon" => self.dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY),
+            "armet" => self.dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY),
+            _ => Mat4::IDENTITY,
+        }
     }
 
     pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
@@ -217,6 +251,17 @@ impl Model {
                 .iter()
                 .map(|sm| (sm, sm.own_motion.as_ref(), hand)),
         );
+        for (part, list, root) in [("r_weapon", &self.weapon, hand), ("l_weapon", &self.shield, left)] {
+            for sm in list {
+                let name = sm.mesh.name.to_ascii_lowercase();
+                if name.starts_with("v_") {
+                    sample(sm.own_motion.as_ref(), pose.frame, &mut scratch);
+                    let m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                    dummies.insert(format!("{part}:{name}"), root * m * sm.mesh.initial);
+                }
+            }
+        }
+        self.dummies = dummies;
 
         for (shadow, (sm, motion, parent)) in [true, false]
             .into_iter()

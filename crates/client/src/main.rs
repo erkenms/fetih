@@ -253,6 +253,7 @@ impl Game {
                 draw_hero(
                     &mut self.hero,
                     &mut self.model,
+                    &mut self.effects,
                     &self.vfs,
                     &self.db,
                     gfx,
@@ -277,6 +278,7 @@ impl Game {
             f,
             screen,
             dpi,
+            now,
             self.hero.run,
             &self.world,
             self.hero.pos,
@@ -300,6 +302,7 @@ impl Game {
                 gfx.texture_size(&b.texture);
             }
             f.take_role();
+            draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, now);
         }
         self.ui.overlay(gfx, f, dpi);
         self.ui.note(gfx, f, &self.stats, dpi);
@@ -323,9 +326,11 @@ impl Game {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_hero(
     hero: &mut Hero,
     model: &mut Model,
+    effects: &mut EffectDb,
     vfs: &Vfs,
     db: &RoleDb,
     gfx: &mut Gfx,
@@ -343,6 +348,41 @@ fn draw_hero(
         gfx.texture_size(&b.texture);
     }
     f.take_role();
+    draw_role_effects(model, &pose, effects, vfs, gfx, f, now);
+}
+
+fn draw_role_effects(
+    model: &Model,
+    pose: &Pose,
+    effects: &mut EffectDb,
+    vfs: &Vfs,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    now: f64,
+) {
+    let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
+    for (part, id) in model.glow_parts() {
+        let Some(id) = id else { continue };
+        for eff in effects.role_effects(model.look(), pose.action, id) {
+            let (p, dummy) = match &eff.attach {
+                Some((p, d)) => (p.as_str(), Some(d.as_str())),
+                None => (part, None),
+            };
+            let parent = model.part_matrix(p, dummy);
+            effects.draw_attached(
+                vfs,
+                gfx,
+                f,
+                &eff.name,
+                eff.scale,
+                parent,
+                pose.facing_deg,
+                origin,
+                pose.scale,
+                now,
+            );
+        }
+    }
 }
 
 fn main() -> Result<()> {
