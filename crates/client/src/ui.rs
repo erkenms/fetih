@@ -18,7 +18,7 @@ const CELL: f32 = 43.0;
 /// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
 const FRAME: Vec2 = Vec2::new(2.0, -1.0);
 /// Item icons are 64 × 64, shown at this size inside a 40 px frame.
-const ICON: f32 = 32.0;
+const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
 /// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
 const LINE: f32 = 16.0;
@@ -40,10 +40,12 @@ pub enum Gear {
     Left,
     Body,
     Boots,
+    RightAccessory,
+    LeftAccessory,
 }
 
 /// Equipment slots on the character window's equipment page.
-const GEAR: [(Gear, &str); 7] = [
+const GEAR: [(Gear, &str); 9] = [
     (Gear::Head, "135-1672"),
     (Gear::Neck, "135-1674"),
     (Gear::Ring, "135-1673"),
@@ -51,6 +53,8 @@ const GEAR: [(Gear, &str); 7] = [
     (Gear::Left, "135-1675"),
     (Gear::Body, "135-1678"),
     (Gear::Boots, "135-1676"),
+    (Gear::RightAccessory, "135-1682"),
+    (Gear::LeftAccessory, "135-1681"),
 ];
 
 impl Gear {
@@ -63,6 +67,8 @@ impl Gear {
             130..=139 => Gear::Body,
             160 => Gear::Boots,
             900 => Gear::Left,
+            350..=370 => Gear::RightAccessory,
+            380 => Gear::LeftAccessory,
             400..=699 => Gear::Right,
             _ => return None,
         })
@@ -135,6 +141,8 @@ struct Control {
     size: Vec2,
     base: u32,
     ani: Option<String>,
+    /// `BGShowType=2`: the picture's frames stack top to bottom.
+    stacked: bool,
 }
 
 pub struct Ui {
@@ -152,7 +160,6 @@ pub struct Ui {
     moving: Option<(&'static str, Vec2)>,
     down: Option<String>,
     drag: Option<Spot>,
-    last_click: (f64, Option<Spot>),
     hot: Vec<(String, Vec2, Vec2)>,
 }
 
@@ -168,6 +175,7 @@ impl Ui {
                     size: Vec2::new(n("w"), n("h")),
                     base: n("base") as u32,
                     ani: kv.get("anisection").map(|s| s.to_ascii_lowercase()),
+                    stacked: kv.get("bgshowtype").is_some_and(|v| v == "2"),
                 };
                 (name, control)
             })
@@ -194,7 +202,6 @@ impl Ui {
             moving: None,
             down: None,
             drag: None,
-            last_click: (0.0, None),
             hot: Vec::new(),
         })
     }
@@ -207,8 +214,9 @@ impl Ui {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
         }
         let extra = self.screen - Vec2::new(1024.0, 768.0);
+        // The bar's left end is cut for small screens, so it sits bottom left, not centred.
         let x = match c.base {
-            2 | 5 | 8 => (extra.x / 2.0).floor(),
+            2 | 5 => (extra.x / 2.0).floor(),
             3 | 6 | 9 => extra.x,
             _ => 0.0,
         };
@@ -268,10 +276,23 @@ impl Ui {
     fn control_as(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: Option<&str>, on: bool) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
-        if let Some(path) = section.and_then(|a| self.picture(a, on as usize)).cloned() {
+        if self.controls.get(key).is_some_and(|c| c.stacked) {
+            let frames = section.and_then(|a| self.pictures.get(a)).cloned().unwrap_or_default();
+            let mut y = 0.0;
+            for path in frames {
+                self.pic(gfx, f, &path, at + Vec2::new(0.0, y));
+                y += gfx.texture_size(&path).map_or(0.0, |s| s.y);
+            }
+        } else if let Some(path) = section.and_then(|a| self.picture(a, on as usize)).cloned() {
             self.pic(gfx, f, &path, at);
         }
         self.hot.push((key.to_string(), at, size));
+    }
+
+    /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
+    fn button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str) {
+        let held = self.down.as_deref() == Some(key);
+        self.control_as(gfx, f, key, Some(section), held);
     }
 
     fn text(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, s: &str, dpi: f32) {
@@ -294,8 +315,18 @@ impl Ui {
         self.hot.clear();
         f.clear();
         if let Some((group, grab)) = self.moving {
-            let mouse = self.mouse.clamp(Vec2::ZERO, screen);
-            self.offsets.insert(group, mouse - grab);
+            self.offsets.insert(group, Vec2::ZERO);
+            let members = GROUPS.iter().find(|(g, _)| *g == group).map_or(&[][..], |(_, m)| *m);
+            let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
+            for w in members {
+                let key = format!("0-{w}");
+                if let Some(at) = self.at(&key) {
+                    lo = lo.min(at);
+                    hi = hi.max(at + self.size(&key));
+                }
+            }
+            let offset = (self.mouse - grab).clamp(-lo, (screen - hi).max(-lo));
+            self.offsets.insert(group, offset);
         }
 
         // Bar: the orbs show through the picture above them.
@@ -318,9 +349,8 @@ impl Ui {
             self.control(gfx, f, "0-131", false);
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
-            for key in ["131-1027", "131-1029"] {
-                self.control(gfx, f, key, false);
-            }
+            self.button(gfx, f, "131-1027", "public_closesignbtn");
+            self.button(gfx, f, "131-1029", "public_closebtn");
             self.attributes(gfx, f, dpi);
             match page {
                 Page::Role => {
@@ -330,6 +360,10 @@ impl Ui {
                 }
                 Page::Equipment => {
                     self.control(gfx, f, "0-135", false);
+                    // The empty left hand and its accessory, framed for the classes that use them.
+                    if let (Some(at), Some(path)) = (self.at("135-1675"), self.picture("image160", 0).cloned()) {
+                        self.pic(gfx, f, &path, at - 1.0);
+                    }
                     for (g, key) in GEAR {
                         let id = self.inv.worn(g);
                         self.slot(gfx, f, key, Spot::Worn(g), id);
@@ -340,7 +374,7 @@ impl Ui {
 
         if self.bag {
             self.control(gfx, f, "0-153", false);
-            self.control(gfx, f, "153-1128", false);
+            self.button(gfx, f, "153-1128", "public_closebtn");
             let grid = self.at("153-1126").unwrap_or_default();
             for i in 0..BAG {
                 let at = grid + CELL * Vec2::new((i % 5) as f32, (i / 5) as f32);
@@ -358,9 +392,7 @@ impl Ui {
     /// The attribute panel that opens beside the character window.
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         self.control(gfx, f, "0-451", false);
-        self.control(gfx, f, "451-1180", false);
-        self.text(gfx, f, "451-3041", "Level 1", dpi);
-        self.text(gfx, f, "451-3042", "Hero", dpi);
+        self.button(gfx, f, "451-1180", "public_closesignbtn");
         let worn: Vec<&Item> = self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id)).collect();
         let sum = |stat: fn(&Item) -> u32| worn.iter().map(|i| stat(i)).sum::<u32>();
         let n = |v: u32| v.to_string();
@@ -504,16 +536,11 @@ impl Ui {
         GEAR.iter().find(|(_, k)| *k == key).map(|(g, _)| Spot::Worn(*g))
     }
 
-    pub fn press(&mut self, now: f64) -> Hit {
+    pub fn press(&mut self) -> Hit {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             return Hit::Missed;
         };
         if let Some(spot) = self.spot_at(self.mouse) {
-            let double = self.last_click.1 == Some(spot) && now - self.last_click.0 < 400.0;
-            self.last_click = (now, Some(spot));
-            if double {
-                return self.quick_equip(spot);
-            }
             if self.inv.get(spot).is_some() {
                 self.drag = Some(spot);
             }
@@ -542,8 +569,11 @@ impl Ui {
         }
     }
 
-    /// A double click wears a bagged item or puts a worn one back in the bag.
-    fn quick_equip(&mut self, spot: Spot) -> Hit {
+    /// A right click wears a bagged item or puts a worn one back in the bag.
+    pub fn use_item(&mut self) -> Hit {
+        let Some(spot) = self.spot_at(self.mouse) else {
+            return if self.hit(self.mouse).is_some() { Hit::Handled } else { Hit::Missed };
+        };
         let Some(id) = self.inv.get(spot) else { return Hit::Handled };
         let to = match spot {
             Spot::Bag(_) => Gear::of(id).map(Spot::Worn),

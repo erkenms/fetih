@@ -63,7 +63,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click; down; up\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up\""
             ),
         }
     }
@@ -353,11 +353,17 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hit(hit);
                 }
                 "mouse" => game.ui.mouse = target.as_vec2(),
+                "rclick" => {
+                    let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
+                    game.build_ui(&mut gfx, screen, 1.0, now);
+                    let hit = game.ui.use_item();
+                    game.hit(hit);
+                }
                 "down" | "up" | "click" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
                     game.build_ui(&mut gfx, screen, 1.0, now);
                     if name != "up" {
-                        let hit = game.ui.press(now);
+                        let hit = game.ui.press();
                         game.hit(hit);
                     }
                     if name != "down" {
@@ -540,9 +546,8 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
-                let now = self.now();
                 if state == ElementState::Pressed {
-                    let hit = self.game.ui.press(now);
+                    let hit = self.game.ui.press();
                     self.held = hit == Hit::Missed;
                     if self.held {
                         self.click();
@@ -554,6 +559,14 @@ impl ApplicationHandler for App {
                     let hit = self.game.ui.release();
                     self.game.hit(hit);
                 }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let hit = self.game.ui.use_item();
+                self.game.hit(hit);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let d = match delta {
