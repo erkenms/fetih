@@ -19,6 +19,8 @@ const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
+const GESTURE_FRAME_MS: f32 = 33.0;
+pub const SIT: u32 = 250;
 // The standard sword's long swing is 36 frames.
 const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
 const BATTLE_MS: f64 = 10_000.0;
@@ -52,12 +54,27 @@ enum Act {
         start: f64,
         ms: f32,
     },
+    Gesture {
+        action: u32,
+        since: f64,
+        frames: f32,
+    },
     Attack {
         action: u32,
         start: f64,
         ms: f32,
         frame_ms: f32,
     },
+}
+
+// CRole::Emotion transitions cool, sit and lie down to looping clips.
+fn gesture_loop(action: u32) -> Option<u32> {
+    match action {
+        230 | 231 => Some(231),
+        SIT => Some(SIT),
+        270 | 271 => Some(271),
+        _ => None,
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -209,12 +226,21 @@ impl Hero {
     }
 
     pub fn busy(&self) -> bool {
-        !matches!(self.act, Act::Stand { .. })
+        let acting = match self.act {
+            Act::Stand { .. } => false,
+            Act::Gesture { action, .. } => gesture_loop(action).is_none(),
+            _ => true,
+        };
+        acting
             || self.goal.is_some()
             || self.far.is_some()
             || !self.hops.is_empty()
             || !self.route.is_empty()
             || self.queued_jump.is_some()
+    }
+
+    pub fn airborne(&self) -> bool {
+        matches!(self.act, Act::Jump { .. })
     }
 
     /// The points still to walk or jump through, the last one the goal.
@@ -274,6 +300,25 @@ impl Hero {
         self.searched = None;
         self.chasing = None;
         self.queued_jump = None;
+    }
+
+    pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
+        if matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. })
+            || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
+        {
+            return false;
+        }
+        let Some(clip) = model.clip(vfs, db, action) else { return false };
+        self.halt();
+        self.queued_turn = None;
+        self.act = Act::Gesture { action, since: now, frames: clip.frames as f32 };
+        true
+    }
+
+    pub fn stop_gesture(&mut self, now: f64) {
+        if matches!(self.act, Act::Gesture { .. }) {
+            self.act = Act::Stand { since: now };
+        }
     }
 
     pub fn attack(
@@ -341,7 +386,7 @@ impl Hero {
             Act::Jump { start, ms, .. } | Act::Pick { start, ms } | Act::Attack { start, ms, .. } => {
                 now - start >= ms as f64
             }
-            Act::Stand { .. } | Act::Move { .. } => true,
+            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } => true,
         };
         if !done {
             self.follow(now, world);
@@ -426,6 +471,15 @@ impl Hero {
         if self.route.is_empty() {
             if matches!(self.act, Act::Move { .. }) {
                 self.act = Act::Stand { since: now };
+            }
+            if let Act::Gesture { action, since, frames } = self.act
+                && now - since >= (frames * GESTURE_FRAME_MS) as f64
+            {
+                match gesture_loop(action) {
+                    Some(next) if next == action => {}
+                    Some(next) if self.gesture(next, now, vfs, db, model) => started = Some(next),
+                    _ => self.stop_gesture(now),
+                }
             }
         } else {
             let base = if self.run { RUN[0] } else { WALK };
@@ -515,7 +569,7 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } => {
+            Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } => {
                 self.lift = h(self.cell);
                 self.ground = self.lift;
             }
@@ -539,6 +593,10 @@ impl Hero {
                 start, frame_ms, ..
             } => (JUMP, (now - start) as f32 / frame_ms),
             Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
+            Act::Gesture { action, since, frames } => {
+                let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
+                (action, if gesture_loop(action) == Some(action) { frame % frames } else { frame })
+            }
             Act::Attack { action, start, frame_ms, .. } => (action, (now - start) as f32 / frame_ms),
         };
         model.clip(vfs, db, action);

@@ -72,6 +72,19 @@ const EMOTION_PAGE: usize = 48;
 /// window 274 would bunch the icons and pager to its left, so they spread over this instead.
 const EMOTION_BG: Vec2 = Vec2::new(227.0, 152.0);
 const EMOTION_W: f32 = EMOTION_BG.x + 30.0;
+// CDlgAct::OnActBtn1 through OnActBtn10, in Action_Act0Btn through Action_Act9Btn order.
+const ACTIONS: [(&str, u32); 10] = [
+    ("140-1536", 230),
+    ("140-1537", 210),
+    ("140-1538", 170),
+    ("140-1539", 150),
+    ("140-1540", 160),
+    ("140-1541", 270),
+    ("140-1088", 1),
+    ("140-1726", 190),
+    ("140-1090", 200),
+    ("140-1091", crate::hero::SIT),
+];
 const CHAT_MAX_MESSAGES: usize = 200;
 /// `CDlgTalk::OnInitDialog` limits: `0x58` for `145-1542`, `0x20` for `145-1544`.
 const CHAT_MSG_LIMIT: usize = 88;
@@ -481,6 +494,7 @@ pub enum Hit {
     ToggleRun,
     SendChat,
     Gear,
+    Gesture(u32),
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, bool),
     Drop(usize),
@@ -491,6 +505,12 @@ pub enum Hit {
 enum Page {
     Role,
     Equipment,
+}
+
+#[derive(Clone, Copy)]
+enum ActionPanel {
+    Actions,
+    Emoticons(usize),
 }
 
 struct Control {
@@ -540,7 +560,7 @@ pub struct Ui {
     chat_log_rect: Option<(Vec2, Vec2)>,
     chat_slider: f32,
     slider_grab: f32,
-    emotion_page: Option<usize>,
+    action_panel: Option<ActionPanel>,
     exit: bool,
 }
 
@@ -639,7 +659,7 @@ impl Ui {
             chat_log_rect: None,
             chat_slider: CHAT_SLIDER_START,
             slider_grab: 0.0,
-            emotion_page: None,
+            action_panel: None,
             exit: false,
         })
     }
@@ -759,15 +779,23 @@ impl Ui {
         self.inv.worn.iter().flatten().filter_map(|stack| self.items.get(&stack.id))
     }
 
+    fn arrow_slot(&self, level: u32) -> Option<usize> {
+        if self.inv.worn(Gear::Left).is_some() {
+            return None;
+        }
+        self.inv.bag.iter().enumerate().filter_map(|(i, slot)| {
+            let stack = slot.filter(|s| is_arrow(s.id))?;
+            let item = self.items.get(&stack.id)?;
+            (item.level <= level).then_some((i, (item.level, stack.amount)))
+        }).max_by_key(|&(_, priority)| priority).map(|(slot, _)| slot)
+    }
+
+    pub fn available_arrows(&self, level: u32) -> Option<Stack> {
+        self.inv.arrows().or_else(|| self.arrow_slot(level).and_then(|slot| self.inv.bag[slot]))
+    }
+
     pub fn ready_arrows(&mut self, level: u32) -> Option<Stack> {
-        if self.inv.arrows().is_none()
-            && self.inv.worn(Gear::Left).is_none()
-            && let Some((slot, _)) = self.inv.bag.iter().enumerate().filter_map(|(i, slot)| {
-                let stack = slot.filter(|s| is_arrow(s.id))?;
-                let item = self.items.get(&stack.id)?;
-                (item.level <= level).then_some((i, (item.level, stack.amount)))
-            }).max_by_key(|&(_, priority)| priority)
-        {
+        if let Some(slot) = self.arrow_slot(level) {
             self.inv.swap(Spot::Bag(slot), Spot::Worn(Gear::Left));
         }
         self.inv.arrows()
@@ -954,6 +982,15 @@ impl Ui {
         self.exit = !self.exit;
     }
 
+    pub fn shortcuts_blocked(&self) -> bool {
+        self.exit || self.dragging() || self.chat_focused()
+    }
+
+    pub fn toggle_status(&mut self) -> Hit {
+        self.sheet = if self.sheet == Some(Page::Role) { None } else { Some(Page::Role) };
+        Hit::Click
+    }
+
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
     fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
@@ -1030,8 +1067,8 @@ impl Ui {
             }
             self.hot.push(("357-1198".into(), at, self.size("357-1198"), false));
         }
-        if let Some(page) = self.emotion_page {
-            self.emotion_panel(gfx, f, page, now);
+        if let Some(panel) = self.action_panel {
+            self.action_panel(gfx, f, panel, now);
         }
 
         if self.chat_menu {
@@ -1285,8 +1322,7 @@ impl Ui {
         }
     }
 
-    /// The emotion page of `CDlgEmotionAndAct`: its tabs, background, the icons and the pager.
-    fn emotion_panel(&mut self, gfx: &mut Gfx, f: &mut Frame, page: usize, now: f64) {
+    fn action_panel(&mut self, gfx: &mut Gfx, f: &mut Frame, panel: ActionPanel, now: f64) {
         if let (Some(at), Some(path)) = (self.at("0-367"), self.picture("action_dialogactbg", 0).cloned())
             && let Some(tex) = gfx.texture_size(&path)
         {
@@ -1295,14 +1331,21 @@ impl Ui {
             f.quad(&path, at, size, [0.0, 0.0, EMOTION_BG.x / tex.x, EMOTION_BG.y / tex.y], WHITE);
             self.hot.push(("0-367".into(), at, size, false));
         }
-        for (key, section) in [
-            ("367-2475", "action_actbtn"),
-            ("367-2476", "action_phizbtn"),
-            ("367-2477", "action_mutbtn"),
-            ("367-2718", "action_dancebtn"),
+        let actions = matches!(panel, ActionPanel::Actions);
+        for (key, section, selected) in [
+            ("367-2475", "action_actbtn", actions),
+            ("367-2476", "action_phizbtn", !actions),
+            ("367-2477", "action_mutbtn", false),
+            ("367-2718", "action_dancebtn", false),
         ] {
-            self.control_as(gfx, f, key, Some(section), key == "367-2476");
+            self.control_as(gfx, f, key, Some(section), selected);
         }
+        let ActionPanel::Emoticons(page) = panel else {
+            for (i, (key, _)) in ACTIONS.iter().enumerate() {
+                self.button(gfx, f, key, &format!("action_act{i}btn"));
+            }
+            return;
+        };
         let Some(at) = self.at("0-274") else { return };
         let first = page * EMOTION_PAGE;
         let gap = ((EMOTION_W / 8.0 - EMOTION) / 2.0).trunc();
@@ -1852,11 +1895,15 @@ impl Ui {
                 self.slider_grab = self.mouse.y - top - self.chat_slider;
                 return Hit::Handled;
             }
-            "145-1096" => self.emotion_page = if self.emotion_page.is_some() { None } else { Some(0) },
-            "274-1721" => self.emotion_page = self.emotion_page.map(|p| p.saturating_sub(1)),
-            "274-1722" => {
+            "145-1096" => self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0)),
+            "367-2475" => self.action_panel = Some(ActionPanel::Actions),
+            "367-2476" if !matches!(self.action_panel, Some(ActionPanel::Emoticons(_))) => {
+                self.action_panel = Some(ActionPanel::Emoticons(0));
+            }
+            "274-1721" | "274-1722" if let Some(ActionPanel::Emoticons(page)) = self.action_panel => {
                 let last = self.emotions.len().saturating_sub(1) / EMOTION_PAGE;
-                self.emotion_page = self.emotion_page.map(|p| (p + 1).min(last));
+                let page = if key == "274-1721" { page.saturating_sub(1) } else { (page + 1).min(last) };
+                self.action_panel = Some(ActionPanel::Emoticons(page));
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
@@ -1878,6 +1925,9 @@ impl Ui {
                 self.chat_focus = ChatFocus::Message;
             }
             other => {
+                if let Some(&(_, action)) = ACTIONS.iter().find(|&&(key, _)| key == other) {
+                    return Hit::Gesture(action);
+                }
                 if let Some((ch, ..)) = CHANNELS.iter().find(|(_, k, ..)| *k == other) {
                     self.chat_channel = *ch;
                     self.chat_menu = false;

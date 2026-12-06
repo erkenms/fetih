@@ -73,7 +73,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
             ),
         }
     }
@@ -98,6 +98,11 @@ struct Arrow {
     origin: Vec2,
     release: f64,
     launched: bool,
+}
+
+enum LandingAction {
+    Attack,
+    Gesture(u32),
 }
 
 impl Arrow {
@@ -162,7 +167,8 @@ struct Game {
     rng: Rng,
     /// The monster the hero is after, and the blow on its way: when it lands, and on whom.
     target: Option<usize>,
-    strike: Option<(f64, usize)>,
+    landing_action: Option<LandingAction>,
+    strike: Option<(f64, usize, Vec2)>,
     arrow: Option<Arrow>,
     next_swing: f64,
     hunted: u32,
@@ -194,6 +200,7 @@ const SPAWN_COUNT: usize = 8;
 const UI_SCALE: f32 = 0.85;
 /// Shortest time between swings, however quick the motion.
 const SWING_MS: f32 = 800.0;
+const MELEE_TARGET_RANGE: i32 = 6;
 
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
@@ -270,6 +277,7 @@ impl Game {
             monsters: Vec::new(),
             rng: Rng(0x2537),
             target: None,
+            landing_action: None,
             strike: None,
             arrow: None,
             next_swing: 0.0,
@@ -290,6 +298,7 @@ impl Game {
     fn spawn_monsters(&mut self) {
         self.monsters.clear();
         self.target = None;
+        self.landing_action = None;
         self.strike = None;
         self.arrow = None;
         let centre = self.hero.cell;
@@ -326,6 +335,7 @@ impl Game {
 
     /// A plain click on the map: a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2) -> bool {
+        self.landing_action = None;
         if let Some(i) = self.monster_at(p) {
             self.target = Some(i);
             self.pickup = None;
@@ -366,14 +376,46 @@ impl Game {
         hero::MELEE_RANGE
     }
 
+    fn bow(&self) -> Option<u32> {
+        self.ui.inv.worn(Gear::Right).filter(|&id| is_bow(id))
+    }
+
+    fn attack_nearest(&mut self, now: f64) -> bool {
+        let range = if let Some(bow) = self.bow() {
+            let Some(ammo) = self.ui.available_arrows(self.hero.level) else { return false };
+            self.attack_range(Some(bow), Some(ammo))
+        } else {
+            MELEE_TARGET_RANGE
+        };
+        let Some((i, _)) = self.monsters.iter().enumerate()
+            .filter(|(_, m)| m.alive())
+            .filter_map(|(i, m)| {
+                let gap = m.cell - self.hero.cell;
+                (gap.abs().max_element() <= range).then_some((i, gap.length_squared()))
+            })
+            .min_by_key(|&(_, distance)| distance)
+        else {
+            return false;
+        };
+        self.hero.halt();
+        self.hero.stop_gesture(now);
+        self.target = Some(i);
+        self.pickup = None;
+        true
+    }
+
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
-        if let Some((at, i)) = self.strike
+        if let Some((at, i, from)) = self.strike
             && now >= at
         {
             self.strike = None;
-            let s = self.hero.stats(self.ui.worn_items());
-            let damage = self.rng.range(s.min_attack, s.max_attack).max(1);
-            self.hit_monster(i, damage, self.hero.pos, now);
+            let monster = &self.monsters[i];
+            let cell = self.world.world_to_cell(from);
+            if monster.alive() && (monster.cell - cell).abs().max_element() <= hero::MELEE_RANGE {
+                let s = self.hero.stats(self.ui.worn_items());
+                let damage = self.rng.range(s.min_attack, s.max_attack).max(1);
+                self.hit_monster(i, damage, from, now);
+            }
         }
         if let Some(arrow) = &mut self.arrow {
             let monster = &self.monsters[arrow.target];
@@ -424,7 +466,7 @@ impl Game {
                 launched: false,
             });
         } else {
-            self.strike = Some((now + ms as f64 / 2.0, i));
+            self.strike = Some((now + ms as f64 / 2.0, i, self.hero.pos));
         }
     }
 
@@ -445,7 +487,7 @@ impl Game {
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
-        let bow = self.ui.inv.worn(Gear::Right).filter(|&id| is_bow(id));
+        let bow = self.bow();
         let ammo = if bow.is_some() && self.target.is_some() && self.arrow.is_none() {
             self.ui.ready_arrows(self.hero.level)
         } else {
@@ -478,8 +520,18 @@ impl Game {
         {
             eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
+        if let Some((cell, range)) = chase
+            && !self.hero.busy()
+            && (cell - self.hero.cell).abs().max_element() > range
+        {
+            self.hero.halt();
+            self.target = None;
+        }
         self.sound.update(&self.vfs, self.hero.cell, now);
         self.fight(now, bow, ammo, range);
+        if !self.hero.airborne() && let Some(action) = self.landing_action.take() {
+            self.perform_action(action, now);
+        }
         if self.kills.update(now) {
             self.sound.play(&self.vfs, "sound/KOflash.wav");
         }
@@ -908,15 +960,58 @@ impl Game {
                 let stats = self.hero.stats(self.ui.worn_items());
                 self.hero.clamp_vitals(&stats);
             }
+            Hit::Gesture(action) => {
+                self.perform_action(LandingAction::Gesture(action), now);
+            }
             Hit::Walk(pos, leap) => {
                 self.pickup = None;
                 self.target = None;
+                self.landing_action = None;
                 self.hero.travel_to(pos, leap);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
             Hit::Quit => self.quit = true,
             Hit::Missed | Hit::Handled => {}
         }
+    }
+
+    fn gesture(&mut self, action: u32, now: f64) -> bool {
+        if !self.hero.gesture(action, now, &self.vfs, &self.db, &mut self.model) {
+            return false;
+        }
+        self.target = None;
+        self.pickup = None;
+        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        true
+    }
+
+    fn perform_action(&mut self, action: LandingAction, now: f64) -> bool {
+        if self.hero.airborne() {
+            self.hero.halt();
+            self.target = None;
+            self.pickup = None;
+            self.landing_action = Some(action);
+            return true;
+        }
+        match action {
+            LandingAction::Attack => self.attack_nearest(now),
+            LandingAction::Gesture(action) => self.gesture(action, now),
+        }
+    }
+
+    fn shortcut(&mut self, key: KeyCode, now: f64) -> bool {
+        if self.ui.shortcuts_blocked() {
+            return false;
+        }
+        let hit = match key {
+            KeyCode::KeyI => self.ui.activate("130-1007"),
+            KeyCode::KeyS => self.ui.toggle_status(),
+            KeyCode::Space => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
+            KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
+            _ => return false,
+        };
+        self.hit(hit, Vec2::ZERO, now);
+        false
     }
 }
 
@@ -1061,11 +1156,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 break;
             }
         }
-        let mouse_command = commands.last().is_some_and(|(name, _, _)| {
-            matches!(name.as_str(), "mouse" | "click" | "down" | "up")
+        let input_command = commands.last().is_some_and(|(name, _, _)| {
+            matches!(name.as_str(), "mouse" | "click" | "down" | "up" | "key")
                 || (held && name == "wait")
         });
-        if now >= wait_until && (mouse_command || idle)
+        if now >= wait_until && (input_command || idle)
             && let Some((name, text, n)) = commands.pop()
         {
             let target = IVec2::new(*n.first().unwrap_or(&0), *n.get(1).unwrap_or(&0));
@@ -1078,6 +1173,19 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
                 "esc" => game.ui.toggle_exit(),
                 "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
+                "key" => {
+                    let name = text.as_deref().unwrap_or_default();
+                    let key = match name {
+                        "i" => KeyCode::KeyI,
+                        "s" => KeyCode::KeyS,
+                        "space" => KeyCode::Space,
+                        "a" => KeyCode::KeyA,
+                        _ => bail!("unknown shortcut {name}"),
+                    };
+                    if game.shortcut(key, now) {
+                        held = false;
+                    }
+                }
                 "press" => {
                     let key = text.unwrap_or_default();
                     let hit = game.ui.activate(&key);
@@ -1272,6 +1380,7 @@ impl App {
         let g = &mut self.game;
         g.pickup = None;
         g.target = None;
+        g.landing_action = None;
         if self.mods.shift_key() {
             g.hero.turn_to(pos);
         } else if self.mods.control_key() || self.mods.super_key() {
@@ -1467,6 +1576,13 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.focus_chat();
                         }
+                        PhysicalKey::Code(code)
+                            if !self.mods.control_key() && !self.mods.super_key() && !self.mods.alt_key() =>
+                        {
+                            if self.game.shortcut(code, self.now()) {
+                                self.held = false;
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -1533,14 +1649,13 @@ impl App {
 }
 
 #[cfg(test)]
-#[test]
-fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
+fn test_game() -> Option<Game> {
     let client = PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
         .join("Developer/co-clients/win/5939");
     if !client.join("c3.wdf").exists() {
-        return;
+        return None;
     }
-    let mut game = Game::new(&Args {
+    Some(Game::new(&Args {
         client,
         map: 1002,
         cell: None,
@@ -1549,7 +1664,116 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
         size: (960, 600),
         script: String::new(),
         zoom: 1.0,
-    }).unwrap();
+    }).unwrap())
+}
+
+#[test]
+fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_six_paces() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.truncate(4);
+    let origin = game.hero.cell;
+    for (monster, gap) in game.monsters.iter_mut().zip([1, 7, 6, 5]) {
+        monster.cell = origin + IVec2::new(gap, 0);
+    }
+    game.monsters[0].hp = 0;
+    game.monsters[2].hp = 0;
+    game.monsters[3].hp = 0;
+
+    game.ui.focus_chat();
+    assert!(!game.shortcut(KeyCode::Space, 0.0));
+    game.ui.chat_key(KeyCode::Escape, &game.hero.name, 0.0);
+    assert!(game.shortcut(KeyCode::Space, 0.0));
+    game.update(2000.0);
+    assert_eq!(game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
+    assert!(!game.shortcut(KeyCode::KeyA, 2000.0));
+    assert!(game.target.is_none());
+
+    game.monsters[2].hp = 1;
+    assert!(game.shortcut(KeyCode::KeyA, 2000.0));
+    assert_eq!(game.target, Some(2));
+    assert_ne!(game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
+    game.monsters[3].hp = 1;
+    assert!(game.shortcut(KeyCode::KeyA, 2000.0));
+    assert_eq!(game.target, Some(3));
+}
+
+#[test]
+fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions() {
+    let Some(mut game) = test_game() else { return };
+    let origin = game.hero.cell;
+    let landing = origin + IVec2::new(7, 0);
+    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
+    game.hero.jump_to(landing);
+    game.update(0.0);
+    assert!(game.hero.airborne());
+    assert_eq!(game.hero.cell, origin);
+
+    game.monsters.truncate(4);
+    for (monster, cell) in game.monsters.iter_mut().zip([
+        origin + IVec2::Y,
+        landing,
+        landing + IVec2::Y,
+        landing + IVec2::Y * 2,
+    ]) {
+        monster.cell = cell;
+        monster.pos = game.world.cell_to_world(cell);
+        monster.hp = 100;
+        monster.hurt(1.0, 1, monster.pos, &game.world, &game.vfs, &game.db);
+    }
+    assert!(game.shortcut(KeyCode::KeyA, 1.0));
+    assert!(game.target.is_none());
+    game.monsters[1].cell = origin;
+    game.monsters[1].pos = game.world.cell_to_world(origin);
+    game.monsters[2].hp = 0;
+
+    game.update(2000.0);
+    assert_eq!(game.hero.cell, landing);
+    assert_eq!(game.target, Some(3));
+}
+
+#[test]
+fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
+    let Some(mut game) = test_game() else { return };
+    let landing = game.hero.cell + IVec2::new(7, 0);
+    game.hero.jump_to(landing);
+    game.update(0.0);
+    assert!(game.hero.airborne());
+    assert!(game.shortcut(KeyCode::KeyA, 1.0));
+    assert!(game.shortcut(KeyCode::Space, 2.0));
+    game.update(10.0);
+    assert!(game.hero.airborne());
+    assert_ne!(game.hero.pose(10.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
+
+    game.update(2000.0);
+    assert_eq!(game.hero.cell, landing);
+    assert!(game.target.is_none());
+    let pose = game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db);
+    assert_eq!((pose.action, pose.frame), (hero::SIT, 0.0));
+}
+
+#[test]
+fn melee_strike_misses_a_monster_that_moves_out_of_reach() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.truncate(1);
+    let monster = &mut game.monsters[0];
+    monster.cell = game.hero.cell + IVec2::Y;
+    monster.pos = game.world.cell_to_world(monster.cell);
+    assert!(game.shortcut(KeyCode::KeyA, 0.0));
+    game.update(0.0);
+    let (impact, _, _) = game.strike.unwrap();
+
+    let monster = &mut game.monsters[0];
+    let hp = monster.hp;
+    monster.cell += IVec2::Y * 5;
+    monster.pos = game.world.cell_to_world(monster.cell);
+    game.update(impact);
+    assert_eq!(game.monsters[0].hp, hp);
+    assert!(game.strike.is_none());
+}
+
+#[test]
+fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
+    let Some(mut game) = test_game() else { return };
     let bow = 500209;
     let ammo = Stack { id: 1050000, amount: 1 };
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
@@ -1559,11 +1783,18 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 
     let origin = game.hero.cell;
     let target = 0;
-    let gap = (game.monsters[target].cell - origin).abs().max_element();
     assert_eq!(game.attack_range(Some(bow), Some(ammo)), 23);
-    assert!(gap > hero::MELEE_RANGE && gap <= 23);
+    game.monsters.truncate(1);
+    game.monsters[target].cell = origin + IVec2::new(24, 0);
+    assert!(!game.shortcut(KeyCode::KeyA, 0.0));
+    assert_eq!(game.ui.inv.bag[0], Some(ammo));
+    assert!(game.ui.inv.arrows().is_none());
+
+    game.monsters[target].cell = origin + IVec2::new(23, 0);
+    game.monsters[target].pos = game.world.cell_to_world(game.monsters[target].cell);
     game.monsters[target].hp = 10_000;
-    game.target = Some(target);
+    assert!(game.shortcut(KeyCode::KeyA, 0.0));
+    assert_eq!(game.target, Some(target));
     game.update(0.0);
     let arrow = game.arrow.as_ref().unwrap();
     assert_eq!(arrow.release, 800.0);
