@@ -8,6 +8,7 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
 
 [profile.dev]
