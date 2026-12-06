@@ -1,0 +1,250 @@
+//! Monsters, local until there's a server. `ini/monster.dat` gives their names, life, level and
+//! size; their looks come from the server, so the classic ones are listed here.
+
+use std::collections::{HashMap, VecDeque};
+
+use anyhow::{Context, Result};
+use glam::{IVec2, Vec2};
+use tq::Vfs;
+
+use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing};
+use crate::world::World;
+use crate::zoomnum::ZoomNum;
+
+const STAND: u32 = 100;
+const WALK: u32 = 110;
+const BORN: u32 = 315;
+const HURT: u32 = 320;
+const DIE: u32 = 330;
+const STAND_MS: f32 = 66.0;
+const FRAME_MS: f32 = 33.0;
+const WANDER: i32 = 5;
+const CORPSE_MS: f64 = 3000.0;
+const RESPAWN_MS: f64 = 8000.0;
+/// Lookface by `monster.dat` TypeID, from fetih-legacy's `data/monsters.json` (whose ids are
+/// the TypeIDs); each checked by drawing it beside its name.
+const LOOKS: [u32; 25] = [
+    104, 304, 132, 108, 108, 203, 201, 202, 202, 156, 156, 103, 204, 131, 105, 105, 200, 205, 205,
+    206, 304, 304, 332, 308, 308,
+];
+
+#[derive(Clone)]
+pub struct Kind {
+    pub name: String,
+    pub look: u32,
+    pub level: u32,
+    pub life: u32,
+    /// `ZoomPercent`: the model's size, and how high its name and life bar sit.
+    pub zoom: u32,
+}
+
+pub fn kinds(vfs: &Vfs) -> Result<HashMap<String, Kind>> {
+    let dat = vfs.read("ini/monster.dat").context("no ini/monster.dat")?;
+    Ok(tq::ini(&tq::dat(&dat))
+        .into_iter()
+        .filter_map(|(name, f)| {
+            let n = |k: &str| f.get(k)?.parse::<u32>().ok();
+            let name = name.replace('`', "'");
+            let look = *LOOKS.get(n("typeid")?.checked_sub(1)? as usize)?;
+            let kind = Kind {
+                name: name.clone(),
+                look,
+                level: n("level").unwrap_or(1),
+                life: n("maxlife").unwrap_or(1).max(1),
+                zoom: n("zoompercent").unwrap_or(100),
+            };
+            Some((name, kind))
+        })
+        .collect())
+}
+
+/// xorshift32: monsters only need to look restless, and the same seed keeps shots the same.
+pub struct Rng(pub u32);
+
+impl Rng {
+    pub fn below(&mut self, n: u32) -> u32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0 % n.max(1)
+    }
+
+    pub fn range(&mut self, lo: u32, hi: u32) -> u32 {
+        lo + self.below(hi.saturating_sub(lo) + 1)
+    }
+}
+
+enum Act {
+    Stand { since: f64 },
+    Step { from: IVec2, to: IVec2, start: f64, ms: f32 },
+    Once { action: u32, start: f64, ms: f32 },
+    Dead { since: f64 },
+}
+
+pub struct Monster {
+    pub kind: Kind,
+    pub hp: u32,
+    pub cell: IVec2,
+    pub pos: Vec2,
+    home: IVec2,
+    facing: f32,
+    act: Act,
+    path: VecDeque<IVec2>,
+    next_wander: f64,
+    pub lift: f32,
+    model: Model,
+    /// Its triangles as last drawn, in world pixels, for the mouse.
+    hull: Vec<[Vec2; 3]>,
+    pub numbers: Vec<ZoomNum>,
+}
+
+impl Monster {
+    pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
+        let look = Look { body: kind.look, armor: 0, head: 0, weapon: None, shield: None };
+        let mut model = Model::load(vfs, db, &look)?;
+        model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
+        Ok(Self {
+            kind: kind.clone(),
+            hp: kind.life,
+            cell,
+            pos: world.cell_to_world(cell),
+            home: cell,
+            facing: 0.0,
+            act: Act::Stand { since: 0.0 },
+            path: VecDeque::new(),
+            next_wander: 0.0,
+            lift: world.stacked(cell) as f32,
+            model,
+            hull: Vec::new(),
+            numbers: Vec::new(),
+        })
+    }
+
+    pub fn alive(&self) -> bool {
+        self.hp > 0
+    }
+
+    pub fn shown(&self, now: f64) -> bool {
+        !matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS)
+    }
+
+    /// Whether a world point falls on the drawn figure (`CRole::IsMouseFocus` asks the model).
+    pub fn covers(&self, p: Vec2) -> bool {
+        self.hull.iter().any(|&[a, b, c]| {
+            let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
+            let (x, y, z) = (side(a, b), side(b, c), side(c, a));
+            (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
+        })
+    }
+
+    pub fn set_hull(&mut self, hull: Vec<[Vec2; 3]>) {
+        self.hull = hull;
+    }
+
+    pub fn look(&self) -> u32 {
+        self.kind.look
+    }
+
+    /// Takes a blow from `from`; true when it kills.
+    pub fn hurt(&mut self, now: f64, damage: u32, from: Vec2, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
+        if !self.alive() {
+            return false;
+        }
+        self.hp = self.hp.saturating_sub(damage);
+        if self.pos != from {
+            self.facing = facing(from - self.pos, true);
+        }
+        self.path.clear();
+        self.next_wander = now + 4000.0;
+        if let Act::Step { to, .. } = self.act {
+            self.cell = to;
+            self.pos = world.cell_to_world(to);
+            self.lift = world.stacked(to) as f32;
+        }
+        if self.alive() {
+            let ms = self.model.frames(vfs, db, HURT) as f32 * FRAME_MS;
+            self.act = Act::Once { action: HURT, start: now, ms };
+            false
+        } else {
+            self.model.clip(vfs, db, DIE);
+            self.act = Act::Dead { since: now };
+            true
+        }
+    }
+
+    pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, rng: &mut Rng) {
+        self.numbers.retain(|n| !n.done(now));
+        match self.act {
+            Act::Dead { since } => {
+                if now - since > RESPAWN_MS {
+                    self.hp = self.kind.life;
+                    self.cell = self.home;
+                    self.pos = world.cell_to_world(self.home);
+                    self.lift = world.stacked(self.home) as f32;
+                    let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
+                    self.act = Act::Once { action: BORN, start: now, ms };
+                }
+                return;
+            }
+            Act::Step { from, to, start, ms } => {
+                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                self.pos = world.cell_to_world(from).lerp(world.cell_to_world(to), t);
+                let h = |c| world.stacked(c) as f32;
+                self.lift = h(from) + (h(to) - h(from)) * t;
+                if t < 1.0 {
+                    return;
+                }
+                self.cell = to;
+            }
+            Act::Once { start, ms, .. } if now - start < ms as f64 => return,
+            _ => {}
+        }
+        if let Some(next) = self.path.pop_front()
+            && world.can_step(self.cell, next)
+        {
+            let ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
+            self.facing = facing(world.cell_to_world(next) - self.pos, true);
+            self.act = Act::Step { from: self.cell, to: next, start: now, ms };
+            return;
+        }
+        self.path.clear();
+        if !matches!(self.act, Act::Stand { .. }) {
+            self.act = Act::Stand { since: now };
+        }
+        if now >= self.next_wander {
+            self.next_wander = now + rng.range(2500, 7000) as f64;
+            let r = WANDER * 2 + 1;
+            let goal = self.home
+                + IVec2::new(rng.below(r as u32) as i32 - WANDER, rng.below(r as u32) as i32 - WANDER);
+            if world.walkable(goal) {
+                self.path = world.path(self.cell, goal).into_iter().take(4).collect();
+            }
+        }
+    }
+
+    pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> Pose {
+        let (action, frame) = match self.act {
+            Act::Stand { since } => {
+                let frames = self.model.frames(vfs, db, STAND) as f32;
+                (STAND, ((now - since) as f32 / STAND_MS) % frames)
+            }
+            Act::Step { start, .. } => (WALK, (now - start) as f32 / FRAME_MS),
+            Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
+            Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
+        };
+        self.model.clip(vfs, db, action);
+        Pose {
+            action,
+            frame: frame.max(0.0),
+            facing_deg: self.facing,
+            feet: self.pos,
+            lift: self.lift,
+            ground: self.lift,
+            scale: ROLE_SCALE * self.kind.zoom as f32 / 100.0,
+        }
+    }
+
+    pub fn model(&mut self) -> &mut Model {
+        &mut self.model
+    }
+}

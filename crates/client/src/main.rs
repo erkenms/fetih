@@ -1,11 +1,13 @@
 mod effect;
 mod gfx;
 mod hero;
+mod monster;
 mod role;
 mod sound;
 mod text;
 mod ui;
 mod world;
+mod zoomnum;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,10 +27,12 @@ use winit::window::{Window, WindowId};
 use effect::EffectDb;
 use gfx::{Camera, Frame, Gfx};
 use hero::Hero;
+use monster::{Kind, Monster, Rng};
 use role::{Look, Model, Pose, RoleDb};
 use sound::Sound;
 use ui::{Gear, Hit, Inventory, Ui};
 use world::World;
+use zoomnum::{KillCount, ZoomNum};
 
 struct Args {
     client: PathBuf,
@@ -69,7 +73,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up\""
             ),
         }
     }
@@ -98,6 +102,15 @@ struct Game {
     map_icons: HashMap<String, Vec<String>>,
     ground: Vec<GroundItem>,
     pickup: Option<IVec2>,
+    kinds: HashMap<String, Kind>,
+    monsters: Vec<Monster>,
+    rng: Rng,
+    /// The monster the hero is after, and the blow on its way: when it lands, and on whom.
+    target: Option<usize>,
+    strike: Option<(f64, usize)>,
+    next_swing: f64,
+    hunted: u32,
+    kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
     ui_frame: Frame,
@@ -113,6 +126,11 @@ const STARTER: [u32; 38] = [
     900309, 900159, 360001, 380001, 1000000,
 ];
 const HAIR: u32 = 321;
+/// Who lives around the hero until a server says otherwise.
+const SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
+const SPAWN_COUNT: usize = 8;
+/// Shortest time between swings, however quick the motion.
+const SWING_MS: f32 = 800.0;
 
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
@@ -152,7 +170,8 @@ impl Game {
                 .context("no ani/MapItemIcon.Ani")?,
         );
         let minimap = Some(bake_minimap(&vfs, &world));
-        Ok(Self {
+        let kinds = monster::kinds(&vfs)?;
+        let mut game = Self {
             vfs,
             db,
             effects,
@@ -164,12 +183,115 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             pickup: None,
+            kinds,
+            monsters: Vec::new(),
+            rng: Rng(0x2537),
+            target: None,
+            strike: None,
+            next_swing: 0.0,
+            hunted: 0,
+            kills: KillCount::new(),
             minimap,
             frame: Frame::default(),
             ui_frame: Frame::default(),
             stats: String::new(),
             zoom: args.zoom,
-        })
+        };
+        game.spawn_monsters();
+        Ok(game)
+    }
+
+    fn spawn_monsters(&mut self) {
+        self.monsters.clear();
+        self.target = None;
+        self.strike = None;
+        let centre = self.hero.cell;
+        for name in SPAWNS.iter().cycle().take(SPAWN_COUNT) {
+            let Some(kind) = self.kinds.get(*name) else { continue };
+            for _ in 0..30 {
+                let off = IVec2::new(self.rng.below(25) as i32 - 12, self.rng.below(25) as i32 - 12);
+                let cell = centre + off;
+                if off.abs().max_element() < 4
+                    || !self.world.walkable(cell)
+                    || self.monsters.iter().any(|m| m.cell == cell)
+                    || self.world.path(centre, cell).is_empty()
+                {
+                    continue;
+                }
+                match Monster::new(&self.vfs, &self.db, &self.world, kind, cell) {
+                    Ok(m) => self.monsters.push(m),
+                    Err(e) => eprintln!("{name}: {e}"),
+                }
+                break;
+            }
+        }
+    }
+
+    /// The live monster drawn under a world point, nearest its feet.
+    fn monster_at(&self, p: Vec2) -> Option<usize> {
+        self.monsters
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.alive() && m.covers(p))
+            .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
+            .map(|(i, _)| i)
+    }
+
+    /// A plain click on the map: a monster to fight, else an item to pick up.
+    fn click_world(&mut self, p: Vec2) -> bool {
+        if let Some(i) = self.monster_at(p) {
+            self.target = Some(i);
+            self.pickup = None;
+            return true;
+        }
+        self.target = None;
+        self.click_ground(p)
+    }
+
+    /// Walks up to the target and swings at it; the blow lands halfway through the swing.
+    fn fight(&mut self, now: f64) {
+        if let Some((at, i)) = self.strike
+            && now >= at
+        {
+            self.strike = None;
+            let s = self.hero.stats(self.ui.worn_items());
+            let damage = self.rng.range(s.min_attack, s.max_attack).max(1);
+            let m = &mut self.monsters[i];
+            if m.alive() {
+                let dealt = damage.min(m.hp);
+                let killed = m.hurt(now, damage, self.hero.pos, &self.world, &self.vfs, &self.db);
+                let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+                m.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+                self.sound.action(&self.vfs, m.look(), None, if killed { 330 } else { 320 });
+                self.hero.gain_exp(dealt as u64, self.ui.worn_items());
+                if killed {
+                    self.hunted += 1;
+                    if self.kills.set(self.hunted, now) {
+                        self.sound.play(&self.vfs, "sound/KOflash.wav");
+                    }
+                    self.target = None;
+                }
+            }
+        }
+        let Some(i) = self.target else { return };
+        let m = &self.monsters[i];
+        if !m.alive() {
+            self.target = None;
+            return;
+        }
+        let (cell, pos) = (m.cell, m.pos);
+        if (cell - self.hero.cell).abs().max_element() <= 1 {
+            self.hero.halt();
+            if !self.hero.busy() && now >= self.next_swing {
+                let action = 401 + self.rng.below(3);
+                let ms = self.hero.attack(now, pos, action, &self.vfs, &self.db, &mut self.model);
+                self.strike = Some((now + ms as f64 / 2.0, i));
+                self.next_swing = now + ms.max(SWING_MS) as f64;
+                self.sound.action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+            }
+        } else if !self.hero.attacking() {
+            self.hero.walk_to(cell);
+        }
     }
 
     fn change_map(&mut self, map_id: u32, cell: IVec2, now: f64) -> Result<()> {
@@ -181,6 +303,7 @@ impl Game {
         self.pickup = None;
         self.sound.set_map(&self.vfs, map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
+        self.spawn_monsters();
         Ok(())
     }
 
@@ -200,6 +323,13 @@ impl Game {
             eprintln!("portal to map {} failed: {e}", portal.dest_map);
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
+        for m in &mut self.monsters {
+            m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
+        }
+        self.fight(now);
+        if self.kills.update(now) {
+            self.sound.play(&self.vfs, "sound/KOflash.wav");
+        }
         if !self.hero.busy()
             && let Some(target) = self.pickup
         {
@@ -371,9 +501,17 @@ impl Game {
             .filter(|e| e.pos.cmpge(view_min - margin).all() && e.pos.cmple(view_max + margin).all())
             .collect();
         let hero_cell = self.hero.visual_cell(w);
-        let host = visible
+        // The hero (None) and the monsters in view, each with the part whose base it stands on.
+        let mut roles: Vec<(IVec2, Option<usize>)> = vec![(hero_cell, None)];
+        for (i, m) in self.monsters.iter().enumerate() {
+            if m.shown(now) && m.pos.cmpge(view_min - margin / 4.0).all() && m.pos.cmple(view_max + margin / 2.0).all() {
+                roles.push((w.world_to_cell(m.pos), Some(i)));
+            }
+        }
+        let hosts: Vec<Option<usize>> = roles
             .iter()
-            .position(|s| s.part && s.base.contains(hero_cell));
+            .map(|(c, _)| visible.iter().position(|s| s.part && s.base.contains(*c)))
+            .collect();
         let item_margin = Vec2::splat(64.0);
         let mut hosted_items: Vec<(usize, &GroundItem)> = Vec::new();
         let mut hero_items: Vec<&GroundItem> = Vec::new();
@@ -396,9 +534,14 @@ impl Game {
         bases.extend(visible_effects.iter().map(|e| e.base));
         let item_start = bases.len();
         bases.extend(free_items.iter().map(|g| world::Base::new(g.cell.x, g.cell.y, (1, 1))));
-        let hero_slot = bases.len();
-        if host.is_none() {
-            bases.push(world::Base::new(hero_cell.x, hero_cell.y, (1, 1)));
+        let role_start = bases.len();
+        // Where each role is drawn: right after its host part, or at its own base.
+        let mut slots = Vec::with_capacity(roles.len());
+        for (&(c, _), host) in roles.iter().zip(&hosts) {
+            slots.push(host.unwrap_or_else(|| {
+                bases.push(world::Base::new(c.x, c.y, (1, 1)));
+                bases.len() - 1
+            }));
         }
         for i in world::order(&bases) {
             if let Some(s) = visible.get(i) {
@@ -423,24 +566,50 @@ impl Game {
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
                 self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, now);
-            } else if i >= item_start && i < hero_slot {
+            } else if i >= item_start && i < role_start {
                 Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }
-            // A role standing on a part's base is drawn right after that part.
-            if i == host.unwrap_or(hero_slot) {
-                for g in &hero_items {
-                    Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+            for (&slot, &(_, role)) in slots.iter().zip(&roles) {
+                if slot != i {
+                    continue;
                 }
-                draw_hero(
-                    &mut self.hero,
-                    &mut self.model,
-                    &mut self.effects,
-                    &self.vfs,
-                    &self.db,
-                    gfx,
-                    f,
-                    now,
-                );
+                match role {
+                    None => {
+                        for g in &hero_items {
+                            Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                        }
+                        draw_hero(
+                            &mut self.hero,
+                            &mut self.model,
+                            &mut self.effects,
+                            &self.vfs,
+                            &self.db,
+                            gfx,
+                            f,
+                            now,
+                        );
+                    }
+                    Some(m) => {
+                        let m = &mut self.monsters[m];
+                        let pose = m.pose(now, &self.vfs, &self.db);
+                        let model = m.model();
+                        model.build(&pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                        let v = &f.role_vertices;
+                        let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
+                        let hull = f
+                            .role_batches
+                            .iter()
+                            .filter(|b| !b.shadow)
+                            .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
+                            .map(|t| [at(t[0]), at(t[1]), at(t[2])])
+                            .collect();
+                        m.set_hull(hull);
+                        for b in &f.role_batches {
+                            gfx.texture_size(&b.texture);
+                        }
+                        f.take_role();
+                    }
+                }
             }
         }
     }
@@ -494,6 +663,41 @@ impl Game {
         if let Some((item, at)) = hovered {
             self.ui.ground_label(gfx, &mut self.ui_frame, item, at, dpi);
         }
+        let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
+        let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
+        let focus = (!self.ui.over_ui() && !self.ui.dragging()).then(|| self.monster_at(world_mouse)).flatten();
+        for (i, m) in self.monsters.iter().enumerate() {
+            let feet = to_screen(m.pos - Vec2::new(0.0, m.lift));
+            if focus == Some(i) {
+                let zoom = m.kind.zoom as f32;
+                // `CPlayer::ShowLife` for a monster: 50 × 4 px, 7 px under its zoom height.
+                let top = feet.y - zoom + 7.0;
+                let left = feet.x - 25.0;
+                self.ui.block(gfx, &mut self.ui_frame, Vec2::new(left, top), Vec2::new(50.0, 4.0), [0x7f as f32 / 255.0, 0x7f as f32 / 255.0, 0x7f as f32 / 255.0, 0x55 as f32 / 255.0]);
+                let fill = (m.hp as u64 * 50 / m.kind.life as u64) as f32;
+                self.ui.block(gfx, &mut self.ui_frame, Vec2::new(left, top), Vec2::new(fill, 4.0), [0xb8 as f32 / 255.0, 0x03 as f32 / 255.0, 0x03 as f32 / 255.0, 1.0]);
+                // `CPlayer::ShowName`: coloured by level against the hero's.
+                let (hero, lv) = (self.hero.level, m.kind.level);
+                let color = if lv >= hero + 5 {
+                    [0.0, 0.0, 0.0, 1.0]
+                } else if lv > hero {
+                    [1.0, 0.0, 0.0, 1.0]
+                } else if hero < lv + 5 {
+                    [1.0, 1.0, 1.0, 1.0]
+                } else {
+                    [0.0, 1.0, 0.0, 1.0]
+                };
+                // A name too dark to read gets a 0xaaaaaa shadow.
+                let shadow = if lv >= hero + 5 { [0xaa as f32 / 255.0, 0xaa as f32 / 255.0, 0xaa as f32 / 255.0, 1.0] } else { [0.0, 0.0, 0.0, 1.0] };
+                let top = feet.y - zoom - text::PX;
+                self.ui.role_name(gfx, &mut self.ui_frame, &m.kind.name, color, shadow, Vec2::new(feet.x, top), dpi);
+            }
+            let anchor = feet - Vec2::new(0.0, zoomnum::ABOVE_FEET);
+            for n in &m.numbers {
+                n.draw(&self.effects, gfx, &mut self.ui_frame, anchor, now);
+            }
+        }
+        self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
@@ -518,6 +722,7 @@ impl Game {
             }
             Hit::Walk(pos) => {
                 self.pickup = None;
+                self.target = None;
                 self.hero.walk_to(self.world.world_to_cell(pos));
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
@@ -547,17 +752,16 @@ fn draw_hero(
     now: f64,
 ) {
     let pose = hero.pose(now, model, vfs, db);
-    model.build(
-        &pose,
-        &mut f.role_vertices,
-        &mut f.role_indices,
-        &mut f.role_batches,
-    );
+    draw_model(model, &pose, gfx, f);
+    draw_role_effects(model, &pose, effects, vfs, gfx, f, now);
+}
+
+fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) {
+    model.build(pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
     for b in &f.role_batches {
         gfx.texture_size(&b.texture);
     }
     f.take_role();
-    draw_role_effects(model, &pose, effects, vfs, gfx, f, now);
 }
 
 fn draw_role_effects(
@@ -651,7 +855,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     loop {
-        if !game.hero.busy() && now >= wait_until {
+        if !game.hero.busy() && game.target.is_none() && now >= wait_until {
             let Some((name, text, n)) = commands.pop() else {
                 break;
             };
@@ -693,7 +897,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     if name != "up" {
                         let hit = game.ui.press();
                         if hit == Hit::Missed {
-                            if !game.click_ground(world_mouse) {
+                            if !game.click_world(world_mouse) {
                                 game.pickup = None;
                                 game.hero.walk_to(game.world.world_to_cell(world_mouse));
                             }
@@ -726,6 +930,15 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let stats = game.hero.stats(game.ui.worn_items());
                     game.hero.hp = stats.max_hp;
                     game.hero.mp = stats.max_mp;
+                }
+                "hunt" => {
+                    let hero = game.hero.pos;
+                    game.target = (0..game.monsters.len())
+                        .filter(|&i| game.monsters[i].alive())
+                        .min_by(|&a, &b| {
+                            let d = |i: usize| game.monsters[i].pos.distance_squared(hero);
+                            d(a).total_cmp(&d(b))
+                        });
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),
@@ -814,6 +1027,7 @@ impl App {
         };
         let g = &mut self.game;
         g.pickup = None;
+        g.target = None;
         if self.mods.shift_key() {
             g.hero.turn_to(&g.world, cell);
         } else if self.mods.control_key() || self.mods.super_key() {
@@ -914,7 +1128,7 @@ impl ApplicationHandler for App {
                         let plain = !self.mods.shift_key()
                             && !self.mods.control_key()
                             && !self.mods.super_key();
-                        if plain && self.game.click_ground(world_mouse) {
+                        if plain && self.game.click_world(world_mouse) {
                             self.held = false;
                         } else {
                             self.held = true;

@@ -27,6 +27,21 @@ pub fn ini(data: &[u8]) -> HashMap<String, HashMap<String, String>> {
     out
 }
 
+/// An encrypted `ini/*.dat` (`itemtype.dat`, `monster.dat`): each byte XORed with a 128-byte
+/// key from MSVC `rand()` seeded 0x2537, then rotated right by its offset mod 8.
+pub fn dat(data: &[u8]) -> Vec<u8> {
+    let mut key = [0u8; 128];
+    let mut seed = 0x2537u32;
+    for k in &mut key {
+        seed = seed.wrapping_mul(214_013).wrapping_add(2_531_011);
+        *k = (seed >> 16) as u8;
+    }
+    data.iter()
+        .enumerate()
+        .map(|(i, &b)| (b ^ key[i % 128]).rotate_right(i as u32 % 8))
+        .collect()
+}
+
 pub(crate) fn cstr(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     bytes[..end].iter().map(|&b| b as char).collect()

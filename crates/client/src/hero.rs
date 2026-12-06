@@ -16,6 +16,7 @@ const PICK: u32 = 280;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
+const ATTACK_FRAME_MS: f32 = 33.0;
 
 enum Act {
     Stand {
@@ -38,6 +39,11 @@ enum Act {
         heights: [f32; 3],
     },
     Pick {
+        start: f64,
+        ms: f32,
+    },
+    Attack {
+        action: u32,
         start: f64,
         ms: f32,
     },
@@ -219,6 +225,28 @@ impl Hero {
         }
     }
 
+    /// Stops at the end of the step it's on.
+    pub fn halt(&mut self) {
+        self.goal = None;
+        self.path.clear();
+        self.queued_jump = None;
+    }
+
+    pub fn attacking(&self) -> bool {
+        matches!(self.act, Act::Attack { .. })
+    }
+
+    /// Swings `action` (401 and on) toward `target`; returns how long the swing takes.
+    pub fn attack(&mut self, now: f64, target: Vec2, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        self.halt();
+        if target != self.pos {
+            self.facing = facing(target - self.pos, true);
+        }
+        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        self.act = Act::Attack { action, start: now, ms };
+        ms
+    }
+
     /// Bends down to pick up an item on the hero's cell (action 280).
     pub fn start_pick(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
         self.goal = None;
@@ -242,7 +270,8 @@ impl Hero {
         let done = match &self.act {
             Act::Step { start, ms, .. }
             | Act::Jump { start, ms, .. }
-            | Act::Pick { start, ms } => now - start >= *ms as f64,
+            | Act::Pick { start, ms }
+            | Act::Attack { start, ms, .. } => now - start >= *ms as f64,
             Act::Stand { .. } => true,
         };
         if !done {
@@ -351,7 +380,7 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Stand { .. } | Act::Pick { .. } => {
+            Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } => {
                 self.lift = h(self.cell);
                 self.ground = self.lift;
             }
@@ -369,6 +398,7 @@ impl Hero {
                 start, frame_ms, ..
             } => (JUMP, (now - start) as f32 / frame_ms),
             Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
+            Act::Attack { action, start, .. } => (action, (now - start) as f32 / ATTACK_FRAME_MS),
         };
         model.clip(vfs, db, action);
         Pose {

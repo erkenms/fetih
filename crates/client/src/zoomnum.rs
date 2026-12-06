@@ -1,0 +1,238 @@
+//! Numbers drawn with the `CountB<char>` 3D effects (`c3/effect/CountB/Count.c3`, a 64 px quad,
+//! tinted by `ColorEnable`), laid out by `CImageStringEx::Show`: each char centred 64 × scale
+//! right of the one before, starting at the string's x.
+
+use std::collections::VecDeque;
+
+use glam::Vec2;
+
+use crate::effect::EffectDb;
+use crate::gfx::{Frame, Gfx, Vertex};
+
+const CHAR_PX: f32 = 64.0;
+
+/// `CZoomNum::Add` for a blow: shown 300 ms late, ±30 px off centre; `ResetZoomNunInfo` gives
+/// 250 ms shrinking 1.0 → 0.3 while fading in from alpha 32, then 1200 ms rising 80 px while
+/// fading out. `CZoomNum::Show` lays the string's x half its width left of the anchor.
+const DELAY_MS: f64 = 300.0;
+const POP_MS: f64 = 250.0;
+const RISE_MS: f64 = 1200.0;
+const RISE_PX: f32 = 80.0;
+const BIG: f32 = 1.0;
+const SMALL: f32 = 0.3;
+pub const SPREAD: u32 = 30;
+/// `CPlayer::Show` hangs a role's numbers this far above its feet.
+pub const ABOVE_FEET: f32 = 100.0;
+/// `CMsgInteract::Process`: the hero's own blows are `0xffff00`, everyone else's white.
+pub const HERO_BLOW: [f32; 3] = [1.0, 1.0, 0.0];
+
+pub struct ZoomNum {
+    pub value: u32,
+    pub start: f64,
+    /// The random x offset `CZoomNum::Add` picks, in -30..30.
+    pub dx: f32,
+    pub color: [f32; 3],
+}
+
+impl ZoomNum {
+    pub fn done(&self, now: f64) -> bool {
+        now - self.start > DELAY_MS + POP_MS + RISE_MS
+    }
+
+    /// Draws around `anchor`, in screen pixels.
+    pub fn draw(&self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, anchor: Vec2, now: f64) {
+        let e = now - self.start - DELAY_MS;
+        if e < 0.0 {
+            return;
+        }
+        let text = self.value.to_string();
+        let len = text.len() as f32;
+        let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
+        let [r, g, b] = self.color;
+        if e <= POP_MS {
+            let t = (e / POP_MS) as f32;
+            let s = BIG - (BIG - SMALL) * t;
+            let alpha = 32 + (t * 223.0) as u32;
+            let color = [r, g, b, alpha as f32 / 255.0];
+            string(effects, gfx, f, &text, Vec2::new(x(s), anchor.y.trunc()), s, color);
+            // An echo 1.3 times the size, 6.4 px up, at 30 % of the alpha.
+            let s = s * 1.3;
+            let color = [r, g, b, (alpha as f32 * 0.3).trunc() / 255.0];
+            string(effects, gfx, f, &text, Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()), s, color);
+        } else {
+            let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
+            let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
+            let y = (anchor.y - RISE_PX * u).trunc();
+            string(effects, gfx, f, &text, Vec2::new(x(SMALL), y), SMALL, color);
+        }
+    }
+}
+
+/// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned 85 px
+/// (`Info.ini [KillImg] y2bottomS`) above the bottom, half-size digits 26 px apart, then
+/// `CountBZ` (斩) at 0.6. A new count spins the digits that change out over 100 ms while its
+/// last digit flies in 60 px from the right edge; counts that arrive meanwhile wait their turn.
+pub struct KillCount {
+    shown: String,
+    next: String,
+    since: Option<f64>,
+    queue: VecDeque<u32>,
+    flash: Option<Flash>,
+}
+
+const KILL_STEP: f32 = 26.0;
+const KILL_BOTTOM: f32 = 85.0;
+const TURN_MS: f64 = 100.0;
+
+impl KillCount {
+    pub fn new() -> Self {
+        Self { shown: "0".into(), next: "0".into(), since: None, queue: VecDeque::new(), flash: None }
+    }
+
+    /// True when the count starts a flash, which `CKillImgString::SetString` sounds.
+    pub fn set(&mut self, n: u32, now: f64) -> bool {
+        if self.since.is_some() {
+            if self.queue.len() < 128 {
+                self.queue.push_back(n);
+            }
+            return false;
+        }
+        self.next = n.to_string();
+        self.since = Some(now);
+        // 20, 50 and every hundred zoom in across the screen.
+        let flash = n > 0 && (n == 20 || n == 50 || n.is_multiple_of(100));
+        if flash {
+            self.flash = Some(Flash { text: self.next.clone(), state: 1, since: now, alpha: 0.0 });
+        }
+        flash
+    }
+
+    /// Settles a finished turn and takes the next waiting count; true as for `set`.
+    pub fn update(&mut self, now: f64) -> bool {
+        match self.since {
+            Some(since) if now >= since + TURN_MS => {
+                self.since = None;
+                self.shown = self.next.clone();
+                self.queue.pop_front().is_some_and(|n| self.set(n, now))
+            }
+            _ => false,
+        }
+    }
+
+    pub fn draw(&mut self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, now: f64) {
+        let right = (screen.x - KILL_STEP - 4.0).trunc();
+        let y = (screen.y - KILL_BOTTOM - KILL_STEP).trunc();
+        let x0 = (right - KILL_STEP * self.shown.len() as f32 - 10.0).trunc();
+        let t = self.since.map(|s| now - s);
+        for (i, c) in self.shown.chars().enumerate() {
+            let at = Vec2::new(x0 + KILL_STEP * i as f32, y);
+            match t {
+                Some(t) if self.next.chars().nth(i) != Some(c) => {
+                    let angle = std::f32::consts::FRAC_PI_2 * t as f32 / 100.0;
+                    let alpha = (255 - (t as u32 * 255 / 100).min(255)) as f32 / 255.0;
+                    glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(0.5), angle, [1.0, 1.0, 1.0, alpha]);
+                }
+                _ => glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(0.5), 0.0, [1.0; 4]),
+            }
+        }
+        glyph(effects, gfx, f, "CountBZ", Vec2::new(right, y), Vec2::splat(0.6), 0.0, [1.0; 4]);
+        if let (Some(t), Some(last)) = (t, self.next.chars().last()) {
+            let u = (t / TURN_MS).min(1.0) as f32;
+            let alpha = (t as u32 * 136 / 100) as f32 / 255.0;
+            let to = right - 36.0;
+            let at = Vec2::new((screen.x + (to - screen.x) * u).trunc(), (y - 60.0 + 60.0 * u).trunc());
+            glyph(effects, gfx, f, &format!("CountB{last}"), at, Vec2::splat(0.5), 0.0, [1.0, 1.0, 1.0, alpha]);
+        }
+        if let Some(flash) = &mut self.flash
+            && !flash.draw(effects, gfx, f, screen, now)
+        {
+            self.flash = None;
+        }
+    }
+}
+
+/// `CZoomInImgString`: the count at the centre, 58 px a char, shrinking 3.6 → 1 while fading in
+/// over 250 ms, growing to 1.2 over 500 ms, then stretching 8.8 wider and flat while it slides
+/// 260 px right and fades over 100 ms.
+struct Flash {
+    text: String,
+    state: u8,
+    since: f64,
+    alpha: f32,
+}
+
+impl Flash {
+    fn draw(&mut self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, now: f64) -> bool {
+        const STEP: f32 = 58.0;
+        let t = now - self.since;
+        let len = self.text.len() as f32;
+        let (sx, sy, slide, end) = match self.state {
+            1 => {
+                let u = (t / 250.0).min(1.0) as f32;
+                self.alpha = (u * 255.0).trunc();
+                let s = 1.0 + (1.0 - u) * 2.6;
+                (s, s, 0.0, 250.0)
+            }
+            2 => {
+                let r = (t / 500.0) as f32;
+                let s = if r > 1.0 { 1.2 } else { 1.0 + 0.2 * r };
+                (s, s, 0.0, 500.0)
+            }
+            _ => {
+                let v = (t / 100.0).min(1.0) as f32;
+                self.alpha = (255.0 - 255.0 * v).trunc();
+                (1.2 + 8.8 * v, 1.2 - 0.9 * v, 260.0 * v, 100.0)
+            }
+        };
+        let x = ((screen.x - STEP * sx * len) * 0.5 + STEP / 2.0 + slide).trunc();
+        let y = ((screen.y - STEP * sy - 100.0) * 0.5).trunc();
+        for (i, c) in self.text.chars().enumerate() {
+            let at = Vec2::new(x + STEP * sx * i as f32, y);
+            glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::new(sx, sy), 0.0, [1.0, 1.0, 1.0, self.alpha / 255.0]);
+        }
+        if t < end {
+            return true;
+        }
+        self.state = match self.state {
+            1 => 2,
+            2 => 3,
+            _ => return false,
+        };
+        self.since = now;
+        true
+    }
+}
+
+/// One `Count.c3` quad: 64 px scaled, turned in the screen plane, centred on `at`.
+#[allow(clippy::too_many_arguments)]
+fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, scale: Vec2, angle: f32, color: [f32; 4]) {
+    let Some(path) = effects.texture(name) else { return };
+    if gfx.texture_size(path).is_none() {
+        return;
+    }
+    let half = Vec2::splat(CHAR_PX / 2.0) * scale;
+    let (sin, cos) = angle.sin_cos();
+    let turn = |v: Vec2| at + Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+    let corners = [Vec2::new(-half.x, -half.y), Vec2::new(half.x, -half.y), Vec2::new(half.x, half.y), Vec2::new(-half.x, half.y)];
+    let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    let verts: Vec<Vertex> = corners
+        .iter()
+        .zip(uvs)
+        .map(|(&c, uv)| {
+            let p = turn(c);
+            Vertex { pos: [p.x, p.y, 0.0], uv, color }
+        })
+        .collect();
+    f.effect(path, false, &verts, &[0, 1, 2, 0, 2, 3]);
+}
+
+fn string(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, text: &str, at: Vec2, scale: f32, color: [f32; 4]) {
+    let size = Vec2::splat(CHAR_PX * scale);
+    for (i, c) in text.chars().enumerate() {
+        let Some(path) = effects.texture(&format!("CountB{c}")) else { continue };
+        if gfx.texture_size(path).is_some() {
+            let centre = at + Vec2::new(i as f32 * CHAR_PX * scale, 0.0);
+            f.quad(path, centre - size / 2.0, size, [0.0, 0.0, 1.0, 1.0], color);
+        }
+    }
+}

@@ -1,5 +1,4 @@
-//! `ini/itemtype.dat`: each byte XORed with a 128-byte key from MSVC `rand()` seeded 0x2537,
-//! then rotated right by its offset mod 8. Inside, one item per line, fields ending in `@@`,
+//! `ini/itemtype.dat`, once [`crate::dat`] undoes it: one item per line, fields ending in `@@`,
 //! `~` for a space and `` ` `` for an apostrophe; "None" is no description.
 
 pub struct Item {
@@ -19,17 +18,7 @@ pub struct Item {
 }
 
 pub fn items(data: &[u8]) -> Vec<Item> {
-    let mut key = [0u8; 128];
-    let mut seed = 0x2537u32;
-    for k in &mut key {
-        seed = seed.wrapping_mul(214_013).wrapping_add(2_531_011);
-        *k = (seed >> 16) as u8;
-    }
-    let text: String = data
-        .iter()
-        .enumerate()
-        .map(|(i, &b)| (b ^ key[i % 128]).rotate_right(i as u32 % 8) as char)
-        .collect();
+    let text: String = crate::dat(data).into_iter().map(char::from).collect();
     text.lines().filter_map(parse).collect()
 }
 

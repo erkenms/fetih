@@ -19,6 +19,8 @@ pub struct RoleDb {
     armor: HashMap<u32, Vec<Part>>,
     armet: HashMap<u32, Vec<Part>>,
     weapon: HashMap<u32, Vec<Part>>,
+    /// `BodyMotionTrans.ini *Look`: a body without motions of its own borrows another's.
+    motion_looks: HashMap<u32, u32>,
 }
 
 impl RoleDb {
@@ -31,14 +33,19 @@ impl RoleDb {
             armor: dbc::parts(&read("ini/armor.dbc")?)?,
             armet: dbc::parts(&read("ini/armet.dbc")?)?,
             weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
+            motion_looks: vfs.read("ini/BodyMotionTrans.ini").map(|d| motion_looks(&d)).unwrap_or_default(),
         })
     }
 
+    /// `C3DRoleDataX::GetBodyMotion`: the look's own motion, else its `BodyMotionTrans` look's.
     fn motion_path(&self, look: u32, stance: u32, action: u32) -> Option<&String> {
-        let (l, s, a) = (look as u64, stance as u64, action as u64);
-        self.motions
-            .get(&(l * 10_000_000 + s * 10_000 + a))
-            .or_else(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
+        let get = |look: u32| {
+            let (l, s, a) = (look as u64, stance as u64, action as u64);
+            self.motions
+                .get(&(l * 10_000_000 + s * 10_000 + a))
+                .or_else(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
+        };
+        get(look).or_else(|| get(*self.motion_looks.get(&look)?))
     }
 }
 
@@ -313,6 +320,19 @@ impl Model {
         }
         self.scratch = scratch;
     }
+}
+
+fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
+    let text: String = data.iter().map(|&b| b as char).collect();
+    text.lines()
+        .skip_while(|l| !l.starts_with("*Look"))
+        .skip(1)
+        .take_while(|l| !l.starts_with('*'))
+        .filter_map(|l| {
+            let mut it = l.split_whitespace().map(|n| n.parse().ok());
+            Some((it.next()??, it.next()??))
+        })
+        .collect()
 }
 
 fn sample(motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {

@@ -1251,6 +1251,22 @@ impl Ui {
         self.font.draw(gfx, f, s, Vec2::new(4.0, 4.0), PX, WHITE, dpi);
     }
 
+    /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
+    #[allow(clippy::too_many_arguments)]
+    pub fn role_name(&self, gfx: &mut Gfx, f: &mut Frame, text: &str, color: [f32; 4], shadow: [f32; 4], top: Vec2, dpi: f32) {
+        let at = Vec2::new(top.x - (self.font.width(text, PX) / 2.0).trunc(), top.y);
+        self.font.draw(gfx, f, text, at + Vec2::ONE, PX, shadow, dpi);
+        self.font.draw(gfx, f, text, at, PX, color, dpi);
+    }
+
+    /// A solid rectangle (`CMyBitmap::ShowBlock`).
+    pub fn block(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
+    }
+
     /// Name label above a hovered ground item, centred on `pos` in screen pixels.
     pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, pos: Vec2, dpi: f32) {
         let Some(item) = self.items.get(&id) else { return };

@@ -4,8 +4,14 @@
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
 - Comment only what the code can't say: a file layout, a client quirk, a measured number.
 - Conquer is art, not a spec: copy formulas and timings that feel right, not its IDs or packets.
+- Anything the client shows on screen, show it the way the client does, with its own assets:
+  read how it draws it (sizes, colours, timings, when it shows) before writing it; never make up a look.
 - Show visible changes with `--shot` or `--frames`.
 - Commits: one short line, no trailers.
+
+What the server decides (monster lookfaces, stats, spawns, drops) is in the old codebase,
+`~/Developer/fetih-legacy/data/*.json`; it targets another client version, so check its numbers
+against this one before relying on them.
 
 The Mac client 1383 (same art as Windows 5939) keeps its symbols, so it can be read to see how
 the original does something: `~/Developer/co-clients/mac/1383/Conquer.app/Contents/

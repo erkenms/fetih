@@ -105,6 +105,12 @@ impl EffectDb {
         out
     }
 
+    /// The texture of an effect's first part.
+    pub fn texture(&self, name: &str) -> Option<&String> {
+        let part = self.defs.get(&name.to_ascii_lowercase())?.parts.first()?;
+        self.textures.get(&(part.texture as u64))
+    }
+
     pub fn draw(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, now: f64) {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, now);
     }
