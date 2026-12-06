@@ -10,7 +10,8 @@ use wgpu::util::DeviceExt;
 
 pub const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
-const BANDS: f32 = 8192.0;
+/// Each role gets 1/BANDS of the depth range; more bands leave hair fighting the scalp.
+const BANDS: f32 = 256.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
