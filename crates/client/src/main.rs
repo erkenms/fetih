@@ -95,7 +95,7 @@ struct Arrow {
     damage: u32,
     art: ArrowArt,
     from: Vec2,
-    lift: f32,
+    origin: Vec2,
     release: f64,
     launched: bool,
 }
@@ -105,20 +105,12 @@ impl Arrow {
         monster.pos - Vec2::new(0.0, monster.lift + 60.0)
     }
 
-    fn origin(&self, to: Vec2) -> Vec2 {
-        // CalcuPos steps 25 px from the feet toward the raised target, then raises the launch point.
-        let feet = self.from - Vec2::new(0.0, self.lift);
-        let raised = feet - Vec2::new(0.0, 60.0);
-        raised + (to - feet).normalize_or_zero() * raised.distance(to).min(25.0)
-    }
-
     // S2DBMGetPos flies at 1600 px/s.
     fn flight(&self, to: Vec2, now: f64) -> (Vec2, f32) {
-        let from = self.origin(to);
-        let delta = to - from;
+        let delta = to - self.origin;
         let length = delta.length().max(1.0);
         let travelled = ((now - self.release) as f32).max(0.0) * 1.6;
-        (from + delta * (travelled / length).min(1.0), travelled / length)
+        (self.origin + delta * (travelled / length).min(1.0), travelled / length)
     }
 }
 
@@ -417,14 +409,18 @@ impl Game {
             let stats = self.hero.stats(self.ui.worn_items());
             let damage = self.rng.range(stats.min_attack, stats.max_attack).max(1);
             self.ui.inv.spend_arrow();
+            // CMagicEffect::ProcessArrow waits for the bow draw before launching the mesh.
+            let release = now + 800.0;
+            let pose = self.hero.pose(release.min(now + ms as f64), &mut self.model, &self.vfs, &self.db);
+            let origin = self.model.bow_grip(&pose)
+                .unwrap_or_else(|| pose.feet - Vec2::new(0.0, pose.lift + 60.0));
             self.arrow = Some(Arrow {
                 target: i,
                 damage,
                 art: self.effects.arrow(bow, ammo.id),
                 from: self.hero.pos,
-                lift: self.world.stacked(self.hero.cell) as f32,
-                // CMagicEffect::ProcessArrow waits for the bow draw before launching the mesh.
-                release: now + 800.0,
+                origin,
+                release,
                 launched: false,
             });
         } else {
@@ -691,7 +687,7 @@ impl Game {
             let cell = w.world_to_cell(arrow.from.lerp(monster.pos, progress.min(1.0)));
             let slot = bases.len();
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
-            (slot, arrow, pos, role::facing(to - arrow.origin(to)))
+            (slot, arrow, pos, role::facing(to - arrow.origin))
         });
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
@@ -1572,6 +1568,9 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let arrow = game.arrow.as_ref().unwrap();
     assert_eq!(arrow.release, 800.0);
     assert_eq!(arrow.art.trail.as_deref(), Some("arrow500209"));
+    let pose = game.hero.pose(arrow.release, &mut game.model, &game.vfs, &game.db);
+    let to = Arrow::destination(&game.monsters[target]);
+    assert_eq!(arrow.flight(to, arrow.release).0, game.model.bow_grip(&pose).unwrap());
     assert_eq!(game.hero.cell, origin);
     assert!(game.ui.inv.bag[0].is_none() && game.ui.inv.arrows().is_none());
 

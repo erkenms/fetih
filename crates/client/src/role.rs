@@ -258,6 +258,15 @@ impl Model {
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
     }
 
+    pub fn bow_grip(&self, pose: &Pose) -> Option<Vec2> {
+        let i = self.body.iter().position(|sm| sm.mesh.name.eq_ignore_ascii_case("v_l_weapon"))?;
+        let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
+        let stand = self.clips.get(&100).and_then(Option::as_ref);
+        let grip = dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut Vec::new());
+        let q = pose.view().transform_point3(grip.transform_point3(Vec3::ZERO));
+        Some(pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
+    }
+
     /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.
     pub fn build(
         &mut self,
@@ -266,8 +275,7 @@ impl Model {
         indices: &mut Vec<u32>,
         batches: &mut Vec<Batch>,
     ) {
-        let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
-            * Mat4::from_rotation_z(pose.facing_deg.to_radians());
+        let view = pose.view();
         let light =
             Mat4::from_rotation_z(-pose.facing_deg.to_radians()).transform_point3(SHADOW_LIGHT);
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
@@ -278,18 +286,7 @@ impl Model {
         for (i, sm) in self.body.iter().enumerate() {
             let name = sm.mesh.name.to_ascii_lowercase();
             if name.starts_with("v_") && name != "v_body" {
-                let track = clip.and_then(|c| c.tracks.get(i)).or(sm.own_motion.as_ref());
-                sample(track, pose.frame, &mut scratch);
-                let mut m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-                // A skewed hand keeps its place and holds the stand's turn.
-                if track.is_some_and(|t| t.skewed)
-                    && let Some(still) = stand.and_then(|c| c.tracks.get(i))
-                {
-                    still.pose(0.0, &mut scratch);
-                    let turn = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-                    m = Mat4 { w_axis: m.w_axis, ..turn };
-                }
-                dummies.insert(name, m * sm.mesh.initial);
+                dummies.insert(name, dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
             }
         }
 
@@ -404,6 +401,28 @@ fn sample(motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
     }
 }
 
+fn dummy_matrix(
+    mesh: &SubMesh,
+    clip: Option<&Clip>,
+    stand: Option<&Clip>,
+    index: usize,
+    frame: f32,
+    scratch: &mut Vec<Mat4>,
+) -> Mat4 {
+    let track = clip.and_then(|c| c.tracks.get(index)).or(mesh.own_motion.as_ref());
+    sample(track, frame, scratch);
+    let mut matrix = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+    // A skewed hand keeps its place and holds the stand's turn.
+    if track.is_some_and(|t| t.skewed)
+        && let Some(still) = stand.and_then(|c| c.tracks.get(index))
+    {
+        still.pose(0.0, scratch);
+        let turn = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+        matrix = Mat4 { w_axis: matrix.w_axis, ..turn };
+    }
+    matrix * mesh.mesh.initial
+}
+
 pub struct Pose {
     pub action: u32,
     pub frame: f32,
@@ -413,6 +432,12 @@ pub struct Pose {
     pub lift: f32,
     pub ground: f32,
     pub scale: f32,
+}
+
+impl Pose {
+    fn view(&self) -> Mat4 {
+        Mat4::from_rotation_x(TILT_DEG.to_radians()) * Mat4::from_rotation_z(self.facing_deg.to_radians())
+    }
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
