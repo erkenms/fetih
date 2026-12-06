@@ -601,7 +601,7 @@ impl Game {
                             .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
                             .map(|t| [at(t[0]), at(t[1]), at(t[2])])
                             .collect();
-                        m.set_hull(hull, now);
+                        m.set_hull(hull);
                         for b in &f.role_batches {
                             gfx.texture_size(&b.texture);
                         }
