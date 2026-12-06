@@ -515,9 +515,11 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => {
+                // macOS reports a passing size far past any texture while it goes full screen.
                 if let Some(s) = &mut self.state {
-                    s.config.width = size.width.max(1);
-                    s.config.height = size.height.max(1);
+                    let max = s.gfx.device.limits().max_texture_dimension_2d;
+                    s.config.width = size.width.clamp(1, max);
+                    s.config.height = size.height.clamp(1, max);
                     s.surface.configure(&s.gfx.device, &s.config);
                 }
             }
