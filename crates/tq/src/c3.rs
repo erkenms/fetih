@@ -38,6 +38,9 @@ pub struct Motion {
     pub bones: usize,
     pub frames: u32,
     pub keys: Vec<Key>,
+    /// Quaternions stored off unit length: the jumps' left hand, exported mirrored. Their
+    /// turns are noise; the places are fine.
+    pub skewed: bool,
 }
 
 impl C3 {
@@ -145,6 +148,7 @@ fn motion(r: &mut Reader) -> Result<Motion> {
         }
     };
     let mut keys = Vec::new();
+    let mut skewed = false;
     let tag: [u8; 4] = r.peek4();
     match &tag {
         b"KKEY" | b"XKEY" | b"ZKEY" => {
@@ -168,8 +172,9 @@ fn motion(r: &mut Reader) -> Result<Motion> {
                             ]))
                         }
                         _ => {
-                            let q =
-                                Quat::from_xyzw(r.f32()?, r.f32()?, r.f32()?, r.f32()?).normalize();
+                            let q = Quat::from_xyzw(r.f32()?, r.f32()?, r.f32()?, r.f32()?);
+                            skewed |= (q.length() - 1.0).abs() > 0.05;
+                            let q = q.normalize();
                             Bone {
                                 scale: Vec3::ONE,
                                 rotation: q,
@@ -203,6 +208,7 @@ fn motion(r: &mut Reader) -> Result<Motion> {
         bones,
         frames,
         keys,
+        skewed,
     })
 }
 

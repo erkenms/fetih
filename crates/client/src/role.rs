@@ -126,7 +126,8 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
-                // Some stances list their walk or run under only one of the two foot actions.
+                // Some stances list their walk or run under only one of the two foot actions, and
+                // one-handed ones leave the rest to 410's.
                 let partner = match action {
                     110 | 120 => action + 1,
                     111 | 121 => action - 1,
@@ -135,6 +136,7 @@ impl Model {
                 let path = db
                     .motion_path(look, stance, action)
                     .or_else(|| db.motion_path(look, stance, partner))
+                    .or_else(|| (400..500).contains(&stance).then(|| db.motion_path(look, 410, action)).flatten())
                     .or_else(|| db.motion_path(look, 0, action))?;
                 let c3 = C3::parse(&vfs.read(path)?).ok()?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
@@ -165,20 +167,23 @@ impl Model {
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let mut scratch = std::mem::take(&mut self.scratch);
 
+        let stand = self.clips.get(&100).and_then(Option::as_ref);
         let mut dummies: HashMap<String, Mat4> = HashMap::new();
         for (i, sm) in self.body.iter().enumerate() {
             let name = sm.mesh.name.to_ascii_lowercase();
             if name.starts_with("v_") && name != "v_body" {
-                sample(
-                    clip.and_then(|c| c.tracks.get(i))
-                        .or(sm.own_motion.as_ref()),
-                    pose.frame,
-                    &mut scratch,
-                );
-                dummies.insert(
-                    name,
-                    scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial,
-                );
+                let track = clip.and_then(|c| c.tracks.get(i)).or(sm.own_motion.as_ref());
+                sample(track, pose.frame, &mut scratch);
+                let mut m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                // A skewed hand keeps its place and holds the stand's turn.
+                if track.is_some_and(|t| t.skewed)
+                    && let Some(still) = stand.and_then(|c| c.tracks.get(i))
+                {
+                    still.pose(0.0, &mut scratch);
+                    let turn = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                    m = Mat4 { w_axis: m.w_axis, ..turn };
+                }
+                dummies.insert(name, m * sm.mesh.initial);
             }
         }
 
