@@ -126,6 +126,7 @@ impl Inventory {
 pub enum Hit {
     Missed,
     Handled,
+    Click,
     ToggleRun,
     Gear,
 }
@@ -607,6 +608,9 @@ impl Ui {
 
     /// What clicking a control does; scripts call it by the control's GUI.ini name.
     pub fn activate(&mut self, key: &str) -> Hit {
+        if key.starts_with("0-") {
+            return Hit::Handled;
+        }
         match key {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
             "130-1007" => self.bag = !self.bag,
@@ -617,7 +621,7 @@ impl Ui {
             "153-1128" => self.bag = false,
             _ => {}
         }
-        Hit::Handled
+        Hit::Click
     }
 }
 

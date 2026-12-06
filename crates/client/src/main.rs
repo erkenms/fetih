@@ -2,6 +2,7 @@ mod effect;
 mod gfx;
 mod hero;
 mod role;
+mod sound;
 mod text;
 mod ui;
 mod world;
@@ -23,6 +24,7 @@ use effect::EffectDb;
 use gfx::{Camera, Frame, Gfx};
 use hero::Hero;
 use role::{Look, Model, Pose, RoleDb};
+use sound::Sound;
 use ui::{Gear, Hit, Inventory, Ui};
 use world::World;
 
@@ -85,6 +87,7 @@ struct Game {
     hero: Hero,
     model: Model,
     ui: Ui,
+    sound: Sound,
     frame: Frame,
     ui_frame: Frame,
     zoom: f32,
@@ -128,6 +131,8 @@ impl Game {
         ui.inv.worn[Gear::Body as usize] = Some(130259);
         ui.inv.worn[Gear::Right as usize] = Some(420309);
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
+        let headless = args.shot.is_some() || args.frames.is_some();
+        let sound = Sound::load(&vfs, args.map, headless);
         Ok(Self {
             vfs,
             db,
@@ -136,6 +141,7 @@ impl Game {
             hero,
             model,
             ui,
+            sound,
             frame: Frame::default(),
             ui_frame: Frame::default(),
             stats: String::new(),
@@ -144,8 +150,14 @@ impl Game {
     }
 
     fn update(&mut self, now: f64) {
-        self.hero
-            .update(now, &self.world, &self.vfs, &self.db, &mut self.model);
+        if let Some(action) = self
+            .hero
+            .update(now, &self.world, &self.vfs, &self.db, &mut self.model)
+        {
+            self.sound
+                .action(&self.vfs, 3, self.ui.inv.worn(Gear::Right), action);
+        }
+        self.sound.update(&self.vfs, self.hero.cell, now);
     }
 
     fn camera(&self, size: (u32, u32), dpi: f32) -> Camera {
@@ -270,7 +282,11 @@ impl Game {
 
     fn hit(&mut self, hit: Hit) {
         match hit {
-            Hit::ToggleRun => self.hero.run = !self.hero.run,
+            Hit::Click => self.sound.click(&self.vfs),
+            Hit::ToggleRun => {
+                self.hero.run = !self.hero.run;
+                self.sound.click(&self.vfs);
+            }
             Hit::Gear => {
                 if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
                     self.model = m;

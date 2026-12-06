@@ -11,6 +11,7 @@ fontdue.workspace = true
 glam.workspace = true
 image.workspace = true
 pollster.workspace = true
+rodio.workspace = true
 tq = { path = "../tq" }
 wgpu.workspace = true
 winit.workspace = true

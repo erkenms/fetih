@@ -102,14 +102,21 @@ impl Hero {
         }
     }
 
-    pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+    pub fn update(
+        &mut self,
+        now: f64,
+        world: &World,
+        vfs: &Vfs,
+        db: &RoleDb,
+        model: &mut Model,
+    ) -> Option<u32> {
         let done = match &self.act {
             Act::Step { start, ms, .. } | Act::Jump { start, ms, .. } => now - start >= *ms as f64,
             Act::Stand { .. } => true,
         };
         if !done {
             self.follow(now, world);
-            return;
+            return None;
         }
         if let Act::Step { to, .. } | Act::Jump { to, .. } = self.act {
             self.cell = to;
@@ -122,6 +129,7 @@ impl Hero {
             self.facing = f;
         }
         let from = self.pos;
+        let mut started = None;
         if let Some(target) = self.queued_jump.take()
             && let Some(cell) = world.jump_target(self.cell, target)
         {
@@ -140,11 +148,12 @@ impl Hero {
                 frame_ms,
                 heights: [h(self.cell), h(cell), (h(top) + d / 3.0).trunc() + 20.0],
             };
+            started = Some(JUMP);
         } else if let Some(next) = self.path.pop_front() {
             if !world.can_step(self.cell, next) {
                 self.path.clear();
                 self.act = Act::Stand { since: now };
-                return;
+                return None;
             }
             self.foot ^= 1;
             let action = match self.run {
@@ -161,11 +170,13 @@ impl Hero {
                 ms,
                 action,
             };
+            started = Some(action);
         } else if !matches!(self.act, Act::Stand { .. }) {
             model.clip(vfs, db, STAND);
             self.act = Act::Stand { since: now };
         }
         self.follow(now, world);
+        started
     }
 
     fn follow(&mut self, now: f64, world: &World) {

@@ -13,6 +13,7 @@ fontdue = "0.9"
 glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
 pollster = "0.4"
+rodio = { version = "0.23", default-features = false, features = ["playback", "wav", "mp3"] }
 sevenz-rust = "0.6"
 wgpu = "24"
 winit = "0.30"
