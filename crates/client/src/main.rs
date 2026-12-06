@@ -85,6 +85,7 @@ struct Game {
     frame: Frame,
     ui_frame: Frame,
     zoom: f32,
+    stats: String,
 }
 
 /// A bag to try the looks with until items drop.
@@ -132,6 +133,7 @@ impl Game {
             ui,
             frame: Frame::default(),
             ui_frame: Frame::default(),
+            stats: String::new(),
             zoom: args.zoom,
         })
     }
@@ -247,6 +249,7 @@ impl Game {
             f.take_role();
         }
         self.ui.overlay(gfx, f, dpi);
+        self.ui.note(gfx, f, &self.stats, dpi);
     }
 
     fn hit(&mut self, hit: Hit) {
@@ -300,7 +303,7 @@ fn main() -> Result<()> {
         held: false,
         last: None,
         mods: ModifiersState::empty(),
-        fps: (0, Instant::now()),
+        fps: (0, 0.0, 0.0, 0.0),
     };
     event_loop.run_app(&mut app)?;
     Ok(())
@@ -434,7 +437,7 @@ struct App {
     held: bool,
     last: Option<(IVec2, IVec2)>,
     mods: ModifiersState,
-    fps: (u32, Instant),
+    fps: (u32, f64, f64, f64),
 }
 
 impl App {
@@ -512,7 +515,7 @@ impl ApplicationHandler for App {
             present_mode: wgpu::PresentMode::AutoVsync,
             alpha_mode: caps.alpha_modes[0],
             view_formats: vec![],
-            desired_maximum_frame_latency: 1,
+            desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
         let gfx = Gfx::new(device, queue, self.game.vfs.clone());
@@ -597,6 +600,12 @@ impl ApplicationHandler for App {
 
 impl App {
     fn redraw(&mut self) {
+        let Some(s) = &mut self.state else { return };
+        // Waiting for the drawable first keeps `now` in step with the display.
+        let Ok(out) = s.surface.get_current_texture() else {
+            s.surface.configure(&s.gfx.device, &s.config);
+            return;
+        };
         let now = self.now();
         self.steer();
         self.game.update(now);
@@ -609,26 +618,18 @@ impl App {
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.game.build_ui(&mut s.gfx, screen, dpi, now);
         let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
-        let Ok(out) = s.surface.get_current_texture() else {
-            s.surface.configure(&s.gfx.device, &s.config);
-            return;
-        };
         let view = out.texture.create_view(&Default::default());
         s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame)]);
         out.present();
 
-        self.fps.0 += 1;
-        if self.fps.1.elapsed().as_secs_f32() >= 1.0 {
-            let h = &self.game.hero;
-            s.window.set_title(&format!(
-                "fetih · map {} · {},{} · {} fps · {}",
-                self.game.world.id,
-                h.cell.x,
-                h.cell.y,
-                self.fps.0,
-                if h.run { "run" } else { "walk" }
-            ));
-            self.fps = (0, Instant::now());
+        // Frames and the slowest one, each second; the title stays put, as setting it costs a hitch.
+        let (frames, since, worst, last) = &mut self.fps;
+        *frames += 1;
+        *worst = worst.max(now - *last);
+        *last = now;
+        if now - *since >= 1000.0 {
+            self.game.stats = format!("{frames} fps, slowest {worst:.0} ms");
+            (*frames, *since, *worst) = (0, now, 0.0);
         }
     }
 }

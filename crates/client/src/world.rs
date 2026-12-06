@@ -16,7 +16,6 @@ pub struct Sprite {
 }
 
 pub struct World {
-    pub id: u32,
     pub width: i32,
     pub height: i32,
     blocked: Vec<bool>,
@@ -118,7 +117,6 @@ impl World {
         }
 
         Ok(Self {
-            id,
             width,
             height,
             blocked,
