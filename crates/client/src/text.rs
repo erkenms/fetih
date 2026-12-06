@@ -6,7 +6,6 @@ use crate::gfx::{Frame, Gfx};
 
 /// `ini/Font.ini`: the client writes in Arial 12.
 pub const PX: f32 = 12.0;
-pub const LINE: f32 = 16.0;
 
 pub struct Font(fontdue::Font);
 
@@ -25,17 +24,17 @@ impl Font {
         Ok(Self(font))
     }
 
-    pub fn width(&self, s: &str) -> f32 {
-        s.chars().map(|c| self.0.metrics(c, PX).advance_width).sum()
+    pub fn width(&self, s: &str, px: f32) -> f32 {
+        s.chars().map(|c| self.0.metrics(c, px).advance_width).sum()
     }
 
     /// Lines of at most `max` wide, broken at spaces.
-    pub fn wrap(&self, s: &str, max: f32) -> Vec<String> {
+    pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
         let mut lines = vec![String::new()];
         for word in s.split(' ') {
             let line = lines.last_mut().unwrap();
             let next = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-            if self.width(&next) > max && !line.is_empty() {
+            if self.width(&next, px) > max && !line.is_empty() {
                 lines.push(word.to_string());
             } else {
                 *line = next;
@@ -44,9 +43,10 @@ impl Font {
         lines
     }
 
-    /// Writes `s` with its top left at `pos`, rasterized for `dpi`.
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, pos: Vec2, color: [f32; 4], dpi: f32) {
-        let px = PX * dpi;
+    /// Writes `s` at `size` px with its top left at `pos`, rasterized for `dpi`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, pos: Vec2, size: f32, color: [f32; 4], dpi: f32) {
+        let px = size * dpi;
         let ascent = self.0.horizontal_line_metrics(px).map_or(px, |m| m.ascent);
         let mut x = pos.x * dpi;
         let baseline = (pos.y * dpi + ascent).round();

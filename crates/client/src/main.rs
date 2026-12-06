@@ -63,7 +63,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; wait MS; press CONTROL; mouse X,Y; click; down; up\""
             ),
         }
     }
@@ -353,13 +353,18 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hit(hit);
                 }
                 "mouse" => game.ui.mouse = target.as_vec2(),
-                "click" => {
+                "down" | "up" | "click" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
                     game.build_ui(&mut gfx, screen, 1.0, now);
-                    let hit = game.ui.press(now);
-                    game.hit(hit);
-                    let hit = game.ui.release();
-                    game.hit(hit);
+                    if name != "up" {
+                        let hit = game.ui.press(now);
+                        game.hit(hit);
+                    }
+                    if name != "down" {
+                        game.build_ui(&mut gfx, screen, 1.0, now);
+                        let hit = game.ui.release();
+                        game.hit(hit);
+                    }
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 other => bail!("unknown script command {other}"),

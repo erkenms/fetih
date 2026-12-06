@@ -11,13 +11,25 @@ use tq::Vfs;
 use tq::item::Item;
 
 use crate::gfx::{Frame, Gfx};
-use crate::text::{Font, LINE};
+use crate::text::{Font, PX};
 
 pub const BAG: usize = 40;
 const CELL: f32 = 43.0;
-/// Item icons are 64 × 64, shown at this size.
-const ICON: f32 = 40.0;
+/// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
+const FRAME: Vec2 = Vec2::new(2.0, -1.0);
+/// Item icons are 64 × 64, shown at this size inside a 40 px frame.
+const ICON: f32 = 32.0;
 const WHITE: [f32; 4] = [1.0; 4];
+/// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
+const LINE: f32 = 16.0;
+const TIP_PX: f32 = 14.0;
+const TIP_LINE: f32 = 18.0;
+const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
+/// Figure's feet on the equipment page, between the slot columns.
+const FIGURE_X: f32 = 100.0;
+const GOLD: [f32; 4] = [0.969, 0.922, 0.580, 1.0];
+/// Windows that move together; the rest stay put.
+const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "451"]), ("153", &["153"])];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Gear {
@@ -136,7 +148,8 @@ pub struct Ui {
     pub mouse: Vec2,
     bag: bool,
     sheet: Option<Page>,
-    more: bool,
+    offsets: HashMap<&'static str, Vec2>,
+    moving: Option<(&'static str, Vec2)>,
     down: Option<String>,
     drag: Option<Spot>,
     last_click: (f64, Option<Spot>),
@@ -177,7 +190,8 @@ impl Ui {
             mouse: Vec2::ZERO,
             bag: false,
             sheet: None,
-            more: true,
+            offsets: HashMap::new(),
+            moving: None,
             down: None,
             drag: None,
             last_click: (0.0, None),
@@ -187,7 +201,7 @@ impl Ui {
 
     /// A window's or control's corner on screen.
     fn at(&self, key: &str) -> Option<Vec2> {
-        let (window, _) = key.split_once('-')?;
+        let (window, id) = key.split_once('-')?;
         let c = self.controls.get(key)?;
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
@@ -203,7 +217,11 @@ impl Ui {
             7..=9 => extra.y,
             _ => 0.0,
         };
-        Some(c.pos + Vec2::new(x, y))
+        Some(c.pos + Vec2::new(x, y) + self.group(id).map_or(Vec2::ZERO, |g| self.offsets.get(g).copied().unwrap_or_default()))
+    }
+
+    fn group(&self, window: &str) -> Option<&'static str> {
+        GROUPS.iter().find(|(_, members)| members.contains(&window)).map(|(g, _)| *g)
     }
 
     fn size(&self, key: &str) -> Vec2 {
@@ -231,11 +249,11 @@ impl Ui {
         }
     }
 
-    fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2) {
+    fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2, size: f32) {
         if let Some(path) = self.icon(id) {
-            let at = at + ((box_size - ICON) / 2.0).floor();
+            let at = at + ((box_size - size) / 2.0).floor();
             if gfx.texture_size(path).is_some() {
-                f.sprite(path, at, Vec2::splat(ICON));
+                f.sprite(path, at, Vec2::splat(size));
             }
         }
     }
@@ -258,7 +276,7 @@ impl Ui {
 
     fn text(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, s: &str, dpi: f32) {
         if let Some(at) = self.at(key) {
-            self.font.draw(gfx, f, s, at, WHITE, dpi);
+            self.font.draw(gfx, f, s, at, PX, WHITE, dpi);
         }
     }
 
@@ -267,7 +285,7 @@ impl Ui {
         (self.sheet == Some(Page::Equipment))
             .then(|| self.at("0-135"))
             .flatten()
-            .map(|p| p + Vec2::new(110.0, 225.0))
+            .map(|p| p + Vec2::new(FIGURE_X, 225.0))
     }
 
     /// The windows, under the figure and the tip.
@@ -275,6 +293,10 @@ impl Ui {
         self.screen = screen;
         self.hot.clear();
         f.clear();
+        if let Some((group, grab)) = self.moving {
+            let mouse = self.mouse.clamp(Vec2::ZERO, screen);
+            self.offsets.insert(group, mouse - grab);
+        }
 
         // Bar: the orbs show through the picture above them.
         for (key, section) in [("130-1501", "progress40"), ("130-1502", "progress41")] {
@@ -289,8 +311,8 @@ impl Ui {
         let sheet = self.sheet.is_some();
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
-        // Frame 0 stands, frame 1 runs; both say "Walk".
-        self.control_as(gfx, f, "130-1012", Some("check40"), run);
+        // 5939 moved the walk/run box to the strip over the minimap; frame 1 runs, both say "Walk".
+        self.control(gfx, f, "579-4167", run);
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
@@ -299,8 +321,13 @@ impl Ui {
             for key in ["131-1027", "131-1029"] {
                 self.control(gfx, f, key, false);
             }
+            self.attributes(gfx, f, dpi);
             match page {
-                Page::Role => self.role(gfx, f, dpi),
+                Page::Role => {
+                    self.control(gfx, f, "0-132", false);
+                    self.text(gfx, f, "132-1130", "Hero", dpi);
+                    self.text(gfx, f, "132-1131", "1", dpi);
+                }
                 Page::Equipment => {
                     self.control(gfx, f, "0-135", false);
                     for (g, key) in GEAR {
@@ -322,32 +349,60 @@ impl Ui {
                 if self.drag != Some(Spot::Bag(i))
                     && let Some(id) = self.inv.bag[i]
                 {
-                    self.icon_at(gfx, f, id, at, Vec2::splat(CELL));
+                    self.icon_at(gfx, f, id, at + FRAME, Vec2::splat(40.0), ICON);
                 }
             }
         }
     }
 
-    fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
-        self.control(gfx, f, "0-132", false);
-        self.control(gfx, f, "132-1150", false);
-        self.control(gfx, f, "132-1151", false);
-        self.text(gfx, f, "132-1130", "Hero", dpi);
-        self.text(gfx, f, "132-1131", "1", dpi);
-        if !self.more {
-            return;
-        }
-        self.control(gfx, f, "132-2553", false);
+    /// The attribute panel that opens beside the character window.
+    fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        self.control(gfx, f, "0-451", false);
+        self.control(gfx, f, "451-1180", false);
+        self.text(gfx, f, "451-3041", "Level 1", dpi);
+        self.text(gfx, f, "451-3042", "Hero", dpi);
         let worn: Vec<&Item> = self.inv.worn.iter().flatten().filter_map(|id| self.items.get(id)).collect();
         let sum = |stat: fn(&Item) -> u32| worn.iter().map(|i| stat(i)).sum::<u32>();
-        let attack = format!("{} - {}", sum(|i| i.min_attack), sum(|i| i.max_attack));
-        for (key, value) in [
-            ("132-1152", attack),
-            ("132-1153", sum(|i| i.defense).to_string()),
-            ("132-1154", sum(|i| i.magic_attack).to_string()),
-            ("132-1155", sum(|i| i.magic_defense).to_string()),
-        ] {
-            self.text(gfx, f, key, &value, dpi);
+        let n = |v: u32| v.to_string();
+        let sections: [(&str, Vec<(&str, String)>); 3] = [
+            ("451-3038", vec![("HP:", n(sum(|i| i.hp))), ("Magic:", n(sum(|i| i.mp)))]),
+            (
+                "451-3039",
+                vec![
+                    ("Attack:", format!("{}---{}", sum(|i| i.min_attack), sum(|i| i.max_attack))),
+                    ("Defense:", n(sum(|i| i.defense))),
+                    ("M-Attack:", n(sum(|i| i.magic_attack))),
+                    ("M-Defense:", n(sum(|i| i.magic_defense))),
+                    ("Dodge:", n(sum(|i| i.dodge))),
+                    ("Agility:", n(0)),
+                    ("Accuracy:", n(0)),
+                    ("Critical Strike:", "0.00%".into()),
+                    ("S-Critical Strike:", "0.00%".into()),
+                    ("Immunity:", "0.00%".into()),
+                    ("Penetration:", "0.00%".into()),
+                    ("Block:", "0.00%".into()),
+                    ("Breakthrough:", "0.0%".into()),
+                    ("Counteraction:", "0.0%".into()),
+                ],
+            ),
+            (
+                "451-3040",
+                vec![
+                    ("Final +Atk:", n(0)),
+                    ("Final +M-Atk:", n(0)),
+                    ("Final -Dmg:", n(0)),
+                    ("Final -Magic Dmg:", n(0)),
+                ],
+            ),
+        ];
+        for (key, lines) in sections {
+            let Some(at) = self.at(key) else { continue };
+            for (i, (label, value)) in lines.iter().enumerate() {
+                let p = at + Vec2::new(0.0, i as f32 * LINE);
+                self.font.draw(gfx, f, label, p, PX, GOLD, dpi);
+                let x = self.font.width(label, PX) + self.font.width(" ", PX);
+                self.font.draw(gfx, f, value, p + Vec2::new(x, 0.0), PX, WHITE, dpi);
+            }
         }
     }
 
@@ -359,7 +414,7 @@ impl Ui {
             return;
         }
         if let Some(id) = id {
-            self.icon_at(gfx, f, id, at, size);
+            self.icon_at(gfx, f, id, at, size, ICON);
         }
     }
 
@@ -367,46 +422,49 @@ impl Ui {
     pub fn overlay(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         if let Some(spot) = self.drag {
             if let Some(id) = self.inv.get(spot) {
-                self.icon_at(gfx, f, id, self.mouse - ICON / 2.0, Vec2::splat(ICON));
+                self.icon_at(gfx, f, id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
             }
             return;
         }
         let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|id| self.items.get(&id)) else {
             return;
         };
+        // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let mut lines = vec![item.name.clone()];
         if !item.kind.is_empty() {
             lines.push(item.kind.clone());
         }
-        for (label, v) in [
-            ("Level", item.level),
-            ("Defense", item.defense),
-            ("Magic Attack", item.magic_attack),
-            ("Magic Defense", item.magic_defense),
-            ("Dodge", item.dodge),
-            ("HP", item.hp),
-            ("MP", item.mp),
-        ] {
+        let mut add = |v: u32, line: String| {
             if v > 0 {
-                lines.push(format!("{label}: {v}"));
+                lines.push(line);
             }
-        }
-        if item.max_attack > 0 {
-            lines.insert(lines.len().min(3), format!("Attack: {} - {}", item.min_attack, item.max_attack));
-        }
+        };
+        add(item.level, format!("Level: {}", item.level));
+        add(item.max_attack, format!("Attack: {}-{}", item.min_attack, item.max_attack));
+        add(item.defense, format!("Defense: +{}", item.defense));
+        add(item.magic_attack, format!("Magic Attack:+{}", item.magic_attack));
+        add(item.magic_defense, format!("Magic Defense:+{}", item.magic_defense));
+        add(item.dodge, format!("Dodge: +{}", item.dodge));
+        add(item.hp, format!("HP: +{}", item.hp));
+        add(item.mp, format!("MP: +{}", item.mp));
         if !item.description.is_empty() {
-            lines.extend(self.font.wrap(&item.description, 300.0));
+            lines.extend(self.font.wrap(&item.description, TIP_TEXT.x, TIP_PX));
         }
-        self.tip(gfx, f, &lines, dpi);
+        let id = item.id;
+        self.tip(gfx, f, id, &lines, dpi);
     }
 
-    /// `CDlgItemTip`: half-black in a white frame, 30 px right of and below the mouse.
-    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, lines: &[String], dpi: f32) {
+    /// `CDlgItemTip`, window 447: the icon at (10, 10), text at (75, 2) in 14 px; half-black in
+    /// a white frame, 30 px right of and below the mouse (`[MouseTip]`).
+    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[String], dpi: f32) {
         if !gfx.has("white") {
             gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
         }
-        let w = (lines.iter().map(|l| self.font.width(l)).fold(0.0, f32::max) + 12.0).min(500.0).ceil();
-        let size = Vec2::new(w, lines.len() as f32 * LINE + 8.0);
+        let text_w = lines.iter().map(|l| self.font.width(l, TIP_PX)).fold(0.0, f32::max);
+        let size = Vec2::new(
+            (75.0 + text_w.min(TIP_TEXT.x) + 8.0).ceil(),
+            (lines.len() as f32 * TIP_LINE + 6.0).max(84.0),
+        );
         let mut at = self.mouse + 30.0;
         if at.x + size.x > self.screen.x {
             at.x = (self.mouse.x - size.x - 12.0).max(0.0);
@@ -422,9 +480,11 @@ impl Ui {
         ] {
             f.quad("white", p, s, full, WHITE);
         }
+        self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
         for (i, line) in lines.iter().enumerate() {
             let color = if i == 0 { [1.0, 1.0, 0.0, 1.0] } else { WHITE };
-            self.font.draw(gfx, f, line, at + Vec2::new(6.0, 4.0 + i as f32 * LINE), color, dpi);
+            let p = at + Vec2::new(75.0, 4.0 + i as f32 * TIP_LINE);
+            self.font.draw(gfx, f, line, p, TIP_PX, color, dpi);
         }
     }
 
@@ -460,11 +520,19 @@ impl Ui {
             return Hit::Handled;
         }
         self.down = Some(key.clone());
+        if let Some(window) = key.strip_prefix("0-")
+            && let Some(group) = self.group(window)
+        {
+            let offset = self.offsets.get(group).copied().unwrap_or_default();
+            self.moving = Some((group, self.mouse - offset));
+            return Hit::Handled;
+        }
         self.activate(&key)
     }
 
     pub fn release(&mut self) -> Hit {
         self.down = None;
+        self.moving = None;
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
@@ -492,13 +560,11 @@ impl Ui {
         match key {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
             "130-1007" => self.bag = !self.bag,
-            "130-1012" => return Hit::ToggleRun,
+            "579-4167" => return Hit::ToggleRun,
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
-            "131-1027" | "131-1029" => self.sheet = None,
+            "131-1027" | "131-1029" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
-            "132-1150" => self.more = false,
-            "132-1151" => self.more = true,
             _ => {}
         }
         Hit::Handled
