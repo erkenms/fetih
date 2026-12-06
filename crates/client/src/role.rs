@@ -48,6 +48,7 @@ pub struct Look {
     pub armor: u32,
     pub head: u32,
     pub weapon: Option<u32>,
+    pub shield: Option<u32>,
 }
 
 struct SubMesh {
@@ -67,6 +68,7 @@ pub struct Model {
     body: Vec<SubMesh>,
     head: Vec<SubMesh>,
     weapon: Vec<SubMesh>,
+    shield: Vec<SubMesh>,
     clips: HashMap<u32, Option<Clip>>,
     scratch: Vec<Mat4>,
 }
@@ -102,16 +104,18 @@ impl Model {
         let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
             .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
         let head = parts(&db.armet, look.body * 1_000_000 + look.head).unwrap_or_default();
-        let weapon = look
-            .weapon
-            .and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
-            .unwrap_or_default();
+        let held = |id: Option<u32>| {
+            id.and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
+                .unwrap_or_default()
+        };
+        let (weapon, shield) = (held(look.weapon), held(look.shield));
         Ok(Self {
             look: look.body,
             stance: look.weapon.map_or(0, |w| w / 1000),
             body,
             head,
             weapon,
+            shield,
             clips: HashMap::new(),
             scratch: Vec::new(),
         })
@@ -195,6 +199,12 @@ impl Model {
             self.head
                 .iter()
                 .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
+        );
+        let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
+        groups.extend(
+            self.shield
+                .iter()
+                .map(|sm| (sm, sm.own_motion.as_ref(), left)),
         );
         let hand = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
         groups.extend(
