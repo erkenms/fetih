@@ -73,7 +73,7 @@ fn args() -> Result<Args> {
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up\""
+                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; turn X,Y; hunt; wait MS; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
             ),
         }
     }
@@ -150,6 +150,7 @@ struct Game {
     hud_frame: Frame,
     zoom: f32,
     stats: String,
+    quit: bool,
 }
 
 /// A bag to try the looks with until items drop.
@@ -235,6 +236,7 @@ impl Game {
             ui_frame: Frame::default(),
             hud_frame: Frame::default(),
             stats: String::new(),
+            quit: false,
             zoom: args.zoom,
         };
         game.spawn_monsters();
@@ -779,6 +781,7 @@ impl Game {
                 self.hero.walk_to(self.world.world_to_cell(pos));
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
+            Hit::Quit => self.quit = true,
             Hit::Missed | Hit::Handled => {}
         }
     }
@@ -914,7 +917,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
     }
-    loop {
+    while !game.quit {
         if !game.hero.busy() && game.target.is_none() && now >= wait_until {
             let Some((name, text, n)) = commands.pop() else {
                 break;
@@ -926,6 +929,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.walk_to(target);
                 }
                 "jump" => game.hero.jump_to(target),
+                "esc" => game.ui.toggle_exit(),
                 "turn" => game.hero.turn_to(&game.world, target),
                 "press" => {
                     let key = text.unwrap_or_default();
@@ -1305,7 +1309,7 @@ impl ApplicationHandler for App {
                     }
                 } else if !event.repeat {
                     match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Escape) => el.exit(),
+                        PhysicalKey::Code(KeyCode::Escape) => self.game.ui.toggle_exit(),
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.focus_chat();
                         }
@@ -1315,6 +1319,9 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => self.redraw(),
             _ => {}
+        }
+        if self.game.quit {
+            el.exit();
         }
     }
 

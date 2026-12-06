@@ -90,6 +90,15 @@ const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+/// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
+/// `454-3012` line, StrRes.ini's 11000 in GUI.ini's 14 px `0xffffff00`.
+const EXIT_BUTTONS: [(&str, &str); 4] = [
+    ("454-1669", "retent_exityxbtn"),
+    ("454-1672", "retent_retbtn"),
+    ("454-3013", "retent_huabaolgbtn"),
+    ("454-1671", "retent_contbtn"),
+];
+const EXIT_TEXT: &str = "What would you like to do now?";
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
@@ -356,6 +365,7 @@ pub enum Hit {
     Gear,
     Walk(Vec2),
     Drop(usize),
+    Quit,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -410,6 +420,7 @@ pub struct Ui {
     chat_slider: f32,
     slider_grab: f32,
     emotion_page: Option<usize>,
+    exit: bool,
 }
 
 impl Ui {
@@ -502,6 +513,7 @@ impl Ui {
             chat_slider: CHAT_SLIDER_START,
             slider_grab: 0.0,
             emotion_page: None,
+            exit: false,
         })
     }
 
@@ -773,6 +785,21 @@ impl Ui {
                 }
             }
         }
+
+        if self.exit {
+            self.control(gfx, f, "0-454", false);
+            if let Some(at) = self.at("454-3012") {
+                self.font.draw(gfx, f, EXIT_TEXT, at, TIP_PX, MSG_BODY, dpi);
+            }
+            for (key, section) in EXIT_BUTTONS {
+                self.button(gfx, f, key, section);
+            }
+        }
+    }
+
+    /// Escape opens `CDlgExitGameConfirm`, or closes it again.
+    pub fn toggle_exit(&mut self) {
+        self.exit = !self.exit;
     }
 
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
@@ -1657,6 +1684,10 @@ impl Ui {
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1027" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
+            "454-1669" => return Hit::Quit,
+            "454-1671" => self.exit = false,
+            // Back to login and offline training wait for a login screen and a server.
+            "454-1672" | "454-3013" => {}
             "579-4166" => self.minimap_open = !self.minimap_open,
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
             "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),
