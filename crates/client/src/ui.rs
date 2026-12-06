@@ -17,18 +17,13 @@ pub const BAG: usize = 40;
 const CELL: f32 = 43.0;
 /// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
 const FRAME: Vec2 = Vec2::new(2.0, -1.0);
-/// The bag is cut from its picture: one money box (silver) instead of three, room for a
-/// centred Close, and the grid moved down by `GRID_DROP` for a top margin. Each slice is
-/// (picture rows, height on screen).
-const BAG_SLICES: [(f32, f32, f32); 5] = [
-    (0.0, 20.0, 20.0),
-    (20.0, 28.0, 16.0),
-    (28.0, 397.0, 369.0),
-    (449.0, 467.0, 30.0),
-    (467.0, 492.0, 25.0),
-];
-const GRID_DROP: f32 = 8.0;
-const BAG_CLOSE_Y: f32 = 410.0;
+/// The bag's picture, made over once: 12 plain rows under the top border give the grid the
+/// margin its sides have, and the three money boxes are filled in for one row of our own.
+const GRID_DROP: f32 = 12.0;
+const BAG_FILLER: (usize, usize) = (455, 467);
+const BAG_BOXES: (usize, usize, usize, usize) = (112, 370, 204, 453);
+/// The silver and Close row, from the window's top left.
+const BAG_ROW_Y: f32 = 421.0;
 /// Item icons are 64 × 64, shown at this size inside a 40 px frame.
 const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
@@ -173,6 +168,7 @@ pub struct Ui {
     down: Option<String>,
     drag: Option<Spot>,
     hot: Vec<(String, Vec2, Vec2)>,
+    bag_picture: Option<tq::tex::Rgba>,
 }
 
 impl Ui {
@@ -196,9 +192,15 @@ impl Ui {
             .into_iter()
             .map(|i| (i.id, i))
             .collect();
+        let pictures = tq::map::ani(&read("ani/Control.Ani")?);
+        let bag_picture = pictures
+            .get("dialog12")
+            .and_then(|f| vfs.read(f.first()?))
+            .and_then(|d| tq::tex::decode(&d).ok())
+            .map(remake_bag);
         Ok(Self {
             controls,
-            pictures: tq::map::ani(&read("ani/Control.Ani")?),
+            pictures,
             icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
             items,
             inv: Inventory {
@@ -215,6 +217,7 @@ impl Ui {
             down: None,
             drag: None,
             hot: Vec::new(),
+            bag_picture,
         })
     }
 
@@ -303,19 +306,14 @@ impl Ui {
 
     fn bag_picture(&mut self, gfx: &mut Gfx, f: &mut Frame) {
         let Some(at) = self.at("0-153") else { return };
-        let Some(path) = self.picture("dialog12", 0).cloned() else { return };
-        let Some(tex) = gfx.texture_size(&path) else { return };
-        let width = self.size("0-153").x;
-        let mut y = 0.0;
-        for (from, to, height) in BAG_SLICES {
-            let uv = [0.0, from / tex.y, width / tex.x, to / tex.y];
-            f.quad(&path, at + Vec2::new(0.0, y), Vec2::new(width, height), uv, WHITE);
-            y += height;
+        if !gfx.has("bag") {
+            let Some(img) = &self.bag_picture else { return };
+            gfx.upload("bag", img);
         }
-        self.hot.push(("0-153".into(), at, Vec2::new(width, y)));
-        if let Some(c) = self.controls.get_mut("0-153") {
-            c.size.y = y;
-        }
+        let size = self.bag_picture.as_ref().map_or(Vec2::ZERO, |i| Vec2::new(i.width as f32, i.height as f32));
+        f.sprite("bag", at, size);
+        let height = self.size("0-153").y.min(size.y) + GRID_DROP;
+        self.hot.push(("0-153".into(), at, Vec2::new(self.size("0-153").x, height)));
     }
 
     /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
@@ -402,9 +400,15 @@ impl Ui {
 
         if self.bag {
             self.bag_picture(gfx, f);
-            if let (Some(at), Some(path)) = (self.at("0-153"), self.picture("public_closebtn", (self.down.as_deref() == Some("153-1128")) as usize).cloned()) {
+            let window = self.at("0-153").unwrap_or_default();
+            // Silver on the left, under the first column; Close on the right, under the last.
+            if let Some(path) = self.picture("button120", 0).cloned() {
+                self.pic(gfx, f, &path, window + Vec2::new(28.0, BAG_ROW_Y));
+            }
+            self.font.draw(gfx, f, "0", window + Vec2::new(76.0, BAG_ROW_Y + 3.0), PX, WHITE, dpi);
+            if let Some(path) = self.picture("public_closebtn", (self.down.as_deref() == Some("153-1128")) as usize).cloned() {
                 let size = self.size("153-1128");
-                let at = at + Vec2::new(((self.size("0-153").x - size.x) / 2.0).floor(), BAG_CLOSE_Y);
+                let at = window + Vec2::new(240.0 - size.x, BAG_ROW_Y);
                 self.pic(gfx, f, &path, at);
                 self.hot.push(("153-1128".into(), at, size));
             }
@@ -637,4 +641,48 @@ impl Ui {
         }
         Hit::Handled
     }
+}
+
+/// Inserts the filler rows under the top border and fills the money boxes from their edges.
+fn remake_bag(img: tq::tex::Rgba) -> tq::tex::Rgba {
+    let (w, drop) = (img.width as usize, GRID_DROP as usize);
+    let row = |y: usize| &img.pixels[y * w * 4..(y + 1) * w * 4];
+    let mut pixels = Vec::with_capacity(img.pixels.len() + drop * w * 4);
+    for y in 0..27 {
+        pixels.extend_from_slice(row(y));
+    }
+    for y in (BAG_FILLER.0..BAG_FILLER.1).take(drop) {
+        pixels.extend_from_slice(row(y));
+    }
+    for y in 27..img.height as usize {
+        pixels.extend_from_slice(row(y));
+    }
+    // Each inner pixel settles to the average of its neighbours: a smooth patch, no seams.
+    let (x0, y0, x1, y1) = (BAG_BOXES.0, BAG_BOXES.1 + drop, BAG_BOXES.2, BAG_BOXES.3 + drop);
+    let mut fill: Vec<[f32; 3]> = Vec::new();
+    let at = |x: usize, y: usize| (y * w + x) * 4;
+    for _ in 0..600 {
+        fill.clear();
+        for y in y0 + 1..y1 {
+            for x in x0 + 1..x1 {
+                let mut c = [0.0; 3];
+                for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                    for (k, v) in c.iter_mut().enumerate() {
+                        *v += pixels[at(nx, ny) + k] as f32 / 4.0;
+                    }
+                }
+                fill.push(c);
+            }
+        }
+        let mut i = 0;
+        for y in y0 + 1..y1 {
+            for x in x0 + 1..x1 {
+                for k in 0..3 {
+                    pixels[at(x, y) + k] = fill[i][k].round() as u8;
+                }
+                i += 1;
+            }
+        }
+    }
+    tq::tex::Rgba { width: img.width, height: img.height + drop as u32, pixels }
 }
