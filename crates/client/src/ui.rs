@@ -17,6 +17,18 @@ pub const BAG: usize = 40;
 const CELL: f32 = 43.0;
 /// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
 const FRAME: Vec2 = Vec2::new(2.0, -1.0);
+/// The bag is cut from its picture: one money box (silver) instead of three, room for a
+/// centred Close, and the grid moved down by `GRID_DROP` for a top margin. Each slice is
+/// (picture rows, height on screen).
+const BAG_SLICES: [(f32, f32, f32); 5] = [
+    (0.0, 20.0, 20.0),
+    (20.0, 28.0, 16.0),
+    (28.0, 397.0, 369.0),
+    (449.0, 467.0, 30.0),
+    (467.0, 492.0, 25.0),
+];
+const GRID_DROP: f32 = 8.0;
+const BAG_CLOSE_Y: f32 = 410.0;
 /// Item icons are 64 × 64, shown at this size inside a 40 px frame.
 const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
@@ -289,6 +301,23 @@ impl Ui {
         self.hot.push((key.to_string(), at, size));
     }
 
+    fn bag_picture(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        let Some(at) = self.at("0-153") else { return };
+        let Some(path) = self.picture("dialog12", 0).cloned() else { return };
+        let Some(tex) = gfx.texture_size(&path) else { return };
+        let width = self.size("0-153").x;
+        let mut y = 0.0;
+        for (from, to, height) in BAG_SLICES {
+            let uv = [0.0, from / tex.y, width / tex.x, to / tex.y];
+            f.quad(&path, at + Vec2::new(0.0, y), Vec2::new(width, height), uv, WHITE);
+            y += height;
+        }
+        self.hot.push(("0-153".into(), at, Vec2::new(width, y)));
+        if let Some(c) = self.controls.get_mut("0-153") {
+            c.size.y = y;
+        }
+    }
+
     /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
     fn button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str) {
         let held = self.down.as_deref() == Some(key);
@@ -350,7 +379,6 @@ impl Ui {
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
             self.button(gfx, f, "131-1027", "public_closesignbtn");
-            self.button(gfx, f, "131-1029", "public_closebtn");
             self.attributes(gfx, f, dpi);
             match page {
                 Page::Role => {
@@ -373,9 +401,14 @@ impl Ui {
         }
 
         if self.bag {
-            self.control(gfx, f, "0-153", false);
-            self.button(gfx, f, "153-1128", "public_closebtn");
-            let grid = self.at("153-1126").unwrap_or_default();
+            self.bag_picture(gfx, f);
+            if let (Some(at), Some(path)) = (self.at("0-153"), self.picture("public_closebtn", (self.down.as_deref() == Some("153-1128")) as usize).cloned()) {
+                let size = self.size("153-1128");
+                let at = at + Vec2::new(((self.size("0-153").x - size.x) / 2.0).floor(), BAG_CLOSE_Y);
+                self.pic(gfx, f, &path, at);
+                self.hot.push(("153-1128".into(), at, size));
+            }
+            let grid = self.at("153-1126").unwrap_or_default() + Vec2::new(0.0, GRID_DROP);
             for i in 0..BAG {
                 let at = grid + CELL * Vec2::new((i % 5) as f32, (i / 5) as f32);
                 let key = format!("bag {i}");
@@ -448,6 +481,11 @@ impl Ui {
         if let Some(id) = id {
             self.icon_at(gfx, f, id, at, size, ICON);
         }
+    }
+
+    /// A line of text in the top left corner.
+    pub fn note(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, dpi: f32) {
+        self.font.draw(gfx, f, s, Vec2::new(4.0, 4.0), PX, WHITE, dpi);
     }
 
     /// What's dragged, and the tip of the item under the mouse.
@@ -593,7 +631,7 @@ impl Ui {
             "579-4167" => return Hit::ToggleRun,
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
-            "131-1027" | "131-1029" | "451-1180" => self.sheet = None,
+            "131-1027" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
             _ => {}
         }
