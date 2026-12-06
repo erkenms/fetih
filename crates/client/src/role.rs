@@ -123,8 +123,15 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
+                // Some stances list their walk or run under only one of the two foot actions.
+                let partner = match action {
+                    110 | 120 => action + 1,
+                    111 | 121 => action - 1,
+                    _ => action,
+                };
                 let path = db
                     .motion_path(look, stance, action)
+                    .or_else(|| db.motion_path(look, stance, partner))
                     .or_else(|| db.motion_path(look, 0, action))?;
                 let c3 = C3::parse(&vfs.read(path)?).ok()?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);

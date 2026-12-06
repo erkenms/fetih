@@ -7,7 +7,7 @@ use crate::role::{Model, Pose, ROLE_SCALE, RoleDb, facing};
 use crate::world::World;
 
 const STAND: u32 = 100;
-const WALK: [u32; 2] = [110, 111];
+const WALK: u32 = 110;
 const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
 const STAND_MS: f32 = 66.0;
@@ -126,17 +126,10 @@ impl Hero {
             }
             let to = world.cell_to_world(next);
             self.foot ^= 1;
-            let action = if self.run {
-                RUN[self.foot]
-            } else {
-                WALK[self.foot]
-            };
-            let action = if model.clip(vfs, db, action).is_some() {
-                action
-            } else if self.run {
-                RUN[0]
-            } else {
-                WALK[0]
+            let action = match self.run {
+                true if model.clip(vfs, db, RUN[self.foot]).is_some() => RUN[self.foot],
+                true => RUN[0],
+                false => WALK,
             };
             let ms = model.frames(vfs, db, action) as f32 * STEP_FRAME_MS;
             self.facing = facing(to - from, true);
