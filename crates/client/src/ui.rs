@@ -397,7 +397,7 @@ pub struct Ui {
     moving: Option<(&'static str, Vec2)>,
     down: Option<String>,
     drag: Option<Spot>,
-    hot: Vec<(String, Vec2, Vec2)>,
+    hot: Vec<(String, Vec2, Vec2, bool)>,
     chat_channel: Channel,
     chat_menu: bool,
     chat_input: TextInput,
@@ -601,7 +601,7 @@ impl Ui {
         } else if let Some(path) = section.and_then(|a| self.picture(a, on as usize)).cloned() {
             self.pic(gfx, f, &path, at);
         }
-        self.hot.push((key.to_string(), at, size));
+        self.hot.push((key.to_string(), at, size, !key.starts_with("0-")));
     }
 
     /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
@@ -762,7 +762,7 @@ impl Ui {
             for i in 0..BAG {
                 let at = grid + CELL * Vec2::new((i % 5) as f32, (i / 5) as f32);
                 let key = format!("bag {i}");
-                self.hot.push((key, at, Vec2::splat(CELL)));
+                self.hot.push((key, at, Vec2::splat(CELL), false));
                 if self.drag != Some(Spot::Bag(i))
                     && let Some(id) = self.inv.bag[i]
                 {
@@ -849,7 +849,7 @@ impl Ui {
             if let Some(path) = self.picture("slider0", 0).cloned() {
                 self.pic(gfx, f, &path, at);
             }
-            self.hot.push(("357-1198".into(), at, self.size("357-1198")));
+            self.hot.push(("357-1198".into(), at, self.size("357-1198"), false));
         }
         if let Some(page) = self.emotion_page {
             self.emotion_panel(gfx, f, page, now);
@@ -865,7 +865,7 @@ impl Ui {
     fn draw_input(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, focused: bool, dpi: f32, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
-        self.hot.push((key.to_string(), at, size));
+        self.hot.push((key.to_string(), at, size, false));
 
         let input = if key == "145-1544" { &self.chat_target } else { &self.chat_input };
         let pad_x = 4.0;
@@ -1113,7 +1113,7 @@ impl Ui {
             let at = at + Vec2::new(0.0, 20.0);
             let size = Vec2::new(EMOTION_W, EMOTION_BG.y);
             f.quad(&path, at, size, [0.0, 0.0, EMOTION_BG.x / tex.x, EMOTION_BG.y / tex.y], WHITE);
-            self.hot.push(("0-367".into(), at, size));
+            self.hot.push(("0-367".into(), at, size, false));
         }
         for (key, section) in [
             ("367-2475", "action_actbtn"),
@@ -1130,7 +1130,7 @@ impl Ui {
         for i in 0..EMOTION_PAGE.min(self.emotions.len().saturating_sub(first)) {
             let cell = at + step * Vec2::new((i % 8) as f32, (i / 8) as f32);
             self.emotion(gfx, f, first + i, cell + Vec2::new(gap, 0.0), now);
-            self.hot.push((format!("emotion {}", first + i), cell, step));
+            self.hot.push((format!("emotion {}", first + i), cell, step, true));
         }
         self.button(gfx, f, "274-1721", "button500");
         self.button(gfx, f, "274-1722", "button501");
@@ -1162,7 +1162,7 @@ impl Ui {
         if let Some(path) = self.picture(section, on as usize).cloned() {
             self.pic(gfx, f, &path, at);
         }
-        self.hot.push((key.to_string(), at, size));
+        self.hot.push((key.to_string(), at, size, true));
     }
 
     fn minimap(
@@ -1212,8 +1212,8 @@ impl Ui {
         }
 
         let inner_max = inner_pos + inner_size;
-        self.hot.push(("minimap-frame".into(), outer_pos, outer_size));
-        self.hot.push(("minimap".into(), inner_pos, inner_size));
+        self.hot.push(("minimap-frame".into(), outer_pos, outer_size, false));
+        self.hot.push(("minimap".into(), inner_pos, inner_size, false));
 
         let bg_min = world.tile_origin;
         let bg_max = bg_min + bg_size;
@@ -1347,7 +1347,7 @@ impl Ui {
                 y += bottom - top;
             }
         }
-        self.hot.push(("0-451".into(), self.at("0-451").unwrap_or_default(), self.size("0-451")));
+        self.hot.push(("0-451".into(), self.at("0-451").unwrap_or_default(), self.size("0-451"), false));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
         let sections: [(&str, Vec<(&str, String)>); 3] = [
@@ -1395,7 +1395,7 @@ impl Ui {
     fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, id: Option<u32>, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
-        self.hot.push((key.to_string(), at, size));
+        self.hot.push((key.to_string(), at, size, false));
         if self.drag == Some(spot) {
             return;
         }
@@ -1525,11 +1525,18 @@ impl Ui {
     }
 
     fn hit(&self, p: Vec2) -> Option<&str> {
+        self.control_at(p).map(|(key, ..)| key.as_str())
+    }
+
+    pub fn over_button(&self) -> bool {
+        self.control_at(self.mouse).is_some_and(|&(_, _, _, button)| button)
+    }
+
+    fn control_at(&self, p: Vec2) -> Option<&(String, Vec2, Vec2, bool)> {
         self.hot
             .iter()
             .rev()
-            .find(|(_, at, size)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
-            .map(|(k, ..)| k.as_str())
+            .find(|(_, at, size, _)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
     }
 
     fn spot_at(&self, p: Vec2) -> Option<Spot> {

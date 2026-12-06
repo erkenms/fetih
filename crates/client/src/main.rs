@@ -17,12 +17,12 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use glam::{IVec2, Vec2};
-use tq::Vfs;
+use tq::{Vfs, cursor::CursorArt};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
 use effect::EffectDb;
 use gfx::{Camera, Frame, Gfx};
@@ -90,7 +90,38 @@ struct GroundItem {
     cell: IVec2,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Pointer {
+    Normal,
+    Attack,
+    Pickup,
+    Button,
+}
+
+fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 4] {
+    // Cursor.ini maps the button command (12). The other three are loaded by name.
+    let ini = vfs.read("ini/Cursor.ini").unwrap_or_default();
+    let button = String::from_utf8_lossy(&ini).lines().find_map(|line| {
+        let mut fields = line.split_ascii_whitespace();
+        let path = fields.next()?;
+        fields.next()?.split('-').any(|cmd| cmd == "12").then_some(path.to_owned())
+    });
+    [
+        "Data/Cursor/Normal.ani",
+        "Data/Cursor/pk.ani",
+        "Data/Cursor/pickup.ani",
+        button.as_deref().unwrap_or("Data/Cursor/Button.cur"),
+    ]
+    .map(|path| {
+        CursorArt::load(vfs, path)
+            .map_err(|err| eprintln!("{path}: {err:#}"))
+            .ok()
+    })
+}
+
 struct Game {
+    cursors: [Option<CursorArt>; 4],
+    pointer: (Pointer, f64),
     vfs: Arc<Vfs>,
     db: RoleDb,
     effects: EffectDb,
@@ -178,6 +209,8 @@ impl Game {
         let minimap = Some(bake_minimap(&vfs, &world));
         let kinds = monster::kinds(&vfs)?;
         let mut game = Self {
+            cursors: cursor_art(&vfs),
+            pointer: (Pointer::Normal, 0.0),
             vfs,
             db,
             effects,
@@ -696,6 +729,29 @@ impl Game {
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
+    fn pointer_frame(&mut self, camera: &Camera, dpi: f32, now: f64) -> Option<(usize, usize)> {
+        let world_mouse = camera.origin + self.ui.mouse * (dpi * UI_SCALE) / camera.scale;
+        let kind = if self.ui.dragging() {
+            Pointer::Normal
+        } else if self.ui.over_button() {
+            Pointer::Button
+        } else if self.ui.over_ui() {
+            Pointer::Normal
+        } else if self.monster_at(world_mouse).is_some() {
+            Pointer::Attack
+        } else if self.ground_at(world_mouse).is_some() {
+            Pointer::Pickup
+        } else {
+            Pointer::Normal
+        };
+        if kind != self.pointer.0 {
+            self.pointer = (kind, now);
+        }
+        let kind = if self.cursors[kind as usize].is_some() { kind } else { Pointer::Normal };
+        let art = self.cursors[kind as usize].as_ref()?;
+        Some((kind as usize, art.frame_at(now - self.pointer.1)))
+    }
+
     fn hit(&mut self, hit: Hit, world_mouse: Vec2, now: f64) {
         match hit {
             Hit::Click => self.sound.click(&self.vfs),
@@ -852,6 +908,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let mut now = 0.0f64;
     let mut wait_until = 0.0;
     let mut index = 0;
+    let mut show_cursor = false;
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
     }
@@ -882,7 +939,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.focus_chat();
                     game.ui.chat_text(&text.unwrap_or_default());
                 }
-                "mouse" => game.ui.mouse = target.as_vec2(),
+                "mouse" => {
+                    game.ui.mouse = target.as_vec2();
+                    show_cursor = true;
+                    let camera = game.camera(args.size, 1.0);
+                    let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
+                    game.build_ui(&mut gfx, &camera, screen, 1.0, now);
+                    game.pointer_frame(&camera, 1.0, now);
+                }
                 "rclick" => {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
                     let camera = game.camera(args.size, 1.0);
@@ -910,6 +974,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         game.build_ui(&mut gfx, &camera, screen, 1.0, now);
                         let hit = game.ui.release();
                         game.hit(hit, world_mouse, now);
+                    }
+                    if show_cursor {
+                        game.pointer_frame(&camera, 1.0, now);
                     }
                 }
                 "hp" => {
@@ -947,7 +1014,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         }
         game.update(now);
         if let Some(dir) = &args.frames {
-            let img = settle(&mut gfx, game, args.size, now)?;
+            let img = settle(&mut gfx, game, args.size, now, show_cursor)?;
             img.save(dir.join(format!("{index:05}.png")))?;
             index += 1;
         }
@@ -957,7 +1024,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         }
     }
     if let Some(out) = &args.shot {
-        settle(&mut gfx, game, args.size, now)?.save(out)?;
+        settle(&mut gfx, game, args.size, now, show_cursor)?.save(out)?;
         println!(
             "{} on map {} at cell {},{}",
             out.display(),
@@ -970,7 +1037,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
 }
 
 /// Renders once every texture the view needs has loaded.
-fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<image::RgbaImage> {
+fn settle(
+    gfx: &mut Gfx,
+    game: &mut Game,
+    size: (u32, u32),
+    now: f64,
+    show_cursor: bool,
+) -> Result<image::RgbaImage> {
     let camera = game.camera(size, 1.0);
     let screen = Vec2::new(size.0 as f32, size.1 as f32);
     for _ in 0..1000 {
@@ -986,10 +1059,23 @@ fn settle(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<
     game.build_ui(gfx, &camera, screen, 1.0, now);
     let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
     let hud_camera = Camera { origin: Vec2::ZERO, scale: UI_SCALE };
-    gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame), (&hud_camera, &game.hud_frame)])
+    let mut image = gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame), (&hud_camera, &game.hud_frame)])?;
+    if show_cursor && let Some((kind, index)) = game.pointer_frame(&camera, 1.0, now) {
+        let frame = &game.cursors[kind].as_ref().unwrap().frames[index];
+        let pos = (game.ui.mouse * UI_SCALE).round();
+        image::imageops::overlay(
+            &mut image,
+            &frame.image,
+            pos.x as i64 - i64::from(frame.hotspot[0]),
+            pos.y as i64 - i64::from(frame.hotspot[1]),
+        );
+    }
+    Ok(image)
 }
 
 struct WindowState {
+    cursors: [Vec<CustomCursor>; 4],
+    cursor: Option<(usize, usize)>,
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
@@ -1091,7 +1177,21 @@ impl ApplicationHandler for App {
         };
         surface.configure(&device, &config);
         let gfx = Gfx::new(device, queue, self.game.vfs.clone());
+        let cursors = std::array::from_fn(|kind| {
+            self.game.cursors[kind].iter().flat_map(|art| &art.frames).map(|frame| {
+                let src = CustomCursor::from_rgba(
+                    frame.image.as_raw().clone(),
+                    frame.image.width() as u16,
+                    frame.image.height() as u16,
+                    frame.hotspot[0],
+                    frame.hotspot[1],
+                ).expect("client cursor");
+                el.create_custom_cursor(src)
+            }).collect()
+        });
         self.state = Some(WindowState {
+            cursors,
+            cursor: None,
             window,
             surface,
             config,
@@ -1241,6 +1341,15 @@ impl App {
         self.game.build(&mut s.gfx, &camera, size, now);
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.game.build_ui(&mut s.gfx, &camera, screen, dpi, now);
+        let cursor = self.game.pointer_frame(&camera, dpi, now);
+        if s.cursor != cursor {
+            if let Some((kind, index)) = cursor {
+                s.window.set_cursor(s.cursors[kind][index].clone());
+            } else {
+                s.window.set_cursor(CursorIcon::Default);
+            }
+            s.cursor = cursor;
+        }
         let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
         let hud_camera = Camera { origin: Vec2::ZERO, scale: dpi * UI_SCALE };
         let view = out.texture.create_view(&Default::default());

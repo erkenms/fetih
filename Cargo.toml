@@ -11,7 +11,7 @@ anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
 fontdue = "0.9"
 glam = "0.29"
-image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "tga", "bmp", "jpeg", "ico"] }
 pollster = "0.4"
 rodio = { version = "0.23", default-features = false, features = ["playback", "wav", "mp3"] }
 sevenz-rust = "0.6"
