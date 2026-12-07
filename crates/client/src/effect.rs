@@ -165,6 +165,11 @@ impl EffectDb {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, now);
     }
 
+    /// Plays an effect once from `age` 0, as `CRole::AddEffect` does; false once it's over.
+    pub fn draw_once(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, age: f64) -> bool {
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, age, false)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn draw_attached(
         &mut self,
@@ -180,8 +185,28 @@ impl EffectDb {
         role_layer: Option<u32>,
         now: f64,
     ) {
+        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, role_layer, now, true);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_parts(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        part_scale: Vec3,
+        parent: Mat4,
+        facing_deg: f32,
+        origin: Vec2,
+        role_scale: f32,
+        role_layer: Option<u32>,
+        now: f64,
+        repeat: bool,
+    ) -> bool {
+        let mut playing = false;
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
-            return;
+            return false;
         };
         let interval = def.frame_interval.max(1) as f64;
         let loop_gap = def.loop_interval as f64;
@@ -213,10 +238,11 @@ impl EffectDb {
                 .unwrap_or(1)
                 .max(1);
             let active_ms = frames as f64 * interval;
-            let t = now % (active_ms + loop_gap);
+            let t = if repeat { now % (active_ms + loop_gap) } else { now };
             if t >= active_ms {
                 continue;
             }
+            playing = true;
             let frame = (t / interval) as f32;
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);
@@ -359,6 +385,7 @@ impl EffectDb {
                 f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
             }
         }
+        playing
     }
 }
 

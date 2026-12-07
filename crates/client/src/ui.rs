@@ -13,10 +13,25 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
+use crate::skill::{Magic, Skill};
 use crate::text::{Font, PX};
 use crate::world::World;
 
 pub const BAG: usize = 40;
+pub const QUICK: usize = 10;
+/// `CDlgMain`'s quick grid: one row of ten 42 × 40 cells over `130-1021`. The bar's picture
+/// frames each with a 39 px inside, 2 px right of and 3 px under its cell, which a spell fills.
+const QUICK_CELL: Vec2 = Vec2::new(42.0, 40.0);
+const QUICK_ICON: (Vec2, f32) = (Vec2::new(2.0, 3.0), 39.0);
+/// `CDlgNormalSkill`'s grid (`583-2548`): two rows of ten 50 px cells, filled from the bottom
+/// right leftwards, then the row above (`CreateInsertPos`); its icons as big as the bar's.
+const SPELL_CELL: f32 = 50.0;
+const SPELL_ROW: usize = 10;
+/// `Dialog9`'s boxes under `163-1160` to `163-1165` are 33 px inside, 2 px right of the control.
+const PAGE_ICON: (Vec2, f32) = (Vec2::new(2.0, 0.0), 33.0);
+/// `CDlgQuery_Skill::Show`: the top box's lines, 30 px in, 5 down, 23 apart.
+const SKILL_INFO: Vec2 = Vec2::new(30.0, 5.0);
+const SKILL_INFO_LINE: f32 = 23.0;
 const CELL: f32 = 43.0;
 /// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
 const FRAME: Vec2 = Vec2::new(2.0, -1.0);
@@ -44,7 +59,7 @@ const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32
 /// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
 const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0), (410.0, 418.0), (418.0, 507.0)];
 /// Windows that move together; the rest stay put.
-const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "451"]), ("153", &["153"])];
+const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -552,6 +567,8 @@ pub enum Hit {
 enum Page {
     Role,
     Equipment,
+    /// `CDlgQuery_Skill` (window 163), and the row whose spell its top box tells of.
+    Skill(Option<usize>),
 }
 
 #[derive(Clone, Copy)]
@@ -570,6 +587,15 @@ struct Control {
 }
 
 pub struct Ui {
+    pub magics: HashMap<u32, Magic>,
+    /// The spells on F1 to F10 (`CDlgMain`'s grid on `130-1021`).
+    pub quick: [Option<u32>; QUICK],
+    /// The spell a right click casts, its icon in `130-1022`.
+    pub magic: Option<u32>,
+    /// `CDlgNormalSkill` (window 583), which the `130-1022` button opens.
+    spell_bar: bool,
+    /// A spell under the mouse button, and the F slot it was taken from.
+    held: Option<(u32, Option<usize>)>,
     controls: HashMap<String, Control>,
     pictures: HashMap<String, Vec<String>>,
     icons: HashMap<String, Vec<String>>,
@@ -640,6 +666,11 @@ impl Ui {
         for key in ["274-1721", "274-1722"] {
             controls.entry(key.into()).and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
         }
+        // `CDlgNormalSkill` (Base 9) stands over the bar's skill button on 1024 × 768; keep it
+        // there with the bar, which sits bottom left.
+        if let Some(spells) = controls.get_mut("0-583") {
+            spells.base = 8;
+        }
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
         }
@@ -656,7 +687,8 @@ impl Ui {
                 Some((Profession(id.parse().ok()?), name.to_owned()))
             })
             .collect();
-        let pictures = tq::map::ani(&read("ani/Control.Ani")?);
+        let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
+        pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -676,6 +708,11 @@ impl Ui {
         let emotion_ani = vfs.read("ani/emotionico.ani").map(|d| tq::map::ani(&d)).unwrap_or_default();
         let emotions = (0..).map_while(|i| emotion_ani.get(&format!("icon{i}")).cloned()).collect();
         Ok(Self {
+            magics: crate::skill::load(vfs)?,
+            quick: [None; QUICK],
+            magic: None,
+            spell_bar: false,
+            held: None,
             controls,
             pictures,
             icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
@@ -1008,13 +1045,18 @@ impl Ui {
         let sheet = self.sheet.is_some();
         self.control(gfx, f, "130-1503", sheet);
         self.control(gfx, f, "130-1007", self.bag);
+        self.quick_bar(gfx, f);
         self.chat(gfx, f, dpi, now);
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
+        if self.spell_bar && !hero.skills.is_empty() {
+            self.spell_bar(gfx, f, &hero.skills);
+        }
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
+            self.control_as(gfx, f, "131-1028", Some("check65"), matches!(page, Page::Skill(_)));
             self.button(gfx, f, "131-1027", "public_closesignbtn");
             self.attributes(gfx, f, &stats, dpi);
             match page {
@@ -1036,6 +1078,7 @@ impl Ui {
                         self.slot(gfx, f, key, Spot::Worn(g), now);
                     }
                 }
+                Page::Skill(row) => self.skill_page(gfx, f, &hero.skills, row, dpi),
             }
         }
 
@@ -1073,6 +1116,94 @@ impl Ui {
             }
             for (key, section) in EXIT_BUTTONS {
                 self.button(gfx, f, key, section);
+            }
+        }
+    }
+
+    /// A spell's 50 px picture fit to `size`, as `CMyImage` and `CMyGrid` stretch it.
+    fn spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
+        let Some(path) = self.picture(&Magic::icon(id), 0) else { return };
+        let Some(tex) = gfx.texture_size(path) else { return };
+        f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
+    }
+
+    /// The F1 to F10 slots the bar's picture frames, and the chosen spell in `130-1022`.
+    fn quick_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        let Some(row) = self.at("130-1021") else { return };
+        for k in 0..QUICK {
+            let at = row + Vec2::new(k as f32 * QUICK_CELL.x, 0.0);
+            let key = format!("quick {k}");
+            let lifted = self.held.is_some_and(|(_, from)| from == Some(k)) && self.hit(self.mouse) != Some(key.as_str());
+            if let Some(id) = self.quick[k].filter(|_| !lifted) {
+                self.spell_icon(gfx, f, id, at + QUICK_ICON.0, Vec2::splat(QUICK_ICON.1));
+            }
+            self.hot.push((key, at, QUICK_CELL, false));
+        }
+        let (Some(at), size) = (self.at("130-1022"), self.size("130-1022")) else { return };
+        if let Some(id) = self.magic {
+            self.spell_icon(gfx, f, id, at, size);
+        }
+        self.hot.push(("130-1022".into(), at, size, true));
+    }
+
+    /// `CDlgNormalSkill`: the hero's spells over the bar, without a background.
+    fn spell_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
+        let Some(grid) = self.at("583-2548") else { return };
+        self.hot.push(("583-2548".into(), grid, self.size("583-2548"), false));
+        for (i, skill) in skills.iter().enumerate().take(2 * SPELL_ROW) {
+            let cell = Vec2::new((SPELL_ROW - 1 - i % SPELL_ROW) as f32, (1 - i / SPELL_ROW) as f32);
+            let at = grid + SPELL_CELL * cell;
+            let inset = ((SPELL_CELL - QUICK_ICON.1) / 2.0).floor();
+            self.spell_icon(gfx, f, skill.id, at + inset, Vec2::splat(QUICK_ICON.1));
+            self.hot.push((format!("spell {}", skill.id), at, Vec2::splat(SPELL_CELL), false));
+        }
+    }
+
+    /// `CDlgQuery_Skill::Show`: six rows of a 35 px icon and its level marks; the top box
+    /// names the clicked row's spell, its level, its experience and its description.
+    fn skill_page(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill], row: Option<usize>, dpi: f32) {
+        self.control(gfx, f, "0-163", false);
+        for (i, skill) in skills.iter().take(6).enumerate() {
+            let (icon, marks) = (format!("163-{}", 1160 + i), format!("163-{}", 1166 + i));
+            let (Some(icon_at), Some(marks_at)) = (self.at(&icon), self.at(&marks)) else { continue };
+            let (icon_size, marks_size) = (self.size(&icon), self.size(&marks));
+            self.spell_icon(gfx, f, skill.id, icon_at + PAGE_ICON.0, Vec2::splat(PAGE_ICON.1));
+            self.level_marks(gfx, f, skill.level, marks_at);
+            self.hot.push((icon, icon_at, icon_size, false));
+            self.hot.push((marks, marks_at, marks_size, false));
+        }
+        let Some(skill) = row.and_then(|r| skills.get(r)) else { return };
+        let (Some(magic), Some(top)) = (self.magics.get(&skill.id), self.at("0-163")) else { return };
+        let Some(rank) = magic.ranks.get(skill.level) else { return };
+        // StrRes 10018/10115 after the name, 10019 under it, while there's a level to go.
+        let mut lines = vec![magic.name.clone()];
+        if rank.need_exp > 0 {
+            match skill.level {
+                0 => lines[0].push_str(": Elementary"),
+                level => lines[0].push_str(&format!(": Level {level}")),
+            }
+            lines.push(format!("EXP: {:.3}%", skill.exp as f64 * 100.0 / rank.need_exp as f64));
+        }
+        lines.push(rank.desc.clone());
+        for (n, line) in lines.iter().enumerate() {
+            let at = top + SKILL_INFO + Vec2::new(0.0, n as f32 * SKILL_INFO_LINE);
+            self.font.draw(gfx, f, line, at, PX, WHITE, dpi);
+        }
+    }
+
+    /// `CMyImage::ShowLevel`: a `Weaponlevel20` for every 20 levels, 32 px apart; a
+    /// `Weaponlevel5` for every 5 left, 26 px apart after 30 px a twenty; the rest two by two,
+    /// 14 px across and 16 down, after 24 px a five.
+    fn level_marks(&self, gfx: &mut Gfx, f: &mut Frame, level: usize, at: Vec2) {
+        let (twenties, fives, ones) = (level / 20, level % 20 / 5, level % 5);
+        let mut marks: Vec<(&str, Vec2)> = (0..twenties).map(|i| ("weaponlevel20", Vec2::new(32.0 * i as f32, 4.0))).collect();
+        let x = 30.0 * twenties as f32;
+        marks.extend((0..fives).map(|i| ("weaponlevel5", Vec2::new(x + 26.0 * i as f32, 4.0))));
+        let x = x + 24.0 * fives as f32;
+        marks.extend((0..ones).map(|i| ("weaponlevel1", Vec2::new(x + 14.0 * (i % 2) as f32, 16.0 * (i / 2) as f32))));
+        for (section, offset) in marks {
+            if let Some(path) = self.picture(section, 0).cloned() {
+                self.pic(gfx, f, &path, at + offset);
             }
         }
     }
@@ -1797,11 +1928,26 @@ impl Ui {
     }
 
     pub fn dragging(&self) -> bool {
-        self.drag.is_some()
+        self.drag.is_some() || self.held.is_some()
+    }
+
+    /// F1 to F10, or a click on the slot: a spell that needs a target becomes the right
+    /// click's (`CMyShellDlg::OnIconQUse`).
+    pub fn quick_use(&mut self, k: usize) -> bool {
+        let Some(id) = self.quick.get(k).copied().flatten() else { return false };
+        self.magic = Some(id);
+        true
     }
 
     /// What's dragged, and the tip of the item under the mouse.
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+        if let Some((id, _)) = self.held {
+            if self.hit(self.mouse) != self.down.as_deref() {
+                let size = Vec2::splat(QUICK_ICON.1);
+                self.spell_icon(gfx, f, id, self.mouse - size / 2.0, size);
+            }
+            return;
+        }
         if let Some(spot) = self.drag {
             if let Some(stack) = self.inv.get(spot) {
                 self.icon_at(gfx, f, stack.id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
@@ -1944,6 +2090,15 @@ impl Ui {
             return Hit::Handled;
         }
         self.down = Some(key.clone());
+        // A spell is picked up on the press; letting go where it was is a click.
+        if let Some(id) = key.strip_prefix("spell ").and_then(|id| id.parse().ok()) {
+            self.held = Some((id, None));
+            return Hit::Handled;
+        }
+        if let Some(k) = key.strip_prefix("quick ").and_then(|k| k.parse::<usize>().ok()) {
+            self.held = self.quick[k].map(|id| (id, Some(k)));
+            return Hit::Handled;
+        }
         if let Some(window) = key.strip_prefix("0-")
             && let Some(group) = self.group(window)
         {
@@ -1955,8 +2110,11 @@ impl Ui {
     }
 
     pub fn release(&mut self, hero: &Hero) -> Hit {
-        self.down = None;
+        let down = self.down.take();
         self.moving = None;
+        if let Some((id, from)) = self.held.take() {
+            return self.put_spell(id, from, down);
+        }
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
@@ -1978,6 +2136,36 @@ impl Ui {
         self.down = None;
         self.moving = None;
         self.drag = None;
+        self.held = None;
+    }
+
+    /// Where a held spell is let go: on its own cell a click, which in `CDlgNormalSkill`
+    /// chooses it and closes the window and on an F slot uses the slot; on an F slot it goes
+    /// there, swapping with what's in it; off every window an F slot's spell is gone.
+    fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>) -> Hit {
+        let over = self.hit(self.mouse).map(str::to_string);
+        if over.is_some() && over == down {
+            if let Some(k) = from {
+                self.quick_use(k);
+            } else {
+                self.magic = Some(id);
+                self.spell_bar = false;
+            }
+            return Hit::Click;
+        }
+        let to = over.as_deref().and_then(|key| key.strip_prefix("quick ")).and_then(|k| k.parse::<usize>().ok());
+        match (from, to) {
+            (Some(from), Some(to)) => self.quick.swap(from, to),
+            (None, Some(to)) => {
+                for slot in self.quick.iter_mut().filter(|slot| **slot == Some(id)) {
+                    *slot = None;
+                }
+                self.quick[to] = Some(id);
+            }
+            (Some(from), None) if over.is_none() => self.quick[from] = None,
+            _ => {}
+        }
+        Hit::Handled
     }
 
     pub(crate) fn blur_chat(&mut self) {
@@ -2031,7 +2219,11 @@ impl Ui {
                 self.slider_grab = self.mouse.y - top - self.chat_slider;
                 return Hit::Handled;
             }
-            "145-1096" => self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0)),
+            "145-1096" => {
+                // `CDlgNormalSkill` and `CDlgEmotionAndAct` (367) shut each other (`Mutex`).
+                self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0));
+                self.spell_bar &= self.action_panel.is_none();
+            }
             "367-2475" => self.action_panel = Some(ActionPanel::Actions),
             "367-2476" if !matches!(self.action_panel, Some(ActionPanel::Emoticons(_))) => {
                 self.action_panel = Some(ActionPanel::Emoticons(0));
@@ -2043,6 +2235,13 @@ impl Ui {
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
+            "131-1028" => self.sheet = Some(Page::Skill(None)),
+            "130-1022" => {
+                self.spell_bar = !self.spell_bar;
+                if self.spell_bar {
+                    self.action_panel = None;
+                }
+            }
             "131-1027" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
             "454-1669" => return Hit::Quit,
@@ -2059,6 +2258,9 @@ impl Ui {
                     self.chat_input.insert(&format!("#{n:02}"));
                 }
                 self.chat_focus = ChatFocus::Message;
+            }
+            other if let Some(row) = other.strip_prefix("163-").and_then(|id| id.parse::<usize>().ok()).and_then(|id| id.checked_sub(1160)) => {
+                self.sheet = Some(Page::Skill(Some(row % 6)));
             }
             other => {
                 if let Some(&(_, action)) = ACTIONS.iter().find(|&&(key, _)| key == other) {

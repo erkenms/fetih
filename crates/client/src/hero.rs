@@ -7,6 +7,7 @@ use tq::item::Item;
 
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::skill::Skill;
 use crate::world::{self, JUMP_RANGE, STILL, World};
 
 const STAND: u32 = 100;
@@ -120,6 +121,7 @@ pub struct Hero {
     pub hp: u32,
     pub mp: u32,
     pub exp: u64,
+    pub skills: Vec<Skill>,
     pub cell: IVec2,
     pub pos: Vec2,
     pub run: bool,
@@ -156,6 +158,7 @@ impl Hero {
             hp: 0,
             mp: 0,
             exp: 0,
+            skills: Vec::new(),
             cell,
             pos: world.cell_to_world(cell),
             run: true,
@@ -391,6 +394,18 @@ impl Hero {
             frame_ms,
         };
         (action, ms)
+    }
+
+    /// A spell's motion toward `target`, its clip at the swing's pace; returns how long it takes.
+    pub fn cast(&mut self, now: f64, target: Vec2, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        self.halt();
+        if target != self.pos {
+            self.aim = facing(target - self.pos);
+            self.facing = self.aim;
+        }
+        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        self.act = Act::Attack { action, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+        ms
     }
 
     /// Bends down to pick up an item on the hero's cell (action 280).

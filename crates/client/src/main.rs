@@ -5,6 +5,7 @@ mod hd;
 mod hero;
 mod monster;
 mod role;
+mod skill;
 mod sound;
 mod text;
 mod ui;
@@ -88,7 +89,7 @@ fn args() -> Result<Args> {
             "--class" => a.profession = value()?,
             "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --upscale all|ID,ID --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --upscale all|ID,ID --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f1..f10|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -113,6 +114,16 @@ struct Arrow {
     origin: Vec2,
     release: f64,
     launched: bool,
+}
+
+/// A spell on its way: the caster's motion from `start`, the target hurt `intone_ms` later.
+struct Cast {
+    id: u32,
+    target: usize,
+    start: f64,
+    hit: bool,
+    /// The target's effect has played out.
+    done: bool,
 }
 
 enum LandingAction {
@@ -186,6 +197,9 @@ struct Game {
     landing_action: Option<LandingAction>,
     strike: Option<(f64, usize, Vec2)>,
     arrow: Option<Arrow>,
+    /// The spell the chase of `target` ends in, rather than a swing.
+    spell: Option<u32>,
+    cast: Option<Cast>,
     next_swing: f64,
     hunted: u32,
     kills: KillCount,
@@ -217,6 +231,10 @@ const UI_SCALE: f32 = 0.85;
 /// Shortest time between swings, however quick the motion.
 const SWING_MS: f32 = 800.0;
 const MELEE_TARGET_RANGE: i32 = 6;
+const QUICK_KEYS: [KeyCode; ui::QUICK] = [
+    KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5,
+    KeyCode::F6, KeyCode::F7, KeyCode::F8, KeyCode::F9, KeyCode::F10,
+];
 
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
@@ -273,6 +291,10 @@ impl Game {
         let stats = hero.stats(ui.worn_items());
         hero.hp = stats.max_hp;
         hero.mp = stats.max_mp;
+        // Thunder to try spells with until a teacher hands them out; `CHero::AddMagic` puts a
+        // new spell in the first free F slot.
+        hero.skills.push(skill::Skill { id: 1000, level: 0, exp: 0 });
+        ui.quick[0] = Some(1000);
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, args.map, headless);
@@ -304,6 +326,8 @@ impl Game {
             landing_action: None,
             strike: None,
             arrow: None,
+            spell: None,
+            cast: None,
             next_swing: 0.0,
             hunted: 0,
             kills: KillCount::new(),
@@ -327,6 +351,8 @@ impl Game {
         self.landing_action = None;
         self.strike = None;
         self.arrow = None;
+        self.spell = None;
+        self.cast = None;
         let centre = self.hero.cell;
         for name in SPAWNS.iter().cycle().take(SPAWN_COUNT) {
             let Some(kind) = self.kinds.get(*name) else { continue };
@@ -362,6 +388,7 @@ impl Game {
     /// A plain click on the map: a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2) -> bool {
         self.landing_action = None;
+        self.spell = None;
         if let Some(i) = self.monster_at(p) {
             self.target = Some(i);
             self.pickup = None;
@@ -426,8 +453,78 @@ impl Game {
         self.hero.halt();
         self.hero.stop_gesture(now);
         self.target = Some(i);
+        self.spell = None;
         self.pickup = None;
         true
+    }
+
+    /// A right click: an item's use over the windows, else the chosen spell on the monster
+    /// under the mouse, walked to within its distance first.
+    fn right_click(&mut self, p: Vec2, now: f64) {
+        let hit = self.ui.use_item(&self.hero);
+        if hit != Hit::Missed {
+            self.hit(hit, p, now);
+            return;
+        }
+        let (Some(id), Some(i)) = (self.ui.magic, self.monster_at(p)) else { return };
+        self.landing_action = None;
+        self.pickup = None;
+        self.target = Some(i);
+        self.spell = Some(id);
+    }
+
+    /// The hero's spell and its level's numbers.
+    fn spell_rank(&self, id: u32) -> Option<(skill::Skill, &skill::Magic, &skill::Rank)> {
+        let skill = *self.hero.skills.iter().find(|s| s.id == id)?;
+        let magic = self.ui.magics.get(&id)?;
+        Some((skill, magic, magic.ranks.get(skill.level)?))
+    }
+
+    fn cast_spell(&mut self, id: u32, i: usize, now: f64) {
+        let Some((_, magic, rank)) = self.spell_rank(id) else { return };
+        if self.hero.mp < rank.mana {
+            return;
+        }
+        let (action, intone) = (magic.action, magic.intone_ms);
+        self.hero.mp -= rank.mana;
+        let ms = self.hero.cast(now, self.monsters[i].pos, action, &self.vfs, &self.db, &mut self.model);
+        self.next_swing = now + (ms as f64).max(intone).max(SWING_MS as f64);
+        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        self.cast = Some(Cast { id, target: i, start: now, hit: false, done: false });
+    }
+
+    /// `Damage.Magic` of the old server: the magic attack and the spell's power, more against
+    /// a monster 4 or more levels under the hero.
+    fn spell_lands(&mut self, now: f64) {
+        let Some(&Cast { id, target: i, start, hit: false, .. }) = self.cast.as_ref() else { return };
+        let Some((_, magic, rank)) = self.spell_rank(id) else { return };
+        if now < start + magic.intone_ms {
+            return;
+        }
+        let (sound, power) = (magic.sound.clone(), rank.power);
+        if let Some(cast) = &mut self.cast {
+            cast.hit = true;
+        }
+        self.sound.play(&self.vfs, &sound);
+        let monster = &self.monsters[i];
+        if !monster.alive() {
+            return;
+        }
+        let gap = self.hero.level as i32 - monster.kind.level as i32;
+        let bonus = match gap {
+            ..=3 => 1.0,
+            4 | 5 => 1.5,
+            _ => 1.0 + 0.6 * gap as f32 / 5.0,
+        };
+        let power = self.hero.stats(self.ui.worn_items()).magic_attack + power;
+        let damage = ((power as f32 * bonus) as u32).max(1);
+        let dealt = damage.min(monster.hp);
+        let from = self.hero.pos;
+        self.hit_monster(i, damage, from, now);
+        let level = self.hero.level;
+        if let Some(skill) = self.hero.skills.iter_mut().find(|s| s.id == id) {
+            skill.train(&self.ui.magics[&id], dealt, level);
+        }
     }
 
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
@@ -462,12 +559,15 @@ impl Game {
         }
         let Some(i) = self.target else { return };
         let monster = &self.monsters[i];
-        if (monster.cell - self.hero.cell).abs().max_element() > range
-            || self.hero.busy()
-            || now < self.next_swing
-            || self.arrow.is_some()
-            || (bow.is_some() && ammo.is_none())
-        {
+        if (monster.cell - self.hero.cell).abs().max_element() > range || self.hero.busy() || now < self.next_swing {
+            return;
+        }
+        if let Some(id) = self.spell.take() {
+            self.target = None;
+            self.cast_spell(id, i, now);
+            return;
+        }
+        if self.arrow.is_some() || (bow.is_some() && ammo.is_none()) {
             return;
         }
         let (action, ms) = self.hero.attack(now, monster.pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
@@ -522,13 +622,17 @@ impl Game {
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
-        let bow = self.bow();
+        // A spell is cast from its distance, bow or not.
+        let bow = self.bow().filter(|_| self.spell.is_none());
         let ammo = if bow.is_some() && self.target.is_some() && self.arrow.is_none() {
             self.ui.ready_arrows(&self.hero)
         } else {
             self.ui.inv.arrows()
         };
-        let range = self.attack_range(bow, ammo);
+        let range = match self.spell.and_then(|id| self.spell_rank(id)) {
+            Some((_, _, rank)) => rank.distance,
+            None => self.attack_range(bow, ammo),
+        };
         let mut chase = None;
         if let Some(i) = self.target {
             let target = &self.monsters[i];
@@ -564,6 +668,11 @@ impl Game {
         }
         self.sound.update(&self.vfs, self.hero.cell, now);
         self.fight(now, bow, ammo, range);
+        self.spell_lands(now);
+        // Done once its effect has played, or a while after it should have where it can't be seen.
+        if self.cast.as_ref().is_some_and(|c| c.done || (c.hit && now > c.start + 5000.0)) {
+            self.cast = None;
+        }
         if !self.hero.airborne() && let Some(action) = self.landing_action.take() {
             self.perform_action(action, now);
         }
@@ -831,6 +940,16 @@ impl Game {
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
             (slot, arrow, pos, role::facing(to - arrow.origin))
         });
+        // The spell's `IntoneEffect` on the caster while it's cast, then its strike on the target.
+        let cast_fx = self.cast.as_ref().and_then(|c| {
+            let magic = self.ui.magics.get(&c.id)?;
+            let age = now - c.start;
+            Some(if age < magic.intone_ms {
+                (None, magic.intone_effect.clone(), age)
+            } else {
+                (Some(c.target), magic.target_effect.clone(), age - magic.intone_ms)
+            })
+        });
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
@@ -895,9 +1014,12 @@ impl Game {
                             f,
                             now,
                         );
+                        if let Some((None, name, age)) = &cast_fx {
+                            self.effects.draw(&self.vfs, gfx, f, name, self.hero.pos, *age);
+                        }
                     }
-                    Some(m) => {
-                        let m = &mut self.monsters[m];
+                    Some(i) => {
+                        let m = &mut self.monsters[i];
                         let pose = m.pose(now, &self.vfs, &self.db);
                         let model = m.model();
                         model.build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
@@ -915,6 +1037,13 @@ impl Game {
                             gfx.texture_size(&b.texture);
                         }
                         f.take_role();
+                        if let Some((Some(target), name, age)) = &cast_fx
+                            && *target == i
+                            && !self.effects.draw_once(&self.vfs, gfx, f, name, m.pos, *age)
+                            && let Some(cast) = &mut self.cast
+                        {
+                            cast.done = true;
+                        }
                     }
                 }
             }
@@ -1098,6 +1227,7 @@ impl Game {
             KeyCode::KeyS => self.ui.toggle_status(),
             KeyCode::Space => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
+            key if let Some(k) = QUICK_KEYS.iter().position(|&f| f == key) => return self.ui.quick_use(k),
             _ => return false,
         };
         self.hit(hit, Vec2::ZERO, now);
@@ -1290,7 +1420,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     while !game.quit {
-        let idle = !game.hero.busy() && game.target.is_none() && game.arrow.is_none();
+        let idle = !game.hero.busy() && game.target.is_none() && game.arrow.is_none() && game.cast.is_none();
         if now >= wait_until && commands.is_empty() {
             held = false;
             if idle {
@@ -1328,6 +1458,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "s" => KeyCode::KeyS,
                         "space" => KeyCode::Space,
                         "a" => KeyCode::KeyA,
+                        "f1" => KeyCode::F1,
+                        "f2" => KeyCode::F2,
+                        "f3" => KeyCode::F3,
+                        "f4" => KeyCode::F4,
+                        "f5" => KeyCode::F5,
+                        "f6" => KeyCode::F6,
+                        "f7" => KeyCode::F7,
+                        "f8" => KeyCode::F8,
+                        "f9" => KeyCode::F9,
+                        "f10" => KeyCode::F10,
                         "f12" => KeyCode::F12,
                         "enter" => KeyCode::Enter,
                         "up" => KeyCode::ArrowUp,
@@ -1365,8 +1505,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "rclick" => {
                     if let Some(pos) = game.game_mouse(&camera, 1.0) {
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
-                        let hit = game.ui.use_item(&game.hero);
-                        game.hit(hit, pos, now);
+                        game.right_click(pos, now);
                     }
                 }
                 "down" | "up" | "click" | "altclick" => {
@@ -1431,6 +1570,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.mp = stats.max_mp;
                 }
                 "hunt" => {
+                    game.spell = None;
                     let hero = game.hero.pos;
                     game.target = (0..game.monsters.len())
                         .filter(|&i| game.monsters[i].alive())
@@ -1734,8 +1874,7 @@ impl ApplicationHandler for App {
             } => {
                 let now = self.now();
                 let Some(world_mouse) = self.cursor_world() else { return };
-                let hit = self.game.ui.use_item(&self.game.hero);
-                self.game.hit(hit, world_mouse, now);
+                self.game.right_click(world_mouse, now);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let lines = match delta {
