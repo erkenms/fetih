@@ -33,6 +33,7 @@ pub struct World {
     pub width: i32,
     pub height: i32,
     blocked: Vec<bool>,
+    surface: Vec<u16>,
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
@@ -179,6 +180,7 @@ impl World {
             width,
             height,
             blocked,
+            surface: dmap.cells.iter().map(|c| c.surface).collect(),
             altitude,
             ground,
             tile_px,
@@ -209,6 +211,32 @@ impl World {
         self.at(c).is_some_and(|i| !self.blocked[i])
     }
 
+    pub fn entry_cell(&self) -> Option<IVec2> {
+        let center = self.nearest_walkable(IVec2::new(self.width / 2, self.height / 2));
+        if self.walkable(center) {
+            return Some(center);
+        }
+        let i = self.blocked.iter().position(|&blocked| !blocked)? as i32;
+        Some(IVec2::new(i % self.width, i / self.width))
+    }
+
+    pub fn tile(&self, c: IVec2) -> Option<tq::map::Cell> {
+        let i = self.at(c)?;
+        Some(tq::map::Cell {
+            access: self.blocked[i].into(),
+            surface: self.surface[i],
+            altitude: self.altitude[i],
+        })
+    }
+
+    pub fn set_tile(&mut self, c: IVec2, tile: tq::map::Cell) -> bool {
+        let Some(i) = self.at(c) else { return false };
+        self.blocked[i] = tile.access != 0;
+        self.surface[i] = tile.surface;
+        self.altitude[i] = tile.altitude;
+        true
+    }
+
     pub fn altitude(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| self.altitude[i] as i32)
     }
@@ -216,7 +244,7 @@ impl World {
     /// Height of a bridge or stair above the map's own ground, in pixels.
     pub fn stacked(&self, c: IVec2) -> i32 {
         self.at(c)
-            .map_or(0, |i| (self.altitude[i] - self.ground[i]) as i32)
+            .map_or(0, |i| i32::from(self.altitude[i]) - i32::from(self.ground[i]))
     }
 
     pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
@@ -750,6 +778,7 @@ mod tests {
             width: n,
             height: n,
             blocked: vec![false; cells],
+            surface: vec![0; cells],
             altitude: vec![0; cells],
             ground: vec![0; cells],
             tile_px: 0.0,

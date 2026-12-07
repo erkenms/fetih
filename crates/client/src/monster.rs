@@ -160,6 +160,11 @@ impl Monster {
         self.kind.look
     }
 
+    pub(crate) fn stop_walking(&mut self, world: &World) {
+        self.route.clear();
+        self.lift = world.stacked(self.cell) as f32;
+    }
+
     /// Takes a blow from `from`; true when it kills.
     pub fn hurt(&mut self, now: f64, damage: u32, from: Vec2, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
         if !self.alive() {

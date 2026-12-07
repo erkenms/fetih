@@ -78,9 +78,18 @@ impl Frame {
 
     /// A tinted rectangle showing the texture between `uv` (u0, v0, u1, v1).
     pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
+        let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
+        self.quad_points(texture, corners.map(|p| pos + size * p), uv, color);
+    }
+
+    pub(crate) fn diamond(&mut self, center: Vec2, half: Vec2, color: [f32; 4]) {
+        let points = [Vec2::NEG_Y, Vec2::X, Vec2::Y, Vec2::NEG_X].map(|p| center + half * p);
+        self.quad_points("white", points, [0.0, 0.0, 1.0, 1.0], color);
+    }
+
+    fn quad_points(&mut self, texture: &str, points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) {
         let base = self.vertices.len() as u32;
-        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
-            let p = pos + size * Vec2::new(x, y);
+        for (p, (x, y)) in points.into_iter().zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]) {
             self.vertices.push(Vertex {
                 pos: [p.x, p.y, 0.0],
                 uv: [
@@ -92,6 +101,14 @@ impl Frame {
         }
         let first = self.indices.len() as u32;
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+        if let Some(last) = self.draws.last_mut()
+            && last.kind == Kind::Sprite
+            && last.texture == texture
+            && last.first + last.count == first
+        {
+            last.count += 6;
+            return;
+        }
         self.draws.push(Draw {
             kind: Kind::Sprite,
             texture: texture.to_string(),
@@ -596,6 +613,7 @@ impl Gfx {
         target: &wgpu::TextureView,
         size: (u32, u32),
         layers: &[(&Camera, &Frame)],
+        dock: u32,
     ) {
         self.tick += 1;
         if self.depth.as_ref().is_none_or(|d| d.1 != size) {
@@ -651,8 +669,11 @@ impl Gfx {
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (n, (camera, frame)) in layers.iter().enumerate() {
+            let panel = n + 1 == layers.len();
+            let x = if panel { 0 } else { dock };
+            let width = if panel { dock } else { size.0 - dock };
             let cam = [
-                camera.origin.x,
+                camera.origin.x - x as f32 / camera.scale,
                 camera.origin.y,
                 2.0 * camera.scale / size.0 as f32,
                 2.0 * camera.scale / size.1 as f32,
@@ -714,9 +735,10 @@ impl Gfx {
                 }),
                 ..Default::default()
             });
-            if frame.indices.is_empty() {
+            if frame.indices.is_empty() || width == 0 {
                 continue;
             }
+            pass.set_scissor_rect(x, 0, width, size.1);
             let layer = &self.layers[n];
             pass.set_vertex_buffer(0, layer.vertices.slice(..));
             pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -751,6 +773,7 @@ impl Gfx {
         &mut self,
         size: (u32, u32),
         layers: &[(&Camera, &Frame)],
+        dock: u32,
     ) -> Result<image::RgbaImage> {
         let tex = self.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -766,7 +789,7 @@ impl Gfx {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        self.render(&tex.create_view(&Default::default()), size, layers);
+        self.render(&tex.create_view(&Default::default()), size, layers, dock);
         let row = (size.0 * 4).next_multiple_of(256);
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,

@@ -225,7 +225,11 @@ impl Hero {
     }
 
     pub fn next_exp(&self) -> u64 {
-        let l = self.level.max(1) as u64;
+        Self::level_exp(self.level)
+    }
+
+    pub(crate) fn level_exp(level: u32) -> u64 {
+        let l = level.max(1) as u64;
         100 * l * l
     }
 

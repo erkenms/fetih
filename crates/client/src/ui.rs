@@ -157,7 +157,7 @@ pub enum Gear {
 }
 
 /// Equipment slots on the character window's equipment page.
-const GEAR: [(Gear, &str); 9] = [
+pub(crate) const GEAR: [(Gear, &str); 9] = [
     (Gear::Head, "135-1672"),
     (Gear::Neck, "135-1674"),
     (Gear::Ring, "135-1673"),
@@ -442,18 +442,18 @@ enum ChatFocus {
     Target,
 }
 
-struct TextInput {
-    text: String,
-    cursor: usize,
+pub(crate) struct TextInput {
+    pub(crate) text: String,
+    pub(crate) cursor: usize,
     limit: usize,
 }
 
 impl TextInput {
-    fn new(limit: usize) -> Self {
+    pub(crate) fn new(limit: usize) -> Self {
         Self { text: String::new(), cursor: 0, limit }
     }
 
-    fn insert(&mut self, s: &str) {
+    pub(crate) fn insert(&mut self, s: &str) {
         let mut count = self.text.chars().count();
         for ch in s.chars() {
             if ch.is_control() || count >= self.limit {
@@ -465,7 +465,7 @@ impl TextInput {
         }
     }
 
-    fn backspace(&mut self) {
+    pub(crate) fn backspace(&mut self) {
         if self.cursor == 0 {
             return;
         }
@@ -477,7 +477,7 @@ impl TextInput {
         self.cursor = prev;
     }
 
-    fn delete(&mut self) {
+    pub(crate) fn delete(&mut self) {
         if self.cursor >= self.text.len() {
             return;
         }
@@ -488,7 +488,7 @@ impl TextInput {
         self.text.drain(self.cursor..next);
     }
 
-    fn left(&mut self) {
+    pub(crate) fn left(&mut self) {
         if self.cursor > 0 {
             self.cursor = self.text[..self.cursor]
                 .char_indices()
@@ -497,7 +497,7 @@ impl TextInput {
         }
     }
 
-    fn right(&mut self) {
+    pub(crate) fn right(&mut self) {
         if self.cursor < self.text.len()
             && let Some(c) = self.text[self.cursor..].chars().next()
         {
@@ -505,15 +505,15 @@ impl TextInput {
         }
     }
 
-    fn home(&mut self) {
+    pub(crate) fn home(&mut self) {
         self.cursor = 0;
     }
 
-    fn end(&mut self) {
+    pub(crate) fn end(&mut self) {
         self.cursor = self.text.len();
     }
 
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.text.clear();
         self.cursor = 0;
     }
@@ -582,7 +582,7 @@ pub struct Ui {
     professions: HashMap<Profession, String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
-    font: Font,
+    pub(crate) font: Font,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -773,7 +773,7 @@ impl Ui {
         }
     }
 
-    fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2, size: f32) {
+    pub(crate) fn icon_at(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, box_size: Vec2, size: f32) {
         if let Some(path) = self.icon(id) {
             let at = at + ((box_size - size) / 2.0).floor();
             if gfx.texture_size(path).is_some() {
@@ -845,15 +845,23 @@ impl Ui {
             .min_by_key(|profession| profession.0)
     }
 
-    fn profession_name(&self, profession: Profession) -> &str {
+    pub(crate) fn profession_name(&self, profession: Profession) -> &str {
         self.professions.get(&profession).map_or("", String::as_str)
     }
 
-    fn can_equip(&self, hero: &Hero, id: u32, slot: Gear) -> bool {
-        self.items.get(&id).is_some_and(|item| hero.meets_requirements(item))
+    pub(crate) fn professions(&self) -> impl Iterator<Item = (u8, &str)> {
+        self.professions.iter().map(|(id, name)| (id.0, name.as_str()))
+    }
+
+    pub(crate) fn can_equip(&self, hero: &Hero, id: u32, slot: Gear) -> bool {
+        self.can_equip_as(hero.profession, hero.level, id, slot)
+    }
+
+    pub(crate) fn can_equip_as(&self, profession: Profession, level: u32, id: u32, slot: Gear) -> bool {
+        self.items.get(&id).is_some_and(|item| profession.meets(item.profession) && level >= item.level)
             && match slot {
-                Gear::Left if Gear::of(id) == Some(Gear::Right) => hero.profession.dual_wields(),
-                Gear::Left | Gear::LeftAccessory => hero.profession.offhand_open(),
+                Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
+                Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
                 _ => true,
             }
     }
@@ -1473,6 +1481,18 @@ impl Ui {
         (outer_pos, outer_size, inner_pos)
     }
 
+    pub(crate) fn open_minimap(&mut self) {
+        self.minimap_open = true;
+    }
+
+    pub(crate) fn minimap_point(&self) -> Option<Vec2> {
+        if self.hit(self.mouse) != Some("minimap") {
+            return None;
+        }
+        let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
+        Some(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale)
+    }
+
     fn minimap_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, at: Vec2, size: Vec2, on: bool) {
         if let Some(path) = self.picture(section, on as usize).cloned() {
             self.pic(gfx, f, &path, at);
@@ -1884,6 +1904,13 @@ impl Ui {
         GEAR.iter().find(|(_, k)| *k == key).map(|(g, _)| Spot::Worn(*g))
     }
 
+    pub(crate) fn bag_slot_under_cursor(&self) -> Option<usize> {
+        match self.spot_at(self.mouse)? {
+            Spot::Bag(slot) => Some(slot),
+            Spot::Worn(_) => None,
+        }
+    }
+
     pub fn press(&mut self) -> Hit {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             self.chat_focus = ChatFocus::None;
@@ -1904,9 +1931,8 @@ impl Ui {
             self.chat_focus = ChatFocus::Target;
             return Hit::Handled;
         }
-        if key == "minimap" {
-            let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
-            return Hit::Walk(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale, false);
+        if let Some(point) = self.minimap_point() {
+            return Hit::Walk(point, false);
         }
         if key == "minimap-frame" {
             return Hit::Handled;
@@ -1946,6 +1972,17 @@ impl Ui {
             return Hit::Drop(i);
         }
         Hit::Handled
+    }
+
+    pub(crate) fn cancel_pointer(&mut self) {
+        self.down = None;
+        self.moving = None;
+        self.drag = None;
+    }
+
+    pub(crate) fn blur_chat(&mut self) {
+        self.chat_focus = ChatFocus::None;
+        self.chat_menu = false;
     }
 
     /// A right click wears a bagged item or puts a worn one back in the bag.
