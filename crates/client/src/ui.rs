@@ -13,7 +13,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
-use crate::skill::{Magic, Skill};
+use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
@@ -567,9 +567,22 @@ pub enum Hit {
 enum Page {
     Role,
     Equipment,
-    /// `CDlgQuery_Skill` (window 163), and the row whose spell its top box tells of.
-    Skill(Option<usize>),
+    Skill(SkillPage),
 }
+
+/// `CDlgQuery_Skill` (window 163): the tab, the first of its spells in the six rows, and
+/// which of them the top box tells of.
+#[derive(Clone, Copy, PartialEq)]
+struct SkillPage {
+    tab: Tab,
+    top: usize,
+    chosen: Option<usize>,
+}
+
+/// `CDlgQuery_Skill`'s tabs: kung fu (`Button200`), magic (`Button201`), XP skills (`Button202`).
+const SKILL_TABS: [(&str, &str, Tab); 3] =
+    [("163-1172", "button200", Tab::KungFu), ("163-1173", "button201", Tab::Magic), ("163-1174", "button202", Tab::Xp)];
+const SKILL_ROWS: usize = 6;
 
 #[derive(Clone, Copy)]
 enum ActionPanel {
@@ -1078,7 +1091,7 @@ impl Ui {
                         self.slot(gfx, f, key, Spot::Worn(g), now);
                     }
                 }
-                Page::Skill(row) => self.skill_page(gfx, f, &hero.skills, row, dpi),
+                Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
             }
         }
 
@@ -1150,7 +1163,10 @@ impl Ui {
     fn spell_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
         let Some(grid) = self.at("583-2548") else { return };
         self.hot.push(("583-2548".into(), grid, self.size("583-2548"), false));
-        for (i, skill) in skills.iter().enumerate().take(2 * SPELL_ROW) {
+        // `GetNormalSkillType`: kung fu, then magic.
+        let mut listed = self.tab_skills(skills, Tab::KungFu);
+        listed.extend(self.tab_skills(skills, Tab::Magic));
+        for (i, skill) in listed.into_iter().enumerate().take(2 * SPELL_ROW) {
             let cell = Vec2::new((SPELL_ROW - 1 - i % SPELL_ROW) as f32, (1 - i / SPELL_ROW) as f32);
             let at = grid + SPELL_CELL * cell;
             let inset = ((SPELL_CELL - QUICK_ICON.1) / 2.0).floor();
@@ -1159,52 +1175,42 @@ impl Ui {
         }
     }
 
-    /// `CDlgQuery_Skill::Show`: six rows of a 35 px icon and its level marks; the top box
-    /// names the clicked row's spell, its level, its experience and its description.
-    fn skill_page(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill], row: Option<usize>, dpi: f32) {
+    /// The hero's spells a tab lists, in the order learned.
+    fn tab_skills<'a>(&self, skills: &'a [Skill], tab: Tab) -> Vec<&'a Skill> {
+        skills.iter().filter(|s| self.magics.get(&s.id).is_some_and(|m| m.tab == tab)).collect()
+    }
+
+    /// `CDlgQuery_Skill::Show`: the tabs, six rows of a 35 px icon (its level's marks to the
+    /// right, once spells have levels) with the pager while there are more, and the top box
+    /// naming the clicked row's spell and its description.
+    fn skill_page(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill], page: SkillPage, dpi: f32) {
         self.control(gfx, f, "0-163", false);
-        for (i, skill) in skills.iter().take(6).enumerate() {
+        for (key, section, tab) in SKILL_TABS {
+            self.control_as(gfx, f, key, Some(section), tab == page.tab);
+        }
+        let listed = self.tab_skills(skills, page.tab);
+        let page = SkillPage { top: page.top.min(listed.len().saturating_sub(SKILL_ROWS)), ..page };
+        self.sheet = Some(Page::Skill(page));
+        if listed.len() > SKILL_ROWS {
+            self.button(gfx, f, "163-1058", "button173");
+            self.button(gfx, f, "163-1059", "button174");
+        }
+        for (i, skill) in listed.iter().skip(page.top).take(SKILL_ROWS).enumerate() {
             let (icon, marks) = (format!("163-{}", 1160 + i), format!("163-{}", 1166 + i));
             let (Some(icon_at), Some(marks_at)) = (self.at(&icon), self.at(&marks)) else { continue };
             let (icon_size, marks_size) = (self.size(&icon), self.size(&marks));
             self.spell_icon(gfx, f, skill.id, icon_at + PAGE_ICON.0, Vec2::splat(PAGE_ICON.1));
-            self.level_marks(gfx, f, skill.level, marks_at);
             self.hot.push((icon, icon_at, icon_size, false));
             self.hot.push((marks, marks_at, marks_size, false));
         }
-        let Some(skill) = row.and_then(|r| skills.get(r)) else { return };
+        let Some(skill) = page.chosen.and_then(|i| listed.get(i)) else { return };
         let (Some(magic), Some(top)) = (self.magics.get(&skill.id), self.at("0-163")) else { return };
         let Some(rank) = magic.ranks.get(skill.level) else { return };
-        // StrRes 10018/10115 after the name, 10019 under it, while there's a level to go.
         let mut lines = vec![magic.name.clone()];
-        if rank.need_exp > 0 {
-            match skill.level {
-                0 => lines[0].push_str(": Elementary"),
-                level => lines[0].push_str(&format!(": Level {level}")),
-            }
-            lines.push(format!("EXP: {:.3}%", skill.exp as f64 * 100.0 / rank.need_exp as f64));
-        }
         lines.push(rank.desc.clone());
         for (n, line) in lines.iter().enumerate() {
             let at = top + SKILL_INFO + Vec2::new(0.0, n as f32 * SKILL_INFO_LINE);
             self.font.draw(gfx, f, line, at, PX, WHITE, dpi);
-        }
-    }
-
-    /// `CMyImage::ShowLevel`: a `Weaponlevel20` for every 20 levels, 32 px apart; a
-    /// `Weaponlevel5` for every 5 left, 26 px apart after 30 px a twenty; the rest two by two,
-    /// 14 px across and 16 down, after 24 px a five.
-    fn level_marks(&self, gfx: &mut Gfx, f: &mut Frame, level: usize, at: Vec2) {
-        let (twenties, fives, ones) = (level / 20, level % 20 / 5, level % 5);
-        let mut marks: Vec<(&str, Vec2)> = (0..twenties).map(|i| ("weaponlevel20", Vec2::new(32.0 * i as f32, 4.0))).collect();
-        let x = 30.0 * twenties as f32;
-        marks.extend((0..fives).map(|i| ("weaponlevel5", Vec2::new(x + 26.0 * i as f32, 4.0))));
-        let x = x + 24.0 * fives as f32;
-        marks.extend((0..ones).map(|i| ("weaponlevel1", Vec2::new(x + 14.0 * (i % 2) as f32, 16.0 * (i / 2) as f32))));
-        for (section, offset) in marks {
-            if let Some(path) = self.picture(section, 0).cloned() {
-                self.pic(gfx, f, &path, at + offset);
-            }
         }
     }
 
@@ -2235,7 +2241,7 @@ impl Ui {
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
-            "131-1028" => self.sheet = Some(Page::Skill(None)),
+            "131-1028" => self.sheet = Some(Page::Skill(SkillPage { tab: Tab::KungFu, top: 0, chosen: None })),
             "130-1022" => {
                 self.spell_bar = !self.spell_bar;
                 if self.spell_bar {
@@ -2259,8 +2265,20 @@ impl Ui {
                 }
                 self.chat_focus = ChatFocus::Message;
             }
-            other if let Some(row) = other.strip_prefix("163-").and_then(|id| id.parse::<usize>().ok()).and_then(|id| id.checked_sub(1160)) => {
-                self.sheet = Some(Page::Skill(Some(row % 6)));
+            other if let Some(Page::Skill(page)) = self.sheet && other.starts_with("163-") => {
+                let page = match other {
+                    // A page is a row: `CDlgQuery_Skill::OnSkillBtnUp` / `Down`.
+                    "163-1058" => SkillPage { top: page.top.saturating_sub(1), ..page },
+                    "163-1059" => SkillPage { top: page.top + 1, ..page },
+                    key => match SKILL_TABS.iter().find(|(k, ..)| *k == key) {
+                        Some(&(.., tab)) => SkillPage { tab, top: 0, chosen: None },
+                        None => {
+                            let row = key[4..].parse::<usize>().unwrap_or(0).saturating_sub(1160) % SKILL_ROWS;
+                            SkillPage { chosen: Some(page.top + row), ..page }
+                        }
+                    },
+                };
+                self.sheet = Some(Page::Skill(page));
             }
             other => {
                 if let Some(&(_, action)) = ACTIONS.iter().find(|&&(key, _)| key == other) {
