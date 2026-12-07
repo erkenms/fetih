@@ -106,6 +106,10 @@ pub(crate) enum Slider {
     Sharpen,
     Light,
     Rim,
+    Shadows,
+    Water,
+    Clouds,
+    Grade,
 }
 
 impl Slider {
@@ -114,6 +118,10 @@ impl Slider {
             Slider::Sharpen => &mut g.sharpen,
             Slider::Light => &mut g.light,
             Slider::Rim => &mut g.rim,
+            Slider::Shadows => &mut g.soft_shadows,
+            Slider::Water => &mut g.water,
+            Slider::Clouds => &mut g.clouds,
+            Slider::Grade => &mut g.grade,
         }
     }
 }
@@ -1118,12 +1126,17 @@ impl Game {
                     ("Edge filter", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),
                 ]);
                 p.slider("Sharpen", Slider::Sharpen);
+                p.section("World", "");
+                p.slider("Water", Slider::Water);
+                p.slider("Clouds", Slider::Clouds);
+                p.slider("Grade", Slider::Grade);
                 p.section("Characters", "");
                 p.choice("Smoothing", [("Off", 0), ("Low", 1), ("High", 2)].map(|(label, n)| {
                     (label, Action::Graphics(Setting::Smoothing(n)), g.smoothing == n)
                 }));
                 p.slider("Light", Slider::Light);
                 p.slider("Rim light", Slider::Rim);
+                p.slider("Shadows", Slider::Shadows);
                 p.buttons([("Smooth edges", Action::Graphics(Setting::Edges), Style::Toggle(g.smooth_edges))]);
                 p.y += GAP;
                 p.buttons([("Reset", Action::Graphics(Setting::Reset), Style::Normal)]);

@@ -384,6 +384,8 @@ impl Model {
             let Some(texture) = &sm.texture else { continue };
             sample(*motion, pose.frame, &mut scratch);
             let mut view_pos = Vec::with_capacity(sm.mesh.vertices.len());
+            // How high each shadow point's caster is, 0 at the feet to 1 a figure up.
+            let mut heights = Vec::with_capacity(if shadow { sm.mesh.vertices.len() } else { 0 });
             for v in &sm.mesh.vertices {
                 let bone = |b: u32| {
                     scratch.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
@@ -394,6 +396,7 @@ impl Model {
                 }
                 let mut world = parent.transform_point3(p);
                 if shadow {
+                    heights.push((-world.z / 220.0).clamp(0.0, 1.0));
                     world.z -= (pose.lift - pose.ground) / pose.scale;
                     let s = -light.z / (world.z - light.z).max(1.0);
                     let q = light + (world - light) * s;
@@ -411,7 +414,9 @@ impl Model {
             let tris = sm.mesh.indices.as_chunks::<3>().0;
             let (opaque, count) = if shadow {
                 let base = out.len() as u32;
-                out.extend(sm.mesh.vertices.iter().zip(&view_pos).map(|(v, &q)| screen(q, v.uv, 1.0)));
+                out.extend(
+                    sm.mesh.vertices.iter().zip(&view_pos).zip(&heights).map(|((v, &q), &h)| screen(q, v.uv, h)),
+                );
                 indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
                 (sm.mesh.indices.len(), sm.mesh.indices.len())
             } else {

@@ -11,6 +11,8 @@ use wgpu::util::DeviceExt;
 pub const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
+/// Draws of a soft shadow, one per stencil bit.
+const SHADOW_TAPS: u32 = 8;
 /// Each role gets 1/BANDS of the depth range; more bands leave hair fighting the scalp.
 const BANDS: f32 = 256.0;
 
@@ -60,6 +62,8 @@ pub struct Frame {
     indices: Vec<u32>,
     draws: Vec<Draw>,
     layer: u32,
+    /// Draws before this are the ground, which water is drawn into.
+    ground: Option<usize>,
     pub role_vertices: Vec<Vertex>,
     pub role_indices: Vec<u32>,
     pub role_batches: Vec<Batch>,
@@ -71,6 +75,12 @@ impl Frame {
         self.indices.clear();
         self.draws.clear();
         self.layer = 0;
+        self.ground = None;
+    }
+
+    /// Marks the ground as drawn: what follows stands on it.
+    pub fn end_ground(&mut self) {
+        self.ground = Some(self.draws.len());
     }
 
     pub fn sprite(&mut self, texture: &str, pos: Vec2, size: Vec2) {
@@ -206,11 +216,31 @@ pub struct Graphics {
     /// Directional light and rim light on roles, 0 to 1.
     pub light: f32,
     pub rim: f32,
+    /// Ripples, glints and foam on the map's water, 0 to 1.
+    pub water: f32,
+    /// Penumbra of role shadows, 0 to 1.
+    pub soft_shadows: f32,
+    /// Cloud shadows drifting over the world, 0 to 1.
+    pub clouds: f32,
+    /// Colour grade: vibrance, contrast, warm light and vignette, 0 to 1.
+    pub grade: f32,
 }
 
 impl Default for Graphics {
     fn default() -> Self {
-        Self { hd: true, filter: true, smooth_edges: true, sharpen: 0.85, smoothing: 2, light: 0.6, rim: 0.35 }
+        Self {
+            hd: true,
+            filter: true,
+            smooth_edges: true,
+            sharpen: 0.85,
+            smoothing: 2,
+            light: 0.6,
+            rim: 0.35,
+            water: 0.8,
+            soft_shadows: 0.6,
+            clouds: 0.5,
+            grade: 0.5,
+        }
     }
 }
 
@@ -239,9 +269,20 @@ pub struct Gfx {
     loaded: Receiver<(String, Option<(Mips, Vec2)>)>,
     hd: Option<crate::hd::Hd>,
     targets: Option<Targets>,
-    sharpen: wgpu::RenderPipeline,
-    sharpen_amount: wgpu::Buffer,
-    sharpen_group: wgpu::BindGroup,
+    finish: wgpu::RenderPipeline,
+    water: wgpu::RenderPipeline,
+    /// The map whose water mask is up, and the mask.
+    water_mask: Option<(u32, wgpu::BindGroup, (u32, u32))>,
+    /// Water's group: the mask and the noise.
+    water_layout: wgpu::BindGroupLayout,
+    noise: wgpu::TextureView,
+    noise_group: wgpu::BindGroup,
+    /// One per stencil bit: each draws its share of a soft shadow once per pixel.
+    shadows: Vec<wgpu::RenderPipeline>,
+    scene: wgpu::Buffer,
+    scene_group: wgpu::BindGroup,
+    /// Milliseconds, for what moves on its own (water, clouds).
+    pub now: f64,
     /// Role cut-outs without alpha to coverage.
     opaque_cut: wgpu::RenderPipeline,
     look: Graphics,
@@ -433,7 +474,8 @@ impl Gfx {
         });
         let mut pipelines = HashMap::new();
         let mut opaque_cut = None;
-        for (kind, fs, blend, depth_write, depth_cmp, stencil) in [
+        let mut shadows = Vec::new();
+        let list = [
             (
                 Kind::Sprite,
                 "fs_sprite",
@@ -441,14 +483,6 @@ impl Gfx {
                 false,
                 wgpu::CompareFunction::Always,
                 false,
-            ),
-            (
-                Kind::Shadow,
-                "fs_shadow",
-                blend,
-                false,
-                wgpu::CompareFunction::Always,
-                true,
             ),
             (
                 Kind::Opaque,
@@ -490,16 +524,23 @@ impl Gfx {
                 wgpu::CompareFunction::LessEqual,
                 false,
             ),
-        ] {
-            let face = if stencil {
-                wgpu::StencilFaceState {
-                    compare: wgpu::CompareFunction::Equal,
-                    fail_op: wgpu::StencilOperation::Keep,
-                    depth_fail_op: wgpu::StencilOperation::Keep,
-                    pass_op: wgpu::StencilOperation::IncrementClamp,
-                }
-            } else {
-                wgpu::StencilFaceState::IGNORE
+        ]
+        .map(|(kind, fs, blend, depth_write, depth_cmp, _)| (kind, fs, blend, depth_write, depth_cmp, None));
+        let soft = (0..SHADOW_TAPS).map(|bit| (Kind::Shadow, "fs_shadow", blend, false, wgpu::CompareFunction::Always, Some(bit)));
+        for (kind, fs, blend, depth_write, depth_cmp, stencil) in list.into_iter().chain(soft) {
+            // A tap draws where its bit is still clear and sets it, so shadows that overlap
+            // darken once per tap, not once per role.
+            let (face, mask) = match stencil {
+                Some(bit) => (
+                    wgpu::StencilFaceState {
+                        compare: wgpu::CompareFunction::NotEqual,
+                        fail_op: wgpu::StencilOperation::Keep,
+                        depth_fail_op: wgpu::StencilOperation::Keep,
+                        pass_op: wgpu::StencilOperation::Replace,
+                    },
+                    1u32 << bit,
+                ),
+                None => (wgpu::StencilFaceState::IGNORE, 0xFF),
             };
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -532,8 +573,8 @@ impl Gfx {
                     stencil: wgpu::StencilState {
                         front: face,
                         back: face,
-                        read_mask: 0xFF,
-                        write_mask: 0xFF,
+                        read_mask: mask,
+                        write_mask: mask,
                     },
                     bias: Default::default(),
                 }),
@@ -548,18 +589,20 @@ impl Gfx {
             });
             if fs == "fs_opaque_cut" {
                 opaque_cut = Some(pipeline);
+            } else if kind == Kind::Shadow {
+                shadows.push(pipeline);
             } else {
                 pipelines.insert(kind as u8, pipeline);
             }
         }
-        let sharpen = {
+        let fullscreen = |source: &str, layouts: &[&wgpu::BindGroupLayout]| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: None,
-                source: wgpu::ShaderSource::Wgsl(SHARPEN.into()),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             });
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
-                bind_group_layouts: &[&texture_layout, &camera_layout],
+                bind_group_layouts: layouts,
                 push_constant_ranges: &[],
             });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -587,18 +630,69 @@ impl Gfx {
                 cache: None,
             })
         };
-        let sharpen_amount = device.create_buffer(&wgpu::BufferDescriptor {
+        let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let water_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            size: 16,
+            entries: &[texture_entry(0), texture_entry(1)],
+        });
+        let noise = device
+            .create_texture_with_data(
+                &queue,
+                &wgpu::TextureDescriptor {
+                    label: None,
+                    size: wgpu::Extent3d {
+                        width: NOISE_SIZE,
+                        height: NOISE_SIZE,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba8Unorm,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::LayerMajor,
+                &noise_texture(),
+            )
+            .create_view(&Default::default());
+        let noise_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &texture_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&noise),
+            }],
+        });
+        let finish = fullscreen(
+            &format!("{COMMON}{FINISH}"),
+            &[&texture_layout, &camera_layout, &texture_layout, &sampler_layout],
+        );
+        let water = fullscreen(
+            &format!("{COMMON}{WATER}"),
+            &[&texture_layout, &camera_layout, &water_layout, &sampler_layout],
+        );
+        let scene = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 48,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let sharpen_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let scene_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &camera_layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: sharpen_amount.as_entire_binding(),
+                resource: scene.as_entire_binding(),
             }],
         });
         Self {
@@ -614,9 +708,16 @@ impl Gfx {
             requests,
             loaded,
             targets: None,
-            sharpen,
-            sharpen_amount,
-            sharpen_group,
+            finish,
+            water,
+            water_mask: None,
+            water_layout,
+            noise,
+            noise_group,
+            shadows,
+            scene,
+            scene_group,
+            now: 0.0,
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
             files: Default::default(),
@@ -714,6 +815,54 @@ impl Gfx {
                 }
             }
         }
+    }
+
+    /// Puts up the map's water: one byte a cell, row by row, 255 for water. `mask` is only
+    /// called for a map not already up.
+    pub fn set_water(&mut self, map: u32, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
+        if self.water_mask.as_ref().is_some_and(|w| w.0 == map) {
+            return;
+        }
+        let tex = self.device.create_texture_with_data(
+            &self.queue,
+            &wgpu::TextureDescriptor {
+                label: None,
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::R8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &mask(),
+        );
+        let view = tex.create_view(&Default::default());
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.water_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&self.noise),
+                },
+            ],
+        });
+        self.water_mask = Some((map, group, size));
+    }
+
+    fn finish_on(&self, camera: &Camera) -> bool {
+        let g = &self.look;
+        (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0
     }
 
     /// Textures waiting for their upscaled copy.
@@ -837,7 +986,26 @@ impl Gfx {
                 ),
             });
         }
-        self.queue.write_buffer(&self.sharpen_amount, 0, bytemuck::cast_slice(&[self.look.sharpen, 0.0, 0.0, 0.0]));
+        if let Some((camera, _)) = layers.first() {
+            let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.2);
+            let g = &self.look;
+            let sharpen = if camera.scale > 1.0 { g.sharpen } else { 0.0 };
+            let scene: [f32; 12] = [
+                camera.origin.x,
+                camera.origin.y,
+                camera.scale,
+                ((self.now / 1000.0) % 3600.0) as f32,
+                dock as f32,
+                mask.0 as f32,
+                mask.0 as f32,
+                mask.1 as f32,
+                g.water,
+                g.clouds,
+                g.grade,
+                sharpen,
+            ];
+            self.queue.write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
+        }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (n, (camera, frame)) in layers.iter().enumerate() {
             let panel = n + 1 == layers.len();
@@ -849,7 +1017,8 @@ impl Gfx {
                 2.0 * camera.scale / size.0 as f32,
                 2.0 * camera.scale / size.1 as f32,
                 if self.look.filter { 1.0 } else { 0.0 },
-                0.0,
+                // World pixels a soft shadow's taps spread over.
+                self.look.soft_shadows * 12.0,
                 0.0,
                 0.0,
             ];
@@ -883,96 +1052,116 @@ impl Gfx {
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
 
-            // A magnified world is sharpened before anything is drawn over it.
-            let sharpen = n == 0 && camera.scale > 1.0 && !panel && self.look.sharpen > 0.0;
-            let targets = self.targets.as_ref().unwrap();
-            let resolve = if sharpen {
-                Some(&targets.world)
-            } else {
-                panel.then_some(target)
-            };
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &targets.color,
-                    resolve_target: resolve,
-                    ops: wgpu::Operations {
-                        load: if n == 0 {
-                            wgpu::LoadOp::Clear(wgpu::Color::BLACK)
-                        } else {
-                            wgpu::LoadOp::Load
-                        },
-                        store: if resolve.is_some() {
-                            wgpu::StoreOp::Discard
-                        } else {
-                            wgpu::StoreOp::Store
-                        },
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &targets.depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                    stencil_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                }),
-                ..Default::default()
-            });
-            if !frame.indices.is_empty() && width > 0 {
-                pass.set_scissor_rect(x, 0, width, size.1);
-                let layer = &self.layers[n];
-                pass.set_vertex_buffer(0, layer.vertices.slice(..));
-                pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.set_bind_group(0, &layer.group, &[]);
-                pass.set_stencil_reference(0);
-                let mut current: Option<Kind> = None;
-                for d in &frame.draws {
-                    let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
-                        continue;
-                    };
-                    if current != Some(d.kind) {
-                        pass.set_pipeline(if d.kind == Kind::Opaque && !self.look.smooth_edges {
-                        &self.opaque_cut
-                    } else {
-                        &self.pipelines[&(d.kind as u8)]
-                    });
-                        pass.set_bind_group(
-                            2,
-                            if d.kind == Kind::Sprite {
-                                &self.clamp
-                            } else {
-                                &self.repeat
-                            },
-                            &[],
-                        );
-                        current = Some(d.kind);
-                    }
-                    pass.set_bind_group(1, group, &[]);
-                    pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
-                }
-            }
-            drop(pass);
-            if sharpen {
+            // The world's ground is drawn first when there's water to put on it; the finish
+            // (sharpening, clouds, grade) goes over the whole world before the interface.
+            let world = n == 0 && !panel;
+            let water = world && self.look.water > 0.0 && self.water_mask.is_some();
+            let finish = world && self.finish_on(camera);
+            let ground = frame.ground.filter(|_| water).unwrap_or(0).min(frame.draws.len());
+            let parts = if water { vec![(0..ground, true), (ground..frame.draws.len(), false)] } else { vec![(0..frame.draws.len(), false)] };
+            let last_part = parts.len() - 1;
+            for (i, (range, water_next)) in parts.into_iter().enumerate() {
+                let targets = self.targets.as_ref().unwrap();
+                let resolve = if water_next || (i == last_part && finish) {
+                    Some(&targets.world)
+                } else {
+                    (i == last_part && panel).then_some(target)
+                };
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: None,
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &targets.color,
-                        resolve_target: None,
+                        resolve_target: resolve,
                         ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                            store: wgpu::StoreOp::Store,
+                            load: if n == 0 && i == 0 {
+                                wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                            } else {
+                                wgpu::LoadOp::Load
+                            },
+                            store: if resolve.is_some() {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
                         },
                     })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &targets.depth,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                        stencil_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                    }),
                     ..Default::default()
                 });
-                pass.set_pipeline(&self.sharpen);
-                pass.set_bind_group(1, &self.sharpen_group, &[]);
-                pass.set_bind_group(0, &targets.world_group, &[]);
-                pass.draw(0..3, 0..1);
+                if !range.is_empty() && width > 0 {
+                    pass.set_scissor_rect(x, 0, width, size.1);
+                    let layer = &self.layers[n];
+                    pass.set_vertex_buffer(0, layer.vertices.slice(..));
+                    pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_bind_group(0, &layer.group, &[]);
+                    pass.set_stencil_reference(0xFF);
+                    let mut current: Option<Kind> = None;
+                    for d in &frame.draws[range] {
+                        let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
+                            continue;
+                        };
+                        let sampler = if d.kind == Kind::Sprite { &self.clamp } else { &self.repeat };
+                        if d.kind == Kind::Shadow {
+                            pass.set_bind_group(1, group, &[]);
+                            pass.set_bind_group(2, sampler, &[]);
+                            for (tap, pipeline) in self.shadows.iter().enumerate() {
+                                pass.set_pipeline(pipeline);
+                                let tap = tap as u32 + 1;
+                                pass.draw_indexed(d.first..d.first + d.count, 0, tap..tap + 1);
+                            }
+                            current = None;
+                            continue;
+                        }
+                        if current != Some(d.kind) {
+                            pass.set_pipeline(if d.kind == Kind::Opaque && !self.look.smooth_edges {
+                                &self.opaque_cut
+                            } else {
+                                &self.pipelines[&(d.kind as u8)]
+                            });
+                            pass.set_bind_group(2, sampler, &[]);
+                            current = Some(d.kind);
+                        }
+                        pass.set_bind_group(1, group, &[]);
+                        pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+                    }
+                }
+                drop(pass);
+                if water_next || (i == last_part && finish) {
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: None,
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: &targets.color,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        ..Default::default()
+                    });
+                    pass.set_bind_group(0, &targets.world_group, &[]);
+                    pass.set_bind_group(1, &self.scene_group, &[]);
+                    if water_next {
+                        pass.set_pipeline(&self.water);
+                        pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
+                        pass.set_bind_group(3, &self.repeat, &[]);
+                    } else {
+                        pass.set_pipeline(&self.finish);
+                        pass.set_bind_group(2, &self.noise_group, &[]);
+                        pass.set_bind_group(3, &self.repeat, &[]);
+                    }
+                    pass.draw(0..3, 0..1);
+                }
             }
         }
         self.queue.submit([encoder.finish()]);
@@ -1050,16 +1239,79 @@ pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureF
         .context("surface has no Bgra8UnormSrgb")
 }
 
-/// AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it never rings past its neighbours.
-const SHARPEN: &str = r#"
-@group(0) @binding(0) var world: texture_2d<f32>;
-@group(1) @binding(0) var<uniform> amount: vec4<f32>;
+const NOISE_SIZE: u32 = 256;
+
+/// Tiling gradient noise for what moves on its own: slope in red and green (0.5 flat),
+/// height in blue, two octaves, both periodic over the texture.
+fn noise_texture() -> Vec<u8> {
+    let n = NOISE_SIZE as i32;
+    let hash = |x: i32, y: i32| {
+        let mut h = (x as u32).wrapping_mul(0x8da6_b343) ^ (y as u32).wrapping_mul(0xd816_3841);
+        h = (h ^ (h >> 13)).wrapping_mul(0x5bd1_e995);
+        h ^= h >> 15;
+        let a = (h & 0xffff) as f32 / 65535.0 * std::f32::consts::TAU;
+        (a.cos(), a.sin())
+    };
+    let octave = |x: f32, y: f32, cells: i32| {
+        let (fx, fy) = (x * cells as f32 / n as f32, y * cells as f32 / n as f32);
+        let (ix, iy) = (fx.floor() as i32, fy.floor() as i32);
+        let (tx, ty) = (fx - ix as f32, fy - iy as f32);
+        let corner = |dx: i32, dy: i32| {
+            let g = hash((ix + dx).rem_euclid(cells), (iy + dy).rem_euclid(cells));
+            g.0 * (tx - dx as f32) + g.1 * (ty - dy as f32)
+        };
+        let ease = |t: f32| t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+        let (u, v) = (ease(tx), ease(ty));
+        let top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * u;
+        let bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * u;
+        top + (bottom - top) * v
+    };
+    let height = |x: f32, y: f32| 0.5 + 0.55 * octave(x, y, 8) + 0.3 * octave(x, y, 16);
+    let mut out = Vec::with_capacity((n * n * 4) as usize);
+    for y in 0..n {
+        for x in 0..n {
+            let (x, y) = (x as f32, y as f32);
+            let h = height(x, y);
+            // Slope per texel, scaled so the steepest fit the byte.
+            let dx = (height(x + 0.5, y) - height(x - 0.5, y)) * 12.0;
+            let dy = (height(x, y + 0.5) - height(x, y - 0.5)) * 12.0;
+            let byte = |v: f32| ((v.clamp(0.0, 1.0)) * 255.0 + 0.5) as u8;
+            out.extend([byte(dx * 0.5 + 0.5), byte(dy * 0.5 + 0.5), byte(h), 255]);
+        }
+    }
+    out
+}
+
+/// Shared by the full-screen passes: the scene uniform and a full-screen triangle.
+const COMMON: &str = r#"
+struct Scene {
+    /// Camera origin (world px), scale, seconds.
+    view: vec4<f32>,
+    /// Dock width (px), map width (cells), water mask size (cells).
+    map: vec4<f32>,
+    /// Water, clouds, grade, sharpening.
+    look: vec4<f32>,
+};
+@group(1) @binding(0) var<uniform> scene: Scene;
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
     return vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
 }
+
+/// The world point under a screen pixel.
+fn world_at(px: vec2<f32>) -> vec2<f32> {
+    return scene.view.xy + (px - vec2<f32>(scene.map.x, 0.0)) / scene.view.z;
+}
+"#;
+
+/// The world's last touch: AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it
+/// never rings past its neighbours, then cloud shadows and the grade.
+const FINISH: &str = r#"
+@group(0) @binding(0) var world: texture_2d<f32>;
+@group(2) @binding(0) var noise_tex: texture_2d<f32>;
+@group(3) @binding(0) var smp: sampler;
 
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
@@ -1075,8 +1327,128 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
     let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
     let lobes = max(-hit_min, hit_max);
-    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * amount.x;
-    return vec4<f32>((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1.0);
+    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
+    var c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+
+    // Clouds drift over the ground plane, which the view shows at half height.
+    let w = world_at(pos.xy);
+    let ground = vec2<f32>(w.x, w.y * 2.0);
+    let t = scene.view.w;
+    if scene.look.y > 0.0 {
+        let shape = textureSampleLevel(noise_tex, smp, ground / 3200.0 + t * vec2<f32>(0.0030, 0.0012), 0.0).b * 0.65
+            + textureSampleLevel(noise_tex, smp, ground / 1300.0 + t * vec2<f32>(0.0055, 0.0020), 0.0).b * 0.35;
+        let cloud = smoothstep(0.5, 0.68, shape);
+        c *= 1.0 - scene.look.y * 0.38 * cloud;
+    }
+
+    // The grade works on display values.
+    let k = scene.look.z;
+    var g = sqrt(max(c, vec3<f32>(0.0)));
+    let luma = dot(g, vec3<f32>(0.299, 0.587, 0.114));
+    let spread = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
+    g = mix(vec3<f32>(luma), g, 1.0 + k * 0.35 * (1.0 - spread));
+    g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
+    g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
+    let size = vec2<f32>(textureDimensions(world)) - vec2<f32>(scene.map.x, 0.0);
+    let uv = (pos.xy - vec2<f32>(scene.map.x, 0.0)) / size * 2.0 - 1.0;
+    g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
+    g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
+    return vec4<f32>(g * g, 1.0);
+}
+"#;
+
+/// Water over the ground: in the map's water cells, the pixels that are water-coloured ripple
+/// and catch the sun; whatever's painted on the water (leaves, flowers, banks) stays still and
+/// gets a ring of foam.
+const WATER: &str = r#"
+@group(0) @binding(0) var ground: texture_2d<f32>;
+@group(2) @binding(0) var mask: texture_2d<f32>;
+@group(2) @binding(1) var noise_tex: texture_2d<f32>;
+@group(3) @binding(0) var smp: sampler;
+
+fn swell(p: vec2<f32>) -> vec3<f32> {
+    let s = textureSampleLevel(noise_tex, smp, p, 0.0);
+    return vec3<f32>(s.rg - 0.5, s.b);
+}
+
+fn water_cells(w: vec2<f32>) -> f32 {
+    let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
+    let cell = vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
+    let m = textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).r;
+    return smoothstep(0.3, 0.7, m);
+}
+
+/// Water in this art is cyan to blue: hue 162° and up (the darkest pond water is 165°),
+/// where lily pads and bushes stop at 156°.
+fn watery(c: vec3<f32>) -> f32 {
+    let s = sqrt(max(c, vec3<f32>(0.0)));
+    let hi = max(s.r, max(s.g, s.b));
+    let span = hi - min(s.r, min(s.g, s.b));
+    if span < 0.02 {
+        return 0.0;
+    }
+    var hue = 0.0;
+    if hi == s.r {
+        hue = 60.0 * (s.g - s.b) / span;
+    } else if hi == s.g {
+        hue = 60.0 * (2.0 + (s.b - s.r) / span);
+    } else {
+        hue = 60.0 * (4.0 + (s.r - s.g) / span);
+    }
+    hue = (hue + 360.0) % 360.0;
+    let saturation = span / max(hi, 1e-3);
+    return smoothstep(155.0, 162.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
+}
+
+
+fn at(p: vec2<f32>) -> vec4<f32> {
+    let hi = vec2<i32>(textureDimensions(ground)) - 1;
+    return textureLoad(ground, clamp(vec2<i32>(p), vec2<i32>(0), hi), 0);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let base = at(pos.xy);
+    let w = world_at(pos.xy);
+    let amount = scene.look.x * water_cells(w);
+    let wet = amount * watery(base.rgb);
+    if wet <= 0.002 {
+        return base;
+    }
+    let t = scene.view.w;
+    let s = scene.view.z;
+    let g = vec2<f32>(w.x, w.y * 2.0);
+    let a = swell(g / 240.0 + t * vec2<f32>(0.040, 0.022));
+    let b = swell(g / 150.0 - t * vec2<f32>(0.028, 0.046));
+    let height = a.z * 0.6 + b.z * 0.4;
+    let n = normalize(vec3<f32>(-(a.xy * 0.6 + b.xy * 0.4) * 1.6, 1.0));
+
+    // Refraction: the bed seen through the surface, from water only.
+    let bent = at(pos.xy + vec2<f32>(n.x, n.y * 0.5) * 3.5 * s);
+    var col = mix(base.rgb, bent.rgb, watery(bent.rgb));
+    col *= 1.0 + (height - 0.5) * 0.35;
+    // Light gathered by the swell into a moving net of lines on the bed.
+    let net = 1.0 - abs(swell(g / 210.0 + t * vec2<f32>(0.018, -0.026)).z * 2.0 - 1.0);
+    col *= 1.0 + pow(net, 6.0) * 0.35;
+
+    // The sky in the slopes facing the viewer, the sun in a few.
+    let view = normalize(vec3<f32>(0.0, -0.5, 0.87));
+    let sun = normalize(vec3<f32>(-0.45, -0.55, 0.7));
+    let fresnel = pow(1.0 - max(dot(n, view), 0.0), 4.0);
+    col = mix(col, vec3<f32>(0.50, 0.66, 0.80), fresnel * 0.35);
+    let half = max(dot(n, normalize(sun + view)), 0.0);
+    col += vec3<f32>(1.0, 0.95, 0.85) * (pow(half, 40.0) * 0.18 + pow(half, 400.0) * 2.0);
+
+    // Foam where the water meets something painted on it.
+    let r = 4.0 * s;
+    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb)),
+        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb)));
+    if edge > 0.01 {
+        let froth = smoothstep(0.45, 0.9, swell(g / 30.0 + t * vec2<f32>(0.06, -0.04)).z * swell(g / 70.0 - t * 0.03).z * 1.6);
+        col += vec3<f32>(0.85, 0.92, 0.95) * edge * froth * 0.22;
+    }
+
+    return vec4<f32>(mix(base.rgb, col, wet), 1.0);
 }
 "#;
 
@@ -1093,9 +1465,23 @@ struct Out {
 };
 
 @vertex
-fn vs(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>, @location(2) color: vec4<f32>) -> Out {
+fn vs(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @builtin(instance_index) tap: u32,
+) -> Out {
     var o: Out;
-    let s = (p.xy - cam.origin) * cam.scale;
+    // A soft shadow's taps, on a spiral over a disc flattened onto the ground.
+    var xy = p.xy;
+    if tap > 0u {
+        let a = f32(tap) * 2.39996;
+        // A shadow is sharp where it meets the feet and blurs with its caster's height,
+        // which the role puts in the colour.
+        let reach = cam.options.y * mix(0.1, 1.0, color.r);
+        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 8.0) * reach;
+    }
+    let s = (xy - cam.origin) * cam.scale;
     o.pos = vec4<f32>(s.x - 1.0, 1.0 - s.y, p.z, 1.0);
     o.uv = uv;
     o.color = color;
@@ -1224,7 +1610,8 @@ fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
 @fragment
 fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    return vec4<f32>(0.0, 0.0, 0.0, 0.35);
+    // Each tap's share of 0.35, so all of them together darken as one hard shadow did.
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 1.0 / 8.0));
 }
 
 // Alpha to coverage, with the cut-out at 0.1 sharpened to about a pixel wide.

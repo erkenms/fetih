@@ -194,6 +194,11 @@ impl World {
         })
     }
 
+    /// 255 for each water cell (surface 1), row by row.
+    pub fn water_mask(&self) -> Vec<u8> {
+        self.surface.iter().map(|&s| if s == 1 { 255 } else { 0 }).collect()
+    }
+
     pub fn cell_to_world(&self, c: IVec2) -> Vec2 {
         cell_to_world(self.width, c)
     }

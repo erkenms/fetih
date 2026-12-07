@@ -732,6 +732,9 @@ impl Game {
 
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), dock: u32, dpi: f32, now: f64) {
         gfx.set_look(self.debug.graphics);
+        gfx.now = now;
+        let w = &self.world;
+        gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
         self.build(gfx, camera, size, now);
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.build_ui(gfx, camera, screen, dpi, now);
@@ -775,6 +778,8 @@ impl Game {
                 }
             }
         }
+
+        f.end_ground();
 
         let margin = Vec2::splat(800.0);
         let visible: Vec<&world::Sprite> = w
