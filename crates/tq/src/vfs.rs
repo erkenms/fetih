@@ -10,6 +10,9 @@ use anyhow::{Context, Result, bail};
 pub struct Vfs {
     loose: HashMap<String, PathBuf>,
     packages: Vec<Package>,
+    /// Upscaled copies from a pack: each texture's file, and the texels of its neighbours
+    /// around it.
+    hd: HashMap<String, (PathBuf, u32)>,
 }
 
 struct Package {
@@ -28,7 +31,28 @@ impl Vfs {
             .iter()
             .map(|name| Package::open(&root.join(name)))
             .collect::<Result<_>>()?;
-        Ok(Self { loose, packages })
+        Ok(Self { loose, packages, hd: HashMap::new() })
+    }
+
+    /// Takes the upscaled copies of a pack built by `pack`, whose `index.txt` has a line a
+    /// texture: its path, the copy's file in the pack, the copy's border.
+    pub fn with_pack(mut self, dir: &Path) -> Self {
+        let index = std::fs::read_to_string(dir.join("index.txt")).unwrap_or_default();
+        self.hd = index
+            .lines()
+            .filter_map(|l| {
+                let mut f = l.split('\t');
+                let (path, file, border) = (f.next()?, f.next()?, f.next()?.parse().ok()?);
+                Some((normalize(path), (dir.join(file), border)))
+            })
+            .collect();
+        self
+    }
+
+    /// The texture's upscaled copy, encoded, and its border, if the pack has one.
+    pub fn hd(&self, path: &str) -> Option<(Vec<u8>, u32)> {
+        let (file, border) = self.hd.get(&normalize(path))?;
+        Some((std::fs::read(file).ok()?, *border))
     }
 
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {

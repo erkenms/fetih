@@ -1,7 +1,6 @@
 mod debug;
 mod effect;
 mod gfx;
-mod hd;
 mod hero;
 mod monster;
 mod role;
@@ -44,8 +43,6 @@ struct Args {
     shot: Option<PathBuf>,
     frames: Option<PathBuf>,
     hd: bool,
-    /// Maps to fill the upscale cache for, "all" or IDs, instead of playing.
-    upscale: Option<String>,
     size: (u32, u32),
     script: String,
     zoom: f32,
@@ -62,7 +59,6 @@ fn args() -> Result<Args> {
         shot: None,
         frames: None,
         hd: true,
-        upscale: None,
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
@@ -79,7 +75,6 @@ fn args() -> Result<Args> {
             "--shot" => a.shot = Some(value()?.into()),
             "--frames" => a.frames = Some(value()?.into()),
             "--no-hd" => a.hd = false,
-            "--upscale" => a.upscale = Some(value()?),
             "--size" => {
                 let p = pair(&value()?.replace('x', ","))?;
                 a.size = (p.x as u32, p.y as u32);
@@ -89,7 +84,7 @@ fn args() -> Result<Args> {
             "--class" => a.profession = value()?,
             "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --upscale all|ID,ID --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f1..f10|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f1..f10|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -284,7 +279,9 @@ fn look(inv: &Inventory) -> Look {
 
 impl Game {
     fn new(args: &Args) -> Result<Self> {
-        let vfs = Arc::new(Vfs::open(&args.client)?);
+        // Upscaled copies from `pack`, until the game ships with its pack.
+        let pack = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.local/pack");
+        let vfs = Arc::new(Vfs::open(&args.client)?.with_pack(&pack));
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
@@ -938,7 +935,6 @@ impl Game {
         gfx.now = now;
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
-        gfx.upscale_map(w.id, || w.textures(self.hero.pos));
         self.build(gfx, camera, size, now);
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.build_ui(gfx, camera, screen, dpi, now);
@@ -1428,9 +1424,6 @@ fn draw_role_effects(
 
 fn main() -> Result<()> {
     let args = args()?;
-    if let Some(maps) = &args.upscale {
-        return upscale(&args.client, maps);
-    }
     let mut game = Game::new(&args)?;
     if args.shot.is_some() || args.frames.is_some() {
         return headless(&args, &mut game);
@@ -1438,7 +1431,6 @@ fn main() -> Result<()> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
-        hd: hd::Hd::start(game.vfs.clone()),
         game,
         state: None,
         start: Instant::now(),
@@ -1451,58 +1443,12 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Fills the upscale cache for the maps, one after another, and says how it goes.
-fn upscale(client: &std::path::Path, maps: &str) -> Result<()> {
-    let vfs = Arc::new(Vfs::open(client)?);
-    let hd = hd::Hd::start(vfs.clone()).context("no Real-ESRGAN in ~/Developer/realesrgan")?;
-    let ids: Vec<u32> = if maps == "all" {
-        let mut ids: Vec<u32> = tq::map::game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?
-            .iter()
-            .map(|m| m.id)
-            .collect();
-        ids.sort();
-        ids.dedup();
-        ids
-    } else {
-        maps.split(',').map(|m| m.trim().parse()).collect::<Result<_, _>>()?
-    };
-    for id in ids {
-        let Ok(world) = World::load(&vfs, id) else {
-            eprintln!("map {id}: can't load, skipped");
-            continue;
-        };
-        let middle = world.tile_origin + Vec2::new(world.tiles_w as f32, world.tiles_h as f32) * world.tile_px / 2.0;
-        hd.cache.map(&world.textures(middle));
-        let total = hd.cache.pending();
-        let start = Instant::now();
-        let mut said = Instant::now();
-        println!("map {id}: {total} to upscale");
-        loop {
-            while hd.done.try_recv().is_ok() {}
-            let left = hd.cache.pending();
-            if left == 0 {
-                break;
-            }
-            if said.elapsed().as_secs() >= 30 {
-                said = Instant::now();
-                let made = total - left.min(total);
-                let rate = made as f64 / start.elapsed().as_secs_f64().max(1.0);
-                let eta = if rate > 0.0 { format!(", about {:.0} min left", left as f64 / rate / 60.0) } else { String::new() };
-                println!("map {id}: {made} of {total}{eta}");
-            }
-            std::thread::sleep(std::time::Duration::from_millis(250));
-        }
-        println!("map {id}: done in {:.0} s", start.elapsed().as_secs_f64());
-    }
-    Ok(())
-}
-
 fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None))?;
-    let mut gfx = Gfx::new(device, queue, game.vfs.clone(), hd::Hd::start(game.vfs.clone()));
+    let mut gfx = Gfx::new(device, queue, game.vfs.clone());
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
         .split(';')
@@ -1752,23 +1698,12 @@ fn settle(
 ) -> Result<image::RgbaImage> {
     let (dock, viewport) = game.view_size(size, 1.0);
     let camera = game.camera(viewport, 1.0);
-    // Copies of what's on screen are waited for too: a first shot of a place takes minutes.
     let start = Instant::now();
-    let mut said = 0;
     loop {
         gfx.receive();
         game.build_view(gfx, &camera, viewport, dock, 1.0, now);
-        let upscaling = gfx.upscaling_on_screen();
-        if gfx.loading() == 0 && upscaling == 0 && game.minimap.is_none() {
+        if gfx.loading() == 0 && game.minimap.is_none() || start.elapsed().as_secs() > 5 {
             break;
-        }
-        let waited = start.elapsed().as_secs();
-        if waited > if upscaling > 0 { 1800 } else { 5 } {
-            break;
-        }
-        if upscaling > 0 && waited >= said + 10 {
-            said = waited;
-            eprintln!("upscaling {upscaling} textures");
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -1800,7 +1735,6 @@ struct WindowState {
 
 struct App {
     game: Game,
-    hd: Option<hd::Hd>,
     state: Option<WindowState>,
     start: Instant,
     mouse: Vec2,
@@ -1894,7 +1828,7 @@ impl ApplicationHandler for App {
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
-        let gfx = Gfx::new(device, queue, self.game.vfs.clone(), self.hd.take());
+        let gfx = Gfx::new(device, queue, self.game.vfs.clone());
         let cursors = std::array::from_fn(|kind| {
             self.game.cursors[kind].iter().flat_map(|art| &art.frames).map(|frame| {
                 let src = CustomCursor::from_rgba(
@@ -2165,7 +2099,6 @@ fn test_game() -> Option<Game> {
         shot: Some(PathBuf::new()),
         frames: None,
         hd: false,
-        upscale: None,
         size: (960, 600),
         script: String::new(),
         zoom: 1.0,

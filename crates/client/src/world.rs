@@ -194,25 +194,6 @@ impl World {
         })
     }
 
-    /// What there is to upscale, from the tile under `pos` outward.
-    pub fn textures(&self, pos: Vec2) -> crate::hd::MapTextures {
-        let tile = |p: Vec2| {
-            let t = ((p - self.tile_origin) / self.tile_px).floor();
-            (t.x as i32, t.y as i32)
-        };
-        crate::hd::MapTextures {
-            width: self.tiles_w,
-            height: self.tiles_h,
-            tiles: self.tiles.clone(),
-            objects: self
-                .sprites
-                .iter()
-                .flat_map(|s| s.frames.iter().map(move |f| (f.clone(), tile(s.pos))))
-                .collect(),
-            from: tile(pos),
-        }
-    }
-
     /// 255 for each water cell (surface 1), row by row.
     pub fn water_mask(&self) -> Vec<u8> {
         self.surface.iter().map(|&s| if s == 1 { 255 } else { 0 }).collect()

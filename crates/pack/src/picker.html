@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Maps</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #151515; color: #ddd; font: 13px -apple-system, sans-serif }
+button { padding: 6px 12px; background: #333; color: #ddd; border: 0; border-radius: 6px; cursor: pointer; font: inherit }
+button:hover { background: #444 }
+button.on { background: #3a5; color: #fff }
+header { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: #222; border-bottom: 1px solid #333 }
+header input { width: 200px; padding: 6px 8px; background: #111; color: #ddd; border: 1px solid #444; border-radius: 6px; font: inherit }
+header .gap { flex: 1 }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 16px }
+.map { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #1e1e1e; border: 2px solid transparent; border-radius: 8px }
+.map.kept { border-color: #3a5; background: #1d2a20 }
+.map img { width: 100%; aspect-ratio: 3/2; object-fit: contain; background: #0c0c0c; border-radius: 4px; cursor: zoom-in }
+.map label { display: flex; gap: 6px; align-items: center; font-weight: 600; cursor: pointer }
+.map input { margin: 0; accent-color: #3a5 }
+.map small { color: #888 }
+.map .hide { position: absolute; top: 14px; right: 14px; padding: 3px 8px; background: #000a; opacity: 0 }
+.map:hover .hide { opacity: 1 }
+#view { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; background: #000 }
+#view.open { display: flex }
+#view .pic { flex: 1; overflow: auto; display: grid; place-items: center }
+#view .pic img { max-width: 100%; max-height: 100%; cursor: zoom-in }
+#view .pic.full { place-items: start }
+#view .pic.full img { max-width: none; max-height: none; cursor: zoom-out }
+#view footer { display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: #222 }
+#view footer b { min-width: 200px }
+#view footer small { flex: 1; color: #888 }
+</style>
+<header>
+  <input type="search" placeholder="Filter" oninput="render()">
+  <button data-tab="all" class="on">Maps</button>
+  <button data-tab="kept">Kept</button>
+  <button data-tab="hidden">Hidden</button>
+  <span class="gap"></span>
+  <button onclick="navigator.clipboard.writeText(maps.filter(m => kept.has(m.file)).map(m => m.file).join(' '))">Copy kept</button>
+</header>
+<main></main>
+<div id="view">
+  <div class="pic"><img></div>
+  <footer>
+    <button onclick="step(-1)">‹</button>
+    <b></b><small></small>
+    <button class="keep">Keep</button>
+    <button class="hide">Hide</button>
+    <button onclick="step(1)">›</button>
+    <button onclick="close_()">Close</button>
+  </footer>
+</div>
+<script>
+const maps = [
+/*MAPS*/
+];
+const store = (() => { try { return localStorage; } catch { return null; } })();
+const load = k => new Set(JSON.parse(store?.getItem(k) || '[]'));
+// What's in assets/maps.txt until something is picked here.
+const kept = store?.getItem('kept') ? load('kept') : new Set([/*LISTED*/]), hidden = load('hidden');
+const save = () => { store?.setItem('kept', JSON.stringify([...kept])); store?.setItem('hidden', JSON.stringify([...hidden])); };
+let tab = 'all', shown = [], at = -1;
+const label = m => m.name || m.file;
+const meta = m => `${m.name ? m.file + ' · ' : ''}${m.ids.join(', ')} · ${m.size}`;
+
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(o => o.classList.toggle('on', o === b));
+  render();
+});
+
+function toggle(set, file) { set.has(file) ? set.delete(file) : set.add(file); if (set === hidden) kept.delete(file); save(); }
+
+function render() {
+  const q = document.querySelector('header input').value.toLowerCase();
+  shown = maps.filter(m =>
+    (tab === 'all' ? !hidden.has(m.file) : tab === 'kept' ? kept.has(m.file) : hidden.has(m.file)) &&
+    (label(m) + ' ' + meta(m)).toLowerCase().includes(q));
+  const counts = { all: maps.length - hidden.size, kept: kept.size, hidden: hidden.size };
+  document.querySelectorAll('[data-tab]').forEach(b => b.textContent = `${b.textContent.split(' ')[0]} ${counts[b.dataset.tab]}`);
+  const main = document.querySelector('main');
+  main.replaceChildren(...shown.map((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'map' + (kept.has(m.file) ? ' kept' : '');
+    card.innerHTML = `<img loading="lazy" src="${m.file}-small.jpg"><label><input type="checkbox" ${kept.has(m.file) ? 'checked' : ''}>${label(m)}</label><small>${meta(m)}</small><button class="hide">${hidden.has(m.file) ? 'Show' : 'Hide'}</button>`;
+    card.querySelector('img').onclick = () => open_(i);
+    card.querySelector('input').onchange = () => { toggle(kept, m.file); render(); };
+    card.querySelector('.hide').onclick = () => { toggle(hidden, m.file); render(); };
+    return card;
+  }));
+}
+
+const view = document.getElementById('view'), pic = view.querySelector('.pic');
+pic.querySelector('img').onclick = () => pic.classList.toggle('full');
+view.querySelector('.keep').onclick = () => { toggle(kept, shown[at].file); render(); stay(); };
+view.querySelector('.hide').onclick = () => { toggle(hidden, shown[at].file); render(); stay(); };
+// The map may have left the tab: show the one that took its place.
+function stay() { if (!shown.length) return close_(); at = Math.min(at, shown.length - 1); show(); }
+
+function open_(i) { at = i; view.classList.add('open'); show(); }
+function close_() { view.classList.remove('open'); }
+function step(d) { at = (at + d + shown.length) % shown.length; show(); }
+function show() {
+  const m = shown[at];
+  pic.classList.remove('full');
+  pic.querySelector('img').src = `${m.file}.jpg`;
+  view.querySelector('b').textContent = label(m);
+  view.querySelector('small').textContent = meta(m);
+  view.querySelector('.keep').classList.toggle('on', kept.has(m.file));
+  view.querySelector('.keep').textContent = kept.has(m.file) ? 'Kept' : 'Keep';
+  view.querySelector('.hide').textContent = hidden.has(m.file) ? 'Show' : 'Hide';
+}
+document.onkeydown = e => {
+  if (!view.classList.contains('open')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'Escape') close_();
+};
+render();
+</script>

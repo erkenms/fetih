@@ -1118,9 +1118,7 @@ impl Game {
             }
             Tab::Graphics => {
                 let g = p.debug.graphics;
-                let upscaling = p.gfx.upscaling();
-                let queued = if upscaling > 0 { format!("{upscaling} upscaling") } else { String::new() };
-                p.section("Textures", &queued);
+                p.section("Textures", "");
                 p.buttons([
                     ("AI upscale", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
                     ("Edge filter", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),

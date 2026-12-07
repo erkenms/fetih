@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
@@ -203,7 +204,7 @@ pub struct Camera {
 /// The renderer's settings, as the developer panel sets them.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Graphics {
-    /// Textures upscaled by Real-ESRGAN, where there's a copy.
+    /// Textures upscaled ahead by `pack`, where the pack has a copy.
     pub hd: bool,
     /// The edge-adaptive filter for magnified textures; plain bilinear without.
     pub filter: bool,
@@ -269,8 +270,8 @@ pub struct Gfx {
     requests: Sender<String>,
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
     loaded: Receiver<(String, Option<(Mips, Vec2, [f32; 4])>)>,
-    hd: Option<crate::hd::Hd>,
-    upscaled_map: Option<u32>,
+    /// Whether the loaders take the pack's upscaled copies.
+    hd: Arc<AtomicBool>,
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
@@ -366,13 +367,13 @@ struct Layer {
 }
 
 impl Gfx {
-    pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>, hd: Option<crate::hd::Hd>) -> Self {
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>) -> Self {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
+        let hd = Arc::new(AtomicBool::new(true));
         for _ in 0..4 {
-            let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
-            let cache = hd.as_ref().map(|hd| hd.cache.clone());
+            let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
             std::thread::spawn(move || {
                 while let Ok(path) = jobs.lock().unwrap().recv() {
                     let original = vfs
@@ -381,20 +382,16 @@ impl Gfx {
                         .filter(|img| img.width > 0 && img.height > 0);
                     let img = original.map(|img| {
                         let size = Vec2::new(img.width as f32, img.height as f32);
-                        let copy = cache.as_ref().and_then(|cache| {
-                            let copy = cache.load(&path);
-                            if copy.is_none() {
-                                cache.request(&path);
-                            }
-                            copy
+                        let copy = hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten().and_then(|(data, border)| {
+                            let c = image::load_from_memory(&data).ok()?.to_rgba8();
+                            Some((tq::tex::Rgba { width: c.width(), height: c.height(), pixels: c.into_raw() }, border))
                         });
-                        // A copy is twice the size, plus any border on each side.
-                        let uv = copy.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |c| {
-                            let border = c.width.saturating_sub(2 * img.width) as f32 / 2.0;
-                            let (u, v) = (border / c.width as f32, border / c.height as f32);
+                        // A copy is twice the size, plus its border on each side.
+                        let uv = copy.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |(c, border)| {
+                            let (u, v) = (*border as f32 / c.width as f32, *border as f32 / c.height as f32);
                             [u, v, 1.0 - u, 1.0 - v]
                         });
-                        (mips(copy.as_ref().unwrap_or(&img)), size, uv)
+                        (mips(copy.as_ref().map_or(&img, |(c, _)| c)), size, uv)
                     });
                     if done.send((path, img)).is_err() {
                         break;
@@ -731,7 +728,6 @@ impl Gfx {
             look: Graphics::default(),
             files: Default::default(),
             hd,
-            upscaled_map: None,
             tick: 0,
         }
     }
@@ -782,14 +778,6 @@ impl Gfx {
             self.files.insert(path.clone());
             self.textures.insert(path, slot);
         }
-        // A finished copy is loaded over the original, which stays up until it lands.
-        if let Some(hd) = &self.hd {
-            while let Ok(path) = hd.done.try_recv() {
-                if self.textures.contains_key(&path) {
-                    let _ = self.requests.send(path);
-                }
-            }
-        }
         if self.textures.len() > 3000 {
             let tick = self.tick;
             self.textures
@@ -815,8 +803,8 @@ impl Gfx {
     pub fn set_look(&mut self, look: Graphics) {
         let hd = look.hd != self.look.hd;
         self.look = look;
-        if hd && let Some(cache) = self.hd.as_ref().map(|hd| &hd.cache) {
-            cache.enable(look.hd);
+        if hd {
+            self.hd.store(look.hd, Ordering::Relaxed);
             for path in &self.files {
                 if matches!(self.textures.get(path), Some(Slot::Ready { .. })) {
                     let _ = self.requests.send(path.clone());
@@ -871,28 +859,6 @@ impl Gfx {
     fn finish_on(&self, camera: &Camera) -> bool {
         let g = &self.look;
         (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0
-    }
-
-    /// Queues the map's textures for upscaling, once per map. `map` is only called for a
-    /// map not already queued.
-    pub fn upscale_map(&mut self, id: u32, map: impl FnOnce() -> crate::hd::MapTextures) {
-        if self.upscaled_map == Some(id) {
-            return;
-        }
-        self.upscaled_map = Some(id);
-        if let Some(hd) = &self.hd {
-            hd.cache.map(&map());
-        }
-    }
-
-    /// Textures waiting for their upscaled copy.
-    pub fn upscaling(&self) -> usize {
-        self.hd.as_ref().map_or(0, |hd| hd.cache.pending())
-    }
-
-    /// Textures on screen waiting for their upscaled copy.
-    pub fn upscaling_on_screen(&self) -> usize {
-        self.hd.as_ref().map_or(0, |hd| hd.cache.on_screen())
     }
 
     fn slot(&self, levels: &Mips, size: Vec2, uv: [f32; 4]) -> Slot {

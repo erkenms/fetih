@@ -1,5 +1,9 @@
 `crates/tq` reads the Conquer client's files, `crates/client` is the game:
 `cargo run --release -p client` (client files default to `~/Developer/co-clients/win/5939`).
+`crates/pack` builds what ships into `.local/pack`: `cargo run --release -p pack` upscales the
+maps in `assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from the venv and
+models in `~/Developer/fetih-bake`; copies kept in `.local/bake`), and
+`pack picker` draws every map into a page to choose them from.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
 - Comment only what the code can't say: a file layout, a client quirk, a measured number.
