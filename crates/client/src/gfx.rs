@@ -270,6 +270,7 @@ pub struct Gfx {
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
     loaded: Receiver<(String, Option<(Mips, Vec2, [f32; 4])>)>,
     hd: Option<crate::hd::Hd>,
+    upscaled_map: Option<u32>,
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
@@ -383,7 +384,7 @@ impl Gfx {
                         let copy = cache.as_ref().and_then(|cache| {
                             let copy = cache.load(&path);
                             if copy.is_none() {
-                                cache.request(&vfs, &path, &img);
+                                cache.request(&path);
                             }
                             copy
                         });
@@ -730,6 +731,7 @@ impl Gfx {
             look: Graphics::default(),
             files: Default::default(),
             hd,
+            upscaled_map: None,
             tick: 0,
         }
     }
@@ -795,14 +797,8 @@ impl Gfx {
         }
     }
 
-    /// A ground tile's size and where its picture is in its texture; its neighbours (3×3,
-    /// itself in the middle) go with it to the upscaler.
-    pub fn ground_tile(&mut self, path: &str, grid: impl FnOnce() -> [Option<String>; 9]) -> Option<(Vec2, [f32; 4])> {
-        if !self.textures.contains_key(path)
-            && let Some(hd) = &self.hd
-        {
-            hd.cache.surround(path, grid());
-        }
+    /// A ground tile's size and where its picture is in its texture.
+    pub fn ground_tile(&mut self, path: &str) -> Option<(Vec2, [f32; 4])> {
         let size = self.texture_size(path)?;
         match self.textures.get(path) {
             Some(Slot::Ready { uv, .. }) => Some((size, *uv)),
@@ -877,9 +873,26 @@ impl Gfx {
         (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0
     }
 
+    /// Queues the map's textures for upscaling, once per map. `map` is only called for a
+    /// map not already queued.
+    pub fn upscale_map(&mut self, id: u32, map: impl FnOnce() -> crate::hd::MapTextures) {
+        if self.upscaled_map == Some(id) {
+            return;
+        }
+        self.upscaled_map = Some(id);
+        if let Some(hd) = &self.hd {
+            hd.cache.map(&map());
+        }
+    }
+
     /// Textures waiting for their upscaled copy.
     pub fn upscaling(&self) -> usize {
         self.hd.as_ref().map_or(0, |hd| hd.cache.pending())
+    }
+
+    /// Textures on screen waiting for their upscaled copy.
+    pub fn upscaling_on_screen(&self) -> usize {
+        self.hd.as_ref().map_or(0, |hd| hd.cache.on_screen())
     }
 
     fn slot(&self, levels: &Mips, size: Vec2, uv: [f32; 4]) -> Slot {
