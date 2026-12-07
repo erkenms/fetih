@@ -12,7 +12,7 @@ use tq::item::{Item, is_arrow, is_bow};
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
-use crate::hero::{Hero, Stats};
+use crate::hero::{Hero, Profession, Stats};
 use crate::text::{Font, PX};
 use crate::world::World;
 
@@ -23,6 +23,7 @@ const FRAME: Vec2 = Vec2::new(2.0, -1.0);
 /// Item icons are 64 × 64, shown at this size inside a 40 px frame.
 const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 /// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
 const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
@@ -348,6 +349,52 @@ mod inventory_tests {
         inv.spend_arrow();
         assert_eq!(inv.arrows(), None);
     }
+
+    #[test]
+    fn equipment_moves_require_the_class_rank_and_level() {
+        let Some(mut game) = crate::test_game() else { return };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        let bag = Spot::Bag(0);
+        let body = Spot::Worn(Gear::Body);
+        let armor = stack(131159);
+        let coat = ui.inv.get(body);
+        ui.inv.set(bag, armor);
+        ui.hot = vec![
+            ("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false),
+            ("135-1678".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
+        ];
+
+        hero.level = 125;
+        assert!(ui.use_item(hero) == Hit::Handled);
+        hero.profession = ui.profession("Gold Warrior").unwrap();
+        assert!(ui.use_item(hero) == Hit::Handled);
+        hero.profession = ui.profession("Warrior Master").unwrap();
+        hero.level = 124;
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = Vec2::splat(51.0);
+        assert!(ui.release(hero) == Hit::Handled);
+        assert_eq!(ui.inv.get(bag), armor);
+        assert_eq!(ui.inv.get(body), coat);
+
+        hero.level = 125;
+        ui.mouse = Vec2::ZERO;
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = Vec2::splat(51.0);
+        assert!(ui.release(hero) == Hit::Gear);
+        assert_eq!(ui.inv.get(body), armor);
+        assert_eq!(ui.inv.get(bag), coat);
+        assert_eq!(ui.profession_name(hero.profession), "WarriorMaster");
+    }
+
+    #[test]
+    fn taoist_branches_share_general_gear_and_keep_branch_requirements() {
+        assert!(Profession(100).meets(190));
+        assert!(Profession(135).meets(190));
+        assert!(Profession(143).meets(143));
+        assert!(!Profession(142).meets(143));
+        assert!(!Profession(135).meets(143));
+        assert!(!Profession(75).meets(190));
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -532,6 +579,7 @@ pub struct Ui {
     arrow_icon: Option<String>,
     arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
+    professions: HashMap<Profession, String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     font: Font,
@@ -599,6 +647,15 @@ impl Ui {
             .into_iter()
             .map(|i| (i.id, i))
             .collect();
+        let profession_data = read("ini/ProfessionalName.ini")?;
+        let professions = String::from_utf8_lossy(&profession_data)
+            .lines()
+            .filter_map(|line| {
+                let (id, names) = line.trim().split_once(',')?;
+                let (name, _) = names.split_once(',')?;
+                Some((Profession(id.parse().ok()?), name.to_owned()))
+            })
+            .collect();
         let pictures = tq::map::ani(&read("ani/Control.Ani")?);
         let slot_fx = vfs
             .read("ani/effect.ani")
@@ -628,6 +685,7 @@ impl Ui {
             arrow_icon,
             arrow_offset,
             emotions,
+            professions,
             items,
             inv: Inventory {
                 bag: [None; BAG],
@@ -779,24 +837,56 @@ impl Ui {
         self.inv.worn.iter().flatten().filter_map(|stack| self.items.get(&stack.id))
     }
 
-    fn arrow_slot(&self, level: u32) -> Option<usize> {
+    pub fn profession(&self, name: &str) -> Option<Profession> {
+        let name = name.replace(' ', "");
+        self.professions.iter()
+            .filter(|(_, title)| title.eq_ignore_ascii_case(&name))
+            .map(|(&profession, _)| profession)
+            .min_by_key(|profession| profession.0)
+    }
+
+    fn profession_name(&self, profession: Profession) -> &str {
+        self.professions.get(&profession).map_or("", String::as_str)
+    }
+
+    fn can_equip(&self, hero: &Hero, id: u32, slot: Gear) -> bool {
+        self.items.get(&id).is_some_and(|item| hero.meets_requirements(item))
+            && match slot {
+                Gear::Left if Gear::of(id) == Some(Gear::Right) => hero.profession.dual_wields(),
+                Gear::Left | Gear::LeftAccessory => hero.profession.offhand_open(),
+                _ => true,
+            }
+    }
+
+    fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
+        for (source, destination) in [(from, to), (to, from)] {
+            if let (Some(stack), Spot::Worn(slot)) = (self.inv.get(source), destination)
+                && !self.can_equip(hero, stack.id, slot)
+            {
+                return false;
+            }
+        }
+        self.inv.swap(from, to)
+    }
+
+    fn arrow_slot(&self, hero: &Hero) -> Option<usize> {
         if self.inv.worn(Gear::Left).is_some() {
             return None;
         }
         self.inv.bag.iter().enumerate().filter_map(|(i, slot)| {
             let stack = slot.filter(|s| is_arrow(s.id))?;
             let item = self.items.get(&stack.id)?;
-            (item.level <= level).then_some((i, (item.level, stack.amount)))
+            self.can_equip(hero, stack.id, Gear::Left).then_some((i, (item.level, stack.amount)))
         }).max_by_key(|&(_, priority)| priority).map(|(slot, _)| slot)
     }
 
-    pub fn available_arrows(&self, level: u32) -> Option<Stack> {
-        self.inv.arrows().or_else(|| self.arrow_slot(level).and_then(|slot| self.inv.bag[slot]))
+    pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
+        self.inv.arrows().or_else(|| self.arrow_slot(hero).and_then(|slot| self.inv.bag[slot]))
     }
 
-    pub fn ready_arrows(&mut self, level: u32) -> Option<Stack> {
-        if let Some(slot) = self.arrow_slot(level) {
-            self.inv.swap(Spot::Bag(slot), Spot::Worn(Gear::Left));
+    pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
+        if let Some(slot) = self.arrow_slot(hero) {
+            self.swap(hero, Spot::Bag(slot), Spot::Worn(Gear::Left));
         }
         self.inv.arrows()
     }
@@ -924,12 +1014,14 @@ impl Ui {
                     self.control(gfx, f, "0-132", false);
                     self.text(gfx, f, "132-1130", &hero.name, dpi);
                     self.text(gfx, f, "132-1131", &hero.level.to_string(), dpi);
-                    self.text(gfx, f, "132-1132", &hero.class, dpi);
+                    self.text(gfx, f, "132-1132", self.profession_name(hero.profession), dpi);
                 }
                 Page::Equipment => {
                     self.control(gfx, f, "0-135", false);
                     // The empty left hand and its accessory, framed for the classes that use them.
-                    if let (Some(at), Some(path)) = (self.at("135-1675"), self.picture("image160", 0).cloned()) {
+                    if hero.profession.offhand_open()
+                        && let (Some(at), Some(path)) = (self.at("135-1675"), self.picture("image160", 0).cloned())
+                    {
                         self.pic(gfx, f, &path, at - 1.0);
                     }
                     for (g, key) in GEAR {
@@ -1689,7 +1781,7 @@ impl Ui {
     }
 
     /// What's dragged, and the tip of the item under the mouse.
-    pub fn overlay(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         if let Some(spot) = self.drag {
             if let Some(stack) = self.inv.get(spot) {
                 self.icon_at(gfx, f, stack.id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
@@ -1704,16 +1796,24 @@ impl Ui {
             Some((prefix, _, _)) => format!("{prefix} {}", item.name),
             None => item.name.clone(),
         };
-        let mut lines = vec![title];
+        let mut lines = vec![(title, quality(item.id).map_or(WHITE, |(_, color, _)| color))];
         if !item.kind.is_empty() {
-            lines.push(item.kind.clone());
+            lines.push((item.kind.clone(), WHITE));
+        }
+        if item.profession != 0 {
+            let name = self.profession_name(Profession(item.profession));
+            let color = if hero.profession.meets(item.profession) { WHITE } else { RED };
+            lines.push((format!("Class: {name}"), color));
+        }
+        if item.level > 0 {
+            let color = if hero.level >= item.level { WHITE } else { RED };
+            lines.push((format!("Level: {}", item.level), color));
         }
         let mut add = |v: u32, line: String| {
             if v > 0 {
-                lines.push(line);
+                lines.push((line, WHITE));
             }
         };
-        add(item.level, format!("Level: {}", item.level));
         add(item.max_attack, format!("Attack: {}-{}", item.min_attack, item.max_attack));
         add(item.defense, format!("Defense: +{}", item.defense));
         add(item.magic_attack, format!("Magic Attack:+{}", item.magic_attack));
@@ -1722,7 +1822,7 @@ impl Ui {
         add(item.hp, format!("HP: +{}", item.hp));
         add(item.mp, format!("MP: +{}", item.mp));
         if !item.description.is_empty() {
-            lines.push(item.description.clone());
+            lines.push((item.description.clone(), WHITE));
         }
         let id = item.id;
         self.tip(gfx, f, id, &lines, dpi);
@@ -1731,16 +1831,15 @@ impl Ui {
     /// `CDlgItemTip`, window 447: the icon at (10, 10), 14 px text from (75, 2) wrapped at 165;
     /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
     /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
-    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[String], dpi: f32) {
+    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[(String, [f32; 4])], dpi: f32) {
         if !gfx.has("white") {
             gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
         }
-        let lines: Vec<(usize, String)> = lines
+        let lines: Vec<_> = lines
             .iter()
-            .enumerate()
-            .flat_map(|(i, l)| self.font.wrap(l, TIP_TEXT.x, TIP_PX).into_iter().map(move |w| (i, w)))
+            .flat_map(|(line, color)| self.font.wrap(line, TIP_TEXT.x, TIP_PX).into_iter().map(move |w| (w, *color)))
             .collect();
-        let text_w = lines.iter().map(|(_, l)| self.font.width(l, TIP_PX)).fold(0.0, f32::max);
+        let text_w = lines.iter().map(|(line, _)| self.font.width(line, TIP_PX)).fold(0.0, f32::max);
         let size = Vec2::new(
             (75.0 + text_w.min(TIP_TEXT.x)).ceil(),
             (lines.len() as f32 * TIP_LINE + 2.0).max(74.0),
@@ -1756,11 +1855,9 @@ impl Ui {
         f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
         border(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
-        let name_color = quality(id).map_or(WHITE, |(_, c, _)| c);
-        for (row, (i, line)) in lines.iter().enumerate() {
-            let color = if *i == 0 { name_color } else { WHITE };
+        for (row, (line, color)) in lines.iter().enumerate() {
             let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);
-            self.font.draw(gfx, f, line, p, TIP_PX, color, dpi);
+            self.font.draw(gfx, f, line, p, TIP_PX, *color, dpi);
         }
     }
 
@@ -1831,14 +1928,14 @@ impl Ui {
         self.activate(&key)
     }
 
-    pub fn release(&mut self) -> Hit {
+    pub fn release(&mut self, hero: &Hero) -> Hit {
         self.down = None;
         self.moving = None;
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
         if let Some(to) = self.spot_at(self.mouse) {
-            if self.inv.swap(from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
+            if self.swap(hero, from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
                 return Hit::Gear;
             }
             return Hit::Handled;
@@ -1852,7 +1949,7 @@ impl Ui {
     }
 
     /// A right click wears a bagged item or puts a worn one back in the bag.
-    pub fn use_item(&mut self) -> Hit {
+    pub fn use_item(&mut self, hero: &Hero) -> Hit {
         let Some(spot) = self.spot_at(self.mouse) else {
             return if self.hit(self.mouse).is_some() { Hit::Handled } else { Hit::Missed };
         };
@@ -1861,7 +1958,9 @@ impl Ui {
             Spot::Bag(_) => {
                 let paired = self.inv.worn(Gear::Right)
                     .is_some_and(|right| Gear::dual_stance(right, id).is_some());
-                if paired && (self.inv.worn(Gear::Left).is_none() || id / 1000 == 612) {
+                if paired && hero.profession.dual_wields()
+                    && (self.inv.worn(Gear::Left).is_none() || id / 1000 == 612)
+                {
                     Some(Spot::Worn(Gear::Left))
                 } else {
                     Gear::of(id).map(Spot::Worn)
@@ -1870,7 +1969,7 @@ impl Ui {
             Spot::Worn(_) => self.inv.bag.iter().position(Option::is_none).map(Spot::Bag),
         };
         match to {
-            Some(to) if self.inv.swap(spot, to) => Hit::Gear,
+            Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => Hit::Handled,
         }
     }

@@ -43,6 +43,8 @@ struct Args {
     size: (u32, u32),
     script: String,
     zoom: f32,
+    profession: String,
+    level: u8,
 }
 
 fn args() -> Result<Args> {
@@ -56,6 +58,8 @@ fn args() -> Result<Args> {
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
+        profession: "InternTrojan".into(),
+        level: 1,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -72,8 +76,10 @@ fn args() -> Result<Args> {
             }
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
+            "--class" => a.profession = value()?,
+            "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a; press CONTROL; mouse X,Y; click; rclick; down; up; esc\""
             ),
         }
     }
@@ -189,7 +195,7 @@ const STARTER: [u32; 40] = [
     131159, 133159, 134159, 135159, 136159, 139259, 130309, 111159, 112159, 113159, 114159,
     117159, 118159, 123159, 410209, 421309, 430209, 450309, 460209, 480209, 490209, 500209,
     510309, 530309, 560309, 561309, 580309, 601309, 610309, 120259, 150259, 160249, 152279,
-    900309, 900159, 360001, 380001, 1000000, 1050000, 1050000,
+    900309, 420003, 360001, 380001, 1000000, 1050000, 1050000,
 ];
 const HAIR: u32 = 321;
 /// Who lives around the hero until a server says otherwise.
@@ -239,14 +245,21 @@ impl Game {
         let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
-        let mut hero = Hero::new(&world, cell);
         let mut ui = Ui::new(&vfs)?;
+        let profession = ui.profession(&args.profession)
+            .with_context(|| format!("unknown class {}", args.profession))?;
+        let mut hero = Hero::new(&world, cell, profession, u32::from(args.level));
         let kit: Vec<u32> = STARTER.into_iter().filter(|id| ui.items.contains_key(id)).collect();
         for (slot, id) in ui.inv.bag.iter_mut().zip(kit) {
             *slot = Some(Stack { id, amount: if is_arrow(id) { 20 } else { 1 } });
         }
-        ui.inv.worn[Gear::Body as usize] = Some(Stack { id: 130259, amount: 1 });
-        ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 420309, amount: 1 });
+        for (slot, candidates) in [(Gear::Body, &[130259, 132003][..]), (Gear::Right, &[420309][..])] {
+            if let Some(id) = candidates.iter().copied().find(|id| {
+                ui.items.get(id).is_some_and(|item| hero.meets_requirements(item))
+            }) {
+                ui.inv.worn[slot as usize] = Some(Stack { id, amount: 1 });
+            }
+        }
         let stats = hero.stats(ui.worn_items());
         hero.hp = stats.max_hp;
         hero.mp = stats.max_mp;
@@ -382,7 +395,7 @@ impl Game {
 
     fn attack_nearest(&mut self, now: f64) -> bool {
         let range = if let Some(bow) = self.bow() {
-            let Some(ammo) = self.ui.available_arrows(self.hero.level) else { return false };
+            let Some(ammo) = self.ui.available_arrows(&self.hero) else { return false };
             self.attack_range(Some(bow), Some(ammo))
         } else {
             MELEE_TARGET_RANGE
@@ -489,7 +502,7 @@ impl Game {
         }
         let bow = self.bow();
         let ammo = if bow.is_some() && self.target.is_some() && self.arrow.is_none() {
-            self.ui.ready_arrows(self.hero.level)
+            self.ui.ready_arrows(&self.hero)
         } else {
             self.ui.inv.arrows()
         };
@@ -877,7 +890,7 @@ impl Game {
             let layer = f.take_role();
             draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
         }
-        self.ui.overlay(gfx, f, ui_dpi);
+        self.ui.overlay(gfx, f, &self.hero, ui_dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
         let world_mouse = camera.origin + self.ui.mouse * ui_dpi / camera.scale;
         let free = !self.ui.over_ui() && !self.ui.dragging();
@@ -1212,7 +1225,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let screen = Vec2::new(args.size.0 as f32, args.size.1 as f32);
                     let camera = game.camera(args.size, 1.0);
                     game.build_ui(&mut gfx, &camera, screen, 1.0, now);
-                    let hit = game.ui.use_item();
+                    let hit = game.ui.use_item(&game.hero);
                     game.hit(hit, camera.origin + game.ui.mouse * UI_SCALE / camera.scale, now);
                 }
                 "down" | "up" | "click" => {
@@ -1236,7 +1249,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     if name != "down" {
                         held = false;
                         game.build_ui(&mut gfx, &camera, screen, 1.0, now);
-                        let hit = game.ui.release();
+                        let hit = game.ui.release(&game.hero);
                         game.hit(hit, world_mouse, now);
                     }
                     if show_cursor {
@@ -1258,7 +1271,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.gain_exp(amount, game.ui.worn_items());
                 }
                 "level" => {
-                    game.hero.level = n.first().copied().unwrap_or(1).max(1) as u32;
+                    let level = n.first().copied().unwrap_or(1).max(1) as u32;
+                    if game.ui.worn_items().any(|item| item.level > level) {
+                        bail!("remove equipment that requires a higher level first");
+                    }
+                    game.hero.level = level;
                     let stats = game.hero.stats(game.ui.worn_items());
                     game.hero.hp = stats.max_hp;
                     game.hero.mp = stats.max_mp;
@@ -1512,7 +1529,7 @@ impl ApplicationHandler for App {
                     }
                 } else {
                     self.held = false;
-                    let hit = self.game.ui.release();
+                    let hit = self.game.ui.release(&self.game.hero);
                     self.game.hit(hit, world_mouse, now);
                 }
             }
@@ -1523,7 +1540,7 @@ impl ApplicationHandler for App {
             } => {
                 let now = self.now();
                 let world_mouse = self.cursor_world().unwrap_or_default();
-                let hit = self.game.ui.use_item();
+                let hit = self.game.ui.use_item(&self.game.hero);
                 self.game.hit(hit, world_mouse, now);
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -1664,6 +1681,8 @@ fn test_game() -> Option<Game> {
         size: (960, 600),
         script: String::new(),
         zoom: 1.0,
+        profession: "InternTrojan".into(),
+        level: 1,
     }).unwrap())
 }
 
@@ -1774,6 +1793,7 @@ fn melee_strike_misses_a_monster_that_moves_out_of_reach() {
 #[test]
 fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let Some(mut game) = test_game() else { return };
+    game.hero.profession = game.ui.profession("InternArcher").unwrap();
     let bow = 500209;
     let ammo = Stack { id: 1050000, amount: 1 };
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });

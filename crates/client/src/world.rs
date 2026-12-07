@@ -840,7 +840,7 @@ mod tests {
 
     #[test]
     fn hero_walks_any_way_and_turns_back_at_once() {
-        use crate::hero::Hero;
+        use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
         let root = PathBuf::from(std::env::var("HOME").unwrap_or_default())
@@ -853,7 +853,7 @@ mod tests {
         let look = Look { body: 3, armor: 130250, head: 0, stance: 420, right: Some(420309), left: None };
         let mut model = Model::load(&vfs, &db, &look).unwrap();
         let world = flat_world(9);
-        let mut hero = Hero::new(&world, IVec2::splat(4));
+        let mut hero = Hero::new(&world, IVec2::splat(4), Profession(10), 1);
         let origin = hero.pos;
         let mut now = 0.0;
         let tick = |hero: &mut Hero, model: &mut Model, now: &mut f64| {

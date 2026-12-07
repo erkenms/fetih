@@ -89,9 +89,33 @@ pub struct Stats {
     pub dodge: u32,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Profession(pub u8);
+
+impl Profession {
+    pub fn meets(self, required: u8) -> bool {
+        let same_class = if (190..=199).contains(&required) {
+            // The item table uses 19x for requirements shared by all Taoist branches.
+            (100..=199).contains(&self.0)
+        } else {
+            self.0 / 10 == required / 10
+        };
+        required == 0 || (same_class && self.0 % 10 >= required % 10)
+    }
+
+    pub fn offhand_open(self) -> bool {
+        // CPlayer::IsItemPositionWeaponLOpen.
+        matches!(self.0, 12..=15 | 21..=25 | 40..=45 | 50..=55 | 62..=65 | 72..=75)
+    }
+
+    pub fn dual_wields(self) -> bool {
+        self.offhand_open() && matches!(self.0 / 10, 1 | 4..=7)
+    }
+}
+
 pub struct Hero {
     pub name: String,
-    pub class: String,
+    pub profession: Profession,
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
@@ -123,12 +147,12 @@ pub struct Hero {
 }
 
 impl Hero {
-    pub fn new(world: &World, cell: IVec2) -> Self {
+    pub fn new(world: &World, cell: IVec2, profession: Profession, level: u32) -> Self {
         let h = world.stacked(cell) as f32;
         let mut hero = Self {
             name: "Hero".into(),
-            class: "Trojan".into(),
-            level: 1,
+            profession,
+            level,
             hp: 0,
             mp: 0,
             exp: 0,
@@ -156,6 +180,10 @@ impl Hero {
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
+    }
+
+    pub fn meets_requirements(&self, item: &Item) -> bool {
+        self.profession.meets(item.profession) && self.level >= item.level
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
