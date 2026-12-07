@@ -1,6 +1,7 @@
 mod debug;
 mod effect;
 mod gfx;
+mod hd;
 mod hero;
 mod monster;
 mod role;
@@ -41,6 +42,7 @@ struct Args {
     cell: Option<IVec2>,
     shot: Option<PathBuf>,
     frames: Option<PathBuf>,
+    hd: bool,
     size: (u32, u32),
     script: String,
     zoom: f32,
@@ -56,6 +58,7 @@ fn args() -> Result<Args> {
         cell: None,
         shot: None,
         frames: None,
+        hd: true,
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
@@ -71,6 +74,7 @@ fn args() -> Result<Args> {
             "--cell" => a.cell = Some(pair(&value()?)?),
             "--shot" => a.shot = Some(value()?.into()),
             "--frames" => a.frames = Some(value()?.into()),
+            "--no-hd" => a.hd = false,
             "--size" => {
                 let p = pair(&value()?.replace('x', ","))?;
                 a.size = (p.x as u32, p.y as u32);
@@ -80,7 +84,7 @@ fn args() -> Result<Args> {
             "--class" => a.profession = value()?,
             "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -752,8 +756,14 @@ impl Game {
             .min(IVec2::new(w.tiles_w, w.tiles_h));
         for ty in t0.y..t1.y {
             for tx in t0.x..t1.x {
+                let at = |x: i32, y: i32| {
+                    let inside = (0..w.tiles_w).contains(&x) && (0..w.tiles_h).contains(&y);
+                    inside.then(|| w.tiles[(y * w.tiles_w + x) as usize].clone()).flatten()
+                };
                 if let Some(path) = &w.tiles[(ty * w.tiles_w + tx) as usize]
-                    && gfx.texture_size(path).is_some()
+                    && gfx
+                        .ground_tile(path, || std::array::from_fn(|i| at(tx + i as i32 % 3 - 1, ty + i as i32 / 3 - 1)))
+                        .is_some()
                 {
                     f.sprite(
                         path,
@@ -919,7 +929,7 @@ impl Game {
     fn build_ui(&mut self, gfx: &mut Gfx, camera: &Camera, screen: Vec2, dpi: f32, now: f64) {
         if let Some(rx) = &self.minimap {
             if let Ok(img) = rx.try_recv() {
-                gfx.upload_mipmapped("minimap", &img);
+                gfx.upload("minimap", &img);
                 self.minimap = None;
             } else {
                 gfx.remove("minimap");
@@ -1177,6 +1187,7 @@ fn main() -> Result<()> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
+        hd: args.hd.then(hd::Hd::start).flatten(),
         game,
         state: None,
         start: Instant::now(),
@@ -1194,7 +1205,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None))?;
-    let mut gfx = Gfx::new(device, queue, game.vfs.clone());
+    let hd = args.hd.then(hd::Hd::start).flatten();
+    let mut gfx = Gfx::new(device, queue, game.vfs.clone(), hd);
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
         .split(';')
@@ -1419,13 +1431,25 @@ fn settle(
 ) -> Result<image::RgbaImage> {
     let (dock, viewport) = game.view_size(size, 1.0);
     let camera = game.camera(viewport, 1.0);
-    for _ in 0..1000 {
+    // Upscaled copies are waited for too: a first shot of a place takes minutes.
+    let start = Instant::now();
+    let mut said = 0;
+    loop {
+        gfx.receive();
         game.build_view(gfx, &camera, viewport, dock, 1.0, now);
-        if gfx.loading() == 0 && game.minimap.is_none() {
+        let upscaling = gfx.upscaling();
+        if gfx.loading() == 0 && upscaling == 0 && game.minimap.is_none() {
             break;
         }
+        let waited = start.elapsed().as_secs();
+        if waited > if upscaling > 0 { 1800 } else { 5 } {
+            break;
+        }
+        if upscaling > 0 && waited >= said + 10 {
+            said = waited;
+            eprintln!("upscaling {upscaling} textures");
+        }
         std::thread::sleep(std::time::Duration::from_millis(5));
-        gfx.receive();
     }
     game.build_view(gfx, &camera, viewport, dock, 1.0, now);
     let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
@@ -1455,6 +1479,7 @@ struct WindowState {
 
 struct App {
     game: Game,
+    hd: Option<hd::Hd>,
     state: Option<WindowState>,
     start: Instant,
     mouse: Vec2,
@@ -1548,7 +1573,7 @@ impl ApplicationHandler for App {
             desired_maximum_frame_latency: 2,
         };
         surface.configure(&device, &config);
-        let gfx = Gfx::new(device, queue, self.game.vfs.clone());
+        let gfx = Gfx::new(device, queue, self.game.vfs.clone(), self.hd.take());
         let cursors = std::array::from_fn(|kind| {
             self.game.cursors[kind].iter().flat_map(|art| &art.frames).map(|frame| {
                 let src = CustomCursor::from_rgba(
@@ -1819,6 +1844,7 @@ fn test_game() -> Option<Game> {
         cell: None,
         shot: Some(PathBuf::new()),
         frames: None,
+        hd: false,
         size: (960, 600),
         script: String::new(),
         zoom: 1.0,

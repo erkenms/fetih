@@ -10,6 +10,7 @@ use wgpu::util::DeviceExt;
 
 pub const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+const SAMPLES: u32 = 4;
 /// Each role gets 1/BANDS of the depth range; more bands leave hair fighting the scalp.
 const BANDS: f32 = 256.0;
 
@@ -210,9 +211,75 @@ pub struct Gfx {
     pipelines: HashMap<u8, wgpu::RenderPipeline>,
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
-    loaded: Receiver<(String, Option<tq::tex::Rgba>)>,
-    depth: Option<(wgpu::TextureView, (u32, u32))>,
+    /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
+    loaded: Receiver<(String, Option<(Mips, Vec2)>)>,
+    hd: Option<crate::hd::Hd>,
+    targets: Option<Targets>,
+    sharpen: wgpu::RenderPipeline,
     tick: u64,
+}
+
+struct Targets {
+    size: (u32, u32),
+    color: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    /// The world resolved, to sharpen into `color`.
+    world: wgpu::TextureView,
+    world_group: wgpu::BindGroup,
+}
+
+/// A texture's levels, full size first, each (width, height, sRGB pixels).
+type Mips = Vec<(u32, u32, Vec<u8>)>;
+
+/// Halves the image down to 1×1, averaging in linear light with premultiplied alpha
+/// so transparent texels neither darken nor bleed into what's left.
+fn mips(img: &tq::tex::Rgba) -> Mips {
+    let to_linear: Vec<f32> = (0..256)
+        .map(|v| {
+            let c = v as f32 / 255.0;
+            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        })
+        .collect();
+    let to_srgb = |c: f32| {
+        let c = c.clamp(0.0, 1.0);
+        let s = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        (s * 255.0 + 0.5) as u8
+    };
+    let mut levels = vec![(img.width, img.height, img.pixels.clone())];
+    let mut linear: Vec<[f32; 4]> = img
+        .pixels
+        .chunks_exact(4)
+        .map(|p| {
+            let a = p[3] as f32 / 255.0;
+            [to_linear[p[0] as usize] * a, to_linear[p[1] as usize] * a, to_linear[p[2] as usize] * a, a]
+        })
+        .collect();
+    let (mut w, mut h) = (img.width, img.height);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut next = vec![[0.0f32; 4]; (nw * nh) as usize];
+        let mut bytes = vec![0u8; (nw * nh * 4) as usize];
+        for y in 0..nh {
+            for x in 0..nw {
+                let mut sum = [0.0f32; 4];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let p = linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
+                    for c in 0..4 {
+                        sum[c] += p[c] * 0.25;
+                    }
+                }
+                let i = (y * nw + x) as usize;
+                next[i] = sum;
+                let a = sum[3];
+                let un = |c: f32| if a > 0.0 { to_srgb(c / a) } else { 0 };
+                bytes[i * 4..i * 4 + 4].copy_from_slice(&[un(sum[0]), un(sum[1]), un(sum[2]), (a * 255.0 + 0.5) as u8]);
+            }
+        }
+        levels.push((nw, nh, bytes));
+        linear = next;
+        (w, h) = (nw, nh);
+    }
+    levels
 }
 
 /// A camera and buffers for one frame drawn on top of the last.
@@ -224,15 +291,30 @@ struct Layer {
 }
 
 impl Gfx {
-    pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>) -> Self {
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>, hd: Option<crate::hd::Hd>) -> Self {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
         for _ in 0..4 {
             let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
+            let cache = hd.as_ref().map(|hd| hd.cache.clone());
             std::thread::spawn(move || {
                 while let Ok(path) = jobs.lock().unwrap().recv() {
-                    let img = vfs.read(&path).and_then(|d| tq::tex::decode(&d).ok());
+                    let original = vfs
+                        .read(&path)
+                        .and_then(|d| tq::tex::decode(&d).ok())
+                        .filter(|img| img.width > 0 && img.height > 0);
+                    let img = original.map(|img| {
+                        let size = Vec2::new(img.width as f32, img.height as f32);
+                        let copy = cache.as_ref().and_then(|cache| {
+                            let copy = cache.load(&path);
+                            if copy.is_none() {
+                                cache.request(&vfs, &path, &img);
+                            }
+                            copy
+                        });
+                        (mips(copy.as_ref().unwrap_or(&img)), size)
+                    });
                     if done.send((path, img)).is_err() {
                         break;
                     }
@@ -415,12 +497,52 @@ impl Gfx {
                     },
                     bias: Default::default(),
                 }),
-                multisample: Default::default(),
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    // Cut-out edges of role meshes come out smooth, at their sharpened alpha.
+                    alpha_to_coverage_enabled: kind == Kind::Opaque,
+                    ..Default::default()
+                },
                 multiview: None,
                 cache: None,
             });
             pipelines.insert(kind as u8, pipeline);
         }
+        let sharpen = {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: None,
+                source: wgpu::ShaderSource::Wgsl(SHARPEN.into()),
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: None,
+                bind_group_layouts: &[&texture_layout],
+                push_constant_ranges: &[],
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: None,
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(COLOR.into())],
+                }),
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview: None,
+                cache: None,
+            })
+        };
         Self {
             device,
             queue,
@@ -433,7 +555,9 @@ impl Gfx {
             textures: HashMap::new(),
             requests,
             loaded,
-            depth: None,
+            targets: None,
+            sharpen,
+            hd,
             tick: 0,
         }
     }
@@ -456,90 +580,8 @@ impl Gfx {
 
     /// Makes a texture from pixels made here, such as text.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let slot = self.slot(img);
+        let slot = self.slot(&mips(img), Vec2::new(img.width as f32, img.height as f32));
         self.textures.insert(key.to_string(), slot);
-    }
-
-    /// Makes a texture with a box-filtered mipmap chain so minified views don't moiré.
-    pub fn upload_mipmapped(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let mut levels = vec![(img.width, img.height, img.pixels.clone())];
-        while let &(w, h, ref prev) = levels.last().unwrap()
-            && (w > 1 || h > 1)
-        {
-            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-            let mut next = vec![0u8; (nw * nh * 4) as usize];
-            for y in 0..nh {
-                for x in 0..nw {
-                    let (mut r, mut g, mut b, mut a) = (0u32, 0u32, 0u32, 0u32);
-                    for dy in 0..2 {
-                        for dx in 0..2 {
-                            let sx = (x * 2 + dx).min(w - 1);
-                            let sy = (y * 2 + dy).min(h - 1);
-                            let i = ((sy * w + sx) * 4) as usize;
-                            r += prev[i] as u32;
-                            g += prev[i + 1] as u32;
-                            b += prev[i + 2] as u32;
-                            a += prev[i + 3] as u32;
-                        }
-                    }
-                    let o = ((y * nw + x) * 4) as usize;
-                    next[o..o + 4].copy_from_slice(&[(r / 4) as u8, (g / 4) as u8, (b / 4) as u8, (a / 4) as u8]);
-                }
-            }
-            levels.push((nw, nh, next));
-        }
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d {
-                width: img.width,
-                height: img.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: levels.len() as u32,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        for (mip, (w, h, data)) in levels.iter().enumerate() {
-            self.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &tex,
-                    mip_level: mip as u32,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                data,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(w * 4),
-                    rows_per_image: None,
-                },
-                wgpu::Extent3d {
-                    width: *w,
-                    height: *h,
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
-        let view = tex.create_view(&Default::default());
-        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &self.texture_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            }],
-        });
-        self.textures.insert(
-            key.to_string(),
-            Slot::Ready {
-                group,
-                size: Vec2::new(img.width as f32, img.height as f32),
-                used: self.tick,
-            },
-        );
     }
 
     pub fn has(&self, key: &str) -> bool {
@@ -560,10 +602,18 @@ impl Gfx {
     pub fn receive(&mut self) {
         while let Ok((path, img)) = self.loaded.try_recv() {
             let slot = match img {
-                Some(img) if img.width > 0 && img.height > 0 => self.slot(&img),
-                _ => Slot::Missing,
+                Some((levels, size)) => self.slot(&levels, size),
+                None => Slot::Missing,
             };
             self.textures.insert(path, slot);
+        }
+        // A finished copy is loaded over the original, which stays up until it lands.
+        if let Some(hd) = &self.hd {
+            while let Ok(path) = hd.done.try_recv() {
+                if self.textures.contains_key(&path) {
+                    let _ = self.requests.send(path);
+                }
+            }
         }
         if self.textures.len() > 3000 {
             let tick = self.tick;
@@ -572,17 +622,35 @@ impl Gfx {
         }
     }
 
-    fn slot(&self, img: &tq::tex::Rgba) -> Slot {
+    /// A ground tile's size, as `texture_size`; its neighbours (3×3, itself in the middle)
+    /// go with it to the upscaler.
+    pub fn ground_tile(&mut self, path: &str, grid: impl FnOnce() -> [Option<String>; 9]) -> Option<Vec2> {
+        if !self.textures.contains_key(path)
+            && let Some(hd) = &self.hd
+        {
+            hd.cache.surround(path, grid());
+        }
+        self.texture_size(path)
+    }
+
+    /// Textures waiting for their upscaled copy.
+    pub fn upscaling(&self) -> usize {
+        self.hd.as_ref().map_or(0, |hd| hd.cache.pending())
+    }
+
+    fn slot(&self, levels: &Mips, size: Vec2) -> Slot {
+        let (width, height, _) = levels[0];
+        let data: Vec<u8> = levels.iter().flat_map(|l| l.2.iter().copied()).collect();
         let tex = self.device.create_texture_with_data(
             &self.queue,
             &wgpu::TextureDescriptor {
                 label: None,
                 size: wgpu::Extent3d {
-                    width: img.width,
-                    height: img.height,
+                    width,
+                    height,
                     depth_or_array_layers: 1,
                 },
-                mip_level_count: 1,
+                mip_level_count: levels.len() as u32,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -590,7 +658,7 @@ impl Gfx {
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            &img.pixels,
+            &data,
         );
         let view = tex.create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -603,7 +671,7 @@ impl Gfx {
         });
         Slot::Ready {
             group,
-            size: Vec2::new(img.width as f32, img.height as f32),
+            size,
             used: self.tick,
         }
     }
@@ -616,22 +684,41 @@ impl Gfx {
         dock: u32,
     ) {
         self.tick += 1;
-        if self.depth.as_ref().is_none_or(|d| d.1 != size) {
-            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+        if self.targets.as_ref().is_none_or(|t| t.size != size) {
+            let target = |format, samples, usage| {
+                self.device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: None,
+                        size: wgpu::Extent3d {
+                            width: size.0,
+                            height: size.1,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: samples,
+                        dimension: wgpu::TextureDimension::D2,
+                        format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+                        view_formats: &[],
+                    })
+                    .create_view(&Default::default())
+            };
+            let world = target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+            let world_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
-                size: wgpu::Extent3d {
-                    width: size.0,
-                    height: size.1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: DEPTH,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
+                layout: &self.texture_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&world),
+                }],
             });
-            self.depth = Some((tex.create_view(&Default::default()), size));
+            self.targets = Some(Targets {
+                size,
+                color: target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
+                depth: target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
+                world,
+                world_group,
+            });
         }
         while self.layers.len() < layers.len() {
             let buffer = |usage, size| {
@@ -708,22 +795,34 @@ impl Gfx {
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
 
+            // A magnified world is sharpened before anything is drawn over it.
+            let sharpen = n == 0 && camera.scale > 1.0 && !panel;
+            let targets = self.targets.as_ref().unwrap();
+            let resolve = if sharpen {
+                Some(&targets.world)
+            } else {
+                panel.then_some(target)
+            };
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    resolve_target: None,
+                    view: &targets.color,
+                    resolve_target: resolve,
                     ops: wgpu::Operations {
                         load: if n == 0 {
                             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                         } else {
                             wgpu::LoadOp::Load
                         },
-                        store: wgpu::StoreOp::Store,
+                        store: if resolve.is_some() {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.depth.as_ref().unwrap().0,
+                    view: &targets.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Discard,
@@ -735,35 +834,52 @@ impl Gfx {
                 }),
                 ..Default::default()
             });
-            if frame.indices.is_empty() || width == 0 {
-                continue;
-            }
-            pass.set_scissor_rect(x, 0, width, size.1);
-            let layer = &self.layers[n];
-            pass.set_vertex_buffer(0, layer.vertices.slice(..));
-            pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-            pass.set_bind_group(0, &layer.group, &[]);
-            pass.set_stencil_reference(0);
-            let mut current: Option<Kind> = None;
-            for d in &frame.draws {
-                let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
-                    continue;
-                };
-                if current != Some(d.kind) {
-                    pass.set_pipeline(&self.pipelines[&(d.kind as u8)]);
-                    pass.set_bind_group(
-                        2,
-                        if d.kind == Kind::Sprite {
-                            &self.clamp
-                        } else {
-                            &self.repeat
-                        },
-                        &[],
-                    );
-                    current = Some(d.kind);
+            if !frame.indices.is_empty() && width > 0 {
+                pass.set_scissor_rect(x, 0, width, size.1);
+                let layer = &self.layers[n];
+                pass.set_vertex_buffer(0, layer.vertices.slice(..));
+                pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.set_bind_group(0, &layer.group, &[]);
+                pass.set_stencil_reference(0);
+                let mut current: Option<Kind> = None;
+                for d in &frame.draws {
+                    let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
+                        continue;
+                    };
+                    if current != Some(d.kind) {
+                        pass.set_pipeline(&self.pipelines[&(d.kind as u8)]);
+                        pass.set_bind_group(
+                            2,
+                            if d.kind == Kind::Sprite {
+                                &self.clamp
+                            } else {
+                                &self.repeat
+                            },
+                            &[],
+                        );
+                        current = Some(d.kind);
+                    }
+                    pass.set_bind_group(1, group, &[]);
+                    pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
                 }
-                pass.set_bind_group(1, group, &[]);
-                pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+            }
+            drop(pass);
+            if sharpen {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.color,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&self.sharpen);
+                pass.set_bind_group(0, &targets.world_group, &[]);
+                pass.draw(0..3, 0..1);
             }
         }
         self.queue.submit([encoder.finish()]);
@@ -841,6 +957,38 @@ pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureF
         .context("surface has no Bgra8UnormSrgb")
 }
 
+/// AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it never rings past its neighbours.
+const SHARPEN: &str = r#"
+@group(0) @binding(0) var world: texture_2d<f32>;
+
+/// In stops: 0 is the strongest.
+const SHARPNESS: f32 = 0.25;
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+    return vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = vec2<i32>(pos.xy);
+    let hi = vec2<i32>(textureDimensions(world)) - 1;
+    let e = textureLoad(world, p, 0).rgb;
+    let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
+    let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
+    let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
+    let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
+    let mn = min(min(b, d), min(f, h));
+    let mx = max(max(b, d), max(f, h));
+    let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
+    let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
+    let lobes = max(-hit_min, hit_max);
+    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * exp2(-SHARPNESS);
+    return vec4<f32>((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1.0);
+}
+"#;
+
 const SHADER: &str = r#"
 struct Camera { origin: vec2<f32>, scale: vec2<f32> };
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -863,9 +1011,123 @@ fn vs(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>, @location(2) color:
     return o;
 }
 
+// Magnified textures go through AMD FSR1's edge-adaptive upscaler (EASU) instead of bilinear:
+// a Lanczos-2 kernel stretched along the local edge, clamped to the four nearest texels.
+// Colours are premultiplied so transparent texels don't darken silhouettes.
+fn texel(p: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
+    let c = textureSampleLevel(tex, smp, p / dims, 0.0);
+    return vec4<f32>(c.rgb * c.a, c.a);
+}
+
+fn luma(c: vec4<f32>) -> f32 {
+    let g = sqrt(c.rgb);
+    return g.r * 0.5 + g.g + g.b * 0.5 + c.a;
+}
+
+fn edge(w: f32, a: f32, b: f32, c: f32, d: f32, e: f32, dir: ptr<function, vec2<f32>>, len: ptr<function, f32>) {
+    let dx = d - b;
+    let lx = clamp(abs(dx) / max(max(abs(d - c), abs(c - b)), 1e-5), 0.0, 1.0);
+    let dy = e - a;
+    let ly = clamp(abs(dy) / max(max(abs(e - c), abs(c - a)), 1e-5), 0.0, 1.0);
+    *dir += vec2<f32>(dx, dy) * w;
+    *len += (lx * lx + ly * ly) * w;
+}
+
+fn tap(acc: ptr<function, vec4<f32>>, sum: ptr<function, f32>, off: vec2<f32>, dir: vec2<f32>, len2: vec2<f32>, lob: f32, clp: f32, c: vec4<f32>) {
+    let v = vec2<f32>(dot(off, dir), dot(off, vec2<f32>(-dir.y, dir.x))) * len2;
+    let d2 = min(dot(v, v), clp);
+    var wb = 0.4 * d2 - 1.0;
+    var wa = lob * d2 - 1.0;
+    wb *= wb;
+    wa *= wa;
+    let w = (1.5625 * wb - 0.5625) * wa;
+    *acc += c * w;
+    *sum += w;
+}
+
+fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
+    let p = uv * dims - 0.5;
+    let f0 = floor(p) + 0.5;
+    let pp = p - floor(p);
+    //    b c
+    //  e f g h
+    //  i j k l
+    //    n o
+    let b = texel(f0 + vec2(0.0, -1.0), dims);
+    let c = texel(f0 + vec2(1.0, -1.0), dims);
+    let e = texel(f0 + vec2(-1.0, 0.0), dims);
+    let f = texel(f0, dims);
+    let g = texel(f0 + vec2(1.0, 0.0), dims);
+    let h = texel(f0 + vec2(2.0, 0.0), dims);
+    let i = texel(f0 + vec2(-1.0, 1.0), dims);
+    let j = texel(f0 + vec2(0.0, 1.0), dims);
+    let k = texel(f0 + vec2(1.0, 1.0), dims);
+    let l = texel(f0 + vec2(2.0, 1.0), dims);
+    let n = texel(f0 + vec2(0.0, 2.0), dims);
+    let o = texel(f0 + vec2(1.0, 2.0), dims);
+    let lb = luma(b); let lc = luma(c); let le = luma(e); let lf = luma(f);
+    let lg = luma(g); let lh = luma(h); let li = luma(i); let lj = luma(j);
+    let lk = luma(k); let ll = luma(l); let ln = luma(n); let lo = luma(o);
+
+    var dir = vec2<f32>(0.0);
+    var len = 0.0;
+    edge((1.0 - pp.x) * (1.0 - pp.y), lb, le, lf, lg, lj, &dir, &len);
+    edge(pp.x * (1.0 - pp.y), lc, lf, lg, lh, lk, &dir, &len);
+    edge((1.0 - pp.x) * pp.y, lf, li, lj, lk, ln, &dir, &len);
+    edge(pp.x * pp.y, lg, lj, lk, ll, lo, &dir, &len);
+
+    let r2 = dot(dir, dir);
+    if r2 < 1.0 / 32768.0 {
+        dir = vec2<f32>(1.0, 0.0);
+    } else {
+        dir *= inverseSqrt(r2);
+    }
+    len *= 0.5;
+    len *= len;
+    let stretch = dot(dir, dir) / max(abs(dir.x), abs(dir.y));
+    let len2 = vec2<f32>(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
+    let lob = 0.5 + (0.25 - 0.04 - 0.5) * len;
+    let clp = 1.0 / lob;
+
+    var acc = vec4<f32>(0.0);
+    var sum = 0.0;
+    tap(&acc, &sum, vec2(0.0, -1.0) - pp, dir, len2, lob, clp, b);
+    tap(&acc, &sum, vec2(1.0, -1.0) - pp, dir, len2, lob, clp, c);
+    tap(&acc, &sum, vec2(-1.0, 1.0) - pp, dir, len2, lob, clp, i);
+    tap(&acc, &sum, vec2(0.0, 1.0) - pp, dir, len2, lob, clp, j);
+    tap(&acc, &sum, vec2(0.0, 0.0) - pp, dir, len2, lob, clp, f);
+    tap(&acc, &sum, vec2(-1.0, 0.0) - pp, dir, len2, lob, clp, e);
+    tap(&acc, &sum, vec2(1.0, 1.0) - pp, dir, len2, lob, clp, k);
+    tap(&acc, &sum, vec2(2.0, 1.0) - pp, dir, len2, lob, clp, l);
+    tap(&acc, &sum, vec2(2.0, 0.0) - pp, dir, len2, lob, clp, h);
+    tap(&acc, &sum, vec2(1.0, 0.0) - pp, dir, len2, lob, clp, g);
+    tap(&acc, &sum, vec2(1.0, 2.0) - pp, dir, len2, lob, clp, o);
+    tap(&acc, &sum, vec2(0.0, 2.0) - pp, dir, len2, lob, clp, n);
+    let lo4 = min(min(f, g), min(j, k));
+    let hi4 = max(max(f, g), max(j, k));
+    let m = clamp(acc / sum, lo4, hi4);
+    if m.a <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(m.rgb / m.a, m.a);
+}
+
+fn sample(uv: vec2<f32>) -> vec4<f32> {
+    // Half a level sharper than plain trilinear, which reads soft.
+    let linear = textureSampleBias(tex, smp, uv, -0.5);
+    let dims = vec2<f32>(textureDimensions(tex));
+    let st = uv * dims;
+    // Texels per screen pixel; near 1:1 the stretched kernel would only blur.
+    let footprint = max(length(dpdx(st)), length(dpdy(st)));
+    if footprint > 0.75 || dims.x < 2.0 {
+        return linear;
+    }
+    return easu(uv, dims);
+}
+
 @fragment
 fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
-    return textureSample(tex, smp, i.uv) * i.color;
+    return sample(i.uv) * i.color;
 }
 
 @fragment
@@ -874,16 +1136,18 @@ fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 0.35);
 }
 
+// Alpha to coverage, with the cut-out at 0.1 sharpened to about a pixel wide.
 @fragment
 fn fs_opaque(i: Out) -> @location(0) vec4<f32> {
-    let c = textureSample(tex, smp, i.uv);
-    if (c.a < 0.1) { discard; }
-    return vec4<f32>(c.rgb, 1.0);
+    let c = sample(i.uv);
+    let a = (c.a - 0.1) / max(fwidth(c.a), 1e-4) + 0.5;
+    if (a <= 0.0) { discard; }
+    return vec4<f32>(c.rgb, clamp(a, 0.0, 1.0));
 }
 
 @fragment
 fn fs_alpha(i: Out) -> @location(0) vec4<f32> {
-    let c = textureSample(tex, smp, i.uv);
+    let c = sample(i.uv);
     if (c.a < 0.02) { discard; }
     return c;
 }

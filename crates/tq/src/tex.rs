@@ -1,5 +1,6 @@
 use anyhow::{Result, bail};
 
+#[derive(Clone)]
 pub struct Rgba {
     pub width: u32,
     pub height: u32,
