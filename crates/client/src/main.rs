@@ -80,7 +80,7 @@ fn args() -> Result<Args> {
             "--class" => a.profession = value()?,
             "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; wait MS; key i|s|space|a|f12; press CONTROL; mouse X,Y; pointer X,Y; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -697,6 +697,10 @@ impl Game {
     }
 
     fn debug_press(&mut self, mouse: Vec2, dock: u32, dpi: f32, camera: &Camera, now: f64) -> bool {
+        if self.debug.open && self.debug.inspect_key && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera, dpi) {
+            self.debug_inspect(p);
+            return true;
+        }
         if mouse.x < dock as f32 {
             self.ui.blur_chat();
             if let Some(action) = self.debug.click(mouse / dpi) {
@@ -708,21 +712,17 @@ impl Game {
         if self.debug_minimap_press(now) {
             return true;
         }
-        if self.debug.picking && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera, dpi) {
-            self.debug_pick(p);
-            return true;
-        }
         false
     }
 
-    fn debug_key(&mut self, code: Option<KeyCode>, text: Option<&str>, select: bool, shift: bool, repeat: bool) -> bool {
+    fn debug_key(&mut self, code: Option<KeyCode>, text: Option<&str>, select: bool, shift: bool, repeat: bool, now: f64) -> bool {
         if code == Some(KeyCode::F12) {
             if !repeat {
                 self.toggle_debug();
             }
             return true;
         }
-        self.debug_search_key(code) || self.debug.key(code, text, select, shift)
+        self.debug_field_key(code, now) || self.debug.key(code, text, select, shift)
     }
 
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), dock: u32, dpi: f32, now: f64) {
@@ -1235,7 +1235,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             }
         }
         let input_command = commands.last().is_some_and(|(name, _, _)| {
-            matches!(name.as_str(), "mouse" | "pointer" | "devtext" | "click" | "down" | "up" | "key")
+            matches!(name.as_str(), "mouse" | "pointer" | "devtext" | "click" | "altclick" | "down" | "up" | "key")
                 || (held && name == "wait")
         });
         if now >= wait_until && (input_command || idle)
@@ -1253,7 +1253,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "jump" => game.hero.jump_to(target),
                 "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
                 "esc" => {
-                    if !game.debug_key(Some(KeyCode::Escape), None, false, false, false) {
+                    if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
                         game.ui.toggle_exit();
                     }
                 }
@@ -1271,7 +1271,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "down" => KeyCode::ArrowDown,
                         _ => bail!("unknown shortcut {name}"),
                     };
-                    if game.debug_key(Some(key), None, false, false, false) || game.shortcut(key, now) {
+                    if game.debug_key(Some(key), None, false, false, false, now) || game.shortcut(key, now) {
                         held = false;
                     }
                 }
@@ -1290,7 +1290,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.chat_text(&text.unwrap_or_default());
                 }
                 "devtext" => {
-                    anyhow::ensure!(game.debug_key(None, text.as_deref(), false, false, false), "No focused developer field");
+                    anyhow::ensure!(game.debug_key(None, text.as_deref(), false, false, false, now), "No focused developer field");
                 }
                 "mouse" | "pointer" => {
                     mouse = target.as_vec2() * if name == "mouse" { UI_SCALE } else { 1.0 };
@@ -1306,7 +1306,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         game.hit(hit, pos, now);
                     }
                 }
-                "down" | "up" | "click" => {
+                "down" | "up" | "click" | "altclick" => {
+                    game.debug.inspect_key = name == "altclick";
                     let world_mouse = game.game_mouse(&camera, 1.0);
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     if name != "up" {
@@ -1582,7 +1583,10 @@ impl ApplicationHandler for App {
                     s.surface.configure(&s.gfx.device, &s.config);
                 }
             }
-            WindowEvent::ModifiersChanged(m) => self.mods = m.state(),
+            WindowEvent::ModifiersChanged(m) => {
+                self.mods = m.state();
+                self.game.debug.inspect_key = self.mods.alt_key();
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
                 if let Some(s) = &self.state {
@@ -1682,9 +1686,16 @@ impl ApplicationHandler for App {
                     PhysicalKey::Code(code) => Some(code),
                     _ => None,
                 };
+                if code == Some(KeyCode::KeyI) && self.mods.super_key() && self.mods.alt_key() {
+                    if !event.repeat {
+                        self.game.toggle_debug();
+                    }
+                    self.held = false;
+                    return;
+                }
                 let select = self.mods.control_key() || self.mods.super_key();
                 let text = (!select && !self.mods.alt_key()).then_some(event.text.as_deref()).flatten();
-                if self.game.debug_key(code, text, select, self.mods.shift_key(), event.repeat) {
+                if self.game.debug_key(code, text, select, self.mods.shift_key(), event.repeat, self.now()) {
                     self.held = false;
                     return;
                 }
