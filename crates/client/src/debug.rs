@@ -5,7 +5,7 @@ use glam::{IVec2, Vec2};
 use tq::item::{Item, is_arrow};
 use winit::keyboard::KeyCode;
 
-use crate::gfx::{Camera, Frame, Gfx};
+use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
 use crate::monster::{Kind, Monster};
 use crate::ui::{GEAR, Stack, TextInput, Ui};
@@ -41,6 +41,7 @@ pub(crate) enum Tab {
     World,
     Hero,
     Spawn,
+    Graphics,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +87,35 @@ pub(crate) enum Action {
     ClearBag,
     DropItem,
     SpawnMonster,
+    Graphics(Setting),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Setting {
+    Hd,
+    Filter,
+    Edges,
+    Smoothing(u32),
+    /// Starts dragging a slider.
+    Slide(Slider),
+    Reset,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Slider {
+    Sharpen,
+    Light,
+    Rim,
+}
+
+impl Slider {
+    fn value(self, g: &mut Graphics) -> &mut f32 {
+        match self {
+            Slider::Sharpen => &mut g.sharpen,
+            Slider::Light => &mut g.light,
+            Slider::Rim => &mut g.rim,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -209,6 +239,8 @@ fn search_rank(id: u32, name: &str, query: &str, by_id: bool) -> Option<u8> {
 
 pub(crate) struct Debug {
     pub open: bool,
+    pub graphics: Graphics,
+    sliding: Option<Slider>,
     tab: Tab,
     fields: [TextInput; Field::Monster as usize + 1],
     focus: Option<Field>,
@@ -231,6 +263,8 @@ impl Default for Debug {
     fn default() -> Self {
         let mut debug = Self {
             open: false,
+            graphics: Graphics::default(),
+            sliding: None,
             tab: Tab::World,
             fields: std::array::from_fn(|_| TextInput::new(48)),
             focus: None,
@@ -331,6 +365,7 @@ impl Debug {
 
     pub(crate) fn cancel_drag(&mut self) {
         self.dragged = None;
+        self.sliding = None;
     }
 
     fn cancel_pointer_mode(&mut self) -> bool {
@@ -591,6 +626,17 @@ impl Game {
                 let name = self.debug.value(Field::Monster).to_owned();
                 return self.spawn_monster(&name, cell()?);
             }
+            Action::Graphics(setting) => {
+                let g = &mut self.debug.graphics;
+                match setting {
+                    Setting::Hd => g.hd = !g.hd,
+                    Setting::Filter => g.filter = !g.filter,
+                    Setting::Edges => g.smooth_edges = !g.smooth_edges,
+                    Setting::Smoothing(n) => g.smoothing = n,
+                    Setting::Slide(slider) => self.debug.sliding = Some(slider),
+                    Setting::Reset => *g = Graphics::default(),
+                }
+            }
         }
         Ok(None)
     }
@@ -670,6 +716,9 @@ impl Game {
     }
 
     pub(crate) fn debug_release(&mut self, world_mouse: Option<Vec2>) -> bool {
+        if self.debug.sliding.take().is_some() {
+            return true;
+        }
         let Some(drag) = self.debug.dragged.take() else {
             return false;
         };
@@ -1059,6 +1108,26 @@ impl Game {
                     ("Apply", Action::ApplyHero, Style::Primary),
                 ]);
             }
+            Tab::Graphics => {
+                let g = p.debug.graphics;
+                let upscaling = p.gfx.upscaling();
+                let queued = if upscaling > 0 { format!("{upscaling} upscaling") } else { String::new() };
+                p.section("Textures", &queued);
+                p.buttons([
+                    ("AI upscale", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
+                    ("Edge filter", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),
+                ]);
+                p.slider("Sharpen", Slider::Sharpen);
+                p.section("Characters", "");
+                p.choice("Smoothing", [("Off", 0), ("Low", 1), ("High", 2)].map(|(label, n)| {
+                    (label, Action::Graphics(Setting::Smoothing(n)), g.smoothing == n)
+                }));
+                p.slider("Light", Slider::Light);
+                p.slider("Rim light", Slider::Rim);
+                p.buttons([("Smooth edges", Action::Graphics(Setting::Edges), Style::Toggle(g.smooth_edges))]);
+                p.y += GAP;
+                p.buttons([("Reset", Action::Graphics(Setting::Reset), Style::Normal)]);
+            }
             Tab::Spawn => {
                 let bag = &self.ui.inv.bag;
                 let free = bag.iter().filter(|s| s.is_none()).count();
@@ -1197,7 +1266,12 @@ impl Panel<'_> {
         let hint = "F12 or Cmd+Opt+I";
         let w = self.ui.font.width(hint, 11.0);
         self.label(hint, close + Vec2::new(-w - 8.0, 7.0), 11.0, FAINT);
-        let tabs = [(Tab::World, "World"), (Tab::Hero, "Character"), (Tab::Spawn, "Spawn")];
+        let tabs = [
+            (Tab::World, "World"),
+            (Tab::Hero, "Character"),
+            (Tab::Spawn, "Spawn"),
+            (Tab::Graphics, "Graphics"),
+        ];
         let width = self.inner() / tabs.len() as f32;
         for (i, (page, name)) in tabs.into_iter().enumerate() {
             let at = Vec2::new(PAD + width * i as f32, 48.0);
@@ -1269,6 +1343,44 @@ impl Panel<'_> {
         let name = self.ui.font.wrap(name, size.x - x - w - 16.0, 12.0);
         self.label(&name[0], at + Vec2::new(x, 9.0), 12.0, TEXT);
         self.y = at.y + size.y + GAP;
+    }
+
+    /// A labelled track from 0 to 1; dragging anywhere on it sets the value under the mouse.
+    fn slider(&mut self, label: &str, slider: Slider) {
+        self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
+        let at = Vec2::new(PAD + LABEL, self.y);
+        let width = self.inner() - LABEL - 44.0;
+        let hover = self.control(Action::Graphics(Setting::Slide(slider)), at, Vec2::new(width, ROW));
+        let value = slider.value(&mut self.debug.graphics);
+        if self.debug.sliding == Some(slider) {
+            *value = ((self.mouse.x - at.x) / width).clamp(0.0, 1.0);
+        }
+        let value = *value;
+        let track = at + Vec2::new(0.0, ROW / 2.0 - 2.0);
+        self.block(track, Vec2::new(width, 4.0), INPUT_LINE);
+        self.block(track, Vec2::new((width * value).round(), 4.0), ACCENT);
+        let active = hover || self.debug.sliding == Some(slider);
+        let knob = Vec2::new(at.x + (width * value).round() - 5.0, at.y + 6.0);
+        self.frame(knob, Vec2::new(10.0, 14.0), if active { ACCENT } else { INPUT_LINE }, if active { TEXT } else { MUTED });
+        let text = format!("{:.0}%", value * 100.0);
+        let w = self.ui.font.width(&text, 12.0);
+        self.label(&text, Vec2::new(self.size.x - PAD - w, self.y + 6.0), 12.0, TEXT);
+        self.y += ROW + GAP;
+    }
+
+    /// A labelled row of options, one of them on.
+    fn choice<const N: usize>(&mut self, label: &str, options: [(&str, Action, bool); N]) {
+        self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
+        let width = (self.inner() - LABEL - GAP * (N - 1) as f32) / N as f32;
+        for (i, (text, action, on)) in options.into_iter().enumerate() {
+            let at = Vec2::new(PAD + LABEL + (width + GAP) * i as f32, self.y);
+            let hover = self.control(action, at, Vec2::new(width, ROW));
+            let fill = if on { SELECT } else if hover { HOVER } else { BUTTON };
+            self.frame(at, Vec2::new(width, ROW), if on { ACCENT } else { BUTTON }, fill);
+            let w = self.ui.font.width(text, 12.0);
+            self.label(text, at + Vec2::new((width - w) / 2.0, 6.0), 12.0, TEXT);
+        }
+        self.y += ROW + GAP;
     }
 
     /// Buttons sharing one row.

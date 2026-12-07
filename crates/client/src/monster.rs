@@ -287,7 +287,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<f32> 
             verts.clear();
             indices.clear();
             batches.clear();
-            model.build(&pose, &mut verts, &mut indices, &mut batches);
+            model.build(&pose, &crate::gfx::Graphics::default(), &mut verts, &mut indices, &mut batches);
             let top = batches
                 .iter()
                 .filter(|b: &&crate::gfx::Batch| !b.shadow)

@@ -190,6 +190,30 @@ pub struct Camera {
     pub scale: f32,
 }
 
+/// The renderer's settings, as the developer panel sets them.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Graphics {
+    /// Textures upscaled by Real-ESRGAN, where there's a copy.
+    pub hd: bool,
+    /// The edge-adaptive filter for magnified textures; plain bilinear without.
+    pub filter: bool,
+    /// Alpha-to-coverage on role cut-outs; a hard cut without.
+    pub smooth_edges: bool,
+    /// Sharpening of a magnified world, 0 to 1.
+    pub sharpen: f32,
+    /// Times each role triangle edge is cut and bent onto its curve.
+    pub smoothing: u32,
+    /// Directional light and rim light on roles, 0 to 1.
+    pub light: f32,
+    pub rim: f32,
+}
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Self { hd: true, filter: true, smooth_edges: true, sharpen: 0.85, smoothing: 2, light: 0.6, rim: 0.35 }
+    }
+}
+
 enum Slot {
     Loading,
     Ready {
@@ -216,6 +240,13 @@ pub struct Gfx {
     hd: Option<crate::hd::Hd>,
     targets: Option<Targets>,
     sharpen: wgpu::RenderPipeline,
+    sharpen_amount: wgpu::Buffer,
+    sharpen_group: wgpu::BindGroup,
+    /// Role cut-outs without alpha to coverage.
+    opaque_cut: wgpu::RenderPipeline,
+    look: Graphics,
+    /// Textures read from the client's files, which an upscaled copy can stand in for.
+    files: std::collections::HashSet<String>,
     tick: u64,
 }
 
@@ -348,7 +379,7 @@ impl Gfx {
             label: None,
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -401,6 +432,7 @@ impl Gfx {
             },
         });
         let mut pipelines = HashMap::new();
+        let mut opaque_cut = None;
         for (kind, fs, blend, depth_write, depth_cmp, stencil) in [
             (
                 Kind::Sprite,
@@ -421,6 +453,14 @@ impl Gfx {
             (
                 Kind::Opaque,
                 "fs_opaque",
+                None,
+                true,
+                wgpu::CompareFunction::Less,
+                false,
+            ),
+            (
+                Kind::Opaque,
+                "fs_opaque_cut",
                 None,
                 true,
                 wgpu::CompareFunction::Less,
@@ -500,13 +540,17 @@ impl Gfx {
                 multisample: wgpu::MultisampleState {
                     count: SAMPLES,
                     // Cut-out edges of role meshes come out smooth, at their sharpened alpha.
-                    alpha_to_coverage_enabled: kind == Kind::Opaque,
+                    alpha_to_coverage_enabled: fs == "fs_opaque",
                     ..Default::default()
                 },
                 multiview: None,
                 cache: None,
             });
-            pipelines.insert(kind as u8, pipeline);
+            if fs == "fs_opaque_cut" {
+                opaque_cut = Some(pipeline);
+            } else {
+                pipelines.insert(kind as u8, pipeline);
+            }
         }
         let sharpen = {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -515,7 +559,7 @@ impl Gfx {
             });
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
-                bind_group_layouts: &[&texture_layout],
+                bind_group_layouts: &[&texture_layout, &camera_layout],
                 push_constant_ranges: &[],
             });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -543,6 +587,20 @@ impl Gfx {
                 cache: None,
             })
         };
+        let sharpen_amount = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let sharpen_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &camera_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: sharpen_amount.as_entire_binding(),
+            }],
+        });
         Self {
             device,
             queue,
@@ -557,6 +615,11 @@ impl Gfx {
             loaded,
             targets: None,
             sharpen,
+            sharpen_amount,
+            sharpen_group,
+            opaque_cut: opaque_cut.unwrap(),
+            look: Graphics::default(),
+            files: Default::default(),
             hd,
             tick: 0,
         }
@@ -605,6 +668,7 @@ impl Gfx {
                 Some((levels, size)) => self.slot(&levels, size),
                 None => Slot::Missing,
             };
+            self.files.insert(path.clone());
             self.textures.insert(path, slot);
         }
         // A finished copy is loaded over the original, which stays up until it lands.
@@ -631,6 +695,25 @@ impl Gfx {
             hd.cache.surround(path, grid());
         }
         self.texture_size(path)
+    }
+
+    pub fn look(&self) -> &Graphics {
+        &self.look
+    }
+
+    /// Takes the panel's settings; turning upscaled textures on or off reloads every file's
+    /// texture, the old one shown until the new one lands.
+    pub fn set_look(&mut self, look: Graphics) {
+        let hd = look.hd != self.look.hd;
+        self.look = look;
+        if hd && let Some(cache) = self.hd.as_ref().map(|hd| &hd.cache) {
+            cache.enable(look.hd);
+            for path in &self.files {
+                if matches!(self.textures.get(path), Some(Slot::Ready { .. })) {
+                    let _ = self.requests.send(path.clone());
+                }
+            }
+        }
     }
 
     /// Textures waiting for their upscaled copy.
@@ -731,7 +814,7 @@ impl Gfx {
             };
             let camera = buffer(
                 wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                16,
+                32,
             );
             let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
@@ -754,6 +837,7 @@ impl Gfx {
                 ),
             });
         }
+        self.queue.write_buffer(&self.sharpen_amount, 0, bytemuck::cast_slice(&[self.look.sharpen, 0.0, 0.0, 0.0]));
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (n, (camera, frame)) in layers.iter().enumerate() {
             let panel = n + 1 == layers.len();
@@ -764,6 +848,10 @@ impl Gfx {
                 camera.origin.y,
                 2.0 * camera.scale / size.0 as f32,
                 2.0 * camera.scale / size.1 as f32,
+                if self.look.filter { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+                0.0,
             ];
             let layer = &mut self.layers[n];
             self.queue
@@ -796,7 +884,7 @@ impl Gfx {
             }
 
             // A magnified world is sharpened before anything is drawn over it.
-            let sharpen = n == 0 && camera.scale > 1.0 && !panel;
+            let sharpen = n == 0 && camera.scale > 1.0 && !panel && self.look.sharpen > 0.0;
             let targets = self.targets.as_ref().unwrap();
             let resolve = if sharpen {
                 Some(&targets.world)
@@ -847,7 +935,11 @@ impl Gfx {
                         continue;
                     };
                     if current != Some(d.kind) {
-                        pass.set_pipeline(&self.pipelines[&(d.kind as u8)]);
+                        pass.set_pipeline(if d.kind == Kind::Opaque && !self.look.smooth_edges {
+                        &self.opaque_cut
+                    } else {
+                        &self.pipelines[&(d.kind as u8)]
+                    });
                         pass.set_bind_group(
                             2,
                             if d.kind == Kind::Sprite {
@@ -878,6 +970,7 @@ impl Gfx {
                     ..Default::default()
                 });
                 pass.set_pipeline(&self.sharpen);
+                pass.set_bind_group(1, &self.sharpen_group, &[]);
                 pass.set_bind_group(0, &targets.world_group, &[]);
                 pass.draw(0..3, 0..1);
             }
@@ -960,9 +1053,7 @@ pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureF
 /// AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it never rings past its neighbours.
 const SHARPEN: &str = r#"
 @group(0) @binding(0) var world: texture_2d<f32>;
-
-/// In stops: 0 is the strongest.
-const SHARPNESS: f32 = 0.25;
+@group(1) @binding(0) var<uniform> amount: vec4<f32>;
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -984,13 +1075,13 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
     let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
     let lobes = max(-hit_min, hit_max);
-    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * exp2(-SHARPNESS);
+    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * amount.x;
     return vec4<f32>((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1.0);
 }
 "#;
 
 const SHADER: &str = r#"
-struct Camera { origin: vec2<f32>, scale: vec2<f32> };
+struct Camera { origin: vec2<f32>, scale: vec2<f32>, options: vec4<f32> };
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(1) @binding(0) var tex: texture_2d<f32>;
 @group(2) @binding(0) var smp: sampler;
@@ -1119,7 +1210,7 @@ fn sample(uv: vec2<f32>) -> vec4<f32> {
     let st = uv * dims;
     // Texels per screen pixel; near 1:1 the stretched kernel would only blur.
     let footprint = max(length(dpdx(st)), length(dpdy(st)));
-    if footprint > 0.75 || dims.x < 2.0 {
+    if footprint > 0.75 || dims.x < 2.0 || cam.options.x < 0.5 {
         return linear;
     }
     return easu(uv, dims);
@@ -1142,13 +1233,20 @@ fn fs_opaque(i: Out) -> @location(0) vec4<f32> {
     let c = sample(i.uv);
     let a = (c.a - 0.1) / max(fwidth(c.a), 1e-4) + 0.5;
     if (a <= 0.0) { discard; }
-    return vec4<f32>(c.rgb, clamp(a, 0.0, 1.0));
+    return vec4<f32>(c.rgb * i.color.rgb, clamp(a, 0.0, 1.0));
+}
+
+@fragment
+fn fs_opaque_cut(i: Out) -> @location(0) vec4<f32> {
+    let c = sample(i.uv);
+    if (c.a < 0.1) { discard; }
+    return vec4<f32>(c.rgb * i.color.rgb, 1.0);
 }
 
 @fragment
 fn fs_alpha(i: Out) -> @location(0) vec4<f32> {
     let c = sample(i.uv);
     if (c.a < 0.02) { discard; }
-    return c;
+    return vec4<f32>(c.rgb * i.color.rgb, c.a);
 }
 "#;

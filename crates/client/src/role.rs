@@ -6,7 +6,7 @@ use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part};
 
-use crate::gfx::{Batch, Vertex};
+use crate::gfx::{Batch, Graphics, Vertex};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
@@ -103,7 +103,53 @@ struct SubMesh {
     mesh: Mesh,
     texture: Option<String>,
     own_motion: Option<Motion>,
+    shape: Shape,
 }
+
+/// Vertices that share a place, so normals and smoothing run across the texture's seams.
+struct Shape {
+    /// Each vertex's place.
+    place: Vec<u32>,
+    places: usize,
+    /// Places on an edge only one triangle has: where a part meets the next, which must stay
+    /// straight for the two to keep meeting.
+    open: Vec<bool>,
+}
+
+impl Shape {
+    fn new(mesh: &Mesh) -> Self {
+        let mut ids: HashMap<[u32; 5], u32> = HashMap::new();
+        let place: Vec<u32> = mesh
+            .vertices
+            .iter()
+            .map(|v| {
+                let key = [v.pos.x.to_bits(), v.pos.y.to_bits(), v.pos.z.to_bits(), v.bones[0], v.bones[1]];
+                let next = ids.len() as u32;
+                *ids.entry(key).or_insert(next)
+            })
+            .collect();
+        let places = ids.len();
+        let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
+        for t in mesh.indices.as_chunks::<3>().0 {
+            for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                let (a, b) = (place[a as usize], place[b as usize]);
+                *edges.entry((a.min(b), a.max(b))).or_default() += 1;
+            }
+        }
+        let mut open = vec![false; places];
+        for ((a, b), n) in edges {
+            if n == 1 {
+                open[a as usize] = true;
+                open[b as usize] = true;
+            }
+        }
+        Self { place, places, open }
+    }
+}
+
+/// Toward the light, in view space (x right, y away from the viewer, z down the screen):
+/// up and to the left, as the ground shadows fall.
+const LIGHT: Vec3 = Vec3::new(-0.45, -0.55, -0.70);
 
 pub struct Clip {
     pub frames: u32,
@@ -147,6 +193,7 @@ impl Model {
                 for (i, mesh) in c3.meshes.into_iter().enumerate() {
                     let own_motion = motions.get_mut(i).and_then(Option::take);
                     out.push(SubMesh {
+                        shape: Shape::new(&mesh),
                         mesh,
                         texture: texture.clone(),
                         own_motion,
@@ -271,6 +318,7 @@ impl Model {
     pub fn build(
         &mut self,
         pose: &Pose,
+        look: &Graphics,
         out: &mut Vec<Vertex>,
         indices: &mut Vec<u32>,
         batches: &mut Vec<Batch>,
@@ -335,7 +383,7 @@ impl Model {
         {
             let Some(texture) = &sm.texture else { continue };
             sample(*motion, pose.frame, &mut scratch);
-            let base = out.len() as u32;
+            let mut view_pos = Vec::with_capacity(sm.mesh.vertices.len());
             for v in &sm.mesh.vertices {
                 let bone = |b: u32| {
                     scratch.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
@@ -351,34 +399,128 @@ impl Model {
                     let q = light + (world - light) * s;
                     world = Vec3::new(q.x, q.y, 0.0);
                 }
-                let q = view.transform_point3(world);
-                let lift = if shadow { pose.ground } else { pose.lift };
-                out.push(Vertex {
-                    pos: [
-                        pose.feet.x + q.x * pose.scale,
-                        pose.feet.y - lift + q.z * pose.scale,
-                        q.y,
-                    ],
-                    uv: [v.uv.x, v.uv.y],
-                    color: [1.0; 4],
-                });
+                view_pos.push(view.transform_point3(world));
             }
+            let lift = if shadow { pose.ground } else { pose.lift };
+            let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
+                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y],
+                uv: [uv.x, uv.y],
+                color: [shade, shade, shade, 1.0],
+            };
             let first = indices.len() as u32;
-            indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
+            let tris = sm.mesh.indices.as_chunks::<3>().0;
+            let (opaque, count) = if shadow {
+                let base = out.len() as u32;
+                out.extend(sm.mesh.vertices.iter().zip(&view_pos).map(|(v, &q)| screen(q, v.uv, 1.0)));
+                indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
+                (sm.mesh.indices.len(), sm.mesh.indices.len())
+            } else {
+                let per = smooth(sm, &view_pos, look, tris, |q, uv, shade| {
+                    out.push(screen(q, uv, shade));
+                    out.len() as u32 - 1
+                }, indices);
+                (sm.mesh.opaque_indices * per, sm.mesh.indices.len() * per)
+            };
             batches.push(Batch {
                 texture: texture.clone(),
                 first,
-                opaque: if shadow {
-                    sm.mesh.indices.len()
-                } else {
-                    sm.mesh.opaque_indices
-                } as u32,
-                count: sm.mesh.indices.len() as u32,
+                opaque: opaque as u32,
+                count: count as u32,
                 shadow,
             });
         }
         self.scratch = scratch;
     }
+}
+
+/// Emits the submesh's triangles, each cut into `(look.smoothing + 1)²` and bent onto the
+/// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`. Returns how
+/// many triangles each one became.
+fn smooth(
+    sm: &SubMesh,
+    q: &[Vec3],
+    look: &Graphics,
+    tris: &[[u16; 3]],
+    mut emit: impl FnMut(Vec3, Vec2, f32) -> u32,
+    indices: &mut Vec<u32>,
+) -> usize {
+    let shape = &sm.shape;
+    let place = |i: u16| shape.place[i as usize] as usize;
+    let faces: Vec<Vec3> = tris
+        .iter()
+        .map(|t| (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize]))
+        .collect();
+    // The files don't agree on winding; outward is away from the middle.
+    let centre = q.iter().copied().sum::<Vec3>() / q.len().max(1) as f32;
+    let outward: f32 = tris
+        .iter()
+        .zip(&faces)
+        .map(|(t, n)| n.dot(q[t[0] as usize] - centre))
+        .sum();
+    let flip = if outward < 0.0 { -1.0 } else { 1.0 };
+    let mut normals = vec![Vec3::ZERO; shape.places];
+    for (t, n) in tris.iter().zip(&faces) {
+        for &i in t {
+            normals[place(i)] += *n * flip;
+        }
+    }
+    for n in &mut normals {
+        *n = n.normalize_or_zero();
+    }
+    // How round each place is: 1 where all its faces lean the same way, 0 on a crease, so a
+    // blade's edge stays sharp and an arm doesn't.
+    let mut round = vec![1.0f32; shape.places];
+    for (t, n) in tris.iter().zip(&faces) {
+        let n = (*n * flip).normalize_or_zero();
+        for &i in t {
+            let k = &mut round[place(i)];
+            *k = k.min(((n.dot(normals[place(i)]) - 0.15) / 0.35).clamp(0.0, 1.0));
+        }
+    }
+    for (k, &open) in round.iter_mut().zip(&shape.open) {
+        if open {
+            *k = 0.0;
+        }
+    }
+    let shade = |n: Vec3| {
+        let wrap = ((n.dot(LIGHT.normalize()) + 0.4) / 1.4).clamp(0.0, 1.0);
+        let rim = (1.0 - n.y.abs()).powi(3);
+        1.0 + look.light * (0.45 * wrap - 0.28) + look.rim * 0.6 * rim
+    };
+
+    let cuts = look.smoothing as usize + 1;
+    let mut grid = Vec::with_capacity((cuts + 1) * (cuts + 2) / 2);
+    for (t, face) in tris.iter().zip(&faces) {
+        let face = (*face * flip).normalize_or_zero();
+        let p = t.map(|i| q[i as usize]);
+        let n = t.map(|i| normals[place(i)]);
+        let k = t.map(|i| round[place(i)]);
+        let uv = t.map(|i| sm.mesh.vertices[i as usize].uv);
+        grid.clear();
+        for row in 0..=cuts {
+            for col in 0..=cuts - row {
+                let (b, c) = (col as f32 / cuts as f32, row as f32 / cuts as f32);
+                let w = [1.0 - b - c, b, c];
+                let flat = p[0] * w[0] + p[1] * w[1] + p[2] * w[2];
+                let curved: Vec3 = (0..3).map(|j| (flat - (flat - p[j]).dot(n[j]) * n[j]) * w[j]).sum();
+                let round = k[0] * w[0] + k[1] * w[1] + k[2] * w[2];
+                let pos = flat + (curved - flat) * 0.75 * round;
+                let normal = face.lerp(n[0] * w[0] + n[1] * w[1] + n[2] * w[2], round).normalize_or_zero();
+                let uv = uv[0] * w[0] + uv[1] * w[1] + uv[2] * w[2];
+                grid.push(emit(pos, uv, shade(normal)));
+            }
+        }
+        let at = |row: usize, col: usize| grid[(0..row).map(|r| cuts + 1 - r).sum::<usize>() + col];
+        for row in 0..cuts {
+            for col in 0..cuts - row {
+                indices.extend([at(row, col), at(row, col + 1), at(row + 1, col)]);
+                if col + 1 < cuts - row {
+                    indices.extend([at(row, col + 1), at(row + 1, col + 1), at(row + 1, col)]);
+                }
+            }
+        }
+    }
+    cuts * cuts
 }
 
 fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {

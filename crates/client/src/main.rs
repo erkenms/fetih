@@ -311,6 +311,7 @@ impl Game {
             quit: false,
             zoom: args.zoom,
         };
+        game.debug.graphics.hd = args.hd;
         game.spawn_monsters();
         game.debug.reset_map(game.world.id, cell, game.world.tile(cell));
         Ok(game)
@@ -730,6 +731,7 @@ impl Game {
     }
 
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), dock: u32, dpi: f32, now: f64) {
+        gfx.set_look(self.debug.graphics);
         self.build(gfx, camera, size, now);
         let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
         self.build_ui(gfx, camera, screen, dpi, now);
@@ -897,7 +899,7 @@ impl Game {
                         let m = &mut self.monsters[m];
                         let pose = m.pose(now, &self.vfs, &self.db);
                         let model = m.model();
-                        model.build(&pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                        model.build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
                         let v = &f.role_vertices;
                         let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
                         let hull = f
@@ -956,7 +958,7 @@ impl Game {
                 scale: 1.0,
             };
             self.model
-                .build(&pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                .build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
             f.role_batches.retain(|b| !b.shadow);
             for b in &f.role_batches {
                 gfx.texture_size(&b.texture);
@@ -1134,7 +1136,7 @@ fn draw_hero(
 }
 
 fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
-    model.build(pose, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+    model.build(pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
     for b in &f.role_batches {
         gfx.texture_size(&b.texture);
     }
@@ -1187,7 +1189,7 @@ fn main() -> Result<()> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
-        hd: args.hd.then(hd::Hd::start).flatten(),
+        hd: hd::Hd::start(),
         game,
         state: None,
         start: Instant::now(),
@@ -1205,8 +1207,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None))?;
-    let hd = args.hd.then(hd::Hd::start).flatten();
-    let mut gfx = Gfx::new(device, queue, game.vfs.clone(), hd);
+    let mut gfx = Gfx::new(device, queue, game.vfs.clone(), hd::Hd::start());
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
         .split(';')

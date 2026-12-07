@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use tq::Vfs;
@@ -39,6 +39,7 @@ pub struct Cache {
     dir: PathBuf,
     queue: Sender<Job>,
     pending: Arc<AtomicUsize>,
+    enabled: Arc<AtomicBool>,
     /// Ground tiles' 3×3 neighbourhoods, row by row, themselves in the middle.
     around: Arc<Mutex<HashMap<String, [Option<String>; 9]>>>,
 }
@@ -58,6 +59,7 @@ impl Hd {
             dir: home.join("Library/Caches/fetih/hd"),
             queue,
             pending: Arc::new(AtomicUsize::new(0)),
+            enabled: Arc::new(AtomicBool::new(true)),
             around: Default::default(),
         };
         let (dir, pending) = (cache.dir.clone(), cache.pending.clone());
@@ -67,8 +69,15 @@ impl Hd {
 }
 
 impl Cache {
+    pub fn enable(&self, on: bool) {
+        self.enabled.store(on, Ordering::SeqCst);
+    }
+
     /// The upscaled copy, twice the original's size.
     pub fn load(&self, path: &str) -> Option<Rgba> {
+        if !self.enabled.load(Ordering::SeqCst) {
+            return None;
+        }
         let img = image::open(cache_path(&self.dir, path)).ok()?.to_rgba8();
         Some(Rgba { width: img.width(), height: img.height(), pixels: img.into_raw() })
     }
@@ -80,7 +89,7 @@ impl Cache {
 
     pub fn request(&self, vfs: &Vfs, path: &str, img: &Rgba) {
         // Below 8 texels the model has nothing to work with and pads it into a smear.
-        if img.width < 8 || img.height < 8 {
+        if img.width < 8 || img.height < 8 || !self.enabled.load(Ordering::SeqCst) {
             return;
         }
         let grid = self.around.lock().unwrap().get(path).cloned();
