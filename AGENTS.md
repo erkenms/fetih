@@ -6,6 +6,9 @@
 - Conquer is art, not a spec: copy formulas and timings that feel right, not its IDs or packets.
 - Anything the client shows on screen, show it the way the client does, with its own assets:
   read how it draws it (sizes, colours, timings, when it shows) before writing it; never make up a look.
+- On screen, a label names a thing; the control itself shows what it does. No caption, hint or
+  note that explains a button, restates a label or narrates how to use the UI: if it needs one,
+  fix the label or the design.
 - Show visible changes with `--shot` or `--frames`.
 - Commits: Conventional, one short line, no trailers.
 

@@ -1009,7 +1009,6 @@ impl Game {
                     );
                 }
                 p.buttons([("Select the hero's tile", Action::UseHeroCell, Style::Normal)]);
-                p.note("Alt-click any tile in the game to select it.", MUTED);
 
                 let edit = p.debug.cell;
                 p.section("Edit tile", &format!("{},{}", edit.x, edit.y));
@@ -1018,7 +1017,6 @@ impl Game {
                     ("Surface", Field::Surface),
                     ("Elevation", Field::Altitude),
                 ]);
-                p.note("Access 0 is open, 1 is blocked. Lasts until the map reloads.", MUTED);
                 p.buttons([
                     ("Reset", Action::ReadTile, Style::Normal),
                     ("Apply", Action::ApplyTile, Style::Primary),
@@ -1068,7 +1066,7 @@ impl Game {
                 p.field("Item", Field::Item, "Search name or ID", None);
                 if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
                     let id = item.id;
-                    p.card(Action::GrabItem, Some(id), &item.name, &id.to_string(), "Drag to the ground or bag");
+                    p.card(Action::GrabItem, Some(id), &item.name, &id.to_string());
                 }
                 p.field("Quantity", Field::Amount, "", None);
                 p.buttons([
@@ -1082,18 +1080,18 @@ impl Game {
                     Style::Danger(confirm),
                 )]);
 
-                p.section("Monster", "");
+                let alive = self.monsters.iter().filter(|m| m.alive()).count();
+                p.section("Monster", &format!("{alive} of {} alive", self.monsters.len()));
                 p.field("Species", Field::Monster, "Search name", None);
                 if let Ok(kind) = find_kind(&self.kinds, p.debug.value(Field::Monster)) {
                     let level = format!("Level {}", kind.level);
-                    p.card(Action::GrabMonster, None, &kind.name, &level, "Drag to the ground to spawn");
+                    p.card(Action::GrabMonster, None, &kind.name, &level);
                 }
                 p.field("Cell", Field::Cell, "x,y", Some(("Hero's", Action::UseHeroCell, Style::Normal)));
                 p.buttons([("Spawn monster", Action::SpawnMonster, Style::Primary)]);
 
-                let alive = self.monsters.iter().filter(|m| m.alive()).count();
-                p.section("Inspect", &format!("{alive} of {} alive", self.monsters.len()));
                 if let Some(m) = inspected_monster.and_then(|i| self.monsters.get(i)) {
+                    p.section("Inspect", "");
                     p.label(&m.kind.name, Vec2::new(PAD, p.y), 14.0, TEXT);
                     let name = p.ui.font.width(&m.kind.name, 14.0);
                     p.label(&format!("Level {}", m.kind.level), Vec2::new(PAD + name + 8.0, p.y + 2.0), 12.0, MUTED);
@@ -1106,8 +1104,6 @@ impl Game {
                         ("Scale", format!("{}%", m.kind.zoom), TEXT),
                         ("Lift", format!("{:.0}", m.lift), TEXT),
                     ]);
-                } else {
-                    p.note("Hover over a monster to inspect it. Alt-click one to keep it here.", MUTED);
                 }
             }
         }
@@ -1258,22 +1254,20 @@ impl Panel<'_> {
     }
 
     /// The thing a search settled on, to be grabbed and dragged into the game.
-    fn card(&mut self, action: Action, icon: Option<u32>, name: &str, detail: &str, hint: &str) {
+    fn card(&mut self, action: Action, icon: Option<u32>, name: &str, detail: &str) {
         let at = Vec2::new(PAD + LABEL, self.y - GAP + 2.0);
-        let size = Vec2::new(self.inner() - LABEL, 40.0);
+        let size = Vec2::new(self.inner() - LABEL, 32.0);
         let hover = self.control(action, at, size);
         self.frame(at, size, if hover { ACCENT } else { LINE }, if hover { HOVER } else { HEADER });
         let mut x = 8.0;
         if let Some(id) = icon {
-            self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 4.0), Vec2::splat(32.0), 30.0);
-            x = 42.0;
+            self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 2.0), Vec2::splat(28.0), 26.0);
+            x = 38.0;
         }
         let w = self.ui.font.width(detail, 11.0);
-        self.label(detail, at + Vec2::new(size.x - w - 8.0, 6.0), 11.0, MUTED);
+        self.label(detail, at + Vec2::new(size.x - w - 8.0, 10.0), 11.0, MUTED);
         let name = self.ui.font.wrap(name, size.x - x - w - 16.0, 12.0);
-        self.label(&name[0], at + Vec2::new(x, 5.0), 12.0, TEXT);
-        let hint = self.ui.font.wrap(hint, size.x - x - 8.0, 11.0);
-        self.label(&hint[0], at + Vec2::new(x, 22.0), 11.0, MUTED);
+        self.label(&name[0], at + Vec2::new(x, 9.0), 12.0, TEXT);
         self.y = at.y + size.y + GAP;
     }
 
@@ -1413,7 +1407,8 @@ impl Panel<'_> {
             .cloned()
             .collect::<Vec<_>>();
         let width = field_size.x;
-        let height = 28.0 * rows.len() as f32 + 26.0;
+        let footer = count == 0 || count > SEARCH_ROWS;
+        let height = 28.0 * rows.len() as f32 + if footer { 26.0 } else { 2.0 };
         let at = Vec2::new(field_at.x, (field_at.y + ROW + 2.0).min(self.size.y - height - 8.0));
         self.debug.search.bounds = Some((at, at + Vec2::new(width, height)));
         self.frame(at, Vec2::new(width, height), ACCENT, HEADER);
@@ -1453,14 +1448,14 @@ impl Panel<'_> {
             self.label(&name[0], at + Vec2::new(name_x, 7.0), 12.0, TEXT);
             self.label(&id, at + Vec2::new(id_x, 8.0), 11.0, MUTED);
         }
-        let hint = if count == 0 {
-            "No matches".into()
-        } else if count > SEARCH_ROWS {
-            format!("{}–{} of {count}, scroll for more", offset + 1, offset + rows.len())
-        } else {
-            format!("{count} found")
-        };
-        self.label(&hint, at + Vec2::new(8.0, height - 19.0), 11.0, MUTED);
+        if footer {
+            let footer = if count == 0 {
+                "No matches".into()
+            } else {
+                format!("{}–{} of {count}", offset + 1, offset + rows.len())
+            };
+            self.label(&footer, at + Vec2::new(8.0, height - 19.0), 11.0, MUTED);
+        }
     }
 }
 
