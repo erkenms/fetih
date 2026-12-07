@@ -766,15 +766,11 @@ impl Game {
                     inside.then(|| w.tiles[(y * w.tiles_w + x) as usize].clone()).flatten()
                 };
                 if let Some(path) = &w.tiles[(ty * w.tiles_w + tx) as usize]
-                    && gfx
-                        .ground_tile(path, || std::array::from_fn(|i| at(tx + i as i32 % 3 - 1, ty + i as i32 / 3 - 1)))
-                        .is_some()
+                    && let Some((_, uv)) =
+                        gfx.ground_tile(path, || std::array::from_fn(|i| at(tx + i as i32 % 3 - 1, ty + i as i32 / 3 - 1)))
                 {
-                    f.sprite(
-                        path,
-                        w.tile_origin + tile * Vec2::new(tx as f32, ty as f32),
-                        tile + 0.5 / camera.scale,
-                    );
+                    let at = w.tile_origin + tile * Vec2::new(tx as f32, ty as f32);
+                    f.quad(path, at, tile + 0.5 / camera.scale, uv, [1.0; 4]);
                 }
             }
         }

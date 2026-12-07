@@ -396,11 +396,15 @@ impl Model {
                 }
                 let mut world = parent.transform_point3(p);
                 if shadow {
-                    heights.push((-world.z / 220.0).clamp(0.0, 1.0));
-                    world.z -= (pose.lift - pose.ground) / pose.scale;
+                    // Standing, the shadow is cast from the client's light 1000 up; lifted off
+                    // the ground (a jump), it slides away as under the sun instead of swelling
+                    // as that near light would make it.
+                    let jump = (pose.lift - pose.ground) / pose.scale;
+                    heights.push(((-world.z + jump) / 220.0).clamp(0.0, 1.0));
                     let s = -light.z / (world.z - light.z).max(1.0);
                     let q = light + (world - light) * s;
-                    world = Vec3::new(q.x, q.y, 0.0);
+                    let slide = Vec2::new(light.x, light.y) * (jump / light.z);
+                    world = Vec3::new(q.x + slide.x, q.y + slide.y, 0.0);
                 }
                 view_pos.push(view.transform_point3(world));
             }

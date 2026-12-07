@@ -238,7 +238,7 @@ impl Default for Graphics {
             rim: 0.35,
             water: 0.8,
             soft_shadows: 0.6,
-            clouds: 0.5,
+            clouds: 0.6,
             grade: 0.5,
         }
     }
@@ -249,6 +249,8 @@ enum Slot {
     Ready {
         group: wgpu::BindGroup,
         size: Vec2,
+        /// The picture within the texture (u0, v0, u1, v1), inside a border of its neighbours.
+        uv: [f32; 4],
         used: u64,
     },
     Missing,
@@ -266,7 +268,7 @@ pub struct Gfx {
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
-    loaded: Receiver<(String, Option<(Mips, Vec2)>)>,
+    loaded: Receiver<(String, Option<(Mips, Vec2, [f32; 4])>)>,
     hd: Option<crate::hd::Hd>,
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
@@ -385,7 +387,13 @@ impl Gfx {
                             }
                             copy
                         });
-                        (mips(copy.as_ref().unwrap_or(&img)), size)
+                        // A copy is twice the size, plus any border on each side.
+                        let uv = copy.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |c| {
+                            let border = c.width.saturating_sub(2 * img.width) as f32 / 2.0;
+                            let (u, v) = (border / c.width as f32, border / c.height as f32);
+                            [u, v, 1.0 - u, 1.0 - v]
+                        });
+                        (mips(copy.as_ref().unwrap_or(&img)), size, uv)
                     });
                     if done.send((path, img)).is_err() {
                         break;
@@ -744,7 +752,7 @@ impl Gfx {
 
     /// Makes a texture from pixels made here, such as text.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let slot = self.slot(&mips(img), Vec2::new(img.width as f32, img.height as f32));
+        let slot = self.slot(&mips(img), Vec2::new(img.width as f32, img.height as f32), [0.0, 0.0, 1.0, 1.0]);
         self.textures.insert(key.to_string(), slot);
     }
 
@@ -766,7 +774,7 @@ impl Gfx {
     pub fn receive(&mut self) {
         while let Ok((path, img)) = self.loaded.try_recv() {
             let slot = match img {
-                Some((levels, size)) => self.slot(&levels, size),
+                Some((levels, size, uv)) => self.slot(&levels, size, uv),
                 None => Slot::Missing,
             };
             self.files.insert(path.clone());
@@ -787,15 +795,19 @@ impl Gfx {
         }
     }
 
-    /// A ground tile's size, as `texture_size`; its neighbours (3×3, itself in the middle)
-    /// go with it to the upscaler.
-    pub fn ground_tile(&mut self, path: &str, grid: impl FnOnce() -> [Option<String>; 9]) -> Option<Vec2> {
+    /// A ground tile's size and where its picture is in its texture; its neighbours (3×3,
+    /// itself in the middle) go with it to the upscaler.
+    pub fn ground_tile(&mut self, path: &str, grid: impl FnOnce() -> [Option<String>; 9]) -> Option<(Vec2, [f32; 4])> {
         if !self.textures.contains_key(path)
             && let Some(hd) = &self.hd
         {
             hd.cache.surround(path, grid());
         }
-        self.texture_size(path)
+        let size = self.texture_size(path)?;
+        match self.textures.get(path) {
+            Some(Slot::Ready { uv, .. }) => Some((size, *uv)),
+            _ => None,
+        }
     }
 
     pub fn look(&self) -> &Graphics {
@@ -870,7 +882,7 @@ impl Gfx {
         self.hd.as_ref().map_or(0, |hd| hd.cache.pending())
     }
 
-    fn slot(&self, levels: &Mips, size: Vec2) -> Slot {
+    fn slot(&self, levels: &Mips, size: Vec2, uv: [f32; 4]) -> Slot {
         let (width, height, _) = levels[0];
         let data: Vec<u8> = levels.iter().flat_map(|l| l.2.iter().copied()).collect();
         let tex = self.device.create_texture_with_data(
@@ -904,6 +916,7 @@ impl Gfx {
         Slot::Ready {
             group,
             size,
+            uv,
             used: self.tick,
         }
     }
@@ -1313,6 +1326,27 @@ const FINISH: &str = r#"
 @group(2) @binding(0) var noise_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
 
+fn layer(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(noise_tex, smp, p, 0.0).b;
+}
+
+/// Light let through by the clouds over a ground point: cumulus blown along by the wind,
+/// their outlines torn by warping the noise with itself, their shapes slowly changing as
+/// they go. Shade is cool, as it's lit by the sky; the gaps between get a touch of sun.
+fn clouds(ground: vec2<f32>, t: f32, amount: f32) -> vec3<f32> {
+    let p = ground - vec2<f32>(38.0, 15.0) * t;
+    // The noise has 8 cells across its texture: a cloud is about a tenth of the first scale.
+    let warp = vec2<f32>(layer(p / 14000.0 + vec2<f32>(0.13, 0.71)), layer(p / 14000.0 + vec2<f32>(0.57, 0.29))) - 0.5;
+    let q = p + warp * 900.0;
+    let shape = (layer(q / 9000.0) * 0.5
+        + layer(q / 4300.0 + t * vec2<f32>(0.00045, -0.0003)) * 0.25
+        + layer(q / 2100.0 - t * vec2<f32>(0.0008, 0.0006)) * 0.125
+        + layer(q / 1000.0 + t * vec2<f32>(0.0012, 0.0010)) * 0.0625) / 0.9375;
+    let cloud = smoothstep(0.52, 0.64, shape);
+    let shade = mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.56, 0.68), cloud * amount);
+    return shade * (1.0 + 0.05 * amount * (1.0 - cloud));
+}
+
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(pos.xy);
@@ -1335,10 +1369,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let ground = vec2<f32>(w.x, w.y * 2.0);
     let t = scene.view.w;
     if scene.look.y > 0.0 {
-        let shape = textureSampleLevel(noise_tex, smp, ground / 3200.0 + t * vec2<f32>(0.0030, 0.0012), 0.0).b * 0.65
-            + textureSampleLevel(noise_tex, smp, ground / 1300.0 + t * vec2<f32>(0.0055, 0.0020), 0.0).b * 0.35;
-        let cloud = smoothstep(0.5, 0.68, shape);
-        c *= 1.0 - scene.look.y * 0.38 * cloud;
+        c *= clouds(ground, t, scene.look.y);
     }
 
     // The grade works on display values.
