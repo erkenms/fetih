@@ -742,9 +742,13 @@ impl Game {
     /// monster under the mouse, on the cell for a fan, a fog or an area spell with target flag
     /// 4, and on the hero for a heal, a status or another area spell; none without the weapon
     /// it needs, or the arrows an arrow skill shoots.
-    fn aim_spell(&mut self, id: u32, p: Vec2) -> bool {
-        let Some((skill, magic, _)) = self.spell_rank(id) else { return false };
-        if !self.can_cast(skill, magic) {
+    fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+        let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
+        if !self.can_cast(skill, magic)
+            || self.hero.mp < rank.mana
+            || self.hero.stamina < rank.stamina
+            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
+        {
             return false;
         }
         let aim = match magic.sort {
@@ -1006,9 +1010,10 @@ impl Game {
             (_, skill::MORTAL_DRAG) => now + skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS,
             (_, skill::RADIANT_PALM) => now + 8.0 * 33.0,
             (_, skill::WHIRLWIND_KICK) => now + 8.0 * 33.0,
-            (_, skill::BLADE_TEMPEST) => now + 7.0 * 33.0,
+            (_, skill::BLADE_TEMPEST) => now + 120.0,
             (_, skill::CANNON_BARRAGE) => now + 300.0,
-            (_, skill::LINE | skill::DASH_HIT) => now + 220.0,
+            (_, skill::LINE) => now + 150.0,
+            (_, skill::DASH_HIT) => now + 220.0,
             _ => now + intone + flight + target_delay,
         };
         let wound = match (id, sort) {
@@ -1284,6 +1289,7 @@ impl Game {
                                 landing,
                                 skill::DRAG_SWING_MS as f32,
                                 55.0,
+                                false,
                                 Some(from),
                                 &self.vfs,
                                 &self.db,
@@ -1471,7 +1477,8 @@ impl Game {
                         }
                         if sort == skill::WHIRLWIND_KICK {
                             let cell = self.monsters[i].cell;
-                            self.monsters[i].displace(now, cell, 650.0, 75.0, Some(from), &self.vfs, &self.db);
+                            // MagicEffect.ini SkillLastTime=1000 ms; airborne supine pose (923/330) + fall (924).
+                            self.monsters[i].displace(now, cell, 1000.0, 85.0, true, Some(from), &self.vfs, &self.db);
                         } else if sort == skill::GALE_BOMB {
                             let blast = self.aim_cell(aim).unwrap_or_else(|| self.world.world_to_cell(from));
                             let away = (self.monsters[i].cell - blast).as_vec2();
@@ -1482,11 +1489,11 @@ impl Game {
                             };
                             let knock = self.walkable_line(self.monsters[i].cell, away, 6);
                             let blast_pos = self.world.cell_to_world(blast);
-                            self.monsters[i].displace(now, knock, 300.0, 18.0, Some(blast_pos), &self.vfs, &self.db);
+                            self.monsters[i].displace(now, knock, 300.0, 18.0, false, Some(blast_pos), &self.vfs, &self.db);
                         } else if sort == skill::DASH_HIT {
                             let away = (self.monsters[i].cell - self.hero.cell).as_vec2();
                             let knock = self.walkable_line(self.monsters[i].cell, away, 2);
-                            self.monsters[i].displace(now, knock, 220.0, 12.0, Some(from), &self.vfs, &self.db);
+                            self.monsters[i].displace(now, knock, 220.0, 12.0, false, Some(from), &self.vfs, &self.db);
                         } else if sort == skill::SCURVY_BOMB && self.monsters[i].alive() {
                             self.monsters[i].fatigue_until = now + step.max(10_000.0);
                         } else if sort == skill::BLADE_TEMPEST {
@@ -1663,7 +1670,13 @@ impl Game {
             } else {
                 self.hero.cell
             };
-            match (self.aim_cell(aim), self.spell_rank(id).map(|(_, magic, rank)| {
+            let ready = self.spell_rank(id).is_some_and(|(skill, magic, rank)| {
+                self.can_cast(skill, magic)
+                    && self.hero.mp >= rank.mana
+                    && self.hero.stamina >= rank.stamina
+                    && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
+            });
+            match (ready, self.aim_cell(aim), self.spell_rank(id).map(|(_, magic, rank)| {
                 if matches!(
                     magic.sort,
                     skill::FAN | skill::WAVE | skill::LINE | skill::RADIANT_PALM | skill::BLADE_TEMPEST
@@ -1673,10 +1686,15 @@ impl Game {
                     rank.distance
                 }
             })) {
-                (Some(cell), Some(reach)) if self.aim_valid(id, aim) && (cell - source).abs().max_element() > reach => {
+                (false, _, _) => self.spell = None,
+                (true, Some(cell), Some(reach)) if self.aim_valid(id, aim) && (cell - source).abs().max_element() > reach => {
                     chase = Some((cell, reach));
                 }
-                (Some(_), Some(_)) if self.aim_valid(id, aim) => self.hero.halt(),
+                (true, Some(_), Some(_)) if self.aim_valid(id, aim) => {
+                    if now >= self.next_swing {
+                        self.hero.halt();
+                    }
+                }
                 _ => self.spell = None,
             }
         } else if let Some(i) = self.target {
@@ -2030,7 +2048,10 @@ impl Game {
                 art.terrain_effect.as_str(),
                 art.target_effect.as_str(),
                 art.caster_special.as_str(),
-            ] {
+            ]
+            .into_iter()
+            .chain(art.terrain_units.iter().map(|u| u.name.as_str()))
+            {
                 if !name.is_empty() {
                     self.effects.prepare(gfx, name);
                 }
@@ -2071,7 +2092,7 @@ impl Game {
                 traces.push((art.trace_effect.as_str(), at, role::facing(target - cast.from), flown));
             }
             let landed = now - cast.start - intone_ms - cast.flight;
-            if !art.terrain_effect.is_empty() && landed >= 0.0 {
+            if !art.terrain_units.is_empty() && landed >= 0.0 {
                 if matches!(magic.sort, skill::STORM | skill::CANNON_BARRAGE) {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
                         && let Aim::Cell(cell) = cast.aim
@@ -2080,9 +2101,33 @@ impl Game {
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else if art.dir_terrain {
-                    grounds.push((art.terrain_effect.as_str(), cast.from - Vec2::new(0.0, cast.lift), cast.forward_angle(), landed));
+                    // CMagicEffectBodyTerrainBody::ProcessTerrainEffect anchors directional TME at caster
+                    // and rotates each unit's (offset.x, offset.y) along the caster -> target ground vector.
+                    let origin = cast.from - Vec2::new(0.0, cast.lift);
+                    let delta = target - cast.from;
+                    let u = Vec2::new(delta.x, delta.y * 2.0).normalize_or_zero();
+                    let u = if u == Vec2::ZERO { Vec2::X } else { u };
+                    let p = Vec2::new(-u.y, u.x);
+                    for unit in &art.terrain_units {
+                        let unit_age = landed - unit.delay_ms;
+                        if unit_age < 0.0 {
+                            continue;
+                        }
+                        if unit.offset == Vec2::ZERO {
+                            grounds.push((unit.name.as_str(), origin, cast.forward_angle(), unit_age));
+                        } else {
+                            let g = u * unit.offset.x + p * unit.offset.y;
+                            let pos = origin + Vec2::new(g.x, g.y * 0.5);
+                            grounds.push((unit.name.as_str(), pos, 0.0, unit_age));
+                        }
+                    }
                 } else {
-                    grounds.push((art.terrain_effect.as_str(), to, 0.0, landed));
+                    for unit in &art.terrain_units {
+                        let unit_age = landed - unit.delay_ms;
+                        if unit_age >= 0.0 {
+                            grounds.push((unit.name.as_str(), to + Vec2::new(unit.offset.x, unit.offset.y * 0.5), 0.0, unit_age));
+                        }
+                    }
                 }
             }
             for &(target, at) in &cast.struck {
@@ -2388,7 +2433,7 @@ impl Game {
             KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
             key if let Some(k) = QUICK_KEYS.iter().position(|&q| q == key) => {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else { return false };
-                return self.aim_spell(id, p);
+                return self.aim_spell(id, p, now);
             }
             _ => return false,
         };
@@ -3508,12 +3553,12 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     let at = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
     // Twofold Blades wants a katana; the fog nothing.
     game.monsters[0].set_hull(vec![[at - Vec2::splat(20.0), at + Vec2::new(20.0, -20.0), at + Vec2::new(0.0, 20.0)]]);
-    assert!(!game.aim_spell(6000, at));
+    assert!(!game.aim_spell(6000, at, 0.0));
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 601309, amount: 1 });
-    assert!(!game.aim_spell(6000, at));
+    assert!(!game.aim_spell(6000, at, 0.0));
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack { id: 601309, amount: 1 });
-    assert!(game.aim_spell(6000, at));
-    assert!(game.aim_spell(6001, at));
+    assert!(game.aim_spell(6000, at, 0.0));
+    assert!(game.aim_spell(6001, at, 0.0));
     game.update(0.0);
     game.update(5000.0);
     assert!(game.monsters[2].poison.is_none() && game.monsters[3].poison.is_none());
@@ -3542,7 +3587,7 @@ fn archer_throws_the_knife_before_transforming() {
     assert!(arrow.knife);
     assert!(arrow.origin.is_finite());
     assert!(!game.shadow);
-    assert!(!game.aim_spell(11660, game.monsters[0].pos));
+    assert!(!game.aim_spell(11660, game.monsters[0].pos, 0.0));
 
     game.update(1000.0);
     assert!(game.monsters[0].hp < 10_000);
@@ -3562,12 +3607,12 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
 
     // Out of the form the knife's skills won't go; Path of Shadow puts it on, and a bow's
     // skill stays out.
-    assert!(!game.aim_spell(11660, at));
-    assert!(game.aim_spell(11620, at));
+    assert!(!game.aim_spell(11660, at, 0.0));
+    assert!(game.aim_spell(11620, at, 0.0));
     game.update(0.0);
     game.update(1000.0);
     assert!(game.shadow);
-    assert!(!game.aim_spell(8001, at));
+    assert!(!game.aim_spell(8001, at, 1000.0));
 
     // A plain blow throws the knife from 6 cells, as far as it reaches.
     game.target = Some(0);
@@ -3584,7 +3629,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
 
     // Mortal Wound's volley of knives releases at 100 ms (frame 3 hand release) when grounded.
     let hp = game.monsters[0].hp;
-    assert!(game.aim_spell(11660, at));
+    assert!(game.aim_spell(11660, at, 6000.0));
     game.update(6000.0);
     assert_eq!(game.casts.last().unwrap().arrows.len(), 2);
     assert!(game.casts.last().unwrap().arrows.iter().all(|a| a.knife && a.art.model == "simpleobj10002" && a.origin.is_finite()));
@@ -3694,7 +3739,7 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     game.refresh_model();
     let armour = game.model.armor();
     let cell = game.hero.cell;
-    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos));
+    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos, 0.0));
     game.update(0.0);
     assert_eq!(game.model.armor(), armour);
     game.update(skill::SHADOW_CHANGE_MS - 1.0);
@@ -3710,7 +3755,7 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     ]);
     let cursor = game.world.cell_to_world(cell + IVec2::new(20, 0));
     let hp = game.monsters[0].hp;
-    assert!(game.aim_spell(11650, cursor));
+    assert!(game.aim_spell(11650, cursor, 2000.0));
     game.update(2000.0);
     assert_eq!(game.hero.cell, cell);
     assert_eq!(game.casts.last().unwrap().from, game.hero.pos);
@@ -3727,14 +3772,14 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     assert_eq!(game.monsters[4].hp, hp);
     assert_eq!(game.hero.stamina, 70);
 
-    assert!(game.aim_spell(11610, game.hero.pos));
+    assert!(game.aim_spell(11610, game.hero.pos, 3300.0));
     game.update(3300.0);
     assert!(game.hero.flurry_until > 3300.0);
     assert_eq!(game.monsters[2].hp, hp);
     game.update(3650.0);
     assert!(game.monsters[2].hp < hp);
 
-    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos));
+    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos, 6000.0));
     game.update(6000.0);
     assert!(game.shadow);
     game.update(6000.0 + skill::SHADOW_CHANGE_MS);
@@ -3824,8 +3869,8 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     game.monsters[0].set_hull(vec![[at0 - Vec2::splat(20.0), at0 + Vec2::new(20.0, -20.0), at0 + Vec2::new(0.0, 20.0)]]);
 
     // Katanas equipped: Scythe skills must be rejected.
-    assert!(!game.aim_spell(11170, at0));
-    assert!(!game.aim_spell(11180, at0));
+    assert!(!game.aim_spell(11170, at0, 0.0));
+    assert!(!game.aim_spell(11180, at0, 0.0));
 
     // Equip the Ninja Scythe (511) from bag[0].
     let scythe = game.ui.inv.bag[0].take().expect("Ninja preset carries a scythe");
@@ -3891,6 +3936,9 @@ fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
         game.ui.magics[&10415].ranks[0].range, game.ui.magics[&10415].ranks[0].distance);
     game.update(1950.0);
     assert!(game.monsters[0].lift > 10.0, "Whirlwind Kick must knock monsters into the air");
+    let kick_pose = game.monsters[0].pose(1950.0, &game.vfs, &game.db);
+    assert!(kick_pose.ground < kick_pose.lift, "shadow must stay on the ground while airborne");
+    assert_eq!(kick_pose.action, 330, "monster without 923 flips onto its back (330) while kicked airborne");
     game.spell = Some((10415, Aim::Hero));
     game.update(2500.0);
     assert!(game.casts.iter().all(|c| c.id != 10415 || c.start < 2000.0));
@@ -3942,8 +3990,7 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
     assert!(game.monsters[0].hp < 10_000 && game.monsters[1].hp < 10_000);
     assert!(game.monsters[0].black_spot_until > 300.0);
-    game.update(1200.0);
-    assert!(game.hero.cell.x > origin.x, "Blade Tempest must advance the hero");
+    assert!(game.hero.cell.x > origin.x, "Blade Tempest dash must finish within 300 ms");
 
     // Eagle Eye shooting a Black-Spotted target resets its own cooldown via Adrenaline Rush.
     let hp0 = game.monsters[0].hp;
@@ -4007,4 +4054,28 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
         game.update(26_000.0 + t as f64 * 100.0);
     }
     assert!(game.monsters.iter().all(|m| m.black_spot_until > 28_000.0));
+}
+
+#[test]
+fn failed_skill_cast_does_not_interrupt_walking() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, debug::Preset::Skilled);
+    let dest = game.hero.cell + IVec2::new(10, 0);
+    let aim = game.world.cell_to_world(dest);
+    game.hero.walk_to(&game.world, dest);
+    game.update(0.0);
+    assert!(game.hero.busy(), "hero should be walking");
+
+    // Spamming Blade Tempest with insufficient stamina must NOT halt movement.
+    game.hero.stamina = 0;
+    assert!(!game.aim_spell(11110, aim, 50.0));
+    game.update(100.0);
+    assert!(game.hero.busy() && game.spell.is_none(), "low stamina must not stop walking");
+
+    // Spamming a skill on cooldown must NOT halt movement either.
+    game.hero.stamina = 100;
+    game.cooldowns.insert(11110, 5000.0);
+    assert!(!game.aim_spell(11110, aim, 150.0));
+    game.update(200.0);
+    assert!(game.hero.busy() && game.spell.is_none(), "cooldown must not stop walking");
 }

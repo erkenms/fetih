@@ -440,7 +440,7 @@ impl Hero {
         ms
     }
 
-    /// Dashes smoothly to `to` while playing `action` (Blade Tempest).
+    /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`).
     #[allow(clippy::too_many_arguments)]
     pub fn dash(&mut self, now: f64, to: IVec2, world: &World, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
         self.halt();
@@ -450,7 +450,9 @@ impl Hero {
             self.facing = self.aim;
         }
         self.last_battle = Some(now);
-        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        // CRole::ProcessAction ends action 0x3a0 (928) after frame 9 (~297 ms); TraceEffectAliveTime=250.
+        let clip_ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        let ms = clip_ms.min(9.0 * ATTACK_FRAME_MS).max(250.0);
         self.act = Act::Dash {
             action,
             origin: self.pos,
@@ -682,9 +684,9 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Dash { origin, to, start, ms, .. } => {
-                // Slide across the dash corridor over the first 60% of the slash animation.
-                let t = (((now - start) as f32) / (ms * 0.6).max(1.0)).clamp(0.0, 1.0);
+            Act::Dash { origin, to, start, .. } => {
+                // MagicEffect.ini TraceEffectAliveTime=250 ms; CRole::ProcessAction snaps after frame 9.
+                let t = (((now - start) as f32) / 250.0).clamp(0.0, 1.0);
                 self.pos = origin.lerp(world.cell_to_world(to), t);
                 self.cell = world.world_to_cell(self.pos);
                 self.lift = h(self.cell);

@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
+use glam::Vec2;
 use tq::Vfs;
 
 /// magictype's sorts this client casts.
@@ -200,6 +201,14 @@ pub struct Magic {
     pub status: u32,
 }
 
+#[derive(Clone)]
+pub struct TerrainUnit {
+    pub name: String,
+    pub delay_ms: f64,
+    /// Forward (`x`) and lateral (`y`) world-pixel offsets from `ini/tme/*.tme`.
+    pub offset: Vec2,
+}
+
 pub struct Art {
     /// `ActOfAttacker`, played with `IntoneEffect` for `IntoneDuration` and
     /// `Role3DEffectOfAttaker` on the caster.
@@ -216,10 +225,11 @@ pub struct Art {
     pub trace_heights: (f32, f32),
     pub trace_speed: (f32, f32),
     /// How long a thrown trace waits to leave, whether it arcs (`TraceEffectType=1`), and the
-    /// effect where it lands (either the first name in its `ini/tme` file or a 3D effect name).
+    /// effect(s) where it lands (parsed from `ini/tme/*.tme` or a direct 3D effect name).
     pub trace_delay: f64,
     pub trace_parabola: bool,
     pub terrain_effect: String,
+    pub terrain_units: Vec<TerrainUnit>,
     /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
     pub dir_terrain: bool,
     /// `Role3DEffectOfTarget` and `SoundOfTarget` start `DelayOfTarget3DEffect` after the
@@ -299,6 +309,31 @@ impl Art {
     }
 }
 
+/// `CTerainEffectUnit::Create`: `u32 count`, then `count` × 144-byte records
+/// (`char name[128]`, `u32 delay_ms`, `u32 random_delay`, `i32 offset_x`, `i32 offset_y`).
+fn parse_tme(data: &[u8]) -> Vec<TerrainUnit> {
+    const REC: usize = 144;
+    if data.len() < 4 {
+        return Vec::new();
+    }
+    let count = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize;
+    let mut out = Vec::with_capacity(count.min((data.len() - 4) / REC));
+    for i in 0..count {
+        let Some(rec) = data.get(4 + i * REC..4 + (i + 1) * REC) else { break };
+        let name = String::from_utf8_lossy(rec[..128].split(|&b| b == 0).next().unwrap_or_default())
+            .trim()
+            .to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let delay_ms = u32::from_le_bytes(rec[128..132].try_into().unwrap()) as f64;
+        let ox = i32::from_le_bytes(rec[136..140].try_into().unwrap()) as f32;
+        let oy = i32::from_le_bytes(rec[140..144].try_into().unwrap()) as f32;
+        out.push(TerrainUnit { name, delay_ms, offset: Vec2::new(ox, oy) });
+    }
+    out
+}
+
 /// `GetPrivateProfileString` returns the first key in a section; MagicEffect.ini relies on that
 /// where later lines duplicate `ActOfAttacker`, `Status`, or `TraceEffectAcceleration`.
 fn first_ini(text: &str) -> HashMap<String, HashMap<String, String>> {
@@ -348,17 +383,15 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
             (_, terrain) => terrain,
         };
-        let terrain_effect = if terrain.is_empty() {
-            String::new()
+        let terrain_units = if terrain.is_empty() {
+            Vec::new()
         } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
-            // TME starts with a part count and the first part's 32-byte effect name.
-            d.get(4..36)
-                .map(|n| String::from_utf8_lossy(n.split(|&b| b == 0).next().unwrap_or_default()).into_owned())
-                .unwrap_or_default()
+            parse_tme(&d)
         } else {
             // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
-            terrain.to_string()
+            vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
         };
+        let terrain_effect = terrain_units.first().map(|u| u.name.clone()).unwrap_or_default();
         let speed = get("traceeffectspeed")
             .parse::<f32>()
             .or_else(|_| get("rraceeffectspeed").parse::<f32>())
@@ -389,7 +422,9 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 trace_delay: num("traceeffectdelay", 0.0) as f64,
                 trace_parabola: get("traceeffecttype") == "1",
                 terrain_effect,
-                dir_terrain: get("isdirterrianeffect") == "1",
+                terrain_units,
+                // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE) or ini flag.
+                dir_terrain: get("isdirterrianeffect") == "1" || matches!(n[2] as u32, 3 | FAN | LINE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
                 target_delay: num("delayoftarget3deffect", 0.0) as f64,
@@ -517,4 +552,8 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(magics[&11070].ranks[0].art.terrain_effect, "pro_tir_assflo");
     assert!(magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola);
     assert_eq!(magics[&11110].ranks[0].art.caster_special, "Rab_Est_att");
+    // FastBlade and ScentSword parse multi-unit directional .tme line waves anchored on the caster.
+    assert!(magics[&1045].ranks[0].art.dir_terrain && magics[&1045].ranks[0].art.terrain_units.len() == 6);
+    assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
+    assert!(magics[&1046].ranks[0].art.dir_terrain && magics[&1046].ranks[4].art.terrain_units.len() == 20);
 }

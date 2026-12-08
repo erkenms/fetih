@@ -17,6 +17,10 @@ const WALK: u32 = 110;
 const BORN: u32 = 315;
 const HURT: u32 = 320;
 const DIE: u32 = 330;
+/// `CRole::HitFlying` knockback action (482) and `WhirlwindKick` airborne/landing actions (923/924).
+const HIT_FLY: u32 = 482;
+const KNOCKUP_AIR: u32 = 923;
+const KNOCKUP_LAND: u32 = 924;
 const STAND_MS: f32 = 66.0;
 const FRAME_MS: f32 = 33.0;
 const WANDER: i32 = 5;
@@ -87,6 +91,9 @@ enum Act {
         start: f64,
         ms: f32,
         peak_lift: f32,
+        action: u32,
+        land_action: Option<u32>,
+        knockup: bool,
         die_after: bool,
     },
     Dead { since: f64 },
@@ -114,6 +121,7 @@ pub struct Monster {
     next_wander: f64,
     last_update: f64,
     pub lift: f32,
+    ground: f32,
     model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
     hull: Vec<[Vec2; 3]>,
@@ -146,6 +154,7 @@ impl Monster {
             next_wander: 0.0,
             last_update: 0.0,
             lift: world.stacked(cell) as f32,
+            ground: world.stacked(cell) as f32,
             model,
             hull: Vec::new(),
             height,
@@ -205,16 +214,21 @@ impl Monster {
 
     pub(crate) fn stop_walking(&mut self, world: &World) {
         self.route.clear();
-        self.lift = world.stacked(self.cell) as f32;
+        self.ground = world.stacked(self.cell) as f32;
+        self.lift = self.ground;
     }
 
     /// Smoothly drags, knocks back, or kicks the monster into the air to `to`.
+    /// When `knockup` is true (Whirlwind Kick), plays `923` (lying flat in air) + `924` (fall & get up)
+    /// when the look has them, or falls back to `DIE` (`330`, flipped onto its back) while airborne.
+    #[allow(clippy::too_many_arguments)]
     pub fn displace(
         &mut self,
         now: f64,
         to: IVec2,
         ms: f32,
         peak_lift: f32,
+        knockup: bool,
         face_from: Option<Vec2>,
         vfs: &Vfs,
         db: &RoleDb,
@@ -226,13 +240,30 @@ impl Monster {
         self.route.clear();
         self.next_wander = now + ms as f64 + 2500.0;
         let die_after = !self.alive();
-        self.model.clip(vfs, db, HURT);
+        let (action, land_action) = if knockup {
+            if self.model.clip(vfs, db, KNOCKUP_AIR).is_some() {
+                let land = self.model.clip(vfs, db, KNOCKUP_LAND).map(|_| KNOCKUP_LAND);
+                (KNOCKUP_AIR, land)
+            } else {
+                // Non-humanoid monsters lack 923/924; DIE (330) flips them onto their backs in mid-air.
+                let act = if self.model.clip(vfs, db, DIE).is_some() { DIE } else { HURT };
+                (act, None)
+            }
+        } else if self.model.clip(vfs, db, HIT_FLY).is_some() {
+            (HIT_FLY, None)
+        } else {
+            self.model.clip(vfs, db, HURT);
+            (HURT, None)
+        };
         self.act = Act::Displace {
             origin: self.pos,
             to,
             start: now,
             ms: ms.max(1.0),
             peak_lift,
+            action,
+            land_action,
+            knockup,
             die_after,
         };
     }
@@ -249,7 +280,8 @@ impl Monster {
         }
         self.route.clear();
         self.next_wander = now + 4000.0;
-        self.lift = world.stacked(self.cell) as f32;
+        self.ground = world.stacked(self.cell) as f32;
+        self.lift = self.ground;
         if self.alive() {
             let ms = self.model.frames(vfs, db, HURT) as f32 * FRAME_MS;
             self.act = Act::Once { action: HURT, start: now, ms };
@@ -273,27 +305,45 @@ impl Monster {
                     self.hp = self.kind.life;
                     self.cell = self.home;
                     self.pos = world.cell_to_world(self.home);
-                    self.lift = world.stacked(self.home) as f32;
+                    self.ground = world.stacked(self.home) as f32;
+                    self.lift = self.ground;
                     self.shackled_until = 0.0;
                     let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
                     self.act = Act::Once { action: BORN, start: now, ms };
                 }
                 return;
             }
-            Act::Displace { origin, to, start, ms, peak_lift, die_after } => {
+            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, die_after, .. } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
                 self.cell = world.world_to_cell(self.pos);
-                let ground = world.stacked(self.cell) as f32;
-                self.lift = ground + peak_lift * (std::f32::consts::PI * t).sin();
+                self.ground = world.stacked(self.cell) as f32;
+                let arc = if knockup {
+                    // Launch quickly into the air, hang supine, then drop back down onto its back.
+                    if t < 0.25 {
+                        (std::f32::consts::FRAC_PI_2 * (t / 0.25)).sin()
+                    } else if t < 0.55 {
+                        1.0
+                    } else {
+                        let fall = (t - 0.55) / 0.45;
+                        (1.0 - fall * fall).max(0.0)
+                    }
+                } else {
+                    (std::f32::consts::PI * t).sin()
+                };
+                self.lift = self.ground + peak_lift * arc;
                 if t >= 1.0 {
                     self.cell = to;
                     self.pos = dest;
-                    self.lift = world.stacked(to) as f32;
+                    self.ground = world.stacked(to) as f32;
+                    self.lift = self.ground;
                     if die_after || !self.alive() {
                         self.model.clip(vfs, db, DIE);
                         self.act = Act::Dead { since: now };
+                    } else if let Some(land) = land_action {
+                        let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
+                        self.act = Act::Once { action: land, start: now, ms: land_ms };
                     } else {
                         self.act = Act::Stand { since: now };
                     }
@@ -315,6 +365,7 @@ impl Monster {
             self.cell = world.world_to_cell(self.pos);
             let h = world.stacked(self.cell) as f32;
             self.lift += (h - self.lift).clamp(-cells * 50.0, cells * 50.0);
+            self.ground = self.lift;
             self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
             return;
         }
@@ -345,7 +396,19 @@ impl Monster {
                 (WALK, ((now - since) as f32 / FRAME_MS) % frames)
             }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
-            Act::Displace { start, .. } => (HURT, (now - start) as f32 / FRAME_MS),
+            Act::Displace { start, ms, action, knockup, .. } => {
+                let frames = self.model.frames(vfs, db, action) as f32;
+                let frame = if knockup && action == KNOCKUP_AIR {
+                    ((now - start) as f32 / FRAME_MS) % frames.max(1.0)
+                } else if knockup && action == DIE {
+                    // Hold the flipped-onto-back peak pose while airborne, then settle on landing.
+                    let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                    (frames - 1.0).max(0.0) * (t * 2.2).min(1.0)
+                } else {
+                    (now - start) as f32 / FRAME_MS
+                };
+                (action, frame)
+            }
             Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
         };
         self.model.clip(vfs, db, action);
@@ -355,7 +418,7 @@ impl Monster {
             facing_deg: self.facing,
             feet: self.pos,
             lift: self.lift,
-            ground: self.lift,
+            ground: self.ground,
             scale: ROLE_SCALE * self.kind.zoom as f32 / 100.0,
             r_weapon_scale: 1.0,
         }
