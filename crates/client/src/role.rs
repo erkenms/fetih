@@ -318,8 +318,9 @@ impl Model {
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let grip = dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut Vec::new());
-        let q = pose.view().transform_point3(grip.transform_point3(Vec3::ZERO));
-        Some(pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
+        // Throw clips can hide the held weapon with a degenerate grip matrix.
+        let q = pose.view().transform_point3(grip.w_axis.truncate());
+        q.is_finite().then(|| pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
     }
 
     /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.

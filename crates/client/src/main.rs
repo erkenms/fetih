@@ -2985,6 +2985,7 @@ fn archer_throws_the_knife_before_transforming() {
     game.update(0.0);
     let arrow = game.arrow.as_ref().unwrap();
     assert!(arrow.knife);
+    assert!(arrow.origin.is_finite());
     assert!(!game.shadow);
     assert!(!game.aim_spell(11660, game.monsters[0].pos));
 
@@ -3031,7 +3032,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     assert!(game.aim_spell(11660, at));
     game.update(6000.0);
     assert_eq!(game.casts.last().unwrap().arrows.len(), 2);
-    assert!(game.casts.last().unwrap().arrows.iter().all(|a| a.knife && a.art.model == "simpleobj10002"));
+    assert!(game.casts.last().unwrap().arrows.iter().all(|a| a.knife && a.art.model == "simpleobj10002" && a.origin.is_finite()));
     game.spells_land(6850.0);
     let cast = game.casts.last().unwrap();
     assert!(cast.arrows[0].launched && !cast.arrows[1].launched);
