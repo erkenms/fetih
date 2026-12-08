@@ -123,8 +123,8 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
 }
 
 /// Writes `pack/files/`, which the client reads over its own files: every interface picture an
-/// `ani/` list names that the Turkish client (3105) has at the same path drawn differently, which
-/// is its label in Turkish.
+/// `ani/` list names that the Turkish client (3105) has at the same path and size drawn
+/// differently, which is its label in Turkish.
 fn turkish(en: &Vfs, tr: &Vfs, pack: &Path) -> Result<()> {
     let out = pack.join("files");
     let _ = std::fs::remove_dir_all(&out);
@@ -136,7 +136,9 @@ fn turkish(en: &Vfs, tr: &Vfs, pack: &Path) -> Result<()> {
     let mut n = 0;
     for path in &paths {
         let (Some(a), Some(b)) = (en.read(path), tr.read(path)) else { continue };
-        if a != b {
+        // A picture of another size is other art, such as a whole window where 5939 stacks parts.
+        let size = |d: &[u8]| tq::tex::decode(d).ok().map(|t| (t.width, t.height));
+        if a != b && size(&a) == size(&b) {
             let file = out.join(path);
             std::fs::create_dir_all(file.parent().unwrap())?;
             std::fs::write(file, b)?;
