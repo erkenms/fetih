@@ -1426,6 +1426,10 @@ fn draw_role_effects(
 
 fn main() -> Result<()> {
     let args = args()?;
+    #[cfg(target_os = "macos")]
+    if args.shot.is_none() && args.frames.is_none() {
+        launch_macos_bundle()?;
+    }
     let mut game = Game::new(&args)?;
     if args.shot.is_some() || args.frames.is_some() {
         return headless(&args, &mut game);
@@ -1443,6 +1447,37 @@ fn main() -> Result<()> {
     };
     event_loop.run_app(&mut app)?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn launch_macos_bundle() -> Result<()> {
+    use std::os::unix::{fs::symlink, process::CommandExt};
+
+    let executable = std::env::current_exe()?;
+    if executable.ancestors().nth(3).and_then(Path::extension) == Some("app".as_ref()) {
+        return Ok(());
+    }
+
+    // Launch Services takes the Dock and Cmd-Tab name from the enclosing app bundle.
+    let contents = executable
+        .parent()
+        .context("client executable has no parent directory")?
+        .join("Fetih Online.app/Contents");
+    let binaries = contents.join("MacOS");
+    std::fs::create_dir_all(&binaries)?;
+    let pid = std::process::id();
+    let plist = contents.join(format!("Info.{pid}.plist"));
+    std::fs::write(&plist, include_bytes!("../Info.plist"))?;
+    std::fs::rename(plist, contents.join("Info.plist"))?;
+
+    let link = binaries.join(format!("client.{pid}"));
+    let bundled = binaries.join("client");
+    symlink(executable, &link)?;
+    std::fs::rename(link, &bundled)?;
+    Err(std::process::Command::new(bundled)
+        .args(std::env::args_os().skip(1))
+        .exec())
+    .context("launch Fetih Online.app")
 }
 
 fn headless(args: &Args, game: &mut Game) -> Result<()> {
