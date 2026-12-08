@@ -14,6 +14,8 @@ pub const BRASS: [f32; 4] = rgb(198, 176, 98);
 pub const BRASS_DARK: [f32; 4] = rgb(156, 139, 93);
 /// Values, on the blue as the brass is.
 pub const CREAM: [f32; 4] = rgb(236, 226, 196);
+/// The top of a menu button's well.
+pub const WELL: [f32; 4] = rgb(26, 43, 69);
 /// The windows' blue, darkened, under a box set into a window.
 pub const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
 pub const TITLE_PX: f32 = 13.0;
@@ -74,27 +76,6 @@ pub fn well(button: &Rgba, w: u32) -> Rgba {
                 c = if x == 5 || y == 5 { [16, 29, 48, 255] } else { navy };
             }
             pixels.extend(c);
-        }
-    }
-    Rgba { width: w, height: h, pixels }
-}
-
-/// The Skill button painted into `MainDialogBG` over its tray (x 514..567, y 64..112), cut out
-/// along its gold: on each row, what lies from its first gold texel to its last.
-pub fn skill_button(bar: &Rgba) -> Rgba {
-    let (x0, y0, w, h) = (514u32, 64u32, 53u32, 48u32);
-    let px = |x: u32, y: u32| {
-        let i = (((y0 + y) * bar.width + x0 + x) * 4) as usize;
-        [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]]
-    };
-    let gold = |[r, _, b, _]: [u8; 4]| r > 120 && r > b.saturating_add(30);
-    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let first = (0..w).find(|&x| gold(px(x, y)));
-        let last = (0..w).rev().find(|&x| gold(px(x, y)));
-        for x in 0..w {
-            let inside = first.zip(last).is_some_and(|(a, b)| (a..=b).contains(&x));
-            pixels.extend(if inside { px(x, y) } else { [0; 4] });
         }
     }
     Rgba { width: w, height: h, pixels }

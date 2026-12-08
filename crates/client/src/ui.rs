@@ -20,16 +20,15 @@ use crate::world::World;
 
 pub const BAG: usize = 40;
 pub const QUICK: usize = 5;
-/// The skill row (window `0-skills`), under the button row with a grip of its own: five slots
-/// in the buttons' frame, 50 px apart as they are, a spell filling a slot's well 1 px in from its
-/// left; then, `SKILL_GAP` on, the bar's Skill button (`130-1022`, `kit::skill_button`), which
-/// opens the spell list.
+/// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
+/// 50 px apart as they are, a spell filling a slot's well 1 px in from its left.
 const SKILL_ICON: (Vec2, f32) = (Vec2::new(6.0, 5.0), 39.0);
-const SKILL_GAP: f32 = 4.0;
-/// `CDlgNormalSkill`'s grid (`583-2548`): two rows of ten 50 px cells, filled from the bottom
-/// right leftwards, then the row above (`CreateInsertPos`); its icons as big as the slots'.
+/// A spell's picture, 50 px a side.
 const SPELL_CELL: f32 = 50.0;
-const SPELL_ROW: usize = 10;
+/// The spells a clicked slot can take, rising from it edge to edge, at most `CHOOSER_COLUMNS`
+/// a row, the first nearest the slot.
+const CHOOSER_COLUMNS: usize = 6;
+const CHOOSER_PAD: f32 = 3.0;
 /// `Dialog9`'s boxes under `163-1160` to `163-1165` are 33 px inside, 2 px right of the control.
 const PAGE_ICON: (Vec2, f32) = (Vec2::new(2.0, 0.0), 33.0);
 /// `CDlgQuery_Skill::Show`: the top box's lines, 30 px in, 5 down, 23 apart.
@@ -59,13 +58,19 @@ const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32
 /// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
 const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0), (410.0, 418.0), (418.0, 507.0)];
 /// Windows that move together; the rest stay put.
-/// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`), centred
-/// above the bar with a row's room under it for the skills. The buttons are 50 px apart as on
-/// the bar; their pictures are 51 × 49 whatever their controls' sizes.
+/// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`). The buttons
+/// are 50 px apart as on the bar; their pictures are 51 × 49 whatever their controls' sizes.
 const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024"];
 const MENU_STEP: f32 = 50.0;
 const MENU_H: f32 = 49.0;
-const MENU_CLEARANCE: f32 = 6.0;
+/// The button row and the skill row start docked at the bottom centre, `ROWS_BOTTOM` above the
+/// edge, the buttons on the skills with the grips one over the other and the brass edge between
+/// them shared, as along a row. Dragged, a row keeps off the other; within `ROW_SNAP` of where
+/// it docks (on the other, or home) it's pulled there, and let go it springs in.
+const ROWS: [&str; 2] = ["menu", "skills"];
+const ROW_STEP: f32 = MENU_H - 1.0;
+const ROWS_BOTTOM: f32 = 4.0;
+const ROW_SNAP: f32 = 32.0;
 /// `MainDialogBG` without its F slots, Skill button and button tray: the chat strip (rows 0..64)
 /// from under the ring (x 85) to its end (x 765), over the EXP track under the slots (rows
 /// 104..112), a column of it (x 282) stretched along. The track is closed with the strip's right
@@ -372,6 +377,61 @@ mod inventory_tests {
     }
 
     #[test]
+    fn rows_keep_apart_and_spring_onto_each_other() {
+        let Some(mut game) = crate::test_game() else { return };
+        let ui = &mut game.ui;
+        ui.screen = Vec2::new(1200.0, 800.0);
+        let (menu, skills) = (ui.row_home("menu"), ui.row_home("skills"));
+        assert_eq!(skills.y - menu.y, ROW_STEP);
+
+        // Pushed up into the buttons, the skills stay under them.
+        assert!(ui.row_offset("skills", Vec2::new(0.0, -30.0)).y >= 0.0);
+
+        // Let go near the skills, wherever they are, the buttons seat on them.
+        let away = Vec2::new(200.0, -300.0);
+        ui.offsets.insert("skills", away);
+        let near = ui.row_offset("menu", away + Vec2::new(12.0, -9.0));
+        ui.offsets.insert("menu", near);
+        ui.settle = ui.row_dock("menu", near).map(|dock| ("menu", dock, Vec2::ZERO));
+        assert!(ui.settle.is_some());
+        let mut now = 0.0;
+        while ui.settle.is_some() && now < 2000.0 {
+            now += 16.0;
+            ui.settle_row(now);
+        }
+        assert_eq!(ui.offsets["menu"], away);
+    }
+
+    #[test]
+    fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
+        let Some(mut game) = crate::test_game() else { return };
+        let (ui, hero) = (&mut game.ui, &game.hero);
+        let (first, last) = (ui.quick[0].unwrap(), hero.skills.last().unwrap().id);
+        assert!(!ui.quick.contains(&Some(last)));
+        let cell = Vec2::splat(40.0);
+        ui.hot = vec![
+            (format!("spell {last}"), Vec2::ZERO, cell, false),
+            ("quick 0".into(), Vec2::splat(100.0), cell, false),
+        ];
+
+        // Dragged off the page onto a slot.
+        ui.mouse = Vec2::splat(1.0);
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = Vec2::splat(101.0);
+        assert!(ui.release(hero) == Hit::Handled);
+        assert_eq!(ui.quick[0], Some(last));
+
+        // A click on the slot opens its chooser; a spell there takes the slot.
+        assert!(ui.press() == Hit::Handled);
+        assert!(ui.release(hero) == Hit::Click);
+        assert_eq!(ui.chooser, Some(0));
+        ui.hot.push((format!("choose {first}"), Vec2::splat(200.0), cell, true));
+        ui.mouse = Vec2::splat(201.0);
+        assert!(ui.press() == Hit::Click);
+        assert_eq!((ui.quick[0], ui.chooser), (Some(first), None));
+    }
+
+    #[test]
     fn equipment_moves_require_the_class_rank_and_level() {
         let Some(mut game) = crate::test_game() else { return };
         let (ui, hero) = (&mut game.ui, &mut game.hero);
@@ -609,8 +669,8 @@ pub struct Ui {
     pub magics: HashMap<u32, Magic>,
     /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
-    /// `CDlgNormalSkill` (window 583), which the `130-1022` button opens.
-    spell_bar: bool,
+    /// The slot whose spell chooser is open.
+    chooser: Option<usize>,
     /// A spell under the mouse button, and the slot it was taken from.
     held: Option<(u32, Option<usize>)>,
     controls: HashMap<String, Control>,
@@ -633,7 +693,6 @@ pub struct Ui {
     orbs: Orbs,
     menu_grip: Grip,
     skill_slot: tq::tex::Rgba,
-    skill_button: tq::tex::Rgba,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -645,6 +704,9 @@ pub struct Ui {
     sheet: Option<Page>,
     offsets: HashMap<&'static str, Vec2>,
     moving: Option<(&'static str, Vec2)>,
+    /// A row springing to where it docks: its group, where, and its speed.
+    settle: Option<(&'static str, Vec2, Vec2)>,
+    last_draw: f64,
     down: Option<String>,
     drag: Option<Spot>,
     hot: Vec<(String, Vec2, Vec2, bool)>,
@@ -683,10 +745,7 @@ impl Ui {
         // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
-        if let Some(button) = controls.get_mut("130-1022") {
-            button.size = Vec2::new(53.0, 48.0);
-        }
-        let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0 + SKILL_GAP + 53.0;
+        let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         if let Some(menu) = controls.get_mut("0-174") {
             menu.pos.y += 20.0;
@@ -737,7 +796,7 @@ impl Ui {
             .and_then(|a| pictures.get(a)?.first())
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
             .context("no main bar picture")?;
-        let (orbs, skill_button) = (Orbs::new(&bar), kit::skill_button(&bar));
+        let orbs = Orbs::new(&bar);
         let button = controls
             .get(MENU[0])
             .and_then(|c| c.ani.as_ref())
@@ -766,7 +825,7 @@ impl Ui {
         Ok(Self {
             magics: crate::skill::load(vfs)?,
             quick: [None; QUICK],
-            spell_bar: false,
+            chooser: None,
             held: None,
             controls,
             pictures,
@@ -790,7 +849,6 @@ impl Ui {
             orbs,
             menu_grip,
             skill_slot,
-            skill_button,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -802,6 +860,8 @@ impl Ui {
             sheet: None,
             offsets: HashMap::new(),
             moving: None,
+            settle: None,
+            last_draw: 0.0,
             down: None,
             drag: None,
             hot: Vec::new(),
@@ -828,21 +888,8 @@ impl Ui {
         if let Some(i) = MENU.iter().position(|k| *k == key) {
             return Some(self.at("0-menu")? + Vec2::new(Grip::STEP + i as f32 * MENU_STEP, 0.0));
         }
-        if key == "0-menu" || key == "0-skills" {
-            let (rows, group) = if key == "0-menu" { (2.0, "menu") } else { (1.0, "skills") };
-            let bar = self.size("0-130").y;
-            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - rows * (MENU_H + MENU_CLEARANCE));
-            return Some(at + self.offsets.get(group).copied().unwrap_or_default());
-        }
-        if key == "130-1022" {
-            let x = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0 + SKILL_GAP;
-            return Some(self.at("0-skills")? + Vec2::new(x, ((MENU_H - c.size.y) / 2.0).floor()));
-        }
-        // The spell list, over whichever of the two rows is higher.
-        if key == "0-583" {
-            let (row, size) = (self.at("0-skills")?, self.size("0-skills"));
-            let top = row.y.min(self.at("0-menu")?.y);
-            return Some(Vec2::new((row.x + (size.x - c.size.x) / 2.0).floor(), top - c.size.y - MENU_CLEARANCE));
+        if let Some(group) = ROWS.iter().find(|g| key.strip_prefix("0-") == Some(**g)) {
+            return Some(self.row_home(group) + self.offsets.get(group).copied().unwrap_or_default());
         }
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
@@ -1108,7 +1155,12 @@ impl Ui {
         self.screen = screen;
         self.hot.clear();
         f.clear();
-        if let Some((group, grab)) = self.moving {
+        if let Some((group, grab)) = self.moving
+            && ROWS.contains(&group)
+        {
+            let offset = self.row_offset(group, self.mouse - grab);
+            self.offsets.insert(group, offset);
+        } else if let Some((group, grab)) = self.moving {
             self.offsets.insert(group, Vec2::ZERO);
             let members = GROUPS.iter().find(|(g, _)| *g == group).map_or(&[][..], |(_, m)| *m);
             let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
@@ -1123,6 +1175,8 @@ impl Ui {
             self.offsets.insert(group, offset);
         }
 
+        self.settle_row(now);
+
         if self.down.as_deref() == Some("357-1198")
             && let Some(top) = self.at("0-357")
         {
@@ -1132,17 +1186,8 @@ impl Ui {
         let stats = hero.stats(self.worn_items());
 
         self.main_bar(gfx, f);
-        // At 1:1 on screen, not at UI_SCALE.
-        let orb_scale = 1.0 / crate::UI_SCALE;
-        let orb_size = kit::ORB_SIZE * orb_scale;
-        self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
-        let left = Vec2::new(0.0, self.screen.y - orb_size.y);
-        let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
-        self.orbs.draw(gfx, f, left, orb_scale, false, false, now);
-        self.orbs.draw(gfx, f, right, orb_scale, true, true, now);
-        self.hot.push(("0-130".into(), left, orb_size, false));
-        self.hot.push(("0-130".into(), right, orb_size, false));
         self.exp_bar(gfx, f, hero.exp_ratio());
+        self.chat(gfx, f, dpi, now);
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(gfx, f, at);
             self.hot.push(("0-menu".into(), at, Vec2::new(Grip::STEP, MENU_H), false));
@@ -1157,11 +1202,17 @@ impl Ui {
             self.control(gfx, f, key, on);
         }
         self.skill_row(gfx, f);
-        self.chat(gfx, f, dpi, now);
+        // Over the rows, at 1:1 on screen, not at UI_SCALE.
+        let orb_scale = 1.0 / crate::UI_SCALE;
+        let orb_size = kit::ORB_SIZE * orb_scale;
+        self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
+        let left = Vec2::new(0.0, self.screen.y - orb_size.y);
+        let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
+        self.orbs.draw(gfx, f, left, orb_scale, false, false, now);
+        self.orbs.draw(gfx, f, right, orb_scale, true, true, now);
+        self.hot.push(("0-130".into(), left, orb_size, false));
+        self.hot.push(("0-130".into(), right, orb_size, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
-        if self.spell_bar && !hero.skills.is_empty() {
-            self.spell_bar(gfx, f, &hero.skills);
-        }
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
@@ -1232,6 +1283,103 @@ impl Ui {
                 self.button(gfx, f, key, section);
             }
         }
+        self.chooser(gfx, f, &hero.skills);
+    }
+
+    /// Where a row sits undragged: see `ROWS`.
+    fn row_home(&self, group: &str) -> Vec2 {
+        let lift = if group == "menu" { ROW_STEP } else { 0.0 };
+        let x = ((self.screen.x - self.size("0-menu").x) / 2.0).floor();
+        Vec2::new(x, self.screen.y - ROWS_BOTTOM - MENU_H - lift)
+    }
+
+    /// Where a row (`group`, one of `ROWS`) can dock, as offsets: home, and on the other row.
+    fn row_dock(&self, group: &str, offset: Vec2) -> Option<Vec2> {
+        let other = if group == "menu" { "skills" } else { "menu" };
+        [Vec2::ZERO, self.offsets.get(other).copied().unwrap_or_default()]
+            .into_iter()
+            .filter(|dock| dock.distance(offset) < ROW_SNAP)
+            .min_by(|a, b| a.distance(offset).total_cmp(&b.distance(offset)))
+    }
+
+    /// Where a row dragged to `want` goes: pulled towards where it docks, out of the other row
+    /// the shortest way (the brass edge they share aside), and kept on the screen.
+    fn row_offset(&self, group: &'static str, want: Vec2) -> Vec2 {
+        let mut offset = want;
+        if let Some(dock) = self.row_dock(group, want) {
+            let d = dock.distance(want) / ROW_SNAP;
+            offset = dock + (want - dock) * d * d;
+        }
+        let other = if group == "menu" { "skills" } else { "menu" };
+        let (home, size) = (self.row_home(group), self.size(&format!("0-{group}")));
+        let lo = self.row_home(other) + self.offsets.get(other).copied().unwrap_or_default() + 1.0;
+        let hi = lo + self.size(&format!("0-{other}")) - 2.0;
+        let at = home + offset;
+        let pushes = [
+            Vec2::new(lo.x - (at.x + size.x), 0.0),
+            Vec2::new(hi.x - at.x, 0.0),
+            Vec2::new(0.0, lo.y - (at.y + size.y)),
+            Vec2::new(0.0, hi.y - at.y),
+        ];
+        if pushes[0].x < 0.0 && pushes[1].x > 0.0 && pushes[2].y < 0.0 && pushes[3].y > 0.0 {
+            offset += pushes.into_iter().min_by(|a, b| a.length().total_cmp(&b.length())).unwrap_or_default();
+        }
+        offset.clamp(-home, (self.screen - home - size).max(-home))
+    }
+
+    /// A row let go near where it docks springs in, a little under critical damping so it
+    /// seats with the slightest give.
+    fn settle_row(&mut self, now: f64) {
+        let dt = ((now - self.last_draw) / 1000.0).clamp(0.0, 0.05) as f32;
+        self.last_draw = now;
+        let Some((group, dock, mut speed)) = self.settle else { return };
+        let mut offset = self.offsets.get(group).copied().unwrap_or_default();
+        speed += ((dock - offset) * 900.0 - speed * 48.0) * dt;
+        offset += speed * dt;
+        self.settle = Some((group, dock, speed));
+        if dock.distance(offset) < 0.25 && speed.length() < 5.0 {
+            offset = dock;
+            self.settle = None;
+        }
+        self.offsets.insert(group, offset);
+    }
+
+    /// The spells slot `chooser` can take: see `CHOOSER_COLUMNS`.
+    fn chooser(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
+        let (Some(k), Some(row)) = (self.chooser, self.at("0-skills")) else { return };
+        let mut listed = self.tab_skills(skills, Tab::KungFu);
+        listed.extend(self.tab_skills(skills, Tab::Magic));
+        if listed.is_empty() {
+            return;
+        }
+        let cols = listed.len().min(CHOOSER_COLUMNS);
+        let rows = listed.len().div_ceil(cols);
+        let cell = SKILL_ICON.1;
+        let size = Vec2::new(cols as f32, rows as f32) * cell + 2.0 * CHOOSER_PAD;
+        let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
+        let x = (slot.x + (self.skill_slot.width as f32 - size.x) / 2.0).floor().clamp(0.0, (self.screen.x - size.x).max(0.0));
+        let up = slot.y >= size.y;
+        let at = Vec2::new(x, if up { slot.y - size.y + 1.0 } else { slot.y + MENU_H - 1.0 });
+        kit::fill(gfx, f, at, size, kit::WELL);
+        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+        self.hot.push(("chooser".into(), at, size, false));
+        for (i, skill) in listed.iter().enumerate() {
+            let line = if up { rows - 1 - i / cols } else { i / cols };
+            let cell_at = at + CHOOSER_PAD + cell * Vec2::new((i % cols) as f32, line as f32);
+            self.spell_icon(gfx, f, skill.id, cell_at, Vec2::splat(cell));
+            if self.quick[k] == Some(skill.id) {
+                kit::outline(gfx, f, cell_at, Vec2::splat(cell), kit::BRASS);
+            }
+            self.hot.push((format!("choose {}", skill.id), cell_at, Vec2::splat(cell), true));
+        }
+    }
+
+    /// Puts spell `id` in slot `k`, swapping it with the slot it was in.
+    fn set_slot(&mut self, k: usize, id: u32) {
+        match self.quick.iter().position(|s| *s == Some(id)) {
+            Some(j) => self.quick.swap(j, k),
+            None => self.quick[k] = Some(id),
+        }
     }
 
     /// A spell's 50 px picture fit to `size`, as `CMyImage` and `CMyGrid` stretch it.
@@ -1253,34 +1401,11 @@ impl Ui {
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             f.quad("skill slot", at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
-            let key = format!("quick {k}");
-            let lifted = self.held.is_some_and(|(_, from)| from == Some(k)) && self.hit(self.mouse) != Some(key.as_str());
-            if let Some(id) = self.quick[k].filter(|_| !lifted) {
+            if let Some(id) = self.quick[k] {
                 self.spell_icon(gfx, f, id, at + SKILL_ICON.0, Vec2::splat(SKILL_ICON.1));
             }
+            let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
-        }
-        let (Some(at), size) = (self.at("130-1022"), self.size("130-1022")) else { return };
-        if !gfx.has("skill button") {
-            gfx.upload("skill button", &self.skill_button);
-        }
-        f.quad("skill button", at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
-        self.hot.push(("130-1022".into(), at, size, true));
-    }
-
-    /// `CDlgNormalSkill`: the hero's spells over the rows, without a background.
-    fn spell_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
-        let Some(grid) = self.at("583-2548") else { return };
-        self.hot.push(("583-2548".into(), grid, self.size("583-2548"), false));
-        // `GetNormalSkillType`: kung fu, then magic.
-        let mut listed = self.tab_skills(skills, Tab::KungFu);
-        listed.extend(self.tab_skills(skills, Tab::Magic));
-        for (i, skill) in listed.into_iter().enumerate().take(2 * SPELL_ROW) {
-            let cell = Vec2::new((SPELL_ROW - 1 - i % SPELL_ROW) as f32, (1 - i / SPELL_ROW) as f32);
-            let at = grid + SPELL_CELL * cell;
-            let inset = ((SPELL_CELL - SKILL_ICON.1) / 2.0).floor();
-            self.spell_icon(gfx, f, skill.id, at + inset, Vec2::splat(SKILL_ICON.1));
-            self.hot.push((format!("spell {}", skill.id), at, Vec2::splat(SPELL_CELL), false));
         }
     }
 
@@ -1309,7 +1434,7 @@ impl Ui {
             let (Some(icon_at), Some(marks_at)) = (self.at(&icon), self.at(&marks)) else { continue };
             let (icon_size, marks_size) = (self.size(&icon), self.size(&marks));
             self.spell_icon(gfx, f, skill.id, icon_at + PAGE_ICON.0, Vec2::splat(PAGE_ICON.1));
-            self.hot.push((icon, icon_at, icon_size, false));
+            self.hot.push((format!("spell {}", skill.id), icon_at, icon_size, false));
             self.hot.push((marks, marks_at, marks_size, false));
         }
         let Some(skill) = page.chosen.and_then(|i| listed.get(i)) else { return };
@@ -1325,6 +1450,9 @@ impl Ui {
 
     /// Escape opens `CDlgExitGameConfirm`, or closes it again.
     pub fn toggle_exit(&mut self) {
+        if self.chooser.take().is_some() {
+            return;
+        }
         self.exit = !self.exit;
     }
 
@@ -2201,8 +2329,11 @@ impl Ui {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             self.chat_focus = ChatFocus::None;
             self.chat_menu = false;
-            return Hit::Missed;
+            return if self.chooser.take().is_some() { Hit::Handled } else { Hit::Missed };
         };
+        if !key.starts_with("choose") && !key.starts_with("quick ") {
+            self.chooser = None;
+        }
         if !key.starts_with("145-") && !key.starts_with("174-") {
             self.chat_focus = ChatFocus::None;
         }
@@ -2244,6 +2375,7 @@ impl Ui {
         {
             let offset = self.offsets.get(group).copied().unwrap_or_default();
             self.moving = Some((group, self.mouse - offset));
+            self.settle = None;
             return Hit::Handled;
         }
         self.activate(&key)
@@ -2251,9 +2383,15 @@ impl Ui {
 
     pub fn release(&mut self, hero: &Hero) -> Hit {
         let down = self.down.take();
-        self.moving = None;
+        if let Some((group, _)) = self.moving.take()
+            && ROWS.contains(&group)
+            && let Some(dock) = self.row_dock(group, self.offsets.get(group).copied().unwrap_or_default())
+        {
+            self.settle = Some((group, dock, Vec2::ZERO));
+            return Hit::Click;
+        }
         if let Some((id, from)) = self.held.take() {
-            return self.put_spell(id, from, down);
+            return self.put_spell(id, from, down, &hero.skills);
         }
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
@@ -2279,28 +2417,28 @@ impl Ui {
         self.held = None;
     }
 
-    /// Where a held spell is let go: on its own cell a click, which in the spell list puts it
-    /// in the first free slot; on a slot it goes there, swapping with what's in it; off every
-    /// window a slot's spell is gone.
-    fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>) -> Hit {
+    /// Where a held spell is let go: on its own place a click, which on a slot opens or shuts its
+    /// chooser and on the skill page chooses the spell's row; on a slot it goes there, swapping
+    /// with the slot it was in; off every window a slot's spell is gone.
+    fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>, skills: &[Skill]) -> Hit {
         let over = self.hit(self.mouse).map(str::to_string);
         if over.is_some() && over == down {
-            if from.is_none() && !self.quick.contains(&Some(id))
-                && let Some(free) = self.quick.iter_mut().find(|slot| slot.is_none())
-            {
-                *free = Some(id);
+            match from {
+                Some(k) => self.chooser = (self.chooser != Some(k)).then_some(k),
+                None => {
+                    if let Some(Page::Skill(page)) = self.sheet
+                        && let Some(row) = self.tab_skills(skills, page.tab).iter().position(|s| s.id == id)
+                    {
+                        self.sheet = Some(Page::Skill(SkillPage { chosen: Some(row), ..page }));
+                    }
+                }
             }
             return Hit::Click;
         }
         let to = over.as_deref().and_then(|key| key.strip_prefix("quick ")).and_then(|k| k.parse::<usize>().ok());
         match (from, to) {
             (Some(from), Some(to)) => self.quick.swap(from, to),
-            (None, Some(to)) => {
-                for slot in self.quick.iter_mut().filter(|slot| **slot == Some(id)) {
-                    *slot = None;
-                }
-                self.quick[to] = Some(id);
-            }
+            (None, Some(to)) => self.set_slot(to, id),
             (Some(from), None) if over.is_none() => self.quick[from] = None,
             _ => {}
         }
@@ -2340,6 +2478,11 @@ impl Ui {
 
     /// What clicking a control does; scripts call it by the control's GUI.ini name.
     pub fn activate(&mut self, key: &str) -> Hit {
+        if let (Some(k), Some(id)) = (self.chooser, key.strip_prefix("choose ").and_then(|id| id.parse().ok())) {
+            self.set_slot(k, id);
+            self.chooser = None;
+            return Hit::Click;
+        }
         if key.starts_with("0-") {
             return Hit::Handled;
         }
@@ -2359,9 +2502,7 @@ impl Ui {
                 return Hit::Handled;
             }
             "145-1096" => {
-                // `CDlgNormalSkill` and `CDlgEmotionAndAct` (367) shut each other (`Mutex`).
                 self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0));
-                self.spell_bar &= self.action_panel.is_none();
             }
             "367-2475" => self.action_panel = Some(ActionPanel::Actions),
             "367-2476" if !matches!(self.action_panel, Some(ActionPanel::Emoticons(_))) => {
@@ -2375,12 +2516,6 @@ impl Ui {
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1028" => self.sheet = Some(Page::Skill(SkillPage { tab: Tab::KungFu, top: 0, chosen: None })),
-            "130-1022" => {
-                self.spell_bar = !self.spell_bar;
-                if self.spell_bar {
-                    self.action_panel = None;
-                }
-            }
             "131-1027" | "451-1180" => self.sheet = None,
             "153-1128" => self.bag = false,
             "454-1669" => return Hit::Quit,
