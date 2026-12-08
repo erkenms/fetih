@@ -1,5 +1,6 @@
 //! Builds what the game ships from the Conquer client: `cargo run --release -p pack`.
-//! `assets/maps.txt` names the maps that go in; `pack picker` draws every map to choose from.
+//! `assets/maps.txt` names the maps that go in; `pack turkish` takes only the Turkish pictures;
+//! `pack picker` draws every map to choose from.
 
 mod bake;
 mod maps;
@@ -22,6 +23,7 @@ fn main() -> Result<()> {
         (i < args.len()).then(|| args.remove(i))
     };
     let client = flag("--client").map_or_else(|| home.join("Developer/co-clients/win/5939"), PathBuf::from);
+    let tr = flag("--turkish").map_or_else(|| home.join("Developer/fetih-legacy/.local/client/fo_3105"), PathBuf::from);
     let vfs = Vfs::open(&client)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let listed: Vec<String> = std::fs::read_to_string(root.join("assets/maps.txt"))?
@@ -38,7 +40,11 @@ fn main() -> Result<()> {
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        None => build(&vfs, &listed, &home.join("Developer/fetih-bake"), &root.join(".local"))?,
+        Some("turkish") => turkish(&vfs, &Vfs::open(&tr)?, &root.join(".local/pack"))?,
+        None => {
+            build(&vfs, &listed, &home.join("Developer/fetih-bake"), &root.join(".local"))?;
+            turkish(&vfs, &Vfs::open(&tr)?, &root.join(".local/pack"))?;
+        }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
     Ok(())
@@ -69,7 +75,6 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     println!("{} maps, {} textures", arts.len(), textures.len());
     let baked = bake::bake(vfs, &textures, tool, &local.join("bake"))?;
 
-    let _ = std::fs::remove_dir_all(out);
     std::fs::create_dir_all(out)?;
     let mut blob = std::io::BufWriter::new(std::fs::File::create(out.join("textures.bc7"))?);
     let (mut index, mut at) = (String::new(), 0u64);
@@ -115,4 +120,29 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
         data.extend(intel_tex_2::bc7::compress_blocks(&intel_tex_2::bc7::alpha_basic_settings(), &surface));
     }
     Ok((width, height, data))
+}
+
+/// Writes `pack/files/`, which the client reads over its own files: every interface picture an
+/// `ani/` list names that the Turkish client (3105) has at the same path drawn differently, which
+/// is its label in Turkish.
+fn turkish(en: &Vfs, tr: &Vfs, pack: &Path) -> Result<()> {
+    let out = pack.join("files");
+    let _ = std::fs::remove_dir_all(&out);
+    let mut paths = HashSet::new();
+    for list in ["ani/Control.Ani", "ani/Control1.Ani", "ani/Control2.Ani", "ani/Common.Ani"] {
+        let frames = en.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
+        paths.extend(frames.into_values().flatten().map(|p| p.replace('\\', "/").to_ascii_lowercase()));
+    }
+    let mut n = 0;
+    for path in &paths {
+        let (Some(a), Some(b)) = (en.read(path), tr.read(path)) else { continue };
+        if a != b {
+            let file = out.join(path);
+            std::fs::create_dir_all(file.parent().unwrap())?;
+            std::fs::write(file, b)?;
+            n += 1;
+        }
+    }
+    println!("{n} Turkish pictures in {}", out.display());
+    Ok(())
 }

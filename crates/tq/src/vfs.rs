@@ -42,9 +42,14 @@ impl Vfs {
         Ok(Self { loose, packages, hd: None })
     }
 
-    /// Takes the upscaled copies of a pack built by `pack`, whose `index.txt` has a line a
-    /// texture: its path, then the copy's offset in `textures.bc7`, width, height and border.
+    /// Takes a pack built by `pack`: `files/`, read over the client's own, and the upscaled
+    /// copies, whose `index.txt` has a line a texture: its path, then the copy's offset in
+    /// `textures.bc7`, width, height and border.
     pub fn with_pack(mut self, dir: &Path) -> Self {
+        let files = dir.join("files");
+        if files.is_dir() {
+            let _ = index_dir(&files, &files, &mut self.loose);
+        }
         let index = std::fs::read_to_string(dir.join("index.txt")).unwrap_or_default();
         let entries = index
             .lines()

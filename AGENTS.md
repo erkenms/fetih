@@ -2,7 +2,9 @@
 `cargo run --release -p client` (client files default to `~/Developer/co-clients/win/5939`).
 `crates/pack` builds what ships into `.local/pack`: `cargo run --release -p pack` upscales the
 maps in `assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from the venv and
-models in `~/Developer/fetih-bake`; copies kept in `.local/bake`), and
+models in `~/Developer/fetih-bake`; copies kept in `.local/bake`) into one BC7 file, and takes
+the Turkish client's (3105, `~/Developer/fetih-legacy/.local/client/fo_3105`) interface pictures
+into `files/`, which the client reads over its own (`pack turkish` does only that);
 `pack picker` draws every map into a page to choose them from.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
