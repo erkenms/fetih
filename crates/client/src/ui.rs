@@ -502,7 +502,9 @@ mod inventory_tests {
         let ui = &mut game.ui;
         let id = ui.quick[2].unwrap();
         ui.cast(id, 500.0, 4000.0);
-        assert_eq!(ui.casts, [None, None, Some((500.0, 4000.0)), None, None]);
+        ui.quick.swap(0, 2);
+        assert_eq!(ui.casts.get(&ui.quick[0].unwrap()), Some(&(500.0, 4000.0)));
+        assert!(!ui.casts.contains_key(&ui.quick[2].unwrap()));
     }
 
     #[test]
@@ -852,7 +854,7 @@ pub struct Ui {
     row_target: Vec2,
     gliding: bool,
     /// When each slot's spell last went off, and when it can go again.
-    casts: [Option<(f64, f64)>; QUICK],
+    pub(crate) casts: HashMap<u32, (f64, f64)>,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -1025,7 +1027,7 @@ impl Ui {
             together: false,
             row_target: Vec2::ZERO,
             gliding: false,
-            casts: [None; QUICK],
+            casts: HashMap::new(),
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -1572,18 +1574,16 @@ impl Ui {
 
     /// Spell `id` has gone off, and can go again at `ready`.
     pub fn cast(&mut self, id: u32, now: f64, ready: f64) {
-        for (slot, cast) in self.quick.iter().zip(&mut self.casts) {
-            if *slot == Some(id) {
-                *cast = Some((now, ready));
-            }
-        }
+        self.casts.retain(|_, &mut (_, ready)| now < ready);
+        self.casts.insert(id, (now, ready));
     }
 
     /// Slot `k` at `at` after its spell went off: see `COOL_COUNT_MS`.
     fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, dpi: f32, now: f64) {
-        let Some((since, ready)) = self.casts[k] else { return };
+        let Some(id) = self.quick[k] else { return };
+        let Some(&(since, ready)) = self.casts.get(&id) else { return };
         if now >= ready {
-            self.casts[k] = None;
+            self.casts.remove(&id);
             return;
         }
         let (top, size) = SKILL_WELL;
