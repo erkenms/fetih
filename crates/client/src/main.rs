@@ -554,7 +554,7 @@ impl Game {
         let ms = self.hero.cast(now, to, action, &self.vfs, &self.db, &mut self.model);
         self.next_swing = now + (ms as f64).max(intone).max(SWING_MS as f64);
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
-        self.ui.flash(id, now);
+        self.ui.cast(id, now, self.next_swing.max(now + cooldown));
         self.casts.push(Cast {
             id,
             aim,

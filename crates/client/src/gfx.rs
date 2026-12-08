@@ -261,7 +261,7 @@ impl Default for Graphics {
             rim: 0.35,
             water: 0.8,
             soft_shadows: 0.6,
-            clouds: 0.6,
+            clouds: 0.8,
             grade: 0.5,
         }
     }

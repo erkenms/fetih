@@ -21,24 +21,36 @@ use crate::world::World;
 pub const BAG: usize = 40;
 pub const QUICK: usize = 5;
 /// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
-/// 50 px apart as they are, a spell filling a slot's well 1 px in from its left.
+/// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
 const SKILL_ICON: (Vec2, f32) = (Vec2::new(6.0, 5.0), 39.0);
-/// A slot's well, which a spell's art fills: the picture inside the spell's own frame.
-const SKILL_WELL: (Vec2, Vec2) = (Vec2::new(5.0, 5.0), Vec2::new(41.0, 39.0));
-/// A spell's picture is its 49 px icon, framed, in the corner of a 64 px texture; its art is
-/// inside the frame, from 1 to 48.
+/// A slot's well, inside the button frame's 4 px: a spell's framed icon fills it, its copper
+/// corners against the frame.
+const SKILL_WELL: (Vec2, Vec2) = (Vec2::new(4.0, 4.0), Vec2::new(43.0, 41.0));
+/// A spell's picture is its 49 px icon, framed, in the corner of a 64 px texture.
 const SPELL_ICON: (f32, f32) = (0.0, 49.0);
-const SPELL_ART: (f32, f32) = (1.0, 48.0);
 /// Each slot's key, on a cap in its well's bottom left corner; the letter's own top bearing
 /// sits it `KEY_RAISE` low.
 const SKILL_KEYS: [&str; QUICK] = ["Q", "W", "E", "R", "T"];
 const KEY_CAP: f32 = 14.0;
 const KEY_PX: f32 = 12.0;
 const KEY_RAISE: f32 = -1.0;
-/// A spell going off flashes its slot with `effect.ani`'s `ItemUse`, which `CDlgMain` plays
-/// on an item's slot: 50 ms a frame, its picture centred at `FLASH_CENTRE` in each frame.
+/// A spell going off shows on its slots, as `CAST_LOOK` says.
+#[derive(PartialEq)]
+enum CastLook {
+    /// `effect.ani`'s `ItemUse`, which `CDlgMain` plays on an item's slot, 50 ms a frame, each
+    /// frame's picture centred on the slot.
+    Flash,
+    /// The well darkened, the dark draining down from the top until the spell can go again;
+    /// a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
+    Sweep,
+}
+const CAST_LOOK: CastLook = CastLook::Sweep;
 const FLASH_MS: f64 = 50.0;
-const FLASH_CENTRE: Vec2 = Vec2::new(67.0, 96.0);
+const COOL_COUNT_MS: f64 = 3000.0;
+const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.65];
+const COOL_PX: f32 = 18.0;
+/// The flash runs its nine frames, whatever the wait.
+const CAST_LOOK_MIN_MS: f64 = 9.0 * FLASH_MS;
 /// A spell's picture, 50 px a side.
 const SPELL_CELL: f32 = 50.0;
 /// The spells a clicked slot can take, rising from it edge to edge, at most `CHOOSER_COLUMNS`
@@ -476,10 +488,10 @@ mod inventory_tests {
     fn a_spell_going_off_flashes_its_slots() {
         let Some(mut game) = crate::test_game() else { return };
         let ui = &mut game.ui;
-        assert_eq!(ui.slot_fx.get("itemuse").map(Vec::len), Some(9));
+        assert_eq!(ui.flash.len(), 9);
         let id = ui.quick[2].unwrap();
-        ui.flash(id, 500.0);
-        assert_eq!(ui.flashes, [None, None, Some(500.0), None, None]);
+        ui.cast(id, 500.0, 4000.0);
+        assert_eq!(ui.casts, [None, None, Some((500.0, 4000.0)), None, None]);
     }
 
     #[test]
@@ -829,8 +841,10 @@ pub struct Ui {
     /// Where the dragged row is headed, and whether it's gliding there.
     row_target: Vec2,
     gliding: bool,
-    /// When each slot's spell last went off, for its flash.
-    flashes: [Option<f64>; QUICK],
+    /// When each slot's spell last went off, and when it can go again.
+    casts: [Option<(f64, f64)>; QUICK],
+    /// `ItemUse`'s frames, each with where its picture's middle is.
+    flash: Vec<(String, Vec2)>,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -935,6 +949,12 @@ impl Ui {
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
             .unwrap_or_default();
+        let flash = slot_fx
+            .get("itemuse")
+            .into_iter()
+            .flatten()
+            .filter_map(|path| Some((path.clone(), kit::middle(&tq::tex::decode(&vfs.read(path)?).ok()?)?)))
+            .collect();
         let hero_icon = vfs
             .read("ani/MiniMap.Ani")
             .and_then(|d| tq::map::ani(&d).remove("hero"))
@@ -990,7 +1010,8 @@ impl Ui {
             together: false,
             row_target: Vec2::ZERO,
             gliding: false,
-            flashes: [None; QUICK],
+            casts: [None; QUICK],
+            flash,
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -1584,12 +1605,39 @@ impl Ui {
         f.quad(path, at, size, [part.0 / tex.x, part.0 / tex.y, part.1 / tex.x, part.1 / tex.y], WHITE);
     }
 
-    /// Flashes the slots holding spell `id`, which has just gone off.
-    pub fn flash(&mut self, id: u32, now: f64) {
-        for (slot, flash) in self.quick.iter().zip(&mut self.flashes) {
+    /// Spell `id` has gone off, and can go again at `ready`.
+    pub fn cast(&mut self, id: u32, now: f64, ready: f64) {
+        for (slot, cast) in self.quick.iter().zip(&mut self.casts) {
             if *slot == Some(id) {
-                *flash = Some(now);
+                *cast = Some((now, ready.max(now + CAST_LOOK_MIN_MS)));
             }
+        }
+    }
+
+    /// Slot `k` at `at` after its spell went off: see `CastLook`.
+    fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, dpi: f32, now: f64) {
+        let Some((since, ready)) = self.casts[k] else { return };
+        if CAST_LOOK == CastLook::Flash {
+            match self.flash.get(((now - since) / FLASH_MS) as usize).cloned() {
+                Some((path, middle)) => self.pic(gfx, f, &path, (at + SKILL_WELL.0 + SKILL_WELL.1 / 2.0 - middle).round()),
+                None => self.casts[k] = None,
+            }
+            return;
+        }
+        if now >= ready {
+            self.casts[k] = None;
+            return;
+        }
+        let (top, size) = SKILL_WELL;
+        let drained = (size.y * ((now - since) / (ready - since)) as f32).round();
+        kit::fill(gfx, f, at + top + Vec2::new(0.0, drained), Vec2::new(size.x, size.y - drained), COOL_SHADE);
+        if ready - since >= COOL_COUNT_MS {
+            let secs = ((ready - now) / 1000.0).ceil().to_string();
+            let middle = at + top + size / 2.0;
+            let x = (middle.x - self.title.width(&secs, COOL_PX) / 2.0).round();
+            let y = (middle.y - COOL_PX * 0.55).round();
+            self.title.draw(gfx, f, &secs, Vec2::new(x + 1.0, y + 1.0), COOL_PX, BLACK, dpi);
+            self.title.draw(gfx, f, &secs, Vec2::new(x, y), COOL_PX, kit::CREAM, dpi);
         }
     }
 
@@ -1606,21 +1654,15 @@ impl Ui {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             f.quad("skill slot", at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
             if let Some(id) = self.quick[k] {
-                self.spell_art(gfx, f, id, at + SKILL_WELL.0, SKILL_WELL.1, SPELL_ART);
+                self.spell_art(gfx, f, id, at + SKILL_WELL.0, SKILL_WELL.1, SPELL_ICON);
             }
+            self.cast_look(gfx, f, k, at, dpi, now);
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
             kit::fill(gfx, f, cap, Vec2::splat(KEY_CAP), kit::KEY_CAP);
             kit::outline(gfx, f, cap, Vec2::splat(KEY_CAP), kit::BRASS_DARK);
             let label = SKILL_KEYS[k];
             let x = cap.x + ((KEY_CAP - self.title.width(label, KEY_PX)) / 2.0).round();
             self.title.draw(gfx, f, label, Vec2::new(x, cap.y + KEY_RAISE), KEY_PX, kit::BRASS, dpi);
-            if let Some(since) = self.flashes[k] {
-                let frame = ((now - since) / FLASH_MS) as usize;
-                match self.slot_fx.get("itemuse").and_then(|frames| frames.get(frame)).cloned() {
-                    Some(path) => self.pic(gfx, f, &path, (at + slot / 2.0 - FLASH_CENTRE).round()),
-                    None => self.flashes[k] = None,
-                }
-            }
             let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
         }

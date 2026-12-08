@@ -69,8 +69,8 @@ impl ZoomNum {
 }
 
 /// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned
-/// `KILL_BOTTOM` above the bottom, half-size digits 26 px apart, then
-/// `CountBZ` (斩) at 0.6. A new count spins the digits that change out over 100 ms while its
+/// `KILL_BOTTOM` above the bottom, its digits then `CountBZ` (斩) as `KILL_DIGIT` lays them
+/// out. A new count spins the digits that change out over 100 ms while its
 /// last digit flies in 60 px from the right edge; counts that arrive meanwhile wait their turn.
 pub struct KillCount {
     shown: String,
@@ -80,7 +80,14 @@ pub struct KillCount {
     flash: Option<Flash>,
 }
 
-const KILL_STEP: f32 = 26.0;
+/// A touch smaller and tighter than `CKillImgString` (half-size digits 26 px apart, 斩 at 0.6
+/// 10 px further on, 30 px in from the right), so a long count stays within the orb under it:
+/// digits at `KILL_DIGIT` as far apart as a 0 is wide, the mark `KILL_GAP` past the last.
+const KILL_DIGIT: f32 = 0.46;
+const KILL_STEP: f32 = 24.0;
+const KILL_MARK: f32 = 0.56;
+const KILL_GAP: f32 = 4.0;
+const KILL_RIGHT: f32 = 22.0;
 /// `y2bottomS`, and as much again as clears the mana orb's crown, which stands higher than the
 /// bar it replaced.
 const KILL_BOTTOM: f32 = 85.0 + 26.0;
@@ -122,9 +129,9 @@ impl KillCount {
     }
 
     pub fn draw(&mut self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, now: f64) {
-        let right = (screen.x - KILL_STEP - 4.0).trunc();
+        let right = (screen.x - KILL_RIGHT).trunc();
         let y = (screen.y - KILL_BOTTOM - KILL_STEP).trunc();
-        let x0 = (right - KILL_STEP * self.shown.len() as f32 - 10.0).trunc();
+        let x0 = (right - KILL_STEP * self.shown.len() as f32 - KILL_GAP).trunc();
         let t = self.since.map(|s| now - s);
         for (i, c) in self.shown.chars().enumerate() {
             let at = Vec2::new(x0 + KILL_STEP * i as f32, y);
@@ -132,18 +139,18 @@ impl KillCount {
                 Some(t) if self.next.chars().nth(i) != Some(c) => {
                     let angle = std::f32::consts::FRAC_PI_2 * t as f32 / 100.0;
                     let alpha = (255 - (t as u32 * 255 / 100).min(255)) as f32 / 255.0;
-                    glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(0.5), angle, [1.0, 1.0, 1.0, alpha]);
+                    glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(KILL_DIGIT), angle, [1.0, 1.0, 1.0, alpha]);
                 }
-                _ => glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(0.5), 0.0, [1.0; 4]),
+                _ => glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0; 4]),
             }
         }
-        glyph(effects, gfx, f, "CountBZ", Vec2::new(right, y), Vec2::splat(0.6), 0.0, [1.0; 4]);
+        glyph(effects, gfx, f, "CountBZ", Vec2::new(right, y), Vec2::splat(KILL_MARK), 0.0, [1.0; 4]);
         if let (Some(t), Some(last)) = (t, self.next.chars().last()) {
             let u = (t / TURN_MS).min(1.0) as f32;
             let alpha = (t as u32 * 136 / 100) as f32 / 255.0;
-            let to = right - 36.0;
+            let to = right - KILL_STEP - KILL_GAP;
             let at = Vec2::new((screen.x + (to - screen.x) * u).trunc(), (y - 60.0 + 60.0 * u).trunc());
-            glyph(effects, gfx, f, &format!("CountB{last}"), at, Vec2::splat(0.5), 0.0, [1.0, 1.0, 1.0, alpha]);
+            glyph(effects, gfx, f, &format!("CountB{last}"), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0, 1.0, 1.0, alpha]);
         }
         if let Some(flash) = &mut self.flash
             && !flash.draw(effects, gfx, f, screen, now)
