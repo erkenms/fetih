@@ -62,6 +62,14 @@ const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
 const TIP_LINE: f32 = 16.0;
 const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
+/// `CMyShellDlg::ShowMagicTip` as `ShowMsgDlg` calls it: 12 px white text wrapped at 30 half-
+/// width characters (180 px), 5 px in from a `0xffcccccc` frame whose bottom is 42 px over
+/// the mouse.
+const MAGIC_TIP_PX: f32 = 12.0;
+const MAGIC_TIP_LINE: f32 = 14.0;
+const MAGIC_TIP_WRAP: f32 = 180.0;
+const MAGIC_TIP_PAD: f32 = 5.0;
+const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
@@ -826,6 +834,8 @@ pub struct Ui {
     arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
     professions: HashMap<Profession, String>,
+    /// `StrRes.ini`'s lines by number, in the pack's Turkish where it has them.
+    strings: HashMap<u32, String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub(crate) font: Font,
@@ -980,6 +990,12 @@ impl Ui {
         let dialog_bubble = common.remove("dialog").unwrap_or_default();
         let arrow_icon = common.remove("noarrow").and_then(|frames| frames.into_iter().next());
         let info = vfs.read("ini/Info.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let strings = vfs.read("ini/StrRes.ini").map(|d| match String::from_utf8(d) {
+            Ok(text) => tq::ini_text(&text),
+            Err(e) => tq::ini(e.as_bytes()),
+        }).unwrap_or_default().remove("").unwrap_or_default().into_iter()
+            .filter_map(|(k, v)| Some((k.parse().ok()?, v)))
+            .collect();
         let offset = |key, default| {
             info.get("ArrowShowOffset").and_then(|s| s.get(key)).and_then(|v| v.parse().ok()).unwrap_or(default)
         };
@@ -1001,6 +1017,7 @@ impl Ui {
             arrow_offset,
             emotions,
             professions,
+            strings,
             items,
             inv: Inventory {
                 bag: [None; BAG],
@@ -2471,6 +2488,58 @@ impl Ui {
     }
 
     /// What's dragged, and the tip of the item under the mouse.
+    /// The spell under the mouse: on the skill row, the skill page or a slot's chooser.
+    fn spell_under_mouse(&self, hero: &Hero) -> Option<Skill> {
+        let key = self.hit(self.mouse)?;
+        let id = match key.split_once(' ')? {
+            ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
+            ("spell" | "choose", id) => id.parse().ok()?,
+            _ => return None,
+        };
+        hero.skills.iter().find(|s| s.id == id).copied()
+    }
+
+    /// `CMyShellDlg::ShowMagicTip`: its name, `StrRes.ini`'s level line, what it does, and
+    /// what it takes to raise: fixed, `Desc` while the hero is under its level, else its
+    /// experience.
+    fn magic_tip(&self, gfx: &mut Gfx, f: &mut Frame, skill: Skill, hero: &Hero, dpi: f32) {
+        let Some((magic, rank)) = self.magics.get(&skill.id).and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
+            return;
+        };
+        if !gfx.has("white") {
+            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        }
+        let s = |id: u32| self.strings.get(&id).cloned().unwrap_or_default();
+        let level = match skill.level {
+            0 => s(11038),
+            n => s(11039).replace("%u", &n.to_string()),
+        };
+        let raise = if rank.need_exp == 0 {
+            s(11040)
+        } else if rank.need_level > hero.level {
+            rank.desc.clone()
+        } else {
+            s(10019).replace("%0.3f%%", &format!("{:.3}%", 0.0)).trim_end().to_string()
+        };
+        let lines: Vec<String> = [magic.name.clone(), level, rank.desc_ex.clone(), raise]
+            .iter()
+            .filter(|line| !line.is_empty())
+            .flat_map(|line| self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX))
+            .collect();
+        let text_w = lines.iter().map(|line| self.font.width(line, MAGIC_TIP_PX)).fold(0.0, f32::max);
+        let size = (Vec2::new(text_w, lines.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
+        let at = Vec2::new(
+            self.mouse.x.min(self.screen.x - size.x).max(0.0),
+            (self.mouse.y - 42.0 - size.y).max(0.0),
+        );
+        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5]);
+        kit::outline(gfx, f, at, size, MAGIC_TIP_FRAME);
+        for (row, line) in lines.iter().enumerate() {
+            let p = at + MAGIC_TIP_PAD + Vec2::new(0.0, row as f32 * MAGIC_TIP_LINE);
+            self.font.draw(gfx, f, line, p, MAGIC_TIP_PX, WHITE, dpi);
+        }
+    }
+
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         if let Some((id, _)) = self.held {
             if self.hit(self.mouse) != self.down.as_deref() {
@@ -2483,6 +2552,10 @@ impl Ui {
             if let Some(stack) = self.inv.get(spot) {
                 self.icon_at(gfx, f, stack.id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
             }
+            return;
+        }
+        if let Some(skill) = self.spell_under_mouse(hero) {
+            self.magic_tip(gfx, f, skill, hero, dpi);
             return;
         }
         let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|stack| self.items.get(&stack.id)) else {
