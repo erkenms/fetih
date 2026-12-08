@@ -726,8 +726,10 @@ impl Game {
         let (represent, sort, sound, weapon) = (magic.represent, magic.sort, art.caster_sound.clone(), magic.weapon);
         let release_sound = art.sound.clone();
         let direction_only = matches!(sort, skill::FAN | skill::WAVE);
-        if (!direction_only && (cell - self.hero.cell).abs().max_element() > reach)
-            || self.hero.busy()
+        let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
+        let origin_cell = if airborne_throw { self.hero.visual_cell(&self.world) } else { self.hero.cell };
+        if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
+            || (self.hero.busy() && !airborne_throw)
             || now < self.next_swing
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
@@ -775,10 +777,10 @@ impl Game {
                     true => whole / count as u32 + if k == 0 { whole % count as u32 } else { 0 },
                     false => self.blow(share, now),
                 };
-                // CMagicEffectNewArrow::ProcessDelay, including Mortal Wound.
-                let draw = 800.0;
+                // The bow draw in CMagicEffectNewArrow::ProcessDelay doesn't apply to knives.
+                let draw = if id == skill::MORTAL_WOUND { 0.0 } else { 800.0 };
                 let release = now + draw + if volley { k as f64 * skill::VOLLEY_GAP_MS } else { 0.0 };
-                let origin = self.projectile_origin(now + draw.min(ms as f64), knife);
+                let origin = if id == skill::MORTAL_WOUND { self.hero.pos } else { self.projectile_origin(now + draw.min(ms as f64), knife) };
                 arrows.push(Arrow {
                     target,
                     damage: damage.max(1),
@@ -941,6 +943,16 @@ impl Game {
             let sound = rank.art.sound.clone();
             let mut k = 0;
             while k < self.casts[c].arrows.len() {
+                if id == skill::MORTAL_WOUND
+                    && !self.casts[c].arrows[k].launched
+                    && now >= self.casts[c].arrows[k].release
+                {
+                    let origin = self.projectile_origin(now, true);
+                    let arrow = &mut self.casts[c].arrows[k];
+                    arrow.origin = origin;
+                    arrow.from = self.hero.pos;
+                    arrow.release = now;
+                }
                 let arrow = &mut self.casts[c].arrows[k];
                 let monster = &self.monsters[arrow.target];
                 if now >= arrow.release && !arrow.launched {
@@ -1171,10 +1183,15 @@ impl Game {
         let range = self.attack_range(bow, ammo);
         let mut chase = None;
         if let Some((id, aim)) = self.spell {
+            let source = if id == skill::MORTAL_WOUND && self.hero.airborne() {
+                self.hero.visual_cell(&self.world)
+            } else {
+                self.hero.cell
+            };
             match (self.aim_cell(aim), self.spell_rank(id).map(|(_, magic, rank)| {
                 if matches!(magic.sort, skill::FAN | skill::WAVE) { i32::MAX } else { rank.distance }
             })) {
-                (Some(cell), Some(reach)) if (cell - self.hero.cell).abs().max_element() > reach => {
+                (Some(cell), Some(reach)) if (cell - source).abs().max_element() > reach => {
                     chase = Some((cell, reach));
                 }
                 (Some(_), Some(_)) => self.hero.halt(),
@@ -3033,16 +3050,16 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     game.update(6000.0);
     assert_eq!(game.casts.last().unwrap().arrows.len(), 2);
     assert!(game.casts.last().unwrap().arrows.iter().all(|a| a.knife && a.art.model == "simpleobj10002" && a.origin.is_finite()));
-    game.spells_land(6850.0);
     let cast = game.casts.last().unwrap();
     assert!(cast.arrows[0].launched && !cast.arrows[1].launched);
+    assert_eq!(cast.arrows[0].release, 6000.0);
     assert_eq!(game.monsters[0].hp, hp);
-    game.spells_land(6950.0);
+    game.spells_land(6150.0);
     assert_eq!(game.casts.last().unwrap().arrows.len(), 1);
     assert!(game.casts.last().unwrap().arrows[0].launched);
     let first = game.monsters[0].hp;
     assert!(first < hp);
-    game.spells_land(7300.0);
+    game.spells_land(6400.0);
     assert!(game.monsters[0].hp < first);
 
     // Dagger Storm lands four times, a second apart, on those around its cell.
@@ -3064,6 +3081,32 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     game.update(20_000.0);
     assert!(!game.shadow);
     assert_eq!(game.model.armor(), game.hero_look().armor);
+}
+
+#[test]
+fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(2, debug::Preset::Skilled);
+    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
+    game.ui.inv.worn[Gear::Left as usize] = None;
+    game.shadow = true;
+    place(&mut game, &[IVec2::new(-6, 0)]);
+    let landing = game.hero.cell + IVec2::new(7, 0);
+    game.hero.jump_to(landing);
+    game.update(0.0);
+    game.spell = Some((skill::MORTAL_WOUND, Aim::Monster(0)));
+    game.update(200.0);
+    assert!(game.hero.airborne() && game.hero.lift() > 0.0);
+    let first = &game.casts.last().unwrap().arrows[0];
+    assert_eq!((first.launched, first.release, first.from), (true, 200.0, game.hero.pos));
+    assert!(first.origin.y < first.from.y - game.hero.lift());
+
+    game.update(350.0);
+    let second = game.casts.iter().find(|c| c.id == skill::MORTAL_WOUND).unwrap().arrows.last().unwrap();
+    assert_eq!((second.launched, second.release, second.from), (true, 350.0, game.hero.pos));
+    assert!(second.origin.y < second.from.y - game.hero.lift());
+    game.update(2000.0);
+    assert_eq!(game.hero.cell, landing);
 }
 
 #[test]

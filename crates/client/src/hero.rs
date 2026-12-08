@@ -416,7 +416,9 @@ impl Hero {
             self.facing = self.aim;
         }
         let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
-        self.act = Act::Attack { action, start: now, ms: ms.max(intone as f32), frame_ms: ATTACK_FRAME_MS };
+        if !self.airborne() {
+            self.act = Act::Attack { action, start: now, ms: ms.max(intone as f32), frame_ms: ATTACK_FRAME_MS };
+        }
         ms
     }
 

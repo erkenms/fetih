@@ -29,6 +29,7 @@ pub const STORM_PULSE_MS: f64 = 1000.0;
 pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
+pub const MORTAL_WOUND: u32 = 11660;
 pub const STIGMA: u32 = 1095;
 pub const TWOFOLD: u32 = 6000;
 pub const CHARGE: u32 = 28;
