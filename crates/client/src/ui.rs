@@ -19,13 +19,15 @@ use crate::text::{Font, PX};
 use crate::world::World;
 
 pub const BAG: usize = 40;
-pub const QUICK: usize = 10;
-/// `CDlgMain`'s quick grid: one row of ten 42 × 40 cells over `130-1021`. The bar's picture
-/// frames each with a 39 px inside, 2 px right of and 3 px under its cell, which a spell fills.
-const QUICK_CELL: Vec2 = Vec2::new(42.0, 40.0);
-const QUICK_ICON: (Vec2, f32) = (Vec2::new(2.0, 3.0), 39.0);
+pub const QUICK: usize = 5;
+/// The skill row (window `0-skills`), under the button row with a grip of its own: five slots
+/// in the buttons' frame, 50 px apart as they are, a spell filling a slot's well 1 px in from its
+/// left; then, `SKILL_GAP` on, the bar's Skill button (`130-1022`, `kit::skill_button`), which
+/// opens the spell list.
+const SKILL_ICON: (Vec2, f32) = (Vec2::new(6.0, 5.0), 39.0);
+const SKILL_GAP: f32 = 4.0;
 /// `CDlgNormalSkill`'s grid (`583-2548`): two rows of ten 50 px cells, filled from the bottom
-/// right leftwards, then the row above (`CreateInsertPos`); its icons as big as the bar's.
+/// right leftwards, then the row above (`CreateInsertPos`); its icons as big as the slots'.
 const SPELL_CELL: f32 = 50.0;
 const SPELL_ROW: usize = 10;
 /// `Dialog9`'s boxes under `163-1160` to `163-1165` are 33 px inside, 2 px right of the control.
@@ -64,16 +66,21 @@ const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-10
 const MENU_STEP: f32 = 50.0;
 const MENU_H: f32 = 49.0;
 const MENU_CLEARANCE: f32 = 6.0;
-/// `MainDialogBG` without its button tray: whole up to past the Skill orb (x 572), then only the
-/// chat strip and the brass line under it (rows 0..66) to the strip's end (x 765). The lower
-/// strip is closed with the chat strip's right edge (x 758..765), stretched down.
+/// `MainDialogBG` without its F slots, Skill button and button tray: the chat strip (rows 0..64)
+/// from under the ring (x 85) to its end (x 765), over the EXP track under the slots (rows
+/// 104..112), a column of it (x 282) stretched along. The track is closed with the strip's right
+/// edge (x 758..765), stretched down. What's left is `BAR_DROP` shorter, and sits that much lower
+/// with the windows on it.
 const BAR_START: f32 = 85.0;
-const BAR_CUT: f32 = 572.0;
 const BAR_CHAT_END: f32 = 765.0;
-const BAR_LINE: f32 = 66.0;
+const BAR_STRIP: f32 = 64.0;
+const BAR_TRACK: (f32, f32) = (104.0, 112.0);
+const BAR_TRACK_X: f32 = 282.0;
 const BAR_EDGE: (f32, f32) = (758.0, 44.0);
-const GROUPS: [(&str, &[&str]); 3] =
-    [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"])];
+const BAR_DROP: f32 = BAR_TRACK.0 - BAR_STRIP;
+const BAR_WINDOWS: [&str; 5] = ["0-130", "0-140", "0-145", "0-174", "0-357"];
+const GROUPS: [(&str, &[&str]); 4] =
+    [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"]), ("skills", &["skills"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -600,13 +607,11 @@ struct Control {
 
 pub struct Ui {
     pub magics: HashMap<u32, Magic>,
-    /// The spells on F1 to F10 (`CDlgMain`'s grid on `130-1021`).
+    /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
-    /// The spell a right click casts, its icon in `130-1022`.
-    pub magic: Option<u32>,
     /// `CDlgNormalSkill` (window 583), which the `130-1022` button opens.
     spell_bar: bool,
-    /// A spell under the mouse button, and the F slot it was taken from.
+    /// A spell under the mouse button, and the slot it was taken from.
     held: Option<(u32, Option<usize>)>,
     controls: HashMap<String, Control>,
     pictures: HashMap<String, Vec<String>>,
@@ -627,6 +632,8 @@ pub struct Ui {
     sheet_plate: Plate,
     orbs: Orbs,
     menu_grip: Grip,
+    skill_slot: tq::tex::Rgba,
+    skill_button: tq::tex::Rgba,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -676,20 +683,28 @@ impl Ui {
         // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
+        if let Some(button) = controls.get_mut("130-1022") {
+            button.size = Vec2::new(53.0, 48.0);
+        }
+        let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0 + SKILL_GAP + 53.0;
+        controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         if let Some(menu) = controls.get_mut("0-174") {
             menu.pos.y += 20.0;
         }
+        for key in BAR_WINDOWS {
+            controls.entry(key.into()).and_modify(|c| c.pos.y += BAR_DROP);
+        }
+        controls.entry("0-130".into()).and_modify(|c| c.size.y -= BAR_DROP);
+        controls.entry("130-1019".into()).and_modify(|c| {
+            c.pos.y -= BAR_DROP;
+            c.size.x = BAR_EDGE.0 - c.pos.x;
+        });
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
         // The pager centred on the widened emotion panel, as it is on the window.
         for key in ["274-1721", "274-1722"] {
             controls.entry(key.into()).and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
-        }
-        // `CDlgNormalSkill` (Base 9) stands over the bar's skill button on 1024 × 768; keep it
-        // there with the bar, which sits bottom left.
-        if let Some(spells) = controls.get_mut("0-583") {
-            spells.base = 8;
         }
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
@@ -716,20 +731,20 @@ impl Ui {
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
             .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
             .context("no character window picture")?;
-        let orbs = controls
+        let bar = controls
             .get("0-130")
             .and_then(|c| c.ani.as_ref())
             .and_then(|a| pictures.get(a)?.first())
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
-            .map(|bar| Orbs::new(&bar))
             .context("no main bar picture")?;
-        let menu_grip = controls
+        let (orbs, skill_button) = (Orbs::new(&bar), kit::skill_button(&bar));
+        let button = controls
             .get(MENU[0])
             .and_then(|c| c.ani.as_ref())
             .and_then(|a| pictures.get(a)?.first())
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
-            .map(|btn| Grip::new(&btn))
             .context("no menu button picture")?;
+        let (menu_grip, skill_slot) = (Grip::new(&button), kit::well(&button, 51));
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -751,7 +766,6 @@ impl Ui {
         Ok(Self {
             magics: crate::skill::load(vfs)?,
             quick: [None; QUICK],
-            magic: None,
             spell_bar: false,
             held: None,
             controls,
@@ -775,6 +789,8 @@ impl Ui {
             sheet_plate,
             orbs,
             menu_grip,
+            skill_slot,
+            skill_button,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -812,10 +828,21 @@ impl Ui {
         if let Some(i) = MENU.iter().position(|k| *k == key) {
             return Some(self.at("0-menu")? + Vec2::new(Grip::STEP + i as f32 * MENU_STEP, 0.0));
         }
-        if key == "0-menu" {
+        if key == "0-menu" || key == "0-skills" {
+            let (rows, group) = if key == "0-menu" { (2.0, "menu") } else { (1.0, "skills") };
             let bar = self.size("0-130").y;
-            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - 2.0 * (MENU_H + MENU_CLEARANCE));
-            return Some(at + self.offsets.get("menu").copied().unwrap_or_default());
+            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - rows * (MENU_H + MENU_CLEARANCE));
+            return Some(at + self.offsets.get(group).copied().unwrap_or_default());
+        }
+        if key == "130-1022" {
+            let x = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0 + SKILL_GAP;
+            return Some(self.at("0-skills")? + Vec2::new(x, ((MENU_H - c.size.y) / 2.0).floor()));
+        }
+        // The spell list, over whichever of the two rows is higher.
+        if key == "0-583" {
+            let (row, size) = (self.at("0-skills")?, self.size("0-skills"));
+            let top = row.y.min(self.at("0-menu")?.y);
+            return Some(Vec2::new((row.x + (size.x - c.size.x) / 2.0).floor(), top - c.size.y - MENU_CLEARANCE));
         }
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
@@ -1011,7 +1038,7 @@ impl Ui {
         self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
-    /// Vertical orb fill (`CMyProgress::Show` mode 0).
+    /// The bar, cut as `BAR_START` says.
     fn main_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
         let Some(at) = self.at("0-130") else { return };
         let Some(path) = self.controls.get("0-130").and_then(|c| c.ani.clone()).and_then(|a| self.picture(&a, 0).cloned()) else { return };
@@ -1021,13 +1048,14 @@ impl Ui {
             let uv = [from.x / tex.x, from.y / tex.y, (from.x + size.x) / tex.x, (from.y + size.y) / tex.y];
             f.quad(&path, at + to, to_size, uv, WHITE);
         };
-        piece(Vec2::new(BAR_START, 0.0), Vec2::new(BAR_CUT - BAR_START, h), Vec2::new(BAR_START, 0.0), Vec2::new(BAR_CUT - BAR_START, h));
-        let chat = Vec2::new(BAR_CHAT_END - BAR_CUT, BAR_LINE);
-        piece(Vec2::new(BAR_CUT, 0.0), chat, Vec2::new(BAR_CUT, 0.0), chat);
+        let strip = Vec2::new(BAR_CHAT_END - BAR_START, BAR_STRIP);
+        piece(Vec2::new(BAR_START, 0.0), strip, Vec2::new(BAR_START, 0.0), strip);
+        let track = h - BAR_STRIP;
+        let to = Vec2::new(BAR_START, BAR_STRIP);
+        piece(Vec2::new(BAR_TRACK_X, BAR_TRACK.0), Vec2::new(1.0, track), to, Vec2::new(BAR_EDGE.0 - BAR_START, track));
         let edge = Vec2::new(BAR_CHAT_END - BAR_EDGE.0, 1.0);
-        piece(Vec2::from(BAR_EDGE), edge, Vec2::new(BAR_CUT, BAR_LINE), Vec2::new(edge.x, h - BAR_LINE));
-        self.hot.push(("0-130".into(), at, Vec2::new(BAR_CUT + edge.x, h), false));
-        self.hot.push(("0-130".into(), at + Vec2::new(BAR_CUT, 0.0), chat, false));
+        piece(Vec2::from(BAR_EDGE), edge, Vec2::new(BAR_EDGE.0, BAR_STRIP), Vec2::new(edge.x, track));
+        self.hot.push(("0-130".into(), at, Vec2::new(BAR_CHAT_END, h), false));
     }
 
     /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
@@ -1128,7 +1156,7 @@ impl Ui {
             };
             self.control(gfx, f, key, on);
         }
-        self.quick_bar(gfx, f);
+        self.skill_row(gfx, f);
         self.chat(gfx, f, dpi, now);
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
         if self.spell_bar && !hero.skills.is_empty() {
@@ -1213,26 +1241,34 @@ impl Ui {
         f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
     }
 
-    /// The F1 to F10 slots the bar's picture frames, and the chosen spell in `130-1022`.
-    fn quick_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
-        let Some(row) = self.at("130-1021") else { return };
+    /// The skill row: see `SKILL_ICON`.
+    fn skill_row(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        let Some(row) = self.at("0-skills") else { return };
+        self.menu_grip.draw(gfx, f, row);
+        self.hot.push(("0-skills".into(), row, Vec2::new(Grip::STEP, MENU_H), false));
+        if !gfx.has("skill slot") {
+            gfx.upload("skill slot", &self.skill_slot);
+        }
+        let slot = Vec2::new(self.skill_slot.width as f32, self.skill_slot.height as f32);
         for k in 0..QUICK {
-            let at = row + Vec2::new(k as f32 * QUICK_CELL.x, 0.0);
+            let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
+            f.quad("skill slot", at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
             let key = format!("quick {k}");
             let lifted = self.held.is_some_and(|(_, from)| from == Some(k)) && self.hit(self.mouse) != Some(key.as_str());
             if let Some(id) = self.quick[k].filter(|_| !lifted) {
-                self.spell_icon(gfx, f, id, at + QUICK_ICON.0, Vec2::splat(QUICK_ICON.1));
+                self.spell_icon(gfx, f, id, at + SKILL_ICON.0, Vec2::splat(SKILL_ICON.1));
             }
-            self.hot.push((key, at, QUICK_CELL, false));
+            self.hot.push((key, at, slot, false));
         }
         let (Some(at), size) = (self.at("130-1022"), self.size("130-1022")) else { return };
-        if let Some(id) = self.magic {
-            self.spell_icon(gfx, f, id, at, size);
+        if !gfx.has("skill button") {
+            gfx.upload("skill button", &self.skill_button);
         }
+        f.quad("skill button", at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
         self.hot.push(("130-1022".into(), at, size, true));
     }
 
-    /// `CDlgNormalSkill`: the hero's spells over the bar, without a background.
+    /// `CDlgNormalSkill`: the hero's spells over the rows, without a background.
     fn spell_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
         let Some(grid) = self.at("583-2548") else { return };
         self.hot.push(("583-2548".into(), grid, self.size("583-2548"), false));
@@ -1242,8 +1278,8 @@ impl Ui {
         for (i, skill) in listed.into_iter().enumerate().take(2 * SPELL_ROW) {
             let cell = Vec2::new((SPELL_ROW - 1 - i % SPELL_ROW) as f32, (1 - i / SPELL_ROW) as f32);
             let at = grid + SPELL_CELL * cell;
-            let inset = ((SPELL_CELL - QUICK_ICON.1) / 2.0).floor();
-            self.spell_icon(gfx, f, skill.id, at + inset, Vec2::splat(QUICK_ICON.1));
+            let inset = ((SPELL_CELL - SKILL_ICON.1) / 2.0).floor();
+            self.spell_icon(gfx, f, skill.id, at + inset, Vec2::splat(SKILL_ICON.1));
             self.hot.push((format!("spell {}", skill.id), at, Vec2::splat(SPELL_CELL), false));
         }
     }
@@ -1358,7 +1394,7 @@ impl Ui {
             let visible = &lines[start..end];
 
             let total_h = visible.len() as f32 * CHAT_LINE;
-            let top_y = (self.screen.y - CHAT_BOTTOM_OFFSET - total_h).max(4.0);
+            let top_y = (self.screen.y - CHAT_BOTTOM_OFFSET + BAR_DROP - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             for (i, row) in visible.iter().enumerate() {
@@ -2043,19 +2079,11 @@ impl Ui {
         self.drag.is_some() || self.held.is_some()
     }
 
-    /// F1 to F10, or a click on the slot: a spell that needs a target becomes the right
-    /// click's (`CMyShellDlg::OnIconQUse`).
-    pub fn quick_use(&mut self, k: usize) -> bool {
-        let Some(id) = self.quick.get(k).copied().flatten() else { return false };
-        self.magic = Some(id);
-        true
-    }
-
     /// What's dragged, and the tip of the item under the mouse.
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         if let Some((id, _)) = self.held {
             if self.hit(self.mouse) != self.down.as_deref() {
-                let size = Vec2::splat(QUICK_ICON.1);
+                let size = Vec2::splat(SKILL_ICON.1);
                 self.spell_icon(gfx, f, id, self.mouse - size / 2.0, size);
             }
             return;
@@ -2251,17 +2279,16 @@ impl Ui {
         self.held = None;
     }
 
-    /// Where a held spell is let go: on its own cell a click, which in `CDlgNormalSkill`
-    /// chooses it and closes the window and on an F slot uses the slot; on an F slot it goes
-    /// there, swapping with what's in it; off every window an F slot's spell is gone.
+    /// Where a held spell is let go: on its own cell a click, which in the spell list puts it
+    /// in the first free slot; on a slot it goes there, swapping with what's in it; off every
+    /// window a slot's spell is gone.
     fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>) -> Hit {
         let over = self.hit(self.mouse).map(str::to_string);
         if over.is_some() && over == down {
-            if let Some(k) = from {
-                self.quick_use(k);
-            } else {
-                self.magic = Some(id);
-                self.spell_bar = false;
+            if from.is_none() && !self.quick.contains(&Some(id))
+                && let Some(free) = self.quick.iter_mut().find(|slot| slot.is_none())
+            {
+                *free = Some(id);
             }
             return Hit::Click;
         }

@@ -246,10 +246,7 @@ const UI_SCALE: f32 = 0.85;
 /// Shortest time between swings, however quick the motion.
 const SWING_MS: f32 = 800.0;
 const MELEE_TARGET_RANGE: i32 = 6;
-const QUICK_KEYS: [KeyCode; ui::QUICK] = [
-    KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5,
-    KeyCode::F6, KeyCode::F7, KeyCode::F8, KeyCode::F9, KeyCode::F10,
-];
+const QUICK_KEYS: [KeyCode; ui::QUICK] = [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyT];
 
 fn look(inv: &Inventory) -> Look {
     let round = |id: u32| id / 10 * 10;
@@ -307,7 +304,7 @@ impl Game {
         let stats = hero.stats(ui.worn_items());
         hero.hp = stats.max_hp;
         hero.mp = stats.max_mp;
-        // `CHero::AddMagic` puts a new spell in the first free F slot.
+        // `CHero::AddMagic` puts a new spell in the first free slot.
         hero.skills = skill::STARTER.iter().map(|&id| skill::Skill { id, level: 0 }).collect();
         for (slot, skill) in ui.quick.iter_mut().zip(&hero.skills) {
             *slot = Some(skill.id);
@@ -476,31 +473,34 @@ impl Game {
         true
     }
 
-    /// A right click: an item's use over the windows, else the chosen spell, walked to
-    /// within its distance first: on the monster under the mouse, on the cell for an area
-    /// spell with target flag 4, and on the hero for a heal or another area spell.
+    /// A right click: an item's use over the windows.
     fn right_click(&mut self, p: Vec2, now: f64) {
         let hit = self.ui.use_item(&self.hero);
         if hit != Hit::Missed {
             self.hit(hit, p, now);
-            return;
         }
-        let Some(id) = self.ui.magic else { return };
-        let Some((_, magic, _)) = self.spell_rank(id) else { return };
+    }
+
+    /// A spell's key, the mouse at `p`: the spell, walked to within its distance first, on the
+    /// monster under the mouse, on the cell for an area spell with target flag 4, and on the
+    /// hero for a heal or another area spell.
+    fn aim_spell(&mut self, id: u32, p: Vec2) -> bool {
+        let Some((_, magic, _)) = self.spell_rank(id) else { return false };
         let aim = match magic.sort {
             skill::HEAL => Aim::Hero,
             skill::AREA if magic.target & skill::AT_CELL != 0 => Aim::Cell(self.world.world_to_cell(p)),
             skill::AREA => Aim::Hero,
             skill::ATTACK => match self.monster_at(p) {
                 Some(i) => Aim::Monster(i),
-                None => return,
+                None => return false,
             },
-            _ => return,
+            _ => return false,
         };
         self.landing_action = None;
         self.pickup = None;
         self.target = None;
         self.spell = Some((id, aim));
+        true
     }
 
     /// The hero's spell and its level's numbers.
@@ -1332,7 +1332,8 @@ impl Game {
         }
     }
 
-    fn shortcut(&mut self, key: KeyCode, now: f64) -> bool {
+    /// A key off the chat; `mouse` is where the mouse is in the world, if it's over it.
+    fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
         if self.ui.shortcuts_blocked() {
             return false;
         }
@@ -1341,7 +1342,10 @@ impl Game {
             KeyCode::KeyS => self.ui.toggle_status(),
             KeyCode::Space => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
-            key if let Some(k) = QUICK_KEYS.iter().position(|&f| f == key) => return self.ui.quick_use(k),
+            key if let Some(k) = QUICK_KEYS.iter().position(|&q| q == key) => {
+                let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else { return false };
+                return self.aim_spell(id, p);
+            }
             _ => return false,
         };
         self.hit(hit, Vec2::ZERO, now);
@@ -1568,23 +1572,18 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "s" => KeyCode::KeyS,
                         "space" => KeyCode::Space,
                         "a" => KeyCode::KeyA,
-                        "f1" => KeyCode::F1,
-                        "f2" => KeyCode::F2,
-                        "f3" => KeyCode::F3,
-                        "f4" => KeyCode::F4,
-                        "f5" => KeyCode::F5,
-                        "f6" => KeyCode::F6,
-                        "f7" => KeyCode::F7,
-                        "f8" => KeyCode::F8,
-                        "f9" => KeyCode::F9,
-                        "f10" => KeyCode::F10,
+                        "q" => KeyCode::KeyQ,
+                        "w" => KeyCode::KeyW,
+                        "e" => KeyCode::KeyE,
+                        "r" => KeyCode::KeyR,
+                        "t" => KeyCode::KeyT,
                         "f12" => KeyCode::F12,
                         "enter" => KeyCode::Enter,
                         "up" => KeyCode::ArrowUp,
                         "down" => KeyCode::ArrowDown,
                         _ => bail!("unknown shortcut {name}"),
                     };
-                    if game.debug_key(Some(key), None, false, false, false, now) || game.shortcut(key, now) {
+                    if game.debug_key(Some(key), None, false, false, false, now) || game.shortcut(key, game.game_mouse(&camera, 1.0), now) {
                         held = false;
                     }
                 }
@@ -2094,7 +2093,7 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(code)
                             if !self.mods.control_key() && !self.mods.super_key() && !self.mods.alt_key() =>
                         {
-                            if self.game.shortcut(code, self.now()) {
+                            if self.game.shortcut(code, self.cursor_world(), self.now()) {
                                 self.held = false;
                             }
                         }
@@ -2198,20 +2197,20 @@ fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_six_paces()
     game.monsters[3].hp = 0;
 
     game.ui.focus_chat();
-    assert!(!game.shortcut(KeyCode::Space, 0.0));
+    assert!(!game.shortcut(KeyCode::Space, None, 0.0));
     game.ui.chat_key(KeyCode::Escape, &game.hero.name, 0.0);
-    assert!(game.shortcut(KeyCode::Space, 0.0));
+    assert!(game.shortcut(KeyCode::Space, None, 0.0));
     game.update(2000.0);
     assert_eq!(game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
-    assert!(!game.shortcut(KeyCode::KeyA, 2000.0));
+    assert!(!game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert!(game.target.is_none());
 
     game.monsters[2].hp = 1;
-    assert!(game.shortcut(KeyCode::KeyA, 2000.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert_eq!(game.target, Some(2));
     assert_ne!(game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
     game.monsters[3].hp = 1;
-    assert!(game.shortcut(KeyCode::KeyA, 2000.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert_eq!(game.target, Some(3));
 }
 
@@ -2238,7 +2237,7 @@ fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions(
         monster.hp = 100;
         monster.hurt(1.0, 1, monster.pos, &game.world, &game.vfs, &game.db);
     }
-    assert!(game.shortcut(KeyCode::KeyA, 1.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 1.0));
     assert!(game.target.is_none());
     game.monsters[1].cell = origin;
     game.monsters[1].pos = game.world.cell_to_world(origin);
@@ -2256,8 +2255,8 @@ fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
     game.hero.jump_to(landing);
     game.update(0.0);
     assert!(game.hero.airborne());
-    assert!(game.shortcut(KeyCode::KeyA, 1.0));
-    assert!(game.shortcut(KeyCode::Space, 2.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 1.0));
+    assert!(game.shortcut(KeyCode::Space, None, 2.0));
     game.update(10.0);
     assert!(game.hero.airborne());
     assert_ne!(game.hero.pose(10.0, &mut game.model, &game.vfs, &game.db).action, hero::SIT);
@@ -2276,7 +2275,7 @@ fn melee_strike_misses_a_monster_that_moves_out_of_reach() {
     let monster = &mut game.monsters[0];
     monster.cell = game.hero.cell + IVec2::Y;
     monster.pos = game.world.cell_to_world(monster.cell);
-    assert!(game.shortcut(KeyCode::KeyA, 0.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     game.update(0.0);
     let (impact, _, _) = game.strike.unwrap();
 
@@ -2305,14 +2304,14 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     assert_eq!(game.attack_range(Some(bow), Some(ammo)), 23);
     game.monsters.truncate(1);
     game.monsters[target].cell = origin + IVec2::new(24, 0);
-    assert!(!game.shortcut(KeyCode::KeyA, 0.0));
+    assert!(!game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.ui.inv.bag[0], Some(ammo));
     assert!(game.ui.inv.arrows().is_none());
 
     game.monsters[target].cell = origin + IVec2::new(23, 0);
     game.monsters[target].pos = game.world.cell_to_world(game.monsters[target].cell);
     game.monsters[target].hp = 10_000;
-    assert!(game.shortcut(KeyCode::KeyA, 0.0));
+    assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.target, Some(target));
     game.update(0.0);
     let arrow = game.arrow.as_ref().unwrap();
@@ -2336,4 +2335,21 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     assert!(game.target.is_none() && game.strike.is_none());
     assert_eq!(game.monsters[target].hp, hp);
     assert_eq!(game.hero.cell, origin);
+}
+
+#[test]
+fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
+    let Some(mut game) = test_game() else { return };
+    let id = game.ui.quick[0].unwrap();
+    assert_eq!(game.ui.magics[&id].sort, skill::ATTACK);
+    let i = game.monsters.iter().position(|m| m.alive()).unwrap();
+    let body = game.monsters[i].pos - Vec2::new(0.0, game.monsters[i].lift + game.monsters[i].height() / 2.0);
+    // Drawing sets the shape a monster is hit by.
+    game.monsters[i].set_hull(vec![[body - Vec2::splat(20.0), body + Vec2::new(20.0, -20.0), body + Vec2::new(0.0, 20.0)]]);
+
+    assert!(!game.shortcut(KeyCode::KeyQ, None, 0.0));
+    assert!(!game.shortcut(KeyCode::KeyQ, Some(body + Vec2::splat(500.0)), 0.0));
+    assert!(game.spell.is_none());
+    assert!(game.shortcut(KeyCode::KeyQ, Some(body), 0.0));
+    assert!(matches!(game.spell, Some((cast, Aim::Monster(m))) if cast == id && m == i));
 }

@@ -44,6 +44,62 @@ pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
     outline(gfx, f, at, size, BRASS_DARK);
 }
 
+/// A menu button's frame (51 × 49) at `w` wide, its picture taken out of the well.
+pub fn well(button: &Rgba, w: u32) -> Rgba {
+    let h = 49u32;
+    let px = |x: u32, y: u32| {
+        let i = ((y * button.width + x) * 4) as usize;
+        [button.pixels[i], button.pixels[i + 1], button.pixels[i + 2], button.pixels[i + 3]]
+    };
+    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        let t = y as f32 / (h - 1) as f32;
+        let navy = [
+            (26.0 - 8.0 * t).round() as u8,
+            (43.0 - 11.0 * t).round() as u8,
+            (69.0 - 15.0 * t).round() as u8,
+            255,
+        ];
+        for x in 0..w {
+            let mut c = if x < 5 {
+                px(x, y)
+            } else if x >= w - 5 {
+                px(51 - (w - x), y)
+            } else if !(5..h - 5).contains(&y) {
+                px(7, y)
+            } else {
+                navy
+            };
+            if (5..w - 5).contains(&x) && (5..h - 5).contains(&y) {
+                c = if x == 5 || y == 5 { [16, 29, 48, 255] } else { navy };
+            }
+            pixels.extend(c);
+        }
+    }
+    Rgba { width: w, height: h, pixels }
+}
+
+/// The Skill button painted into `MainDialogBG` over its tray (x 514..567, y 64..112), cut out
+/// along its gold: on each row, what lies from its first gold texel to its last.
+pub fn skill_button(bar: &Rgba) -> Rgba {
+    let (x0, y0, w, h) = (514u32, 64u32, 53u32, 48u32);
+    let px = |x: u32, y: u32| {
+        let i = (((y0 + y) * bar.width + x0 + x) * 4) as usize;
+        [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]]
+    };
+    let gold = |[r, _, b, _]: [u8; 4]| r > 120 && r > b.saturating_add(30);
+    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        let first = (0..w).find(|&x| gold(px(x, y)));
+        let last = (0..w).rev().find(|&x| gold(px(x, y)));
+        for x in 0..w {
+            let inside = first.zip(last).is_some_and(|(a, b)| (a..=b).contains(&x));
+            pixels.extend(if inside { px(x, y) } else { [0; 4] });
+        }
+    }
+    Rgba { width: w, height: h, pixels }
+}
+
 /// A drag tab from a menu button's own frame, with a move icon.
 pub struct Grip {
     img: Rgba,
@@ -55,36 +111,7 @@ impl Grip {
     pub const STEP: f32 = 26.0;
 
     pub fn new(button: &Rgba) -> Self {
-        let (w, h) = (Self::WIDTH, 49u32);
-        let px = |x: u32, y: u32| {
-            let i = ((y * button.width + x) * 4) as usize;
-            [button.pixels[i], button.pixels[i + 1], button.pixels[i + 2], button.pixels[i + 3]]
-        };
-        let mut pixels = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            let t = y as f32 / (h - 1) as f32;
-            let navy = [
-                (26.0 - 8.0 * t).round() as u8,
-                (43.0 - 11.0 * t).round() as u8,
-                (69.0 - 15.0 * t).round() as u8,
-                255,
-            ];
-            for x in 0..w {
-                let mut c = if x < 5 {
-                    px(x, y)
-                } else if x >= w - 5 {
-                    px(51 - (w - x), y)
-                } else if !(5..h - 5).contains(&y) {
-                    px(7, y)
-                } else {
-                    navy
-                };
-                if (5..w - 5).contains(&x) && (5..h - 5).contains(&y) {
-                    c = if x == 5 || y == 5 { [16, 29, 48, 255] } else { navy };
-                }
-                pixels.extend(c);
-            }
-        }
+        let Rgba { width: w, height: h, mut pixels } = well(button, Self::WIDTH);
         // Centred in the 17 px well (x 5..=21), with a 1 px shadow.
         const ICON: [&[u8; 15]; 15] = [
             b".......X.......",
