@@ -52,6 +52,7 @@ enum Kind {
 
 struct Draw {
     kind: Kind,
+    clamp_uv: bool,
     texture: String,
     first: u32,
     count: u32,
@@ -123,6 +124,7 @@ impl Frame {
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
         self.draws.push(Draw {
             kind: Kind::Orb,
+            clamp_uv: false,
             texture: "white".to_string(),
             first,
             count: 6,
@@ -158,6 +160,7 @@ impl Frame {
         }
         self.draws.push(Draw {
             kind: Kind::Sprite,
+            clamp_uv: true,
             texture: texture.to_string(),
             first,
             count: 6,
@@ -169,6 +172,7 @@ impl Frame {
         &mut self,
         texture: &str,
         additive: bool,
+        clamp_uv: bool,
         role_layer: Option<u32>,
         verts: &[Vertex],
         tris: &[u32],
@@ -189,6 +193,7 @@ impl Frame {
             } else {
                 Kind::EffectAlpha
             },
+            clamp_uv,
             texture: texture.to_string(),
             first,
             count: tris.len() as u32,
@@ -220,6 +225,7 @@ impl Frame {
                 if count > 0 {
                     self.draws.push(Draw {
                         kind: pass,
+                        clamp_uv: false,
                         texture: b.texture.clone(),
                         first: first + b.first + start,
                         count,
@@ -1110,12 +1116,12 @@ impl Gfx {
                     pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
                     pass.set_bind_group(0, &layer.group, &[]);
                     pass.set_stencil_reference(0xFF);
-                    let mut current: Option<Kind> = None;
+                    let mut current = None;
                     for d in &frame.draws[range] {
                         let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
                             continue;
                         };
-                        let sampler = if d.kind == Kind::Sprite { &self.clamp } else { &self.repeat };
+                        let sampler = if d.clamp_uv { &self.clamp } else { &self.repeat };
                         if d.kind == Kind::Shadow {
                             pass.set_bind_group(1, group, &[]);
                             pass.set_bind_group(2, sampler, &[]);
@@ -1127,14 +1133,15 @@ impl Gfx {
                             current = None;
                             continue;
                         }
-                        if current != Some(d.kind) {
+                        let state = (d.kind, d.clamp_uv);
+                        if current != Some(state) {
                             pass.set_pipeline(if d.kind == Kind::Opaque && !self.look.smooth_edges {
                                 &self.opaque_cut
                             } else {
                                 &self.pipelines[&(d.kind as u8)]
                             });
                             pass.set_bind_group(2, sampler, &[]);
-                            current = Some(d.kind);
+                            current = Some(state);
                         }
                         pass.set_bind_group(1, group, &[]);
                         pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);

@@ -238,6 +238,8 @@ impl EffectDb {
 
         let parts = def.parts.clone();
         for part in parts {
+            // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
+            let clamp_uv = name == "assassin" && part.effect != 18756;
             let Some(tex) = self.textures.get(&(part.texture as u64)).cloned() else {
                 continue;
             };
@@ -266,7 +268,8 @@ impl EffectDb {
             }
             let frame = (t / interval) as f32;
             let opacity = if fade_ms > 0.0 {
-                (t.min(active_ms - t) / fade_ms).min(1.0) as f32
+                let x = (t.min(active_ms - t) / fade_ms).min(1.0) as f32;
+                x * x * (3.0 - 2.0 * x)
             } else {
                 1.0
             };
@@ -325,7 +328,7 @@ impl EffectDb {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
-                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
+                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
 
             // PTCL billboards
@@ -361,7 +364,7 @@ impl EffectDb {
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
-                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
+                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
 
             // SHAP + SMOT ribbons
@@ -409,7 +412,7 @@ impl EffectDb {
                         }
                     }
                 }
-                f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
+                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
         }
     }
