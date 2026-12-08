@@ -32,8 +32,8 @@ fn main() -> Result<()> {
     let local = root.join(".local");
     if args.first().map(String::as_str) == Some("icon") {
         let gap = match args.get(1).map(String::as_str) {
-            None | Some("close") => ICON_GAP,
-            Some("inset") => 12,
+            Some("close") => 5,
+            None | Some("inset") => ICON_GAP,
             Some("flush") => 0,
             Some(other) => anyhow::bail!("unknown icon spacing {other}"),
         };
@@ -138,7 +138,7 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
     Ok((width, height, data))
 }
 
-const ICON_GAP: u32 = 5;
+const ICON_GAP: u32 = 12;
 
 fn icon(tr: &Vfs, local: &Path, gap: u32) -> Result<()> {
     const SOURCE: &str = "data/main/DialogRoleChoose1024.dds";
