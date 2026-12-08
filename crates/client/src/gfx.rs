@@ -383,7 +383,7 @@ impl Gfx {
                         let Some(copy) = hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten() else {
                             return (Levels::rgba(&img), size, [0.0, 0.0, 1.0, 1.0]);
                         };
-                        // A copy is twice the size, plus its border on each side.
+                        // A copy is bigger, with its border on each side.
                         let (u, v) = (copy.border as f32 / copy.width as f32, copy.border as f32 / copy.height as f32);
                         let levels = Levels {
                             format: wgpu::TextureFormat::Bc7RgbaUnormSrgb,
@@ -739,6 +739,11 @@ impl Gfx {
             hd,
             tick: 0,
         }
+    }
+
+    /// The textures read from the client's files, by path.
+    pub fn loaded(&self) -> impl Iterator<Item = &String> {
+        self.textures.iter().filter(|(_, slot)| matches!(slot, Slot::Ready { .. })).map(|(path, _)| path).filter(|p| p.contains('/'))
     }
 
     /// The texture's size once loaded; asks for it otherwise.

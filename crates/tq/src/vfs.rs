@@ -6,12 +6,17 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, bail};
 
+/// A pack's files of upscaled copies, each with its index: the maps', and the interface's.
+pub const BLOBS: [(&str, &str); 2] = [("textures.bc7", "index.txt"), ("ui.bc7", "ui.txt")];
+
 /// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages.
 pub struct Vfs {
     loose: HashMap<String, PathBuf>,
     packages: Vec<Package>,
-    /// Upscaled copies from a pack: its `textures.bc7`, and where each texture's copy is in it.
-    hd: Option<(PathBuf, HashMap<String, (u64, Hd)>)>,
+    /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
+    /// it each texture's copy is.
+    blobs: Vec<PathBuf>,
+    hd: HashMap<String, (usize, u64, Hd)>,
 }
 
 /// An upscaled copy: BC7 blocks, every level down to 1×1, and the texels of its neighbours
@@ -39,38 +44,37 @@ impl Vfs {
             .iter()
             .map(|name| Package::open(&root.join(name)))
             .collect::<Result<_>>()?;
-        Ok(Self { loose, packages, hd: None })
+        Ok(Self { loose, packages, blobs: Vec::new(), hd: HashMap::new() })
     }
 
     /// Takes a pack built by `pack`: `files/`, read over the client's own, and the upscaled
-    /// copies, whose `index.txt` has a line a texture: its path, then the copy's offset in
-    /// `textures.bc7`, width, height and border.
+    /// copies, each file of them (`BLOBS`) with an index that has a line a texture: its path,
+    /// then the copy's offset in the file, width, height and border.
     pub fn with_pack(mut self, dir: &Path) -> Self {
         let files = dir.join("files");
         if files.is_dir() {
             let _ = index_dir(&files, &files, &mut self.loose);
         }
-        let index = std::fs::read_to_string(dir.join("index.txt")).unwrap_or_default();
-        let entries = index
-            .lines()
-            .filter_map(|l| {
+        for (blob, index) in BLOBS {
+            let index = std::fs::read_to_string(dir.join(index)).unwrap_or_default();
+            let file = self.blobs.len();
+            self.blobs.push(dir.join(blob));
+            self.hd.extend(index.lines().filter_map(|l| {
                 let mut f = l.split('\t');
                 let path = normalize(f.next()?);
                 let mut n = || f.next()?.parse::<u64>().ok();
                 let (at, width, height, border) = (n()?, n()? as u32, n()? as u32, n()? as u32);
-                Some((path, (at, Hd { width, height, border, data: Vec::new() })))
-            })
-            .collect();
-        self.hd = Some((dir.join("textures.bc7"), entries));
+                Some((path, (file, at, Hd { width, height, border, data: Vec::new() })))
+            }));
+        }
         self
     }
 
     /// The texture's upscaled copy, if the pack has one.
     pub fn hd(&self, path: &str) -> Option<Hd> {
-        let (file, entries) = self.hd.as_ref()?;
-        let (at, e) = entries.get(&normalize(path))?;
+        let (file, at, e) = self.hd.get(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
-        let mut f = File::open(file).ok()?;
+        let mut f = File::open(&self.blobs[*file]).ok()?;
         f.seek(SeekFrom::Start(*at)).ok()?;
         f.read_exact(&mut data).ok()?;
         Some(Hd { width: e.width, height: e.height, border: e.border, data })

@@ -1,4 +1,5 @@
-//! Textures redrawn at twice their size by an AI upscaler (`upscale.py`). A copy is kept by
+//! Textures redrawn bigger by an AI upscaler (`upscale.py`): maps at twice their size, the
+//! interface at four times (the model's own), as big as 4K draws it. A copy is kept by
 //! what went into the model, in `.local/bake`, so a texture is only ever
 //! upscaled once, and a stopped bake goes on where it was.
 
@@ -69,7 +70,7 @@ pub fn grids(maps: &[(&[Option<String>], u32)]) -> HashMap<String, Grid> {
 }
 
 pub struct Baked {
-    /// The copy: twice the original's size, with `border` texels of its neighbours around it.
+    /// The copy: bigger than the original, with `border` texels of its neighbours around it.
     pub file: PathBuf,
     pub border: u32,
 }
@@ -77,13 +78,14 @@ pub struct Baked {
 struct Job {
     path: String,
     margin: u32,
+    times: u32,
     /// The model's input, and its copies, are kept by this name.
     name: String,
 }
 
 /// Upscales the textures (each with its ground grid, if it's a ground tile) that have no copy
-/// yet, and returns every copy there is, by path.
-pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], tool: &Path, cache: &Path) -> Result<HashMap<String, Baked>> {
+/// yet, to `times` their size (2 or 4), and returns every copy there is, by path.
+pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &Path, cache: &Path) -> Result<HashMap<String, Baked>> {
     let (input, output, done) = (cache.join("in"), cache.join("out"), cache.join("done"));
     for d in [&input, &output, &done] {
         std::fs::create_dir_all(d)?;
@@ -100,11 +102,13 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], tool: &Path, cache: 
             None => (img, 0),
         };
         let img = bleed(&img);
-        let name = format!("{:016x}.png", fnv(MODEL.as_bytes(), &img));
+        // Maps' copies are named as before copies came in other sizes.
+        let salt = if times == 2 { MODEL.to_string() } else { format!("{MODEL} {times}") };
+        let name = format!("{:016x}.png", fnv(salt.as_bytes(), &img));
         if !done.join(&name).exists() && !input.join(&name).exists() {
             RgbaImage::from_raw(img.width, img.height, img.pixels).unwrap().save(input.join(&name))?;
         }
-        jobs.push(Job { path: path.clone(), margin, name });
+        jobs.push(Job { path: path.clone(), margin, times, name });
     }
 
     // Textures with the same pixels share a copy.
@@ -160,7 +164,7 @@ fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
                     };
                     let img = img.to_rgba8();
                     let img = Rgba { width: img.width(), height: img.height(), pixels: img.into_raw() };
-                    match finish(&img, job.margin, &big.to_rgb8()) {
+                    match finish(&img, job.margin, job.times, &big.to_rgb8()) {
                         Some(copy) if copy.save(done.join(&job.name)).is_ok() => {
                             let _ = std::fs::remove_file(output.join(&job.name));
                         }
@@ -173,13 +177,13 @@ fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
     });
 }
 
-/// The model's 4× picture brought to 2×, with the original's alpha, cut down to the texture
-/// and its `BORDER`. Shrunk with its margin, then cut: shrinking after the cut would clamp the
-/// filter at the edge, and neighbours wouldn't meet.
-fn finish(img: &Rgba, margin: u32, big: &image::RgbImage) -> Option<RgbaImage> {
-    let (w2, h2) = (img.width * 2, img.height * 2);
+/// The model's 4× picture brought to `times` (2 or 4), with the original's alpha, cut down to
+/// the texture and its `BORDER`. Shrunk with its margin, then cut: shrinking after the cut
+/// would clamp the filter at the edge, and neighbours wouldn't meet.
+fn finish(img: &Rgba, margin: u32, times: u32, big: &image::RgbImage) -> Option<RgbaImage> {
+    let (w2, h2) = (img.width * times, img.height * times);
     let rgb = imageops::resize(big, w2, h2, imageops::FilterType::Lanczos3);
-    let rgb = keep_tone(&rgb, img);
+    let rgb = keep_tone(&rgb, img, times);
     let alpha = image::GrayImage::from_raw(img.width, img.height, img.pixels.chunks_exact(4).map(|p| p[3]).collect())?;
     let alpha = imageops::resize(&alpha, w2, h2, imageops::FilterType::CatmullRom);
     let whole = RgbaImage::from_fn(w2, h2, |x, y| {
@@ -188,8 +192,9 @@ fn finish(img: &Rgba, margin: u32, big: &image::RgbImage) -> Option<RgbaImage> {
     });
     let (w, h) = (img.width - 2 * margin, img.height - 2 * margin);
     let border = if margin > 0 { BORDER } else { 0 };
-    let copy = imageops::crop_imm(&whole, margin * 2 - border, margin * 2 - border, w * 2 + 2 * border, h * 2 + 2 * border).to_image();
-    let inner = imageops::crop_imm(&copy, border, border, w * 2, h * 2).to_image();
+    let (m, t) = (margin * times, times);
+    let copy = imageops::crop_imm(&whole, m - border, m - border, w * t + 2 * border, h * t + 2 * border).to_image();
+    let inner = imageops::crop_imm(&copy, border, border, w * t, h * t).to_image();
     matches(&inner, img, margin).then_some(copy)
 }
 
@@ -199,13 +204,14 @@ const TONE: f32 = 8.0;
 /// The copy's detail on the original's colour: the model shifts tones (it lightens sand by 10
 /// levels of 255), which would make a map look unlike itself, and unlike a texture without a
 /// copy beside it. What's broader than `TONE` comes from the original, finer from the copy.
-fn keep_tone(copy: &image::RgbImage, img: &Rgba) -> image::RgbImage {
+fn keep_tone(copy: &image::RgbImage, img: &Rgba, times: u32) -> image::RgbImage {
     let (w, h) = copy.dimensions();
     let rgb: Vec<u8> = img.pixels.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
     let original = image::RgbImage::from_raw(img.width, img.height, rgb).unwrap();
     let original = image::DynamicImage::ImageRgb8(imageops::resize(&original, w, h, imageops::FilterType::CatmullRom)).to_rgb32f();
     let copy_f = image::DynamicImage::ImageRgb8(copy.clone()).to_rgb32f();
-    let (want, have) = (imageops::blur(&original, TONE), imageops::blur(&copy_f, TONE));
+    let tone = TONE * times as f32 / 2.0;
+    let (want, have) = (imageops::blur(&original, tone), imageops::blur(&copy_f, tone));
     image::RgbImage::from_fn(w, h, |x, y| {
         let (c, a, b) = (copy_f.get_pixel(x, y).0, want.get_pixel(x, y).0, have.get_pixel(x, y).0);
         image::Rgb([0, 1, 2].map(|i| ((c[i] + a[i] - b[i]) * 255.0).round().clamp(0.0, 255.0) as u8))

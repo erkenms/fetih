@@ -1,6 +1,8 @@
 //! Builds what the game ships from the Conquer client: `cargo run --release -p pack`.
 //! `assets/maps.txt` names the maps that go in; `pack files` writes only the files
 //! the client reads over its own (Turkish pictures, fonts);
+//! `pack ui` bakes only the interface pictures `assets/ui.txt` names (made with the client's
+//! `--textures`), every spell icon, emote and kill-count digit;
 //! `pack icon [close|inset|flush]` builds just the desktop icon;
 //! `pack picker` draws every map to choose from.
 
@@ -55,19 +57,20 @@ fn main() -> Result<()> {
             println!("{}", out.join("index.html").display());
         }
         Some("files") => files(&vfs, &Vfs::open(&tr)?, &local)?,
+        Some("ui") => ui(&client, &root, &tool, &local)?,
         None => {
             let tr = Vfs::open(&tr)?;
             icon(&tr, &local, ICON_GAP)?;
-            build(&vfs, &listed, &tool, &local)?;
             files(&vfs, &tr, &local)?;
+            build(&vfs, &listed, &tool, &local)?;
+            ui(&client, &root, &tool, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
     Ok(())
 }
 
-/// Writes `local/pack`: `textures.bc7`, each map's upscaled textures back to back, and
-/// `index.txt`, a line a texture: the client's path, then where its copy is (see `Vfs::with_pack`).
+/// Writes `local/pack`'s `textures.bc7` and `index.txt`: each map's upscaled textures.
 fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> {
     let out = &local.join("pack");
     let infos = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
@@ -89,12 +92,38 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
         }
     }
     println!("{} maps, {} textures", arts.len(), textures.len());
-    let baked = bake::bake(vfs, &textures, tool, &local.join("bake"))?;
+    let baked = bake::bake(vfs, &textures, 2, tool, &local.join("bake"))?;
+    let paths: Vec<_> = textures.iter().map(|(path, _)| path.clone()).collect();
+    write(&paths, &baked, out, tq::vfs::BLOBS[0])
+}
 
+/// Bakes the interface's pictures at 4× into `local/pack`'s `ui.bc7` and `ui.txt`: those in
+/// `assets/ui.txt`, and every spell icon, emote and kill-count digit. Read with the pack's
+/// `files/`, so a Turkish picture is the one baked.
+fn ui(client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
+    let vfs = Vfs::open(client)?.with_pack(&local.join("pack"));
+    let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
+    let mut paths: Vec<String> = list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
+    for list in ["ani/Magic.Ani", "ani/emotionico.ani"] {
+        let ani = vfs.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
+        paths.extend(ani.into_values().flatten());
+    }
+    paths.extend("0123456789z".chars().map(|c| format!("c3/effect/countb/countb{c}.dds")));
+    let mut seen = HashSet::new();
+    paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
+    let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
+    println!("{} interface pictures", textures.len());
+    let baked = bake::bake(&vfs, &textures, 4, tool, &local.join("bake"))?;
+    write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
+}
+
+/// Writes the copies of `paths` there are, in BC7, into `out`'s `blob` file, and its index, a
+/// line a texture: the client's path, then where its copy is (see `Vfs::with_pack`).
+fn write(paths: &[String], baked: &std::collections::HashMap<String, bake::Baked>, out: &Path, (blob, index): (&str, &str)) -> Result<()> {
     std::fs::create_dir_all(out)?;
-    let mut blob = std::io::BufWriter::new(std::fs::File::create(out.join("textures.bc7"))?);
-    let (mut index, mut at) = (String::new(), 0u64);
-    let copies: Vec<_> = textures.iter().filter_map(|(path, _)| Some((path, baked.get(path)?))).collect();
+    let mut file = std::io::BufWriter::new(std::fs::File::create(out.join(blob))?);
+    let (mut index_text, mut at) = (String::new(), 0u64);
+    let copies: Vec<_> = paths.iter().filter_map(|path| Some((path, baked.get(path)?))).collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     for chunk in copies.chunks(threads * 8) {
         let encoded: Vec<_> = std::thread::scope(|s| {
@@ -106,13 +135,13 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
         });
         for ((path, b), e) in chunk.iter().zip(encoded) {
             let (width, height, data) = e?;
-            blob.write_all(&data)?;
-            index.push_str(&format!("{}\t{at}\t{width}\t{height}\t{}\n", path.to_ascii_lowercase(), b.border));
+            file.write_all(&data)?;
+            index_text.push_str(&format!("{}\t{at}\t{width}\t{height}\t{}\n", path.to_ascii_lowercase(), b.border));
             at += data.len() as u64;
         }
     }
-    blob.flush()?;
-    std::fs::write(out.join("index.txt"), index)?;
+    file.flush()?;
+    std::fs::write(out.join(index), index_text)?;
     println!("{} textures, {} MB, in {}", copies.len(), at >> 20, out.display());
     Ok(())
 }

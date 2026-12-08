@@ -46,6 +46,9 @@ struct Args {
     cell: Option<IVec2>,
     shot: Option<PathBuf>,
     frames: Option<PathBuf>,
+    /// Adds every texture the shot loaded to this file, a path a line (`pack` bakes the
+    /// interface's, `assets/ui.txt`).
+    textures: Option<PathBuf>,
     hd: bool,
     size: (u32, u32),
     script: String,
@@ -62,6 +65,7 @@ fn args() -> Result<Args> {
         cell: None,
         shot: None,
         frames: None,
+        textures: None,
         hd: true,
         size: (1280, 800),
         script: String::new(),
@@ -78,6 +82,7 @@ fn args() -> Result<Args> {
             "--cell" => a.cell = Some(pair(&value()?)?),
             "--shot" => a.shot = Some(value()?.into()),
             "--frames" => a.frames = Some(value()?.into()),
+            "--textures" => a.textures = Some(value()?.into()),
             "--no-hd" => a.hd = false,
             "--size" => {
                 let p = pair(&value()?.replace('x', ","))?;
@@ -1732,6 +1737,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     }
     if let Some(out) = &args.shot {
         settle(&mut gfx, game, args.size, now, show_cursor)?.save(out)?;
+        if let Some(list) = &args.textures {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(list)?;
+            for path in gfx.loaded() {
+                writeln!(file, "{path}")?;
+            }
+        }
         println!(
             "{} on map {} at cell {},{}",
             out.display(),
@@ -2193,6 +2205,7 @@ fn test_game() -> Option<Game> {
         cell: None,
         shot: Some(PathBuf::new()),
         frames: None,
+        textures: None,
         hd: false,
         size: (960, 600),
         script: String::new(),
