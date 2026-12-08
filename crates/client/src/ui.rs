@@ -59,6 +59,19 @@ const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32
 /// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
 const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0), (410.0, 418.0), (418.0, 507.0)];
 /// Windows that move together; the rest stay put.
+/// The bar's buttons, out of it: a row at the bottom right of the screen, 50 px apart as on
+/// the bar, 6 px from the edges. Their pictures are 51 × 49 whatever their controls' sizes.
+const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024"];
+const MENU_STEP: f32 = 50.0;
+const MENU_H: f32 = 49.0;
+const MENU_MARGIN: f32 = 6.0;
+/// `MainDialogBG` without its button tray: whole up to past the Skill orb (x 572), then only the
+/// chat strip and the brass line under it (rows 0..66) to the strip's end (x 765). The lower
+/// strip is closed with the chat strip's right edge (x 758..765), stretched down.
+const BAR_CUT: f32 = 572.0;
+const BAR_CHAT_END: f32 = 765.0;
+const BAR_LINE: f32 = 66.0;
+const BAR_EDGE: (f32, f32) = (758.0, 44.0);
 const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
@@ -775,6 +788,10 @@ impl Ui {
     fn at(&self, key: &str) -> Option<Vec2> {
         let (window, id) = key.split_once('-')?;
         let c = self.controls.get(key)?;
+        if let Some(i) = MENU.iter().position(|k| *k == key) {
+            let x = self.screen.x - MENU_MARGIN - (MENU.len() - i) as f32 * MENU_STEP;
+            return Some(Vec2::new(x, self.screen.y - MENU_MARGIN - MENU_H));
+        }
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
         }
@@ -984,6 +1001,24 @@ impl Ui {
     }
 
     /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
+    fn main_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        let Some(at) = self.at("0-130") else { return };
+        let Some(path) = self.controls.get("0-130").and_then(|c| c.ani.clone()).and_then(|a| self.picture(&a, 0).cloned()) else { return };
+        let Some(tex) = gfx.texture_size(&path) else { return };
+        let h = self.size("0-130").y;
+        let mut piece = |from: Vec2, size: Vec2, to: Vec2, to_size: Vec2| {
+            let uv = [from.x / tex.x, from.y / tex.y, (from.x + size.x) / tex.x, (from.y + size.y) / tex.y];
+            f.quad(&path, at + to, to_size, uv, WHITE);
+        };
+        piece(Vec2::ZERO, Vec2::new(BAR_CUT, h), Vec2::ZERO, Vec2::new(BAR_CUT, h));
+        let chat = Vec2::new(BAR_CHAT_END - BAR_CUT, BAR_LINE);
+        piece(Vec2::new(BAR_CUT, 0.0), chat, Vec2::new(BAR_CUT, 0.0), chat);
+        let edge = Vec2::new(BAR_CHAT_END - BAR_EDGE.0, 1.0);
+        piece(Vec2::from(BAR_EDGE), edge, Vec2::new(BAR_CUT, BAR_LINE), Vec2::new(edge.x, h - BAR_LINE));
+        self.hot.push(("0-130".into(), at, Vec2::new(BAR_CUT + edge.x, h), false));
+        self.hot.push(("0-130".into(), at + Vec2::new(BAR_CUT, 0.0), chat, false));
+    }
+
     fn exp_bar(&self, gfx: &mut Gfx, f: &mut Frame, ratio: f32) {
         let Some(at) = self.at("130-1019") else { return };
         let size = self.size("130-1019");
@@ -1059,14 +1094,17 @@ impl Ui {
         // Bar: the orbs show through the picture above them.
         self.orb(gfx, f, "130-1501", "progress40", hero.hp as f32 / stats.max_hp.max(1) as f32);
         self.orb(gfx, f, "130-1502", "progress41", hero.mp as f32 / stats.max_mp.max(1) as f32);
-        self.control(gfx, f, "0-130", false);
+        self.main_bar(gfx, f);
         self.exp_bar(gfx, f, hero.exp_ratio());
-        for key in ["130-1009", "130-1010", "130-1011", "130-5228", "130-1006", "130-1024"] {
-            self.control(gfx, f, key, false);
-        }
         let sheet = self.sheet.is_some();
-        self.control(gfx, f, "130-1503", sheet);
-        self.control(gfx, f, "130-1007", self.bag);
+        for key in MENU {
+            let on = match key {
+                "130-1503" => sheet,
+                "130-1007" => self.bag,
+                _ => false,
+            };
+            self.control(gfx, f, key, on);
+        }
         self.quick_bar(gfx, f);
         self.chat(gfx, f, dpi, now);
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
