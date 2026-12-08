@@ -554,6 +554,7 @@ impl Game {
         let ms = self.hero.cast(now, to, action, &self.vfs, &self.db, &mut self.model);
         self.next_swing = now + (ms as f64).max(intone).max(SWING_MS as f64);
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        self.ui.flash(id, now);
         self.casts.push(Cast {
             id,
             aim,
@@ -1620,6 +1621,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         mouse = (body - camera.origin) * camera.scale + Vec2::X * dock as f32;
                         game.set_mouse(mouse, dock, 1.0);
                         show_cursor = true;
+                        // Drawn, the monster has the shape a key's spell finds it by.
+                        game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     }
                 }
                 "rdown" => {

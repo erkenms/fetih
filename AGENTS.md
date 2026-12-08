@@ -16,6 +16,8 @@ and the fonts (fetched from Google Fonts) into `files/`, which the client reads 
 - On screen, a label names a thing; the control itself shows what it does. No caption, hint or
   note that explains a button, restates a label or narrates how to use the UI: if it needs one,
   fix the label or the design.
+- Nothing on screen steals focus or shuts because of something else: a player flees, casts and
+  picks from a window at once, so one thing never closes or blocks another.
 - Show visible changes with `--shot` or `--frames`.
 - Commits: Conventional, one short line, no trailers.
 

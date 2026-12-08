@@ -68,8 +68,8 @@ impl ZoomNum {
     }
 }
 
-/// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned 85 px
-/// (`Info.ini [KillImg] y2bottomS`) above the bottom, half-size digits 26 px apart, then
+/// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned
+/// `KILL_BOTTOM` above the bottom, half-size digits 26 px apart, then
 /// `CountBZ` (斩) at 0.6. A new count spins the digits that change out over 100 ms while its
 /// last digit flies in 60 px from the right edge; counts that arrive meanwhile wait their turn.
 pub struct KillCount {
@@ -81,7 +81,9 @@ pub struct KillCount {
 }
 
 const KILL_STEP: f32 = 26.0;
-const KILL_BOTTOM: f32 = 85.0;
+/// `y2bottomS`, and as much again as clears the mana orb's crown, which stands higher than the
+/// bar it replaced.
+const KILL_BOTTOM: f32 = 85.0 + 26.0;
 const TURN_MS: f64 = 100.0;
 
 impl KillCount {
