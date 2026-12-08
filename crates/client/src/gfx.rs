@@ -42,6 +42,7 @@ pub struct Batch {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Sprite,
+    Orb,
     Shadow,
     Opaque,
     Alpha,
@@ -92,6 +93,27 @@ impl Frame {
     pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
         let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
         self.quad_points(texture, corners.map(|p| pos + size * p), uv, color);
+    }
+
+    /// A live GPU-shaded glass orb: `params` is `[level, trail, slosh, signed_time]`
+    /// (negative `signed_time` selects mana, with `t = -signed_time - 1.0`).
+    pub fn orb(&mut self, pos: Vec2, size: Vec2, params: [f32; 4]) {
+        let base = self.vertices.len() as u32;
+        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+            self.vertices.push(Vertex {
+                pos: [pos.x + size.x * x, pos.y + size.y * y, 0.0],
+                uv: [x * 2.0 - 1.0, y * 2.0 - 1.0],
+                color: params,
+            });
+        }
+        let first = self.indices.len() as u32;
+        self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+        self.draws.push(Draw {
+            kind: Kind::Orb,
+            texture: "white".to_string(),
+            first,
+            count: 6,
+        });
     }
 
     pub(crate) fn diamond(&mut self, center: Vec2, half: Vec2, color: [f32; 4]) {
@@ -451,6 +473,14 @@ impl Gfx {
             (
                 Kind::Sprite,
                 "fs_sprite",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+                false,
+            ),
+            (
+                Kind::Orb,
+                "fs_orb",
                 blend,
                 false,
                 wgpu::CompareFunction::Always,
@@ -1617,5 +1647,219 @@ fn fs_alpha(i: Out) -> @location(0) vec4<f32> {
     let c = sample(i.uv);
     if (c.a < 0.02) { discard; }
     return vec4<f32>(c.rgb * i.color.rgb, c.a);
+}
+
+fn orb_hash(p: vec2<f32>) -> f32 {
+    var p3 = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+fn orb_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = orb_hash(i);
+    let b = orb_hash(i + vec2<f32>(1.0, 0.0));
+    let c = orb_hash(i + vec2<f32>(0.0, 1.0));
+    let d = orb_hash(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn orb_fbm(p_in: vec2<f32>) -> f32 {
+    var p = p_in;
+    var s = 0.0;
+    var amp = 0.5;
+    let rot = mat2x2<f32>(0.80, -0.60, 0.60, 0.80);
+    for (var k = 0; k < 4; k++) {
+        s += amp * orb_noise(p);
+        p = rot * p * 2.03 + vec2<f32>(13.7, 7.3);
+        amp *= 0.5;
+    }
+    return s;
+}
+
+fn orb_bubbles(p: vec2<f32>, t: f32, seed: f32) -> f32 {
+    var glow = 0.0;
+    for (var layer = 0; layer < 2; layer++) {
+        let fl = f32(layer);
+        let scale = 3.8 + fl * 2.2;
+        let speed = 0.09 + fl * 0.06;
+        var q = p * scale;
+        q.y += t * speed * scale;
+        q.x += sin(q.y * 0.45 + t * (0.7 + fl * 0.3) + seed) * 0.18;
+        let cell = floor(q);
+        let f = fract(q) - 0.5;
+        let h1 = orb_hash(cell + vec2<f32>(seed * 17.3 + fl * 31.1, fl * 11.7));
+        if h1 > 0.92 {
+            let h2 = orb_hash(cell + vec2<f32>(4.7, seed * 9.1 + fl));
+            let off = vec2<f32>(h1 - 0.96, h2 - 0.5) * 0.44;
+            let rad = 0.09 + fract(h2 * 13.7) * 0.08;
+            let d = length(f - off);
+            let rim = smoothstep(rad, rad * 0.62, d) * smoothstep(rad * 0.28, rad * 0.85, d);
+            let spec = smoothstep(rad * 0.42, 0.0, length(f - off + vec2<f32>(rad * 0.28, rad * 0.28)));
+            glow += (rim * 0.25 + spec * 0.42) * (1.0 - fl * 0.28);
+        }
+    }
+    return min(glow, 1.0);
+}
+
+// Live Path of Exile / Diablo-style crystal glass orb with animated boiling volumetric fluid,
+// spherical refraction, rising bubbles, 3D sloshing meniscus, delayed drain trail, and
+// physically grounded bezel shadow & multi-layer glass reflections.
+@fragment
+fn fs_orb(i: Out) -> @location(0) vec4<f32> {
+    let p = i.uv;
+    let d = length(p);
+    let aa = max(fwidth(d), 0.012);
+    let mask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
+    if mask <= 0.001 {
+        discard;
+    }
+
+    let level = clamp(i.color.r, 0.0, 1.0);
+    let trail = clamp(i.color.g, level, 1.0);
+    let slosh = i.color.b;
+    let is_mana = i.color.a < 0.0;
+    let t = select(i.color.a, -i.color.a - 1.0, is_mana);
+    let seed = select(1.3, 4.7, is_mana);
+
+    // Sphere normal and thick-glass spherical lens refraction.
+    let z = sqrt(max(1.0 - d * d, 0.0));
+    let n = vec3<f32>(p.x, p.y, z);
+    let refr = p * (0.76 + 0.24 * z);
+    let light = normalize(vec3<f32>(-0.46, -0.58, 0.67));
+    let ndl = max(dot(n, light), 0.0);
+
+    // Palette: deep absorbed shadow, rich saturated body, luminous caustic core, and drain trail.
+    let col_deep = select(vec3<f32>(0.045, 0.002, 0.004), vec3<f32>(0.003, 0.010, 0.085), is_mana);
+    let col_body = select(vec3<f32>(0.54, 0.012, 0.012), vec3<f32>(0.012, 0.10, 0.60), is_mana);
+    let col_glow = select(vec3<f32>(1.0, 0.20, 0.045), vec3<f32>(0.10, 0.56, 1.0), is_mana);
+    let col_surf = select(vec3<f32>(1.0, 0.36, 0.18), vec3<f32>(0.34, 0.78, 1.0), is_mana);
+    let col_trail = select(vec3<f32>(0.92, 0.42, 0.08), vec3<f32>(0.28, 0.70, 0.95), is_mana);
+
+    // Animated sloshing + gentle traveling waves for 3D liquid surface.
+    let fill_y = 1.0 - 2.0 * level;
+    let trail_y = 1.0 - 2.0 * trail;
+    let tilt = slosh * p.x * 0.42;
+    let wave_amp = 0.006 + min(abs(slosh) * 0.045, 0.036);
+    let w_front = sin(p.x * 4.8 + t * 2.1 + seed) * wave_amp
+        + sin(p.x * 8.4 - t * 3.1) * wave_amp * 0.35;
+    let w_back = sin(p.x * 4.2 - t * 1.7 + seed + 1.7) * wave_amp * 0.65;
+
+    let chord = sqrt(max(1.0 - fill_y * fill_y, 0.0001));
+    let x_chord = clamp(p.x / max(chord, 0.05), -1.0, 1.0);
+    let ell_arc = sqrt(max(1.0 - x_chord * x_chord, 0.0));
+    let mid_vis = smoothstep(0.015, 0.11, level) * smoothstep(0.015, 0.11, 1.0 - level);
+    let men_h = (0.045 + 0.075 * chord) * mid_vis;
+
+    let y_front = fill_y + tilt + w_front + men_h * 0.52 * ell_arc;
+    let y_back = fill_y + tilt + w_back - men_h * 0.48 * ell_arc;
+
+    // 1. Hollow smoked crystal cavity above the liquid, catching bounce light from the meniscus.
+    let inv_n = vec3<f32>(-n.x, -n.y, n.z);
+    let cavity_lit = max(dot(inv_n, light), 0.0);
+    var col = vec3<f32>(0.010, 0.013, 0.019) * (0.65 + 0.75 * z + 1.1 * cavity_lit);
+    // Soft liquid color glow bouncing up onto the dry inner glass above the meniscus.
+    let above_dist = max(y_back - p.y, 0.0);
+    let up_bounce = exp(-above_dist * 4.2) * (0.14 + 0.14 * z) * smoothstep(0.0, 0.08, level);
+    col += col_body * up_bounce * 0.55 + col_glow * up_bounce * 0.18;
+
+    // 2. Delayed damage/drain trail between trail_y and y_back.
+    let trail_edge = smoothstep(trail_y + tilt - 0.018, trail_y + tilt + 0.018, p.y)
+        * (1.0 - smoothstep(y_back - 0.015, y_back + 0.015, p.y))
+        * smoothstep(0.004, 0.02, trail - level);
+    if trail_edge > 0.001 {
+        let tw = orb_fbm(refr * 3.5 + vec2<f32>(0.0, t * 0.9));
+        let trail_c = col_trail * (0.35 + 0.55 * z) * (0.65 + 0.65 * tw);
+        col = mix(col, trail_c, trail_edge * 0.78);
+    }
+
+    // 3. Living volumetric fluid (two parallax domain-warped FBM layers + rising bubbles).
+    let in_body = smoothstep(y_front - 0.018, y_front + 0.018, p.y);
+    let in_top = smoothstep(y_back - 0.016, y_back + 0.016, p.y) * (1.0 - in_body);
+
+    if in_body > 0.001 || in_top > 0.001 {
+        // Counter-drifting domain-warped turbulence rising slowly inside the sphere.
+        let flow1 = refr * 2.55 + vec2<f32>(sin(t * 0.28 + seed) * 0.25, t * 0.22);
+        let wx = orb_fbm(flow1 + vec2<f32>(seed, -seed));
+        let wy = orb_fbm(flow1 + vec2<f32>(4.1 - seed, 2.9 + seed) + vec2<f32>(0.0, t * 0.14));
+        let swirl1 = orb_fbm(refr * 3.15 + (vec2<f32>(wx, wy) - 0.5) * 2.1 + vec2<f32>(seed, t * 0.30));
+        // Slower, deeper parallax layer for 3D interior depth.
+        let swirl2 = orb_fbm(refr * 2.1 * 0.85 + vec2<f32>(-t * 0.09, t * 0.15) + vec2<f32>(wx * 0.8, wy * 0.8));
+        let wisps = pow(clamp((swirl1 * 0.68 + swirl2 * 0.32 - 0.26) / 0.48, 0.0, 1.0), 1.2);
+
+        // Internal caustic: upper-left light focuses through the liquid sphere into lower-right belly.
+        let c_dir = clamp(p.x * 0.40 + p.y * 0.91, 0.0, 1.0);
+        let c_ring = exp(-pow(d - 0.60, 2.0) / 0.085);
+        let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.90 * wisps);
+
+        let thickness = pow(z, 0.88);
+        let body_mix = clamp((0.12 + 0.52 * thickness + 0.36 * pow(ndl, 1.35)) * (0.52 + 0.78 * wisps), 0.0, 1.0);
+        let glow_mix = clamp(caustic * 0.98 + pow(ndl, 3.0) * 0.22 * wisps, 0.0, 1.0);
+
+        var liq = mix(col_deep, col_body, body_mix);
+        liq = mix(liq, col_glow, glow_mix);
+
+        // Subtle dark shadow band right underneath the front meniscus lip for crisp 3D depth.
+        let sub_men = exp(-max(p.y - y_front, 0.0) * 16.0) * mid_vis;
+        liq *= 1.0 - sub_men * 0.32;
+
+        // Subtle rising micro-bubbles inside the liquid body.
+        let bub = orb_bubbles(refr, t, seed) * smoothstep(0.0, 0.14, p.y - y_front) * (0.4 + 0.6 * z);
+        liq += col_surf * bub * 0.20;
+
+        // Illuminated 3D top meniscus plane (between y_back and y_front).
+        let top_rip = 0.72 + 0.38 * sin(p.x * 11.0 + t * 3.8 + swirl1 * 4.0);
+        let top_col = mix(col_body, col_surf, 0.58 + 0.28 * ell_arc) * top_rip * (0.65 + 0.35 * z);
+
+        col = mix(col, top_col, in_top);
+        col = mix(col, liq, in_body);
+
+        // Bright front glass-cling meniscus rim where the liquid meets the inner glass wall.
+        let lip = exp(-pow((p.y - y_front) / 0.022, 2.0)) * mid_vis * (0.45 + 0.55 * ell_arc);
+        let back_lip = exp(-pow((p.y - y_back) / 0.018, 2.0)) * mid_vis * 0.35;
+        col += col_surf * (lip * 0.65 + back_lip * 0.30);
+    }
+
+    // 4. Recessed antique-brass bezel ambient occlusion & warm rim bounce.
+    let rim_t = clamp((d - 0.68) / 0.32, 0.0, 1.0);
+    let overhang = clamp(0.76 + 0.24 * (-p.x * 0.45 - p.y * 0.88), 0.52, 1.0);
+    let bezel_ao = 1.0 - rim_t * rim_t * 0.88 * overhang;
+    col *= bezel_ao;
+
+    // Warm antique-brass bounce light right inside the curved glass-metal junction.
+    let brass_rim = pow(clamp((d - 0.87) / 0.13, 0.0, 1.0), 2.0) * (0.3 + 0.7 * max(p.x * 0.4 + p.y * 0.6, 0.0));
+    col += vec3<f32>(0.065, 0.048, 0.018) * brass_rim;
+
+    // 5. Multi-layered optical thick-glass shell (curved window arc, pinpoint glint, Fresnel rim).
+    let ang = atan2(p.y, p.x);
+    let da = atan2(sin(ang + 2.32), cos(ang + 2.32));
+    // Crisp curved upper-left skylight window reflection following the sphere dome.
+    let win_arc = exp(-pow((d - 0.67) / 0.068, 2.0) - pow(da / 0.38, 2.0));
+    let win_core = exp(-pow((d - 0.66) / 0.032, 2.0) - pow((da + 0.04) / 0.22, 2.0));
+    // Sharp secondary pinpoint catchlight.
+    let glint = exp(-(pow(p.x + 0.43, 2.0) + pow(p.y + 0.46, 2.0)) / 0.0022);
+    // Faint secondary opposite glass reflection in lower-right.
+    let da2 = atan2(sin(ang - 0.82), cos(ang - 0.82));
+    let sub_arc = exp(-pow((d - 0.76) / 0.045, 2.0) - pow(da2 / 0.42, 2.0)) * 0.14;
+    // Grazing Fresnel rim catching subtle tinted light along the thick glass wall.
+    let fresnel = pow(1.0 - z, 3.6);
+    let edge_glass = smoothstep(0.76, 0.96, d) * (1.0 - smoothstep(0.95, 1.0, d));
+
+    let spec_col = vec3<f32>(1.0, 0.98, 0.94);
+    col += spec_col * (win_arc * 0.34 + win_core * 0.42 + glint * 0.72 + sub_arc);
+    col += mix(spec_col, col_surf, 0.55) * fresnel * edge_glass * 0.35;
+
+    // Dark outer refractive glass wall melting cleanly into the dark inner lip of the brass frame.
+    let glass_wall = pow(clamp((d - 0.82) / 0.18, 0.0, 1.0), 1.8) * 0.78;
+    col *= 1.0 - glass_wall;
+
+    // Subtle micro-dither to eliminate banding and blend with Conquer's dark-fantasy UI grain.
+    let pix = floor(i.pos.xy);
+    let bayer = fract(dot(pix, vec2<f32>(0.7548776, 0.5698403))) - 0.5;
+    col = max(col + vec3<f32>(bayer / 56.0), vec3<f32>(0.0));
+
+    return vec4<f32>(col, mask);
 }
 "#;

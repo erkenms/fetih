@@ -67,6 +67,7 @@ const MENU_CLEARANCE: f32 = 6.0;
 /// `MainDialogBG` without its button tray: whole up to past the Skill orb (x 572), then only the
 /// chat strip and the brass line under it (rows 0..66) to the strip's end (x 765). The lower
 /// strip is closed with the chat strip's right edge (x 758..765), stretched down.
+const BAR_START: f32 = 85.0;
 const BAR_CUT: f32 = 572.0;
 const BAR_CHAT_END: f32 = 765.0;
 const BAR_LINE: f32 = 66.0;
@@ -1020,7 +1021,7 @@ impl Ui {
             let uv = [from.x / tex.x, from.y / tex.y, (from.x + size.x) / tex.x, (from.y + size.y) / tex.y];
             f.quad(&path, at + to, to_size, uv, WHITE);
         };
-        piece(Vec2::ZERO, Vec2::new(BAR_CUT, h), Vec2::ZERO, Vec2::new(BAR_CUT, h));
+        piece(Vec2::new(BAR_START, 0.0), Vec2::new(BAR_CUT - BAR_START, h), Vec2::new(BAR_START, 0.0), Vec2::new(BAR_CUT - BAR_START, h));
         let chat = Vec2::new(BAR_CHAT_END - BAR_CUT, BAR_LINE);
         piece(Vec2::new(BAR_CUT, 0.0), chat, Vec2::new(BAR_CUT, 0.0), chat);
         let edge = Vec2::new(BAR_CHAT_END - BAR_EDGE.0, 1.0);
@@ -1103,13 +1104,16 @@ impl Ui {
         let stats = hero.stats(self.worn_items());
 
         self.main_bar(gfx, f);
-        if let Some(at) = self.at("0-130") {
-            // Life in the bar's own ring, mana in its mirror in the other corner.
-            self.orbs.draw(gfx, f, at, hero.hp as f32 / stats.max_hp.max(1) as f32, false, false);
-            let right = Vec2::new(self.screen.x - kit::ORB_SIZE.x, at.y);
-            self.orbs.draw(gfx, f, right, hero.mp as f32 / stats.max_mp.max(1) as f32, true, true);
-            self.hot.push(("0-130".into(), right, kit::ORB_SIZE, false));
-        }
+        // Both orbs are standalone mirrored corners drawn at 1:1 screen scale (undoing UI_SCALE).
+        let orb_scale = 1.0 / crate::UI_SCALE;
+        let orb_size = kit::ORB_SIZE * orb_scale;
+        self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
+        let left = Vec2::new(0.0, self.screen.y - orb_size.y);
+        let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
+        self.orbs.draw(gfx, f, left, orb_scale, false, false, now);
+        self.orbs.draw(gfx, f, right, orb_scale, true, true, now);
+        self.hot.push(("0-130".into(), left, orb_size, false));
+        self.hot.push(("0-130".into(), right, orb_size, false));
         self.exp_bar(gfx, f, hero.exp_ratio());
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(gfx, f, at);
