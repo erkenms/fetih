@@ -1,7 +1,7 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
 
@@ -203,4 +203,150 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
         }
     }
     Rgba { width: out_w, height: h, pixels }
+}
+
+/// The orb in the bar picture's corner (`MainDialogBG`, its left edge cut by the screen): the
+/// brass ring and its scrollwork, the top layer, over the bar's strips and slots. Its glass is
+/// 68 px across about (47, 67), and the dark band round it runs to the brass, 41.5 px out,
+/// where the globe ends. Left of x 85 all is ring and scrollwork. Right of it the scrollwork is
+/// the warm texels and their dark outlines, within 51 px of the centre and left of the slots
+/// (x 97), and a curl over the first slot's corner below row 95, to x 107.
+const ORB_FRAME: (u32, u32) = (107, 112);
+pub const ORB_SIZE: Vec2 = Vec2::new(ORB_FRAME.0 as f32, ORB_FRAME.1 as f32);
+const ORB_CENTRE: Vec2 = Vec2::new(47.0, 67.0);
+const ORB_GLASS: f32 = 41.5;
+const ORB_SPLIT: u32 = 85;
+const ORB_SCROLLS: f32 = 51.0;
+const ORB_SLOTS: u32 = 97;
+const ORB_CURL_FROM: u32 = 95;
+/// Texels a pixel of the drawn globe, for sharp edges on a dense screen.
+const ORB_DENSITY: f32 = 2.0;
+
+/// Glass globes of life and mana in the bar's orb ring: a liquid lit from the upper left that
+/// sinks as it empties, dark glass over it, and the ring on top.
+pub struct Orbs {
+    frame: Rgba,
+    life: Rgba,
+    mana: Rgba,
+    empty: Rgba,
+    glass: Rgba,
+}
+
+impl Orbs {
+    /// From the bar's picture.
+    pub fn new(bar: &Rgba) -> Self {
+        let (w, h) = ORB_FRAME;
+        let px = |x: u32, y: u32| {
+            let i = ((y * bar.width + x) * 4) as usize;
+            [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]]
+        };
+        let warm = |x: u32, y: u32| {
+            let p = px(x, y);
+            p[0] > 50 && p[0] as i32 > p[2] as i32 + 15
+        };
+        let mut frame = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let d = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE).length();
+                let p = px(x, y);
+                let outline = (p[0] as u32 + p[1] as u32 + p[2] as u32) < 135
+                    && (x.saturating_sub(1)..=x + 1).any(|nx| (y.saturating_sub(1)..=y + 1).any(|ny| ny < h && warm(nx, ny)));
+                let scrollwork = (warm(x, y) || outline)
+                    && ((d <= ORB_SCROLLS && x < ORB_SLOTS) || y >= ORB_CURL_FROM);
+                let keep = d >= ORB_GLASS && (x < ORB_SPLIT || scrollwork);
+                frame.extend(if keep { p } else { [0; 4] });
+            }
+        }
+        let frame = Rgba { width: w, height: h, pixels: frame };
+        Self {
+            frame,
+            life: globe(|n| liquid([0.6, 0.025, 0.02], n)),
+            mana: globe(|n| liquid([0.04, 0.1, 0.7], n)),
+            empty: globe(|n| {
+                let lit = 0.55 + 0.45 * n.dot(LIGHT).max(0.0);
+                [0.02 * lit, 0.018 * lit, 0.024 * lit, 1.0]
+            }),
+            glass: globe(|n| {
+                // A crisp window of light up and to the left, a broad sheen, a crescent thrown back
+                // at the lower right, and the edge falling into shadow.
+                let spot = (-((n.x + 0.33).powi(2) / 0.018 + (n.y + 0.5).powi(2) / 0.006)).exp();
+                let sheen = n.dot(LIGHT.normalize()).max(0.0).powi(16) * 0.15;
+                let edge = 1.0 - n.z;
+                let back = (edge.powi(3) * (n.x * 0.4 + n.y * 0.9).max(0.0)).min(1.0) * 0.5;
+                let light = (spot * 0.9 + sheen + back).min(1.0);
+                let shade = edge.powf(2.5) * 0.6;
+                let a = (light + shade * (1.0 - light)).min(1.0);
+                let c = if a > 0.0 { light / a } else { 0.0 };
+                [c, c, c, a]
+            }),
+        }
+    }
+
+    /// Draws the orb whose picture would start at `at`, full by `ratio`, its ring mirrored for
+    /// the right corner.
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, ratio: f32, mana: bool, mirrored: bool) {
+        for (key, img) in [("orb frame", &self.frame), ("orb life", &self.life), ("orb mana", &self.mana), ("orb empty", &self.empty), ("orb glass", &self.glass)] {
+            if !gfx.has(key) {
+                gfx.upload(key, img);
+            }
+        }
+        let centre = if mirrored { Vec2::new(ORB_FRAME.0 as f32 - ORB_CENTRE.x, ORB_CENTRE.y) } else { ORB_CENTRE };
+        let r = ORB_GLASS + 1.0;
+        let top = at + centre - Vec2::splat(r);
+        let size = Vec2::splat(2.0 * r);
+        let level = (size.y * (1.0 - ratio.clamp(0.0, 1.0))).round();
+        let white = [1.0; 4];
+        if level > 0.0 {
+            f.quad("orb empty", top, Vec2::new(size.x, level), [0.0, 0.0, 1.0, level / size.y], white);
+        }
+        if level < size.y {
+            let liquid = if mana { "orb mana" } else { "orb life" };
+            f.quad(liquid, top + Vec2::new(0.0, level), Vec2::new(size.x, size.y - level), [0.0, level / size.y, 1.0, 1.0], white);
+            // The surface: a lighter line across the globe where the liquid stands.
+            let y = level - r;
+            if level > 1.0 && y.abs() < r - 1.0 {
+                let half = (r * r - y * y).sqrt() - 1.0;
+                let glint = if mana { [0.45, 0.6, 1.0, 0.55] } else { [1.0, 0.45, 0.35, 0.55] };
+                fill(gfx, f, top + Vec2::new(r - half, level), Vec2::new(2.0 * half, 1.0), glint);
+            }
+        }
+        f.quad("orb glass", top, size, [0.0, 0.0, 1.0, 1.0], white);
+        let uv = if mirrored { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] };
+        f.quad("orb frame", at, Vec2::new(ORB_FRAME.0 as f32, ORB_FRAME.1 as f32), uv, white);
+    }
+}
+
+const LIGHT: Vec3 = Vec3::new(-0.5, -0.6, 0.62);
+
+/// A liquid of `color` lit at the globe's normal `n`: dark at the edge, light thrown up
+/// through it from below, slow swirls through it.
+fn liquid(color: [f32; 3], n: Vec3) -> [f32; 4] {
+    let lit = 0.2 + 0.85 * n.dot(LIGHT.normalize()).max(0.0).powf(1.5);
+    let depth = 1.0 - 0.8 * (1.0 - n.z).powf(1.2);
+    let below = (n.y - 0.35).max(0.0) * (1.0 - n.z) * 1.6;
+    let swirl = 0.72
+        + 0.16 * (n.x * 9.0 + n.y * 4.0 + (n.y * 6.0).sin()).sin()
+        + 0.1 * (n.y * 11.0 - n.x * 5.0 + (n.x * 7.0).cos()).sin();
+    let k = lit * depth * swirl + below;
+    [color[0] * k, color[1] * k, color[2] * k, 1.0]
+}
+
+/// A disc as big as the orb's glass and a texel over, each texel `paint` at the globe's normal
+/// there, its edge smoothed over one texel.
+fn globe(paint: impl Fn(Vec3) -> [f32; 4]) -> Rgba {
+    let r = (ORB_GLASS + 1.0) * ORB_DENSITY;
+    let side = (2.0 * r).ceil() as u32;
+    let mut pixels = Vec::with_capacity((side * side * 4) as usize);
+    for y in 0..side {
+        for x in 0..side {
+            let p = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - Vec2::splat(r)) / r;
+            let d = p.length();
+            let cover = ((1.0 - d) * r).clamp(0.0, 1.0);
+            let n = Vec3::new(p.x, p.y, (1.0 - d.min(1.0).powi(2)).sqrt());
+            let c = paint(n);
+            let byte = |v: f32| (v.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
+            pixels.extend([byte(c[0]), byte(c[1]), byte(c[2]), (c[3] * cover * 255.0).round() as u8]);
+        }
+    }
+    Rgba { width: side, height: side, pixels }
 }

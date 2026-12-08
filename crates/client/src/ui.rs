@@ -13,7 +13,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
-use crate::kit::{self, Pill, Plate};
+use crate::kit::{self, Orbs, Pill, Plate};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
@@ -47,8 +47,6 @@ const TIP_LINE: f32 = 16.0;
 const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// `CMyProgress::SetWidthAndHeight(_, 74, _)` for `Progress40`/`Progress41`.
-const ORB_H: f32 = 74.0;
 /// `CMyProgress::Show` mode 10 strip colours for the EXP bar (`130-1019`).
 const EXP_TOP: [f32; 4] = [0xF1 as f32 / 255.0, 0xD0 as f32 / 255.0, 0x6E as f32 / 255.0, 1.0];
 const EXP_MID: [f32; 4] = [0xE8 as f32 / 255.0, 0xA3 as f32 / 255.0, 0x26 as f32 / 255.0, 1.0];
@@ -627,6 +625,7 @@ pub struct Ui {
     pill: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     sheet_plate: Plate,
+    orbs: Orbs,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -716,6 +715,13 @@ impl Ui {
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
             .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
             .context("no character window picture")?;
+        let orbs = controls
+            .get("0-130")
+            .and_then(|c| c.ani.as_ref())
+            .and_then(|a| pictures.get(a)?.first())
+            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+            .map(|bar| Orbs::new(&bar))
+            .context("no main bar picture")?;
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -759,6 +765,7 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             sheet_plate,
+            orbs,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -996,20 +1003,6 @@ impl Ui {
     }
 
     /// Vertical orb fill (`CMyProgress::Show` mode 0).
-    fn orb(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, ratio: f32) {
-        let (Some(at), Some(path)) = (self.at(key), self.picture(section, 0)) else { return };
-        let Some(tex) = gfx.texture_size(path) else { return };
-        let full = [0.0, 0.0, 1.0, ORB_H / tex.y];
-        f.quad(path, at, Vec2::new(tex.x, ORB_H), full, [0.15, 0.15, 0.18, 0.9]);
-        let fill = (ORB_H * ratio.clamp(0.0, 1.0)).round();
-        if fill > 0.0 {
-            let top = ORB_H - fill;
-            let uv = [0.0, top / tex.y, 1.0, ORB_H / tex.y];
-            f.quad(path, at + Vec2::new(0.0, top), Vec2::new(tex.x, fill), uv, WHITE);
-        }
-    }
-
-    /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
     fn main_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
         let Some(at) = self.at("0-130") else { return };
         let Some(path) = self.controls.get("0-130").and_then(|c| c.ani.clone()).and_then(|a| self.picture(&a, 0).cloned()) else { return };
@@ -1028,6 +1021,7 @@ impl Ui {
         self.hot.push(("0-130".into(), at + Vec2::new(BAR_CUT, 0.0), chat, false));
     }
 
+    /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
     fn exp_bar(&self, gfx: &mut Gfx, f: &mut Frame, ratio: f32) {
         let Some(at) = self.at("130-1019") else { return };
         let size = self.size("130-1019");
@@ -1100,10 +1094,14 @@ impl Ui {
 
         let stats = hero.stats(self.worn_items());
 
-        // Bar: the orbs show through the picture above them.
-        self.orb(gfx, f, "130-1501", "progress40", hero.hp as f32 / stats.max_hp.max(1) as f32);
-        self.orb(gfx, f, "130-1502", "progress41", hero.mp as f32 / stats.max_mp.max(1) as f32);
         self.main_bar(gfx, f);
+        if let Some(at) = self.at("0-130") {
+            // Life in the bar's own ring, mana in its mirror in the other corner.
+            self.orbs.draw(gfx, f, at, hero.hp as f32 / stats.max_hp.max(1) as f32, false, false);
+            let right = Vec2::new(self.screen.x - kit::ORB_SIZE.x, at.y);
+            self.orbs.draw(gfx, f, right, hero.mp as f32 / stats.max_mp.max(1) as f32, true, true);
+            self.hot.push(("0-130".into(), right, kit::ORB_SIZE, false));
+        }
         self.exp_bar(gfx, f, hero.exp_ratio());
         if let Some(at) = self.at("0-menu") {
             kit::grip(gfx, f, at, Vec2::new(MENU_GRIP, MENU_H));
