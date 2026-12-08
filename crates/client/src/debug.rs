@@ -31,9 +31,6 @@ const FAINT: [f32; 4] = [0.1046, 0.1301, 0.1620, 1.0];
 const ACCENT: [f32; 4] = [0.1144, 0.4508, 1.0000, 1.0];
 const OK: [f32; 4] = [0.1144, 0.6514, 0.2664, 1.0];
 const ERROR: [f32; 4] = [1.0000, 0.1946, 0.1470, 1.0];
-const HP: [f32; 4] = [0.6939, 0.0648, 0.0437, 1.0];
-const MP: [f32; 4] = [0.0437, 0.2122, 0.6939, 1.0];
-const XP: [f32; 4] = [0.6939, 0.3968, 0.0437, 1.0];
 const SEARCH_ROWS: usize = 5;
 
 /// What a class button makes the hero: level 1 in plain gear; level 139 in the same, with
@@ -84,8 +81,8 @@ const CLASSES: [Class; 7] = [
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Tab {
-    #[default]
     World,
+    #[default]
     Hero,
     Spawn,
     Graphics,
@@ -107,6 +104,7 @@ pub(crate) enum Field {
     BattlePower,
     Item,
     Amount,
+    SpawnCell,
     Monster,
 }
 
@@ -114,12 +112,14 @@ pub(crate) enum Field {
 pub(crate) enum Action {
     Toggle,
     Page(Tab),
+    Details,
     Edit(Field),
     LoadMap,
     Teleport,
     MinimapTeleport,
     Overlay(Overlay),
     UseHeroCell,
+    TileBlocked,
     ReadTile,
     ApplyTile,
     ReadHero,
@@ -127,8 +127,8 @@ pub(crate) enum Action {
     Refill,
     ClassResult(u8),
     Preset(Preset),
-    /// Makes the hero `CLASSES[n]` as the chosen preset has it.
     Class(usize),
+    ApplyPreset,
     ItemResult(u32),
     /// A row of the monster search, by position.
     MonsterResult(usize),
@@ -307,6 +307,12 @@ pub(crate) struct Debug {
     select_all: bool,
     confirm_clear_bag: bool,
     preset: Preset,
+    class: Option<usize>,
+    tile_tools: bool,
+    character_editor: bool,
+    scroll_y: f32,
+    scroll_max: f32,
+    body_bottom: f32,
     controls: Vec<Control>,
     status: Option<(String, bool)>,
     cell: IVec2,
@@ -327,12 +333,18 @@ impl Default for Debug {
             open: false,
             graphics: Graphics::default(),
             sliding: None,
-            tab: Tab::World,
+            tab: Tab::default(),
             fields: std::array::from_fn(|_| TextInput::new(48)),
             focus: None,
             select_all: false,
             confirm_clear_bag: false,
             preset: Preset::default(),
+            class: None,
+            tile_tools: false,
+            character_editor: false,
+            scroll_y: 0.0,
+            scroll_max: 0.0,
+            body_bottom: 0.0,
             controls: Vec::new(),
             status: None,
             cell: IVec2::ZERO,
@@ -351,8 +363,7 @@ impl Default for Debug {
 
 impl Debug {
     pub fn width(&self, window: u32, dpi: f32) -> u32 {
-        let logical = if self.open { 300.0 } else { 38.0 };
-        ((logical * dpi).round() as u32).min(window / 2)
+        if self.open { ((340.0 * dpi).round() as u32).min(window / 2) } else { 0 }
     }
 
     fn set(&mut self, field: Field, value: impl ToString) {
@@ -383,11 +394,13 @@ impl Debug {
             .is_some_and(|(min, max)| at.cmpge(min).all() && at.cmplt(max).all());
         self.blur();
         self.controls.iter().rev().find_map(|c| {
+            let header = matches!(c.action, Action::Toggle | Action::Page(_));
             let result = matches!(
                 c.action,
                 Action::ClassResult(_) | Action::ItemResult(_) | Action::MonsterResult(_)
             );
-            (result == in_search && at.cmpge(c.at).all() && at.cmplt(c.at + c.size).all())
+            let visible = if header { at.y < HEADER_HEIGHT } else if result { in_search } else { (HEADER_HEIGHT..self.body_bottom).contains(&at.y) };
+            (visible && result == in_search && at.cmpge(c.at).all() && at.cmplt(c.at + c.size).all())
                 .then_some(c.action)
         })
     }
@@ -407,6 +420,9 @@ impl Debug {
                 .search
                 .selected
                 .clamp(self.search.offset, self.search.offset + SEARCH_ROWS - 1);
+        } else if lines != 0 && self.scroll_max > 0.0 {
+            self.blur();
+            self.scroll_y = (self.scroll_y - lines as f32 * 36.0).clamp(0.0, self.scroll_max);
         }
     }
 
@@ -454,15 +470,18 @@ impl Debug {
                 .controls
                 .iter()
                 .filter_map(|c| match c.action {
-                    Action::Edit(field) => Some(field),
+                    Action::Edit(field) => Some((field, c.at.y)),
                     _ => None,
                 })
                 .collect();
             if shift {
                 fields.reverse();
             }
-            if let Some(i) = fields.iter().position(|&f| f == field) {
-                field = fields[(i + 1) % fields.len()];
+            if let Some(i) = fields.iter().position(|&(f, _)| f == field) {
+                let (next, y) = fields[(i + 1) % fields.len()];
+                field = next;
+                let delta = if y < HEADER_HEIGHT { y - HEADER_HEIGHT } else { (y + ROW - self.body_bottom).max(0.0) };
+                self.scroll_y = (self.scroll_y + delta).clamp(0.0, self.scroll_max);
             }
             self.focus = Some(field);
             self.select_all = true;
@@ -506,6 +525,8 @@ impl Debug {
 
     pub fn reset_map(&mut self, map: u32, cell: IVec2, tile: Option<tq::map::Cell>) {
         self.set(Field::Map, map);
+        self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
+        self.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
         self.set_cell(cell, tile);
         self.picked_monster = None;
         self.cancel_pointer_mode();
@@ -513,7 +534,6 @@ impl Debug {
 
     fn set_cell(&mut self, cell: IVec2, tile: Option<tq::map::Cell>) {
         self.cell = cell;
-        self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
         if let Some(tile) = tile {
             self.set(Field::Access, tile.access);
             self.set(Field::Surface, tile.surface);
@@ -526,11 +546,10 @@ impl Game {
     pub(crate) fn toggle_debug(&mut self) {
         self.debug.open = !self.debug.open;
         self.debug.blur();
-        self.debug.cancel_pointer_mode();
+        self.debug.cancel_drag();
         self.debug.confirm_clear_bag = false;
         self.debug.controls.clear();
-        self.ui.cancel_pointer();
-        self.ui.blur_chat();
+        self.debug.status = None;
         if self.debug.open {
             self.read_debug_hero();
         }
@@ -557,13 +576,17 @@ impl Game {
             return;
         };
         self.debug.picked_monster = monster;
+        self.debug.blur();
         self.debug.set_cell(cell, Some(tile));
         self.debug.status = None;
+        self.debug.scroll_y = 0.0;
         if let Some(i) = monster {
             self.debug.tab = Tab::Spawn;
             self.debug.set(Field::Monster, &self.monsters[i].kind.name);
+            self.debug.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
         } else {
             self.debug.tab = Tab::World;
+            self.debug.tile_tools = true;
         }
     }
 
@@ -593,32 +616,49 @@ impl Game {
     }
 
     fn run_debug_action(&mut self, action: Action, now: f64) -> Result<Option<String>> {
-        let cell = || pair(self.debug.value(Field::Cell));
         match action {
             Action::Toggle => self.toggle_debug(),
             Action::Page(tab) => {
+                if self.debug.tab != tab {
+                    self.debug.scroll_y = 0.0;
+                }
                 self.debug.tab = tab;
-                self.debug.cancel_pointer_mode();
+                self.debug.cancel_drag();
             }
+            Action::Details => match self.debug.tab {
+                Tab::World => self.debug.tile_tools ^= true,
+                Tab::Hero => {
+                    self.debug.character_editor ^= true;
+                    if self.debug.character_editor {
+                        self.read_debug_hero();
+                    }
+                }
+                _ => unreachable!(),
+            },
             Action::Edit(_) => unreachable!(),
-            Action::UseHeroCell => self
-                .debug
-                .set_cell(self.hero.cell, self.world.tile(self.hero.cell)),
+            Action::UseHeroCell => {
+                let cell = self.hero.cell;
+                if self.debug.tab == Tab::Spawn {
+                    self.debug.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
+                } else {
+                    self.debug.set_cell(cell, self.world.tile(cell));
+                }
+            }
             Action::ReadTile => {
                 let cell = self.debug.cell;
                 self.debug.set_cell(cell, self.world.tile(cell));
             }
+            Action::TileBlocked => {
+                let blocked = self.debug.value(Field::Access) != "0";
+                self.debug.set(Field::Access, u8::from(!blocked));
+            }
             Action::LoadMap => {
                 let map = self.debug.parse(Field::Map, "map ID")?;
-                let c = if self.debug.value(Field::Cell).is_empty() {
-                    None
-                } else {
-                    Some(cell()?)
-                };
+                let c = (map == self.world.id).then_some(self.hero.cell);
                 self.change_map(map, c, now)?;
                 return Ok(Some(format!("Loaded map {map}")));
             }
-            Action::Teleport => return self.debug_teleport(cell()?, now),
+            Action::Teleport => return self.debug_teleport(pair(self.debug.value(Field::Cell))?, now),
             Action::MinimapTeleport => {
                 self.debug.minimap_teleport = !self.debug.minimap_teleport;
                 if self.debug.minimap_teleport {
@@ -659,7 +699,11 @@ impl Game {
             }
             Action::ClassResult(id) => self.debug.set(Field::Class, id),
             Action::Preset(preset) => self.debug.preset = preset,
-            Action::Class(n) => return Ok(Some(self.become_class(n, self.debug.preset))),
+            Action::Class(n) => self.debug.class = Some(n),
+            Action::ApplyPreset => {
+                let class = self.debug.class.context("Choose a class")?;
+                return Ok(Some(self.become_class(class, self.debug.preset)));
+            }
             Action::ItemResult(id) => {
                 self.debug.set(Field::Item, id);
                 self.debug.dragged = Some(Drag::Item(id));
@@ -682,16 +726,14 @@ impl Game {
             Action::ClearBag => {
                 if !std::mem::take(&mut self.debug.confirm_clear_bag) {
                     self.debug.confirm_clear_bag = true;
-                    return Ok(Some(
-                        "Click again to empty the bag.".into(),
-                    ));
+                    return Ok(None);
                 }
                 self.ui.inv.bag.fill(None);
                 return Ok(Some("Bag emptied".into()));
             }
             Action::SpawnMonster => {
                 let name = self.debug.value(Field::Monster).to_owned();
-                return self.spawn_monster(&name, cell()?);
+                return self.spawn_monster(&name, pair(self.debug.value(Field::SpawnCell))?);
             }
             Action::Graphics(setting) => {
                 let g = &mut self.debug.graphics;
@@ -807,8 +849,8 @@ impl Game {
             self.debug.blur();
             let action = match focus {
                 Field::Map => Action::LoadMap,
-                Field::Cell if self.debug.tab == Tab::World => Action::Teleport,
-                Field::Cell | Field::Monster => Action::SpawnMonster,
+                Field::Cell => Action::Teleport,
+                Field::SpawnCell | Field::Monster => Action::SpawnMonster,
                 Field::Access | Field::Surface | Field::Altitude => Action::ApplyTile,
                 Field::Item | Field::Amount => Action::Give,
                 _ => Action::ApplyHero,
@@ -832,6 +874,7 @@ impl Game {
     fn debug_teleport(&mut self, cell: IVec2, now: f64) -> Result<Option<String>> {
         ensure!(self.world.walkable(cell), "Choose a walkable cell");
         self.debug_reposition(cell, now);
+        self.debug.set(Field::Cell, format!("{},{}", cell.x, cell.y));
         self.debug.set_cell(cell, self.world.tile(cell));
         Ok(Some(format!("Teleported to {},{}", cell.x, cell.y)))
     }
@@ -1065,14 +1108,15 @@ impl Game {
                 }
             }
         }
-        if self.debug.tab == Tab::World {
+        let inspecting_tiles = self.debug.tab == Tab::World && self.debug.tile_tools;
+        if inspecting_tiles {
             f.diamond(
                 center(self.debug.cell),
                 half * 0.86,
                 [0.95, 0.72, 0.24, 0.38],
             );
         }
-        if (self.debug.tab == Tab::World || self.debug.inspect_key || self.debug.dragged.is_some())
+        if (inspecting_tiles || self.debug.inspect_key || self.debug.dragged.is_some())
             && let Some(cell) = world_mouse.map(|p| self.world.world_to_cell(p))
             && let Some(tile) = self.world.tile(cell)
         {
@@ -1106,228 +1150,181 @@ impl Game {
         gfx: &mut Gfx,
         size: Vec2,
         dpi: f32,
-        world_mouse: Option<Vec2>,
     ) {
-        let inspected_monster = if self.debug.open && self.debug.tab == Tab::Spawn {
-            self.debug
-                .picked_monster
-                .or_else(|| world_mouse.and_then(|pos| self.monster_at(pos)))
-        } else {
-            None
-        };
-        self.debug.update_search(&self.ui, &self.kinds);
-        let battle_power = self.battle_power();
         let d = &mut self.debug;
         d.frame.clear();
         d.controls.clear();
         d.search.bounds = None;
-        let open = d.open;
+        if !d.open || size.x < 1.0 {
+            return;
+        }
+        d.update_search(&self.ui, &self.kinds);
         let tab = d.tab;
+        let y = HEADER_HEIGHT - d.scroll_y;
         let mut p = Panel {
             ui: &self.ui,
             gfx,
             debug: d,
             size,
             dpi,
-            y: 0.0,
+            y,
             mouse: self.ui.mouse * self.ui.scale / dpi + Vec2::X * size.x,
         };
         p.block(Vec2::ZERO, size, BG);
-        p.block(Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), LINE);
-        if !open || size.x < 170.0 {
-            let w = (size.x - 10.0).max(1.0);
-            p.button(if open { "‹" } else { "›" }, Action::Toggle, Vec2::new(5.0, 10.0), w, Style::Normal);
-            let w = p.ui.font.width("F12", 10.0);
-            p.label("F12", Vec2::new((size.x - w) / 2.0, 42.0), 10.0, FAINT);
+        if size.x < 248.0 || size.y < HEADER_HEIGHT + ROW {
+            let width = (size.x - 8.0).clamp(1.0, ROW);
+            p.button("×", Action::Toggle, Vec2::splat(4.0), width, Style::Normal);
             return;
         }
 
-        p.header(tab);
+        let status = p.debug.status.as_ref().map(|(message, error)| {
+            (p.ui.font.wrap(message, p.inner() - 22.0, 12.0), if *error { ERROR } else { OK })
+        });
+        p.debug.body_bottom = size.y - status.as_ref().map_or(0.0, |(lines, _)| {
+            (17.0 * lines.len() as f32 + 18.0 + 2.0 * PAD).min(size.y / 3.0)
+        });
         match tab {
-            Tab::World => {
-                let w = &self.world;
-                p.section("Travel", &format!("Map {} · {} × {}", w.id, w.width, w.height));
-                p.field("Map", Field::Map, "Map ID", Some(("Load", Action::LoadMap, Style::Normal)));
-                p.field("Cell", Field::Cell, "x,y", Some(("Teleport", Action::Teleport, Style::Primary)));
-                p.buttons([(
-                    "Teleport by clicking the minimap",
-                    Action::MinimapTeleport,
-                    Style::Toggle(p.debug.minimap_teleport),
-                )]);
+            Tab::Hero => {
+                p.section("Character preset", "");
+                p.label("Class", Vec2::new(PAD, p.y), 12.0, MUTED);
+                p.y += 20.0;
+                let class = p.debug.class;
+                let option = |n: usize| (CLASSES[n].name, Action::Class(n), Style::Selected(class == Some(n)));
+                p.buttons(std::array::from_fn::<_, 4, _>(option));
+                p.buttons(std::array::from_fn::<_, 3, _>(|n| option(n + 4)));
+                p.y += 6.0;
 
-                p.section("Overlays", "");
-                let [blocked, height, depth] = p.debug.overlays;
-                p.buttons([
-                    ("Blocked", Action::Overlay(Overlay::Blocked), Style::Toggle(blocked)),
-                    ("Height", Action::Overlay(Overlay::Height), Style::Toggle(height)),
-                    ("Depth", Action::Overlay(Overlay::Depth), Style::Toggle(depth)),
-                ]);
+                p.label("Loadout", Vec2::new(PAD, p.y), 12.0, MUTED);
+                p.y += 20.0;
+                p.preset("Starter", "Level 1 · Basic gear · No skills", Preset::Starter);
+                p.preset("Skill testing", "Level 139 · Basic gear · All skills at rank 1", Preset::Skilled);
+                p.preset("Fully geared", "Level 139 · Super gear · Max-rank skills", Preset::Maxed);
+                p.buttons([("Apply preset", Action::ApplyPreset, if class.is_some() { Style::Primary } else { Style::Disabled })]);
 
-                let hover = world_mouse
-                    .map(|pos| w.world_to_cell(pos))
-                    .filter(|&c| w.tile(c).is_some());
-                let c = hover.unwrap_or(p.debug.cell);
-                let source = if hover.is_some() { "under cursor" } else { "selected" };
-                p.section("Tile", &format!("{},{} {source}", c.x, c.y));
-                if let Some(tile) = w.tile(c) {
-                    let stacked = w.stacked(c);
-                    p.stats([
-                        if tile.access == 0 { ("Walkable", "Yes".into(), OK) } else { ("Walkable", "No".into(), ERROR) },
-                            ("Surface", tile.surface.to_string(), TEXT),
-                        ("Height", tile.altitude.to_string(), TEXT),
-                        ("Ground", (i32::from(tile.altitude) - stacked).to_string(), TEXT),
-                        ("Lift", stacked.to_string(), TEXT),
+                let hero = &self.hero;
+                let class = p.ui.profession_name(hero.profession);
+                p.section("Current character", "");
+                p.note(&format!("{} · {class} · Level {}", hero.name, hero.level), TEXT);
+                p.buttons([("Restore HP, MP & stamina", Action::Refill, Style::Normal)]);
+                if p.details("Edit character", p.debug.character_editor) {
+                    p.field("Name", Field::Name, "", None);
+                    p.field("Class", Field::Class, "", None);
+                    p.fields([
+                        ("Level", Field::Level),
+                        ("HP", Field::Hp),
+                        ("MP", Field::Mp),
+                        ("XP", Field::Exp),
+                    ]);
+                    p.field("Battle power", Field::BattlePower, "", None);
+                    p.buttons([
+                        ("Reset fields", Action::ReadHero, Style::Normal),
+                        ("Save character", Action::ApplyHero, Style::Primary),
                     ]);
                 }
-                if let Some(portal) = w.portals.iter().find(|portal| portal.cell == c) {
-                    p.note(
-                        &format!(
-                            "Portal to map {} at {},{}",
-                            portal.dest_map, portal.dest_cell.x, portal.dest_cell.y
-                        ),
-                        ACCENT,
-                    );
-                }
-                p.buttons([("Select the hero's tile", Action::UseHeroCell, Style::Normal)]);
-
-                let edit = p.debug.cell;
-                p.section("Edit tile", &format!("{},{}", edit.x, edit.y));
-                p.fields([
-                    ("Access", Field::Access),
-                    ("Surface", Field::Surface),
-                    ("Elevation", Field::Altitude),
-                ]);
-                p.buttons([
-                    ("Reset", Action::ReadTile, Style::Normal),
-                    ("Apply", Action::ApplyTile, Style::Primary),
-                ]);
             }
-            Tab::Hero => {
-                let h = &self.hero;
-                let stats = h.stats(self.ui.worn_items());
-                p.y += 16.0;
-                p.label(&h.name, Vec2::new(PAD, p.y), 16.0, TEXT);
-                let class = self.ui.profession_name(h.profession);
-                p.label(&format!("Level {}  {class}", h.level), Vec2::new(PAD, p.y + 22.0), 12.0, MUTED);
-                p.y += 52.0;
-                p.bar("HP", h.hp as u64, stats.max_hp as u64, HP);
-                p.bar("MP", h.mp as u64, stats.max_mp as u64, MP);
-                p.bar("Stamina", u64::from(h.stamina), u64::from(crate::hero::MAX_STAMINA), XP);
-                p.bar("XP", h.exp, h.next_exp(), XP);
-                p.buttons([("Restore vitals", Action::Refill, Style::Normal)]);
+            Tab::World => {
+                p.section("Travel", &format!("Map {}", self.world.id));
+                p.field("Map ID", Field::Map, "", Some(("Load map", Action::LoadMap, Style::Normal)));
+                p.field("Cell", Field::Cell, "X, Y", Some(("Teleport", Action::Teleport, Style::Primary)));
+                p.buttons([("Minimap teleport", Action::MinimapTeleport, Style::Toggle(p.debug.minimap_teleport))]);
 
-                p.section("Stats", "");
-                p.stats([
-                    ("Attack", format!("{}–{}", stats.min_attack, stats.max_attack), TEXT),
-                    ("Defense", stats.defense.to_string(), TEXT),
-                    ("Dodge", stats.dodge.to_string(), TEXT),
-                    ("Magic attack", stats.magic_attack.to_string(), TEXT),
-                    ("Magic defense", stats.magic_defense.to_string(), TEXT),
-                    ("Battle Power", battle_power.to_string(), TEXT),
-                    ("Cell", format!("{},{}", h.cell.x, h.cell.y), TEXT),
-                ]);
+                if p.details("Tile tools", p.debug.tile_tools) {
+                    let [blocked, height, depth] = p.debug.overlays;
+                    p.section("Map overlays", "");
+                    p.buttons([
+                        ("Blocked", Action::Overlay(Overlay::Blocked), Style::Toggle(blocked)),
+                        ("Height", Action::Overlay(Overlay::Height), Style::Toggle(height)),
+                        ("Depth", Action::Overlay(Overlay::Depth), Style::Toggle(depth)),
+                    ]);
 
-                p.section("Class", "");
-                let on = p.debug.preset;
-                p.choice("Preset", [
-                    ("Level 1", Preset::Starter),
-                    ("Level 139", Preset::Skilled),
-                    ("139 Super", Preset::Maxed),
-                ].map(|(label, preset)| (label, Action::Preset(preset), on == preset)));
-                p.buttons(std::array::from_fn::<_, 4, _>(|n| (CLASSES[n].name, Action::Class(n), Style::Normal)));
-                p.buttons(std::array::from_fn::<_, 3, _>(|n| (CLASSES[n + 4].name, Action::Class(n + 4), Style::Normal)));
-
-                p.section("Edit character", "");
-                p.field("Name", Field::Name, "", None);
-                p.field("Class", Field::Class, "Search name or ID", None);
-                p.fields([
-                    ("Level", Field::Level),
-                    ("HP", Field::Hp),
-                    ("MP", Field::Mp),
-                    ("XP", Field::Exp),
-                ]);
-                p.field("Battle Power", Field::BattlePower, "", None);
+                    let c = p.debug.cell;
+                    p.section("Selected tile", &format!("{}, {}", c.x, c.y));
+                    p.buttons([("Select character’s tile", Action::UseHeroCell, Style::Normal)]);
+                    if let Some(portal) = self.world.portals.iter().find(|portal| portal.cell == c) {
+                        p.note(&format!("Portal to map {} · {}, {}", portal.dest_map, portal.dest_cell.x, portal.dest_cell.y), ACCENT);
+                    }
+                    p.buttons([("Blocked", Action::TileBlocked, Style::Toggle(p.debug.value(Field::Access) != "0"))]);
+                    p.fields([("Surface", Field::Surface), ("Elevation", Field::Altitude)]);
+                    p.buttons([
+                        ("Reset fields", Action::ReadTile, Style::Normal),
+                        ("Save tile", Action::ApplyTile, Style::Primary),
+                    ]);
+                }
+            }
+            Tab::Spawn => {
+                let free = self.ui.inv.bag.iter().filter(|s| s.is_none()).count();
+                p.section("Items", &format!("{free} free bag slots"));
+                p.field("Item", Field::Item, "Name or ID", None);
+                if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
+                    p.card(Action::GrabItem, Some(item.id), &item.name, "");
+                }
+                p.field("Quantity", Field::Amount, "", None);
                 p.buttons([
-                    ("Reset", Action::ReadHero, Style::Normal),
-                    ("Apply", Action::ApplyHero, Style::Primary),
+                    ("Drop at character", Action::DropItem, Style::Normal),
+                    ("Add to bag", Action::Give, Style::Primary),
                 ]);
+                let confirm = p.debug.confirm_clear_bag;
+                p.buttons([(
+                    if confirm { "Confirm empty bag" } else { "Empty bag" },
+                    Action::ClearBag,
+                    Style::Danger(confirm),
+                )]);
+
+                p.section("Monsters", "");
+                p.field("Monster", Field::Monster, "Name", None);
+                if let Ok(kind) = find_kind(&self.kinds, p.debug.value(Field::Monster)) {
+                    p.card(Action::GrabMonster, None, &kind.name, &format!("Level {}", kind.level));
+                }
+                p.field("Cell", Field::SpawnCell, "X, Y", Some(("Use yours", Action::UseHeroCell, Style::Normal)));
+                p.buttons([("Spawn monster", Action::SpawnMonster, Style::Primary)]);
+
+                if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
+                    p.section("Selected monster", &format!("{}, {}", m.cell.x, m.cell.y));
+                    p.note(&format!("{} · Level {}", m.kind.name, m.kind.level), TEXT);
+                    if m.alive() {
+                        p.note(&format!("HP {} / {}", m.hp, m.kind.life), MUTED);
+                    } else {
+                        p.note("Defeated", MUTED);
+                    }
+                }
             }
             Tab::Graphics => {
                 let g = p.debug.graphics;
                 p.section("Textures", "");
                 p.buttons([
-                    ("AI upscale", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
-                    ("Edge filter", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),
+                    ("Upscaled textures", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
+                    ("Edge filtering", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),
                 ]);
                 p.slider("Sharpen", Slider::Sharpen);
-                p.section("World", "");
+                p.section("Environment", "");
                 p.slider("Water", Slider::Water);
                 p.slider("Clouds", Slider::Clouds);
-                p.slider("Grade", Slider::Grade);
+                p.slider("Color grade", Slider::Grade);
                 p.section("Characters", "");
                 p.choice("Smoothing", [("Off", 0), ("Low", 1), ("High", 2)].map(|(label, n)| {
                     (label, Action::Graphics(Setting::Smoothing(n)), g.smoothing == n)
                 }));
                 p.slider("Light", Slider::Light);
                 p.slider("Rim light", Slider::Rim);
-                p.slider("Shadows", Slider::Shadows);
+                p.slider("Soft shadows", Slider::Shadows);
                 p.buttons([("Smooth edges", Action::Graphics(Setting::Edges), Style::Toggle(g.smooth_edges))]);
                 p.y += GAP;
-                p.buttons([("Reset", Action::Graphics(Setting::Reset), Style::Normal)]);
-            }
-            Tab::Spawn => {
-                let bag = &self.ui.inv.bag;
-                let free = bag.iter().filter(|s| s.is_none()).count();
-                p.section("Item", &format!("{free} of {} bag slots free", bag.len()));
-                p.field("Item", Field::Item, "Search name or ID", None);
-                if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
-                    let id = item.id;
-                    p.card(Action::GrabItem, Some(id), &item.name, &id.to_string());
-                }
-                p.field("Quantity", Field::Amount, "", None);
-                p.buttons([
-                    ("Drop at hero", Action::DropItem, Style::Normal),
-                    ("Add to bag", Action::Give, Style::Primary),
-                ]);
-                let confirm = p.debug.confirm_clear_bag;
-                p.buttons([(
-                    if confirm { "Click again to empty the bag" } else { "Empty bag" },
-                    Action::ClearBag,
-                    Style::Danger(confirm),
-                )]);
-
-                let alive = self.monsters.iter().filter(|m| m.alive()).count();
-                p.section("Monster", &format!("{alive} of {} alive", self.monsters.len()));
-                p.field("Species", Field::Monster, "Search name", None);
-                if let Ok(kind) = find_kind(&self.kinds, p.debug.value(Field::Monster)) {
-                    let level = format!("Level {}", kind.level);
-                    p.card(Action::GrabMonster, None, &kind.name, &level);
-                }
-                p.field("Cell", Field::Cell, "x,y", Some(("Hero's", Action::UseHeroCell, Style::Normal)));
-                p.buttons([("Spawn monster", Action::SpawnMonster, Style::Primary)]);
-
-                if let Some(m) = inspected_monster.and_then(|i| self.monsters.get(i)) {
-                    p.section("Inspect", "");
-                    p.label(&m.kind.name, Vec2::new(PAD, p.y), 14.0, TEXT);
-                    let name = p.ui.font.width(&m.kind.name, 14.0);
-                    p.label(&format!("Level {}", m.kind.level), Vec2::new(PAD + name + 8.0, p.y + 2.0), 12.0, MUTED);
-                    p.y += 26.0;
-                    p.stats([
-                        ("HP", format!("{} / {}", m.hp, m.kind.life), TEXT),
-                        if m.alive() { ("State", "Alive".into(), OK) } else { ("State", "Dead".into(), ERROR) },
-                        ("Cell", format!("{},{}", m.cell.x, m.cell.y), TEXT),
-                        ("Look", m.look().to_string(), TEXT),
-                        ("Scale", format!("{}%", m.kind.zoom), TEXT),
-                        ("Lift", format!("{:.0}", m.lift), TEXT),
-                    ]);
-                }
+                p.buttons([("Restore defaults", Action::Graphics(Setting::Reset), Style::Normal)]);
             }
         }
-        if let Some((message, true)) = p.debug.status.clone() {
-            p.status(&message, ERROR);
-        } else if let Some((message, _)) = p.debug.status.clone() {
-            p.status(&message, OK);
+        p.debug.scroll_max = (p.y + PAD + p.debug.scroll_y - p.debug.body_bottom).max(0.0);
+        p.debug.scroll_y = p.debug.scroll_y.min(p.debug.scroll_max);
+        if let Some((lines, color)) = status {
+            p.status(&lines, color);
         }
+        if p.debug.scroll_max > 0.0 && p.debug.body_bottom > HEADER_HEIGHT {
+            let view = p.debug.body_bottom - HEADER_HEIGHT;
+            let content = view + p.debug.scroll_max;
+            let at = HEADER_HEIGHT + view * p.debug.scroll_y / content;
+            p.block(Vec2::new(size.x - 5.0, at), Vec2::new(2.0, view * view / content), MUTED);
+        }
+        p.block(Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), LINE);
+        p.header(tab);
         p.search_results();
         if let Some(drag) = &p.debug.dragged
             && p.ui.mouse.x < 0.0
@@ -1352,16 +1349,19 @@ fn draw_drag(ui: &Ui, gfx: &mut Gfx, f: &mut Frame, drag: &Drag, at: Vec2, size:
 }
 
 const PAD: f32 = 16.0;
+const HEADER_HEIGHT: f32 = 84.0;
 const ROW: f32 = 26.0;
 const GAP: f32 = 8.0;
-const LABEL: f32 = 64.0;
+const LABEL: f32 = 78.0;
 
 #[derive(Clone, Copy)]
 enum Style {
     Normal,
     Primary,
+    Selected(bool),
     Toggle(bool),
     Danger(bool),
+    Disabled,
 }
 
 struct Panel<'a> {
@@ -1404,18 +1404,14 @@ impl Panel<'_> {
         self.hovered(at, size)
     }
 
-    /// Title, collapse button and tabs.
     fn header(&mut self, tab: Tab) {
-        self.block(Vec2::ZERO, Vec2::new(self.size.x - 1.0, 84.0), HEADER);
+        self.block(Vec2::ZERO, Vec2::new(self.size.x - 1.0, HEADER_HEIGHT), HEADER);
         self.label("Developer", Vec2::new(PAD, 15.0), 15.0, TEXT);
         let close = Vec2::new(self.size.x - PAD - 26.0, 11.0);
-        self.button("‹", Action::Toggle, close, 26.0, Style::Normal);
-        let hint = "F12 or Cmd+Opt+I";
-        let w = self.ui.font.width(hint, 11.0);
-        self.label(hint, close + Vec2::new(-w - 8.0, 7.0), 11.0, FAINT);
+        self.button("×", Action::Toggle, close, 26.0, Style::Normal);
         let tabs = [
-            (Tab::World, "World"),
             (Tab::Hero, "Character"),
+            (Tab::World, "World"),
             (Tab::Spawn, "Spawn"),
             (Tab::Graphics, "Graphics"),
         ];
@@ -1432,46 +1428,82 @@ impl Panel<'_> {
                 self.block(at + Vec2::new(0.0, 34.0), Vec2::new(width, 2.0), ACCENT);
             }
         }
-        self.block(Vec2::new(0.0, 84.0), Vec2::new(self.size.x - 1.0, 1.0), LINE);
-        self.y = 84.0;
+        self.block(Vec2::new(0.0, HEADER_HEIGHT), Vec2::new(self.size.x - 1.0, 1.0), LINE);
     }
 
     /// A group heading, with an optional note on the right.
     fn section(&mut self, title: &str, note: &str) {
-        self.y += 20.0;
-        self.label(&title.to_uppercase(), Vec2::new(PAD, self.y), 11.0, MUTED);
-        let w = self.ui.font.width(note, 11.0);
-        self.label(note, Vec2::new(self.size.x - PAD - w, self.y), 11.0, MUTED);
-        self.block(Vec2::new(PAD, self.y + 17.0), Vec2::new(self.inner(), 1.0), LINE);
-        self.y += 28.0;
+        self.y += 16.0;
+        self.label(title, Vec2::new(PAD, self.y - 2.0), 14.0, TEXT);
+        if !note.is_empty() {
+            let w = self.ui.font.width(note, 11.0);
+            self.label(note, Vec2::new(self.size.x - PAD - w, self.y + 1.0), 11.0, MUTED);
+        }
+        self.y += 24.0;
     }
 
     fn button(&mut self, label: &str, action: Action, at: Vec2, width: f32, style: Style) {
         let size = Vec2::new(width, ROW);
-        let hover = self.control(action, at, size);
+        let hover = !matches!(style, Style::Disabled) && self.control(action, at, size);
         let (border, fill, text) = match style {
             Style::Primary => {
                 let fill = if hover { PRIMARY_HOVER } else { PRIMARY };
                 (fill, fill, WHITE)
             }
-            Style::Toggle(true) => (ACCENT, if hover { HOVER } else { SELECT }, TEXT),
+            Style::Selected(true) | Style::Toggle(true) => (ACCENT, SELECT, TEXT),
             Style::Danger(true) => (ERROR, DANGER, TEXT),
             Style::Danger(false) => (BUTTON, if hover { HOVER } else { BUTTON }, ERROR),
+            Style::Disabled => (LINE, HEADER, MUTED),
             _ => (BUTTON, if hover { HOVER } else { BUTTON }, TEXT),
         };
         self.frame(at, size, border, fill);
-        let w = self.ui.font.width(label, 12.0);
+        let extra = if matches!(style, Style::Toggle(_)) { 16.0 } else { 0.0 };
+        let natural = self.ui.font.width(label, 12.0);
+        let px = 12.0 * ((width - extra - 7.0) / natural.max(1.0)).clamp(0.75, 1.0);
+        let w = self.ui.font.width(label, px);
         let mut x = ((width - w) / 2.0).max(4.0);
         if let Style::Toggle(on) = style {
-            let box_at = at + Vec2::new(x - 9.0, 8.0);
-            x += 9.0;
+            let box_at = at + Vec2::new(((width - w - 16.0) / 2.0).max(3.0), 8.0);
+            x = box_at.x - at.x + 16.0;
             if on {
                 self.block(box_at, Vec2::splat(10.0), ACCENT);
             } else {
                 self.frame(box_at, Vec2::splat(10.0), MUTED, INPUT);
             }
         }
-        self.label(label, at + Vec2::new(x, 6.0), 12.0, text);
+        self.label(label, at + Vec2::new(x, (ROW - px) / 2.0 - 1.0), px, text);
+    }
+
+    fn preset(&mut self, name: &str, loadout: &str, preset: Preset) {
+        let at = Vec2::new(PAD, self.y);
+        let lines = self.ui.font.wrap(loadout, self.inner() - 42.0, 11.0);
+        let size = Vec2::new(self.inner(), 30.0 + 14.0 * lines.len() as f32);
+        let hover = self.control(Action::Preset(preset), at, size);
+        let selected = self.debug.preset == preset;
+        let fill = if selected { SELECT } else if hover { HOVER } else { HEADER };
+        let border = if selected { ACCENT } else { LINE };
+        self.frame(at, size, border, fill);
+        self.frame(at + Vec2::new(12.0, 17.0), Vec2::splat(12.0), if selected { ACCENT } else { MUTED }, INPUT);
+        if selected {
+            self.block(at + Vec2::new(15.0, 20.0), Vec2::splat(6.0), ACCENT);
+        }
+        self.label(name, at + Vec2::new(34.0, 6.0), 13.0, TEXT);
+        for (i, line) in lines.iter().enumerate() {
+            self.label(line, at + Vec2::new(34.0, 24.0 + 14.0 * i as f32), 11.0, if selected { TEXT } else { MUTED });
+        }
+        self.y += size.y + GAP;
+    }
+
+    fn details(&mut self, label: &str, open: bool) -> bool {
+        self.y += GAP;
+        let at = Vec2::new(PAD, self.y);
+        let size = Vec2::new(self.inner(), 32.0);
+        let hover = self.control(Action::Details, at, size);
+        self.frame(at, size, LINE, if hover { HOVER } else { HEADER });
+        self.label(label, at + Vec2::new(10.0, 8.0), 13.0, TEXT);
+        self.label(if open { "−" } else { "+" }, at + Vec2::new(size.x - 22.0, 6.0), 15.0, MUTED);
+        self.y += size.y + GAP;
+        open
     }
 
     /// The thing a search settled on, to be grabbed and dragged into the game.
@@ -1599,29 +1631,6 @@ impl Panel<'_> {
         self.label(&visible, value_at, 12.0, if empty { FAINT } else { TEXT });
     }
 
-    /// Read-only values in a three-column grid, small label over value.
-    fn stats<const N: usize>(&mut self, stats: [(&str, String, [f32; 4]); N]) {
-        let width = self.inner() / 3.0;
-        for (i, (label, value, color)) in stats.iter().enumerate() {
-            let at = Vec2::new(PAD + width * (i % 3) as f32, self.y + 36.0 * (i / 3) as f32);
-            self.label(label, at, 11.0, MUTED);
-            self.label(value, at + Vec2::Y * 15.0, 13.0, *color);
-        }
-        self.y += 36.0 * N.div_ceil(3) as f32 + 4.0;
-    }
-
-    fn bar(&mut self, label: &str, value: u64, max: u64, color: [f32; 4]) {
-        self.label(label, Vec2::new(PAD, self.y), 12.0, MUTED);
-        let text = format!("{value} / {max}");
-        let w = self.ui.font.width(&text, 12.0);
-        self.label(&text, Vec2::new(self.size.x - PAD - w, self.y), 12.0, TEXT);
-        let at = Vec2::new(PAD, self.y + 19.0);
-        self.block(at, Vec2::new(self.inner(), 6.0), INPUT);
-        let fill = if max == 0 { 0.0 } else { (value as f32 / max as f32).min(1.0) };
-        self.block(at, Vec2::new((self.inner() * fill).round(), 6.0), color);
-        self.y += 34.0;
-    }
-
     fn note(&mut self, s: &str, color: [f32; 4]) {
         for line in self.ui.font.wrap(s, self.inner(), 12.0) {
             self.label(&line, Vec2::new(PAD, self.y), 12.0, color);
@@ -1630,11 +1639,11 @@ impl Panel<'_> {
         self.y += GAP;
     }
 
-    /// The latest result, pinned to the bottom of the panel.
-    fn status(&mut self, message: &str, color: [f32; 4]) {
-        let lines = self.ui.font.wrap(message, self.inner() - 22.0, 12.0);
-        let height = 17.0 * lines.len() as f32 + 18.0;
-        let at = Vec2::new(PAD, (self.size.y - height - PAD).max(self.y + GAP));
+    fn status(&mut self, lines: &[String], color: [f32; 4]) {
+        let y = self.debug.body_bottom;
+        self.block(Vec2::new(0.0, y), Vec2::new(self.size.x, self.size.y - y), BG);
+        let height = (17.0 * lines.len() as f32 + 18.0).min(self.size.y - y);
+        let at = Vec2::new(PAD, y + ((self.size.y - y - height) / 2.0).max(0.0));
         self.frame(at, Vec2::new(self.inner(), height), LINE, HEADER);
         self.block(at, Vec2::new(3.0, height), color);
         for (i, line) in lines.iter().enumerate() {
@@ -1668,7 +1677,16 @@ impl Panel<'_> {
         let width = field_size.x;
         let footer = count == 0 || count > SEARCH_ROWS;
         let height = 28.0 * rows.len() as f32 + if footer { 26.0 } else { 2.0 };
-        let at = Vec2::new(field_at.x, (field_at.y + ROW + 2.0).min(self.size.y - height - 8.0));
+        let below = field_at.y + ROW + 2.0;
+        let above = field_at.y - height - 2.0;
+        let y = if below + height <= self.size.y - GAP {
+            below
+        } else if above >= HEADER_HEIGHT + GAP {
+            above
+        } else {
+            (self.size.y - height - GAP).max(HEADER_HEIGHT)
+        };
+        let at = Vec2::new(field_at.x, y);
         self.debug.search.bounds = Some((at, at + Vec2::new(width, height)));
         self.frame(at, Vec2::new(width, height), ACCENT, HEADER);
         let show_icons = field == Field::Item;
@@ -1782,7 +1800,9 @@ mod tests {
         game.run_debug_action(Action::ApplyTile, 0.0).unwrap();
 
         game.toggle_debug();
+        assert!(game.debug.minimap_teleport);
         let collapsed_width = Debug::default().width(2560, 2.0);
+        assert_eq!(collapsed_width, 0);
         let (dock, viewport) = game.view_size((2560, 1600), 2.0);
         assert!(dock > collapsed_width);
         assert_eq!(dock + viewport.0, 2560);
@@ -1830,12 +1850,17 @@ mod tests {
     }
 
     #[test]
-    fn class_buttons_dress_level_and_teach_by_preset() {
+    fn applying_a_preset_dresses_levels_and_teaches_the_selected_class() {
         let Some(mut game) = crate::test_game() else { return };
         let archer = CLASSES.iter().position(|c| c.name == "Archer").unwrap();
         assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
 
-        game.become_class(archer, Preset::Starter);
+        let previous = (game.hero.profession.0, game.hero.level);
+        game.debug_action(Action::Class(archer), 0.0);
+        game.debug_action(Action::Preset(Preset::Starter), 0.0);
+        assert_eq!((game.hero.profession.0, game.hero.level), previous);
+        assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
+        game.debug_action(Action::ApplyPreset, 0.0);
         assert_eq!((game.hero.level, game.hero.profession.0), (1, 40));
         assert!(game.hero.skills.is_empty());
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
@@ -1843,13 +1868,17 @@ mod tests {
         assert!(game.ui.inv.arrows().is_some_and(|s| s.amount == 500));
         assert!(game.ui.inv.bag[0].is_some_and(|s| s.id / 1000 == 613));
 
-        game.become_class(archer, Preset::Skilled);
+        game.debug_action(Action::Preset(Preset::Skilled), 0.0);
+        assert_eq!(game.hero.level, 1);
+        game.debug_action(Action::ApplyPreset, 0.0);
         assert_eq!((game.hero.level, game.ui.inv.worn(Gear::Right)), (139, Some(bow)));
         assert!(game.hero.skills.iter().any(|s| s.id == 11620) && game.hero.skills.iter().all(|s| s.level == 0));
         // The skill row skips the XP skills (Arrow Rain, Fly).
         assert_eq!(game.ui.quick, [8001, 8000, 9000, 11620, 11660].map(Some));
 
-        game.become_class(archer, Preset::Maxed);
+        game.debug_action(Action::Preset(Preset::Maxed), 0.0);
+        assert_eq!(game.ui.inv.worn(Gear::Right), Some(bow));
+        game.debug_action(Action::ApplyPreset, 0.0);
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
         assert_eq!((bow % 10, game.ui.items[&bow].level <= 139), (9, true));
         let rapid = game.hero.skills.iter().find(|s| s.id == 8000).unwrap();

@@ -1387,9 +1387,11 @@ impl Game {
             self.debug_inspect(p);
             return true;
         }
-        if mouse.x < dock as f32 {
-            self.ui.blur_chat();
+        if (0.0..dock as f32).contains(&mouse.x) {
             if let Some(action) = self.debug.click(mouse / dpi) {
+                if matches!(action, debug::Action::Edit(_)) {
+                    self.ui.blur_chat();
+                }
                 self.debug_action(action, now);
             }
             return true;
@@ -1421,7 +1423,7 @@ impl Game {
         let ui = ui_scale(size.1);
         self.build_ui(gfx, camera, pixels / ui, ui, now);
         let world_mouse = self.game_mouse(camera).filter(|_| !self.ui.over_ui());
-        self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi, world_mouse);
+        self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi);
         self.draw_debug_scene(gfx, camera, pixels / dpi, dpi, world_mouse);
     }
 
