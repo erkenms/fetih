@@ -477,8 +477,53 @@ fn cut_orb_frame(bar: &Rgba) -> Rgba {
             p[3] = (p[3] as f32 * inner_a).round() as u8;
             frame.extend(p);
         }
+        if y >= 32 {
+            let row_start = (y * w * 4) as usize;
+            paint_orb_edge(&mut frame[row_start..], bar, y, right_max);
+        }
     }
     Rgba { width: w, height: h, pixels: frame }
+}
+
+fn paint_orb_edge(row: &mut [u8], bar: &Rgba, y: u32, end: u32) {
+    // Dark outer brushstroke on the untouched left shoulder, rows 15..=31 of MainDialogBG.
+    const SHOULDER_X: [u32; 17] = [25, 24, 23, 22, 20, 19, 18, 12, 11, 10, 9, 9, 8, 8, 7, 6, 5];
+    let sample = ((y - 32) * 16 + 39) / 79;
+    let donor = ((bar.width * (15 + sample) + SHOULDER_X[sample as usize]) * 4) as usize;
+    let inside = ((bar.width * y + end - 2) * 4) as usize;
+    let [r, g, b] = [0, 1, 2].map(|c| bar.pixels[inside + c] as f32);
+    let shade = 0.74 + 0.26 * ((0.24 * r + 0.65 * g + 0.11 * b) / 120.0).min(1.0);
+
+    // Subpixel silhouette where the lower scroll narrows above the foot, rows 74..=98.
+    const NECK_EDGE: [f32; 25] = [
+        99.2, 98.0, 97.1, 96.6, 96.1, 95.8, 95.55, 95.3, 95.05, 94.8,
+        94.55, 94.25, 93.95, 93.6, 93.25, 92.95, 92.7, 92.5, 92.45, 92.7,
+        93.55, 94.7, 95.65, 96.15, 96.6,
+    ];
+    let (edge, feather) = match y {
+        74..=98 => (NECK_EDGE[(y - 74) as usize], 1.6),
+        _ => (end as f32 + 1.0 + 68.0 / 255.0, 1.0),
+    };
+    let edge_alpha = row[end as usize * 4 + 3];
+    for x in end - 2..=(end + 2).min(ORB_FRAME.0 - 1) {
+        let coverage = (0.5 + (edge - (x as f32 + 0.5)) / feather).clamp(0.0, 1.0);
+        if x > end && coverage == 0.0 {
+            continue;
+        }
+        let at = x as usize * 4;
+        let mix = match x as i32 - end as i32 {
+            -2 => 0.0,
+            -1 => 0.11,
+            0 => 0.78,
+            _ => 1.0,
+        };
+        for c in 0..3 {
+            let ink = bar.pixels[donor + c] as f32 * shade;
+            row[at + c] = (row[at + c] as f32 * (1.0 - mix) + ink * mix).round() as u8;
+        }
+        let alpha = if x > end { edge_alpha } else { row[at + 3] };
+        row[at + 3] = (alpha as f32 * coverage).round() as u8;
+    }
 }
 
 /// `left` mirrored, but for the gem and crown (x 37..57, y 0..25), copied unflipped.
