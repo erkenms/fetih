@@ -1104,7 +1104,7 @@ impl Ui {
         let stats = hero.stats(self.worn_items());
 
         self.main_bar(gfx, f);
-        // Both orbs are standalone mirrored corners drawn at 1:1 screen scale (undoing UI_SCALE).
+        // At 1:1 on screen, not at UI_SCALE.
         let orb_scale = 1.0 / crate::UI_SCALE;
         let orb_size = kit::ORB_SIZE * orb_scale;
         self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);

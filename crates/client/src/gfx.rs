@@ -95,8 +95,8 @@ impl Frame {
         self.quad_points(texture, corners.map(|p| pos + size * p), uv, color);
     }
 
-    /// A live GPU-shaded glass orb: `params` is `[level, trail, slosh, signed_time]`
-    /// (negative `signed_time` selects mana, with `t = -signed_time - 1.0`).
+    /// A glass orb (`fs_orb`): `params` is `[level, trail, slosh, time]`, time negative for mana
+    /// (`t = -time - 1`).
     pub fn orb(&mut self, pos: Vec2, size: Vec2, params: [f32; 4]) {
         let base = self.vertices.len() as u32;
         for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
@@ -1704,9 +1704,6 @@ fn orb_bubbles(p: vec2<f32>, t: f32, seed: f32) -> f32 {
     return min(glow, 1.0);
 }
 
-// Live Path of Exile / Diablo-style crystal glass orb with animated boiling volumetric fluid,
-// spherical refraction, rising bubbles, 3D sloshing meniscus, delayed drain trail, and
-// physically grounded bezel shadow & multi-layer glass reflections.
 @fragment
 fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let p = i.uv;
@@ -1724,21 +1721,20 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let t = select(i.color.a, -i.color.a - 1.0, is_mana);
     let seed = select(1.3, 4.7, is_mana);
 
-    // Sphere normal and thick-glass spherical lens refraction.
+    // Sphere normal; the glass bends what's behind it towards the centre.
     let z = sqrt(max(1.0 - d * d, 0.0));
     let n = vec3<f32>(p.x, p.y, z);
     let refr = p * (0.76 + 0.24 * z);
     let light = normalize(vec3<f32>(-0.46, -0.58, 0.67));
     let ndl = max(dot(n, light), 0.0);
 
-    // Palette: deep absorbed shadow, rich saturated body, luminous caustic core, and drain trail.
     let col_deep = select(vec3<f32>(0.045, 0.002, 0.004), vec3<f32>(0.003, 0.010, 0.085), is_mana);
     let col_body = select(vec3<f32>(0.54, 0.012, 0.012), vec3<f32>(0.012, 0.10, 0.60), is_mana);
     let col_glow = select(vec3<f32>(1.0, 0.20, 0.045), vec3<f32>(0.10, 0.56, 1.0), is_mana);
     let col_surf = select(vec3<f32>(1.0, 0.36, 0.18), vec3<f32>(0.34, 0.78, 1.0), is_mana);
     let col_trail = select(vec3<f32>(0.92, 0.42, 0.08), vec3<f32>(0.28, 0.70, 0.95), is_mana);
 
-    // Clean, calm liquid surface (gentle subtle tilt only while HP/MP is actively changing).
+    // The surface tilts and ripples only while the level moves.
     let fill_y = 1.0 - 2.0 * level;
     let trail_y = 1.0 - 2.0 * trail;
     let tilt = slosh * p.x * 0.16;
@@ -1747,7 +1743,7 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let surf_y = fill_y + tilt + wave;
     let mid_vis = smoothstep(0.015, 0.09, level) * smoothstep(0.015, 0.09, 1.0 - level);
 
-    // 1. Hollow smoked crystal cavity above the liquid, catching subtle glow from below.
+    // Empty glass above the liquid, lit from below.
     let inv_n = vec3<f32>(-n.x, -n.y, n.z);
     let cavity_lit = max(dot(inv_n, light), 0.0);
     var col = vec3<f32>(0.010, 0.013, 0.019) * (0.65 + 0.75 * z + 1.1 * cavity_lit);
@@ -1755,7 +1751,7 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let up_bounce = exp(-above_dist * 4.5) * (0.12 + 0.12 * z) * smoothstep(0.0, 0.08, level);
     col += col_body * up_bounce * 0.50 + col_glow * up_bounce * 0.15;
 
-    // 2. Delayed damage/drain trail between trail_y and surf_y.
+    // The trail: what a hit took, still draining.
     let trail_edge = smoothstep(trail_y + tilt - 0.016, trail_y + tilt + 0.016, p.y)
         * (1.0 - smoothstep(surf_y - 0.014, surf_y + 0.014, p.y))
         * smoothstep(0.004, 0.02, trail - level);
@@ -1765,19 +1761,17 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
         col = mix(col, trail_c, trail_edge * 0.72);
     }
 
-    // 3. Living volumetric fluid filling cleanly up to surf_y.
+    // The liquid.
     let in_body = smoothstep(surf_y - 0.016, surf_y + 0.016, p.y);
     if in_body > 0.001 {
-        // Counter-drifting domain-warped turbulence rising slowly inside the sphere.
         let flow1 = refr * 2.55 + vec2<f32>(sin(t * 0.28 + seed) * 0.25, t * 0.22);
         let wx = orb_fbm(flow1 + vec2<f32>(seed, -seed));
         let wy = orb_fbm(flow1 + vec2<f32>(4.1 - seed, 2.9 + seed) + vec2<f32>(0.0, t * 0.14));
         let swirl1 = orb_fbm(refr * 3.15 + (vec2<f32>(wx, wy) - 0.5) * 2.1 + vec2<f32>(seed, t * 0.30));
-        // Slower, deeper parallax layer for 3D interior depth.
         let swirl2 = orb_fbm(refr * 2.1 * 0.85 + vec2<f32>(-t * 0.09, t * 0.15) + vec2<f32>(wx * 0.8, wy * 0.8));
         let wisps = pow(clamp((swirl1 * 0.68 + swirl2 * 0.32 - 0.26) / 0.48, 0.0, 1.0), 1.2);
 
-        // Internal caustic: upper-left light focuses through the liquid sphere into lower-right belly.
+        // Light through the upper left gathers in the lower right.
         let c_dir = clamp(p.x * 0.40 + p.y * 0.91, 0.0, 1.0);
         let c_ring = exp(-pow(d - 0.56, 2.0) / 0.075);
         let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.88 * wisps);
@@ -1789,25 +1783,22 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
         var liq = mix(col_deep, col_body, body_mix);
         liq = mix(liq, col_glow, glow_mix);
 
-        // Subtle rising micro-bubbles inside the liquid body.
         let bub = orb_bubbles(refr, t, seed) * smoothstep(0.0, 0.14, p.y - surf_y) * (0.4 + 0.6 * z);
         liq += col_surf * bub * 0.18;
 
         col = mix(col, liq, in_body);
 
-        // Soft, restrained surface highlight kept strictly inside the glass sphere.
         let lip = exp(-pow((p.y - surf_y) / 0.018, 2.0)) * mid_vis * smoothstep(0.96, 0.72, d);
         col += col_surf * lip * 0.42;
     }
 
-    // 4. Natural spherical edge shading — full orb fill right up to the brass ring, using
-    // curved rim shading rather than a wide black dead band to separate the layers.
+    // Edge shading, so the globe meets the ring without a dark band.
     let rim_t = clamp((d - 0.74) / 0.26, 0.0, 1.0);
     let overhang = clamp(0.80 + 0.20 * (-p.x * 0.45 - p.y * 0.88), 0.64, 1.0);
     let bezel_ao = 1.0 - rim_t * rim_t * 0.72 * overhang;
     col *= bezel_ao;
 
-    // 5. Optical thick-glass shell (curved upper-left window arc, pinpoint glint, Fresnel rim).
+    // The glass: reflection arc, glint, Fresnel rim.
     let ang = atan2(p.y, p.x);
     let da = atan2(sin(ang + 2.32), cos(ang + 2.32));
     let win_arc = exp(-pow((d - 0.67) / 0.068, 2.0) - pow(da / 0.38, 2.0));
@@ -1822,11 +1813,10 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     col += spec_col * (win_arc * 0.34 + win_core * 0.42 + glint * 0.72 + sub_arc);
     col += mix(spec_col, col_surf, 0.55) * fresnel * edge_glass * 0.30;
 
-    // Tight dark glass edge right at the brass contact lip (outer 10% only).
     let glass_wall = smoothstep(0.88, 0.99, d) * 0.68;
     col *= 1.0 - glass_wall;
 
-    // Subtle micro-dither to eliminate banding and blend with Conquer's dark-fantasy UI grain.
+    // Dither against banding.
     let pix = floor(i.pos.xy);
     let bayer = fract(dot(pix, vec2<f32>(0.7548776, 0.5698403))) - 0.5;
     col = max(col + vec3<f32>(bayer / 56.0), vec3<f32>(0.0));

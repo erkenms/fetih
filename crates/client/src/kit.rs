@@ -44,14 +44,13 @@ pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
     outline(gfx, f, at, size, BRASS_DARK);
 }
 
-/// A drag tab built from a menu button's own brass-and-navy frame, sized cleanly with a
-/// sculpted antique-gold four-way move icon so it joins the row seamlessly.
+/// A drag tab from a menu button's own frame, with a move icon.
 pub struct Grip {
     img: Rgba,
 }
 
 impl Grip {
-    /// Width of the grip texture (overlaps the first button's 1 px outer edge by 1 px).
+    /// Overlaps the first button's 1 px outer edge.
     pub const WIDTH: u32 = 27;
     pub const STEP: f32 = 26.0;
 
@@ -63,7 +62,6 @@ impl Grip {
         };
         let mut pixels = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {
-            // Subtle vertical navy gradient matching the button's recessed interior.
             let t = y as f32 / (h - 1) as f32;
             let navy = [
                 (26.0 - 8.0 * t).round() as u8,
@@ -87,8 +85,7 @@ impl Grip {
                 pixels.extend(c);
             }
         }
-        // Sculpted 15×15 antique-gold four-way move icon centred in the 17 px inner well
-        // (x = 5..=21) with a 1 px drop shadow.
+        // Centred in the 17 px well (x 5..=21), with a 1 px shadow.
         const ICON: [&[u8; 15]; 15] = [
             b".......X.......",
             b"......XXX......",
@@ -296,20 +293,16 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
     Rgba { width: out_w, height: h, pixels }
 }
 
-/// The orb in the bar picture's corner (`MainDialogBG`, its left edge cut by the screen): only
-/// the outer ornate brass scrollwork ring is kept, hollowed along a smooth ellipse
-/// (`rx = 42.8, ry = 43.2` around `(46.8, 67.2)`) so the orb fills the whole ring without the
-/// original inner XP band. Right of x 86 the foreground brass curls and their dark outline are
-/// separated from the straight bar rails and F1 slot behind them.
+/// The ring in `MainDialogBG`'s corner (its left edge cut by the screen), hollowed along this
+/// ellipse to drop the XP band. Right of x 86 the curls are kept apart from the bar behind.
 const ORB_FRAME: (u32, u32) = (108, 112);
 pub const ORB_SIZE: Vec2 = Vec2::new(ORB_FRAME.0 as f32, ORB_FRAME.1 as f32);
 const ORB_CENTRE: Vec2 = Vec2::new(46.8, 67.2);
 const ORB_INNER_R: Vec2 = Vec2::new(42.8, 43.2);
-/// Drawn slightly wider than `ORB_INNER_R` so the globe tucks cleanly behind the brass ring.
+/// Wider than `ORB_INNER_R`, so the brass covers the globe's edge.
 const ORB_GLOBE: f32 = 44.4;
 
-/// Smooth fluid state for one orb: damped level easing, delayed damage/drain trail, and a
-/// damped harmonic slosh oscillator kicked whenever the target ratio changes.
+/// One orb's liquid: its level, a trail that follows it down after a hit, and a slosh.
 struct OrbFluid {
     level: f32,
     trail: f32,
@@ -337,7 +330,6 @@ impl OrbFluid {
         let dt = dt.clamp(0.0, 0.1);
         let delta = target - self.last_target;
         if delta.abs() > 1e-4 {
-            // Subtle, weighty slosh kick proportional to damage/heal impulse.
             let dir = if delta < 0.0 { 1.0 } else { -1.0 };
             self.slosh_vel = (self.slosh_vel + dir * delta.abs().sqrt() * 1.35).clamp(-1.8, 1.8);
             if target < self.trail {
@@ -345,13 +337,12 @@ impl OrbFluid {
             }
             self.last_target = target;
         }
-        // Smooth ease toward target (faster when filling, deliberate liquid drain when losing).
+        // Drains slower than it fills.
         let rate = if target < self.level { 6.5 } else { 9.0 };
         self.level += (target - self.level) * (1.0 - (-rate * dt).exp());
         if (target - self.level).abs() < 0.0005 {
             self.level = target;
         }
-        // Delayed damage/drain trail holds briefly, then catches up to the liquid level.
         if self.trail < self.level {
             self.trail = self.level;
             self.trail_hold = 0.0;
@@ -363,17 +354,14 @@ impl OrbFluid {
                 self.trail = self.level;
             }
         }
-        // Damped harmonic slosh oscillator (restrained, weighty damping).
         let acc = -28.0 * self.slosh - 4.5 * self.slosh_vel;
         self.slosh_vel += acc * dt;
         self.slosh = (self.slosh + self.slosh_vel * dt).clamp(-0.24, 0.24);
     }
 }
 
-/// Live GPU-shaded glass globes of life and mana set behind the bar's brass orb ring:
-/// animated volumetric fluid, spherical refraction, subtle bubbles, smooth damage drain +
-/// delayed trail, and the hand-traced original brass ring on top (the right ring keeps its
-/// emerald gem un-mirrored so specular lighting stays upper-left on both corners).
+/// Life and mana globes, shaded on the GPU (`fs_orb`), under the bar's ring. The right ring
+/// is the left one mirrored, but for its gem, so both catch the light from the upper left.
 pub struct Orbs {
     frame_left: Rgba,
     frame_right: Rgba,
@@ -392,7 +380,7 @@ impl Orbs {
         Self { frame_left, frame_right, shadow, life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
     }
 
-    /// Advances both orbs' fluid & slosh physics to `now` (ms).
+    /// Moves both liquids on to `now` (ms).
     pub fn update(&mut self, hp_ratio: f32, mp_ratio: f32, now: f64) {
         let dt = self.last_ms.map_or(0.0, |prev| ((now - prev) / 1000.0) as f32);
         self.last_ms = Some(now);
@@ -400,8 +388,7 @@ impl Orbs {
         self.mana.update(mp_ratio, dt);
     }
 
-    /// Draws the orb at `at` scaled by `scale`, its ring mirrored for the right corner
-    /// (with the top emerald gem un-flipped so lighting stays upper-left on both orbs).
+    /// The orb at `at`, scaled by `scale`; `mirrored` for the right corner.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, scale: f32, mana: bool, mirrored: bool, now: f64) {
         if !gfx.has("white") {
@@ -435,8 +422,8 @@ impl Orbs {
     }
 }
 
-/// Exact rightmost texel (inclusive) of `MainDialogBG`'s foreground brass scrollwork for rows
-/// `32..112`, hand-traced along the brushwork with zero blue chat-bar or F1-slot edge pixels.
+/// The rightmost texel of the ring's scrollwork in `MainDialogBG`, rows 32..112, traced by
+/// hand to leave out the chat strip and F1 slot.
 const ORB_RIGHT_X: [u32; 80] = [
     // y = 32..39
     89, 89, 90, 91, 91, 91, 91, 91,
@@ -486,9 +473,7 @@ fn cut_orb_frame(bar: &Rgba) -> Rgba {
     Rgba { width: w, height: h, pixels: frame }
 }
 
-/// Mirrors `left` horizontally for the bottom-right corner, then restores the top emerald gem
-/// and crown (`x = 37..57, y = 0..25` → mirrored `x = 51..71`) un-flipped so the stone's
-/// specular highlight stays upper-left on both orbs.
+/// `left` mirrored, but for the gem and crown (x 37..57, y 0..25), copied unflipped.
 fn mirror_orb_frame(left: &Rgba) -> Rgba {
     let (w, h) = (left.width, left.height);
     let mut pixels = vec![0u8; (w * h * 4) as usize];
