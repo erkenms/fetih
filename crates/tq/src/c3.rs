@@ -130,9 +130,16 @@ impl Motion {
             }
         };
         out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| {
+            let rotation = if a.scale == Vec3::ZERO {
+                b.rotation
+            } else if b.scale == Vec3::ZERO {
+                a.rotation
+            } else {
+                a.rotation.slerp(b.rotation, t)
+            };
             Mat4::from_scale_rotation_translation(
                 a.scale.lerp(b.scale, t),
-                a.rotation.slerp(b.rotation, t),
+                rotation,
                 a.translation.lerp(b.translation, t),
             )
         }));
@@ -320,11 +327,21 @@ fn motion(r: &mut Reader) -> Result<Motion> {
     let bones = r.i32()?.max(0) as usize;
     let frames = r.i32()?.max(0) as u32;
     let from_mat = |m: Mat4| {
+        let zero = m.x_axis.truncate().length_squared() < 1e-8
+            || m.y_axis.truncate().length_squared() < 1e-8
+            || m.z_axis.truncate().length_squared() < 1e-8;
+        if zero {
+            return Bone {
+                scale: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                translation: m.w_axis.truncate(),
+            };
+        }
         let (scale, rotation, translation) = m.to_scale_rotation_translation();
         Bone {
-            scale,
-            rotation,
-            translation,
+            scale: if scale.is_finite() { scale } else { Vec3::ZERO },
+            rotation: if rotation.is_finite() { rotation } else { Quat::IDENTITY },
+            translation: if translation.is_finite() { translation } else { m.w_axis.truncate() },
         }
     };
     let mut keys = Vec::new();
