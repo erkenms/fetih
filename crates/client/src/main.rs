@@ -118,7 +118,7 @@ struct Arrow {
     origin: Vec2,
     release: f64,
     launched: bool,
-    /// A knife thrown in Path of Shadow, which Kinetic Spark may carry on.
+    /// A thrown knife, which Kinetic Spark may carry on in Path of Shadow.
     knife: bool,
 }
 
@@ -187,12 +187,13 @@ impl Arrow {
         monster.pos - Vec2::new(0.0, monster.lift + 60.0)
     }
 
-    // S2DBMGetPos flies at 1600 px/s.
     fn flight(&self, to: Vec2, now: f64) -> (Vec2, f32) {
+        // S2DBMGetPos flies at 1600 px/s. Give a close throw one full Knifespin cycle.
         let delta = to - self.origin;
-        let length = delta.length().max(1.0);
-        let travelled = ((now - self.release) as f32).max(0.0) * 1.6;
-        (self.origin + delta * (travelled / length).min(1.0), travelled / length)
+        let speed = 1.6;
+        let duration = (delta.length() / speed).max(if self.knife { 4.0 * 33.0 } else { 1.0 });
+        let progress = ((now - self.release) as f32).max(0.0) / duration;
+        (self.origin + delta * progress.min(1.0), progress)
     }
 }
 
@@ -560,13 +561,13 @@ impl Game {
         }
     }
 
-    /// What the hero's blows fly from: a bow, or a knife thrown in Path of Shadow.
+    /// What the hero's blows fly from: a bow or a throwing knife.
     fn shooter(&self) -> Option<u32> {
-        if self.shadow { self.knife() } else { self.bow() }
+        self.bow().or_else(|| self.knife())
     }
 
     fn attack_nearest(&mut self, now: f64) -> bool {
-        let range = if let Some(knife) = self.knife().filter(|_| self.shadow) {
+        let range = if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(Stack { id: knife, amount: 1 }))
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else { return false };
@@ -949,7 +950,9 @@ impl Game {
                     if alive {
                         self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now);
                     }
-                    self.casts[c].struck.push((Some(arrow.target), now));
+                    if !arrow.knife {
+                        self.casts[c].struck.push((Some(arrow.target), now));
+                    }
                     self.sound.play(&self.vfs, &sound);
                     if arrow.knife && alive {
                         self.spark(arrow.target, arrow.damage, now);
@@ -1475,14 +1478,21 @@ impl Game {
         let item_start = bases.len();
         bases.extend(free_items.iter().map(|g| world::Base::new(g.cell.x, g.cell.y, (1, 1))));
         let flying = self.arrow.iter().chain(self.casts.iter().flat_map(|c| &c.arrows));
-        let arrow_draw: Vec<_> = flying.filter(|arrow| arrow.launched).map(|arrow| {
+        let arrow_draw: Vec<_> = flying.filter_map(|arrow| {
+            if !arrow.launched {
+                self.effects.prepare(gfx, &arrow.art.model);
+                if let Some(trail) = &arrow.art.trail {
+                    self.effects.prepare(gfx, trail);
+                }
+                return None;
+            }
             let monster = &self.monsters[arrow.target];
             let to = Arrow::destination(monster);
             let (pos, progress) = arrow.flight(to, now);
             let cell = w.world_to_cell(arrow.from.lerp(monster.pos, progress.min(1.0)));
             let slot = bases.len();
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
-            (slot, arrow, pos, role::facing(to - arrow.origin))
+            Some((slot, arrow, pos, role::facing(to - arrow.origin)))
         }).collect();
         let mut cast_fx = Vec::new();
         let mut traces = Vec::new();
@@ -2948,6 +2958,27 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
 
 
 #[test]
+fn archer_throws_the_knife_before_transforming() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(2, debug::Preset::Skilled);
+    game.ui.inv.worn[Gear::Left as usize] = None;
+    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
+    game.refresh_model();
+    place(&mut game, &[IVec2::new(6, 0)]);
+    let from = game.hero.cell;
+    assert!(game.attack_nearest(0.0));
+    game.update(0.0);
+    let arrow = game.arrow.as_ref().unwrap();
+    assert!(arrow.knife);
+    assert!(!game.shadow);
+    assert!(!game.aim_spell(11660, game.monsters[0].pos));
+
+    game.update(1000.0);
+    assert!(game.monsters[0].hp < 10_000);
+    assert_eq!(game.hero.cell, from);
+}
+
+#[test]
 fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     let Some(mut game) = test_game() else { return };
     game.become_class(2, debug::Preset::Skilled);
@@ -2986,10 +3017,17 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     game.update(6000.0);
     assert_eq!(game.casts.last().unwrap().arrows.len(), 2);
     assert!(game.casts.last().unwrap().arrows.iter().all(|a| a.knife && a.art.model == "simpleobj10002"));
-    for t in 1..30 {
-        game.update(6000.0 + t as f64 * 100.0);
-    }
-    assert!(game.monsters[0].hp < hp);
+    game.spells_land(6850.0);
+    let cast = game.casts.last().unwrap();
+    assert!(cast.arrows[0].launched && !cast.arrows[1].launched);
+    assert_eq!(game.monsters[0].hp, hp);
+    game.spells_land(6950.0);
+    assert_eq!(game.casts.last().unwrap().arrows.len(), 1);
+    assert!(game.casts.last().unwrap().arrows[0].launched);
+    let first = game.monsters[0].hp;
+    assert!(first < hp);
+    game.spells_land(7300.0);
+    assert!(game.monsters[0].hp < first);
 
     // Dagger Storm lands four times, a second apart, on those around its cell.
     let hp = [0, 1, 2].map(|i| game.monsters[i].hp);

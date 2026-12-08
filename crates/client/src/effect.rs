@@ -111,17 +111,6 @@ impl EffectDb {
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
             }))
         }).collect();
-        // Mortal Wound refers to the knife's simple object by the name of its C3 asset.
-        if let Some(knife) = defs.get("simpleobj10002")
-            && !defs.contains_key("knifespin")
-        {
-            defs.insert("knifespin".into(), EffectDef {
-                frame_interval: knife.frame_interval,
-                loop_interval: knife.loop_interval,
-                offset: knife.offset,
-                parts: knife.parts.clone(),
-            });
-        }
         Ok(Self {
             defs,
             objects,
@@ -181,6 +170,16 @@ impl EffectDb {
         self.textures.get(&(part.texture as u64))
     }
 
+    pub fn prepare(&self, gfx: &mut Gfx, name: &str) {
+        if let Some(def) = self.defs.get(&name.to_ascii_lowercase()) {
+            for part in &def.parts {
+                if let Some(tex) = self.textures.get(&u64::from(part.texture)) {
+                    gfx.texture_size(tex);
+                }
+            }
+        }
+    }
+
     pub fn draw(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, now: f64) {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, now);
     }
@@ -234,6 +233,8 @@ impl EffectDb {
         let off = Vec2::new(def.offset[0], def.offset[1]);
         let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
             * Mat4::from_rotation_z(facing_deg.to_radians());
+        // The simple object's spinning blade is a single textured plane.
+        let two_sided = name == "simpleobj10002";
 
         let parts = def.parts.clone();
         for part in parts {
@@ -320,7 +321,7 @@ impl EffectDb {
                     let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
                     // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
                     let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
-                    if area < 0.0 {
+                    if two_sided || area < 0.0 {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
