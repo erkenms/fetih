@@ -37,6 +37,7 @@ use ui::{Gear, Hit, Inventory, Stack, Ui};
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
+const APP_NAME: &str = "Fetih Online";
 const PACK_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.local/pack");
 
 struct Args {
@@ -1434,6 +1435,13 @@ fn main() -> Result<()> {
     if args.shot.is_some() || args.frames.is_some() {
         return headless(&args, &mut game);
     }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_foundation::{NSProcessInfo, NSString};
+
+        // Winit builds the About, Hide, and Quit labels from NSProcessInfo.
+        unsafe { NSProcessInfo::processInfo().setProcessName(&NSString::from_str(APP_NAME)) };
+    }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App {
@@ -1462,7 +1470,7 @@ fn launch_macos_bundle() -> Result<()> {
     let contents = executable
         .parent()
         .context("client executable has no parent directory")?
-        .join("Fetih Online.app/Contents");
+        .join(format!("{APP_NAME}.app/Contents"));
     let binaries = contents.join("MacOS");
     std::fs::create_dir_all(&binaries)?;
     let pid = std::process::id();
@@ -1833,14 +1841,14 @@ impl ApplicationHandler for App {
             return;
         }
         let attributes = Window::default_attributes()
-            .with_title("Fetih Online")
+            .with_title(APP_NAME)
             .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
             .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
             .with_maximized(true);
         let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
         #[cfg(target_os = "macos")]
         if let Some(icon) = icon {
-            use objc2_app_kit::{NSApplication, NSImage};
+            use objc2_app_kit::{NSApplication, NSImage, NSImageNameApplicationIcon};
             use objc2_foundation::{MainThreadMarker, NSData};
 
             let main_thread = MainThreadMarker::new().expect("AppKit main thread");
@@ -1848,6 +1856,7 @@ impl ApplicationHandler for App {
             if let Some(icon) = NSImage::initWithData(main_thread.alloc(), &data) {
                 // SAFETY: The application and image are accessed on the AppKit main thread.
                 unsafe {
+                    icon.setName(Some(NSImageNameApplicationIcon));
                     NSApplication::sharedApplication(main_thread).setApplicationIconImage(Some(&icon));
                 }
             }
