@@ -34,23 +34,11 @@ const SKILL_KEYS: [&str; QUICK] = ["Q", "W", "E", "R", "T"];
 const KEY_CAP: f32 = 14.0;
 const KEY_PX: f32 = 12.0;
 const KEY_RAISE: f32 = -1.0;
-/// A spell going off shows on its slots, as `CAST_LOOK` says.
-#[derive(PartialEq)]
-enum CastLook {
-    /// `effect.ani`'s `ItemUse`, which `CDlgMain` plays on an item's slot, 50 ms a frame, each
-    /// frame's picture centred on the slot.
-    Flash,
-    /// The well darkened, the dark draining down from the top until the spell can go again;
-    /// a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
-    Sweep,
-}
-const CAST_LOOK: CastLook = CastLook::Sweep;
-const FLASH_MS: f64 = 50.0;
+/// A spell gone off darkens its slots' wells, the dark draining down from the top until it can
+/// go again; a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
 const COOL_COUNT_MS: f64 = 3000.0;
 const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.65];
 const COOL_PX: f32 = 18.0;
-/// The flash runs its nine frames, whatever the wait.
-const CAST_LOOK_MIN_MS: f64 = 9.0 * FLASH_MS;
 /// A spell's picture, 50 px a side.
 const SPELL_CELL: f32 = 50.0;
 /// The spells a clicked slot can take, rising from it edge to edge, at most `CHOOSER_COLUMNS`
@@ -111,20 +99,25 @@ const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
 /// The chat floats over the life orb, `CHAT_ORB_GAP` above it: its bar (window `0-145`),
-/// `CHAT_BAR` in size, shows while it's typed in, its channels or emotes are open, or the mouse
-/// is over it or the messages; the messages, `CHAT_X` in and `CHAT_W` wide at most, stand on it,
-/// `CHAT_LINES` of them, or `CHAT_LINES_OPEN` while the bar shows. In the bar: the channel
+/// `CHAT_BAR` in size, opens on Enter and stays open, sending line after line, until Escape or a
+/// click elsewhere; the messages, `CHAT_X` in and `CHAT_W` wide at most, stand on it, as many
+/// as the slider beside them asks for, or at least `CHAT_LINES_OPEN` while the bar is open,
+/// and a wheel over them goes back through the rest. In the bar: the channel
 /// (`145-1094`, its list `174` rising from it), the line typed (`145-1542`) and the emotes
 /// (`145-1096`, their panel over the bar's right end). A line starting `@name` is whispered to
 /// them; after `@`, the names last whispered to are offered, and Tab takes the first, as it
 /// otherwise takes the next channel.
 const CHAT_X: f32 = 2.0;
 const CHAT_W: f32 = 420.0;
-const CHAT_BAR: Vec2 = Vec2::new(360.0, 22.0);
+const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
 const CHAT_LINE: f32 = PX + 2.0;
-const CHAT_LINES: usize = 8;
 const CHAT_LINES_OPEN: usize = 16;
+/// `CDlgGameMsgPrefix` (window 357), standing on the bar: its `Slider0` handle runs 300 px down
+/// from the window's top, and the messages show `(300 - handle) / (font size + 2) + 1` lines;
+/// it starts 5 lines and 10 px above the bottom.
+const CHAT_SLIDER: f32 = 300.0;
+const CHAT_SLIDER_START: f32 = CHAT_SLIDER - 5.0 * PX - 10.0;
 const CHANNEL_STEP: f32 = 22.0;
 const WHISPER_OFFERED: usize = 5;
 const WHISPER_KEPT: usize = 16;
@@ -476,10 +469,33 @@ mod inventory_tests {
     }
 
     #[test]
+    fn an_emote_code_is_one_character_and_the_chat_stays_open_after_sending() {
+        let mut line = TextInput::new(CHAT_MSG_LIMIT);
+        line.insert("a#05b");
+        line.left();
+        line.left();
+        assert_eq!(line.cursor, 1);
+        line.right();
+        assert_eq!(line.cursor, 4);
+        line.end();
+        line.backspace();
+        line.backspace();
+        assert_eq!(line.text, "a");
+
+        let Some(mut game) = crate::test_game() else { return };
+        let ui = &mut game.ui;
+        ui.focus_chat();
+        ui.chat_text("selam");
+        assert!(ui.chat_key(KeyCode::Enter, "Hero", 0.0));
+        assert!(ui.chat_focused());
+        assert!(!ui.chat_key(KeyCode::Enter, "Hero", 0.0));
+        assert!(!ui.chat_focused());
+    }
+
+    #[test]
     fn a_spell_going_off_flashes_its_slots() {
         let Some(mut game) = crate::test_game() else { return };
         let ui = &mut game.ui;
-        assert_eq!(ui.flash.len(), 9);
         let id = ui.quick[2].unwrap();
         ui.cast(id, 500.0, 4000.0);
         assert_eq!(ui.casts, [None, None, Some((500.0, 4000.0)), None, None]);
@@ -668,14 +684,23 @@ impl TextInput {
         }
     }
 
+    /// Where the character or emote code (`#` and two digits) at `i` ends.
+    fn next(text: &str, i: usize) -> usize {
+        let code = text[i..].strip_prefix('#').and_then(|r| r.get(..2)).is_some_and(|d| d.bytes().all(|b| b.is_ascii_digit()));
+        if code { i + 3 } else { text[i..].chars().next().map_or(i, |c| i + c.len_utf8()) }
+    }
+
+    /// Where the character or emote code ending at `i` starts.
+    fn prev(text: &str, i: usize) -> usize {
+        let code = i >= 3 && text.is_char_boundary(i - 3) && Self::next(text, i - 3) == i && text[i - 3..].starts_with('#');
+        if code { i - 3 } else { text[..i].char_indices().next_back().map_or(0, |(j, _)| j) }
+    }
+
     pub(crate) fn backspace(&mut self) {
         if self.cursor == 0 {
             return;
         }
-        let prev = self.text[..self.cursor]
-            .char_indices()
-            .next_back()
-            .map_or(0, |(i, _)| i);
+        let prev = Self::prev(&self.text, self.cursor);
         self.text.drain(prev..self.cursor);
         self.cursor = prev;
     }
@@ -684,27 +709,19 @@ impl TextInput {
         if self.cursor >= self.text.len() {
             return;
         }
-        let next = self.text[self.cursor..]
-            .chars()
-            .next()
-            .map_or(self.cursor, |c| self.cursor + c.len_utf8());
+        let next = Self::next(&self.text, self.cursor);
         self.text.drain(self.cursor..next);
     }
 
     pub(crate) fn left(&mut self) {
         if self.cursor > 0 {
-            self.cursor = self.text[..self.cursor]
-                .char_indices()
-                .next_back()
-                .map_or(0, |(i, _)| i);
+            self.cursor = Self::prev(&self.text, self.cursor);
         }
     }
 
     pub(crate) fn right(&mut self) {
-        if self.cursor < self.text.len()
-            && let Some(c) = self.text[self.cursor..].chars().next()
-        {
-            self.cursor += c.len_utf8();
+        if self.cursor < self.text.len() {
+            self.cursor = Self::next(&self.text, self.cursor);
         }
     }
 
@@ -832,8 +849,6 @@ pub struct Ui {
     gliding: bool,
     /// When each slot's spell last went off, and when it can go again.
     casts: [Option<(f64, f64)>; QUICK],
-    /// `ItemUse`'s frames, each with where its picture's middle is.
-    flash: Vec<(String, Vec2)>,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -850,6 +865,8 @@ pub struct Ui {
     chat_bubble: Option<(String, f64)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
+    chat_slider: f32,
+    slider_grab: f32,
     action_panel: Option<ActionPanel>,
     exit: bool,
 }
@@ -877,6 +894,7 @@ impl Ui {
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y / crate::UI_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
+        let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
@@ -884,7 +902,8 @@ impl Ui {
             });
         };
         place("0-145", bar, Some(CHAT_BAR));
-        place("145-1094", Vec2::new(2.0, 1.0), None);
+        place("145-1094", Vec2::new(1.0, 1.0), None);
+        place("0-357", Vec2::new(0.0, bar.y - slider - 2.0), None);
         place("145-1096", Vec2::new(CHAT_BAR.x - 22.0, 3.0), None);
         place("0-174", bar + Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP), None);
         for (i, (_, key, ..)) in CHANNELS.iter().enumerate() {
@@ -946,12 +965,6 @@ impl Ui {
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
             .unwrap_or_default();
-        let flash = slot_fx
-            .get("itemuse")
-            .into_iter()
-            .flatten()
-            .filter_map(|path| Some((path.clone(), kit::middle(&tq::tex::decode(&vfs.read(path)?).ok()?)?)))
-            .collect();
         let hero_icon = vfs
             .read("ani/MiniMap.Ani")
             .and_then(|d| tq::map::ani(&d).remove("hero"))
@@ -1008,7 +1021,6 @@ impl Ui {
             row_target: Vec2::ZERO,
             gliding: false,
             casts: [None; QUICK],
-            flash,
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -1023,6 +1035,8 @@ impl Ui {
             chat_bubble: None,
             chat_scroll: 0,
             chat_log_rect: None,
+            chat_slider: CHAT_SLIDER_START,
+            slider_grab: 0.0,
             action_panel: None,
             exit: false,
         })
@@ -1258,6 +1272,11 @@ impl Ui {
         self.last_draw = now;
         self.follow_mouse(dt);
         self.settle_row(dt);
+        if self.down.as_deref() == Some("357-1198")
+            && let Some(top) = self.at("0-357")
+        {
+            self.chat_slider = (self.mouse.y - self.slider_grab - top.y).clamp(0.0, CHAT_SLIDER);
+        }
 
         let stats = hero.stats(self.worn_items());
 
@@ -1548,21 +1567,14 @@ impl Ui {
     pub fn cast(&mut self, id: u32, now: f64, ready: f64) {
         for (slot, cast) in self.quick.iter().zip(&mut self.casts) {
             if *slot == Some(id) {
-                *cast = Some((now, ready.max(now + CAST_LOOK_MIN_MS)));
+                *cast = Some((now, ready));
             }
         }
     }
 
-    /// Slot `k` at `at` after its spell went off: see `CastLook`.
+    /// Slot `k` at `at` after its spell went off: see `COOL_COUNT_MS`.
     fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, dpi: f32, now: f64) {
         let Some((since, ready)) = self.casts[k] else { return };
-        if CAST_LOOK == CastLook::Flash {
-            match self.flash.get(((now - since) / FLASH_MS) as usize).cloned() {
-                Some((path, middle)) => self.pic(gfx, f, &path, (at + SKILL_WELL.0 + SKILL_WELL.1 / 2.0 - middle).round()),
-                None => self.casts[k] = None,
-            }
-            return;
-        }
         if now >= ready {
             self.casts[k] = None;
             return;
@@ -1667,8 +1679,7 @@ impl Ui {
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
     fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let (Some(bar), size) = (self.at("0-145"), self.size("0-145")) else { return };
-        let over = |rect: Option<(Vec2, Vec2)>| rect.is_some_and(|(at, size)| self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all());
-        let open = self.chat_focused() || self.chat_menu || self.action_panel.is_some() || over(Some((bar, size))) || over(self.chat_log_rect);
+        let open = self.chat_focused() || self.chat_menu || self.action_panel.is_some();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         let mut lines: Vec<Vec<Piece>> = Vec::new();
@@ -1702,7 +1713,10 @@ impl Ui {
                 lines.push(cur);
             }
         }
-        let shown = if open { CHAT_LINES_OPEN } else { CHAT_LINES };
+        let mut shown = ((CHAT_SLIDER - self.chat_slider) / CHAT_LINE) as usize + 1;
+        if open {
+            shown = shown.max(CHAT_LINES_OPEN);
+        }
         if !lines.is_empty() {
             let max_scroll = lines.len().saturating_sub(shown);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
@@ -1723,6 +1737,13 @@ impl Ui {
             self.chat_log_rect = None;
         }
 
+        if let Some(at) = self.at("357-1198") {
+            let at = at + Vec2::new(0.0, self.chat_slider);
+            if let Some(path) = self.picture("slider0", 0).cloned() {
+                self.pic(gfx, f, &path, at);
+            }
+            self.hot.push(("357-1198".into(), at, self.size("357-1198"), false));
+        }
         if open {
             kit::inset(gfx, f, bar, size);
             self.hot.push(("0-145".into(), bar, size, false));
@@ -1789,15 +1810,16 @@ impl Ui {
         let pad_x = 4.0;
         let inner_w = (size.x - pad_x * 2.0).max(1.0);
 
+        let (text, cursor) = (input.text.clone(), input.cursor);
+        let width = |s: &str| self.pieces(s, WHITE).iter().map(|p| self.piece_width(p)).sum::<f32>();
         let mut start = 0;
-        while start < input.cursor && self.font.width(&input.text[start..input.cursor], PX) > inner_w {
-            let Some(ch) = input.text[start..].chars().next() else { break };
-            start += ch.len_utf8();
+        while start < cursor && width(&text[start..cursor]) > inner_w {
+            start = TextInput::next(&text, start);
         }
         let mut end = start;
-        for (off, ch) in input.text[start..].char_indices() {
-            let next = start + off + ch.len_utf8();
-            if self.font.width(&input.text[start..next], PX) > inner_w {
+        while end < text.len() {
+            let next = TextInput::next(&text, end);
+            if width(&text[start..next]) > inner_w {
                 break;
             }
             end = next;
@@ -1805,14 +1827,12 @@ impl Ui {
 
         let text_y = at.y + ((size.y - PX) / 2.0).floor();
         if start < end {
-            self.font.draw(gfx, f, &input.text[start..end], Vec2::new(at.x + pad_x, text_y), PX, WHITE, dpi);
+            let pieces = self.pieces(&text[start..end], WHITE);
+            self.rich(gfx, f, &pieces, Vec2::new(at.x + pad_x, text_y), dpi, now);
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
-            if !gfx.has("white") {
-                gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-            }
-            let cx = at.x + pad_x + self.font.width(&input.text[start..input.cursor], PX).round();
-            f.quad("white", Vec2::new(cx, at.y + 3.0), Vec2::new(1.0, (size.y - 6.0).max(1.0)), [0.0, 0.0, 1.0, 1.0], WHITE);
+            let cx = at.x + pad_x + width(&text[start..cursor]).round();
+            kit::fill(gfx, f, Vec2::new(cx, at.y + 3.0), Vec2::new(1.0, (size.y - 6.0).max(1.0)), WHITE);
         }
     }
 
@@ -1933,7 +1953,6 @@ impl Ui {
         }
         self.chat_scroll = 0;
         self.chat_input.clear();
-        self.chat_focus = ChatFocus::None;
         true
     }
 
@@ -2747,6 +2766,11 @@ impl Ui {
             "130-1007" => self.bag = !self.bag,
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,
+            "357-1198" => {
+                let top = self.at("0-357").map_or(0.0, |a| a.y);
+                self.slider_grab = self.mouse.y - top - self.chat_slider;
+                return Hit::Handled;
+            }
             "145-1096" => {
                 self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0));
             }

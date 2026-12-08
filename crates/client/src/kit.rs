@@ -27,18 +27,6 @@ const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
 
-/// The middle of where a picture shows (alpha over 8), if it shows anywhere.
-pub fn middle(picture: &Rgba) -> Option<Vec2> {
-    let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
-    for (i, texel) in picture.pixels.chunks(4).enumerate() {
-        if texel[3] > 8 {
-            let p = Vec2::new((i as u32 % picture.width) as f32, (i as u32 / picture.width) as f32);
-            (lo, hi) = (lo.min(p), hi.max(p + 1.0));
-        }
-    }
-    (lo.x <= hi.x).then(|| (lo + hi) / 2.0)
-}
-
 /// A plain rectangle.
 pub fn fill(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
     if !gfx.has("white") {
