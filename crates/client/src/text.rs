@@ -7,21 +7,33 @@ use crate::gfx::{Frame, Gfx};
 /// `ini/Font.ini`: the client writes in Arial 12.
 pub const PX: f32 = 12.0;
 
-pub struct Font(fontdue::Font);
+/// A font, and the name its glyphs are kept under.
+pub struct Font(fontdue::Font, &'static str);
 
 impl Font {
     pub fn load() -> Result<Self> {
-        let bytes = [
+        Self::open("Arial", &[
             "/System/Library/Fonts/Supplemental/Arial.ttf",
             "/Library/Fonts/Arial.ttf",
             "C:/Windows/Fonts/arial.ttf",
             "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
-        ]
-        .iter()
-        .find_map(|p| std::fs::read(p).ok())
-        .context("no Arial font")?;
+        ])
+    }
+
+    /// The bold serif the client's buttons are labelled in.
+    pub fn serif() -> Result<Self> {
+        Self::open("Times New Roman Bold", &[
+            "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+            "/Library/Fonts/Times New Roman Bold.ttf",
+            "C:/Windows/Fonts/timesbd.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf",
+        ])
+    }
+
+    fn open(name: &'static str, paths: &[&str]) -> Result<Self> {
+        let bytes = paths.iter().find_map(|p| std::fs::read(p).ok()).with_context(|| format!("no {name} font"))?;
         let font = fontdue::Font::from_bytes(bytes, Default::default()).map_err(anyhow::Error::msg)?;
-        Ok(Self(font))
+        Ok(Self(font, name))
     }
 
     pub fn width(&self, s: &str, px: f32) -> f32 {
@@ -69,7 +81,7 @@ impl Font {
         for c in s.chars() {
             let m = self.0.metrics(c, px);
             if m.width > 0 && m.height > 0 {
-                let key = format!("glyph {px} {c}");
+                let key = format!("glyph {} {px} {c}", self.1);
                 if !gfx.has(&key) {
                     let (m, coverage) = self.0.rasterize(c, px);
                     let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();

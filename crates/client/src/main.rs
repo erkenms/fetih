@@ -2,6 +2,7 @@ mod debug;
 mod effect;
 mod gfx;
 mod hero;
+mod kit;
 mod monster;
 mod role;
 mod skill;

@@ -13,6 +13,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
+use crate::kit::Pill;
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
@@ -426,23 +427,23 @@ enum Channel {
     Ally,
 }
 
-/// `CMenuTalk` (window `174`) buttons, their `Control.Ani` sections, and `StrRes.ini` channel tags.
+/// `CMenuTalk` (window `174`) buttons, their labels, and `StrRes.ini` channel tags.
 const CHANNELS: [(Channel, &str, &str, &str); 10] = [
-    (Channel::Talk, "174-1182", "button50", "[Talk]"),
-    (Channel::Whisper, "174-1183", "button51", "[Whisper]"),
-    (Channel::Team, "174-1184", "button52", "[Team]"),
-    (Channel::Guild, "174-1546", "button53", "[Guild]"),
-    (Channel::Clan, "174-1550", "main3_familybtn", "[Clan]"),
-    (Channel::Friend, "174-1547", "button54", "[Friend]"),
-    (Channel::Service, "174-1548", "button55", "[GM]"),
-    (Channel::Broadcast, "174-1549", "ad_channel", "[Broadcast]"),
-    (Channel::World, "174-2444", "main3_worldbtn", "[World]"),
-    (Channel::Ally, "174-1185", "button60", "[Ally]"),
+    (Channel::Talk, "174-1182", "Konuş", "[Talk]"),
+    (Channel::Whisper, "174-1183", "Fısılda", "[Whisper]"),
+    (Channel::Team, "174-1184", "Takım", "[Team]"),
+    (Channel::Guild, "174-1546", "Lonca", "[Guild]"),
+    (Channel::Clan, "174-1550", "Klan", "[Clan]"),
+    (Channel::Friend, "174-1547", "Arkadaş", "[Friend]"),
+    (Channel::Service, "174-1548", "GM", "[GM]"),
+    (Channel::Broadcast, "174-1549", "Duyuru", "[Broadcast]"),
+    (Channel::World, "174-2444", "Dünya", "[World]"),
+    (Channel::Ally, "174-1185", "Müttefik", "[Ally]"),
 ];
 
 impl Channel {
-    fn ani(self) -> &'static str {
-        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("button50", |(_, _, a, _)| *a)
+    fn label(self) -> &'static str {
+        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("", |(_, _, l, _)| *l)
     }
 
     fn tag(self) -> &'static str {
@@ -622,6 +623,8 @@ pub struct Ui {
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub(crate) font: Font,
+    serif: Font,
+    pill: Pill,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -742,6 +745,8 @@ impl Ui {
                 worn: [None; GEAR.len()],
             },
             font: Font::load()?,
+            serif: Font::serif()?,
+            pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -875,6 +880,16 @@ impl Ui {
     fn button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str) {
         let held = self.down.as_deref() == Some(key);
         self.control_as(gfx, f, key, Some(section), held);
+    }
+
+    /// A button of ours where GUI.ini puts one, as wide as its label needs; pressed while held.
+    fn pill(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, label: &str, dpi: f32) {
+        let Some(at) = self.at(key) else { return };
+        let down = self.down.as_deref() == Some(key);
+        // The channel buttons are one column, as wide as its longest label.
+        let min = CHANNELS.iter().map(|(.., l, _)| Pill::width(&self.serif, l)).fold(self.size(key).x, f32::max);
+        let size = self.pill.draw(gfx, f, &self.serif, at, min, label, down, dpi);
+        self.hot.push((key.to_string(), at, size, true));
     }
 
     fn text(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, s: &str, dpi: f32) {
@@ -1233,7 +1248,7 @@ impl Ui {
     fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         self.button(gfx, f, "145-1185", "button510");
         self.button(gfx, f, "145-1545", "button57");
-        self.button(gfx, f, "145-1094", self.chat_channel.ani());
+        self.pill(gfx, f, "145-1094", self.chat_channel.label(), dpi);
         self.button(gfx, f, "145-1096", "button513");
         self.button(gfx, f, "145-1543", "button511");
         self.button(gfx, f, "145-1092", "button514");
@@ -1309,8 +1324,8 @@ impl Ui {
         }
 
         if self.chat_menu {
-            for (_, key, ani, _) in CHANNELS {
-                self.button(gfx, f, key, ani);
+            for (_, key, label, _) in CHANNELS {
+                self.pill(gfx, f, key, label, dpi);
             }
         }
     }
