@@ -14,7 +14,7 @@ const CHAR_PX: f32 = 64.0;
 /// `CZoomNum::Add` for a blow: shown 300 ms late, ±30 px off centre; `ResetZoomNunInfo` gives
 /// 250 ms shrinking 1.0 → 0.3 while fading in from alpha 32, then 1200 ms rising 80 px while
 /// fading out. `CZoomNum::Show` lays the string's x half its width left of the anchor.
-const DELAY_MS: f64 = 300.0;
+pub const DELAY_MS: f64 = 300.0;
 const POP_MS: f64 = 250.0;
 const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
@@ -36,12 +36,12 @@ pub struct ZoomNum {
 
 impl ZoomNum {
     pub fn done(&self, now: f64) -> bool {
-        now - self.start > DELAY_MS + POP_MS + RISE_MS
+        now - self.start > POP_MS + RISE_MS
     }
 
     /// Draws around `anchor`, in world pixels.
     pub fn draw(&self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, anchor: Vec2, now: f64) {
-        let e = now - self.start - DELAY_MS;
+        let e = now - self.start;
         if e < 0.0 {
             return;
         }

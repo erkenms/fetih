@@ -481,7 +481,7 @@ impl Game {
         self.click_ground(p)
     }
 
-    fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, now: f64) {
+    fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, now: f64, number_delay: f64) {
         let m = &mut self.monsters[i];
         if !m.alive() {
             return;
@@ -489,7 +489,7 @@ impl Game {
         let dealt = damage.min(m.hp);
         let killed = m.hurt(now, damage, from, &self.world, &self.vfs, &self.db);
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        m.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+        m.numbers.push(ZoomNum { value: damage, start: now + number_delay, dx, color: zoomnum::HERO_BLOW });
         self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
         self.hero.gain_exp(dealt as u64, self.ui.worn_items());
         if killed {
@@ -910,7 +910,7 @@ impl Game {
         self.casts[c].front = front;
         for i in hits {
             let damage = self.blow(share, now);
-            self.hit_monster(i, damage, Some(from), now);
+            self.hit_monster(i, damage, Some(from), now, if wave { 0.0 } else { zoomnum::DELAY_MS });
             self.casts[c].struck.push((Some(i), now));
         }
         // The far corner of a square of tiles is 64 world pixels per tile away.
@@ -953,7 +953,7 @@ impl Game {
                     let arrow = self.casts[c].arrows.remove(k);
                     let alive = self.monsters[arrow.target].alive();
                     if alive {
-                        self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now);
+                        self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now, zoomnum::DELAY_MS);
                     }
                     if !arrow.knife {
                         self.casts[c].struck.push((Some(arrow.target), now));
@@ -1047,7 +1047,7 @@ impl Game {
                             _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1),
                         };
                         let from = self.casts[c].from;
-                        self.hit_monster(i, damage, turn_target.then_some(from), now);
+                        self.hit_monster(i, damage, turn_target.then_some(from), now, zoomnum::DELAY_MS);
                     }
                 }
             }
@@ -1074,7 +1074,7 @@ impl Game {
             let cell = self.world.world_to_cell(from);
             if monster.alive() && (monster.cell - cell).abs().max_element() <= hero::MELEE_RANGE {
                 let damage = self.blow(100, now);
-                self.hit_monster(i, damage, Some(from), now);
+                self.hit_monster(i, damage, Some(from), now, zoomnum::DELAY_MS);
             }
         }
         if let Some(arrow) = &mut self.arrow {
@@ -1090,7 +1090,7 @@ impl Game {
                 }
                 if arrow.flight(Arrow::destination(monster), now).1 >= 1.0 {
                     let arrow = self.arrow.take().unwrap();
-                    self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now);
+                    self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now, zoomnum::DELAY_MS);
                     if arrow.knife {
                         self.spark(arrow.target, arrow.damage, now);
                     }
@@ -1221,7 +1221,7 @@ impl Game {
         for m in &mut self.monsters {
             if let Some(taken) = m.poisoned(now) {
                 let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                m.numbers.push(ZoomNum { value: taken, start: now, dx, color: zoomnum::HERO_BLOW });
+                m.numbers.push(ZoomNum { value: taken, start: now + zoomnum::DELAY_MS, dx, color: zoomnum::HERO_BLOW });
             }
         }
         if !self.hero.airborne() && let Some(action) = self.landing_action.take() {
@@ -3135,6 +3135,7 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     assert_eq!(game.monsters[1].hp, hp);
     game.update(2250.0);
     assert!(game.monsters[0].hp < hp);
+    assert_eq!(game.monsters[0].numbers.last().unwrap().start, 2250.0);
     assert_eq!(game.monsters[1].hp, hp);
     game.update(2600.0);
     assert!(game.monsters[1].hp < hp);
