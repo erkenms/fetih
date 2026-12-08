@@ -111,6 +111,10 @@ impl EffectDb {
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
             }))
         }).collect();
+        if let Some(effect) = defs.get_mut("twokatt") {
+            // Twokatt's separate ground crack and ground flash.
+            effect.parts.retain(|part| !matches!(part.effect, 19984 | 19991));
+        }
         Ok(Self {
             defs,
             objects,
@@ -186,8 +190,11 @@ impl EffectDb {
 
     /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_once(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, facing_deg: f32, age: f64, fade_ms: f64) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, None, age, false, fade_ms);
+    pub fn draw_once(
+        &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2,
+        facing_deg: f32, role_layer: Option<u32>, age: f64, fade_ms: f64,
+    ) {
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, role_layer, age, false, fade_ms);
     }
 
     #[allow(clippy::too_many_arguments)]

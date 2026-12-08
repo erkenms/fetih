@@ -1603,7 +1603,7 @@ impl Game {
                         for g in &hero_items {
                             Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
                         }
-                        draw_hero(
+                        let layer = draw_hero(
                             &mut self.hero,
                             &mut self.model,
                             &mut self.effects,
@@ -1618,7 +1618,7 @@ impl Game {
                             if *repeat {
                                 self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, at, 1.0, None, *age);
                             } else {
-                                self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, *age, *fade);
+                                self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
                             }
                         }
                     }
@@ -1640,10 +1640,10 @@ impl Game {
                         for b in &f.role_batches {
                             gfx.texture_size(&b.texture);
                         }
-                        f.take_role();
+                        let layer = f.take_role();
                         let at = m.pos - Vec2::new(0.0, m.lift);
                         for (_, name, angle, age, _, fade) in cast_fx.iter().filter(|fx| fx.0 == Some(i)) {
-                            self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, *age, *fade);
+                            self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
                         }
                         if m.poison.is_some() {
                             self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
@@ -1653,7 +1653,7 @@ impl Game {
             }
         }
         for (name, pos, facing, age) in &grounds {
-            self.effects.draw_once(&self.vfs, gfx, f, name, *pos, *facing, *age, 0.0);
+            self.effects.draw_once(&self.vfs, gfx, f, name, *pos, *facing, None, *age, 0.0);
         }
         for (name, pos, angle, age) in &traces {
             self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, *pos, 1.0, None, *age);
@@ -1868,10 +1868,11 @@ fn draw_hero(
     gfx: &mut Gfx,
     f: &mut Frame,
     now: f64,
-) {
+) -> u32 {
     let pose = hero.pose(now, model, vfs, db);
     let layer = draw_model(model, &pose, gfx, f);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
+    layer
 }
 
 fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
