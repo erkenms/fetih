@@ -3,8 +3,9 @@
 `crates/pack` builds what ships into `.local/pack`: `cargo run --release -p pack` upscales the
 maps in `assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from the venv and
 models in `~/Developer/fetih-bake`; copies kept in `.local/bake`) into one BC7 file, and takes
-the Turkish client's (3105, `~/Developer/fetih-legacy/.local/client/fo_3105`) interface pictures
-and the fonts (fetched from Google Fonts) into `files/`, which the client reads over its own
+the Turkish client's (3105, `~/Developer/fetih-legacy/.local/client/fo_3105`) interface pictures,
+its spell and `StrRes.ini` text (5939's where it has none), and the fonts (fetched from Google
+Fonts) into `files/`, which the client reads over its own
 (`pack files` does only that); `pack ui` bakes the interface pictures `assets/ui.txt` lists at
 4× into their own `ui.bc7` (list them again with the client's `--shot … --textures FILE`);
 `pack picker` draws every map into a page to choose them from.
@@ -21,6 +22,9 @@ and the fonts (fetched from Google Fonts) into `files/`, which the client reads 
   picks from a window at once, so one thing never closes or blocks another.
 - Show visible changes with `--shot` or `--frames`.
 - Commits: Conventional, one short line, no trailers.
+
+The assassin is the archer's knife form (Path of Shadow, status 145, "Oriental Assassin"), not
+the ninja.
 
 What the server decides (monster lookfaces, stats, spawns, drops) is in the old codebase,
 `~/Developer/fetih-legacy/data/*.json`; it targets another client version, so check its numbers
