@@ -307,7 +307,6 @@ const ORB_CENTRE: Vec2 = Vec2::new(46.8, 67.2);
 const ORB_INNER_R: Vec2 = Vec2::new(42.8, 43.2);
 /// Drawn slightly wider than `ORB_INNER_R` so the globe tucks cleanly behind the brass ring.
 const ORB_GLOBE: f32 = 44.4;
-const ORB_SPLIT: u32 = 86;
 
 /// Smooth fluid state for one orb: damped level easing, delayed damage/drain trail, and a
 /// damped harmonic slosh oscillator kicked whenever the target ratio changes.
@@ -372,10 +371,12 @@ impl OrbFluid {
 }
 
 /// Live GPU-shaded glass globes of life and mana set behind the bar's brass orb ring:
-/// animated boiling volumetric fluid, spherical refraction, rising bubbles, 3D sloshing
-/// meniscus, smooth damage drain + delayed trail, and the original brass ring on top.
+/// animated volumetric fluid, spherical refraction, subtle bubbles, smooth damage drain +
+/// delayed trail, and the hand-traced original brass ring on top (the right ring keeps its
+/// emerald gem un-mirrored so specular lighting stays upper-left on both corners).
 pub struct Orbs {
-    frame: Rgba,
+    frame_left: Rgba,
+    frame_right: Rgba,
     shadow: Rgba,
     life: OrbFluid,
     mana: OrbFluid,
@@ -385,115 +386,10 @@ pub struct Orbs {
 impl Orbs {
     /// From the bar's picture.
     pub fn new(bar: &Rgba) -> Self {
-        let (w, h) = ORB_FRAME;
-        let px = |x: u32, y: u32| {
-            let i = ((y * bar.width + x) * 4) as usize;
-            [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]]
-        };
-        let ell = |x: u32, y: u32| {
-            let o = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE;
-            (o / ORB_INNER_R).length()
-        };
-        let idx = |x: u32, y: u32| (y * w + x) as usize;
-        // Exclude only the straight horizontal bar rails & F1 slot border behind the scrollwork.
-        let bar_cut = |x: u32, y: u32| {
-            ((29..=38).contains(&y) && x >= 89)
-                || ((39..=44).contains(&y) && x >= 94)
-                || ((45..=77).contains(&y) && x >= 99)
-                || ((78..=94).contains(&y) && x >= 94)
-        };
-        let mut warm_fg = vec![false; (w * h) as usize];
-        for y in 0..h {
-            for x in 0..w {
-                let p = px(x, y);
-                warm_fg[idx(x, y)] = !bar_cut(x, y) && p[3] > 10 && p[0] > 40 && p[0] as i32 > p[2] as i32 + 6;
-            }
-        }
-        let mut outer_keep = vec![false; (w * h) as usize];
-        for y in 0..h {
-            for x in 0..w {
-                let p = px(x, y);
-                if p[3] <= 10 || bar_cut(x, y) {
-                    continue;
-                }
-                if x < ORB_SPLIT {
-                    outer_keep[idx(x, y)] = true;
-                } else {
-                    let lum = p[0] as u32 + p[1] as u32 + p[2] as u32;
-                    let adj_warm = (-1i32..=1).any(|dy| {
-                        (-1i32..=1).any(|dx| {
-                            let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                            nx >= 0 && ny >= 0 && (nx as u32) < w && (ny as u32) < h && warm_fg[idx(nx as u32, ny as u32)]
-                        })
-                    });
-                    let outline = lum < 145 && p[2] as i32 <= p[0] as i32 + 15 && adj_warm;
-                    outer_keep[idx(x, y)] = warm_fg[idx(x, y)] || outline;
-                }
-            }
-        }
-        // Keep only pixels connected to the main ring so no detached bar fragments survive.
-        let mut connected = vec![false; (w * h) as usize];
-        let mut queue = std::collections::VecDeque::new();
-        for y in 0..h {
-            for x in 0..ORB_SPLIT {
-                if outer_keep[idx(x, y)] && ell(x, y) >= 0.99 {
-                    connected[idx(x, y)] = true;
-                    queue.push_back((x, y));
-                }
-            }
-        }
-        while let Some((x, y)) = queue.pop_front() {
-            for dy in -1i32..=1 {
-                for dx in -1i32..=1 {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    if nx >= 0 && ny >= 0 && (nx as u32) < w && (ny as u32) < h {
-                        let i = idx(nx as u32, ny as u32);
-                        if !connected[i] && outer_keep[i] && ell(nx as u32, ny as u32) >= 0.96 {
-                            connected[i] = true;
-                            queue.push_back((nx as u32, ny as u32));
-                        }
-                    }
-                }
-            }
-        }
-        // Close any 1-texel pinholes inside the scrollwork.
-        let mut filled = connected.clone();
-        for y in 1..h - 1 {
-            for x in 1..w - 1 {
-                let i = idx(x, y);
-                if !filled[i] && ell(x, y) >= 1.0 && !bar_cut(x, y) {
-                    let n = (-1i32..=1)
-                        .flat_map(|dy| (-1i32..=1).map(move |dx| (dx, dy)))
-                        .filter(|&(dx, dy)| connected[idx((x as i32 + dx) as u32, (y as i32 + dy) as u32)])
-                        .count();
-                    if n >= 5 {
-                        filled[i] = true;
-                    }
-                }
-            }
-        }
-        let mut frame = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            for x in 0..w {
-                if !filled[idx(x, y)] {
-                    frame.extend([0; 4]);
-                    continue;
-                }
-                let d = ell(x, y);
-                let inner_a = ((d - 0.985) / 0.032).clamp(0.0, 1.0);
-                // Subtle dark inner lip along the carved edge so the brass ring has thickness.
-                let rim_darken = 1.0 - 0.58 * (-((d - 1.01) / 0.028).powi(2)).exp();
-                let mut p = px(x, y);
-                for c in &mut p[..3] {
-                    *c = (*c as f32 * rim_darken).round() as u8;
-                }
-                p[3] = (p[3] as f32 * inner_a).round() as u8;
-                frame.extend(p);
-            }
-        }
-        let frame = Rgba { width: w, height: h, pixels: frame };
-        let shadow = drop_shadow(&frame, 10);
-        Self { frame, shadow, life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
+        let frame_left = cut_orb_frame(bar);
+        let frame_right = mirror_orb_frame(&frame_left);
+        let shadow = drop_shadow(&frame_left, 10);
+        Self { frame_left, frame_right, shadow, life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
     }
 
     /// Advances both orbs' fluid & slosh physics to `now` (ms).
@@ -504,14 +400,16 @@ impl Orbs {
         self.mana.update(mp_ratio, dt);
     }
 
-    /// Draws the orb at `at` scaled by `scale`, its ring mirrored for the right corner.
+    /// Draws the orb at `at` scaled by `scale`, its ring mirrored for the right corner
+    /// (with the top emerald gem un-flipped so lighting stays upper-left on both orbs).
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, scale: f32, mana: bool, mirrored: bool, now: f64) {
         if !gfx.has("white") {
             gfx.upload("white", &Rgba { width: 1, height: 1, pixels: vec![255; 4] });
         }
-        if !gfx.has("orb frame") {
-            gfx.upload("orb frame", &self.frame);
+        if !gfx.has("orb frame left") {
+            gfx.upload("orb frame left", &self.frame_left);
+            gfx.upload("orb frame right", &self.frame_right);
             gfx.upload("orb shadow", &self.shadow);
         }
         let centre = if mirrored { Vec2::new(ORB_FRAME.0 as f32 - ORB_CENTRE.x, ORB_CENTRE.y) } else { ORB_CENTRE };
@@ -520,28 +418,97 @@ impl Orbs {
         let size = Vec2::splat(2.0 * r);
         let fluid = if mana { &self.mana } else { &self.life };
         let t = ((now / 1000.0) % 3600.0) as f32;
-        let sway = (t * 0.9 + if mana { 2.1 } else { 0.0 }).sin() * 0.004;
         let signed_t = if mana { -(t + 1.0) } else { t };
-        f.orb(top, size, [fluid.level, fluid.trail, fluid.slosh + sway, signed_t]);
-        let uv = if mirrored { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] };
-        // Two-layer shadow cast by the brass ring: tight contact halo disguising cut edges +
-        // broader drop shadow separating the frame from the map and deepening the orb socket.
+        f.orb(top, size, [fluid.level, fluid.trail, fluid.slosh, signed_t]);
+        let sh_uv = if mirrored { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] };
         let pad = 10.0 * scale;
         let sh_off = Vec2::new(if mirrored { -1.0 } else { 1.0 }, 2.0) * scale;
         f.quad(
             "orb shadow",
             at - Vec2::splat(pad) + sh_off,
             Vec2::new(self.shadow.width as f32, self.shadow.height as f32) * scale,
-            uv,
+            sh_uv,
             [1.0; 4],
         );
-        f.quad("orb frame", at, ORB_SIZE * scale, uv, [1.0; 4]);
+        let frame_key = if mirrored { "orb frame right" } else { "orb frame left" };
+        f.quad(frame_key, at, ORB_SIZE * scale, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
     }
 }
 
-/// Two-layer dark shadow from `src`'s alpha channel (tight contact shadow + broad drop shadow),
-/// padded by `pad` texels on each side to soften both outer cut edges against the map and the
-/// inner rim over the glass orb.
+/// Exact rightmost texel (inclusive) of `MainDialogBG`'s foreground brass scrollwork for rows
+/// `32..112`, hand-traced along the brushwork with zero blue chat-bar or F1-slot edge pixels.
+const ORB_RIGHT_X: [u32; 80] = [
+    // y = 32..39
+    89, 89, 90, 91, 91, 91, 91, 91,
+    // y = 40..49
+    91, 91, 91, 91, 92, 92, 94, 94, 95, 95,
+    // y = 50..59
+    95, 95, 96, 96, 96, 97, 99, 99, 99, 98,
+    // y = 60..69
+    98, 98, 98, 98, 98, 98, 98, 98, 98, 98,
+    // y = 70..79
+    99, 99, 99, 99, 98, 97, 95, 95, 95, 94,
+    // y = 80..89
+    94, 94, 94, 93, 93, 93, 93, 93, 91, 91,
+    // y = 90..99
+    91, 91, 91, 91, 93, 94, 95, 95, 95, 98,
+    // y = 100..111
+    103, 103, 103, 103, 103, 104, 105, 106, 106, 105, 105, 105,
+];
+
+fn cut_orb_frame(bar: &Rgba) -> Rgba {
+    let (w, h) = ORB_FRAME;
+    let mut frame = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        let right_max = if y >= 32 { ORB_RIGHT_X[(y - 32) as usize] } else { w - 1 };
+        let bar_seam = (32..=36).contains(&y) || (59..=63).contains(&y) || (79..=95).contains(&y);
+        for x in 0..w {
+            if x > right_max {
+                frame.extend([0; 4]);
+                continue;
+            }
+            let i = ((y * bar.width + x) * 4) as usize;
+            let mut p = [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]];
+            let o = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE;
+            let d = (o / ORB_INNER_R).length();
+            let inner_a = ((d - 0.985) / 0.032).clamp(0.0, 1.0);
+            let mut darken = 1.0 - 0.55 * (-((d - 1.01) / 0.028).powi(2)).exp();
+            if bar_seam && x == right_max {
+                darken *= 0.45;
+            }
+            for c in &mut p[..3] {
+                *c = (*c as f32 * darken).round() as u8;
+            }
+            p[3] = (p[3] as f32 * inner_a).round() as u8;
+            frame.extend(p);
+        }
+    }
+    Rgba { width: w, height: h, pixels: frame }
+}
+
+/// Mirrors `left` horizontally for the bottom-right corner, then restores the top emerald gem
+/// and crown (`x = 37..57, y = 0..25` → mirrored `x = 51..71`) un-flipped so the stone's
+/// specular highlight stays upper-left on both orbs.
+fn mirror_orb_frame(left: &Rgba) -> Rgba {
+    let (w, h) = (left.width, left.height);
+    let mut pixels = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let src = ((y * w + (w - 1 - x)) * 4) as usize;
+            let dst = ((y * w + x) * 4) as usize;
+            pixels[dst..dst + 4].copy_from_slice(&left.pixels[src..src + 4]);
+        }
+    }
+    for y in 0..25u32 {
+        for dx in 0..20u32 {
+            let src = ((y * w + (37 + dx)) * 4) as usize;
+            let dst = ((y * w + (51 + dx)) * 4) as usize;
+            pixels[dst..dst + 4].copy_from_slice(&left.pixels[src..src + 4]);
+        }
+    }
+    Rgba { width: w, height: h, pixels }
+}
+
 fn drop_shadow(src: &Rgba, pad: u32) -> Rgba {
     let (w, h) = (src.width + 2 * pad, src.height + 2 * pad);
     let mut base = vec![0.0f32; (w * h) as usize];

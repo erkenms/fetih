@@ -1738,48 +1738,36 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let col_surf = select(vec3<f32>(1.0, 0.36, 0.18), vec3<f32>(0.34, 0.78, 1.0), is_mana);
     let col_trail = select(vec3<f32>(0.92, 0.42, 0.08), vec3<f32>(0.28, 0.70, 0.95), is_mana);
 
-    // Animated sloshing + gentle traveling waves for 3D liquid surface.
+    // Clean, calm liquid surface (gentle subtle tilt only while HP/MP is actively changing).
     let fill_y = 1.0 - 2.0 * level;
     let trail_y = 1.0 - 2.0 * trail;
-    let tilt = slosh * p.x * 0.42;
-    let wave_amp = 0.006 + min(abs(slosh) * 0.045, 0.036);
-    let w_front = sin(p.x * 4.8 + t * 2.1 + seed) * wave_amp
-        + sin(p.x * 8.4 - t * 3.1) * wave_amp * 0.35;
-    let w_back = sin(p.x * 4.2 - t * 1.7 + seed + 1.7) * wave_amp * 0.65;
+    let tilt = slosh * p.x * 0.16;
+    let wave_amp = min(abs(slosh) * 0.014, 0.012);
+    let wave = sin(p.x * 5.0 + t * 2.0 + seed) * wave_amp;
+    let surf_y = fill_y + tilt + wave;
+    let mid_vis = smoothstep(0.015, 0.09, level) * smoothstep(0.015, 0.09, 1.0 - level);
 
-    let chord = sqrt(max(1.0 - fill_y * fill_y, 0.0001));
-    let x_chord = clamp(p.x / max(chord, 0.05), -1.0, 1.0);
-    let ell_arc = sqrt(max(1.0 - x_chord * x_chord, 0.0));
-    let mid_vis = smoothstep(0.015, 0.11, level) * smoothstep(0.015, 0.11, 1.0 - level);
-    let men_h = (0.045 + 0.075 * chord) * mid_vis;
-
-    let y_front = fill_y + tilt + w_front + men_h * 0.52 * ell_arc;
-    let y_back = fill_y + tilt + w_back - men_h * 0.48 * ell_arc;
-
-    // 1. Hollow smoked crystal cavity above the liquid, catching bounce light from the meniscus.
+    // 1. Hollow smoked crystal cavity above the liquid, catching subtle glow from below.
     let inv_n = vec3<f32>(-n.x, -n.y, n.z);
     let cavity_lit = max(dot(inv_n, light), 0.0);
     var col = vec3<f32>(0.010, 0.013, 0.019) * (0.65 + 0.75 * z + 1.1 * cavity_lit);
-    // Soft liquid color glow bouncing up onto the dry inner glass above the meniscus.
-    let above_dist = max(y_back - p.y, 0.0);
-    let up_bounce = exp(-above_dist * 4.2) * (0.14 + 0.14 * z) * smoothstep(0.0, 0.08, level);
-    col += col_body * up_bounce * 0.55 + col_glow * up_bounce * 0.18;
+    let above_dist = max(surf_y - p.y, 0.0);
+    let up_bounce = exp(-above_dist * 4.5) * (0.12 + 0.12 * z) * smoothstep(0.0, 0.08, level);
+    col += col_body * up_bounce * 0.50 + col_glow * up_bounce * 0.15;
 
-    // 2. Delayed damage/drain trail between trail_y and y_back.
-    let trail_edge = smoothstep(trail_y + tilt - 0.018, trail_y + tilt + 0.018, p.y)
-        * (1.0 - smoothstep(y_back - 0.015, y_back + 0.015, p.y))
+    // 2. Delayed damage/drain trail between trail_y and surf_y.
+    let trail_edge = smoothstep(trail_y + tilt - 0.016, trail_y + tilt + 0.016, p.y)
+        * (1.0 - smoothstep(surf_y - 0.014, surf_y + 0.014, p.y))
         * smoothstep(0.004, 0.02, trail - level);
     if trail_edge > 0.001 {
         let tw = orb_fbm(refr * 3.5 + vec2<f32>(0.0, t * 0.9));
         let trail_c = col_trail * (0.35 + 0.55 * z) * (0.65 + 0.65 * tw);
-        col = mix(col, trail_c, trail_edge * 0.78);
+        col = mix(col, trail_c, trail_edge * 0.72);
     }
 
-    // 3. Living volumetric fluid (two parallax domain-warped FBM layers + rising bubbles).
-    let in_body = smoothstep(y_front - 0.018, y_front + 0.018, p.y);
-    let in_top = smoothstep(y_back - 0.016, y_back + 0.016, p.y) * (1.0 - in_body);
-
-    if in_body > 0.001 || in_top > 0.001 {
+    // 3. Living volumetric fluid filling cleanly up to surf_y.
+    let in_body = smoothstep(surf_y - 0.016, surf_y + 0.016, p.y);
+    if in_body > 0.001 {
         // Counter-drifting domain-warped turbulence rising slowly inside the sphere.
         let flow1 = refr * 2.55 + vec2<f32>(sin(t * 0.28 + seed) * 0.25, t * 0.22);
         let wx = orb_fbm(flow1 + vec2<f32>(seed, -seed));
@@ -1791,68 +1779,51 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
 
         // Internal caustic: upper-left light focuses through the liquid sphere into lower-right belly.
         let c_dir = clamp(p.x * 0.40 + p.y * 0.91, 0.0, 1.0);
-        let c_ring = exp(-pow(d - 0.60, 2.0) / 0.085);
-        let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.90 * wisps);
+        let c_ring = exp(-pow(d - 0.56, 2.0) / 0.075);
+        let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.88 * wisps);
 
         let thickness = pow(z, 0.88);
         let body_mix = clamp((0.12 + 0.52 * thickness + 0.36 * pow(ndl, 1.35)) * (0.52 + 0.78 * wisps), 0.0, 1.0);
-        let glow_mix = clamp(caustic * 0.98 + pow(ndl, 3.0) * 0.22 * wisps, 0.0, 1.0);
+        let glow_mix = clamp(caustic * 0.95 + pow(ndl, 3.0) * 0.22 * wisps, 0.0, 1.0);
 
         var liq = mix(col_deep, col_body, body_mix);
         liq = mix(liq, col_glow, glow_mix);
 
-        // Subtle dark shadow band right underneath the front meniscus lip for crisp 3D depth.
-        let sub_men = exp(-max(p.y - y_front, 0.0) * 16.0) * mid_vis;
-        liq *= 1.0 - sub_men * 0.32;
-
         // Subtle rising micro-bubbles inside the liquid body.
-        let bub = orb_bubbles(refr, t, seed) * smoothstep(0.0, 0.14, p.y - y_front) * (0.4 + 0.6 * z);
-        liq += col_surf * bub * 0.20;
+        let bub = orb_bubbles(refr, t, seed) * smoothstep(0.0, 0.14, p.y - surf_y) * (0.4 + 0.6 * z);
+        liq += col_surf * bub * 0.18;
 
-        // Illuminated 3D top meniscus plane (between y_back and y_front).
-        let top_rip = 0.72 + 0.38 * sin(p.x * 11.0 + t * 3.8 + swirl1 * 4.0);
-        let top_col = mix(col_body, col_surf, 0.58 + 0.28 * ell_arc) * top_rip * (0.65 + 0.35 * z);
-
-        col = mix(col, top_col, in_top);
         col = mix(col, liq, in_body);
 
-        // Bright front glass-cling meniscus rim where the liquid meets the inner glass wall.
-        let lip = exp(-pow((p.y - y_front) / 0.022, 2.0)) * mid_vis * (0.45 + 0.55 * ell_arc);
-        let back_lip = exp(-pow((p.y - y_back) / 0.018, 2.0)) * mid_vis * 0.35;
-        col += col_surf * (lip * 0.65 + back_lip * 0.30);
+        // Soft, restrained surface highlight kept strictly inside the glass sphere.
+        let lip = exp(-pow((p.y - surf_y) / 0.018, 2.0)) * mid_vis * smoothstep(0.96, 0.72, d);
+        col += col_surf * lip * 0.42;
     }
 
-    // 4. Recessed antique-brass bezel ambient occlusion & warm rim bounce.
-    let rim_t = clamp((d - 0.68) / 0.32, 0.0, 1.0);
-    let overhang = clamp(0.76 + 0.24 * (-p.x * 0.45 - p.y * 0.88), 0.52, 1.0);
-    let bezel_ao = 1.0 - rim_t * rim_t * 0.88 * overhang;
+    // 4. Natural spherical edge shading — full orb fill right up to the brass ring, using
+    // curved rim shading rather than a wide black dead band to separate the layers.
+    let rim_t = clamp((d - 0.74) / 0.26, 0.0, 1.0);
+    let overhang = clamp(0.80 + 0.20 * (-p.x * 0.45 - p.y * 0.88), 0.64, 1.0);
+    let bezel_ao = 1.0 - rim_t * rim_t * 0.72 * overhang;
     col *= bezel_ao;
 
-    // Warm antique-brass bounce light right inside the curved glass-metal junction.
-    let brass_rim = pow(clamp((d - 0.87) / 0.13, 0.0, 1.0), 2.0) * (0.3 + 0.7 * max(p.x * 0.4 + p.y * 0.6, 0.0));
-    col += vec3<f32>(0.065, 0.048, 0.018) * brass_rim;
-
-    // 5. Multi-layered optical thick-glass shell (curved window arc, pinpoint glint, Fresnel rim).
+    // 5. Optical thick-glass shell (curved upper-left window arc, pinpoint glint, Fresnel rim).
     let ang = atan2(p.y, p.x);
     let da = atan2(sin(ang + 2.32), cos(ang + 2.32));
-    // Crisp curved upper-left skylight window reflection following the sphere dome.
     let win_arc = exp(-pow((d - 0.67) / 0.068, 2.0) - pow(da / 0.38, 2.0));
     let win_core = exp(-pow((d - 0.66) / 0.032, 2.0) - pow((da + 0.04) / 0.22, 2.0));
-    // Sharp secondary pinpoint catchlight.
     let glint = exp(-(pow(p.x + 0.43, 2.0) + pow(p.y + 0.46, 2.0)) / 0.0022);
-    // Faint secondary opposite glass reflection in lower-right.
     let da2 = atan2(sin(ang - 0.82), cos(ang - 0.82));
     let sub_arc = exp(-pow((d - 0.76) / 0.045, 2.0) - pow(da2 / 0.42, 2.0)) * 0.14;
-    // Grazing Fresnel rim catching subtle tinted light along the thick glass wall.
     let fresnel = pow(1.0 - z, 3.6);
     let edge_glass = smoothstep(0.76, 0.96, d) * (1.0 - smoothstep(0.95, 1.0, d));
 
     let spec_col = vec3<f32>(1.0, 0.98, 0.94);
     col += spec_col * (win_arc * 0.34 + win_core * 0.42 + glint * 0.72 + sub_arc);
-    col += mix(spec_col, col_surf, 0.55) * fresnel * edge_glass * 0.35;
+    col += mix(spec_col, col_surf, 0.55) * fresnel * edge_glass * 0.30;
 
-    // Dark outer refractive glass wall melting cleanly into the dark inner lip of the brass frame.
-    let glass_wall = pow(clamp((d - 0.82) / 0.18, 0.0, 1.0), 1.8) * 0.78;
+    // Tight dark glass edge right at the brass contact lip (outer 10% only).
+    let glass_wall = smoothstep(0.88, 0.99, d) * 0.68;
     col *= 1.0 - glass_wall;
 
     // Subtle micro-dither to eliminate banding and blend with Conquer's dark-fantasy UI grain.
