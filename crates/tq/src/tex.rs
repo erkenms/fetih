@@ -165,3 +165,67 @@ fn bc3_alpha(b: &[u8]) -> [u8; 16] {
     }
     std::array::from_fn(|i| pal[((bits >> (3 * i)) & 7) as usize] as u8)
 }
+
+/// Halves the image down to 1×1, full size first, averaging in linear light with premultiplied
+/// alpha so transparent texels neither darken nor bleed into what's left.
+pub fn mips(img: &Rgba) -> Vec<Rgba> {
+    let to_linear: Vec<f32> = (0..256)
+        .map(|v| {
+            let c = v as f32 / 255.0;
+            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        })
+        .collect();
+    let to_srgb = |c: f32| {
+        let c = c.clamp(0.0, 1.0);
+        let s = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        (s * 255.0 + 0.5) as u8
+    };
+    let mut levels = vec![img.clone()];
+    let mut linear: Vec<[f32; 4]> = img
+        .pixels
+        .chunks_exact(4)
+        .map(|p| {
+            let a = p[3] as f32 / 255.0;
+            [to_linear[p[0] as usize] * a, to_linear[p[1] as usize] * a, to_linear[p[2] as usize] * a, a]
+        })
+        .collect();
+    let (mut w, mut h) = (img.width, img.height);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut next = vec![[0.0f32; 4]; (nw * nh) as usize];
+        let mut bytes = vec![0u8; (nw * nh * 4) as usize];
+        for y in 0..nh {
+            for x in 0..nw {
+                let mut sum = [0.0f32; 4];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let p = linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
+                    for c in 0..4 {
+                        sum[c] += p[c] * 0.25;
+                    }
+                }
+                let i = (y * nw + x) as usize;
+                next[i] = sum;
+                let a = sum[3];
+                let un = |c: f32| if a > 0.0 { to_srgb(c / a) } else { 0 };
+                bytes[i * 4..i * 4 + 4].copy_from_slice(&[un(sum[0]), un(sum[1]), un(sum[2]), (a * 255.0 + 0.5) as u8]);
+            }
+        }
+        levels.push(Rgba { width: nw, height: nh, pixels: bytes });
+        linear = next;
+        (w, h) = (nw, nh);
+    }
+    levels
+}
+
+/// Bytes of a BC7 texture with every level down to 1×1: 16 a 4×4 block, a level's edge
+/// blocks padded out.
+pub fn bc7_len(width: u32, height: u32) -> usize {
+    let (mut w, mut h, mut n) = (width, height, 0);
+    loop {
+        n += (w.div_ceil(4) * h.div_ceil(4) * 16) as usize;
+        if w == 1 && h == 1 {
+            return n;
+        }
+        (w, h) = ((w / 2).max(1), (h / 2).max(1));
+    }
+}

@@ -1447,7 +1447,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
-    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default(), None))?;
+    let (device, queue) = gfx::device(&adapter)?;
     let mut gfx = Gfx::new(device, queue, game.vfs.clone());
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
@@ -1813,8 +1813,7 @@ impl ApplicationHandler for App {
             force_fallback_adapter: false,
         }))
         .expect("adapter");
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&Default::default(), None)).expect("device");
+        let (device, queue) = gfx::device(&adapter).expect("device");
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
         let config = wgpu::SurfaceConfiguration {

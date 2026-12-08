@@ -7,4 +7,5 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 image.workspace = true
+intel_tex_2.workspace = true
 tq = { path = "../tq" }

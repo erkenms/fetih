@@ -5,7 +5,8 @@ mod bake;
 mod maps;
 mod picker;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -43,54 +44,75 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Writes `local/pack`: each map's upscaled textures under `maps/<map>/`, and `index.txt`, a line a
-/// texture: the client's path, the copy's, and the border of neighbouring texels around it.
+/// Writes `local/pack`: `textures.bc7`, each map's upscaled textures back to back, and
+/// `index.txt`, a line a texture: the client's path, then where its copy is (see `Vfs::with_pack`).
 fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> {
     let out = &local.join("pack");
     let infos = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
     let mut arts = Vec::new();
     for stem in listed {
         let info = infos.iter().find(|m| maps::stem(&m.file) == *stem).with_context(|| format!("{stem} is not in GameMap.dat"))?;
-        arts.push((stem.as_str(), maps::art(vfs, info).with_context(|| stem.clone())?));
+        arts.push(maps::art(vfs, info).with_context(|| stem.clone())?);
     }
-    let grids = bake::grids(&arts.iter().map(|(_, a)| (a.tiles.as_slice(), a.tiles_w)).collect::<Vec<_>>());
+    let grids = bake::grids(&arts.iter().map(|a| (a.tiles.as_slice(), a.tiles_w)).collect::<Vec<_>>());
 
-    // The first map listed that shows a texture keeps it; the rest point there.
     let mut textures: Vec<(String, Option<bake::Grid>)> = Vec::new();
-    let mut home: HashMap<String, &str> = HashMap::new();
-    for (stem, art) in &arts {
+    let mut seen = HashSet::new();
+    for art in &arts {
         let frames = art.objects.iter().flat_map(|(f, _)| f);
         for path in art.tiles.iter().flatten().chain(frames) {
-            let key = path.to_ascii_lowercase();
-            if home.contains_key(&key) {
-                continue;
+            if seen.insert(path.to_ascii_lowercase()) {
+                textures.push((path.clone(), grids.get(path).cloned()));
             }
-            home.insert(key.clone(), stem);
-            textures.push((path.clone(), grids.get(path).cloned()));
         }
     }
     println!("{} maps, {} textures", arts.len(), textures.len());
     let baked = bake::bake(vfs, &textures, tool, &local.join("bake"))?;
 
     let _ = std::fs::remove_dir_all(out);
-    let mut index = String::new();
-    let mut taken = HashSet::new();
-    for (path, _) in &textures {
-        let Some(b) = baked.get(path) else { continue };
-        let key = path.to_ascii_lowercase();
-        let name = key.rsplit(['/', '\\']).next().unwrap_or(&key).rsplit_once('.').map_or(key.as_str(), |(n, _)| n);
-        let mut file = format!("maps/{}/{name}.png", home[&key]);
-        for n in 2.. {
-            if taken.insert(file.clone()) {
-                break;
-            }
-            file = format!("maps/{}/{name}-{n}.png", home[&key]);
+    std::fs::create_dir_all(out)?;
+    let mut blob = std::io::BufWriter::new(std::fs::File::create(out.join("textures.bc7"))?);
+    let (mut index, mut at) = (String::new(), 0u64);
+    let copies: Vec<_> = textures.iter().filter_map(|(path, _)| Some((path, baked.get(path)?))).collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    for chunk in copies.chunks(threads * 8) {
+        let encoded: Vec<_> = std::thread::scope(|s| {
+            let parts: Vec<_> = chunk
+                .chunks(chunk.len().div_ceil(threads))
+                .map(|part| s.spawn(move || part.iter().map(|(_, b)| bc7(&b.file)).collect::<Vec<_>>()))
+                .collect();
+            parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+        });
+        for ((path, b), e) in chunk.iter().zip(encoded) {
+            let (width, height, data) = e?;
+            blob.write_all(&data)?;
+            index.push_str(&format!("{}\t{at}\t{width}\t{height}\t{}\n", path.to_ascii_lowercase(), b.border));
+            at += data.len() as u64;
         }
-        std::fs::create_dir_all(out.join(&file).parent().unwrap())?;
-        std::fs::copy(&b.file, out.join(&file))?;
-        index.push_str(&format!("{key}\t{file}\t{}\n", b.border));
     }
+    blob.flush()?;
     std::fs::write(out.join("index.txt"), index)?;
-    println!("{} textures in {}", taken.len(), out.display());
+    println!("{} textures, {} MB, in {}", copies.len(), at >> 20, out.display());
     Ok(())
+}
+
+/// The copy's levels in BC7, each padded out to whole 4×4 blocks with its edge texels.
+fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
+    let img = image::open(file).with_context(|| file.display().to_string())?.to_rgba8();
+    let (width, height) = img.dimensions();
+    let mut data = Vec::new();
+    for level in tq::tex::mips(&tq::tex::Rgba { width, height, pixels: img.into_raw() }) {
+        let (w, h) = (level.width.next_multiple_of(4), level.height.next_multiple_of(4));
+        let mut padded = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let from = ((y.min(level.height - 1) * level.width + x.min(level.width - 1)) * 4) as usize;
+                let to = ((y * w + x) * 4) as usize;
+                padded[to..to + 4].copy_from_slice(&level.pixels[from..from + 4]);
+            }
+        }
+        let surface = intel_tex_2::RgbaSurface { data: &padded, width: w, height: h, stride: w * 4 };
+        data.extend(intel_tex_2::bc7::compress_blocks(&intel_tex_2::bc7::alpha_basic_settings(), &surface));
+    }
+    Ok((width, height, data))
 }

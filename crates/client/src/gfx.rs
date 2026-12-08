@@ -269,7 +269,7 @@ pub struct Gfx {
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
-    loaded: Receiver<(String, Option<(Mips, Vec2, [f32; 4])>)>,
+    loaded: Receiver<(String, Option<(Levels, Vec2, [f32; 4])>)>,
     /// Whether the loaders take the pack's upscaled copies.
     hd: Arc<AtomicBool>,
     targets: Option<Targets>,
@@ -304,58 +304,21 @@ struct Targets {
     world_group: wgpu::BindGroup,
 }
 
-/// A texture's levels, full size first, each (width, height, sRGB pixels).
-type Mips = Vec<(u32, u32, Vec<u8>)>;
+/// A texture's levels, full size first, back to back, in its GPU format.
+struct Levels {
+    format: wgpu::TextureFormat,
+    width: u32,
+    height: u32,
+    count: u32,
+    data: Vec<u8>,
+}
 
-/// Halves the image down to 1×1, averaging in linear light with premultiplied alpha
-/// so transparent texels neither darken nor bleed into what's left.
-fn mips(img: &tq::tex::Rgba) -> Mips {
-    let to_linear: Vec<f32> = (0..256)
-        .map(|v| {
-            let c = v as f32 / 255.0;
-            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-        })
-        .collect();
-    let to_srgb = |c: f32| {
-        let c = c.clamp(0.0, 1.0);
-        let s = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
-        (s * 255.0 + 0.5) as u8
-    };
-    let mut levels = vec![(img.width, img.height, img.pixels.clone())];
-    let mut linear: Vec<[f32; 4]> = img
-        .pixels
-        .chunks_exact(4)
-        .map(|p| {
-            let a = p[3] as f32 / 255.0;
-            [to_linear[p[0] as usize] * a, to_linear[p[1] as usize] * a, to_linear[p[2] as usize] * a, a]
-        })
-        .collect();
-    let (mut w, mut h) = (img.width, img.height);
-    while w > 1 || h > 1 {
-        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let mut next = vec![[0.0f32; 4]; (nw * nh) as usize];
-        let mut bytes = vec![0u8; (nw * nh * 4) as usize];
-        for y in 0..nh {
-            for x in 0..nw {
-                let mut sum = [0.0f32; 4];
-                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    let p = linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
-                    for c in 0..4 {
-                        sum[c] += p[c] * 0.25;
-                    }
-                }
-                let i = (y * nw + x) as usize;
-                next[i] = sum;
-                let a = sum[3];
-                let un = |c: f32| if a > 0.0 { to_srgb(c / a) } else { 0 };
-                bytes[i * 4..i * 4 + 4].copy_from_slice(&[un(sum[0]), un(sum[1]), un(sum[2]), (a * 255.0 + 0.5) as u8]);
-            }
-        }
-        levels.push((nw, nh, bytes));
-        linear = next;
-        (w, h) = (nw, nh);
+impl Levels {
+    fn rgba(img: &tq::tex::Rgba) -> Self {
+        let mips = tq::tex::mips(img);
+        let data = mips.iter().flat_map(|l| l.pixels.iter().copied()).collect();
+        Self { format: wgpu::TextureFormat::Rgba8UnormSrgb, width: img.width, height: img.height, count: mips.len() as u32, data }
     }
-    levels
 }
 
 /// A camera and buffers for one frame drawn on top of the last.
@@ -371,7 +334,7 @@ impl Gfx {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
-        let hd = Arc::new(AtomicBool::new(true));
+        let hd = Arc::new(AtomicBool::new(device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC)));
         for _ in 0..4 {
             let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
             std::thread::spawn(move || {
@@ -382,16 +345,19 @@ impl Gfx {
                         .filter(|img| img.width > 0 && img.height > 0);
                     let img = original.map(|img| {
                         let size = Vec2::new(img.width as f32, img.height as f32);
-                        let copy = hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten().and_then(|(data, border)| {
-                            let c = image::load_from_memory(&data).ok()?.to_rgba8();
-                            Some((tq::tex::Rgba { width: c.width(), height: c.height(), pixels: c.into_raw() }, border))
-                        });
+                        let Some(copy) = hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten() else {
+                            return (Levels::rgba(&img), size, [0.0, 0.0, 1.0, 1.0]);
+                        };
                         // A copy is twice the size, plus its border on each side.
-                        let uv = copy.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |(c, border)| {
-                            let (u, v) = (*border as f32 / c.width as f32, *border as f32 / c.height as f32);
-                            [u, v, 1.0 - u, 1.0 - v]
-                        });
-                        (mips(copy.as_ref().map_or(&img, |(c, _)| c)), size, uv)
+                        let (u, v) = (copy.border as f32 / copy.width as f32, copy.border as f32 / copy.height as f32);
+                        let levels = Levels {
+                            format: wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+                            width: copy.width,
+                            height: copy.height,
+                            count: copy.width.max(copy.height).ilog2() + 1,
+                            data: copy.data,
+                        };
+                        (levels, size, [u, v, 1.0 - u, 1.0 - v])
                     });
                     if done.send((path, img)).is_err() {
                         break;
@@ -750,7 +716,7 @@ impl Gfx {
 
     /// Makes a texture from pixels made here, such as text.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let slot = self.slot(&mips(img), Vec2::new(img.width as f32, img.height as f32), [0.0, 0.0, 1.0, 1.0]);
+        let slot = self.slot(&Levels::rgba(img), Vec2::new(img.width as f32, img.height as f32), [0.0, 0.0, 1.0, 1.0]);
         self.textures.insert(key.to_string(), slot);
     }
 
@@ -804,7 +770,8 @@ impl Gfx {
         let hd = look.hd != self.look.hd;
         self.look = look;
         if hd {
-            self.hd.store(look.hd, Ordering::Relaxed);
+            let bc = self.device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+            self.hd.store(look.hd && bc, Ordering::Relaxed);
             for path in &self.files {
                 if matches!(self.textures.get(path), Some(Slot::Ready { .. })) {
                     let _ = self.requests.send(path.clone());
@@ -861,27 +828,25 @@ impl Gfx {
         (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0
     }
 
-    fn slot(&self, levels: &Mips, size: Vec2, uv: [f32; 4]) -> Slot {
-        let (width, height, _) = levels[0];
-        let data: Vec<u8> = levels.iter().flat_map(|l| l.2.iter().copied()).collect();
+    fn slot(&self, levels: &Levels, size: Vec2, uv: [f32; 4]) -> Slot {
         let tex = self.device.create_texture_with_data(
             &self.queue,
             &wgpu::TextureDescriptor {
                 label: None,
                 size: wgpu::Extent3d {
-                    width,
-                    height,
+                    width: levels.width,
+                    height: levels.height,
                     depth_or_array_layers: 1,
                 },
-                mip_level_count: levels.len() as u32,
+                mip_level_count: levels.count,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                format: levels.format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            &data,
+            &levels.data,
         );
         let view = tex.create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1221,6 +1186,13 @@ impl Gfx {
         }
         Ok(img)
     }
+}
+
+/// The device, with BC textures where the GPU has them, for the pack's upscaled copies.
+pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
+    let features = adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
+    let desc = wgpu::DeviceDescriptor { required_features: features, ..Default::default() };
+    Ok(pollster::block_on(adapter.request_device(&desc, None))?)
 }
 
 pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureFormat> {

@@ -10,9 +10,17 @@ use anyhow::{Context, Result, bail};
 pub struct Vfs {
     loose: HashMap<String, PathBuf>,
     packages: Vec<Package>,
-    /// Upscaled copies from a pack: each texture's file, and the texels of its neighbours
-    /// around it.
-    hd: HashMap<String, (PathBuf, u32)>,
+    /// Upscaled copies from a pack: its `textures.bc7`, and where each texture's copy is in it.
+    hd: Option<(PathBuf, HashMap<String, (u64, Hd)>)>,
+}
+
+/// An upscaled copy: BC7 blocks, every level down to 1×1, and the texels of its neighbours
+/// around the picture.
+pub struct Hd {
+    pub width: u32,
+    pub height: u32,
+    pub border: u32,
+    pub data: Vec<u8>,
 }
 
 struct Package {
@@ -31,28 +39,36 @@ impl Vfs {
             .iter()
             .map(|name| Package::open(&root.join(name)))
             .collect::<Result<_>>()?;
-        Ok(Self { loose, packages, hd: HashMap::new() })
+        Ok(Self { loose, packages, hd: None })
     }
 
     /// Takes the upscaled copies of a pack built by `pack`, whose `index.txt` has a line a
-    /// texture: its path, the copy's file in the pack, the copy's border.
+    /// texture: its path, then the copy's offset in `textures.bc7`, width, height and border.
     pub fn with_pack(mut self, dir: &Path) -> Self {
         let index = std::fs::read_to_string(dir.join("index.txt")).unwrap_or_default();
-        self.hd = index
+        let entries = index
             .lines()
             .filter_map(|l| {
                 let mut f = l.split('\t');
-                let (path, file, border) = (f.next()?, f.next()?, f.next()?.parse().ok()?);
-                Some((normalize(path), (dir.join(file), border)))
+                let path = normalize(f.next()?);
+                let mut n = || f.next()?.parse::<u64>().ok();
+                let (at, width, height, border) = (n()?, n()? as u32, n()? as u32, n()? as u32);
+                Some((path, (at, Hd { width, height, border, data: Vec::new() })))
             })
             .collect();
+        self.hd = Some((dir.join("textures.bc7"), entries));
         self
     }
 
-    /// The texture's upscaled copy, encoded, and its border, if the pack has one.
-    pub fn hd(&self, path: &str) -> Option<(Vec<u8>, u32)> {
-        let (file, border) = self.hd.get(&normalize(path))?;
-        Some((std::fs::read(file).ok()?, *border))
+    /// The texture's upscaled copy, if the pack has one.
+    pub fn hd(&self, path: &str) -> Option<Hd> {
+        let (file, entries) = self.hd.as_ref()?;
+        let (at, e) = entries.get(&normalize(path))?;
+        let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
+        let mut f = File::open(file).ok()?;
+        f.seek(SeekFrom::Start(*at)).ok()?;
+        f.read_exact(&mut data).ok()?;
+        Some(Hd { width: e.width, height: e.height, border: e.border, data })
     }
 
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
