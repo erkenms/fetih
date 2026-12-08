@@ -1,5 +1,6 @@
 //! Builds what the game ships from the Conquer client: `cargo run --release -p pack`.
-//! `assets/maps.txt` names the maps that go in; `pack turkish` takes only the Turkish pictures;
+//! `assets/maps.txt` names the maps that go in; `pack files` writes only the files
+//! the client reads over its own (Turkish pictures, fonts);
 //! `pack picker` draws every map to choose from.
 
 mod bake;
@@ -40,10 +41,10 @@ fn main() -> Result<()> {
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        Some("turkish") => turkish(&vfs, &Vfs::open(&tr)?, &root.join(".local/pack"))?,
+        Some("files") => files(&vfs, &Vfs::open(&tr)?, &root.join(".local"))?,
         None => {
             build(&vfs, &listed, &home.join("Developer/fetih-bake"), &root.join(".local"))?;
-            turkish(&vfs, &Vfs::open(&tr)?, &root.join(".local/pack"))?;
+            files(&vfs, &Vfs::open(&tr)?, &root.join(".local"))?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -122,12 +123,43 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
     Ok((width, height, data))
 }
 
-/// Writes `pack/files/`, which the client reads over its own files: every interface picture an
-/// `ani/` list names that the Turkish client (3105) has at the same path and size drawn
-/// differently, which is its label in Turkish.
-fn turkish(en: &Vfs, tr: &Vfs, pack: &Path) -> Result<()> {
-    let out = pack.join("files");
+/// Fonts from Google Fonts, at a fixed revision: the client draws digits with glyphs it
+/// finds by number in these files (`text.rs`). Kept in `local/fonts` once fetched.
+const FONTS: &str = "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl";
+const FONT_FILES: [(&str, &str); 3] = [
+    ("alegreya/Alegreya%5Bwght%5D.ttf", "Alegreya.ttf"),
+    ("alegreyasc/AlegreyaSC-Bold.ttf", "AlegreyaSC-Bold.ttf"),
+    ("alegreya/OFL.txt", "OFL.txt"),
+];
+
+/// Writes `pack/files/`, which the client reads over its own: the Turkish pictures, and the
+/// fonts under `fonts/`.
+fn files(en: &Vfs, tr: &Vfs, local: &Path) -> Result<()> {
+    let out = local.join("pack/files");
     let _ = std::fs::remove_dir_all(&out);
+    turkish(en, tr, &out)?;
+    std::fs::create_dir_all(out.join("fonts"))?;
+    for (url, name) in FONT_FILES {
+        let kept = local.join("fonts").join(name);
+        if !kept.exists() {
+            std::fs::create_dir_all(kept.parent().unwrap())?;
+            let ok = std::process::Command::new("curl")
+                .args(["-sfL", "-o"])
+                .arg(&kept)
+                .arg(format!("{FONTS}/{url}"))
+                .status()?
+                .success();
+            anyhow::ensure!(ok, "could not fetch {url}");
+        }
+        std::fs::copy(&kept, out.join("fonts").join(name))?;
+    }
+    println!("fonts in {}", out.join("fonts").display());
+    Ok(())
+}
+
+/// Every interface picture an `ani/` list names that the Turkish client (3105) has at the same
+/// path and size drawn differently, which is its label in Turkish.
+fn turkish(en: &Vfs, tr: &Vfs, out: &Path) -> Result<()> {
     let mut paths = HashSet::new();
     for list in ["ani/Control.Ani", "ani/Control1.Ani", "ani/Control2.Ani", "ani/Common.Ani"] {
         let frames = en.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();

@@ -13,7 +13,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
-use crate::kit::Pill;
+use crate::kit::{self, Pill, Plate};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
@@ -40,14 +40,13 @@ const FRAME: Vec2 = Vec2::new(2.0, -1.0);
 const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-/// Cn_Res.ini's `STR_PLAYER_*` lines: a gold label, a white value.
+/// The attribute panel's lines.
 const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
 const TIP_LINE: f32 = 16.0;
 const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-const GOLD: [f32; 4] = [0.969, 0.922, 0.580, 1.0];
 /// `CMyProgress::SetWidthAndHeight(_, 74, _)` for `Progress40`/`Progress41`.
 const ORB_H: f32 = 74.0;
 /// `CMyProgress::Show` mode 10 strip colours for the EXP bar (`130-1019`).
@@ -142,21 +141,6 @@ fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
         9 => ("Super", [0.922, 0.898, 0.498, 1.0], "firelight"),
         _ => return None,
     })
-}
-
-fn border(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    if !gfx.has("white") {
-        gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-    }
-    let full = [0.0, 0.0, 1.0, 1.0];
-    for (p, s) in [
-        (at, Vec2::new(size.x, 1.0)),
-        (at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0)),
-        (at, Vec2::new(1.0, size.y)),
-        (at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y)),
-    ] {
-        f.quad("white", p, s, full, color);
-    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -623,8 +607,10 @@ pub struct Ui {
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub(crate) font: Font,
-    serif: Font,
+    title: Font,
     pill: Pill,
+    /// The character window's title plate (`OpenHole_EquipOutBG`).
+    sheet_plate: Plate,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -705,6 +691,13 @@ impl Ui {
             .collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
+        // The plate's inside is 57..112 × 27..41, its words in the middle.
+        let sheet_plate = pictures
+            .get("openhole_equipoutbg")
+            .and_then(|f| f.first())
+            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+            .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
+            .context("no character window picture")?;
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -744,9 +737,10 @@ impl Ui {
                 bag: [None; BAG],
                 worn: [None; GEAR.len()],
             },
-            font: Font::load()?,
-            serif: Font::serif()?,
+            font: Font::text(vfs)?,
+            title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
+            sheet_plate,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -887,8 +881,8 @@ impl Ui {
         let Some(at) = self.at(key) else { return };
         let down = self.down.as_deref() == Some(key);
         // The channel buttons are one column, as wide as its longest label.
-        let min = CHANNELS.iter().map(|(.., l, _)| Pill::width(&self.serif, l)).fold(self.size(key).x, f32::max);
-        let size = self.pill.draw(gfx, f, &self.serif, at, min, label, down, dpi);
+        let min = CHANNELS.iter().map(|(.., l, _)| Pill::width(&self.title, l)).fold(self.size(key).x, f32::max);
+        let size = self.pill.draw(gfx, f, &self.title, at, min, label, down, dpi);
         self.hot.push((key.to_string(), at, size, true));
     }
 
@@ -1082,18 +1076,21 @@ impl Ui {
 
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
+            if let Some(at) = self.at("0-131") {
+                let title = match page {
+                    Page::Role => "Statü",
+                    Page::Equipment => "Ekipman",
+                    Page::Skill(_) => "Yetenek",
+                };
+                self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
+            }
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
             self.control_as(gfx, f, "131-1028", Some("check65"), matches!(page, Page::Skill(_)));
             self.button(gfx, f, "131-1027", "public_closesignbtn");
             self.attributes(gfx, f, &stats, dpi);
             match page {
-                Page::Role => {
-                    self.control(gfx, f, "0-132", false);
-                    self.text(gfx, f, "132-1130", &hero.name, dpi);
-                    self.text(gfx, f, "132-1131", &hero.level.to_string(), dpi);
-                    self.text(gfx, f, "132-1132", self.profession_name(hero.profession), dpi);
-                }
+                Page::Role => self.role(gfx, f, hero, dpi),
                 Page::Equipment => {
                     self.control(gfx, f, "0-135", false);
                     // The empty left hand and its accessory, framed for the classes that use them.
@@ -1824,6 +1821,41 @@ impl Ui {
     }
 
     /// The attribute panel that opens beside the character window.
+    /// The character page: `Dialog7`'s lines, 26 px apart, and its box of attributes, as text.
+    fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+        let Some(at) = self.at("0-132") else { return };
+        let right = at.x + self.size("0-132").x - 12.0;
+        let level = hero.level.to_string();
+        let lines = [
+            ("İsim", hero.name.as_str()),
+            ("Seviye", level.as_str()),
+            ("Sınıf", self.profession_name(hero.profession)),
+            ("PK Puanı", "0"),
+            ("Eş", ""),
+            ("Lonca", ""),
+            ("Pozisyon", ""),
+            ("Unvan", ""),
+        ];
+        for (i, (label, value)) in lines.iter().enumerate() {
+            kit::line(gfx, f, &self.font, at + Vec2::new(12.0, 12.0 + i as f32 * 26.0), right, label, value, dpi);
+        }
+        let (box_at, box_size) = (at + Vec2::new(8.0, 222.0), Vec2::new(self.size("0-132").x - 16.0, 118.0));
+        kit::inset(gfx, f, box_at, box_size);
+        let half = box_size.x / 2.0;
+        let cells = [
+            [("Kuvvet", ""), ("Çeviklik", "")],
+            [("Hayatiyet", ""), ("Maneviyat", "")],
+        ];
+        for (row, pair) in cells.iter().enumerate() {
+            for (col, (label, value)) in pair.iter().enumerate() {
+                let p = box_at + Vec2::new(10.0 + col as f32 * half, 12.0 + row as f32 * 30.0);
+                kit::line(gfx, f, &self.font, p, p.x + half - 20.0, label, value, dpi);
+            }
+        }
+        let p = box_at + Vec2::new(10.0, 72.0);
+        kit::line(gfx, f, &self.font, p, box_at.x + box_size.x - 10.0, "Öznitelik Puanı", "0", dpi);
+    }
+
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
         if let (Some(at), Some(path)) = (self.at("0-451"), self.picture("main3_rolebg", 0).cloned())
             && let Some(tex) = gfx.texture_size(&path)
@@ -1840,43 +1872,41 @@ impl Ui {
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
         let sections: [(&str, Vec<(&str, String)>); 3] = [
-            ("451-3038", vec![("HP:", n(stats.max_hp)), ("Magic:", n(stats.max_mp))]),
+            ("451-3038", vec![("Can", n(stats.max_hp)), ("Mana", n(stats.max_mp))]),
             (
                 "451-3039",
                 vec![
-                    ("Attack:", format!("{}---{}", stats.min_attack, stats.max_attack)),
-                    ("Defense:", n(stats.defense)),
-                    ("M-Attack:", n(stats.magic_attack)),
-                    ("M-Defense:", n(stats.magic_defense)),
-                    ("Dodge:", n(stats.dodge)),
-                    ("Agility:", n(0)),
-                    ("Accuracy:", n(0)),
-                    ("Critical Strike:", "0.00%".into()),
-                    ("S-Critical Strike:", "0.00%".into()),
-                    ("Immunity:", "0.00%".into()),
-                    ("Penetration:", "0.00%".into()),
-                    ("Block:", "0.00%".into()),
-                    ("Breakthrough:", "0.0%".into()),
-                    ("Counteraction:", "0.0%".into()),
+                    ("Saldırı", format!("{}–{}", stats.min_attack, stats.max_attack)),
+                    ("Savunma", n(stats.defense)),
+                    ("Büyü Saldırısı", n(stats.magic_attack)),
+                    ("Büyü Savunması", n(stats.magic_defense)),
+                    ("Kaçınma", n(stats.dodge)),
+                    ("Çeviklik", n(0)),
+                    ("İsabet", n(0)),
+                    ("Kritik Vuruş", "0.00%".into()),
+                    ("Büyü Kritiği", "0.00%".into()),
+                    ("Bağışıklık", "0.00%".into()),
+                    ("Delme", "0.00%".into()),
+                    ("Blok", "0.00%".into()),
+                    ("Kırılma", "0.0%".into()),
+                    ("Karşı Koyma", "0.0%".into()),
                 ],
             ),
             (
                 "451-3040",
                 vec![
-                    ("Final +Atk:", n(0)),
-                    ("Final +M-Atk:", n(0)),
-                    ("Final -Dmg:", n(0)),
-                    ("Final -Magic Dmg:", n(0)),
+                    ("Son Saldırı", n(0)),
+                    ("Son Büyü Saldırısı", n(0)),
+                    ("Son Hasar Azaltma", n(0)),
+                    ("Son Büyü Hasarı Azaltma", n(0)),
                 ],
             ),
         ];
+        let right = self.at("0-451").map_or(0.0, |a| a.x + 204.0 - 14.0);
         for (key, lines) in sections {
             let Some(at) = self.at(key) else { continue };
             for (i, (label, value)) in lines.iter().enumerate() {
-                let p = at + Vec2::new(0.0, i as f32 * LINE);
-                self.font.draw(gfx, f, label, p, PX, GOLD, dpi);
-                let x = self.font.width(label, PX) + self.font.width(" ", PX);
-                self.font.draw(gfx, f, value, p + Vec2::new(x, 0.0), PX, WHITE, dpi);
+                kit::line(gfx, f, &self.font, at + Vec2::new(0.0, i as f32 * LINE), right, label, value, dpi);
             }
         }
     }
@@ -2040,7 +2070,7 @@ impl Ui {
         }
         let full = [0.0, 0.0, 1.0, 1.0];
         f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
-        border(gfx, f, at, size, WHITE);
+        kit::outline(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
         for (row, (line, color)) in lines.iter().enumerate() {
             let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);

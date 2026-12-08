@@ -1,21 +1,113 @@
-//! Pieces our own interface is drawn with, made from the client's art so they look like it.
+//! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
+//! them text and fills in the colours of its art.
 
 use glam::Vec2;
 use tq::Vfs;
 use tq::tex::Rgba;
 
 use crate::gfx::{Frame, Gfx};
-use crate::text::Font;
+use crate::text::{Font, PX};
+
+/// The brass of the window edges and icon frames (the warm texels of `DialogQuery_Mission1BG`
+/// and `MainDialogBG`, 75th and 50th percentile): labels and titles, and rules.
+pub const BRASS: [f32; 4] = rgb(198, 176, 98);
+pub const BRASS_DARK: [f32; 4] = rgb(156, 139, 93);
+/// Values, on the blue as the brass is.
+pub const CREAM: [f32; 4] = rgb(236, 226, 196);
+/// The windows' blue, darkened, under a box set into a window.
+pub const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
+pub const TITLE_PX: f32 = 13.0;
+
+const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
+    [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
+}
+
+/// A plain rectangle.
+pub fn fill(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+    if !gfx.has("white") {
+        gfx.upload("white", &Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+    }
+    f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
+}
+
+/// A rectangle's 1 px outline.
+pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+    fill(gfx, f, at, Vec2::new(size.x, 1.0), color);
+    fill(gfx, f, at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0), color);
+    fill(gfx, f, at, Vec2::new(1.0, size.y), color);
+    fill(gfx, f, at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), color);
+}
+
+/// A box set into a window: darker, in a brass line.
+pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    fill(gfx, f, at, size, INSET);
+    outline(gfx, f, at, size, BRASS_DARK);
+}
+
+/// `label` left at `at` in brass, `value` in cream ending at `right`.
+#[allow(clippy::too_many_arguments)]
+pub fn line(gfx: &mut Gfx, f: &mut Frame, font: &Font, at: Vec2, right: f32, label: &str, value: &str, dpi: f32) {
+    font.draw(gfx, f, label, at, PX, BRASS, dpi);
+    let x = (right - font.width(value, PX)).max(at.x + font.width(label, PX) + 4.0);
+    font.draw(gfx, f, value, Vec2::new(x, at.y), PX, CREAM, dpi);
+}
+
+/// A window's title plate with its picture's words taken out: the rows of the plate between
+/// `x` (texels of the picture) in the colour of their clean ends, `ends` texels each side.
+pub struct Plate {
+    strip: Rgba,
+    /// Where the strip goes in the picture, and its size.
+    at: Vec2,
+    size: Vec2,
+}
+
+impl Plate {
+    pub fn new(picture: &Rgba, x: (u32, u32), y: (u32, u32), ends: u32) -> Self {
+        let mut pixels = Vec::new();
+        for row in y.0..y.1 {
+            let texels: Vec<[u8; 4]> = (x.0..x.0 + ends)
+                .chain(x.1 - ends..x.1)
+                .map(|col| {
+                    let i = ((row * picture.width + col) * 4) as usize;
+                    [picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2], picture.pixels[i + 3]]
+                })
+                .collect();
+            pixels.extend(median(texels));
+        }
+        let strip = Rgba { width: 1, height: y.1 - y.0, pixels };
+        Self { strip, at: Vec2::new((x.0 + ends) as f32, y.0 as f32), size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32) }
+    }
+
+    /// Covers the words of the picture drawn at `window` and writes `title` there.
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, font: &Font, window: Vec2, title: &str, dpi: f32) {
+        let key = format!("plate {} {}", self.at.x, self.at.y);
+        if !gfx.has(&key) {
+            gfx.upload(&key, &self.strip);
+        }
+        let at = window + self.at;
+        f.quad(&key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
+        let w = font.width(title, TITLE_PX);
+        let pos = at + Vec2::new(((self.size.x - w) / 2.0).round(), ((self.size.y - TITLE_PX) / 2.0).round() - 1.0);
+        font.draw(gfx, f, title, pos, TITLE_PX, BRASS, dpi);
+    }
+}
+
+fn median(mut v: Vec<[u8; 4]>) -> [u8; 4] {
+    let mut out = [0; 4];
+    for (c, o) in out.iter_mut().enumerate() {
+        v.sort_by_key(|p| p[c]);
+        *o = v[v.len() / 2][c];
+    }
+    out
+}
 
 /// The chat channel buttons (46 × 22) share one frame and ground under different words.
 const PILLS: [&str; 7] = ["TalkBtnB", "TalkBtnD", "TalkBtnF", "TalkBtnG", "TalkBtnH", "TalkBtnM", "TalkBtnS"];
 const PILL: (u32, u32) = (46, 22);
 /// The ends kept whole; the words come up to them.
 const CAP: u32 = 6;
-/// The words' beige, and the near black they turn pressed.
-const LABEL: [f32; 4] = [226.0 / 255.0, 206.0 / 255.0, 160.0 / 255.0, 1.0];
-const LABEL_DOWN: [f32; 4] = [6.0 / 255.0, 40.0 / 255.0, 44.0 / 255.0, 1.0];
-const LABEL_PX: f32 = 12.0;
+/// The near black of a pressed button's words.
+const LABEL_DOWN: [f32; 4] = rgb(6, 40, 44);
 
 /// A button a label sizes: the ends of the channel buttons, and between them each row in the
 /// colour their words leave of it, up and pressed, each `2 * CAP + 1` wide.
@@ -42,7 +134,7 @@ impl Pill {
 
     /// How wide a button for `label` needs to be.
     pub fn width(font: &Font, label: &str) -> f32 {
-        (font.width(label, LABEL_PX) + 2.0 * CAP as f32).ceil()
+        (font.width(label, TITLE_PX) + 2.0 * CAP as f32).ceil()
     }
 
     /// Draws the button at `at`, at least `min` wide, and gives its size.
@@ -52,15 +144,15 @@ impl Pill {
         if !gfx.has(key) {
             gfx.upload(key, if down { &self.down } else { &self.up });
         }
-        let text = font.width(label, LABEL_PX);
+        let text = font.width(label, TITLE_PX);
         let size = Vec2::new(Self::width(font, label).max(min), PILL.1 as f32);
         let (cap, w) = (CAP as f32, (2 * CAP + 1) as f32);
         let mid = (cap + 0.5) / w;
         f.quad(key, at, Vec2::new(cap, size.y), [0.0, 0.0, cap / w, 1.0], [1.0; 4]);
         f.quad(key, at + Vec2::new(cap, 0.0), Vec2::new(size.x - 2.0 * cap, size.y), [mid, 0.0, mid, 1.0], [1.0; 4]);
         f.quad(key, at + Vec2::new(size.x - cap, 0.0), Vec2::new(cap, size.y), [(cap + 1.0) / w, 0.0, 1.0, 1.0], [1.0; 4]);
-        let pos = at + Vec2::new(((size.x - text) / 2.0).round(), ((size.y - LABEL_PX) / 2.0).round() - 1.0);
-        font.draw(gfx, f, label, pos, LABEL_PX, if down { LABEL_DOWN } else { LABEL }, dpi);
+        let pos = at + Vec2::new(((size.x - text) / 2.0).round(), ((size.y - TITLE_PX) / 2.0).round() - 1.0);
+        font.draw(gfx, f, label, pos, TITLE_PX, if down { LABEL_DOWN } else { BRASS }, dpi);
         size
     }
 }
@@ -82,14 +174,6 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
                     inside(nx as u32, ny as u32) && word(&px(p, nx as u32, ny as u32))
                 })
             })
-    };
-    let median = |mut v: Vec<[u8; 4]>| {
-        let mut out = [0; 4];
-        for (c, o) in out.iter_mut().enumerate() {
-            v.sort_by_key(|p| p[c]);
-            *o = v[v.len() / 2][c];
-        }
-        out
     };
     let out_w = 2 * CAP + 1;
     let mut pixels = Vec::with_capacity((out_w * h * 4) as usize);
