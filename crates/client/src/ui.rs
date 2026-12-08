@@ -13,7 +13,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats};
-use crate::kit::{self, Orbs, Pill, Plate};
+use crate::kit::{self, Grip, Orbs, Pill, Plate};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
@@ -63,8 +63,7 @@ const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0)
 const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024"];
 const MENU_STEP: f32 = 50.0;
 const MENU_H: f32 = 49.0;
-const MENU_GRIP: f32 = 12.0;
-const MENU_GAP: f32 = 6.0;
+const MENU_CLEARANCE: f32 = 6.0;
 /// `MainDialogBG` without its button tray: whole up to past the Skill orb (x 572), then only the
 /// chat strip and the brass line under it (rows 0..66) to the strip's end (x 765). The lower
 /// strip is closed with the chat strip's right edge (x 758..765), stretched down.
@@ -626,6 +625,7 @@ pub struct Ui {
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     sheet_plate: Plate,
     orbs: Orbs,
+    menu_grip: Grip,
     screen: Vec2,
     pub mouse: Vec2,
     minimap_open: bool,
@@ -673,7 +673,7 @@ impl Ui {
             })
             .collect();
         // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
-        let menu_w = MENU_GRIP + MENU_GAP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
+        let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
         if let Some(menu) = controls.get_mut("0-174") {
             menu.pos.y += 20.0;
@@ -722,6 +722,13 @@ impl Ui {
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
             .map(|bar| Orbs::new(&bar))
             .context("no main bar picture")?;
+        let menu_grip = controls
+            .get(MENU[0])
+            .and_then(|c| c.ani.as_ref())
+            .and_then(|a| pictures.get(a)?.first())
+            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+            .map(|btn| Grip::new(&btn))
+            .context("no menu button picture")?;
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -766,6 +773,7 @@ impl Ui {
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             sheet_plate,
             orbs,
+            menu_grip,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             minimap_open: true,
@@ -801,11 +809,11 @@ impl Ui {
         let (window, id) = key.split_once('-')?;
         let c = self.controls.get(key)?;
         if let Some(i) = MENU.iter().position(|k| *k == key) {
-            return Some(self.at("0-menu")? + Vec2::new(MENU_GRIP + MENU_GAP + i as f32 * MENU_STEP, 0.0));
+            return Some(self.at("0-menu")? + Vec2::new(Grip::STEP + i as f32 * MENU_STEP, 0.0));
         }
         if key == "0-menu" {
             let bar = self.size("0-130").y;
-            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - 2.0 * (MENU_H + MENU_GAP));
+            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - 2.0 * (MENU_H + MENU_CLEARANCE));
             return Some(at + self.offsets.get("menu").copied().unwrap_or_default());
         }
         if window != "0" {
@@ -1104,8 +1112,8 @@ impl Ui {
         }
         self.exp_bar(gfx, f, hero.exp_ratio());
         if let Some(at) = self.at("0-menu") {
-            kit::grip(gfx, f, at, Vec2::new(MENU_GRIP, MENU_H));
-            self.hot.push(("0-menu".into(), at, Vec2::new(MENU_GRIP, MENU_H), false));
+            self.menu_grip.draw(gfx, f, at);
+            self.hot.push(("0-menu".into(), at, Vec2::new(Grip::STEP, MENU_H), false));
         }
         let sheet = self.sheet.is_some();
         for key in MENU {
