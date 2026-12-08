@@ -11,10 +11,9 @@ use crate::gfx::{Frame, Gfx, Vertex};
 
 const CHAR_PX: f32 = 64.0;
 
-/// `CZoomNum::Add` for a blow: shown 300 ms late, ±30 px off centre; `ResetZoomNunInfo` gives
+/// `CZoomNum::Add` for a blow: ±30 px off centre; `ResetZoomNunInfo` gives
 /// 250 ms shrinking 1.0 → 0.3 while fading in from alpha 32, then 1200 ms rising 80 px while
 /// fading out. `CZoomNum::Show` lays the string's x half its width left of the anchor.
-pub const DELAY_MS: f64 = 300.0;
 const POP_MS: f64 = 250.0;
 const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;

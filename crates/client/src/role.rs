@@ -367,7 +367,13 @@ impl Model {
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
-        let hand = if self.stance == 500 { left } else { right };
+        let hand = if self.stance == 500 {
+            left
+        } else if (pose.r_weapon_scale - 1.0).abs() > 0.01 {
+            right * Mat4::from_scale(Vec3::splat(pose.r_weapon_scale))
+        } else {
+            right
+        };
         let weapons = [
             ("l_weapon", &self.left, left, clip.map(|c| &c.left)),
             ("r_weapon", &self.right, hand, clip.map(|c| &c.right)),
@@ -592,6 +598,7 @@ pub struct Pose {
     pub lift: f32,
     pub ground: f32,
     pub scale: f32,
+    pub r_weapon_scale: f32,
 }
 
 impl Pose {

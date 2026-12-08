@@ -22,6 +22,7 @@ pub struct ArrowArt {
     pub model: String,
     pub trail: Option<String>,
     pub sound: Option<String>,
+    pub target_effect: Option<String>,
 }
 
 pub struct EffectDb {
@@ -109,6 +110,7 @@ impl EffectDb {
                 model,
                 trail: value("effectindex"),
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
+                target_effect: value("targeteffect"),
             }))
         }).collect();
         for (name, dust) in [("ia_cast", 18257), ("ia_cir", 18245)] {
@@ -132,10 +134,16 @@ impl EffectDb {
 
     /// What `bow` shoots of `ammo`, or throws of itself (`[613999.999999]`, any knife).
     pub fn arrow(&self, bow: u32, ammo: u32) -> ArrowArt {
-        [(bow, ammo), (bow / 1000 * 1000 + 999, 999999), (999999, ammo), (999999, 1050000)]
+        let mut art = [(bow, ammo), (bow / 1000 * 1000 + 999, 999999), (999999, ammo), (999999, 1050000)]
             .into_iter()
             .find_map(|key| self.arrows.get(&key).cloned())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if art.target_effect.is_none()
+            && let Some(fallback) = self.arrows.get(&(bow / 1000 * 1000 + 999, 999999))
+        {
+            art.target_effect = fallback.target_effect.clone();
+        }
+        art
     }
 
     /// Effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).

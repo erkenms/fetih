@@ -15,23 +15,66 @@ pub const HEAL: u32 = 2;
 /// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
 pub const AREA: u32 = 5;
 pub const AT_CELL: u32 = 4;
+pub const CORPSE_TARGET: u32 = 64;
 /// Every monster within `distance` of the hero and within a fan toward the cell aimed at.
 pub const FAN: u32 = 4;
-/// A status on the hero.
+/// A status on the hero, or on a target when `target` is 0 or 64.
 pub const STATUS: u32 = 6;
+/// ArcherBane / Revive sort.
+pub const DISPEL_FLY: u32 = 7;
+/// Warrior Dash knockback melee.
+pub const DASH_HIT: u32 = 12;
+/// Line slash (FastBlade / ScentSword).
+pub const LINE: u32 = 14;
 /// Poisons every monster within `range` of the cell aimed at (Toxic Fog).
 pub const FOG: u32 = 27;
+/// Passive extra blow on normal/single-target attacks (Gaping Wounds).
+pub const GAPING: u32 = 26;
+/// Shuriken Vortex spinning area attack.
+pub const VORTEX: u32 = 28;
 /// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
 /// (Dagger Storm, "lasts 4 seconds").
 pub const STORM: u32 = 21;
 pub const STORM_PULSES: u32 = 4;
 pub const STORM_PULSE_MS: f64 = 1000.0;
+/// Monk skill sorts.
+pub const SERENITY: u32 = 46;
+pub const TRANQUILITY: u32 = 47;
+pub const RADIANT_PALM: u32 = 48;
+pub const COMPASSION: u32 = 50;
+pub const AURA: u32 = 51;
+pub const OBLIVION: u32 = 53;
+pub const WHIRLWIND_KICK: u32 = 54;
+pub const TRIPLE_HIT: u32 = 55;
+/// Pirate skill sorts.
+pub const SCURVY_BOMB: u32 = 56;
+pub const CANNON_BARRAGE: u32 = 57;
+pub const BLACK_SPOT: u32 = 58;
+pub const ADRENALINE_RUSH: u32 = 59;
+pub const GALE_BOMB: u32 = 60;
+pub const BLADE_TEMPEST: u32 = 61;
+pub const KRAKENS_REVENGE: u32 = 62;
+pub const BLACKBEARDS_RAGE: u32 = 63;
+/// Ninja Scythe hook & drag (Mortal Drag).
+pub const MORTAL_DRAG: u32 = 65;
 pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
 pub const STIGMA: u32 = 1095;
+pub const CYCLONE: u32 = 1110;
+pub const SUPERMAN: u32 = 1025;
 pub const TWOFOLD: u32 = 6000;
+pub const POISON_STAR: u32 = 6002;
+pub const FATAL_STRIKE: u32 = 6011;
+pub const BLOODY_SCYTHE: u32 = 11170;
+pub const GAPING_WOUNDS: u32 = 11230;
+pub const TYRANT_AURA: u32 = 10395;
+pub const SOUL_SHACKLE: u32 = 10405;
+pub const WHIRLWIND_KICK_ID: u32 = 10415;
+pub const EAGLE_EYE: u32 = 11030;
+pub const BLACK_SPOT_ID: u32 = 11120;
+pub const ADRENALINE_ID: u32 = 11130;
 pub const CHARGE: u32 = 28;
 /// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;
@@ -46,13 +89,32 @@ pub const SHADOW: u32 = 145;
 pub const THROWN: u32 = 3;
 pub const VOLLEY: u32 = 96;
 pub const FAN_ARROWS: u32 = 97;
+pub const QUICK_HAND: u32 = 102;
+pub const LIGHT_CHAIN: u32 = 109;
 pub const VOLLEY_GAP_MS: f64 = 150.0;
 // The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
 pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
+// 511/933.c3 (Mortal Drag): thrust hooks around frame 17, swings overhead to behind by frame 26.
+pub const DRAG_HOOK_MS: f64 = 17.0 * 33.0;
+pub const DRAG_SWING_MS: f64 = 9.0 * 33.0;
 pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
 pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
 pub const WAVE_MS: f64 = 23.0 * 33.0;
+
+/// Looping `statuseffect.ini` 3D effect for an active Monk aura.
+pub fn aura_effect(id: u32) -> Option<&'static str> {
+    match id {
+        10395 => Some("forceaura_01"),
+        10410 => Some("wbonze_state"),
+        10420 => Some("halo_jin_cyc"),
+        10421 => Some("halo_mu_cyc"),
+        10422 => Some("halo_shui_cyc"),
+        10423 => Some("halo_huo_cyc"),
+        10424 => Some("halo_tu_cyc"),
+        _ => None,
+    }
+}
 
 pub fn wave_front(age: f64) -> f32 {
     // Radius of the blades in dispersion's 33 ms frames, before their trails.
@@ -145,6 +207,7 @@ pub struct Art {
     pub intone_ms: f64,
     pub intone_effect: String,
     pub caster_effect: String,
+    pub caster_special: String,
     pub caster_sound: String,
     /// `TraceEffect` flies from `TraceEffectOriginYOffset` over the caster's feet to
     /// `TraceEffectTargetYOffset` over the target's, covering `(speed + accel * t) * t` world
@@ -152,9 +215,10 @@ pub struct Art {
     pub trace_effect: String,
     pub trace_heights: (f32, f32),
     pub trace_speed: (f32, f32),
-    /// How long a thrown trace waits to leave, and the effect where it lands, from the first
-    /// name in its `ini/tme` file.
+    /// How long a thrown trace waits to leave, whether it arcs (`TraceEffectType=1`), and the
+    /// effect where it lands (either the first name in its `ini/tme` file or a 3D effect name).
     pub trace_delay: f64,
+    pub trace_parabola: bool,
     pub terrain_effect: String,
     /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
     pub dir_terrain: bool,
@@ -213,14 +277,20 @@ impl Art {
         if self.trace_effect.is_empty() || distance <= 0.0 {
             return 0.0;
         }
+        if represent == LIGHT_CHAIN {
+            return (f64::from(distance) / 1.4).clamp(80.0, 260.0);
+        }
+        if represent == QUICK_HAND {
+            return (f64::from(distance) * f64::from(self.trace_speed.0.max(0.5))).clamp(120.0, 550.0);
+        }
         let (v, a) = self.trace_speed;
         let t = if a == 0.0 { distance / v.max(1.0) } else { (-v + (v * v + 4.0 * a * distance).sqrt()) / (2.0 * a) };
         t as f64 * 1000.0
     }
 
     pub fn progress(&self, represent: u32, elapsed: f64, duration: f64) -> f32 {
-        let t = (elapsed / duration) as f32;
-        if represent == THROWN {
+        let t = (elapsed / duration.max(1.0)) as f32;
+        if matches!(represent, THROWN | LIGHT_CHAIN | QUICK_HAND) {
             return t;
         }
         let (speed, acceleration) = self.trace_speed;
@@ -229,12 +299,31 @@ impl Art {
     }
 }
 
+/// `GetPrivateProfileString` returns the first key in a section; MagicEffect.ini relies on that
+/// where later lines duplicate `ActOfAttacker`, `Status`, or `TraceEffectAcceleration`.
+fn first_ini(text: &str) -> HashMap<String, HashMap<String, String>> {
+    let mut out: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let mut section = String::new();
+    for line in text.lines().map(str::trim) {
+        if let Some(rest) = line.strip_prefix('[') {
+            section = rest.split(']').next().unwrap_or_default().to_string();
+        } else if let Some((k, v)) = line.split_once('=') {
+            let v = v.split("//").next().unwrap_or_default().trim();
+            out.entry(section.clone())
+                .or_default()
+                .entry(k.trim().to_ascii_lowercase())
+                .or_insert_with(|| v.to_string());
+        }
+    }
+    out
+}
+
 pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     let data = tq::dat(&vfs.read("ini/magictype.dat").context("no ini/magictype.dat")?);
     let bytes = vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?;
     let effects = match String::from_utf8(bytes) {
-        Ok(text) => tq::ini_text(&text),
-        Err(e) => tq::ini(e.as_bytes()),
+        Ok(text) => first_ini(&text),
+        Err(e) => first_ini(&e.as_bytes().iter().map(|&b| b as char).collect::<String>()),
     };
     let text = |s: Option<&HashMap<String, String>>, k: &str| s.and_then(|s| s.get(k)).map(|d| d.replace('~', " "));
     let mut rows: HashMap<u32, Vec<(usize, Rank)>> = HashMap::new();
@@ -256,16 +345,24 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
         let terrain = match (n[2] as u32, get("terraineffect")) {
             // Dagger Storm's lasting map effect is in MapMagicItem.ini, not MagicEffect.ini.
             (STORM, "") => "Ia_Cir.TME",
+            (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
             (_, terrain) => terrain,
         };
         let terrain_effect = if terrain.is_empty() {
             String::new()
-        } else {
+        } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
             // TME starts with a part count and the first part's 32-byte effect name.
-            vfs.read(&format!("ini/tme/{terrain}"))
-                .and_then(|d| d.get(4..36).map(|n| String::from_utf8_lossy(n.split(|&b| b == 0).next().unwrap_or_default()).into_owned()))
+            d.get(4..36)
+                .map(|n| String::from_utf8_lossy(n.split(|&b| b == 0).next().unwrap_or_default()).into_owned())
                 .unwrap_or_default()
+        } else {
+            // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
+            terrain.to_string()
         };
+        let speed = get("traceeffectspeed")
+            .parse::<f32>()
+            .or_else(|_| get("rraceeffectspeed").parse::<f32>())
+            .unwrap_or(100.0);
         let rank = Rank {
             mana: n[9] as u32,
             stamina: n.get(29).copied().unwrap_or(0) as u32,
@@ -280,16 +377,17 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             need_exp: n[18] as u32,
             need_level: n[20] as u32,
             art: Art {
-                // Blade Flurry has two ActOfAttacker lines. 949 is its assassin clip.
-                action: if n[2] as u32 == FLURRY { 949 } else { num("actofattacker", 0.0) as u32 },
+                action: num("actofattacker", 0.0) as u32,
                 intone_ms: num("intoneduration", 0.0) as f64,
                 intone_effect: get("intoneeffect").into(),
                 caster_effect: get("role3deffectofattaker").into(),
+                caster_special: get("role3deffectofattakerspecial").into(),
                 caster_sound: get("soundofattacker").replace('\\', "/"),
                 trace_effect: get("traceeffect").into(),
                 trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
-                trace_speed: (num("traceeffectspeed", 100.0), num("traceeffectacceleration", 300.0)),
+                trace_speed: (speed, num("traceeffectacceleration", 300.0)),
                 trace_delay: num("traceeffectdelay", 0.0) as f64,
+                trace_parabola: get("traceeffecttype") == "1",
                 terrain_effect,
                 dir_terrain: get("isdirterrianeffect") == "1",
                 target_effect: get("role3deffectoftarget").into(),
@@ -345,8 +443,8 @@ pub struct Skill {
 /// Skills available in the class presets.
 pub fn class_skills(profession: u8) -> &'static [u32] {
     match profession / 10 {
-        1 => &[1110, 1015, 1115, 1190],
-        2 => &[1015, 1025, 1020, 1040, 1051, 1320, 11170, 11180],
+        1 => &[1110, 1015, 1115, 1190, 1045, 1046],
+        2 => &[1015, 1025, 1020, 1040, 1051, 1320],
         4 => &[8001, 8000, 8030, 8002, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
         5 => &[6000, 6004, 6001, 6010, 6011, 6002, 11230, 11170, 11180, 6003],
         6 => &[10490, 10390, 10415, 10395, 10410, 10400, 10381, 10425, 10405, 10430, 10420, 10421, 10422, 10423, 10424],
@@ -358,12 +456,13 @@ pub fn class_skills(profession: u8) -> &'static [u32] {
     }
 }
 
-/// The spells cast so far, until something hands them out: archers' and ninjas' own, the
-/// Taoists' to everyone else.
+/// Starter skills until something hands them out.
 pub fn starter(profession: u8) -> &'static [u32] {
     match profession / 10 {
         4 => &[8000, 8001, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
-        5 => &[6000, 6001],
+        5 => &[6000, 6001, 11170, 11180],
+        6 => &[10381, 10415, 10490, 10395, 10400, 10390],
+        7 => &[11110, 11030, 11070, 11040, 11100, 11120, 11140, 11050, 11060],
         _ => &[1000, 1005, 1001, 1055, 1150, 1180, 1120, 1160, 1175, 1165, 1002, 1170],
     }
 }
@@ -404,4 +503,18 @@ fn spells_load_what_they_cast_with() {
     assert_eq!((spark.percent, spark.range, spark.need_level, spark.need_exp), (22, 5, 50, 37056));
     assert!(magics[&8000].ranks[0].desc_ex.contains('%') && magics[&8000].ranks.last().unwrap().need_exp == 0);
     assert!([10, 20, 40, 50, 60, 70, 100].iter().flat_map(|&p| class_skills(p)).all(|id| magics.contains_key(id)));
+    // Duplicate INI keys keep the first entry (GetPrivateProfileString), matching the client.
+    assert_eq!(magics[&STIGMA].status, 7);
+    assert_eq!(magics[&11610].ranks[0].art.action, 949);
+    // Scythe skills belong to Ninja (50), not Warrior (20).
+    assert!(!class_skills(20).contains(&11170) && !class_skills(20).contains(&11180));
+    assert!(class_skills(50).contains(&11170) && class_skills(50).contains(&11180));
+    assert_eq!((magics[&11170].weapon, magics[&11180].weapon, magics[&11180].sort), (511616, 511616, MORTAL_DRAG));
+    assert!(magics[&11170].held([511309]) && magics[&11180].held([511309]) && !magics[&11180].held([601309]));
+    // Pirate direct terrain effects and Blade Tempest's directional caster effect.
+    assert_eq!(magics[&11050].ranks[0].art.terrain_effect, "nag_bom_ass");
+    assert_eq!(magics[&11040].ranks[0].art.terrain_effect, "pro_gre_assflo");
+    assert_eq!(magics[&11070].ranks[0].art.terrain_effect, "pro_tir_assflo");
+    assert!(magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola);
+    assert_eq!(magics[&11110].ranks[0].art.caster_special, "Rab_Est_att");
 }

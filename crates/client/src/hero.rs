@@ -67,6 +67,14 @@ enum Act {
         ms: f32,
         frame_ms: f32,
     },
+    Dash {
+        action: u32,
+        origin: Vec2,
+        to: IVec2,
+        start: f64,
+        ms: f32,
+        frame_ms: f32,
+    },
 }
 
 // CRole::Emotion transitions cool, sit and lie down to looping clips.
@@ -123,6 +131,8 @@ pub struct Hero {
     pub mp: u32,
     pub stamina: u32,
     pub flurry_until: f64,
+    pub haste_until: f64,
+    pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
     pub cell: IVec2,
@@ -133,6 +143,7 @@ pub struct Hero {
     aim: f32,
     act: Act,
     last_attack: Option<(f64, u32)>,
+    last_battle: Option<f64>,
     /// A walk order not yet routed: a point, and how many cells short of it will do.
     goal: Option<(Vec2, i32)>,
     /// A minimap order not yet routed: a point, and whether to get there by jumps.
@@ -163,6 +174,8 @@ impl Hero {
             mp: 0,
             stamina: MAX_STAMINA,
             flurry_until: 0.0,
+            haste_until: 0.0,
+            r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
             cell,
@@ -172,6 +185,7 @@ impl Hero {
             aim: 0.0,
             act: Act::Stand { since: 0.0 },
             last_attack: None,
+            last_battle: None,
             goal: None,
             far: None,
             hops: VecDeque::new(),
@@ -198,6 +212,8 @@ impl Hero {
         self.pos = world.cell_to_world(cell);
         self.act = Act::Stand { since: now };
         self.last_attack = None;
+        self.last_battle = None;
+        self.r_weapon_scale = 1.0;
         self.halt();
         self.queued_turn = None;
         self.lift = h;
@@ -349,7 +365,7 @@ impl Hero {
     }
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
-        if matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. })
+        if matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
         {
             return false;
@@ -383,7 +399,7 @@ impl Hero {
         }
         let action = match self.last_attack {
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
-                500 | 676 | 677 => 401 + (action - 400) % 3,
+                500 | 511 | 674 | 676 | 677 => 401 + (action - 400) % 3,
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
                 610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
                 610 | 673 => 401 + 3 * rng.below(3),
@@ -398,6 +414,7 @@ impl Hero {
         }
         let frame_ms = ms / frames;
         self.last_attack = Some((now, action));
+        self.last_battle = Some(now);
         self.act = Act::Attack {
             action,
             start: now,
@@ -415,10 +432,33 @@ impl Hero {
             self.aim = facing(target - self.pos);
             self.facing = self.aim;
         }
+        self.last_battle = Some(now);
         let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
         if !self.airborne() {
             self.act = Act::Attack { action, start: now, ms: ms.max(intone as f32), frame_ms: ATTACK_FRAME_MS };
         }
+        ms
+    }
+
+    /// Dashes smoothly to `to` while playing `action` (Blade Tempest).
+    #[allow(clippy::too_many_arguments)]
+    pub fn dash(&mut self, now: f64, to: IVec2, world: &World, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        self.halt();
+        let target = world.cell_to_world(to);
+        if target != self.pos {
+            self.aim = facing(target - self.pos);
+            self.facing = self.aim;
+        }
+        self.last_battle = Some(now);
+        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        self.act = Act::Dash {
+            action,
+            origin: self.pos,
+            to,
+            start: now,
+            ms,
+            frame_ms: ATTACK_FRAME_MS,
+        };
         ms
     }
 
@@ -454,16 +494,17 @@ impl Hero {
             self.stamina_tick += f64::from(ticks) * 1000.0;
         }
         let done = match self.act {
-            Act::Jump { start, ms, .. } | Act::Pick { start, ms } | Act::Attack { start, ms, .. } => {
-                now - start >= ms as f64
-            }
+            Act::Jump { start, ms, .. }
+            | Act::Pick { start, ms }
+            | Act::Attack { start, ms, .. }
+            | Act::Dash { start, ms, .. } => now - start >= ms as f64,
             Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } => true,
         };
         if !done {
             self.follow(now, world);
             return None;
         }
-        if let Act::Jump { to, .. } = self.act {
+        if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
             let from = self.cell;
             self.cell = to;
             self.pos = world.cell_to_world(to);
@@ -569,7 +610,7 @@ impl Hero {
                 self.act = Act::Move { since: now, action };
                 started = Some(action);
             }
-            let speed = if now < self.flurry_until { 1.5 } else { 1.0 };
+            let speed = if now < self.flurry_until || now < self.haste_until { 1.5 } else { 1.0 };
             let cells = dt * speed * CELLS_PER_CLIP / clip_ms(model, base);
             if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
                 self.aim = facing(dir);
@@ -641,6 +682,14 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
+            Act::Dash { origin, to, start, ms, .. } => {
+                // Slide across the dash corridor over the first 60% of the slash animation.
+                let t = (((now - start) as f32) / (ms * 0.6).max(1.0)).clamp(0.0, 1.0);
+                self.pos = origin.lerp(world.cell_to_world(to), t);
+                self.cell = world.world_to_cell(self.pos);
+                self.lift = h(self.cell);
+                self.ground = self.lift;
+            }
             Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } => {
                 self.lift = h(self.cell);
                 self.ground = self.lift;
@@ -651,7 +700,7 @@ impl Hero {
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let (action, frame) = match self.act {
             Act::Stand { since } => {
-                let battle = self.last_attack.is_some_and(|(last, _)| now - last < BATTLE_MS);
+                let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
                 let (action, frame_ms) = if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
                     (BATTLE_STAND, ATTACK_FRAME_MS)
                 } else {
@@ -669,7 +718,9 @@ impl Hero {
                 let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
                 (action, if gesture_loop(action) == Some(action) { frame % frames } else { frame })
             }
-            Act::Attack { action, start, frame_ms, .. } => (action, (now - start) as f32 / frame_ms),
+            Act::Attack { action, start, frame_ms, .. } | Act::Dash { action, start, frame_ms, .. } => {
+                (action, (now - start) as f32 / frame_ms)
+            }
         };
         model.clip(vfs, db, action);
         Pose {
@@ -680,6 +731,7 @@ impl Hero {
             lift: self.lift,
             ground: self.ground,
             scale: ROLE_SCALE,
+            r_weapon_scale: self.r_weapon_scale,
         }
     }
 

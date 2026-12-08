@@ -65,7 +65,7 @@ const CLASSES: [Class; 7] = [
     Class { name: "Archer", first: 40, top: 45, bag: &[613], gear: &[
         (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2],
     ] },
-    Class { name: "Ninja", first: 50, top: 55, bag: &[], gear: &[
+    Class { name: "Ninja", first: 50, top: 55, bag: &[511], gear: &[
         (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2],
     ] },
     Class { name: "Monk", first: 60, top: 65, bag: &[], gear: &[
@@ -936,7 +936,7 @@ impl Game {
         self.target = None;
         self.pickup = None;
         self.landing_action = None;
-        self.strike = None;
+        self.strikes.clear();
         self.arrow = None;
         self.next_swing = now;
     }

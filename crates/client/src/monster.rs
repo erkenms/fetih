@@ -80,6 +80,15 @@ enum Act {
     /// Walking along `route` since `since`.
     Move { since: f64 },
     Once { action: u32, start: f64, ms: f32 },
+    /// Forced drag, knockback, or vertical knock-up (Mortal Drag, Gale Bomb, Whirlwind Kick).
+    Displace {
+        origin: Vec2,
+        to: IVec2,
+        start: f64,
+        ms: f32,
+        peak_lift: f32,
+        die_after: bool,
+    },
     Dead { since: f64 },
 }
 
@@ -112,6 +121,9 @@ pub struct Monster {
     height: f32,
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
+    pub black_spot_until: f64,
+    pub fatigue_until: f64,
+    pub shackled_until: f64,
 }
 
 impl Monster {
@@ -139,6 +151,9 @@ impl Monster {
             height,
             numbers: Vec::new(),
             poison: None,
+            black_spot_until: 0.0,
+            fatigue_until: 0.0,
+            shackled_until: 0.0,
         })
     }
 
@@ -193,6 +208,35 @@ impl Monster {
         self.lift = world.stacked(self.cell) as f32;
     }
 
+    /// Smoothly drags, knocks back, or kicks the monster into the air to `to`.
+    pub fn displace(
+        &mut self,
+        now: f64,
+        to: IVec2,
+        ms: f32,
+        peak_lift: f32,
+        face_from: Option<Vec2>,
+        vfs: &Vfs,
+        db: &RoleDb,
+    ) {
+        if let Some(from) = face_from.filter(|&from| self.pos != from) {
+            self.aim = facing(from - self.pos);
+            self.facing = self.aim;
+        }
+        self.route.clear();
+        self.next_wander = now + ms as f64 + 2500.0;
+        let die_after = !self.alive();
+        self.model.clip(vfs, db, HURT);
+        self.act = Act::Displace {
+            origin: self.pos,
+            to,
+            start: now,
+            ms: ms.max(1.0),
+            peak_lift,
+            die_after,
+        };
+    }
+
     /// Takes a blow, turning toward its source when given; true when it kills.
     pub fn hurt(&mut self, now: f64, damage: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
         if !self.alive() {
@@ -214,6 +258,8 @@ impl Monster {
             self.model.clip(vfs, db, DIE);
             self.act = Act::Dead { since: now };
             self.poison = None;
+            self.black_spot_until = 0.0;
+            self.fatigue_until = 0.0;
             true
         }
     }
@@ -223,13 +269,34 @@ impl Monster {
         self.numbers.retain(|n| !n.done(now));
         match self.act {
             Act::Dead { since } => {
-                if now - since > RESPAWN_MS {
+                if now - since > RESPAWN_MS && now >= self.shackled_until {
                     self.hp = self.kind.life;
                     self.cell = self.home;
                     self.pos = world.cell_to_world(self.home);
                     self.lift = world.stacked(self.home) as f32;
+                    self.shackled_until = 0.0;
                     let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
                     self.act = Act::Once { action: BORN, start: now, ms };
+                }
+                return;
+            }
+            Act::Displace { origin, to, start, ms, peak_lift, die_after } => {
+                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                let dest = world.cell_to_world(to);
+                self.pos = origin.lerp(dest, t);
+                self.cell = world.world_to_cell(self.pos);
+                let ground = world.stacked(self.cell) as f32;
+                self.lift = ground + peak_lift * (std::f32::consts::PI * t).sin();
+                if t >= 1.0 {
+                    self.cell = to;
+                    self.pos = dest;
+                    self.lift = world.stacked(to) as f32;
+                    if die_after || !self.alive() {
+                        self.model.clip(vfs, db, DIE);
+                        self.act = Act::Dead { since: now };
+                    } else {
+                        self.act = Act::Stand { since: now };
+                    }
                 }
                 return;
             }
@@ -278,6 +345,7 @@ impl Monster {
                 (WALK, ((now - since) as f32 / FRAME_MS) % frames)
             }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
+            Act::Displace { start, .. } => (HURT, (now - start) as f32 / FRAME_MS),
             Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
         };
         self.model.clip(vfs, db, action);
@@ -289,6 +357,7 @@ impl Monster {
             lift: self.lift,
             ground: self.lift,
             scale: ROLE_SCALE * self.kind.zoom as f32 / 100.0,
+            r_weapon_scale: 1.0,
         }
     }
 
@@ -312,6 +381,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<f32> 
                 lift: 0.0,
                 ground: 0.0,
                 scale,
+                r_weapon_scale: 1.0,
             };
             verts.clear();
             indices.clear();
