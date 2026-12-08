@@ -40,9 +40,18 @@ pub struct Part {
     pub texture: u32,
 }
 
+/// `3DSimpleObj.dbc` (SIMO) uses the MESH layout without mix textures or blend flags.
+pub fn simple_parts(data: &[u8]) -> Result<HashMap<u32, Vec<Part>>> {
+    part_table(data, b"SIMO", 8)
+}
+
 pub fn parts(data: &[u8]) -> Result<HashMap<u32, Vec<Part>>> {
-    if !data.starts_with(b"MESH") {
-        bail!("not a MESH table");
+    part_table(data, b"MESH", 16)
+}
+
+fn part_table(data: &[u8], tag: &[u8; 4], stride: usize) -> Result<HashMap<u32, Vec<Part>>> {
+    if !data.starts_with(tag) {
+        bail!("invalid part table");
     }
     let count = u32_at(data, 4)? as usize;
     let mut out = HashMap::with_capacity(count);
@@ -54,12 +63,12 @@ pub fn parts(data: &[u8]) -> Result<HashMap<u32, Vec<Part>>> {
         let list = (0..n)
             .map(|i| {
                 Ok(Part {
-                    mesh: u32_at(data, at + i * 16)?,
-                    texture: u32_at(data, at + i * 16 + 4)?,
+                    mesh: u32_at(data, at + i * stride)?,
+                    texture: u32_at(data, at + i * stride + 4)?,
                 })
             })
             .collect::<Result<_>>()?;
-        at += n * 16;
+        at += n * stride;
         out.insert(key, list);
     }
     Ok(out)

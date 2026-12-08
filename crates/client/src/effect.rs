@@ -70,25 +70,33 @@ impl EffectDb {
             .map(|d| parse_part_phy(&d))
             .unwrap_or_default();
         let flying = vfs.read("ini/3DFlyingObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
-        let simple = vfs.read("ini/3DSimpleObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let simple = vfs.read("ini/3DSimpleObj.dbc").map(|d| dbc::simple_parts(&d)).transpose()?;
+        let simple_ini = vfs.read("ini/3DSimpleObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
         let meshes = vfs.read("ini/3DObj.dbc")
             .and_then(|d| dbc::paths(&d, false).ok())
             .unwrap_or_default();
         let arrows = flying.into_iter().filter_map(|(key, fields)| {
             let (bow, ammo) = key.split_once('.')?;
             let key = (bow.parse().ok()?, ammo.parse().ok()?);
-            let id = fields.get("simpleobjid")?;
+            let id = fields.get("simpleobjid")?.parse::<u32>().ok()?;
             let model = format!("simpleobj{id}");
-            if !defs.contains_key(&model)
-                && let Some(section) = simple.get(&format!("ObjIDType{id}"))
-                && let Some(amount) = section.get("partamount").and_then(|v| v.parse::<usize>().ok())
-            {
-                let parts = (0..amount).filter_map(|i| {
-                    let effect = section.get(&format!("part{i}"))?.parse::<u32>().ok()?;
-                    let texture = section.get(&format!("texture{i}"))?.parse().ok()?;
-                    objects.insert(effect as u64, meshes.get(&(effect as u64))?.clone());
+            if !defs.contains_key(&model) {
+                let entries = simple.as_ref().and_then(|table| table.get(&id)).cloned().or_else(|| {
+                    let section = simple_ini.get(&format!("ObjIDType{id}"))?;
+                    let amount = section.get("partamount")?.parse::<usize>().ok()?;
+                    Some((0..amount).filter_map(|i| Some(dbc::Part {
+                        mesh: section.get(&format!("part{i}"))?.parse().ok()?,
+                        texture: section.get(&format!("texture{i}"))?.parse().ok()?,
+                    })).collect())
+                })?;
+                let parts: Vec<_> = entries.into_iter().filter_map(|part| {
+                    let (effect, texture) = (part.mesh, part.texture);
+                    objects.insert(u64::from(effect), meshes.get(&u64::from(effect))?.clone());
                     Some(EffectPart { effect, texture, scale: 1.0, asb: 5, adb: 6 })
                 }).collect();
+                if parts.is_empty() {
+                    return None;
+                }
                 defs.insert(model.clone(), EffectDef {
                     frame_interval: 33,
                     loop_interval: 0,
@@ -103,6 +111,17 @@ impl EffectDb {
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
             }))
         }).collect();
+        // Mortal Wound refers to the knife's simple object by the name of its C3 asset.
+        if let Some(knife) = defs.get("simpleobj10002")
+            && !defs.contains_key("knifespin")
+        {
+            defs.insert("knifespin".into(), EffectDef {
+                frame_interval: knife.frame_interval,
+                loop_interval: knife.loop_interval,
+                offset: knife.offset,
+                parts: knife.parts.clone(),
+            });
+        }
         Ok(Self {
             defs,
             objects,
@@ -117,8 +136,9 @@ impl EffectDb {
         })
     }
 
+    /// What `bow` shoots of `ammo`, or throws of itself (`[613999.999999]`, any knife).
     pub fn arrow(&self, bow: u32, ammo: u32) -> ArrowArt {
-        [(bow, ammo), (999999, ammo), (999999, 1050000)]
+        [(bow, ammo), (bow / 1000 * 1000 + 999, 999999), (999999, ammo), (999999, 1050000)]
             .into_iter()
             .find_map(|key| self.arrows.get(&key).cloned())
             .unwrap_or_default()
