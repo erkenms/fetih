@@ -291,13 +291,7 @@ impl Model {
                     })
                 })?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
-                let weapon = |id| {
-                    if matches!(action, 300 | 401..=409 | 620 | 630 | 900..=999) {
-                        db.weapon_motion(vfs, look, id, action, partner)
-                    } else {
-                        Vec::new()
-                    }
-                };
+                let weapon = |id| db.weapon_motion(vfs, look, id, action, partner);
                 Some(Clip {
                     frames,
                     tracks: c3.motions,
@@ -342,7 +336,7 @@ impl Model {
         let mut dummies: HashMap<String, Mat4> = HashMap::new();
         for (i, sm) in self.body.iter().enumerate() {
             let name = sm.mesh.name.to_ascii_lowercase();
-            if name.starts_with("v_") && name != "v_body" {
+            if is_dummy(&name) {
                 dummies.insert(name, dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
             }
         }
@@ -350,7 +344,7 @@ impl Model {
         let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4)> = Vec::new();
         for (i, sm) in self.body.iter().enumerate() {
             let name = sm.mesh.name.to_ascii_lowercase();
-            if !(name.starts_with("v_") && name != "v_body") {
+            if !is_dummy(&name) {
                 groups.push((
                     sm,
                     clip.and_then(|c| c.tracks.get(i))
@@ -363,6 +357,7 @@ impl Model {
         groups.extend(
             self.head
                 .iter()
+                .filter(|sm| !is_dummy(&sm.mesh.name.to_ascii_lowercase()))
                 .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -381,8 +376,10 @@ impl Model {
         for (part, list, root, tracks) in weapons {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks.and_then(|tracks| tracks.get(i)).or(sm.own_motion.as_ref());
-                groups.push((sm, motion, root));
                 let name = sm.mesh.name.to_ascii_lowercase();
+                if !is_dummy(&name) {
+                    groups.push((sm, motion, root));
+                }
                 if name.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
                     let m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
@@ -560,6 +557,10 @@ fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
         .collect()
 }
 
+fn is_dummy(name: &str) -> bool {
+    name.starts_with("v_") && !name.starts_with("v_body")
+}
+
 fn sample(motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
     match motion {
         Some(m) => m.pose(frame, out),
@@ -660,4 +661,39 @@ fn melee_clips_stay_in_the_equipped_stance() {
         left: Some(610309),
     }).unwrap();
     assert_eq!([401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)), [15; 4]);
+    // Ninja Scythe loads weapon motions on idle, walk, run, and sit as well as attacks.
+    let mut scythe = Model::load(&vfs, &db, &Look {
+        body: 3,
+        armor: 135300,
+        head: 0,
+        stance: 511,
+        right: Some(511309),
+        left: None,
+    }).unwrap();
+    for action in [100, 110, 120, 250, 300, 401] {
+        assert!(!scythe.clip(&vfs, &db, action).unwrap().right.is_empty(), "511 missing weapon motion for action {action}");
+    }
+    // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
+    let mut trojan = Model::load(&vfs, &db, &Look {
+        body: 3,
+        armor: 130300,
+        head: 118260,
+        stance: 410,
+        right: Some(410439),
+        left: Some(410439),
+    }).unwrap();
+    assert!(trojan.head.iter().any(|sm| is_dummy(&sm.mesh.name.to_ascii_lowercase())));
+    let mut verts = Vec::new();
+    let mut inds = Vec::new();
+    let mut batches = Vec::new();
+    trojan.clip(&vfs, &db, 100);
+    trojan.build(
+        &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: 0.75, r_weapon_scale: 1.0 },
+        &Graphics::default(),
+        &mut verts,
+        &mut inds,
+        &mut batches,
+    );
+    // Body (1) + head v_body (1) + 2 weapons (2) = 4 meshes × 2 (shadow + lit) = 8 batches.
+    assert_eq!(batches.len(), 8);
 }
