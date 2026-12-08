@@ -1,6 +1,7 @@
 //! Builds what the game ships from the Conquer client: `cargo run --release -p pack`.
 //! `assets/maps.txt` names the maps that go in; `pack files` writes only the files
 //! the client reads over its own (Turkish pictures, fonts);
+//! `pack icon [close|inset|flush]` builds just the desktop icon;
 //! `pack picker` draws every map to choose from.
 
 mod bake;
@@ -12,6 +13,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use image::{GenericImageView, RgbaImage, imageops};
 use tq::Vfs;
 use tq::map::game_maps;
 
@@ -25,8 +27,19 @@ fn main() -> Result<()> {
     };
     let client = flag("--client").map_or_else(|| home.join("Developer/co-clients/win/5939"), PathBuf::from);
     let tr = flag("--turkish").map_or_else(|| home.join("Developer/fetih-legacy/.local/client/fo_3105"), PathBuf::from);
-    let vfs = Vfs::open(&client)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let tool = home.join("Developer/fetih-bake");
+    let local = root.join(".local");
+    if args.first().map(String::as_str) == Some("icon") {
+        let gap = match args.get(1).map(String::as_str) {
+            None | Some("close") => ICON_GAP,
+            Some("inset") => 12,
+            Some("flush") => 0,
+            Some(other) => anyhow::bail!("unknown icon spacing {other}"),
+        };
+        return icon(&Vfs::open(&tr)?, &local, gap);
+    }
+    let vfs = Vfs::open(&client)?;
     let listed: Vec<String> = std::fs::read_to_string(root.join("assets/maps.txt"))?
         .split_whitespace()
         .map(str::to_ascii_lowercase)
@@ -41,10 +54,12 @@ fn main() -> Result<()> {
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        Some("files") => files(&vfs, &Vfs::open(&tr)?, &root.join(".local"))?,
+        Some("files") => files(&vfs, &Vfs::open(&tr)?, &local)?,
         None => {
-            build(&vfs, &listed, &home.join("Developer/fetih-bake"), &root.join(".local"))?;
-            files(&vfs, &Vfs::open(&tr)?, &root.join(".local"))?;
+            let tr = Vfs::open(&tr)?;
+            icon(&tr, &local, ICON_GAP)?;
+            build(&vfs, &listed, &tool, &local)?;
+            files(&vfs, &tr, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -121,6 +136,48 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
         data.extend(intel_tex_2::bc7::compress_blocks(&intel_tex_2::bc7::alpha_basic_settings(), &surface));
     }
     Ok((width, height, data))
+}
+
+const ICON_GAP: u32 = 5;
+
+fn icon(tr: &Vfs, local: &Path, gap: u32) -> Result<()> {
+    const SOURCE: &str = "data/main/DialogRoleChoose1024.dds";
+    let art = tq::tex::decode(&tr.read(SOURCE).with_context(|| format!("missing {SOURCE}"))?)?;
+    anyhow::ensure!((art.width, art.height) == (1024, 1024), "unexpected size for {SOURCE}");
+    let art = RgbaImage::from_raw(art.width, art.height, art.pixels).context("invalid icon artwork")?;
+
+    // Bounds of the engraved ring on the Turkish character selection sheet.
+    let (x, y, width, height) = (332, 96, 352, 340);
+    let margin = 18;
+    let face = 352;
+    let inset = 24;
+    let diameter = face - 2 * gap;
+    let crop = imageops::crop_imm(&art, x - margin, y - margin, width + 2 * margin, height + 2 * margin);
+    let scaled = |span| diameter + 2 * ((margin * diameter + span / 2) / span);
+    let art = imageops::resize(&crop.to_image(), scaled(width), scaled(height), imageops::FilterType::Lanczos3);
+    let art = imageops::crop_imm(&art, (art.width() - face) / 2, (art.height() - face) / 2, face, face);
+
+    let mut icon = RgbaImage::new(face + 2 * inset, face + 2 * inset);
+    let center = |p| 2.0 * (p as f32 + 0.5) / face as f32 - 1.0;
+    let tone = |v| {
+        let level = ((f32::from(v) - 25.0) / (106.0 - 25.0)).clamp(0.0, 1.0);
+        (255.0 * level.powf(1.40)).round() as u8
+    };
+    for (x, y, pixel) in art.pixels() {
+        let radius = (center(x).powi(4) + center(y).powi(4)).powf(0.25);
+        let coverage = (0.5 + (1.0 - radius) * face as f32 / 2.0).clamp(0.0, 1.0);
+        let [r, g, b, _] = pixel.0.map(tone);
+        let alpha = (255.0 * coverage).round() as u8;
+        icon.put_pixel(x + inset, y + inset, image::Rgba([r, g, b, alpha]));
+    }
+    let out = local.join("pack");
+    std::fs::create_dir_all(&out)?;
+    let path = out.join("icon.png");
+    let temporary = out.join(format!("icon.{}.tmp", std::process::id()));
+    icon.save_with_format(&temporary, image::ImageFormat::Png)?;
+    std::fs::rename(temporary, &path)?;
+    println!("desktop icon in {}", path.display());
+    Ok(())
 }
 
 /// Fonts from Google Fonts, at a fixed revision: the client draws digits with glyphs it

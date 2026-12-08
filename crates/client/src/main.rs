@@ -13,7 +13,7 @@ mod world;
 mod zoomnum;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -36,6 +36,8 @@ use sound::Sound;
 use ui::{Gear, Hit, Inventory, Stack, Ui};
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
+
+const PACK_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.local/pack");
 
 struct Args {
     client: PathBuf,
@@ -281,8 +283,7 @@ fn look(inv: &Inventory) -> Look {
 impl Game {
     fn new(args: &Args) -> Result<Self> {
         // Upscaled copies from `pack`, until the game ships with its pack.
-        let pack = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.local/pack");
-        let vfs = Arc::new(Vfs::open(&args.client)?.with_pack(&pack));
+        let vfs = Arc::new(Vfs::open(&args.client)?.with_pack(Path::new(PACK_DIR)));
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
         let world = World::load(&vfs, args.map)?;
@@ -1796,16 +1797,49 @@ impl ApplicationHandler for App {
         if self.state.is_some() {
             return;
         }
-        let window = Arc::new(
-            el.create_window(
-                Window::default_attributes()
-                    .with_title("fetih")
-                    .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
-                    .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
-                    .with_maximized(true),
-            )
-            .expect("window"),
-        );
+        let attributes = Window::default_attributes()
+            .with_title("Fetih Online")
+            .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
+            .with_maximized(true);
+        let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
+        #[cfg(target_os = "macos")]
+        if let Some(icon) = icon {
+            use objc2_app_kit::{NSApplication, NSImage};
+            use objc2_foundation::{MainThreadMarker, NSData};
+
+            let main_thread = MainThreadMarker::new().expect("AppKit main thread");
+            let data = NSData::with_bytes(&icon);
+            if let Some(icon) = NSImage::initWithData(main_thread.alloc(), &data) {
+                // SAFETY: The application and image are accessed on the AppKit main thread.
+                unsafe {
+                    NSApplication::sharedApplication(main_thread).setApplicationIconImage(Some(&icon));
+                }
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let attributes = if let Some(image) = icon.and_then(|png| {
+            image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()
+        }) {
+            let make_icon = |size| {
+                let pixels = image.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+                winit::window::Icon::from_rgba(pixels.into_rgba8().into_raw(), size, size)
+                    .expect("window icon")
+            };
+            #[cfg(target_os = "windows")]
+            {
+                use winit::platform::windows::WindowAttributesExtWindows;
+
+                attributes
+                    .with_window_icon(Some(make_icon(32)))
+                    .with_taskbar_icon(Some(make_icon(256)))
+            }
+            #[cfg(not(target_os = "windows"))]
+            attributes.with_window_icon(Some(make_icon(128)))
+        } else {
+            attributes
+        };
+        let window = Arc::new(el.create_window(attributes).expect("window"));
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(window.clone()).expect("surface");
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {

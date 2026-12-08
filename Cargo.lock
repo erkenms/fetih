@@ -335,6 +335,8 @@ dependencies = [
  "fontdue",
  "glam",
  "image",
+ "objc2-app-kit",
+ "objc2-foundation 0.2.2",
  "pollster",
  "rodio",
  "tq",
