@@ -12,7 +12,11 @@ use std::collections::HashMap;
 
 /// An `.ini` as sections of lowercase keys; a section's name ends at its `]`.
 pub fn ini(data: &[u8]) -> HashMap<String, HashMap<String, String>> {
-    let text: String = data.iter().map(|&b| b as char).collect();
+    ini_text(&data.iter().map(|&b| b as char).collect::<String>())
+}
+
+/// [`ini`] of text already decoded.
+pub fn ini_text(text: &str) -> HashMap<String, HashMap<String, String>> {
     let mut out: HashMap<String, HashMap<String, String>> = HashMap::new();
     let mut section = String::new();
     for line in text.lines().map(str::trim) {

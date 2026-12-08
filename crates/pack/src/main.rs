@@ -218,12 +218,13 @@ const FONT_FILES: [(&str, &str); 3] = [
     ("alegreya/OFL.txt", "OFL.txt"),
 ];
 
-/// Writes `pack/files/`, which the client reads over its own: the Turkish pictures, and the
-/// fonts under `fonts/`.
+/// Writes `pack/files/`, which the client reads over its own: the Turkish pictures and text,
+/// and the fonts under `fonts/`.
 fn files(en: &Vfs, tr: &Vfs, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let _ = std::fs::remove_dir_all(&out);
     turkish(en, tr, &out)?;
+    turkish_text(en, tr, &out)?;
     std::fs::create_dir_all(out.join("fonts"))?;
     for (url, name) in FONT_FILES {
         let kept = local.join("fonts").join(name);
@@ -241,6 +242,69 @@ fn files(en: &Vfs, tr: &Vfs, local: &Path) -> Result<()> {
     }
     println!("fonts in {}", out.join("fonts").display());
     Ok(())
+}
+
+/// `ini/MagicEffect.ini` with each spell's `Name`, `Desc` and `DescEx` and `ini/StrRes.ini`
+/// with each line in Turkish where 3105 has them, else 5939's (newer classes and skills), in
+/// UTF-8: 5939's text is Latin-1, 3105's Windows-1254.
+fn turkish_text(en: &Vfs, tr: &Vfs, out: &Path) -> Result<()> {
+    let latin1 = |d: Vec<u8>| d.into_iter().map(char::from).collect::<String>();
+    let read = |vfs: &Vfs, path: &str, decode: &dyn Fn(Vec<u8>) -> String| {
+        vfs.read(path).map(decode).with_context(|| format!("no {path}"))
+    };
+    std::fs::create_dir_all(out.join("ini"))?;
+
+    let tr_effects = tq::ini_text(&read(tr, "ini/MagicEffect.ini", &cp1254)?);
+    let mut text = String::new();
+    let mut turkish = 0;
+    for (section, mut keys) in tq::ini_text(&read(en, "ini/MagicEffect.ini", &latin1)?) {
+        if let Some(theirs) = tr_effects.get(&section) {
+            turkish += 1;
+            for key in ["name", "desc", "descex"] {
+                if let Some(value) = theirs.get(key) {
+                    keys.insert(key.into(), value.clone());
+                }
+            }
+        }
+        text += &format!("[{section}]\n");
+        for (key, value) in keys {
+            text += &format!("{key}={value}\n");
+        }
+    }
+    std::fs::write(out.join("ini/MagicEffect.ini"), text)?;
+
+    // Its comments are Chinese, its lines `number=text`.
+    let lines = |text: String| -> Vec<(u32, String)> {
+        text.lines()
+            .filter_map(|l| l.split_once('=').and_then(|(k, v)| Some((k.trim().parse().ok()?, v.trim_end().to_string()))))
+            .collect()
+    };
+    let mut strings: std::collections::BTreeMap<u32, String> = lines(read(en, "ini/StrRes.ini", &latin1)?).into_iter().collect();
+    strings.extend(lines(read(tr, "ini/StrRes.ini", &cp1254)?));
+    let text: String = strings.iter().map(|(k, v)| format!("{k}={v}\n")).collect();
+    std::fs::write(out.join("ini/StrRes.ini"), text)?;
+    println!("{turkish} Turkish spell texts and {} lines in {}", strings.len(), out.join("ini").display());
+    Ok(())
+}
+
+/// Windows-1254: Latin-1 but for its Turkish letters and the 0x80–0x9f punctuation.
+fn cp1254(data: Vec<u8>) -> String {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', '\u{8e}', '\u{8f}',
+        '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', '\u{9e}', 'Ÿ',
+    ];
+    data.into_iter()
+        .map(|b| match b {
+            0x80..=0x9f => HIGH[b as usize - 0x80],
+            0xd0 => 'Ğ',
+            0xdd => 'İ',
+            0xde => 'Ş',
+            0xf0 => 'ğ',
+            0xfd => 'ı',
+            0xfe => 'ş',
+            _ => char::from(b),
+        })
+        .collect()
 }
 
 /// Every interface picture an `ani/` list names that the Turkish client (3105) has at the same
