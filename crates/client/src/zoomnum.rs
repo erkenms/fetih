@@ -83,14 +83,13 @@ pub struct KillCount {
 /// A touch smaller and tighter than `CKillImgString` (half-size digits 26 px apart, 斩 at 0.6
 /// 10 px further on, 30 px in from the right), so a long count stays within the orb under it:
 /// digits at `KILL_DIGIT` as far apart as a 0 is wide, the mark `KILL_GAP` past the last.
-const KILL_DIGIT: f32 = 0.46;
-const KILL_STEP: f32 = 24.0;
-const KILL_MARK: f32 = 0.56;
-const KILL_GAP: f32 = 4.0;
-const KILL_RIGHT: f32 = 22.0;
-/// `y2bottomS`, and as much again as clears the mana orb's crown, which stands higher than the
-/// bar it replaced.
-const KILL_BOTTOM: f32 = 85.0 + 26.0;
+const KILL_DIGIT: f32 = 0.54;
+const KILL_STEP: f32 = 28.0;
+const KILL_MARK: f32 = 0.66;
+const KILL_GAP: f32 = 5.0;
+const KILL_RIGHT: f32 = 26.0;
+/// Clear of the mana orb's crown (`y2bottomS` was 85, over the bar the orbs replaced).
+const KILL_BOTTOM: f32 = 130.0;
 const TURN_MS: f64 = 100.0;
 
 impl KillCount {

@@ -106,7 +106,7 @@ impl Font {
                     baseline - m.height as f32 - m.ymin as f32,
                 );
                 let size = Vec2::new(m.width as f32, m.height as f32);
-                f.quad(&key, at / dpi, size / dpi, [0.0, 0.0, 1.0, 1.0], color);
+                f.glyph(&key, at / dpi, size / dpi, [0.0, 0.0, 1.0, 1.0], color);
             }
             x += m.advance_width;
         }

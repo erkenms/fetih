@@ -69,6 +69,8 @@ pub struct Frame {
     pub role_vertices: Vec<Vertex>,
     pub role_indices: Vec<u32>,
     pub role_batches: Vec<Batch>,
+    /// Pixels to a unit, if quads are to start and end on whole pixels.
+    pub snap: f32,
 }
 
 impl Frame {
@@ -91,6 +93,17 @@ impl Frame {
 
     /// A tinted rectangle showing the texture between `uv` (u0, v0, u1, v1).
     pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
+        let (pos, size) = if self.snap > 0.0 {
+            let (from, to) = ((pos * self.snap).round(), ((pos + size) * self.snap).round());
+            (from / self.snap, (to - from) / self.snap)
+        } else {
+            (pos, size)
+        };
+        self.glyph(texture, pos, size, uv, color);
+    }
+
+    /// A quad where it falls, even between pixels: a glyph, which text spaces finer than pixels.
+    pub fn glyph(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
         let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
         self.quad_points(texture, corners.map(|p| pos + size * p), uv, color);
     }

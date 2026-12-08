@@ -222,7 +222,7 @@ struct Game {
     frame: Frame,
     /// Names, bars and bubbles over the scene, at full size.
     ui_frame: Frame,
-    /// The windows, at `UI_SCALE`.
+    /// The windows, at `ui_scale`.
     hud_frame: Frame,
     zoom: f32,
     stats: String,
@@ -240,9 +240,16 @@ const HAIR: u32 = 321;
 /// Who lives around the hero until a server says otherwise.
 const SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
 const SPAWN_COUNT: usize = 8;
-/// The windows are drawn this much smaller than GUI.ini's 1024 × 768 sizes, which crowd a
-/// bigger screen.
-const UI_SCALE: f32 = 0.85;
+/// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
+/// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
+/// whatever its pixels or inches; the system's scale factor only sizes the debug panel.
+const UI_HEIGHT: f32 = 1060.0;
+/// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
+const WORLD_HEIGHT: f32 = 900.0;
+
+fn ui_scale(height: u32) -> f32 {
+    ((height as f32 / UI_HEIGHT) * 20.0).round().max(10.0) / 20.0
+}
 /// Shortest time between swings, however quick the motion.
 const SWING_MS: f32 = 800.0;
 const MELEE_TARGET_RANGE: i32 = 6;
@@ -287,6 +294,7 @@ impl Game {
         let world = World::load(&vfs, args.map)?;
         let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
         let mut ui = Ui::new(&vfs)?;
+        ui.scale = ui_scale(args.size.1);
         let profession = ui.profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
         let mut hero = Hero::new(&world, cell, profession, u32::from(args.level));
@@ -885,8 +893,8 @@ impl Game {
         }
     }
 
-    fn camera(&self, size: (u32, u32), dpi: f32) -> Camera {
-        let scale = self.zoom * dpi;
+    fn camera(&self, size: (u32, u32)) -> Camera {
+        let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
         let half = Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * scale);
         let origin = ((self.hero.pos - Vec2::new(0.0, 50.0) - half) * scale).round() / scale;
         Camera { origin, scale }
@@ -897,16 +905,16 @@ impl Game {
         (dock, (size.0 - dock, size.1))
     }
 
-    fn set_mouse(&mut self, mouse: Vec2, dock: u32, dpi: f32) {
-        self.ui.mouse = (mouse - Vec2::X * dock as f32) / (dpi * UI_SCALE);
+    fn set_mouse(&mut self, mouse: Vec2, dock: u32) {
+        self.ui.mouse = (mouse - Vec2::X * dock as f32) / self.ui.scale;
     }
 
-    fn game_mouse(&self, camera: &Camera, dpi: f32) -> Option<Vec2> {
-        (self.ui.mouse.x >= 0.0).then(|| camera.origin + self.ui.mouse * (dpi * UI_SCALE) / camera.scale)
+    fn game_mouse(&self, camera: &Camera) -> Option<Vec2> {
+        (self.ui.mouse.x >= 0.0).then(|| camera.origin + self.ui.mouse * self.ui.scale / camera.scale)
     }
 
     fn debug_press(&mut self, mouse: Vec2, dock: u32, dpi: f32, camera: &Camera, now: f64) -> bool {
-        if self.debug.open && self.debug.inspect_key && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera, dpi) {
+        if self.debug.open && self.debug.inspect_key && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera) {
             self.debug_inspect(p);
             return true;
         }
@@ -940,11 +948,12 @@ impl Game {
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
         self.build(gfx, camera, size, now);
-        let screen = Vec2::new(size.0 as f32, size.1 as f32) / dpi;
-        self.build_ui(gfx, camera, screen, dpi, now);
-        let world_mouse = self.game_mouse(camera, dpi).filter(|_| !self.ui.over_ui());
-        self.build_debug(gfx, Vec2::new(dock as f32 / dpi, screen.y), dpi, world_mouse);
-        self.draw_debug_scene(gfx, camera, screen, dpi, world_mouse);
+        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
+        let ui = ui_scale(size.1);
+        self.build_ui(gfx, camera, pixels / ui, ui, now);
+        let world_mouse = self.game_mouse(camera).filter(|_| !self.ui.over_ui());
+        self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi, world_mouse);
+        self.draw_debug_scene(gfx, camera, pixels / dpi, dpi, world_mouse);
     }
 
     fn build(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
@@ -1182,9 +1191,9 @@ impl Game {
                 gfx.remove("minimap");
             }
         }
-        let ui_dpi = dpi * UI_SCALE;
+        let ui_dpi = dpi;
         let f = &mut self.hud_frame;
-        self.ui.build(gfx, f, screen / UI_SCALE, ui_dpi, now, &self.world, &self.hero);
+        self.ui.build(gfx, f, screen, ui_dpi, now, &self.world, &self.hero);
         self.ui_frame.clear();
         if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
@@ -1252,8 +1261,8 @@ impl Game {
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
-    fn pointer_frame(&mut self, camera: &Camera, dpi: f32, now: f64) -> Option<(usize, usize)> {
-        let world_mouse = self.game_mouse(camera, dpi)?;
+    fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
+        let world_mouse = self.game_mouse(camera)?;
         let kind = if self.ui.dragging() {
             Pointer::Normal
         } else if self.ui.over_button() {
@@ -1546,8 +1555,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
         {
             let target = IVec2::new(*n.first().unwrap_or(&0), *n.get(1).unwrap_or(&0));
             let (dock, viewport) = game.view_size(args.size, 1.0);
-            let camera = game.camera(viewport, 1.0);
-            game.set_mouse(mouse, dock, 1.0);
+            let camera = game.camera(viewport);
+            game.set_mouse(mouse, dock);
             match name.as_str() {
                 "walk" | "run" => {
                     game.hero.run = name == "run";
@@ -1579,7 +1588,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "down" => KeyCode::ArrowDown,
                         _ => bail!("unknown shortcut {name}"),
                     };
-                    if game.debug_key(Some(key), None, false, false, false, now) || game.shortcut(key, game.game_mouse(&camera, 1.0), now) {
+                    if game.debug_key(Some(key), None, false, false, false, now) || game.shortcut(key, game.game_mouse(&camera), now) {
                         held = false;
                     }
                 }
@@ -1601,11 +1610,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     anyhow::ensure!(game.debug_key(None, text.as_deref(), false, false, false, now), "No focused developer field");
                 }
                 "mouse" | "pointer" => {
-                    mouse = target.as_vec2() * if name == "mouse" { UI_SCALE } else { 1.0 };
-                    game.set_mouse(mouse, dock, 1.0);
+                    mouse = if name == "mouse" { target.as_vec2() * game.ui.scale + Vec2::X * dock as f32 } else { target.as_vec2() };
+                    game.set_mouse(mouse, dock);
                     show_cursor = true;
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
-                    game.pointer_frame(&camera, 1.0, now);
+                    game.pointer_frame(&camera, now);
                 }
                 "aim" => {
                     let hero = game.hero.pos;
@@ -1614,7 +1623,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     {
                         let body = m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0);
                         mouse = (body - camera.origin) * camera.scale + Vec2::X * dock as f32;
-                        game.set_mouse(mouse, dock, 1.0);
+                        game.set_mouse(mouse, dock);
                         show_cursor = true;
                         // Drawn, the monster has the shape a key's spell finds it by.
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
@@ -1625,14 +1634,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 }
                 "rup" => game.ui.release_rows(),
                 "rclick" => {
-                    if let Some(pos) = game.game_mouse(&camera, 1.0) {
+                    if let Some(pos) = game.game_mouse(&camera) {
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                         game.right_click(pos, now);
                     }
                 }
                 "down" | "up" | "click" | "altclick" => {
                     game.debug.inspect_key = name == "altclick";
-                    let world_mouse = game.game_mouse(&camera, 1.0);
+                    let world_mouse = game.game_mouse(&camera);
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     if name != "up" {
                         if game.debug_press(mouse, dock, 1.0, &camera, now) {
@@ -1664,7 +1673,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         }
                     }
                     if show_cursor {
-                        game.pointer_frame(&camera, 1.0, now);
+                        game.pointer_frame(&camera, now);
                     }
                 }
                 "hp" => {
@@ -1706,8 +1715,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             }
         }
         let (dock, viewport) = game.view_size(args.size, 1.0);
-        game.set_mouse(mouse, dock, 1.0);
-        if held && let Some(pos) = game.game_mouse(&game.camera(viewport, 1.0), 1.0) {
+        game.set_mouse(mouse, dock);
+        if held && let Some(pos) = game.game_mouse(&game.camera(viewport)) {
             game.hero.walk_to_point(pos);
         }
         game.update(now);
@@ -1743,7 +1752,7 @@ fn settle(
     show_cursor: bool,
 ) -> Result<image::RgbaImage> {
     let (dock, viewport) = game.view_size(size, 1.0);
-    let camera = game.camera(viewport, 1.0);
+    let camera = game.camera(viewport);
     let start = Instant::now();
     loop {
         gfx.receive();
@@ -1754,12 +1763,12 @@ fn settle(
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     game.build_view(gfx, &camera, viewport, dock, 1.0, now);
-    let ui_camera = Camera { origin: Vec2::ZERO, scale: 1.0 };
-    let hud_camera = Camera { origin: Vec2::ZERO, scale: UI_SCALE };
-    let mut image = gfx.screenshot(size, &[(&camera, &game.frame), (&ui_camera, &game.ui_frame), (&hud_camera, &game.hud_frame), (&ui_camera, &game.debug.frame)], dock)?;
-    if show_cursor && let Some((kind, index)) = game.pointer_frame(&camera, 1.0, now) {
+    let debug = Camera { origin: Vec2::ZERO, scale: 1.0 };
+    let ui = Camera { origin: Vec2::ZERO, scale: ui_scale(size.1) };
+    let mut image = gfx.screenshot(size, &[(&camera, &game.frame), (&ui, &game.ui_frame), (&ui, &game.hud_frame), (&debug, &game.debug.frame)], dock)?;
+    if show_cursor && let Some((kind, index)) = game.pointer_frame(&camera, now) {
         let frame = &game.cursors[kind].as_ref().unwrap().frames[index];
-        let pos = (game.ui.mouse * UI_SCALE + Vec2::X * dock as f32).round();
+        let pos = (game.ui.mouse * game.ui.scale + Vec2::X * dock as f32).round();
         image::imageops::overlay(
             &mut image,
             &frame.image,
@@ -1800,7 +1809,7 @@ impl App {
         let dpi = s.window.scale_factor() as f32;
         let (dock, viewport) = self.game.view_size(size, dpi);
         let p = self.mouse - Vec2::X * dock as f32;
-        let camera = self.game.camera(viewport, dpi);
+        let camera = self.game.camera(viewport);
         (p.x >= 0.0).then(|| camera.origin + p / camera.scale)
     }
 
@@ -1951,7 +1960,7 @@ impl ApplicationHandler for App {
                 if let Some(s) = &self.state {
                     let dpi = s.window.scale_factor() as f32;
                     let dock = self.game.debug.width(s.config.width, dpi);
-                    self.game.set_mouse(self.mouse, dock, dpi);
+                    self.game.set_mouse(self.mouse, dock);
                 }
             }
             WindowEvent::CursorLeft { .. } | WindowEvent::Focused(false) => {
@@ -1969,9 +1978,9 @@ impl ApplicationHandler for App {
                 let Some(s) = &self.state else { return };
                 let dpi = s.window.scale_factor() as f32;
                 let (dock, size) = self.game.view_size((s.config.width, s.config.height), dpi);
-                let camera = self.game.camera(size, dpi);
-                self.game.set_mouse(self.mouse, dock, dpi);
-                let world_mouse = self.game.game_mouse(&camera, dpi);
+                let camera = self.game.camera(size);
+                self.game.set_mouse(self.mouse, dock);
+                let world_mouse = self.game.game_mouse(&camera);
                 if state == ElementState::Pressed {
                     if self.game.debug_press(self.mouse, dock, dpi, &camera, now) {
                         self.held = false;
@@ -2141,10 +2150,10 @@ impl App {
         let size = (s.config.width, s.config.height);
         let dpi = s.window.scale_factor() as f32;
         let (dock, viewport) = self.game.view_size(size, dpi);
-        self.game.set_mouse(self.mouse, dock, dpi);
-        let camera = self.game.camera(viewport, dpi);
+        self.game.set_mouse(self.mouse, dock);
+        let camera = self.game.camera(viewport);
         self.game.build_view(&mut s.gfx, &camera, viewport, dock, dpi, now);
-        let cursor = self.game.pointer_frame(&camera, dpi, now);
+        let cursor = self.game.pointer_frame(&camera, now);
         if s.cursor != cursor {
             if let Some((kind, index)) = cursor {
                 s.window.set_cursor(s.cursors[kind][index].clone());
@@ -2153,10 +2162,10 @@ impl App {
             }
             s.cursor = cursor;
         }
-        let ui_camera = Camera { origin: Vec2::ZERO, scale: dpi };
-        let hud_camera = Camera { origin: Vec2::ZERO, scale: dpi * UI_SCALE };
+        let ui = Camera { origin: Vec2::ZERO, scale: ui_scale(viewport.1) };
+        let debug = Camera { origin: Vec2::ZERO, scale: dpi };
         let view = out.texture.create_view(&Default::default());
-        s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui_camera, &self.game.ui_frame), (&hud_camera, &self.game.hud_frame), (&ui_camera, &self.game.debug.frame)], dock);
+        s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui, &self.game.ui_frame), (&ui, &self.game.hud_frame), (&debug, &self.game.debug.frame)], dock);
         out.present();
 
         // Frames and the slowest one, each second; the title stays put, as setting it costs a hitch.

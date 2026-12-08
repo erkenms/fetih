@@ -108,6 +108,8 @@ const FRAME_CORNER: f32 = 15.0;
 /// them; after `@`, the names last whispered to are offered, and Tab takes the first, as it
 /// otherwise takes the next channel.
 const CHAT_X: f32 = 2.0;
+/// The orbs a little over their pictures' size, as big beside the rows as when they were made.
+const ORB_SCALE: f32 = 1.18;
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
@@ -146,6 +148,8 @@ const ACTIONS: [(&str, u32); 10] = [
     ("140-1091", crate::hero::SIT),
 ];
 const CHAT_MAX_MESSAGES: usize = 200;
+/// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
+const EMOTE: u32 = 0xE000;
 /// `CDlgTalk::OnInitDialog`'s limit for `145-1542`: `0x58`.
 const CHAT_MSG_LIMIT: usize = 88;
 /// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
@@ -471,7 +475,7 @@ mod inventory_tests {
     #[test]
     fn an_emote_code_is_one_character_and_the_chat_stays_open_after_sending() {
         let mut line = TextInput::new(CHAT_MSG_LIMIT);
-        line.insert("a#05b");
+        line.insert("a\u{E005}b");
         line.left();
         line.left();
         assert_eq!(line.cursor, 1);
@@ -684,16 +688,14 @@ impl TextInput {
         }
     }
 
-    /// Where the character or emote code (`#` and two digits) at `i` ends.
+    /// Where the character at `i` ends.
     fn next(text: &str, i: usize) -> usize {
-        let code = text[i..].strip_prefix('#').and_then(|r| r.get(..2)).is_some_and(|d| d.bytes().all(|b| b.is_ascii_digit()));
-        if code { i + 3 } else { text[i..].chars().next().map_or(i, |c| i + c.len_utf8()) }
+        text[i..].chars().next().map_or(i, |c| i + c.len_utf8())
     }
 
-    /// Where the character or emote code ending at `i` starts.
+    /// Where the character ending at `i` starts.
     fn prev(text: &str, i: usize) -> usize {
-        let code = i >= 3 && text.is_char_boundary(i - 3) && Self::next(text, i - 3) == i && text[i - 3..].starts_with('#');
-        if code { i - 3 } else { text[..i].char_indices().next_back().map_or(0, |(j, _)| j) }
+        text[..i].char_indices().next_back().map_or(0, |(j, _)| j)
     }
 
     pub(crate) fn backspace(&mut self) {
@@ -833,6 +835,8 @@ pub struct Ui {
     skill_slot: tq::tex::Rgba,
     screen: Vec2,
     pub mouse: Vec2,
+    /// Pixels to a unit: see `crate::ui_scale`.
+    pub scale: f32,
     minimap_open: bool,
     minimap_zoom: u8,
     minimap_inner: Vec2,
@@ -893,7 +897,7 @@ impl Ui {
         let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
-        let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y / crate::UI_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
+        let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y * ORB_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
@@ -1008,6 +1012,7 @@ impl Ui {
             skill_slot,
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
+            scale: 1.0,
             minimap_open: true,
             minimap_zoom: 0,
             minimap_inner: Vec2::splat(MINIMAP_MAX),
@@ -1266,8 +1271,10 @@ impl Ui {
         hero: &Hero,
     ) {
         self.screen = screen;
+        self.scale = dpi;
         self.hot.clear();
         f.clear();
+        f.snap = dpi;
         let dt = ((now - self.last_draw) / 1000.0).clamp(0.0, 0.05) as f32;
         self.last_draw = now;
         self.follow_mouse(dt);
@@ -1295,8 +1302,8 @@ impl Ui {
             self.control(gfx, f, key, on);
         }
         self.skill_row(gfx, f, dpi, now);
-        // Over the rows, at 1:1 on screen, not at UI_SCALE.
-        let orb_scale = 1.0 / crate::UI_SCALE;
+        // Over the rows.
+        let orb_scale = ORB_SCALE;
         let orb_size = kit::ORB_SIZE * orb_scale;
         self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
         let left = Vec2::new(0.0, self.screen.y - orb_size.y);
@@ -1992,10 +1999,9 @@ impl Ui {
         let mut out: Vec<Piece> = Vec::new();
         let mut rest = text;
         while let Some(c) = rest.chars().next() {
-            let code = rest.strip_prefix('#').and_then(|r| r.get(..2)).filter(|d| d.bytes().all(|b| b.is_ascii_digit()));
-            if let Some(n) = code.and_then(|d| d.parse::<usize>().ok()).filter(|&n| n < self.emotions.len()) {
+            if let Some(n) = (c as u32).checked_sub(EMOTE).map(|n| n as usize).filter(|&n| n < self.emotions.len()) {
                 out.push(Piece::Emotion(n));
-                rest = &rest[3..];
+                rest = &rest[c.len_utf8()..];
                 continue;
             }
             match out.last_mut() {
@@ -2796,10 +2802,13 @@ impl Ui {
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
             "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),
             other if other.starts_with("emotion ") => {
-                // `CDlgTalk::OnEmotionSelected`: `#NN` at the cursor while it fits.
-                let n: usize = other[8..].parse().unwrap_or(0);
-                if self.chat_input.text.chars().count() + 3 <= CHAT_MSG_LIMIT {
-                    self.chat_input.insert(&format!("#{n:02}"));
+                // `CDlgTalk::OnEmotionSelected` put `#NN` at the cursor, which a player typing
+                // "#1" could send by mistake; it's a character no keyboard types instead.
+                let n: u32 = other[8..].parse().unwrap_or(0);
+                if let Some(emote) = char::from_u32(EMOTE + n)
+                    && self.chat_input.text.chars().count() < CHAT_MSG_LIMIT
+                {
+                    self.chat_input.insert(&emote.to_string());
                 }
                 self.chat_focus = ChatFocus::Message;
             }

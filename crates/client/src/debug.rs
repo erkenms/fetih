@@ -9,7 +9,7 @@ use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
 use crate::monster::{Kind, Monster};
 use crate::ui::{GEAR, Stack, TextInput, Ui};
-use crate::{Game, GroundItem, UI_SCALE, pair};
+use crate::{Game, GroundItem, pair};
 
 // sRGB colours as linear values: the panel draws into an sRGB target.
 const BG: [f32; 4] = [0.0075, 0.0097, 0.0130, 1.0];
@@ -975,7 +975,7 @@ impl Game {
             && self.ui.mouse.x >= 0.0
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
-            draw_drag(&self.ui, gfx, &mut self.hud_frame, drag, at, 29.0, dpi * UI_SCALE);
+            draw_drag(&self.ui, gfx, &mut self.hud_frame, drag, at, 29.0, self.ui.scale);
         }
     }
 
@@ -1007,7 +1007,7 @@ impl Game {
             size,
             dpi,
             y: 0.0,
-            mouse: self.ui.mouse * UI_SCALE + Vec2::X * size.x,
+            mouse: self.ui.mouse * self.ui.scale / dpi + Vec2::X * size.x,
         };
         p.block(Vec2::ZERO, size, BG);
         p.block(Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), LINE);
@@ -1650,13 +1650,13 @@ mod tests {
         let (dock, viewport) = game.view_size((2560, 1600), 2.0);
         assert!(dock > collapsed_width);
         assert_eq!(dock + viewport.0, 2560);
-        let camera = game.camera(viewport, 2.0);
-        game.set_mouse(Vec2::new(dock as f32 - 1.0, 20.0), dock, 2.0);
-        assert!(game.game_mouse(&camera, 2.0).is_none());
-        game.set_mouse(Vec2::new(dock as f32, 20.0), dock, 2.0);
+        let camera = game.camera(viewport);
+        game.set_mouse(Vec2::new(dock as f32 - 1.0, 20.0), dock);
+        assert!(game.game_mouse(&camera).is_none());
+        game.set_mouse(Vec2::new(dock as f32, 20.0), dock);
         assert_eq!(
-            game.game_mouse(&camera, 2.0),
-            Some(camera.origin + Vec2::Y * 10.0)
+            game.game_mouse(&camera),
+            Some(camera.origin + Vec2::Y * 20.0 / camera.scale)
         );
 
         game.debug.set(Field::Name, "Debug Hero");
