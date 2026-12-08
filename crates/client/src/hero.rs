@@ -130,6 +130,10 @@ pub struct Hero {
     pub hp: u32,
     pub mp: u32,
     pub stamina: u32,
+    /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
+    pub xp: u32,
+    pub xp_ready_until: f64,
+    pub fly_until: f64,
     pub flurry_until: f64,
     pub haste_until: f64,
     pub r_weapon_scale: f32,
@@ -161,6 +165,7 @@ pub struct Hero {
     ground: f32,
     last_update: f64,
     stamina_tick: f64,
+    xp_tick: f64,
 }
 
 impl Hero {
@@ -173,6 +178,9 @@ impl Hero {
             hp: 0,
             mp: 0,
             stamina: MAX_STAMINA,
+            xp: 0,
+            xp_ready_until: 0.0,
+            fly_until: 0.0,
             flurry_until: 0.0,
             haste_until: 0.0,
             r_weapon_scale: 1.0,
@@ -199,11 +207,37 @@ impl Hero {
             ground: h,
             last_update: 0.0,
             stamina_tick: 0.0,
+            xp_tick: 0.0,
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
+    }
+
+    pub fn xp_ready(&self, now: f64) -> bool {
+        now < self.xp_ready_until
+    }
+
+    /// Adds XP toward 100 (`CHero::IncXp`); reaching 100 opens the 20 s `XPFULL` window.
+    pub fn add_xp(&mut self, amount: u32, now: f64) {
+        if self.xp_ready(now) || amount == 0 {
+            return;
+        }
+        self.xp = (self.xp + amount).min(crate::skill::XP_MAX);
+        if self.xp >= crate::skill::XP_MAX {
+            self.xp_ready_until = now + crate::skill::XP_WINDOW_MS;
+        }
+    }
+
+    pub fn consume_xp(&mut self, now: f64) {
+        self.xp = 0;
+        self.xp_ready_until = 0.0;
+        self.xp_tick = now;
+    }
+
+    pub fn flying(&self, now: f64) -> bool {
+        now < self.fly_until
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -495,6 +529,15 @@ impl Hero {
             self.stamina = (self.stamina + ticks.saturating_mul(gain)).min(MAX_STAMINA);
             self.stamina_tick += f64::from(ticks) * 1000.0;
         }
+        if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {
+            self.consume_xp(now);
+        } else if !self.xp_ready(now) {
+            let xp_ticks = ((now - self.xp_tick) / crate::skill::XP_TICK_MS) as u32;
+            if xp_ticks > 0 {
+                self.xp_tick += f64::from(xp_ticks) * crate::skill::XP_TICK_MS;
+                self.add_xp(xp_ticks, now);
+            }
+        }
         let done = match self.act {
             Act::Jump { start, ms, .. }
             | Act::Pick { start, ms }
@@ -620,8 +663,9 @@ impl Hero {
             self.cell = world.world_to_cell(self.pos);
             // Bridges and stairs rise at most 25 a cell; ease up them rather than pop.
             let h = world.stacked(self.cell) as f32;
-            self.lift += (h - self.lift).clamp(-cells * 50.0, cells * 50.0);
-            self.ground = self.lift;
+            self.ground = h;
+            let target_lift = h + if self.flying(now) { 80.0 } else { 0.0 };
+            self.lift += (target_lift - self.lift).clamp(-cells * 50.0, cells * 50.0);
         }
         self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
         if !matches!(self.act, Act::Move { .. }) {
@@ -693,17 +737,20 @@ impl Hero {
                 self.ground = self.lift;
             }
             Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } => {
-                self.lift = h(self.cell);
-                self.ground = self.lift;
+                self.ground = h(self.cell);
+                self.lift = self.ground + if self.flying(now) { 80.0 } else { 0.0 };
             }
         }
     }
 
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
+        let flying = self.flying(now);
         let (action, frame) = match self.act {
             Act::Stand { since } => {
                 let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
-                let (action, frame_ms) = if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
+                let (action, frame_ms) = if flying && model.clip(vfs, db, 501).is_some() {
+                    (501, STAND_MS)
+                } else if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
                     (BATTLE_STAND, ATTACK_FRAME_MS)
                 } else {
                     (STAND, STAND_MS)
@@ -711,7 +758,11 @@ impl Hero {
                 let frames = model.frames(vfs, db, action) as f32;
                 (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
-            Act::Move { since, action } => (action, ((now - since) as f32 / STEP_FRAME_MS).max(0.0)),
+            Act::Move { since, action } => {
+                let action = if flying && model.clip(vfs, db, 510).is_some() { 510 } else { action };
+                let frames = model.frames(vfs, db, action) as f32;
+                (action, (((now - since) as f32 / STEP_FRAME_MS) % frames).max(0.0))
+            }
             Act::Jump {
                 start, frame_ms, ..
             } => (JUMP, (now - start) as f32 / frame_ms),
@@ -721,6 +772,11 @@ impl Hero {
                 (action, if gesture_loop(action) == Some(action) { frame % frames } else { frame })
             }
             Act::Attack { action, start, frame_ms, .. } | Act::Dash { action, start, frame_ms, .. } => {
+                let action = if flying && matches!(action, 401..=404) && model.clip(vfs, db, 520).is_some() {
+                    520
+                } else {
+                    action
+                };
                 (action, (now - start) as f32 / frame_ms)
             }
         };

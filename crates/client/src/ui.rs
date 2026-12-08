@@ -774,6 +774,8 @@ pub enum Hit {
     ToggleRun,
     Gear,
     Gesture(u32),
+    /// Clicking an XP skill icon on `CDlgXp` (`0-189`).
+    XpSpell(u32),
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, bool),
     Drop(usize),
@@ -1264,7 +1266,10 @@ impl Ui {
         let Some(icon) = &self.arrow_icon else { return };
         // CHero::ShowArrow uses the bottom-centred anchor on the standard client viewport.
         let width = if screen.x >= 1024.0 && screen.y >= 768.0 { 1024.0 } else { 800.0 };
-        let at = Vec2::new(self.arrow_offset.x + ((screen.x - width) / 2.0).floor(), screen.y - self.arrow_offset.y);
+        let at = Vec2::new(
+            self.arrow_offset.x + ((screen.x - width) / 2.0).floor(),
+            screen.y - self.arrow_offset.y - 36.0,
+        );
         self.pic(gfx, f, icon, at);
         let amount = self.inv.arrows().map_or(0, |s| s.amount).to_string();
         self.font.draw(gfx, f, &amount, at - Vec2::ONE, PX, BLACK, dpi);
@@ -1280,6 +1285,7 @@ impl Ui {
     }
 
     /// The windows, under the figure and the tip.
+    #[allow(clippy::too_many_arguments)]
     pub fn build(
         &mut self,
         gfx: &mut Gfx,
@@ -1289,6 +1295,8 @@ impl Ui {
         now: f64,
         world: &World,
         hero: &Hero,
+        active_xp: Option<(f64, f64)>,
+        xp_skills: &[u32],
     ) {
         self.screen = screen;
         self.scale = dpi;
@@ -1322,6 +1330,7 @@ impl Ui {
             self.control(gfx, f, key, on);
         }
         self.skill_row(gfx, f, dpi, now);
+        self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
         // Over the rows.
         let orb_scale = ORB_SCALE;
         let orb_size = kit::ORB_SIZE * orb_scale;
@@ -1576,16 +1585,80 @@ impl Ui {
         }
     }
 
+    /// `CXpCounterDown::ShowBlock` (green -> yellow -> red countdown bar) and `CDlgXp` (`0-189`)
+    /// floating 50 × 50 XP skill icons when `XPFULL` is active.
+    fn xp_hud(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        hero: &Hero,
+        active_xp: Option<(f64, f64)>,
+        xp_skills: &[u32],
+        now: f64,
+    ) {
+        let bar_x = 120.0;
+        let bar_w = (self.screen.x - 240.0).max(120.0);
+        let bar_y = self.screen.y - 110.0;
+        let ready = hero.xp_ready(now);
+        let countdown = if ready {
+            Some(((hero.xp_ready_until - now).max(0.0), crate::skill::XP_WINDOW_MS))
+        } else {
+            active_xp
+        };
+        if let Some((rem, total)) = countdown {
+            let total = total.max(1.0);
+            let ratio = (rem / total).clamp(0.0, 1.0) as f32;
+            // CXpCounterDown::ShowBlock: green (1.0) -> yellow (0.5) -> red (0.0).
+            let color = if ratio > 0.5 {
+                let t = (1.0 - ratio) * 2.0;
+                [t, 1.0, 0.0, 0.9]
+            } else {
+                let t = ratio * 2.0;
+                [1.0, t, 0.0, 0.9]
+            };
+            kit::fill(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w, 10.0), [0.0, 0.0, 0.0, 0.55]);
+            kit::fill(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w * ratio, 10.0), color);
+            kit::outline(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w, 10.0), kit::BRASS_DARK);
+        } else if hero.xp > 0 {
+            let ratio = (hero.xp as f32 / crate::skill::XP_MAX as f32).clamp(0.0, 1.0);
+            kit::fill(gfx, f, Vec2::new(bar_x, bar_y + 2.0), Vec2::new(bar_w, 4.0), [0.0, 0.0, 0.0, 0.45]);
+            kit::fill(gfx, f, Vec2::new(bar_x, bar_y + 2.0), Vec2::new(bar_w * ratio, 4.0), [0.95, 0.72, 0.12, 0.85]);
+        }
+        // CDlgXp (0-189): 50 × 50 XpSkillType icons centered above the XP countdown bar.
+        if ready && !xp_skills.is_empty() {
+            let count = xp_skills.len().min(10);
+            let cell = SPELL_CELL;
+            let row_w = count as f32 * cell;
+            let start_x = ((self.screen.x - row_w) * 0.5).floor().max(bar_x);
+            let y = bar_y - cell - 8.0;
+            for (i, &id) in xp_skills.iter().take(count).enumerate() {
+                let at = Vec2::new(start_x + i as f32 * cell, y);
+                let size = Vec2::splat(cell);
+                kit::fill(gfx, f, at, size, kit::WELL);
+                self.xp_spell_icon(gfx, f, id, at, size);
+                kit::outline(gfx, f, at, size, kit::BRASS);
+                self.hot.push((format!("xp {id}"), at, size, true));
+            }
+        }
+    }
+
     /// A spell's 50 px picture fit to `size`, as `CMyImage` and `CMyGrid` stretch it.
     fn spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture(&Magic::icon(id), 0) else { return };
+        let Some(path) = self.picture(&Magic::icon(id), 0).or_else(|| self.picture(&Magic::xp_icon(id), 0)) else { return };
+        let Some(tex) = gfx.texture_size(path) else { return };
+        f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
+    }
+
+    /// `CDlgXp` prefers `XpSkillType<id>`, falling back to `MagicSkillType<id>`.
+    fn xp_spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
+        let Some(path) = self.picture(&Magic::xp_icon(id), 0).or_else(|| self.picture(&Magic::icon(id), 0)) else { return };
         let Some(tex) = gfx.texture_size(path) else { return };
         f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
     }
 
     /// Part of a spell's picture, from `part.0` to `part.1` texels each way, stretched over `size`.
     fn spell_art(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, part: (f32, f32)) {
-        let Some(path) = self.picture(&Magic::icon(id), 0) else { return };
+        let Some(path) = self.picture(&Magic::icon(id), 0).or_else(|| self.picture(&Magic::xp_icon(id), 0)) else { return };
         let Some(tex) = gfx.texture_size(path) else { return };
         f.quad(path, at, size, [part.0 / tex.x, part.0 / tex.y, part.1 / tex.x, part.1 / tex.y], WHITE);
     }
@@ -2493,7 +2566,7 @@ impl Ui {
         let key = self.hit(self.mouse)?;
         let id = match key.split_once(' ')? {
             ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
-            ("spell" | "choose", id) => id.parse().ok()?,
+            ("spell" | "choose" | "xp", id) => id.parse().ok()?,
             _ => return None,
         };
         hero.skills.iter().find(|s| s.id == id).copied()
@@ -2837,6 +2910,9 @@ impl Ui {
             self.set_slot(k, id);
             self.chooser = None;
             return Hit::Click;
+        }
+        if let Some(id) = key.strip_prefix("xp ").and_then(|id| id.parse().ok()) {
+            return Hit::XpSpell(id);
         }
         if key.starts_with("0-") {
             return Hit::Handled;

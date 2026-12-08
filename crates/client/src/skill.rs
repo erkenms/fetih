@@ -63,8 +63,12 @@ pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
 pub const STIGMA: u32 = 1095;
-pub const CYCLONE: u32 = 1110;
+pub const ACCURACY: u32 = 1015;
+pub const SHIELD: u32 = 1020;
 pub const SUPERMAN: u32 = 1025;
+pub const ROAR: u32 = 1040;
+pub const CYCLONE: u32 = 1110;
+pub const FLY: u32 = 8002;
 pub const TWOFOLD: u32 = 6000;
 pub const POISON_STAR: u32 = 6002;
 pub const FATAL_STRIKE: u32 = 6011;
@@ -76,6 +80,10 @@ pub const WHIRLWIND_KICK_ID: u32 = 10415;
 pub const EAGLE_EYE: u32 = 11030;
 pub const BLACK_SPOT_ID: u32 = 11120;
 pub const ADRENALINE_ID: u32 = 11130;
+/// `CHero::ProcessXp`: XP reaches 100 (`0x64`), ticks every 3 s (`0xbb8`), ready for 20 s (`0x4e20`).
+pub const XP_MAX: u32 = 100;
+pub const XP_TICK_MS: f64 = 3000.0;
+pub const XP_WINDOW_MS: f64 = 20_000.0;
 pub const CHARGE: u32 = 28;
 /// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;
@@ -113,6 +121,19 @@ pub fn aura_effect(id: u32) -> Option<&'static str> {
         10422 => Some("halo_shui_cyc"),
         10423 => Some("halo_huo_cyc"),
         10424 => Some("halo_tu_cyc"),
+        _ => None,
+    }
+}
+
+/// Looping `statuseffect.ini` 3D effect for an active timed XP skill.
+pub fn xp_status_effect(id: u32) -> Option<&'static str> {
+    match id {
+        SUPERMAN => Some("SuperSoldier"),
+        SHIELD => Some("BodyShield"),
+        CYCLONE => Some("Tornado"),
+        ACCURACY => Some("Dodge"),
+        10390 => Some("wssfs_cyc"),
+        FATAL_STRIKE | 11610 => Some("moveadding"),
         _ => None,
     }
 }
@@ -246,6 +267,11 @@ impl Magic {
     /// `MagicSkillType<type>` in `ani/Magic.Ani`, 50 × 50 of a 64 × 64 texture.
     pub fn icon(id: u32) -> String {
         format!("magicskilltype{id}")
+    }
+
+    /// `XpSkillType<type>` in `ani/Magic.Ani`, used by `CDlgXp` and newer XP skills.
+    pub fn xp_icon(id: u32) -> String {
+        format!("xpskilltype{id}")
     }
 
     /// Whether a hand holds a weapon it needs.
