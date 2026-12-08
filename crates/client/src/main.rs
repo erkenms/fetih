@@ -1048,7 +1048,7 @@ impl Game {
             }
             let cast = &mut self.casts[c];
             if cast.pulses > 1 {
-                let gap = if id == skill::TWOFOLD { skill::TWOFOLD_BEAT_MS } else { 1000.0 };
+                let gap = if id == skill::TWOFOLD { skill::TWOFOLD_BEAT_MS } else { skill::STORM_PULSE_MS };
                 cast.pulses -= 1;
                 cast.land += gap;
                 cast.wound += gap;
@@ -1497,6 +1497,7 @@ impl Game {
         let mut cast_fx = Vec::new();
         let mut traces = Vec::new();
         let mut grounds = Vec::new();
+        let mut storms = Vec::new();
         for cast in &self.casts {
             let Some(magic) = self.ui.magics.get(&cast.id) else { continue };
             let art = &magic.ranks[cast.level].art;
@@ -1525,12 +1526,18 @@ impl Game {
             }
             let landed = cast.ground_age(art, now);
             if !art.terrain_effect.is_empty() && landed >= 0.0 {
-                let (pos, facing) = if art.dir_terrain {
-                    (cast.from - Vec2::new(0.0, cast.lift), cast.forward_angle())
+                if magic.sort == skill::STORM {
+                    if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
+                        && let Aim::Cell(cell) = cast.aim
+                    {
+                        storms.push((bases.len(), art.terrain_effect.as_str(), to, landed));
+                        bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                    }
+                } else if art.dir_terrain {
+                    grounds.push((art.terrain_effect.as_str(), cast.from - Vec2::new(0.0, cast.lift), cast.forward_angle(), landed));
                 } else {
-                    (to, 0.0)
-                };
-                grounds.push((art.terrain_effect.as_str(), pos, facing, landed));
+                    grounds.push((art.terrain_effect.as_str(), to, 0.0, landed));
+                }
             }
             for &(target, at) in &cast.struck {
                 // CMagicEffectBase::ProcessRole3DEffectOfTarget adds body FX without a turn.
@@ -1577,6 +1584,8 @@ impl Game {
                         &self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, angle, pos, 0.65, None, age,
                     );
                 }
+            } else if let Some(&(_, name, pos, age)) = storms.iter().find(|storm| storm.0 == i) {
+                self.effects.draw(&self.vfs, gfx, f, name, pos, age);
             } else if i >= item_start && i < role_start {
                 Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }

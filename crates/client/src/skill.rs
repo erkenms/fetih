@@ -25,6 +25,7 @@ pub const FOG: u32 = 27;
 /// (Dagger Storm, "lasts 4 seconds").
 pub const STORM: u32 = 21;
 pub const STORM_PULSES: u32 = 4;
+pub const STORM_PULSE_MS: f64 = 1000.0;
 pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
@@ -250,7 +251,11 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             .or_else(|| first.and_then(|s| s.get(k)))
             .map(String::as_str).unwrap_or_default();
         let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
-        let terrain = get("terraineffect");
+        let terrain = match (n[2] as u32, get("terraineffect")) {
+            // Dagger Storm's lasting map effect is in MapMagicItem.ini, not MagicEffect.ini.
+            (STORM, "") => "Ia_Cir.TME",
+            (_, terrain) => terrain,
+        };
         let terrain_effect = if terrain.is_empty() {
             String::new()
         } else {
@@ -385,6 +390,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
     let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
     assert_eq!((storm.sort, storm.ranks[0].art.cooldown, storm.ranks[0].weapon_share()), (STORM, 20_000.0, Some(140)));
+    assert_eq!(storm.ranks[0].art.terrain_effect.to_ascii_lowercase(), "ia_cir");
     assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect.as_str()), (WAVE, THROWN, 0.0, "dispersionb"));
     assert_eq!((shadow.weapon, magics[&11660].need_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
     assert_eq!(wave.ranks[4].art.terrain_effect, "dispersiony");
