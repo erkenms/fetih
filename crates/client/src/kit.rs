@@ -206,15 +206,20 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
 }
 
 /// The orb in the bar picture's corner (`MainDialogBG`, its left edge cut by the screen): the
-/// brass ring and its scrollwork, the top layer, over the bar's strips and slots. Its glass is
-/// 68 px across about (47, 67), and the dark band round it runs to the brass, 41.5 px out,
-/// where the globe ends. Left of x 85 all is ring and scrollwork. Right of it the scrollwork is
-/// the warm texels and their dark outlines, within 51 px of the centre and left of the slots
-/// (x 97), and a curl over the first slot's corner below row 95, to x 107.
+/// brass ring and its scrollwork, the top layer, over the bar's strips and slots. From (47, 67)
+/// out: the glass, a thin gold rim to 38.5 px, a dark band, and the brass, 42 to 46 px out
+/// (the ring isn't round), found along each degree's ray as the first texel of warm, lit brass
+/// past the rim and evened over 25°, which steps over the gem's dark seat. The globe goes under
+/// the brass. Left of x 85 all is ring and scrollwork. Right of it the scrollwork is the warm
+/// texels and their dark outlines, within 51 px of the centre and left of the slots (x 97), and
+/// a curl over the first slot's corner below row 95, to x 107.
 const ORB_FRAME: (u32, u32) = (107, 112);
 pub const ORB_SIZE: Vec2 = Vec2::new(ORB_FRAME.0 as f32, ORB_FRAME.1 as f32);
 const ORB_CENTRE: Vec2 = Vec2::new(47.0, 67.0);
-const ORB_GLASS: f32 = 41.5;
+const ORB_RIM: f32 = 39.5;
+const ORB_BRASS_MAX: f32 = 46.0;
+const ORB_EVEN: i32 = 12;
+const ORB_GLOBE: f32 = 47.0;
 const ORB_SPLIT: u32 = 85;
 const ORB_SCROLLS: f32 = 51.0;
 const ORB_SLOTS: u32 = 97;
@@ -244,16 +249,47 @@ impl Orbs {
             let p = px(x, y);
             p[0] > 50 && p[0] as i32 > p[2] as i32 + 15
         };
+        let brass = |x: f32, y: f32| {
+            let (x, y) = (x.floor(), y.floor());
+            if x < 0.0 || y < 0.0 || x >= w as f32 || y >= h as f32 {
+                return false;
+            }
+            let p = px(x as u32, y as u32);
+            p[0] as i32 > p[2] as i32 + 8 && p[0] as u32 + p[1] as u32 + p[2] as u32 > 180
+        };
+        let rays: Vec<f32> = (0..360)
+            .map(|deg| {
+                let dir = Vec2::from_angle((deg as f32).to_radians());
+                let mut d = ORB_RIM;
+                while d < ORB_BRASS_MAX {
+                    let p = ORB_CENTRE + dir * d;
+                    if brass(p.x, p.y) && brass(p.x + dir.x * 0.5, p.y + dir.y * 0.5) {
+                        return d;
+                    }
+                    d += 0.25;
+                }
+                ORB_BRASS_MAX
+            })
+            .collect();
+        let edge: Vec<f32> = (0..360)
+            .map(|deg: i32| {
+                let mut near: Vec<f32> = (-ORB_EVEN..=ORB_EVEN).map(|k| rays[(deg + k).rem_euclid(360) as usize]).collect();
+                near.sort_by(f32::total_cmp);
+                near[near.len() / 2]
+            })
+            .collect();
         let mut frame = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {
             for x in 0..w {
-                let d = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE).length();
+                let off = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE;
+                let d = off.length();
+                let deg = (off.y.atan2(off.x).to_degrees().round() as i32).rem_euclid(360) as usize;
                 let p = px(x, y);
                 let outline = (p[0] as u32 + p[1] as u32 + p[2] as u32) < 135
                     && (x.saturating_sub(1)..=x + 1).any(|nx| (y.saturating_sub(1)..=y + 1).any(|ny| ny < h && warm(nx, ny)));
                 let scrollwork = (warm(x, y) || outline)
                     && ((d <= ORB_SCROLLS && x < ORB_SLOTS) || y >= ORB_CURL_FROM);
-                let keep = d >= ORB_GLASS && (x < ORB_SPLIT || scrollwork);
+                let keep = d >= edge[deg] && (x < ORB_SPLIT || scrollwork);
                 frame.extend(if keep { p } else { [0; 4] });
             }
         }
@@ -291,7 +327,7 @@ impl Orbs {
             }
         }
         let centre = if mirrored { Vec2::new(ORB_FRAME.0 as f32 - ORB_CENTRE.x, ORB_CENTRE.y) } else { ORB_CENTRE };
-        let r = ORB_GLASS + 1.0;
+        let r = ORB_GLOBE;
         let top = at + centre - Vec2::splat(r);
         let size = Vec2::splat(2.0 * r);
         let level = (size.y * (1.0 - ratio.clamp(0.0, 1.0))).round();
@@ -331,10 +367,10 @@ fn liquid(color: [f32; 3], n: Vec3) -> [f32; 4] {
     [color[0] * k, color[1] * k, color[2] * k, 1.0]
 }
 
-/// A disc as big as the orb's glass and a texel over, each texel `paint` at the globe's normal
+/// A disc as big as the globe, each texel `paint` at the globe's normal
 /// there, its edge smoothed over one texel.
 fn globe(paint: impl Fn(Vec3) -> [f32; 4]) -> Rgba {
-    let r = (ORB_GLASS + 1.0) * ORB_DENSITY;
+    let r = ORB_GLOBE * ORB_DENSITY;
     let side = (2.0 * r).ceil() as u32;
     let mut pixels = Vec::with_capacity((side * side * 4) as usize);
     for y in 0..side {
