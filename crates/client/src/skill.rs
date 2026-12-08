@@ -392,6 +392,9 @@ fn spells_load_what_they_cast_with() {
     let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
     assert_eq!((storm.sort, storm.ranks[0].art.cooldown, storm.ranks[0].weapon_share()), (STORM, 20_000.0, Some(140)));
     assert_eq!(storm.ranks[0].art.terrain_effect.to_ascii_lowercase(), "ia_cir");
+    let rain = tq::c3::C3::parse(&vfs.read("c3/effect/skill/icearray/ia_cir/2.c3").unwrap()).unwrap();
+    assert!(rain.ptcls.iter().any(|p| p.frames.len() == 31
+        && p.frames.iter().any(|frame| !frame.ids.is_empty())));
     assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect.as_str()), (WAVE, THROWN, 0.0, "dispersionb"));
     assert_eq!((shadow.weapon, magics[&11660].need_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
     assert_eq!(wave.ranks[4].art.terrain_effect, "dispersiony");

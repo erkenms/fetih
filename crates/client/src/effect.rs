@@ -343,7 +343,9 @@ impl EffectDb {
                 if ptcl.frames.is_empty() {
                     continue;
                 }
-                let pf = &ptcl.frames[(frame as usize) % ptcl.frames.len()];
+                let index = (frame as usize) % ptcl.frames.len();
+                let pf = &ptcl.frames[index];
+                let next = &ptcl.frames[(index + 1).min(ptcl.frames.len() - 1)];
                 if pf.pos.is_empty() {
                     continue;
                 }
@@ -353,12 +355,22 @@ impl EffectDb {
                 self.verts.clear();
                 self.tris.clear();
                 for k in 0..pf.pos.len() {
-                    let p = parent.transform_point3(pf.matrix.transform_point3(pf.pos[k]) * scale);
+                    let mut p = pf.matrix.transform_point3(pf.pos[k]);
+                    let (mut size, mut age) = (pf.size[k], pf.age[k]);
+                    if let Some(id) = pf.ids.get(k)
+                        && let Some(j) = next.ids.iter().position(|next_id| next_id == id)
+                    {
+                        let t = frame.fract();
+                        p = p.lerp(next.matrix.transform_point3(next.pos[j]), t);
+                        size += (next.size[j] - size) * t;
+                        age += (next.age[j] - age) * t;
+                    }
+                    let p = parent.transform_point3(p * scale);
                     let q = view.transform_point3(p);
                     let cx = origin.x + (q.x + off.x) * role_scale;
                     let cy = origin.y + (q.z + off.y) * role_scale;
-                    let half = pf.size[k] * scale.x * role_scale * 0.5;
-                    let cell = ((pf.age[k] * cells as f32).max(0.0) as u32).min(cells - 1);
+                    let half = size * scale.x * role_scale * 0.5;
+                    let cell = ((age * cells as f32).max(0.0) as u32).min(cells - 1);
                     let u0 = (cell % row) as f32 * step;
                     let v0 = (cell / row) as f32 * step;
                     let (u1, v1) = (u0 + step, v0 + step);

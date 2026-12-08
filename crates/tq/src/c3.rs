@@ -9,6 +9,7 @@ pub struct C3 {
 }
 
 pub struct PtclFrame {
+    pub ids: Vec<u16>,
     pub pos: Vec<Vec3>,
     pub age: Vec<f32>,
     pub size: Vec<f32>,
@@ -87,8 +88,8 @@ impl C3 {
                 meshes.push(mesh(&mut r, if tag == b"PHY4" { 1 } else { 4 })?);
             } else if tag == b"MOTI" {
                 motions.push(motion(&mut r)?);
-            } else if tag == b"PTCL" {
-                ptcls.push(ptcl(&mut r)?);
+            } else if matches!(tag, b"PTCL" | b"PTC3") {
+                ptcls.push(ptcl(&mut r, tag == b"PTC3")?);
             } else if tag == b"SHAP" {
                 shapes.push(shape(&mut r)?);
             } else if tag == b"SMOT"
@@ -248,28 +249,41 @@ impl Mesh {
     }
 }
 
-fn ptcl(r: &mut Reader) -> Result<Ptcl> {
+fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
     let _name = r.string()?;
     let _tex = r.string()?;
     let row = r.u32()?.max(1);
-    let _max_count = r.u32()?;
+    if extended {
+        // PTC3 has a draw mode, a local-matrix flag and twelve floats before the counts.
+        r.skip(2 + 12 * 4)?;
+    }
+    let max_count = r.u32()? as usize;
     let count = r.u32()? as usize;
+    if count > r.rem() / 4 {
+        bail!("invalid particle frame count");
+    }
     let mut frames = Vec::with_capacity(count);
     for _ in 0..count {
         let active = r.u32()? as usize;
+        if (extended && active > max_count) || active > r.rem() / 20 {
+            bail!("invalid active particle count");
+        }
         if active == 0 {
             frames.push(PtclFrame {
+                ids: Vec::new(),
                 pos: Vec::new(),
                 age: Vec::new(),
                 size: Vec::new(),
                 matrix: Mat4::IDENTITY,
             });
         } else {
+            let ids = if extended { (0..active).map(|_| r.u16()).collect::<Result<_>>()? } else { Vec::new() };
             let pos = (0..active).map(|_| r.vec3()).collect::<Result<_>>()?;
             let age = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
             let size = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
             let matrix = r.mat4()?;
             frames.push(PtclFrame {
+                ids,
                 pos,
                 age,
                 size,
