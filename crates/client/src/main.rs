@@ -1282,11 +1282,6 @@ impl Game {
                 self.hero.run = !self.hero.run;
                 self.sound.click(&self.vfs);
             }
-            Hit::SendChat => {
-                if self.ui.submit_chat(&self.hero.name, now) {
-                    self.sound.click(&self.vfs);
-                }
-            }
             Hit::Gear => {
                 if let Ok(m) = Model::load(&self.vfs, &self.db, &look(&self.ui.inv)) {
                     self.model = m;

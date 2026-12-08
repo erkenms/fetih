@@ -76,10 +76,6 @@ const TIP_LINE: f32 = 16.0;
 const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// `CMyProgress::Show` mode 10 strip colours for the EXP bar (`130-1019`).
-const EXP_TOP: [f32; 4] = [0xF1 as f32 / 255.0, 0xD0 as f32 / 255.0, 0x6E as f32 / 255.0, 1.0];
-const EXP_MID: [f32; 4] = [0xE8 as f32 / 255.0, 0xA3 as f32 / 255.0, 0x26 as f32 / 255.0, 1.0];
-const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32 / 255.0, 1.0];
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
 /// shows these bands of it, top to bottom: the header and first block, the first gold rule
 /// (row 122), the second block's top, the second rule (row 414), and the third block with the
@@ -104,19 +100,6 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-/// `MainDialogBG` without its F slots, Skill button and button tray: the chat strip (rows 0..64)
-/// from under the ring (x 85) to its end (x 765), over the EXP track under the slots (rows
-/// 104..112), a column of it (x 282) stretched along. The track is closed with the strip's right
-/// edge (x 758..765), stretched down. What's left is `BAR_DROP` shorter, and sits that much lower
-/// with the windows on it.
-const BAR_START: f32 = 85.0;
-const BAR_CHAT_END: f32 = 765.0;
-const BAR_STRIP: f32 = 64.0;
-const BAR_TRACK: (f32, f32) = (104.0, 112.0);
-const BAR_TRACK_X: f32 = 282.0;
-const BAR_EDGE: (f32, f32) = (758.0, 44.0);
-const BAR_DROP: f32 = BAR_TRACK.0 - BAR_STRIP;
-const BAR_WINDOWS: [&str; 5] = ["0-130", "0-140", "0-145", "0-174", "0-357"];
 const GROUPS: [(&str, &[&str]); 4] =
     [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"]), ("skills", &["skills"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
@@ -127,15 +110,24 @@ const MINIMAP_MAX_SCALE: f32 = 4.0;
 const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
-/// `CGameMsg::ShowNormalMsg`: `SetStartX(2)`, bottom at `screen.y - 141`, step `font_size + 2`.
+/// The chat floats over the life orb, `CHAT_ORB_GAP` above it: its bar (window `0-145`),
+/// `CHAT_BAR` in size, shows while it's typed in, its channels or emotes are open, or the mouse
+/// is over it or the messages; the messages, `CHAT_X` in and `CHAT_W` wide at most, stand on it,
+/// `CHAT_LINES` of them, or `CHAT_LINES_OPEN` while the bar shows. In the bar: the channel
+/// (`145-1094`, its list `174` rising from it), the line typed (`145-1542`) and the emotes
+/// (`145-1096`, their panel over the bar's right end). A line starting `@name` is whispered to
+/// them; after `@`, the names last whispered to are offered, and Tab takes the first, as it
+/// otherwise takes the next channel.
 const CHAT_X: f32 = 2.0;
-const CHAT_BOTTOM_OFFSET: f32 = 141.0;
+const CHAT_W: f32 = 420.0;
+const CHAT_BAR: Vec2 = Vec2::new(360.0, 22.0);
+const CHAT_ORB_GAP: f32 = 6.0;
 const CHAT_LINE: f32 = PX + 2.0;
-/// `CDlgGameMsgPrefix` (window 357): its `Slider0` handle runs 300 px down from the window's
-/// top, and the messages show `(300 - handle) / (font size + 2) + 1` lines; it starts 5 lines
-/// and 10 px above the bottom, at 6.
-const CHAT_SLIDER: f32 = 300.0;
-const CHAT_SLIDER_START: f32 = CHAT_SLIDER - 5.0 * PX - 10.0;
+const CHAT_LINES: usize = 8;
+const CHAT_LINES_OPEN: usize = 16;
+const CHANNEL_STEP: f32 = 22.0;
+const WHISPER_OFFERED: usize = 5;
+const WHISPER_KEPT: usize = 16;
 /// `CDlgTalkAct` (window 274) under `CDlgEmotionAndAct`'s tabs (window 367): `ani/
 /// emotionico.ani` icons, 20 px, 8 to a row and 20 px down, 48 to a page, each frame
 /// `TimeGet() / 300`. A row spreads over the dialog's width, `(width / 8 - 20) / 2` px either
@@ -161,9 +153,8 @@ const ACTIONS: [(&str, u32); 10] = [
     ("140-1091", crate::hero::SIT),
 ];
 const CHAT_MAX_MESSAGES: usize = 200;
-/// `CDlgTalk::OnInitDialog` limits: `0x58` for `145-1542`, `0x20` for `145-1544`.
+/// `CDlgTalk::OnInitDialog`'s limit for `145-1542`: `0x58`.
 const CHAT_MSG_LIMIT: usize = 88;
-const CHAT_NAME_LIMIT: usize = 32;
 /// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
 /// 100 px over the zoomed head, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
 /// in and 8 px down, one font size apart.
@@ -652,7 +643,6 @@ impl Channel {
 enum ChatFocus {
     None,
     Message,
-    Target,
 }
 
 pub(crate) struct TextInput {
@@ -752,7 +742,6 @@ pub enum Hit {
     Handled,
     Click,
     ToggleRun,
-    SendChat,
     Gear,
     Gesture(u32),
     /// A minimap point to go to; `true` to jump there (Ctrl).
@@ -854,14 +843,13 @@ pub struct Ui {
     chat_channel: Channel,
     chat_menu: bool,
     chat_input: TextInput,
-    chat_target: TextInput,
+    /// The names last whispered to, latest first.
+    whispered: Vec<String>,
     chat_focus: ChatFocus,
     chat_messages: Vec<ChatMessage>,
     chat_bubble: Option<(String, f64)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
-    chat_slider: f32,
-    slider_grab: f32,
     action_panel: Option<ActionPanel>,
     exit: bool,
 }
@@ -883,22 +871,31 @@ impl Ui {
                 (name, control)
             })
             .collect();
-        // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
         let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
-        if let Some(menu) = controls.get_mut("0-174") {
-            menu.pos.y += 20.0;
+        // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
+        let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y / crate::UI_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
+        let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
+            controls.entry(key.into()).and_modify(|c| {
+                c.pos = pos;
+                c.size = size.unwrap_or(c.size);
+            });
+        };
+        place("0-145", bar, Some(CHAT_BAR));
+        place("145-1094", Vec2::new(2.0, 1.0), None);
+        place("145-1096", Vec2::new(CHAT_BAR.x - 22.0, 3.0), None);
+        place("0-174", bar + Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP), None);
+        for (i, (_, key, ..)) in CHANNELS.iter().enumerate() {
+            place(key, Vec2::new(0.0, (CHANNELS.len() - 1 - i) as f32 * CHANNEL_STEP), None);
         }
-        for key in BAR_WINDOWS {
-            controls.entry(key.into()).and_modify(|c| c.pos.y += BAR_DROP);
+        // The emote panel's three windows, moved together so their bottom right is over the
+        // bar's: tabs (`367`) at 574, 520, the panel 30 px under them, 152 px tall.
+        let shift = bar + Vec2::new(CHAT_BAR.x - 4.0, -4.0) - Vec2::new(574.0 + EMOTION_W, 550.0 + EMOTION_BG.y);
+        for key in ["0-367", "0-274", "0-140"] {
+            controls.entry(key.into()).and_modify(|c| c.pos += shift);
         }
-        controls.entry("0-130".into()).and_modify(|c| c.size.y -= BAR_DROP);
-        controls.entry("130-1019".into()).and_modify(|c| {
-            c.pos.y -= BAR_DROP;
-            c.size.x = BAR_EDGE.0 - c.pos.x;
-        });
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
@@ -1020,14 +1017,12 @@ impl Ui {
             chat_channel: Channel::Talk,
             chat_menu: false,
             chat_input: TextInput::new(CHAT_MSG_LIMIT),
-            chat_target: TextInput::new(CHAT_NAME_LIMIT),
+            whispered: Vec::new(),
             chat_focus: ChatFocus::None,
             chat_messages: Vec::new(),
             chat_bubble: None,
             chat_scroll: 0,
             chat_log_rect: None,
-            chat_slider: CHAT_SLIDER_START,
-            slider_grab: 0.0,
             action_panel: None,
             exit: false,
         })
@@ -1237,54 +1232,6 @@ impl Ui {
         self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
-    /// The bar, cut as `BAR_START` says.
-    fn main_bar(&mut self, gfx: &mut Gfx, f: &mut Frame) {
-        let Some(at) = self.at("0-130") else { return };
-        let Some(path) = self.controls.get("0-130").and_then(|c| c.ani.clone()).and_then(|a| self.picture(&a, 0).cloned()) else { return };
-        let Some(tex) = gfx.texture_size(&path) else { return };
-        let h = self.size("0-130").y;
-        let mut piece = |from: Vec2, size: Vec2, to: Vec2, to_size: Vec2| {
-            let uv = [from.x / tex.x, from.y / tex.y, (from.x + size.x) / tex.x, (from.y + size.y) / tex.y];
-            f.quad(&path, at + to, to_size, uv, WHITE);
-        };
-        let strip = Vec2::new(BAR_CHAT_END - BAR_START, BAR_STRIP);
-        piece(Vec2::new(BAR_START, 0.0), strip, Vec2::new(BAR_START, 0.0), strip);
-        let track = h - BAR_STRIP;
-        let to = Vec2::new(BAR_START, BAR_STRIP);
-        piece(Vec2::new(BAR_TRACK_X, BAR_TRACK.0), Vec2::new(1.0, track), to, Vec2::new(BAR_EDGE.0 - BAR_START, track));
-        let edge = Vec2::new(BAR_CHAT_END - BAR_EDGE.0, 1.0);
-        piece(Vec2::from(BAR_EDGE), edge, Vec2::new(BAR_EDGE.0, BAR_STRIP), Vec2::new(edge.x, track));
-        self.hot.push(("0-130".into(), at, Vec2::new(BAR_CHAT_END, h), false));
-    }
-
-    /// Horizontal EXP bar (`130-1019`, `CMyProgress::Show` mode 10, 1 px up as in `CDlgMain::Show`).
-    fn exp_bar(&self, gfx: &mut Gfx, f: &mut Frame, ratio: f32) {
-        let Some(at) = self.at("130-1019") else { return };
-        let size = self.size("130-1019");
-        let w = (size.x * ratio.clamp(0.0, 1.0)).floor();
-        if w <= 0.0 {
-            return;
-        }
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
-        let y = at.y - 1.0;
-        let h = size.y.min((self.screen.y - y).max(0.0));
-        if h <= 0.0 {
-            return;
-        }
-        let full = [0.0, 0.0, 1.0, 1.0];
-        let q1 = (h / 4.0).floor().max(1.0);
-        let q3 = (h * 3.0 / 4.0).floor().max(q1);
-        f.quad("white", Vec2::new(at.x, y), Vec2::new(w, q1), full, EXP_TOP);
-        if q3 > q1 {
-            f.quad("white", Vec2::new(at.x, y + q1), Vec2::new(w, q3 - q1), full, EXP_MID);
-        }
-        if h > q3 {
-            f.quad("white", Vec2::new(at.x, y + q3), Vec2::new(w, h - q3), full, EXP_BOT);
-        }
-    }
-
     /// Where the equipment page stands its figure, when it's open.
     pub fn figure(&self) -> Option<Vec2> {
         (self.sheet == Some(Page::Equipment))
@@ -1312,16 +1259,8 @@ impl Ui {
         self.follow_mouse(dt);
         self.settle_row(dt);
 
-        if self.down.as_deref() == Some("357-1198")
-            && let Some(top) = self.at("0-357")
-        {
-            self.chat_slider = (self.mouse.y - self.slider_grab - top.y).clamp(0.0, CHAT_SLIDER);
-        }
-
         let stats = hero.stats(self.worn_items());
 
-        self.main_bar(gfx, f);
-        self.exp_bar(gfx, f, hero.exp_ratio());
         self.chat(gfx, f, dpi, now);
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(gfx, f, at);
@@ -1345,8 +1284,8 @@ impl Ui {
         let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
         self.orbs.draw(gfx, f, left, orb_scale, false, false, now);
         self.orbs.draw(gfx, f, right, orb_scale, true, true, now);
-        self.hot.push(("0-130".into(), left, orb_size, false));
-        self.hot.push(("0-130".into(), right, orb_size, false));
+        self.hot.push(("0-orb".into(), left, orb_size, false));
+        self.hot.push(("0-orb".into(), right, orb_size, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
 
         if let Some(page) = self.sheet {
@@ -1709,7 +1648,7 @@ impl Ui {
 
     /// Escape opens `CDlgExitGameConfirm`, or closes it again.
     pub fn toggle_exit(&mut self) {
-        if self.chooser.take().is_some() {
+        if self.chooser.take().is_some() || std::mem::take(&mut self.chat_menu) {
             return;
         }
         self.exit = !self.exit;
@@ -1727,20 +1666,11 @@ impl Ui {
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
     fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
-        self.button(gfx, f, "145-1185", "button510");
-        self.button(gfx, f, "145-1545", "button57");
-        self.pill(gfx, f, "145-1094", self.chat_channel.label(), dpi);
-        self.button(gfx, f, "145-1096", "button513");
-        self.button(gfx, f, "145-1543", "button511");
-        self.button(gfx, f, "145-1092", "button514");
-        self.button(gfx, f, "145-1095", "button512");
+        let (Some(bar), size) = (self.at("0-145"), self.size("0-145")) else { return };
+        let over = |rect: Option<(Vec2, Vec2)>| rect.is_some_and(|(at, size)| self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all());
+        let open = self.chat_focused() || self.chat_menu || self.action_panel.is_some() || over(Some((bar, size))) || over(self.chat_log_rect);
 
-        self.draw_input(gfx, f, "145-1544", self.chat_focus == ChatFocus::Target, dpi, now);
-        self.draw_input(gfx, f, "145-1542", self.chat_focus == ChatFocus::Message, dpi, now);
-
-        // Floating messages stacked bottom-up from `screen.y - 141`, x = 2, line step 14 px,
-        // as many as the slider asks for.
-        let max_w = (self.screen.x - 12.0).max(200.0);
+        let max_w = CHAT_W.min(self.screen.x - 12.0);
         let mut lines: Vec<Vec<Piece>> = Vec::new();
         for msg in &self.chat_messages {
             let target = if msg.target.is_empty() { "All" } else { &msg.target };
@@ -1772,7 +1702,7 @@ impl Ui {
                 lines.push(cur);
             }
         }
-        let shown = ((CHAT_SLIDER - self.chat_slider) / CHAT_LINE) as usize + 1;
+        let shown = if open { CHAT_LINES_OPEN } else { CHAT_LINES };
         if !lines.is_empty() {
             let max_scroll = lines.len().saturating_sub(shown);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
@@ -1781,7 +1711,7 @@ impl Ui {
             let visible = &lines[start..end];
 
             let total_h = visible.len() as f32 * CHAT_LINE;
-            let top_y = (self.screen.y - CHAT_BOTTOM_OFFSET + BAR_DROP - total_h).max(4.0);
+            let top_y = (bar.y - 4.0 - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             for (i, row) in visible.iter().enumerate() {
@@ -1793,22 +1723,61 @@ impl Ui {
             self.chat_log_rect = None;
         }
 
-        if let Some(at) = self.at("357-1198") {
-            let at = at + Vec2::new(0.0, self.chat_slider);
-            if let Some(path) = self.picture("slider0", 0).cloned() {
-                self.pic(gfx, f, &path, at);
+        if open {
+            kit::inset(gfx, f, bar, size);
+            self.hot.push(("0-145".into(), bar, size, false));
+            let label = if self.chat_input.text.starts_with('@') { Channel::Whisper.label() } else { self.chat_channel.label() };
+            self.pill(gfx, f, "145-1094", label, dpi);
+            let pill = self.hot.last().map_or(Vec2::ZERO, |(_, _, size, _)| *size);
+            let x = 2.0 + pill.x + 4.0;
+            if let Some(line) = self.controls.get_mut("145-1542") {
+                (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(size.x - x - 26.0, size.y));
             }
-            self.hot.push(("357-1198".into(), at, self.size("357-1198"), false));
+            self.draw_input(gfx, f, "145-1542", self.chat_focused(), dpi, now);
+            self.button(gfx, f, "145-1096", "button513");
+            self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
         }
         if let Some(panel) = self.action_panel {
             self.action_panel(gfx, f, panel, now);
         }
 
-        if self.chat_menu {
+        if self.chat_menu && open {
             for (_, key, label, _) in CHANNELS {
                 self.pill(gfx, f, key, label, dpi);
             }
         }
+    }
+
+    /// The names whispered to that the `@name` being typed could be, over the line at `at`.
+    fn offer_whispers(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, dpi: f32) {
+        let names = self.whisper_names();
+        if names.is_empty() {
+            return;
+        }
+        let size = Vec2::new(160.0, names.len() as f32 * CHAT_LINE + 4.0);
+        let at = at - Vec2::new(0.0, size.y + 2.0);
+        kit::fill(gfx, f, at, size, kit::WELL);
+        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+        for (i, name) in names.iter().enumerate() {
+            let row = at + Vec2::new(0.0, 2.0 + i as f32 * CHAT_LINE);
+            self.font.draw(gfx, f, name, row + Vec2::new(6.0, 0.0), PX, if i == 0 { kit::CREAM } else { kit::BRASS }, dpi);
+            self.hot.push((format!("whisper {name}"), row, Vec2::new(size.x, CHAT_LINE), true));
+        }
+    }
+
+    /// The names whispered to that start as the `@name` being typed does, while it's typed.
+    fn whisper_names(&self) -> Vec<String> {
+        let Some(typed) = self.chat_input.text.strip_prefix('@').filter(|t| !t.contains(' ')) else { return Vec::new() };
+        let typed = typed.to_lowercase();
+        self.whispered.iter().filter(|n| n.to_lowercase().starts_with(&typed) && n.len() > typed.len()).take(WHISPER_OFFERED).cloned().collect()
+    }
+
+    /// The line becomes `@name `, to whisper to them.
+    fn whisper_to(&mut self, name: &str) {
+        let rest = self.chat_input.text.split_once(' ').map(|(_, r)| r.to_string()).unwrap_or_default();
+        self.chat_input.clear();
+        self.chat_input.insert(&format!("@{name} {rest}"));
+        self.chat_focus = ChatFocus::Message;
     }
 
     fn draw_input(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, focused: bool, dpi: f32, now: f64) {
@@ -1816,7 +1785,7 @@ impl Ui {
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size, false));
 
-        let input = if key == "145-1544" { &self.chat_target } else { &self.chat_input };
+        let input = &self.chat_input;
         let pad_x = 4.0;
         let inner_w = (size.x - pad_x * 2.0).max(1.0);
 
@@ -1856,11 +1825,7 @@ impl Ui {
     }
 
     fn active_input(&mut self) -> Option<&mut TextInput> {
-        match self.chat_focus {
-            ChatFocus::Message => Some(&mut self.chat_input),
-            ChatFocus::Target => Some(&mut self.chat_target),
-            ChatFocus::None => None,
-        }
+        (self.chat_focus == ChatFocus::Message).then_some(&mut self.chat_input)
     }
 
     pub fn chat_text(&mut self, s: &str) {
@@ -1872,14 +1837,12 @@ impl Ui {
     pub fn chat_key(&mut self, key: KeyCode, sender: &str, now: f64) -> bool {
         match key {
             KeyCode::Escape => {
-                self.chat_focus = ChatFocus::None;
+                if !std::mem::take(&mut self.chat_menu) {
+                    self.chat_focus = ChatFocus::None;
+                }
                 false
             }
             KeyCode::Enter | KeyCode::NumpadEnter => match self.chat_focus {
-                ChatFocus::Target => {
-                    self.chat_focus = ChatFocus::Message;
-                    false
-                }
                 ChatFocus::Message => {
                     if self.submit_chat(sender, now) {
                         true
@@ -1890,12 +1853,16 @@ impl Ui {
                 }
                 ChatFocus::None => false,
             },
-            KeyCode::Tab => {
-                self.chat_focus = match self.chat_focus {
-                    ChatFocus::Message => ChatFocus::Target,
-                    ChatFocus::Target => ChatFocus::Message,
-                    ChatFocus::None => ChatFocus::None,
-                };
+            KeyCode::Tab if self.chat_focused() => {
+                match self.whisper_names().first().cloned() {
+                    Some(name) => self.whisper_to(&name),
+                    None => {
+                        // Whispers go by `@name`, not by the channel.
+                        let at = CHANNELS.iter().position(|(c, ..)| *c == self.chat_channel).unwrap_or(0);
+                        let next = (1..CHANNELS.len()).map(|i| CHANNELS[(at + i) % CHANNELS.len()].0).find(|c| *c != Channel::Whisper);
+                        self.chat_channel = next.unwrap_or(Channel::Talk);
+                    }
+                }
                 false
             }
             KeyCode::Backspace => {
@@ -1943,21 +1910,30 @@ impl Ui {
         if body.is_empty() {
             return false;
         }
-        let target = self.chat_target.text.trim().to_string();
-        let body = body.to_string();
-        self.chat_bubble = Some((body.clone(), now));
-        self.chat_messages.push(ChatMessage {
-            channel: self.chat_channel,
-            sender: sender.to_string(),
-            target,
-            body,
-        });
+        let (channel, target, body) = match body.strip_prefix('@') {
+            Some(rest) => {
+                let (name, said) = rest.split_once(' ').unwrap_or((rest, ""));
+                if name.is_empty() || said.trim().is_empty() {
+                    return false;
+                }
+                self.whispered.retain(|n| n != name);
+                self.whispered.insert(0, name.to_string());
+                self.whispered.truncate(WHISPER_KEPT);
+                (Channel::Whisper, name.to_string(), said.trim().to_string())
+            }
+            None => (self.chat_channel, String::new(), body.to_string()),
+        };
+        if channel != Channel::Whisper {
+            self.chat_bubble = Some((body.clone(), now));
+        }
+        self.chat_messages.push(ChatMessage { channel, sender: sender.to_string(), target, body });
         if self.chat_messages.len() > CHAT_MAX_MESSAGES {
             let drop = self.chat_messages.len() - CHAT_MAX_MESSAGES;
             self.chat_messages.drain(..drop);
         }
         self.chat_scroll = 0;
         self.chat_input.clear();
+        self.chat_focus = ChatFocus::None;
         true
     }
 
@@ -2310,9 +2286,11 @@ impl Ui {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
         let level = hero.level.to_string();
+        let exp = format!("%{:.1}", hero.exp_ratio() * 100.0).replace('.', ",");
         let lines = [
             ("İsim", hero.name.as_str()),
             ("Seviye", level.as_str()),
+            ("Tecrübe", exp.as_str()),
             ("Sınıf", self.profession_name(hero.profession)),
             ("PK Puanı", "0"),
             ("Eş", ""),
@@ -2321,7 +2299,7 @@ impl Ui {
             ("Unvan", ""),
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
-            kit::line(gfx, f, &self.font, at + Vec2::new(12.0, 12.0 + i as f32 * 26.0), right, label, value, dpi);
+            kit::line(gfx, f, &self.font, at + Vec2::new(12.0, 12.0 + i as f32 * 23.0), right, label, value, dpi);
         }
         let (box_at, box_size) = (at + Vec2::new(8.0, 222.0), Vec2::new(self.size("0-132").x - 16.0, 118.0));
         kit::inset(gfx, f, box_at, box_size);
@@ -2589,16 +2567,16 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
         };
-        if !key.starts_with("145-") && !key.starts_with("174-") {
+        if !key.starts_with("145-") && !key.starts_with("174-") && !key.starts_with("whisper ") && key != "0-145" {
             self.chat_focus = ChatFocus::None;
         }
-        if key == "145-1542" {
+        if key == "145-1542" || key == "0-145" {
             self.chat_focus = ChatFocus::Message;
             return Hit::Handled;
         }
-        if key == "145-1544" {
-            self.chat_focus = ChatFocus::Target;
-            return Hit::Handled;
+        if let Some(name) = key.strip_prefix("whisper ") {
+            self.whisper_to(&name.to_string());
+            return Hit::Click;
         }
         if let Some(point) = self.minimap_point() {
             return Hit::Walk(point, false);
@@ -2768,17 +2746,7 @@ impl Ui {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
             "130-1007" => self.bag = !self.bag,
             "145-1094" => self.chat_menu = !self.chat_menu,
-            "145-1543" => return Hit::SendChat,
-            "145-1092" => {
-                self.chat_messages.clear();
-                self.chat_scroll = 0;
-            }
             "579-4167" => return Hit::ToggleRun,
-            "357-1198" => {
-                let top = self.at("0-357").map_or(0.0, |a| a.y);
-                self.slider_grab = self.mouse.y - top - self.chat_slider;
-                return Hit::Handled;
-            }
             "145-1096" => {
                 self.action_panel = self.action_panel.is_none().then_some(ActionPanel::Emoticons(0));
             }
@@ -2831,8 +2799,23 @@ impl Ui {
                     return Hit::Gesture(action);
                 }
                 if let Some((ch, ..)) = CHANNELS.iter().find(|(_, k, ..)| *k == other) {
-                    self.chat_channel = *ch;
+                    match ch {
+                        Channel::Whisper if !self.chat_input.text.starts_with('@') => {
+                            self.chat_input.home();
+                            self.chat_input.insert("@");
+                        }
+                        Channel::Whisper => {}
+                        ch => {
+                            self.chat_channel = *ch;
+                            if let Some((_, rest)) = self.chat_input.text.strip_prefix('@').map(|r| r.split_once(' ').unwrap_or((r, ""))) {
+                                let rest = rest.to_string();
+                                self.chat_input.clear();
+                                self.chat_input.insert(&rest);
+                            }
+                        }
+                    }
                     self.chat_menu = false;
+                    self.chat_focus = ChatFocus::Message;
                 }
             }
         }
