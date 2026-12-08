@@ -1622,6 +1622,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         show_cursor = true;
                     }
                 }
+                "rdown" => {
+                    game.ui.press_rows();
+                }
+                "rup" => game.ui.release_rows(),
                 "rclick" => {
                     if let Some(pos) = game.game_mouse(&camera, 1.0) {
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
@@ -2015,8 +2019,15 @@ impl ApplicationHandler for App {
             } => {
                 let now = self.now();
                 let Some(world_mouse) = self.cursor_world() else { return };
-                self.game.right_click(world_mouse, now);
+                if !self.game.ui.press_rows() {
+                    self.game.right_click(world_mouse, now);
+                }
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Right,
+                ..
+            } => self.game.ui.release_rows(),
             WindowEvent::MouseWheel { delta, .. } => {
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y.signum() as i32,

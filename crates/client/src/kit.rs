@@ -14,8 +14,11 @@ pub const BRASS: [f32; 4] = rgb(198, 176, 98);
 pub const BRASS_DARK: [f32; 4] = rgb(156, 139, 93);
 /// Values, on the blue as the brass is.
 pub const CREAM: [f32; 4] = rgb(236, 226, 196);
-/// The top of a menu button's well.
-pub const WELL: [f32; 4] = rgb(26, 43, 69);
+/// The top of a menu button's well, (26, 43, 69) on screen: a fill's colour is linear, the
+/// screen sRGB.
+pub const WELL: [f32; 4] = [0.0103, 0.0242, 0.0595, 1.0];
+/// Behind a key's letter on a slot, (10, 18, 28) on screen.
+pub const KEY_CAP: [f32; 4] = [0.003, 0.006, 0.0116, 0.9];
 /// The windows' blue, darkened, under a box set into a window.
 pub const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
 pub const TITLE_PX: f32 = 13.0;
