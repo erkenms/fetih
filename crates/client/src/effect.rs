@@ -111,10 +111,6 @@ impl EffectDb {
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
             }))
         }).collect();
-        if let Some(effect) = defs.get_mut("twokatt") {
-            // Twokatt's second C3 holds both slashes. The rest are ground debris and flashes.
-            effect.parts.retain(|part| part.effect == 19985);
-        }
         Ok(Self {
             defs,
             objects,
