@@ -111,6 +111,11 @@ impl EffectDb {
                 sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
             }))
         }).collect();
+        for (name, dust) in [("ia_cast", 18257), ("ia_cir", 18245)] {
+            if let Some(effect) = defs.get_mut(name) {
+                effect.parts.retain(|part| part.effect != dust);
+            }
+        }
         Ok(Self {
             defs,
             objects,
