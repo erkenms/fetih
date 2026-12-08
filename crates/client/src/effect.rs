@@ -112,8 +112,8 @@ impl EffectDb {
             }))
         }).collect();
         if let Some(effect) = defs.get_mut("twokatt") {
-            // Twokatt's separate ground crack and ground flash.
-            effect.parts.retain(|part| !matches!(part.effect, 19984 | 19991));
+            // Twokatt's second C3 holds both slashes. The rest are ground debris and flashes.
+            effect.parts.retain(|part| part.effect == 19985);
         }
         Ok(Self {
             defs,
