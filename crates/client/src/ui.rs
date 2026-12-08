@@ -59,12 +59,14 @@ const EXP_BOT: [f32; 4] = [0xAB as f32 / 255.0, 0x91 as f32 / 255.0, 0x6C as f32
 /// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
 const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0), (410.0, 418.0), (418.0, 507.0)];
 /// Windows that move together; the rest stay put.
-/// The bar's buttons, out of it: a row at the bottom right of the screen, 50 px apart as on
-/// the bar, 6 px from the edges. Their pictures are 51 × 49 whatever their controls' sizes.
+/// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`), centred
+/// above the bar with a row's room under it for the skills. The buttons are 50 px apart as on
+/// the bar; their pictures are 51 × 49 whatever their controls' sizes.
 const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024"];
 const MENU_STEP: f32 = 50.0;
 const MENU_H: f32 = 49.0;
-const MENU_MARGIN: f32 = 6.0;
+const MENU_GRIP: f32 = 12.0;
+const MENU_GAP: f32 = 6.0;
 /// `MainDialogBG` without its button tray: whole up to past the Skill orb (x 572), then only the
 /// chat strip and the brass line under it (rows 0..66) to the strip's end (x 765). The lower
 /// strip is closed with the chat strip's right edge (x 758..765), stretched down.
@@ -72,7 +74,8 @@ const BAR_CUT: f32 = 572.0;
 const BAR_CHAT_END: f32 = 765.0;
 const BAR_LINE: f32 = 66.0;
 const BAR_EDGE: (f32, f32) = (758.0, 44.0);
-const GROUPS: [(&str, &[&str]); 2] = [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"])];
+const GROUPS: [(&str, &[&str]); 3] =
+    [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"])];
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -671,6 +674,8 @@ impl Ui {
             })
             .collect();
         // `0-174` leaves room at y=280 for the unused cross-server button (`174-5281`); close the gap.
+        let menu_w = MENU_GRIP + MENU_GAP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
+        controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
         if let Some(menu) = controls.get_mut("0-174") {
             menu.pos.y += 20.0;
         }
@@ -789,8 +794,12 @@ impl Ui {
         let (window, id) = key.split_once('-')?;
         let c = self.controls.get(key)?;
         if let Some(i) = MENU.iter().position(|k| *k == key) {
-            let x = self.screen.x - MENU_MARGIN - (MENU.len() - i) as f32 * MENU_STEP;
-            return Some(Vec2::new(x, self.screen.y - MENU_MARGIN - MENU_H));
+            return Some(self.at("0-menu")? + Vec2::new(MENU_GRIP + MENU_GAP + i as f32 * MENU_STEP, 0.0));
+        }
+        if key == "0-menu" {
+            let bar = self.size("0-130").y;
+            let at = Vec2::new(((self.screen.x - c.size.x) / 2.0).floor(), self.screen.y - bar - 2.0 * (MENU_H + MENU_GAP));
+            return Some(at + self.offsets.get("menu").copied().unwrap_or_default());
         }
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
@@ -1096,6 +1105,10 @@ impl Ui {
         self.orb(gfx, f, "130-1502", "progress41", hero.mp as f32 / stats.max_mp.max(1) as f32);
         self.main_bar(gfx, f);
         self.exp_bar(gfx, f, hero.exp_ratio());
+        if let Some(at) = self.at("0-menu") {
+            kit::grip(gfx, f, at, Vec2::new(MENU_GRIP, MENU_H));
+            self.hot.push(("0-menu".into(), at, Vec2::new(MENU_GRIP, MENU_H), false));
+        }
         let sheet = self.sheet.is_some();
         for key in MENU {
             let on = match key {

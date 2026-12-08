@@ -44,6 +44,16 @@ pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
     outline(gfx, f, at, size, BRASS_DARK);
 }
 
+/// A handle to move something by: a box set in, with brass ridges across it.
+pub fn grip(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    inset(gfx, f, at, size);
+    let ridges = 4;
+    let top = at.y + ((size.y - (ridges * 4 - 2) as f32) / 2.0).floor();
+    for i in 0..ridges {
+        fill(gfx, f, Vec2::new(at.x + 3.0, top + i as f32 * 4.0), Vec2::new(size.x - 6.0, 2.0), BRASS_DARK);
+    }
+}
+
 /// `label` left at `at` in brass, `value` in cream ending at `right`.
 #[allow(clippy::too_many_arguments)]
 pub fn line(gfx: &mut Gfx, f: &mut Frame, font: &Font, at: Vec2, right: f32, label: &str, value: &str, dpi: f32) {
