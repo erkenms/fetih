@@ -612,10 +612,11 @@ impl Game {
         }
         let aim = match magic.sort {
             skill::HEAL | skill::STATUS | skill::SPARK | skill::FLURRY | skill::MEDITATE => Aim::Hero,
+            skill::WAVE if let Some(i) = self.monster_at(p) => Aim::Monster(i),
             skill::FAN | skill::FOG | skill::STORM | skill::WAVE => {
                 let ground = self.world.world_to_cell(p);
                 let cell = match magic.sort {
-                    skill::FAN | skill::WAVE => self.monster_at(p).map_or(ground, |i| self.monsters[i].cell),
+                    skill::FAN => self.monster_at(p).map_or(ground, |i| self.monsters[i].cell),
                     _ => ground,
                 };
                 if self.world.tile(cell).is_none() {
@@ -882,19 +883,22 @@ impl Game {
         let age = cast.ground_age(art, now);
         let front = if wave { skill::wave_front(age) } else { skill::flurry_front(age) };
         let back = cast.front;
-        if front <= back {
+        if front < 0.0 || (!wave && front <= back) {
             return;
         }
         let from = cast.from;
         let origin = self.world.world_to_cell(from);
         let forward = Vec2::from_angle(-cast.forward_angle().to_radians());
+        // Keep the length of a visible blade behind the leading edge for targets stepping in.
+        let trailing = if wave && back >= 0.0 { back - 48.0 } else { back };
+        let leading = if wave { front + 24.0 } else { front };
         let hits: Vec<_> = self.monsters.iter().enumerate()
             .filter(|&(i, m)| {
                 let delta = (m.pos - from) * Vec2::new(1.0, 2.0);
                 let distance = delta.length();
                 m.alive() && (m.cell - origin).abs().max_element() <= reach
-                    && back < distance && distance <= front
-                    && (!wave || forward.dot(delta) >= distance * std::f32::consts::FRAC_1_SQRT_2)
+                    && trailing < distance && distance <= leading
+                    && (!wave || forward.dot(delta) >= distance * 0.5)
                     && !cast.struck.iter().any(|&(target, _)| target == Some(i))
             })
             .take(28 - cast.struck.len())
@@ -911,8 +915,7 @@ impl Game {
         }
         // The far corner of a square of tiles is 64 world pixels per tile away.
         let reach = 64.0 * reach as f32;
-        let limit = if wave { reach } else { reach.min(skill::FLURRY_RADIUS) };
-        if front >= limit {
+        if (wave && age >= skill::WAVE_MS) || (!wave && front >= reach.min(skill::FLURRY_RADIUS)) {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
         }
@@ -928,6 +931,8 @@ impl Game {
             let rank = &magic.ranks[level];
             let (sort, power, reach, share, status) = (magic.sort, rank.power, rank.range, rank.weapon_share(), magic.status);
             if matches!(sort, skill::WAVE | skill::FLURRY) {
+                // Blistering Wave uses the fan's casting distance plus two tiles.
+                let reach = if sort == skill::WAVE { rank.distance + 2 } else { reach };
                 self.expanding_hits(c, now, reach, share.unwrap_or(100), sort == skill::WAVE);
                 continue;
             }
@@ -3114,7 +3119,10 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
         game.update(1000.0);
         assert_eq!(game.model.armor(), mantle);
     }
-    place(&mut game, &[IVec2::new(4, 0), IVec2::new(10, 0), IVec2::new(-6, 0)]);
+    place(&mut game, &[
+        IVec2::new(4, 0), IVec2::new(14, 0), IVec2::new(-6, 0),
+        IVec2::new(8, 10), IVec2::new(3, 9),
+    ]);
     let cursor = game.world.cell_to_world(cell + IVec2::new(20, 0));
     let hp = game.monsters[0].hp;
     assert!(game.aim_spell(11650, cursor));
@@ -3126,9 +3134,11 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     game.update(2250.0);
     assert!(game.monsters[0].hp < hp);
     assert_eq!(game.monsters[1].hp, hp);
-    game.update(2500.0);
+    game.update(2600.0);
     assert!(game.monsters[1].hp < hp);
     assert_eq!(game.monsters[2].hp, hp);
+    assert!(game.monsters[3].hp < hp);
+    assert_eq!(game.monsters[4].hp, hp);
     assert_eq!(game.hero.stamina, 70);
 
     assert!(game.aim_spell(11610, game.hero.pos));

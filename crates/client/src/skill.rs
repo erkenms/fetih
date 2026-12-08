@@ -51,6 +51,7 @@ pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
 pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
 pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
+pub const WAVE_MS: f64 = 23.0 * 33.0;
 
 pub fn wave_front(age: f64) -> f32 {
     // Radius of the blades in dispersion's 33 ms frames, before their trails.
