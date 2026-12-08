@@ -152,7 +152,9 @@ impl EffectDb {
         ];
         let mut out = Vec::new();
         for table in &self.role_tables {
-            if let Some((name, scale)) = keys.iter().find_map(|k| table.get(k)) {
+            if let Some((name, scale)) = keys.iter().find_map(|k| table.get(k))
+                && !(hi == 899 && name == "killerpattern")
+            {
                 let attach = name
                     .strip_prefix("_p_")
                     .and_then(|s| s.split_once('_'))
