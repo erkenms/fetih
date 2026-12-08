@@ -22,6 +22,7 @@ const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
 const GESTURE_FRAME_MS: f32 = 33.0;
 pub const SIT: u32 = 250;
+pub const MAX_STAMINA: u32 = 100;
 // The standard sword's long swing is 36 frames.
 const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
 const BATTLE_MS: f64 = 10_000.0;
@@ -120,6 +121,8 @@ pub struct Hero {
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
+    pub stamina: u32,
+    pub flurry_until: f64,
     pub exp: u64,
     pub skills: Vec<Skill>,
     pub cell: IVec2,
@@ -146,6 +149,7 @@ pub struct Hero {
     lift: f32,
     ground: f32,
     last_update: f64,
+    stamina_tick: f64,
 }
 
 impl Hero {
@@ -157,6 +161,8 @@ impl Hero {
             level,
             hp: 0,
             mp: 0,
+            stamina: MAX_STAMINA,
+            flurry_until: 0.0,
             exp: 0,
             skills: Vec::new(),
             cell,
@@ -178,15 +184,12 @@ impl Hero {
             lift: h,
             ground: h,
             last_update: 0.0,
+            stamina_tick: 0.0,
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
-    }
-
-    pub fn meets_requirements(&self, item: &Item) -> bool {
-        self.profession.meets(item.profession) && self.level >= item.level
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -293,6 +296,14 @@ impl Hero {
         role::dir(self.facing)
     }
 
+    pub fn facing(&self) -> f32 {
+        self.facing
+    }
+
+    pub fn lift(&self) -> f32 {
+        self.lift
+    }
+
     /// Walks to a world point, any direction; called every frame while the button is held.
     pub fn walk_to_point(&mut self, target: Vec2) {
         self.goal = Some((target, 0));
@@ -372,7 +383,7 @@ impl Hero {
         }
         let action = match self.last_attack {
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
-                500 => 401 + (action - 400) % 3,
+                500 | 676 | 677 => 401 + (action - 400) % 3,
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
                 610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
                 610 | 673 => 401 + 3 * rng.below(3),
@@ -397,14 +408,15 @@ impl Hero {
     }
 
     /// A spell's motion toward `target`, its clip at the swing's pace; returns how long it takes.
-    pub fn cast(&mut self, now: f64, target: Vec2, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+    #[allow(clippy::too_many_arguments)]
+    pub fn cast(&mut self, now: f64, target: Vec2, action: u32, intone: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
         self.halt();
         if target != self.pos {
             self.aim = facing(target - self.pos);
             self.facing = self.aim;
         }
         let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
-        self.act = Act::Attack { action, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+        self.act = Act::Attack { action, start: now, ms: ms.max(intone as f32), frame_ms: ATTACK_FRAME_MS };
         ms
     }
 
@@ -429,6 +441,16 @@ impl Hero {
         model: &mut Model,
     ) -> Option<u32> {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
+        let ticks = ((now - self.stamina_tick) / 1000.0) as u32;
+        if ticks > 0 {
+            let gain = match self.act {
+                Act::Gesture { action: SIT, .. } => 15,
+                Act::Gesture { action: 271, .. } => 7,
+                _ => 3,
+            };
+            self.stamina = (self.stamina + ticks.saturating_mul(gain)).min(MAX_STAMINA);
+            self.stamina_tick += f64::from(ticks) * 1000.0;
+        }
         let done = match self.act {
             Act::Jump { start, ms, .. } | Act::Pick { start, ms } | Act::Attack { start, ms, .. } => {
                 now - start >= ms as f64
@@ -545,7 +567,8 @@ impl Hero {
                 self.act = Act::Move { since: now, action };
                 started = Some(action);
             }
-            let cells = dt * CELLS_PER_CLIP / clip_ms(model, base);
+            let speed = if now < self.flurry_until { 1.5 } else { 1.0 };
+            let cells = dt * speed * CELLS_PER_CLIP / clip_ms(model, base);
             if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
                 self.aim = facing(dir);
             }

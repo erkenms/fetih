@@ -1,8 +1,8 @@
 //! Spells as `ini/magictype.dat` has them, a line a level with fields ending in `@@` (0 id,
-//! 1 type, 2 sort, 3 name, 7 target flags, 8 level, 9 mana, 10 power, 14 range, 15 distance,
-//! 21 use_xp), and as
+//! 1 type, 2 sort, 3 name, 7 target flags, 8 level, 9 mana, 10 power, 12 percent, 13 step
+//! seconds, 14 range, 15 distance, 21 use_xp, 22 weapon, 23 active times, 29 stamina), and as
 //! `ini/MagicEffect.ini` shows them: `[<type><level>]`, where level 0 holds what the others
-//! leave out.
+//! leave out; the pack writes it in UTF-8 with the Turkish client's names and descriptions.
 
 use std::collections::HashMap;
 
@@ -15,15 +15,101 @@ pub const HEAL: u32 = 2;
 /// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
 pub const AREA: u32 = 5;
 pub const AT_CELL: u32 = 4;
+/// Every monster within `distance` of the hero and within a fan toward the cell aimed at.
+pub const FAN: u32 = 4;
+/// A status on the hero.
+pub const STATUS: u32 = 6;
+/// Poisons every monster within `range` of the cell aimed at (Toxic Fog).
+pub const FOG: u32 = 27;
+/// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
+/// (Dagger Storm, "lasts 4 seconds").
+pub const STORM: u32 = 21;
+pub const STORM_PULSES: u32 = 4;
+pub const FLURRY: u32 = 68;
+pub const MEDITATE: u32 = 20;
+pub const SHADOW_SKILL: u32 = 11620;
+pub const STIGMA: u32 = 1095;
+pub const TWOFOLD: u32 = 6000;
+pub const CHARGE: u32 = 28;
+/// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
+pub const SPARK: u32 = 67;
+/// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
+pub const WAVE: u32 = 69;
+/// `Status` of Path of Shadow, the archer's knife form, and every skill's `NeedStatus` for it.
+pub const SHADOW: u32 = 145;
+
+/// `ClientRepresent`: a trace thrown at the cell aimed at, then its `TerrainEffect` there
+/// (`CMagicEffectBodyTerrainBody`); a volley of `level + 2` arrows 150 ms apart sharing the
+/// blow (Rapid Fire), one arrow to each target (Scatter), as `GenerateMagicEffect` makes them.
+pub const THROWN: u32 = 3;
+pub const VOLLEY: u32 = 96;
+pub const FAN_ARROWS: u32 = 97;
+pub const VOLLEY_GAP_MS: f64 = 150.0;
+// The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
+pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
+pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
+pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
+pub const FLURRY_RADIUS: f32 = 670.0;
+
+pub fn wave_front(age: f64) -> f32 {
+    // Radius of the blades in dispersion's 33 ms frames, before their trails.
+    let frame = (age / 33.0) as f32;
+    if frame < 1.0 {
+        return -1.0;
+    }
+    const FRONT: [(f32, f32); 7] = [
+        (1.0, 83.0), (5.0, 146.0), (10.0, 327.0), (15.0, 597.0),
+        (17.0, 725.0), (20.0, 933.0), (22.0, 1080.0),
+    ];
+    for [(start, near), (end, far)] in FRONT.array_windows() {
+        if frame <= *end {
+            return near + (far - near) * (frame - start) / (end - start);
+        }
+    }
+    FRONT[FRONT.len() - 1].1
+}
+
+pub fn flurry_front(age: f64) -> f32 {
+    // Bf_attack releases the first blades on frame 5, then covers about 67 px per frame.
+    let frame = (age / 33.0) as f32 - 5.0;
+    if frame < 0.0 { -1.0 } else { (frame * 67.0).min(FLURRY_RADIUS) }
+}
 
 pub struct Rank {
     pub mana: u32,
+    pub stamina: u32,
+    pub art: Art,
     pub power: u32,
     /// How many cells away the target may stand.
     pub distance: i32,
     /// How far from where it lands an area spell reaches.
     pub range: i32,
+    /// The chance in 100 it takes; a poison's share of life left, `times` times, `step_secs`
+    /// apart; a status's seconds.
+    pub percent: u32,
+    pub step_secs: u32,
+    pub times: u32,
+    /// Its use (`DescEx`), and what it takes to raise (`Desc`): magictype's experience to the
+    /// next level (none when it's fixed) and the hero's level for it.
+    pub desc_ex: String,
     pub desc: String,
+    pub need_exp: u32,
+    pub need_level: u32,
+}
+
+impl Rank {
+    /// From 30000 on, power is a share of the weapon's blow in percent (30150 is 150%).
+    pub fn weapon_share(&self) -> Option<u32> {
+        self.power.checked_sub(30000)
+    }
+}
+
+pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
+    match represent {
+        VOLLEY => [2, 2, 3, 3, 4, 5][level.min(5)],
+        FAN_ARROWS => if level < 3 { 2 } else { 3 },
+        _ => 0,
+    }
 }
 
 /// Which `CDlgQuery_Skill` tab lists a spell, by magictype's use_xp: kung fu (2), magic (0),
@@ -41,18 +127,34 @@ pub struct Magic {
     pub target: u32,
     pub tab: Tab,
     pub ranks: Vec<Rank>,
+    /// The weapons it needs held, each by item id / 1000, two packed in one (601616), or 0.
+    pub weapon: u32,
+    pub represent: u32,
+    /// `NeedStatus`: a status it's cast in, or 0; `Status`, the one it gives.
+    pub need_status: u32,
+    pub status: u32,
+}
+
+pub struct Art {
     /// `ActOfAttacker`, played with `IntoneEffect` for `IntoneDuration` and
     /// `Role3DEffectOfAttaker` on the caster.
     pub action: u32,
     pub intone_ms: f64,
     pub intone_effect: String,
     pub caster_effect: String,
+    pub caster_sound: String,
     /// `TraceEffect` flies from `TraceEffectOriginYOffset` over the caster's feet to
     /// `TraceEffectTargetYOffset` over the target's, covering `(speed + accel * t) * t` world
     /// pixels in `t` s (`TraceEffectSpeed`, `TraceEffectAcceleration`).
     pub trace_effect: String,
     pub trace_heights: (f32, f32),
     pub trace_speed: (f32, f32),
+    /// How long a thrown trace waits to leave, and the effect where it lands, from the first
+    /// name in its `ini/tme` file.
+    pub trace_delay: f64,
+    pub terrain_effect: String,
+    /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
+    pub dir_terrain: bool,
     /// `Role3DEffectOfTarget` and `SoundOfTarget` start `DelayOfTarget3DEffect` after the
     /// intone and the flight; the target is hurt `WoundDelayOfTarget` after that.
     pub target_effect: String,
@@ -69,8 +171,42 @@ impl Magic {
         format!("magicskilltype{id}")
     }
 
-    /// How long its trace flies `distance` world pixels.
-    pub fn flight_ms(&self, distance: f32) -> f64 {
+    /// Whether a hand holds a weapon it needs.
+    pub fn held(&self, hands: impl IntoIterator<Item = u32>) -> bool {
+        if self.weapon == 0 {
+            return true;
+        }
+        let accepts = |id| {
+            let kind = id / 1000;
+            std::iter::successors(Some(self.weapon), |&n| (n >= 1000).then_some(n / 1000))
+                .any(|n| n % 1000 == kind)
+        };
+        let mut hands = hands.into_iter();
+        if self.weapon == 601616 {
+            return hands.next().is_some_and(accepts) && hands.next().is_some_and(accepts);
+        }
+        hands.any(accepts)
+    }
+
+}
+
+impl Art {
+    pub fn impact_lead_ms(&self) -> f64 {
+        // Thunder and RedThunder share a flash that starts transparent (66 ms/frame).
+        if self.target_effect.eq_ignore_ascii_case("thunder") || self.target_effect.eq_ignore_ascii_case("redthunder") {
+            66.0
+        } else {
+            0.0
+        }
+    }
+
+    /// How long its trace flies `distance` world pixels; a thrown one takes
+    /// `TraceEffectSpeed` ms a pixel after its delay (`GetTerainEffectDelay`).
+    pub fn flight_ms(&self, represent: u32, distance: f32) -> f64 {
+        // Without a trace, `GetTraceEffectSpeed` and `GetTraceEffectDelay` give 0.
+        if represent == THROWN && !self.trace_effect.is_empty() {
+            return self.trace_delay + (self.trace_speed.0 * distance.trunc()) as f64;
+        }
         if self.trace_effect.is_empty() || distance <= 0.0 {
             return 0.0;
         }
@@ -78,34 +214,87 @@ impl Magic {
         let t = if a == 0.0 { distance / v.max(1.0) } else { (-v + (v * v + 4.0 * a * distance).sqrt()) / (2.0 * a) };
         t as f64 * 1000.0
     }
+
+    pub fn progress(&self, represent: u32, elapsed: f64, duration: f64) -> f32 {
+        let t = (elapsed / duration) as f32;
+        if represent == THROWN {
+            return t;
+        }
+        let (speed, acceleration) = self.trace_speed;
+        let total = acceleration * duration as f32 / 1000.0;
+        t * (speed + total * t) / (speed + total).max(1.0)
+    }
 }
 
 pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     let data = tq::dat(&vfs.read("ini/magictype.dat").context("no ini/magictype.dat")?);
-    let effects = tq::ini(&vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?);
+    let bytes = vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?;
+    let effects = match String::from_utf8(bytes) {
+        Ok(text) => tq::ini_text(&text),
+        Err(e) => tq::ini(e.as_bytes()),
+    };
+    let text = |s: Option<&HashMap<String, String>>, k: &str| s.and_then(|s| s.get(k)).map(|d| d.replace('~', " "));
     let mut rows: HashMap<u32, Vec<(usize, Rank)>> = HashMap::new();
-    // Name, sort, target flags and use_xp, from level 0.
-    let mut heads: HashMap<u32, (String, u32, u32, i64)> = HashMap::new();
+    // Name, sort, target flags, use_xp and weapon from level 0.
+    let mut heads: HashMap<u32, (String, u32, u32, i64, u32)> = HashMap::new();
     for line in String::from_utf8_lossy(&data).lines() {
         let f: Vec<&str> = line.split("@@").collect();
         let n: Vec<i64> = f.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
         let (Some(&id), Some(&level), Some(name)) = (n.get(1), n.get(8), f.get(3)) else { continue };
-        if n.len() < 22 || id <= 0 {
+        if n.len() < 24 || id <= 0 || level < 0 {
             continue;
         }
-        let desc = effects
-            .get(&format!("{id}{level}"))
-            .and_then(|s| s.get("desc"))
-            .map_or_else(String::new, |d| d.replace('~', " "));
+        let (own, first) = (effects.get(&format!("{id}{level}")), effects.get(&format!("{id}0")));
+        let line = |k: &str| text(own, k).or_else(|| text(first, k)).unwrap_or_default();
+        let get = |k: &str| own.and_then(|s| s.get(k))
+            .or_else(|| first.and_then(|s| s.get(k)))
+            .map(String::as_str).unwrap_or_default();
+        let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
+        let terrain = get("terraineffect");
+        let terrain_effect = if terrain.is_empty() {
+            String::new()
+        } else {
+            // TME starts with a part count and the first part's 32-byte effect name.
+            vfs.read(&format!("ini/tme/{terrain}"))
+                .and_then(|d| d.get(4..36).map(|n| String::from_utf8_lossy(n.split(|&b| b == 0).next().unwrap_or_default()).into_owned()))
+                .unwrap_or_default()
+        };
         let rank = Rank {
             mana: n[9] as u32,
+            stamina: n.get(29).copied().unwrap_or(0) as u32,
             power: n[10] as u32,
             range: n[14] as i32,
             distance: n[15] as i32,
-            desc,
+            percent: n[12] as u32,
+            step_secs: n[13] as u32,
+            times: n[23] as u32,
+            desc_ex: line("descex"),
+            desc: line("desc"),
+            need_exp: n[18] as u32,
+            need_level: n[20] as u32,
+            art: Art {
+                // Blade Flurry has two ActOfAttacker lines. 949 is its assassin clip.
+                action: if n[2] as u32 == FLURRY { 949 } else { num("actofattacker", 0.0) as u32 },
+                intone_ms: num("intoneduration", 0.0) as f64,
+                intone_effect: get("intoneeffect").into(),
+                caster_effect: get("role3deffectofattaker").into(),
+                caster_sound: get("soundofattacker").replace('\\', "/"),
+                trace_effect: get("traceeffect").into(),
+                trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
+                trace_speed: (num("traceeffectspeed", 100.0), num("traceeffectacceleration", 300.0)),
+                trace_delay: num("traceeffectdelay", 0.0) as f64,
+                terrain_effect,
+                dir_terrain: get("isdirterrianeffect") == "1",
+                target_effect: get("role3deffectoftarget").into(),
+                sound: get("soundoftarget").replace('\\', "/"),
+                target_delay: num("delayoftarget3deffect", 0.0) as f64,
+                wound_delay: num("wounddelayoftarget", 0.0) as f64,
+                cooldown: f64::from(num("cooldown", 0.0)).max(n.get(47).copied().unwrap_or(0) as f64),
+            },
         };
         if level == 0 {
-            heads.insert(id as u32, (name.to_string(), n[2] as u32, n[7] as u32, n[21]));
+            let name = text(first, "name").unwrap_or_else(|| name.to_string());
+            heads.insert(id as u32, (name, n[2] as u32, n[7] as u32, n[21], n[22] as u32));
         }
         rows.entry(id as u32).or_default().push((level as usize, rank));
     }
@@ -113,7 +302,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     for (id, mut ranks) in rows {
         ranks.sort_by_key(|(level, _)| *level);
         ranks.dedup_by_key(|(level, _)| *level);
-        let Some((name, sort, target, use_xp)) = heads.remove(&id) else { continue };
+        let Some((name, sort, target, use_xp, weapon)) = heads.remove(&id) else { continue };
         if ranks.iter().enumerate().any(|(i, (level, _))| i != *level) {
             continue;
         }
@@ -124,23 +313,15 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             name,
             sort,
             target,
+            weapon,
+            represent: num("clientrepresent", 0.0) as u32,
+            need_status: num("needstatus", 0.0) as u32,
+            status: num("status", 0.0) as u32,
             tab: match use_xp {
                 1 => Tab::Xp,
                 2 => Tab::KungFu,
                 _ => Tab::Magic,
             },
-            action: num("actofattacker", 0.0) as u32,
-            intone_ms: num("intoneduration", 0.0) as f64,
-            intone_effect: get("intoneeffect"),
-            caster_effect: get("role3deffectofattaker"),
-            trace_effect: get("traceeffect"),
-            trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
-            trace_speed: (num("traceeffectspeed", 100.0), num("traceeffectacceleration", 300.0)),
-            target_effect: get("role3deffectoftarget"),
-            sound: get("soundoftarget").replace('\\', "/"),
-            target_delay: num("delayoftarget3deffect", 0.0) as f64,
-            wound_delay: num("wounddelayoftarget", 0.0) as f64,
-            cooldown: num("cooldown", 0.0) as f64,
             ranks: ranks.into_iter().map(|(_, rank)| rank).collect(),
         });
     }
@@ -154,8 +335,31 @@ pub struct Skill {
     pub level: usize,
 }
 
-/// The spells cast so far, until something hands them out.
-pub const STARTER: [u32; 12] = [1000, 1005, 1001, 1055, 1150, 1180, 1120, 1160, 1175, 1165, 1002, 1170];
+/// Skills available in the class presets.
+pub fn class_skills(profession: u8) -> &'static [u32] {
+    match profession / 10 {
+        1 => &[1110, 1015, 1115, 1190],
+        2 => &[1015, 1025, 1020, 1040, 1051, 1320, 11170, 11180],
+        4 => &[8001, 8000, 8030, 8002, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
+        5 => &[6000, 6004, 6001, 6010, 6011, 6002, 11230, 11170, 11180, 6003],
+        6 => &[10490, 10390, 10415, 10395, 10410, 10400, 10381, 10425, 10405, 10430, 10420, 10421, 10422, 10423, 10424],
+        7 => &[11140, 11110, 11050, 11070, 11030, 11040, 11120, 11130, 11060, 11100],
+        _ => &[
+            1195, 1000, 1005, 1010, 1001, 5001, 1050, 1055, 1085, 1090, 1075, 1095, 1100, 1175, 1170, 1280, 1350,
+            1125, 1180, 1150, 1120, 1160, 1165, 1002,
+        ],
+    }
+}
+
+/// The spells cast so far, until something hands them out: archers' and ninjas' own, the
+/// Taoists' to everyone else.
+pub fn starter(profession: u8) -> &'static [u32] {
+    match profession / 10 {
+        4 => &[8000, 8001, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
+        5 => &[6000, 6001],
+        _ => &[1000, 1005, 1001, 1055, 1150, 1180, 1120, 1160, 1175, 1165, 1002, 1170],
+    }
+}
 
 #[test]
 fn spells_load_what_they_cast_with() {
@@ -164,12 +368,29 @@ fn spells_load_what_they_cast_with() {
     };
     let magics = load(&vfs).unwrap();
     let thunder = &magics[&1000];
-    assert_eq!(thunder.name, "Thunder");
+    assert!(["Thunder", "Şimşek"].contains(&thunder.name.as_str()));
     assert_eq!((thunder.ranks[0].mana, thunder.ranks[0].power, thunder.ranks[0].distance), (1, 7, 9));
-    assert_eq!((thunder.action, thunder.intone_ms, thunder.sort), (903, 500.0, ATTACK));
+    assert_eq!((thunder.ranks[0].art.action, thunder.ranks[0].art.intone_ms, thunder.sort), (903, 500.0, ATTACK));
     assert!(thunder.tab == Tab::Magic && magics[&1010].tab == Tab::Xp && magics[&1045].tab == Tab::KungFu);
-    assert_eq!(magics[&1150].trace_effect, "fireball-fly2");
+    assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
     assert_eq!((magics[&1120].sort, magics[&1120].target & AT_CELL, magics[&1120].ranks[0].range), (AREA, AT_CELL, 8));
-    assert_eq!((magics[&1180].target_delay, magics[&1180].wound_delay), (500.0, 500.0));
-    assert!(STARTER.iter().all(|id| magics.contains_key(id)));
+    assert_eq!((magics[&1180].ranks[0].art.target_delay, magics[&1180].ranks[0].art.wound_delay), (500.0, 500.0));
+    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|id| magics.contains_key(id)));
+    let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
+    assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));
+    assert_eq!((scatter.sort, scatter.represent, scatter.ranks[0].distance), (FAN, FAN_ARROWS, 15));
+    assert!(magics[&6000].held([601309, 601309]) && !magics[&6000].held([410309]) && magics[&1000].held([]));
+    assert_eq!((fog.sort, fog.represent, fog.ranks[0].art.terrain_effect.as_str(), fog.ranks[0].art.trace_delay), (FOG, THROWN, "poisonblast", 300.0));
+    assert_eq!((fog.ranks[0].weapon_share(), fog.ranks[0].percent, fog.ranks[0].step_secs, fog.ranks[0].times), (Some(10), 80, 3, 20));
+    assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
+    let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
+    assert_eq!((storm.sort, storm.ranks[0].art.cooldown, storm.ranks[0].weapon_share()), (STORM, 20_000.0, Some(140)));
+    assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect.as_str()), (WAVE, THROWN, 0.0, "dispersionb"));
+    assert_eq!((shadow.weapon, magics[&11660].need_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
+    assert_eq!(wave.ranks[4].art.terrain_effect, "dispersiony");
+    assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
+    let spark = &magics[&11590].ranks[0];
+    assert_eq!((spark.percent, spark.range, spark.need_level, spark.need_exp), (22, 5, 50, 37056));
+    assert!(magics[&8000].ranks[0].desc_ex.contains('%') && magics[&8000].ranks.last().unwrap().need_exp == 0);
+    assert!([10, 20, 40, 50, 60, 70, 100].iter().flat_map(|&p| class_skills(p)).all(|id| magics.contains_key(id)));
 }

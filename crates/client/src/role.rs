@@ -233,6 +233,10 @@ impl Model {
         self.stance
     }
 
+    pub fn armor(&self) -> u32 {
+        self.armor
+    }
+
     pub fn glow_parts(&self) -> [(&'static str, Option<u32>); 3] {
         [
             ("body", (self.armor != 0).then_some(self.armor)),
@@ -261,13 +265,16 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
-                let partner = match action {
-                    110 | 120 => action + 1,
-                    111 | 121 => action - 1,
-                    404..=409 => 401 + (action - 401) % 3,
+                let partner = match (stance, action) {
+                    (676 | 677, 404 | 620) => 401,
+                    (676 | 677, 630) => 300,
+                    (_, 110 | 120) => action + 1,
+                    (_, 111 | 121) => action - 1,
+                    (_, 404..=409) => 401 + (action - 401) % 3,
                     _ => action,
                 };
                 let fallback = match stance {
+                    672 if matches!(action, 904 | 905) => 612,
                     400..=499 => 410,
                     // These weapons share the spear's body clips in 3dmotion.ini.
                     530 | 561 | 562 | 580 => 560,
@@ -285,7 +292,7 @@ impl Model {
                 })?;
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
                 let weapon = |id| {
-                    if matches!(action, 300 | 401..=409) {
+                    if matches!(action, 300 | 401..=409 | 620 | 630 | 900..=999) {
                         db.weapon_motion(vfs, look, id, action, partner)
                     } else {
                         Vec::new()
@@ -305,8 +312,9 @@ impl Model {
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
     }
 
-    pub fn bow_grip(&self, pose: &Pose) -> Option<Vec2> {
-        let i = self.body.iter().position(|sm| sm.mesh.name.eq_ignore_ascii_case("v_l_weapon"))?;
+    pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
+        let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
+        let i = self.body.iter().position(|sm| sm.mesh.name.eq_ignore_ascii_case(hand))?;
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let grip = dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut Vec::new());

@@ -185,9 +185,10 @@ impl EffectDb {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, now);
     }
 
-    /// Plays an effect once from `age` 0, as `CRole::AddEffect` does; false once it's over.
-    pub fn draw_once(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, age: f64) -> bool {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, age, false)
+    /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_once(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, facing_deg: f32, age: f64, fade_ms: f64) {
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, None, age, false, fade_ms);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -205,7 +206,7 @@ impl EffectDb {
         role_layer: Option<u32>,
         now: f64,
     ) {
-        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, role_layer, now, true);
+        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, role_layer, now, true, 0.0);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -223,10 +224,10 @@ impl EffectDb {
         role_layer: Option<u32>,
         now: f64,
         repeat: bool,
-    ) -> bool {
-        let mut playing = false;
+        fade_ms: f64,
+    ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
-            return false;
+            return;
         };
         let interval = def.frame_interval.max(1) as f64;
         let loop_gap = def.loop_interval as f64;
@@ -259,11 +260,16 @@ impl EffectDb {
                 .max(1);
             let active_ms = frames as f64 * interval;
             let t = if repeat { now % (active_ms + loop_gap) } else { now };
-            if t >= active_ms {
+            if t < 0.0 || t >= active_ms {
                 continue;
             }
-            playing = true;
             let frame = (t / interval) as f32;
+            let opacity = if fade_ms > 0.0 {
+                (t.min(active_ms - t) / fade_ms).min(1.0) as f32
+            } else {
+                1.0
+            };
+            let color = [1.0, 1.0, 1.0, opacity];
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
@@ -273,7 +279,7 @@ impl EffectDb {
                 if !mesh.visible(frame) {
                     continue;
                 }
-                let alpha = mesh.alpha(frame).clamp(0.0, 1.0);
+                let alpha = mesh.alpha(frame).clamp(0.0, 1.0) * opacity;
                 if alpha <= 0.005 {
                     continue;
                 }
@@ -347,10 +353,10 @@ impl EffectDb {
                     let (u1, v1) = (u0 + step, v0 + step);
                     let base = self.verts.len() as u32;
                     self.verts.extend([
-                        Vertex { pos: [cx - half, cy - half, q.y], uv: [u0, v0], color: [1.0; 4] },
-                        Vertex { pos: [cx + half, cy - half, q.y], uv: [u1, v0], color: [1.0; 4] },
-                        Vertex { pos: [cx + half, cy + half, q.y], uv: [u1, v1], color: [1.0; 4] },
-                        Vertex { pos: [cx - half, cy + half, q.y], uv: [u0, v1], color: [1.0; 4] },
+                        Vertex { pos: [cx - half, cy - half, q.y], uv: [u0, v0], color },
+                        Vertex { pos: [cx + half, cy - half, q.y], uv: [u1, v0], color },
+                        Vertex { pos: [cx + half, cy + half, q.y], uv: [u1, v1], color },
+                        Vertex { pos: [cx - half, cy + half, q.y], uv: [u0, v1], color },
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
@@ -388,7 +394,7 @@ impl EffectDb {
                                     q.y,
                                 ],
                                 uv: [u, v],
-                                color: [1.0; 4],
+                                color,
                             });
                         }
                     }
@@ -405,7 +411,6 @@ impl EffectDb {
                 f.effect(&tex, additive, role_layer, &self.verts, &self.tris);
             }
         }
-        playing
     }
 }
 

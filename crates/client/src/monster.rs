@@ -83,6 +83,15 @@ enum Act {
     Dead { since: f64 },
 }
 
+/// A poison takes `share` percent of the life left every `every` ms, `left` more times, but
+/// never the last point.
+pub struct Poison {
+    pub share: u32,
+    pub every: f64,
+    pub next: f64,
+    pub left: u32,
+}
+
 pub struct Monster {
     pub kind: Kind,
     pub hp: u32,
@@ -102,6 +111,7 @@ pub struct Monster {
     /// Where its name and life bar stand over its lifted feet, for good.
     height: f32,
     pub numbers: Vec<ZoomNum>,
+    pub poison: Option<Poison>,
 }
 
 impl Monster {
@@ -128,6 +138,7 @@ impl Monster {
             hull: Vec::new(),
             height,
             numbers: Vec::new(),
+            poison: None,
         })
     }
 
@@ -160,18 +171,35 @@ impl Monster {
         self.kind.look
     }
 
+    /// What its poison takes now, if it's due.
+    pub fn poisoned(&mut self, now: f64) -> Option<u32> {
+        let p = self.poison.as_mut().filter(|p| now >= p.next)?;
+        p.next += p.every;
+        p.left = p.left.saturating_sub(1);
+        let share = p.share;
+        if p.left == 0 || !self.alive() {
+            self.poison = None;
+        }
+        if self.hp <= 1 {
+            return None;
+        }
+        let taken = (self.hp as u64 * share as u64 / 100).clamp(1, self.hp as u64 - 1) as u32;
+        self.hp -= taken;
+        Some(taken)
+    }
+
     pub(crate) fn stop_walking(&mut self, world: &World) {
         self.route.clear();
         self.lift = world.stacked(self.cell) as f32;
     }
 
-    /// Takes a blow from `from`; true when it kills.
-    pub fn hurt(&mut self, now: f64, damage: u32, from: Vec2, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
+    /// Takes a blow, turning toward its source when given; true when it kills.
+    pub fn hurt(&mut self, now: f64, damage: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
         if !self.alive() {
             return false;
         }
         self.hp = self.hp.saturating_sub(damage);
-        if self.pos != from {
+        if let Some(from) = from.filter(|&from| self.pos != from) {
             self.aim = facing(from - self.pos);
             self.facing = self.aim;
         }
@@ -185,6 +213,7 @@ impl Monster {
         } else {
             self.model.clip(vfs, db, DIE);
             self.act = Act::Dead { since: now };
+            self.poison = None;
             true
         }
     }

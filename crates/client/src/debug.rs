@@ -8,7 +8,8 @@ use winit::keyboard::KeyCode;
 use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
 use crate::monster::{Kind, Monster};
-use crate::ui::{GEAR, Stack, TextInput, Ui};
+use crate::skill::{Skill, class_skills};
+use crate::ui::{GEAR, Gear, Stack, TextInput, Ui};
 use crate::{Game, GroundItem, pair};
 
 // sRGB colours as linear values: the panel draws into an sRGB target.
@@ -35,6 +36,52 @@ const MP: [f32; 4] = [0.0437, 0.2122, 0.6939, 1.0];
 const XP: [f32; 4] = [0.6939, 0.3968, 0.0437, 1.0];
 const SEARCH_ROWS: usize = 5;
 
+/// What a class button makes the hero: level 1 in plain gear; level 139 in the same, with
+/// every spell; level 139 in the best Super gear, every spell at its top level.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Preset {
+    #[default]
+    Starter,
+    Skilled,
+    Maxed,
+}
+
+/// A class button: its first and last professions, the item families (id / 1000) each slot
+/// takes from, and what goes in the bag (the archer's knife for Path of Shadow).
+struct Class {
+    name: &'static str,
+    first: u8,
+    top: u8,
+    gear: &'static [(Gear, &'static [u32])],
+    bag: &'static [u32],
+}
+
+const JEWELS: [(Gear, &[u32]); 3] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 151]), (Gear::Boots, &[160])];
+
+const CLASSES: [Class; 7] = [
+    Class { name: "Trojan", first: 10, top: 15, bag: &[], gear: &[
+        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[410]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Warrior", first: 20, top: 25, bag: &[], gear: &[
+        (Gear::Head, &[111]), (Gear::Body, &[131]), (Gear::Right, &[410]), (Gear::Left, &[900]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Archer", first: 40, top: 45, bag: &[613], gear: &[
+        (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Ninja", first: 50, top: 55, bag: &[], gear: &[
+        (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Monk", first: 60, top: 65, bag: &[], gear: &[
+        (Gear::Body, &[136]), (Gear::Right, &[610]), (Gear::Left, &[610]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Pirate", first: 70, top: 75, bag: &[], gear: &[
+        (Gear::Body, &[139]), (Gear::Right, &[611]), (Gear::Left, &[612]), JEWELS[0], JEWELS[1], JEWELS[2],
+    ] },
+    Class { name: "Taoist", first: 100, top: 145, bag: &[], gear: &[
+        (Gear::Head, &[114]), (Gear::Body, &[134]), (Gear::Right, &[421]), (Gear::Neck, &[121]), (Gear::Ring, &[152]), JEWELS[2],
+    ] },
+];
+
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Tab {
     #[default]
@@ -57,6 +104,7 @@ pub(crate) enum Field {
     Hp,
     Mp,
     Exp,
+    BattlePower,
     Item,
     Amount,
     Monster,
@@ -78,6 +126,9 @@ pub(crate) enum Action {
     ApplyHero,
     Refill,
     ClassResult(u8),
+    Preset(Preset),
+    /// Makes the hero `CLASSES[n]` as the chosen preset has it.
+    Class(usize),
     ItemResult(u32),
     /// A row of the monster search, by position.
     MonsterResult(usize),
@@ -246,6 +297,7 @@ fn search_rank(id: u32, name: &str, query: &str, by_id: bool) -> Option<u8> {
 }
 
 pub(crate) struct Debug {
+    pub battle_power: Option<u32>,
     pub open: bool,
     pub graphics: Graphics,
     sliding: Option<Slider>,
@@ -254,6 +306,7 @@ pub(crate) struct Debug {
     focus: Option<Field>,
     select_all: bool,
     confirm_clear_bag: bool,
+    preset: Preset,
     controls: Vec<Control>,
     status: Option<(String, bool)>,
     cell: IVec2,
@@ -270,6 +323,7 @@ pub(crate) struct Debug {
 impl Default for Debug {
     fn default() -> Self {
         let mut debug = Self {
+            battle_power: None,
             open: false,
             graphics: Graphics::default(),
             sliding: None,
@@ -278,6 +332,7 @@ impl Default for Debug {
             focus: None,
             select_all: false,
             confirm_clear_bag: false,
+            preset: Preset::default(),
             controls: Vec::new(),
             status: None,
             cell: IVec2::ZERO,
@@ -490,6 +545,7 @@ impl Game {
         self.debug.set(Field::Hp, h.hp);
         self.debug.set(Field::Mp, h.mp);
         self.debug.set(Field::Exp, h.exp);
+        self.debug.set(Field::BattlePower, self.debug.battle_power.map_or_else(String::new, |power| power.to_string()));
     }
 
     /// Alt-click: shows the monster or tile under the cursor in its tab, ready to edit.
@@ -592,15 +648,18 @@ impl Game {
                 let stats = self.hero.stats(self.ui.worn_items());
                 self.hero.hp = stats.max_hp;
                 self.hero.mp = stats.max_mp;
+                self.hero.stamina = crate::hero::MAX_STAMINA;
                 self.debug.set(Field::Hp, stats.max_hp);
                 self.debug.set(Field::Mp, stats.max_mp);
-                return Ok(Some("HP and MP restored".into()));
+                return Ok(Some("Vitals restored".into()));
             }
             Action::ApplyHero => {
                 self.apply_debug_hero()?;
                 return Ok(Some("Character updated".into()));
             }
             Action::ClassResult(id) => self.debug.set(Field::Class, id),
+            Action::Preset(preset) => self.debug.preset = preset,
+            Action::Class(n) => return Ok(Some(self.become_class(n, self.debug.preset))),
             Action::ItemResult(id) => {
                 self.debug.set(Field::Item, id);
                 self.debug.dragged = Some(Drag::Item(id));
@@ -647,6 +706,60 @@ impl Game {
             }
         }
         Ok(None)
+    }
+
+    /// Dresses, levels and teaches the hero as `preset` makes `CLASSES[n]`, bag emptied. Plain
+    /// gear is the lowest of each family (the level-1 Lucky weapons); Super gear the best the
+    /// hero's level wears.
+    pub(crate) fn become_class(&mut self, n: usize, preset: Preset) -> String {
+        let class = &CLASSES[n];
+        let (level, profession) = match preset {
+            Preset::Starter => (1, Profession(class.first)),
+            _ => (139, Profession(class.top)),
+        };
+        let items = &self.ui.items;
+        let pick = |families: &[u32]| {
+            let kin = items.values().filter(|i| families.contains(&(i.id / 1000)) && profession.meets(i.profession));
+            match preset {
+                Preset::Maxed => kin
+                    .filter(|i| i.level <= level)
+                    .max_by_key(|i| (i.id % 10 == 9, i.level, i.id))
+                    .map(|i| i.id),
+                _ => kin.filter(|i| i.id % 10 <= 5).min_by_key(|i| (i.level, i.id)).map(|i| i.id),
+            }
+        };
+        let stack = |id: u32| Stack { id, amount: if is_arrow(id) { 500 } else { 1 } };
+        let worn = class.gear.iter().map(|&(gear, families)| (gear, pick(families))).collect::<Vec<_>>();
+        let bag: Vec<_> = class.bag.iter().filter_map(|&family| pick(&[family])).collect();
+        self.ui.inv.worn.fill(None);
+        for (gear, id) in worn {
+            self.ui.inv.worn[gear as usize] = id.map(stack);
+        }
+        self.ui.inv.bag.fill(None);
+        for (slot, id) in self.ui.inv.bag.iter_mut().zip(bag) {
+            *slot = Some(stack(id));
+        }
+        let skills = class_skills(profession.0)
+            .iter()
+            .filter_map(|&id| {
+                let top = self.ui.magics.get(&id)?.ranks.len().checked_sub(1)?;
+                Some(Skill { id, level: if preset == Preset::Maxed { top } else { 0 } })
+            })
+            .collect();
+        let skills = if preset == Preset::Starter { Vec::new() } else { skills };
+        crate::teach(&mut self.hero, &mut self.ui, skills);
+        self.hero.profession = profession;
+        self.hero.level = level;
+        self.hero.exp = 0;
+        self.debug.battle_power = None;
+        self.reset_combat();
+        self.hit(crate::ui::Hit::Gear, Vec2::ZERO, 0.0);
+        let stats = self.hero.stats(self.ui.worn_items());
+        self.hero.hp = stats.max_hp;
+        self.hero.mp = stats.max_mp;
+        self.hero.stamina = crate::hero::MAX_STAMINA;
+        self.read_debug_hero();
+        format!("{} at level {level}", self.ui.profession_name(profession))
     }
 
     fn spawn_monster(&mut self, name: &str, c: IVec2) -> Result<Option<String>> {
@@ -809,6 +922,8 @@ impl Game {
         let hp = self.debug.parse(Field::Hp, "HP")?;
         let mp = self.debug.parse(Field::Mp, "MP")?;
         let exp = self.debug.parse::<u64>(Field::Exp, "XP")?;
+        let power = self.debug.value(Field::BattlePower);
+        let power = if power.is_empty() { None } else { Some(self.debug.parse(Field::BattlePower, "Battle Power")?) };
         ensure!(
             exp < crate::hero::Hero::level_exp(level),
             "XP must be below the next level threshold"
@@ -822,11 +937,18 @@ impl Game {
             }
         }
         self.hero.name = name;
-        self.hero.profession = profession;
+        if self.hero.profession != profession {
+            self.hero.profession = profession;
+            self.reset_combat();
+            let skills = crate::skill::starter(profession.0).iter().map(|&id| crate::skill::Skill { id, level: 0 }).collect();
+            crate::teach(&mut self.hero, &mut self.ui, skills);
+        }
         self.hero.level = level;
         self.hero.hp = hp;
         self.hero.mp = mp;
         self.hero.exp = exp;
+        self.debug.battle_power = power;
+        self.refresh_shadow();
         self.hero
             .clamp_vitals(&self.hero.stats(self.ui.worn_items()));
         self.read_debug_hero();
@@ -994,6 +1116,7 @@ impl Game {
             None
         };
         self.debug.update_search(&self.ui, &self.kinds);
+        let battle_power = self.battle_power();
         let d = &mut self.debug;
         d.frame.clear();
         d.controls.clear();
@@ -1089,8 +1212,9 @@ impl Game {
                 p.y += 52.0;
                 p.bar("HP", h.hp as u64, stats.max_hp as u64, HP);
                 p.bar("MP", h.mp as u64, stats.max_mp as u64, MP);
+                p.bar("Stamina", u64::from(h.stamina), u64::from(crate::hero::MAX_STAMINA), XP);
                 p.bar("XP", h.exp, h.next_exp(), XP);
-                p.buttons([("Restore HP and MP", Action::Refill, Style::Normal)]);
+                p.buttons([("Restore vitals", Action::Refill, Style::Normal)]);
 
                 p.section("Stats", "");
                 p.stats([
@@ -1099,8 +1223,19 @@ impl Game {
                     ("Dodge", stats.dodge.to_string(), TEXT),
                     ("Magic attack", stats.magic_attack.to_string(), TEXT),
                     ("Magic defense", stats.magic_defense.to_string(), TEXT),
+                    ("Battle Power", battle_power.to_string(), TEXT),
                     ("Cell", format!("{},{}", h.cell.x, h.cell.y), TEXT),
                 ]);
+
+                p.section("Class", "");
+                let on = p.debug.preset;
+                p.choice("Preset", [
+                    ("Level 1", Preset::Starter),
+                    ("Level 139", Preset::Skilled),
+                    ("139 Super", Preset::Maxed),
+                ].map(|(label, preset)| (label, Action::Preset(preset), on == preset)));
+                p.buttons(std::array::from_fn::<_, 4, _>(|n| (CLASSES[n].name, Action::Class(n), Style::Normal)));
+                p.buttons(std::array::from_fn::<_, 3, _>(|n| (CLASSES[n + 4].name, Action::Class(n + 4), Style::Normal)));
 
                 p.section("Edit character", "");
                 p.field("Name", Field::Name, "", None);
@@ -1111,6 +1246,7 @@ impl Game {
                     ("MP", Field::Mp),
                     ("XP", Field::Exp),
                 ]);
+                p.field("Battle Power", Field::BattlePower, "", None);
                 p.buttons([
                     ("Reset", Action::ReadHero, Style::Normal),
                     ("Apply", Action::ApplyHero, Style::Primary),
@@ -1665,15 +1801,8 @@ mod tests {
         assert_eq!(game.hero.level, 3);
         assert_eq!(game.hero.name, "Debug Hero");
 
-        let stack = game
-            .ui
-            .inv
-            .bag
-            .iter()
-            .flatten()
-            .find(|s| !is_arrow(s.id))
-            .copied()
-            .unwrap();
+        let stack = Stack { id: 410009, amount: 1 };
+        game.ui.inv.bag[0] = Some(stack);
         game.debug.set(Field::Item, stack.id);
         game.run_debug_action(Action::DropItem, 0.0).unwrap();
         assert_eq!(game.ground[0].item, stack);
@@ -1698,5 +1827,33 @@ mod tests {
         assert_eq!(game.world.tile(cell).unwrap().access, tile.access);
         assert!(game.debug.picked_monster.is_none());
         assert!(game.ground.is_empty());
+    }
+
+    #[test]
+    fn class_buttons_dress_level_and_teach_by_preset() {
+        let Some(mut game) = crate::test_game() else { return };
+        let archer = CLASSES.iter().position(|c| c.name == "Archer").unwrap();
+        assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
+
+        game.become_class(archer, Preset::Starter);
+        assert_eq!((game.hero.level, game.hero.profession.0), (1, 40));
+        assert!(game.hero.skills.is_empty());
+        let bow = game.ui.inv.worn(Gear::Right).unwrap();
+        assert_eq!(game.ui.items[&bow].level, 1);
+        assert!(game.ui.inv.arrows().is_some_and(|s| s.amount == 500));
+        assert!(game.ui.inv.bag[0].is_some_and(|s| s.id / 1000 == 613));
+
+        game.become_class(archer, Preset::Skilled);
+        assert_eq!((game.hero.level, game.ui.inv.worn(Gear::Right)), (139, Some(bow)));
+        assert!(game.hero.skills.iter().any(|s| s.id == 11620) && game.hero.skills.iter().all(|s| s.level == 0));
+        // The skill row skips the XP skills (Arrow Rain, Fly).
+        assert_eq!(game.ui.quick, [8001, 8000, 9000, 11620, 11660].map(Some));
+
+        game.become_class(archer, Preset::Maxed);
+        let bow = game.ui.inv.worn(Gear::Right).unwrap();
+        assert_eq!((bow % 10, game.ui.items[&bow].level <= 139), (9, true));
+        let rapid = game.hero.skills.iter().find(|s| s.id == 8000).unwrap();
+        assert_eq!(rapid.level, game.ui.magics[&8000].ranks.len() - 1);
+        assert_eq!(game.hero.hp, game.hero.stats(game.ui.worn_items()).max_hp);
     }
 }
