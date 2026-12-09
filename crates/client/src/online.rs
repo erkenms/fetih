@@ -20,6 +20,8 @@ use crate::zoomnum::{self, ZoomNum};
 
 /// How often the hero's level, experience and vitals go to the server, when they changed.
 const PROGRESS_MS: f64 = 2000.0;
+/// The chat channel whispers go by, as the server numbers them.
+const WHISPER: u8 = 1;
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
 
@@ -56,6 +58,7 @@ pub struct Peer {
     /// Its triangles as last drawn, in world pixels, for the mouse.
     pub hull: Vec<[Vec2; 3]>,
     pub bubble: Option<(String, f64)>,
+    pub level: u32,
     /// What it took, over its head.
     pub numbers: Vec<ZoomNum>,
 }
@@ -277,10 +280,13 @@ impl Game {
             Down::TradeDone { gave, got } => self.ui.trade_done(&gave, &got),
             Down::Struck { id, damage, .. } if id == o.id => self.take_blow(damage, now),
             Down::Said { channel, from, to, body } => {
-                if self.ui.hear(channel, &from, &to, &body)
-                    && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
-                {
-                    p.bubble = Some((body, now));
+                let talk = self.ui.hear(channel, &from, &to, &body);
+                if let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
+                    if talk {
+                        p.bubble = Some((body, now));
+                    } else if channel == WHISPER {
+                        self.ui.open_whisper(&from, Some(p.level));
+                    }
                 }
             }
             // The rest speak of the map the server thinks the hero is on.
@@ -299,7 +305,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, numbers: Vec::new() });
+                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new() });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };

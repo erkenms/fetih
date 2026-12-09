@@ -96,10 +96,11 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 5] = [
+const GROUPS: [(&str, &[&str]); 6] = [
     ("131", &["131", "132", "135", "163", "451"]),
     ("153", &["153"]),
     ("137", &["137"]),
+    ("2232", &["2232"]),
     ("menu", &["menu"]),
     ("skills", &["skills"]),
 ];
@@ -110,6 +111,9 @@ const REVIVE_AT: Vec2 = Vec2::new(118.0, 223.0);
 /// `CDlgTrade`'s grids: 4 × 5 cells.
 const TRADE_COLUMNS: usize = 4;
 pub const TRADE_SLOTS: usize = 20;
+/// A new whisper window opens this far down and right of the last.
+const WHISPER_STEP: Vec2 = Vec2::new(24.0, 24.0);
+const WHISPER_LINES: usize = 100;
 /// `StrRes.ini`: "[System]", "Select a player to trade."
 const SYSTEM_TAG: u32 = 100006;
 pub const PICK_TRADER: u32 = 10065;
@@ -709,6 +713,8 @@ impl Channel {
 enum ChatFocus {
     None,
     Message,
+    /// A whisper window's line.
+    Whisper(usize),
 }
 
 /// `CDlgTrade` (window 137).
@@ -727,6 +733,16 @@ pub enum TradeAct {
     Offer(usize),
     Agree,
     Cancel,
+}
+
+/// A `Chat.dll` whisper window (`CHATGUI.ini` window 2232) with one hero.
+struct Whisper {
+    name: String,
+    level: Option<u32>,
+    /// Who said what, oldest first.
+    lines: Vec<(String, String)>,
+    input: TextInput,
+    offset: Vec2,
 }
 
 pub(crate) struct TextInput {
@@ -952,6 +968,11 @@ pub struct Ui {
     pub trade_acts: Vec<TradeAct>,
     /// The Trade button is waiting for a hero to be clicked.
     pub picking_trader: bool,
+    whispers: Vec<Whisper>,
+    /// The hero's name, for its own whispers.
+    pub me: String,
+    /// The whisper window being dragged.
+    whisper_moving: Option<usize>,
 }
 
 impl Ui {
@@ -971,6 +992,14 @@ impl Ui {
                 (name, control)
             })
             .collect();
+        // `Chat.dll`'s windows: its own GUI file, whose window numbers GUI.ini doesn't use.
+        if let Some(data) = vfs.read("ini/CHATGUI.ini") {
+            for (name, kv) in tq::ini(&data) {
+                let n = |k: &str| kv.get(k).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                let ani = kv.get("anisection").map(|s| s.to_ascii_lowercase());
+                controls.entry(name).or_insert(Control { pos: Vec2::new(n("x"), n("y")), size: Vec2::new(n("w"), n("h")), base: 0, ani, stacked: false });
+            }
+        }
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-menu".into(), Control { pos: Vec2::ZERO, size: Vec2::new(menu_w, MENU_H), base: 0, ani: None, stacked: false });
         let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
@@ -1023,8 +1052,8 @@ impl Ui {
             .collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
-        // The trade window's picture is only in `Control1.Ani`.
-        for extra in ["ani/Control1.Ani"] {
+        // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
+        for extra in ["ani/Control1.Ani", "ani/chat.ANI"] {
             for (section, frames) in vfs.read(extra).map(|d| tq::map::ani(&d)).unwrap_or_default() {
                 pictures.entry(section).or_insert(frames);
             }
@@ -1154,6 +1183,9 @@ impl Ui {
             trade: None,
             trade_acts: Vec::new(),
             picking_trader: false,
+            whispers: Vec::new(),
+            me: String::new(),
+            whisper_moving: None,
         })
     }
 
@@ -1493,6 +1525,7 @@ impl Ui {
         }
 
         self.trade_window(gfx, f, dpi, now);
+        self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
         if self.exit {
@@ -1532,6 +1565,12 @@ impl Ui {
                 (shown, self.gliding) = (target, false);
             }
             self.offsets.insert(group, shown);
+        } else if let (Some((_, grab)), Some(w)) = (self.moving, self.whisper_moving) {
+            let size = self.size("0-2232");
+            let home = self.controls.get("0-2232").map_or(Vec2::ZERO, |c| c.pos);
+            if let Some(w) = self.whispers.get_mut(w) {
+                w.offset = (self.mouse - grab).clamp(-home, (self.screen - home - size).max(-home));
+            }
         } else if let Some((group, grab)) = self.moving {
             self.offsets.insert(group, Vec2::ZERO);
             let members = GROUPS.iter().find(|(g, _)| *g == group).map_or(&[][..], |(_, m)| *m);
@@ -2042,7 +2081,11 @@ impl Ui {
     }
 
     fn active_input(&mut self) -> Option<&mut TextInput> {
-        (self.chat_focus == ChatFocus::Message).then_some(&mut self.chat_input)
+        match self.chat_focus {
+            ChatFocus::Message => Some(&mut self.chat_input),
+            ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
+            ChatFocus::None => None,
+        }
     }
 
     pub fn chat_text(&mut self, s: &str) {
@@ -2060,6 +2103,10 @@ impl Ui {
                 false
             }
             KeyCode::Enter | KeyCode::NumpadEnter => match self.chat_focus {
+                ChatFocus::Whisper(i) => {
+                    self.send_whisper(i);
+                    true
+                }
                 ChatFocus::Message => {
                     if self.submit_chat(sender, now) {
                         true
@@ -2070,7 +2117,7 @@ impl Ui {
                 }
                 ChatFocus::None => false,
             },
-            KeyCode::Tab if self.chat_focused() => {
+            KeyCode::Tab if self.chat_focus == ChatFocus::Message => {
                 match self.whisper_names().first().cloned() {
                     Some(name) => self.whisper_to(&name),
                     None => {
@@ -2136,6 +2183,9 @@ impl Ui {
                 self.whispered.retain(|n| n != name);
                 self.whispered.insert(0, name.to_string());
                 self.whispered.truncate(WHISPER_KEPT);
+                if let Some(w) = self.whispers.iter_mut().find(|w| w.name.eq_ignore_ascii_case(name)) {
+                    w.lines.push((sender.to_string(), said.trim().to_string()));
+                }
                 (Channel::Whisper, name.to_string(), said.trim().to_string())
             }
             None => (self.chat_channel, String::new(), body.to_string()),
@@ -2154,6 +2204,11 @@ impl Ui {
     pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
         let Some(&(channel, ..)) = CHANNELS.get(channel as usize) else { return false };
         self.log(ChatMessage { channel, sender: sender.into(), target: target.into(), body: body.into() });
+        if channel == Channel::Whisper {
+            // A whisper opens its window, which takes nothing from what's focused.
+            let i = self.open_whisper(sender, None);
+            self.whispers[i].lines.push((sender.into(), body.into()));
+        }
         channel == Channel::Talk
     }
 
@@ -2169,6 +2224,89 @@ impl Ui {
         let Some(line) = self.strings.get(&text) else { return };
         let body = format!("{name} {line}");
         self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
+    }
+
+    /// `name`'s whisper window, opened if it isn't; `level` when known.
+    pub fn open_whisper(&mut self, name: &str, level: Option<u32>) -> usize {
+        if let Some(i) = self.whispers.iter().position(|w| w.name.eq_ignore_ascii_case(name)) {
+            if level.is_some() {
+                self.whispers[i].level = level;
+            }
+            return i;
+        }
+        let offset = self.whispers.last().map_or(Vec2::ZERO, |w| w.offset + WHISPER_STEP);
+        self.whispers.push(Whisper { name: name.into(), level, lines: Vec::new(), input: TextInput::new(CHAT_MSG_LIMIT), offset });
+        self.whispers.len() - 1
+    }
+
+    /// Sends what's typed in whisper window `i`.
+    fn send_whisper(&mut self, i: usize) {
+        let Some(w) = self.whispers.get_mut(i) else { return };
+        let body = w.input.text.trim().to_string();
+        if body.is_empty() {
+            return;
+        }
+        w.input.clear();
+        let name = w.name.clone();
+        let me = self.me.clone();
+        w.lines.push((me.clone(), body.clone()));
+        let index = CHANNELS.iter().position(|(c, ..)| *c == Channel::Whisper).unwrap_or(1) as u8;
+        self.said.push((index, name.clone(), body.clone()));
+        self.whispered.retain(|n| *n != name);
+        self.whispered.insert(0, name.clone());
+        self.whispered.truncate(WHISPER_KEPT);
+        self.log(ChatMessage { channel: Channel::Whisper, sender: me, target: name, body });
+    }
+
+    /// A whisper window's key: which window, and the `CHATGUI.ini` control.
+    fn whisper_key(key: &str) -> Option<(usize, &str)> {
+        let (control, i) = key.split_once('#')?;
+        Some((i.parse().ok()?, control))
+    }
+
+    /// The whisper windows, the last on top; each control's key ends `#` and its window.
+    fn whisper_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        for i in 0..self.whispers.len() {
+            let first = self.hot.len();
+            self.offsets.insert("2232", self.whispers[i].offset);
+            self.control_as(gfx, f, "0-2232", Some("csbottombg"), false);
+            for (key, section) in [("2232-2234", "cssend"), ("2232-2336", "csclose"), ("2232-2334", "cscloseico")] {
+                let held = self.down.as_deref() == Some(&format!("{key}#{i}"));
+                self.control_as(gfx, f, key, Some(section), held);
+            }
+            let w = &self.whispers[i];
+            let (name, level) = (w.name.clone(), w.level);
+            self.text(gfx, f, "2232-2008", &name, dpi);
+            if let Some(level) = level {
+                self.control_as(gfx, f, "2232-2012", Some("cschatgrade"), false);
+                self.text(gfx, f, "2232-2013", &level.to_string(), dpi);
+            }
+            // The log, newest at the bottom, as many lines as fit.
+            if let Some(at) = self.at("2232-2005") {
+                let size = self.size("2232-2005");
+                let rows = (size.y / CHAT_LINE) as usize;
+                let mut lines: Vec<Vec<Piece>> = Vec::new();
+                for (who, body) in &self.whispers[i].lines {
+                    let mut row = self.pieces(who, MSG_SELF);
+                    row.extend(self.pieces(": ", MSG_LINK));
+                    row.extend(self.pieces(body, MSG_BODY));
+                    lines.push(row);
+                }
+                for (r, row) in lines.iter().rev().take(rows).rev().enumerate() {
+                    self.rich(gfx, f, row, at + Vec2::new(4.0, r as f32 * CHAT_LINE), dpi, now);
+                }
+            }
+            let focused = self.chat_focus == ChatFocus::Whisper(i);
+            std::mem::swap(&mut self.chat_input, &mut self.whispers[i].input);
+            self.draw_input(gfx, f, "2232-2007", focused, dpi, now);
+            std::mem::swap(&mut self.chat_input, &mut self.whispers[i].input);
+            let lines = &mut self.whispers[i].lines;
+            lines.drain(..lines.len().saturating_sub(WHISPER_LINES));
+            for (key, ..) in &mut self.hot[first..] {
+                key.push_str(&format!("#{i}"));
+            }
+        }
+        self.offsets.remove("2232");
     }
 
     /// `CDlgXp::SetReborn`'s buttons, while the dead may rise.
@@ -2964,6 +3102,21 @@ impl Ui {
         if !key.starts_with("145-") && !key.starts_with("174-") && !key.starts_with("whisper ") && key != "0-145" {
             self.chat_focus = ChatFocus::None;
         }
+        if let Some((i, control)) = Self::whisper_key(&key) {
+            match control {
+                "2232-2007" => self.chat_focus = ChatFocus::Whisper(i),
+                "0-2232" => {
+                    let offset = self.whispers.get(i).map_or(Vec2::ZERO, |w| w.offset);
+                    (self.moving, self.whisper_moving) = (Some(("2232", self.mouse - offset)), Some(i));
+                    // The one moved comes to the front.
+                    let w = self.whispers.remove(i);
+                    self.whispers.push(w);
+                    self.whisper_moving = Some(self.whispers.len() - 1);
+                }
+                _ => self.down = Some(key.clone()),
+            }
+            return Hit::Handled;
+        }
         if key == "145-1542" || key == "0-145" {
             self.chat_focus = ChatFocus::Message;
             return Hit::Handled;
@@ -3009,6 +3162,20 @@ impl Ui {
     pub fn release(&mut self, hero: &Hero) -> Hit {
         let down = self.down.take();
         let moving = if self.together { None } else { self.moving.take() };
+        self.whisper_moving = None;
+        if let Some((i, control)) = down.as_deref().and_then(Self::whisper_key)
+            && self.hit(self.mouse) == down.as_deref()
+        {
+            match control {
+                "2232-2234" => self.send_whisper(i),
+                "2232-2336" | "2232-2334" => {
+                    self.whispers.remove(i);
+                    self.chat_focus = ChatFocus::None;
+                }
+                _ => return Hit::Handled,
+            }
+            return Hit::Click;
+        }
         if let Some((group, _)) = moving
             && ROWS.contains(&group)
         {

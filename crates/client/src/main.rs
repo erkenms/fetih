@@ -2832,6 +2832,7 @@ impl Game {
         } else {
             Vec::new()
         };
+        self.ui.me.clone_from(&self.hero.name);
         let f = &mut self.hud_frame;
         self.ui.build(gfx, f, screen, ui_dpi, now, &self.world, &self.hero, active_xp, &xp_skills);
         self.ui_frame.clear();
