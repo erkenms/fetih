@@ -389,6 +389,20 @@ impl Model {
             }
         }
         self.dummies = dummies;
+        // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
+        if self.look == 99 {
+            let mut low = f32::MIN;
+            for (sm, motion, parent) in &groups {
+                sample(*motion, pose.frame, &mut scratch);
+                for v in &sm.mesh.vertices {
+                    low = low.max(parent.transform_point3(skin(&scratch, sm, v)).z);
+                }
+            }
+            if low > f32::MIN {
+                let down = Mat4::from_translation(Vec3::new(0.0, 0.0, -low));
+                groups.iter_mut().for_each(|g| g.2 = down * g.2);
+            }
+        }
 
         for (shadow, (sm, motion, parent)) in [true, false]
             .into_iter()
@@ -400,14 +414,7 @@ impl Model {
             // How high each shadow point's caster is, 0 at the feet to 1 a figure up.
             let mut heights = Vec::with_capacity(if shadow { sm.mesh.vertices.len() } else { 0 });
             for v in &sm.mesh.vertices {
-                let bone = |b: u32| {
-                    scratch.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
-                };
-                let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
-                if v.weights[1] > 0.0 {
-                    p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
-                }
-                let mut world = parent.transform_point3(p);
+                let mut world = parent.transform_point3(skin(&scratch, sm, v));
                 if shadow {
                     // Standing, the shadow is cast from the client's light 1000 up; lifted off
                     // the ground (a jump), it slides away as under the sun instead of swelling
@@ -560,6 +567,15 @@ fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
 
 fn is_dummy(name: &str) -> bool {
     name.starts_with("v_") && !name.starts_with("v_body")
+}
+
+fn skin(bones: &[Mat4], sm: &SubMesh, v: &tq::c3::Vertex) -> Vec3 {
+    let bone = |b: u32| bones.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial;
+    let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
+    if v.weights[1] > 0.0 {
+        p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
+    }
+    p
 }
 
 fn sample(motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
