@@ -104,7 +104,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; raise NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -3228,6 +3228,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let mut show_cursor = false;
     let mut mouse = Vec2::ZERO;
     let mut held = false;
+    let started = std::time::Instant::now();
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
     }
@@ -3412,6 +3413,31 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         });
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
+                "map" => {
+                    game.change_map(target.x as u32, Some(IVec2::new(*n.get(1).unwrap_or(&0), *n.get(2).unwrap_or(&0))), now)?;
+                    game.send_teleport();
+                }
+                // As clicking another hero: to fight it, or after the Trade button.
+                "foe" | "trader" => {
+                    let who = text.as_deref().unwrap_or_default();
+                    let id = game.online.as_ref().and_then(|o| o.peers.iter().find(|p| p.name == who)).map(|p| p.id);
+                    let id = id.with_context(|| format!("no hero {who} in sight"))?;
+                    if name == "foe" {
+                        game.foe = Some(id);
+                    } else {
+                        game.send_trade_ask(id);
+                    }
+                }
+                "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
+                // Revive when XP is full, else Pray, on the dead hero named.
+                "raise" => {
+                    game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                    let who = text.as_deref().unwrap_or_default();
+                    let body = game.online.as_ref().and_then(|o| o.peers.iter().find(|p| p.name == who)).map(|p| p.hero.pos - Vec2::new(0.0, p.hero.lift() + 20.0));
+                    let body = body.with_context(|| format!("no hero {who} in sight"))?;
+                    let spell = if game.hero.xp_ready(now) { RAISING[0] } else { RAISING[1] };
+                    anyhow::ensure!(game.aim_spell(spell, body, now), "can't raise {who}");
+                }
                 "preset" => {
                     let preset = [debug::Preset::Starter, debug::Preset::Skilled, debug::Preset::Maxed];
                     game.become_class(target.x as usize, preset[target.y.clamp(0, 2) as usize]);
@@ -3439,6 +3465,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             index += 1;
         }
         now += dt;
+        // The server keeps real time: online, so does the script.
+        if game.online() {
+            let ahead = now - started.elapsed().as_secs_f64() * 1000.0;
+            if ahead > 0.0 {
+                std::thread::sleep(std::time::Duration::from_secs_f64(ahead / 1000.0));
+            }
+        }
         if now > 600_000.0 {
             bail!("script did not finish");
         }
