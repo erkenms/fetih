@@ -134,6 +134,30 @@ pub struct TeamMember {
     pub body: u32,
 }
 
+/// One clickable choice in an NPC dialog (`CDlgTask`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DialogOption {
+    pub id: u8,
+    pub text: String,
+}
+
+/// Optional text input in an NPC dialog (`CDlgTask`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct DialogInput {
+    pub id: u8,
+    pub max_len: u16,
+    pub prompt: String,
+}
+
+/// A page of an NPC conversation (`CDlgTask`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NpcDialog {
+    pub face: Option<u16>,
+    pub text: Vec<String>,
+    pub options: Vec<DialogOption>,
+    pub input: Option<DialogInput>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum SkillImpact {
     Damage(u32),
@@ -222,6 +246,10 @@ pub enum Up {
     Team(TeamAction),
     TradeSilver(u32),
     SkillImpact { hero: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    /// Clicked NPC `id` to start talking.
+    NpcTalk(u32),
+    /// Chose an option (and optional text input) in the open NPC dialog.
+    NpcReply { option: u8, input: String },
 }
 
 /// Server to client.
@@ -279,6 +307,10 @@ pub enum Down {
     TeamRequestGone(u32),
     TradeSilver { mine: bool, amount: u32, revision: u64 },
     SkillImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    NpcAppear { id: u32, name: String, look: u32, dir: u8, cell: Cell },
+    NpcGone(u32),
+    NpcDialog(NpcDialog),
+    NpcDialogClose,
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

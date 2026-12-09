@@ -2,6 +2,7 @@
 //! hero if its name is new, and the same connection then plays.
 
 mod db;
+mod npc;
 mod world;
 
 use std::io::{BufReader, BufWriter, Write};

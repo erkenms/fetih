@@ -13,6 +13,7 @@ use tq::map::{DMap, Exit};
 use tq::monster::Kind;
 
 use crate::db::{self, Db};
+use crate::npc::{self, Npc, Reply};
 
 /// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
 /// at zoom 1 and 1440 across on a 16:10 screen, a cell being 64 × 32, so up to 25 cells off;
@@ -254,7 +255,9 @@ struct Player {
     stream: TcpStream,
     heroes: HashSet<u32>,
     monsters: HashSet<u32>,
+    npcs: HashSet<u32>,
     ground: HashSet<u32>,
+    talking_npc: Option<u32>,
     item_seq: u32,
     displaced_until: f64,
     dirty: bool,
@@ -315,6 +318,8 @@ pub struct World {
     player_blocks: Blocks,
     monsters: HashMap<u32, Monster>,
     monster_blocks: Blocks,
+    npcs: HashMap<u32, Npc>,
+    npc_blocks: Blocks,
     ground: HashMap<u32, GroundItem>,
     ground_blocks: Blocks,
     item_types: HashSet<u32>,
@@ -377,6 +382,8 @@ impl World {
             player_blocks: Blocks::default(),
             monsters: HashMap::new(),
             monster_blocks: Blocks::default(),
+            npcs: HashMap::new(),
+            npc_blocks: Blocks::default(),
             ground: HashMap::new(),
             ground_blocks: Blocks::default(),
             item_types,
@@ -560,7 +567,9 @@ impl World {
             stream,
             heroes: HashSet::new(),
             monsters: HashSet::new(),
+            npcs: HashSet::new(),
             ground: HashSet::new(),
+            talking_npc: None,
             item_seq: 0,
             displaced_until: 0.0,
             dirty: false,
@@ -663,6 +672,24 @@ impl World {
             }
         }
         let p = self.players.get_mut(&id).unwrap();
+        let npcs: Vec<_> = p.npcs.iter().copied().chain(
+            self.npc_blocks.near(map, cell, VIEW).filter(|npc| !p.npcs.contains(npc)),
+        ).collect();
+        for npc_id in npcs {
+            let npc = &self.npcs[&npc_id];
+            let near = npc.map == map && far(npc.cell, cell) <= VIEW;
+            if near && p.npcs.insert(npc_id) {
+                p.tell(npc.appearance());
+            } else if !near && p.npcs.remove(&npc_id) {
+                p.tell(Down::NpcGone(npc_id));
+            }
+        }
+        if let Some(npc_id) = p.talking_npc
+            && self.npcs.get(&npc_id).is_none_or(|n| n.map != map || far(n.cell, cell) > npc::TALK_REACH)
+        {
+            p.talking_npc = None;
+            p.tell(Down::NpcDialogClose);
+        }
         let items: Vec<_> = p.ground.iter().copied().chain(
             self.ground_blocks.near(map, cell, VIEW).filter(|item| !p.ground.contains(item)),
         ).collect();
@@ -977,6 +1004,9 @@ impl World {
         for &monster in &p.monsters {
             p.tell(self.monster_appearance(monster));
         }
+        for &npc_id in &p.npcs {
+            p.tell(self.npcs[&npc_id].appearance());
+        }
         for &item in &p.ground {
             p.tell(self.ground[&item].appearance(item));
         }
@@ -1244,13 +1274,75 @@ impl World {
         let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.monsters.clear();
+        p.npcs.clear();
         p.ground.clear();
+        if p.talking_npc.take().is_some() {
+            p.tell(Down::NpcDialogClose);
+        }
         p.displaced_until = 0.0;
         p.tell(Down::Entered(map));
         for q in seen {
             self.players.get_mut(&q).unwrap().heroes.remove(&id);
         }
         self.refresh(id);
+    }
+
+    pub fn add_npc(&mut self, npc: Npc) {
+        self.npc_blocks.insert(npc.id, npc.map, npc.cell);
+        self.npcs.insert(npc.id, npc);
+    }
+
+    fn nearest_walkable(&mut self, map: u32, at: IVec2) -> Option<IVec2> {
+        if self.walkable(map, at) {
+            return Some(at);
+        }
+        for r in 1i32..=3 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if dx.abs().max(dy.abs()) != r {
+                        continue;
+                    }
+                    let c = at + IVec2::new(dx, dy);
+                    if self.walkable(map, c) {
+                        return Some(c);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn run_npc(&mut self, conn: u32, npc_id: u32, option: u8, input: &str) {
+        let reply = self.npcs[&npc_id].talk(&self.players[&conn].hero, option, input);
+        match reply {
+            Reply::Show(dialog) => self.players[&conn].tell(Down::NpcDialog(dialog)),
+            Reply::Close => {
+                let p = self.players.get_mut(&conn).unwrap();
+                p.talking_npc = None;
+                p.tell(Down::NpcDialogClose);
+            }
+            Reply::Teleport { map, cell, fare } => {
+                let now = self.now();
+                let p = &self.players[&conn];
+                if p.dead() || p.shackled(now) || p.hero.silver < fare {
+                    return;
+                }
+                let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
+                    return;
+                };
+                if fare > 0 {
+                    let mut hero = self.players[&conn].hero.clone();
+                    hero.silver -= fare;
+                    if !self.save_items(&[&hero]) {
+                        return;
+                    }
+                    self.set_items(conn, hero);
+                }
+                let to = to.to_array();
+                self.players[&conn].tell(Down::Place { map, cell: to });
+                self.relocate(conn, map, to);
+            }
+        }
     }
 
     fn skill_impact(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: net::SkillImpact) {
@@ -1458,6 +1550,31 @@ impl World {
                 self.tell_watchers(hero, msg);
             }
             Up::SkillImpact { hero, spell, impact } => self.skill_impact(conn, hero, spell, impact),
+            Up::NpcTalk(npc_id) => {
+                let Some(npc) = self.npcs.get(&npc_id) else { return };
+                let p = &self.players[&conn];
+                if p.dead() || npc.map != p.hero.map || far(p.cell(), npc.cell) > npc::TALK_REACH {
+                    return;
+                }
+                self.players.get_mut(&conn).unwrap().talking_npc = Some(npc_id);
+                self.run_npc(conn, npc_id, 0, "");
+            }
+            Up::NpcReply { option, input } => {
+                let p = &self.players[&conn];
+                let Some(npc_id) = p.talking_npc else { return };
+                let Some(npc) = self.npcs.get(&npc_id) else {
+                    self.players.get_mut(&conn).unwrap().talking_npc = None;
+                    return;
+                };
+                if p.dead() || npc.map != p.hero.map || far(p.cell(), npc.cell) > npc::TALK_REACH {
+                    let p = self.players.get_mut(&conn).unwrap();
+                    p.talking_npc = None;
+                    p.tell(Down::NpcDialogClose);
+                    return;
+                }
+                let clean: String = input.chars().filter(|c| !c.is_control()).take(256).collect();
+                self.run_npc(conn, npc_id, option, &clean);
+            }
             Up::Died => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
@@ -1467,6 +1584,9 @@ impl World {
                 (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
                 p.asked = None;
                 p.gesture = 0;
+                if p.talking_npc.take().is_some() {
+                    p.tell(Down::NpcDialogClose);
+                }
                 eprintln!("{} died", p.hero.name);
                 Self::save_player(&mut self.db, p);
                 self.cancel_trade(conn);
@@ -2006,5 +2126,81 @@ mod tests {
         let _inbox = join(&mut world, 4, "Second");
         assert!(!world.players[&4].dead());
         assert!(!world.players[&4].hurtable(world.now()));
+    }
+
+    #[test]
+    fn npc_dialog_visibility_branching_input_and_range() {
+        let Some(mut world) = test_world() else { return };
+        let at = IVec2::from_array(db::START.1) + IVec2::new(2, 0);
+        world.add_npc(Npc::new(9001, "Rehber", 28, 0, db::START.0, at, |_hero, opt, input| {
+            match opt {
+                0 => Reply::Show(
+                    npc::DialogBuilder::new()
+                        .face(1)
+                        .text("Hoş geldin!")
+                        .option(1, "Bana soru sor.")
+                        .close("Hoşça kal.")
+                        .build(),
+                ),
+                1 => Reply::Show(
+                    npc::DialogBuilder::new()
+                        .face(1)
+                        .text("Adını yaz:")
+                        .input(2, 16, "İsim")
+                        .close("Vazgeç")
+                        .build(),
+                ),
+                2 => Reply::Show(
+                    npc::DialogBuilder::new()
+                        .face(1)
+                        .text(format!("Merhaba, {input}!"))
+                        .close("Tamam.")
+                        .build(),
+                ),
+                _ => Reply::Close,
+            }
+        }));
+
+        let inbox = join(&mut world, 1, "Hero");
+        let seen: Vec<_> = inbox.try_iter().collect();
+        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id: 9001, name, look: 28, .. } if name == "Rehber")));
+
+        // Talk opens page 0.
+        world.handle(1, Up::NpcTalk(9001));
+        assert!(matches!(
+            inbox.try_recv().unwrap(),
+            Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Hoş geldin!"] && d.options.len() == 2
+        ));
+
+        // Option 1 opens page with text input.
+        world.handle(1, Up::NpcReply { option: 1, input: String::new() });
+        assert!(matches!(
+            inbox.try_recv().unwrap(),
+            Down::NpcDialog(d) if d.input.as_ref().is_some_and(|i| i.id == 2 && i.max_len == 16)
+        ));
+
+        // Option 2 echoes sanitized text input.
+        world.handle(1, Up::NpcReply { option: 2, input: "Ali\n".into() });
+        assert!(matches!(
+            inbox.try_recv().unwrap(),
+            Down::NpcDialog(d) if d.text == ["Merhaba, Ali!"]
+        ));
+
+        // Close option clears talking_npc and sends NpcDialogClose.
+        world.handle(1, Up::NpcReply { option: npc::CLOSE_OPTION, input: String::new() });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialogClose));
+        assert!(world.players[&1].talking_npc.is_none());
+
+        // Moving out of TALK_REACH while dialog is open closes it automatically.
+        world.handle(1, Up::NpcTalk(9001));
+        let _ = inbox.try_iter().count();
+        let far_cell = (1..=30)
+            .map(|dx| at + IVec2::new(dx, 0))
+            .find(|&c| far(c, at) > npc::TALK_REACH && world.walkable(db::START.0, c))
+            .unwrap();
+        world.place_player(1, db::START.0, far_cell.to_array());
+        world.refresh(1);
+        assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
+        assert!(world.players[&1].talking_npc.is_none());
     }
 }

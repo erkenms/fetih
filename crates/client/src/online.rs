@@ -33,6 +33,7 @@ pub struct Online {
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
     entered: Option<u32>,
     pub peers: Vec<Peer>,
+    pub npcs: Vec<Npc>,
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
     sent: Sent,
@@ -77,6 +78,40 @@ pub struct Peer {
 impl Peer {
     pub fn covers(&self, p: Vec2) -> bool {
         role::covers(&self.hull, p)
+    }
+}
+
+/// An NPC standing on the map.
+pub struct Npc {
+    pub id: u32,
+    pub name: String,
+    pub dir: u8,
+    pub cell: IVec2,
+    pub pos: Vec2,
+    pub ground: f32,
+    pub model: Model,
+    pub hull: Vec<[Vec2; 3]>,
+    pub height: f32,
+}
+
+impl Npc {
+    pub fn covers(&self, p: Vec2) -> bool {
+        role::covers(&self.hull, p)
+    }
+
+    pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> role::Pose {
+        let frames = self.model.frames(vfs, db, 100);
+        let frame = ((now / 66.0) as u32 % frames.max(1)) as f32;
+        role::Pose {
+            feet: self.pos,
+            lift: 0.0,
+            ground: self.ground,
+            facing_deg: f32::from(self.dir) * 45.0,
+            action: 100,
+            frame,
+            scale: role::ROLE_SCALE,
+            r_weapon_scale: 1.0,
+        }
     }
 }
 
@@ -126,7 +161,7 @@ impl Online {
         let mut sent = Sent { cell: IVec2::from_array(hero.cell), bag: hero.bag.clone(), worn: hero.worn.clone(), ..Sent::default() };
         sent.bag.resize(net::BAG_SLOTS, None);
         sent.worn.resize(net::WORN_SLOTS, None);
-        let online = Self { stream, inbox, id, entered: None, peers: Vec::new(), monsters: HashMap::new(), sent };
+        let online = Self { stream, inbox, id, entered: None, peers: Vec::new(), npcs: Vec::new(), monsters: HashMap::new(), sent };
         Ok((online, hero, now_ms))
     }
 
@@ -169,6 +204,15 @@ impl Online {
             .min_by(|a, b| a.1.hero.pos.distance_squared(p).total_cmp(&b.1.hero.pos.distance_squared(p)))
             .map(|(i, _)| i)
     }
+
+    pub fn npc_at(&self, p: Vec2) -> Option<usize> {
+        self.npcs
+            .iter()
+            .enumerate()
+            .filter(|(_, npc)| npc.covers(p))
+            .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
+            .map(|(i, _)| i)
+    }
 }
 
 impl Game {
@@ -177,7 +221,9 @@ impl Game {
         let o = &mut self.online;
         o.entered = None;
         o.peers.clear();
+        o.npcs.clear();
         o.monsters.clear();
+        self.ui.close_npc_dialog();
         o.sent.cell = self.hero.cell;
     }
 
@@ -252,6 +298,11 @@ impl Game {
 
     pub(crate) fn send_spawn_item(&mut self, stack: net::Stack, cell: IVec2) {
         self.online.send(Up::SpawnItem { stack, cell: cell.to_array() });
+    }
+
+    pub(crate) fn send_npc_talk(&mut self, id: u32) {
+        self.online.sync_move(&self.hero);
+        self.online.send(Up::NpcTalk(id));
     }
 
     /// Tells the server it hit monster `i` for `damage`.
@@ -413,10 +464,44 @@ impl Game {
                 self.pickup = None;
                 if reset {
                     o.peers.clear();
+                    o.npcs.clear();
                     o.monsters.clear();
                     self.forget_monsters();
                 }
             }
+            Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
+            Down::NpcDialogClose => self.ui.close_npc_dialog(),
+            Down::NpcAppear { id, name, look, dir, cell } => {
+                if o.entered != Some(self.world.id) {
+                    return;
+                }
+                let cell = IVec2::from_array(cell);
+                let pos = self.world.cell_to_world(cell);
+                let ground = self.world.stacked(cell) as f32;
+                let Ok(mut model) = Model::npc(&self.vfs, &self.db, look) else {
+                    eprintln!("failed to load NPC {id} ({name}) look {look}");
+                    return;
+                };
+                model.frames(&self.vfs, &self.db, 100);
+                let pose = role::Pose {
+                    feet: pos,
+                    lift: 0.0,
+                    ground,
+                    facing_deg: f32::from(dir) * 45.0,
+                    action: 100,
+                    frame: 0.0,
+                    scale: role::ROLE_SCALE,
+                    r_weapon_scale: 1.0,
+                };
+                let mut verts = Vec::new();
+                let mut idx = Vec::new();
+                let mut batches = Vec::new();
+                model.build(&pose, &crate::gfx::Graphics::default(), &mut verts, &mut idx, &mut batches);
+                let height = verts.iter().map(|v| pos.y - ground - v.pos[1]).fold(80.0f32, f32::max);
+                o.npcs.retain(|n| n.id != id);
+                o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: Vec::new(), height });
+            }
+            Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
@@ -671,6 +756,9 @@ impl Game {
         }
         for action in self.ui.team_acts.drain(..) {
             o.send(Up::Team(action));
+        }
+        for (option, input) in self.ui.npc_replies.drain(..) {
+            o.send(Up::NpcReply { option, input });
         }
         for act in trade {
             o.send(match act {

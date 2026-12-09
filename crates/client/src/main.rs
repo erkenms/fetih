@@ -252,6 +252,7 @@ enum Role {
     Hero,
     Monster(usize),
     Peer(usize),
+    Npc(usize),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -692,6 +693,13 @@ impl Game {
                 self.foe = Some(id);
                 return true;
             }
+        }
+        if let Some(i) = self.online.npc_at(p) {
+            let id = self.online.npcs[i].id;
+            self.target = None;
+            self.pickup = None;
+            self.send_npc_talk(id);
+            return true;
         }
         if !self.hero.vortex(now) && let Some(i) = self.monster_at(p) {
             self.target = Some(i);
@@ -2798,6 +2806,11 @@ impl Game {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
             }
         }
+        for (i, n) in self.online.npcs.iter().enumerate() {
+            if in_view(n.pos) {
+                roles.push((n.cell, Role::Npc(i)));
+            }
+        }
         let hosts: Vec<Option<usize>> = roles
             .iter()
             .map(|(c, _)| visible.iter().position(|s| s.part && s.base.contains(*c)))
@@ -3167,6 +3180,16 @@ impl Game {
                             self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", at, now);
                         }
                     }
+                    Role::Npc(i) => {
+                        let n = &mut self.online.npcs[i];
+                        let pose = n.pose(now, &self.vfs, &self.db);
+                        n.model.build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                        n.hull = hull(f);
+                        for b in &f.role_batches {
+                            gfx.texture_size(&b.texture);
+                        }
+                        f.take_role();
+                    }
                 }
             }
         }
@@ -3323,6 +3346,14 @@ impl Game {
             let top = Vec2::new(head.x, at.y - 2.0 - text::PX);
             self.ui.role_name(gfx, &mut self.ui_frame, &m.kind.name, argb(color), argb(shadow), top, dpi);
         }
+        // NPC names always show above their heads in yellow.
+        for n in &self.online.npcs {
+            let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
+            if head.x >= -100.0 && head.x <= screen.x + 100.0 && head.y >= 0.0 && head.y <= screen.y + 40.0 {
+                let top = Vec2::new(head.x, head.y - text::PX);
+                self.ui.role_name(gfx, &mut self.ui_frame, &n.name, argb(0xffffff00), argb(0xff000000), top, dpi);
+            }
+        }
         // Another hero's name, as a monster's of the hero's level.
         if focus.is_none()
             && free
@@ -3344,6 +3375,8 @@ impl Game {
             Pointer::Button
         } else if self.ui.over_ui() {
             Pointer::Normal
+        } else if self.online.npc_at(world_mouse).is_some() {
+            Pointer::Button
         } else if self.hostile_at(world_mouse).is_some() {
             Pointer::Attack
         } else if self.ground_at(world_mouse).is_some() {
@@ -3823,6 +3856,21 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.change_map(target.x as u32, Some(IVec2::new(*n.get(1).unwrap_or(&0), *n.get(2).unwrap_or(&0))), now)?;
                     game.send_teleport();
                 }
+                "talk" => {
+                    let who = text.as_deref().unwrap_or_default();
+                    let id = game
+                        .online
+                        .npcs
+                        .iter()
+                        .find(|n| n.name == who || n.id.to_string() == who)
+                        .map(|n| n.id)
+                        .with_context(|| format!("no NPC {who} in sight"))?;
+                    game.send_npc_talk(id);
+                }
+                "npc" => {
+                    let opt = n.first().copied().unwrap_or(255) as u8;
+                    game.ui.activate(&format!("npc option {opt}"));
+                }
                 // As clicking another hero: to fight it, or after the Trade button.
                 "foe" | "trader" | "invite" | "join" => {
                     let who = text.as_deref().unwrap_or_default();
@@ -4273,7 +4321,13 @@ impl ApplicationHandler for App {
                     }
                 } else if !event.repeat {
                     match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Escape) => self.game.ui.toggle_exit(),
+                        PhysicalKey::Code(KeyCode::Escape) => {
+                            if self.game.ui.npc_dialog_open() {
+                                self.game.ui.activate("173-1180");
+                            } else {
+                                self.game.ui.toggle_exit();
+                            }
+                        }
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.focus_chat();
                         }

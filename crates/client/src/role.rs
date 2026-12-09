@@ -22,6 +22,10 @@ pub struct RoleDb {
     weapon: HashMap<u32, Vec<Part>>,
     /// `BodyMotionTrans.ini *Look`: a body without motions of its own borrows another's.
     motion_looks: HashMap<u32, u32>,
+    /// `npc.ini` `[NpcType<look>]`: `(SimpleObjID, StandByMotion)`.
+    npcs: HashMap<u32, (u32, u64)>,
+    /// `3DSimpleObj.ini` `[ObjIDType<id>]`: list of `(Part, Texture)` keys.
+    simple_objs: HashMap<u32, Vec<(u64, u64)>>,
 }
 
 impl RoleDb {
@@ -39,6 +43,8 @@ impl RoleDb {
             armet: dbc::parts(&read("ini/armet.dbc")?)?,
             weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
             motion_looks: vfs.read("ini/BodyMotionTrans.ini").map(|d| motion_looks(&d)).unwrap_or_default(),
+            npcs: vfs.read("ini/npc.ini").map(|d| parse_npcs(&d)).unwrap_or_default(),
+            simple_objs: vfs.read("ini/3DSimpleObj.ini").map(|d| parse_simple_objs(&d)).unwrap_or_default(),
         })
     }
 
@@ -221,6 +227,56 @@ impl Model {
             right: held(look.right),
             left: held(look.left),
             clips: HashMap::new(),
+            dummies: HashMap::new(),
+            scratch: Vec::new(),
+        })
+    }
+
+    /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`.
+    pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
+        let &(simple_id, standby) = db.npcs.get(&look).with_context(|| format!("no NpcType{look}"))?;
+        let parts = db.simple_objs.get(&simple_id).with_context(|| format!("no ObjIDType{simple_id}"))?;
+        let mut body = Vec::new();
+        for &(mesh_id, tex_id) in parts {
+            let Some(path) = db.objects.get(&mesh_id) else { continue };
+            let Some(bytes) = vfs.read(path) else { continue };
+            let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
+            let texture = db.textures.get(&tex_id).cloned();
+            let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
+            for (i, mesh) in c3.meshes.into_iter().enumerate() {
+                let own_motion = motions.get_mut(i).and_then(Option::take);
+                body.push(SubMesh {
+                    shape: Shape::new(&mesh),
+                    mesh,
+                    texture: texture.clone(),
+                    own_motion,
+                });
+            }
+        }
+        let mut clips = HashMap::new();
+        if let Some(path) = db.motions.get(&standby)
+            && let Some(bytes) = vfs.read(path)
+            && let Ok(c3) = C3::parse(&bytes)
+            && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
+        {
+            clips.insert(100, Some(Clip {
+                frames: frames.max(1),
+                tracks: c3.motions,
+                right: Vec::new(),
+                left: Vec::new(),
+            }));
+        }
+        Ok(Self {
+            look,
+            stance: 0,
+            armor: 0,
+            right_id: None,
+            left_id: None,
+            body,
+            head: Vec::new(),
+            right: Vec::new(),
+            left: Vec::new(),
+            clips,
             dummies: HashMap::new(),
             scratch: Vec::new(),
         })
@@ -566,6 +622,35 @@ fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
         .collect()
 }
 
+fn parse_npcs(data: &[u8]) -> HashMap<u32, (u32, u64)> {
+    tq::ini(data)
+        .into_iter()
+        .filter_map(|(sec, f)| {
+            let id = sec.to_ascii_lowercase().strip_prefix("npctype")?.parse().ok()?;
+            let simple_id = f.get("simpleobjid")?.trim().parse().ok()?;
+            let standby = f.get("standbymotion").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            Some((id, (simple_id, standby)))
+        })
+        .collect()
+}
+
+fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
+    tq::ini(data)
+        .into_iter()
+        .filter_map(|(sec, f)| {
+            let id = sec.to_ascii_lowercase().strip_prefix("objidtype")?.parse().ok()?;
+            let count: usize = f.get("partamount")?.trim().parse().ok()?;
+            let mut parts = Vec::with_capacity(count);
+            for i in 0..count {
+                let mesh = f.get(&format!("part{i}"))?.trim().parse().ok()?;
+                let tex = f.get(&format!("texture{i}")).and_then(|s| s.trim().parse().ok()).unwrap_or(mesh);
+                parts.push((mesh, tex));
+            }
+            Some((id, parts))
+        })
+        .collect()
+}
+
 fn is_dummy(name: &str) -> bool {
     name.starts_with("v_") && !name.starts_with("v_body")
 }
@@ -735,4 +820,30 @@ fn melee_clips_stay_in_the_equipped_stance() {
     );
     // Body (1) + head v_body (1) + 2 weapons (2) = 4 meshes × 2 (shadow + lit) = 8 batches.
     assert_eq!(batches.len(), 8);
+}
+
+#[cfg(test)]
+#[test]
+fn npc_models_load_and_build() {
+    let path = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+        .join("Developer/co-clients/win/5939");
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    for look in [28, 29, 26, 39, 41, 113, 145, 2, 19, 10] {
+        let mut npc = Model::npc(&vfs, &db, look).unwrap_or_else(|e| panic!("look {look}: {e}"));
+        let mut verts = Vec::new();
+        let mut inds = Vec::new();
+        let mut batches = Vec::new();
+        npc.build(
+            &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: ROLE_SCALE, r_weapon_scale: 1.0 },
+            &Graphics::default(),
+            &mut verts,
+            &mut inds,
+            &mut batches,
+        );
+        assert!(!batches.is_empty(), "look {look} drew no batches");
+    }
 }

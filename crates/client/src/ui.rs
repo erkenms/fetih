@@ -716,6 +716,12 @@ enum ChatFocus {
     /// A whisper window's line.
     Whisper(usize),
     TradeSilver,
+    NpcInput,
+}
+
+struct NpcDialogUi {
+    dialog: net::NpcDialog,
+    input: TextInput,
 }
 
 /// `CDlgTrade` (window 137).
@@ -998,6 +1004,8 @@ pub struct Ui {
     pub me: String,
     /// The whisper window being dragged.
     whisper_moving: Option<usize>,
+    npc_dialog: Option<NpcDialogUi>,
+    pub npc_replies: Vec<(u8, String)>,
 }
 
 impl Ui {
@@ -1229,6 +1237,8 @@ impl Ui {
             whispers: Vec::new(),
             me: String::new(),
             whisper_moving: None,
+            npc_dialog: None,
+            npc_replies: Vec::new(),
         })
     }
 
@@ -1569,6 +1579,7 @@ impl Ui {
 
         self.team_window(gfx, f, dpi);
         self.trade_window(gfx, f, dpi, now);
+        self.npc_dialog_window(gfx, f, dpi, now);
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
@@ -2133,6 +2144,7 @@ impl Ui {
             ChatFocus::Message => Some(&mut self.chat_input),
             ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
             ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
+            ChatFocus::NpcInput => self.npc_dialog.as_mut().map(|d| &mut d.input),
             ChatFocus::None => None,
         }
     }
@@ -2173,6 +2185,10 @@ impl Ui {
                 ChatFocus::TradeSilver => {
                     self.submit_trade_silver();
                     self.chat_focus = ChatFocus::None;
+                    true
+                }
+                ChatFocus::NpcInput => {
+                    self.submit_npc_input();
                     true
                 }
                 ChatFocus::None => false,
@@ -2494,6 +2510,164 @@ impl Ui {
         self.control_as(gfx, f, "137-1139", Some("button8"), agreed || self.down.as_deref() == Some("137-1139"));
         self.button(gfx, f, "137-1138", "button5");
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
+    }
+
+    pub fn open_npc_dialog(&mut self, dialog: net::NpcDialog) {
+        let limit = dialog.input.as_ref().map_or(0, |i| usize::from(i.max_len.max(1)));
+        self.npc_dialog = Some(NpcDialogUi { dialog, input: TextInput::new(limit) });
+    }
+
+    pub fn close_npc_dialog(&mut self) {
+        self.npc_dialog = None;
+        if self.chat_focus == ChatFocus::NpcInput {
+            self.chat_focus = ChatFocus::None;
+        }
+    }
+
+    pub fn npc_dialog_open(&self) -> bool {
+        self.npc_dialog.is_some()
+    }
+
+    fn submit_npc_input(&mut self) {
+        let Some(dlg) = self.npc_dialog.take() else { return };
+        if self.chat_focus == ChatFocus::NpcInput {
+            self.chat_focus = ChatFocus::None;
+        }
+        if let Some(input) = dlg.dialog.input {
+            self.npc_replies.push((input.id, dlg.input.text));
+        }
+    }
+
+    /// `CDlgTask` (window 173, `Dialog23`): 544 px wide, top-centered, portrait at (10, 30) 64×64,
+    /// yellow text at x=84 (or 22 without face), 2-column white/red-hover links at x=22 and x=282.
+    fn npc_dialog_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        let Some(dlg) = self.npc_dialog.as_ref() else { return };
+        const W: f32 = 544.0;
+        const FACE_POS: Vec2 = Vec2::new(10.0, 30.0);
+        const FACE_SIZE: Vec2 = Vec2::splat(64.0);
+        const TEXT_Y: f32 = 30.0;
+        const LINKS_MIN_Y: f32 = 104.0;
+        const LINK_X: [f32; 2] = [22.0, 282.0];
+        const LINK_W: f32 = 210.0;
+        const CLOSE_POS: Vec2 = Vec2::new(512.0, 8.0);
+        const CLOSE_SIZE: Vec2 = Vec2::splat(20.0);
+        const YELLOW: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
+        const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+
+        let line_h = PX + 4.0;
+        let face = dlg.dialog.face;
+        let text_x = if face.is_some() { 84.0 } else { 22.0 };
+        let text_w = W - text_x - 24.0;
+
+        let mut text_lines = Vec::new();
+        for line in &dlg.dialog.text {
+            text_lines.extend(self.font.wrap(line, text_w, PX));
+        }
+        let mut y = TEXT_Y + text_lines.len() as f32 * line_h;
+        if face.is_some() {
+            y = y.max(LINKS_MIN_Y);
+        }
+
+        struct LinkLayout {
+            id: u8,
+            pos: Vec2,
+            size: Vec2,
+            lines: Vec<String>,
+        }
+        let mut links = Vec::with_capacity(dlg.dialog.options.len());
+        for pair in dlg.dialog.options.chunks(2) {
+            let mut row_h = 0.0f32;
+            for (col, opt) in pair.iter().enumerate() {
+                let wrapped = self.font.wrap(&opt.text, LINK_W, PX);
+                let w = wrapped
+                    .iter()
+                    .map(|l| self.font.width(l, PX))
+                    .fold(0.0f32, f32::max)
+                    .min(LINK_W)
+                    .max(24.0);
+                let h = (wrapped.len().max(1) as f32) * line_h;
+                row_h = row_h.max(h);
+                links.push(LinkLayout {
+                    id: opt.id,
+                    pos: Vec2::new(LINK_X[col], y),
+                    size: Vec2::new(w, h),
+                    lines: wrapped,
+                });
+            }
+            y += row_h;
+        }
+
+        let input_meta = dlg.dialog.input.as_ref().map(|i| (i.prompt.clone(), dlg.input.clone()));
+        let input_y = y + 4.0;
+        if input_meta.is_some() {
+            y += 28.0;
+        }
+        let h = (y + 22.0).max(140.0);
+        let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
+
+        if let Some(path) = self.picture("dialog23", 0).cloned()
+            && let Some(tex) = gfx.texture_size(&path)
+        {
+            // `CDlgTask::ShowBg` blits the 544×200 source rect from the power-of-two `DialogTask.dds`.
+            let uv = [0.0, 0.0, (W / tex.x).min(1.0), (200.0 / tex.y).min(1.0)];
+            f.quad(&path, origin, Vec2::new(W, h), uv, [1.0; 4]);
+        }
+        self.hot.push(("0-173".into(), origin, Vec2::new(W, h), false));
+
+        if let Some(face) = face {
+            let path = format!("data/npcface/{face}.dds");
+            if gfx.texture_size(&path).is_some() {
+                f.sprite(&path, origin + FACE_POS, FACE_SIZE);
+            }
+        }
+
+        let close_at = origin + CLOSE_POS;
+        let close_down = self.down.as_deref() == Some("173-1180");
+        if let Some(path) = self.picture("button5", close_down as usize).cloned() {
+            self.pic(gfx, f, &path, close_at);
+        }
+        self.hot.push(("173-1180".into(), close_at, CLOSE_SIZE, true));
+
+        for (i, line) in text_lines.iter().enumerate() {
+            let pos = origin + Vec2::new(text_x, TEXT_Y + i as f32 * line_h);
+            self.font.draw(gfx, f, line, pos, PX, YELLOW, dpi);
+        }
+
+        for link in links {
+            let at = origin + link.pos;
+            let hovered = self.mouse.cmpge(at).all() && self.mouse.cmplt(at + link.size).all();
+            let color = if hovered { RED } else { WHITE };
+            for (i, line) in link.lines.iter().enumerate() {
+                self.font.draw(gfx, f, line, at + Vec2::new(0.0, i as f32 * line_h), PX, color, dpi);
+            }
+            self.hot.push((format!("npc option {}", link.id), at, link.size, true));
+        }
+
+        if let Some((prompt, input)) = input_meta {
+            let mut field_x = LINK_X[0];
+            if !prompt.is_empty() {
+                self.font.draw(gfx, f, &prompt, origin + Vec2::new(field_x, input_y + 2.0), PX, WHITE, dpi);
+                field_x += self.font.width(&prompt, PX) + 8.0;
+            }
+            let field_at = origin + Vec2::new(field_x, input_y);
+            let field_size = Vec2::new(150.0, 20.0);
+            kit::fill(gfx, f, field_at, field_size, [0.0, 0.0, 0.0, 0.65]);
+            kit::outline(gfx, f, field_at, field_size, [0.7, 0.6, 0.4, 0.9]);
+            self.hot.push(("173-1093".into(), field_at, field_size, false));
+            let text_at = field_at + Vec2::new(4.0, 3.0);
+            self.font.draw(gfx, f, &input.text, text_at, PX, WHITE, dpi);
+            if self.chat_focus == ChatFocus::NpcInput && ((now / 500.0) as u64).is_multiple_of(2) {
+                let cx = self.font.width(&input.text[..input.cursor], PX);
+                kit::fill(gfx, f, text_at + Vec2::new(cx, 0.0), Vec2::new(1.0, PX), WHITE);
+            }
+            let btn_at = field_at + Vec2::new(field_size.x + 6.0, 0.0);
+            let btn_size = Vec2::splat(20.0);
+            let btn_down = self.down.as_deref() == Some("173-1549");
+            if let Some(path) = self.picture("button230", btn_down as usize).cloned() {
+                self.pic(gfx, f, &path, btn_at);
+            }
+            self.hot.push(("173-1549".into(), btn_at, btn_size, true));
+        }
     }
 
     pub fn team_roster(&mut self, roster: Vec<net::TeamMember>, rules: net::TeamRules, me: u32) {
@@ -3295,6 +3469,10 @@ impl Ui {
             self.chat_focus = ChatFocus::TradeSilver;
             return Hit::Handled;
         }
+        if key == "173-1093" && self.npc_dialog.is_some() {
+            self.chat_focus = ChatFocus::NpcInput;
+            return Hit::Handled;
+        }
         if key == "145-1542" || key == "0-145" {
             self.chat_focus = ChatFocus::Message;
             return Hit::Handled;
@@ -3508,6 +3686,20 @@ impl Ui {
         }
         if let Some(id) = key.strip_prefix("xp ").and_then(|id| id.parse().ok()) {
             return Hit::XpSpell(id);
+        }
+        if let Some(id) = key.strip_prefix("npc option ").and_then(|id| id.parse::<u8>().ok()) {
+            self.close_npc_dialog();
+            self.npc_replies.push((id, String::new()));
+            return Hit::Click;
+        }
+        if key == "173-1180" {
+            self.close_npc_dialog();
+            self.npc_replies.push((255, String::new()));
+            return Hit::Click;
+        }
+        if key == "173-1549" {
+            self.submit_npc_input();
+            return Hit::Click;
         }
         if key.starts_with("0-") {
             return Hit::Handled;
