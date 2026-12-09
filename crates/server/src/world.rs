@@ -9,7 +9,7 @@ use anyhow::Result;
 use glam::IVec2;
 use net::{Down, Look, Up};
 use tq::Vfs;
-use tq::map::DMap;
+use tq::map::{DMap, Exit};
 use tq::monster::Kind;
 
 use crate::db::{self, Db};
@@ -21,6 +21,8 @@ const VIEW: i32 = 36;
 /// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 12-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
+/// How far from a portal a hero may be when it goes through, and land from where it leads.
+const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
 const SAVE_MS: f64 = 30_000.0;
 /// As the client's offline monsters: a step within 5 cells of home every 2.5 to 7 s.
@@ -58,6 +60,7 @@ struct Map {
     width: i32,
     height: i32,
     blocked: Vec<bool>,
+    exits: Vec<Exit>,
 }
 
 impl Map {
@@ -194,6 +197,7 @@ impl World {
                         width: dmap.width as i32,
                         height: dmap.height as i32,
                         blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
+                        exits: dmap.exits(&self.vfs, id),
                     })
                 }
                 Err(e) => {
@@ -434,7 +438,16 @@ impl World {
                 self.refresh(conn);
             }
             Up::Portal { map, cell } => {
-                if !self.walkable(map, IVec2::from_array(cell)) {
+                // The client goes through within a cell of a portal, before telling of its
+                // last step, and lands on the nearest walkable cell to where it leads.
+                let (from, at) = (self.players[&conn].hero.map, self.players[&conn].cell());
+                let to = IVec2::from_array(cell);
+                let through = self.map(from).is_some_and(|m| {
+                    m.exits.iter().any(|e| {
+                        e.map == map && far(at, IVec2::new(e.x, e.y)) <= LANDING && far(to, IVec2::new(e.to.0, e.to.1)) <= LANDING
+                    })
+                });
+                if !through || !self.walkable(map, to) {
                     let p = &self.players[&conn];
                     p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
                     return;
