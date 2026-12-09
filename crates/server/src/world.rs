@@ -1,6 +1,6 @@
 //! Who is where: heroes, what each of them sees, and the monsters they hunt.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -28,6 +28,10 @@ const SAVE_MS: f64 = 30_000.0;
 /// A step within 5 cells of home every 2.5 to 7 s.
 const WANDER: i32 = 5;
 const WANDER_MS: (u32, u32) = (2500, 7000);
+const NEIGHBORS: [IVec2; 8] = [
+    IVec2::new(-1, -1), IVec2::NEG_Y, IVec2::new(1, -1), IVec2::X,
+    IVec2::new(1, 1), IVec2::Y, IVec2::new(-1, 1), IVec2::NEG_X,
+];
 /// `CDlgTalk`'s limit on a line.
 const SAY_LIMIT: usize = 88;
 /// The client's chat channels, by index.
@@ -108,6 +112,39 @@ struct Map {
 impl Map {
     fn walkable(&self, c: IVec2) -> bool {
         (0..self.width).contains(&c.x) && (0..self.height).contains(&c.y) && !self.blocked[(c.y * self.width + c.x) as usize]
+    }
+
+    fn monster_step(&self, from: IVec2, to: IVec2, reach: i32, home: IVec2) -> Option<IVec2> {
+        if far(from, to) <= reach || far(home, to) > LEASH + reach {
+            return None;
+        }
+        let can_step = |cell| far(home, cell) <= LEASH && self.walkable(cell);
+        // A clear direct route takes the minimum number of steps without a search.
+        let first = from + (to - from).signum();
+        let mut cell = first;
+        while can_step(cell) {
+            if far(cell, to) <= reach {
+                return Some(first);
+            }
+            cell += (to - cell).signum();
+        }
+
+        let mut seen = HashSet::from([from]);
+        let mut queue = VecDeque::from([(from, from)]);
+        while let Some((cell, first)) = queue.pop_front() {
+            for offset in NEIGHBORS {
+                let next = cell + offset;
+                if !can_step(next) || !seen.insert(next) {
+                    continue;
+                }
+                let first = if cell == from { next } else { first };
+                if far(next, to) <= reach {
+                    return Some(first);
+                }
+                queue.push_back((next, first));
+            }
+        }
+        None
     }
 }
 
@@ -692,14 +729,12 @@ impl World {
                     self.move_monster(id, home, true);
                 }
             } else if peopled.contains(&m.map) && !self.think(id, now) && now >= self.monsters[&id].next_wander {
-                let (map, home) = (self.monsters[&id].map, self.monsters[&id].home);
+                let m = &self.monsters[&id];
+                let (map, home, cell) = (m.map, m.home, m.cell);
                 let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
-                let r = (2 * WANDER + 1) as u32;
-                let goal = home + IVec2::new(self.below(r) as i32 - WANDER, self.below(r) as i32 - WANDER);
-                let walkable = self.walkable(map, goal);
-                let m = self.monsters.get_mut(&id).unwrap();
-                m.next_wander = now + wait as f64;
-                if walkable && goal != m.cell {
+                let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
+                self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
+                if far(home, goal) <= WANDER && self.walkable(map, goal) {
                     self.move_monster(id, goal, false);
                 }
             }
@@ -718,19 +753,19 @@ impl World {
                 return false;
             }
             if now >= m.next_step {
-                self.step(id, home, now);
+                self.step(id, home, 0, now);
             }
             return true;
         }
         let keeps = m.target.and_then(|t| self.players.get(&t)).is_some_and(|p| {
-            p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= VIEW
+            p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= VIEW && far(p.cell(), home) <= LEASH + reach
         });
         if !keeps {
             let nearest = self.player_blocks.near(map, cell, sight)
                 .filter_map(|id| {
                     let p = &self.players[&id];
                     let distance = far(p.cell(), cell);
-                    (p.hurtable(now) && distance <= sight).then_some((distance, id))
+                    (p.hurtable(now) && distance <= sight && far(p.cell(), home) <= LEASH + reach).then_some((distance, id))
                 })
                 .min()
                 .map(|(_, id)| id);
@@ -739,7 +774,8 @@ impl World {
             m.target = None;
             let Some(q) = nearest else {
                 m.noticed = None;
-                return false;
+                m.returning = far(cell, home) > WANDER;
+                return m.returning;
             };
             if m.noticed != Some(q) {
                 (m.noticed, m.decides) = (Some(q), now + wait as f64);
@@ -751,11 +787,6 @@ impl World {
         }
         let m = &self.monsters[&id];
         let hero = m.target.expect("chosen above");
-        if far(home, cell) > LEASH {
-            let m = self.monsters.get_mut(&id).unwrap();
-            (m.target, m.noticed, m.returning) = (None, None, true);
-            return true;
-        }
         let at = self.players[&hero].cell();
         if far(at, cell) <= reach {
             if now >= m.next_swing {
@@ -766,17 +797,14 @@ impl World {
                 }
             }
         } else if now >= m.next_step {
-            self.step(id, at, now);
+            self.step(id, at, reach, now);
         }
         true
     }
 
-    /// Monster `id` takes a step toward `to`, round what's in the way.
-    fn step(&mut self, id: u32, to: IVec2, now: f64) {
-        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
-        let toward = (to - cell).signum();
-        let turns = [toward, IVec2::new(toward.x, 0), IVec2::new(0, toward.y), IVec2::new(toward.x, -toward.y), IVec2::new(-toward.x, toward.y)];
-        let next = turns.into_iter().filter(|d| *d != IVec2::ZERO).map(|d| cell + d).find(|&c| self.walkable(map, c));
+    fn step(&mut self, id: u32, to: IVec2, reach: i32, now: f64) {
+        let m = &self.monsters[&id];
+        let next = self.maps[&m.map].as_ref().and_then(|map| map.monster_step(m.cell, to, reach, m.home));
         let m = self.monsters.get_mut(&id).unwrap();
         m.next_step = now + STEP_MS;
         if let Some(next) = next {
@@ -1644,6 +1672,29 @@ mod tests {
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
         Some(World::new(Vfs::open(&path).unwrap(), db, true).unwrap())
+    }
+
+    #[test]
+    fn monster_steps_around_a_wall_to_attack_range() {
+        let mut map = Map { width: 9, height: 9, blocked: vec![false; 81], exits: Vec::new() };
+        for row in 1..map.height {
+            map.blocked[(row * map.width + 4) as usize] = true;
+        }
+        let home = IVec2::new(2, 4);
+        let hero = IVec2::new(6, 4);
+        let mut cell = home;
+        for _ in 0..7 {
+            let next = map.monster_step(cell, hero, 1, home).unwrap();
+            assert_eq!(far(cell, next), 1);
+            assert!(map.walkable(next));
+            cell = next;
+        }
+        assert_eq!(far(cell, hero), 1);
+        assert_eq!(map.monster_step(cell, hero, 1, home), None);
+        assert_eq!(map.monster_step(home, home + IVec2::X * (LEASH + 2), 1, home), None);
+
+        map.blocked[4] = true;
+        assert_eq!(map.monster_step(home, hero, 1, home), None);
     }
 
     #[test]
