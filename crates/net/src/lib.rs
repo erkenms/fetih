@@ -91,6 +91,48 @@ pub struct Hero {
     pub worn: Vec<Option<Stack>>,
 }
 
+pub const TEAM_CHAT: u8 = 2;
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum TeamAction {
+    Create,
+    Invite(u32),
+    Join(u32),
+    Accept(u32),
+    Decline(u32),
+    Leave,
+    Dismiss,
+    Kick(u32),
+    Toggle(TeamRule),
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum TeamRule {
+    Recruiting,
+    Silver,
+    Items,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub struct TeamRules {
+    pub recruiting: bool,
+    pub silver: bool,
+    pub items: bool,
+}
+
+impl Default for TeamRules {
+    fn default() -> Self {
+        Self { recruiting: true, silver: true, items: false }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct TeamMember {
+    pub id: u32,
+    pub name: String,
+    pub body: u32,
+}
+
 /// Client to server.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
@@ -132,6 +174,7 @@ pub enum Up {
     Drop { slot: usize, stack: Stack, near: Cell },
     PickUp(u32),
     SpawnItem { stack: Stack, cell: Cell },
+    Team(TeamAction),
 }
 
 /// Server to client.
@@ -183,6 +226,10 @@ pub enum Down {
     Dropped(u32),
     PickedUp,
     Inventory { seq: u32, bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, silver: u32 },
+    TeamRoster { members: Vec<TeamMember>, rules: TeamRules },
+    TeamRequest { from: u32, name: String, invite: bool },
+    TeamExperience(u32),
+    TeamRequestGone(u32),
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

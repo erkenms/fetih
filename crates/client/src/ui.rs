@@ -735,6 +735,12 @@ pub enum TradeAct {
     Cancel,
 }
 
+struct TeamRequest {
+    id: u32,
+    name: String,
+    invite: bool,
+}
+
 /// A `Chat.dll` whisper window (`CHATGUI.ini` window 2232) with one hero.
 struct Whisper {
     name: String,
@@ -969,6 +975,15 @@ pub struct Ui {
     pub trade_acts: Vec<TradeAct>,
     /// The Trade button is waiting for a hero to be clicked.
     pub picking_trader: bool,
+    pub picking_team: Option<bool>,
+    pub team_acts: Vec<net::TeamAction>,
+    team_open: bool,
+    team_self: u32,
+    team: Vec<net::TeamMember>,
+    team_selected: Option<u32>,
+    team_settings: bool,
+    team_rules: net::TeamRules,
+    team_requests: Vec<TeamRequest>,
     whispers: Vec<Whisper>,
     /// The hero's name, for its own whispers.
     pub me: String,
@@ -1008,12 +1023,20 @@ impl Ui {
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y * ORB_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
+        controls.entry("0-456".into()).and_modify(|c| {
+            c.pos = Vec2::new(371.0, 198.0);
+            c.base = 2;
+        });
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
                 c.size = size.unwrap_or(c.size);
             });
         };
+        // Leave room for the longer Turkish invitation button.
+        place("141-1641", Vec2::new(80.0, 60.0), None);
+        place("456-3023", Vec2::new(24.0, 19.0), None);
+        place("456-1458", Vec2::new(24.0, 41.0), None);
         place("0-145", bar, Some(CHAT_BAR));
         place("145-1094", Vec2::new(1.0, 1.0), None);
         place("0-357", Vec2::new(0.0, bar.y - slider - 2.0), None);
@@ -1185,6 +1208,15 @@ impl Ui {
             trade: None,
             trade_acts: Vec::new(),
             picking_trader: false,
+            picking_team: None,
+            team_acts: Vec::new(),
+            team_open: false,
+            team_self: 0,
+            team: Vec::new(),
+            team_selected: None,
+            team_settings: false,
+            team_rules: net::TeamRules::default(),
+            team_requests: Vec::new(),
             whispers: Vec::new(),
             me: String::new(),
             whisper_moving: None,
@@ -1526,6 +1558,7 @@ impl Ui {
             }
         }
 
+        self.team_window(gfx, f, dpi);
         self.trade_window(gfx, f, dpi, now);
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
@@ -2386,6 +2419,81 @@ impl Ui {
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
+    pub fn team_roster(&mut self, roster: Vec<net::TeamMember>, rules: net::TeamRules, me: u32) {
+        self.team_self = me;
+        self.team_rules = rules;
+        self.team_settings &= roster.first().is_some_and(|p| p.id == me);
+        self.team_selected = self.team_selected.filter(|id| roster.iter().any(|member| member.id == *id));
+        self.team = roster;
+    }
+
+    pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
+        self.team_request_gone(id);
+        self.team_requests.push(TeamRequest { id, name, invite });
+    }
+
+    pub fn team_request_gone(&mut self, id: u32) {
+        self.team_requests.retain(|request| request.id != id);
+    }
+
+    fn team_is_leader(&self) -> bool {
+        self.team.first().is_some_and(|p| p.id == self.team_self)
+    }
+
+    fn team_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        if self.team_open {
+            self.control(gfx, f, "0-141", false);
+            let members = self.team.clone();
+            let leader = self.team_is_leader();
+            for (i, member) in members.iter().enumerate() {
+                let key = format!("141-{}", 1643 + i);
+                let Some(at) = self.at(&key) else { continue };
+                let size = self.size(&key);
+                let path = if matches!(member.body, 1 | 2 | 99) { "data/playerface/201.dds" } else { "data/playerface/1.dds" };
+                if gfx.texture_size(path).is_some() {
+                    f.sprite(path, at, size);
+                }
+                if i == 0 && let Some(path) = self.picture("teamleaderflag", 0) {
+                    self.pic(gfx, f, path, at);
+                }
+                if self.team_selected == Some(member.id) {
+                    kit::outline(gfx, f, at, size, MSG_BODY);
+                }
+                self.hot.push((key, at, size, true));
+                if self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all() {
+                    self.font.draw(gfx, f, &member.name, at + Vec2::new(0.0, size.y), PX, WHITE, dpi);
+                }
+            }
+            let first = if members.is_empty() { "button190" } else if leader { "button192" } else { "button193" };
+            self.control_as(gfx, f, "141-1640", Some(first), self.picking_team == Some(true) || self.down.as_deref() == Some("141-1640"));
+            if members.is_empty() || leader {
+                let picked = self.picking_team == Some(false) || self.down.as_deref() == Some("141-1641");
+                self.control_as(gfx, f, "141-1641", Some(if leader { "button194" } else { "button191" }), picked);
+            }
+            if leader {
+                self.control_as(gfx, f, "141-1648", Some("button197"), self.team_settings);
+                if self.team_settings {
+                    self.control_as(gfx, f, "268-1650", Some("check190"), !self.team_rules.recruiting);
+                    self.control_as(gfx, f, "268-1651", Some("check191"), self.team_rules.silver);
+                    self.control_as(gfx, f, "268-1652", Some("check192"), self.team_rules.items);
+                }
+            }
+            if leader && self.team_selected.is_some_and(|id| id != members[0].id) {
+                self.button(gfx, f, "141-1649", "button195");
+            }
+            self.button(gfx, f, "141-1642", "button5");
+        }
+        if let Some(request) = self.team_requests.first() {
+            let line = self.strings.get(&(if request.invite { 10003 } else { 10002 })).cloned().unwrap_or_default();
+            let name = request.name.clone();
+            self.control_as(gfx, f, "0-456", Some("dialog15"), false);
+            self.text(gfx, f, "456-3023", &name, dpi);
+            self.text(gfx, f, "456-1458", &line, dpi);
+            self.button(gfx, f, "456-1665", "button8");
+            self.button(gfx, f, "456-1664", "button7");
+        }
+    }
+
     fn log(&mut self, message: ChatMessage) {
         self.chat_messages.push(message);
         if self.chat_messages.len() > CHAT_MAX_MESSAGES {
@@ -3081,7 +3189,10 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
         };
-        if !key.starts_with("145-") && !key.starts_with("174-") && !key.starts_with("whisper ") && key != "0-145" {
+        if !key.starts_with("145-") && !key.starts_with("174-") && !key.starts_with("whisper ")
+            && !key.starts_with("141-") && !key.starts_with("268-") && !key.starts_with("456-")
+            && !matches!(key.as_str(), "0-145" | "0-141" | "0-456" | "130-1011")
+        {
             self.chat_focus = ChatFocus::None;
         }
         if let Some((i, control)) = Self::whisper_key(&key) {
@@ -3315,6 +3426,59 @@ impl Ui {
             "137-1571" | "137-1138" => {
                 if self.trade.take().is_some() {
                     self.trade_acts.push(TradeAct::Cancel);
+                }
+            }
+            "130-1011" | "141-1642" => {
+                self.team_open = key == "130-1011" && !self.team_open;
+                if !self.team_open {
+                    self.picking_team = None;
+                    self.team_settings = false;
+                }
+            }
+            "141-1640" => {
+                if self.team.is_empty() {
+                    self.team_acts.push(net::TeamAction::Create);
+                } else if self.team_is_leader() {
+                    self.picking_team = (self.picking_team != Some(true)).then_some(true);
+                } else {
+                    self.team_acts.push(net::TeamAction::Leave);
+                }
+            }
+            "141-1641" => {
+                if self.team.is_empty() {
+                    self.picking_team = (self.picking_team != Some(false)).then_some(false);
+                } else if self.team_is_leader() {
+                    self.team_acts.push(net::TeamAction::Dismiss);
+                }
+            }
+            "141-1643" | "141-1644" | "141-1645" | "141-1646" | "141-1647" => {
+                let index = key["141-164".len()..].parse::<usize>().unwrap() - 3;
+                self.team_selected = self.team.get(index).map(|member| member.id);
+            }
+            "141-1648" => {
+                if self.team_is_leader() {
+                    self.team_settings = !self.team_settings;
+                }
+            }
+            "268-1650" | "268-1651" | "268-1652" => {
+                if self.team_settings {
+                    let rule = match key {
+                        "268-1650" => net::TeamRule::Recruiting,
+                        "268-1651" => net::TeamRule::Silver,
+                        _ => net::TeamRule::Items,
+                    };
+                    self.team_acts.push(net::TeamAction::Toggle(rule));
+                }
+            }
+            "141-1649" => {
+                if self.team_is_leader() && let Some(id) = self.team_selected {
+                    self.team_acts.push(net::TeamAction::Kick(id));
+                }
+            }
+            "456-1665" | "456-1664" => {
+                if !self.team_requests.is_empty() {
+                    let id = self.team_requests.remove(0).id;
+                    self.team_acts.push(if key == "456-1665" { net::TeamAction::Accept(id) } else { net::TeamAction::Decline(id) });
                 }
             }
             "130-1007" => self.bag = !self.bag,

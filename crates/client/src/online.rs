@@ -216,6 +216,10 @@ impl Game {
         self.online.send(Up::Shackle { hero, secs });
     }
 
+    pub(crate) fn send_team(&mut self, action: net::TeamAction) {
+        self.online.send(Up::Team(action));
+    }
+
     pub(crate) fn send_trade_ask(&mut self, hero: u32) {
         self.online.send(Up::TradeAsk { hero });
     }
@@ -315,6 +319,10 @@ impl Game {
             }
             Down::TradeOpen { name, level, .. } => self.ui.open_trade(name, level),
             Down::TradeOffered { slot, stack } => self.ui.trade_offered(slot, stack),
+            Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
+            Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
+            Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
+            Down::TeamExperience(amount) => self.hero.gain_exp(u64::from(amount), self.ui.worn_items()),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed => self.ui.trade = None,
             Down::TradeDone => self.ui.trade = None,
@@ -536,6 +544,9 @@ impl Game {
         o.sync_items(&self.ui.inv);
         for (channel, to, body) in said {
             o.send(Up::Say { channel, to, body });
+        }
+        for action in self.ui.team_acts.drain(..) {
+            o.send(Up::Team(action));
         }
         for act in trade {
             o.send(match act {

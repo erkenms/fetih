@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use glam::IVec2;
-use net::{Down, Look, Up};
+use net::{Down, Look, TeamAction, TeamRule, TeamRules, Up};
 use tq::Vfs;
 use tq::map::{DMap, Exit};
 use tq::monster::Kind;
@@ -62,6 +62,8 @@ const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 /// `CDlgTrade`'s grid: 4 × 5.
 const TRADE_SLOTS: usize = 20;
+const TEAM_SIZE: usize = 5;
+const TEAM_REQUEST_MS: f64 = 30_000.0;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
@@ -181,6 +183,10 @@ struct Player {
     trade: Option<Trade>,
     /// The hero it asked to trade.
     asked: Option<u32>,
+    team: Option<u32>,
+    team_rules: TeamRules,
+    /// One outgoing invitation or application, and when it expires.
+    team_request: Option<(u32, f64)>,
 }
 
 impl Player {
@@ -471,6 +477,9 @@ impl World {
             power: 0,
             trade: None,
             asked: None,
+            team: None,
+            team_rules: TeamRules::default(),
+            team_request: None,
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
@@ -485,6 +494,7 @@ impl World {
             return;
         }
         self.cancel_trade(conn);
+        self.leave_team(conn, false);
         for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
             p.asked = None;
         }
@@ -589,6 +599,12 @@ impl World {
     }
 
     fn tick(&mut self, now: f64) {
+        let expired: Vec<_> = self.players.iter().filter_map(|(&id, p)| {
+            p.team_request.filter(|&(_, until)| now >= until).map(|_| id)
+        }).collect();
+        for id in expired {
+            self.clear_team_request(id);
+        }
         let expired: Vec<_> = self.ground.iter().filter_map(|(&id, item)| (now >= item.expires).then_some(id)).collect();
         for id in expired {
             self.remove_ground(id);
@@ -761,7 +777,8 @@ impl World {
         let Some(item) = self.ground.get(&ground) else { return };
         let now = self.now();
         if p.dead() || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
-            || (item.owner.is_some_and(|owner| owner != id) && now < item.expires - GROUND_MS + LOOT_OWNER_MS)
+            || (now < item.expires - GROUND_MS + LOOT_OWNER_MS
+                && item.owner.is_some_and(|owner| owner != id && !self.shares_loot(p, owner, item.loot)))
         {
             return;
         }
@@ -782,6 +799,18 @@ impl World {
         self.set_items(id, hero);
         self.remove_ground(ground);
         self.players[&id].tell(Down::PickedUp);
+    }
+
+    fn shares_loot(&self, player: &Player, owner: u32, loot: Loot) -> bool {
+        let Some(leader) = player.team else { return false };
+        if !self.players.get(&owner).is_some_and(|p| p.team == Some(leader)) {
+            return false;
+        }
+        let rules = self.players[&leader].team_rules;
+        match loot {
+            Loot::Silver(_) => rules.silver,
+            Loot::Item([id, _]) => rules.items && !matches!(id, 1088000 | 1088001),
+        }
     }
 
     fn monster_loot(&mut self, id: u32, killer: u32, now: f64) {
@@ -855,6 +884,159 @@ impl World {
         p.inventory();
     }
 
+    fn team_members(&self, leader: u32) -> Vec<u32> {
+        let mut members: Vec<_> = self.players.iter()
+            .filter_map(|(&id, p)| (p.team == Some(leader)).then_some(id))
+            .collect();
+        members.sort_unstable_by_key(|&id| (id != leader, id));
+        members
+    }
+
+    fn send_team(&self, leader: u32) {
+        let members = self.team_members(leader);
+        let roster: Vec<_> = members.iter().map(|&id| {
+            let p = &self.players[&id];
+            net::TeamMember { id, name: p.hero.name.clone(), body: p.look.body }
+        }).collect();
+        let rules = self.players[&leader].team_rules;
+        for id in members {
+            self.players[&id].tell(Down::TeamRoster { members: roster.clone(), rules });
+        }
+    }
+
+    fn leave_team(&mut self, id: u32, dismiss: bool) {
+        self.clear_team_requests(id);
+        let p = self.players.get_mut(&id).unwrap();
+        let Some(leader) = p.team.take() else { return };
+        p.tell(Down::TeamRoster { members: Vec::new(), rules: TeamRules::default() });
+        let members = self.team_members(leader);
+        if dismiss {
+            for &member in &members {
+                self.clear_team_requests(member);
+            }
+        }
+        if let Some(&first) = members.first() {
+            let next = if id == leader { first } else { leader };
+            for member in members {
+                let p = self.players.get_mut(&member).unwrap();
+                p.team = (!dismiss).then_some(next);
+                if dismiss {
+                    p.tell(Down::TeamRoster { members: Vec::new(), rules: TeamRules::default() });
+                }
+            }
+            if !dismiss {
+                if leader != next {
+                    let rules = self.players[&leader].team_rules;
+                    self.players.get_mut(&next).unwrap().team_rules = rules;
+                }
+                self.send_team(next);
+            }
+        }
+    }
+
+    fn clear_team_requests(&mut self, id: u32) {
+        self.clear_team_request(id);
+        for p in self.players.values_mut() {
+            if p.team_request.is_some_and(|(to, _)| to == id) {
+                p.team_request = None;
+            }
+        }
+    }
+
+    fn clear_team_request(&mut self, from: u32) {
+        if let Some((to, _)) = self.players.get_mut(&from).unwrap().team_request.take()
+            && let Some(p) = self.players.get(&to)
+        {
+            p.tell(Down::TeamRequestGone(from));
+        }
+    }
+
+    fn team_action(&mut self, id: u32, action: TeamAction) {
+        let p = &self.players[&id];
+        match action {
+            TeamAction::Create if p.team.is_none() && !p.dead() => {
+                self.clear_team_requests(id);
+                let p = self.players.get_mut(&id).unwrap();
+                (p.team, p.team_rules) = (Some(id), TeamRules::default());
+                self.send_team(id);
+            }
+            TeamAction::Leave => self.leave_team(id, false),
+            TeamAction::Dismiss if p.team == Some(id) => self.leave_team(id, true),
+            TeamAction::Kick(member) if member != id && p.team == Some(id)
+                && self.players.get(&member).is_some_and(|p| p.team == Some(id)) =>
+            {
+                self.leave_team(member, false);
+            }
+            TeamAction::Toggle(rule) if p.team == Some(id) => {
+                let rules = &mut self.players.get_mut(&id).unwrap().team_rules;
+                let enabled = match rule {
+                    TeamRule::Recruiting => &mut rules.recruiting,
+                    TeamRule::Silver => &mut rules.silver,
+                    TeamRule::Items => &mut rules.items,
+                };
+                *enabled = !*enabled;
+                if matches!(rule, TeamRule::Recruiting) && !*enabled {
+                    self.clear_team_requests(id);
+                }
+                self.send_team(id);
+            }
+            TeamAction::Decline(from) => {
+                if self.players.get(&from).is_some_and(|p| p.team_request.is_some_and(|(to, _)| to == id)) {
+                    self.clear_team_request(from);
+                }
+            }
+            TeamAction::Invite(other) | TeamAction::Join(other) | TeamAction::Accept(other) => {
+                let Some(q) = self.players.get(&other) else { return };
+                if id == other || p.dead() || q.dead() || !p.heroes.contains(&other) {
+                    return;
+                }
+                let (leader, member) = match action {
+                    TeamAction::Invite(_) if p.team == Some(id) && q.team.is_none() => (id, other),
+                    TeamAction::Join(_) if p.team.is_none() && q.team == Some(other) => (other, id),
+                    TeamAction::Accept(_) if q.team_request.is_some_and(|(to, until)| to == id && self.now() < until) => {
+                        match (p.team, q.team) {
+                            (Some(leader), None) if leader == id => (id, other),
+                            (None, Some(leader)) if leader == other => (other, id),
+                            _ => return,
+                        }
+                    }
+                    _ => return,
+                };
+                if !self.players[&leader].team_rules.recruiting || self.team_members(leader).len() >= TEAM_SIZE {
+                    p.notice(100147);
+                    return;
+                }
+                if matches!(action, TeamAction::Accept(_)) {
+                    self.clear_team_request(other);
+                    self.clear_team_requests(member);
+                    self.players.get_mut(&member).unwrap().team = Some(leader);
+                    self.send_team(leader);
+                } else {
+                    let request = Down::TeamRequest {
+                        from: id, name: p.hero.name.clone(), invite: leader == id,
+                    };
+                    self.clear_team_request(id);
+                    self.players[&other].tell(request);
+                    let until = self.now() + TEAM_REQUEST_MS;
+                    self.players.get_mut(&id).unwrap().team_request = Some((other, until));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn team_experience(&self, killer: u32, life: u32) {
+        let p = &self.players[&killer];
+        let Some(leader) = p.team else { return };
+        for id in self.team_members(leader).into_iter().filter(|&id| id != killer) {
+            let q = &self.players[&id];
+            if !q.dead() && q.hero.map == p.hero.map && far(q.cell(), p.cell()) <= VIEW {
+                let amount = (life / 20).clamp(1, q.hero.level * 360);
+                q.tell(Down::TeamExperience(amount));
+            }
+        }
+    }
+
     /// Ends hero `id`'s trade, if it has one, for both.
     fn cancel_trade(&mut self, id: u32) {
         let Some(trade) = self.players.get_mut(&id).and_then(|p| p.trade.take()) else { return };
@@ -923,6 +1105,7 @@ impl World {
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: u32, cell: net::Cell) {
         self.cancel_trade(id);
+        self.clear_team_requests(id);
         self.tell_watchers(id, Down::Gone(id));
         let p = self.players.get_mut(&id).unwrap();
         let seen: Vec<u32> = p.heroes.drain().collect();
@@ -1008,7 +1191,13 @@ impl World {
                             q.tell(said.clone());
                         }
                     }
-                    // No teams, guilds or clans yet.
+                    net::TEAM_CHAT => {
+                        if let Some(leader) = p.team {
+                            for id in self.team_members(leader).into_iter().filter(|&id| id != conn) {
+                                self.players[&id].tell(said.clone());
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1036,6 +1225,8 @@ impl World {
                     q.tell(msg.clone());
                 }
                 if m.hp == 0 {
+                    let life = m.life;
+                    self.team_experience(conn, life);
                     self.monster_loot(monster, conn, now);
                 }
             }
@@ -1064,6 +1255,7 @@ impl World {
                 eprintln!("{} died", p.hero.name);
                 Self::save_player(&mut self.db, p);
                 self.cancel_trade(conn);
+                self.clear_team_requests(conn);
                 self.tell_watchers(conn, Down::Died(conn));
             }
             Up::Revive { here } => {
@@ -1159,6 +1351,7 @@ impl World {
                     p.tell(Down::TradeOffered { slot: mine.then_some(slot), stack });
                 }
             }
+            Up::Team(action) => self.team_action(conn, action),
             Up::TradeAgree => {
                 let p = &self.players[&conn];
                 let Some(with) = p.trade.as_ref().map(|t| t.with) else { return };
@@ -1235,6 +1428,63 @@ mod tests {
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
         Some(World::new(Vfs::open(&path).unwrap(), db, true).unwrap())
+    }
+
+    #[test]
+    fn team_requests_gate_membership_and_only_members_receive_rewards() {
+        let Some(mut world) = test_world() else { return };
+        let leader = join(&mut world, 1, "Captain");
+        let member = join(&mut world, 2, "Hunter");
+        let bystander = join(&mut world, 3, "Bystander");
+        world.handle(1, Up::Team(TeamAction::Create));
+        world.handle(2, Up::Team(TeamAction::Accept(1)));
+        assert_eq!(world.players[&2].team, None);
+
+        world.handle(1, Up::Team(TeamAction::Invite(2)));
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRequest { from: 1, invite: true, .. })));
+        world.tick(world.now() + TEAM_REQUEST_MS);
+        world.handle(2, Up::Team(TeamAction::Accept(1)));
+        assert_eq!(world.players[&2].team, None);
+        world.handle(2, Up::Team(TeamAction::Join(1)));
+        assert!(leader.try_iter().any(|msg| matches!(msg, Down::TeamRequest { from: 2, invite: false, .. })));
+        world.handle(1, Up::Team(TeamAction::Accept(2)));
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.iter().map(|p| p.id).eq([1, 2]))));
+
+        let cell = IVec2::from_array(db::START.1);
+        let now = world.now();
+        world.put_ground(db::START.0, cell, Loot::Silver(30), Some(1), now);
+        let silver = world.next_ground - 1;
+        world.handle(3, Up::PickUp(silver));
+        assert!(world.ground.contains_key(&silver));
+        world.handle(2, Up::PickUp(silver));
+        assert_eq!(world.players[&2].hero.silver, 30);
+        world.handle(1, Up::Team(TeamAction::Toggle(TeamRule::Items)));
+        assert!(world.shares_loot(&world.players[&2], 1, Loot::Item([410003, 1])));
+        assert!(!world.shares_loot(&world.players[&2], 1, Loot::Item([1088001, 1])));
+        world.handle(1, Up::Team(TeamAction::Toggle(TeamRule::Recruiting)));
+        world.handle(3, Up::Team(TeamAction::Join(1)));
+        assert!(!leader.try_iter().any(|msg| matches!(msg, Down::TeamRequest { from: 3, .. })));
+
+        world.handle(1, Up::Say { channel: net::TEAM_CHAT, to: String::new(), body: "Ready".into() });
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::Said { channel: net::TEAM_CHAT, .. })));
+        assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::Said { .. })));
+        let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(1..))));
+        assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::TeamExperience(_))));
+
+        world.handle(2, Up::Team(TeamAction::Kick(1)));
+        assert_eq!(world.team_members(1), [1, 2]);
+        world.relocate(2, 1011, [193, 266]);
+        world.team_experience(1, 100);
+        assert!(!member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(_))));
+        world.handle(1, Up::Say { channel: net::TEAM_CHAT, to: String::new(), body: "Still here".into() });
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::Said { channel: net::TEAM_CHAT, .. })));
+
+        world.left(1);
+        assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.len() == 1 && members[0].id == 2)));
+        world.handle(2, Up::Team(TeamAction::Dismiss));
+        assert_eq!(world.players[&2].team, None);
     }
 
     #[test]

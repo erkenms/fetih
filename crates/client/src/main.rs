@@ -96,7 +96,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -592,6 +592,15 @@ impl Game {
 
     /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2, now: f64) -> bool {
+        if !self.hero.dead()
+            && let Some(invite) = self.ui.picking_team
+            && let Some(i) = self.online.peer_at(p)
+        {
+            let id = self.online.peers[i].id;
+            self.ui.picking_team = None;
+            self.send_team(if invite { net::TeamAction::Invite(id) } else { net::TeamAction::Join(id) });
+            return true;
+        }
         if let Some(id) = self.armed_xp.take()
             && self.aim_spell(id, p, now)
         {
@@ -3342,14 +3351,15 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.send_teleport();
                 }
                 // As clicking another hero: to fight it, or after the Trade button.
-                "foe" | "trader" => {
+                "foe" | "trader" | "invite" | "join" => {
                     let who = text.as_deref().unwrap_or_default();
                     let id = game.online.peers.iter().find(|p| p.name == who).map(|p| p.id);
                     let id = id.with_context(|| format!("no hero {who} in sight"))?;
-                    if name == "foe" {
-                        game.foe = Some(id);
-                    } else {
-                        game.send_trade_ask(id);
+                    match name.as_str() {
+                        "foe" => game.foe = Some(id),
+                        "invite" => game.send_team(net::TeamAction::Invite(id)),
+                        "join" => game.send_team(net::TeamAction::Join(id)),
+                        _ => game.send_trade_ask(id),
                     }
                 }
                 "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
