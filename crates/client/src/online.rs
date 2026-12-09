@@ -15,6 +15,7 @@ use crate::hero::{Hero, Profession};
 use crate::hero::GHOST_MS;
 use crate::monster::Monster;
 use crate::role::{self, Look, Model, RoleDb};
+use crate::zoomnum::{self, ZoomNum};
 
 /// How often the hero's level, experience and vitals go to the server, when they changed.
 const PROGRESS_MS: f64 = 2000.0;
@@ -54,6 +55,8 @@ pub struct Peer {
     /// Its triangles as last drawn, in world pixels, for the mouse.
     pub hull: Vec<[Vec2; 3]>,
     pub bubble: Option<(String, f64)>,
+    /// What it took, over its head.
+    pub numbers: Vec<ZoomNum>,
 }
 
 impl Peer {
@@ -153,6 +156,16 @@ impl Game {
         }
     }
 
+    /// Hits hero `id` for `damage`, as the server will tell everyone who sees it.
+    pub(crate) fn strike_peer(&mut self, id: u32, damage: u32, now: f64) {
+        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        let Some(o) = &mut self.online else { return };
+        o.send(Up::Strike { hero: id, damage });
+        if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+            p.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+        }
+    }
+
     pub(crate) fn send_died(&mut self) {
         if let Some(o) = &mut self.online {
             o.send(Up::Died);
@@ -205,6 +218,7 @@ impl Game {
         }
         let Some(o) = &mut self.online else { return };
         for p in &mut o.peers {
+            p.numbers.retain(|n| !n.done(now));
             p.hero.update(now, &self.world, None, &self.vfs, &self.db, &mut p.model);
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
                 p.bubble = None;
@@ -244,6 +258,7 @@ impl Game {
             Down::Entered(map) => o.entered = Some(map),
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
+            Down::Struck { id, damage, .. } if id == o.id => self.take_blow(damage, now),
             Down::Said { channel, from, to, body } => {
                 if self.ui.hear(channel, &from, &to, &body)
                     && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
@@ -267,7 +282,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None });
+                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, numbers: Vec::new() });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
@@ -286,9 +301,21 @@ impl Game {
                     self.blows.push((lands, damage));
                 }
             }
+            Down::Struck { id, by, damage } => {
+                let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+                if by != o.id
+                    && let Some(p) = o.peers.iter_mut().find(|p| p.id == id)
+                {
+                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color: [1.0; 3] });
+                    p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
+                }
+            }
             Down::Died(id) => {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.hero.die(now);
+                }
+                if self.foe == Some(id) {
+                    self.foe = None;
                 }
             }
             Down::Revived(id) => {

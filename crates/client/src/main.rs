@@ -339,6 +339,9 @@ struct Game {
     blows: Vec<(f64, u32)>,
     /// Numbers over the hero: what it took.
     hero_numbers: Vec<ZoomNum>,
+    /// The other hero the hero is fighting, and its blows on their way.
+    foe: Option<u32>,
+    foe_blows: Vec<(f64, u32)>,
 }
 
 const HAIR: u32 = 321;
@@ -515,6 +518,8 @@ impl Game {
             online,
             blows: Vec::new(),
             hero_numbers: Vec::new(),
+            foe: None,
+            foe_blows: Vec::new(),
         };
         game.debug.graphics.hd = args.hd;
         game.spawn_monsters();
@@ -525,6 +530,8 @@ impl Game {
     /// Drops every blow and spell on its way, and the statuses spells gave.
     fn reset_combat(&mut self) {
         self.target = None;
+        self.foe = None;
+        self.foe_blows.clear();
         self.strikes.clear();
         self.arrow = None;
         self.spell = None;
@@ -624,9 +631,21 @@ impl Game {
         }
         self.landing_action = None;
         self.spell = None;
+        self.foe = None;
         if self.hero.dead() {
             self.target = None;
             return false;
+        }
+        if let Some(o) = &self.online
+            && let Some(peer) = o.peer_at(p).map(|i| &o.peers[i])
+        {
+            let id = peer.id;
+            if !peer.hero.dead() && !net::PEACEFUL.contains(&self.world.id) {
+                self.target = None;
+                self.pickup = None;
+                self.foe = Some(id);
+                return true;
+            }
         }
         if let Some(i) = self.monster_at(p) {
             self.target = Some(i);
@@ -1982,6 +2001,42 @@ impl Game {
         }
     }
 
+    /// Chases the hero being fought and swings when within reach; each blow is told the
+    /// server as it lands.
+    fn fight_foe(&mut self, now: f64) {
+        let (landed, coming): (Vec<_>, Vec<_>) = self.foe_blows.drain(..).partition(|&(at, _)| now >= at);
+        self.foe_blows = coming;
+        for (_, id) in landed {
+            let damage = self.blow(100, now);
+            self.strike_peer(id, damage, now);
+        }
+        let Some(id) = self.foe else { return };
+        let Some(peer) = self.online.as_ref().and_then(|o| o.peers.iter().find(|p| p.id == id)) else {
+            self.foe = None;
+            return;
+        };
+        let (pos, cell, dead) = (peer.hero.pos, peer.hero.cell, peer.hero.dead());
+        if dead || self.target.is_some() || self.spell.is_some() {
+            self.foe = None;
+            return;
+        }
+        let range = hero::MELEE_RANGE;
+        if (cell - self.hero.cell).abs().max_element() > range {
+            if !self.hero.busy() {
+                self.hero.walk_to(&self.world, cell);
+            }
+            return;
+        }
+        self.hero.halt();
+        if self.hero.busy() || now < self.next_swing {
+            return;
+        }
+        let (action, ms) = self.hero.attack(now, pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
+        self.next_swing = now + ms.max(SWING_MS) as f64;
+        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        self.foe_blows.push((now + (ms as f64 * 0.35).clamp(200.0, 360.0), id));
+    }
+
     fn change_map(&mut self, map_id: u32, cell: Option<IVec2>, now: f64) -> Result<()> {
         let world = World::load(&self.vfs, map_id)?;
         let cell = match cell {
@@ -2023,6 +2078,7 @@ impl Game {
             }
             self.ui.revive = self.hero.ghost && now - died >= hero::GHOST_MS + REVIVE_MS;
         }
+        self.fight_foe(now);
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
@@ -2740,6 +2796,11 @@ impl Game {
         }
         for n in &self.hero_numbers {
             n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);
+        }
+        for p in self.online.iter().flat_map(|o| &o.peers) {
+            for n in &p.numbers {
+                n.draw(&self.effects, gfx, f, p.hero.pos - Vec2::new(0.0, p.hero.lift() + zoomnum::ABOVE_FEET), now);
+            }
         }
     }
 

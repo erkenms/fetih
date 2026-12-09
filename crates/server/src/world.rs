@@ -699,6 +699,17 @@ impl World {
                     q.tell(msg.clone());
                 }
             }
+            Up::Strike { hero, damage } => {
+                let now = self.now();
+                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
+                let map = p.hero.map;
+                if p.dead || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero) || net::PEACEFUL.contains(&map) {
+                    return;
+                }
+                let msg = Down::Struck { id: hero, by: conn, damage };
+                q.tell(msg.clone());
+                self.tell_watchers(hero, msg);
+            }
             Up::Died => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();

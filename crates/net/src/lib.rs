@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 pub const PORT: u16 = 5816;
 
 pub type Cell = [i32; 2];
+
+/// Maps where heroes can't hurt each other (fetih-legacy's `PkDisable`).
+pub const PEACEFUL: [u32; 14] = [601, 700, 1002, 1004, 1006, 1008, 1022, 1036, 1039, 1068, 1511, 1765, 2068, 2060];
 /// An item type and how many.
 pub type Stack = [u32; 2];
 
@@ -67,6 +70,8 @@ pub enum Up {
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
     Say { channel: u8, to: String, body: String },
     Hit { monster: u32, damage: u32 },
+    /// Hit hero `hero` for `damage`.
+    Strike { hero: u32, damage: u32 },
     /// The hero's life ran out.
     Died,
     /// The revive buttons: where the map's dead rise, or `here`.
@@ -101,6 +106,8 @@ pub enum Down {
     MonsterGone(u32),
     /// Monster `id` swings at hero `hero`.
     MonsterAttack { id: u32, hero: u32 },
+    /// Hero `by` hit hero `id` for `damage`.
+    Struck { id: u32, by: u32, damage: u32 },
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
