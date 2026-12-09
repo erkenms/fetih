@@ -1,0 +1,105 @@
+//! What the client and the server say to each other, on one connection: each message is a
+//! little-endian u16 length, then the message in postcard.
+
+use std::io::{self, Read, Write};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+/// Conquer's game server port; there's no separate login server to need its 9958.
+pub const PORT: u16 = 5816;
+
+pub type Cell = [i32; 2];
+
+/// The keys of a role's look, as the client's `role::Look`.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Look {
+    pub body: u32,
+    pub armor: u32,
+    pub head: u32,
+    pub stance: u32,
+    pub right: Option<u32>,
+    pub left: Option<u32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Step {
+    Walk,
+    Run,
+    Jump,
+}
+
+/// A hero as the server keeps it.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Hero {
+    pub name: String,
+    pub profession: u8,
+    pub level: u32,
+    pub exp: u64,
+    pub map: u32,
+    pub cell: Cell,
+    /// 0 for a hero that has yet to play: full.
+    pub hp: u32,
+    pub mp: u32,
+}
+
+/// Client to server.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum Up {
+    /// The first message: plays `name`, made with `profession` if it's new, looking `look`.
+    Login { name: String, password: String, profession: u8, look: Look },
+    /// The hero set off for `cell`: a step, or a jump's landing.
+    Move { cell: Cell, step: Step },
+    /// Went through a portal.
+    Portal { map: u32, cell: Cell },
+    Look(Look),
+    /// An attack or spell motion, facing `facing` degrees.
+    Act { action: u32, facing: f32 },
+    /// A gesture begun (sit, bow, …), or 0 for none.
+    Gesture(u32),
+    /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
+    Say { channel: u8, to: String, body: String },
+    Hit { monster: u32, damage: u32 },
+    Progress { level: u32, exp: u64, hp: u32, mp: u32 },
+}
+
+/// Server to client.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum Down {
+    Welcome { id: u32, hero: Hero },
+    Refused(String),
+    /// The server put the hero here.
+    Place { map: u32, cell: Cell },
+    /// From now on what's said of roles is of `map`'s.
+    Entered(u32),
+    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32 },
+    Moved { id: u32, cell: Cell, step: Step },
+    Looked { id: u32, look: Look },
+    Acted { id: u32, action: u32, facing: f32 },
+    Gestured { id: u32, action: u32 },
+    Gone(u32),
+    Said { channel: u8, from: String, to: String, body: String },
+    MonsterAppear { id: u32, kind: String, cell: Cell, hp: u32 },
+    MonsterWalk { id: u32, cell: Cell },
+    /// `by` hit it for `damage`, leaving `hp`.
+    MonsterHurt { id: u32, by: u32, damage: u32, hp: u32 },
+    MonsterBorn { id: u32, cell: Cell },
+    MonsterGone(u32),
+}
+
+pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {
+    let body = postcard::to_stdvec(msg).map_err(io::Error::other)?;
+    let len = u16::try_from(body.len()).map_err(io::Error::other)?;
+    let mut frame = Vec::with_capacity(2 + body.len());
+    frame.extend_from_slice(&len.to_le_bytes());
+    frame.extend_from_slice(&body);
+    w.write_all(&frame)
+}
+
+pub fn recv<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<T> {
+    let mut len = [0; 2];
+    r.read_exact(&mut len)?;
+    let mut body = vec![0; u16::from_le_bytes(len) as usize];
+    r.read_exact(&mut body)?;
+    postcard::from_bytes(&body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
