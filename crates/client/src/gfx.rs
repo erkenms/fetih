@@ -43,6 +43,7 @@ pub struct Batch {
 enum Kind {
     Sprite,
     Orb,
+    XpLiquid,
     Shadow,
     Opaque,
     Alpha,
@@ -112,18 +113,30 @@ impl Frame {
     /// A glass orb (`fs_orb`): `params` is `[level, trail, slosh, time]`, time negative for mana
     /// (`t = -time - 1`).
     pub fn orb(&mut self, pos: Vec2, size: Vec2, params: [f32; 4]) {
+        self.shaded_quad(Kind::Orb, pos, size, [-1.0, -1.0, 1.0, 1.0], params);
+    }
+
+    pub fn xp_liquid(&mut self, pos: Vec2, size: Vec2, ratio: f32, countdown: bool, time: f32) {
+        let end = size.x * ratio;
+        let size = Vec2::new((end + 16.0).min(size.x), size.y);
+        let timer = if countdown { ratio } else { -1.0 };
+        self.shaded_quad(Kind::XpLiquid, pos, size, [0.0, -1.0, size.x, 1.0], [end, timer, time, 0.0]);
+    }
+
+    fn shaded_quad(&mut self, kind: Kind, pos: Vec2, size: Vec2, uv: [f32; 4], params: [f32; 4]) {
         let base = self.vertices.len() as u32;
-        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+        let corners = [(0.0, 0.0, uv[0], uv[1]), (1.0, 0.0, uv[2], uv[1]), (1.0, 1.0, uv[2], uv[3]), (0.0, 1.0, uv[0], uv[3])];
+        for (x, y, u, v) in corners {
             self.vertices.push(Vertex {
                 pos: [pos.x + size.x * x, pos.y + size.y * y, 0.0],
-                uv: [x * 2.0 - 1.0, y * 2.0 - 1.0],
+                uv: [u, v],
                 color: params,
             });
         }
         let first = self.indices.len() as u32;
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
         self.draws.push(Draw {
-            kind: Kind::Orb,
+            kind,
             clamp_uv: false,
             texture: "white".to_string(),
             first,
@@ -500,6 +513,14 @@ impl Gfx {
             (
                 Kind::Orb,
                 "fs_orb",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+                false,
+            ),
+            (
+                Kind::XpLiquid,
+                "fs_xp_liquid",
                 blend,
                 false,
                 wgpu::CompareFunction::Always,
@@ -1847,5 +1868,38 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     col = max(col + vec3<f32>(bayer / 56.0), vec3<f32>(0.0));
 
     return vec4<f32>(col, mask);
+}
+
+@fragment
+fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
+    let p = i.uv;
+    let end = i.color.r;
+    let timer = i.color.g;
+    let t = i.color.b;
+    let gold = vec3<f32>(0.84, 0.40, 0.062);
+    let yellow = vec3<f32>(0.85, 0.61, 0.055);
+    let red = vec3<f32>(0.70, 0.048, 0.018);
+    let green = vec3<f32>(0.072, 0.49, 0.16);
+    let warming = mix(red, yellow, clamp(timer * 2.0, 0.0, 1.0));
+    let hue = select(gold, mix(warming, green, clamp(timer * 2.0 - 1.0, 0.0, 1.0)), timer >= 0.0);
+
+    // Light refracts along the tube and pools at the curved leading edge.
+    let lens = sqrt(max(1.0 - p.y * p.y, 0.0));
+    let edge = end - p.x - min(end * 0.24, 2.6) * (1.0 - lens);
+    let aa = max(fwidth(p.x) * 0.6, 0.5);
+    let wall = 1.0 - smoothstep(0.63, 1.0, abs(p.y));
+    let body = smoothstep(-aa, aa, edge) * wall;
+    let flow = orb_noise(vec2<f32>(p.x * 0.043 - t * 0.9, p.y * 0.45 - t * 0.21));
+    let pools = orb_noise(vec2<f32>(p.x * 0.019 - t * 0.36, p.y * 0.9 + flow));
+    let glints = smoothstep(0.47, 0.83, flow * 0.63 + pools * 0.37);
+    let reflection_y = (p.y + 0.40) / 0.34;
+    let reflection = exp(-reflection_y * reflection_y);
+    let meniscus = exp(-abs(edge) * 0.37);
+    let light = 0.26 + 0.39 * lens + 0.50 * glints;
+    let lit = hue * (light + 0.27 * reflection) + vec3<f32>(1.0, 0.92, 0.73)
+        * (reflection * (0.10 + 0.22 * glints) + meniscus * 0.44);
+    let spill = (1.0 - body) * (1.0 - smoothstep(0.0, 15.0, abs(edge))) * wall * 0.18;
+    let alpha = body + spill;
+    return vec4<f32>((lit * body + hue * spill) / max(alpha, 0.001), alpha);
 }
 "#;

@@ -91,7 +91,7 @@ const MENU_H: f32 = 49.0;
 /// a row stays on the side it came from until the mouse is clear across.
 const ROWS: [&str; 2] = ["menu", "skills"];
 const ROW_STEP: f32 = MENU_H - 1.0;
-const ROWS_BOTTOM: f32 = 4.0;
+const ROWS_BOTTOM: f32 = XP_BAR_HEIGHT + 4.0;
 const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
@@ -118,6 +118,7 @@ const FRAME_CORNER: f32 = 15.0;
 const CHAT_X: f32 = 2.0;
 /// The orbs a little over their pictures' size, as big beside the rows as when they were made.
 const ORB_SCALE: f32 = 1.18;
+const XP_BAR_HEIGHT: f32 = 10.0;
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
@@ -846,6 +847,7 @@ pub struct Ui {
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     sheet_plate: Plate,
     orbs: Orbs,
+    xp_well: tq::tex::Rgba,
     menu_grip: Grip,
     skill_slot: tq::tex::Rgba,
     screen: Vec2,
@@ -973,6 +975,18 @@ impl Ui {
             .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
             .context("no main bar picture")?;
         let orbs = Orbs::new(&bar);
+        // Thin the small well in MainDialogBG while keeping both rows of brass trim.
+        let xp_well = tq::tex::Rgba {
+            width: 107,
+            height: XP_BAR_HEIGHT as u32,
+            pixels: [37, 38, 39, 41, 44, 48, 52, 55, 56, 57]
+                .into_iter()
+                .flat_map(|y| {
+                    let start = (y * bar.width as usize + 113) * 4;
+                    bar.pixels[start..start + 107 * 4].iter().copied()
+                })
+                .collect(),
+        };
         let button = controls
             .get(MENU[0])
             .and_then(|c| c.ani.as_ref())
@@ -1030,6 +1044,7 @@ impl Ui {
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             sheet_plate,
             orbs,
+            xp_well,
             menu_grip,
             skill_slot,
             screen: Vec2::new(1024.0, 768.0),
@@ -1423,7 +1438,7 @@ impl Ui {
             let mut shift = self.mouse - grab - self.offsets.get(group).copied().unwrap_or_default();
             for g in ROWS {
                 let (at, size) = (self.at(&format!("0-{g}")).unwrap_or_default(), self.size(&format!("0-{g}")));
-                shift = shift.clamp(-at, (self.screen - at - size).max(-at));
+                shift = shift.clamp(-at, (self.screen - at - size - Vec2::Y * XP_BAR_HEIGHT).max(-at));
             }
             for g in ROWS {
                 *self.offsets.entry(g).or_default() += shift;
@@ -1476,7 +1491,7 @@ impl Ui {
     /// A row at `offset`, kept on the screen.
     fn on_screen(&self, group: &str, offset: Vec2) -> Vec2 {
         let (home, size) = (self.row_home(group), self.size(&format!("0-{group}")));
-        offset.clamp(-home, (self.screen - home - size).max(-home))
+        offset.clamp(-home, (self.screen - home - size - Vec2::Y * XP_BAR_HEIGHT).max(-home))
     }
 
     /// Where a row (`group`, one of `ROWS`) at `offset` docks, if it's that near: over or under
@@ -1596,41 +1611,43 @@ impl Ui {
         xp_skills: &[u32],
         now: f64,
     ) {
-        let bar_x = 120.0;
-        let bar_w = (self.screen.x - 240.0).max(120.0);
-        let bar_y = self.screen.y - 110.0;
         let ready = hero.xp_ready(now);
         let countdown = if ready {
             Some(((hero.xp_ready_until - now).max(0.0), crate::skill::XP_WINDOW_MS))
         } else {
             active_xp
         };
-        if let Some((rem, total)) = countdown {
-            let total = total.max(1.0);
-            let ratio = (rem / total).clamp(0.0, 1.0) as f32;
-            // CXpCounterDown::ShowBlock: green (1.0) -> yellow (0.5) -> red (0.0).
-            let color = if ratio > 0.5 {
-                let t = (1.0 - ratio) * 2.0;
-                [t, 1.0, 0.0, 0.9]
-            } else {
-                let t = ratio * 2.0;
-                [1.0, t, 0.0, 0.9]
-            };
-            kit::fill(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w, 10.0), [0.0, 0.0, 0.0, 0.55]);
-            kit::fill(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w * ratio, 10.0), color);
-            kit::outline(gfx, f, Vec2::new(bar_x, bar_y), Vec2::new(bar_w, 10.0), kit::BRASS_DARK);
-        } else if hero.xp > 0 {
-            let ratio = (hero.xp as f32 / crate::skill::XP_MAX as f32).clamp(0.0, 1.0);
-            kit::fill(gfx, f, Vec2::new(bar_x, bar_y + 2.0), Vec2::new(bar_w, 4.0), [0.0, 0.0, 0.0, 0.45]);
-            kit::fill(gfx, f, Vec2::new(bar_x, bar_y + 2.0), Vec2::new(bar_w * ratio, 4.0), [0.95, 0.72, 0.12, 0.85]);
+        let ratio = countdown
+            .map_or(hero.xp as f32 / crate::skill::XP_MAX as f32, |(rem, total)| (rem / total.max(1.0)) as f32)
+            .clamp(0.0, 1.0);
+        // Tuck the ends under the scrollwork on both orbs.
+        let x = (99.0 * ORB_SCALE).round();
+        let at = Vec2::new(x, self.screen.y - XP_BAR_HEIGHT);
+        let size = Vec2::new(self.screen.x - 2.0 * x, XP_BAR_HEIGHT);
+        let cap = 10.0;
+        if size.x > 2.0 * cap {
+            let texture = "xp well";
+            if !gfx.has(texture) {
+                gfx.upload(texture, &self.xp_well);
+            }
+            let u = cap / self.xp_well.width as f32;
+            let mid = size.x - 2.0 * cap;
+            f.quad(texture, at, Vec2::new(cap, size.y), [0.0, 0.0, u, 1.0], [1.0; 4]);
+            f.quad(texture, at + Vec2::X * cap, Vec2::new(mid, size.y), [u, 0.0, 1.0 - u, 1.0], [1.0; 4]);
+            f.quad(texture, at + Vec2::X * (size.x - cap), Vec2::new(cap, size.y), [1.0 - u, 0.0, 1.0, 1.0], [1.0; 4]);
+            if ratio > 0.0 {
+                let time = ((now / 1000.0) % 3600.0) as f32;
+                f.xp_liquid(at + Vec2::new(cap, 2.0), Vec2::new(mid, size.y - 4.0), ratio, countdown.is_some(), time);
+            }
+            self.hot.push(("0-xp".into(), at, size, false));
         }
-        // CDlgXp (0-189): 50 × 50 XpSkillType icons centered above the XP countdown bar.
+        // CDlgXp (0-189): XpSkillType icons above the docked rows.
         if ready && !xp_skills.is_empty() {
             let count = xp_skills.len().min(10);
-            let cell = SPELL_CELL;
+            let cell = SPELL_CELL.min(self.screen.x / count as f32);
             let row_w = count as f32 * cell;
-            let start_x = ((self.screen.x - row_w) * 0.5).floor().max(bar_x);
-            let y = bar_y - cell - 8.0;
+            let start_x = ((self.screen.x - row_w) * 0.5).floor();
+            let y = (self.row_home("menu").y - cell - 8.0).max(0.0);
             for (i, &id) in xp_skills.iter().take(count).enumerate() {
                 let at = Vec2::new(start_x + i as f32 * cell, y);
                 let size = Vec2::splat(cell);
