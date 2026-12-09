@@ -17,8 +17,12 @@ teleport). A connection's first message logs in and makes the hero if the name i
 same connection plays. `crates/net` holds the messages both sides speak. The client plays
 online with `--server HOST --name N --password P` (or `FETIH_PASSWORD`), alone without it.
 Online, the server keeps the monsters (the client's offline ones around the start, the rest
-from `assets/spawns.txt`; wandering, life, death, respawn) and who sees whom; the client still
-decides its own blows, damage, experience and items and reports them.
+from `assets/spawns.txt`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
+client still decides its own blows, damage, experience and items and reports them, and works out
+what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
+hurt each other off `net::PEACEFUL` maps, swaps traded items, and drops a hero's old connection
+when it logs in again. A headless `--script` keeps real time online, so two scripted clients can
+play together (`foe`, `trader`, `offer`, `raise`, `map`).
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
 - Comment only what the code can't say: a file layout, a client quirk, a measured number.
