@@ -12,7 +12,7 @@ use std::io::Cursor;
 
 use anyhow::{Context, Result, bail};
 
-use crate::{cstr, i32_at, u32_at};
+use crate::{Vfs, cstr, i32_at, u32_at};
 
 pub struct MapInfo {
     pub id: u32,
@@ -119,6 +119,36 @@ pub struct DMap {
 }
 
 impl DMap {
+    /// Map `id`'s DMap, as `ini/GameMap.dat` names it.
+    pub fn find(vfs: &Vfs, id: u32) -> Result<(MapInfo, Self)> {
+        let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
+        let info = maps.into_iter().find(|m| m.id == id).with_context(|| format!("no map {id}"))?;
+        let dmap = Self::load(&vfs.read(&info.file).with_context(|| format!("no {}", info.file))?)?;
+        Ok((info, dmap))
+    }
+
+    /// A scene part standing on `(x, y)`, its last cell, overrides the ground under it.
+    pub fn stamp(&mut self, x: i32, y: i32, part: &ScenePart) {
+        let (width, height) = (self.width as i32, self.height as i32);
+        for (i, &(access, _, alt)) in part.cells.iter().enumerate() {
+            let (x, y) = (x - i as i32 % part.base.0, y - i as i32 / part.base.0);
+            if (0..width).contains(&x) && (0..height).contains(&y) {
+                let cell = &mut self.cells[(y * width + x) as usize];
+                cell.access = (access != 0).into();
+                cell.altitude = alt as i16;
+            }
+        }
+    }
+
+    /// Every terrain's scene stamped, for walking the map without drawing it.
+    pub fn stamp_scenes(&mut self, vfs: &Vfs) {
+        for terrain in std::mem::take(&mut self.terrains) {
+            for part in vfs.read(&terrain.scene).and_then(|d| scene(&d).ok()).unwrap_or_default() {
+                self.stamp(terrain.x + part.cell.0, terrain.y + part.cell.1, &part);
+            }
+        }
+    }
+
     pub fn load(file_bytes: &[u8]) -> Result<Self> {
         if file_bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
             let mut dmap = None;

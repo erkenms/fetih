@@ -3,6 +3,7 @@ pub mod cursor;
 pub mod dbc;
 pub mod item;
 pub mod map;
+pub mod monster;
 pub mod tex;
 pub mod vfs;
 

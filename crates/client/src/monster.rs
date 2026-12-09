@@ -1,11 +1,11 @@
-//! Monsters, local until there's a server. `ini/monster.dat` gives their names, life, level and
-//! size; their looks come from the server, so the classic ones are listed here.
+//! Monsters: the hero's own offline, or the server's, which says where they walk, live and die.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
+pub use tq::monster::{Kind, kinds};
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
 use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
@@ -26,43 +26,6 @@ const FRAME_MS: f32 = 33.0;
 const WANDER: i32 = 5;
 const CORPSE_MS: f64 = 3000.0;
 const RESPAWN_MS: f64 = 8000.0;
-/// Lookface by `monster.dat` TypeID, from fetih-legacy's `data/monsters.json` (whose ids are
-/// the TypeIDs); each checked by drawing it beside its name.
-const LOOKS: [u32; 25] = [
-    104, 304, 132, 108, 108, 203, 201, 202, 202, 156, 156, 103, 204, 131, 105, 105, 200, 205, 205,
-    206, 304, 304, 332, 308, 308,
-];
-
-#[derive(Clone)]
-pub struct Kind {
-    pub name: String,
-    pub look: u32,
-    pub level: u32,
-    pub life: u32,
-    /// `ZoomPercent`: the model's size, and how high its name and life bar sit.
-    pub zoom: u32,
-}
-
-pub fn kinds(vfs: &Vfs) -> Result<HashMap<String, Kind>> {
-    let dat = vfs.read("ini/monster.dat").context("no ini/monster.dat")?;
-    Ok(tq::ini(&tq::dat(&dat))
-        .into_iter()
-        .filter_map(|(name, f)| {
-            let n = |k: &str| f.get(k)?.parse::<u32>().ok();
-            let name = name.replace('`', "'");
-            let look = *LOOKS.get(n("typeid")?.checked_sub(1)? as usize)?;
-            let kind = Kind {
-                name: name.clone(),
-                look,
-                level: n("level").unwrap_or(1),
-                life: n("maxlife").unwrap_or(1).max(1),
-                zoom: n("zoompercent").unwrap_or(100),
-            };
-            Some((name, kind))
-        })
-        .collect())
-}
-
 /// xorshift32: monsters only need to look restless, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 

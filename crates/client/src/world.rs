@@ -4,7 +4,7 @@ use std::collections::{BinaryHeap, HashMap, VecDeque};
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
-use tq::map::{DMap, Puzzle, ani, game_maps, map_relations, scene};
+use tq::map::{DMap, Puzzle, ani, map_relations, scene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Portal {
@@ -49,15 +49,7 @@ pub struct World {
 
 impl World {
     pub fn load(vfs: &Vfs, id: u32) -> Result<Self> {
-        let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
-        let info = maps
-            .iter()
-            .find(|m| m.id == id)
-            .with_context(|| format!("no map {id}"))?;
-        let dmap = DMap::load(
-            &vfs.read(&info.file)
-                .with_context(|| format!("no {}", info.file))?,
-        )?;
+        let (info, mut dmap) = DMap::find(vfs, id)?;
         let puzzle = Puzzle::parse(
             &vfs.read(&dmap.puzzle)
                 .with_context(|| format!("no {}", dmap.puzzle))?,
@@ -68,9 +60,7 @@ impl World {
         };
 
         let (width, height) = (dmap.width as i32, dmap.height as i32);
-        let mut blocked: Vec<bool> = dmap.cells.iter().map(|c| c.access != 0).collect();
         let ground: Vec<i16> = dmap.cells.iter().map(|c| c.altitude).collect();
-        let mut altitude = ground.clone();
 
         let tile_px = info.puzzle_size as f32;
         let (tiles_w, tiles_h) = (puzzle.width as i32, puzzle.height as i32);
@@ -95,20 +85,13 @@ impl World {
 
         let to_world = |x: i32, y: i32| cell_to_world(width, IVec2::new(x, y));
         let mut sprites = Vec::new();
-        for terrain in &dmap.terrains {
+        for terrain in std::mem::take(&mut dmap.terrains) {
             let Some(parts) = vfs.read(&terrain.scene).and_then(|d| scene(&d).ok()) else {
                 continue;
             };
             for part in parts {
                 let (cx, cy) = (terrain.x + part.cell.0, terrain.y + part.cell.1);
-                for (i, &(access, _, alt)) in part.cells.iter().enumerate() {
-                    let (x, y) = (cx - i as i32 % part.base.0, cy - i as i32 / part.base.0);
-                    if (0..width).contains(&x) && (0..height).contains(&y) {
-                        let at = (y * width + x) as usize;
-                        blocked[at] = access != 0;
-                        altitude[at] = alt as i16;
-                    }
-                }
+                dmap.stamp(cx, cy, &part);
                 if let Some(frames) = anis.frames(&part.ani, &part.section) {
                     sprites.push(Sprite {
                         pos: to_world(cx, cy)
@@ -179,9 +162,9 @@ impl World {
             id,
             width,
             height,
-            blocked,
+            blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
+            altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface: dmap.cells.iter().map(|c| c.surface).collect(),
-            altitude,
             ground,
             tile_px,
             tile_origin,
