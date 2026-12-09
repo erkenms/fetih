@@ -111,6 +111,46 @@ impl Map {
     }
 }
 
+#[derive(Default)]
+struct Blocks(HashMap<(u32, IVec2), HashSet<u32>>);
+
+impl Blocks {
+    fn key(map: u32, cell: IVec2) -> (u32, IVec2) {
+        (map, cell.div_euclid(IVec2::splat(VIEW)))
+    }
+
+    fn insert(&mut self, id: u32, map: u32, cell: IVec2) {
+        self.0.entry(Self::key(map, cell)).or_default().insert(id);
+    }
+
+    fn remove(&mut self, id: u32, map: u32, cell: IVec2) {
+        let key = Self::key(map, cell);
+        if let std::collections::hash_map::Entry::Occupied(mut block) = self.0.entry(key) {
+            block.get_mut().remove(&id);
+            if block.get().is_empty() {
+                block.remove();
+            }
+        }
+    }
+
+    fn move_role(&mut self, id: u32, from: (u32, IVec2), to: (u32, IVec2)) {
+        if Self::key(from.0, from.1) != Self::key(to.0, to.1) {
+            self.remove(id, from.0, from.1);
+            self.insert(id, to.0, to.1);
+        }
+    }
+
+    fn near(&self, map: u32, cell: IVec2, reach: i32) -> impl Iterator<Item = u32> + '_ {
+        let (_, min) = Self::key(map, cell - IVec2::splat(reach));
+        let (_, max) = Self::key(map, cell + IVec2::splat(reach));
+        (min.y..=max.y)
+            .flat_map(move |y| (min.x..=max.x).map(move |x| (map, IVec2::new(x, y))))
+            .filter_map(|key| self.0.get(&key))
+            .flatten()
+            .copied()
+    }
+}
+
 struct Monster {
     map: u32,
     spawn: usize,
@@ -235,8 +275,11 @@ pub struct World {
     spawns: Vec<Spawn>,
     maps: HashMap<u32, Option<Map>>,
     players: HashMap<u32, Player>,
+    player_blocks: Blocks,
     monsters: HashMap<u32, Monster>,
+    monster_blocks: Blocks,
     ground: HashMap<u32, GroundItem>,
+    ground_blocks: Blocks,
     item_types: HashSet<u32>,
     loot_gear: Vec<(u32, u32)>,
     next_ground: u32,
@@ -294,8 +337,11 @@ impl World {
             spawns,
             maps: HashMap::new(),
             players: HashMap::new(),
+            player_blocks: Blocks::default(),
             monsters: HashMap::new(),
+            monster_blocks: Blocks::default(),
             ground: HashMap::new(),
+            ground_blocks: Blocks::default(),
             item_types,
             loot_gear,
             next_ground: 1,
@@ -382,6 +428,7 @@ impl World {
                 let id = self.next_monster;
                 self.next_monster += 1;
                 let next_wander = now + self.below(WANDER_MS.1) as f64;
+                self.monster_blocks.insert(id, map, home);
                 self.monsters.insert(
                     id,
                     Monster {
@@ -491,6 +538,7 @@ impl World {
         player.hero.worn.resize(net::WORN_SLOTS, None);
         player.tell(Down::Welcome { id: conn, hero, now_ms: self.now() as u64 });
         player.tell(Down::Entered(map));
+        self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         self.refresh(conn);
     }
@@ -511,6 +559,7 @@ impl World {
         }
         self.tell_watchers(conn, Down::Gone(conn));
         let p = self.players.remove(&conn).expect("checked above");
+        self.player_blocks.remove(conn, p.hero.map, p.cell());
         // Its writer sends what's left to say, then closes the connection.
         drop(p.out);
         let _ = p.stream.shutdown(Shutdown::Read);
@@ -538,8 +587,11 @@ impl World {
     /// Shows hero `id` the roles that came into view and hides those that left it, and shows
     /// it to the heroes it came near.
     fn refresh(&mut self, id: u32) {
-        let (map, cell) = (self.players[&id].hero.map, self.players[&id].cell());
-        let others: Vec<u32> = self.players.keys().copied().filter(|&q| q != id).collect();
+        let p = &self.players[&id];
+        let (map, cell) = (p.hero.map, p.cell());
+        let others: Vec<_> = p.heroes.iter().copied().chain(
+            self.player_blocks.near(map, cell, VIEW).filter(|q| *q != id && !p.heroes.contains(q)),
+        ).collect();
         for q in others {
             let near = self.players[&q].hero.map == map && far(self.players[&q].cell(), cell) <= VIEW;
             let seen = self.players[&id].heroes.contains(&q);
@@ -555,7 +607,10 @@ impl World {
                 self.players[&q].tell(Down::Gone(id));
             }
         }
-        let monsters: Vec<u32> = self.monsters.keys().copied().collect();
+        let seen = &self.players[&id].monsters;
+        let monsters: Vec<_> = seen.iter().copied().chain(
+            self.monster_blocks.near(map, cell, VIEW).filter(|m| !seen.contains(m)),
+        ).collect();
         for m in monsters {
             let (near, alive) = {
                 let m = &self.monsters[&m];
@@ -571,7 +626,11 @@ impl World {
             }
         }
         let p = self.players.get_mut(&id).unwrap();
-        for (&id, item) in &self.ground {
+        let items: Vec<_> = p.ground.iter().copied().chain(
+            self.ground_blocks.near(map, cell, VIEW).filter(|item| !p.ground.contains(item)),
+        ).collect();
+        for id in items {
+            let item = &self.ground[&id];
             let near = item.map == map && far(item.cell, cell) <= VIEW;
             if near && p.ground.insert(id) {
                 p.tell(item.appearance(id));
@@ -581,24 +640,28 @@ impl World {
         }
     }
 
-    /// Tells the heroes on its map that monster `id` walked, or was born again, there.
-    fn monster_moved(&mut self, id: u32, born: bool) {
-        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
-        for p in self.players.values_mut().filter(|p| p.hero.map == map) {
-            let near = far(p.cell(), cell) <= VIEW;
-            let seen = p.monsters.contains(&id);
-            let msg = match (seen, near) {
-                (true, true) if born => Down::MonsterBorn { id, cell: cell.to_array() },
-                (true, true) => Down::MonsterWalk { id, cell: cell.to_array() },
-                (true, false) => {
-                    p.monsters.remove(&id);
-                    Down::MonsterGone(id)
-                }
-                (false, true) if self.monsters[&id].hp > 0 => {
-                    p.monsters.insert(id);
-                    Down::MonsterAppear { id, kind: self.spawns[self.monsters[&id].spawn].kind.clone(), cell: cell.to_array(), hp: self.monsters[&id].hp }
-                }
-                _ => continue,
+    fn move_monster(&mut self, id: u32, cell: IVec2, born: bool) {
+        let m = self.monsters.get_mut(&id).unwrap();
+        let (map, from) = (m.map, m.cell);
+        m.cell = cell;
+        self.monster_blocks.move_role(id, (map, from), (map, cell));
+        for hero in self.player_blocks.near(map, from, VIEW) {
+            let p = self.players.get_mut(&hero).unwrap();
+            if far(p.cell(), cell) > VIEW && p.monsters.remove(&id) {
+                p.tell(Down::MonsterGone(id));
+            }
+        }
+        for hero in self.player_blocks.near(map, cell, VIEW) {
+            let p = self.players.get_mut(&hero).unwrap();
+            if far(p.cell(), cell) > VIEW {
+                continue;
+            }
+            let msg = if p.monsters.insert(id) {
+                Down::MonsterAppear { id, kind: self.spawns[m.spawn].kind.clone(), cell: cell.to_array(), hp: m.hp }
+            } else if born {
+                Down::MonsterBorn { id, cell: cell.to_array() }
+            } else {
+                Down::MonsterWalk { id, cell: cell.to_array() }
             };
             p.tell(msg);
         }
@@ -624,9 +687,9 @@ impl World {
                     let spawn = m.spawn;
                     let home = self.spawn_cell(spawn).unwrap_or(self.monsters[&id].home);
                     let m = self.monsters.get_mut(&id).unwrap();
-                    (m.hp, m.home, m.cell) = (m.life, home, home);
+                    (m.hp, m.home) = (m.life, home);
                     m.next_wander = now + WANDER_MS.1 as f64;
-                    self.monster_moved(id, true);
+                    self.move_monster(id, home, true);
                 }
             } else if peopled.contains(&m.map) && !self.think(id, now) && now >= self.monsters[&id].next_wander {
                 let (map, home) = (self.monsters[&id].map, self.monsters[&id].home);
@@ -637,8 +700,7 @@ impl World {
                 let m = self.monsters.get_mut(&id).unwrap();
                 m.next_wander = now + wait as f64;
                 if walkable && goal != m.cell {
-                    m.cell = goal;
-                    self.monster_moved(id, false);
+                    self.move_monster(id, goal, false);
                 }
             }
         }
@@ -664,12 +726,14 @@ impl World {
             p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= VIEW
         });
         if !keeps {
-            let nearest = self
-                .players
-                .iter()
-                .filter(|(_, p)| p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= sight)
-                .min_by_key(|(_, p)| far(p.cell(), cell))
-                .map(|(&q, _)| q);
+            let nearest = self.player_blocks.near(map, cell, sight)
+                .filter_map(|id| {
+                    let p = &self.players[&id];
+                    let distance = far(p.cell(), cell);
+                    (p.hurtable(now) && distance <= sight).then_some((distance, id))
+                })
+                .min()
+                .map(|(_, id)| id);
             let wait = REACTION_MS.0 + self.below(REACTION_MS.1 - REACTION_MS.0);
             let m = self.monsters.get_mut(&id).unwrap();
             m.target = None;
@@ -697,7 +761,7 @@ impl World {
             if now >= m.next_swing {
                 self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
                 let msg = Down::MonsterAttack { id, hero };
-                for p in self.players.values().filter(|p| p.monsters.contains(&id)) {
+                for p in self.monster_watchers(id) {
                     p.tell(msg.clone());
                 }
             }
@@ -716,10 +780,16 @@ impl World {
         let m = self.monsters.get_mut(&id).unwrap();
         m.next_step = now + STEP_MS;
         if let Some(next) = next {
-            m.cell = next;
             m.next_swing = m.next_swing.max(now + LANDING_MS);
-            self.monster_moved(id, false);
+            self.move_monster(id, next, false);
         }
+    }
+
+    fn monster_watchers(&self, id: u32) -> impl Iterator<Item = &Player> {
+        let m = &self.monsters[&id];
+        self.player_blocks.near(m.map, m.cell, VIEW)
+            .map(|hero| &self.players[&hero])
+            .filter(move |p| p.monsters.contains(&id))
     }
 
     fn ground_cell(&mut self, map: u32, near: IVec2) -> Option<IVec2> {
@@ -728,7 +798,7 @@ impl World {
                 for x in -r..=r {
                     let cell = near + IVec2::new(x, y);
                     if x.abs().max(y.abs()) == r && self.walkable(map, cell)
-                        && !self.ground.values().any(|item| item.map == map && item.cell == cell)
+                        && !self.ground_occupied(map, cell)
                     {
                         return Some(cell);
                     }
@@ -738,20 +808,30 @@ impl World {
         None
     }
 
+    fn ground_occupied(&self, map: u32, cell: IVec2) -> bool {
+        self.ground_blocks.near(map, cell, 0).any(|id| self.ground[&id].cell == cell)
+    }
+
     fn put_ground(&mut self, map: u32, cell: IVec2, loot: Loot, owner: Option<u32>, now: f64) {
         let id = self.next_ground;
         self.next_ground += 1;
         let ground = GroundItem { loot, map, cell, expires: now + GROUND_MS, owner };
-        for p in self.players.values_mut().filter(|p| p.hero.map == map && far(p.cell(), cell) <= VIEW) {
-            p.ground.insert(id);
-            p.tell(ground.appearance(id));
+        for hero in self.player_blocks.near(map, cell, VIEW) {
+            let p = self.players.get_mut(&hero).unwrap();
+            if far(p.cell(), cell) <= VIEW {
+                p.ground.insert(id);
+                p.tell(ground.appearance(id));
+            }
         }
+        self.ground_blocks.insert(id, map, cell);
         self.ground.insert(id, ground);
     }
 
     fn remove_ground(&mut self, id: u32) {
-        self.ground.remove(&id);
-        for p in self.players.values_mut() {
+        let item = self.ground.remove(&id).unwrap();
+        self.ground_blocks.remove(id, item.map, item.cell);
+        for hero in self.player_blocks.near(item.map, item.cell, VIEW) {
+            let p = self.players.get_mut(&hero).unwrap();
             if p.ground.remove(&id) {
                 p.tell(Down::GroundGone(id));
             }
@@ -1120,17 +1200,23 @@ impl World {
         self.tell_watchers(id, Down::Revived(id));
     }
 
+    fn place_player(&mut self, id: u32, map: u32, cell: net::Cell) -> &mut Player {
+        let p = self.players.get_mut(&id).unwrap();
+        self.player_blocks.move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
+        (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+        p
+    }
+
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: u32, cell: net::Cell) {
         self.cancel_trade(id);
         self.clear_team_requests(id);
         self.tell_watchers(id, Down::Gone(id));
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.monsters.clear();
         p.ground.clear();
-        (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
         p.displaced_until = 0.0;
         p.tell(Down::Entered(map));
         for q in seen {
@@ -1172,8 +1258,7 @@ impl World {
                 }) {
                     return;
                 }
-                let q = self.players.get_mut(&id).unwrap();
-                (q.hero.cell, q.gesture, q.dirty) = (cell, 0, true);
+                let q = self.place_player(id, map, cell);
                 q.displaced_until = now + f64::from(motion.duration());
                 if let Some(with) = q.trade.as_ref().map(|trade| trade.with)
                     && far(to, self.players[&with].cell()) > TRADE_REACH
@@ -1230,8 +1315,7 @@ impl World {
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
                     return;
                 }
-                let p = self.players.get_mut(&conn).unwrap();
-                (p.hero.cell, p.gesture, p.dirty) = (cell, 0, true);
+                let p = self.place_player(conn, map, cell);
                 if let Some(with) = p.trade.as_ref().map(|trade| trade.with)
                     && far(to, self.players[&with].cell()) > TRADE_REACH
                 {
@@ -1323,11 +1407,11 @@ impl World {
                 }
                 let from = from.filter(|point| point.iter().all(|xy| xy.is_finite()));
                 let msg = Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp: m.hp, from, poison };
-                for q in self.players.values().filter(|q| q.monsters.contains(&monster)) {
+                let killed = (m.hp == 0).then_some(m.life);
+                for q in self.monster_watchers(monster) {
                     q.tell(msg.clone());
                 }
-                if m.hp == 0 {
-                    let life = m.life;
+                if let Some(life) = killed {
                     self.team_experience(conn, life);
                     self.monster_loot(monster, conn, now);
                 }
@@ -1519,7 +1603,7 @@ impl World {
                 let map = self.players[&conn].hero.map;
                 let cell = IVec2::from_array(cell);
                 if self.dev && count > 0 && self.item_types.contains(&kind) && self.walkable(map, cell)
-                    && !self.ground.values().any(|item| item.map == map && item.cell == cell)
+                    && !self.ground_occupied(map, cell)
                 {
                     self.put_ground(map, cell, Loot::Item(stack), None, self.now());
                 }
@@ -1560,6 +1644,64 @@ mod tests {
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
         Some(World::new(Vfs::open(&path).unwrap(), db, true).unwrap())
+    }
+
+    #[test]
+    fn visibility_crosses_blocks_and_clears_when_roles_leave() {
+        let Some(mut world) = test_world() else { return };
+        let one = join(&mut world, 1, "Walker");
+        let two = join(&mut world, 2, "Neighbor");
+        one.try_iter().for_each(drop);
+        let map = db::START.0;
+        world.maps.insert(map, Some(Map {
+            width: 100, height: 100, blocked: vec![false; 10_000], exits: Vec::new(),
+        }));
+        let outside = [VIEW - 1, VIEW];
+        let inside = [VIEW, VIEW];
+        let edge = IVec2::new(VIEW * 2, VIEW);
+        world.relocate(1, map, outside);
+        world.relocate(2, map, edge.to_array());
+        let monster = *world.monsters.keys().next().unwrap();
+        world.move_monster(monster, edge, false);
+        let item = world.next_ground;
+        world.put_ground(map, edge, Loot::Silver(1), None, world.now());
+        assert!(one.try_iter().all(|msg| match msg {
+            Down::Appear { id, .. } => id != 2,
+            Down::MonsterAppear { id, .. } => id != monster,
+            Down::GroundItem { id, .. } => id != item,
+            _ => true,
+        }));
+        assert!(!world.players[&1].heroes.contains(&2));
+        assert!(!world.players[&1].monsters.contains(&monster));
+        assert!(!world.players[&1].ground.contains(&item));
+        two.try_iter().for_each(drop);
+
+        world.handle(1, Up::Move { cell: inside, step: net::Step::Run });
+        let messages: Vec<_> = one.try_iter().collect();
+        assert!(messages.iter().any(|msg| matches!(msg, Down::Appear { id: 2, .. })));
+        assert!(messages.iter().any(|msg| matches!(msg, Down::MonsterAppear { id, .. } if *id == monster)));
+        assert!(messages.iter().any(|msg| matches!(msg, Down::GroundItem { id, .. } if *id == item)));
+        assert!(two.try_iter().any(|msg| matches!(msg, Down::Appear { id: 1, .. })));
+
+        world.move_monster(monster, edge + IVec2::X * VIEW, false);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterGone(id) if id == monster)));
+        assert!(!world.monster_blocks.near(map, edge, 0).any(|id| id == monster));
+        world.move_monster(monster, edge, false);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterAppear { id, .. } if id == monster)));
+        world.move_monster(monster, edge, true);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
+        assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
+
+        world.relocate(2, map + 1, inside);
+        world.handle(1, Up::Move { cell: outside, step: net::Step::Run });
+        let messages: Vec<_> = one.try_iter().collect();
+        assert!(messages.iter().any(|msg| matches!(msg, Down::Gone(2))));
+        assert!(messages.iter().any(|msg| matches!(msg, Down::GroundGone(id) if *id == item)));
+        world.remove_ground(item);
+        assert!(!world.ground_occupied(map, edge));
+        assert!(!world.player_blocks.near(map, edge, 0).any(|id| id == 2));
+        world.left(1);
+        assert!(!world.player_blocks.near(map, IVec2::from_array(outside), 0).any(|id| id == 1));
     }
 
     #[test]
