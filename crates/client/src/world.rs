@@ -4,7 +4,7 @@ use std::collections::{BinaryHeap, HashMap, VecDeque};
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
-use tq::map::{DMap, Puzzle, ani, map_relations, scene};
+use tq::map::{DMap, Puzzle, ani, scene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Portal {
@@ -116,8 +116,7 @@ impl World {
             }
         }
 
-        let mut effects: Vec<MapEffect> = dmap
-            .effects
+        let mut effects: Vec<MapEffect> = std::mem::take(&mut dmap.effects)
             .into_iter()
             .map(|e| {
                 let pos = Vec2::new(e.x as f32, e.y as f32);
@@ -136,26 +135,10 @@ impl World {
             base: Base::new(p.x, p.y, (1, 1)),
         }));
 
-        let relations = vfs
-            .read("ini/MapRelationInfo.ini")
-            .map(|d| map_relations(&d))
-            .unwrap_or_default();
-        let rel_by_key: HashMap<(u32, u32), &tq::map::MapRelation> = relations
-            .iter()
-            .map(|r| ((r.map_id, r.index), r))
-            .collect();
         let portals = dmap
-            .portals
-            .iter()
-            .filter_map(|p| {
-                let rel = rel_by_key.get(&(id, p.index))?;
-                let dest = rel_by_key.get(&(rel.link_map_id, rel.link_index))?;
-                Some(Portal {
-                    cell: IVec2::new(p.x, p.y),
-                    dest_map: rel.link_map_id,
-                    dest_cell: IVec2::new(dest.x, dest.y),
-                })
-            })
+            .exits(vfs, id)
+            .into_iter()
+            .map(|e| Portal { cell: IVec2::new(e.x, e.y), dest_map: e.map, dest_cell: IVec2::new(e.to.0, e.to.1) })
             .collect();
 
         Ok(Self {

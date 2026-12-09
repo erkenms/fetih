@@ -84,6 +84,14 @@ pub struct Portal {
     pub index: u32,
 }
 
+/// A portal on `(x, y)` that leads to cell `to` of `map`.
+pub struct Exit {
+    pub x: i32,
+    pub y: i32,
+    pub map: u32,
+    pub to: (i32, i32),
+}
+
 pub struct Terrain {
     pub scene: String,
     pub x: i32,
@@ -138,6 +146,20 @@ impl DMap {
                 cell.altitude = alt as i16;
             }
         }
+    }
+
+    /// Where map `id`'s portals lead, as `ini/MapRelationInfo.ini` pairs them.
+    pub fn exits(&self, vfs: &Vfs, id: u32) -> Vec<Exit> {
+        let relations = vfs.read("ini/MapRelationInfo.ini").map(|d| map_relations(&d)).unwrap_or_default();
+        let by_key: HashMap<(u32, u32), &MapRelation> = relations.iter().map(|r| ((r.map_id, r.index), r)).collect();
+        self.portals
+            .iter()
+            .filter_map(|p| {
+                let rel = by_key.get(&(id, p.index))?;
+                let dest = by_key.get(&(rel.link_map_id, rel.link_index))?;
+                Some(Exit { x: p.x, y: p.y, map: rel.link_map_id, to: (dest.x, dest.y) })
+            })
+            .collect()
     }
 
     /// Every terrain's scene stamped, for walking the map without drawing it.
