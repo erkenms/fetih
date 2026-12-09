@@ -715,6 +715,7 @@ enum ChatFocus {
     Message,
     /// A whisper window's line.
     Whisper(usize),
+    TradeSilver,
 }
 
 /// `CDlgTrade` (window 137).
@@ -726,12 +727,18 @@ pub struct Trade {
     theirs: Vec<Stack>,
     agreed: bool,
     they_agreed: bool,
+    silver: u32,
+    their_silver: u32,
+    silver_input: TextInput,
+    pending_silver: bool,
+    revision: u64,
 }
 
 /// What the trade window asks of the server.
 pub enum TradeAct {
     Offer(usize),
-    Agree,
+    Silver(u32),
+    Agree(u64),
     Cancel,
 }
 
@@ -751,6 +758,7 @@ struct Whisper {
     offset: Vec2,
 }
 
+#[derive(Clone)]
 pub(crate) struct TextInput {
     pub(crate) text: String,
     pub(crate) cursor: usize,
@@ -2073,11 +2081,15 @@ impl Ui {
     }
 
     fn draw_input(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, focused: bool, dpi: f32, now: f64) {
+        self.draw_field(gfx, f, key, None, focused, dpi, now);
+    }
+
+    fn draw_field(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, input: Option<&TextInput>, focused: bool, dpi: f32, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size, false));
 
-        let input = &self.chat_input;
+        let input = input.unwrap_or(&self.chat_input);
         let pad_x = 4.0;
         let inner_w = (size.x - pad_x * 2.0).max(1.0);
 
@@ -2119,11 +2131,18 @@ impl Ui {
         match self.chat_focus {
             ChatFocus::Message => Some(&mut self.chat_input),
             ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
+            ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
             ChatFocus::None => None,
         }
     }
 
     pub fn chat_text(&mut self, s: &str) {
+        if self.chat_focus == ChatFocus::TradeSilver {
+            if let Some(input) = self.active_input() {
+                input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
+            }
+            return;
+        }
         if let Some(input) = self.active_input() {
             input.insert(s);
         }
@@ -2149,6 +2168,11 @@ impl Ui {
                         self.chat_focus = ChatFocus::None;
                         false
                     }
+                }
+                ChatFocus::TradeSilver => {
+                    self.submit_trade_silver();
+                    self.chat_focus = ChatFocus::None;
+                    true
                 }
                 ChatFocus::None => false,
             },
@@ -2364,12 +2388,59 @@ impl Ui {
         self.trade.as_ref().is_some_and(|t| t.offered.contains(&slot))
     }
 
-    pub fn open_trade(&mut self, name: String, level: u32) {
+    pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
-        self.trade = Some(Trade { name, level, offered: Vec::new(), theirs: Vec::new(), agreed: false, they_agreed: false });
+        let mut silver_input = TextInput::new(10);
+        silver_input.insert("0");
+        self.trade = Some(Trade {
+            name, level, revision, silver_input, offered: Vec::new(), theirs: Vec::new(),
+            agreed: false, they_agreed: false, silver: 0, their_silver: 0, pending_silver: false,
+        });
     }
 
-    pub fn trade_offered(&mut self, slot: Option<usize>, stack: net::Stack) {
+    pub fn close_trade(&mut self) {
+        self.trade = None;
+        if self.chat_focus == ChatFocus::TradeSilver {
+            self.chat_focus = ChatFocus::None;
+        }
+    }
+
+    pub fn trade_silver(&mut self, mine: bool, amount: u32, revision: u64) {
+        let Some(t) = &mut self.trade else { return };
+        if mine {
+            t.silver = amount;
+            t.pending_silver = false;
+            if self.chat_focus != ChatFocus::TradeSilver {
+                t.silver_input.clear();
+                t.silver_input.insert(&amount.to_string());
+            }
+        } else {
+            t.their_silver = amount;
+        }
+        if revision != t.revision {
+            (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+        }
+    }
+
+    fn submit_trade_silver(&mut self) -> bool {
+        let Some(t) = &mut self.trade else { return false };
+        if t.pending_silver {
+            return true;
+        }
+        let text = &t.silver_input.text;
+        let Ok(amount) = (if text.is_empty() { Ok(0) } else { text.parse::<u32>() }) else {
+            self.notice(100075, "");
+            return true;
+        };
+        if amount == t.silver {
+            return false;
+        }
+        t.pending_silver = true;
+        self.trade_acts.push(TradeAct::Silver(amount));
+        true
+    }
+
+    pub fn trade_offered(&mut self, slot: Option<usize>, stack: net::Stack, revision: u64) {
         let [id, amount] = stack;
         let Some(t) = &mut self.trade else { return };
         if let Some(slot) = slot {
@@ -2377,7 +2448,7 @@ impl Ui {
         } else {
             t.theirs.push(Stack { id, amount });
         }
-        (t.agreed, t.they_agreed) = (false, false);
+        (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
     }
 
     pub fn trade_agreed(&mut self, mine: bool) {
@@ -2393,7 +2464,9 @@ impl Ui {
     /// `CDlgTrade`: the other's stacks on the left, the hero's on the right.
     fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let Some(t) = &self.trade else { return };
-        let (name, level, they_agreed) = (t.name.clone(), t.level, t.they_agreed);
+        let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
+        let their_silver = t.their_silver.to_string();
+        let silver_input = t.silver_input.clone();
         let theirs = t.theirs.clone();
         let mine: Vec<Stack> = t.offered.iter().filter_map(|&i| self.inv.bag[i]).collect();
         self.control(gfx, f, "0-137", false);
@@ -2412,9 +2485,12 @@ impl Ui {
                 self.stack_count(gfx, f, stack, at + size);
             }
         }
+        self.text(gfx, f, "137-1142", &their_silver, dpi);
+        self.draw_field(gfx, f, "137-1570", Some(&silver_input), self.chat_focus == ChatFocus::TradeSilver, dpi, now);
         self.control(gfx, f, "137-1181", they_agreed);
+        self.button(gfx, f, "137-1145", "faction_confirm_sbtn");
         // `CDlgTrade::OnInitDialog` gives Agree `Button8` and the corner X `Button5`.
-        self.button(gfx, f, "137-1139", "button8");
+        self.control_as(gfx, f, "137-1139", Some("button8"), agreed || self.down.as_deref() == Some("137-1139"));
         self.button(gfx, f, "137-1138", "button5");
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
@@ -3210,6 +3286,10 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        if key == "137-1570" && self.trade.is_some() {
+            self.chat_focus = ChatFocus::TradeSilver;
+            return Hit::Handled;
+        }
         if key == "145-1542" || key == "0-145" {
             self.chat_focus = ChatFocus::Message;
             return Hit::Handled;
@@ -3417,14 +3497,17 @@ impl Ui {
             }
             "revive" => return Hit::Revive(false),
             "revive here" => return Hit::Revive(true),
+            "137-1145" => { self.submit_trade_silver(); }
             "137-1139" => {
-                if let Some(t) = self.trade.as_mut().filter(|t| !t.agreed) {
-                    t.agreed = true;
-                    self.trade_acts.push(TradeAct::Agree);
+                if !self.submit_trade_silver()
+                    && let Some(t) = self.trade.as_ref().filter(|t| !t.agreed)
+                {
+                    self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }
             "137-1571" | "137-1138" => {
-                if self.trade.take().is_some() {
+                if self.trade.is_some() {
+                    self.close_trade();
                     self.trade_acts.push(TradeAct::Cancel);
                 }
             }

@@ -166,7 +166,7 @@ pub enum Up {
     TradeAsk { hero: u32 },
     /// Puts the bag slot's stack in the trade.
     TradeOffer { slot: usize },
-    TradeAgree,
+    TradeAgree(u64),
     TradeCancel,
     /// `power` is the hero's battle power.
     Progress { level: u32, exp: u64, hp: u32, mp: u32, power: u32 },
@@ -175,6 +175,7 @@ pub enum Up {
     PickUp(u32),
     SpawnItem { stack: Stack, cell: Cell },
     Team(TeamAction),
+    TradeSilver(u32),
 }
 
 /// Server to client.
@@ -213,9 +214,9 @@ pub enum Down {
     /// Hero `id` asks to trade.
     TradeAsked(u32),
     /// A trade with hero `id` begins.
-    TradeOpen { id: u32, name: String, level: u32 },
+    TradeOpen { id: u32, name: String, level: u32, revision: u64 },
     /// A stack went into the trade, the hero's own if `mine`.
-    TradeOffered { slot: Option<usize>, stack: Stack },
+    TradeOffered { slot: Option<usize>, stack: Stack, revision: u64 },
     TradeAgreed { mine: bool },
     TradeClosed,
     TradeDone,
@@ -230,6 +231,7 @@ pub enum Down {
     TeamRequest { from: u32, name: String, invite: bool },
     TeamExperience(u32),
     TeamRequestGone(u32),
+    TradeSilver { mine: bool, amount: u32, revision: u64 },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

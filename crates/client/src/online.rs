@@ -317,15 +317,15 @@ impl Game {
                     self.ui.notice_of(&p.name.clone(), crate::ui::TRADE_ASKED);
                 }
             }
-            Down::TradeOpen { name, level, .. } => self.ui.open_trade(name, level),
-            Down::TradeOffered { slot, stack } => self.ui.trade_offered(slot, stack),
+            Down::TradeOpen { name, level, revision, .. } => self.ui.open_trade(name, level, revision),
+            Down::TradeOffered { slot, stack, revision } => self.ui.trade_offered(slot, stack, revision),
+            Down::TradeSilver { mine, amount, revision } => self.ui.trade_silver(mine, amount, revision),
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
             Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
             Down::TeamExperience(amount) => self.hero.gain_exp(u64::from(amount), self.ui.worn_items()),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
-            Down::TradeClosed => self.ui.trade = None,
-            Down::TradeDone => self.ui.trade = None,
+            Down::TradeClosed | Down::TradeDone => self.ui.close_trade(),
             Down::Inventory { seq, mut bag, mut worn, silver } => {
                 o.sync_items(&self.ui.inv);
                 while o.sent.item_edits.front().is_some_and(|(n, _)| *n <= seq) {
@@ -551,7 +551,8 @@ impl Game {
         for act in trade {
             o.send(match act {
                 TradeAct::Offer(slot) => Up::TradeOffer { slot },
-                TradeAct::Agree => Up::TradeAgree,
+                TradeAct::Silver(amount) => Up::TradeSilver(amount),
+                TradeAct::Agree(revision) => Up::TradeAgree(revision),
                 TradeAct::Cancel => Up::TradeCancel,
             });
         }

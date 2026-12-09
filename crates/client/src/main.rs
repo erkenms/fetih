@@ -96,7 +96,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -3363,6 +3363,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     }
                 }
                 "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
+                "silver" => {
+                    let amount = text.as_deref().unwrap_or_default().parse().context("invalid silver amount")?;
+                    game.ui.trade_acts.push(ui::TradeAct::Silver(amount));
+                }
                 "drop" => game.drop_item(target.x as usize, game.hero.pos),
                 "pickup" => {
                     anyhow::ensure!(game.click_ground(game.ground_pos(target)), "no ground item at {target}");

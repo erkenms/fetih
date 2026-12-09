@@ -134,6 +134,8 @@ struct Trade {
     /// Bag slots and what was in them when offered.
     offered: Vec<(usize, net::Stack)>,
     agreed: bool,
+    silver: u32,
+    revision: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -237,6 +239,7 @@ pub struct World {
     item_types: HashSet<u32>,
     loot_gear: Vec<(u32, u32)>,
     next_ground: u32,
+    trade_revision: u64,
     next_monster: u32,
     rng: u32,
     start: Instant,
@@ -295,6 +298,7 @@ impl World {
             item_types,
             loot_gear,
             next_ground: 1,
+            trade_revision: 0,
             next_monster: 1,
             rng: 0x2537,
             start: Instant::now(),
@@ -1037,6 +1041,11 @@ impl World {
         }
     }
 
+    fn next_trade_revision(&mut self) -> u64 {
+        self.trade_revision += 1;
+        self.trade_revision
+    }
+
     /// Ends hero `id`'s trade, if it has one, for both.
     fn cancel_trade(&mut self, id: u32) {
         let Some(trade) = self.players.get_mut(&id).and_then(|p| p.trade.take()) else { return };
@@ -1067,8 +1076,16 @@ impl World {
             self.cancel_trade(a);
             return;
         }
-        let transfer = |id, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
+        let a_silver = self.players[&a].trade.as_ref().unwrap().silver;
+        let b_silver = self.players[&b].trade.as_ref().unwrap().silver;
+        let balance = |id, gives, gets| self.players[&id].hero.silver.checked_sub(gives)?.checked_add(gets);
+        let (Some(balance_a), Some(balance_b)) = (balance(a, a_silver, b_silver), balance(b, b_silver, a_silver)) else {
+            self.cancel_trade(a);
+            return;
+        };
+        let transfer = |id, silver, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
             let mut hero = self.players[&id].hero.clone();
+            hero.silver = silver;
             for &(slot, _) in gave {
                 hero.bag[slot] = None;
             }
@@ -1078,7 +1095,7 @@ impl World {
             }
             hero
         };
-        let (hero_a, hero_b) = (transfer(a, &from_a, &from_b), transfer(b, &from_b, &from_a));
+        let (hero_a, hero_b) = (transfer(a, balance_a, &from_a, &from_b), transfer(b, balance_b, &from_b, &from_a));
         if !self.save_items(&[&hero_a, &hero_b]) {
             self.cancel_trade(a);
             return;
@@ -1135,6 +1152,11 @@ impl World {
                 }
                 let p = self.players.get_mut(&conn).unwrap();
                 (p.hero.cell, p.gesture, p.dirty) = (cell, 0, true);
+                if let Some(with) = p.trade.as_ref().map(|trade| trade.with)
+                    && far(to, self.players[&with].cell()) > TRADE_REACH
+                {
+                    self.cancel_trade(conn);
+                }
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
                 self.refresh(conn);
             }
@@ -1325,11 +1347,12 @@ impl World {
                     self.players[&hero].tell(Down::TradeAsked(conn));
                     return;
                 }
+                let revision = self.next_trade_revision();
                 for (a, b) in [(conn, hero), (hero, conn)] {
                     let other = &self.players[&b];
-                    let open = Down::TradeOpen { id: b, name: other.hero.name.clone(), level: other.hero.level };
+                    let open = Down::TradeOpen { id: b, name: other.hero.name.clone(), level: other.hero.level, revision };
                     let p = self.players.get_mut(&a).unwrap();
-                    (p.asked, p.trade) = (None, Some(Trade { with: b, offered: Vec::new(), agreed: false }));
+                    (p.asked, p.trade) = (None, Some(Trade { with: b, offered: Vec::new(), agreed: false, silver: 0, revision }));
                     p.tell(open);
                 }
             }
@@ -1341,21 +1364,49 @@ impl World {
                     return;
                 }
                 let with = trade.with;
+                let revision = self.next_trade_revision();
                 for (id, mine) in [(conn, true), (with, false)] {
                     let p = self.players.get_mut(&id).unwrap();
-                    let Some(trade) = &mut p.trade else { continue };
+                    let trade = p.trade.as_mut().unwrap();
                     if mine {
                         trade.offered.push((slot, stack));
                     }
-                    trade.agreed = false;
-                    p.tell(Down::TradeOffered { slot: mine.then_some(slot), stack });
+                    (trade.agreed, trade.revision) = (false, revision);
+                    p.tell(Down::TradeOffered { slot: mine.then_some(slot), stack, revision });
+                }
+            }
+            Up::TradeSilver(amount) => {
+                let p = &self.players[&conn];
+                let Some(trade) = &p.trade else { return };
+                let amount = if amount > p.hero.silver {
+                    p.notice(100075);
+                    trade.silver
+                } else {
+                    amount
+                };
+                let changed = amount != trade.silver;
+                let with = trade.with;
+                let revision = if changed { self.next_trade_revision() } else { trade.revision };
+                for (id, mine) in [(conn, true), (with, false)] {
+                    let p = self.players.get_mut(&id).unwrap();
+                    let trade = p.trade.as_mut().unwrap();
+                    if mine {
+                        trade.silver = amount;
+                    }
+                    if changed {
+                        (trade.agreed, trade.revision) = (false, revision);
+                    }
+                    if changed || mine {
+                        p.tell(Down::TradeSilver { mine, amount, revision });
+                    }
                 }
             }
             Up::Team(action) => self.team_action(conn, action),
-            Up::TradeAgree => {
+            Up::TradeAgree(revision) => {
                 let p = &self.players[&conn];
-                let Some(with) = p.trade.as_ref().map(|t| t.with) else { return };
-                if far(p.cell(), self.players[&with].cell()) > TRADE_REACH {
+                let Some(trade) = &p.trade else { return };
+                let with = trade.with;
+                if revision != trade.revision || far(p.cell(), self.players[&with].cell()) > TRADE_REACH {
                     return;
                 }
                 let p = self.players.get_mut(&conn).unwrap();
@@ -1488,6 +1539,33 @@ mod tests {
     }
 
     #[test]
+    fn silver_trades_require_both_players_to_accept_the_current_offer() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "Seller");
+        let _two = join(&mut world, 2, "Buyer");
+        world.players.get_mut(&1).unwrap().hero.silver = 100;
+        world.players.get_mut(&2).unwrap().hero.silver = 30;
+        world.handle(1, Up::TradeAsk { hero: 2 });
+        world.handle(2, Up::TradeAsk { hero: 1 });
+        let opening = world.trade_revision;
+        world.handle(1, Up::TradeSilver(101));
+        assert_eq!(world.trade_revision, opening);
+        world.handle(1, Up::TradeSilver(75));
+        let first = world.trade_revision;
+        world.handle(1, Up::TradeAgree(first));
+        world.handle(2, Up::TradeSilver(10));
+        let revised = world.trade_revision;
+        world.handle(2, Up::TradeAgree(revised));
+        world.handle(1, Up::TradeAgree(first));
+        assert_eq!(world.players[&1].hero.silver, 100);
+        assert_eq!(world.players[&2].hero.silver, 30);
+        world.handle(1, Up::TradeAgree(revised));
+        assert_eq!(world.db.hero("Seller").unwrap().unwrap().silver, 35);
+        assert_eq!(world.db.hero("Buyer").unwrap().unwrap().silver, 95);
+        assert!(world.players[&1].trade.is_none() && world.players[&2].trade.is_none());
+    }
+
+    #[test]
     fn shared_loot_and_trade_keep_one_copy_across_relogins() {
         let Some(mut world) = test_world() else { return };
         let one = join(&mut world, 1, "First");
@@ -1521,8 +1599,9 @@ mod tests {
         world.handle(2, Up::TradeOffer { slot: 0 });
         world.handle(2, Up::Drop { slot: 0, stack, near: cell });
         assert!(world.ground.is_empty());
-        world.handle(2, Up::TradeAgree);
-        world.handle(1, Up::TradeAgree);
+        let revision = world.trade_revision;
+        world.handle(2, Up::TradeAgree(revision));
+        world.handle(1, Up::TradeAgree(revision));
         world.handle(2, Up::Items { seq: 1, changes: vec![
             net::SlotChange { slot: 0, before: Some(stack), after: None },
             net::SlotChange { slot: 1, before: None, after: Some(stack) },
