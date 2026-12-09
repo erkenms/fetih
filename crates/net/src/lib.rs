@@ -78,6 +78,12 @@ pub enum Up {
     Revive { here: bool },
     /// Revived dead hero `hero` with a spell.
     Raise { hero: u32 },
+    /// Asks hero `hero` to trade, or agrees to its asking.
+    TradeAsk { hero: u32 },
+    /// Puts the bag slot's stack in the trade.
+    TradeOffer { slot: usize },
+    TradeAgree,
+    TradeCancel,
     Progress { level: u32, exp: u64, hp: u32, mp: u32 },
     Items { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
 }
@@ -113,6 +119,16 @@ pub enum Down {
     Revived(u32),
     /// A line of the client's `StrRes.ini`, `%s` filled with `name`.
     Notice { text: u32, name: String },
+    /// Hero `id` asks to trade.
+    TradeAsked(u32),
+    /// A trade with hero `id` begins.
+    TradeOpen { id: u32, name: String, level: u32 },
+    /// A stack went into the trade, the hero's own if `mine`.
+    TradeOffered { mine: bool, stack: Stack },
+    TradeAgreed { mine: bool },
+    TradeClosed,
+    /// The trade went through: the bag slots given away, and the stacks taken.
+    TradeDone { gave: Vec<usize>, got: Vec<Stack> },
     /// Another connection logged in as this hero.
     Replaced,
 }

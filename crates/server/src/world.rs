@@ -56,8 +56,11 @@ const LEASH: i32 = 20;
 /// hurt for 5 s (fetih-legacy's `Death.Protection`).
 const REVIVE_MS: f64 = 20_000.0;
 const PROTECTION_MS: f64 = 5000.0;
-/// How far a Revive spell reaches.
+/// How far a Revive spell reaches, and from how far heroes trade.
 const RAISE_REACH: i32 = 10;
+const TRADE_REACH: i32 = 18;
+/// `CDlgTrade`'s grid: 4 × 5.
+const TRADE_SLOTS: usize = 20;
 /// Where the dead of a map rise: fetih-legacy's `reborn` map and its portal point.
 const REBORN: [(u32, u32, [i32; 2]); 6] = [
     (1000, 1000, [499, 650]),
@@ -69,6 +72,9 @@ const REBORN: [(u32, u32, [i32; 2]); 6] = [
 ];
 /// `StrRes.ini` lines the server says.
 const CANT_REVIVE_HERE: u32 = 10484;
+const TRADE_CANCELLED: u32 = 10109;
+const TRADE_FULL: u32 = 10390;
+const TRADE_BUSY: u32 = 10398;
 
 pub enum Event {
     Joined { conn: u32, hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream },
@@ -116,6 +122,13 @@ struct Monster {
     returning: bool,
 }
 
+struct Trade {
+    with: u32,
+    /// Bag slots and what was in them when offered.
+    offered: Vec<(usize, net::Stack)>,
+    agreed: bool,
+}
+
 struct Player {
     hero: net::Hero,
     look: Look,
@@ -129,6 +142,9 @@ struct Player {
     died: f64,
     /// Monsters and heroes can't hurt it until then.
     protected: f64,
+    trade: Option<Trade>,
+    /// The hero it asked to trade.
+    asked: Option<u32>,
 }
 
 impl Player {
@@ -376,6 +392,8 @@ impl World {
             dead: false,
             died: 0.0,
             protected: 0.0,
+            trade: None,
+            asked: None,
         };
         player.tell(Down::Welcome { id: conn, hero });
         player.tell(Down::Entered(map));
@@ -388,7 +406,14 @@ impl World {
     }
 
     fn left(&mut self, conn: u32) {
-        let Some(p) = self.players.get(&conn) else { return };
+        if !self.players.contains_key(&conn) {
+            return;
+        }
+        self.cancel_trade(conn);
+        for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
+            p.asked = None;
+        }
+        let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
@@ -581,6 +606,54 @@ impl World {
             self.monster_moved(id, false);
         }
     }
+
+    /// Ends hero `id`'s trade, if it has one, for both.
+    fn cancel_trade(&mut self, id: u32) {
+        let Some(trade) = self.players.get_mut(&id).and_then(|p| p.trade.take()) else { return };
+        self.players[&id].tell(Down::TradeClosed);
+        if let Some(q) = self.players.get_mut(&trade.with) {
+            q.trade = None;
+            q.tell(Down::TradeClosed);
+            q.notice(TRADE_CANCELLED);
+        }
+    }
+
+    /// Both agreed: each gets the other's stacks in its first empty bag slots, if it has
+    /// room once its own are gone.
+    fn finish_trade(&mut self, a: u32, b: u32) {
+        let give = |w: &World, id: u32| -> Option<Vec<(usize, net::Stack)>> {
+            let p = &w.players[&id];
+            let offered = &p.trade.as_ref()?.offered;
+            offered.iter().all(|&(slot, stack)| p.hero.bag.get(slot) == Some(&Some(stack))).then(|| offered.clone())
+        };
+        let (Some(from_a), Some(from_b)) = (give(self, a), give(self, b)) else {
+            self.cancel_trade(a);
+            return;
+        };
+        let room = |w: &World, id: u32, gives: usize| w.players[&id].hero.bag.iter().filter(|s| s.is_none()).count() + gives;
+        if room(self, a, from_a.len()) < from_b.len() || room(self, b, from_b.len()) < from_a.len() {
+            self.players[&a].notice(TRADE_FULL);
+            self.players[&b].notice(TRADE_FULL);
+            self.cancel_trade(a);
+            return;
+        }
+        for (id, gave, got) in [(a, &from_a, &from_b), (b, &from_b, &from_a)] {
+            let p = self.players.get_mut(&id).unwrap();
+            for &(slot, _) in gave {
+                p.hero.bag[slot] = None;
+            }
+            let mut empty = (0..p.hero.bag.len()).filter(|&i| p.hero.bag[i].is_none()).collect::<Vec<_>>().into_iter();
+            for &(_, stack) in got {
+                if let Some(i) = empty.next() {
+                    p.hero.bag[i] = Some(stack);
+                }
+            }
+            (p.trade, p.dirty) = (None, true);
+            p.tell(Down::TradeDone { gave: gave.iter().map(|&(s, _)| s).collect(), got: got.iter().map(|&(_, s)| s).collect() });
+        }
+        eprintln!("{} and {} traded", self.players[&a].hero.name, self.players[&b].hero.name);
+    }
+
     /// Hero `id` lives again where it stands.
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
@@ -592,6 +665,7 @@ impl World {
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: u32, cell: net::Cell) {
+        self.cancel_trade(id);
         self.tell_watchers(id, Down::Gone(id));
         let p = self.players.get_mut(&id).unwrap();
         let seen: Vec<u32> = p.heroes.drain().collect();
@@ -717,7 +791,9 @@ impl World {
                     return;
                 }
                 (p.dead, p.died, p.hero.hp, p.dirty) = (true, now, 0, true);
+                p.asked = None;
                 eprintln!("{} died", p.hero.name);
+                self.cancel_trade(conn);
                 self.tell_watchers(conn, Down::Died(conn));
             }
             Up::Revive { here } => {
@@ -747,6 +823,57 @@ impl World {
                 }
                 self.rise(hero, now);
             }
+            Up::TradeAsk { hero } => {
+                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
+                if p.trade.is_some() {
+                    p.notice(TRADE_BUSY);
+                    return;
+                }
+                if hero == conn || p.dead || q.dead || q.trade.is_some() || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > TRADE_REACH {
+                    return;
+                }
+                if q.asked != Some(conn) {
+                    self.players.get_mut(&conn).unwrap().asked = Some(hero);
+                    self.players[&hero].tell(Down::TradeAsked(conn));
+                    return;
+                }
+                for (a, b) in [(conn, hero), (hero, conn)] {
+                    let other = &self.players[&b];
+                    let open = Down::TradeOpen { id: b, name: other.hero.name.clone(), level: other.hero.level };
+                    let p = self.players.get_mut(&a).unwrap();
+                    (p.asked, p.trade) = (None, Some(Trade { with: b, offered: Vec::new(), agreed: false }));
+                    p.tell(open);
+                }
+            }
+            Up::TradeOffer { slot } => {
+                let p = &self.players[&conn];
+                let Some(trade) = &p.trade else { return };
+                let Some(&Some(stack)) = p.hero.bag.get(slot) else { return };
+                if trade.offered.len() >= TRADE_SLOTS || trade.offered.iter().any(|&(s, _)| s == slot) {
+                    return;
+                }
+                let with = trade.with;
+                for (id, mine) in [(conn, true), (with, false)] {
+                    let p = self.players.get_mut(&id).unwrap();
+                    let Some(trade) = &mut p.trade else { continue };
+                    if mine {
+                        trade.offered.push((slot, stack));
+                    }
+                    trade.agreed = false;
+                    p.tell(Down::TradeOffered { mine, stack });
+                }
+            }
+            Up::TradeAgree => {
+                let Some(trade) = &mut self.players.get_mut(&conn).unwrap().trade else { return };
+                trade.agreed = true;
+                let with = trade.with;
+                self.players[&conn].tell(Down::TradeAgreed { mine: true });
+                self.players[&with].tell(Down::TradeAgreed { mine: false });
+                if self.players[&with].trade.as_ref().is_some_and(|t| t.agreed) {
+                    self.finish_trade(conn, with);
+                }
+            }
+            Up::TradeCancel => self.cancel_trade(conn),
             Up::Items { bag, worn } => {
                 let p = self.players.get_mut(&conn).unwrap();
                 (p.hero.bag, p.hero.worn, p.dirty) = (bag, worn, true);

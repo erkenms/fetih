@@ -15,6 +15,7 @@ use crate::hero::{Hero, Profession};
 use crate::hero::GHOST_MS;
 use crate::monster::Monster;
 use crate::role::{self, Look, Model, RoleDb};
+use crate::ui::TradeAct;
 use crate::zoomnum::{self, ZoomNum};
 
 /// How often the hero's level, experience and vitals go to the server, when they changed.
@@ -184,6 +185,12 @@ impl Game {
         }
     }
 
+    pub(crate) fn send_trade_ask(&mut self, hero: u32) {
+        if let Some(o) = &mut self.online {
+            o.send(Up::TradeAsk { hero });
+        }
+    }
+
     /// Tells the server it hit monster `i` for `damage`.
     pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
         let id = self.monsters[i].id;
@@ -258,6 +265,16 @@ impl Game {
             Down::Entered(map) => o.entered = Some(map),
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
+            Down::TradeAsked(id) => {
+                if let Some(p) = o.peers.iter().find(|p| p.id == id) {
+                    self.ui.notice_of(&p.name.clone(), crate::ui::TRADE_ASKED);
+                }
+            }
+            Down::TradeOpen { name, level, .. } => self.ui.open_trade(name, level),
+            Down::TradeOffered { mine, stack } => self.ui.trade_offered(mine, stack),
+            Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
+            Down::TradeClosed => self.ui.trade = None,
+            Down::TradeDone { gave, got } => self.ui.trade_done(&gave, &got),
             Down::Struck { id, damage, .. } if id == o.id => self.take_blow(damage, now),
             Down::Said { channel, from, to, body } => {
                 if self.ui.hear(channel, &from, &to, &body)
@@ -421,6 +438,7 @@ impl Game {
     /// Tells the server what the hero did since it last heard.
     pub(crate) fn tell_server(&mut self, now: f64) {
         let said = std::mem::take(&mut self.ui.said);
+        let trade = std::mem::take(&mut self.ui.trade_acts);
         let look: net::Look = self.hero_look().into();
         let Some(o) = &mut self.online else { return };
         let items = self.ui.inv.stacks();
@@ -430,6 +448,13 @@ impl Game {
         }
         for (channel, to, body) in said {
             o.send(Up::Say { channel, to, body });
+        }
+        for act in trade {
+            o.send(match act {
+                TradeAct::Offer(slot) => Up::TradeOffer { slot },
+                TradeAct::Agree => Up::TradeAgree,
+                TradeAct::Cancel => Up::TradeCancel,
+            });
         }
         if o.sent.look != Some(look) {
             o.sent.look = Some(look);

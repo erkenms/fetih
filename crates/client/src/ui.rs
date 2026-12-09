@@ -96,14 +96,25 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 4] =
-    [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"]), ("skills", &["skills"])];
+const GROUPS: [(&str, &[&str]); 5] = [
+    ("131", &["131", "132", "135", "163", "451"]),
+    ("153", &["153"]),
+    ("137", &["137"]),
+    ("menu", &["menu"]),
+    ("skills", &["skills"]),
+];
 /// `CDlgXp::SetReborn`: Revive and Revive Here, 50 px each, 18 px in from a 118 px window
 /// 118 px from the right and 223 px from the bottom.
 const REVIVE: [(&str, &str, f32); 2] = [("xpskilltype0", "revive", 18.0), ("xpskilltype5", "revive here", 68.0)];
 const REVIVE_AT: Vec2 = Vec2::new(118.0, 223.0);
-/// `StrRes.ini`: "[System]".
+/// `CDlgTrade`'s grids: 4 × 5 cells.
+const TRADE_COLUMNS: usize = 4;
+pub const TRADE_SLOTS: usize = 20;
+/// `StrRes.ini`: "[System]", "Select a player to trade."
 const SYSTEM_TAG: u32 = 100006;
+pub const PICK_TRADER: u32 = 10065;
+/// "wants to trade with you."
+pub const TRADE_ASKED: u32 = 10000;
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -700,6 +711,24 @@ enum ChatFocus {
     Message,
 }
 
+/// `CDlgTrade` (window 137).
+pub struct Trade {
+    name: String,
+    level: u32,
+    /// The bag slots put in, and what the other put in.
+    pub offered: Vec<usize>,
+    theirs: Vec<Stack>,
+    agreed: bool,
+    they_agreed: bool,
+}
+
+/// What the trade window asks of the server.
+pub enum TradeAct {
+    Offer(usize),
+    Agree,
+    Cancel,
+}
+
 pub(crate) struct TextInput {
     pub(crate) text: String,
     pub(crate) cursor: usize,
@@ -919,6 +948,10 @@ pub struct Ui {
     exit: bool,
     /// Dead long enough to rise: the revive buttons show.
     pub revive: bool,
+    pub trade: Option<Trade>,
+    pub trade_acts: Vec<TradeAct>,
+    /// The Trade button is waiting for a hero to be clicked.
+    pub picking_trader: bool,
 }
 
 impl Ui {
@@ -990,6 +1023,12 @@ impl Ui {
             .collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
+        // The trade window's picture is only in `Control1.Ani`.
+        for extra in ["ani/Control1.Ani"] {
+            for (section, frames) in vfs.read(extra).map(|d| tq::map::ani(&d)).unwrap_or_default() {
+                pictures.entry(section).or_insert(frames);
+            }
+        }
         // The plate's inside is 57..112 × 27..41, its words in the middle.
         let sheet_plate = pictures
             .get("openhole_equipoutbg")
@@ -1112,6 +1151,9 @@ impl Ui {
             action_panel: None,
             exit: false,
             revive: false,
+            trade: None,
+            trade_acts: Vec::new(),
+            picking_trader: false,
         })
     }
 
@@ -1438,6 +1480,7 @@ impl Ui {
                 let key = format!("bag {i}");
                 self.hot.push((key, at, Vec2::splat(CELL), false));
                 if self.drag != Some(Spot::Bag(i))
+                    && !self.offered(i)
                     && let Some(stack) = self.inv.bag[i]
                 {
                     let box_at = at + FRAME;
@@ -1449,6 +1492,7 @@ impl Ui {
             }
         }
 
+        self.trade_window(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
         if self.exit {
@@ -2120,6 +2164,13 @@ impl Ui {
         self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
     }
 
+    /// The same, after a hero's name: "Ali wants to trade with you."
+    pub fn notice_of(&mut self, name: &str, text: u32) {
+        let Some(line) = self.strings.get(&text) else { return };
+        let body = format!("{name} {line}");
+        self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
+    }
+
     /// `CDlgXp::SetReborn`'s buttons, while the dead may rise.
     fn revive_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame) {
         if !self.revive {
@@ -2134,6 +2185,85 @@ impl Ui {
             f.quad(&path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
             self.hot.push((key.into(), at, size, true));
         }
+    }
+
+    fn offered(&self, slot: usize) -> bool {
+        self.trade.as_ref().is_some_and(|t| t.offered.contains(&slot))
+    }
+
+    pub fn open_trade(&mut self, name: String, level: u32) {
+        self.picking_trader = false;
+        self.trade = Some(Trade { name, level, offered: Vec::new(), theirs: Vec::new(), agreed: false, they_agreed: false });
+    }
+
+    /// A stack went into the trade: the hero's own from the first bag slot holding it not yet
+    /// put in, or the other's. Either way both must agree again.
+    pub fn trade_offered(&mut self, mine: bool, stack: net::Stack) {
+        let [id, amount] = stack;
+        let bag = self.inv.bag;
+        let Some(t) = &mut self.trade else { return };
+        if mine {
+            if let Some(slot) = (0..BAG).find(|&i| bag[i] == Some(Stack { id, amount }) && !t.offered.contains(&i)) {
+                t.offered.push(slot);
+            }
+        } else {
+            t.theirs.push(Stack { id, amount });
+        }
+        (t.agreed, t.they_agreed) = (false, false);
+    }
+
+    pub fn trade_agreed(&mut self, mine: bool) {
+        if let Some(t) = &mut self.trade {
+            if mine {
+                t.agreed = true;
+            } else {
+                t.they_agreed = true;
+            }
+        }
+    }
+
+    /// The trade went through: the slots given are empty, what was got fills the first empty.
+    pub fn trade_done(&mut self, gave: &[usize], got: &[net::Stack]) {
+        self.trade = None;
+        for &slot in gave {
+            if let Some(s) = self.inv.bag.get_mut(slot) {
+                *s = None;
+            }
+        }
+        for &[id, amount] in got {
+            if let Some(s) = self.inv.bag.iter_mut().find(|s| s.is_none()) {
+                *s = Some(Stack { id, amount });
+            }
+        }
+    }
+
+    /// `CDlgTrade`: the other's stacks on the left, the hero's on the right.
+    fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        let Some(t) = &self.trade else { return };
+        let (name, level, they_agreed) = (t.name.clone(), t.level, t.they_agreed);
+        let theirs = t.theirs.clone();
+        let mine: Vec<Stack> = t.offered.iter().filter_map(|&i| self.inv.bag[i]).collect();
+        self.control(gfx, f, "0-137", false);
+        self.text(gfx, f, "137-1146", &name, dpi);
+        if let Some(at) = self.at("137-1149") {
+            self.font.draw(gfx, f, &level.to_string(), at, PX, MSG_BODY, dpi);
+        }
+        for (key, stacks) in [("137-1140", &theirs), ("137-1141", &mine)] {
+            let Some(grid) = self.at(key) else { continue };
+            self.hot.push((key.into(), grid, self.size(key), false));
+            for (i, &stack) in stacks.iter().enumerate().take(TRADE_SLOTS) {
+                let at = grid + CELL * Vec2::new((i % TRADE_COLUMNS) as f32, (i / TRADE_COLUMNS) as f32) + FRAME;
+                let size = Vec2::splat(40.0);
+                self.slot_light(gfx, f, stack.id, at, size, now);
+                self.icon_at(gfx, f, stack.id, at, size, ICON);
+                self.stack_count(gfx, f, stack, at + size);
+            }
+        }
+        self.control(gfx, f, "137-1181", they_agreed);
+        // `CDlgTrade::OnInitDialog` gives Agree `Button8` and the corner X `Button5`.
+        self.button(gfx, f, "137-1139", "button8");
+        self.button(gfx, f, "137-1138", "button5");
+        self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
     fn log(&mut self, message: ChatMessage) {
@@ -2849,7 +2979,7 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
-            if self.inv.get(spot).is_some() {
+            if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
                 self.drag = Some(spot);
             }
             return Hit::Handled;
@@ -2900,6 +3030,14 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
+        if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
+            && let Some(t) = &mut self.trade
+        {
+            if !t.agreed && t.offered.len() < TRADE_SLOTS {
+                self.trade_acts.push(TradeAct::Offer(i));
+            }
+            return Hit::Handled;
+        }
         if let Some(to) = self.spot_at(self.mouse) {
             if self.swap(hero, from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
                 return Hit::Gear;
@@ -3011,8 +3149,25 @@ impl Ui {
         }
         match key {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
+            "130-1010" => {
+                self.picking_trader = !self.picking_trader;
+                if self.picking_trader {
+                    self.notice(PICK_TRADER, "");
+                }
+            }
             "revive" => return Hit::Revive(false),
             "revive here" => return Hit::Revive(true),
+            "137-1139" => {
+                if let Some(t) = self.trade.as_mut().filter(|t| !t.agreed) {
+                    t.agreed = true;
+                    self.trade_acts.push(TradeAct::Agree);
+                }
+            }
+            "137-1571" | "137-1138" => {
+                if self.trade.take().is_some() {
+                    self.trade_acts.push(TradeAct::Cancel);
+                }
+            }
             "130-1007" => self.bag = !self.bag,
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,

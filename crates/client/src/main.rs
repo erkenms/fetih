@@ -640,6 +640,10 @@ impl Game {
             && let Some(peer) = o.peer_at(p).map(|i| &o.peers[i])
         {
             let id = peer.id;
+            if std::mem::take(&mut self.ui.picking_trader) {
+                self.send_trade_ask(id);
+                return true;
+            }
             if !peer.hero.dead() && !net::PEACEFUL.contains(&self.world.id) {
                 self.target = None;
                 self.pickup = None;
