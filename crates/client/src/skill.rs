@@ -86,6 +86,7 @@ pub const FLY_STAMINA: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
+pub const SUPER_TWOFOLD: u32 = 12080;
 pub const POISON_STAR: u32 = 6002;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
@@ -198,6 +199,7 @@ pub struct Rank {
     pub stamina: u32,
     pub art: Art,
     pub power: u32,
+    pub close_share: u32,
     /// How many cells away the target may stand.
     pub distance: i32,
     /// How far from where it lands an area spell reaches.
@@ -310,15 +312,22 @@ impl Magic {
         if self.weapon == 0 {
             return true;
         }
+        let mut hands = hands.into_iter();
+        if matches!(self.weapon, 601616 | 60601616) {
+            let right = hands.next().map(|id| id / 1000);
+            let left = hands.next().map(|id| id / 1000);
+            return right == left && matches!(right, Some(601 | 616));
+        }
+        if self.weapon / 1_000_000 == 61 {
+            let right = hands.next().map(|id| id / 1000);
+            let left = hands.next().map(|id| id / 1000);
+            return right == Some(self.weapon / 1000 % 1000) && left == Some(self.weapon % 1000);
+        }
         let accepts = |id| {
             let kind = id / 1000;
             std::iter::successors(Some(self.weapon), |&n| (n >= 1000).then_some(n / 1000))
                 .any(|n| n % 1000 == kind)
         };
-        let mut hands = hands.into_iter();
-        if self.weapon == 601616 {
-            return hands.next().is_some_and(accepts) && hands.next().is_some_and(accepts);
-        }
         hands.any(accepts)
     }
 
@@ -472,6 +481,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             mana: n[9] as u32,
             stamina: n.get(29).copied().unwrap_or(0) as u32,
             power: n[10] as u32,
+            close_share: n.get(44).copied().unwrap_or(0) as u32,
             range: n[14] as i32,
             distance: n[15] as i32,
             percent: n[12] as u32,
@@ -593,6 +603,10 @@ fn spells_load_what_they_cast_with() {
     assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));
     assert_eq!((scatter.sort, scatter.represent, scatter.ranks[0].distance), (FAN, FAN_ARROWS, 15));
     assert!(magics[&6000].held([601309, 601309]) && !magics[&6000].held([410309]) && magics[&1000].held([]));
+    assert!(magics[&SUPER_TWOFOLD].held([601309, 601309]) && !magics[&SUPER_TWOFOLD].held([601309, 616309]));
+    assert!(!magics[&SUPER_TWOFOLD].held([601309]));
+    let super_twofold = &magics[&SUPER_TWOFOLD].ranks[0];
+    assert_eq!((super_twofold.close_share, super_twofold.weapon_share()), (112, Some(85)));
     assert_eq!((fog.sort, fog.represent, fog.ranks[0].art.terrain_effect.as_str(), fog.ranks[0].art.trace_delay), (FOG, THROWN, "poisonblast", 300.0));
     assert_eq!((fog.ranks[0].weapon_share(), fog.ranks[0].percent, fog.ranks[0].step_secs, fog.ranks[0].times), (Some(10), 80, 3, 20));
     assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);

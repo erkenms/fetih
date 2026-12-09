@@ -1810,11 +1810,16 @@ impl Game {
             let Cast { id, level, aim, land, wound, from, start, dest, dragged, .. } = self.casts[c];
             let Some(magic) = self.ui.magics.get(&id) else { continue };
             let rank = &magic.ranks[level];
-            let (sort, power, reach, share, status) = (magic.sort, rank.power, rank.range, rank.weapon_share(), magic.status);
+            let (sort, power, reach, mut share, status) = (magic.sort, rank.power, rank.range, rank.weapon_share(), magic.status);
             if sort == skill::VORTEX && !self.hero.vortex(now) {
                 self.casts[c].wounded = true;
                 self.casts[c].wound = now;
                 continue;
+            }
+            if id == skill::SUPER_TWOFOLD && self.aim_cell(aim).is_some_and(|cell|
+                (cell - self.world.world_to_cell(from)).abs().max_element() <= 3)
+            {
+                share = Some(rank.close_share);
             }
             if matches!(sort, skill::WAVE | skill::FLURRY) {
                 // Blistering Wave uses the fan's casting distance plus two tiles.
@@ -2010,7 +2015,7 @@ impl Game {
                             _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1),
                         };
                         self.hit_monster(i, damage, turn_target.then_some(from), now);
-                        if id == skill::TWOFOLD {
+                        if matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
                             self.try_gaping_wounds(Target::Monster(i), now, true);
                         }
                         if sort == skill::WHIRLWIND_KICK {
@@ -2106,10 +2111,13 @@ impl Game {
         let (id, level) = spell;
         let magic = &self.ui.magics[&id];
         let rank = &magic.ranks[level];
-        let (sort, power, share, secs, chance, times) =
+        let (sort, power, mut share, secs, chance, times) =
             (magic.sort, rank.power, rank.weapon_share(), rank.step_secs, rank.percent, rank.times);
         let Some(p) = self.peer(peer) else { return };
         let cell = p.hero.cell;
+        if id == skill::SUPER_TWOFOLD && (cell - self.world.world_to_cell(from)).abs().max_element() <= 3 {
+            share = Some(rank.close_share);
+        }
         let marked = now < p.black_spot_until;
         if p.hero.dead() && sort != skill::TRANQUILITY {
             return;
@@ -2138,7 +2146,7 @@ impl Game {
         };
         self.send_skill_impact(peer, Some(spell), impact);
 
-        if id == skill::TWOFOLD {
+        if matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
             self.try_gaping_wounds(target, now, true);
         }
         match sort {
