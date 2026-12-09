@@ -45,7 +45,7 @@ struct Sent {
     items: Option<(Vec<Option<net::Stack>>, Vec<Option<net::Stack>>)>,
     swing: f64,
     gesture: u32,
-    progress: (u32, u64, u32, u32),
+    progress: (u32, u64, u32, u32, u32),
     progress_at: f64,
 }
 
@@ -174,6 +174,10 @@ impl Game {
         self.online.send(Up::Raise { hero });
     }
 
+    pub(crate) fn send_shackle(&mut self, hero: u32, secs: u32) {
+        self.online.send(Up::Shackle { hero, secs });
+    }
+
     pub(crate) fn send_trade_ask(&mut self, hero: u32) {
         self.online.send(Up::TradeAsk { hero });
     }
@@ -245,6 +249,11 @@ impl Game {
             Down::Entered(map) => o.entered = Some(map),
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
+            Down::Shackled { id, secs } if id == o.id => {
+                self.shackled = now + secs as f64 * 1000.0;
+                self.hero.halt();
+            }
+            Down::Shackled { .. } => {}
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {
                     self.ui.notice_of(&p.name.clone(), crate::ui::TRADE_ASKED);
@@ -423,6 +432,7 @@ impl Game {
         let said = std::mem::take(&mut self.ui.said);
         let trade = std::mem::take(&mut self.ui.trade_acts);
         let look: net::Look = self.hero_look().into();
+        let power = self.battle_power();
         let o = &mut self.online;
         let items = self.ui.inv.stacks();
         if o.sent.items.as_ref() != Some(&items) {
@@ -464,11 +474,11 @@ impl Game {
             o.sent.gesture = h.posture();
             o.send(Up::Gesture(o.sent.gesture));
         }
-        let progress = (h.level, h.exp, h.hp, h.mp);
+        let progress = (h.level, h.exp, h.hp, h.mp, power);
         if progress != o.sent.progress && now - o.sent.progress_at >= PROGRESS_MS {
             o.sent.progress = progress;
             o.sent.progress_at = now;
-            o.send(Up::Progress { level: h.level, exp: h.exp, hp: h.hp, mp: h.mp });
+            o.send(Up::Progress { level: h.level, exp: h.exp, hp: h.hp, mp: h.mp, power });
         }
     }
 }

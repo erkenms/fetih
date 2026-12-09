@@ -78,13 +78,16 @@ pub enum Up {
     Revive { here: bool },
     /// Revived dead hero `hero` with a spell.
     Raise { hero: u32 },
+    /// Soul Shackle on dead hero `hero`: no reviving for `secs`, if it takes.
+    Shackle { hero: u32, secs: u32 },
     /// Asks hero `hero` to trade, or agrees to its asking.
     TradeAsk { hero: u32 },
     /// Puts the bag slot's stack in the trade.
     TradeOffer { slot: usize },
     TradeAgree,
     TradeCancel,
-    Progress { level: u32, exp: u64, hp: u32, mp: u32 },
+    /// `power` is the hero's battle power.
+    Progress { level: u32, exp: u64, hp: u32, mp: u32, power: u32 },
     Items { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
 }
 
@@ -117,6 +120,8 @@ pub enum Down {
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
+    /// Hero `id` can't revive for `secs`.
+    Shackled { id: u32, secs: u32 },
     /// A line of the client's `StrRes.ini`, `%s` filled with `name`.
     Notice { text: u32, name: String },
     /// Hero `id` asks to trade.

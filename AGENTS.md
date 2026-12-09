@@ -22,7 +22,7 @@ client still decides its own blows, damage, experience and items and reports the
 what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
 hurt each other off `net::PEACEFUL` maps, swaps traded items, and drops a hero's old connection
 when it logs in again. A headless `--script` keeps real time, so two scripted clients can play
-together (`foe`, `trader`, `offer`, `raise`, `map`); the client's tests welcome it with a server
+together (`foe`, `trader`, `offer`, `raise`, `shackle`, `map`); the client's tests welcome it with a server
 of their own.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.

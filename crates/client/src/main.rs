@@ -96,7 +96,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; raise NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -334,6 +334,8 @@ struct Game {
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
     foe_blows: Vec<(f64, u32)>,
+    /// Soul Shackle holds the hero's ghost still until then.
+    shackled: f64,
 }
 
 const HAIR: u32 = 321;
@@ -492,6 +494,7 @@ impl Game {
             hero_numbers: Vec::new(),
             foe: None,
             foe_blows: Vec::new(),
+            shackled: 0.0,
         };
         game.debug.graphics.hd = args.hd;
         game.debug.reset_map(game.world.id, cell, game.world.tile(cell));
@@ -558,16 +561,6 @@ impl Game {
             .iter()
             .enumerate()
             .filter(|(_, m)| m.alive() && m.covers(p))
-            .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
-            .map(|(i, _)| i)
-    }
-
-    /// The dead monster corpse drawn under a world point (Soul Shackle).
-    fn dead_monster_at(&self, p: Vec2) -> Option<usize> {
-        self.monsters
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| !m.alive() && m.covers(p))
             .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
             .map(|(i, _)| i)
     }
@@ -817,7 +810,7 @@ impl Game {
         self.hands().find(|id| id / 1000 == KNIFE)
     }
 
-    fn battle_power(&self) -> u32 {
+    pub(crate) fn battle_power(&self) -> u32 {
         self.debug.battle_power.unwrap_or_else(|| {
             self.hero.level + GEAR_FOR_POWER.iter().filter_map(|&gear| self.ui.inv.worn(gear))
                 .filter(|&id| !is_arrow(id))
@@ -909,8 +902,8 @@ impl Game {
         if self.hero.dead() {
             return false;
         }
-        if RAISING.contains(&id) {
-            return self.raise(id, p, now);
+        if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
+            return self.on_the_dead(id, p, now);
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         if !self.can_cast(skill, magic)
@@ -933,12 +926,6 @@ impl Game {
             | skill::AURA
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK => Aim::Hero,
-            skill::STATUS if magic.target & skill::CORPSE_TARGET != 0 => {
-                match self.dead_monster_at(p) {
-                    Some(i) => Aim::Monster(i),
-                    None => return false,
-                }
-            }
             skill::STATUS if magic.target == 0 => match self.monster_at(p) {
                 Some(i) => Aim::Monster(i),
                 None => return false,
@@ -983,10 +970,15 @@ impl Game {
         true
     }
 
-    /// Revive or Pray on the dead hero under `p`, within the spell's reach.
-    fn raise(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+    /// Revive, Pray or Soul Shackle on the dead hero under `p`, within the spell's reach; the
+    /// shackle only where heroes may fight.
+    fn on_the_dead(&mut self, id: u32, p: Vec2, now: f64) -> bool {
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
-        let (mana, reach, action, intone) = (rank.mana, rank.distance, rank.art.action, rank.art.intone_ms);
+        let (mana, reach, action, intone, secs) = (rank.mana, rank.distance, rank.art.action, rank.art.intone_ms, rank.step_secs);
+        let shackle = id == skill::SOUL_SHACKLE;
+        if shackle && net::PEACEFUL.contains(&self.world.id) {
+            return false;
+        }
         if !self.can_cast(skill, magic)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
             || self.hero.mp < mana
@@ -996,7 +988,7 @@ impl Game {
         }
         let xp = magic.tab == skill::Tab::Xp;
         let o = &self.online;
-        let Some((id, pos, cell)) = o.peer_at(p).map(|i| &o.peers[i]).filter(|q| q.hero.dead()).map(|q| (q.id, q.hero.pos, q.hero.cell)) else {
+        let Some((hero, pos, cell)) = o.peer_at(p).map(|i| &o.peers[i]).filter(|q| q.hero.dead()).map(|q| (q.id, q.hero.pos, q.hero.cell)) else {
             return false;
         };
         if (cell - self.hero.cell).abs().max_element() > reach {
@@ -1007,7 +999,11 @@ impl Game {
             self.hero.consume_xp(now);
         }
         self.hero.cast(now, pos, action, intone, &self.vfs, &self.db, &mut self.model);
-        self.send_raise(id);
+        if shackle {
+            self.send_shackle(hero, secs);
+        } else {
+            self.send_raise(hero);
+        }
         true
     }
 
@@ -1044,15 +1040,9 @@ impl Game {
         }
     }
 
-    fn aim_valid(&self, id: u32, aim: Aim) -> bool {
+    fn aim_valid(&self, aim: Aim) -> bool {
         match aim {
-            Aim::Monster(i) => {
-                if id == skill::SOUL_SHACKLE {
-                    !self.monsters[i].alive()
-                } else {
-                    self.monsters[i].alive()
-                }
-            }
+            Aim::Monster(i) => self.monsters[i].alive(),
             Aim::Cell(_) | Aim::Hero => true,
         }
     }
@@ -1105,7 +1095,7 @@ impl Game {
             self.spell = None;
             return;
         };
-        if !self.aim_valid(id, aim)
+        if !self.aim_valid(aim)
             || !self.can_cast(skill, magic)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
         {
@@ -2026,6 +2016,9 @@ impl Game {
                 self.refresh_model();
             }
             self.ui.revive = self.hero.ghost && now - died >= hero::GHOST_MS + REVIVE_MS;
+            if now < self.shackled {
+                self.hero.halt();
+            }
         }
         self.fight_foe(now);
         for m in &mut self.monsters {
@@ -2065,10 +2058,10 @@ impl Game {
                 }
             })) {
                 (false, _, _) => self.spell = None,
-                (true, Some(cell), Some(reach)) if self.aim_valid(id, aim) && (cell - source).abs().max_element() > reach => {
+                (true, Some(cell), Some(reach)) if self.aim_valid(aim) && (cell - source).abs().max_element() > reach => {
                     chase = Some((cell, reach));
                 }
-                (true, Some(_), Some(_)) if self.aim_valid(id, aim) => {
+                (true, Some(_), Some(_)) if self.aim_valid(aim) => {
                     if now >= self.next_swing {
                         self.hero.halt();
                     }
@@ -3369,14 +3362,18 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     }
                 }
                 "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
-                // Revive when XP is full, else Pray, on the dead hero named.
-                "raise" => {
+                // On the dead hero named: Revive when XP is full, else Pray; or Soul Shackle.
+                "raise" | "shackle" => {
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     let who = text.as_deref().unwrap_or_default();
                     let body = game.online.peers.iter().find(|p| p.name == who).map(|p| p.hero.pos - Vec2::new(0.0, p.hero.lift() + 20.0));
                     let body = body.with_context(|| format!("no hero {who} in sight"))?;
-                    let spell = if game.hero.xp_ready(now) { RAISING[0] } else { RAISING[1] };
-                    anyhow::ensure!(game.aim_spell(spell, body, now), "can't raise {who}");
+                    let spell = match name.as_str() {
+                        "shackle" => skill::SOUL_SHACKLE,
+                        _ if game.hero.xp_ready(now) => RAISING[0],
+                        _ => RAISING[1],
+                    };
+                    anyhow::ensure!(game.aim_spell(spell, body, now), "can't {name} {who}");
                 }
                 "preset" => {
                     let preset = [debug::Preset::Starter, debug::Preset::Skilled, debug::Preset::Maxed];
@@ -4885,4 +4882,20 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     game.revive(25_000.0);
     let stats = game.hero.stats(game.ui.worn_items());
     assert!(!game.hero.dead() && game.hero.hp == stats.max_hp && game.model.look() != 98 && !game.ui.revive);
+}
+
+#[test]
+fn a_shackled_ghost_stays_where_it_fell() {
+    let shackled = net::Down::Shackled { id: 1, secs: 30 };
+    let Some(mut game) = test_game_on(test_server(vec![shackled], false)) else { return };
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    game.hero.hp = 0;
+    game.update(1000.0);
+    game.update(1000.0 + hero::GHOST_MS);
+    let cell = game.hero.cell;
+    game.hero.walk_to(&game.world, cell + IVec2::new(3, 0));
+    for t in 1..60 {
+        game.update(4000.0 + t as f64 * 50.0);
+    }
+    assert!(game.hero.ghost && game.hero.cell == cell);
 }

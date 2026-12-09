@@ -58,6 +58,9 @@ const REVIVE_MS: f64 = 20_000.0;
 const PROTECTION_MS: f64 = 5000.0;
 /// How far a Revive spell reaches, and from how far heroes trade.
 const RAISE_REACH: i32 = 10;
+/// Soul Shackle: its reach (`magictype.dat`), and its longest hold, its last rank's.
+const SHACKLE_REACH: i32 = 15;
+const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 /// `CDlgTrade`'s grid: 4 × 5.
 const TRADE_SLOTS: usize = 20;
@@ -72,6 +75,7 @@ const REBORN: [(u32, u32, [i32; 2]); 6] = [
 ];
 /// `StrRes.ini` lines the server says.
 const CANT_REVIVE_HERE: u32 = 10484;
+const CANT_REVIVE: u32 = 100033;
 const TRADE_CANCELLED: u32 = 10109;
 const TRADE_FULL: u32 = 10390;
 const TRADE_BUSY: u32 = 10398;
@@ -142,6 +146,10 @@ struct Player {
     died: f64,
     /// Monsters and heroes can't hurt it until then.
     protected: f64,
+    /// Dead, it can't revive until then.
+    shackled: f64,
+    /// Its battle power, as its client says.
+    power: u32,
     trade: Option<Trade>,
     /// The hero it asked to trade.
     asked: Option<u32>,
@@ -392,6 +400,8 @@ impl World {
             dead: false,
             died: 0.0,
             protected: 0.0,
+            shackled: 0.0,
+            power: 0,
             trade: None,
             asked: None,
         };
@@ -687,7 +697,8 @@ impl World {
             Up::Move { cell, step } => {
                 let (map, from) = (self.players[&conn].hero.map, self.players[&conn].cell());
                 let to = IVec2::from_array(cell);
-                if !self.walkable(map, to) || far(from, to) > STRIDE {
+                // A shackled soul can't move (`StatusTips.ini`).
+                if !self.walkable(map, to) || far(from, to) > STRIDE || self.now() < self.players[&conn].shackled {
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
                     return;
                 }
@@ -790,7 +801,7 @@ impl World {
                 if p.dead {
                     return;
                 }
-                (p.dead, p.died, p.hero.hp, p.dirty) = (true, now, 0, true);
+                (p.dead, p.died, p.shackled, p.hero.hp, p.dirty) = (true, now, 0.0, 0, true);
                 p.asked = None;
                 eprintln!("{} died", p.hero.name);
                 self.cancel_trade(conn);
@@ -800,6 +811,10 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 if !p.dead || now - p.died < REVIVE_MS {
+                    return;
+                }
+                if now < p.shackled {
+                    p.notice(CANT_REVIVE);
                     return;
                 }
                 if here {
@@ -818,10 +833,28 @@ impl World {
             Up::Raise { hero } => {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
-                if p.dead || !q.dead || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
+                if p.dead || !q.dead || now < q.shackled || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
                     return;
                 }
                 self.rise(hero, now);
+            }
+            Up::Shackle { hero, secs } => {
+                let now = self.now();
+                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
+                let map = p.hero.map;
+                if p.dead || !q.dead || now < q.shackled || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
+                    return;
+                }
+                // Sure against a lower battle power, 5 in 100 less for each point above.
+                let above = q.power.saturating_sub(p.power);
+                if self.below(100) >= 100u32.saturating_sub(5 * above) {
+                    return;
+                }
+                let secs = secs.min(SHACKLE_SECS);
+                self.players.get_mut(&hero).unwrap().shackled = now + secs as f64 * 1000.0;
+                let msg = Down::Shackled { id: hero, secs };
+                self.players[&hero].tell(msg.clone());
+                self.tell_watchers(hero, msg);
             }
             Up::TradeAsk { hero } => {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
@@ -878,12 +911,12 @@ impl World {
                 let p = self.players.get_mut(&conn).unwrap();
                 (p.hero.bag, p.hero.worn, p.dirty) = (bag, worn, true);
             }
-            Up::Progress { level, exp, hp, mp } => {
+            Up::Progress { level, exp, hp, mp, power } => {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.level = level.clamp(1, 140);
                 // The dead stay dead until the server raises them.
                 let hp = if p.dead { 0 } else { hp };
-                (p.hero.exp, p.hero.hp, p.hero.mp, p.dirty) = (exp, hp, mp, true);
+                (p.hero.exp, p.hero.hp, p.hero.mp, p.power, p.dirty) = (exp, hp, mp, power, true);
             }
         }
     }
