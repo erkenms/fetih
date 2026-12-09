@@ -431,6 +431,7 @@ impl Game {
             .with_context(|| format!("unknown class {}", args.profession))?;
         let (online, saved) = online::Online::connect(&args.server, &args.name, &args.password, profession.0, look(&ui.inv))?;
         ui.inv.restore(&saved.bag, &saved.worn);
+        ui.silver = saved.silver;
         let map = saved.map;
         let world = World::load(&vfs, map)?;
         let cell = world.nearest_walkable(IVec2::from_array(saved.cell));
@@ -3846,7 +3847,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let (mut s, _) = listener.accept().unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
-            name: "Hero".into(), profession: 10, level: 1, exp: 0, map: 1002, cell: [300, 278], hp: 0, mp: 0,
+            name: "Hero".into(), profession: 10, level: 1, exp: 0, map: 1002, cell: [300, 278], hp: 0, mp: 0, silver: 0,
             bag: Vec::new(), worn: Vec::new(),
         };
         for msg in [net::Down::Welcome { id: 1, hero }, net::Down::Entered(1002)].into_iter().chain(then) {

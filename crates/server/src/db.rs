@@ -31,6 +31,7 @@ impl Db {
                 y INTEGER NOT NULL,
                 hp INTEGER NOT NULL,
                 mp INTEGER NOT NULL,
+                silver INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -42,6 +43,10 @@ impl Db {
                 PRIMARY KEY (hero, worn, slot)
             )",
         )?;
+        let has_silver: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = 'silver')", [], |r| r.get(0))?;
+        if !has_silver {
+            c.execute("ALTER TABLE hero ADD COLUMN silver INTEGER NOT NULL DEFAULT 0", [])?;
+        }
         Ok(Self(c))
     }
 
@@ -74,6 +79,7 @@ impl Db {
             cell: START.1,
             hp: 0,
             mp: 0,
+            silver: 0,
             bag: Vec::new(),
             worn: Vec::new(),
         };
@@ -96,7 +102,7 @@ impl Db {
         Ok(self
             .0
             .query_row(
-                "SELECT password, name, profession, level, exp, map, x, y, hp, mp FROM hero WHERE name = ?1",
+                "SELECT password, name, profession, level, exp, map, x, y, hp, mp, silver FROM hero WHERE name = ?1",
                 [name],
                 |r| {
                     Ok((
@@ -110,6 +116,7 @@ impl Db {
                             cell: [r.get(6)?, r.get(7)?],
                             hp: r.get(8)?,
                             mp: r.get(9)?,
+                            silver: r.get(10)?,
                             bag: Vec::new(),
                             worn: Vec::new(),
                         },
@@ -152,8 +159,8 @@ impl Db {
 
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
-            "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8 WHERE name = ?1",
-            params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp],
+            "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9 WHERE name = ?1",
+            params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {

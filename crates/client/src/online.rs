@@ -316,7 +316,7 @@ impl Game {
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed => self.ui.trade = None,
             Down::TradeDone => self.ui.trade = None,
-            Down::Inventory { seq, mut bag, mut worn } => {
+            Down::Inventory { seq, mut bag, mut worn, silver } => {
                 o.sync_items(&self.ui.inv);
                 while o.sent.item_edits.front().is_some_and(|(n, _)| *n <= seq) {
                     o.sent.item_edits.pop_front();
@@ -327,6 +327,7 @@ impl Game {
                 }
                 let before = self.ui.inv.worn;
                 self.ui.inv.restore(&bag, &worn);
+                self.ui.silver = silver;
                 (o.sent.bag, o.sent.worn) = (bag, worn);
                 if before != self.ui.inv.worn {
                     self.refresh_model();

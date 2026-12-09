@@ -64,8 +64,9 @@ const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 /// `CDlgTrade`'s grid: 4 × 5.
 const TRADE_SLOTS: usize = 20;
-/// The ground-item lifetime in fetih-legacy.
+/// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
+const LOOT_OWNER_MS: f64 = 20_000.0;
 /// Where the dead of a map rise: fetih-legacy's `reborn` map and its portal point.
 const REBORN: [(u32, u32, [i32; 2]); 6] = [
     (1000, 1000, [499, 650]),
@@ -135,16 +136,34 @@ struct Trade {
     agreed: bool,
 }
 
+#[derive(Clone, Copy)]
+enum Loot {
+    Item(net::Stack),
+    Silver(u32),
+}
+
 struct GroundItem {
-    stack: net::Stack,
+    loot: Loot,
     map: u32,
     cell: IVec2,
     expires: f64,
+    owner: Option<u32>,
 }
 
 impl GroundItem {
     fn appearance(&self, id: u32) -> Down {
-        Down::GroundItem { id, type_id: self.stack[0], cell: self.cell.to_array() }
+        let type_id = match self.loot {
+            Loot::Item([id, _]) => id,
+            Loot::Silver(amount) => match amount {
+                0..=50 => 1090000,
+                51..=100 => 1090010,
+                101..=1000 => 1090020,
+                1001..=5000 => 1091000,
+                5001..=10000 => 1091010,
+                _ => 1091020,
+            },
+        };
+        Down::GroundItem { id, type_id, cell: self.cell.to_array() }
     }
 }
 
@@ -195,6 +214,7 @@ impl Player {
             seq: self.item_seq,
             bag: self.hero.bag.clone(),
             worn: self.hero.worn.clone(),
+            silver: self.hero.silver,
         });
     }
 }
@@ -209,6 +229,7 @@ pub struct World {
     monsters: HashMap<u32, Monster>,
     ground: HashMap<u32, GroundItem>,
     item_types: HashSet<u32>,
+    loot_gear: Vec<(u32, u32)>,
     next_ground: u32,
     next_monster: u32,
     rng: u32,
@@ -226,6 +247,10 @@ impl World {
         let kinds = tq::monster::kinds(&vfs)?;
         let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
         let item_types = items.iter().map(|item| item.id).collect();
+        let loot_gear = items.iter().filter(|item| {
+            (3..=5).contains(&(item.id % 10))
+                && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=612 | 900)
+        }).map(|item| (item.id, item.level)).collect();
         let spawns = SPAWNS
             .lines()
             .filter_map(|line| {
@@ -261,6 +286,7 @@ impl World {
             monsters: HashMap::new(),
             ground: HashMap::new(),
             item_types,
+            loot_gear,
             next_ground: 1,
             next_monster: 1,
             rng: 0x2537,
@@ -685,10 +711,10 @@ impl World {
         None
     }
 
-    fn put_ground(&mut self, map: u32, cell: IVec2, stack: net::Stack, now: f64) {
+    fn put_ground(&mut self, map: u32, cell: IVec2, loot: Loot, owner: Option<u32>, now: f64) {
         let id = self.next_ground;
         self.next_ground += 1;
-        let ground = GroundItem { stack, map, cell, expires: now + GROUND_MS };
+        let ground = GroundItem { loot, map, cell, expires: now + GROUND_MS, owner };
         for p in self.players.values_mut().filter(|p| p.hero.map == map && far(p.cell(), cell) <= VIEW) {
             p.ground.insert(id);
             p.tell(ground.appearance(id));
@@ -721,7 +747,7 @@ impl World {
             return;
         }
         self.set_items(id, hero);
-        self.put_ground(map, cell, stack, self.now());
+        self.put_ground(map, cell, Loot::Item(stack), None, self.now());
         self.players[&id].tell(Down::Dropped(stack[0]));
     }
 
@@ -729,18 +755,67 @@ impl World {
         let p = &self.players[&id];
         let Some(item) = self.ground.get(&ground) else { return };
         let now = self.now();
-        if p.dead || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires {
+        if p.dead || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
+            || (item.owner.is_some_and(|owner| owner != id) && now < item.expires - GROUND_MS + LOOT_OWNER_MS)
+        {
             return;
         }
         let mut hero = p.hero.clone();
-        let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return };
-        *slot = Some(item.stack);
+        match item.loot {
+            Loot::Silver(amount) => {
+                let Some(total) = hero.silver.checked_add(amount) else { return };
+                hero.silver = total;
+            }
+            Loot::Item(stack) => {
+                let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return };
+                *slot = Some(stack);
+            }
+        }
         if !self.save_items(&[&hero]) {
             return;
         }
         self.set_items(id, hero);
         self.remove_ground(ground);
         self.players[&id].tell(Down::PickedUp);
+    }
+
+    fn monster_loot(&mut self, id: u32, killer: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (map, cell) = (m.map, m.cell);
+        let kind = &self.kinds[&self.spawns[m.spawn].kind];
+        let (silver, hp, mp) = kind.loot;
+        let level = kind.level;
+        if silver > 0 && self.below(100) < 30 {
+            let min = (silver / 2).max(1);
+            let amount = min + self.below(silver - min + 1);
+            if let Some(at) = self.ground_cell(map, cell) {
+                self.put_ground(map, at, Loot::Silver(amount), Some(killer), now);
+            }
+        }
+        let gear = if self.below(100) < 3 { self.roll_gear(level).unwrap_or(0) } else { 0 };
+        for (item, chance) in [(hp, 500), (mp, 500), (gear, 10_000), (1088001, 80), (1088000, 9)] {
+            if self.item_types.contains(&item) && self.below(10_000) < chance
+                && let Some(at) = self.ground_cell(map, cell)
+            {
+                self.put_ground(map, at, Loot::Item([item, 1]), Some(killer), now);
+            }
+        }
+    }
+
+    fn roll_gear(&mut self, level: u32) -> Option<u32> {
+        let candidates: Vec<_> = self.loot_gear.iter().filter(|&&(_, required)| {
+            (level.saturating_sub(20)..=level).contains(&required)
+        }).map(|&(item, _)| item).collect();
+        let item = *candidates.get(self.below(candidates.len() as u32) as usize)?;
+        let quality = match self.below(10_000) {
+            0..=49 => 9,
+            50..=149 => 8,
+            150..=399 => 7,
+            400..=999 => 6,
+            _ => return Some(item),
+        };
+        let better = item / 10 * 10 + quality;
+        Some(if self.item_types.contains(&better) { better } else { item })
     }
 
     fn restore_place(&self, id: u32) {
@@ -949,6 +1024,9 @@ impl World {
                 for q in self.players.values().filter(|q| q.monsters.contains(&monster)) {
                     q.tell(msg.clone());
                 }
+                if m.hp == 0 {
+                    self.monster_loot(monster, conn, now);
+                }
             }
             Up::Strike { hero, damage } => {
                 let now = self.now();
@@ -1103,7 +1181,7 @@ impl World {
                 if self.dev && count > 0 && self.item_types.contains(&kind) && self.walkable(map, cell)
                     && !self.ground.values().any(|item| item.map == map && item.cell == cell)
                 {
-                    self.put_ground(map, cell, stack, self.now());
+                    self.put_ground(map, cell, Loot::Item(stack), None, self.now());
                 }
             }
             Up::Progress { level, exp, hp, mp, power } => {
@@ -1184,13 +1262,31 @@ mod tests {
         assert_eq!(world.db.hero("First").unwrap().unwrap().bag[0], Some(stack));
         assert!(world.db.hero("Second").unwrap().unwrap().bag.iter().all(Option::is_none));
 
+        let now = world.now();
+        let coin = world.next_ground;
+        world.put_ground(db::START.0, IVec2::from_array(cell), Loot::Silver(5), Some(1), now);
+        world.handle(2, Up::PickUp(coin));
+        assert!(world.ground.contains_key(&coin));
+        world.ground.get_mut(&coin).unwrap().expires -= LOOT_OWNER_MS;
+        world.handle(2, Up::PickUp(coin));
+        assert_eq!(world.db.hero("Second").unwrap().unwrap().silver, 5);
+
         world.handle(1, Up::SpawnItem { stack, cell });
         world.tick(world.now() + GROUND_MS);
         assert!(world.ground.is_empty());
 
+        let monster = *world.players[&1].monsters.iter().next().unwrap();
+        world.rng = 3;
+        world.handle(1, Up::Hit { monster, damage: u32::MAX });
+        assert_eq!(world.monsters[&monster].hp, 0);
+        assert!(world.ground.values().any(|item| matches!(item.loot, Loot::Silver(_)) && item.owner == Some(1)));
+        let drops = world.ground.len();
+        world.handle(2, Up::Hit { monster, damage: u32::MAX });
+        assert_eq!(world.ground.len(), drops);
+
         world.left(2);
         let joined = join(&mut world, 3, "Second");
         assert!(matches!(joined.recv().unwrap(), Down::Welcome { hero, .. }
-            if hero.bag.iter().all(Option::is_none)));
+            if hero.silver == 5 && hero.bag.iter().all(Option::is_none)));
     }
 }

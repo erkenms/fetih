@@ -78,6 +78,7 @@ pub struct Hero {
     /// 0 for a hero that has yet to play: full.
     pub hp: u32,
     pub mp: u32,
+    pub silver: u32,
     /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
@@ -174,7 +175,7 @@ pub enum Down {
     GroundGone(u32),
     Dropped(u32),
     PickedUp,
-    Inventory { seq: u32, bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
+    Inventory { seq: u32, bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, silver: u32 },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

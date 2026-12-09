@@ -911,6 +911,7 @@ pub struct Ui {
     strings: HashMap<u32, String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
+    pub silver: u32,
     pub(crate) font: Font,
     title: Font,
     pill: Pill,
@@ -1132,6 +1133,7 @@ impl Ui {
             professions,
             strings,
             items,
+            silver: 0,
             inv: Inventory {
                 bag: [None; BAG],
                 worn: [None; GEAR.len()],
@@ -1500,7 +1502,7 @@ impl Ui {
             self.control(gfx, f, "0-153", false);
             // Silver in the first box; the CP boxes below it stay empty.
             self.control_as(gfx, f, "153-1561", Some("button120"), false);
-            self.text(gfx, f, "153-1127", "0", dpi);
+            self.text(gfx, f, "153-1127", &self.silver.to_string(), dpi);
             // Close takes Help's place on the left, clear of the boxes; we have no help.
             if let Some(c) = self.controls.get("153-1667").map(|c| c.pos) {
                 self.controls.entry("153-1128".into()).and_modify(|close| close.pos = c);
