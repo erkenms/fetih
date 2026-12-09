@@ -4324,6 +4324,8 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(KeyCode::Escape) => {
                             if self.game.ui.npc_dialog_open() {
                                 self.game.ui.activate("173-1180");
+                            } else if self.game.ui.shop_open() {
+                                self.game.ui.close_shop();
                             } else {
                                 self.game.ui.toggle_exit();
                             }

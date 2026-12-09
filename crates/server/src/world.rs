@@ -87,6 +87,8 @@ const CANT_REVIVE: u32 = 100033;
 const TRADE_CANCELLED: u32 = 10109;
 const TRADE_FULL: u32 = 10390;
 const TRADE_BUSY: u32 = 10398;
+const BAG_FULL: u32 = 10106;
+const NO_SILVER: u32 = 100075;
 
 pub enum Event {
     Joined { conn: u32, name: String, look: Look, out: Sender<Down>, stream: TcpStream },
@@ -322,7 +324,7 @@ pub struct World {
     npc_blocks: Blocks,
     ground: HashMap<u32, GroundItem>,
     ground_blocks: Blocks,
-    item_types: HashSet<u32>,
+    item_prices: HashMap<u32, u32>,
     loot_gear: Vec<(u32, u32)>,
     next_ground: u32,
     trade_revision: u64,
@@ -342,7 +344,8 @@ impl World {
     pub fn new(vfs: Vfs, db: Db, dev: bool) -> Result<Self> {
         let kinds = tq::monster::kinds(&vfs)?;
         let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
-        let item_types = items.iter().map(|item| item.id).collect();
+        let raw_shops = tq::item::shops(&vfs.read("ini/Shop.dat").context("no ini/Shop.dat")?);
+        let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
         let loot_gear = items.iter().filter(|item| {
             (3..=5).contains(&(item.id % 10))
                 && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=612 | 900)
@@ -386,7 +389,7 @@ impl World {
             npc_blocks: Blocks::default(),
             ground: HashMap::new(),
             ground_blocks: Blocks::default(),
-            item_types,
+            item_prices,
             loot_gear,
             next_ground: 1,
             trade_revision: 0,
@@ -397,6 +400,9 @@ impl World {
             dev,
         };
         for npc in npc::teleporters() {
+            world.add_npc(npc);
+        }
+        for npc in npc::shops(&raw_shops, &items) {
             world.add_npc(npc);
         }
         Ok(world)
@@ -691,8 +697,9 @@ impl World {
         if let Some(npc_id) = p.talking_npc
             && self.npcs.get(&npc_id).is_none_or(|n| n.map != map || far(n.cell, cell) > npc::TALK_REACH)
         {
+            let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
             p.talking_npc = None;
-            p.tell(Down::NpcDialogClose);
+            p.tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
         }
         let items: Vec<_> = p.ground.iter().copied().chain(
             self.ground_blocks.near(map, cell, VIEW).filter(|item| !p.ground.contains(item)),
@@ -973,7 +980,7 @@ impl World {
         }
         let gear = if self.below(100) < 3 { self.roll_gear(level).unwrap_or(0) } else { 0 };
         for (item, chance) in [(hp, 500), (mp, 500), (gear, 10_000), (1088001, 80), (1088000, 9)] {
-            if self.item_types.contains(&item) && self.below(10_000) < chance
+            if self.item_prices.contains_key(&item) && self.below(10_000) < chance
                 && let Some(at) = self.ground_cell(map, cell)
             {
                 self.put_ground(map, at, Loot::Item([item, 1]), Some(killer), now);
@@ -994,7 +1001,7 @@ impl World {
             _ => return Some(item),
         };
         let better = item / 10 * 10 + quality;
-        Some(if self.item_types.contains(&better) { better } else { item })
+        Some(if self.item_prices.contains_key(&better) { better } else { item })
     }
 
     fn restore_place(&self, id: u32) {
@@ -1280,11 +1287,13 @@ impl World {
         p.monsters.clear();
         p.npcs.clear();
         p.ground.clear();
-        if p.talking_npc.take().is_some() {
-            p.tell(Down::NpcDialogClose);
-        }
+        let closed_npc = p.talking_npc.take();
         p.displaced_until = 0.0;
-        p.tell(Down::Entered(map));
+        if let Some(npc_id) = closed_npc {
+            let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
+            self.players[&id].tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
+        }
+        self.players[&id].tell(Down::Entered(map));
         for q in seen {
             self.players.get_mut(&q).unwrap().heroes.remove(&id);
         }
@@ -1325,6 +1334,10 @@ impl World {
                 p.talking_npc = None;
                 p.tell(Down::NpcDialogClose);
             }
+            Reply::OpenShop => {
+                let items = self.npcs[&npc_id].shop.clone();
+                self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
+            }
             Reply::Teleport { map, cell, fare } => {
                 let now = self.now();
                 let p = &self.players[&conn];
@@ -1347,6 +1360,60 @@ impl World {
                 self.relocate(conn, map, to);
             }
         }
+    }
+
+    fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
+        let Some(npc) = self.npcs.get(&npc_id) else { return };
+        let p = &self.players[&conn];
+        if p.dead()
+            || npc.map != p.hero.map
+            || far(p.cell(), npc.cell) > npc::TALK_REACH
+            || !npc.shop.contains(&type_id)
+        {
+            return;
+        }
+        let Some(&price) = self.item_prices.get(&type_id).filter(|&&pr| pr > 0) else { return };
+        if p.hero.silver < price {
+            p.notice(NO_SILVER);
+            return;
+        }
+        let mut hero = p.hero.clone();
+        if hero.bag.len() < net::BAG_SLOTS {
+            hero.bag.resize(net::BAG_SLOTS, None);
+        }
+        let Some(slot) = hero.bag.iter().position(Option::is_none) else {
+            p.notice(BAG_FULL);
+            return;
+        };
+        let amount = if tq::item::is_arrow(type_id) { 500 } else { 1 };
+        hero.silver -= price;
+        hero.bag[slot] = Some([type_id, amount]);
+        if !self.save_items(&[&hero]) {
+            return;
+        }
+        self.set_items(conn, hero);
+    }
+
+    fn shop_sell(&mut self, conn: u32, npc_id: u32, slot: usize) {
+        let Some(npc) = self.npcs.get(&npc_id) else { return };
+        let p = &self.players[&conn];
+        if p.dead()
+            || p.trade.is_some()
+            || npc.shop.is_empty()
+            || npc.map != p.hero.map
+            || far(p.cell(), npc.cell) > npc::TALK_REACH
+        {
+            return;
+        }
+        let Some([type_id, _]) = p.hero.bag.get(slot).and_then(|s| *s) else { return };
+        let price = self.item_prices.get(&type_id).copied().unwrap_or(0) / 3;
+        let mut hero = p.hero.clone();
+        hero.bag[slot] = None;
+        hero.silver = hero.silver.saturating_add(price);
+        if !self.save_items(&[&hero]) {
+            return;
+        }
+        self.set_items(conn, hero);
     }
 
     fn skill_impact(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: net::SkillImpact) {
@@ -1579,6 +1646,8 @@ impl World {
                 let clean: String = input.chars().filter(|c| !c.is_control()).take(256).collect();
                 self.run_npc(conn, npc_id, option, &clean);
             }
+            Up::ShopBuy { npc: npc_id, item: type_id } => self.shop_buy(conn, npc_id, type_id),
+            Up::ShopSell { npc: npc_id, slot } => self.shop_sell(conn, npc_id, slot),
             Up::Died => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
@@ -1588,8 +1657,9 @@ impl World {
                 (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
                 p.asked = None;
                 p.gesture = 0;
-                if p.talking_npc.take().is_some() {
-                    p.tell(Down::NpcDialogClose);
+                if let Some(npc_id) = p.talking_npc.take() {
+                    let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
+                    p.tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
                 }
                 eprintln!("{} died", p.hero.name);
                 Self::save_player(&mut self.db, p);
@@ -1754,7 +1824,7 @@ impl World {
                 let [kind, count] = stack;
                 let map = self.players[&conn].hero.map;
                 let cell = IVec2::from_array(cell);
-                if self.dev && count > 0 && self.item_types.contains(&kind) && self.walkable(map, cell)
+                if self.dev && count > 0 && self.item_prices.contains_key(&kind) && self.walkable(map, cell)
                     && !self.ground_occupied(map, cell)
                 {
                     self.put_ground(map, cell, Loot::Item(stack), None, self.now());
@@ -1970,7 +2040,7 @@ mod tests {
         let two = join(&mut world, 2, "Second");
         let stack = [1088001, 1];
         let cell = db::START.1;
-        assert!(world.item_types.contains(&stack[0]));
+        assert!(world.item_prices.contains_key(&stack[0]));
 
         world.handle(1, Up::SpawnItem { stack, cell });
         let item = two.try_iter().find_map(|msg| match msg {
@@ -2254,5 +2324,63 @@ mod tests {
         assert!(msgs.iter().any(|m| matches!(m, Down::Place { map: 1002, .. })));
         assert_eq!(world.players[&1].hero.map, 1002);
         assert_eq!(world.players[&1].hero.silver, 150);
+    }
+
+    #[test]
+    fn shop_npcs_open_buy_sell_and_complete_counterparts() {
+        let Some(mut world) = test_world() else { return };
+        // Every shop NPC stands on a walkable cell.
+        let shop_npcs: Vec<(u32, u32, IVec2)> = world
+            .npcs
+            .values()
+            .filter(|n| !n.shop.is_empty())
+            .map(|n| (n.id, n.map, n.cell))
+            .collect();
+        assert!(shop_npcs.len() >= 25);
+        let mut bad = Vec::new();
+        for (id, map, cell) in &shop_npcs {
+            if !world.walkable(*map, *cell) {
+                let near = world.nearest_walkable(*map, *cell);
+                bad.push(format!("shop NPC {id} at map {map} {cell:?} (nearest walkable: {near:?})"));
+            }
+        }
+        assert!(bad.is_empty(), "non-walkable shop NPCs:\n{}", bad.join("\n"));
+
+        // Missing class counterparts were added: Assassin lv25 knife in Phoenix Blacksmith (10013),
+        // Trojan epic saber in Twin City Blacksmith (5), HeavyRing in Twin City Grocery (1).
+        assert!(world.npcs[&10013].shop.contains(&613033));
+        assert!(world.npcs[&5].shop.contains(&614003));
+        assert!(world.npcs[&1].shop.contains(&151013));
+
+        let inbox = join(&mut world, 1, "Shopper");
+        // Stand beside Twin City Blacksmith (5 at 296, 268).
+        world.relocate(1, 1002, [297, 268]);
+        let _ = inbox.try_iter().count();
+
+        // Talking opens the shop with its items.
+        world.handle(1, Up::NpcTalk(5));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc: 5, items } if items.contains(&614003) && items.contains(&1050000)));
+
+        // Buying without silver fails with notice.
+        world.handle(1, Up::ShopBuy { npc: 5, item: 1050000 });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Notice { text: NO_SILVER, .. }));
+
+        // Give silver and buy arrows (pack of 500) and a ShadowCrossSaber (614003).
+        let arrow_price = world.item_prices[&1050000];
+        let saber_price = world.item_prices[&614003];
+        world.players.get_mut(&1).unwrap().hero.silver = arrow_price + saber_price;
+        world.handle(1, Up::ShopBuy { npc: 5, item: 1050000 });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price));
+        assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 500]));
+
+        world.handle(1, Up::ShopBuy { npc: 5, item: 614003 });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver: 0, .. }));
+        assert_eq!(world.players[&1].hero.bag[1], Some([614003, 1]));
+
+        // Sell the saber back for a third of its price.
+        world.handle(1, Up::ShopSell { npc: 5, slot: 1 });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price / 3));
+        assert_eq!(world.players[&1].hero.bag[1], None);
+        assert_eq!(world.db.hero("Shopper").unwrap().unwrap().silver, saber_price / 3);
     }
 }

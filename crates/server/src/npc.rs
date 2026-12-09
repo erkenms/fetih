@@ -1,7 +1,10 @@
 //! Server-side NPCs and their dialogs.
 
+use std::collections::{HashMap, HashSet};
+
 use glam::IVec2;
 use net::{Cell, DialogInput, DialogOption, Down, Hero, NpcDialog};
+use tq::item::Item;
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub const CLOSE_OPTION: u8 = 255;
@@ -56,6 +59,7 @@ pub enum Reply {
     Show(NpcDialog),
     Close,
     Teleport { map: u32, cell: Cell, fare: u32 },
+    OpenShop,
 }
 
 pub type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
@@ -67,6 +71,7 @@ pub struct Npc {
     pub dir: u8,
     pub map: u32,
     pub cell: IVec2,
+    pub shop: Vec<u32>,
     handler: Handler,
 }
 
@@ -80,7 +85,28 @@ impl Npc {
         cell: IVec2,
         handler: impl Fn(&Hero, u8, &str) -> Reply + Send + 'static,
     ) -> Self {
-        Self { id, name: name.into(), look, dir: dir % 8, map, cell, handler: Box::new(handler) }
+        Self { id, name: name.into(), look, dir: dir % 8, map, cell, shop: Vec::new(), handler: Box::new(handler) }
+    }
+
+    pub fn shop(
+        id: u32,
+        name: impl Into<String>,
+        look: u32,
+        dir: u8,
+        map: u32,
+        cell: IVec2,
+        items: Vec<u32>,
+    ) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            look,
+            dir: dir % 8,
+            map,
+            cell,
+            shop: items,
+            handler: Box::new(|_, _, _| Reply::OpenShop),
+        }
     }
 
     pub fn appearance(&self) -> Down {
@@ -407,6 +433,105 @@ pub fn teleporters() -> Vec<Npc> {
                     Reply::Teleport { map: dest.map, cell: dest.cell, fare: spec.fare }
                 },
             )
+        })
+        .collect()
+}
+
+struct ShopSpec {
+    id: u32,
+    name: &'static str,
+    look: u32,
+    dir: u8,
+    map: u32,
+    cell: Cell,
+}
+
+/// Shop NPCs in each city; IDs match `ini/Shop.dat`.
+const SHOPS: &[ShopSpec] = &[
+    // Twin City (1002)
+    ShopSpec { id: 3, name: "Eczacı", look: 3, dir: 0, map: 1002, cell: [292, 272] },
+    ShopSpec { id: 5, name: "Demirci", look: 5, dir: 0, map: 1002, cell: [296, 268] },
+    ShopSpec { id: 4, name: "Zırhçı", look: 4, dir: 0, map: 1002, cell: [300, 264] },
+    ShopSpec { id: 1, name: "Ambarcı", look: 1, dir: 0, map: 1002, cell: [304, 264] },
+    ShopSpec { id: 423, name: "SeyyarSatıcı", look: 270, dir: 0, map: 1002, cell: [308, 268] },
+    // Phoenix Castle (1011)
+    ShopSpec { id: 10014, name: "Eczacı", look: 3, dir: 6, map: 1011, cell: [190, 250] },
+    ShopSpec { id: 10013, name: "Demirci", look: 5, dir: 6, map: 1011, cell: [190, 246] },
+    ShopSpec { id: 11, name: "Zırhçı", look: 11, dir: 6, map: 1011, cell: [203, 241] },
+    ShopSpec { id: 4356, name: "Ambarcı", look: 1, dir: 6, map: 1011, cell: [168, 238] },
+    // Ape City (1020)
+    ShopSpec { id: 10030, name: "Eczacı", look: 3, dir: 0, map: 1020, cell: [561, 565] },
+    ShopSpec { id: 10029, name: "Demirci", look: 5, dir: 0, map: 1020, cell: [552, 562] },
+    ShopSpec { id: 4352, name: "Zırhçı", look: 4, dir: 0, map: 1020, cell: [557, 559] },
+    ShopSpec { id: 4357, name: "Ambarcı", look: 1, dir: 0, map: 1020, cell: [531, 512] },
+    // Desert City (1000)
+    ShopSpec { id: 9, name: "Eczacı", look: 3, dir: 0, map: 1000, cell: [483, 628] },
+    ShopSpec { id: 10, name: "Demirci", look: 989, dir: 0, map: 1000, cell: [486, 621] },
+    ShopSpec { id: 10015, name: "Demirci", look: 988, dir: 0, map: 1000, cell: [486, 623] },
+    ShopSpec { id: 4353, name: "Zırhçı", look: 990, dir: 0, map: 1000, cell: [493, 612] },
+    ShopSpec { id: 4354, name: "Zırhçı", look: 991, dir: 0, map: 1000, cell: [494, 609] },
+    ShopSpec { id: 4358, name: "Ambarcı", look: 992, dir: 7, map: 1000, cell: [467, 633] },
+    ShopSpec { id: 4359, name: "Ambarcı", look: 993, dir: 7, map: 1000, cell: [467, 635] },
+    // Bird Island (1015)
+    ShopSpec { id: 10026, name: "Eczacı", look: 3, dir: 6, map: 1015, cell: [725, 568] },
+    ShopSpec { id: 10025, name: "Demirci", look: 5, dir: 6, map: 1015, cell: [736, 565] },
+    ShopSpec { id: 4355, name: "Zırhçı", look: 4, dir: 6, map: 1015, cell: [756, 562] },
+    ShopSpec { id: 10023, name: "Ambarcı", look: 1, dir: 0, map: 1015, cell: [721, 541] },
+    // Market (1036)
+    ShopSpec { id: 141, name: "Eczacı", look: 3, dir: 2, map: 1036, cell: [198, 181] },
+];
+
+/// Equipment families grouped by shop category so every class gets its counterparts in a shop's
+/// level range (e.g. Assassin throwing knives, Trojan epic sabers, HeavyRings, Archer hats/coats).
+const COUNTERPART_GROUPS: &[&[u32]] = &[
+    &[410, 420, 421, 430, 440, 450, 460, 480, 481, 490, 500, 510, 511, 530, 540, 560, 561, 580, 601, 610, 611, 612, 613, 614],
+    &[111, 112, 113, 114, 118, 123, 141, 142, 143, 144, 145],
+    &[130, 131, 133, 134, 135, 136, 139],
+    &[117, 120, 121, 150, 151, 152, 160],
+];
+
+fn complete_counterparts(mut list: Vec<u32>, catalog: &[Item], by_id: &HashMap<u32, &Item>) -> Vec<u32> {
+    list.retain(|id| by_id.contains_key(id));
+    let mut bases: HashSet<u32> = list.iter().map(|id| id / 10).collect();
+    let mut additions = Vec::new();
+    for &group in COUNTERPART_GROUPS {
+        let mut lo = u32::MAX;
+        let mut hi = 0u32;
+        for id in &list {
+            if group.contains(&(id / 1000)) {
+                let lv = by_id[id].level;
+                lo = lo.min(lv);
+                hi = hi.max(lv);
+            }
+        }
+        if lo > hi {
+            continue;
+        }
+        for item in catalog {
+            if item.id % 10 == 3
+                && item.price > 0
+                && (lo..=hi).contains(&item.level)
+                && group.contains(&(item.id / 1000))
+                && bases.insert(item.id / 10)
+            {
+                additions.push((item.id / 1000, item.level, item.id));
+            }
+        }
+    }
+    additions.sort_unstable();
+    list.extend(additions.into_iter().map(|(_, _, id)| id));
+    list
+}
+
+pub fn shops(raw: &HashMap<u32, Vec<u32>>, catalog: &[Item]) -> Vec<Npc> {
+    let by_id: HashMap<u32, &Item> = catalog.iter().map(|i| (i.id, i)).collect();
+    SHOPS
+        .iter()
+        .filter_map(|spec| {
+            let items = complete_counterparts(raw.get(&spec.id)?.clone(), catalog, &by_id);
+            (!items.is_empty()).then(|| {
+                Npc::shop(spec.id, spec.name, spec.look, spec.dir, spec.map, IVec2::from_array(spec.cell), items)
+            })
         })
         .collect()
 }

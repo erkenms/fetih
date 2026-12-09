@@ -250,7 +250,7 @@ impl Gear {
     /// Where an item goes, by the thousands of its id.
     pub fn of(id: u32) -> Option<Self> {
         Some(match id / 1000 {
-            111..=119 | 123 => Gear::Head,
+            111..=119 | 123 | 141..=145 => Gear::Head,
             120..=121 => Gear::Neck,
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
@@ -724,6 +724,22 @@ struct NpcDialogUi {
     input: TextInput,
 }
 
+pub enum ShopAct {
+    Buy { npc: u32, item: u32 },
+    Sell { npc: u32, slot: usize },
+}
+
+/// `CDlgNpcBuy` (window 152): 4 × 5 grid, 20 items per page.
+const SHOP_COLS: usize = 5;
+const SHOP_SLOTS: usize = 20;
+
+struct ShopUi {
+    npc: u32,
+    items: Vec<u32>,
+    page: usize,
+    selling: bool,
+}
+
 /// `CDlgTrade` (window 137).
 pub struct Trade {
     name: String,
@@ -1006,6 +1022,8 @@ pub struct Ui {
     whisper_moving: Option<usize>,
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
+    shop: Option<ShopUi>,
+    pub shop_acts: Vec<ShopAct>,
 }
 
 impl Ui {
@@ -1239,6 +1257,8 @@ impl Ui {
             whisper_moving: None,
             npc_dialog: None,
             npc_replies: Vec::new(),
+            shop: None,
+            shop_acts: Vec::new(),
         })
     }
 
@@ -1579,6 +1599,7 @@ impl Ui {
 
         self.team_window(gfx, f, dpi);
         self.trade_window(gfx, f, dpi, now);
+        self.shop_window(gfx, f, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
@@ -2512,6 +2533,66 @@ impl Ui {
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
+    pub fn open_shop(&mut self, npc: u32, items: Vec<u32>) {
+        self.shop = Some(ShopUi { npc, items, page: 0, selling: false });
+        self.bag = true;
+    }
+
+    pub fn close_shop(&mut self) {
+        self.shop = None;
+    }
+
+    pub fn shop_open(&self) -> bool {
+        self.shop.is_some()
+    }
+
+    /// `CDlgNpcBuy` (window 152, `Dialog11`): 4 × 5 grid of shop wares, page arrows, Sell toggle,
+    /// and Close (in Help's slot, matching the bag window).
+    fn shop_window(&mut self, gfx: &mut Gfx, f: &mut Frame, now: f64) {
+        let Some(shop) = &self.shop else { return };
+        let (page, selling) = (shop.page, shop.selling);
+        let start = page * SHOP_SLOTS;
+        let has_prev = page > 0;
+        let has_next = start + SHOP_SLOTS < shop.items.len();
+        let page_items: Vec<(usize, u32)> = shop
+            .items
+            .iter()
+            .copied()
+            .enumerate()
+            .skip(start)
+            .take(SHOP_SLOTS)
+            .collect();
+        self.control_as(gfx, f, "0-152", Some("dialog11"), false);
+        if let Some(grid) = self.at("152-1552") {
+            self.hot.push(("152-1552".into(), grid, self.size("152-1552"), false));
+            for (slot, (idx, id)) in page_items.into_iter().enumerate() {
+                let at = grid + CELL * Vec2::new((slot % SHOP_COLS) as f32, (slot / SHOP_COLS) as f32);
+                self.hot.push((format!("shop {idx}"), at, Vec2::splat(CELL), false));
+                let box_at = at + FRAME;
+                let box_size = Vec2::splat(40.0);
+                self.slot_light(gfx, f, id, box_at, box_size, now);
+                self.icon_at(gfx, f, id, box_at, box_size, ICON);
+                if is_arrow(id) {
+                    self.stack_count(gfx, f, Stack { id, amount: 500 }, box_at + box_size);
+                }
+            }
+        }
+        if has_prev {
+            self.button(gfx, f, "152-1550", "button203");
+        }
+        if has_next {
+            self.button(gfx, f, "152-1551", "button204");
+        }
+        self.control_as(gfx, f, "152-1553", Some("sellbtn"), selling || self.down.as_deref() == Some("152-1553"));
+        if let Some(help) = self.controls.get("152-1667").map(|c| (c.pos, c.size)) {
+            self.controls.entry("152-1104".into()).and_modify(|close| {
+                close.pos = help.0;
+                close.size = help.1;
+            });
+        }
+        self.button(gfx, f, "152-1104", "public_closebtn");
+    }
+
     pub fn open_npc_dialog(&mut self, dialog: net::NpcDialog) {
         let limit = dialog.input.as_ref().map_or(0, |i| usize::from(i.max_len.max(1)));
         self.npc_dialog = Some(NpcDialogUi { dialog, input: TextInput::new(limit) });
@@ -3336,8 +3417,22 @@ impl Ui {
             self.magic_tip(gfx, f, skill, hero, dpi);
             return;
         }
-        let Some(item) = self.spot_at(self.mouse).and_then(|s| self.inv.get(s)).and_then(|stack| self.items.get(&stack.id)) else {
-            return;
+        let shop_item = self
+            .hit(self.mouse)
+            .and_then(|k| k.strip_prefix("shop "))
+            .and_then(|i| i.parse::<usize>().ok())
+            .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
+            .and_then(|id| self.items.get(&id));
+        let (item, price_line) = if let Some(item) = shop_item {
+            (item, (item.price > 0).then(|| format!("Price: {}", item.price)))
+        } else {
+            let Some(spot) = self.spot_at(self.mouse) else { return };
+            let Some(item) = self.inv.get(spot).and_then(|stack| self.items.get(&stack.id)) else {
+                return;
+            };
+            let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
+                .then(|| format!("Sell: {}", item.price / 3));
+            (item, sell)
         };
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title = match quality(item.id) {
@@ -3369,6 +3464,9 @@ impl Ui {
         add(item.dodge, format!("Dodge: +{}", item.dodge));
         add(item.hp, format!("HP: +{}", item.hp));
         add(item.mp, format!("MP: +{}", item.mp));
+        if let Some(price) = price_line {
+            lines.push((price, [1.0, 1.0, 0.0, 1.0]));
+        }
         if !item.description.is_empty() {
             lines.push((item.description.clone(), WHITE));
         }
@@ -3488,6 +3586,14 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
+            if let (Spot::Bag(i), Some(shop)) = (spot, self.shop.as_ref())
+                && shop.selling
+                && self.inv.bag[i].is_some()
+                && !self.offered(i)
+            {
+                self.shop_acts.push(ShopAct::Sell { npc: shop.npc, slot: i });
+                return Hit::Click;
+            }
             if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
                 self.drag = Some(spot);
             }
@@ -3553,6 +3659,13 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
+        if let (Spot::Bag(i), Some(hit)) = (from, self.hit(self.mouse))
+            && let Some(shop) = &self.shop
+            && (hit == "0-152" || hit == "152-1552" || hit.starts_with("shop "))
+        {
+            self.shop_acts.push(ShopAct::Sell { npc: shop.npc, slot: i });
+            return Hit::Handled;
+        }
         if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
             && let Some(t) = &mut self.trade
         {
@@ -3647,6 +3760,16 @@ impl Ui {
 
     /// A right click wears a bagged item or puts a worn one back in the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
+        if let Some(idx) = self
+            .hit(self.mouse)
+            .and_then(|k| k.strip_prefix("shop "))
+            .and_then(|i| i.parse::<usize>().ok())
+            && let Some(shop) = &self.shop
+            && let Some(&item) = shop.items.get(idx)
+        {
+            self.shop_acts.push(ShopAct::Buy { npc: shop.npc, item });
+            return Hit::Click;
+        }
         let Some(spot) = self.spot_at(self.mouse) else {
             return if self.hit(self.mouse).is_some() { Hit::Handled } else { Hit::Missed };
         };
@@ -3690,6 +3813,37 @@ impl Ui {
         if let Some(id) = key.strip_prefix("npc option ").and_then(|id| id.parse::<u8>().ok()) {
             self.close_npc_dialog();
             self.npc_replies.push((id, String::new()));
+            return Hit::Click;
+        }
+        if let Some(idx) = key.strip_prefix("shop ").and_then(|i| i.parse::<usize>().ok())
+            && let Some(shop) = &self.shop
+            && let Some(&item) = shop.items.get(idx)
+        {
+            self.shop_acts.push(ShopAct::Buy { npc: shop.npc, item });
+            return Hit::Click;
+        }
+        if key == "152-1104" {
+            self.close_shop();
+            return Hit::Click;
+        }
+        if key == "152-1550" {
+            if let Some(shop) = &mut self.shop {
+                shop.page = shop.page.saturating_sub(1);
+            }
+            return Hit::Click;
+        }
+        if key == "152-1551" {
+            if let Some(shop) = &mut self.shop
+                && (shop.page + 1) * SHOP_SLOTS < shop.items.len()
+            {
+                shop.page += 1;
+            }
+            return Hit::Click;
+        }
+        if key == "152-1553" {
+            if let Some(shop) = &mut self.shop {
+                shop.selling = !shop.selling;
+            }
             return Hit::Click;
         }
         if key == "173-1180" {

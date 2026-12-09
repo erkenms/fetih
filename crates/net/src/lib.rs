@@ -250,6 +250,10 @@ pub enum Up {
     NpcTalk(u32),
     /// Chose an option (and optional text input) in the open NPC dialog.
     NpcReply { option: u8, input: String },
+    /// Buy one stack of `item` from shop NPC `npc`.
+    ShopBuy { npc: u32, item: u32 },
+    /// Sell bag slot `slot` to shop NPC `npc`.
+    ShopSell { npc: u32, slot: usize },
 }
 
 /// Server to client.
@@ -311,6 +315,9 @@ pub enum Down {
     NpcGone(u32),
     NpcDialog(NpcDialog),
     NpcDialogClose,
+    /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.
+    ShopOpen { npc: u32, items: Vec<u32> },
+    ShopClose,
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

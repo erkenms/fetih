@@ -16,7 +16,7 @@ use crate::hero::{Hero, Profession};
 use crate::hero::GHOST_MS;
 use crate::monster::Monster;
 use crate::role::{self, Look, Model, RoleDb};
-use crate::ui::TradeAct;
+use crate::ui::{ShopAct, TradeAct};
 use crate::zoomnum::{self, ZoomNum};
 
 /// How often the hero's level, experience and vitals go to the server, when they changed.
@@ -224,6 +224,7 @@ impl Game {
         o.npcs.clear();
         o.monsters.clear();
         self.ui.close_npc_dialog();
+        self.ui.close_shop();
         o.sent.cell = self.hero.cell;
     }
 
@@ -471,6 +472,8 @@ impl Game {
             }
             Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
+            Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items),
+            Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear { id, name, look, dir, cell } => {
                 if o.entered != Some(self.world.id) {
                     return;
@@ -759,6 +762,12 @@ impl Game {
         }
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });
+        }
+        for act in self.ui.shop_acts.drain(..) {
+            o.send(match act {
+                ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
+                ShopAct::Sell { npc, slot } => Up::ShopSell { npc, slot },
+            });
         }
         for act in trade {
             o.send(match act {
