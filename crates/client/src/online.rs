@@ -197,6 +197,12 @@ impl Game {
         o.send(Up::Teleport { map, cell: cell.to_array() });
     }
 
+    pub(crate) fn send_blink(&mut self) {
+        let o = &mut self.online;
+        o.sent.cell = self.hero.cell;
+        o.send(Up::Move { cell: self.hero.cell.to_array(), step: Step::Blink });
+    }
+
     /// Hits hero `id` for `damage`, as the server will tell everyone who sees it.
     pub(crate) fn strike_peer(&mut self, id: u32, damage: u32) {
         self.online.sync_move(&self.hero);
@@ -249,9 +255,9 @@ impl Game {
     }
 
     /// Tells the server it hit monster `i` for `damage`.
-    pub(crate) fn send_hit(&mut self, i: usize, damage: u32, from: Option<Vec2>, poison: bool) {
+    pub(crate) fn send_hit(&mut self, i: usize, damage: u32, from: Option<Vec2>, poison: bool, fatal: bool) {
         let id = self.monsters[i].id;
-        self.online.send(Up::Hit { monster: id, damage, from: from.map(|p| p.to_array()), poison });
+        self.online.send(Up::Hit { monster: id, damage, from: from.map(|p| p.to_array()), poison, fatal });
     }
 
     /// Takes in what the server said and moves the other heroes on.
@@ -556,6 +562,8 @@ impl Game {
                 let cell = IVec2::from_array(cell);
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
+                } else if step == Step::Blink {
+                    p.hero.blink(&self.world, cell, now);
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
                 } else {
@@ -616,7 +624,7 @@ impl Game {
                     self.monsters[i].walk_to(&self.world, IVec2::from_array(cell));
                 }
             }
-            Down::MonsterHurt { id, by, damage, dealt, hp, from, poison } => {
+            Down::MonsterHurt { id, by, damage, dealt, hp, from, poison, fatal } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
                 let mine = by == o.id;
                 if poison {
@@ -629,7 +637,9 @@ impl Game {
                 let from = if mine { from.map(Vec2::from_array) } else { o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos) };
                 self.monster_hurt(i, hp, from, now);
                 if mine {
-                    self.monster_credit(i, damage, dealt, hp == 0, now);
+                    self.monster_credit(i, damage, dealt, hp == 0, fatal, now);
+                } else if fatal {
+                    self.fatal_fx(i, hp == 0, now);
                 }
             }
             Down::MonsterBorn { id, cell } => {
@@ -745,14 +755,14 @@ mod tests {
         let mine = game.online.id;
         game.hit_monster(0, 99, None, 10.0);
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (8, 0, 0));
-        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 5, dealt: 5, hp: 3, from: None, poison: false }, 20.0);
+        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 5, dealt: 5, hp: 3, from: None, poison: false, fatal: false }, 20.0);
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (3, 5, 0));
-        game.apply(Down::MonsterHurt { id: 10, by: mine + 1, damage: 99, dealt: 3, hp: 0, from: None, poison: false }, 30.0);
+        game.apply(Down::MonsterHurt { id: 10, by: mine + 1, damage: 99, dealt: 3, hp: 0, from: None, poison: false, fatal: false }, 30.0);
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (0, 5, 0));
 
         game.apply(Down::MonsterBorn { id: 10, cell: game.hero.cell.to_array() }, 8000.0);
         let life = game.monsters[0].hp;
-        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 999, dealt: life, hp: 0, from: None, poison: false }, 8020.0);
+        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 999, dealt: life, hp: 0, from: None, poison: false, fatal: false }, 8020.0);
         assert_eq!(game.hunted, 1);
     }
 }

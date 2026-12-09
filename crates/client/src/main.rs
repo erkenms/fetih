@@ -316,7 +316,7 @@ struct Game {
     /// A status that makes the next blow hit at its share of the weapon's (Intensify), until.
     charged: Option<(u32, f64)>,
     stigma: Option<(u32, f64)>,
-    /// Active XP damage multiplier (Superman, Fatal Strike, Oblivion), until.
+    /// Active XP damage multiplier (Superman, Oblivion), until.
     xp_buff: Option<(u32, f64)>,
     /// Currently running timed XP skill (shown on `CXpCounterDown` and extended by kills).
     active_xp: Option<ActiveXp>,
@@ -336,6 +336,8 @@ struct Game {
     invisible_until: f64,
     transform: Option<(u32, f64)>,
     fatal_strike_until: f64,
+    fatal_fade: f64,
+    fatal_kills: u32,
     /// Oblivion (`10390`, `CXpDivineIntervention`) state: active window, lit Prayer Beads (0..=32),
     /// fade-out timer, and moving afterimage ghosts (`MoveGhostInterval=400`, `650 ms` fade).
     oblivion_until: f64,
@@ -539,6 +541,8 @@ impl Game {
             invisible_until: 0.0,
             transform: None,
             fatal_strike_until: 0.0,
+            fatal_fade: 0.0,
+            fatal_kills: 0,
             oblivion_until: 0.0,
             oblivion_start: 0.0,
             oblivion_beads: 0,
@@ -602,6 +606,8 @@ impl Game {
         self.invisible_until = 0.0;
         self.transform = None;
         self.fatal_strike_until = 0.0;
+        self.fatal_fade = 0.0;
+        self.fatal_kills = 0;
         self.oblivion_until = 0.0;
         self.oblivion_start = 0.0;
         self.oblivion_beads = 0;
@@ -788,15 +794,19 @@ impl Game {
 
     fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, _now: f64) {
         if self.monsters[i].alive() {
-            self.send_hit(i, damage, from, false);
-            // Combat timing fixtures supply their own monsters without server messages.
-            #[cfg(test)]
-            if !self.online.knows_monster(self.monsters[i].id) {
-                let hp = self.monsters[i].hp.saturating_sub(damage);
-                let dealt = self.monsters[i].hp - hp;
-                self.monster_hurt(i, hp, from, _now);
-                self.monster_credit(i, damage, dealt, hp == 0, _now);
-            }
+            self.monster_blow(i, damage, from, false, _now);
+        }
+    }
+
+    fn monster_blow(&mut self, i: usize, damage: u32, from: Option<Vec2>, fatal: bool, _now: f64) {
+        self.send_hit(i, damage, from, false, fatal);
+        // Combat timing fixtures supply their own monsters without server messages.
+        #[cfg(test)]
+        if !self.online.knows_monster(self.monsters[i].id) {
+            let hp = self.monsters[i].hp.saturating_sub(damage);
+            let dealt = self.monsters[i].hp - hp;
+            self.monster_hurt(i, hp, from, _now);
+            self.monster_credit(i, damage, dealt, hp == 0, fatal, _now);
         }
     }
 
@@ -812,7 +822,14 @@ impl Game {
         self.monsters[i].numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
     }
 
-    fn monster_credit(&mut self, i: usize, damage: u32, dealt: u32, killed: bool, now: f64) {
+    fn monster_credit(&mut self, i: usize, damage: u32, dealt: u32, killed: bool, fatal: bool, now: f64) {
+        if fatal {
+            self.fatal_fx(i, killed, now);
+            // CMsgInteract's Fatal Strike branch picks a glyph from the nine-word table.
+            let glyph = skill::FATAL_GLYPHS[self.fatal_kills as usize % skill::FATAL_GLYPHS.len()];
+            self.hit_fx.push((Some(Target::Monster(i)), glyph.into(), now));
+            self.fatal_kills += u32::from(killed);
+        }
         self.monster_number(i, damage, now);
         let m = &self.monsters[i];
         self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
@@ -834,7 +851,7 @@ impl Game {
             let mut finish_oblivion = false;
             if let Some(xp) = &mut self.active_xp
                 && now < xp.until
-                && xp.id != skill::SHURIKEN_VORTEX
+                && !matches!(xp.id, skill::SHURIKEN_VORTEX | skill::FATAL_STRIKE)
             {
                 let cap = xp.start + xp.total_ms * 2.0;
                 xp.until = (xp.until + 1000.0).min(cap);
@@ -853,10 +870,6 @@ impl Game {
                     } else {
                         self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
                     }
-                }
-                if xp_id == skill::FATAL_STRIKE {
-                    self.fatal_strike_until = self.fatal_strike_until.max(until);
-                    self.hit_fx.push((Some(Target::Monster(i)), "endurexpdeath".into(), now));
                 }
                 if xp_id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
                 if xp_id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
@@ -1088,7 +1101,9 @@ impl Game {
         if self.hero.vortex(now) {
             return false;
         }
-        let range = if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
+        let range = if let Some((reach, _)) = self.fatal_strike(now) {
+            reach
+        } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(Stack { id: knife, amount: 1 }))
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else { return false };
@@ -1133,7 +1148,7 @@ impl Game {
 
     fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
         if self.hero.dead() || self.hero.vortex(now)
-            || (id == skill::SHURIKEN_VORTEX && self.hero.flying(now))
+            || (matches!(id, skill::FATAL_STRIKE | skill::SHURIKEN_VORTEX) && self.hero.flying(now))
         {
             return false;
         }
@@ -1331,7 +1346,6 @@ impl Game {
         if let Some((xp, _)) = self.xp_buff.filter(|&(_, until)| now < until) {
             let xp = match (target, self.active_xp.map(|xp| xp.id)) {
                 (Target::Peer(_), Some(skill::SUPERMAN)) => 190,
-                (Target::Peer(_), Some(skill::FATAL_STRIKE)) => 100,
                 _ => xp,
             };
             damage = damage * u64::from(xp) / 100;
@@ -1463,8 +1477,9 @@ impl Game {
             activate_xp(duration);
         }
         if id == skill::FATAL_STRIKE {
-            self.xp_buff = Some((share.max(500), now + duration));
             self.fatal_strike_until = now + duration;
+            self.fatal_kills = 0;
+            self.fatal_fade = 0.0;
             activate_xp(duration);
         }
         if id == skill::FLY || id == skill::FLY_STAMINA {
@@ -2224,6 +2239,22 @@ impl Game {
         }
     }
 
+    fn fatal_strike(&self, now: f64) -> Option<(i32, u32)> {
+        if now >= self.fatal_strike_until || self.hero.flying(now) || self.shooter().is_some() {
+            return None;
+        }
+        let (_, magic, rank) = self.spell_rank(skill::FATAL_STRIKE)?;
+        magic.held(self.hands()).then_some((rank.distance, rank.weapon_share()?))
+    }
+
+    fn fatal_fx(&mut self, i: usize, killed: bool, now: f64) {
+        self.sound.play(&self.vfs, "sound/koattack.wav");
+        self.hit_fx.push((Some(Target::Monster(i)), "endurexpattack".into(), now));
+        if killed {
+            self.hit_fx.push((Some(Target::Monster(i)), "endurexpdeath".into(), now));
+        }
+    }
+
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
         if self.hero.dead() {
             self.target = None;
@@ -2240,9 +2271,6 @@ impl Game {
                     let damage = self.blow(100, strike.target, now);
                     match strike.target {
                         Target::Monster(i) => {
-                            if now < self.fatal_strike_until {
-                                self.hit_fx.push((Some(Target::Monster(i)), "endurexpattack".into(), now));
-                            }
                             self.hit_monster(i, damage, Some(strike.from), now);
                         }
                         Target::Peer(id) => self.strike_peer(id, damage),
@@ -2285,6 +2313,31 @@ impl Game {
             return;
         }
         let Some(target) = self.attack_target() else { return };
+        if let Target::Monster(i) = target
+            && let Some((reach, share)) = self.fatal_strike(now)
+        {
+            if self.hero.airborne() || now < self.next_swing {
+                return;
+            }
+            self.target = None;
+            let cell = self.monsters[i].cell;
+            if !self.monsters[i].alive() || (cell - self.hero.cell).abs().max_element() > reach {
+                return;
+            }
+            let from = self.hero.pos;
+            let kind = &self.monsters[i].kind;
+            if cell != self.hero.cell && !kind.boss && !kind.name.starts_with("Guard")
+                && self.world.walkable(cell)
+                && self.world.altitude(self.world.highest(self.hero.cell, cell)) - self.world.altitude(self.hero.cell) <= 100
+            {
+                self.hero.blink(&self.world, cell, now);
+                self.send_blink();
+            }
+            let damage = self.blow(share, target, now);
+            self.monster_blow(i, damage, Some(from), true, now);
+            self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
+            return;
+        }
         let (Some(cell), Some((pos, _))) = (self.target_cell(target), target.point(&self.monsters, &self.online.peers)) else { return };
         if !self.target_alive(target)
             || (cell - self.hero.cell).abs().max_element() > range
@@ -2456,27 +2509,12 @@ impl Game {
                 self.hero.halt();
                 self.target = None;
                 self.foe = None;
-            } else if matches!(target, Target::Monster(_)) && now < self.fatal_strike_until && bow.is_none() && dist > range && dist <= 18 {
-                // Fatal Strike (6011): blink beside a monster up to 18 paces away instead of chasing.
-                if !self.hero.airborne() && now >= self.next_swing {
-                    let mcell = cell;
-                    if let Some(spot) = [
-                        IVec2::X,
-                        -IVec2::X,
-                        IVec2::Y,
-                        -IVec2::Y,
-                        IVec2::ONE,
-                        -IVec2::ONE,
-                        IVec2::new(1, -1),
-                        IVec2::new(-1, 1),
-                    ]
-                    .into_iter()
-                    .map(|d| mcell + d)
-                    .find(|&c| self.world.walkable(c))
-                    {
-                        self.hero.blink(&self.world, spot, now);
-                        self.hit_fx.push((None, "endurexpappear".into(), now));
-                    }
+            } else if let Target::Monster(_) = target
+                && let Some((reach, _)) = self.fatal_strike(now)
+            {
+                self.hero.halt();
+                if dist > reach {
+                    self.target = None;
                 }
             } else if dist <= range {
                 self.hero.halt();
@@ -2529,6 +2567,9 @@ impl Game {
                     self.sound.play(&self.vfs, "sound/stormend.wav");
                 } else if xp.id == skill::FATAL_STRIKE {
                     self.fatal_strike_until = 0.0;
+                    self.fatal_fade = now;
+                    self.hit_fx.push((None, "gainTeleport".into(), now));
+                    self.sound.play(&self.vfs, "sound/koend.wav");
                 }
             }
             self.active_xp = None;
@@ -2546,7 +2587,7 @@ impl Game {
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
-                self.send_hit(i, taken, None, true);
+                self.send_hit(i, taken, None, true, false);
                 #[cfg(test)]
                 if !self.online.knows_monster(self.monsters[i].id) {
                     self.monsters[i].hp -= taken;
@@ -3110,7 +3151,11 @@ impl Game {
                         let layer = f.take_role();
                         let at = m.pos - Vec2::new(0.0, m.lift);
                         for (_, name, angle, age, _, fade) in cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i))) {
-                            self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
+                            if skill::FATAL_GLYPHS.contains(name) {
+                                self.effects.draw_screen(&self.vfs, gfx, f, name, at, 1.0 / camera.scale, *age, false);
+                            } else {
+                                self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
+                            }
                         }
                         if m.poison.is_some() {
                             self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
@@ -3132,8 +3177,19 @@ impl Game {
         let screen_center = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
         let bead_scale = if size.0 <= 800 { 0.8 } else { 1.0 };
         // CHero::ReplaceStatus uses screen-fixed Ninja effects, separate from the role aura.
-        if self.hero.vortex(now) {
-            self.effects.draw_screen(&self.vfs, gfx, f, "cyclonehanddart", screen_center, 1.0 / camera.scale, now, true);
+        let overlay = if self.hero.vortex(now) {
+            Some(("cyclonehanddart", true, now))
+        } else if now < self.fatal_strike_until {
+            self.effects.draw_screen(&self.vfs, gfx, f, "endurexpscreen", screen_center,
+                1.0 / camera.scale, now, true);
+            Some((skill::FATAL_DIGITS[self.fatal_kills.min(9) as usize], true, now))
+        } else if self.fatal_fade > 0.0 && now - self.fatal_fade < 2500.0 {
+            Some(("a-endurexpdisappear", false, now - self.fatal_fade))
+        } else {
+            None
+        };
+        if let Some((name, repeat, age)) = overlay {
+            self.effects.draw_screen(&self.vfs, gfx, f, name, screen_center, 1.0 / camera.scale, age, repeat);
         }
         if now < self.oblivion_until {
             let age = now - self.oblivion_start;
@@ -5166,7 +5222,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let fly_pose = game.hero.pose(17_000.0, &mut game.model, &game.vfs, &game.db);
     assert!(fly_pose.lift >= fly_pose.ground + 79.0 && fly_pose.action == 501);
 
-    // Ninja: Fatal Strike blinks adjacent to a distant monster when attacking.
+    // Ninja: Fatal Strike lands on a distant monster's cell when attacking.
     game.become_class(3, debug::Preset::Skilled);
     place(&mut game, &[IVec2::new(8, 0)]);
     game.hero.add_xp(100, 25_000.0);
@@ -5176,7 +5232,8 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let target_cell = game.monsters[0].cell;
     game.target = Some(0);
     game.update(27_100.0);
-    assert!((game.hero.cell - target_cell).abs().max_element() <= 1, "Fatal Strike must blink next to target");
+    assert_eq!(game.hero.cell, target_cell);
+    assert!(game.target.is_none() && game.strikes.is_empty());
 
     // XPFULL expires back to 0 after 20 s if unused.
     game.become_class(0, debug::Preset::Skilled);
@@ -5381,29 +5438,43 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     assert!(!game.hero.vortex(end));
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "cyclonehandend"));
 
-    // Ninja: Fatal Strike (6011) uses endurexpstate, blinks up to 18 paces, plays attack/death FX.
-    assert_eq!(skill::xp_status_effect(skill::FATAL_STRIKE), Some("endurexpstate"));
-    assert!(game.effects.texture("endurexpstate").is_some());
-    let t_fs = end + 1000.0;
+    let t_fs = end + 2000.0;
     game.hero.add_xp(100, t_fs);
     assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, t_fs));
     game.update(t_fs);
-    assert!(game.fatal_strike_until > t_fs + 50_000.0);
-    let far = game.hero.cell + IVec2::new(15, 0);
-    if game.world.walkable(far) {
-        game.monsters[0].cell = far;
-        game.monsters[0].pos = game.world.cell_to_world(far);
-        game.monsters[0].hp = 10;
-        game.target = Some(0);
-        game.update(t_fs + 2000.0);
-        assert!((game.monsters[0].cell - game.hero.cell).abs().max_element() <= 2, "Fatal Strike should blink within 18 paces");
-        assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpappear"));
-        for t in 1..20 {
-            game.update(t_fs + 2000.0 + t as f64 * 50.0);
-        }
-        assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpattack"));
-        assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpdeath"));
-    }
+    assert_eq!(game.fatal_strike_until, t_fs + 60_000.0);
+    game.update(t_fs + 1900.0);
+    assert!(game.hit_fx.iter().all(|(_, fx, _)| fx != "endurexpappear"));
+    assert!(game.casts.iter().any(|cast| cast.id == skill::FATAL_STRIKE && cast.struck.len() == 1));
+    place(&mut game, &[IVec2::new(15, 0)]);
+    let far = game.monsters[0].cell;
+    assert!(game.world.walkable(far));
+    game.monsters[0].hp = 10_000_000;
+    let seed = game.rng.0;
+    let base_damage = game.blow(100, Target::Monster(0), t_fs + 2000.0);
+    game.rng.0 = seed;
+    game.target = Some(0);
+    game.update(t_fs + 2000.0);
+    assert_eq!(game.hero.cell, far);
+    assert!(game.target.is_none() && game.strikes.is_empty());
+    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpattack"));
+    assert!(!game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpappear" || fx == "endurexpdeath"));
+    let hp = game.monsters[0].hp;
+    assert_eq!(10_000_000 - hp, 5 * base_damage);
+    game.update(t_fs + 5000.0);
+    assert_eq!(game.monsters[0].hp, hp, "each click is one strike");
+
+    game.monsters[0].hp = 1;
+    game.target = Some(0);
+    game.update(t_fs + 5100.0);
+    assert_eq!(game.monsters[0].hp, 0, "striking from the same cell still lands");
+    assert_eq!(game.fatal_kills, 1);
+    assert_eq!(game.fatal_strike_until, t_fs + 60_000.0);
+    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpdeath"));
+    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == skill::FATAL_GLYPHS[0]));
+    game.update(t_fs + 60_000.0);
+    assert!(game.fatal_strike(t_fs + 60_000.0).is_none());
+    assert_eq!(game.fatal_fade, t_fs + 60_000.0);
 
     // Taoist: WaterElf (1280) & DivineHare (1350) transform hero model, Invisibility (1075) sets timer.
     let t_tao = t_fs + 70_000.0;

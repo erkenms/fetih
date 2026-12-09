@@ -92,6 +92,15 @@ pub const POISON_STAR: u32 = 6002;
 pub const ARCHER_BANE: u32 = 6004;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
+pub const FATAL_STRIKE_GAP_MS: f64 = 100.0;
+pub const FATAL_GLYPHS: [&str; 9] = [
+    "endurexpwordlin", "endurexpwordb", "endurexpwordd", "endurexpwordzhe", "endurexpwordj",
+    "endurexpwordzhen", "endurexpwordl", "endurexpwordzai", "endurexpwordq",
+];
+pub const FATAL_DIGITS: [&str; 10] = [
+    "a-endurexpnum0", "a-endurexpnum1", "a-endurexpnum2", "a-endurexpnum3", "a-endurexpnum4",
+    "a-endurexpnum5", "a-endurexpnum6", "a-endurexpnum7", "a-endurexpnum8", "a-endurexpnum9",
+];
 pub const BLOODY_SCYTHE: u32 = 11170;
 pub const GAPING_WOUNDS: u32 = 11230;
 pub const TYRANT_AURA: u32 = 10395;

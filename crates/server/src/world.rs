@@ -18,7 +18,7 @@ use crate::db::{self, Db};
 /// at zoom 1 and 1440 across on a 16:10 screen, a cell being 64 × 32, so up to 25 cells off;
 /// the rest is room to zoom out and to walk without roles popping in at the edge.
 const VIEW: i32 = 36;
-/// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 12-cell blink, a
+/// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 18-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
@@ -1415,7 +1415,7 @@ impl World {
                     _ => {}
                 }
             }
-            Up::Hit { monster, damage, from, poison } => {
+            Up::Hit { monster, damage, from, poison, fatal } => {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let Some(m) = self.monsters.get_mut(&monster) else { return };
@@ -1434,7 +1434,7 @@ impl World {
                     (m.target, m.returning) = (Some(conn), false);
                 }
                 let from = from.filter(|point| point.iter().all(|xy| xy.is_finite()));
-                let msg = Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp: m.hp, from, poison };
+                let msg = Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp: m.hp, from, poison, fatal };
                 let killed = (m.hp == 0).then_some(m.life);
                 for q in self.monster_watchers(monster) {
                     q.tell(msg.clone());
@@ -1794,7 +1794,7 @@ mod tests {
         assert!(member.try_iter().any(|msg| matches!(msg, Down::Said { channel: net::TEAM_CHAT, .. })));
         assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::Said { .. })));
         let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
-        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
+        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
         assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(1..))));
         assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::TeamExperience(_))));
 
@@ -1900,17 +1900,17 @@ mod tests {
         let monster = *world.players[&1].monsters.iter().next().unwrap();
         world.rng = 3;
         let life = world.monsters[&monster].hp;
-        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: true });
+        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: true, fatal: false });
         assert_eq!(world.monsters[&monster].hp, 1);
         if life > 1 {
             assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 2, hp: 1, dealt, poison: true, .. } if dealt == life - 1)));
         }
-        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
+        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
         assert_eq!(world.monsters[&monster].hp, 0);
         assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 1, hp: 0, dealt: 1, .. })));
         assert!(world.ground.values().any(|item| matches!(item.loot, Loot::Silver(_)) && item.owner == Some(1)));
         let drops = world.ground.len();
-        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
+        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
         assert_eq!(world.ground.len(), drops);
         assert_eq!(two.try_iter().filter_map(|msg| match msg {
             Down::MonsterHurt { by, hp: 0, .. } => Some(by),

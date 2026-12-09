@@ -67,6 +67,7 @@ pub enum Step {
     Walk,
     Run,
     Jump,
+    Blink,
 }
 
 /// A hero as the server keeps it.
@@ -195,7 +196,7 @@ pub enum Up {
     Gesture(u32),
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
     Say { channel: u8, to: String, body: String },
-    Hit { monster: u32, damage: u32, from: Option<[f32; 2]>, poison: bool },
+    Hit { monster: u32, damage: u32, from: Option<[f32; 2]>, poison: bool, fatal: bool },
     /// Hit hero `hero` for `damage`.
     Strike { hero: u32, damage: u32 },
     /// The hero's life ran out.
@@ -242,7 +243,7 @@ pub enum Down {
     MonsterAppear { id: u32, kind: String, cell: Cell, hp: u32 },
     MonsterWalk { id: u32, cell: Cell },
     /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
-    MonsterHurt { id: u32, by: u32, damage: u32, dealt: u32, hp: u32, from: Option<[f32; 2]>, poison: bool },
+    MonsterHurt { id: u32, by: u32, damage: u32, dealt: u32, hp: u32, from: Option<[f32; 2]>, poison: bool, fatal: bool },
     MonsterBorn { id: u32, cell: Cell },
     MonsterGone(u32),
     /// Monster `id` swings at hero `hero`.

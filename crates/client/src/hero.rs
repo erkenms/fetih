@@ -284,7 +284,7 @@ impl Hero {
         matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. })
     }
 
-    /// Fatal Strike blink: moves immediately beside the target while keeping battle stance/cadence.
+    /// Ninja Step lands on the monster's cell.
     pub fn blink(&mut self, world: &World, cell: IVec2, now: f64) {
         let h = world.stacked(cell) as f32;
         self.cell = cell;

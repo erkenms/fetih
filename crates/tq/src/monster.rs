@@ -42,6 +42,7 @@ pub struct Kind {
     pub look: u32,
     pub level: u32,
     pub life: u32,
+    pub boss: bool,
     /// `ZoomPercent`: the model's size, and how high its name and life bar sit.
     pub zoom: u32,
     pub attack: (u32, u32),
@@ -66,6 +67,7 @@ pub fn kinds(vfs: &Vfs) -> Result<HashMap<String, Kind>> {
                 look,
                 level: n("level").unwrap_or(1),
                 life: n("maxlife").unwrap_or(1).max(1),
+                boss: n("boss").is_some_and(|flag| flag != 0),
                 zoom: n("zoompercent").unwrap_or(100),
                 attack: (lo, hi),
                 reach,
