@@ -37,14 +37,7 @@ of their own.
   picks from a window at once, so one thing never closes or blocks another.
 - Show visible changes with `--shot` or `--frames`, on a `--dev` server (`map` and the
   developer panel then teleport).
-- Commits: Conventional, one short line, no trailers.
-
-The assassin is the archer's knife form (Path of Shadow, status 145, "Oriental Assassin"), not
-the ninja.
-
-What the server decides (monster lookfaces, stats, spawns, drops) is in the old codebase,
-`~/Developer/fetih-legacy/data/*.json`; it targets another client version, so check its numbers
-against this one before relying on them.
+- Commits: Conventional, one short line, no trailers. Small, per feature.
 
 The Mac client 1383 (same art as Windows 5939) keeps its symbols, so it can be read to see how
 the original does something: `~/Developer/co-clients/mac/1383/Conquer.app/Contents/
