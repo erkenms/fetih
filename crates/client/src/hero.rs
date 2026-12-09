@@ -312,9 +312,13 @@ impl Hero {
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
         let lvl = self.level.saturating_sub(1);
+        let mana_scale = match self.profession.0 {
+            132..=135 | 142..=145 => u32::from(self.profession.0 % 10 + 1),
+            _ => 1,
+        };
         let mut s = Stats {
             max_hp: 120 + lvl * 30,
-            max_mp: 40 + lvl * 5,
+            max_mp: (40 + lvl * 5) * mana_scale,
             min_attack: 5 + lvl * 2,
             max_attack: 10 + lvl * 3,
             defense: 5 + lvl,
