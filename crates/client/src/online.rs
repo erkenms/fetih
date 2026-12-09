@@ -133,6 +133,15 @@ impl Game {
         }
     }
 
+    /// Tells the server the developer panel put the hero where it stands.
+    pub(crate) fn send_teleport(&mut self) {
+        let (map, cell) = (self.world.id, self.hero.cell);
+        if let Some(o) = &mut self.online {
+            o.sent.cell = cell;
+            o.send(Up::Teleport { map, cell: cell.to_array() });
+        }
+    }
+
     /// Tells the server it hit monster `i` for `damage`.
     pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
         let id = self.monsters[i].id;

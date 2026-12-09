@@ -657,6 +657,7 @@ impl Game {
                 let map = self.debug.parse(Field::Map, "map ID")?;
                 let c = (map == self.world.id).then_some(self.hero.cell);
                 self.change_map(map, c, now)?;
+                self.send_teleport();
                 return Ok(Some(format!("Loaded map {map}")));
             }
             Action::Teleport => return self.debug_teleport(pair(self.debug.value(Field::Cell))?, now),
@@ -879,6 +880,7 @@ impl Game {
     fn debug_teleport(&mut self, cell: IVec2, now: f64) -> Result<Option<String>> {
         ensure!(self.world.walkable(cell), "Choose a walkable cell");
         self.debug_reposition(cell, now);
+        self.send_teleport();
         self.debug.set(Field::Cell, format!("{},{}", cell.x, cell.y));
         self.debug.set_cell(cell, self.world.tile(cell));
         Ok(Some(format!("Teleported to {},{}", cell.x, cell.y)))

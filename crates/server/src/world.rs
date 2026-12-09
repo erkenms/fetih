@@ -113,6 +113,8 @@ pub struct World {
     next_monster: u32,
     rng: u32,
     start: Instant,
+    /// Lets heroes teleport as the developer panel does.
+    dev: bool,
 }
 
 fn far(a: IVec2, b: IVec2) -> i32 {
@@ -120,7 +122,7 @@ fn far(a: IVec2, b: IVec2) -> i32 {
 }
 
 impl World {
-    pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
+    pub fn new(vfs: Vfs, db: Db, dev: bool) -> Result<Self> {
         let kinds = tq::monster::kinds(&vfs)?;
         let spawns = SPAWNS
             .lines()
@@ -150,6 +152,7 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             start: Instant::now(),
+            dev,
         })
     }
 
@@ -419,6 +422,21 @@ impl World {
         }
     }
 
+    /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
+    /// it had just come in.
+    fn relocate(&mut self, id: u32, map: u32, cell: net::Cell) {
+        self.tell_watchers(id, Down::Gone(id));
+        let p = self.players.get_mut(&id).unwrap();
+        let seen: Vec<u32> = p.heroes.drain().collect();
+        p.monsters.clear();
+        (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+        p.tell(Down::Entered(map));
+        for q in seen {
+            self.players.get_mut(&q).unwrap().heroes.remove(&id);
+        }
+        self.refresh(id);
+    }
+
     fn handle(&mut self, conn: u32, msg: Up) {
         if !self.players.contains_key(&conn) {
             return;
@@ -452,16 +470,16 @@ impl World {
                     p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
                     return;
                 }
-                self.tell_watchers(conn, Down::Gone(conn));
-                let p = self.players.get_mut(&conn).unwrap();
-                let seen: Vec<u32> = p.heroes.drain().collect();
-                p.monsters.clear();
-                (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
-                p.tell(Down::Entered(map));
-                for q in seen {
-                    self.players.get_mut(&q).unwrap().heroes.remove(&conn);
+                self.relocate(conn, map, cell);
+            }
+            Up::Teleport { map, cell } => {
+                if !self.dev || !self.walkable(map, IVec2::from_array(cell)) {
+                    let p = &self.players[&conn];
+                    eprintln!("{} may not teleport{}", p.hero.name, if self.dev { " there" } else { " (start the server with --dev)" });
+                    p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
+                    return;
                 }
-                self.refresh(conn);
+                self.relocate(conn, map, cell);
             }
             Up::Look(look) => {
                 self.players.get_mut(&conn).unwrap().look = look;

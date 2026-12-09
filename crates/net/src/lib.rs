@@ -57,6 +57,8 @@ pub enum Up {
     Move { cell: Cell, step: Step },
     /// Went through a portal.
     Portal { map: u32, cell: Cell },
+    /// The developer panel put the hero there; only a server for developers lets it.
+    Teleport { map: u32, cell: Cell },
     Look(Look),
     /// An attack or spell motion, facing `facing` degrees.
     Act { action: u32, facing: f32 },

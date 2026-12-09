@@ -26,6 +26,7 @@ fn main() -> Result<()> {
     let mut client = PathBuf::from(home).join("Developer/co-clients/win/5939");
     let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.local/fetih.db"));
     let mut bind = format!("0.0.0.0:{}", net::PORT);
+    let mut dev = false;
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
@@ -33,13 +34,14 @@ fn main() -> Result<()> {
             "--client" => client = value()?.into(),
             "--db" => db = value()?.into(),
             "--bind" => bind = value()?,
-            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --bind ADDR:PORT"),
+            "--dev" => dev = true,
+            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --bind ADDR:PORT --dev (teleports allowed)"),
         }
     }
     if let Some(dir) = db.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
+    let world = World::new(Vfs::open(&client)?, Db::open(&db)?, dev)?;
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
     eprintln!("listening on {}", listener.local_addr()?);
     let (tx, rx) = mpsc::channel();
