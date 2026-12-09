@@ -1142,6 +1142,10 @@ impl Game {
             skill::STATUS if matches!(id, skill::STIGMA | skill::MAGIC_SHIELD | skill::STAR_ACCURACY) => {
                 friendly().filter(|p| !p.hero.dead()).map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
             }
+            skill::DISPEL_FLY | skill::STATUS if id == skill::POISON_STAR || id == skill::ARCHER_BANE => {
+                let Some(target @ Target::Peer(_)) = self.hostile_at(p) else { return false };
+                Aim::Role(target)
+            }
             skill::STATUS if magic.target == 0 => match self.hostile_at(p) {
                 Some(target) => Aim::Role(target),
                 None => return false,
@@ -1990,9 +1994,6 @@ impl Game {
                     }
                     (Some(Target::Peer(peer)), _) => {
                         self.land_on_peer(peer, (id, level), from, aim, now, set);
-                    }
-                    (Some(Target::Monster(i)), skill::STATUS) if id == skill::POISON_STAR && self.monsters[i].alive() => {
-                        self.monsters[i].fatigue_until = now + step.max(5000.0);
                     }
                     (Some(_), skill::STATUS) => {}
                     (Some(Target::Monster(i)), skill::FOG) if self.monsters[i].alive() => {

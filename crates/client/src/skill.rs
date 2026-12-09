@@ -88,6 +88,7 @@ pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
 pub const SUPER_TWOFOLD: u32 = 12080;
 pub const POISON_STAR: u32 = 6002;
+pub const ARCHER_BANE: u32 = 6004;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const BLOODY_SCYTHE: u32 = 11170;
