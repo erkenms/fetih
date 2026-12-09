@@ -148,6 +148,7 @@ pub struct Hero {
     pub fly_until: f64,
     pub flurry_until: f64,
     pub vortex_until: f64,
+    pub defensive_stance: Option<(u32, f64)>,
     pub haste_until: f64,
     pub haste_scale: f32,
     pub r_weapon_scale: f32,
@@ -201,6 +202,7 @@ impl Hero {
             fly_until: 0.0,
             flurry_until: 0.0,
             vortex_until: 0.0,
+            defensive_stance: None,
             haste_until: 0.0,
             haste_scale: 1.0,
             r_weapon_scale: 1.0,
@@ -704,7 +706,8 @@ impl Hero {
                 self.route = world.travel(self.pos, to).into();
             }
         }
-        if self.vortex(now) {
+        let can_jump = !self.vortex(now) && self.defensive_stance.is_none_or(|(_, until)| now >= until);
+        if !can_jump {
             self.hops.clear();
         }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
@@ -721,7 +724,7 @@ impl Hero {
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
         if let Some(target) = self.queued_jump.take()
-            && !self.vortex(now)
+            && can_jump
             && let Some(cell) = world.jump_target(self.cell, target)
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
@@ -773,7 +776,8 @@ impl Hero {
                 }
             }
         } else {
-            let base = if self.run { RUN[0] } else { WALK };
+            let run = self.running(now);
+            let base = if run { RUN[0] } else { WALK };
             let speed = self.speed_mult(now);
             let clip_ms = |model: &mut Model, action| model.frames(vfs, db, action) as f32 * (STEP_FRAME_MS / speed);
             if let Act::Move { since, action } = self.act {
@@ -781,12 +785,12 @@ impl Hero {
                 if now - since >= ms {
                     // Keep the stride's phase unless a long frame left it behind.
                     let since = if now - since < 2.0 * ms { since + ms } else { now };
-                    let action = self.step_action(vfs, db, model);
+                    let action = self.step_action(run, vfs, db, model);
                     self.act = Act::Move { since, action };
                     started = Some(action);
                 }
             } else {
-                let action = self.step_action(vfs, db, model);
+                let action = self.step_action(run, vfs, db, model);
                 self.act = Act::Move { since: now, action };
                 started = Some(action);
             }
@@ -832,9 +836,13 @@ impl Hero {
         }
     }
 
-    fn step_action(&mut self, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
+    pub fn running(&self, now: f64) -> bool {
+        self.run && self.defensive_stance.is_none_or(|(_, until)| now >= until)
+    }
+
+    fn step_action(&mut self, run: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
         self.foot ^= 1;
-        match self.run {
+        match run {
             true if model.clip(vfs, db, RUN[self.foot]).is_some() => RUN[self.foot],
             true => RUN[0],
             false => WALK,

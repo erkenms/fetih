@@ -323,7 +323,8 @@ struct Game {
     /// Aimed XP skill clicked on `CDlgXp`, waiting for a world click.
     armed_xp: Option<u32>,
     accuracy_until: f64,
-    shield_until: f64,
+    xp_defense: Option<(u32, f64)>,
+    shield_block: Option<(u32, f64)>,
     poison: Option<Poison>,
     no_potion_until: f64,
     fatigue: (u32, f64),
@@ -525,7 +526,8 @@ impl Game {
             active_xp: None,
             armed_xp: None,
             accuracy_until: 0.0,
-            shield_until: 0.0,
+            xp_defense: None,
+            shield_block: None,
             poison: None,
             no_potion_until: 0.0,
             fatigue: (0, 0.0),
@@ -587,7 +589,8 @@ impl Game {
         self.active_xp = None;
         self.armed_xp = None;
         self.accuracy_until = 0.0;
-        self.shield_until = 0.0;
+        self.xp_defense = None;
+        self.shield_block = None;
         self.poison = None;
         self.no_potion_until = 0.0;
         self.fatigue = (0, 0.0);
@@ -614,6 +617,7 @@ impl Game {
         self.hero.fly_until = 0.0;
         self.hero.flurry_until = 0.0;
         self.hero.vortex_until = 0.0;
+        self.hero.defensive_stance = None;
         self.hero.haste_until = 0.0;
         self.hero.haste_scale = 1.0;
         self.hero.r_weapon_scale = 1.0;
@@ -712,19 +716,32 @@ impl Game {
     }
 
     pub(crate) fn effective_defense(&self, now: f64) -> u32 {
-        let boost = if now < self.shield_until { 300 } else { 100 };
+        let boost = self.xp_defense.filter(|&(_, until)| now < until).map_or(100, |(share, _)| share);
         let boost = self.defense_buff.filter(|&(_, until)| now < until).map_or(boost, |(share, _)| boost * share / 100);
+        let stance = self.hero.defensive_stance.filter(|&(_, until)| now < until).map_or(100, |(share, _)| share);
         let defense = self.hero.stats(self.ui.worn_items()).defense;
-        defense.saturating_mul(boost) / 100
+        (defense.saturating_mul(boost) / 100).saturating_mul(stance) / 100
     }
 
-    fn take_pvp_blow(&mut self, damage: u32, now: f64) {
+    fn block_blow(&mut self, damage: u32, now: f64) -> u32 {
+        if let Some((chance, _)) = self.shield_block.filter(|&(_, until)| now < until)
+            && self.hands().any(|id| id / 1000 == 900)
+            && self.rng.below(100) < chance
+        {
+            return (damage / 2).max(1);
+        }
+        damage
+    }
+
+    fn take_pvp_blow(&mut self, damage: u32, physical: bool, now: f64) {
         if self.hero.hp == 0 || damage == 0 {
             return;
         }
         let base = self.hero.stats(self.ui.worn_items()).defense;
         let extra = self.effective_defense(now).saturating_sub(base);
-        self.take_blow(damage.saturating_sub(extra).max(1), now);
+        let damage = damage.saturating_sub(extra).max(1);
+        let damage = if physical { self.block_blow(damage, now) } else { damage };
+        self.take_blow(damage, now);
     }
 
     fn try_counter_kill(&mut self, by: u32, now: f64) -> bool {
@@ -839,7 +856,9 @@ impl Game {
                 }
                 if xp_id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
                 if xp_id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
-                if xp_id == skill::SHIELD || xp_id == skill::IRON_SHIRT { self.shield_until = self.shield_until.max(until); }
+                if matches!(xp_id, skill::SHIELD | skill::IRON_SHIRT) && let Some((_, ends)) = &mut self.xp_defense {
+                    *ends = until;
+                }
             }
             if finish_oblivion {
                 self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
@@ -1448,7 +1467,7 @@ impl Game {
             activate_xp(duration);
         }
         if id == skill::SHIELD || id == skill::IRON_SHIRT {
-            self.shield_until = now + duration;
+            self.xp_defense = Some((share, now + duration));
             activate_xp(duration);
         }
         if sort == skill::VORTEX {
@@ -1467,6 +1486,11 @@ impl Game {
             }
         }
         self.cooldowns.insert(id, now + cooldown);
+        if id == skill::DEFENSIVE_STANCE
+            && self.hero.defensive_stance.take().is_some_and(|(_, until)| now < until)
+        {
+            return;
+        }
 
         // Compute dash/drag destination before moving hero.
         let hero_start_pos = self.hero.pos;
@@ -1914,7 +1938,7 @@ impl Game {
                     _ if settled => direct(),
                     (skill::HEAL, _) if matches!(id, skill::HEALING_RAIN | skill::NECTAR) => self.team_spell_targets(aim, distance),
                     (skill::COMPASSION, _) => self.team_spell_targets(Aim::Hero, reach),
-                    (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX),
+                    (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX).into_iter().flatten().map(Some).collect(),
                     (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => support(),
                     (skill::SPARK | skill::MEDITATE | skill::AURA | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
                     (skill::VORTEX, _) => around(self.hero.cell, 28),
@@ -1975,13 +1999,19 @@ impl Game {
                     (None, skill::STATUS) if id == skill::INVISIBILITY => {
                         self.invisible_until = now + step.max(20_000.0);
                     }
-                    (None, skill::STATUS | skill::TRANSFORM | skill::SHIELD_BLOCK) => {}
+                    (None, skill::STATUS) if id == skill::DEFENSIVE_STANCE => {
+                        if self.hands().any(|id| id / 1000 == 900) {
+                            self.hero.defensive_stance = share.map(|power| (power, now + step));
+                        }
+                    }
+                    (None, skill::SHIELD_BLOCK) => self.shield_block = Some((power, now + step)),
+                    (None, skill::STATUS | skill::TRANSFORM) => {}
                     (None, skill::AURA) => {
                         self.aura = if self.aura == Some(id) { None } else { Some(id) };
                     }
                     (None, skill::SERENITY | skill::TRANQUILITY | skill::COMPASSION) => self.cleanse(),
                     (None, skill::OBLIVION) => {}
-                    (None, skill::ROAR_SORT) => self.hero.add_xp(50, now),
+                    (None, skill::ROAR_SORT) => {}
                     (None, skill::COUNTER_KILL) => self.counter_kill = !self.counter_kill,
                     (None, skill::SPARK) => self.spark = if self.spark.is_some() { None } else { Some(id) },
                     (None, skill::MEDITATE) => {
@@ -2319,6 +2349,7 @@ impl Game {
         let (landed, coming): (Vec<_>, Vec<_>) = self.blows.drain(..).partition(|&(at, _)| now >= at);
         self.blows = coming;
         for (_, damage) in landed {
+            let damage = self.block_blow(damage, now);
             self.take_blow(damage, now);
         }
         self.hero_numbers.retain(|n| !n.done(now));
@@ -2339,6 +2370,9 @@ impl Game {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
         self.refresh_shadow();
+        if self.hero.defensive_stance.is_some_and(|(_, until)| now >= until || !self.hands().any(|id| id / 1000 == 900)) {
+            self.hero.defensive_stance = None;
+        }
         // A spell is cast from its distance, bow or not; a knife is its own ammunition.
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
@@ -5338,6 +5372,20 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.update(t_war);
     assert_eq!(game.effective_defense(t_war + 1000.0), base_def * 3);
     assert!(game.effects.texture(skill::xp_status_effect(skill::ACCURACY).unwrap()).is_some());
+
+    game.become_class(1, debug::Preset::Skilled);
+    let t_stance = t_war + 2500.0;
+    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance));
+    game.update(t_stance);
+    game.update(t_stance + 1000.0);
+    assert_eq!(game.effective_defense(t_stance + 1000.0), game.hero.stats(game.ui.worn_items()).defense * 2);
+    assert!(!game.hero.running(t_stance + 1000.0));
+    game.hero.jump_to(game.hero.cell + IVec2::X);
+    game.update(t_stance + 1050.0);
+    assert!(!game.hero.airborne());
+    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance + 2000.0));
+    game.update(t_stance + 2000.0);
+    assert!(game.hero.defensive_stance.is_none());
 
     // Pirate: Adrenaline Rush (11130) resets Eagle Eye cooldown when taking damage.
     let t_pir = t_war + 10_000.0;

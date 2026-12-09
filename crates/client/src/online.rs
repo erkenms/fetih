@@ -153,7 +153,7 @@ impl Online {
     fn sync_move(&mut self, h: &Hero) {
         let (to, step) = match h.jump_dest() {
             Some(to) => (to, Step::Jump),
-            None => (h.cell, if h.run { Step::Run } else { Step::Walk }),
+            None => (h.cell, if h.run && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
         if to != self.sent.cell {
             self.sent.cell = to;
@@ -306,7 +306,11 @@ impl Game {
             }
             let share_of_life = |share| (u64::from(self.hero.hp) * u64::from(share) / 100).max(1) as u32;
             match impact {
-                Damage(damage) => self.take_pvp_blow(damage, now),
+                Damage(damage) => {
+                    let physical = spell.is_none_or(|(id, level)| self.ui.magics.get(&id)
+                        .and_then(|m| m.ranks.get(level)).is_some_and(|r| r.weapon_share().is_some()));
+                    self.take_pvp_blow(damage, physical, now);
+                }
                 LifeShare(share) => self.take_blow(share_of_life(share), now),
                 DispelFly { share, chance: 100 } if self.hero.flying(now) => {
                     self.take_blow(share_of_life(share), now);
@@ -442,7 +446,7 @@ impl Game {
             }
             Down::Struck { id, by, damage } if id == o.id => {
                 if !self.hero.flying(now) && !self.try_counter_kill(by, now) {
-                    self.take_pvp_blow(damage, now);
+                    self.take_pvp_blow(damage, true, now);
                 }
             }
             Down::Said { channel, from, to, body } => {

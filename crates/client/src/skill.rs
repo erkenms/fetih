@@ -76,6 +76,7 @@ pub const MAGIC_SHIELD: u32 = 1090;
 pub const STIGMA: u32 = 1095;
 pub const ACCURACY: u32 = 1015;
 pub const SHIELD: u32 = 1020;
+pub const DEFENSIVE_STANCE: u32 = 11160;
 pub const IRON_SHIRT: u32 = 5100;
 pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
