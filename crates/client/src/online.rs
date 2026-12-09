@@ -164,6 +164,9 @@ impl Game {
         for msg in said {
             self.apply(msg, now);
         }
+        if self.quit {
+            return;
+        }
         if closed {
             eprintln!("the server closed the connection; playing on alone");
             self.online = None;
@@ -199,6 +202,10 @@ impl Game {
         let Some(o) = &mut self.online else { return };
         match msg {
             Down::Welcome { .. } | Down::Refused(_) | Down::Place { .. } => {}
+            Down::Replaced => {
+                eprintln!("{} logged in elsewhere", self.hero.name);
+                self.quit = true;
+            }
             Down::Entered(map) => o.entered = Some(map),
             Down::Said { channel, from, to, body } => {
                 if self.ui.hear(channel, &from, &to, &body)

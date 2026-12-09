@@ -93,6 +93,8 @@ pub enum Down {
     MonsterHurt { id: u32, by: u32, damage: u32, hp: u32 },
     MonsterBorn { id: u32, cell: Cell },
     MonsterGone(u32),
+    /// Another connection logged in as this hero.
+    Replaced,
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

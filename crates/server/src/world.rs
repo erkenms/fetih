@@ -288,7 +288,8 @@ impl World {
         // The same hero again, say after a dropped connection: the newer one plays.
         let old = self.players.iter().find(|(_, p)| p.hero.name.eq_ignore_ascii_case(&hero.name)).map(|(&id, _)| id);
         if let Some(old) = old {
-            let _ = self.players[&old].stream.shutdown(Shutdown::Both);
+            // Told why, and cut off once its writer has sent that.
+            self.players[&old].tell(Down::Replaced);
             self.left(old);
             if let Some(saved) = self.db_hero(&hero.name) {
                 hero = saved;
@@ -327,6 +328,9 @@ impl World {
         }
         self.tell_watchers(conn, Down::Gone(conn));
         let p = self.players.remove(&conn).expect("checked above");
+        // Its writer sends what's left to say, then closes the connection.
+        drop(p.out);
+        let _ = p.stream.shutdown(Shutdown::Read);
         for q in p.heroes {
             if let Some(q) = self.players.get_mut(&q) {
                 q.heroes.remove(&conn);
