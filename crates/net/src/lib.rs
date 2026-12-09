@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub const PORT: u16 = 5816;
 
 pub type Cell = [i32; 2];
+/// An item type and how many.
+pub type Stack = [u32; 2];
 
 /// The keys of a role's look, as the client's `role::Look`.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -41,6 +43,9 @@ pub struct Hero {
     /// 0 for a hero that has yet to play: full.
     pub hp: u32,
     pub mp: u32,
+    /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
+    pub bag: Vec<Option<Stack>>,
+    pub worn: Vec<Option<Stack>>,
 }
 
 /// Client to server.
@@ -61,6 +66,7 @@ pub enum Up {
     Say { channel: u8, to: String, body: String },
     Hit { monster: u32, damage: u32 },
     Progress { level: u32, exp: u64, hp: u32, mp: u32 },
+    Items { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
 }
 
 /// Server to client.

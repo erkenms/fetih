@@ -37,6 +37,7 @@ pub struct Online {
 struct Sent {
     cell: IVec2,
     look: Option<net::Look>,
+    items: Option<(Vec<Option<net::Stack>>, Vec<Option<net::Stack>>)>,
     swing: f64,
     gesture: u32,
     progress: (u32, u64, u32, u32),
@@ -304,6 +305,11 @@ impl Game {
         let said = std::mem::take(&mut self.ui.said);
         let look: net::Look = self.hero_look().into();
         let Some(o) = &mut self.online else { return };
+        let items = self.ui.inv.stacks();
+        if o.sent.items.as_ref() != Some(&items) {
+            o.send(Up::Items { bag: items.0.clone(), worn: items.1.clone() });
+            o.sent.items = Some(items);
+        }
         for (channel, to, body) in said {
             o.send(Up::Say { channel, to, body });
         }

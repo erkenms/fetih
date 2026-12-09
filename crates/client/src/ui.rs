@@ -274,6 +274,22 @@ pub struct Stack {
 }
 
 impl Inventory {
+    /// Bag and worn slots as the server keeps them.
+    pub fn stacks(&self) -> (Vec<Option<net::Stack>>, Vec<Option<net::Stack>>) {
+        let out = |slots: &[Option<Stack>]| slots.iter().map(|s| s.map(|s| [s.id, s.amount])).collect();
+        (out(&self.bag), out(&self.worn))
+    }
+
+    /// Takes the slots the server kept, if it kept any.
+    pub fn restore(&mut self, bag: &[Option<net::Stack>], worn: &[Option<net::Stack>]) {
+        if bag.is_empty() && worn.is_empty() {
+            return;
+        }
+        let stack = |s: &Option<net::Stack>| s.map(|[id, amount]| Stack { id, amount });
+        self.bag = std::array::from_fn(|i| bag.get(i).and_then(stack));
+        self.worn = std::array::from_fn(|i| worn.get(i).and_then(stack));
+    }
+
     pub fn worn(&self, g: Gear) -> Option<u32> {
         self.worn[g as usize].map(|s| s.id)
     }

@@ -511,6 +511,10 @@ impl World {
                     q.tell(msg.clone());
                 }
             }
+            Up::Items { bag, worn } => {
+                let p = self.players.get_mut(&conn).unwrap();
+                (p.hero.bag, p.hero.worn, p.dirty) = (bag, worn, true);
+            }
             Up::Progress { level, exp, hp, mp } => {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.level = level.clamp(1, 140);

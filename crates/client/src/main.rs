@@ -417,6 +417,9 @@ impl Game {
             }
             None => (None, None),
         };
+        if let Some(saved) = &saved {
+            ui.inv.restore(&saved.bag, &saved.worn);
+        }
         let map = saved.as_ref().map_or(args.map, |h| h.map);
         let world = World::load(&vfs, map)?;
         let cell = saved.as_ref().map(|h| IVec2::from_array(h.cell)).or(args.cell);

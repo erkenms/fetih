@@ -32,6 +32,14 @@ impl Db {
                 hp INTEGER NOT NULL,
                 mp INTEGER NOT NULL,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
+            );
+            CREATE TABLE IF NOT EXISTS item (
+                hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+                worn INTEGER NOT NULL,
+                slot INTEGER NOT NULL,
+                type INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                PRIMARY KEY (hero, worn, slot)
             )",
         )?;
         Ok(Self(c))
@@ -66,6 +74,8 @@ impl Db {
             cell: START.1,
             hp: 0,
             mp: 0,
+            bag: Vec::new(),
+            worn: Vec::new(),
         };
         let made = self.0.execute(
             "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp)
@@ -100,22 +110,52 @@ impl Db {
                             cell: [r.get(6)?, r.get(7)?],
                             hp: r.get(8)?,
                             mp: r.get(9)?,
+                            bag: Vec::new(),
+                            worn: Vec::new(),
                         },
                     ))
                 },
             )
-            .optional()?)
+            .optional()?
+            .map(|(password, mut hero)| -> Result<_> {
+                let mut items = self.0.prepare("SELECT worn, slot, type, amount FROM item WHERE hero = ?1")?;
+                let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
+                for row in rows {
+                    let (worn, slot, stack) = row?;
+                    let slots = if worn { &mut hero.worn } else { &mut hero.bag };
+                    if slots.len() <= slot {
+                        slots.resize(slot + 1, None);
+                    }
+                    slots[slot] = Some(stack);
+                }
+                Ok((password, hero))
+            })
+            .transpose()?)
     }
 
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         Ok(self.find(name)?.map(|(_, hero)| hero))
     }
 
-    pub fn save(&self, hero: &net::Hero) -> Result<()> {
-        self.0.execute(
+    pub fn save(&mut self, hero: &net::Hero) -> Result<()> {
+        let tx = self.0.transaction()?;
+        tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp],
         )?;
+        // A hero that has yet to say what it carries keeps what it had.
+        if !hero.bag.is_empty() || !hero.worn.is_empty() {
+            tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
+            let mut add = tx.prepare("INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+            for (worn, slots) in [(false, &hero.bag), (true, &hero.worn)] {
+                for (slot, stack) in slots.iter().enumerate() {
+                    if let Some([id, amount]) = stack {
+                        add.execute(params![hero.name, worn, slot, id, amount])?;
+                    }
+                }
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 }
