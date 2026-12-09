@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use anyhow::{Context, Result, bail, ensure};
 use glam::{IVec2, Vec2};
 use tq::item::{Item, is_arrow};
@@ -7,7 +5,6 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
-use crate::monster::{Kind, Monster};
 use crate::skill::{Skill, class_skills};
 use crate::ui::{GEAR, Gear, Stack, TextInput, Ui};
 use crate::{Game, GroundItem, pair};
@@ -104,8 +101,6 @@ pub(crate) enum Field {
     BattlePower,
     Item,
     Amount,
-    SpawnCell,
-    Monster,
 }
 
 #[derive(Clone, Copy)]
@@ -131,14 +126,10 @@ pub(crate) enum Action {
     Class(usize),
     ApplyPreset,
     ItemResult(u32),
-    /// A row of the monster search, by position.
-    MonsterResult(usize),
     GrabItem,
-    GrabMonster,
     Give,
     ClearBag,
     DropItem,
-    SpawnMonster,
     Graphics(Setting),
 }
 
@@ -193,7 +184,6 @@ struct Control {
 
 enum Drag {
     Item(u32),
-    Monster(String),
 }
 
 #[derive(Default)]
@@ -206,7 +196,7 @@ struct Search {
 }
 
 impl Search {
-    fn update(&mut self, field: Field, query: &str, ui: &Ui, kinds: &HashMap<String, Kind>) {
+    fn update(&mut self, field: Field, query: &str, ui: &Ui) {
         let query = query.to_lowercase();
         if self
             .query
@@ -227,15 +217,9 @@ impl Search {
                     add(item.id, &item.name, true);
                 }
             }
-            Field::Class => {
+            _ => {
                 for (id, name) in ui.professions() {
                     add(u32::from(id), name, true);
-                }
-            }
-            // Monsters have no ID: the row keeps the level instead.
-            _ => {
-                for kind in kinds.values() {
-                    add(kind.level, &kind.name, false);
                 }
             }
         }
@@ -277,14 +261,6 @@ fn find_item<'a>(ui: &'a Ui, query: &str) -> Result<&'a Item> {
     Ok(item)
 }
 
-fn find_kind<'a>(kinds: &'a HashMap<String, Kind>, name: &str) -> Result<&'a Kind> {
-    ensure!(!name.is_empty(), "Enter a monster name");
-    kinds
-        .values()
-        .find(|k| k.name.eq_ignore_ascii_case(name))
-        .context("Unknown monster name")
-}
-
 fn search_rank(id: u32, name: &str, query: &str, by_id: bool) -> Option<u8> {
     if by_id && query.bytes().all(|b| b.is_ascii_digit()) && !query.is_empty() {
         let id = id.to_string();
@@ -303,7 +279,7 @@ pub(crate) struct Debug {
     pub graphics: Graphics,
     sliding: Option<Slider>,
     tab: Tab,
-    fields: [TextInput; Field::Monster as usize + 1],
+    fields: [TextInput; Field::Amount as usize + 1],
     focus: Option<Field>,
     select_all: bool,
     confirm_clear_bag: bool,
@@ -398,7 +374,7 @@ impl Debug {
             let header = matches!(c.action, Action::Toggle | Action::Page(_));
             let result = matches!(
                 c.action,
-                Action::ClassResult(_) | Action::ItemResult(_) | Action::MonsterResult(_)
+                Action::ClassResult(_) | Action::ItemResult(_)
             );
             let visible = if header { at.y < HEADER_HEIGHT } else if result { in_search } else { (HEADER_HEIGHT..self.body_bottom).contains(&at.y) };
             (visible && result == in_search && at.cmpge(c.at).all() && at.cmplt(c.at + c.size).all())
@@ -429,17 +405,17 @@ impl Debug {
 
     fn search_field(&self) -> Option<Field> {
         self.focus
-            .filter(|f| matches!(f, Field::Class | Field::Item | Field::Monster))
+            .filter(|f| matches!(f, Field::Class | Field::Item))
     }
 
-    fn update_search(&mut self, ui: &Ui, kinds: &HashMap<String, Kind>) -> Option<Field> {
+    fn update_search(&mut self, ui: &Ui) -> Option<Field> {
         let field = self.search_field()?;
         let query = if self.select_all {
             String::new()
         } else {
             self.value(field).to_owned()
         };
-        self.search.update(field, &query, ui, kinds);
+        self.search.update(field, &query, ui);
         Some(field)
     }
 
@@ -527,7 +503,6 @@ impl Debug {
     pub fn reset_map(&mut self, map: u32, cell: IVec2, tile: Option<tq::map::Cell>) {
         self.set(Field::Map, map);
         self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
-        self.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
         self.set_cell(cell, tile);
         self.picked_monster = None;
         self.cancel_pointer_mode();
@@ -581,10 +556,8 @@ impl Game {
         self.debug.set_cell(cell, Some(tile));
         self.debug.status = None;
         self.debug.scroll_y = 0.0;
-        if let Some(i) = monster {
+        if monster.is_some() {
             self.debug.tab = Tab::Spawn;
-            self.debug.set(Field::Monster, &self.monsters[i].kind.name);
-            self.debug.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
         } else {
             self.debug.tab = Tab::World;
             self.debug.tile_tools = true;
@@ -639,11 +612,7 @@ impl Game {
             Action::Edit(_) => unreachable!(),
             Action::UseHeroCell => {
                 let cell = self.hero.cell;
-                if self.debug.tab == Tab::Spawn {
-                    self.debug.set(Field::SpawnCell, format!("{},{}", cell.x, cell.y));
-                } else {
-                    self.debug.set_cell(cell, self.world.tile(cell));
-                }
+                self.debug.set_cell(cell, self.world.tile(cell));
             }
             Action::ReadTile => {
                 let cell = self.debug.cell;
@@ -714,19 +683,9 @@ impl Game {
                 self.debug.set(Field::Item, id);
                 self.debug.dragged = Some(Drag::Item(id));
             }
-            Action::MonsterResult(row) => {
-                if let Some((_, name)) = self.debug.search.rows.get(row).cloned() {
-                    self.debug.set(Field::Monster, &name);
-                    self.debug.dragged = Some(Drag::Monster(name));
-                }
-            }
             Action::GrabItem => {
                 let id = find_item(&self.ui, self.debug.value(Field::Item))?.id;
                 self.debug.dragged = Some(Drag::Item(id));
-            }
-            Action::GrabMonster => {
-                let name = find_kind(&self.kinds, self.debug.value(Field::Monster))?.name.clone();
-                self.debug.dragged = Some(Drag::Monster(name));
             }
             Action::Give | Action::DropItem => return self.debug_item(action),
             Action::ClearBag => {
@@ -736,10 +695,6 @@ impl Game {
                 }
                 self.ui.inv.bag.fill(None);
                 return Ok(Some("Bag emptied".into()));
-            }
-            Action::SpawnMonster => {
-                let name = self.debug.value(Field::Monster).to_owned();
-                return self.spawn_monster(&name, pair(self.debug.value(Field::SpawnCell))?);
             }
             Action::Graphics(setting) => {
                 let g = &mut self.debug.graphics;
@@ -810,19 +765,6 @@ impl Game {
         format!("{} at level {level}", self.ui.profession_name(profession))
     }
 
-    fn spawn_monster(&mut self, name: &str, c: IVec2) -> Result<Option<String>> {
-        ensure!(self.world.walkable(c), "Choose a walkable spawn cell");
-        ensure!(
-            !self.monsters.iter().any(|m| m.alive() && m.cell == c),
-            "A monster already occupies this cell"
-        );
-        let kind = find_kind(&self.kinds, name)?;
-        let monster = Monster::new(&self.vfs, &self.db, &self.world, kind, c)?;
-        self.debug.picked_monster = Some(self.monsters.len());
-        self.monsters.push(monster);
-        Ok(Some(format!("Spawned {}", kind.name)))
-    }
-
     pub(crate) fn debug_minimap_press(&mut self, now: f64) -> bool {
         if !(self.debug.open && self.debug.minimap_teleport) {
             return false;
@@ -848,7 +790,7 @@ impl Game {
             Some(KeyCode::Enter | KeyCode::NumpadEnter) => 0,
             _ => return false,
         };
-        let Some(field) = self.debug.update_search(&self.ui, &self.kinds) else {
+        let Some(field) = self.debug.update_search(&self.ui) else {
             let Some(focus) = self.debug.focus.filter(|_| step == 0) else {
                 return false;
             };
@@ -856,7 +798,6 @@ impl Game {
             let action = match focus {
                 Field::Map => Action::LoadMap,
                 Field::Cell => Action::Teleport,
-                Field::SpawnCell | Field::Monster => Action::SpawnMonster,
                 Field::Access | Field::Surface | Field::Altitude => Action::ApplyTile,
                 Field::Item | Field::Amount => Action::Give,
                 _ => Action::ApplyHero,
@@ -866,12 +807,8 @@ impl Game {
         };
         if step != 0 {
             self.debug.search.select(step);
-        } else if let Some((id, name)) = self.debug.search.rows.get(self.debug.search.selected).cloned() {
-            if field == Field::Monster {
-                self.debug.set(field, name);
-            } else {
-                self.debug.set(field, id);
-            }
+        } else if let Some((id, _)) = self.debug.search.rows.get(self.debug.search.selected).cloned() {
+            self.debug.set(field, id);
             self.debug.blur();
         }
         true
@@ -895,16 +832,8 @@ impl Game {
         };
         self.ui.cancel_pointer();
         if let Some(pos) = world_mouse {
-            let result = match drag {
-                Drag::Item(id) => self.drop_catalog_item(id, pos),
-                Drag::Monster(name) => {
-                    if self.ui.over_ui() {
-                        Err(anyhow::anyhow!("Drop the monster on the ground"))
-                    } else {
-                        self.spawn_monster(&name, self.world.world_to_cell(pos))
-                    }
-                }
-            };
+            let Drag::Item(id) = drag;
+            let result = self.drop_catalog_item(id, pos);
             self.debug_result(result);
         }
         true
@@ -1148,7 +1077,7 @@ impl Game {
             && self.ui.mouse.x >= 0.0
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
-            draw_drag(&self.ui, gfx, &mut self.hud_frame, drag, at, 29.0, self.ui.scale);
+            draw_drag(&self.ui, gfx, &mut self.hud_frame, drag, at, 29.0);
         }
     }
 
@@ -1165,7 +1094,7 @@ impl Game {
         if !d.open || size.x < 1.0 {
             return;
         }
-        d.update_search(&self.ui, &self.kinds);
+        d.update_search(&self.ui);
         let tab = d.tab;
         let y = HEADER_HEIGHT - d.scroll_y;
         let mut p = Panel {
@@ -1278,14 +1207,6 @@ impl Game {
                     Style::Danger(confirm),
                 )]);
 
-                p.section("Monsters", "");
-                p.field("Monster", Field::Monster, "Name", None);
-                if let Ok(kind) = find_kind(&self.kinds, p.debug.value(Field::Monster)) {
-                    p.card(Action::GrabMonster, None, &kind.name, &format!("Level {}", kind.level));
-                }
-                p.field("Cell", Field::SpawnCell, "X, Y", Some(("Use yours", Action::UseHeroCell, Style::Normal)));
-                p.buttons([("Spawn monster", Action::SpawnMonster, Style::Primary)]);
-
                 if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
                     p.section("Selected monster", &format!("{}, {}", m.cell.x, m.cell.y));
                     p.note(&format!("{} · Level {}", m.kind.name, m.kind.level), TEXT);
@@ -1338,22 +1259,15 @@ impl Game {
             && p.ui.mouse.x < 0.0
         {
             let at = p.mouse + Vec2::new(10.0, 8.0);
-            draw_drag(p.ui, p.gfx, &mut p.debug.frame, drag, at, 25.0, dpi);
+            draw_drag(p.ui, p.gfx, &mut p.debug.frame, drag, at, 25.0);
         }
     }
 }
 
-/// What follows the cursor while dragging from the panel: the item's icon or the monster's name.
-fn draw_drag(ui: &Ui, gfx: &mut Gfx, f: &mut Frame, drag: &Drag, at: Vec2, size: f32, dpi: f32) {
-    match drag {
-        Drag::Item(id) => ui.icon_at(gfx, f, *id, at, Vec2::splat(size), size),
-        Drag::Monster(name) => {
-            let w = ui.font.width(name, 12.0) + 16.0;
-            ui.block(gfx, f, at, Vec2::new(w, 22.0), ACCENT);
-            ui.block(gfx, f, at + Vec2::ONE, Vec2::new(w - 2.0, 20.0), HEADER);
-            ui.font.draw(gfx, f, name, at + Vec2::new(8.0, 4.0), 12.0, TEXT, dpi);
-        }
-    }
+/// What follows the cursor while dragging from the panel: the item's icon.
+fn draw_drag(ui: &Ui, gfx: &mut Gfx, f: &mut Frame, drag: &Drag, at: Vec2, size: f32) {
+    let Drag::Item(id) = drag;
+    ui.icon_at(gfx, f, *id, at, Vec2::splat(size), size);
 }
 
 const PAD: f32 = 16.0;
@@ -1703,8 +1617,7 @@ impl Panel<'_> {
             let size = Vec2::new(width - 2.0, 28.0);
             let action = match field {
                 Field::Item => Action::ItemResult(*id),
-                Field::Class => Action::ClassResult(*id as u8),
-                _ => Action::MonsterResult(offset + row),
+                _ => Action::ClassResult(*id as u8),
             };
             let hover = self.control(action, at, size);
             if row + offset == self.debug.search.selected {
@@ -1722,11 +1635,7 @@ impl Panel<'_> {
                     22.0,
                 );
             }
-            let id = if field == Field::Monster {
-                format!("Lv {id}")
-            } else {
-                id.to_string()
-            };
+            let id = id.to_string();
             let id_x = size.x - self.ui.font.width(&id, 11.0) - 8.0;
             let name_x = if show_icons { 34.0 } else { 8.0 };
             let name = self.ui.font.wrap(name, id_x - name_x - 8.0, 12.0);
@@ -1761,7 +1670,7 @@ mod tests {
 
         game.debug_action(Action::Edit(Field::Item), 0.0);
         game.debug_key(None, Some("108800"), false, false, false, 0.0);
-        assert_eq!(game.debug.update_search(&game.ui, &game.kinds), Some(Field::Item));
+        assert_eq!(game.debug.update_search(&game.ui), Some(Field::Item));
         assert!(game.debug.search.rows.iter().any(|(id, _)| *id == 1088001));
 
         let cell = game.hero.cell;
@@ -1780,16 +1689,6 @@ mod tests {
             }
         );
         assert!(!game.debug_release(Some(pos)));
-
-        game.debug_action(Action::Edit(Field::Monster), 0.0);
-        game.debug_key(None, Some("pheas"), false, false, false, 0.0);
-        assert!(game.debug_field_key(Some(KeyCode::Enter), 0.0));
-        assert_eq!(game.debug.value(Field::Monster), "Pheasant");
-        let count = game.monsters.len();
-        game.debug_action(Action::GrabMonster, 0.0);
-        assert!(game.debug_release(Some(pos)));
-        assert_eq!(game.monsters.len(), count + 1);
-        assert_eq!(game.monsters[count].cell, cell);
     }
 
     #[test]
@@ -1841,11 +1740,8 @@ mod tests {
         game.run_debug_action(Action::Give, 0.0).unwrap();
         assert_eq!(game.ui.inv.bag[0], Some(stack));
 
-        game.debug.set(Field::Monster, "Pheasant");
-        game.run_debug_action(Action::SpawnMonster, 0.0).unwrap();
-        let picked = game.debug.picked_monster.unwrap();
-        assert_eq!(game.monsters[picked].cell, cell);
-        game.target = Some(picked);
+        game.debug.picked_monster = Some(0);
+        game.target = Some(0);
         game.run_debug_action(Action::Teleport, 10.0).unwrap();
         assert!(game.target.is_none());
 
