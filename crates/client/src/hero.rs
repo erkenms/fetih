@@ -779,7 +779,8 @@ impl Hero {
             Act::Move { since, action } => {
                 let action = if flying && model.clip(vfs, db, 510).is_some() { 510 } else { action };
                 let frames = model.frames(vfs, db, action) as f32;
-                (action, (((now - since) as f32 / STEP_FRAME_MS) % frames).max(0.0))
+                let frame_ms = STEP_FRAME_MS / self.speed_mult(now);
+                (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
             Act::Jump {
                 start, frame_ms, ..
