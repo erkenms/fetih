@@ -12,11 +12,12 @@ Fonts) into `files/`, which the client reads over its own
 
 `crates/server` is the game server, one process on one port (`net::PORT`, 5816) with no
 separate login server: `cargo run --release -p server` (heroes in SQLite, `.local/fetih.db`; it
-reads maps and `monster.dat` from the same client files). A connection's first message logs in
-and makes the hero if the name is new; then the same connection plays. `crates/net` holds the
-messages both sides speak. `--dev` lets the developer panel teleport. The client plays online with `--server HOST --name N --password P`
-(or `FETIH_PASSWORD`), alone without it. Online, the server keeps the monsters (spawns from
-`assets/spawns.txt`, wandering, life, death, respawn) and who sees whom; the client still
+reads maps and `monster.dat` from the same client files; `--dev` lets the developer panel
+teleport). A connection's first message logs in and makes the hero if the name is new; then the
+same connection plays. `crates/net` holds the messages both sides speak. The client plays
+online with `--server HOST --name N --password P` (or `FETIH_PASSWORD`), alone without it.
+Online, the server keeps the monsters (the client's offline ones around the start, the rest
+from `assets/spawns.txt`; wandering, life, death, respawn) and who sees whom; the client still
 decides its own blows, damage, experience and items and reports them.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.

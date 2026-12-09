@@ -40,6 +40,9 @@ const WORLD: u8 = 6;
 /// seconds after it dies; fetih-legacy's `data/spawns.json`, its monsters matched to this
 /// client's `monster.dat` by look and level (only those this client can draw).
 const SPAWNS: &str = include_str!("../../../assets/spawns.txt");
+/// Around where heroes start, the monsters the client has around the hero offline: two of each
+/// within 12 cells, back 8 s after they die.
+const START_SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
 
 pub enum Event {
     Joined { conn: u32, hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream },
@@ -139,8 +142,16 @@ impl World {
                     kind: f.next()?.to_string(),
                 })
             })
+            .chain(START_SPAWNS.iter().map(|&kind| Spawn {
+                map: db::START.0,
+                at: IVec2::from_array(db::START.1),
+                spread: 12,
+                amount: 2,
+                respawn_ms: 8000.0,
+                kind: kind.into(),
+            }))
             .filter(|s| kinds.contains_key(&s.kind))
-            .collect();
+            .collect::<Vec<_>>();
         Ok(Self {
             vfs,
             db,
