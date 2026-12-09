@@ -199,6 +199,14 @@ impl EffectDb {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, None, now);
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_screen(
+        &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, center: Vec2,
+        scale: f32, age: f64, repeat: bool,
+    ) {
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, center, scale, None, age, repeat, 0.0);
+    }
+
     /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_once(

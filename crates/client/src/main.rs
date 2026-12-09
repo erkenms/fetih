@@ -633,7 +633,11 @@ impl Game {
         self.strikes.clear();
         self.arrow = None;
         self.spell = None;
-        self.casts.clear();
+        self.casts.retain(|cast| cast.id == skill::SHURIKEN_VORTEX && !cast.wounded);
+        for cast in &mut self.casts {
+            cast.struck.clear();
+            cast.pulse_at = f64::INFINITY;
+        }
         self.hit_fx.clear();
     }
 
@@ -683,7 +687,7 @@ impl Game {
                 return true;
             }
         }
-        if let Some(i) = self.monster_at(p) {
+        if !self.hero.vortex(now) && let Some(i) = self.monster_at(p) {
             self.target = Some(i);
             self.pickup = None;
             return true;
@@ -830,6 +834,7 @@ impl Game {
             let mut finish_oblivion = false;
             if let Some(xp) = &mut self.active_xp
                 && now < xp.until
+                && xp.id != skill::SHURIKEN_VORTEX
             {
                 let cap = xp.start + xp.total_ms * 2.0;
                 xp.until = (xp.until + 1000.0).min(cap);
@@ -849,7 +854,6 @@ impl Game {
                         self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
                     }
                 }
-                if xp_id == skill::SHURIKEN_VORTEX { self.hero.vortex_until = self.hero.vortex_until.max(until); }
                 if xp_id == skill::FATAL_STRIKE {
                     self.fatal_strike_until = self.fatal_strike_until.max(until);
                     self.hit_fx.push((Some(Target::Monster(i)), "endurexpdeath".into(), now));
@@ -1081,6 +1085,9 @@ impl Game {
     }
 
     fn attack_nearest(&mut self, now: f64) -> bool {
+        if self.hero.vortex(now) {
+            return false;
+        }
         let range = if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(Stack { id: knife, amount: 1 }))
         } else if let Some(bow) = self.bow() {
@@ -1125,7 +1132,9 @@ impl Game {
     }
 
     fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
-        if self.hero.dead() {
+        if self.hero.dead() || self.hero.vortex(now)
+            || (id == skill::SHURIKEN_VORTEX && self.hero.flying(now))
+        {
             return false;
         }
         if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
@@ -1369,7 +1378,10 @@ impl Game {
         let art = &rank.art;
         let Some((to, _)) = aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers) else { return };
         let flight = art.flight_ms(magic.represent, to.distance(self.hero.pos));
-        let (action, mut intone, mut cooldown) = (art.action, art.intone_ms, art.cooldown);
+        let (mut action, mut intone, mut cooldown) = (art.action, art.intone_ms, art.cooldown);
+        if magic.sort == skill::VORTEX {
+            action = 0;
+        }
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
@@ -1471,7 +1483,7 @@ impl Game {
             activate_xp(duration);
         }
         if sort == skill::VORTEX {
-            let vortex_ms = f64::from(times.clamp(1, 20)) * (f64::from(step_secs.max(1)) * 1000.0);
+            let vortex_ms = f64::from(times.max(1)) * (f64::from(step_secs.max(1)) * 1000.0);
             self.hero.vortex_until = now + vortex_ms;
             self.hit_fx.push((None, "cyclonehand".into(), now));
             activate_xp(vortex_ms);
@@ -1516,7 +1528,7 @@ impl Game {
         if action > 0 {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
-        self.sound.play(&self.vfs, &sound);
+        self.sound.play(&self.vfs, if sort == skill::VORTEX { "sound/stormbegin.wav" } else { &sound });
         self.ui.cast(id, now, self.next_swing.max(now + cooldown));
 
         let land = match (id, sort) {
@@ -1527,6 +1539,7 @@ impl Game {
             (_, skill::WHIRLWIND_KICK) => now + 8.0 * 33.0,
             (_, skill::BLADE_TEMPEST) => now + 120.0,
             (_, skill::CANNON_BARRAGE) => now + 300.0,
+            (_, skill::VORTEX) => now + f64::from(step_secs.max(1)) * 1000.0,
             (_, skill::LINE) => now + 150.0,
             (_, skill::DASH_HIT) => now + 220.0,
             _ => now + intone + flight + target_delay,
@@ -1592,7 +1605,7 @@ impl Game {
         let pulses = match (id, sort) {
             (skill::TWOFOLD, _) => 2,
             (_, skill::STORM | skill::CANNON_BARRAGE) => skill::STORM_PULSES,
-            (_, skill::VORTEX) => times.clamp(1, 10),
+            (_, skill::VORTEX) => times.max(1),
             _ => 1,
         };
         self.casts.push(Cast {
@@ -1613,7 +1626,7 @@ impl Game {
             struck: Vec::new(),
             damage: None,
             pulses,
-            pulse_at: now,
+            pulse_at: if sort == skill::VORTEX { f64::INFINITY } else { now },
             dest,
             dragged: false,
         });
@@ -1835,15 +1848,10 @@ impl Game {
     fn spells_land(&mut self, now: f64) {
         self.hero.r_weapon_scale = 1.0;
         for c in 0..self.casts.len() {
-            let Cast { id, level, aim, land, wound, from, start, dest, dragged, .. } = self.casts[c];
+            let Cast { id, level, aim, mut land, mut wound, mut from, start, dest, dragged, .. } = self.casts[c];
             let Some(magic) = self.ui.magics.get(&id) else { continue };
             let rank = &magic.ranks[level];
             let (sort, power, reach, mut share, status) = (magic.sort, rank.power, rank.range, rank.weapon_share(), magic.status);
-            if sort == skill::VORTEX && !self.hero.vortex(now) {
-                self.casts[c].wounded = true;
-                self.casts[c].wound = now;
-                continue;
-            }
             if id == skill::SUPER_TWOFOLD && self.aim_cell(aim).is_some_and(|cell|
                 (cell - self.world.world_to_cell(from)).abs().max_element() <= 3)
             {
@@ -1883,6 +1891,21 @@ impl Game {
             let turn_target = share.is_some() || !rank.art.trace_effect.is_empty();
             let (chance, secs, times, distance) = (rank.percent, rank.step_secs, rank.times, rank.distance);
             let step = f64::from(secs) * 1000.0;
+            if sort == skill::VORTEX && !self.casts[c].wounded && now >= land + step.max(1000.0) {
+                let gap = step.max(1000.0);
+                let missed = ((now - land) / gap) as u32;
+                let cast = &mut self.casts[c];
+                if missed >= cast.pulses {
+                    cast.wounded = true;
+                    cast.wound += f64::from(cast.pulses - 1) * gap;
+                    continue;
+                }
+                cast.pulses -= missed;
+                let skipped = f64::from(missed) * gap;
+                cast.land += skipped;
+                cast.wound += skipped;
+                (land, wound) = (cast.land, cast.wound);
+            }
             let sound = rank.art.sound.clone();
             let mut k = 0;
             while k < self.casts[c].arrows.len() {
@@ -1927,6 +1950,12 @@ impl Game {
                 k += 1;
             }
             if self.casts[c].targets.is_none() && now >= land {
+                if sort == skill::VORTEX {
+                    from = self.hero.pos;
+                    self.casts[c].from = from;
+                    self.casts[c].lift = self.hero.lift();
+                    self.casts[c].pulse_at = now;
+                }
                 let settled = self.casts[c].damage.is_some();
                 let direct = || aim.target().filter(|&target| self.target_alive(target)).into_iter().map(Some).collect();
                 let support = || match aim.target() {
@@ -1941,7 +1970,9 @@ impl Game {
                     (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX).into_iter().flatten().map(Some).collect(),
                     (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => support(),
                     (skill::SPARK | skill::MEDITATE | skill::AURA | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
-                    (skill::VORTEX, _) => around(self.hero.cell, 28),
+                    (skill::VORTEX, _) => self.around(self.hero.cell, reach, 28, None).into_iter()
+                        .filter(|target| !matches!(target, Target::Peer(id) if self.peer(*id).is_some_and(|p| p.hero.flying(now))))
+                        .map(Some).collect(),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::STORM | skill::CANNON_BARRAGE | skill::SCURVY_BOMB, Some(centre)) => around(centre, 28),
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
@@ -2081,22 +2112,14 @@ impl Game {
                     (Some(_), _) => {}
                 }
             }
-            let keep_vortex = sort == skill::VORTEX && self.hero.vortex(now);
             let cast = &mut self.casts[c];
-            if cast.pulses > 1 || keep_vortex {
+            if cast.pulses > 1 {
                 let gap = match (id, sort) {
                     (skill::TWOFOLD, _) => skill::TWOFOLD_BEAT_MS,
                     (_, skill::VORTEX) => step.max(1000.0),
                     _ => skill::STORM_PULSE_MS,
                 };
-                if cast.pulses > 1 {
-                    cast.pulses -= 1;
-                }
-                if sort == skill::VORTEX {
-                    cast.from = self.hero.pos;
-                    cast.lift = self.hero.lift();
-                    cast.pulse_at = now;
-                }
+                cast.pulses -= 1;
                 cast.land += gap;
                 cast.wound += gap;
                 cast.targets = None;
@@ -2255,6 +2278,11 @@ impl Game {
             } else {
                 self.arrow = None;
             }
+        }
+        if self.hero.vortex(now) {
+            self.target = None;
+            self.foe = None;
+            return;
         }
         let Some(target) = self.attack_target() else { return };
         let (Some(cell), Some((pos, _))) = (self.target_cell(target), target.point(&self.monsters, &self.online.peers)) else { return };
@@ -2419,7 +2447,8 @@ impl Game {
                 }
                 _ => self.spell = None,
             }
-        } else if let Some(target) = self.attack_target()
+        } else if !self.hero.vortex(now)
+            && let Some(target) = self.attack_target()
             && let Some(cell) = self.target_cell(target)
         {
             let dist = (cell - self.hero.cell).abs().max_element();
@@ -2492,7 +2521,12 @@ impl Game {
                     self.oblivion_until = 0.0;
                 } else if xp.id == skill::SHURIKEN_VORTEX {
                     self.hero.vortex_until = 0.0;
+                    let action = self.ui.magics[&xp.id].ranks[0].art.action;
+                    if !self.hero.is_moving() {
+                        self.hero.play(now, action, self.hero.facing(), &self.vfs, &self.db, &mut self.model);
+                    }
                     self.hit_fx.push((None, "cyclonehandend".into(), now));
+                    self.sound.play(&self.vfs, "sound/stormend.wav");
                 } else if xp.id == skill::FATAL_STRIKE {
                     self.fatal_strike_until = 0.0;
                 }
@@ -3097,6 +3131,10 @@ impl Game {
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
         let bead_scale = if size.0 <= 800 { 0.8 } else { 1.0 };
+        // CHero::ReplaceStatus uses screen-fixed Ninja effects, separate from the role aura.
+        if self.hero.vortex(now) {
+            self.effects.draw_screen(&self.vfs, gfx, f, "cyclonehanddart", screen_center, 1.0 / camera.scale, now, true);
+        }
         if now < self.oblivion_until {
             let age = now - self.oblivion_start;
             self.effects.draw_once(&self.vfs, gfx, f, "wumo_onap", screen_center, 0.0, None, age, 0.0);
@@ -3333,6 +3371,9 @@ impl Game {
     }
 
     fn perform_action(&mut self, action: LandingAction, now: f64) -> bool {
+        if self.hero.vortex(now) {
+            return false;
+        }
         if self.hero.airborne() {
             self.hero.halt();
             self.target = None;
@@ -5292,32 +5333,51 @@ fn a_shackled_ghost_stays_where_it_fell() {
 fn ninja_xp_and_class_skill_qa_regressions() {
     let Some(mut game) = test_game() else { return };
 
-    // Ninja: Shuriken Vortex (6010) spins with action 912 for 20s, blocks jumping, caps damage at 1.
     game.become_class(3, debug::Preset::Maxed);
-    assert!(game.model.clip(&game.vfs, &game.db, 909).is_some(), "Counter-Kill 909 clip must resolve on dual katana");
+    assert!(game.model.clip(&game.vfs, &game.db, 909).is_some());
+    place(&mut game, &[IVec2::X]);
+    game.monsters[0].hp = 1;
     game.hero.add_xp(100, 1000.0);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
-    assert_eq!(skill::xp_status_effect(skill::SHURIKEN_VORTEX), Some("cyclonehandcycle"));
-    assert!(game.effects.texture("cyclonehandcycle").is_some());
-    assert!(game.hero.vortex(20_500.0), "Shuriken Vortex must last 20s (10 * 2s)");
+    assert_eq!(game.hero.vortex_until, 21_000.0);
+    assert_eq!(game.monsters[0].hp, 1);
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "cyclonehand"));
-    // After initial 913 clip ends, standing/moving pose must loop action 912.
-    game.update(3000.0);
-    let pose = game.hero.pose(3000.0, &mut game.model, &game.vfs, &game.db);
-    assert_eq!(pose.action, 912);
-    // Jumping is blocked during Shuriken Vortex.
+    assert!(game.effects.texture("cyclonehanddart").is_some());
+    assert_eq!(game.hero.pose(1000.0, &mut game.model, &game.vfs, &game.db).action, 912);
+    assert!(!game.attack_nearest(1000.0));
+
     let before_jump = game.hero.cell;
     game.hero.jump_to(before_jump + IVec2::new(4, 0));
-    game.update(3100.0);
+    game.update(1100.0);
     assert!(!game.hero.airborne() && game.hero.cell == before_jump);
-    // All incoming damage is fixed at 1 during Shuriken Vortex.
     let hp_before = game.hero.hp;
-    game.take_blow(500, 3200.0);
+    game.take_blow(500, 1200.0);
     assert_eq!(hp_before - game.hero.hp, 1);
-    // Expiry plays cyclonehandend and clears vortex_until.
-    let end = game.hero.vortex_until + 500.0;
+
+    place(&mut game, &[IVec2::new(9, 0)]);
+    game.monsters[0].hp = 1;
+    let from = game.hero.cell;
+    let to = from + IVec2::new(2, 0);
+    assert!(game.world.walkable(to));
+    game.hero.walk_to(&game.world, to);
+    for t in (1300..3000).step_by(50) {
+        game.update(f64::from(t));
+    }
+    assert_eq!(game.hero.cell, to);
+    assert_eq!(game.monsters[0].hp, 1);
+    game.update(3000.0);
+    assert_eq!(game.monsters[0].hp, 0);
+    assert_eq!(game.casts[0].from, game.hero.pos);
+    assert_eq!(game.hero.vortex_until, 21_000.0);
+    for t in (5000..21_000).step_by(2000) {
+        game.update(f64::from(t));
+    }
+    place(&mut game, &[IVec2::X]);
+    game.monsters[0].hp = 1;
+    let end = 21_000.0;
     game.update(end);
+    assert_eq!(game.monsters[0].hp, 0, "the tenth pulse lands at expiry");
     assert!(!game.hero.vortex(end));
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "cyclonehandend"));
 

@@ -500,7 +500,7 @@ impl Hero {
 
     /// Flinches at a blow, if standing.
     pub fn flinch(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
-        if matches!(self.act, Act::Stand { .. }) && !self.ghost {
+        if matches!(self.act, Act::Stand { .. }) && !self.ghost && !self.vortex(now) {
             let ms = model.frames(vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
             if ms > 0.0 {
                 self.act = Act::Attack { action: HURT, start: now, ms, frame_ms: ATTACK_FRAME_MS };
