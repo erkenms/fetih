@@ -128,83 +128,65 @@ impl Online {
 }
 
 impl Game {
-    pub(crate) fn online(&self) -> bool {
-        self.online.is_some()
-    }
-
     /// Forgets the roles of the map left; what the server says of the next one follows.
     pub(crate) fn left_map(&mut self) {
-        if let Some(o) = &mut self.online {
-            o.entered = None;
-            o.peers.clear();
-            o.monsters.clear();
-            o.sent.cell = self.hero.cell;
-        }
+        let o = &mut self.online;
+        o.entered = None;
+        o.peers.clear();
+        o.monsters.clear();
+        o.sent.cell = self.hero.cell;
     }
 
     /// Tells the server the hero went through a portal.
     pub(crate) fn send_portal(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        if let Some(o) = &mut self.online {
-            o.sent.cell = cell;
-            o.send(Up::Portal { map, cell: cell.to_array() });
-        }
+        let o = &mut self.online;
+        o.sent.cell = cell;
+        o.send(Up::Portal { map, cell: cell.to_array() });
     }
 
     /// Tells the server the developer panel put the hero where it stands.
     pub(crate) fn send_teleport(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        if let Some(o) = &mut self.online {
-            o.sent.cell = cell;
-            o.send(Up::Teleport { map, cell: cell.to_array() });
-        }
+        let o = &mut self.online;
+        o.sent.cell = cell;
+        o.send(Up::Teleport { map, cell: cell.to_array() });
     }
 
     /// Hits hero `id` for `damage`, as the server will tell everyone who sees it.
     pub(crate) fn strike_peer(&mut self, id: u32, damage: u32, now: f64) {
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        let Some(o) = &mut self.online else { return };
-        o.send(Up::Strike { hero: id, damage });
-        if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+        self.online.send(Up::Strike { hero: id, damage });
+        if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
             p.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
         }
     }
 
     pub(crate) fn send_died(&mut self) {
-        if let Some(o) = &mut self.online {
-            o.send(Up::Died);
-        }
+        self.online.send(Up::Died);
     }
 
     pub(crate) fn send_revive(&mut self, here: bool) {
-        if let Some(o) = &mut self.online {
-            o.send(Up::Revive { here });
-        }
+        self.online.send(Up::Revive { here });
     }
 
     pub(crate) fn send_raise(&mut self, hero: u32) {
-        if let Some(o) = &mut self.online {
-            o.send(Up::Raise { hero });
-        }
+        self.online.send(Up::Raise { hero });
     }
 
     pub(crate) fn send_trade_ask(&mut self, hero: u32) {
-        if let Some(o) = &mut self.online {
-            o.send(Up::TradeAsk { hero });
-        }
+        self.online.send(Up::TradeAsk { hero });
     }
 
     /// Tells the server it hit monster `i` for `damage`.
     pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
         let id = self.monsters[i].id;
-        if let Some(o) = self.online.as_mut().filter(|_| id != 0) {
-            o.send(Up::Hit { monster: id, damage });
-        }
+        self.online.send(Up::Hit { monster: id, damage });
     }
 
     /// Takes in what the server said and moves the other heroes on.
     pub(crate) fn hear_server(&mut self, now: f64) {
-        let Some(o) = &mut self.online else { return };
+        let o = &mut self.online;
         let mut said = Vec::new();
         let closed = loop {
             match o.inbox.try_recv() {
@@ -220,14 +202,11 @@ impl Game {
             return;
         }
         if closed {
-            eprintln!("the server closed the connection; playing on alone");
-            self.online = None;
-            // Its monsters no longer move or come back: the hero's own take their place.
-            self.spawn_monsters();
+            eprintln!("the server closed the connection");
+            self.quit = true;
             return;
         }
-        let Some(o) = &mut self.online else { return };
-        for p in &mut o.peers {
+        for p in &mut self.online.peers {
             p.numbers.retain(|n| !n.done(now));
             p.hero.update(now, &self.world, None, &self.vfs, &self.db, &mut p.model);
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
@@ -250,15 +229,13 @@ impl Game {
                 if far {
                     // The server shows the roles round where the hero now stands.
                     self.left_map();
-                    self.spawn_monsters();
+                    self.forget_monsters();
                 }
             }
-            if let Some(o) = &mut self.online {
-                o.sent.cell = self.hero.cell;
-            }
+            self.online.sent.cell = self.hero.cell;
             return;
         }
-        let Some(o) = &mut self.online else { return };
+        let o = &mut self.online;
         match msg {
             Down::Welcome { .. } | Down::Refused(_) | Down::Place { .. } => {}
             Down::Replaced => {
@@ -446,7 +423,7 @@ impl Game {
         let said = std::mem::take(&mut self.ui.said);
         let trade = std::mem::take(&mut self.ui.trade_acts);
         let look: net::Look = self.hero_look().into();
-        let Some(o) = &mut self.online else { return };
+        let o = &mut self.online;
         let items = self.ui.inv.stacks();
         if o.sent.items.as_ref() != Some(&items) {
             o.send(Up::Items { bag: items.0.clone(), worn: items.1.clone() });

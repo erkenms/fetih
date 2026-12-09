@@ -25,7 +25,7 @@ const STRIDE: i32 = 20;
 const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
 const SAVE_MS: f64 = 30_000.0;
-/// As the client's offline monsters: a step within 5 cells of home every 2.5 to 7 s.
+/// A step within 5 cells of home every 2.5 to 7 s.
 const WANDER: i32 = 5;
 const WANDER_MS: (u32, u32) = (2500, 7000);
 /// `CDlgTalk`'s limit on a line.
@@ -40,8 +40,8 @@ const WORLD: u8 = 6;
 /// seconds after it dies; fetih-legacy's `data/spawns.json`, its monsters matched to this
 /// client's `monster.dat` by look and level (only those this client can draw).
 const SPAWNS: &str = include_str!("../../../assets/spawns.txt");
-/// Around where heroes start, the monsters the client has around the hero offline: two of each
-/// within 12 cells, back 8 s after they die.
+/// Around where heroes start, the weakest monsters: two of each within 12 cells, back 8 s
+/// after they die.
 const START_SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
 /// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
 /// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up

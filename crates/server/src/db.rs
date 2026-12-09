@@ -9,7 +9,7 @@ use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use rusqlite::{Connection, OptionalExtension, params};
 
-/// Where a new hero starts: where the client starts offline.
+/// Where a new hero starts: Twin City, by the start's monsters.
 pub const START: (u32, [i32; 2]) = (1002, [300, 278]);
 
 pub struct Db(Connection);

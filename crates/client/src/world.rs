@@ -440,10 +440,12 @@ impl World {
     }
 
     /// 8-way A*; when the goal can't be reached, the path to the closest cell found.
+    #[cfg(test)]
     pub fn path(&self, from: IVec2, to: IVec2) -> Vec<IVec2> {
         self.path_within(from, to, 0)
     }
 
+    #[cfg(test)]
     pub fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
         self.search(from, to, range, i32::MAX, BUDGET)
     }

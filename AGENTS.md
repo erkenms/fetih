@@ -1,5 +1,6 @@
-`crates/tq` reads the Conquer client's files, `crates/client` is the game:
-`cargo run --release -p client` (client files default to `~/Developer/co-clients/win/5939`).
+`crates/tq` reads the Conquer client's files, `crates/client` is the game, always played on a
+server: `cargo run --release -p client -- --name N --password P` (or `FETIH_PASSWORD`; client
+files default to `~/Developer/co-clients/win/5939`, the server to `127.0.0.1`, `--server HOST`).
 `crates/pack` builds what ships into `.local/pack`: `cargo run --release -p pack` upscales the
 maps in `assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from the venv and
 models in `~/Developer/fetih-bake`; copies kept in `.local/bake`) into one BC7 file, and takes
@@ -14,15 +15,15 @@ Fonts) into `files/`, which the client reads over its own
 separate login server: `cargo run --release -p server` (heroes in SQLite, `.local/fetih.db`; it
 reads maps and `monster.dat` from the same client files; `--dev` lets the developer panel
 teleport). A connection's first message logs in and makes the hero if the name is new; then the
-same connection plays. `crates/net` holds the messages both sides speak. The client plays
-online with `--server HOST --name N --password P` (or `FETIH_PASSWORD`), alone without it.
-Online, the server keeps the monsters (the client's offline ones around the start, the rest
+same connection plays; when it closes, the client quits. `crates/net` holds the messages both
+sides speak. The server keeps the monsters (the weakest around the start, the rest
 from `assets/spawns.txt`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
 client still decides its own blows, damage, experience and items and reports them, and works out
 what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
 hurt each other off `net::PEACEFUL` maps, swaps traded items, and drops a hero's old connection
-when it logs in again. A headless `--script` keeps real time online, so two scripted clients can
-play together (`foe`, `trader`, `offer`, `raise`, `map`).
+when it logs in again. A headless `--script` keeps real time, so two scripted clients can play
+together (`foe`, `trader`, `offer`, `raise`, `map`); the client's tests welcome it with a server
+of their own.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
 - Comment only what the code can't say: a file layout, a client quirk, a measured number.
@@ -34,7 +35,8 @@ play together (`foe`, `trader`, `offer`, `raise`, `map`).
   fix the label or the design.
 - Nothing on screen steals focus or shuts because of something else: a player flees, casts and
   picks from a window at once, so one thing never closes or blocks another.
-- Show visible changes with `--shot` or `--frames`.
+- Show visible changes with `--shot` or `--frames`, on a `--dev` server (`map` and the
+  developer panel then teleport).
 - Commits: Conventional, one short line, no trailers.
 
 The assassin is the archer's knife form (Path of Shadow, status 145, "Oriental Assassin"), not

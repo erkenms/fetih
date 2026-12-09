@@ -1,4 +1,4 @@
-//! Monsters: the hero's own offline, or the server's, which says where they walk, live and die.
+//! Monsters, as the server says where they walk, swing, live and die.
 
 use std::collections::VecDeque;
 
@@ -24,10 +24,8 @@ const KNOCKUP_AIR: u32 = 923;
 const KNOCKUP_LAND: u32 = 924;
 const STAND_MS: f32 = 66.0;
 const FRAME_MS: f32 = 33.0;
-const WANDER: i32 = 5;
 const CORPSE_MS: f64 = 3000.0;
-const RESPAWN_MS: f64 = 8000.0;
-/// xorshift32: monsters only need to look restless, and the same seed keeps shots the same.
+/// xorshift32: blows only need to vary, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 
 impl Rng {
@@ -73,18 +71,16 @@ pub struct Poison {
 }
 
 pub struct Monster {
-    /// The server's id for it; 0 for the hero's own.
+    /// The server's id for it.
     pub id: u32,
     pub kind: Kind,
     pub hp: u32,
     pub cell: IVec2,
     pub pos: Vec2,
-    home: IVec2,
     facing: f32,
     aim: f32,
     act: Act,
     route: VecDeque<Vec2>,
-    next_wander: f64,
     last_update: f64,
     pub lift: f32,
     ground: f32,
@@ -97,7 +93,6 @@ pub struct Monster {
     pub poison: Option<Poison>,
     pub black_spot_until: f64,
     pub fatigue_until: f64,
-    pub shackled_until: f64,
     /// Out of the hero's sight, by the server's say.
     away: bool,
 }
@@ -115,12 +110,10 @@ impl Monster {
             hp: kind.life,
             cell,
             pos: world.cell_to_world(cell),
-            home: cell,
             facing: 0.0,
             aim: 0.0,
             act: Act::Stand { since: 0.0 },
             route: VecDeque::new(),
-            next_wander: 0.0,
             last_update: 0.0,
             lift: world.stacked(cell) as f32,
             ground: world.stacked(cell) as f32,
@@ -131,7 +124,6 @@ impl Monster {
             poison: None,
             black_spot_until: 0.0,
             fatigue_until: 0.0,
-            shackled_until: 0.0,
             away: false,
         })
     }
@@ -263,7 +255,6 @@ impl Monster {
             self.facing = self.aim;
         }
         self.route.clear();
-        self.next_wander = now + ms as f64 + 2500.0;
         let die_after = !self.alive();
         let (action, land_action) = if knockup {
             if self.model.clip(vfs, db, KNOCKUP_AIR).is_some() {
@@ -304,7 +295,6 @@ impl Monster {
             self.facing = self.aim;
         }
         self.route.clear();
-        self.next_wander = now + 4000.0;
         self.ground = world.stacked(self.cell) as f32;
         self.lift = self.ground;
         if self.alive() {
@@ -321,25 +311,12 @@ impl Monster {
         }
     }
 
-    pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, rng: &mut Rng) {
+    pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
         match self.act {
-            // The server's are born again when it says.
-            Act::Dead { .. } if self.id != 0 => return,
-            Act::Dead { since } => {
-                if now - since > RESPAWN_MS && now >= self.shackled_until {
-                    self.hp = self.kind.life;
-                    self.cell = self.home;
-                    self.pos = world.cell_to_world(self.home);
-                    self.ground = world.stacked(self.home) as f32;
-                    self.lift = self.ground;
-                    self.shackled_until = 0.0;
-                    let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
-                    self.act = Act::Once { action: BORN, start: now, ms };
-                }
-                return;
-            }
+            // Born again when the server says.
+            Act::Dead { .. } => return,
             Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, die_after, .. } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
@@ -400,15 +377,6 @@ impl Monster {
             self.act = Act::Stand { since: now };
         }
         self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
-        if self.id == 0 && now >= self.next_wander {
-            self.next_wander = now + rng.range(2500, 7000) as f64;
-            let r = WANDER * 2 + 1;
-            let goal = self.home
-                + IVec2::new(rng.below(r as u32) as i32 - WANDER, rng.below(r as u32) as i32 - WANDER);
-            if world.walkable(goal) {
-                self.route = world.route(self.pos, world.cell_to_world(goal), 0).into();
-            }
-        }
     }
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> Pose {
