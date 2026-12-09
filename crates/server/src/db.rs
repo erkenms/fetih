@@ -32,6 +32,9 @@ impl Db {
                 hp INTEGER NOT NULL,
                 mp INTEGER NOT NULL,
                 silver INTEGER NOT NULL DEFAULT 0,
+                died_at INTEGER NOT NULL DEFAULT 0,
+                shackled_until INTEGER NOT NULL DEFAULT 0,
+                protected_until INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -43,26 +46,30 @@ impl Db {
                 PRIMARY KEY (hero, worn, slot)
             )",
         )?;
-        let has_silver: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = 'silver')", [], |r| r.get(0))?;
-        if !has_silver {
-            c.execute("ALTER TABLE hero ADD COLUMN silver INTEGER NOT NULL DEFAULT 0", [])?;
+        for column in ["silver", "died_at", "shackled_until", "protected_until"] {
+            let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
+            if !exists {
+                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"), [])?;
+            }
         }
         Ok(Self(c))
     }
 
     /// `name`'s hero if `password` is theirs, or a new one with `profession` if there's none.
-    pub fn login(&self, name: &str, password: &str, profession: u8) -> Result<Result<net::Hero, String>> {
+    pub fn login(&self, name: &str, password: &str, profession: u8) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err("A name is 2 to 15 letters or digits.".into()));
         }
         if password.is_empty() {
             return Ok(Err("No password.".into()));
         }
-        let found = self.find(name)?;
-        if let Some((hash, hero)) = found {
+        let found = self.0.query_row("SELECT name, password FROM hero WHERE name = ?1", [name], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        }).optional()?;
+        if let Some((name, hash)) = found {
             let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
             return Ok(match Argon2::default().verify_password(password.as_bytes(), &hash) {
-                Ok(()) => Ok(hero),
+                Ok(()) => Ok(name),
                 Err(_) => Err("Wrong password.".into()),
             });
         }
@@ -70,26 +77,13 @@ impl Db {
             .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
             .map_err(|e| anyhow::anyhow!("{e}"))?
             .to_string();
-        let hero = net::Hero {
-            name: name.into(),
-            profession,
-            level: 1,
-            exp: 0,
-            map: START.0,
-            cell: START.1,
-            hp: 0,
-            mp: 0,
-            silver: 0,
-            bag: Vec::new(),
-            worn: Vec::new(),
-        };
         let made = self.0.execute(
             "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![name, hash, profession, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], 0, 0],
+             VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0)",
+            params![name, hash, profession, START.0, START.1[0], START.1[1]],
         );
         Ok(match made {
-            Ok(_) => Ok(hero),
+            Ok(_) => Ok(name.into()),
             // Someone made it meanwhile.
             Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::ConstraintViolation => {
                 Err("That name was just taken.".into())
@@ -98,33 +92,34 @@ impl Db {
         })
     }
 
-    fn find(&self, name: &str) -> Result<Option<(String, net::Hero)>> {
+    pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         Ok(self
             .0
             .query_row(
-                "SELECT password, name, profession, level, exp, map, x, y, hp, mp, silver FROM hero WHERE name = ?1",
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until
+                 FROM hero WHERE name = ?1",
                 [name],
                 |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        net::Hero {
-                            name: r.get(1)?,
-                            profession: r.get(2)?,
-                            level: r.get(3)?,
-                            exp: r.get::<_, i64>(4)? as u64,
-                            map: r.get(5)?,
-                            cell: [r.get(6)?, r.get(7)?],
-                            hp: r.get(8)?,
-                            mp: r.get(9)?,
-                            silver: r.get(10)?,
-                            bag: Vec::new(),
-                            worn: Vec::new(),
-                        },
-                    ))
+                    Ok(net::Hero {
+                        name: r.get(0)?,
+                        profession: r.get(1)?,
+                        level: r.get(2)?,
+                        exp: r.get::<_, i64>(3)? as u64,
+                        map: r.get(4)?,
+                        cell: [r.get(5)?, r.get(6)?],
+                        hp: r.get(7)?,
+                        mp: r.get(8)?,
+                        silver: r.get(9)?,
+                        died_at: r.get(10)?,
+                        shackled_until: r.get(11)?,
+                        protected_until: r.get(12)?,
+                        bag: Vec::new(),
+                        worn: Vec::new(),
+                    })
                 },
             )
             .optional()?
-            .map(|(password, mut hero)| -> Result<_> {
+            .map(|mut hero| -> Result<_> {
                 let mut items = self.0.prepare("SELECT worn, slot, type, amount FROM item WHERE hero = ?1")?;
                 let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
                 for row in rows {
@@ -135,13 +130,9 @@ impl Db {
                     }
                     slots[slot] = Some(stack);
                 }
-                Ok((password, hero))
+                Ok(hero)
             })
             .transpose()?)
-    }
-
-    pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
-        Ok(self.find(name)?.map(|(_, hero)| hero))
     }
 
     pub fn save(&mut self, hero: &net::Hero) -> Result<()> {
@@ -159,8 +150,10 @@ impl Db {
 
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
-            "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9 WHERE name = ?1",
-            params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver],
+            "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
+                died_at = ?10, shackled_until = ?11, protected_until = ?12 WHERE name = ?1",
+            params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
+                hero.died_at, hero.shackled_until, hero.protected_until],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {

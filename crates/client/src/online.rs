@@ -95,15 +95,15 @@ fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
 
 impl Online {
     /// Logs in as `name`, made `profession` and looking `look` if new.
-    pub fn connect(addr: &str, name: &str, password: &str, profession: u8, look: Look) -> Result<(Self, net::Hero)> {
+    pub fn connect(addr: &str, name: &str, password: &str, profession: u8, look: Look) -> Result<(Self, net::Hero, u64)> {
         let addr = if addr.contains(':') { addr.to_string() } else { format!("{addr}:{}", net::PORT) };
         let mut stream = TcpStream::connect(&addr).with_context(|| format!("connect to {addr}"))?;
         stream.set_nodelay(true)?;
         let login = Up::Login { name: name.into(), password: password.into(), profession, look: look.into() };
         net::send(&mut stream, &login)?;
         let mut reader = BufReader::new(stream.try_clone()?);
-        let (id, hero) = match net::recv(&mut reader)? {
-            Down::Welcome { id, hero } => (id, hero),
+        let (id, hero, now_ms) = match net::recv(&mut reader)? {
+            Down::Welcome { id, hero, now_ms } => (id, hero, now_ms),
             Down::Refused(why) => bail!("{addr} refused {name}: {why}"),
             other => bail!("{addr} said {other:?} before welcoming"),
         };
@@ -119,7 +119,7 @@ impl Online {
         sent.bag.resize(net::BAG_SLOTS, None);
         sent.worn.resize(net::WORN_SLOTS, None);
         let online = Self { stream, inbox, id, entered: None, peers: Vec::new(), monsters: HashMap::new(), sent };
-        Ok((online, hero))
+        Ok((online, hero, now_ms))
     }
 
     fn send(&mut self, msg: Up) {

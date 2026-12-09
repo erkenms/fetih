@@ -340,7 +340,7 @@ impl Hero {
             self.level += 1;
             leveled = true;
         }
-        if leveled {
+        if leveled && !self.dead() {
             let s = self.stats(worn);
             self.hp = s.max_hp;
             self.mp = s.max_mp;

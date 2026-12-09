@@ -68,8 +68,8 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     let Up::Login { name, password, profession, look } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
-    let hero = match Db::open(db)?.login(name.trim(), &password, profession)? {
-        Ok(hero) => hero,
+    let name = match Db::open(db)?.login(name.trim(), &password, profession)? {
+        Ok(name) => name,
         Err(why) => {
             net::send(&mut writer, &Down::Refused(why))?;
             return Ok(());
@@ -93,7 +93,7 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
         }
         let _ = w.get_ref().shutdown(Shutdown::Both);
     });
-    world.send(Event::Joined { conn, hero, look, out, stream })?;
+    world.send(Event::Joined { conn, name, look, out, stream })?;
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
     }

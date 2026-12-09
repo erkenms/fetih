@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use glam::IVec2;
@@ -52,10 +52,8 @@ const STEP_MS: f64 = 500.0;
 /// Just arrived, it takes a moment before it swings.
 const LANDING_MS: f64 = 200.0;
 const LEASH: i32 = 20;
-/// `CHero::ProcessReborn`: the revive buttons come 20 s after death; the risen can't be
-/// hurt for 5 s (fetih-legacy's `Death.Protection`).
-const REVIVE_MS: f64 = 20_000.0;
-const PROTECTION_MS: f64 = 5000.0;
+/// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
+const PROTECTION_MS: u64 = 5000;
 /// How far a Revive spell reaches, and from how far heroes trade.
 const RAISE_REACH: i32 = 10;
 /// Soul Shackle: its reach (`magictype.dat`), and its longest hold, its last rank's.
@@ -84,7 +82,7 @@ const TRADE_FULL: u32 = 10390;
 const TRADE_BUSY: u32 = 10398;
 
 pub enum Event {
-    Joined { conn: u32, hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream },
+    Joined { conn: u32, name: String, look: Look, out: Sender<Down>, stream: TcpStream },
     Up { conn: u32, msg: Up },
     Left { conn: u32 },
 }
@@ -178,12 +176,6 @@ struct Player {
     ground: HashSet<u32>,
     item_seq: u32,
     dirty: bool,
-    dead: bool,
-    died: f64,
-    /// Monsters and heroes can't hurt it until then.
-    protected: f64,
-    /// Dead, it can't revive until then.
-    shackled: f64,
     /// Its battle power, as its client says.
     power: u32,
     trade: Option<Trade>,
@@ -206,7 +198,15 @@ impl Player {
     }
 
     fn hurtable(&self, now: f64) -> bool {
-        !self.dead && now >= self.protected
+        !self.dead() && now >= self.hero.protected_until as f64
+    }
+
+    fn dead(&self) -> bool {
+        self.hero.died_at != 0
+    }
+
+    fn shackled(&self, now: f64) -> bool {
+        now < self.hero.shackled_until as f64
     }
 
     fn inventory(&self) {
@@ -234,6 +234,7 @@ pub struct World {
     next_monster: u32,
     rng: u32,
     start: Instant,
+    epoch_ms: f64,
     /// Lets heroes teleport as the developer panel does.
     dev: bool,
 }
@@ -291,12 +292,13 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             start: Instant::now(),
+            epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
             dev,
         })
     }
 
     fn now(&self) -> f64 {
-        self.start.elapsed().as_secs_f64() * 1000.0
+        self.epoch_ms + self.start.elapsed().as_secs_f64() * 1000.0
     }
 
     fn below(&mut self, n: u32) -> u32 {
@@ -311,7 +313,7 @@ impl World {
         let mut next_save = self.now() + SAVE_MS;
         loop {
             match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
-                Ok(Event::Joined { conn, hero, look, out, stream }) => self.joined(conn, hero, look, out, stream),
+                Ok(Event::Joined { conn, name, look, out, stream }) => self.joined(conn, &name, look, out, stream),
                 Ok(Event::Up { conn, msg }) => self.handle(conn, msg),
                 Ok(Event::Left { conn }) => self.left(conn),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -415,8 +417,8 @@ impl World {
             look: p.look,
             cell: p.hero.cell,
             gesture: p.gesture,
-            dead: p.dead,
-            shackle_ms: if p.dead { (p.shackled - self.now()).ceil() as u32 } else { 0 },
+            dead: p.dead(),
+            shackle_ms: (p.hero.shackled_until as f64 - self.now()).ceil() as u32,
         }
     }
 
@@ -432,17 +434,24 @@ impl World {
         }
     }
 
-    fn joined(&mut self, conn: u32, mut hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream) {
+    fn joined(&mut self, conn: u32, name: &str, look: Look, out: Sender<Down>, stream: TcpStream) {
         // The same hero again, say after a dropped connection: the newer one plays.
-        let old = self.players.iter().find(|(_, p)| p.hero.name.eq_ignore_ascii_case(&hero.name)).map(|(&id, _)| id);
-        if let Some(old) = old {
+        let old = self.players.iter().find(|(_, p)| p.hero.name == name).map(|(&id, p)| (id, p.hero.clone()));
+        let mut hero = if let Some((old, hero)) = old {
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
             self.left(old);
-            if let Some(saved) = self.db_hero(&hero.name) {
-                hero = saved;
+            hero
+        } else {
+            match self.db.hero(name) {
+                Ok(Some(hero)) => hero,
+                result => {
+                    eprintln!("loading {name}: {result:?}");
+                    let _ = out.send(Down::Refused("Could not load hero.".into()));
+                    return;
+                }
             }
-        }
+        };
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
             (hero.map, hero.cell) = db::START;
         }
@@ -459,24 +468,16 @@ impl World {
             ground: HashSet::new(),
             item_seq: 0,
             dirty: false,
-            dead: false,
-            died: 0.0,
-            protected: 0.0,
-            shackled: 0.0,
             power: 0,
             trade: None,
             asked: None,
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
-        player.tell(Down::Welcome { id: conn, hero });
+        player.tell(Down::Welcome { id: conn, hero, now_ms: self.now() as u64 });
         player.tell(Down::Entered(map));
         self.players.insert(conn, player);
         self.refresh(conn);
-    }
-
-    fn db_hero(&self, name: &str) -> Option<net::Hero> {
-        self.db.hero(name).ok().flatten()
     }
 
     fn left(&mut self, conn: u32) {
@@ -506,11 +507,15 @@ impl World {
 
     fn save_all(&mut self) {
         for p in self.players.values_mut().filter(|p| p.dirty) {
-            p.dirty = false;
-            if let Err(e) = self.db.save(&p.hero) {
-                p.dirty = true;
-                eprintln!("saving {}: {e:#}", p.hero.name);
-            }
+            Self::save_player(&mut self.db, p);
+        }
+    }
+
+    fn save_player(db: &mut Db, p: &mut Player) {
+        p.dirty = false;
+        if let Err(e) = db.save(&p.hero) {
+            p.dirty = true;
+            eprintln!("saving {}: {e:#}", p.hero.name);
         }
     }
 
@@ -733,7 +738,7 @@ impl World {
 
     fn drop_item(&mut self, id: u32, slot: usize, stack: net::Stack, near: IVec2) {
         let p = &self.players[&id];
-        if p.dead || p.hero.bag.get(slot) != Some(&Some(stack))
+        if p.dead() || p.hero.bag.get(slot) != Some(&Some(stack))
             || p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
         {
             return;
@@ -755,7 +760,7 @@ impl World {
         let p = &self.players[&id];
         let Some(item) = self.ground.get(&ground) else { return };
         let now = self.now();
-        if p.dead || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
+        if p.dead() || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
             || (item.owner.is_some_and(|owner| owner != id) && now < item.expires - GROUND_MS + LOOT_OWNER_MS)
         {
             return;
@@ -908,7 +913,8 @@ impl World {
     /// Hero `id` lives again where it stands.
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
-        (p.dead, p.protected) = (false, now + PROTECTION_MS);
+        (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until) = (0, 0, now as u64 + PROTECTION_MS);
+        Self::save_player(&mut self.db, p);
         p.tell(Down::Revived(id));
         self.tell_watchers(id, Down::Revived(id));
     }
@@ -940,7 +946,7 @@ impl World {
                 let (map, from) = (self.players[&conn].hero.map, self.players[&conn].cell());
                 let to = IVec2::from_array(cell);
                 // A shackled soul can't move (`StatusTips.ini`).
-                if !self.walkable(map, to) || far(from, to) > STRIDE || self.now() < self.players[&conn].shackled {
+                if !self.walkable(map, to) || far(from, to) > STRIDE || self.players[&conn].shackled(self.now()) {
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
                     return;
                 }
@@ -959,7 +965,7 @@ impl World {
                         e.map == map && far(at, IVec2::new(e.x, e.y)) <= LANDING && far(to, IVec2::new(e.to.0, e.to.1)) <= LANDING
                     })
                 });
-                if !through || self.now() < self.players[&conn].shackled || !self.walkable(map, to) {
+                if !through || self.players[&conn].shackled(self.now()) || !self.walkable(map, to) {
                     self.restore_place(conn);
                     return;
                 }
@@ -1010,7 +1016,7 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let Some(m) = self.monsters.get_mut(&monster) else { return };
-                if p.dead || damage == 0 || m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
+                if p.dead() || damage == 0 || m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
                     return;
                 }
                 m.hp -= damage.min(m.hp);
@@ -1032,7 +1038,7 @@ impl World {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
-                if p.dead || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero) || net::PEACEFUL.contains(&map) {
+                if p.dead() || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero) || net::PEACEFUL.contains(&map) {
                     return;
                 }
                 let msg = Down::Struck { id: hero, by: conn, damage };
@@ -1042,22 +1048,24 @@ impl World {
             Up::Died => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
-                if p.dead {
+                if p.dead() {
                     return;
                 }
-                (p.dead, p.died, p.shackled, p.hero.hp, p.dirty) = (true, now, 0.0, 0, true);
+                (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
                 p.asked = None;
+                p.gesture = 0;
                 eprintln!("{} died", p.hero.name);
+                Self::save_player(&mut self.db, p);
                 self.cancel_trade(conn);
                 self.tell_watchers(conn, Down::Died(conn));
             }
             Up::Revive { here } => {
                 let now = self.now();
                 let p = &self.players[&conn];
-                if !p.dead || now - p.died < REVIVE_MS {
+                if !p.dead() || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64 {
                     return;
                 }
-                if now < p.shackled {
+                if p.shackled(now) {
                     p.notice(CANT_REVIVE);
                     return;
                 }
@@ -1069,15 +1077,13 @@ impl World {
                 let (map, to) = REBORN.iter().find(|r| r.0 == p.hero.map).map_or(db::START, |&(_, map, cell)| (map, cell));
                 let (map, to) = if self.walkable(map, IVec2::from_array(to)) { (map, to) } else { db::START };
                 self.players[&conn].tell(Down::Place { map, cell: to });
-                let p = self.players.get_mut(&conn).unwrap();
-                (p.dead, p.protected) = (false, now + PROTECTION_MS);
                 self.relocate(conn, map, to);
-                self.players[&conn].tell(Down::Revived(conn));
+                self.rise(conn, now);
             }
             Up::Raise { hero } => {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
-                if p.dead || !q.dead || now < q.shackled || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
+                if p.dead() || !q.dead() || q.shackled(now) || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
                     return;
                 }
                 self.rise(hero, now);
@@ -1086,15 +1092,17 @@ impl World {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
-                if p.dead || !q.dead || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
+                if p.dead() || !q.dead() || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
                     return;
                 }
                 // Sure against a lower battle power, 5 in 100 less for each point above.
                 let above = q.power.saturating_sub(p.power).min(20);
-                let took = now >= q.shackled && self.below(100) < 100 - 5 * above;
+                let took = !q.shackled(now) && self.below(100) < 100 - 5 * above;
                 let secs = if took { secs.min(SHACKLE_SECS) } else { 0 };
                 if secs > 0 {
-                    self.players.get_mut(&hero).unwrap().shackled = now + secs as f64 * 1000.0;
+                    let q = self.players.get_mut(&hero).unwrap();
+                    q.hero.shackled_until = now as u64 + u64::from(secs) * 1000;
+                    Self::save_player(&mut self.db, q);
                 }
                 let msg = Down::Shackled { id: hero, by: conn, secs };
                 let (p, q) = (&self.players[&conn], &self.players[&hero]);
@@ -1110,7 +1118,7 @@ impl World {
                     p.notice(TRADE_BUSY);
                     return;
                 }
-                if hero == conn || p.dead || q.dead || q.trade.is_some() || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > TRADE_REACH {
+                if hero == conn || p.dead() || q.dead() || q.trade.is_some() || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > TRADE_REACH {
                     return;
                 }
                 if q.asked != Some(conn) {
@@ -1188,7 +1196,7 @@ impl World {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.level = level.clamp(1, 140);
                 // The dead stay dead until the server raises them.
-                let hp = if p.dead { 0 } else { hp };
+                let hp = if p.dead() { 0 } else { hp };
                 (p.hero.exp, p.hero.hp, p.hero.mp, p.power, p.dirty) = (exp, hp, mp, power, true);
             }
         }
@@ -1203,24 +1211,28 @@ mod tests {
     use std::sync::mpsc;
 
     fn join(world: &mut World, id: u32, name: &str) -> Receiver<Down> {
-        let hero = world.db.login(name, "test", 10).unwrap().unwrap();
+        let name = world.db.login(name, "test", 10).unwrap().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
         let (out, inbox) = mpsc::channel();
-        world.joined(id, hero, Look::default(), out, stream);
+        world.joined(id, &name, Look::default(), out, stream);
         inbox
+    }
+
+    fn test_world() -> Option<World> {
+        let home = std::env::var_os("HOME")?;
+        let path = PathBuf::from(home).join("Developer/co-clients/win/5939");
+        if !path.join("c3.wdf").exists() {
+            return None;
+        }
+        let db = Db::open(Path::new(":memory:")).unwrap();
+        Some(World::new(Vfs::open(&path).unwrap(), db, true).unwrap())
     }
 
     #[test]
     fn shared_loot_and_trade_keep_one_copy_across_relogins() {
-        let Some(home) = std::env::var_os("HOME") else { return };
-        let path = PathBuf::from(home).join("Developer/co-clients/win/5939");
-        if !path.join("c3.wdf").exists() {
-            return;
-        }
-        let db = Db::open(Path::new(":memory:")).unwrap();
-        let mut world = World::new(Vfs::open(&path).unwrap(), db, true).unwrap();
+        let Some(mut world) = test_world() else { return };
         let one = join(&mut world, 1, "First");
         let two = join(&mut world, 2, "Second");
         let stack = [1088001, 1];
@@ -1288,5 +1300,43 @@ mod tests {
         let joined = join(&mut world, 3, "Second");
         assert!(matches!(joined.recv().unwrap(), Down::Welcome { hero, .. }
             if hero.silver == 5 && hero.bag.iter().all(Option::is_none)));
+    }
+
+    #[test]
+    fn reconnect_preserves_the_death_lifecycle() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let map = 1011;
+        let cell = IVec2::new(193, 266);
+        let near = (-3..=3).flat_map(|x| (-3..=3).map(move |y| cell + IVec2::new(x, y)))
+            .find(|&c| world.walkable(map, c)).unwrap();
+        let away = (-5..=5).flat_map(|x| (-5..=5).map(move |y| near + IVec2::new(x, y)))
+            .find(|&c| far(near, c) > 1 && world.walkable(map, c)).unwrap();
+        world.relocate(1, map, near.to_array());
+        world.relocate(2, map, near.to_array());
+        world.handle(2, Up::Died);
+        world.handle(2, Up::Revive { here: false });
+        assert!(world.players[&2].dead());
+        world.handle(1, Up::Shackle { hero: 2, secs: 60 });
+        let saved = world.db.hero("Second").unwrap().unwrap();
+        assert!(saved.died_at > 0 && saved.shackled_until > saved.died_at);
+
+        let rejoined = join(&mut world, 3, "second");
+        assert!(matches!(rejoined.recv().unwrap(), Down::Welcome { hero, .. }
+            if hero.died_at == saved.died_at && hero.shackled_until == saved.shackled_until));
+        assert!(two.try_iter().any(|msg| matches!(msg, Down::Replaced)));
+        world.handle(1, Up::Raise { hero: 3 });
+        world.handle(3, Up::Move { cell: away.to_array(), step: net::Step::Run });
+        assert!(world.players[&3].dead());
+        assert_eq!(world.players[&3].cell(), near);
+
+        world.players.get_mut(&3).unwrap().hero.shackled_until = 0;
+        world.handle(1, Up::Raise { hero: 3 });
+        assert!(rejoined.try_iter().any(|msg| matches!(msg, Down::Revived(3))));
+        world.left(3);
+        let _inbox = join(&mut world, 4, "Second");
+        assert!(!world.players[&4].dead());
+        assert!(!world.players[&4].hurtable(world.now()));
     }
 }

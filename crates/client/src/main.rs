@@ -340,8 +340,6 @@ struct Game {
 }
 
 const HAIR: u32 = 321;
-/// `CHero::ProcessReborn`: the revive buttons wait 20 s past the ghost.
-const REVIVE_MS: f64 = 20_000.0;
 /// Revive (XP) and Pray raise a dead hero.
 const RAISING: [u32; 2] = [1050, 1100];
 /// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
@@ -429,7 +427,7 @@ impl Game {
         ui.scale = ui_scale(args.size.1);
         let profession = ui.profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
-        let (online, saved) = online::Online::connect(&args.server, &args.name, &args.password, profession.0, look(&ui.inv))?;
+        let (online, saved, now_ms) = online::Online::connect(&args.server, &args.name, &args.password, profession.0, look(&ui.inv))?;
         ui.inv.restore(&saved.bag, &saved.worn);
         ui.silver = saved.silver;
         let map = saved.map;
@@ -439,11 +437,21 @@ impl Game {
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
-        // A hero that has yet to play has 0: full.
         (hero.hp, hero.mp) = if saved.hp > 0 { (saved.hp.min(stats.max_hp), saved.mp.min(stats.max_mp)) } else { (stats.max_hp, stats.max_mp) };
+        if saved.died_at != 0 {
+            let age = now_ms.saturating_sub(saved.died_at).min(u64::from(net::REVIVE_MS)) as f64;
+            hero.hp = 0;
+            hero.mp = saved.mp.min(stats.max_mp);
+            hero.die(-age);
+            if age >= hero::GHOST_MS {
+                hero.haunt(0.0);
+            }
+            ui.revive = age >= f64::from(net::REVIVE_MS);
+        }
         let skills = skill::starter(hero.profession.0).iter().map(|&id| skill::Skill { id, level: 0 }).collect();
         teach(&mut hero, &mut ui, skills);
-        let model = Model::load(&vfs, &db, &look(&ui.inv))?;
+        let look = if hero.ghost { online::ghost_look(look(&ui.inv).body) } else { look(&ui.inv) };
+        let model = Model::load(&vfs, &db, &look)?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, map, headless);
         let map_icons = tq::map::ani(
@@ -511,7 +519,7 @@ impl Game {
             hero_numbers: Vec::new(),
             foe: None,
             foe_blows: Vec::new(),
-            shackled: 0.0,
+            shackled: saved.shackled_until.saturating_sub(now_ms) as f64,
         };
         game.debug.graphics.hd = args.hd;
         game.debug.reset_map(game.world.id, cell, game.world.tile(cell));
@@ -2035,7 +2043,7 @@ impl Game {
                 self.hero.haunt(now);
                 self.refresh_model();
             }
-            self.ui.revive = self.hero.ghost && now - died >= hero::GHOST_MS + REVIVE_MS;
+            self.ui.revive = self.hero.ghost && now - died >= f64::from(net::REVIVE_MS);
             if now < self.shackled {
                 self.hero.halt();
             }
@@ -3848,9 +3856,9 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             name: "Hero".into(), profession: 10, level: 1, exp: 0, map: 1002, cell: [300, 278], hp: 0, mp: 0, silver: 0,
-            bag: Vec::new(), worn: Vec::new(),
+            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(),
         };
-        for msg in [net::Down::Welcome { id: 1, hero }, net::Down::Entered(1002)].into_iter().chain(then) {
+        for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(1002)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();
         }
         while !close && net::recv::<net::Up>(&mut s).is_ok() {}
@@ -4842,7 +4850,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     assert!(!game.aim_spell(1000, game.monsters[0].pos, 1100.0));
     game.update(1000.0 + hero::GHOST_MS);
     assert!(game.hero.ghost && game.model.look() == 98 && !game.ui.revive);
-    game.update(1000.0 + hero::GHOST_MS + REVIVE_MS);
+    game.update(1000.0 + f64::from(net::REVIVE_MS));
     assert!(game.ui.revive);
     game.hit(Hit::Revive(false), game.hero.pos, 25_000.0);
     // Where and when the dead rise is the server's to say.

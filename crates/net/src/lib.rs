@@ -17,6 +17,8 @@ pub const PEACEFUL: [u32; 14] = [601, 700, 1002, 1004, 1006, 1008, 1022, 1036, 1
 pub type Stack = [u32; 2];
 pub const BAG_SLOTS: usize = 40;
 pub const WORN_SLOTS: usize = 9;
+/// Three seconds lying down and twenty as a ghost before a hero can revive.
+pub const REVIVE_MS: u32 = 23_000;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub struct SlotChange {
@@ -75,10 +77,14 @@ pub struct Hero {
     pub exp: u64,
     pub map: u32,
     pub cell: Cell,
-    /// 0 for a hero that has yet to play: full.
+    /// 0 for a new or newly revived hero: full if alive.
     pub hp: u32,
     pub mp: u32,
     pub silver: u32,
+    /// Unix milliseconds, or 0 when the timer is inactive.
+    pub died_at: u64,
+    pub shackled_until: u64,
+    pub protected_until: u64,
     /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
@@ -130,7 +136,7 @@ pub enum Up {
 /// Server to client.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Down {
-    Welcome { id: u32, hero: Hero },
+    Welcome { id: u32, hero: Hero, now_ms: u64 },
     Refused(String),
     /// The server put the hero here.
     Place { map: u32, cell: Cell },
