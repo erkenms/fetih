@@ -27,7 +27,8 @@ pub fn ini_text(text: &str) -> HashMap<String, HashMap<String, String>> {
             let v = v.split("//").next().unwrap_or_default().trim();
             out.entry(section.clone())
                 .or_default()
-                .insert(k.trim().to_ascii_lowercase(), v.to_string());
+                .entry(k.trim().to_ascii_lowercase())
+                .or_insert_with(|| v.to_string());
         }
     }
     out
