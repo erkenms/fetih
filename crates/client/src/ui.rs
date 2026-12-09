@@ -1833,8 +1833,8 @@ impl Ui {
             }
             self.hot.push(("0-xp".into(), at, size, false));
         }
-        // CDlgXp (0-189): XpSkillType icons above the docked rows.
-        if ready && !xp_skills.is_empty() {
+        // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
+        if !xp_skills.is_empty() {
             let count = xp_skills.len().min(10);
             let cell = SPELL_CELL.min(self.screen.x / count as f32);
             let row_w = count as f32 * cell;

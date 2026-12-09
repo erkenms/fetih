@@ -107,6 +107,8 @@ pub const TYRANT_AURA: u32 = 10395;
 pub const SOUL_SHACKLE: u32 = 10405;
 pub const WHIRLWIND_KICK_ID: u32 = 10415;
 pub const EAGLE_EYE: u32 = 11030;
+pub const CANNON_BARRAGE_ID: u32 = 11050;
+pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
 pub const BLACK_SPOT_ID: u32 = 11120;
 pub const ADRENALINE_ID: u32 = 11130;
 /// `CHero::ProcessXp`: XP reaches 100 (`0x64`), ticks every 3 s (`0xbb8`), ready for 20 s (`0x4e20`).
@@ -645,6 +647,16 @@ fn spells_load_what_they_cast_with() {
     assert!(magics[&11170].held([511309]) && magics[&11180].held([511309]) && !magics[&11180].held([601309]));
     // Pirate direct terrain effects and Blade Tempest's directional caster effect.
     assert_eq!(magics[&11050].ranks[0].art.terrain_effect, "nag_bom_ass");
+    for i in 1..=9 {
+        let p = format!("c3/effect/skill/nag_bom_ass/{i}.c3");
+        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(), "{p} empty");
+    }
+    for i in 1..=3 {
+        let p = format!("c3/effect/skill/int_fir_ass/{i}.c3");
+        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(), "{p} empty");
+    }
     assert_eq!(magics[&11040].ranks[0].art.terrain_effect, "pro_gre_assflo");
     assert_eq!(magics[&11070].ranks[0].art.terrain_effect, "pro_tir_assflo");
     assert!(magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola);

@@ -674,6 +674,12 @@ impl Game {
         {
             return true;
         }
+        if self.continued_xp(now) == Some(skill::BLACKBEARDS_RAGE_ID)
+            && self.hostile_at(p).is_some()
+            && self.aim_spell(skill::BLACKBEARDS_RAGE_ID, p, now)
+        {
+            return true;
+        }
         self.landing_action = None;
         self.spell = None;
         self.foe = None;
@@ -1109,7 +1115,14 @@ impl Game {
         if self.hero.vortex(now) {
             return false;
         }
+        let blackbeard = (self.continued_xp(now) == Some(skill::BLACKBEARDS_RAGE_ID))
+            .then(|| self.spell_rank(skill::BLACKBEARDS_RAGE_ID))
+            .flatten()
+            .filter(|&(skill, magic, _)| self.can_cast(skill, magic))
+            .map(|(_, _, rank)| rank.distance);
         let range = if let Some((reach, _)) = self.fatal_strike(now) {
+            reach
+        } else if let Some(reach) = blackbeard {
             reach
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(Stack { id: knife, amount: 1 }))
@@ -1131,6 +1144,13 @@ impl Game {
         };
         self.hero.halt();
         self.hero.stop_gesture(now);
+        if blackbeard.is_some() {
+            self.target = None;
+            self.foe = None;
+            self.pickup = None;
+            self.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(i))));
+            return true;
+        }
         self.target = Some(i);
         self.foe = None;
         self.spell = None;
@@ -1138,7 +1158,18 @@ impl Game {
         true
     }
 
-    /// A right click: an item's use over the windows.
+    /// Active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
+    fn continued_xp(&self, now: f64) -> Option<u32> {
+        self.active_xp
+            .filter(|xp| now < xp.until && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID))
+            .map(|xp| xp.id)
+    }
+
+    fn xp_castable(&self, id: u32, magic: &skill::Magic, now: f64) -> bool {
+        magic.tab != skill::Tab::Xp || self.hero.xp_ready(now) || self.continued_xp(now) == Some(id)
+    }
+
+    /// A right click: an item's use over the windows, or the active Continued XP skill on the world.
     fn right_click(&mut self, p: Vec2, now: f64) {
         let hit = self.ui.use_item(&self.hero);
         if let Hit::Potion(slot) = hit {
@@ -1151,6 +1182,8 @@ impl Game {
             }
         } else if hit != Hit::Missed {
             self.hit(hit, p, now);
+        } else if let Some(id) = self.continued_xp(now) {
+            self.aim_spell(id, p, now);
         }
     }
 
@@ -1165,7 +1198,7 @@ impl Game {
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         if !self.can_cast(skill, magic)
-            || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
+            || !self.xp_castable(id, magic, now)
             || self.hero.mp < rank.mana
             || self.hero.stamina < self.stamina_cost(rank.stamina, now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -1392,7 +1425,7 @@ impl Game {
         };
         if !self.aim_valid(aim)
             || !self.can_cast(skill, magic)
-            || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
+            || !self.xp_castable(id, magic, now)
         {
             self.spell = None;
             return;
@@ -1451,13 +1484,17 @@ impl Game {
         }
         self.hero.mp -= mana;
         self.hero.stamina -= stamina;
-        if is_xp {
+        let continued = self.continued_xp(now) == Some(id);
+        if is_xp && !continued {
             self.hero.consume_xp(now);
             self.armed_xp = None;
         }
         let mut activate_xp = |total: f64| {
             self.active_xp = Some(ActiveXp { id, start: now, until: now + total, total_ms: total });
         };
+        if matches!(sort, skill::CANNON_BARRAGE | skill::BLACKBEARDS_RAGE) && !continued {
+            activate_xp(duration);
+        }
         if sort == skill::FLURRY {
             self.hero.flurry_until = now + duration;
             activate_xp(duration);
@@ -1616,18 +1653,20 @@ impl Game {
             }
         }
 
-        // Blackbeard's Rage chains pistol shots across up to `times` (3) targets.
+        // Blackbeard's Rage chains pistol shots across up to 3..5 targets (`MagicEffect.ini`).
         if sort == skill::BLACKBEARDS_RAGE
             && let Some(first) = aim.target()
         {
-            let count = if self.pvp() { [3, 3, 4, 4, 5][skill_level.min(4)] } else { times.max(3) as usize };
-            self.chain_bolts(id, skill_level, first, share.max(40), range, count, now);
+            let rank_idx = skill_level.min(4);
+            let count = [3, 3, 4, 4, 5][rank_idx];
+            let monster_share = [40, 44, 48, 54, 60][rank_idx];
+            self.chain_bolts(id, skill_level, first, monster_share, range, count, now);
             return;
         }
 
         let pulses = match (id, sort) {
             (skill::TWOFOLD, _) => 2,
-            (_, skill::STORM | skill::CANNON_BARRAGE) => skill::STORM_PULSES,
+            (_, skill::STORM) => skill::STORM_PULSES,
             (_, skill::VORTEX) => times.max(1),
             _ => 1,
         };
@@ -2093,6 +2132,10 @@ impl Game {
                         let had_black_spot = now < self.monsters[i].black_spot_until;
                         let damage = match (set, sort, share) {
                             (Some(damage), _, _) => damage,
+                            (_, skill::CANNON_BARRAGE, Some(share)) => {
+                                let share = if self.monsters[i].kind.boss { 100 } else { share };
+                                self.blow(share, Target::Monster(i), now)
+                            }
                             (_, skill::DISPEL_FLY, Some(share)) => {
                                 ((self.monsters[i].hp as u64 * u64::from(share)) / 100).max(1) as u32
                             }
@@ -2482,7 +2525,7 @@ impl Game {
             };
             let ready = self.spell_rank(id).is_some_and(|(skill, magic, rank)| {
                 self.can_cast(skill, magic)
-                    && (magic.tab != skill::Tab::Xp || self.hero.xp_ready(now))
+                    && self.xp_castable(id, magic, now)
                     && self.hero.mp >= rank.mana
                     && self.hero.stamina >= self.stamina_cost(rank.stamina, now)
                     && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -2578,6 +2621,9 @@ impl Game {
                     self.fatal_fade = now;
                     self.hit_fx.push((None, "gainTeleport".into(), now));
                     self.sound.play(&self.vfs, "sound/koend.wav");
+                }
+                if self.armed_xp == Some(xp.id) {
+                    self.armed_xp = None;
                 }
             }
             self.active_xp = None;
@@ -2916,7 +2962,10 @@ impl Game {
             let lead = if magic.represent == skill::THROWN { art.trace_delay } else { 0.0 };
             let flown = age - intone_ms - lead;
             if !art.trace_effect.is_empty() && flown >= 0.0 && flown < cast.flight - lead {
-                let (high, low) = art.trace_heights;
+                let (mut high, low) = art.trace_heights;
+                if high == 0.0 && magic.represent == skill::LIGHT_CHAIN {
+                    high = low;
+                }
                 let from = cast.from - Vec2::new(0.0, cast.lift + high);
                 let to = to - Vec2::new(0.0, low);
                 let progress = art.progress(magic.represent, flown, cast.flight - lead);
@@ -2929,7 +2978,7 @@ impl Game {
             }
             let landed = now - cast.start - intone_ms - cast.flight;
             if !art.terrain_units.is_empty() && landed >= 0.0 {
-                if matches!(magic.sort, skill::STORM | skill::CANNON_BARRAGE) {
+                if magic.sort == skill::STORM {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
                         && let Aim::Cell(cell) = cast.aim
                     {
@@ -3272,6 +3321,8 @@ impl Game {
                     (magic.tab == skill::Tab::Xp && self.can_cast(s, magic)).then_some(s.id)
                 })
                 .collect()
+        } else if let Some(id) = self.continued_xp(now) {
+            vec![id]
         } else {
             Vec::new()
         };
@@ -3409,6 +3460,20 @@ impl Game {
             }
             Hit::XpSpell(id) => {
                 self.sound.click(&self.vfs);
+                if !self.hero.dead() && matches!(id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID) {
+                    if self.continued_xp(now) == Some(id) {
+                        self.armed_xp = Some(id);
+                    } else if self.hero.xp_ready(now)
+                        && let Some((skill, magic, rank)) = self.spell_rank(id)
+                        && self.can_cast(skill, magic)
+                    {
+                        let duration = (rank.step_secs as f64 * 1000.0).max(20_000.0);
+                        self.hero.consume_xp(now);
+                        self.active_xp = Some(ActiveXp { id, start: now, until: now + duration, total_ms: duration });
+                        self.armed_xp = Some(id);
+                    }
+                    return;
+                }
                 let instant = self.ui.magics.get(&id).is_some_and(|m| {
                     matches!(
                         m.sort,
@@ -5186,41 +5251,90 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
     }
     assert!(game.monsters[0].hp < 10_000 && game.monsters[0].fatigue_until > 10_000.0);
 
-    // Cannon Barrage (XP skill) lands 4 pulses around the aimed cell.
-    place(&mut game, &[IVec2::new(4, 0)]);
+    // Cannon Barrage (XP skill) activates a 60 s Continued XP state, firing once per cast (1 s CD),
+    // dealing 500% damage to normal monsters and 100% to bosses.
+    place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 1)]);
     game.monsters[0].hp = 50_000;
+    game.monsters[1].hp = 50_000;
+    game.monsters[1].kind.boss = true;
     game.hero.add_xp(100, 12_000.0);
-    game.spell = Some((11050, Aim::Cell(game.hero.cell + IVec2::new(4, 0))));
+    game.hit(ui::Hit::XpSpell(skill::CANNON_BARRAGE_ID), game.hero.pos, 12_000.0);
+    assert!(!game.hero.xp_ready(12_000.0), "activating Cannon Barrage must consume XP");
+    assert_eq!(game.continued_xp(12_000.0), Some(skill::CANNON_BARRAGE_ID));
+    let aim_cell = game.hero.cell + IVec2::new(4, 0);
+    let aim_world = game.world.cell_to_world(aim_cell);
+    assert!(game.click_world(aim_world, 12_000.0), "armed Cannon Barrage should fire on click");
     game.update(12_000.0);
-    let mut hits = 0;
-    let mut last_hp = game.monsters[0].hp;
-    for t in 1..60 {
-        game.update(12_000.0 + t as f64 * 100.0);
-        if game.monsters[0].hp < last_hp {
-            hits += 1;
-            last_hp = game.monsters[0].hp;
-        }
+    game.update(12_400.0);
+    let normal_dmg = 50_000 - game.monsters[0].hp;
+    let boss_dmg = 50_000 - game.monsters[1].hp;
+    assert!(normal_dmg > boss_dmg * 3, "Cannon Barrage should deal ~500% to normal ({normal_dmg}) vs 100% to boss ({boss_dmg})");
+    // Cooldown prevents re-firing within 1 s, then right-click fires again without needing XP full.
+    assert!(!game.aim_spell(skill::CANNON_BARRAGE_ID, aim_world, 12_500.0));
+    let hp_after_first = game.monsters[0].hp;
+    game.right_click(aim_world, 13_500.0);
+    for t in 0..10 {
+        game.update(13_500.0 + t as f64 * 100.0);
     }
-    assert_eq!(hits, 4, "Cannon Barrage should deal 4 pulses");
+    assert!(game.monsters[0].hp < hp_after_first, "right-click must re-cast Cannon Barrage during 60 s XP state");
+    // Killing a monster during Cannon Barrage extends the XP timer +1 s.
+    let until_before = game.active_xp.unwrap().until;
+    game.monsters[0].hp = 1;
+    game.right_click(aim_world, 15_500.0);
+    for t in 0..10 {
+        game.update(15_500.0 + t as f64 * 100.0);
+    }
+    assert!(!game.monsters[0].alive());
+    assert_eq!(game.active_xp.unwrap().until, until_before + 1000.0);
+    // Expires cleanly after active_xp ends.
+    game.update(until_before + 2000.0);
+    assert_eq!(game.continued_xp(until_before + 2000.0), None);
+    assert!(!game.aim_spell(skill::CANNON_BARRAGE_ID, aim_world, until_before + 2000.0));
 
-    // Blackbeard's Rage (XP skill) chains pistol shots across up to 3 monsters.
-    place(&mut game, &[IVec2::new(4, 0), IVec2::new(5, 1), IVec2::new(5, -1)]);
-    game.hero.add_xp(100, 20_000.0);
-    game.spell = Some((11060, Aim::Role(Target::Monster(0))));
-    game.update(20_000.0);
-    for t in 1..30 {
-        game.update(20_000.0 + t as f64 * 100.0);
+    // Blackbeard's Rage (XP skill) activates a 60 s Continued XP state and chains pistol shots across up to 5 targets at max rank.
+    let t_br = until_before + 3000.0;
+    place(&mut game, &[IVec2::new(4, 0), IVec2::new(5, 1), IVec2::new(5, -1), IVec2::new(6, 0), IVec2::new(6, 1)]);
+    game.hero.add_xp(100, t_br);
+    game.hit(ui::Hit::XpSpell(skill::BLACKBEARDS_RAGE_ID), game.hero.pos, t_br);
+    assert_eq!(game.continued_xp(t_br), Some(skill::BLACKBEARDS_RAGE_ID));
+    let m0_pos = game.monsters[0].pos - Vec2::new(0.0, 30.0);
+    game.monsters[0].set_hull(vec![[m0_pos - Vec2::splat(20.0), m0_pos + Vec2::new(20.0, -20.0), m0_pos + Vec2::new(0.0, 20.0)]]);
+    assert!(game.click_world(m0_pos, t_br));
+    game.update(t_br);
+    for step in 1..30 {
+        game.update(t_br + step as f64 * 100.0);
     }
-    assert!(game.monsters.iter().all(|m| m.hp < 10_000), "Blackbeard's Rage must chain to all 3");
+    assert!(game.monsters.iter().all(|m| m.hp < 10_000), "max-rank Blackbeard's Rage must chain to all 5");
+    // Second shot during the same 60 s Continued XP state via right-click without refilling XP.
+    let hp_before_second = game.monsters[0].hp;
+    game.right_click(m0_pos, t_br + 3500.0);
+    game.update(t_br + 3500.0);
+    for step in 1..20 {
+        game.update(t_br + 3500.0 + step as f64 * 100.0);
+    }
+    assert!(game.monsters[0].hp < hp_before_second, "Blackbeard's Rage must fire repeatedly during 60 s XP state");
+    // Pressing `a` (attack_nearest) during Blackbeard's Rage must cast Blackbeard's Rage, not melee with the rapier.
+    let hp_before_a: Vec<u32> = game.monsters.iter().map(|m| m.hp).collect();
+    assert!(game.attack_nearest(t_br + 6000.0));
+    assert!(game.spell == Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(0)))));
+    assert_eq!(game.target, None);
+    game.update(t_br + 6000.0);
+    for step in 1..20 {
+        game.update(t_br + 6000.0 + step as f64 * 100.0);
+    }
+    assert!(game.monsters.iter().zip(hp_before_a).all(|(m, before)| m.hp < before),
+        "`a` key during Blackbeard's Rage must chain-hit all 5 targets");
+    game.active_xp = None;
 
     // Kraken's Revenge marks up to 3 monsters with Black Spot.
+    let t_kr = t_br + 9000.0;
     place(&mut game, &[IVec2::new(3, 0), IVec2::new(3, 1), IVec2::new(2, -1)]);
     game.spell = Some((11100, Aim::Role(Target::Monster(0))));
-    game.update(26_000.0);
+    game.update(t_kr);
     for t in 1..25 {
-        game.update(26_000.0 + t as f64 * 100.0);
+        game.update(t_kr + t as f64 * 100.0);
     }
-    assert!(game.monsters.iter().all(|m| m.black_spot_until > 28_000.0));
+    assert!(game.monsters.iter().all(|m| m.black_spot_until > t_kr + 2000.0));
 }
 
 #[test]
