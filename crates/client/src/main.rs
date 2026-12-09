@@ -289,8 +289,15 @@ struct Game {
     accuracy_until: f64,
     shield_until: f64,
     fatal_strike_until: f64,
-    /// Oblivion EXP bonus (+50% EXP on kills), until.
+    /// Oblivion (`10390`, `CXpDivineIntervention`) state: active window, lit Prayer Beads (0..=32),
+    /// fade-out timer, and moving afterimage ghosts (`MoveGhostInterval=400`, `650 ms` fade).
     oblivion_until: f64,
+    oblivion_start: f64,
+    oblivion_beads: u32,
+    oblivion_last_bead: f64,
+    oblivion_fade: f64,
+    ghosts: Vec<(role::Pose, f64)>,
+    last_ghost: f64,
     /// Active Monk aura skill ID (only one aura may be active at a time).
     aura: Option<u32>,
     /// Path of Shadow is on, and the Kinetic Spark toggled on in it.
@@ -435,6 +442,12 @@ impl Game {
             shield_until: 0.0,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
+            oblivion_start: 0.0,
+            oblivion_beads: 0,
+            oblivion_last_bead: 0.0,
+            oblivion_fade: 0.0,
+            ghosts: Vec::new(),
+            last_ghost: 0.0,
             aura: None,
             shadow: false,
             spark: None,
@@ -476,6 +489,12 @@ impl Game {
         self.shield_until = 0.0;
         self.fatal_strike_until = 0.0;
         self.oblivion_until = 0.0;
+        self.oblivion_start = 0.0;
+        self.oblivion_beads = 0;
+        self.oblivion_last_bead = 0.0;
+        self.oblivion_fade = 0.0;
+        self.ghosts.clear();
+        self.last_ghost = 0.0;
         self.aura = None;
         self.shadow = false;
         self.spark = None;
@@ -484,6 +503,7 @@ impl Game {
         self.hero.fly_until = 0.0;
         self.hero.flurry_until = 0.0;
         self.hero.haste_until = 0.0;
+        self.hero.haste_scale = 1.0;
         self.hero.r_weapon_scale = 1.0;
     }
 
@@ -581,20 +601,41 @@ impl Game {
             if self.kills.set(self.hunted, now) {
                 self.sound.play(&self.vfs, "sound/KOflash.wav");
             }
+            let mut finish_oblivion = false;
             if let Some(xp) = &mut self.active_xp
                 && now < xp.until
             {
                 let cap = xp.start + xp.total_ms * 2.0;
                 xp.until = (xp.until + 1000.0).min(cap);
-                let until = xp.until;
+                let (xp_id, until) = (xp.id, xp.until);
                 if let Some((_, u)) = &mut self.xp_buff { *u = (*u).max(until); }
-                if xp.id == skill::CYCLONE || xp.id == 10390 { self.hero.haste_until = self.hero.haste_until.max(until); }
-                if xp.id == 11610 { self.hero.flurry_until = self.hero.flurry_until.max(until); }
-                if xp.id == 10390 { self.oblivion_until = self.oblivion_until.max(until); }
-                if xp.id == skill::FATAL_STRIKE { self.fatal_strike_until = self.fatal_strike_until.max(until); }
-                if xp.id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
-                if xp.id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
-                if xp.id == skill::SHIELD { self.shield_until = self.shield_until.max(until); }
+                if xp_id == skill::CYCLONE || xp_id == skill::OBLIVION_ID {
+                    self.hero.haste_until = self.hero.haste_until.max(until);
+                }
+                if xp_id == 11610 { self.hero.flurry_until = self.hero.flurry_until.max(until); }
+                if xp_id == skill::OBLIVION_ID {
+                    self.oblivion_until = self.oblivion_until.max(until);
+                    self.oblivion_beads = (self.oblivion_beads + 1).min(skill::OBLIVION_BEADS);
+                    self.oblivion_last_bead = now;
+                    if self.oblivion_beads >= skill::OBLIVION_BEADS {
+                        finish_oblivion = true;
+                    } else {
+                        self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
+                    }
+                }
+                if xp_id == skill::FATAL_STRIKE { self.fatal_strike_until = self.fatal_strike_until.max(until); }
+                if xp_id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
+                if xp_id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
+                if xp_id == skill::SHIELD { self.shield_until = self.shield_until.max(until); }
+            }
+            if finish_oblivion {
+                self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
+                self.hero.gain_exp(dealt as u64 * 10, self.ui.worn_items());
+                self.oblivion_until = 0.0;
+                self.oblivion_fade = now;
+                self.hero.haste_until = 0.0;
+                self.xp_buff = None;
+                self.active_xp = None;
             }
             if self.target == Some(i) {
                 self.target = None;
@@ -1031,12 +1072,19 @@ impl Game {
         }
         if sort == skill::OBLIVION {
             self.hero.haste_until = now + duration;
+            self.hero.haste_scale = 1.5;
             self.xp_buff = Some((200, now + duration));
+            self.oblivion_start = now;
             self.oblivion_until = now + duration;
+            self.oblivion_beads = 0;
+            self.oblivion_last_bead = 0.0;
+            self.oblivion_fade = 0.0;
+            self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
             activate_xp(duration);
         }
         if id == skill::CYCLONE {
             self.hero.haste_until = now + duration;
+            self.hero.haste_scale = 2.0;
             activate_xp(duration);
         }
         if id == skill::SUPERMAN {
@@ -1348,6 +1396,69 @@ impl Game {
         }
     }
 
+    /// FastBlade (`1045`) and ScentSword (`1046`): strike each monster along the line right as its
+    /// matching `.tme` unit erupts (`FastBlade`) or drops from the sky onto the ground (`ScentSword`).
+    fn line_hits(&mut self, c: usize, now: f64, reach: i32, share: u32) {
+        let cast = &self.casts[c];
+        if cast.wounded {
+            return;
+        }
+        let Some(aim_c) = self.aim_cell(cast.aim) else {
+            self.casts[c].wounded = true;
+            self.casts[c].wound = now;
+            return;
+        };
+        let (id, level, from, start) = (cast.id, cast.level, cast.from, cast.start);
+        let (target_pos, _) = cast.aim.point(&self.world, &self.hero, &self.monsters);
+        let age = now - start;
+        let art = &self.ui.magics[&id].ranks[level].art;
+        let sound = art.sound.clone();
+        // FastBlade beams erupt immediately from the ground; ScentSword's `sword-l` drops from above first.
+        let impact_ms = if id == skill::SCENT_SWORD { 320.0 } else { 80.0 };
+        let units: Vec<(f32, f64)> = art
+            .terrain_units
+            .iter()
+            .filter(|u| !u.name.to_ascii_lowercase().starts_with("flyflower"))
+            .map(|u| (u.offset.x.abs(), u.delay_ms))
+            .collect();
+        let max_delay = units.iter().map(|&(_, d)| d).fold(0.0_f64, f64::max);
+        let step = s2dr45vp_step(target_pos - from);
+        let step_len = step.length().max(1.0);
+        let step_dir = step / step_len;
+
+        let start_c = self.world.world_to_cell(from);
+        let dir = (aim_c - start_c).as_vec2().normalize_or_zero();
+        let end_c = start_c + (dir * reach as f32).round().as_ivec2();
+        let line = self.in_line(start_c, end_c, 1.5);
+        if self.casts[c].targets.is_none() {
+            self.sound.play(&self.vfs, &sound);
+            self.casts[c].targets = Some(Vec::new());
+        }
+        let mut ready = Vec::new();
+        for i in line {
+            if self.casts[c].struck.iter().any(|&(t, _)| t == Some(i)) || !self.monsters[i].alive() {
+                continue;
+            }
+            let proj_ox = ((self.monsters[i].pos - from).dot(step_dir).max(0.0) / step_len) * 32.0;
+            let delay = units
+                .iter()
+                .min_by(|a, b| (a.0 - proj_ox).abs().total_cmp(&(b.0 - proj_ox).abs()))
+                .map_or(0.0, |&(_, d)| d);
+            if age >= delay + impact_ms {
+                ready.push(i);
+            }
+        }
+        for i in ready {
+            let damage = self.blow(share, now);
+            self.hit_monster(i, damage, Some(from), now, 0.0);
+            self.casts[c].struck.push((Some(i), now));
+        }
+        if age >= max_delay + impact_ms + 50.0 {
+            self.casts[c].wounded = true;
+            self.casts[c].wound = now;
+        }
+    }
+
     /// Where each spell on its way lands and what it does there: its power and the hero's
     /// magic attack in damage, a share of the weapon's blow, its power in life for a heal, a
     /// charge, or a poison; an arrow skill's arrows hurt as each lands.
@@ -1362,6 +1473,10 @@ impl Game {
                 // Blistering Wave uses the fan's casting distance plus two tiles.
                 let reach = if sort == skill::WAVE { rank.distance + 2 } else { reach };
                 self.expanding_hits(c, now, reach, share.unwrap_or(100), sort == skill::WAVE);
+                continue;
+            }
+            if sort == skill::LINE {
+                self.line_hits(c, now, reach.max(4), share.unwrap_or(100));
                 continue;
             }
             // Mortal Drag (11180): elongate scythe during thrust/swing, hook target at frame 17, drag behind caster by frame 26.
@@ -1861,8 +1976,19 @@ impl Game {
         self.cast_spell(now);
         self.spells_land(now);
         if self.active_xp.is_some_and(|xp| now >= xp.until) {
+            if self.active_xp.is_some_and(|xp| xp.id == skill::OBLIVION_ID) {
+                self.oblivion_fade = now;
+                self.oblivion_until = 0.0;
+            }
             self.active_xp = None;
         }
+        // CXpDivineIntervention::ProcessRoleMoveEffect: spawn a 650 ms afterimage every 400 ms while moving.
+        if now < self.oblivion_until && self.hero.is_moving() && now - self.last_ghost >= 400.0 {
+            self.last_ghost = now;
+            let pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+            self.ghosts.push((pose, now));
+        }
+        self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.refresh_shadow();
         for m in &mut self.monsters {
             if let Some(taken) = m.poisoned(now) {
@@ -2230,31 +2356,34 @@ impl Game {
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else if art.dir_terrain {
-                    // CMagicEffectBodyTerrainBody::ProcessTerrainEffect anchors directional TME at caster
-                    // and rotates each unit's (offset.x, offset.y) along the caster -> target ground vector.
+                    // CMagicEffectBodyTerrainBody::ProcessTerrainEffect + CPhysics::S2DR45VP:
+                    // anchors directional TME on the caster and projects unit.offset.x straight
+                    // along the isometric aim vector (S2DR45VP ignores unit.offset.y).
                     let origin = cast.from - Vec2::new(0.0, cast.lift);
                     let delta = target - cast.from;
-                    let u = Vec2::new(delta.x, delta.y * 2.0).normalize_or_zero();
-                    let u = if u == Vec2::ZERO { Vec2::X } else { u };
-                    let p = Vec2::new(-u.y, u.x);
+                    let step = s2dr45vp_step(delta);
                     for unit in &art.terrain_units {
                         let unit_age = landed - unit.delay_ms;
                         if unit_age < 0.0 {
                             continue;
                         }
-                        if unit.offset == Vec2::ZERO {
-                            grounds.push((unit.name.as_str(), origin, cast.forward_angle(), unit_age));
+                        let (pos, facing) = if unit.offset.x == 0.0 {
+                            (origin, cast.forward_angle())
                         } else {
-                            let g = u * unit.offset.x + p * unit.offset.y;
-                            let pos = origin + Vec2::new(g.x, g.y * 0.5);
-                            grounds.push((unit.name.as_str(), pos, 0.0, unit_age));
-                        }
+                            (origin + step * (unit.offset.x.abs() / 32.0), 0.0)
+                        };
+                        let cell = w.world_to_cell(pos);
+                        grounds.push((bases.len(), unit.name.as_str(), pos, facing, unit_age));
+                        bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else {
                     for unit in &art.terrain_units {
                         let unit_age = landed - unit.delay_ms;
                         if unit_age >= 0.0 {
-                            grounds.push((unit.name.as_str(), to + Vec2::new(unit.offset.x, unit.offset.y * 0.5), 0.0, unit_age));
+                            let pos = to + Vec2::new(unit.offset.x, unit.offset.y * 0.5);
+                            let cell = w.world_to_cell(pos);
+                            grounds.push((bases.len(), unit.name.as_str(), pos, 0.0, unit_age));
+                            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                         }
                     }
                 }
@@ -2309,6 +2438,8 @@ impl Game {
                 }
             } else if let Some(&(_, name, pos, age)) = storms.iter().find(|storm| storm.0 == i) {
                 self.effects.draw(&self.vfs, gfx, f, name, pos, age);
+            } else if let Some(&(_, name, pos, facing, age)) = grounds.iter().find(|g| g.0 == i) {
+                self.effects.draw_once(&self.vfs, gfx, f, name, pos, facing, None, age, 0.0);
             } else if i >= item_start && i < role_start {
                 Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }
@@ -2320,6 +2451,28 @@ impl Game {
                     None => {
                         for g in &hero_items {
                             Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                        }
+                        // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
+                        let look = gfx.look().clone();
+                        for (pose, at_t) in &self.ghosts {
+                            let alpha = (0.42 * (1.0 - (now - *at_t) / 650.0)).clamp(0.0, 0.42) as f32;
+                            if alpha <= 0.01 {
+                                continue;
+                            }
+                            let v0 = f.role_vertices.len();
+                            self.model.build(pose, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                            f.role_batches.retain(|b| !b.shadow);
+                            for b in &mut f.role_batches {
+                                // Send every ghost batch through the alpha-blended pass.
+                                b.opaque = 0;
+                            }
+                            for v in &mut f.role_vertices[v0..] {
+                                v.color[3] *= alpha;
+                            }
+                            for b in &f.role_batches {
+                                gfx.texture_size(&b.texture);
+                            }
+                            let _ = f.take_role();
                         }
                         let layer = draw_hero(
                             &mut self.hero,
@@ -2384,11 +2537,31 @@ impl Game {
                 }
             }
         }
-        for (name, pos, facing, age) in &grounds {
-            self.effects.draw_once(&self.vfs, gfx, f, name, *pos, *facing, None, *age, 0.0);
-        }
         for (name, pos, angle, age) in &traces {
             self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, *pos, 1.0, None, *age);
+        }
+        // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
+        let screen_center = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
+        let bead_scale = if size.0 <= 800 { 0.8 } else { 1.0 };
+        if now < self.oblivion_until {
+            let age = now - self.oblivion_start;
+            self.effects.draw_once(&self.vfs, gfx, f, "wumo_onap", screen_center, 0.0, None, age, 0.0);
+            self.effects.draw(&self.vfs, gfx, f, "wumo_oncyc", screen_center, now);
+            let burst_y = screen_center.y + 213.0 * bead_scale;
+            for k in 1..=self.oblivion_beads {
+                let x = screen_center.x + oblivion_bead_x(k, bead_scale);
+                self.effects.draw(&self.vfs, gfx, f, "wumo_godcyc", Vec2::new(x, burst_y), now);
+            }
+            if self.oblivion_beads > 0 && now - self.oblivion_last_bead < 900.0 {
+                let x = screen_center.x + oblivion_bead_x(self.oblivion_beads, bead_scale);
+                self.effects.draw_once(
+                    &self.vfs, gfx, f, "wumo_godap", Vec2::new(x, burst_y), 0.0, None, now - self.oblivion_last_bead, 0.0,
+                );
+            }
+        } else if self.oblivion_fade > 0.0 && now - self.oblivion_fade < 1200.0 {
+            self.effects.draw_once(
+                &self.vfs, gfx, f, "wumo_ondis", screen_center, 0.0, None, now - self.oblivion_fade, 0.0,
+            );
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
         // there in the scene, so the zoom sizes them with everything else.
@@ -4307,4 +4480,96 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     assert!(game.hero.xp_ready(40_000.0));
     game.update(60_000.0);
     assert!(!game.hero.xp_ready(60_000.0) && game.hero.xp == 0);
+}
+
+#[test]
+fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
+    let Some(mut game) = test_game() else { return };
+    // 1. S2DR45VP projects all units strictly onto one straight line (ignoring unit.offset.y).
+    let step = s2dr45vp_step(Vec2::new(160.0, 90.0));
+    assert!(step.length() > 15.0 && step.length() <= 32.5);
+    let p1 = step * (60.0 / 32.0);
+    let p2 = step * (444.0 / 32.0);
+    assert!((p1.x * p2.y - p1.y * p2.x).abs() < 1e-3, "FastBlade units must be collinear");
+
+    // 2. ScentSword waits for its falling sword longer than FastBlade's ground eruption.
+    game.become_class(0, debug::Preset::Skilled);
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 420309, amount: 1 });
+    place(&mut game, &[IVec2::new(3, 0)]);
+    let aim = game.monsters[0].pos;
+    let hp_before = game.monsters[0].hp;
+    assert!(game.aim_spell(skill::SCENT_SWORD, aim, 0.0));
+    game.update(0.0);
+    game.update(180.0);
+    assert_eq!(game.monsters[0].hp, hp_before, "ScentSword must not hit before sword drops");
+    game.update(600.0);
+    assert!(game.monsters[0].hp < hp_before, "ScentSword must hit once sword lands");
+
+    // 3. Projectile speeds: Eagle Eye, PoisonStar, and ArcherBane use CMagicEffectBodyTraceBody speeds.
+    let ee = game.ui.magics[&skill::EAGLE_EYE].ranks[0].art.flight_ms(game.ui.magics[&skill::EAGLE_EYE].represent, 250.0);
+    let ps = game.ui.magics[&skill::POISON_STAR].ranks[0].art.flight_ms(game.ui.magics[&skill::POISON_STAR].represent, 250.0);
+    let ab = game.ui.magics[&6004].ranks[0].art.flight_ms(game.ui.magics[&6004].represent, 250.0);
+    assert!(ee < 260.0 && ps < 450.0 && ab < 400.0, "projectiles too slow: ee={ee} ps={ps} ab={ab}");
+
+    // 4. Cyclone and Oblivion speed up jumping as well as running.
+    game.become_class(0, debug::Preset::Skilled);
+    game.update(2000.0);
+    let start_cell = game.hero.cell;
+    let jump_dest = start_cell + IVec2::new(7, 0);
+    game.hero.jump_to(jump_dest);
+    game.update(2016.0);
+    let mut normal_t = 2016.0;
+    while game.hero.airborne() && normal_t < 4000.0 {
+        normal_t += 16.0;
+        game.update(normal_t);
+    }
+    let normal_dur = normal_t - 2016.0;
+    game.hero.add_xp(100, 4500.0);
+    assert!(game.aim_spell(skill::CYCLONE, game.hero.pos, 4500.0));
+    game.update(4500.0);
+    game.update(6000.0);
+    game.hero.jump_to(start_cell);
+    game.update(6016.0);
+    let mut haste_t = 6016.0;
+    while game.hero.airborne() && haste_t < 8000.0 {
+        haste_t += 16.0;
+        game.update(haste_t);
+    }
+    let haste_dur = haste_t - 6016.0;
+    assert!(normal_dur > 400.0 && haste_dur < normal_dur * 0.65, "Cyclone must speed up jumps: normal={normal_dur} haste={haste_dur}");
+
+    // 5. Monk Oblivion has no Soul Shackle aura, tracks 32 Prayer Beads on kills, and speeds jumps.
+    assert!(skill::xp_status_effect(skill::OBLIVION_ID).is_none());
+    game.become_class(4, debug::Preset::Skilled);
+    game.hero.add_xp(100, 10_000.0);
+    assert!(game.aim_spell(skill::OBLIVION_ID, game.hero.pos, 10_000.0));
+    game.update(10_000.0);
+    assert!(game.hero.speed_mult(10_500.0) > 1.4 && game.oblivion_beads == 0);
+    place(&mut game, &[IVec2::new(1, 0)]);
+    game.monsters[0].hp = 1;
+    game.hit_monster(0, 100, Some(game.hero.pos), 10_500.0, 0.0);
+    assert_eq!(game.oblivion_beads, 1);
+}
+
+/// `CPhysics::S2DR45VP(dir, pos)`: projects along the isometric aim vector (scale 16..32 per 32 px).
+fn s2dr45vp_step(delta: Vec2) -> Vec2 {
+    if delta == Vec2::ZERO {
+        return Vec2::new(32.0, 0.0);
+    }
+    let ratio = if delta.x == 0.0 {
+        0.0
+    } else if delta.y == 0.0 {
+        2.0
+    } else {
+        (delta.x / delta.y).abs()
+    };
+    let scale = if ratio > 2.0 { 32.0 } else { 16.0 + 8.0 * ratio };
+    delta.normalize() * scale
+}
+
+/// `CXpDivineIntervention::GetBurstMoveX(k)` for bead `k` in `1..=32` (spacing 14.33 half-steps).
+fn oblivion_bead_x(k: u32, scale: f32) -> f32 {
+    let k = k as i32;
+    let signed = if k <= 16 { -((16 - k) * 2 + 1) } else { (k - 17) * 2 + 1 };
+    signed as f32 * 14.33 * scale
 }

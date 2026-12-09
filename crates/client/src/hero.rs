@@ -136,6 +136,7 @@ pub struct Hero {
     pub fly_until: f64,
     pub flurry_until: f64,
     pub haste_until: f64,
+    pub haste_scale: f32,
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
@@ -183,6 +184,7 @@ impl Hero {
             fly_until: 0.0,
             flurry_until: 0.0,
             haste_until: 0.0,
+            haste_scale: 1.0,
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
@@ -238,6 +240,22 @@ impl Hero {
 
     pub fn flying(&self, now: f64) -> bool {
         now < self.fly_until
+    }
+
+    /// Movement and jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry,
+    /// 1.5x for Oblivion).
+    pub fn speed_mult(&self, now: f64) -> f32 {
+        if now < self.flurry_until {
+            2.0
+        } else if now < self.haste_until {
+            self.haste_scale.max(1.0)
+        } else {
+            1.0
+        }
+    }
+
+    pub fn is_moving(&self) -> bool {
+        matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. })
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -594,7 +612,7 @@ impl Hero {
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
             let d = from.distance(to);
-            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0);
+            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
             let frames = model.frames(vfs, db, JUMP) as f32;
             let top = world.highest(self.cell, cell);
             let h = |c| world.stacked(c) as f32;
@@ -640,7 +658,8 @@ impl Hero {
             }
         } else {
             let base = if self.run { RUN[0] } else { WALK };
-            let clip_ms = |model: &mut Model, action| model.frames(vfs, db, action) as f32 * STEP_FRAME_MS;
+            let speed = self.speed_mult(now);
+            let clip_ms = |model: &mut Model, action| model.frames(vfs, db, action) as f32 * (STEP_FRAME_MS / speed);
             if let Act::Move { since, action } = self.act {
                 let ms = clip_ms(model, action) as f64;
                 if now - since >= ms {
@@ -655,8 +674,7 @@ impl Hero {
                 self.act = Act::Move { since: now, action };
                 started = Some(action);
             }
-            let speed = if now < self.flurry_until || now < self.haste_until { 1.5 } else { 1.0 };
-            let cells = dt * speed * CELLS_PER_CLIP / clip_ms(model, base);
+            let cells = dt * CELLS_PER_CLIP / clip_ms(model, base);
             if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
                 self.aim = facing(dir);
             }

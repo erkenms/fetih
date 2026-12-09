@@ -67,8 +67,11 @@ pub const ACCURACY: u32 = 1015;
 pub const SHIELD: u32 = 1020;
 pub const SUPERMAN: u32 = 1025;
 pub const ROAR: u32 = 1040;
+pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
 pub const FLY: u32 = 8002;
+pub const OBLIVION_ID: u32 = 10390;
+pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
 pub const POISON_STAR: u32 = 6002;
 pub const FATAL_STRIKE: u32 = 6011;
@@ -126,13 +129,14 @@ pub fn aura_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Looping `statuseffect.ini` 3D effect for an active timed XP skill.
+/// Oblivion (`10390`, status 112) has no body aura (`wssfs_cyc` is Soul Shackle status 111);
+/// it draws moving afterimages and screen Prayer Beads (`CXpDivineIntervention`) instead.
 pub fn xp_status_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
         SHIELD => Some("BodyShield"),
         CYCLONE => Some("Tornado"),
         ACCURACY => Some("Dodge"),
-        10390 => Some("wssfs_cyc"),
         FATAL_STRIKE | 11610 => Some("moveadding"),
         _ => None,
     }
@@ -320,18 +324,33 @@ impl Art {
             return (f64::from(distance) * f64::from(self.trace_speed.0.max(0.5))).clamp(120.0, 550.0);
         }
         let (v, a) = self.trace_speed;
-        let t = if a == 0.0 { distance / v.max(1.0) } else { (-v + (v * v + 4.0 * a * distance).sqrt()) / (2.0 * a) };
-        t as f64 * 1000.0
+        // CMagicEffectBodyTraceBody::ProcessTraceEffect advances m_posCurrent every tick by
+        // (v + a * t) * t pixels (30 Hz integration): s(t) = 30 * (0.5 * v * t^2 + (a/3) * t^3).
+        let v = v.max(1.0) as f64;
+        let a = a.max(0.0) as f64;
+        let target = f64::from(distance);
+        let eval = |t: f64| 30.0 * (0.5 * v * t * t + (a / 3.0) * t * t * t);
+        let (mut lo, mut hi) = (0.0_f64, 4.0_f64);
+        while eval(hi) < target && hi < 20.0 {
+            hi *= 2.0;
+        }
+        for _ in 0..24 {
+            let mid = 0.5 * (lo + hi);
+            if eval(mid) < target { lo = mid; } else { hi = mid; }
+        }
+        (0.5 * (lo + hi)) * 1000.0
     }
 
     pub fn progress(&self, represent: u32, elapsed: f64, duration: f64) -> f32 {
-        let t = (elapsed / duration.max(1.0)) as f32;
+        let u = (elapsed / duration.max(1.0)).clamp(0.0, 1.0);
         if matches!(represent, THROWN | LIGHT_CHAIN | QUICK_HAND) {
-            return t;
+            return u as f32;
         }
-        let (speed, acceleration) = self.trace_speed;
-        let total = acceleration * duration as f32 / 1000.0;
-        t * (speed + total * t) / (speed + total).max(1.0)
+        let (v, a) = (self.trace_speed.0.max(1.0) as f64, self.trace_speed.1.max(0.0) as f64);
+        let dur_s = (duration / 1000.0).max(1e-4);
+        let t = u * dur_s;
+        let s = |x: f64| 0.5 * v * x * x + (a / 3.0) * x * x * x;
+        (s(t) / s(dur_s).max(1e-6)) as f32
     }
 }
 
