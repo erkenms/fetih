@@ -125,6 +125,7 @@ pub(crate) enum Action {
     ReadHero,
     ApplyHero,
     Refill,
+    FillXp,
     ClassResult(u8),
     Preset(Preset),
     Class(usize),
@@ -693,6 +694,10 @@ impl Game {
                 self.debug.set(Field::Mp, stats.max_mp);
                 return Ok(Some("Vitals restored".into()));
             }
+            Action::FillXp => {
+                self.hero.consume_xp(now);
+                self.hero.add_xp(crate::skill::XP_MAX, now);
+            }
             Action::ApplyHero => {
                 self.apply_debug_hero()?;
                 return Ok(Some("Character updated".into()));
@@ -1206,6 +1211,7 @@ impl Game {
                 p.section("Current character", "");
                 p.note(&format!("{} · {class} · Level {}", hero.name, hero.level), TEXT);
                 p.buttons([("Restore HP, MP & stamina", Action::Refill, Style::Normal)]);
+                p.buttons([("Fill XP bar", Action::FillXp, Style::Normal)]);
                 if p.details("Edit character", p.debug.character_editor) {
                     p.field("Name", Field::Name, "", None);
                     p.field("Class", Field::Class, "", None);
