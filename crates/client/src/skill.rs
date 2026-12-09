@@ -13,6 +13,7 @@ use tq::Vfs;
 /// magictype's sorts this client casts.
 pub const ATTACK: u32 = 1;
 pub const HEAL: u32 = 2;
+pub const ROAR_SORT: u32 = 11;
 /// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
 pub const AREA: u32 = 5;
 pub const AT_CELL: u32 = 4;
@@ -33,6 +34,7 @@ pub const FOG: u32 = 27;
 pub const GAPING: u32 = 26;
 /// Shuriken Vortex spinning area attack.
 pub const VORTEX: u32 = 28;
+pub const COUNTER_KILL: u32 = 29;
 /// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
 /// (Dagger Storm, "lasts 4 seconds").
 pub const STORM: u32 = 21;
@@ -62,11 +64,15 @@ pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
+pub const TRANQUILITY_ID: u32 = 10425;
+pub const HEALING_RAIN: u32 = 1055;
+pub const COUNTER_KILL_ID: u32 = 6003;
+pub const STAR_ACCURACY: u32 = 1085;
+pub const MAGIC_SHIELD: u32 = 1090;
 pub const STIGMA: u32 = 1095;
 pub const ACCURACY: u32 = 1015;
 pub const SHIELD: u32 = 1020;
 pub const SUPERMAN: u32 = 1025;
-pub const ROAR: u32 = 1040;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
 pub const FLY: u32 = 8002;

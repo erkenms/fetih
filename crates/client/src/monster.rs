@@ -70,6 +70,24 @@ pub struct Poison {
     pub left: u32,
 }
 
+impl Poison {
+    pub fn tick(poison: &mut Option<Self>, hp: u32, now: f64) -> Option<u32> {
+        if hp == 0 || poison.as_ref().is_some_and(|p| p.left == 0) {
+            *poison = None;
+            return None;
+        }
+        let p = poison.as_mut().filter(|p| now >= p.next)?;
+        p.next += p.every;
+        p.left -= 1;
+        let share = p.share;
+        if p.left == 0 {
+            *poison = None;
+        }
+        (hp > 1).then(|| (u64::from(hp) * u64::from(share) / 100).clamp(1, u64::from(hp - 1)) as u32)
+    }
+}
+
+
 pub struct Monster {
     /// The server's id for it.
     pub id: u32,
@@ -214,17 +232,7 @@ impl Monster {
 
     /// What its poison takes now, if it's due.
     pub fn poisoned(&mut self, now: f64) -> Option<u32> {
-        let p = self.poison.as_mut().filter(|p| now >= p.next)?;
-        p.next += p.every;
-        p.left = p.left.saturating_sub(1);
-        let share = p.share;
-        if p.left == 0 || !self.alive() {
-            self.poison = None;
-        }
-        if self.hp <= 1 {
-            return None;
-        }
-        Some((self.hp as u64 * share as u64 / 100).clamp(1, self.hp as u64 - 1) as u32)
+        Poison::tick(&mut self.poison, if self.away { 0 } else { self.hp }, now)
     }
 
     pub(crate) fn stop_walking(&mut self, world: &World) {

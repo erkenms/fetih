@@ -50,6 +50,8 @@ enum Act {
         action: u32,
     },
     Jump {
+        action: u32,
+        landing: Option<u32>,
         origin: Vec2,
         to: IVec2,
         start: f64,
@@ -544,6 +546,28 @@ impl Hero {
         ms
     }
 
+    pub fn displaced(&self) -> bool {
+        matches!(self.act, Act::Jump { action, .. } if action != JUMP)
+    }
+
+    pub fn displace(&mut self, cell: IVec2, motion: net::Displacement, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        use net::Displacement::*;
+        self.halt();
+        let (action, landing) = match motion {
+            Knockup => (923, Some(924)),
+            Drag | Blast | Knockback => (482, None),
+        };
+        let action = if model.clip(vfs, db, action).is_some() { action } else { HURT };
+        let landing = landing.filter(|&action| model.clip(vfs, db, action).is_some());
+        let height = world.stacked(cell) as f32;
+        self.act = Act::Jump {
+            action, landing, origin: self.pos, to: cell, start: now,
+            ms: motion.duration() as f32,
+            frame_ms: ATTACK_FRAME_MS,
+            heights: [self.lift, height, self.lift.max(height) + motion.lift()],
+        };
+    }
+
     /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`).
     #[allow(clippy::too_many_arguments)]
     pub fn dash(&mut self, now: f64, to: IVec2, world: &World, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
@@ -627,7 +651,14 @@ impl Hero {
             let from = self.cell;
             self.cell = to;
             self.pos = world.cell_to_world(to);
+            let landing = match self.act { Act::Jump { landing, .. } => landing, _ => None };
             self.act = Act::Stand { since: now };
+            if let Some(action) = landing {
+                let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+                self.act = Act::Attack { action, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+                self.follow(now, world);
+                return None;
+            }
             if world.portal(from, to).is_some() {
                 self.halt();
                 self.follow(now, world);
@@ -675,6 +706,8 @@ impl Hero {
             self.aim = facing(to - from);
             self.facing = self.aim;
             self.act = Act::Jump {
+                action: JUMP,
+                landing: None,
                 origin: from,
                 to: cell,
                 start: now,
@@ -839,8 +872,8 @@ impl Hero {
                 (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
             Act::Jump {
-                start, frame_ms, ..
-            } => (JUMP, (now - start) as f32 / frame_ms),
+                action, start, frame_ms, ..
+            } => (action, (now - start) as f32 / frame_ms),
             Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
             Act::Gesture { action, since, frames } => {
                 let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);

@@ -856,6 +856,7 @@ pub enum Hit {
     Click,
     ToggleRun,
     Gear,
+    Potion(usize),
     Gesture(u32),
     /// Clicking an XP skill icon on `CDlgXp` (`0-189`).
     XpSpell(u32),
@@ -2512,6 +2513,10 @@ impl Ui {
         self.team_requests.retain(|request| request.id != id);
     }
 
+    pub(crate) fn on_team(&self, id: u32) -> bool {
+        self.team.iter().any(|member| member.id == id)
+    }
+
     fn team_is_leader(&self) -> bool {
         self.team.first().is_some_and(|p| p.id == self.team_self)
     }
@@ -3448,12 +3453,32 @@ impl Ui {
         self.chat_focus = ChatFocus::None;
     }
 
+    pub(crate) fn drink_potion(&mut self, slot: usize) -> Option<(u32, u32)> {
+        if self.offered(slot) {
+            return None;
+        }
+        let stack = self.inv.bag.get_mut(slot)?;
+        let dose = stack.as_mut()?;
+        let item = self.items.get(&dose.id)?;
+        dose.amount = dose.amount.saturating_sub(1);
+        if dose.amount == 0 {
+            *stack = None;
+        }
+        Some((item.hp, item.mp))
+    }
+
     /// A right click wears a bagged item or puts a worn one back in the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
         let Some(spot) = self.spot_at(self.mouse) else {
             return if self.hit(self.mouse).is_some() { Hit::Handled } else { Hit::Missed };
         };
         let Some(Stack { id, .. }) = self.inv.get(spot) else { return Hit::Handled };
+        if let Spot::Bag(slot) = spot
+            && (1_000_000..=1_002_050).contains(&id)
+            && self.items.get(&id).is_some_and(|item| item.hp > 0 || item.mp > 0)
+        {
+            return Hit::Potion(slot);
+        }
         let to = match spot {
             Spot::Bag(_) => {
                 let paired = self.inv.worn(Gear::Right)

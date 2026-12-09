@@ -179,6 +179,7 @@ struct Player {
     monsters: HashSet<u32>,
     ground: HashSet<u32>,
     item_seq: u32,
+    displaced_until: f64,
     dirty: bool,
     /// Its battle power, as its client says.
     power: u32,
@@ -477,6 +478,7 @@ impl World {
             monsters: HashSet::new(),
             ground: HashSet::new(),
             item_seq: 0,
+            displaced_until: 0.0,
             dirty: false,
             power: 0,
             trade: None,
@@ -1129,11 +1131,85 @@ impl World {
         p.monsters.clear();
         p.ground.clear();
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+        p.displaced_until = 0.0;
         p.tell(Down::Entered(map));
         for q in seen {
             self.players.get_mut(&q).unwrap().heroes.remove(&id);
         }
         self.refresh(id);
+    }
+
+    fn skill_impact(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: net::SkillImpact) {
+        use net::SkillImpact::*;
+        let now = self.now();
+        let (p, Some(q)) = (&self.players[&by], self.players.get(&id)) else { return };
+        let map = p.hero.map;
+        if p.dead() || id == by || q.hero.map != map || !p.heroes.contains(&id) {
+            return;
+        }
+        match impact {
+            Heal(_) | Buff { .. } | Roar if q.dead() => return,
+            Roar if p.team.is_none() || q.team != p.team => return,
+            Heal(_) | Buff { .. } | Roar | Cleanse { .. } => {}
+            _ if !q.hurtable(now) || net::PEACEFUL.contains(&map) => return,
+            _ => {}
+        }
+        let penalty = 5 * q.power.saturating_sub(p.power).min(20);
+        let impact = match impact {
+            PoisonStar { secs, chance } => {
+                let secs = if self.below(100) < chance.min(100).saturating_sub(penalty) { secs.min(60) } else { 0 };
+                PoisonStar { secs, chance: 0 }
+            }
+            Displace { cell, motion } => {
+                use net::Displacement::*;
+                let from = q.cell();
+                let to = IVec2::from_array(cell);
+                let reach = match motion { Drag => 12, Blast => 6, Knockback => 2, Knockup => 0 };
+                let gap = to.as_i64vec2() - from.as_i64vec2();
+                let distance = gap.abs().max_element();
+                if distance > reach || (1..=distance).any(|step| {
+                    !self.walkable(map, from + (gap.as_vec2() * (step as f32 / distance as f32)).round().as_ivec2())
+                }) {
+                    return;
+                }
+                let q = self.players.get_mut(&id).unwrap();
+                (q.hero.cell, q.gesture, q.dirty) = (cell, 0, true);
+                q.displaced_until = now + f64::from(motion.duration());
+                if let Some(with) = q.trade.as_ref().map(|trade| trade.with)
+                    && far(to, self.players[&with].cell()) > TRADE_REACH
+                {
+                    self.cancel_trade(id);
+                }
+                Displace { cell, motion }
+            }
+            Cleanse { shackle: true } => {
+                let q = self.players.get_mut(&id).unwrap();
+                q.hero.shackled_until = 0;
+                Self::save_player(&mut self.db, q);
+                impact
+            }
+            Poison { share, step, times, chance } => {
+                if self.below(100) >= chance.min(100).saturating_sub(penalty) {
+                    return;
+                }
+                Poison { share: share.min(100), step: step.clamp(1, 60), times: times.min(60), chance: 100 }
+            }
+            LifeShare(share) => LifeShare(share.min(100)),
+            DispelFly { share, chance } => {
+                let chance = if self.below(100) < chance.min(100).saturating_sub(penalty) { 100 } else { 0 };
+                DispelFly { share: share.min(100), chance }
+            }
+            Fatigue { secs, stamina } => Fatigue { secs: secs.min(60), stamina: stamina.min(8) },
+            Mark(secs) => Mark(secs.min(60)),
+            Buff { share, secs } => Buff { share: share.min(300), secs: secs.min(300) },
+            _ => impact,
+        };
+        let msg = Down::SkillImpact { id, by, spell, impact };
+        self.players[&id].tell(msg.clone());
+        self.tell_watchers(id, msg);
+        if matches!(impact, Displace { .. }) {
+            self.refresh(id);
+        }
     }
 
     fn handle(&mut self, conn: u32, msg: Up) {
@@ -1143,7 +1219,11 @@ impl World {
         match msg {
             Up::Login { .. } => {}
             Up::Move { cell, step } => {
-                let (map, from) = (self.players[&conn].hero.map, self.players[&conn].cell());
+                let p = &self.players[&conn];
+                if self.now() < p.displaced_until {
+                    return;
+                }
+                let (map, from) = (p.hero.map, p.cell());
                 let to = IVec2::from_array(cell);
                 // A shackled soul can't move (`StatusTips.ini`).
                 if !self.walkable(map, to) || far(from, to) > STRIDE || self.players[&conn].shackled(self.now()) {
@@ -1265,6 +1345,7 @@ impl World {
                 q.tell(msg.clone());
                 self.tell_watchers(hero, msg);
             }
+            Up::SkillImpact { hero, spell, impact } => self.skill_impact(conn, hero, spell, impact),
             Up::Died => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
@@ -1647,6 +1728,46 @@ mod tests {
         let joined = join(&mut world, 3, "Second");
         assert!(matches!(joined.recv().unwrap(), Down::Welcome { hero, .. }
             if hero.silver == 5 && hero.bag.iter().all(Option::is_none)));
+    }
+
+    #[test]
+    fn skill_impacts_reach_visible_pvp_targets_beyond_melee() {
+        use net::SkillImpact::*;
+        let Some(mut world) = test_world() else { return };
+        let caster = join(&mut world, 1, "Caster");
+        let target = join(&mut world, 2, "Target");
+        let cast = |impact| Up::SkillImpact { hero: 2, spell: Some((1000, 0)), impact };
+        world.handle(1, cast(Damage(12)));
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
+        world.handle(1, cast(Heal(10)));
+        assert!(target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { impact: Heal(10), .. })));
+
+        let map = 1011;
+        let from = IVec2::new(193, 266);
+        let to = (-8..=8).flat_map(|x| (-8..=8).map(move |y| from + IVec2::new(x, y)))
+            .find(|&c| far(from, c) > net::MELEE_RANGE && world.walkable(map, c)).unwrap();
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        world.players.get_mut(&2).unwrap().hero.protected_until = world.now() as u64 + 5000;
+        world.handle(1, cast(Damage(12)));
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
+
+        world.players.get_mut(&2).unwrap().hero.protected_until = 0;
+        world.handle(1, cast(Damage(12)));
+        for inbox in [&caster, &target] {
+            assert!(inbox.try_iter().any(|msg| matches!(msg,
+                Down::SkillImpact { by: 1, id: 2, spell: Some((1000, 0)), impact: Damage(12) }
+            )));
+        }
+        world.handle(1, cast(Displace { cell: to.to_array(), motion: net::Displacement::Knockup }));
+        assert!(target.try_iter().any(|msg| matches!(msg,
+            Down::SkillImpact { impact: Displace { motion: net::Displacement::Knockup, .. }, .. }
+        )));
+        assert_eq!(world.players[&2].cell(), to);
+
+        world.handle(2, Up::Died);
+        world.handle(1, cast(Damage(12)));
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
     }
 
     #[test]

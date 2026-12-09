@@ -133,6 +133,50 @@ pub struct TeamMember {
     pub body: u32,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum SkillImpact {
+    Damage(u32),
+    LifeShare(u32),
+    DispelFly { share: u32, chance: u32 },
+    Poison { share: u32, step: u32, times: u32, chance: u32 },
+    PoisonStar { secs: u32, chance: u32 },
+    Fatigue { secs: u32, stamina: u32 },
+    Mark(u32),
+    Displace { cell: Cell, motion: Displacement },
+    Heal(u32),
+    Buff { share: u32, secs: u32 },
+    Roar,
+    Cleanse { shackle: bool },
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum Displacement {
+    Drag,
+    Knockback,
+    Blast,
+    Knockup,
+}
+
+impl Displacement {
+    pub fn lift(self) -> f32 {
+        match self {
+            Self::Drag => 55.0,
+            Self::Knockback => 12.0,
+            Self::Blast => 18.0,
+            Self::Knockup => 85.0,
+        }
+    }
+
+    pub fn duration(self) -> u32 {
+        match self {
+            Self::Drag => 297,
+            Self::Knockback => 220,
+            Self::Blast => 300,
+            Self::Knockup => 1000,
+        }
+    }
+}
+
 /// Client to server.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
@@ -176,6 +220,7 @@ pub enum Up {
     SpawnItem { stack: Stack, cell: Cell },
     Team(TeamAction),
     TradeSilver(u32),
+    SkillImpact { hero: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
 }
 
 /// Server to client.
@@ -232,6 +277,7 @@ pub enum Down {
     TeamExperience(u32),
     TeamRequestGone(u32),
     TradeSilver { mine: bool, amount: u32, revision: u64 },
+    SkillImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

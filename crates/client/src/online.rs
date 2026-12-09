@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use anyhow::{Context, Result, bail};
 use glam::{IVec2, Vec2};
-use net::{Down, SlotChange, Step, Up};
+use net::{Down, SkillImpact, SlotChange, Step, Up};
 use tq::Vfs;
 
 use crate::Game;
@@ -69,6 +69,9 @@ pub struct Peer {
     pub fx: Vec<(&'static str, f64)>,
     /// Soul Shackle holds it until then.
     pub shackled: f64,
+    pub black_spot_until: f64,
+    pub poison_until: f64,
+    pub fatigue_until: f64,
 }
 
 impl Peer {
@@ -200,6 +203,11 @@ impl Game {
         self.online.send(Up::Strike { hero: id, damage });
     }
 
+    pub(crate) fn send_skill_impact(&mut self, hero: u32, spell: Option<(u32, usize)>, impact: SkillImpact) {
+        self.online.sync_move(&self.hero);
+        self.online.send(Up::SkillImpact { hero, spell, impact });
+    }
+
     pub(crate) fn send_died(&mut self) {
         self.online.send(Up::Died);
     }
@@ -278,6 +286,95 @@ impl Game {
         }
     }
 
+    fn apply_skill_impact(&mut self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
+        use SkillImpact::*;
+        let until = |secs| now + 1000.0 * f64::from(secs);
+        let mine = id == self.online.id;
+        if by != self.online.id
+            && let Some((spell, level)) = spell
+            && let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
+        {
+            if !rank.art.target_effect.is_empty() {
+                let target = (!mine).then_some(crate::Target::Peer(id));
+                self.hit_fx.push((target, rank.art.target_effect.clone(), now));
+            }
+            self.sound.play(&self.vfs, &rank.art.sound);
+        }
+        if mine {
+            if (self.hero.dead() || self.hero.hp == 0) && !matches!(impact, Cleanse { .. } | Displace { .. }) {
+                return;
+            }
+            let share_of_life = |share| (u64::from(self.hero.hp) * u64::from(share) / 100).max(1) as u32;
+            match impact {
+                Damage(damage) => self.take_pvp_blow(damage, now),
+                LifeShare(share) => self.take_blow(share_of_life(share), now),
+                DispelFly { share, chance: 100 } if self.hero.flying(now) => {
+                    self.take_blow(share_of_life(share), now);
+                    self.hero.fly_until = 0.0;
+                    if self.active_xp.is_some_and(|xp| xp.id == crate::skill::FLY) {
+                        self.active_xp = None;
+                    }
+                }
+                DispelFly { .. } => {}
+                Heal(amount) => {
+                    let max = self.hero.stats(self.ui.worn_items()).max_hp;
+                    self.hero.hp = self.hero.hp.saturating_add(amount).min(max);
+                }
+                Poison { share, step, times, .. } => {
+                    self.poison = Some(crate::Poison { share, every: f64::from(step) * 1000.0, next: until(step), left: times });
+                }
+                PoisonStar { secs, .. } if secs > 0 => self.no_potion_until = until(secs),
+                PoisonStar { .. } => {}
+                Fatigue { secs, stamina } => self.fatigue = (stamina, until(secs)),
+                Mark(secs) => self.black_spot_until = until(secs),
+                Buff { share, secs } => {
+                    let value = Some((share, until(secs)));
+                    match spell.map(|(id, _)| id) {
+                        Some(crate::skill::STIGMA) => self.stigma = value,
+                        Some(crate::skill::MAGIC_SHIELD) => self.defense_buff = value,
+                        Some(crate::skill::STAR_ACCURACY) => self.accuracy_buff = value,
+                        _ => {}
+                    }
+                }
+                Roar => self.hero.add_xp(100, now),
+                Cleanse { shackle } => {
+                    self.cleanse();
+                    if shackle { self.shackled = 0.0; }
+                }
+                Displace { cell, motion } => {
+                    self.online.sent.cell = IVec2::from_array(cell);
+                    if self.hero.hp == 0 && !self.hero.dead() {
+                        self.hero.teleport(&self.world, IVec2::from_array(cell), now);
+                    } else if !self.hero.dead() {
+                        self.hero.displace(IVec2::from_array(cell), motion, now, &self.world, &self.vfs, &self.db, &mut self.model);
+                    }
+                }
+            }
+        } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+            match impact {
+                Damage(damage) => {
+                    let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+                    let color = if by == self.online.id { zoomnum::HERO_BLOW } else { [1.0; 3] };
+                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
+                    p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
+                }
+                Mark(secs) => p.black_spot_until = until(secs),
+                Poison { step, times, .. } => p.poison_until = until(step * times),
+                Fatigue { secs, .. } => p.fatigue_until = until(secs),
+                Cleanse { shackle } => {
+                    p.poison_until = 0.0;
+                    p.fatigue_until = 0.0;
+                    p.black_spot_until = 0.0;
+                    if shackle { p.shackled = 0.0; }
+                }
+                Displace { cell, motion } => {
+                    p.hero.displace(IVec2::from_array(cell), motion, now, &self.world, &self.vfs, &self.db, &mut p.model);
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn apply(&mut self, msg: Down, now: f64) {
         if let Down::Place { map, cell } = msg {
             let cell = IVec2::from_array(cell);
@@ -343,7 +440,11 @@ impl Game {
                     self.refresh_model();
                 }
             }
-            Down::Struck { id, damage, .. } if id == o.id => self.take_blow(damage, now),
+            Down::Struck { id, by, damage } if id == o.id => {
+                if !self.hero.flying(now) && !self.try_counter_kill(by, now) {
+                    self.take_pvp_blow(damage, now);
+                }
+            }
             Down::Said { channel, from, to, body } => {
                 let talk = self.ui.hear(channel, &from, &to, &body);
                 if let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
@@ -356,6 +457,7 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
+            Down::SkillImpact { id, by, spell, impact } => self.apply_skill_impact(id, by, spell, impact, now),
             Down::GroundItem { id, type_id, cell } => {
                 self.ground.push(GroundItem { id, type_id, cell: IVec2::from_array(cell) });
             }
@@ -400,7 +502,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms) });
+                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms), black_spot_until: 0.0, poison_until: 0.0, fatigue_until: 0.0 });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
@@ -430,6 +532,9 @@ impl Game {
             Down::Died(id) => {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.shackled = 0.0;
+                    p.black_spot_until = 0.0;
+                    p.poison_until = 0.0;
+                    p.fatigue_until = 0.0;
                     p.hero.die(now);
                 }
                 if self.foe == Some(id) {
@@ -479,7 +584,12 @@ impl Game {
                     }
                 }
             }
-            Down::Gone(id) => o.peers.retain(|p| p.id != id),
+            Down::Gone(id) => {
+                o.peers.retain(|p| p.id != id);
+                if self.foe == Some(id) {
+                    self.foe = None;
+                }
+            }
             Down::MonsterAppear { id, kind, cell, hp } => {
                 let cell = IVec2::from_array(cell);
                 if let Some(&i) = o.monsters.get(&id) {
@@ -585,6 +695,42 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn player_targets_share_spell_geometry_and_status_effects() {
+        use crate::{Aim, Poison, Target, test_game};
+        let Some(mut game) = test_game() else { return };
+        let origin = game.hero.cell;
+        let cell = origin + IVec2::new(5, 0);
+        let pos = game.world.cell_to_world(cell);
+        game.apply(Down::Entered(game.world.id), 0.0);
+        game.apply(Down::Appear {
+            id: 2, name: "Rival".into(), profession: 10, level: 1, look: game.hero_look().into(),
+            cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0,
+        }, 0.0);
+        game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];
+        assert!(!game.aim_spell(1000, pos, 0.0));
+        game.world.id = 1011;
+        assert!(game.aim_spell(1000, pos, 0.0));
+        assert!(matches!(game.spell, Some((1000, Aim::Role(Target::Peer(2))))));
+        assert!(game.in_fan(origin, cell, 6, 45.0).contains(&Target::Peer(2)));
+        assert!(!game.in_fan(origin, cell, 4, 45.0).contains(&Target::Peer(2)));
+        assert!(game.in_line(origin, cell, 1.5).contains(&Target::Peer(2)));
+        assert!(game.around(cell, 1, 28, None).contains(&Target::Peer(2)));
+
+        game.apply(Down::Entered(1011), 0.0);
+        game.hero.hp = 12;
+        let impact = |impact| Down::SkillImpact { by: 2, id: 1, spell: None, impact };
+        game.apply(impact(SkillImpact::Poison { share: 100, step: 3, times: 2, chance: 100 }), 0.0);
+        assert_eq!(Poison::tick(&mut game.poison, game.hero.hp, 2999.0), None);
+        assert_eq!(Poison::tick(&mut game.poison, game.hero.hp, 3000.0), Some(11));
+        game.apply(impact(SkillImpact::Cleanse { shackle: false }), 3100.0);
+        assert!(game.poison.is_none());
+        game.apply(impact(SkillImpact::Damage(7)), 3200.0);
+        assert_eq!(game.hero.hp, 5);
+        game.apply(impact(SkillImpact::Heal(10)), 3300.0);
+        assert_eq!(game.hero.hp, 15);
+    }
+
     use super::*;
 
     #[test]
