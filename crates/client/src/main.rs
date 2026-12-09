@@ -348,7 +348,7 @@ const SHACKLE_CAST: &str = "wssfs_fire";
 const SHACKLE_MISS: &str = "poisonmiss";
 /// `CPlayer::ReplaceStatus` plays this when status 111 turns on. `intrao` has no effect definition.
 const SHACKLE_HIT: &str = "wssfs_app";
-/// `statuseffect.ini`: status 111 loops this effect. Its fourth column indexes `StatusTips.ini`.
+/// `statuseffect.ini`: status 111 loops this effect at the role's position via `CRole::AddEffect`.
 const SHACKLED: &str = "wssfs_cyc";
 
 fn hit_fx_ms(name: &str) -> f64 {
@@ -2664,7 +2664,7 @@ impl Game {
                             self.effects.draw(&self.vfs, gfx, f, aura, at, now);
                         }
                         if self.hero.dead() && now < self.shackled {
-                            draw_shackle(&pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+                            self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
                         }
                         if self.hero.xp_ready(now) {
                             self.effects.draw(&self.vfs, gfx, f, "endurexpstate", at, now);
@@ -2691,7 +2691,7 @@ impl Game {
                         draw_role_effects(&p.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         let at = p.hero.pos - Vec2::new(0.0, p.hero.lift());
                         if p.hero.dead() && now < p.shackled {
-                            draw_shackle(&pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+                            self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
                         }
                         for (name, start) in &p.fx {
                             self.effects.draw_once(&self.vfs, gfx, f, name, at, 0.0, Some(layer), now - start, 0.0);
@@ -3009,21 +3009,6 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
         let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
     });
     rx
-}
-
-#[allow(clippy::too_many_arguments)]
-fn draw_shackle(
-    pose: &Pose,
-    effects: &mut EffectDb,
-    vfs: &Vfs,
-    gfx: &mut Gfx,
-    f: &mut Frame,
-    layer: u32,
-    now: f64,
-) {
-    // `CRole::AddEffect` draws the chain mesh with the body's transform.
-    let at = pose.feet - Vec2::new(0.0, pose.lift);
-    effects.draw_attached(vfs, gfx, f, SHACKLED, Vec3::ONE, Mat4::IDENTITY, pose.facing_deg, at, pose.scale, Some(layer), now);
 }
 
 /// The triangles of the role just built into `f`, in world pixels, for the mouse.
