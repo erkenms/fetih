@@ -67,6 +67,12 @@ pub enum Up {
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
     Say { channel: u8, to: String, body: String },
     Hit { monster: u32, damage: u32 },
+    /// The hero's life ran out.
+    Died,
+    /// The revive buttons: where the map's dead rise, or `here`.
+    Revive { here: bool },
+    /// Revived dead hero `hero` with a spell.
+    Raise { hero: u32 },
     Progress { level: u32, exp: u64, hp: u32, mp: u32 },
     Items { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
 }
@@ -80,7 +86,7 @@ pub enum Down {
     Place { map: u32, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
     Entered(u32),
-    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32 },
+    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },
     Acted { id: u32, action: u32, facing: f32 },
@@ -93,6 +99,13 @@ pub enum Down {
     MonsterHurt { id: u32, by: u32, damage: u32, hp: u32 },
     MonsterBorn { id: u32, cell: Cell },
     MonsterGone(u32),
+    /// Monster `id` swings at hero `hero`.
+    MonsterAttack { id: u32, hero: u32 },
+    Died(u32),
+    /// Hero `id` lives again.
+    Revived(u32),
+    /// A line of the client's `StrRes.ini`, `%s` filled with `name`.
+    Notice { text: u32, name: String },
     /// Another connection logged in as this hero.
     Replaced,
 }

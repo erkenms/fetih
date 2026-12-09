@@ -98,6 +98,12 @@ const ROW_SNAP: f32 = 32.0;
 const ROW_GLIDE: f32 = 16.0;
 const GROUPS: [(&str, &[&str]); 4] =
     [("131", &["131", "132", "135", "163", "451"]), ("153", &["153"]), ("menu", &["menu"]), ("skills", &["skills"])];
+/// `CDlgXp::SetReborn`: Revive and Revive Here, 50 px each, 18 px in from a 118 px window
+/// 118 px from the right and 223 px from the bottom.
+const REVIVE: [(&str, &str, f32); 2] = [("xpskilltype0", "revive", 18.0), ("xpskilltype5", "revive here", 68.0)];
+const REVIVE_AT: Vec2 = Vec2::new(118.0, 223.0);
+/// `StrRes.ini`: "[System]".
+const SYSTEM_TAG: u32 = 100006;
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -657,6 +663,7 @@ mod inventory_tests {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Channel {
+    System,
     Talk,
     Whisper,
     Team,
@@ -793,6 +800,8 @@ pub enum Hit {
     Gesture(u32),
     /// Clicking an XP skill icon on `CDlgXp` (`0-189`).
     XpSpell(u32),
+    /// A revive button: Revive Here if true.
+    Revive(bool),
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, bool),
     Drop(usize),
@@ -908,6 +917,8 @@ pub struct Ui {
     slider_grab: f32,
     action_panel: Option<ActionPanel>,
     exit: bool,
+    /// Dead long enough to rise: the revive buttons show.
+    pub revive: bool,
 }
 
 impl Ui {
@@ -1100,6 +1111,7 @@ impl Ui {
             slider_grab: 0.0,
             action_panel: None,
             exit: false,
+            revive: false,
         })
     }
 
@@ -1436,6 +1448,8 @@ impl Ui {
                 }
             }
         }
+
+        self.revive_buttons(gfx, f);
 
         if self.exit {
             self.control(gfx, f, "0-454", false);
@@ -1817,16 +1831,21 @@ impl Ui {
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         let mut lines: Vec<Vec<Piece>> = Vec::new();
+        let system = self.strings.get(&SYSTEM_TAG).map_or("[System]", String::as_str);
         for msg in &self.chat_messages {
             let target = if msg.target.is_empty() { "All" } else { &msg.target };
-            let spans: [([f32; 4], &str); 6] = [
-                (MSG_TAG, msg.channel.tag()),
-                (MSG_SELF, &msg.sender),
-                (MSG_LINK, " speaks to "),
-                (WHITE, target),
-                (MSG_LINK, ": "),
-                (MSG_BODY, &msg.body),
-            ];
+            let spans: Vec<([f32; 4], &str)> = if msg.channel == Channel::System {
+                vec![(MSG_TAG, system), (MSG_BODY, &msg.body)]
+            } else {
+                vec![
+                    (MSG_TAG, msg.channel.tag()),
+                    (MSG_SELF, &msg.sender),
+                    (MSG_LINK, " speaks to "),
+                    (WHITE, target),
+                    (MSG_LINK, ": "),
+                    (MSG_BODY, &msg.body),
+                ]
+            };
             let mut cur: Vec<Piece> = Vec::new();
             let mut x = 0.0f32;
             for (color, text) in spans {
@@ -2092,6 +2111,29 @@ impl Ui {
         let Some(&(channel, ..)) = CHANNELS.get(channel as usize) else { return false };
         self.log(ChatMessage { channel, sender: sender.into(), target: target.into(), body: body.into() });
         channel == Channel::Talk
+    }
+
+    /// A line of `StrRes.ini` from the system, `%s` filled with `name`.
+    pub fn notice(&mut self, text: u32, name: &str) {
+        let Some(line) = self.strings.get(&text) else { return };
+        let body = line.replacen("%s", name, 1);
+        self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
+    }
+
+    /// `CDlgXp::SetReborn`'s buttons, while the dead may rise.
+    fn revive_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        if !self.revive {
+            return;
+        }
+        let at = self.screen - REVIVE_AT;
+        for (section, key, x) in REVIVE {
+            let Some(path) = self.picture(section, 0).cloned() else { continue };
+            let Some(tex) = gfx.texture_size(&path) else { continue };
+            let at = at + Vec2::X * x;
+            let size = Vec2::splat(SPELL_CELL);
+            f.quad(&path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
+            self.hot.push((key.into(), at, size, true));
+        }
     }
 
     fn log(&mut self, message: ChatMessage) {
@@ -2969,6 +3011,8 @@ impl Ui {
         }
         match key {
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
+            "revive" => return Hit::Revive(false),
+            "revive here" => return Hit::Revive(true),
             "130-1007" => self.bag = !self.bag,
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,

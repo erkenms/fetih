@@ -335,9 +335,17 @@ struct Game {
     stats: String,
     quit: bool,
     online: Option<online::Online>,
+    /// Blows on their way to the hero: when they land, and how hard.
+    blows: Vec<(f64, u32)>,
+    /// Numbers over the hero: what it took.
+    hero_numbers: Vec<ZoomNum>,
 }
 
 const HAIR: u32 = 321;
+/// `CHero::ProcessReborn`: the revive buttons wait 20 s past the ghost.
+const REVIVE_MS: f64 = 20_000.0;
+/// Revive (XP) and Pray raise a dead hero.
+const RAISING: [u32; 2] = [1050, 1100];
 /// Who lives around the hero until a server says otherwise.
 const SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
 const SPAWN_COUNT: usize = 8;
@@ -505,6 +513,8 @@ impl Game {
             quit: false,
             zoom: args.zoom,
             online,
+            blows: Vec::new(),
+            hero_numbers: Vec::new(),
         };
         game.debug.graphics.hd = args.hd;
         game.spawn_monsters();
@@ -614,6 +624,10 @@ impl Game {
         }
         self.landing_action = None;
         self.spell = None;
+        if self.hero.dead() {
+            self.target = None;
+            return false;
+        }
         if let Some(i) = self.monster_at(p) {
             self.target = Some(i);
             self.pickup = None;
@@ -621,6 +635,38 @@ impl Game {
         }
         self.target = None;
         self.click_ground(p)
+    }
+
+    /// A blow lands on the hero.
+    fn take_blow(&mut self, damage: u32, now: f64) {
+        if self.hero.dead() {
+            return;
+        }
+        self.hero.hp = self.hero.hp.saturating_sub(damage);
+        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        self.hero_numbers.push(ZoomNum { value: damage, start: now, dx, color: [1.0; 3] });
+        if self.hero.hp > 0 {
+            self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
+        }
+    }
+
+    /// The hero falls: everything it was doing stops.
+    fn die(&mut self, now: f64) {
+        self.reset_combat();
+        self.blows.clear();
+        self.pickup = None;
+        self.hero.die(now);
+        self.sound.action(&self.vfs, 3, self.model.stance(), 330);
+        self.send_died();
+    }
+
+    /// The hero lives again, whole.
+    fn revive(&mut self, now: f64) {
+        self.hero.revive(now);
+        let stats = self.hero.stats(self.ui.worn_items());
+        (self.hero.hp, self.hero.mp) = (stats.max_hp, stats.max_mp);
+        self.ui.revive = false;
+        self.refresh_model();
     }
 
     fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, now: f64, number_delay: f64) {
@@ -810,6 +856,9 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
+        if self.hero.ghost {
+            return online::ghost_look(look(&self.ui.inv).body);
+        }
         let mut look = look(&self.ui.inv);
         if self.shadow {
             // SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit.
@@ -835,7 +884,8 @@ impl Game {
             self.charged = None;
             self.hero.flurry_until = 0.0;
         }
-        if self.model.armor() != self.hero_look().armor {
+        let look = self.hero_look();
+        if self.model.armor() != look.armor || self.model.look() != look.body {
             self.refresh_model();
         }
     }
@@ -885,6 +935,12 @@ impl Game {
     /// 4, and on the hero for a heal, a status or another area spell; none without the weapon
     /// it needs, or the arrows an arrow skill shoots.
     fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+        if self.hero.dead() {
+            return false;
+        }
+        if RAISING.contains(&id) {
+            return self.raise(id, p, now);
+        }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         if !self.can_cast(skill, magic)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
@@ -953,6 +1009,34 @@ impl Game {
         self.pickup = None;
         self.target = None;
         self.spell = Some((id, aim));
+        true
+    }
+
+    /// Revive or Pray on the dead hero under `p`, within the spell's reach.
+    fn raise(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+        let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
+        let (mana, reach, action, intone) = (rank.mana, rank.distance, rank.art.action, rank.art.intone_ms);
+        if !self.can_cast(skill, magic)
+            || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
+            || self.hero.mp < mana
+            || self.hero.busy()
+        {
+            return false;
+        }
+        let xp = magic.tab == skill::Tab::Xp;
+        let Some(o) = &self.online else { return false };
+        let Some((id, pos, cell)) = o.peer_at(p).map(|i| &o.peers[i]).filter(|q| q.hero.dead()).map(|q| (q.id, q.hero.pos, q.hero.cell)) else {
+            return false;
+        };
+        if (cell - self.hero.cell).abs().max_element() > reach {
+            return false;
+        }
+        self.hero.mp -= mana;
+        if xp {
+            self.hero.consume_xp(now);
+        }
+        self.hero.cast(now, pos, action, intone, &self.vfs, &self.db, &mut self.model);
+        self.send_raise(id);
         true
     }
 
@@ -1798,6 +1882,10 @@ impl Game {
     }
 
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
+        if self.hero.dead() {
+            self.target = None;
+            return;
+        }
         let mut s = 0;
         while s < self.strikes.len() {
             if now >= self.strikes[s].at {
@@ -1919,6 +2007,22 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
+        let (landed, coming): (Vec<_>, Vec<_>) = self.blows.drain(..).partition(|&(at, _)| now >= at);
+        self.blows = coming;
+        for (_, damage) in landed {
+            self.take_blow(damage, now);
+        }
+        self.hero_numbers.retain(|n| !n.done(now));
+        if !self.hero.dead() && self.hero.hp == 0 {
+            self.die(now);
+        }
+        if let Some(died) = self.hero.died {
+            if !self.hero.ghost && now - died >= hero::GHOST_MS {
+                self.hero.haunt(now);
+                self.refresh_model();
+            }
+            self.ui.revive = self.hero.ghost && now - died >= hero::GHOST_MS + REVIVE_MS;
+        }
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
@@ -2634,6 +2738,9 @@ impl Game {
                 n.draw(&self.effects, gfx, f, m.pos - Vec2::new(0.0, m.lift + zoomnum::ABOVE_FEET), now);
             }
         }
+        for n in &self.hero_numbers {
+            n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);
+        }
     }
 
     /// The windows, the figure on the equipment page, then the tip.
@@ -2810,6 +2917,15 @@ impl Game {
                 self.hero.travel_to(pos, leap);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
+            Hit::Revive(here) => {
+                self.sound.click(&self.vfs);
+                if self.online() {
+                    self.send_revive(here);
+                } else {
+                    // Alone, there's no one to say where the dead rise: where they fell.
+                    self.revive(now);
+                }
+            }
             Hit::Quit => self.quit = true,
             Hit::Missed | Hit::Handled => {}
         }
@@ -2841,7 +2957,7 @@ impl Game {
 
     /// A key off the chat; `mouse` is where the mouse is in the world, if it's over it.
     fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
-        if self.ui.shortcuts_blocked() {
+        if self.ui.shortcuts_blocked() || (self.hero.dead() && key != KeyCode::KeyI && key != KeyCode::KeyS) {
             return false;
         }
         let hit = match key {
@@ -4698,4 +4814,21 @@ fn losing_the_server_brings_back_the_heros_own_monsters() {
     game.update(2.0);
     assert!(game.online.is_none());
     assert!(!game.monsters.is_empty() && game.monsters.iter().all(|m| m.id == 0));
+}
+
+#[test]
+fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_on() {
+    let Some(mut game) = test_game() else { return };
+    game.target = Some(0);
+    game.hero.hp = 0;
+    game.update(1000.0);
+    assert!(game.hero.dead() && !game.hero.ghost && game.target.is_none());
+    assert!(!game.aim_spell(1000, game.monsters[0].pos, 1100.0));
+    game.update(1000.0 + hero::GHOST_MS);
+    assert!(game.hero.ghost && game.model.look() == 98 && !game.ui.revive);
+    game.update(1000.0 + hero::GHOST_MS + REVIVE_MS);
+    assert!(game.ui.revive);
+    game.hit(Hit::Revive(false), game.hero.pos, 25_000.0);
+    let stats = game.hero.stats(game.ui.worn_items());
+    assert!(!game.hero.dead() && game.hero.hp == stats.max_hp && game.model.look() != 98 && !game.ui.revive);
 }

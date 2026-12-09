@@ -17,6 +17,7 @@ const WALK: u32 = 110;
 const BORN: u32 = 315;
 const HURT: u32 = 320;
 const DIE: u32 = 330;
+const ATTACK: u32 = 401;
 /// `CRole::HitFlying` knockback action (482) and `WhirlwindKick` airborne/landing actions (923/924).
 const HIT_FLY: u32 = 482;
 const KNOCKUP_AIR: u32 = 923;
@@ -165,6 +166,23 @@ impl Monster {
         self.place(world, cell);
         let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
         self.act = Act::Once { action: BORN, start: now, ms };
+    }
+
+    /// Swings at what stands at `at`; returns when the blow lands.
+    pub fn strike(&mut self, now: f64, at: Vec2, vfs: &Vfs, db: &RoleDb) -> f64 {
+        if !self.alive() {
+            return now;
+        }
+        if at != self.pos {
+            self.aim = facing(at - self.pos);
+            self.facing = self.aim;
+        }
+        let ms = self.model.frames(vfs, db, ATTACK) as f32 * FRAME_MS;
+        if ms > 0.0 {
+            self.act = Act::Once { action: ATTACK, start: now, ms };
+        }
+        // As the hero's own swing: the blow lands a third of the way in.
+        now + (ms as f64 * 0.35).clamp(200.0, 360.0)
     }
 
     /// Goes out of sight.

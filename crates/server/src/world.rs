@@ -43,6 +43,32 @@ const SPAWNS: &str = include_str!("../../../assets/spawns.txt");
 /// Around where heroes start, the monsters the client has around the hero offline: two of each
 /// within 12 cells, back 8 s after they die.
 const START_SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
+/// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
+/// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up
+/// 20 cells from home or when its hero is out of sight.
+const REACTION_MS: (u32, u32) = (400, 900);
+const SWING_MS: f64 = 1500.0;
+const STEP_MS: f64 = 500.0;
+/// Just arrived, it takes a moment before it swings.
+const LANDING_MS: f64 = 200.0;
+const LEASH: i32 = 20;
+/// `CHero::ProcessReborn`: the revive buttons come 20 s after death; the risen can't be
+/// hurt for 5 s (fetih-legacy's `Death.Protection`).
+const REVIVE_MS: f64 = 20_000.0;
+const PROTECTION_MS: f64 = 5000.0;
+/// How far a Revive spell reaches.
+const RAISE_REACH: i32 = 10;
+/// Where the dead of a map rise: fetih-legacy's `reborn` map and its portal point.
+const REBORN: [(u32, u32, [i32; 2]); 6] = [
+    (1000, 1000, [499, 650]),
+    (1001, 1000, [499, 650]),
+    (1002, 1002, [430, 380]),
+    (1011, 1011, [193, 266]),
+    (1015, 1015, [717, 577]),
+    (1020, 1020, [566, 565]),
+];
+/// `StrRes.ini` lines the server says.
+const CANT_REVIVE_HERE: u32 = 10484;
 
 pub enum Event {
     Joined { conn: u32, hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream },
@@ -81,6 +107,13 @@ struct Monster {
     cell: IVec2,
     next_wander: f64,
     died: f64,
+    /// The hero it's after, the one it's watching and when it makes up its mind.
+    target: Option<u32>,
+    noticed: Option<u32>,
+    decides: f64,
+    next_swing: f64,
+    next_step: f64,
+    returning: bool,
 }
 
 struct Player {
@@ -92,6 +125,10 @@ struct Player {
     heroes: HashSet<u32>,
     monsters: HashSet<u32>,
     dirty: bool,
+    dead: bool,
+    died: f64,
+    /// Monsters and heroes can't hurt it until then.
+    protected: f64,
 }
 
 impl Player {
@@ -102,6 +139,14 @@ impl Player {
     fn tell(&self, msg: Down) {
         // A hero whose connection broke is removed once its reader notices.
         let _ = self.out.send(msg);
+    }
+
+    fn notice(&self, text: u32) {
+        self.tell(Down::Notice { text, name: String::new() });
+    }
+
+    fn hurtable(&self, now: f64) -> bool {
+        !self.dead && now >= self.protected
     }
 }
 
@@ -241,7 +286,25 @@ impl World {
                 let id = self.next_monster;
                 self.next_monster += 1;
                 let next_wander = now + self.below(WANDER_MS.1) as f64;
-                self.monsters.insert(id, Monster { map, spawn, life, hp: life, home, cell: home, next_wander, died: 0.0 });
+                self.monsters.insert(
+                    id,
+                    Monster {
+                        map,
+                        spawn,
+                        life,
+                        hp: life,
+                        home,
+                        cell: home,
+                        next_wander,
+                        died: 0.0,
+                        target: None,
+                        noticed: None,
+                        decides: 0.0,
+                        next_swing: 0.0,
+                        next_step: 0.0,
+                        returning: false,
+                    },
+                );
             }
         }
     }
@@ -269,6 +332,7 @@ impl World {
             look: p.look,
             cell: p.hero.cell,
             gesture: p.gesture,
+            dead: p.dead,
         }
     }
 
@@ -309,6 +373,9 @@ impl World {
             heroes: HashSet::new(),
             monsters: HashSet::new(),
             dirty: false,
+            dead: false,
+            died: 0.0,
+            protected: 0.0,
         };
         player.tell(Down::Welcome { id: conn, hero });
         player.tell(Down::Entered(map));
@@ -421,8 +488,8 @@ impl World {
                     m.next_wander = now + WANDER_MS.1 as f64;
                     self.monster_moved(id, true);
                 }
-            } else if peopled.contains(&m.map) && now >= m.next_wander {
-                let (map, home) = (m.map, m.home);
+            } else if peopled.contains(&m.map) && !self.think(id, now) && now >= self.monsters[&id].next_wander {
+                let (map, home) = (self.monsters[&id].map, self.monsters[&id].home);
                 let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
                 let r = (2 * WANDER + 1) as u32;
                 let goal = home + IVec2::new(self.below(r) as i32 - WANDER, self.below(r) as i32 - WANDER);
@@ -435,6 +502,91 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Hunts: goes for the nearest hero it sees, swings when in reach, else steps closer.
+    /// False when it has no one to go for and may wander.
+    fn think(&mut self, id: u32, now: f64) -> bool {
+        let m = &self.monsters[&id];
+        let kind = &self.kinds[&self.spawns[m.spawn].kind];
+        let (map, cell, home, reach, sight) = (m.map, m.cell, m.home, kind.reach, kind.sight);
+        if m.returning {
+            if cell == home {
+                self.monsters.get_mut(&id).unwrap().returning = false;
+                return false;
+            }
+            if now >= m.next_step {
+                self.step(id, home, now);
+            }
+            return true;
+        }
+        let keeps = m.target.and_then(|t| self.players.get(&t)).is_some_and(|p| {
+            p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= VIEW
+        });
+        if !keeps {
+            let nearest = self
+                .players
+                .iter()
+                .filter(|(_, p)| p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= sight)
+                .min_by_key(|(_, p)| far(p.cell(), cell))
+                .map(|(&q, _)| q);
+            let wait = REACTION_MS.0 + self.below(REACTION_MS.1 - REACTION_MS.0);
+            let m = self.monsters.get_mut(&id).unwrap();
+            m.target = None;
+            let Some(q) = nearest else {
+                m.noticed = None;
+                return false;
+            };
+            if m.noticed != Some(q) {
+                (m.noticed, m.decides) = (Some(q), now + wait as f64);
+            }
+            if now < m.decides {
+                return true;
+            }
+            m.target = Some(q);
+        }
+        let m = &self.monsters[&id];
+        let hero = m.target.expect("chosen above");
+        if far(home, cell) > LEASH {
+            let m = self.monsters.get_mut(&id).unwrap();
+            (m.target, m.noticed, m.returning) = (None, None, true);
+            return true;
+        }
+        let at = self.players[&hero].cell();
+        if far(at, cell) <= reach {
+            if now >= m.next_swing {
+                self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
+                let msg = Down::MonsterAttack { id, hero };
+                for p in self.players.values().filter(|p| p.monsters.contains(&id)) {
+                    p.tell(msg.clone());
+                }
+            }
+        } else if now >= m.next_step {
+            self.step(id, at, now);
+        }
+        true
+    }
+
+    /// Monster `id` takes a step toward `to`, round what's in the way.
+    fn step(&mut self, id: u32, to: IVec2, now: f64) {
+        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
+        let toward = (to - cell).signum();
+        let turns = [toward, IVec2::new(toward.x, 0), IVec2::new(0, toward.y), IVec2::new(toward.x, -toward.y), IVec2::new(-toward.x, toward.y)];
+        let next = turns.into_iter().filter(|d| *d != IVec2::ZERO).map(|d| cell + d).find(|&c| self.walkable(map, c));
+        let m = self.monsters.get_mut(&id).unwrap();
+        m.next_step = now + STEP_MS;
+        if let Some(next) = next {
+            m.cell = next;
+            m.next_swing = m.next_swing.max(now + LANDING_MS);
+            self.monster_moved(id, false);
+        }
+    }
+    /// Hero `id` lives again where it stands.
+    fn rise(&mut self, id: u32, now: f64) {
+        let p = self.players.get_mut(&id).unwrap();
+        (p.dead, p.protected) = (false, now + PROTECTION_MS);
+        p.tell(Down::Revived(id));
+        self.tell_watchers(id, Down::Revived(id));
     }
 
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
@@ -537,12 +689,52 @@ impl World {
                 }
                 m.hp -= damage.min(m.hp);
                 if m.hp == 0 {
-                    m.died = now;
+                    (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
+                } else if m.target.is_none() {
+                    // It turns on what hit it.
+                    (m.target, m.returning) = (Some(conn), false);
                 }
                 let msg = Down::MonsterHurt { id: monster, by: conn, damage, hp: m.hp };
                 for q in self.players.values().filter(|q| q.monsters.contains(&monster)) {
                     q.tell(msg.clone());
                 }
+            }
+            Up::Died => {
+                let now = self.now();
+                let p = self.players.get_mut(&conn).unwrap();
+                if p.dead {
+                    return;
+                }
+                (p.dead, p.died, p.hero.hp, p.dirty) = (true, now, 0, true);
+                eprintln!("{} died", p.hero.name);
+                self.tell_watchers(conn, Down::Died(conn));
+            }
+            Up::Revive { here } => {
+                let now = self.now();
+                let p = &self.players[&conn];
+                if !p.dead || now - p.died < REVIVE_MS {
+                    return;
+                }
+                if here {
+                    // Only the blessed rise where they fell.
+                    p.notice(CANT_REVIVE_HERE);
+                    return;
+                }
+                let (map, to) = REBORN.iter().find(|r| r.0 == p.hero.map).map_or(db::START, |&(_, map, cell)| (map, cell));
+                let (map, to) = if self.walkable(map, IVec2::from_array(to)) { (map, to) } else { db::START };
+                self.players[&conn].tell(Down::Place { map, cell: to });
+                let p = self.players.get_mut(&conn).unwrap();
+                (p.dead, p.protected) = (false, now + PROTECTION_MS);
+                self.relocate(conn, map, to);
+                self.players[&conn].tell(Down::Revived(conn));
+            }
+            Up::Raise { hero } => {
+                let now = self.now();
+                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
+                if p.dead || !q.dead || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
+                    return;
+                }
+                self.rise(hero, now);
             }
             Up::Items { bag, worn } => {
                 let p = self.players.get_mut(&conn).unwrap();
@@ -551,6 +743,8 @@ impl World {
             Up::Progress { level, exp, hp, mp } => {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.level = level.clamp(1, 140);
+                // The dead stay dead until the server raises them.
+                let hp = if p.dead { 0 } else { hp };
                 (p.hero.exp, p.hero.hp, p.hero.mp, p.dirty) = (exp, hp, mp, true);
             }
         }

@@ -15,6 +15,12 @@ const WALK: u32 = 110;
 const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
 const PICK: u32 = 280;
+const HURT: u32 = 320;
+/// `CRole::DieNormal`: falls (330), then lies (331).
+const DIE: u32 = 330;
+const LIE: u32 = 331;
+/// `CHero::ProcessReborn`: the body lies 3 s before it's a ghost.
+pub const GHOST_MS: f64 = 3000.0;
 const BATTLE_STAND: u32 = 300;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
@@ -74,6 +80,10 @@ enum Act {
         start: f64,
         ms: f32,
         frame_ms: f32,
+    },
+    /// Fell at `since`, and lies there.
+    Dead {
+        since: f64,
     },
 }
 
@@ -140,6 +150,10 @@ pub struct Hero {
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
+    /// When it died; none while it lives.
+    pub died: Option<f64>,
+    /// Dead and walking as a ghost.
+    pub ghost: bool,
     pub cell: IVec2,
     pub pos: Vec2,
     pub run: bool,
@@ -188,6 +202,8 @@ impl Hero {
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
+            died: None,
+            ghost: false,
             cell,
             pos: world.cell_to_world(cell),
             run: true,
@@ -429,6 +445,42 @@ impl Hero {
         true
     }
 
+    /// Falls dead where it stands.
+    pub fn die(&mut self, now: f64) {
+        self.halt();
+        self.queued_turn = None;
+        (self.died, self.ghost) = (Some(now), false);
+        self.act = Act::Dead { since: now };
+    }
+
+    /// Rises from the body as a ghost, which walks.
+    pub fn haunt(&mut self, now: f64) {
+        if self.died.is_some() {
+            self.ghost = true;
+            self.act = Act::Stand { since: now };
+        }
+    }
+
+    pub fn revive(&mut self, now: f64) {
+        (self.died, self.ghost) = (None, false);
+        self.halt();
+        self.act = Act::Stand { since: now };
+    }
+
+    pub fn dead(&self) -> bool {
+        self.died.is_some()
+    }
+
+    /// Flinches at a blow, if standing.
+    pub fn flinch(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        if matches!(self.act, Act::Stand { .. }) && !self.ghost {
+            let ms = model.frames(vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
+            if ms > 0.0 {
+                self.act = Act::Attack { action: HURT, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+            }
+        }
+    }
+
     pub fn stop_gesture(&mut self, now: f64) {
         if matches!(self.act, Act::Gesture { .. }) {
             self.act = Act::Stand { since: now };
@@ -556,12 +608,16 @@ impl Hero {
                 self.add_xp(xp_ticks, now);
             }
         }
+        if let Act::Dead { .. } = self.act {
+            self.follow(now, world);
+            return None;
+        }
         let done = match self.act {
             Act::Jump { start, ms, .. }
             | Act::Pick { start, ms }
             | Act::Attack { start, ms, .. }
             | Act::Dash { start, ms, .. } => now - start >= ms as f64,
-            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } => true,
+            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } | Act::Dead { .. } => true,
         };
         if !done {
             self.follow(now, world);
@@ -754,7 +810,7 @@ impl Hero {
                 self.lift = h(self.cell);
                 self.ground = self.lift;
             }
-            Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } => {
+            Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } | Act::Dead { .. } => {
                 self.ground = h(self.cell);
                 self.lift = self.ground + if self.flying(now) { 80.0 } else { 0.0 };
             }
@@ -797,6 +853,17 @@ impl Hero {
                     action
                 };
                 (action, (now - start) as f32 / frame_ms)
+            }
+            Act::Dead { since } => {
+                let fell = model.frames(vfs, db, DIE) as f32;
+                let frame = (now - since) as f32 / ATTACK_FRAME_MS;
+                if frame < fell {
+                    (DIE, frame)
+                } else if model.clip(vfs, db, LIE).is_some() {
+                    (LIE, (frame - fell) % model.frames(vfs, db, LIE).max(1) as f32)
+                } else {
+                    (DIE, (fell - 1.0).max(0.0))
+                }
             }
         };
         model.clip(vfs, db, action);

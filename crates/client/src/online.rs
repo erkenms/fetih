@@ -12,6 +12,7 @@ use tq::Vfs;
 
 use crate::Game;
 use crate::hero::{Hero, Profession};
+use crate::hero::GHOST_MS;
 use crate::monster::Monster;
 use crate::role::{self, Look, Model, RoleDb};
 
@@ -59,6 +60,16 @@ impl Peer {
     pub fn covers(&self, p: Vec2) -> bool {
         role::covers(&self.hull, p)
     }
+}
+
+/// `Life.Mesh`: the ghost is a body of its own, 98 for men and 99 for women.
+pub fn ghost_look(body: u32) -> Look {
+    let ghost = if body % 10 < 3 { 99 } else { 98 };
+    Look { body: ghost, armor: 0, head: 0, stance: 0, right: None, left: None }
+}
+
+fn is_ghost(look: net::Look) -> bool {
+    matches!(look.body, 98 | 99)
 }
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
@@ -142,6 +153,24 @@ impl Game {
         }
     }
 
+    pub(crate) fn send_died(&mut self) {
+        if let Some(o) = &mut self.online {
+            o.send(Up::Died);
+        }
+    }
+
+    pub(crate) fn send_revive(&mut self, here: bool) {
+        if let Some(o) = &mut self.online {
+            o.send(Up::Revive { here });
+        }
+    }
+
+    pub(crate) fn send_raise(&mut self, hero: u32) {
+        if let Some(o) = &mut self.online {
+            o.send(Up::Raise { hero });
+        }
+    }
+
     /// Tells the server it hit monster `i` for `damage`.
     pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
         let id = self.monsters[i].id;
@@ -191,8 +220,14 @@ impl Game {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
                 }
             } else {
+                let far = (cell - self.hero.cell).abs().max_element() > LOST;
                 self.hero.halt();
                 self.hero.teleport(&self.world, cell, now);
+                if far {
+                    // The server shows the roles round where the hero now stands.
+                    self.left_map();
+                    self.spawn_monsters();
+                }
             }
             if let Some(o) = &mut self.online {
                 o.sent.cell = self.hero.cell;
@@ -207,6 +242,8 @@ impl Game {
                 self.quit = true;
             }
             Down::Entered(map) => o.entered = Some(map),
+            Down::Notice { text, name } => self.ui.notice(text, &name),
+            Down::Revived(id) if id == o.id => self.revive(now),
             Down::Said { channel, from, to, body } => {
                 if self.ui.hear(channel, &from, &to, &body)
                     && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
@@ -216,15 +253,48 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
-            Down::Appear { id, name, profession, level, look, cell, gesture } => {
+            Down::Appear { id, name, profession, level, look, cell, gesture, dead } => {
                 o.peers.retain(|p| p.id != id);
                 let Some(mut model) = model(&self.vfs, &self.db, look) else { return };
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
                 hero.name = name.clone();
-                if gesture != 0 {
+                if dead {
+                    // Long dead: lying, or a ghost already.
+                    hero.die(now - 2.0 * GHOST_MS);
+                    if is_ghost(look) {
+                        hero.haunt(now);
+                    }
+                } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
                 o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None });
+            }
+            Down::MonsterAttack { id, hero } => {
+                let Some(&i) = o.monsters.get(&id) else { return };
+                let target = if hero == o.id {
+                    Some(self.hero.pos)
+                } else {
+                    o.peers.iter().find(|p| p.id == hero).map(|p| p.hero.pos)
+                };
+                let Some(target) = target else { return };
+                let lands = self.monsters[i].strike(now, target, &self.vfs, &self.db);
+                if hero == o.id {
+                    // `Damage.MonsterMelee`: its attack less the hero's defense, at least 1.
+                    let (lo, hi) = self.monsters[i].kind.attack;
+                    let defense = self.hero.stats(self.ui.worn_items()).defense;
+                    let damage = self.rng.range(lo, hi).saturating_sub(defense).max(1);
+                    self.blows.push((lands, damage));
+                }
+            }
+            Down::Died(id) => {
+                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.hero.die(now);
+                }
+            }
+            Down::Revived(id) => {
+                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.hero.revive(now);
+                }
             }
             Down::Moved { id, cell, step } => {
                 let Some(p) = o.peers.iter_mut().find(|p| p.id == id) else { return };
@@ -244,6 +314,9 @@ impl Game {
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
                     p.model = model;
+                    if is_ghost(look) {
+                        p.hero.haunt(now);
+                    }
                 }
             }
             Down::Acted { id, action, facing } => {
