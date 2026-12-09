@@ -276,6 +276,7 @@ impl Model {
                 };
                 let fallback = match stance {
                     672 if matches!(action, 904 | 905) => 612,
+                    672 | 511 if action == 909 => 601,
                     400..=499 => 410,
                     // These weapons share the spear's body clips in 3dmotion.ini.
                     530 | 561 | 562 | 580 => 560,

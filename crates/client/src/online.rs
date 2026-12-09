@@ -513,10 +513,10 @@ impl Game {
                 };
                 let Some(target) = target else { return };
                 let lands = self.monsters[i].strike(now, target, &self.vfs, &self.db);
-                if hero == o.id {
-                    // `Damage.MonsterMelee`: its attack less the hero's defense, at least 1.
+                if hero == o.id && !self.hero.flying(now) {
+                    // `Damage.MonsterMelee`: its attack less the hero's defense (with Shield / Magic Shield), at least 1.
                     let (lo, hi) = self.monsters[i].kind.attack;
-                    let defense = self.hero.stats(self.ui.worn_items()).defense;
+                    let defense = self.effective_defense(now);
                     let damage = self.rng.range(lo, hi).saturating_sub(defense).max(1);
                     self.blows.push((lands, damage));
                 }

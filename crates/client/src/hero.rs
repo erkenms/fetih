@@ -147,6 +147,7 @@ pub struct Hero {
     pub xp_ready_until: f64,
     pub fly_until: f64,
     pub flurry_until: f64,
+    pub vortex_until: f64,
     pub haste_until: f64,
     pub haste_scale: f32,
     pub r_weapon_scale: f32,
@@ -199,6 +200,7 @@ impl Hero {
             xp_ready_until: 0.0,
             fly_until: 0.0,
             flurry_until: 0.0,
+            vortex_until: 0.0,
             haste_until: 0.0,
             haste_scale: 1.0,
             r_weapon_scale: 1.0,
@@ -260,6 +262,10 @@ impl Hero {
         now < self.fly_until
     }
 
+    pub fn vortex(&self, now: f64) -> bool {
+        now < self.vortex_until
+    }
+
     /// Movement and jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry,
     /// 1.5x for Oblivion).
     pub fn speed_mult(&self, now: f64) -> f32 {
@@ -274,6 +280,19 @@ impl Hero {
 
     pub fn is_moving(&self) -> bool {
         matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. })
+    }
+
+    /// Fatal Strike blink: moves immediately beside the target while keeping battle stance/cadence.
+    pub fn blink(&mut self, world: &World, cell: IVec2, now: f64) {
+        let h = world.stacked(cell) as f32;
+        self.cell = cell;
+        self.pos = world.cell_to_world(cell);
+        self.act = Act::Stand { since: now };
+        self.halt();
+        self.queued_turn = None;
+        self.lift = h;
+        self.ground = h;
+        self.last_update = now;
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -681,6 +700,9 @@ impl Hero {
                 self.route = world.travel(self.pos, to).into();
             }
         }
+        if self.vortex(now) {
+            self.hops.clear();
+        }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
             // The farthest cell of the way one jump reaches.
             let mut pick = 0;
@@ -695,6 +717,7 @@ impl Hero {
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
         if let Some(target) = self.queued_jump.take()
+            && !self.vortex(now)
             && let Some(cell) = world.jump_target(self.cell, target)
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
@@ -852,10 +875,13 @@ impl Hero {
 
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
+        let vortex = self.vortex(now);
         let (action, frame) = match self.act {
             Act::Stand { since } => {
                 let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
-                let (action, frame_ms) = if flying && model.clip(vfs, db, 501).is_some() {
+                let (action, frame_ms) = if vortex && model.clip(vfs, db, 912).is_some() {
+                    (912, ATTACK_FRAME_MS)
+                } else if flying && model.clip(vfs, db, 501).is_some() {
                     (501, STAND_MS)
                 } else if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
                     (BATTLE_STAND, ATTACK_FRAME_MS)
@@ -866,9 +892,14 @@ impl Hero {
                 (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
             Act::Move { since, action } => {
-                let action = if flying && model.clip(vfs, db, 510).is_some() { 510 } else { action };
+                let (action, frame_ms) = if vortex && model.clip(vfs, db, 912).is_some() {
+                    (912, ATTACK_FRAME_MS)
+                } else if flying && model.clip(vfs, db, 510).is_some() {
+                    (510, STEP_FRAME_MS / self.speed_mult(now))
+                } else {
+                    (action, STEP_FRAME_MS / self.speed_mult(now))
+                };
                 let frames = model.frames(vfs, db, action) as f32;
-                let frame_ms = STEP_FRAME_MS / self.speed_mult(now);
                 (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
             }
             Act::Jump {

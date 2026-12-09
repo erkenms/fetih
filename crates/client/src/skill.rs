@@ -61,11 +61,14 @@ pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
 pub const FLURRY: u32 = 68;
+pub const TRANSFORM: u32 = 19;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
 pub const TRANQUILITY_ID: u32 = 10425;
 pub const HEALING_RAIN: u32 = 1055;
+pub const NECTAR: u32 = 1170;
+pub const INVISIBILITY: u32 = 1075;
 pub const COUNTER_KILL_ID: u32 = 6003;
 pub const STAR_ACCURACY: u32 = 1085;
 pub const MAGIC_SHIELD: u32 = 1090;
@@ -80,6 +83,7 @@ pub const OBLIVION_ID: u32 = 10390;
 pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
 pub const POISON_STAR: u32 = 6002;
+pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const BLOODY_SCYTHE: u32 = 11170;
 pub const GAPING_WOUNDS: u32 = 11230;
@@ -134,6 +138,15 @@ pub fn aura_effect(id: u32) -> Option<&'static str> {
     }
 }
 
+/// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
+pub fn transform_look(power: u32) -> Option<u32> {
+    match power {
+        2005..=2009 | 2040..=2043 => Some(213), // WaterElf
+        2020..=2024 => Some(207),               // DivineHare
+        _ => None,
+    }
+}
+
 /// Looping `statuseffect.ini` 3D effect for an active timed XP skill.
 /// Oblivion (`10390`, status 112) has no body aura (`wssfs_cyc` is Soul Shackle status 111);
 /// it draws moving afterimages and screen Prayer Beads (`CXpDivineIntervention`) instead.
@@ -142,8 +155,10 @@ pub fn xp_status_effect(id: u32) -> Option<&'static str> {
         SUPERMAN => Some("SuperSoldier"),
         SHIELD => Some("BodyShield"),
         CYCLONE => Some("Tornado"),
-        ACCURACY => Some("Dodge"),
-        FATAL_STRIKE | 11610 => Some("moveadding"),
+        ACCURACY => Some("attackup40"),
+        SHURIKEN_VORTEX => Some("cyclonehandcycle"),
+        FATAL_STRIKE => Some("endurexpstate"),
+        11610 => Some("moveadding"),
         _ => None,
     }
 }
