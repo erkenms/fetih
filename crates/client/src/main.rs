@@ -4665,3 +4665,37 @@ fn oblivion_bead_x(k: u32, scale: f32) -> f32 {
     let signed = if k <= 16 { -((16 - k) * 2 + 1) } else { (k - 17) * 2 + 1 };
     signed as f32 * 14.33 * scale
 }
+
+#[test]
+fn losing_the_server_brings_back_the_heros_own_monsters() {
+    let Some(mut game) = test_game() else { return };
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let cell = game.hero.cell.to_array();
+    let server = std::thread::spawn(move || {
+        let (mut s, _) = listener.accept().unwrap();
+        let _: net::Up = net::recv(&mut s).unwrap();
+        let hero = net::Hero {
+            name: "Ayse".into(), profession: 10, level: 1, exp: 0, map: 1002, cell, hp: 0, mp: 0,
+            bag: Vec::new(), worn: Vec::new(),
+        };
+        for msg in [
+            net::Down::Welcome { id: 1, hero },
+            net::Down::Entered(1002),
+            net::Down::MonsterAppear { id: 7, kind: "Pheasant".into(), cell: [cell[0] + 3, cell[1]], hp: 33 },
+        ] {
+            net::send(&mut s, &msg).unwrap();
+        }
+    });
+    let (online, _) = online::Online::connect(&addr, "Ayse", "pw", 10, look(&game.ui.inv)).unwrap();
+    game.online = Some(online);
+    game.spawn_monsters();
+    assert!(game.monsters.is_empty());
+    server.join().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    game.update(1.0);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    game.update(2.0);
+    assert!(game.online.is_none());
+    assert!(!game.monsters.is_empty() && game.monsters.iter().all(|m| m.id == 0));
+}

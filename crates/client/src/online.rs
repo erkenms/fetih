@@ -158,6 +158,8 @@ impl Game {
         if closed {
             eprintln!("the server closed the connection; playing on alone");
             self.online = None;
+            // Its monsters no longer move or come back: the hero's own take their place.
+            self.spawn_monsters();
             return;
         }
         let Some(o) = &mut self.online else { return };
