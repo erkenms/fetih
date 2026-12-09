@@ -372,7 +372,7 @@ impl World {
             }))
             .filter(|s| kinds.contains_key(&s.kind))
             .collect::<Vec<_>>();
-        Ok(Self {
+        let mut world = Self {
             vfs,
             db,
             kinds,
@@ -395,7 +395,11 @@ impl World {
             start: Instant::now(),
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
             dev,
-        })
+        };
+        for npc in npc::teleporters() {
+            world.add_npc(npc);
+        }
+        Ok(world)
     }
 
     fn now(&self) -> f64 {
@@ -2202,5 +2206,53 @@ mod tests {
         world.refresh(1);
         assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
         assert!(world.players[&1].talking_npc.is_none());
+    }
+
+    #[test]
+    fn teleporter_npcs_charge_fare_and_relocate() {
+        let Some(mut world) = test_world() else { return };
+        let inbox = join(&mut world, 1, "Traveler");
+        // Move right next to Twin City's Conductor (10050 at 435, 440 on map 1002).
+        world.relocate(1, 1002, [436, 440]);
+        let seen: Vec<_> = inbox.try_iter().collect();
+        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id: 10050, name, .. } if name == "Kondüktör")));
+
+        // Talk to Conductor with 0 silver: picking Market (option 6) refuses and stays on map 1002.
+        world.handle(1, Up::NpcTalk(10050));
+        assert!(matches!(
+            inbox.try_recv().unwrap(),
+            Down::NpcDialog(d) if d.face == Some(1) && d.options.len() == 7
+        ));
+        world.handle(1, Up::NpcReply { option: 6, input: String::new() });
+        assert!(matches!(
+            inbox.try_recv().unwrap(),
+            Down::NpcDialog(d) if d.text.iter().any(|t| t.contains("100 gümüşün yok"))
+        ));
+        assert_eq!(world.players[&1].hero.map, 1002);
+
+        // Give 250 silver and talk again: option 6 teleports to Market (1036) and deducts 100 silver.
+        world.players.get_mut(&1).unwrap().hero.silver = 250;
+        world.handle(1, Up::NpcTalk(10050));
+        let _ = inbox.try_recv().unwrap();
+        world.handle(1, Up::NpcReply { option: 6, input: String::new() });
+        let msgs: Vec<_> = inbox.try_iter().collect();
+        assert!(msgs.iter().any(|m| matches!(m, Down::Inventory { silver: 150, .. })));
+        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map: 1036, .. })));
+        assert!(msgs.iter().any(|m| matches!(m, Down::Entered(1036))));
+        assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id: 45, name, .. } if name == "MarketKontrolör")));
+        assert_eq!(world.players[&1].hero.map, 1036);
+        assert_eq!(world.db.hero("Traveler").unwrap().unwrap().silver, 150);
+
+        // Walk near MarketKontrolör (45 at 215, 220) and return to Twin City (1002) for free.
+        world.place_player(1, 1036, [215, 218]);
+        world.refresh(1);
+        let _ = inbox.try_iter().count();
+        world.handle(1, Up::NpcTalk(45));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialog(_)));
+        world.handle(1, Up::NpcReply { option: 1, input: String::new() });
+        let msgs: Vec<_> = inbox.try_iter().collect();
+        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map: 1002, .. })));
+        assert_eq!(world.players[&1].hero.map, 1002);
+        assert_eq!(world.players[&1].hero.silver, 150);
     }
 }
