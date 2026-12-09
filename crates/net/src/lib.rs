@@ -100,7 +100,7 @@ pub enum Down {
     Place { map: u32, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
     Entered(u32),
-    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool },
+    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32 },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },
     Acted { id: u32, action: u32, facing: f32 },
@@ -120,8 +120,8 @@ pub enum Down {
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
-    /// Hero `id` can't revive for `secs`.
-    Shackled { id: u32, secs: u32 },
+    /// Hero `by` shackled hero `id`, who can't revive for `secs`; 0 when it didn't take.
+    Shackled { id: u32, by: u32, secs: u32 },
     /// A line of the client's `StrRes.ini`, `%s` filled with `name`.
     Notice { text: u32, name: String },
     /// Hero `id` asks to trade.

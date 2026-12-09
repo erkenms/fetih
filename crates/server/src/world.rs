@@ -357,6 +357,7 @@ impl World {
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead,
+            shackle_ms: if p.dead { (p.shackled - self.now()).ceil() as u32 } else { 0 },
         }
     }
 
@@ -842,19 +843,23 @@ impl World {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
-                if p.dead || !q.dead || now < q.shackled || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
+                if p.dead || !q.dead || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
                     return;
                 }
                 // Sure against a lower battle power, 5 in 100 less for each point above.
-                let above = q.power.saturating_sub(p.power);
-                if self.below(100) >= 100u32.saturating_sub(5 * above) {
-                    return;
+                let above = q.power.saturating_sub(p.power).min(20);
+                let took = now >= q.shackled && self.below(100) < 100 - 5 * above;
+                let secs = if took { secs.min(SHACKLE_SECS) } else { 0 };
+                if secs > 0 {
+                    self.players.get_mut(&hero).unwrap().shackled = now + secs as f64 * 1000.0;
                 }
-                let secs = secs.min(SHACKLE_SECS);
-                self.players.get_mut(&hero).unwrap().shackled = now + secs as f64 * 1000.0;
-                let msg = Down::Shackled { id: hero, secs };
-                self.players[&hero].tell(msg.clone());
-                self.tell_watchers(hero, msg);
+                let msg = Down::Shackled { id: hero, by: conn, secs };
+                let (p, q) = (&self.players[&conn], &self.players[&hero]);
+                p.tell(msg.clone());
+                q.tell(msg.clone());
+                for &id in p.heroes.union(&q.heroes).filter(|&&id| id != conn && id != hero) {
+                    self.players[&id].tell(msg.clone());
+                }
             }
             Up::TradeAsk { hero } => {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };

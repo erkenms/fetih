@@ -343,6 +343,21 @@ const HAIR: u32 = 321;
 const REVIVE_MS: f64 = 20_000.0;
 /// Revive (XP) and Pray raise a dead hero.
 const RAISING: [u32; 2] = [1050, 1100];
+/// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
+const SHACKLE_CAST: &str = "wssfs_fire";
+const SHACKLE_MISS: &str = "poisonmiss";
+/// `CPlayer::ReplaceStatus` plays this when status 111 turns on. `intrao` has no effect definition.
+const SHACKLE_HIT: &str = "wssfs_app";
+/// `statuseffect.ini`: status 111 loops this effect. Its fourth column indexes `StatusTips.ini`.
+const SHACKLED: &str = "wssfs_cyc";
+
+fn hit_fx_ms(name: &str) -> f64 {
+    match name {
+        SHACKLE_CAST => 101.0 * 33.0,
+        SHACKLE_HIT => 81.0 * 33.0,
+        _ => 2500.0,
+    }
+}
 /// Who lives around the hero until a server says otherwise.
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
@@ -626,6 +641,7 @@ impl Game {
 
     /// The hero lives again, whole.
     fn revive(&mut self, now: f64) {
+        self.shackled = 0.0;
         self.hero.revive(now);
         let stats = self.hero.stats(self.ui.worn_items());
         (self.hero.hp, self.hero.mp) = (stats.max_hp, stats.max_mp);
@@ -903,7 +919,7 @@ impl Game {
             return false;
         }
         if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
-            return self.on_the_dead(id, p, now);
+            return self.online.peer_at(p).is_some_and(|i| self.on_the_dead(id, i, now));
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         if !self.can_cast(skill, magic)
@@ -970,9 +986,13 @@ impl Game {
         true
     }
 
-    /// Revive, Pray or Soul Shackle on the dead hero under `p`, within the spell's reach; the
+    /// Revive, Pray or Soul Shackle on a dead hero within the spell's reach; the
     /// shackle only where heroes may fight.
-    fn on_the_dead(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+    fn on_the_dead(&mut self, id: u32, peer: usize, now: f64) -> bool {
+        let target = &self.online.peers[peer];
+        if self.hero.dead() || !target.hero.dead() {
+            return false;
+        }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         let (mana, reach, action, intone, secs) = (rank.mana, rank.distance, rank.art.action, rank.art.intone_ms, rank.step_secs);
         let shackle = id == skill::SOUL_SHACKLE;
@@ -987,10 +1007,7 @@ impl Game {
             return false;
         }
         let xp = magic.tab == skill::Tab::Xp;
-        let o = &self.online;
-        let Some((hero, pos, cell)) = o.peer_at(p).map(|i| &o.peers[i]).filter(|q| q.hero.dead()).map(|q| (q.id, q.hero.pos, q.hero.cell)) else {
-            return false;
-        };
+        let (hero, pos, cell) = (target.id, target.hero.pos, target.hero.cell);
         if (cell - self.hero.cell).abs().max_element() > reach {
             return false;
         }
@@ -1000,6 +1017,7 @@ impl Game {
         }
         self.hero.cast(now, pos, action, intone, &self.vfs, &self.db, &mut self.model);
         if shackle {
+            self.hit_fx.push((None, SHACKLE_CAST.into(), now));
             self.send_shackle(hero, secs);
         } else {
             self.send_raise(hero);
@@ -1836,7 +1854,7 @@ impl Game {
         }
         // Done once its effects have played, or a while after where they can't be seen.
         self.casts.retain(|c| !c.wounded || now < c.wound + 5000.0);
-        self.hit_fx.retain(|&(_, _, at)| now < at + 2500.0);
+        self.hit_fx.retain(|(_, name, at)| now < at + hit_fx_ms(name));
     }
 
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
@@ -2638,19 +2656,15 @@ impl Game {
                             }
                             let _ = f.take_role();
                         }
-                        let layer = draw_hero(
-                            &mut self.hero,
-                            &mut self.model,
-                            &mut self.effects,
-                            &self.vfs,
-                            &self.db,
-                            gfx,
-                            f,
-                            now,
-                        );
+                        let pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+                        let layer = draw_model(&mut self.model, &pose, gfx, f);
+                        draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         let at = self.hero.pos - Vec2::new(0.0, self.hero.lift());
                         if let Some(aura) = self.aura.and_then(skill::aura_effect) {
                             self.effects.draw(&self.vfs, gfx, f, aura, at, now);
+                        }
+                        if self.hero.dead() && now < self.shackled {
+                            draw_shackle(&pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         }
                         if self.hero.xp_ready(now) {
                             self.effects.draw(&self.vfs, gfx, f, "endurexpstate", at, now);
@@ -2675,6 +2689,13 @@ impl Game {
                         }
                         let layer = f.take_role();
                         draw_role_effects(&p.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+                        let at = p.hero.pos - Vec2::new(0.0, p.hero.lift());
+                        if p.hero.dead() && now < p.shackled {
+                            draw_shackle(&pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+                        }
+                        for (name, start) in &p.fx {
+                            self.effects.draw_once(&self.vfs, gfx, f, name, at, 0.0, Some(layer), now - start, 0.0);
+                        }
                     }
                     Role::Monster(i) => {
                         let m = &mut self.monsters[i];
@@ -2991,20 +3012,18 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_hero(
-    hero: &mut Hero,
-    model: &mut Model,
+fn draw_shackle(
+    pose: &Pose,
     effects: &mut EffectDb,
     vfs: &Vfs,
-    db: &RoleDb,
     gfx: &mut Gfx,
     f: &mut Frame,
+    layer: u32,
     now: f64,
-) -> u32 {
-    let pose = hero.pose(now, model, vfs, db);
-    let layer = draw_model(model, &pose, gfx, f);
-    draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
-    layer
+) {
+    // `CRole::AddEffect` draws the chain mesh with the body's transform.
+    let at = pose.feet - Vec2::new(0.0, pose.lift);
+    effects.draw_attached(vfs, gfx, f, SHACKLED, Vec3::ONE, Mat4::IDENTITY, pose.facing_deg, at, pose.scale, Some(layer), now);
 }
 
 /// The triangles of the role just built into `f`, in world pixels, for the mouse.
@@ -3364,16 +3383,15 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
                 // On the dead hero named: Revive when XP is full, else Pray; or Soul Shackle.
                 "raise" | "shackle" => {
-                    game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     let who = text.as_deref().unwrap_or_default();
-                    let body = game.online.peers.iter().find(|p| p.name == who).map(|p| p.hero.pos - Vec2::new(0.0, p.hero.lift() + 20.0));
-                    let body = body.with_context(|| format!("no hero {who} in sight"))?;
+                    let peer = game.online.peers.iter().position(|p| p.name == who)
+                        .with_context(|| format!("no hero {who} in sight"))?;
                     let spell = match name.as_str() {
                         "shackle" => skill::SOUL_SHACKLE,
                         _ if game.hero.xp_ready(now) => RAISING[0],
                         _ => RAISING[1],
                     };
-                    anyhow::ensure!(game.aim_spell(spell, body, now), "can't {name} {who}");
+                    anyhow::ensure!(game.on_the_dead(spell, peer, now), "can't {name} {who}");
                 }
                 "preset" => {
                     let preset = [debug::Preset::Starter, debug::Preset::Skilled, debug::Preset::Maxed];
@@ -4886,11 +4904,16 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
 
 #[test]
 fn a_shackled_ghost_stays_where_it_fell() {
-    let shackled = net::Down::Shackled { id: 1, secs: 30 };
-    let Some(mut game) = test_game_on(test_server(vec![shackled], false)) else { return };
+    let shackled = net::Down::Shackled { id: 1, by: 2, secs: 30 };
+    let missed = net::Down::Shackled { id: 1, by: 3, secs: 0 };
+    let Some(mut game) = test_game_on(test_server(vec![shackled, missed], false)) else { return };
     std::thread::sleep(std::time::Duration::from_millis(100));
     game.hero.hp = 0;
+    game.die(1000.0);
     game.update(1000.0);
+    assert_eq!(game.shackled, 31_000.0);
+    assert!(game.hit_fx.iter().any(|(_, effect, _)| effect == SHACKLE_HIT));
+    assert!(game.hit_fx.iter().any(|(_, effect, _)| effect == SHACKLE_MISS));
     game.update(1000.0 + hero::GHOST_MS);
     let cell = game.hero.cell;
     game.hero.walk_to(&game.world, cell + IVec2::new(3, 0));

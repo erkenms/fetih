@@ -61,6 +61,10 @@ pub struct Peer {
     pub level: u32,
     /// What it took, over its head.
     pub numbers: Vec<ZoomNum>,
+    /// One-shot effects on it, from when.
+    pub fx: Vec<(&'static str, f64)>,
+    /// Soul Shackle holds it until then.
+    pub shackled: f64,
 }
 
 impl Peer {
@@ -212,6 +216,7 @@ impl Game {
         }
         for p in &mut self.online.peers {
             p.numbers.retain(|n| !n.done(now));
+            p.fx.retain(|&(name, at)| now < at + crate::hit_fx_ms(name));
             p.hero.update(now, &self.world, None, &self.vfs, &self.db, &mut p.model);
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
                 p.bubble = None;
@@ -249,11 +254,6 @@ impl Game {
             Down::Entered(map) => o.entered = Some(map),
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
-            Down::Shackled { id, secs } if id == o.id => {
-                self.shackled = now + secs as f64 * 1000.0;
-                self.hero.halt();
-            }
-            Down::Shackled { .. } => {}
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {
                     self.ui.notice_of(&p.name.clone(), crate::ui::TRADE_ASKED);
@@ -277,7 +277,27 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
-            Down::Appear { id, name, profession, level, look, cell, gesture, dead } => {
+            Down::Shackled { id, by, secs } => {
+                let effect = if secs > 0 { crate::SHACKLE_HIT } else { crate::SHACKLE_MISS };
+                let until = now + f64::from(secs) * 1000.0;
+                if id == o.id {
+                    if secs > 0 {
+                        self.shackled = until;
+                        self.hero.halt();
+                    }
+                    self.hit_fx.push((None, effect.into(), now));
+                } else if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    if secs > 0 {
+                        p.shackled = until;
+                        p.hero.halt();
+                    }
+                    p.fx.push((effect, now));
+                }
+                if let Some(p) = o.peers.iter_mut().find(|p| p.id == by) {
+                    p.fx.push((crate::SHACKLE_CAST, now));
+                }
+            }
+            Down::Appear { id, name, profession, level, look, cell, gesture, dead, shackle_ms } => {
                 o.peers.retain(|p| p.id != id);
                 let Some(mut model) = model(&self.vfs, &self.db, look) else { return };
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
@@ -291,7 +311,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new() });
+                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms) });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
@@ -321,6 +341,7 @@ impl Game {
             }
             Down::Died(id) => {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.shackled = 0.0;
                     p.hero.die(now);
                 }
                 if self.foe == Some(id) {
@@ -329,6 +350,7 @@ impl Game {
             }
             Down::Revived(id) => {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.shackled = 0.0;
                     p.hero.revive(now);
                 }
             }
