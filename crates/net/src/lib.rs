@@ -15,6 +15,38 @@ pub type Cell = [i32; 2];
 pub const PEACEFUL: [u32; 14] = [601, 700, 1002, 1004, 1006, 1008, 1022, 1036, 1039, 1068, 1511, 1765, 2068, 2060];
 /// An item type and how many.
 pub type Stack = [u32; 2];
+pub const BAG_SLOTS: usize = 40;
+pub const WORN_SLOTS: usize = 9;
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub struct SlotChange {
+    pub slot: usize,
+    pub before: Option<Stack>,
+    pub after: Option<Stack>,
+}
+
+/// Applies a bag and equipment edit together, against the slots it was made on.
+pub fn edit_items(bag: &mut [Option<Stack>], worn: &mut [Option<Stack>], changes: &[SlotChange]) -> bool {
+    let mut seen = [false; BAG_SLOTS + WORN_SLOTS];
+    let slot = |i: usize| if i < BAG_SLOTS { bag.get(i) } else { worn.get(i - BAG_SLOTS) };
+    for change in changes {
+        let Some(seen) = seen.get_mut(change.slot) else { return false };
+        if slot(change.slot) != Some(&change.before) || *seen
+            || change.after.is_some_and(|[id, count]| id == 0 || count == 0)
+        {
+            return false;
+        }
+        *seen = true;
+    }
+    for change in changes {
+        if change.slot < BAG_SLOTS {
+            bag[change.slot] = change.after;
+        } else {
+            worn[change.slot - BAG_SLOTS] = change.after;
+        }
+    }
+    true
+}
 
 /// The keys of a role's look, as the client's `role::Look`.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -88,7 +120,10 @@ pub enum Up {
     TradeCancel,
     /// `power` is the hero's battle power.
     Progress { level: u32, exp: u64, hp: u32, mp: u32, power: u32 },
-    Items { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
+    Items { seq: u32, changes: Vec<SlotChange> },
+    Drop { slot: usize, stack: Stack, near: Cell },
+    PickUp(u32),
+    SpawnItem { stack: Stack, cell: Cell },
 }
 
 /// Server to client.
@@ -129,13 +164,17 @@ pub enum Down {
     /// A trade with hero `id` begins.
     TradeOpen { id: u32, name: String, level: u32 },
     /// A stack went into the trade, the hero's own if `mine`.
-    TradeOffered { mine: bool, stack: Stack },
+    TradeOffered { slot: Option<usize>, stack: Stack },
     TradeAgreed { mine: bool },
     TradeClosed,
-    /// The trade went through: the bag slots given away, and the stacks taken.
-    TradeDone { gave: Vec<usize>, got: Vec<Stack> },
+    TradeDone,
     /// Another connection logged in as this hero.
     Replaced,
+    GroundItem { id: u32, type_id: u32, cell: Cell },
+    GroundGone(u32),
+    Dropped(u32),
+    PickedUp,
+    Inventory { seq: u32, bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>> },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

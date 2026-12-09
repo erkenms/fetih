@@ -96,7 +96,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; offer SLOT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -109,7 +109,8 @@ fn pair(s: &str) -> Result<IVec2> {
 }
 
 struct GroundItem {
-    item: Stack,
+    id: u32,
+    type_id: u32,
     cell: IVec2,
 }
 
@@ -272,7 +273,7 @@ struct Game {
     sound: Sound,
     map_icons: HashMap<String, Vec<String>>,
     ground: Vec<GroundItem>,
-    pickup: Option<IVec2>,
+    pickup: Option<u32>,
     kinds: HashMap<String, Kind>,
     monsters: Vec<Monster>,
     rng: Rng,
@@ -2180,8 +2181,8 @@ impl Game {
             && let Some(target) = self.pickup
         {
             self.pickup = None;
-            if self.hero.cell == target {
-                self.try_pickup(target, now);
+            if self.ground.iter().any(|item| item.id == target && item.cell == self.hero.cell) {
+                self.send_pickup(target);
             }
         }
         self.tell_server(now);
@@ -2205,51 +2206,10 @@ impl Game {
             .map(|(i, _)| i)
     }
 
-    fn drop_cell(&self, near: IVec2) -> Option<IVec2> {
-        let center = if (near - self.hero.cell).abs().max_element() <= 8 {
-            near
-        } else {
-            self.hero.cell
-        };
-        for r in 0i32..=4 {
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    if dx.abs() != r && dy.abs() != r {
-                        continue;
-                    }
-                    let c = center + IVec2::new(dx, dy);
-                    if self.world.walkable(c) && !self.ground.iter().any(|g| g.cell == c) {
-                        return Some(c);
-                    }
-                }
-            }
-        }
-        None
-    }
-
     fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
-        let Some(item) = self.ui.inv.bag[slot] else {
-            return;
-        };
-        let Some(cell) = self.drop_cell(self.world.world_to_cell(world_pos)) else {
-            return;
-        };
-        self.ui.inv.bag[slot] = None;
-        self.ground.push(GroundItem { item, cell });
-        self.sound.drop_item(&self.vfs, item.id);
-    }
-
-    fn try_pickup(&mut self, cell: IVec2, now: f64) -> bool {
-        let Some(i) = self.ground.iter().position(|g| g.cell == cell) else {
-            return false;
-        };
-        let Some(slot) = self.ui.inv.bag.iter_mut().find(|s| s.is_none()) else {
-            return false;
-        };
-        let g = self.ground.remove(i);
-        *slot = Some(g.item);
-        self.hero.start_pick(now, &self.vfs, &self.db, &mut self.model);
-        true
+        if let Some(Some(item)) = self.ui.inv.bag.get(slot) {
+            self.send_drop(slot, [item.id, item.amount], self.world.world_to_cell(world_pos));
+        }
     }
 
     fn click_ground(&mut self, world_pos: Vec2) -> bool {
@@ -2257,7 +2217,7 @@ impl Game {
             return false;
         };
         let cell = self.ground[i].cell;
-        self.pickup = Some(cell);
+        self.pickup = Some(self.ground[i].id);
         if self.hero.cell != cell {
             self.hero.walk_to(&self.world, cell);
         } else {
@@ -2275,8 +2235,8 @@ impl Game {
         now: f64,
     ) {
         let Some(frames) = map_icons
-            .get(&g.item.id.to_string())
-            .or_else(|| map_icons.get(&(3_000_000 + g.item.id).to_string()))
+            .get(&g.type_id.to_string())
+            .or_else(|| map_icons.get(&(3_000_000 + g.type_id).to_string()))
             .or_else(|| map_icons.get("default"))
             .filter(|fs| !fs.is_empty())
         else {
@@ -2833,7 +2793,7 @@ impl Game {
         if let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten() {
             let g = &self.ground[i];
             let top = to_screen(self.world.cell_to_world(g.cell) - Vec2::new(0.0, 32.0));
-            self.ui.ground_label(gfx, &mut self.ui_frame, g.item.id, top, dpi);
+            self.ui.ground_label(gfx, &mut self.ui_frame, g.type_id, top, dpi);
         }
         let focus = free.then(|| self.monster_at(world_mouse)).flatten();
         if let Some(m) = focus.map(|i| &self.monsters[i]) {
@@ -3366,6 +3326,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     }
                 }
                 "offer" => game.ui.trade_acts.push(ui::TradeAct::Offer(target.x as usize)),
+                "drop" => game.drop_item(target.x as usize, game.hero.pos),
+                "pickup" => {
+                    anyhow::ensure!(game.click_ground(game.ground_pos(target)), "no ground item at {target}");
+                }
                 // On the dead hero named: Revive when XP is full, else Pray; or Soul Shackle.
                 "raise" | "shackle" => {
                     let who = text.as_deref().unwrap_or_default();

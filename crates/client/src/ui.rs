@@ -18,7 +18,7 @@ use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
-pub const BAG: usize = 40;
+pub const BAG: usize = net::BAG_SLOTS;
 pub const QUICK: usize = 5;
 /// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
 /// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
@@ -234,7 +234,7 @@ pub enum Gear {
 }
 
 /// Equipment slots on the character window's equipment page.
-pub(crate) const GEAR: [(Gear, &str); 9] = [
+pub(crate) const GEAR: [(Gear, &str); net::WORN_SLOTS] = [
     (Gear::Head, "135-1672"),
     (Gear::Neck, "135-1674"),
     (Gear::Ring, "135-1673"),
@@ -2334,16 +2334,11 @@ impl Ui {
         self.trade = Some(Trade { name, level, offered: Vec::new(), theirs: Vec::new(), agreed: false, they_agreed: false });
     }
 
-    /// A stack went into the trade: the hero's own from the first bag slot holding it not yet
-    /// put in, or the other's. Either way both must agree again.
-    pub fn trade_offered(&mut self, mine: bool, stack: net::Stack) {
+    pub fn trade_offered(&mut self, slot: Option<usize>, stack: net::Stack) {
         let [id, amount] = stack;
-        let bag = self.inv.bag;
         let Some(t) = &mut self.trade else { return };
-        if mine {
-            if let Some(slot) = (0..BAG).find(|&i| bag[i] == Some(Stack { id, amount }) && !t.offered.contains(&i)) {
-                t.offered.push(slot);
-            }
+        if let Some(slot) = slot {
+            t.offered.push(slot);
         } else {
             t.theirs.push(Stack { id, amount });
         }
@@ -2356,21 +2351,6 @@ impl Ui {
                 t.agreed = true;
             } else {
                 t.they_agreed = true;
-            }
-        }
-    }
-
-    /// The trade went through: the slots given are empty, what was got fills the first empty.
-    pub fn trade_done(&mut self, gave: &[usize], got: &[net::Stack]) {
-        self.trade = None;
-        for &slot in gave {
-            if let Some(s) = self.inv.bag.get_mut(slot) {
-                *s = None;
-            }
-        }
-        for &[id, amount] in got {
-            if let Some(s) = self.inv.bag.iter_mut().find(|s| s.is_none()) {
-                *s = Some(Stack { id, amount });
             }
         }
     }

@@ -145,7 +145,7 @@ impl Monster {
 
     /// Comes into sight standing on `cell` with `hp` left.
     pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, now: f64) {
-        self.away = false;
+        self.away = hp == 0;
         self.hp = hp;
         self.place(world, cell);
         self.act = Act::Stand { since: now };

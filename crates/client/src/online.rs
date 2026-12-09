@@ -1,16 +1,17 @@
 //! Playing on a server: the connection, the other heroes, and the server's monsters.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufReader, Write};
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use anyhow::{Context, Result, bail};
 use glam::{IVec2, Vec2};
-use net::{Down, Step, Up};
+use net::{Down, SlotChange, Step, Up};
 use tq::Vfs;
 
 use crate::Game;
+use crate::GroundItem;
 use crate::hero::{Hero, Profession};
 use crate::hero::GHOST_MS;
 use crate::monster::Monster;
@@ -42,7 +43,10 @@ pub struct Online {
 struct Sent {
     cell: IVec2,
     look: Option<net::Look>,
-    items: Option<(Vec<Option<net::Stack>>, Vec<Option<net::Stack>>)>,
+    bag: Vec<Option<net::Stack>>,
+    worn: Vec<Option<net::Stack>>,
+    item_seq: u32,
+    item_edits: VecDeque<(u32, Vec<SlotChange>)>,
     swing: f64,
     gesture: u32,
     progress: (u32, u64, u32, u32, u32),
@@ -111,7 +115,9 @@ impl Online {
                 }
             }
         });
-        let sent = Sent { cell: IVec2::from_array(hero.cell), ..Sent::default() };
+        let mut sent = Sent { cell: IVec2::from_array(hero.cell), bag: hero.bag.clone(), worn: hero.worn.clone(), ..Sent::default() };
+        sent.bag.resize(net::BAG_SLOTS, None);
+        sent.worn.resize(net::WORN_SLOTS, None);
         let online = Self { stream, inbox, id, entered: None, peers: Vec::new(), monsters: HashMap::new(), sent };
         Ok((online, hero))
     }
@@ -119,6 +125,32 @@ impl Online {
     fn send(&mut self, msg: Up) {
         // A broken connection shows as the reader's end.
         let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
+    }
+
+    fn sync_items(&mut self, inv: &crate::ui::Inventory) {
+        let (bag, worn) = inv.stacks();
+        let changes: Vec<_> = self.sent.bag.iter().chain(&self.sent.worn)
+            .zip(bag.iter().chain(&worn)).enumerate()
+            .filter_map(|(slot, (&before, &after))| (before != after).then_some(SlotChange { slot, before, after }))
+            .collect();
+        if !changes.is_empty() {
+            self.sent.item_seq += 1;
+            let seq = self.sent.item_seq;
+            self.send(Up::Items { seq, changes: changes.clone() });
+            self.sent.item_edits.push_back((seq, changes));
+            (self.sent.bag, self.sent.worn) = (bag, worn);
+        }
+    }
+
+    fn sync_move(&mut self, h: &Hero) {
+        let (to, step) = match h.jump_dest() {
+            Some(to) => (to, Step::Jump),
+            None => (h.cell, if h.run { Step::Run } else { Step::Walk }),
+        };
+        if to != self.sent.cell {
+            self.sent.cell = to;
+            self.send(Up::Move { cell: to.to_array(), step });
+        }
     }
 
     pub fn peer_at(&self, p: Vec2) -> Option<usize> {
@@ -186,6 +218,22 @@ impl Game {
         self.online.send(Up::TradeAsk { hero });
     }
 
+    pub(crate) fn send_drop(&mut self, slot: usize, stack: net::Stack, near: IVec2) {
+        self.online.sync_items(&self.ui.inv);
+        self.online.sync_move(&self.hero);
+        self.online.send(Up::Drop { slot, stack, near: near.to_array() });
+    }
+
+    pub(crate) fn send_pickup(&mut self, id: u32) {
+        self.online.sync_items(&self.ui.inv);
+        self.online.sync_move(&self.hero);
+        self.online.send(Up::PickUp(id));
+    }
+
+    pub(crate) fn send_spawn_item(&mut self, stack: net::Stack, cell: IVec2) {
+        self.online.send(Up::SpawnItem { stack, cell: cell.to_array() });
+    }
+
     /// Tells the server it hit monster `i` for `damage`.
     pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
         let id = self.monsters[i].id;
@@ -232,14 +280,8 @@ impl Game {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
                 }
             } else {
-                let far = (cell - self.hero.cell).abs().max_element() > LOST;
                 self.hero.halt();
                 self.hero.teleport(&self.world, cell, now);
-                if far {
-                    // The server shows the roles round where the hero now stands.
-                    self.left_map();
-                    self.forget_monsters();
-                }
             }
             self.online.sent.cell = self.hero.cell;
             return;
@@ -251,7 +293,17 @@ impl Game {
                 eprintln!("{} logged in elsewhere", self.hero.name);
                 self.quit = true;
             }
-            Down::Entered(map) => o.entered = Some(map),
+            Down::Entered(map) => {
+                let reset = o.entered.is_some();
+                o.entered = Some(map);
+                self.ground.clear();
+                self.pickup = None;
+                if reset {
+                    o.peers.clear();
+                    o.monsters.clear();
+                    self.forget_monsters();
+                }
+            }
             Down::Notice { text, name } => self.ui.notice(text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
@@ -260,10 +312,26 @@ impl Game {
                 }
             }
             Down::TradeOpen { name, level, .. } => self.ui.open_trade(name, level),
-            Down::TradeOffered { mine, stack } => self.ui.trade_offered(mine, stack),
+            Down::TradeOffered { slot, stack } => self.ui.trade_offered(slot, stack),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed => self.ui.trade = None,
-            Down::TradeDone { gave, got } => self.ui.trade_done(&gave, &got),
+            Down::TradeDone => self.ui.trade = None,
+            Down::Inventory { seq, mut bag, mut worn } => {
+                o.sync_items(&self.ui.inv);
+                while o.sent.item_edits.front().is_some_and(|(n, _)| *n <= seq) {
+                    o.sent.item_edits.pop_front();
+                }
+                // The ground or a trade can change a slot while an edit to it is in flight.
+                for (_, changes) in &o.sent.item_edits {
+                    net::edit_items(&mut bag, &mut worn, changes);
+                }
+                let before = self.ui.inv.worn;
+                self.ui.inv.restore(&bag, &worn);
+                (o.sent.bag, o.sent.worn) = (bag, worn);
+                if before != self.ui.inv.worn {
+                    self.refresh_model();
+                }
+            }
             Down::Struck { id, damage, .. } if id == o.id => self.take_blow(damage, now),
             Down::Said { channel, from, to, body } => {
                 let talk = self.ui.hear(channel, &from, &to, &body);
@@ -277,6 +345,16 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
+            Down::GroundItem { id, type_id, cell } => {
+                self.ground.push(GroundItem { id, type_id, cell: IVec2::from_array(cell) });
+            }
+            Down::GroundGone(id) => self.ground.retain(|item| item.id != id),
+            Down::Dropped(id) => self.sound.drop_item(&self.vfs, id),
+            Down::PickedUp => {
+                if !self.hero.dead() && !self.hero.busy() {
+                    self.hero.start_pick(now, &self.vfs, &self.db, &mut self.model);
+                }
+            }
             Down::Shackled { id, by, secs } => {
                 let effect = if secs > 0 { crate::SHACKLE_HIT } else { crate::SHACKLE_MISS };
                 let until = now + f64::from(secs) * 1000.0;
@@ -456,11 +534,7 @@ impl Game {
         let look: net::Look = self.hero_look().into();
         let power = self.battle_power();
         let o = &mut self.online;
-        let items = self.ui.inv.stacks();
-        if o.sent.items.as_ref() != Some(&items) {
-            o.send(Up::Items { bag: items.0.clone(), worn: items.1.clone() });
-            o.sent.items = Some(items);
-        }
+        o.sync_items(&self.ui.inv);
         for (channel, to, body) in said {
             o.send(Up::Say { channel, to, body });
         }
@@ -476,16 +550,7 @@ impl Game {
             o.send(Up::Look(look));
         }
         let h = &self.hero;
-        if let Some(to) = h.jump_dest() {
-            if to != o.sent.cell {
-                o.sent.cell = to;
-                o.send(Up::Move { cell: to.to_array(), step: Step::Jump });
-            }
-        } else if h.cell != o.sent.cell {
-            o.sent.cell = h.cell;
-            let step = if h.run { Step::Run } else { Step::Walk };
-            o.send(Up::Move { cell: h.cell.to_array(), step });
-        }
+        o.sync_move(h);
         if let Some((action, start)) = h.swing()
             && start != o.sent.swing
         {

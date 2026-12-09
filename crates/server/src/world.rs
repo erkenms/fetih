@@ -5,7 +5,7 @@ use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use glam::IVec2;
 use net::{Down, Look, Up};
 use tq::Vfs;
@@ -64,6 +64,8 @@ const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 /// `CDlgTrade`'s grid: 4 × 5.
 const TRADE_SLOTS: usize = 20;
+/// The ground-item lifetime in fetih-legacy.
+const GROUND_MS: f64 = 60_000.0;
 /// Where the dead of a map rise: fetih-legacy's `reborn` map and its portal point.
 const REBORN: [(u32, u32, [i32; 2]); 6] = [
     (1000, 1000, [499, 650]),
@@ -133,6 +135,19 @@ struct Trade {
     agreed: bool,
 }
 
+struct GroundItem {
+    stack: net::Stack,
+    map: u32,
+    cell: IVec2,
+    expires: f64,
+}
+
+impl GroundItem {
+    fn appearance(&self, id: u32) -> Down {
+        Down::GroundItem { id, type_id: self.stack[0], cell: self.cell.to_array() }
+    }
+}
+
 struct Player {
     hero: net::Hero,
     look: Look,
@@ -141,6 +156,8 @@ struct Player {
     stream: TcpStream,
     heroes: HashSet<u32>,
     monsters: HashSet<u32>,
+    ground: HashSet<u32>,
+    item_seq: u32,
     dirty: bool,
     dead: bool,
     died: f64,
@@ -172,6 +189,14 @@ impl Player {
     fn hurtable(&self, now: f64) -> bool {
         !self.dead && now >= self.protected
     }
+
+    fn inventory(&self) {
+        self.tell(Down::Inventory {
+            seq: self.item_seq,
+            bag: self.hero.bag.clone(),
+            worn: self.hero.worn.clone(),
+        });
+    }
 }
 
 pub struct World {
@@ -182,6 +207,9 @@ pub struct World {
     maps: HashMap<u32, Option<Map>>,
     players: HashMap<u32, Player>,
     monsters: HashMap<u32, Monster>,
+    ground: HashMap<u32, GroundItem>,
+    item_types: HashSet<u32>,
+    next_ground: u32,
     next_monster: u32,
     rng: u32,
     start: Instant,
@@ -190,12 +218,14 @@ pub struct World {
 }
 
 fn far(a: IVec2, b: IVec2) -> i32 {
-    (a - b).abs().max_element()
+    a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)).min(i32::MAX as u32) as i32
 }
 
 impl World {
     pub fn new(vfs: Vfs, db: Db, dev: bool) -> Result<Self> {
         let kinds = tq::monster::kinds(&vfs)?;
+        let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
+        let item_types = items.iter().map(|item| item.id).collect();
         let spawns = SPAWNS
             .lines()
             .filter_map(|line| {
@@ -229,6 +259,9 @@ impl World {
             maps: HashMap::new(),
             players: HashMap::new(),
             monsters: HashMap::new(),
+            ground: HashMap::new(),
+            item_types,
+            next_ground: 1,
             next_monster: 1,
             rng: 0x2537,
             start: Instant::now(),
@@ -389,7 +422,7 @@ impl World {
         }
         eprintln!("{} joined on map {} at {:?}", hero.name, hero.map, hero.cell);
         let map = hero.map;
-        let player = Player {
+        let mut player = Player {
             hero: hero.clone(),
             look,
             gesture: 0,
@@ -397,6 +430,8 @@ impl World {
             stream,
             heroes: HashSet::new(),
             monsters: HashSet::new(),
+            ground: HashSet::new(),
+            item_seq: 0,
             dirty: false,
             dead: false,
             died: 0.0,
@@ -406,6 +441,8 @@ impl World {
             trade: None,
             asked: None,
         };
+        player.hero.bag.resize(net::BAG_SLOTS, None);
+        player.hero.worn.resize(net::WORN_SLOTS, None);
         player.tell(Down::Welcome { id: conn, hero });
         player.tell(Down::Entered(map));
         self.players.insert(conn, player);
@@ -445,6 +482,7 @@ impl World {
         for p in self.players.values_mut().filter(|p| p.dirty) {
             p.dirty = false;
             if let Err(e) = self.db.save(&p.hero) {
+                p.dirty = true;
                 eprintln!("saving {}: {e:#}", p.hero.name);
             }
         }
@@ -485,6 +523,15 @@ impl World {
                 self.players[&id].tell(Down::MonsterGone(m));
             }
         }
+        let p = self.players.get_mut(&id).unwrap();
+        for (&id, item) in &self.ground {
+            let near = item.map == map && far(item.cell, cell) <= VIEW;
+            if near && p.ground.insert(id) {
+                p.tell(item.appearance(id));
+            } else if !near && p.ground.remove(&id) {
+                p.tell(Down::GroundGone(id));
+            }
+        }
     }
 
     /// Tells the heroes on its map that monster `id` walked, or was born again, there.
@@ -511,6 +558,10 @@ impl World {
     }
 
     fn tick(&mut self, now: f64) {
+        let expired: Vec<_> = self.ground.iter().filter_map(|(&id, item)| (now >= item.expires).then_some(id)).collect();
+        for id in expired {
+            self.remove_ground(id);
+        }
         let peopled: HashSet<u32> = self.players.values().map(|p| p.hero.map).collect();
         let ids: Vec<u32> = self.monsters.keys().copied().collect();
         for id in ids {
@@ -618,6 +669,112 @@ impl World {
         }
     }
 
+    fn ground_cell(&mut self, map: u32, near: IVec2) -> Option<IVec2> {
+        for r in 0i32..=4 {
+            for y in -r..=r {
+                for x in -r..=r {
+                    let cell = near + IVec2::new(x, y);
+                    if x.abs().max(y.abs()) == r && self.walkable(map, cell)
+                        && !self.ground.values().any(|item| item.map == map && item.cell == cell)
+                    {
+                        return Some(cell);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn put_ground(&mut self, map: u32, cell: IVec2, stack: net::Stack, now: f64) {
+        let id = self.next_ground;
+        self.next_ground += 1;
+        let ground = GroundItem { stack, map, cell, expires: now + GROUND_MS };
+        for p in self.players.values_mut().filter(|p| p.hero.map == map && far(p.cell(), cell) <= VIEW) {
+            p.ground.insert(id);
+            p.tell(ground.appearance(id));
+        }
+        self.ground.insert(id, ground);
+    }
+
+    fn remove_ground(&mut self, id: u32) {
+        self.ground.remove(&id);
+        for p in self.players.values_mut() {
+            if p.ground.remove(&id) {
+                p.tell(Down::GroundGone(id));
+            }
+        }
+    }
+
+    fn drop_item(&mut self, id: u32, slot: usize, stack: net::Stack, near: IVec2) {
+        let p = &self.players[&id];
+        if p.dead || p.hero.bag.get(slot) != Some(&Some(stack))
+            || p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
+        {
+            return;
+        }
+        let map = p.hero.map;
+        let near = if far(near, p.cell()) <= 8 { near } else { p.cell() };
+        let Some(cell) = self.ground_cell(map, near) else { return };
+        let mut hero = self.players[&id].hero.clone();
+        hero.bag[slot] = None;
+        if !self.save_items(&[&hero]) {
+            return;
+        }
+        self.set_items(id, hero);
+        self.put_ground(map, cell, stack, self.now());
+        self.players[&id].tell(Down::Dropped(stack[0]));
+    }
+
+    fn pick_up(&mut self, id: u32, ground: u32) {
+        let p = &self.players[&id];
+        let Some(item) = self.ground.get(&ground) else { return };
+        let now = self.now();
+        if p.dead || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires {
+            return;
+        }
+        let mut hero = p.hero.clone();
+        let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return };
+        *slot = Some(item.stack);
+        if !self.save_items(&[&hero]) {
+            return;
+        }
+        self.set_items(id, hero);
+        self.remove_ground(ground);
+        self.players[&id].tell(Down::PickedUp);
+    }
+
+    fn restore_place(&self, id: u32) {
+        let p = &self.players[&id];
+        let map = p.hero.map;
+        p.tell(Down::Place { map, cell: p.hero.cell });
+        p.tell(Down::Entered(map));
+        for &hero in &p.heroes {
+            p.tell(self.appearance(hero));
+        }
+        for &monster in &p.monsters {
+            p.tell(self.monster_appearance(monster));
+        }
+        for &item in &p.ground {
+            p.tell(self.ground[&item].appearance(item));
+        }
+    }
+
+    fn save_items(&mut self, heroes: &[&net::Hero]) -> bool {
+        match self.db.save_heroes(heroes) {
+            Ok(()) => true,
+            Err(e) => {
+                eprintln!("saving item transfer: {e:#}");
+                false
+            }
+        }
+    }
+
+    fn set_items(&mut self, id: u32, hero: net::Hero) {
+        let p = self.players.get_mut(&id).unwrap();
+        (p.hero, p.dirty) = (hero, false);
+        p.inventory();
+    }
+
     /// Ends hero `id`'s trade, if it has one, for both.
     fn cancel_trade(&mut self, id: u32) {
         let Some(trade) = self.players.get_mut(&id).and_then(|p| p.trade.take()) else { return };
@@ -648,19 +805,27 @@ impl World {
             self.cancel_trade(a);
             return;
         }
-        for (id, gave, got) in [(a, &from_a, &from_b), (b, &from_b, &from_a)] {
-            let p = self.players.get_mut(&id).unwrap();
+        let transfer = |id, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
+            let mut hero = self.players[&id].hero.clone();
             for &(slot, _) in gave {
-                p.hero.bag[slot] = None;
+                hero.bag[slot] = None;
             }
-            let mut empty = (0..p.hero.bag.len()).filter(|&i| p.hero.bag[i].is_none()).collect::<Vec<_>>().into_iter();
-            for &(_, stack) in got {
-                if let Some(i) = empty.next() {
-                    p.hero.bag[i] = Some(stack);
-                }
+            let empty = hero.bag.iter_mut().filter(|slot| slot.is_none());
+            for (slot, &(_, stack)) in empty.zip(got) {
+                *slot = Some(stack);
             }
-            (p.trade, p.dirty) = (None, true);
-            p.tell(Down::TradeDone { gave: gave.iter().map(|&(s, _)| s).collect(), got: got.iter().map(|&(_, s)| s).collect() });
+            hero
+        };
+        let (hero_a, hero_b) = (transfer(a, &from_a, &from_b), transfer(b, &from_b, &from_a));
+        if !self.save_items(&[&hero_a, &hero_b]) {
+            self.cancel_trade(a);
+            return;
+        }
+        for (id, hero) in [(a, hero_a), (b, hero_b)] {
+            self.set_items(id, hero);
+            let p = self.players.get_mut(&id).unwrap();
+            p.trade = None;
+            p.tell(Down::TradeDone);
         }
         eprintln!("{} and {} traded", self.players[&a].hero.name, self.players[&b].hero.name);
     }
@@ -681,6 +846,7 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.monsters.clear();
+        p.ground.clear();
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
         p.tell(Down::Entered(map));
         for q in seen {
@@ -718,9 +884,8 @@ impl World {
                         e.map == map && far(at, IVec2::new(e.x, e.y)) <= LANDING && far(to, IVec2::new(e.to.0, e.to.1)) <= LANDING
                     })
                 });
-                if !through || !self.walkable(map, to) {
-                    let p = &self.players[&conn];
-                    p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
+                if !through || self.now() < self.players[&conn].shackled || !self.walkable(map, to) {
+                    self.restore_place(conn);
                     return;
                 }
                 self.relocate(conn, map, cell);
@@ -729,7 +894,7 @@ impl World {
                 if !self.dev || !self.walkable(map, IVec2::from_array(cell)) {
                     let p = &self.players[&conn];
                     eprintln!("{} may not teleport{}", p.hero.name, if self.dev { " there" } else { " (start the server with --dev)" });
-                    p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
+                    self.restore_place(conn);
                     return;
                 }
                 self.relocate(conn, map, cell);
@@ -770,7 +935,7 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let Some(m) = self.monsters.get_mut(&monster) else { return };
-                if m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
+                if p.dead || damage == 0 || m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
                     return;
                 }
                 m.hp -= damage.min(m.hp);
@@ -898,23 +1063,48 @@ impl World {
                         trade.offered.push((slot, stack));
                     }
                     trade.agreed = false;
-                    p.tell(Down::TradeOffered { mine, stack });
+                    p.tell(Down::TradeOffered { slot: mine.then_some(slot), stack });
                 }
             }
             Up::TradeAgree => {
-                let Some(trade) = &mut self.players.get_mut(&conn).unwrap().trade else { return };
-                trade.agreed = true;
-                let with = trade.with;
-                self.players[&conn].tell(Down::TradeAgreed { mine: true });
+                let p = &self.players[&conn];
+                let Some(with) = p.trade.as_ref().map(|t| t.with) else { return };
+                if far(p.cell(), self.players[&with].cell()) > TRADE_REACH {
+                    return;
+                }
+                let p = self.players.get_mut(&conn).unwrap();
+                p.trade.as_mut().unwrap().agreed = true;
+                p.tell(Down::TradeAgreed { mine: true });
                 self.players[&with].tell(Down::TradeAgreed { mine: false });
                 if self.players[&with].trade.as_ref().is_some_and(|t| t.agreed) {
                     self.finish_trade(conn, with);
                 }
             }
             Up::TradeCancel => self.cancel_trade(conn),
-            Up::Items { bag, worn } => {
+            Up::Items { seq, changes } => {
                 let p = self.players.get_mut(&conn).unwrap();
-                (p.hero.bag, p.hero.worn, p.dirty) = (bag, worn, true);
+                if seq > p.item_seq {
+                    p.item_seq = seq;
+                    let touches_offer = p.trade.as_ref().is_some_and(|t| {
+                        changes.iter().any(|c| t.offered.iter().any(|&(slot, _)| c.slot == slot))
+                    });
+                    if !touches_offer && net::edit_items(&mut p.hero.bag, &mut p.hero.worn, &changes) {
+                        p.dirty = true;
+                    }
+                }
+                p.inventory();
+            }
+            Up::Drop { slot, stack, near } => self.drop_item(conn, slot, stack, IVec2::from_array(near)),
+            Up::PickUp(id) => self.pick_up(conn, id),
+            Up::SpawnItem { stack, cell } => {
+                let [kind, count] = stack;
+                let map = self.players[&conn].hero.map;
+                let cell = IVec2::from_array(cell);
+                if self.dev && count > 0 && self.item_types.contains(&kind) && self.walkable(map, cell)
+                    && !self.ground.values().any(|item| item.map == map && item.cell == cell)
+                {
+                    self.put_ground(map, cell, stack, self.now());
+                }
             }
             Up::Progress { level, exp, hp, mp, power } => {
                 let p = self.players.get_mut(&conn).unwrap();
@@ -924,5 +1114,83 @@ impl World {
                 (p.hero.exp, p.hero.hp, p.hero.mp, p.power, p.dirty) = (exp, hp, mp, power, true);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::path::{Path, PathBuf};
+    use std::sync::mpsc;
+
+    fn join(world: &mut World, id: u32, name: &str) -> Receiver<Down> {
+        let hero = world.db.login(name, "test", 10).unwrap().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        let (out, inbox) = mpsc::channel();
+        world.joined(id, hero, Look::default(), out, stream);
+        inbox
+    }
+
+    #[test]
+    fn shared_loot_and_trade_keep_one_copy_across_relogins() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let path = PathBuf::from(home).join("Developer/co-clients/win/5939");
+        if !path.join("c3.wdf").exists() {
+            return;
+        }
+        let db = Db::open(Path::new(":memory:")).unwrap();
+        let mut world = World::new(Vfs::open(&path).unwrap(), db, true).unwrap();
+        let one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let stack = [1088001, 1];
+        let cell = db::START.1;
+        assert!(world.item_types.contains(&stack[0]));
+
+        world.handle(1, Up::SpawnItem { stack, cell });
+        let item = two.try_iter().find_map(|msg| match msg {
+            Down::GroundItem { id, .. } => Some(id),
+            _ => None,
+        }).expect("both heroes see the developer's drop");
+        world.handle(1, Up::PickUp(item));
+        world.handle(2, Up::PickUp(item));
+        assert_eq!(world.players[&1].hero.bag[0], Some(stack));
+        assert_eq!(world.players[&2].hero.bag[0], None);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
+        assert!(two.try_iter().any(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
+
+        world.handle(1, Up::Drop { slot: 0, stack, near: cell });
+        let item = *world.ground.keys().next().unwrap();
+        assert!(world.db.hero("First").unwrap().unwrap().bag.iter().all(Option::is_none));
+        world.handle(2, Up::PickUp(item));
+        world.handle(1, Up::PickUp(item));
+        assert_eq!(world.players[&1].hero.bag[0], None);
+        assert_eq!(world.players[&2].hero.bag[0], Some(stack));
+
+        world.handle(1, Up::TradeAsk { hero: 2 });
+        world.handle(2, Up::TradeAsk { hero: 1 });
+        world.handle(2, Up::TradeOffer { slot: 0 });
+        world.handle(2, Up::Drop { slot: 0, stack, near: cell });
+        assert!(world.ground.is_empty());
+        world.handle(2, Up::TradeAgree);
+        world.handle(1, Up::TradeAgree);
+        world.handle(2, Up::Items { seq: 1, changes: vec![
+            net::SlotChange { slot: 0, before: Some(stack), after: None },
+            net::SlotChange { slot: 1, before: None, after: Some(stack) },
+        ] });
+        assert_eq!(world.players[&2].hero.bag[1], None);
+        assert_eq!(world.db.hero("First").unwrap().unwrap().bag[0], Some(stack));
+        assert!(world.db.hero("Second").unwrap().unwrap().bag.iter().all(Option::is_none));
+
+        world.handle(1, Up::SpawnItem { stack, cell });
+        world.tick(world.now() + GROUND_MS);
+        assert!(world.ground.is_empty());
+
+        world.left(2);
+        let joined = join(&mut world, 3, "Second");
+        assert!(matches!(joined.recv().unwrap(), Down::Welcome { hero, .. }
+            if hero.bag.iter().all(Option::is_none)));
     }
 }

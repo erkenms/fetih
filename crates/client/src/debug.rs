@@ -7,7 +7,7 @@ use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
 use crate::skill::{Skill, class_skills};
 use crate::ui::{GEAR, Gear, Stack, TextInput, Ui};
-use crate::{Game, GroundItem, pair};
+use crate::{Game, pair};
 
 // sRGB colours as linear values: the panel draws into an sRGB target.
 const BG: [f32; 4] = [0.0075, 0.0097, 0.0130, 1.0];
@@ -853,6 +853,7 @@ impl Game {
         } else {
             ensure!(!self.ui.over_ui(), "Drop on the ground or into the bag");
             self.debug_drop(stack, self.world.world_to_cell(pos))?;
+            return Ok(None);
         }
         Ok(Some(format!("Spawned {}", self.ui.items[&id].name)))
     }
@@ -863,7 +864,7 @@ impl Game {
             !self.ground.iter().any(|item| item.cell == cell),
             "A ground item already occupies this cell"
         );
-        self.ground.push(GroundItem { item: stack, cell });
+        self.send_spawn_item([stack.id, stack.amount], cell);
         Ok(())
     }
 
@@ -981,6 +982,7 @@ impl Game {
                     "Drop one item per cell. Arrows can stack."
                 );
                 self.debug_drop(stack, self.hero.cell)?;
+                return Ok(None);
             }
         }
         Ok(Some(format!("Spawned {amount} × {name}")))
@@ -1680,14 +1682,7 @@ mod tests {
         assert!(game.ground.is_empty());
         game.debug_action(Action::ItemResult(1088001), 0.0);
         assert!(game.debug_release(Some(pos)));
-        assert_eq!(game.ground[0].cell, cell);
-        assert_eq!(
-            game.ground[0].item,
-            Stack {
-                id: 1088001,
-                amount: 1
-            }
-        );
+        assert!(game.ground.is_empty());
         assert!(!game.debug_release(Some(pos)));
     }
 
@@ -1732,7 +1727,7 @@ mod tests {
         game.ui.inv.bag[0] = Some(stack);
         game.debug.set(Field::Item, stack.id);
         game.run_debug_action(Action::DropItem, 0.0).unwrap();
-        assert_eq!(game.ground[0].item, stack);
+        assert!(game.ground.is_empty());
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();
         assert!(game.ui.inv.bag[0].is_some());
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();

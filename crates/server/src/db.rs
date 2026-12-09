@@ -7,7 +7,7 @@ use anyhow::Result;
 use argon2::Argon2;
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 /// Where a new hero starts: Twin City, by the start's monsters.
 pub const START: (u32, [i32; 2]) = (1002, [300, 278]);
@@ -138,7 +138,19 @@ impl Db {
     }
 
     pub fn save(&mut self, hero: &net::Hero) -> Result<()> {
+        self.save_heroes(&[hero])
+    }
+
+    pub fn save_heroes(&mut self, heroes: &[&net::Hero]) -> Result<()> {
         let tx = self.0.transaction()?;
+        for hero in heroes {
+            Self::write_hero(&tx, hero)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp],
@@ -155,7 +167,6 @@ impl Db {
                 }
             }
         }
-        tx.commit()?;
         Ok(())
     }
 }
