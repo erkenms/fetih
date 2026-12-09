@@ -1,0 +1,508 @@
+//! Who is where: heroes, what each of them sees, and the monsters they hunt.
+
+use std::collections::{HashMap, HashSet};
+use std::net::{Shutdown, TcpStream};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use glam::IVec2;
+use net::{Down, Look, Up};
+use tq::Vfs;
+use tq::map::DMap;
+use tq::monster::Kind;
+
+use crate::db::{self, Db};
+
+/// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
+/// at zoom 1 and 1440 across on a 16:10 screen, a cell being 64 × 32, so up to 25 cells off;
+/// the rest is room to zoom out and to walk without roles popping in at the edge.
+const VIEW: i32 = 36;
+/// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 12-cell blink, a
+/// dash; anything more is put back.
+const STRIDE: i32 = 20;
+const TICK: Duration = Duration::from_millis(100);
+const SAVE_MS: f64 = 30_000.0;
+/// As the client's offline monsters: a step within 5 cells of home every 2.5 to 7 s.
+const WANDER: i32 = 5;
+const WANDER_MS: (u32, u32) = (2500, 7000);
+/// `CDlgTalk`'s limit on a line.
+const SAY_LIMIT: usize = 88;
+/// The client's chat channels, by index.
+const TALK: u8 = 0;
+const WHISPER: u8 = 1;
+const BROADCAST: u8 = 5;
+const WORLD: u8 = 6;
+
+/// Generators: up to `amount` of `kind` within `spread` cells of `at`, each back `respawn`
+/// seconds after it dies; fetih-legacy's `data/spawns.json`, its monsters matched to this
+/// client's `monster.dat` by look and level (only those this client can draw).
+const SPAWNS: &str = include_str!("../../../assets/spawns.txt");
+
+pub enum Event {
+    Joined { conn: u32, hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream },
+    Up { conn: u32, msg: Up },
+    Left { conn: u32 },
+}
+
+struct Spawn {
+    map: u32,
+    at: IVec2,
+    spread: i32,
+    amount: u32,
+    respawn_ms: f64,
+    kind: String,
+}
+
+struct Map {
+    width: i32,
+    height: i32,
+    blocked: Vec<bool>,
+}
+
+impl Map {
+    fn walkable(&self, c: IVec2) -> bool {
+        (0..self.width).contains(&c.x) && (0..self.height).contains(&c.y) && !self.blocked[(c.y * self.width + c.x) as usize]
+    }
+}
+
+struct Monster {
+    map: u32,
+    spawn: usize,
+    life: u32,
+    hp: u32,
+    home: IVec2,
+    cell: IVec2,
+    next_wander: f64,
+    died: f64,
+}
+
+struct Player {
+    hero: net::Hero,
+    look: Look,
+    gesture: u32,
+    out: Sender<Down>,
+    stream: TcpStream,
+    heroes: HashSet<u32>,
+    monsters: HashSet<u32>,
+    dirty: bool,
+}
+
+impl Player {
+    fn cell(&self) -> IVec2 {
+        IVec2::from_array(self.hero.cell)
+    }
+
+    fn tell(&self, msg: Down) {
+        // A hero whose connection broke is removed once its reader notices.
+        let _ = self.out.send(msg);
+    }
+}
+
+pub struct World {
+    vfs: Vfs,
+    db: Db,
+    kinds: HashMap<String, Kind>,
+    spawns: Vec<Spawn>,
+    maps: HashMap<u32, Option<Map>>,
+    players: HashMap<u32, Player>,
+    monsters: HashMap<u32, Monster>,
+    next_monster: u32,
+    rng: u32,
+    start: Instant,
+}
+
+fn far(a: IVec2, b: IVec2) -> i32 {
+    (a - b).abs().max_element()
+}
+
+impl World {
+    pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
+        let kinds = tq::monster::kinds(&vfs)?;
+        let spawns = SPAWNS
+            .lines()
+            .filter_map(|line| {
+                let mut f = line.splitn(7, ' ');
+                let mut n = || f.next()?.parse::<i32>().ok();
+                let (map, x, y, spread, amount, respawn) = (n()?, n()?, n()?, n()?, n()?, n()?);
+                Some(Spawn {
+                    map: map as u32,
+                    at: IVec2::new(x, y),
+                    spread,
+                    amount: amount as u32,
+                    respawn_ms: respawn as f64 * 1000.0,
+                    kind: f.next()?.to_string(),
+                })
+            })
+            .filter(|s| kinds.contains_key(&s.kind))
+            .collect();
+        Ok(Self {
+            vfs,
+            db,
+            kinds,
+            spawns,
+            maps: HashMap::new(),
+            players: HashMap::new(),
+            monsters: HashMap::new(),
+            next_monster: 1,
+            rng: 0x2537,
+            start: Instant::now(),
+        })
+    }
+
+    fn now(&self) -> f64 {
+        self.start.elapsed().as_secs_f64() * 1000.0
+    }
+
+    fn below(&mut self, n: u32) -> u32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        self.rng % n.max(1)
+    }
+
+    pub fn run(mut self, events: Receiver<Event>) -> Result<()> {
+        let mut next_tick = Instant::now();
+        let mut next_save = self.now() + SAVE_MS;
+        loop {
+            match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
+                Ok(Event::Joined { conn, hero, look, out, stream }) => self.joined(conn, hero, look, out, stream),
+                Ok(Event::Up { conn, msg }) => self.handle(conn, msg),
+                Ok(Event::Left { conn }) => self.left(conn),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+            if Instant::now() >= next_tick {
+                next_tick += TICK;
+                let now = self.now();
+                self.tick(now);
+                if now >= next_save {
+                    next_save = now + SAVE_MS;
+                    self.save_all();
+                }
+            }
+        }
+    }
+
+    /// Map `id`, loaded and peopled with its monsters the first time it's asked for.
+    fn map(&mut self, id: u32) -> Option<&Map> {
+        if !self.maps.contains_key(&id) {
+            let map = match DMap::find(&self.vfs, id) {
+                Ok((_, mut dmap)) => {
+                    dmap.stamp_scenes(&self.vfs);
+                    Some(Map {
+                        width: dmap.width as i32,
+                        height: dmap.height as i32,
+                        blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
+                    })
+                }
+                Err(e) => {
+                    eprintln!("map {id}: {e:#}");
+                    None
+                }
+            };
+            self.maps.insert(id, map);
+            self.populate(id);
+        }
+        self.maps[&id].as_ref()
+    }
+
+    fn walkable(&mut self, map: u32, cell: IVec2) -> bool {
+        self.map(map).is_some_and(|m| m.walkable(cell))
+    }
+
+    fn populate(&mut self, map: u32) {
+        let now = self.now();
+        for spawn in 0..self.spawns.len() {
+            if self.spawns[spawn].map != map {
+                continue;
+            }
+            for _ in 0..self.spawns[spawn].amount {
+                let Some(home) = self.spawn_cell(spawn) else { continue };
+                let life = self.kinds[&self.spawns[spawn].kind].life;
+                let id = self.next_monster;
+                self.next_monster += 1;
+                let next_wander = now + self.below(WANDER_MS.1) as f64;
+                self.monsters.insert(id, Monster { map, spawn, life, hp: life, home, cell: home, next_wander, died: 0.0 });
+            }
+        }
+    }
+
+    /// A walkable cell within the spawn's spread.
+    fn spawn_cell(&mut self, spawn: usize) -> Option<IVec2> {
+        let (map, at, spread) = (self.spawns[spawn].map, self.spawns[spawn].at, self.spawns[spawn].spread);
+        let r = (2 * spread + 1) as u32;
+        for _ in 0..20 {
+            let c = at + IVec2::new(self.below(r) as i32 - spread, self.below(r) as i32 - spread);
+            if self.maps.get(&map)?.as_ref()?.walkable(c) {
+                return Some(c);
+            }
+        }
+        None
+    }
+
+    fn appearance(&self, id: u32) -> Down {
+        let p = &self.players[&id];
+        Down::Appear {
+            id,
+            name: p.hero.name.clone(),
+            profession: p.hero.profession,
+            level: p.hero.level,
+            look: p.look,
+            cell: p.hero.cell,
+            gesture: p.gesture,
+        }
+    }
+
+    fn monster_appearance(&self, id: u32) -> Down {
+        let m = &self.monsters[&id];
+        Down::MonsterAppear { id, kind: self.spawns[m.spawn].kind.clone(), cell: m.cell.to_array(), hp: m.hp }
+    }
+
+    /// Tells everyone who sees hero `id` (not the hero).
+    fn tell_watchers(&self, id: u32, msg: Down) {
+        for q in &self.players[&id].heroes {
+            self.players[q].tell(msg.clone());
+        }
+    }
+
+    fn joined(&mut self, conn: u32, mut hero: net::Hero, look: Look, out: Sender<Down>, stream: TcpStream) {
+        // The same hero again, say after a dropped connection: the newer one plays.
+        let old = self.players.iter().find(|(_, p)| p.hero.name.eq_ignore_ascii_case(&hero.name)).map(|(&id, _)| id);
+        if let Some(old) = old {
+            let _ = self.players[&old].stream.shutdown(Shutdown::Both);
+            self.left(old);
+            if let Some(saved) = self.db_hero(&hero.name) {
+                hero = saved;
+            }
+        }
+        if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
+            (hero.map, hero.cell) = db::START;
+        }
+        eprintln!("{} joined on map {} at {:?}", hero.name, hero.map, hero.cell);
+        let map = hero.map;
+        let player = Player {
+            hero: hero.clone(),
+            look,
+            gesture: 0,
+            out,
+            stream,
+            heroes: HashSet::new(),
+            monsters: HashSet::new(),
+            dirty: false,
+        };
+        player.tell(Down::Welcome { id: conn, hero });
+        player.tell(Down::Entered(map));
+        self.players.insert(conn, player);
+        self.refresh(conn);
+    }
+
+    fn db_hero(&self, name: &str) -> Option<net::Hero> {
+        self.db.hero(name).ok().flatten()
+    }
+
+    fn left(&mut self, conn: u32) {
+        let Some(p) = self.players.get(&conn) else { return };
+        eprintln!("{} left", p.hero.name);
+        if let Err(e) = self.db.save(&p.hero) {
+            eprintln!("saving {}: {e:#}", p.hero.name);
+        }
+        self.tell_watchers(conn, Down::Gone(conn));
+        let p = self.players.remove(&conn).expect("checked above");
+        for q in p.heroes {
+            if let Some(q) = self.players.get_mut(&q) {
+                q.heroes.remove(&conn);
+            }
+        }
+    }
+
+    fn save_all(&mut self) {
+        for p in self.players.values_mut().filter(|p| p.dirty) {
+            p.dirty = false;
+            if let Err(e) = self.db.save(&p.hero) {
+                eprintln!("saving {}: {e:#}", p.hero.name);
+            }
+        }
+    }
+
+    /// Shows hero `id` the roles that came into view and hides those that left it, and shows
+    /// it to the heroes it came near.
+    fn refresh(&mut self, id: u32) {
+        let (map, cell) = (self.players[&id].hero.map, self.players[&id].cell());
+        let others: Vec<u32> = self.players.keys().copied().filter(|&q| q != id).collect();
+        for q in others {
+            let near = self.players[&q].hero.map == map && far(self.players[&q].cell(), cell) <= VIEW;
+            let seen = self.players[&id].heroes.contains(&q);
+            if near && !seen {
+                self.players.get_mut(&id).unwrap().heroes.insert(q);
+                self.players.get_mut(&q).unwrap().heroes.insert(id);
+                self.players[&id].tell(self.appearance(q));
+                self.players[&q].tell(self.appearance(id));
+            } else if seen && !near {
+                self.players.get_mut(&id).unwrap().heroes.remove(&q);
+                self.players.get_mut(&q).unwrap().heroes.remove(&id);
+                self.players[&id].tell(Down::Gone(q));
+                self.players[&q].tell(Down::Gone(id));
+            }
+        }
+        let monsters: Vec<u32> = self.monsters.keys().copied().collect();
+        for m in monsters {
+            let (near, alive) = {
+                let m = &self.monsters[&m];
+                (m.map == map && far(m.cell, cell) <= VIEW, m.hp > 0)
+            };
+            let seen = self.players[&id].monsters.contains(&m);
+            if near && alive && !seen {
+                self.players.get_mut(&id).unwrap().monsters.insert(m);
+                self.players[&id].tell(self.monster_appearance(m));
+            } else if seen && !near {
+                self.players.get_mut(&id).unwrap().monsters.remove(&m);
+                self.players[&id].tell(Down::MonsterGone(m));
+            }
+        }
+    }
+
+    /// Tells the heroes on its map that monster `id` walked, or was born again, there.
+    fn monster_moved(&mut self, id: u32, born: bool) {
+        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
+        for p in self.players.values_mut().filter(|p| p.hero.map == map) {
+            let near = far(p.cell(), cell) <= VIEW;
+            let seen = p.monsters.contains(&id);
+            let msg = match (seen, near) {
+                (true, true) if born => Down::MonsterBorn { id, cell: cell.to_array() },
+                (true, true) => Down::MonsterWalk { id, cell: cell.to_array() },
+                (true, false) => {
+                    p.monsters.remove(&id);
+                    Down::MonsterGone(id)
+                }
+                (false, true) if self.monsters[&id].hp > 0 => {
+                    p.monsters.insert(id);
+                    Down::MonsterAppear { id, kind: self.spawns[self.monsters[&id].spawn].kind.clone(), cell: cell.to_array(), hp: self.monsters[&id].hp }
+                }
+                _ => continue,
+            };
+            p.tell(msg);
+        }
+    }
+
+    fn tick(&mut self, now: f64) {
+        let peopled: HashSet<u32> = self.players.values().map(|p| p.hero.map).collect();
+        let ids: Vec<u32> = self.monsters.keys().copied().collect();
+        for id in ids {
+            let m = &self.monsters[&id];
+            if m.hp == 0 {
+                if now - m.died >= self.spawns[m.spawn].respawn_ms {
+                    let spawn = m.spawn;
+                    let home = self.spawn_cell(spawn).unwrap_or(self.monsters[&id].home);
+                    let m = self.monsters.get_mut(&id).unwrap();
+                    (m.hp, m.home, m.cell) = (m.life, home, home);
+                    m.next_wander = now + WANDER_MS.1 as f64;
+                    self.monster_moved(id, true);
+                }
+            } else if peopled.contains(&m.map) && now >= m.next_wander {
+                let (map, home) = (m.map, m.home);
+                let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
+                let r = (2 * WANDER + 1) as u32;
+                let goal = home + IVec2::new(self.below(r) as i32 - WANDER, self.below(r) as i32 - WANDER);
+                let walkable = self.walkable(map, goal);
+                let m = self.monsters.get_mut(&id).unwrap();
+                m.next_wander = now + wait as f64;
+                if walkable && goal != m.cell {
+                    m.cell = goal;
+                    self.monster_moved(id, false);
+                }
+            }
+        }
+    }
+
+    fn handle(&mut self, conn: u32, msg: Up) {
+        if !self.players.contains_key(&conn) {
+            return;
+        }
+        match msg {
+            Up::Login { .. } => {}
+            Up::Move { cell, step } => {
+                let (map, from) = (self.players[&conn].hero.map, self.players[&conn].cell());
+                let to = IVec2::from_array(cell);
+                if !self.walkable(map, to) || far(from, to) > STRIDE {
+                    self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
+                    return;
+                }
+                let p = self.players.get_mut(&conn).unwrap();
+                (p.hero.cell, p.gesture, p.dirty) = (cell, 0, true);
+                self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
+                self.refresh(conn);
+            }
+            Up::Portal { map, cell } => {
+                if !self.walkable(map, IVec2::from_array(cell)) {
+                    let p = &self.players[&conn];
+                    p.tell(Down::Place { map: p.hero.map, cell: p.hero.cell });
+                    return;
+                }
+                self.tell_watchers(conn, Down::Gone(conn));
+                let p = self.players.get_mut(&conn).unwrap();
+                let seen: Vec<u32> = p.heroes.drain().collect();
+                p.monsters.clear();
+                (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+                p.tell(Down::Entered(map));
+                for q in seen {
+                    self.players.get_mut(&q).unwrap().heroes.remove(&conn);
+                }
+                self.refresh(conn);
+            }
+            Up::Look(look) => {
+                self.players.get_mut(&conn).unwrap().look = look;
+                self.tell_watchers(conn, Down::Looked { id: conn, look });
+            }
+            Up::Act { action, facing } => self.tell_watchers(conn, Down::Acted { id: conn, action, facing }),
+            Up::Gesture(action) => {
+                self.players.get_mut(&conn).unwrap().gesture = action;
+                self.tell_watchers(conn, Down::Gestured { id: conn, action });
+            }
+            Up::Say { channel, to, body } => {
+                let body: String = body.chars().filter(|c| !c.is_control()).take(SAY_LIMIT).collect();
+                if body.trim().is_empty() {
+                    return;
+                }
+                let p = &self.players[&conn];
+                let said = Down::Said { channel, from: p.hero.name.clone(), to: to.clone(), body };
+                match channel {
+                    TALK => self.tell_watchers(conn, said),
+                    WHISPER => {
+                        if let Some(q) = self.players.values().find(|q| q.hero.name.eq_ignore_ascii_case(&to)) {
+                            q.tell(said);
+                        }
+                    }
+                    BROADCAST | WORLD => {
+                        for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
+                            q.tell(said.clone());
+                        }
+                    }
+                    // No teams, guilds or clans yet.
+                    _ => {}
+                }
+            }
+            Up::Hit { monster, damage } => {
+                let now = self.now();
+                let p = &self.players[&conn];
+                let Some(m) = self.monsters.get_mut(&monster) else { return };
+                if m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
+                    return;
+                }
+                m.hp -= damage.min(m.hp);
+                if m.hp == 0 {
+                    m.died = now;
+                }
+                let msg = Down::MonsterHurt { id: monster, by: conn, damage, hp: m.hp };
+                for q in self.players.values().filter(|q| q.monsters.contains(&monster)) {
+                    q.tell(msg.clone());
+                }
+            }
+            Up::Progress { level, exp, hp, mp } => {
+                let p = self.players.get_mut(&conn).unwrap();
+                p.hero.level = level.clamp(1, 140);
+                (p.hero.exp, p.hero.hp, p.hero.mp, p.dirty) = (exp, hp, mp, true);
+            }
+        }
+    }
+}

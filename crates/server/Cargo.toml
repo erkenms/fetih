@@ -1,0 +1,14 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+argon2 = "0.5"
+password-hash = { version = "0.5", features = ["getrandom"] }
+glam.workspace = true
+net = { path = "../net" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+tq = { path = "../tq" }
