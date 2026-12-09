@@ -19,6 +19,7 @@ pub const BAG_SLOTS: usize = 40;
 pub const WORN_SLOTS: usize = 9;
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
+pub const MELEE_RANGE: i32 = 1;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub struct SlotChange {
@@ -108,7 +109,7 @@ pub enum Up {
     Gesture(u32),
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
     Say { channel: u8, to: String, body: String },
-    Hit { monster: u32, damage: u32 },
+    Hit { monster: u32, damage: u32, from: Option<[f32; 2]>, poison: bool },
     /// Hit hero `hero` for `damage`.
     Strike { hero: u32, damage: u32 },
     /// The hero's life ran out.
@@ -151,8 +152,8 @@ pub enum Down {
     Said { channel: u8, from: String, to: String, body: String },
     MonsterAppear { id: u32, kind: String, cell: Cell, hp: u32 },
     MonsterWalk { id: u32, cell: Cell },
-    /// `by` hit it for `damage`, leaving `hp`.
-    MonsterHurt { id: u32, by: u32, damage: u32, hp: u32 },
+    /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
+    MonsterHurt { id: u32, by: u32, damage: u32, dealt: u32, hp: u32, from: Option<[f32; 2]>, poison: bool },
     MonsterBorn { id: u32, cell: Cell },
     MonsterGone(u32),
     /// Monster `id` swings at hero `hero`.

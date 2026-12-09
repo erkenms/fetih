@@ -32,7 +32,7 @@ pub const MAX_STAMINA: u32 = 100;
 // The standard sword's long swing is 36 frames.
 const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
 const BATTLE_MS: f64 = 10_000.0;
-pub const MELEE_RANGE: i32 = 1;
+pub use net::MELEE_RANGE;
 /// Ground cells one walk or run clip covers: Conquer's step left, right, up or down the
 /// screen, which crossed a cell corner to corner.
 pub const CELLS_PER_CLIP: f32 = SQRT_2;

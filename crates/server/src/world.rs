@@ -1012,21 +1012,26 @@ impl World {
                     _ => {}
                 }
             }
-            Up::Hit { monster, damage } => {
+            Up::Hit { monster, damage, from, poison } => {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let Some(m) = self.monsters.get_mut(&monster) else { return };
                 if p.dead() || damage == 0 || m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
                     return;
                 }
-                m.hp -= damage.min(m.hp);
+                let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
+                if dealt == 0 {
+                    return;
+                }
+                m.hp -= dealt;
                 if m.hp == 0 {
                     (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
                 } else if m.target.is_none() {
                     // It turns on what hit it.
                     (m.target, m.returning) = (Some(conn), false);
                 }
-                let msg = Down::MonsterHurt { id: monster, by: conn, damage, hp: m.hp };
+                let from = from.filter(|point| point.iter().all(|xy| xy.is_finite()));
+                let msg = Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp: m.hp, from, poison };
                 for q in self.players.values().filter(|q| q.monsters.contains(&monster)) {
                     q.tell(msg.clone());
                 }
@@ -1038,7 +1043,9 @@ impl World {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
-                if p.dead() || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero) || net::PEACEFUL.contains(&map) {
+                if p.dead() || damage == 0 || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero)
+                    || net::PEACEFUL.contains(&map) || far(p.cell(), q.cell()) > net::MELEE_RANGE
+                {
                     return;
                 }
                 let msg = Down::Struck { id: hero, by: conn, damage };
@@ -1289,12 +1296,23 @@ mod tests {
 
         let monster = *world.players[&1].monsters.iter().next().unwrap();
         world.rng = 3;
-        world.handle(1, Up::Hit { monster, damage: u32::MAX });
+        let life = world.monsters[&monster].hp;
+        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: true });
+        assert_eq!(world.monsters[&monster].hp, 1);
+        if life > 1 {
+            assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 2, hp: 1, dealt, poison: true, .. } if dealt == life - 1)));
+        }
+        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
         assert_eq!(world.monsters[&monster].hp, 0);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 1, hp: 0, dealt: 1, .. })));
         assert!(world.ground.values().any(|item| matches!(item.loot, Loot::Silver(_)) && item.owner == Some(1)));
         let drops = world.ground.len();
-        world.handle(2, Up::Hit { monster, damage: u32::MAX });
+        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: false });
         assert_eq!(world.ground.len(), drops);
+        assert_eq!(two.try_iter().filter_map(|msg| match msg {
+            Down::MonsterHurt { by, hp: 0, .. } => Some(by),
+            _ => None,
+        }).collect::<Vec<_>>(), [1]);
 
         world.left(2);
         let joined = join(&mut world, 3, "Second");
@@ -1303,18 +1321,25 @@ mod tests {
     }
 
     #[test]
-    fn reconnect_preserves_the_death_lifecycle() {
+    fn melee_reach_and_reconnect_preserve_the_death_lifecycle() {
         let Some(mut world) = test_world() else { return };
-        let _one = join(&mut world, 1, "First");
+        let one = join(&mut world, 1, "First");
         let two = join(&mut world, 2, "Second");
         let map = 1011;
         let cell = IVec2::new(193, 266);
         let near = (-3..=3).flat_map(|x| (-3..=3).map(move |y| cell + IVec2::new(x, y)))
             .find(|&c| world.walkable(map, c)).unwrap();
         let away = (-5..=5).flat_map(|x| (-5..=5).map(move |y| near + IVec2::new(x, y)))
-            .find(|&c| far(near, c) > 1 && world.walkable(map, c)).unwrap();
+            .find(|&c| far(near, c) > net::MELEE_RANGE && world.walkable(map, c)).unwrap();
         world.relocate(1, map, near.to_array());
-        world.relocate(2, map, near.to_array());
+        world.relocate(2, map, away.to_array());
+        let strike = Up::Strike { hero: 2, damage: 10 };
+        world.handle(1, strike.clone());
+        assert!(!two.try_iter().any(|msg| matches!(msg, Down::Struck { .. })));
+        world.handle(2, Up::Move { cell: near.to_array(), step: net::Step::Run });
+        world.handle(1, strike);
+        assert!(one.try_iter().any(|msg| matches!(msg, Down::Struck { by: 1, id: 2, damage: 10 })));
+        assert!(two.try_iter().any(|msg| matches!(msg, Down::Struck { by: 1, id: 2, damage: 10 })));
         world.handle(2, Up::Died);
         world.handle(2, Up::Revive { here: false });
         assert!(world.players[&2].dead());

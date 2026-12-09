@@ -224,9 +224,7 @@ impl Monster {
         if self.hp <= 1 {
             return None;
         }
-        let taken = (self.hp as u64 * share as u64 / 100).clamp(1, self.hp as u64 - 1) as u32;
-        self.hp -= taken;
-        Some(taken)
+        Some((self.hp as u64 * share as u64 / 100).clamp(1, self.hp as u64 - 1) as u32)
     }
 
     pub(crate) fn stop_walking(&mut self, world: &World) {
@@ -282,6 +280,16 @@ impl Monster {
             knockup,
             die_after,
         };
+    }
+
+    pub fn confirm_hurt(&mut self, now: f64, hp: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
+        if let Act::Displace { die_after, .. } = &mut self.act {
+            *die_after = hp == 0;
+            self.hp = hp;
+            return;
+        }
+        self.hurt(now, self.hp.saturating_sub(hp), from, world, vfs, db);
+        self.hp = hp;
     }
 
     /// Takes a blow, turning toward its source when given; true when it kills.

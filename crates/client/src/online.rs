@@ -94,6 +94,11 @@ fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
 }
 
 impl Online {
+    #[cfg(test)]
+    pub fn knows_monster(&self, id: u32) -> bool {
+        self.monsters.contains_key(&id)
+    }
+
     /// Logs in as `name`, made `profession` and looking `look` if new.
     pub fn connect(addr: &str, name: &str, password: &str, profession: u8, look: Look) -> Result<(Self, net::Hero, u64)> {
         let addr = if addr.contains(':') { addr.to_string() } else { format!("{addr}:{}", net::PORT) };
@@ -190,12 +195,9 @@ impl Game {
     }
 
     /// Hits hero `id` for `damage`, as the server will tell everyone who sees it.
-    pub(crate) fn strike_peer(&mut self, id: u32, damage: u32, now: f64) {
-        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+    pub(crate) fn strike_peer(&mut self, id: u32, damage: u32) {
+        self.online.sync_move(&self.hero);
         self.online.send(Up::Strike { hero: id, damage });
-        if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
-            p.numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
-        }
     }
 
     pub(crate) fn send_died(&mut self) {
@@ -235,9 +237,9 @@ impl Game {
     }
 
     /// Tells the server it hit monster `i` for `damage`.
-    pub(crate) fn send_hit(&mut self, i: usize, damage: u32) {
+    pub(crate) fn send_hit(&mut self, i: usize, damage: u32, from: Option<Vec2>, poison: bool) {
         let id = self.monsters[i].id;
-        self.online.send(Up::Hit { monster: id, damage });
+        self.online.send(Up::Hit { monster: id, damage, from: from.map(|p| p.to_array()), poison });
     }
 
     /// Takes in what the server said and moves the other heroes on.
@@ -411,10 +413,9 @@ impl Game {
             }
             Down::Struck { id, by, damage } => {
                 let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                if by != o.id
-                    && let Some(p) = o.peers.iter_mut().find(|p| p.id == id)
-                {
-                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color: [1.0; 3] });
+                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    let color = if by == o.id { zoomnum::HERO_BLOW } else { [1.0; 3] };
+                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
                     p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
                 }
             }
@@ -493,23 +494,20 @@ impl Game {
                     self.monsters[i].walk_to(&self.world, IVec2::from_array(cell));
                 }
             }
-            Down::MonsterHurt { id, by, damage, hp } => {
+            Down::MonsterHurt { id, by, damage, dealt, hp, from, poison } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
-                let from = o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos);
                 let mine = by == o.id;
-                let m = &mut self.monsters[i];
-                if !mine && m.alive() {
-                    m.hurt(now, damage, from, &self.world, &self.vfs, &self.db);
+                if poison {
+                    self.monsters[i].hp = hp;
+                    if mine {
+                        self.monster_number(i, dealt, now);
+                    }
+                    return;
                 }
-                if hp == 0 && m.alive() {
-                    // Felled by blows this hero didn't see land.
-                    let left = m.hp;
-                    m.hurt(now, left, from, &self.world, &self.vfs, &self.db);
-                } else if m.alive() {
-                    m.hp = hp;
-                }
-                if !self.monsters[i].alive() && self.target == Some(i) {
-                    self.target = None;
+                let from = if mine { from.map(Vec2::from_array) } else { o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos) };
+                self.monster_hurt(i, hp, from, now);
+                if mine {
+                    self.monster_credit(i, damage, dealt, hp == 0, now);
                 }
             }
             Down::MonsterBorn { id, cell } => {
@@ -563,10 +561,36 @@ impl Game {
             o.send(Up::Gesture(o.sent.gesture));
         }
         let progress = (h.level, h.exp, h.hp, h.mp, power);
-        if progress != o.sent.progress && now - o.sent.progress_at >= PROGRESS_MS {
+        if progress != o.sent.progress && (now - o.sent.progress_at >= PROGRESS_MS
+            || (h.level, h.exp) != (o.sent.progress.0, o.sent.progress.1))
+        {
             o.sent.progress = progress;
             o.sent.progress_at = now;
             o.send(Up::Progress { level: h.level, exp: h.exp, hp: h.hp, mp: h.mp, power });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn monster_credit_follows_the_confirmed_hit_and_killer() {
+        let Some(mut game) = crate::test_game_on(crate::test_server(Vec::new(), false)) else { return };
+        game.apply(Down::Entered(game.world.id), 0.0);
+        game.apply(Down::MonsterAppear { id: 10, kind: "Pheasant".into(), cell: game.hero.cell.to_array(), hp: 8 }, 0.0);
+        let mine = game.online.id;
+        game.hit_monster(0, 99, None, 10.0);
+        assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (8, 0, 0));
+        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 5, dealt: 5, hp: 3, from: None, poison: false }, 20.0);
+        assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (3, 5, 0));
+        game.apply(Down::MonsterHurt { id: 10, by: mine + 1, damage: 99, dealt: 3, hp: 0, from: None, poison: false }, 30.0);
+        assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (0, 5, 0));
+
+        game.apply(Down::MonsterBorn { id: 10, cell: game.hero.cell.to_array() }, 8000.0);
+        let life = game.monsters[0].hp;
+        game.apply(Down::MonsterHurt { id: 10, by: mine, damage: 999, dealt: life, hp: 0, from: None, poison: false }, 8020.0);
+        assert_eq!(game.hunted, 1);
     }
 }

@@ -659,17 +659,35 @@ impl Game {
         self.refresh_model();
     }
 
-    fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, now: f64, number_delay: f64) {
-        let m = &mut self.monsters[i];
-        if !m.alive() {
-            return;
+    fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, _now: f64) {
+        if self.monsters[i].alive() {
+            self.send_hit(i, damage, from, false);
+            // Combat timing fixtures supply their own monsters without server messages.
+            #[cfg(test)]
+            if !self.online.knows_monster(self.monsters[i].id) {
+                let hp = self.monsters[i].hp.saturating_sub(damage);
+                let dealt = self.monsters[i].hp - hp;
+                self.monster_hurt(i, hp, from, _now);
+                self.monster_credit(i, damage, dealt, hp == 0, _now);
+            }
         }
-        let dealt = damage.min(m.hp);
-        let killed = m.hurt(now, damage, from, &self.world, &self.vfs, &self.db);
-        self.send_hit(i, damage);
-        let m = &mut self.monsters[i];
+    }
+
+    fn monster_hurt(&mut self, i: usize, hp: u32, from: Option<Vec2>, now: f64) {
+        self.monsters[i].confirm_hurt(now, hp, from, &self.world, &self.vfs, &self.db);
+        if hp == 0 && self.target == Some(i) {
+            self.target = None;
+        }
+    }
+
+    fn monster_number(&mut self, i: usize, damage: u32, now: f64) {
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        m.numbers.push(ZoomNum { value: damage, start: now + number_delay, dx, color: zoomnum::HERO_BLOW });
+        self.monsters[i].numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+    }
+
+    fn monster_credit(&mut self, i: usize, damage: u32, dealt: u32, killed: bool, now: f64) {
+        self.monster_number(i, damage, now);
+        let m = &self.monsters[i];
         self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
         let exp = if killed && now < self.oblivion_until {
             dealt as u64 * 3 / 2
@@ -722,9 +740,6 @@ impl Game {
                 self.xp_buff = None;
                 self.active_xp = None;
             }
-            if self.target == Some(i) {
-                self.target = None;
-            }
         }
     }
 
@@ -757,7 +772,7 @@ impl Game {
         let effect = rank.art.target_effect.clone();
         if self.rng.below(100) < chance {
             let extra = ((self.monsters[target].hp as u64 * u64::from(share)) / 100).max(1) as u32;
-            self.hit_monster(target, extra, None, now, 0.0);
+            self.hit_monster(target, extra, None, now);
             if !effect.is_empty() {
                 self.hit_fx.push((Some(target), effect, now));
             }
@@ -1507,7 +1522,7 @@ impl Game {
         self.casts[c].front = front;
         for i in hits {
             let damage = self.blow(share, now);
-            self.hit_monster(i, damage, Some(from), now, 0.0);
+            self.hit_monster(i, damage, Some(from), now);
             self.casts[c].struck.push((Some(i), now));
         }
         // The far corner of a square of tiles is 64 world pixels per tile away.
@@ -1572,7 +1587,7 @@ impl Game {
         }
         for i in ready {
             let damage = self.blow(share, now);
-            self.hit_monster(i, damage, Some(from), now, 0.0);
+            self.hit_monster(i, damage, Some(from), now);
             self.casts[c].struck.push((Some(i), now));
         }
         if age >= max_delay + impact_ms + 50.0 {
@@ -1658,7 +1673,7 @@ impl Game {
                     let arrow = self.casts[c].arrows.remove(k);
                     let alive = self.monsters[arrow.target].alive();
                     if alive {
-                        self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now, 0.0);
+                        self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now);
                     }
                     if !arrow.knife {
                         self.casts[c].struck.push((Some(arrow.target), now));
@@ -1803,7 +1818,7 @@ impl Game {
                             (_, _, Some(share)) => self.blow(share, now),
                             _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1),
                         };
-                        self.hit_monster(i, damage, turn_target.then_some(from), now, 0.0);
+                        self.hit_monster(i, damage, turn_target.then_some(from), now);
                         if id == skill::TWOFOLD {
                             self.try_gaping_wounds(i, now, true);
                         }
@@ -1880,7 +1895,7 @@ impl Game {
                 let cell = self.world.world_to_cell(strike.from);
                 if monster.alive() && (monster.cell - cell).abs().max_element() <= strike.range {
                     let damage = self.blow(100, now);
-                    self.hit_monster(strike.target, damage, Some(strike.from), now, 0.0);
+                    self.hit_monster(strike.target, damage, Some(strike.from), now);
                     self.try_gaping_wounds(strike.target, now, false);
                     self.try_black_spot(strike.target, now, false);
                 }
@@ -1901,7 +1916,7 @@ impl Game {
                 }
                 if arrow.flight(Arrow::destination(monster), now).1 >= 1.0 {
                     let arrow = self.arrow.take().unwrap();
-                    self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now, 0.0);
+                    self.hit_monster(arrow.target, arrow.damage, Some(arrow.from), now);
                     if let Some(effect) = arrow.art.target_effect {
                         self.hit_fx.push((Some(arrow.target), effect, now));
                     }
@@ -1975,7 +1990,7 @@ impl Game {
         self.foe_blows = coming;
         for (_, id) in landed {
             let damage = self.blow(100, now);
-            self.strike_peer(id, damage, now);
+            self.strike_peer(id, damage);
         }
         let Some(id) = self.foe else { return };
         let Some(peer) = self.online.peers.iter().find(|p| p.id == id) else {
@@ -2175,9 +2190,12 @@ impl Game {
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
-                let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                self.monsters[i].numbers.push(ZoomNum { value: taken, start: now, dx, color: zoomnum::HERO_BLOW });
-                self.send_hit(i, taken);
+                self.send_hit(i, taken, None, true);
+                #[cfg(test)]
+                if !self.online.knows_monster(self.monsters[i].id) {
+                    self.monsters[i].hp -= taken;
+                    self.monster_number(i, taken, now);
+                }
             }
         }
         if !self.hero.airborne() && let Some(action) = self.landing_action.take() {
@@ -4705,7 +4723,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let until_before = game.active_xp.expect("Superman must activate XP timer").until;
     place(&mut game, &[IVec2::new(1, 0)]);
     game.monsters[0].hp = 1;
-    game.hit_monster(0, 100, Some(game.hero.pos), 9500.0, 0.0);
+    game.hit_monster(0, 100, Some(game.hero.pos), 9500.0);
     assert_eq!(game.active_xp.unwrap().until, until_before + 1000.0, "kill must extend XP timer +1 s");
 
     // Archer: Elementary Fly lifts hero 80 px above grounded shadow and plays fly clip 501.
@@ -4803,7 +4821,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     assert!(game.hero.speed_mult(10_500.0) > 1.4 && game.oblivion_beads == 0);
     place(&mut game, &[IVec2::new(1, 0)]);
     game.monsters[0].hp = 1;
-    game.hit_monster(0, 100, Some(game.hero.pos), 10_500.0, 0.0);
+    game.hit_monster(0, 100, Some(game.hero.pos), 10_500.0);
     assert_eq!(game.oblivion_beads, 1);
 }
 
