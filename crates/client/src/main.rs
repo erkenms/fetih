@@ -818,7 +818,7 @@ impl Game {
                 xp.until = (xp.until + 1000.0).min(cap);
                 let (xp_id, until) = (xp.id, xp.until);
                 if let Some((_, u)) = &mut self.xp_buff { *u = (*u).max(until); }
-                if xp_id == skill::CYCLONE || xp_id == skill::OBLIVION_ID {
+                if matches!(xp_id, skill::CYCLONE | skill::SUPER_CYCLONE | skill::OBLIVION_ID) {
                     self.hero.haste_until = self.hero.haste_until.max(until);
                 }
                 if xp_id == 11610 { self.hero.flurry_until = self.hero.flurry_until.max(until); }
@@ -839,7 +839,7 @@ impl Game {
                 }
                 if xp_id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
                 if xp_id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
-                if xp_id == skill::SHIELD { self.shield_until = self.shield_until.max(until); }
+                if xp_id == skill::SHIELD || xp_id == skill::IRON_SHIRT { self.shield_until = self.shield_until.max(until); }
             }
             if finish_oblivion {
                 self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
@@ -1136,6 +1136,7 @@ impl Game {
             | skill::SERENITY
             | skill::COMPASSION
             | skill::AURA
+            | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK => Aim::Hero,
             skill::STATUS if matches!(id, skill::STIGMA | skill::MAGIC_SHIELD | skill::STAR_ACCURACY) => {
@@ -1416,7 +1417,7 @@ impl Game {
             self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
             activate_xp(duration);
         }
-        if id == skill::CYCLONE {
+        if id == skill::CYCLONE || id == skill::SUPER_CYCLONE {
             self.hero.haste_until = now + duration;
             self.hero.haste_scale = 2.0;
             activate_xp(duration);
@@ -1431,16 +1432,18 @@ impl Game {
             self.fatal_strike_until = now + duration;
             activate_xp(duration);
         }
-        if id == skill::FLY {
+        if id == skill::FLY || id == skill::FLY_STAMINA {
             let fly_ms = duration.max(40_000.0);
             self.hero.fly_until = now + fly_ms;
-            activate_xp(fly_ms);
+            if is_xp {
+                activate_xp(fly_ms);
+            }
         }
         if id == skill::ACCURACY {
             self.accuracy_until = now + duration;
             activate_xp(duration);
         }
-        if id == skill::SHIELD {
+        if id == skill::SHIELD || id == skill::IRON_SHIRT {
             self.shield_until = now + duration;
             activate_xp(duration);
         }
@@ -1904,7 +1907,7 @@ impl Game {
                     (skill::COMPASSION, _) => self.team_spell_targets(Aim::Hero, reach),
                     (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX),
                     (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => support(),
-                    (skill::SPARK | skill::MEDITATE | skill::AURA | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
+                    (skill::SPARK | skill::MEDITATE | skill::AURA | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
                     (skill::VORTEX, _) => around(self.hero.cell, 28),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::STORM | skill::CANNON_BARRAGE | skill::SCURVY_BOMB, Some(centre)) => around(centre, 28),
@@ -1963,7 +1966,7 @@ impl Game {
                     (None, skill::STATUS) if id == skill::INVISIBILITY => {
                         self.invisible_until = now + step.max(20_000.0);
                     }
-                    (None, skill::STATUS | skill::TRANSFORM) => {}
+                    (None, skill::STATUS | skill::TRANSFORM | skill::SHIELD_BLOCK) => {}
                     (None, skill::AURA) => {
                         self.aura = if self.aura == Some(id) { None } else { Some(id) };
                     }

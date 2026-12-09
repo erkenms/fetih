@@ -46,6 +46,7 @@ pub const TRANQUILITY: u32 = 47;
 pub const RADIANT_PALM: u32 = 48;
 pub const COMPASSION: u32 = 50;
 pub const AURA: u32 = 51;
+pub const SHIELD_BLOCK: u32 = 52;
 pub const OBLIVION: u32 = 53;
 pub const WHIRLWIND_KICK: u32 = 54;
 pub const TRIPLE_HIT: u32 = 55;
@@ -75,10 +76,13 @@ pub const MAGIC_SHIELD: u32 = 1090;
 pub const STIGMA: u32 = 1095;
 pub const ACCURACY: u32 = 1015;
 pub const SHIELD: u32 = 1020;
+pub const IRON_SHIRT: u32 = 5100;
 pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
+pub const SUPER_CYCLONE: u32 = 11970;
 pub const FLY: u32 = 8002;
+pub const FLY_STAMINA: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
@@ -141,8 +145,10 @@ pub fn aura_effect(id: u32) -> Option<&'static str> {
 /// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
 pub fn transform_look(power: u32) -> Option<u32> {
     match power {
+        2000..=2003 | 2010..=2013 => Some(214), // Golem
         2005..=2009 | 2040..=2043 => Some(213), // WaterElf
         2020..=2024 => Some(207),               // DivineHare
+        2030..=2034 => Some(217),               // NightDevil
         _ => None,
     }
 }
@@ -153,8 +159,8 @@ pub fn transform_look(power: u32) -> Option<u32> {
 pub fn xp_status_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
-        SHIELD => Some("BodyShield"),
-        CYCLONE => Some("Tornado"),
+        SHIELD | IRON_SHIRT => Some("BodyShield"),
+        CYCLONE | SUPER_CYCLONE => Some("Tornado"),
         ACCURACY => Some("attackup40"),
         SHURIKEN_VORTEX => Some("cyclonehandcycle"),
         FATAL_STRIKE => Some("endurexpstate"),
@@ -544,15 +550,15 @@ pub struct Skill {
 /// Skills available in the class presets.
 pub fn class_skills(profession: u8) -> &'static [u32] {
     match profession / 10 {
-        1 => &[1110, 1015, 1115, 1190, 1045, 1046],
-        2 => &[1015, 1025, 1020, 1040, 1051, 1320],
-        4 => &[8001, 8000, 8030, 8002, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
-        5 => &[6000, 6004, 6001, 6010, 6011, 6002, 11230, 11170, 11180, 6003],
+        1 => &[1110, 1015, 1115, 1190, 1045, 1046, 3050, 11970, 11960, 11980, 11990, 12070],
+        2 => &[1015, 1025, 1020, 1040, 1051, 1320, 1045, 1046, 5100, 10470, 11160, 11200, 11190],
+        4 => &[8001, 8000, 8030, 8002, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610, 8003],
+        5 => &[6000, 6004, 6001, 6010, 6011, 6002, 11230, 11170, 11180, 6003, 12080, 12090, 12110],
         6 => &[10490, 10390, 10415, 10395, 10410, 10400, 10381, 10425, 10405, 10430, 10420, 10421, 10422, 10423, 10424],
         7 => &[11140, 11110, 11050, 11070, 11030, 11040, 11120, 11130, 11060, 11100],
         _ => &[
             1195, 1000, 1005, 1010, 1001, 5001, 1050, 1055, 1085, 1090, 1075, 1095, 1100, 1175, 1170, 1280, 1350,
-            1125, 1180, 1150, 1120, 1160, 1165, 1002,
+            1125, 1180, 1150, 1120, 1160, 1165, 1002, 1105, 1270, 1360,
         ],
     }
 }
