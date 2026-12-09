@@ -17,7 +17,7 @@ and makes the hero if the name is new; then the same connection plays. `crates/n
 messages both sides speak. The client plays online with `--server HOST --name N --password P`
 (or `FETIH_PASSWORD`), alone without it. Online, the server keeps the monsters (spawns from
 `assets/spawns.txt`, wandering, life, death, respawn) and who sees whom; the client still
-decides its own blows, damage and experience and reports them.
+decides its own blows, damage, experience and items and reports them.
 
 - Keep it small: no crate, file or abstraction the code doesn't need yet.
 - Comment only what the code can't say: a file layout, a client quirk, a measured number.
