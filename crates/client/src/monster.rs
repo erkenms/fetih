@@ -8,7 +8,7 @@ use tq::Vfs;
 pub use tq::monster::{Kind, kinds};
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
-use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::role::{self, Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::world::{self, World};
 use crate::zoomnum::ZoomNum;
 
@@ -72,6 +72,8 @@ pub struct Poison {
 }
 
 pub struct Monster {
+    /// The server's id for it; 0 for the hero's own.
+    pub id: u32,
     pub kind: Kind,
     pub hp: u32,
     pub cell: IVec2,
@@ -95,6 +97,8 @@ pub struct Monster {
     pub black_spot_until: f64,
     pub fatigue_until: f64,
     pub shackled_until: f64,
+    /// Out of the hero's sight, by the server's say.
+    away: bool,
 }
 
 impl Monster {
@@ -105,6 +109,7 @@ impl Monster {
         let height = height(&mut model, vfs, db, ROLE_SCALE * kind.zoom as f32 / 100.0)
             .unwrap_or(kind.zoom as f32);
         Ok(Self {
+            id: 0,
             kind: kind.clone(),
             hp: kind.life,
             cell,
@@ -126,24 +131,63 @@ impl Monster {
             black_spot_until: 0.0,
             fatigue_until: 0.0,
             shackled_until: 0.0,
+            away: false,
         })
     }
 
     pub fn alive(&self) -> bool {
-        self.hp > 0
+        self.hp > 0 && !self.away
     }
 
     pub fn shown(&self, now: f64) -> bool {
-        !matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS)
+        !self.away && !matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS)
+    }
+
+    /// The server's monster walks to `cell`.
+    pub fn walk_to(&mut self, world: &World, cell: IVec2) {
+        if self.alive() {
+            self.route = world.route(self.pos, world.cell_to_world(cell), 0).into();
+        }
+    }
+
+    /// Comes into sight standing on `cell` with `hp` left.
+    pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, now: f64) {
+        self.away = false;
+        self.hp = hp;
+        self.place(world, cell);
+        self.act = Act::Stand { since: now };
+    }
+
+    /// Is born again on `cell`.
+    pub fn born(&mut self, world: &World, cell: IVec2, now: f64, vfs: &Vfs, db: &RoleDb) {
+        self.away = false;
+        self.hp = self.kind.life;
+        self.place(world, cell);
+        let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
+        self.act = Act::Once { action: BORN, start: now, ms };
+    }
+
+    /// Goes out of sight.
+    pub fn hide(&mut self) {
+        self.away = true;
+        self.hull.clear();
+        self.route.clear();
+        self.numbers.clear();
+        self.poison = None;
+    }
+
+    fn place(&mut self, world: &World, cell: IVec2) {
+        self.cell = cell;
+        self.pos = world.cell_to_world(cell);
+        self.ground = world.stacked(cell) as f32;
+        self.lift = self.ground;
+        self.route.clear();
+        self.hull.clear();
     }
 
     /// Whether a world point falls on the drawn figure (`CRole::IsMouseFocus` asks the model).
     pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.iter().any(|&[a, b, c]| {
-            let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
-            let (x, y, z) = (side(a, b), side(b, c), side(c, a));
-            (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
-        })
+        role::covers(&self.hull, p)
     }
 
     pub fn set_hull(&mut self, hull: Vec<[Vec2; 3]>) {
@@ -263,6 +307,8 @@ impl Monster {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
         match self.act {
+            // The server's are born again when it says.
+            Act::Dead { .. } if self.id != 0 => return,
             Act::Dead { since } => {
                 if now - since > RESPAWN_MS && now >= self.shackled_until {
                     self.hp = self.kind.life;
@@ -336,7 +382,7 @@ impl Monster {
             self.act = Act::Stand { since: now };
         }
         self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
-        if now >= self.next_wander {
+        if self.id == 0 && now >= self.next_wander {
             self.next_wander = now + rng.range(2500, 7000) as f64;
             let r = WANDER * 2 + 1;
             let goal = self.home

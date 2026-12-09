@@ -90,6 +90,7 @@ impl RoleDb {
 }
 
 /// Keys into the role tables; `head` is a helmet, or 119000 + a hair style.
+#[derive(Clone, Copy, PartialEq)]
 pub struct Look {
     pub body: u32,
     pub armor: u32,
@@ -610,6 +611,27 @@ impl Pose {
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
 /// height (the 30° tilt), so a screen direction's ground angle doubles its rise.
+/// Whether a world point falls on a figure drawn as `hull`'s triangles.
+pub fn covers(hull: &[[Vec2; 3]], p: Vec2) -> bool {
+    hull.iter().any(|&[a, b, c]| {
+        let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
+        let (x, y, z) = (side(a, b), side(b, c), side(c, a));
+        (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
+    })
+}
+
+impl From<Look> for net::Look {
+    fn from(l: Look) -> Self {
+        Self { body: l.body, armor: l.armor, head: l.head, stance: l.stance, right: l.right, left: l.left }
+    }
+}
+
+impl From<net::Look> for Look {
+    fn from(l: net::Look) -> Self {
+        Self { body: l.body, armor: l.armor, head: l.head, stance: l.stance, right: l.right, left: l.left }
+    }
+}
+
 pub fn facing(delta: Vec2) -> f32 {
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }

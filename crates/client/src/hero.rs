@@ -812,6 +812,42 @@ impl Hero {
         }
     }
 
+    /// Where a jump under way lands.
+    pub fn jump_dest(&self) -> Option<IVec2> {
+        match self.act {
+            Act::Jump { to, .. } => Some(to),
+            _ => None,
+        }
+    }
+
+    /// The attack or spell motion under way, and when it began.
+    pub fn swing(&self) -> Option<(u32, f64)> {
+        match self.act {
+            Act::Attack { action, start, .. } | Act::Dash { action, start, .. } => Some((action, start)),
+            _ => None,
+        }
+    }
+
+    /// The gesture held, or 0.
+    pub fn posture(&self) -> u32 {
+        match self.act {
+            Act::Gesture { action, .. } => action,
+            _ => 0,
+        }
+    }
+
+    /// Plays another hero's attack or spell motion, facing `facing` degrees.
+    pub fn play(&mut self, now: f64, action: u32, facing: f32, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        self.halt();
+        self.aim = facing;
+        self.facing = facing;
+        self.last_battle = Some(now);
+        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        if ms > 0.0 && !self.airborne() {
+            self.act = Act::Attack { action, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+        }
+    }
+
     pub fn visual_cell(&self, world: &World) -> IVec2 {
         world.world_to_cell(self.pos)
     }

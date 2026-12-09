@@ -883,7 +883,9 @@ pub struct Ui {
     whispered: Vec<String>,
     chat_focus: ChatFocus,
     chat_messages: Vec<ChatMessage>,
-    chat_bubble: Option<(String, f64)>,
+    pub chat_bubble: Option<(String, f64)>,
+    /// Lines sent and not yet handed to the server: channel, whom to, what.
+    pub said: Vec<(u8, String, String)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
     chat_slider: f32,
@@ -1075,6 +1077,7 @@ impl Ui {
             chat_focus: ChatFocus::None,
             chat_messages: Vec::new(),
             chat_bubble: None,
+            said: Vec::new(),
             chat_scroll: 0,
             chat_log_rect: None,
             chat_slider: CHAT_SLIDER_START,
@@ -2061,14 +2064,27 @@ impl Ui {
         if channel != Channel::Whisper {
             self.chat_bubble = Some((body.clone(), now));
         }
-        self.chat_messages.push(ChatMessage { channel, sender: sender.to_string(), target, body });
+        let index = CHANNELS.iter().position(|(c, ..)| *c == channel).unwrap_or(0) as u8;
+        self.said.push((index, target.clone(), body.clone()));
+        self.log(ChatMessage { channel, sender: sender.to_string(), target, body });
+        self.chat_input.clear();
+        true
+    }
+
+    /// What someone else said; false for a channel there's no such of.
+    pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
+        let Some(&(channel, ..)) = CHANNELS.get(channel as usize) else { return false };
+        self.log(ChatMessage { channel, sender: sender.into(), target: target.into(), body: body.into() });
+        channel == Channel::Talk
+    }
+
+    fn log(&mut self, message: ChatMessage) {
+        self.chat_messages.push(message);
         if self.chat_messages.len() > CHAT_MAX_MESSAGES {
             let drop = self.chat_messages.len() - CHAT_MAX_MESSAGES;
             self.chat_messages.drain(..drop);
         }
         self.chat_scroll = 0;
-        self.chat_input.clear();
-        true
     }
 
     /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
@@ -2078,13 +2094,14 @@ impl Ui {
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
+        bubble: Option<&(String, f64)>,
         head: Vec2,
         dir: u8,
         screen: Vec2,
         dpi: f32,
         now: f64,
     ) {
-        let Some((text, since)) = &self.chat_bubble else {
+        let Some((text, since)) = bubble else {
             return;
         };
         if now - *since > BUBBLE_MS || self.dialog_bubble.len() < 2 {

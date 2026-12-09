@@ -4,6 +4,7 @@ mod gfx;
 mod hero;
 mod kit;
 mod monster;
+mod online;
 mod role;
 mod skill;
 mod sound;
@@ -55,6 +56,10 @@ struct Args {
     zoom: f32,
     profession: String,
     level: u8,
+    /// Plays on this server (`host` or `host:port`) rather than alone.
+    server: Option<String>,
+    name: String,
+    password: String,
 }
 
 fn args() -> Result<Args> {
@@ -72,6 +77,9 @@ fn args() -> Result<Args> {
         zoom: 1.0,
         profession: "InternTrojan".into(),
         level: 1,
+        server: None,
+        name: "Hero".into(),
+        password: std::env::var("FETIH_PASSWORD").unwrap_or_default(),
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -92,8 +100,11 @@ fn args() -> Result<Args> {
             "--zoom" => a.zoom = value()?.parse()?,
             "--class" => a.profession = value()?,
             "--level" => a.level = value()?.parse::<std::num::NonZeroU8>()?.get(),
+            "--server" => a.server = Some(value()?),
+            "--name" => a.name = value()?,
+            "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --level N --map ID --cell X,Y --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -218,6 +229,14 @@ impl Arrow {
     }
 }
 
+/// What's drawn at a place in the scene.
+#[derive(Clone, Copy)]
+enum Role {
+    Hero,
+    Monster(usize),
+    Peer(usize),
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Pointer {
     Normal,
@@ -315,6 +334,7 @@ struct Game {
     zoom: f32,
     stats: String,
     quit: bool,
+    online: Option<online::Online>,
 }
 
 const HAIR: u32 = 321;
@@ -386,21 +406,41 @@ impl Game {
         let vfs = Arc::new(Vfs::open(&args.client)?.with_pack(Path::new(PACK_DIR)));
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
-        let world = World::load(&vfs, args.map)?;
-        let cell = world.nearest_walkable(args.cell.unwrap_or(IVec2::new(300, 278)));
         let mut ui = Ui::new(&vfs)?;
         ui.scale = ui_scale(args.size.1);
         let profession = ui.profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
-        let mut hero = Hero::new(&world, cell, profession, u32::from(args.level));
+        let (online, saved) = match &args.server {
+            Some(addr) => {
+                let (online, hero) = online::Online::connect(addr, &args.name, &args.password, profession.0, look(&ui.inv))?;
+                (Some(online), Some(hero))
+            }
+            None => (None, None),
+        };
+        let map = saved.as_ref().map_or(args.map, |h| h.map);
+        let world = World::load(&vfs, map)?;
+        let cell = saved.as_ref().map(|h| IVec2::from_array(h.cell)).or(args.cell);
+        let cell = world.nearest_walkable(cell.unwrap_or(IVec2::new(300, 278)));
+        let profession = saved.as_ref().map_or(profession, |h| hero::Profession(h.profession));
+        let level = saved.as_ref().map_or(u32::from(args.level), |h| h.level);
+        let mut hero = Hero::new(&world, cell, profession, level);
         let stats = hero.stats(ui.worn_items());
         hero.hp = stats.max_hp;
         hero.mp = stats.max_mp;
+        if let Some(saved) = &saved {
+            hero.name = saved.name.clone();
+            hero.exp = saved.exp;
+            // A hero that has yet to play has 0: full.
+            if saved.hp > 0 {
+                hero.hp = saved.hp.min(stats.max_hp);
+                hero.mp = saved.mp.min(stats.max_mp);
+            }
+        }
         let skills = skill::starter(hero.profession.0).iter().map(|&id| skill::Skill { id, level: 0 }).collect();
         teach(&mut hero, &mut ui, skills);
         let model = Model::load(&vfs, &db, &look(&ui.inv))?;
         let headless = args.shot.is_some() || args.frames.is_some();
-        let sound = Sound::load(&vfs, args.map, headless);
+        let sound = Sound::load(&vfs, map, headless);
         let map_icons = tq::map::ani(
             &vfs.read("ani/MapItemIcon.Ani")
                 .context("no ani/MapItemIcon.Ani")?,
@@ -461,6 +501,7 @@ impl Game {
             stats: String::new(),
             quit: false,
             zoom: args.zoom,
+            online,
         };
         game.debug.graphics.hd = args.hd;
         game.spawn_monsters();
@@ -516,6 +557,9 @@ impl Game {
         self.spell = None;
         self.casts.clear();
         self.hit_fx.clear();
+        if self.online() {
+            return;
+        }
         let centre = self.hero.cell;
         for name in SPAWNS.iter().cycle().take(SPAWN_COUNT) {
             let Some(kind) = self.kinds.get(*name) else { continue };
@@ -583,6 +627,8 @@ impl Game {
         }
         let dealt = damage.min(m.hp);
         let killed = m.hurt(now, damage, from, &self.world, &self.vfs, &self.db);
+        self.send_hit(i, damage);
+        let m = &mut self.monsters[i];
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
         m.numbers.push(ZoomNum { value: damage, start: now + number_delay, dx, color: zoomnum::HERO_BLOW });
         self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
@@ -1862,12 +1908,14 @@ impl Game {
         self.pickup = None;
         self.sound.set_map(&self.vfs, map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
+        self.left_map();
         self.spawn_monsters();
         self.debug.reset_map(map_id, cell, self.world.tile(cell));
         Ok(())
     }
 
     fn update(&mut self, now: f64) {
+        self.hear_server(now);
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db, &mut self.rng);
         }
@@ -1959,9 +2007,11 @@ impl Game {
         }
         if self.hero.cell != prev
             && let Some(portal) = self.world.portal(prev, self.hero.cell)
-            && let Err(e) = self.change_map(portal.dest_map, Some(portal.dest_cell), now)
         {
-            eprintln!("portal to map {} failed: {e}", portal.dest_map);
+            match self.change_map(portal.dest_map, Some(portal.dest_cell), now) {
+                Ok(()) => self.send_portal(),
+                Err(e) => eprintln!("portal to map {} failed: {e}", portal.dest_map),
+            }
         }
         if let Some((cell, range)) = chase
             && !self.hero.busy()
@@ -1990,10 +2040,11 @@ impl Game {
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.refresh_shadow();
-        for m in &mut self.monsters {
-            if let Some(taken) = m.poisoned(now) {
+        for i in 0..self.monsters.len() {
+            if let Some(taken) = self.monsters[i].poisoned(now) {
                 let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                m.numbers.push(ZoomNum { value: taken, start: now, dx, color: zoomnum::HERO_BLOW });
+                self.monsters[i].numbers.push(ZoomNum { value: taken, start: now, dx, color: zoomnum::HERO_BLOW });
+                self.send_hit(i, taken);
             }
         }
         if !self.hero.airborne() && let Some(action) = self.landing_action.take() {
@@ -2010,6 +2061,7 @@ impl Game {
                 self.try_pickup(target, now);
             }
         }
+        self.tell_server(now);
     }
 
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
@@ -2225,11 +2277,18 @@ impl Game {
             .filter(|e| e.pos.cmpge(view_min - margin).all() && e.pos.cmple(view_max + margin).all())
             .collect();
         let hero_cell = self.hero.visual_cell(w);
-        // The hero (None) and the monsters in view, each with the part whose base it stands on.
-        let mut roles: Vec<(IVec2, Option<usize>)> = vec![(hero_cell, None)];
+        // The hero, the monsters and other heroes in view, each with the part whose base it
+        // stands on.
+        let in_view = |p: Vec2| p.cmpge(view_min - margin / 4.0).all() && p.cmple(view_max + margin / 2.0).all();
+        let mut roles: Vec<(IVec2, Role)> = vec![(hero_cell, Role::Hero)];
         for (i, m) in self.monsters.iter().enumerate() {
-            if m.shown(now) && m.pos.cmpge(view_min - margin / 4.0).all() && m.pos.cmple(view_max + margin / 2.0).all() {
-                roles.push((w.world_to_cell(m.pos), Some(i)));
+            if m.shown(now) && in_view(m.pos) {
+                roles.push((w.world_to_cell(m.pos), Role::Monster(i)));
+            }
+        }
+        for (i, p) in self.online.iter().flat_map(|o| &o.peers).enumerate() {
+            if in_view(p.hero.pos) {
+                roles.push((p.hero.visual_cell(w), Role::Peer(i)));
             }
         }
         let hosts: Vec<Option<usize>> = roles
@@ -2448,7 +2507,7 @@ impl Game {
                     continue;
                 }
                 match role {
-                    None => {
+                    Role::Hero => {
                         for g in &hero_items {
                             Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
                         }
@@ -2501,21 +2560,23 @@ impl Game {
                             }
                         }
                     }
-                    Some(i) => {
+                    Role::Peer(i) => {
+                        let Some(p) = self.online.as_mut().map(|o| &mut o.peers[i]) else { continue };
+                        let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                        p.model.build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+                        p.hull = hull(f);
+                        for b in &f.role_batches {
+                            gfx.texture_size(&b.texture);
+                        }
+                        let layer = f.take_role();
+                        draw_role_effects(&p.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+                    }
+                    Role::Monster(i) => {
                         let m = &mut self.monsters[i];
                         let pose = m.pose(now, &self.vfs, &self.db);
                         let model = m.model();
                         model.build(&pose, &gfx.look().clone(), &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
-                        let v = &f.role_vertices;
-                        let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
-                        let hull = f
-                            .role_batches
-                            .iter()
-                            .filter(|b| !b.shadow)
-                            .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
-                            .map(|t| [at(t[0]), at(t[1]), at(t[2])])
-                            .collect();
-                        m.set_hull(hull);
+                        m.set_hull(hull(f));
                         for b in &f.role_batches {
                             gfx.texture_size(&b.texture);
                         }
@@ -2603,7 +2664,11 @@ impl Game {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
         }
         let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
-        self.ui.speech_bubble(gfx, &mut self.ui_frame, hero_head, self.hero.dir(), screen, dpi, now);
+        self.ui.speech_bubble(gfx, &mut self.ui_frame, self.ui.chat_bubble.as_ref(), hero_head, self.hero.dir(), screen, dpi, now);
+        for p in self.online.iter().flat_map(|o| &o.peers) {
+            let head = ((p.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+            self.ui.speech_bubble(gfx, &mut self.ui_frame, p.bubble.as_ref(), head, p.hero.dir(), screen, dpi, now);
+        }
         if let Some(feet) = self.ui.figure() {
             let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
@@ -2661,6 +2726,15 @@ impl Game {
             let shadow = if lv >= hero + 5 { 0xffaaaaaa } else { 0xff000000 };
             let top = Vec2::new(head.x, at.y - 2.0 - text::PX);
             self.ui.role_name(gfx, &mut self.ui_frame, &m.kind.name, argb(color), argb(shadow), top, dpi);
+        }
+        // Another hero's name, as a monster's of the hero's level.
+        if focus.is_none()
+            && let Some(o) = self.online.as_ref().filter(|_| free)
+            && let Some(p) = o.peer_at(world_mouse).map(|i| &o.peers[i])
+        {
+            let head = to_screen(p.hero.bubble_world_pos());
+            let top = Vec2::new(head.x, head.y - text::PX);
+            self.ui.role_name(gfx, &mut self.ui_frame, &p.name, argb(0xffffffff), argb(0xff000000), top, dpi);
         }
         self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
@@ -2813,6 +2887,18 @@ fn draw_hero(
     let layer = draw_model(model, &pose, gfx, f);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
     layer
+}
+
+/// The triangles of the role just built into `f`, in world pixels, for the mouse.
+fn hull(f: &Frame) -> Vec<[Vec2; 3]> {
+    let v = &f.role_vertices;
+    let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
+    f.role_batches
+        .iter()
+        .filter(|b| !b.shadow)
+        .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
+        .map(|t| [at(t[0]), at(t[1]), at(t[2])])
+        .collect()
 }
 
 fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
@@ -3649,6 +3735,9 @@ fn test_game() -> Option<Game> {
         zoom: 1.0,
         profession: "InternTrojan".into(),
         level: 1,
+        server: None,
+        name: "Hero".into(),
+        password: String::new(),
     }).unwrap())
 }
 
