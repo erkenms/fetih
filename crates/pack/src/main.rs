@@ -11,6 +11,7 @@ mod maps;
 mod picker;
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -136,7 +137,7 @@ fn write(paths: &[String], baked: &std::collections::HashMap<String, bake::Baked
         for ((path, b), e) in chunk.iter().zip(encoded) {
             let (width, height, data) = e?;
             file.write_all(&data)?;
-            index_text.push_str(&format!("{}\t{at}\t{width}\t{height}\t{}\n", path.to_ascii_lowercase(), b.border));
+            let _ = writeln!(index_text, "{}\t{at}\t{width}\t{height}\t{}", path.to_ascii_lowercase(), b.border);
             at += data.len() as u64;
         }
     }
@@ -153,15 +154,24 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
     let mut data = Vec::new();
     for level in tq::tex::mips(&tq::tex::Rgba { width, height, pixels: img.into_raw() }) {
         let (w, h) = (level.width.next_multiple_of(4), level.height.next_multiple_of(4));
-        let mut padded = vec![0u8; (w * h * 4) as usize];
-        for y in 0..h {
-            for x in 0..w {
-                let from = ((y.min(level.height - 1) * level.width + x.min(level.width - 1)) * 4) as usize;
-                let to = ((y * w + x) * 4) as usize;
-                padded[to..to + 4].copy_from_slice(&level.pixels[from..from + 4]);
-            }
-        }
-        let surface = intel_tex_2::RgbaSurface { data: &padded, width: w, height: h, stride: w * 4 };
+        let padded;
+        let pixels = if w == level.width && h == level.height {
+            &level.pixels
+        } else {
+            padded = {
+                let mut p = vec![0u8; (w * h * 4) as usize];
+                for y in 0..h {
+                    for x in 0..w {
+                        let from = ((y.min(level.height - 1) * level.width + x.min(level.width - 1)) * 4) as usize;
+                        let to = ((y * w + x) * 4) as usize;
+                        p[to..to + 4].copy_from_slice(&level.pixels[from..from + 4]);
+                    }
+                }
+                p
+            };
+            &padded
+        };
+        let surface = intel_tex_2::RgbaSurface { data: pixels, width: w, height: h, stride: w * 4 };
         data.extend(intel_tex_2::bc7::compress_blocks(&intel_tex_2::bc7::alpha_basic_settings(), &surface));
     }
     Ok((width, height, data))
@@ -266,9 +276,9 @@ fn turkish_text(en: &Vfs, tr: &Vfs, out: &Path) -> Result<()> {
                 }
             }
         }
-        text += &format!("[{section}]\n");
+        let _ = writeln!(text, "[{section}]");
         for (key, value) in keys {
-            text += &format!("{key}={value}\n");
+            let _ = writeln!(text, "{key}={value}");
         }
     }
     std::fs::write(out.join("ini/MagicEffect.ini"), text)?;

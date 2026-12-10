@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use anyhow::Result;
@@ -24,16 +25,10 @@ pub fn write(vfs: &Vfs, out: &Path, listed: &HashSet<String>, names: &HashMap<u3
     }
     let files: Vec<_> = files.into_iter().collect();
     let cards = Mutex::new(Vec::new());
-    let next = Mutex::new(0);
+    let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
         for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
-            s.spawn(|| loop {
-                let i = {
-                    let mut n = next.lock().unwrap();
-                    *n += 1;
-                    *n - 1
-                };
-                let Some((stem, infos)) = files.get(i) else { break };
+            s.spawn(|| while let Some((stem, infos)) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
                 match draw(vfs, &infos[0]) {
                     Ok((img, cells)) => {
                         let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
@@ -68,9 +63,11 @@ pub fn write(vfs: &Vfs, out: &Path, listed: &HashSet<String>, names: &HashMap<u3
 }
 
 fn draw(vfs: &Vfs, info: &tq::map::MapInfo) -> Result<(RgbaImage, (u32, u32))> {
-    let art = art(vfs, info)?;
-    let mut pics: HashMap<String, Option<RgbaImage>> = HashMap::new();
-    let mut pic = |path: &str| -> Option<RgbaImage> {
+    fn get_pic<'a>(
+        vfs: &Vfs,
+        pics: &'a mut HashMap<String, Option<RgbaImage>>,
+        path: &str,
+    ) -> Option<&'a RgbaImage> {
         pics.entry(path.to_ascii_lowercase())
             .or_insert_with(|| {
                 let t = tq::tex::decode(&vfs.read(path)?).ok()?;
@@ -78,20 +75,22 @@ fn draw(vfs: &Vfs, info: &tq::map::MapInfo) -> Result<(RgbaImage, (u32, u32))> {
                 let (w, h) = ((t.width / SCALE).max(1), (t.height / SCALE).max(1));
                 Some(imageops::resize(&img, w, h, imageops::FilterType::Triangle))
             })
-            .clone()
-    };
+            .as_ref()
+    }
+    let art = art(vfs, info)?;
+    let mut pics: HashMap<String, Option<RgbaImage>> = HashMap::new();
     let step = art.tile_px / SCALE;
     let mut img = RgbaImage::from_pixel(art.tiles_w * step, art.tiles_h * step, [20, 20, 20, 255].into());
     for (i, t) in art.tiles.iter().enumerate() {
-        if let Some(p) = t.as_deref().and_then(&mut pic) {
+        if let Some(p) = t.as_deref().and_then(|path| get_pic(vfs, &mut pics, path)) {
             let (x, y) = (i as u32 % art.tiles_w * step, i as u32 / art.tiles_w * step);
-            imageops::overlay(&mut img, &p, x as i64, y as i64);
+            imageops::overlay(&mut img, p, x as i64, y as i64);
         }
     }
     for (frames, (x, y)) in &art.objects {
-        if let Some(p) = pic(&frames[0]) {
+        if let Some(p) = get_pic(vfs, &mut pics, &frames[0]) {
             let s = SCALE as i32;
-            imageops::overlay(&mut img, &p, (x / s) as i64, (y / s) as i64);
+            imageops::overlay(&mut img, p, (x / s) as i64, (y / s) as i64);
         }
     }
     Ok((img, art.cells))

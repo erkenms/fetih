@@ -321,11 +321,9 @@ pub enum Down {
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {
-    let body = postcard::to_stdvec(msg).map_err(io::Error::other)?;
-    let len = u16::try_from(body.len()).map_err(io::Error::other)?;
-    let mut frame = Vec::with_capacity(2 + body.len());
-    frame.extend_from_slice(&len.to_le_bytes());
-    frame.extend_from_slice(&body);
+    let mut frame = postcard::to_extend(msg, vec![0u8; 2]).map_err(io::Error::other)?;
+    let len = u16::try_from(frame.len() - 2).map_err(io::Error::other)?;
+    frame[..2].copy_from_slice(&len.to_le_bytes());
     w.write_all(&frame)
 }
 
