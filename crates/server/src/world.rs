@@ -346,10 +346,11 @@ impl World {
         let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
         let raw_shops = tq::item::shops(&vfs.read("ini/Shop.dat").context("no ini/Shop.dat")?);
         let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
-        let loot_gear = items.iter().filter(|item| {
+        let mut loot_gear: Vec<(u32, u32)> = items.iter().filter(|item| {
             (3..=5).contains(&(item.id % 10))
-                && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=612 | 900)
+                && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=614 | 900)
         }).map(|item| (item.id, item.level)).collect();
+        loot_gear.sort_unstable_by_key(|&(_, level)| level);
         let spawns = SPAWNS
             .lines()
             .filter_map(|line| {
@@ -460,8 +461,11 @@ impl World {
                     None
                 }
             };
+            let loaded = map.is_some();
             self.maps.insert(id, map);
-            self.populate(id);
+            if loaded {
+                self.populate(id);
+            }
         }
         self.maps[&id].as_ref()
     }
@@ -546,6 +550,42 @@ impl World {
         }
     }
 
+    /// Tells hero `id` and everyone who sees it.
+    fn tell_near(&self, id: u32, msg: Down) {
+        self.players[&id].tell(msg.clone());
+        self.tell_watchers(id, msg);
+    }
+
+    fn tell_monster_watchers(&self, id: u32, msg: Down) {
+        for p in self.monster_watchers(id) {
+            p.tell(msg.clone());
+        }
+    }
+
+    fn close_npc(npcs: &HashMap<u32, Npc>, p: &mut Player) {
+        if let Some(npc_id) = p.talking_npc.take() {
+            let is_shop = npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
+            p.tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
+        }
+    }
+
+    fn cancel_trade_if_far(&mut self, id: u32, at: IVec2) {
+        if let Some(with) = self.players[&id].trade.as_ref().map(|trade| trade.with)
+            && far(at, self.players[&with].cell()) > TRADE_REACH
+        {
+            self.cancel_trade(id);
+        }
+    }
+
+    fn edit_items(&mut self, id: u32, edit: impl FnOnce(&mut net::Hero) -> bool) -> bool {
+        let mut hero = self.players[&id].hero.clone();
+        if !edit(&mut hero) || !self.save_items(&[&hero]) {
+            return false;
+        }
+        self.set_items(id, hero);
+        true
+    }
+
     fn joined(&mut self, conn: u32, name: &str, look: Look, out: Sender<Down>, stream: TcpStream) {
         // The same hero again, say after a dropped connection: the newer one plays.
         let old = self.players.iter().find(|(_, p)| p.hero.name == name).map(|(&id, p)| (id, p.hero.clone()));
@@ -627,8 +667,17 @@ impl World {
     }
 
     fn save_all(&mut self) {
-        for p in self.players.values_mut().filter(|p| p.dirty) {
-            Self::save_player(&mut self.db, p);
+        let dirty: Vec<u32> = self.players.iter().filter(|(_, p)| p.dirty).map(|(&id, _)| id).collect();
+        if dirty.is_empty() {
+            return;
+        }
+        let heroes: Vec<&net::Hero> = dirty.iter().map(|id| &self.players[id].hero).collect();
+        if let Err(e) = self.db.save_heroes(&heroes) {
+            eprintln!("saving {} heroes: {e:#}", heroes.len());
+            return;
+        }
+        for id in dirty {
+            self.players.get_mut(&id).unwrap().dirty = false;
         }
     }
 
@@ -663,54 +712,52 @@ impl World {
                 self.players[&q].tell(Down::Gone(id));
             }
         }
-        let seen = &self.players[&id].monsters;
-        let monsters: Vec<_> = seen.iter().copied().chain(
-            self.monster_blocks.near(map, cell, VIEW).filter(|m| !seen.contains(m)),
-        ).collect();
-        for m in monsters {
-            let (near, alive) = {
-                let m = &self.monsters[&m];
-                (m.map == map && far(m.cell, cell) <= VIEW, m.hp > 0)
-            };
-            let seen = self.players[&id].monsters.contains(&m);
-            if near && alive && !seen {
-                self.players.get_mut(&id).unwrap().monsters.insert(m);
-                self.players[&id].tell(self.monster_appearance(m));
-            } else if seen && !near {
-                self.players.get_mut(&id).unwrap().monsters.remove(&m);
-                self.players[&id].tell(Down::MonsterGone(m));
+        let p = self.players.get_mut(&id).unwrap();
+        let out = &p.out;
+        p.monsters.retain(|&m| {
+            let near = self.monsters[&m].map == map && far(self.monsters[&m].cell, cell) <= VIEW;
+            if !near {
+                let _ = out.send(Down::MonsterGone(m));
+            }
+            near
+        });
+        for m in self.monster_blocks.near(map, cell, VIEW) {
+            let mon = &self.monsters[&m];
+            if mon.map == map && far(mon.cell, cell) <= VIEW && mon.hp > 0 && p.monsters.insert(m) {
+                let _ = out.send(Down::MonsterAppear { id: m, kind: self.spawns[mon.spawn].kind.clone(), cell: mon.cell.to_array(), hp: mon.hp });
             }
         }
-        let p = self.players.get_mut(&id).unwrap();
-        let npcs: Vec<_> = p.npcs.iter().copied().chain(
-            self.npc_blocks.near(map, cell, VIEW).filter(|npc| !p.npcs.contains(npc)),
-        ).collect();
-        for npc_id in npcs {
+        p.npcs.retain(|&npc_id| {
+            let near = self.npcs[&npc_id].map == map && far(self.npcs[&npc_id].cell, cell) <= VIEW;
+            if !near {
+                let _ = out.send(Down::NpcGone(npc_id));
+            }
+            near
+        });
+        for npc_id in self.npc_blocks.near(map, cell, VIEW) {
             let npc = &self.npcs[&npc_id];
-            let near = npc.map == map && far(npc.cell, cell) <= VIEW;
-            if near && p.npcs.insert(npc_id) {
-                p.tell(npc.appearance());
-            } else if !near && p.npcs.remove(&npc_id) {
-                p.tell(Down::NpcGone(npc_id));
+            if npc.map == map && far(npc.cell, cell) <= VIEW && p.npcs.insert(npc_id) {
+                let _ = out.send(npc.appearance());
             }
         }
         if let Some(npc_id) = p.talking_npc
-            && self.npcs.get(&npc_id).is_none_or(|n| n.map != map || far(n.cell, cell) > npc::TALK_REACH)
+            && self.npcs.get(&npc_id).is_none_or(|n| !n.in_reach(map, cell))
         {
-            let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
-            p.talking_npc = None;
-            p.tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
+            Self::close_npc(&self.npcs, p);
         }
-        let items: Vec<_> = p.ground.iter().copied().chain(
-            self.ground_blocks.near(map, cell, VIEW).filter(|item| !p.ground.contains(item)),
-        ).collect();
-        for id in items {
-            let item = &self.ground[&id];
+        let out = &p.out;
+        p.ground.retain(|&item_id| {
+            let item = &self.ground[&item_id];
             let near = item.map == map && far(item.cell, cell) <= VIEW;
-            if near && p.ground.insert(id) {
-                p.tell(item.appearance(id));
-            } else if !near && p.ground.remove(&id) {
-                p.tell(Down::GroundGone(id));
+            if !near {
+                let _ = out.send(Down::GroundGone(item_id));
+            }
+            near
+        });
+        for item_id in self.ground_blocks.near(map, cell, VIEW) {
+            let item = &self.ground[&item_id];
+            if item.map == map && far(item.cell, cell) <= VIEW && p.ground.insert(item_id) {
+                let _ = out.send(item.appearance(item_id));
             }
         }
     }
@@ -754,7 +801,11 @@ impl World {
             self.remove_ground(id);
         }
         let peopled: HashSet<u32> = self.players.values().map(|p| p.hero.map).collect();
-        let ids: Vec<u32> = self.monsters.keys().copied().collect();
+        let ids: Vec<u32> = self.monsters.iter().filter_map(|(&id, m)| {
+            ((m.hp == 0 && now - m.died >= self.spawns[m.spawn].respawn_ms)
+                || (m.hp > 0 && peopled.contains(&m.map)))
+                .then_some(id)
+        }).collect();
         for id in ids {
             let m = &self.monsters[&id];
             if m.hp == 0 {
@@ -829,10 +880,7 @@ impl World {
         if far(at, cell) <= reach {
             if now >= m.next_swing {
                 self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
-                let msg = Down::MonsterAttack { id, hero };
-                for p in self.monster_watchers(id) {
-                    p.tell(msg.clone());
-                }
+                self.tell_monster_watchers(id, Down::MonsterAttack { id, hero });
             }
         } else if now >= m.next_step {
             self.step(id, at, reach, now);
@@ -858,13 +906,15 @@ impl World {
             .filter(move |p| p.monsters.contains(&id))
     }
 
-    fn ground_cell(&mut self, map: u32, near: IVec2) -> Option<IVec2> {
-        for r in 0i32..=4 {
+    fn spiral_walkable(&mut self, map: u32, near: IVec2, max_r: i32, free_ground: bool) -> Option<IVec2> {
+        self.map(map)?;
+        let m = self.maps[&map].as_ref()?;
+        for r in 0i32..=max_r {
             for y in -r..=r {
                 for x in -r..=r {
                     let cell = near + IVec2::new(x, y);
-                    if x.abs().max(y.abs()) == r && self.walkable(map, cell)
-                        && !self.ground_occupied(map, cell)
+                    if x.abs().max(y.abs()) == r && m.walkable(cell)
+                        && (!free_ground || !self.ground_occupied(map, cell))
                     {
                         return Some(cell);
                     }
@@ -872,6 +922,10 @@ impl World {
             }
         }
         None
+    }
+
+    fn ground_cell(&mut self, map: u32, near: IVec2) -> Option<IVec2> {
+        self.spiral_walkable(map, near, 4, true)
     }
 
     fn ground_occupied(&self, map: u32, cell: IVec2) -> bool {
@@ -914,12 +968,12 @@ impl World {
         let map = p.hero.map;
         let near = if far(near, p.cell()) <= 8 { near } else { p.cell() };
         let Some(cell) = self.ground_cell(map, near) else { return };
-        let mut hero = self.players[&id].hero.clone();
-        hero.bag[slot] = None;
-        if !self.save_items(&[&hero]) {
+        if !self.edit_items(id, |hero| {
+            hero.bag[slot] = None;
+            true
+        }) {
             return;
         }
-        self.set_items(id, hero);
         self.put_ground(map, cell, Loot::Item(stack), None, self.now());
         self.players[&id].tell(Down::Dropped(stack[0]));
     }
@@ -934,21 +988,21 @@ impl World {
         {
             return;
         }
-        let mut hero = p.hero.clone();
-        match item.loot {
+        let loot = item.loot;
+        if !self.edit_items(id, |hero| match loot {
             Loot::Silver(amount) => {
-                let Some(total) = hero.silver.checked_add(amount) else { return };
+                let Some(total) = hero.silver.checked_add(amount) else { return false };
                 hero.silver = total;
+                true
             }
             Loot::Item(stack) => {
-                let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return };
+                let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return false };
                 *slot = Some(stack);
+                true
             }
-        }
-        if !self.save_items(&[&hero]) {
+        }) {
             return;
         }
-        self.set_items(id, hero);
         self.remove_ground(ground);
         self.players[&id].tell(Down::PickedUp);
     }
@@ -989,10 +1043,14 @@ impl World {
     }
 
     fn roll_gear(&mut self, level: u32) -> Option<u32> {
-        let candidates: Vec<_> = self.loot_gear.iter().filter(|&&(_, required)| {
-            (level.saturating_sub(20)..=level).contains(&required)
-        }).map(|&(item, _)| item).collect();
-        let item = *candidates.get(self.below(candidates.len() as u32) as usize)?;
+        let lo = self.loot_gear.partition_point(|&(_, req)| req < level.saturating_sub(20));
+        let hi = self.loot_gear.partition_point(|&(_, req)| req <= level);
+        let len = hi - lo;
+        if len == 0 {
+            return None;
+        }
+        let pick = lo + self.below(len as u32) as usize;
+        let item = self.loot_gear[pick].0;
         let quality = match self.below(10_000) {
             0..=49 => 9,
             50..=149 => 8,
@@ -1265,8 +1323,7 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until) = (0, 0, now as u64 + PROTECTION_MS);
         Self::save_player(&mut self.db, p);
-        p.tell(Down::Revived(id));
-        self.tell_watchers(id, Down::Revived(id));
+        self.tell_near(id, Down::Revived(id));
     }
 
     fn place_player(&mut self, id: u32, map: u32, cell: net::Cell) -> &mut Player {
@@ -1287,42 +1344,23 @@ impl World {
         p.monsters.clear();
         p.npcs.clear();
         p.ground.clear();
-        let closed_npc = p.talking_npc.take();
         p.displaced_until = 0.0;
-        if let Some(npc_id) = closed_npc {
-            let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
-            self.players[&id].tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
-        }
-        self.players[&id].tell(Down::Entered(map));
+        let p = self.players.get_mut(&id).unwrap();
+        Self::close_npc(&self.npcs, p);
+        p.tell(Down::Entered(map));
         for q in seen {
             self.players.get_mut(&q).unwrap().heroes.remove(&id);
         }
         self.refresh(id);
     }
 
-    pub fn add_npc(&mut self, npc: Npc) {
+    fn add_npc(&mut self, npc: Npc) {
         self.npc_blocks.insert(npc.id, npc.map, npc.cell);
         self.npcs.insert(npc.id, npc);
     }
 
     fn nearest_walkable(&mut self, map: u32, at: IVec2) -> Option<IVec2> {
-        if self.walkable(map, at) {
-            return Some(at);
-        }
-        for r in 1i32..=3 {
-            for dy in -r..=r {
-                for dx in -r..=r {
-                    if dx.abs().max(dy.abs()) != r {
-                        continue;
-                    }
-                    let c = at + IVec2::new(dx, dy);
-                    if self.walkable(map, c) {
-                        return Some(c);
-                    }
-                }
-            }
-        }
-        None
+        self.spiral_walkable(map, at, 3, false)
     }
 
     fn run_npc(&mut self, conn: u32, npc_id: u32, option: u8, input: &str) {
@@ -1347,13 +1385,13 @@ impl World {
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
                     return;
                 };
-                if fare > 0 {
-                    let mut hero = self.players[&conn].hero.clone();
-                    hero.silver -= fare;
-                    if !self.save_items(&[&hero]) {
-                        return;
-                    }
-                    self.set_items(conn, hero);
+                if fare > 0
+                    && !self.edit_items(conn, |hero| {
+                        hero.silver -= fare;
+                        true
+                    })
+                {
+                    return;
                 }
                 let to = to.to_array();
                 self.players[&conn].tell(Down::Place { map, cell: to });
@@ -1365,11 +1403,7 @@ impl World {
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
         let Some(npc) = self.npcs.get(&npc_id) else { return };
         let p = &self.players[&conn];
-        if p.dead()
-            || npc.map != p.hero.map
-            || far(p.cell(), npc.cell) > npc::TALK_REACH
-            || !npc.shop.contains(&type_id)
-        {
+        if p.dead() || !npc.in_reach(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
             return;
         }
         let Some(&price) = self.item_prices.get(&type_id).filter(|&&pr| pr > 0) else { return };
@@ -1377,43 +1411,31 @@ impl World {
             p.notice(NO_SILVER);
             return;
         }
-        let mut hero = p.hero.clone();
-        if hero.bag.len() < net::BAG_SLOTS {
-            hero.bag.resize(net::BAG_SLOTS, None);
-        }
-        let Some(slot) = hero.bag.iter().position(Option::is_none) else {
+        let Some(slot) = p.hero.bag.iter().position(Option::is_none) else {
             p.notice(BAG_FULL);
             return;
         };
         let amount = if tq::item::is_arrow(type_id) { 500 } else { 1 };
-        hero.silver -= price;
-        hero.bag[slot] = Some([type_id, amount]);
-        if !self.save_items(&[&hero]) {
-            return;
-        }
-        self.set_items(conn, hero);
+        self.edit_items(conn, |hero| {
+            hero.silver -= price;
+            hero.bag[slot] = Some([type_id, amount]);
+            true
+        });
     }
 
     fn shop_sell(&mut self, conn: u32, npc_id: u32, slot: usize) {
         let Some(npc) = self.npcs.get(&npc_id) else { return };
         let p = &self.players[&conn];
-        if p.dead()
-            || p.trade.is_some()
-            || npc.shop.is_empty()
-            || npc.map != p.hero.map
-            || far(p.cell(), npc.cell) > npc::TALK_REACH
-        {
+        if p.dead() || p.trade.is_some() || npc.shop.is_empty() || !npc.in_reach(p.hero.map, p.cell()) {
             return;
         }
         let Some([type_id, _]) = p.hero.bag.get(slot).and_then(|s| *s) else { return };
         let price = self.item_prices.get(&type_id).copied().unwrap_or(0) / 3;
-        let mut hero = p.hero.clone();
-        hero.bag[slot] = None;
-        hero.silver = hero.silver.saturating_add(price);
-        if !self.save_items(&[&hero]) {
-            return;
-        }
-        self.set_items(conn, hero);
+        self.edit_items(conn, |hero| {
+            hero.bag[slot] = None;
+            hero.silver = hero.silver.saturating_add(price);
+            true
+        });
     }
 
     fn skill_impact(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: net::SkillImpact) {
@@ -1451,11 +1473,7 @@ impl World {
                 }
                 let q = self.place_player(id, map, cell);
                 q.displaced_until = now + f64::from(motion.duration());
-                if let Some(with) = q.trade.as_ref().map(|trade| trade.with)
-                    && far(to, self.players[&with].cell()) > TRADE_REACH
-                {
-                    self.cancel_trade(id);
-                }
+                self.cancel_trade_if_far(id, to);
                 Displace { cell, motion }
             }
             Cleanse { shackle: true } => {
@@ -1480,9 +1498,7 @@ impl World {
             Buff { share, secs } => Buff { share: share.min(300), secs: secs.min(300) },
             _ => impact,
         };
-        let msg = Down::SkillImpact { id, by, spell, impact };
-        self.players[&id].tell(msg.clone());
-        self.tell_watchers(id, msg);
+        self.tell_near(id, Down::SkillImpact { id, by, spell, impact });
         if matches!(impact, Displace { .. }) {
             self.refresh(id);
         }
@@ -1506,12 +1522,8 @@ impl World {
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
                     return;
                 }
-                let p = self.place_player(conn, map, cell);
-                if let Some(with) = p.trade.as_ref().map(|trade| trade.with)
-                    && far(to, self.players[&with].cell()) > TRADE_REACH
-                {
-                    self.cancel_trade(conn);
-                }
+                self.place_player(conn, map, cell);
+                self.cancel_trade_if_far(conn, to);
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
                 self.refresh(conn);
             }
@@ -1597,11 +1609,12 @@ impl World {
                     (m.target, m.returning) = (Some(conn), false);
                 }
                 let from = from.filter(|point| point.iter().all(|xy| xy.is_finite()));
-                let msg = Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp: m.hp, from, poison, fatal };
-                let killed = (m.hp == 0).then_some(m.life);
-                for q in self.monster_watchers(monster) {
-                    q.tell(msg.clone());
-                }
+                let hp = m.hp;
+                let killed = (hp == 0).then_some(m.life);
+                self.tell_monster_watchers(
+                    monster,
+                    Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp, from, poison, fatal },
+                );
                 if let Some(life) = killed {
                     self.team_experience(conn, life);
                     self.monster_loot(monster, conn, now);
@@ -1616,15 +1629,13 @@ impl World {
                 {
                     return;
                 }
-                let msg = Down::Struck { id: hero, by: conn, damage };
-                q.tell(msg.clone());
-                self.tell_watchers(hero, msg);
+                self.tell_near(hero, Down::Struck { id: hero, by: conn, damage });
             }
             Up::SkillImpact { hero, spell, impact } => self.skill_impact(conn, hero, spell, impact),
             Up::NpcTalk(npc_id) => {
                 let Some(npc) = self.npcs.get(&npc_id) else { return };
                 let p = &self.players[&conn];
-                if p.dead() || npc.map != p.hero.map || far(p.cell(), npc.cell) > npc::TALK_REACH {
+                if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     return;
                 }
                 self.players.get_mut(&conn).unwrap().talking_npc = Some(npc_id);
@@ -1637,10 +1648,9 @@ impl World {
                     self.players.get_mut(&conn).unwrap().talking_npc = None;
                     return;
                 };
-                if p.dead() || npc.map != p.hero.map || far(p.cell(), npc.cell) > npc::TALK_REACH {
+                if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     let p = self.players.get_mut(&conn).unwrap();
-                    p.talking_npc = None;
-                    p.tell(Down::NpcDialogClose);
+                    Self::close_npc(&self.npcs, p);
                     return;
                 }
                 let clean: String = input.chars().filter(|c| !c.is_control()).take(256).collect();
@@ -1657,10 +1667,7 @@ impl World {
                 (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
                 p.asked = None;
                 p.gesture = 0;
-                if let Some(npc_id) = p.talking_npc.take() {
-                    let is_shop = self.npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
-                    p.tell(if is_shop { Down::ShopClose } else { Down::NpcDialogClose });
-                }
+                Self::close_npc(&self.npcs, p);
                 eprintln!("{} died", p.hero.name);
                 Self::save_player(&mut self.db, p);
                 self.cancel_trade(conn);
@@ -1766,7 +1773,7 @@ impl World {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
                 let amount = if amount > p.hero.silver {
-                    p.notice(100075);
+                    p.notice(NO_SILVER);
                     trade.silver
                 } else {
                     amount

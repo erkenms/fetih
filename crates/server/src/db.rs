@@ -16,8 +16,8 @@ pub struct Db(Connection);
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        let c = Connection::open(path)?;
-        c.busy_timeout(Duration::from_secs(5))?;
+        let db = Self::connect(path)?;
+        let c = &db.0;
         c.pragma_update(None, "journal_mode", "wal")?;
         c.execute_batch(
             "CREATE TABLE IF NOT EXISTS hero (
@@ -52,6 +52,12 @@ impl Db {
                 c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"), [])?;
             }
         }
+        Ok(db)
+    }
+
+    pub fn connect(path: &Path) -> Result<Self> {
+        let c = Connection::open(path)?;
+        c.busy_timeout(Duration::from_secs(5))?;
         Ok(Self(c))
     }
 
@@ -93,8 +99,7 @@ impl Db {
     }
 
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
-        Ok(self
-            .0
+        self.0
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until
                  FROM hero WHERE name = ?1",
@@ -132,7 +137,7 @@ impl Db {
                 }
                 Ok(hero)
             })
-            .transpose()?)
+            .transpose()
     }
 
     pub fn save(&mut self, hero: &net::Hero) -> Result<()> {

@@ -43,7 +43,7 @@ impl DialogBuilder {
         self.option(CLOSE_OPTION, text)
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn input(mut self, id: u8, max_len: u16, prompt: impl Into<String>) -> Self {
         self.input = Some(DialogInput { id, max_len, prompt: prompt.into() });
         self
@@ -62,13 +62,13 @@ pub enum Reply {
     OpenShop,
 }
 
-pub type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
+type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
 
 pub struct Npc {
     pub id: u32,
-    pub name: String,
-    pub look: u32,
-    pub dir: u8,
+    name: String,
+    look: u32,
+    dir: u8,
     pub map: u32,
     pub cell: IVec2,
     pub shop: Vec<u32>,
@@ -76,6 +76,9 @@ pub struct Npc {
 }
 
 impl Npc {
+    pub fn in_reach(&self, map: u32, cell: IVec2) -> bool {
+        self.map == map && cell.x.abs_diff(self.cell.x).max(cell.y.abs_diff(self.cell.y)) <= TALK_REACH as u32
+    }
     pub fn new(
         id: u32,
         name: impl Into<String>,
@@ -490,7 +493,7 @@ const COUNTERPART_GROUPS: &[&[u32]] = &[
     &[117, 120, 121, 150, 151, 152, 160],
 ];
 
-fn complete_counterparts(mut list: Vec<u32>, catalog: &[Item], by_id: &HashMap<u32, &Item>) -> Vec<u32> {
+fn complete_counterparts(mut list: Vec<u32>, normal_items: &[&Item], by_id: &HashMap<u32, &Item>) -> Vec<u32> {
     list.retain(|id| by_id.contains_key(id));
     let mut bases: HashSet<u32> = list.iter().map(|id| id / 10).collect();
     let mut additions = Vec::new();
@@ -507,10 +510,8 @@ fn complete_counterparts(mut list: Vec<u32>, catalog: &[Item], by_id: &HashMap<u
         if lo > hi {
             continue;
         }
-        for item in catalog {
-            if item.id % 10 == 3
-                && item.price > 0
-                && (lo..=hi).contains(&item.level)
+        for &item in normal_items {
+            if (lo..=hi).contains(&item.level)
                 && group.contains(&(item.id / 1000))
                 && bases.insert(item.id / 10)
             {
@@ -525,10 +526,11 @@ fn complete_counterparts(mut list: Vec<u32>, catalog: &[Item], by_id: &HashMap<u
 
 pub fn shops(raw: &HashMap<u32, Vec<u32>>, catalog: &[Item]) -> Vec<Npc> {
     let by_id: HashMap<u32, &Item> = catalog.iter().map(|i| (i.id, i)).collect();
+    let normal_items: Vec<&Item> = catalog.iter().filter(|i| i.id % 10 == 3 && i.price > 0).collect();
     SHOPS
         .iter()
         .filter_map(|spec| {
-            let items = complete_counterparts(raw.get(&spec.id)?.clone(), catalog, &by_id);
+            let items = complete_counterparts(raw.get(&spec.id)?.clone(), &normal_items, &by_id);
             (!items.is_empty()).then(|| {
                 Npc::shop(spec.id, spec.name, spec.look, spec.dir, spec.map, IVec2::from_array(spec.cell), items)
             })

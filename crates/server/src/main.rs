@@ -69,7 +69,7 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     let Up::Login { name, password, profession, look } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
-    let name = match Db::open(db)?.login(name.trim(), &password, profession)? {
+    let name = match Db::connect(db)?.login(name.trim(), &password, profession)? {
         Ok(name) => name,
         Err(why) => {
             net::send(&mut writer, &Down::Refused(why))?;
