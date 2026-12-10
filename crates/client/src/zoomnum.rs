@@ -137,9 +137,9 @@ impl KillCount {
                 Some(t) if self.next.chars().nth(i) != Some(c) => {
                     let angle = std::f32::consts::FRAC_PI_2 * t as f32 / 100.0;
                     let alpha = (255 - (t as u32 * 255 / 100).min(255)) as f32 / 255.0;
-                    glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(KILL_DIGIT), angle, [1.0, 1.0, 1.0, alpha]);
+                    glyph(effects, gfx, f, digit_name(c), at, Vec2::splat(KILL_DIGIT), angle, [1.0, 1.0, 1.0, alpha]);
                 }
-                _ => glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0; 4]),
+                _ => glyph(effects, gfx, f, digit_name(c), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0; 4]),
             }
         }
         glyph(effects, gfx, f, "CountBZ", Vec2::new(right, y), Vec2::splat(KILL_MARK), 0.0, [1.0; 4]);
@@ -148,7 +148,7 @@ impl KillCount {
             let alpha = (t as u32 * 136 / 100) as f32 / 255.0;
             let to = right - KILL_STEP - KILL_GAP;
             let at = Vec2::new((screen.x + (to - screen.x) * u).trunc(), (y - 60.0 + 60.0 * u).trunc());
-            glyph(effects, gfx, f, &format!("CountB{last}"), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0, 1.0, 1.0, alpha]);
+            glyph(effects, gfx, f, digit_name(last), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0, 1.0, 1.0, alpha]);
         }
         if let Some(flash) = &mut self.flash
             && !flash.draw(effects, gfx, f, screen, now)
@@ -195,7 +195,7 @@ impl Flash {
         let y = ((screen.y - STEP * sy - 100.0) * 0.5).trunc();
         for (i, c) in self.text.chars().enumerate() {
             let at = Vec2::new(x + STEP * sx * i as f32, y);
-            glyph(effects, gfx, f, &format!("CountB{c}"), at, Vec2::new(sx, sy), 0.0, [1.0, 1.0, 1.0, self.alpha / 255.0]);
+            glyph(effects, gfx, f, digit_name(c), at, Vec2::new(sx, sy), 0.0, [1.0, 1.0, 1.0, self.alpha / 255.0]);
         }
         if t < end {
             return true;
@@ -210,6 +210,18 @@ impl Flash {
     }
 }
 
+fn digit_name(c: char) -> &'static str {
+    const DIGITS: [&str; 10] = [
+        "CountB0", "CountB1", "CountB2", "CountB3", "CountB4",
+        "CountB5", "CountB6", "CountB7", "CountB8", "CountB9",
+    ];
+    match c {
+        '0'..='9' => DIGITS[(c as u8 - b'0') as usize],
+        'Z' => "CountBZ",
+        _ => "",
+    }
+}
+
 /// One `Count.c3` quad: 64 px scaled, turned in the screen plane, centred on `at`.
 #[allow(clippy::too_many_arguments)]
 fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, scale: Vec2, angle: f32, color: [f32; 4]) {
@@ -218,25 +230,25 @@ fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2,
         return;
     }
     let half = Vec2::splat(CHAR_PX / 2.0) * scale;
+    if angle == 0.0 {
+        f.quad(path, at - half, half * 2.0, [0.0, 0.0, 1.0, 1.0], color);
+        return;
+    }
     let (sin, cos) = angle.sin_cos();
     let turn = |v: Vec2| at + Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
     let corners = [Vec2::new(-half.x, -half.y), Vec2::new(half.x, -half.y), Vec2::new(half.x, half.y), Vec2::new(-half.x, half.y)];
     let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let verts: Vec<Vertex> = corners
-        .iter()
-        .zip(uvs)
-        .map(|(&c, uv)| {
-            let p = turn(c);
-            Vertex { pos: [p.x, p.y, 0.0], uv, color }
-        })
-        .collect();
+    let verts = std::array::from_fn::<_, 4, _>(|i| {
+        let p = turn(corners[i]);
+        Vertex { pos: [p.x, p.y, 0.0], uv: uvs[i], color }
+    });
     f.effect(path, false, false, None, &verts, &[0, 1, 2, 0, 2, 3]);
 }
 
 fn string(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, text: &str, at: Vec2, scale: f32, color: [f32; 4]) {
     let size = Vec2::splat(CHAR_PX * scale);
     for (i, c) in text.chars().enumerate() {
-        let Some(path) = effects.texture(&format!("CountB{c}")) else { continue };
+        let Some(path) = effects.texture(digit_name(c)) else { continue };
         if gfx.texture_size(path).is_some() {
             let centre = at + Vec2::new(i as f32 * CHAR_PX * scale, 0.0);
             f.quad(path, centre - size / 2.0, size, [0.0, 0.0, 1.0, 1.0], color);

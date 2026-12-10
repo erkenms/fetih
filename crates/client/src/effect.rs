@@ -262,14 +262,13 @@ impl EffectDb {
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
 
-        let parts = def.parts.clone();
-        for part in parts {
+        for part in &def.parts {
             // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
             let clamp_uv = name == "assassin" && part.effect != 18756;
-            let Some(tex) = self.textures.get(&(part.texture as u64)).cloned() else {
+            let Some(tex) = self.textures.get(&(part.texture as u64)) else {
                 continue;
             };
-            gfx.texture_size(&tex);
+            gfx.texture_size(tex);
             let c3 = self.cache.entry(part.effect).or_insert_with(|| {
                 let path = self.objects.get(&(part.effect as u64))?;
                 let bytes = vfs.read(path)?;
@@ -315,16 +314,18 @@ impl EffectDb {
                 }
                 let uv_off = mesh.tex_offset(frame);
                 match c3.motions.get(i) {
-                    Some(m) => m.pose(frame, &mut self.bones),
+                    Some(m) => {
+                        m.pose(frame, &mut self.bones);
+                        for b in &mut self.bones {
+                            *b *= mesh.initial;
+                        }
+                    }
                     None => self.bones.clear(),
                 }
                 self.verts.clear();
                 self.tris.clear();
                 for v in &mesh.vertices {
-                    let bone = |b: u32| {
-                        self.bones.get(b as usize).copied().unwrap_or(Mat4::IDENTITY)
-                            * mesh.initial
-                    };
+                    let bone = |b: u32| self.bones.get(b as usize).copied().unwrap_or(mesh.initial);
                     let p = if v.weights[0] + v.weights[1] > 0.0 {
                         let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
                         if v.weights[1] > 0.0 {
@@ -345,7 +346,7 @@ impl EffectDb {
                         color: [1.0, 1.0, 1.0, alpha],
                     });
                 }
-                for tri in mesh.indices.chunks_exact(3) {
+                for tri in mesh.indices.as_chunks::<3>().0 {
                     let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
                     let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
                     // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
@@ -354,7 +355,7 @@ impl EffectDb {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
-                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
+                f.effect(tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
 
             // PTCL billboards
@@ -402,7 +403,7 @@ impl EffectDb {
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
-                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
+                f.effect(tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
 
             // SHAP + SMOT ribbons
@@ -450,7 +451,7 @@ impl EffectDb {
                         }
                     }
                 }
-                f.effect(&tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
+                f.effect(tex, additive, clamp_uv, role_layer, &self.verts, &self.tris);
             }
         }
     }

@@ -108,9 +108,40 @@ pub struct Look {
 
 struct SubMesh {
     mesh: Mesh,
+    lower: String,
+    dummy: bool,
     texture: Option<String>,
     own_motion: Option<Motion>,
     shape: Shape,
+}
+
+fn load_submeshes(
+    vfs: &Vfs,
+    db: &RoleDb,
+    parts: impl IntoIterator<Item = (u64, u64)>,
+) -> Result<Vec<SubMesh>> {
+    let mut out = Vec::new();
+    for (mesh_id, tex_id) in parts {
+        let Some(path) = db.objects.get(&mesh_id) else { continue };
+        let Some(bytes) = vfs.read(path) else { continue };
+        let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
+        let texture = db.textures.get(&tex_id).cloned();
+        let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
+        for (i, mesh) in c3.meshes.into_iter().enumerate() {
+            let own_motion = motions.get_mut(i).and_then(Option::take);
+            let lower = mesh.name.to_ascii_lowercase();
+            let dummy = is_dummy(&lower);
+            out.push(SubMesh {
+                shape: Shape::new(&mesh),
+                mesh,
+                lower,
+                dummy,
+                texture: texture.clone(),
+                own_motion,
+            });
+        }
+    }
+    Ok(out)
 }
 
 /// Vertices that share a place, so normals and smoothing run across the texture's seams.
@@ -186,28 +217,7 @@ impl Model {
             let list = table
                 .get(&key)
                 .with_context(|| format!("no parts for {key}"))?;
-            let mut out = Vec::new();
-            for part in list {
-                let Some(path) = db.objects.get(&(part.mesh as u64)) else {
-                    continue;
-                };
-                let Some(bytes) = vfs.read(path) else {
-                    continue;
-                };
-                let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
-                let texture = db.textures.get(&(part.texture as u64)).cloned();
-                let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
-                for (i, mesh) in c3.meshes.into_iter().enumerate() {
-                    let own_motion = motions.get_mut(i).and_then(Option::take);
-                    out.push(SubMesh {
-                        shape: Shape::new(&mesh),
-                        mesh,
-                        texture: texture.clone(),
-                        own_motion,
-                    });
-                }
-            }
-            Ok(out)
+            load_submeshes(vfs, db, list.iter().map(|p| (p.mesh as u64, p.texture as u64)))
         };
         let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
             .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
@@ -236,23 +246,7 @@ impl Model {
     pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
         let &(simple_id, standby) = db.npcs.get(&look).with_context(|| format!("no NpcType{look}"))?;
         let parts = db.simple_objs.get(&simple_id).with_context(|| format!("no ObjIDType{simple_id}"))?;
-        let mut body = Vec::new();
-        for &(mesh_id, tex_id) in parts {
-            let Some(path) = db.objects.get(&mesh_id) else { continue };
-            let Some(bytes) = vfs.read(path) else { continue };
-            let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
-            let texture = db.textures.get(&tex_id).cloned();
-            let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
-            for (i, mesh) in c3.meshes.into_iter().enumerate() {
-                let own_motion = motions.get_mut(i).and_then(Option::take);
-                body.push(SubMesh {
-                    shape: Shape::new(&mesh),
-                    mesh,
-                    texture: texture.clone(),
-                    own_motion,
-                });
-            }
-        }
+        let body = load_submeshes(vfs, db, parts.iter().copied())?;
         let mut clips = HashMap::new();
         if let Some(path) = db.motions.get(&standby)
             && let Some(bytes) = vfs.read(path)
@@ -391,18 +385,13 @@ impl Model {
         let mut scratch = std::mem::take(&mut self.scratch);
 
         let stand = self.clips.get(&100).and_then(Option::as_ref);
-        let mut dummies: HashMap<String, Mat4> = HashMap::new();
-        for (i, sm) in self.body.iter().enumerate() {
-            let name = sm.mesh.name.to_ascii_lowercase();
-            if is_dummy(&name) {
-                dummies.insert(name, dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
-            }
-        }
-
+        let mut dummies = std::mem::take(&mut self.dummies);
+        dummies.clear();
         let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4)> = Vec::new();
         for (i, sm) in self.body.iter().enumerate() {
-            let name = sm.mesh.name.to_ascii_lowercase();
-            if !is_dummy(&name) {
+            if sm.dummy {
+                dummies.insert(sm.lower.clone(), dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
+            } else {
                 groups.push((
                     sm,
                     clip.and_then(|c| c.tracks.get(i))
@@ -415,7 +404,7 @@ impl Model {
         groups.extend(
             self.head
                 .iter()
-                .filter(|sm| !is_dummy(&sm.mesh.name.to_ascii_lowercase()))
+                .filter(|sm| !sm.dummy)
                 .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -434,14 +423,13 @@ impl Model {
         for (part, list, root, tracks) in weapons {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks.and_then(|tracks| tracks.get(i)).or(sm.own_motion.as_ref());
-                let name = sm.mesh.name.to_ascii_lowercase();
-                if !is_dummy(&name) {
+                if !sm.dummy {
                     groups.push((sm, motion, root));
                 }
-                if name.starts_with("v_") {
+                if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
                     let m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-                    dummies.insert(format!("{part}:{name}"), root * m * sm.mesh.initial);
+                    dummies.insert(format!("{part}:{}", sm.lower), root * m * sm.mesh.initial);
                 }
             }
         }
@@ -450,9 +438,9 @@ impl Model {
         if self.look == 99 {
             let mut low = f32::MIN;
             for (sm, motion, parent) in &groups {
-                sample(*motion, pose.frame, &mut scratch);
+                sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
                 for v in &sm.mesh.vertices {
-                    low = low.max(parent.transform_point3(skin(&scratch, sm, v)).z);
+                    low = low.max(parent.transform_point3(skin(&scratch, sm.mesh.initial, v)).z);
                 }
             }
             if low > f32::MIN {
@@ -466,12 +454,12 @@ impl Model {
             .flat_map(|s| groups.iter().map(move |g| (s, g)))
         {
             let Some(texture) = &sm.texture else { continue };
-            sample(*motion, pose.frame, &mut scratch);
+            sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
             let mut view_pos = Vec::with_capacity(sm.mesh.vertices.len());
             // How high each shadow point's caster is, 0 at the feet to 1 a figure up.
             let mut heights = Vec::with_capacity(if shadow { sm.mesh.vertices.len() } else { 0 });
             for v in &sm.mesh.vertices {
-                let mut world = parent.transform_point3(skin(&scratch, sm, v));
+                let mut world = parent.transform_point3(skin(&scratch, sm.mesh.initial, v));
                 if shadow {
                     // Standing, the shadow is cast from the client's light 1000 up; lifted off
                     // the ground (a jump), it slides away as under the sun instead of swelling
@@ -568,8 +556,9 @@ fn smooth(
             *k = 0.0;
         }
     }
+    let light_dir = LIGHT.normalize();
     let shade = |n: Vec3| {
-        let wrap = ((n.dot(LIGHT.normalize()) + 0.4) / 1.4).clamp(0.0, 1.0);
+        let wrap = ((n.dot(light_dir) + 0.4) / 1.4).clamp(0.0, 1.0);
         let rim = (1.0 - n.y.abs()).powi(3);
         1.0 + look.light * (0.45 * wrap - 0.28) + look.rim * 0.6 * rim
     };
@@ -596,7 +585,7 @@ fn smooth(
                 grid.push(emit(pos, uv, shade(normal)));
             }
         }
-        let at = |row: usize, col: usize| grid[(0..row).map(|r| cuts + 1 - r).sum::<usize>() + col];
+        let at = |row: usize, col: usize| grid[row * (2 * cuts + 3 - row) / 2 + col];
         for row in 0..cuts {
             for col in 0..cuts - row {
                 indices.extend([at(row, col), at(row, col + 1), at(row + 1, col)]);
@@ -655,8 +644,15 @@ fn is_dummy(name: &str) -> bool {
     name.starts_with("v_") && !name.starts_with("v_body")
 }
 
-fn skin(bones: &[Mat4], sm: &SubMesh, v: &tq::c3::Vertex) -> Vec3 {
-    let bone = |b: u32| bones.get(b as usize).copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial;
+fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec<Mat4>) {
+    sample(motion, frame, out);
+    for b in out.iter_mut() {
+        *b *= initial;
+    }
+}
+
+fn skin(bones: &[Mat4], initial: Mat4, v: &tq::c3::Vertex) -> Vec3 {
+    let bone = |b: u32| bones.get(b as usize).copied().unwrap_or(initial);
     let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
     if v.weights[1] > 0.0 {
         p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
@@ -711,8 +707,6 @@ impl Pose {
     }
 }
 
-/// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
-/// height (the 30° tilt), so a screen direction's ground angle doubles its rise.
 /// Whether a world point falls on a figure drawn as `hull`'s triangles.
 pub fn covers(hull: &[[Vec2; 3]], p: Vec2) -> bool {
     hull.iter().any(|&[a, b, c]| {
@@ -734,6 +728,8 @@ impl From<net::Look> for Look {
     }
 }
 
+/// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
+/// height (the 30° tilt), so a screen direction's ground angle doubles its rise.
 pub fn facing(delta: Vec2) -> f32 {
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }

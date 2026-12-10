@@ -70,13 +70,12 @@ impl World {
             32.0 * width as f32 - bg_w / 2.0,
             16.0 * height as f32 - bg_h / 2.0 + odd,
         );
-        let puzzle_ani = puzzle.ani.clone();
         let tiles = puzzle
             .tiles
             .iter()
             .map(|&t| {
                 (t != u16::MAX).then(|| {
-                    anis.frames(&puzzle_ani, &format!("puzzle{t}"))?
+                    anis.frames(&puzzle.ani, &format!("puzzle{t}"))?
                         .first()
                         .cloned()
                 })?
@@ -356,12 +355,11 @@ impl World {
             // A detour past a screen's walk, or more than twice the straight way, is not
             // what a click or a held cursor means.
             let straight = cells_between(from, to);
-            let long = std::iter::once(from)
+            let long: f32 = std::iter::once(from)
                 .chain(points.iter().copied())
-                .collect::<Vec<_>>()
-                .windows(2)
-                .map(|w| cells_between(w[0], w[1]))
-                .sum::<f32>();
+                .zip(points.iter().copied())
+                .map(|(a, b)| cells_between(a, b))
+                .sum();
             let reached = points.last() == Some(&self.cell_to_world(goal));
             if !reached || long > MAX_DETOUR || long > 2.0 * straight + 4.0 {
                 return self.toward(from, to).into_iter().collect();
@@ -648,7 +646,7 @@ fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
         .collect()
 }
 
-pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
+fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     Vec2::new(
         (32 * (c.x - c.y) + 32 * width) as f32,
         (16 * (c.x + c.y) + 16) as f32,

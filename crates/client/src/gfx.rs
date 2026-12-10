@@ -311,6 +311,8 @@ enum Slot {
     Missing,
 }
 
+type LoadedTexture = (String, Option<(Levels, Vec2, [f32; 4])>);
+
 pub struct Gfx {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -323,7 +325,7 @@ pub struct Gfx {
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
-    loaded: Receiver<(String, Option<(Levels, Vec2, [f32; 4])>)>,
+    loaded: Receiver<LoadedTexture>,
     /// Whether the loaders take the pack's upscaled copies.
     hd: Arc<AtomicBool>,
     targets: Option<Targets>,
@@ -420,18 +422,19 @@ impl Gfx {
             });
         }
 
+        let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
+            entries: &[texture_entry(0)],
         });
         let sampler_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -502,72 +505,16 @@ impl Gfx {
         let mut opaque_cut = None;
         let mut shadows = Vec::new();
         let list = [
-            (
-                Kind::Sprite,
-                "fs_sprite",
-                blend,
-                false,
-                wgpu::CompareFunction::Always,
-                false,
-            ),
-            (
-                Kind::Orb,
-                "fs_orb",
-                blend,
-                false,
-                wgpu::CompareFunction::Always,
-                false,
-            ),
-            (
-                Kind::XpLiquid,
-                "fs_xp_liquid",
-                blend,
-                false,
-                wgpu::CompareFunction::Always,
-                false,
-            ),
-            (
-                Kind::Opaque,
-                "fs_opaque",
-                None,
-                true,
-                wgpu::CompareFunction::Less,
-                false,
-            ),
-            (
-                Kind::Opaque,
-                "fs_opaque_cut",
-                None,
-                true,
-                wgpu::CompareFunction::Less,
-                false,
-            ),
-            (
-                Kind::Alpha,
-                "fs_alpha",
-                blend,
-                false,
-                wgpu::CompareFunction::Less,
-                false,
-            ),
-            (
-                Kind::EffectAlpha,
-                "fs_sprite",
-                blend,
-                false,
-                wgpu::CompareFunction::LessEqual,
-                false,
-            ),
-            (
-                Kind::EffectAdd,
-                "fs_sprite",
-                additive,
-                false,
-                wgpu::CompareFunction::LessEqual,
-                false,
-            ),
+            (Kind::Sprite, "fs_sprite", blend, false, wgpu::CompareFunction::Always),
+            (Kind::Orb, "fs_orb", blend, false, wgpu::CompareFunction::Always),
+            (Kind::XpLiquid, "fs_xp_liquid", blend, false, wgpu::CompareFunction::Always),
+            (Kind::Opaque, "fs_opaque", None, true, wgpu::CompareFunction::Less),
+            (Kind::Opaque, "fs_opaque_cut", None, true, wgpu::CompareFunction::Less),
+            (Kind::Alpha, "fs_alpha", blend, false, wgpu::CompareFunction::Less),
+            (Kind::EffectAlpha, "fs_sprite", blend, false, wgpu::CompareFunction::LessEqual),
+            (Kind::EffectAdd, "fs_sprite", additive, false, wgpu::CompareFunction::LessEqual),
         ]
-        .map(|(kind, fs, blend, depth_write, depth_cmp, _)| (kind, fs, blend, depth_write, depth_cmp, None));
+        .map(|(kind, fs, blend, depth_write, depth_cmp)| (kind, fs, blend, depth_write, depth_cmp, None));
         let soft = (0..SHADOW_TAPS).map(|bit| (Kind::Shadow, "fs_shadow", blend, false, wgpu::CompareFunction::Always, Some(bit)));
         for (kind, fs, blend, depth_write, depth_cmp, stencil) in list.into_iter().chain(soft) {
             // A tap draws where its bit is still clear and sets it, so shadows that overlap
@@ -672,16 +619,6 @@ impl Gfx {
                 cache: None,
             })
         };
-        let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
         let water_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[texture_entry(0), texture_entry(1)],
@@ -737,7 +674,7 @@ impl Gfx {
                 resource: scene.as_entire_binding(),
             }],
         });
-        Self {
+        let mut gfx = Self {
             device,
             queue,
             texture_layout,
@@ -765,7 +702,9 @@ impl Gfx {
             files: Default::default(),
             hd,
             tick: 0,
-        }
+        };
+        gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        gfx
     }
 
     /// The textures read from the client's files, by path.
@@ -821,17 +760,30 @@ impl Gfx {
         }
         if self.textures.len() > 3000 {
             let tick = self.tick;
-            self.textures
-                .retain(|_, s| !matches!(s, Slot::Ready { used, .. } if tick - *used > 600));
+            let files = &mut self.files;
+            self.textures.retain(|k, s| {
+                let evict = files.contains(k) && matches!(s, Slot::Ready { used, .. } if tick - *used > 600);
+                if evict {
+                    files.remove(k);
+                }
+                !evict
+            });
         }
     }
 
     /// A ground tile's size and where its picture is in its texture.
     pub fn ground_tile(&mut self, path: &str) -> Option<(Vec2, [f32; 4])> {
-        let size = self.texture_size(path)?;
-        match self.textures.get(path) {
-            Some(Slot::Ready { uv, .. }) => Some((size, *uv)),
-            _ => None,
+        match self.textures.get_mut(path) {
+            Some(Slot::Ready { size, uv, used, .. }) => {
+                *used = self.tick;
+                Some((*size, *uv))
+            }
+            Some(_) => None,
+            None => {
+                self.textures.insert(path.to_string(), Slot::Loading);
+                let _ = self.requests.send(path.to_string());
+                None
+            }
         }
     }
 
@@ -1090,9 +1042,13 @@ impl Gfx {
             let water = world && self.look.water > 0.0 && self.water_mask.is_some();
             let finish = world && self.finish_on(camera);
             let ground = frame.ground.filter(|_| water).unwrap_or(0).min(frame.draws.len());
-            let parts = if water { vec![(0..ground, true), (ground..frame.draws.len(), false)] } else { vec![(0..frame.draws.len(), false)] };
-            let last_part = parts.len() - 1;
-            for (i, (range, water_next)) in parts.into_iter().enumerate() {
+            let parts = [
+                (0..if water { ground } else { frame.draws.len() }, water),
+                (ground..frame.draws.len(), false),
+            ];
+            let part_count = if water { 2 } else { 1 };
+            let last_part = part_count - 1;
+            for (i, (range, water_next)) in parts.into_iter().take(part_count).enumerate() {
                 let targets = self.targets.as_ref().unwrap();
                 let resolve = if water_next || (i == last_part && finish) {
                     Some(&targets.world)

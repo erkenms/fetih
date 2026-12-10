@@ -182,10 +182,6 @@ struct Control {
     size: Vec2,
 }
 
-enum Drag {
-    Item(u32),
-}
-
 #[derive(Default)]
 struct Search {
     query: Option<(Field, String)>,
@@ -206,20 +202,20 @@ impl Search {
             return;
         }
         let mut matches = Vec::new();
-        let mut add = |id: u32, name: &str, by_id: bool| {
-            if let Some(rank) = search_rank(id, name, &query, by_id) {
+        let mut add = |id: u32, name: &str| {
+            if let Some(rank) = search_rank(id, name, &query) {
                 matches.push((rank, name.to_owned(), id));
             }
         };
         match field {
             Field::Item => {
                 for item in ui.items.values() {
-                    add(item.id, &item.name, true);
+                    add(item.id, &item.name);
                 }
             }
             _ => {
                 for (id, name) in ui.professions() {
-                    add(u32::from(id), name, true);
+                    add(u32::from(id), name);
                 }
             }
         }
@@ -261,8 +257,8 @@ fn find_item<'a>(ui: &'a Ui, query: &str) -> Result<&'a Item> {
     Ok(item)
 }
 
-fn search_rank(id: u32, name: &str, query: &str, by_id: bool) -> Option<u8> {
-    if by_id && query.bytes().all(|b| b.is_ascii_digit()) && !query.is_empty() {
+fn search_rank(id: u32, name: &str, query: &str) -> Option<u8> {
+    if query.bytes().all(|b| b.is_ascii_digit()) && !query.is_empty() {
         let id = id.to_string();
         return id.starts_with(query).then_some(u8::from(id != query));
     }
@@ -296,7 +292,7 @@ pub(crate) struct Debug {
     picked_monster: Option<usize>,
     overlays: [bool; 3],
     minimap_teleport: bool,
-    dragged: Option<Drag>,
+    dragged: Option<u32>,
     search: Search,
     /// Alt is held: a click in the game inspects instead of playing.
     pub inspect_key: bool,
@@ -681,18 +677,19 @@ impl Game {
             }
             Action::ItemResult(id) => {
                 self.debug.set(Field::Item, id);
-                self.debug.dragged = Some(Drag::Item(id));
+                self.debug.dragged = Some(id);
             }
             Action::GrabItem => {
                 let id = find_item(&self.ui, self.debug.value(Field::Item))?.id;
-                self.debug.dragged = Some(Drag::Item(id));
+                self.debug.dragged = Some(id);
             }
             Action::Give | Action::DropItem => return self.debug_item(action),
             Action::ClearBag => {
-                if !std::mem::take(&mut self.debug.confirm_clear_bag) {
+                if !self.debug.confirm_clear_bag {
                     self.debug.confirm_clear_bag = true;
                     return Ok(None);
                 }
+                self.debug.confirm_clear_bag = false;
                 self.ui.inv.bag.fill(None);
                 return Ok(Some("Bag emptied".into()));
             }
@@ -742,21 +739,24 @@ impl Game {
         for (slot, id) in self.ui.inv.bag.iter_mut().zip(bag) {
             *slot = Some(stack(id));
         }
-        let skills = class_skills(profession.0)
-            .iter()
-            .filter_map(|&id| {
-                let top = self.ui.magics.get(&id)?.ranks.len().checked_sub(1)?;
-                Some(Skill { id, level: if preset == Preset::Maxed { top } else { 0 } })
-            })
-            .collect();
-        let skills = if preset == Preset::Starter { Vec::new() } else { skills };
+        let skills = if preset == Preset::Starter {
+            Vec::new()
+        } else {
+            class_skills(profession.0)
+                .iter()
+                .filter_map(|&id| {
+                    let top = self.ui.magics.get(&id)?.ranks.len().checked_sub(1)?;
+                    Some(Skill { id, level: if preset == Preset::Maxed { top } else { 0 } })
+                })
+                .collect()
+        };
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.hero.profession = profession;
         self.hero.level = level;
         self.hero.exp = 0;
         self.debug.battle_power = None;
         self.reset_combat();
-        self.hit(crate::ui::Hit::Gear, Vec2::ZERO, 0.0);
+        self.refresh_model();
         let stats = self.hero.stats(self.ui.worn_items());
         self.hero.hp = stats.max_hp;
         self.hero.mp = stats.max_mp;
@@ -827,12 +827,11 @@ impl Game {
         if self.debug.sliding.take().is_some() {
             return true;
         }
-        let Some(drag) = self.debug.dragged.take() else {
+        let Some(id) = self.debug.dragged.take() else {
             return false;
         };
         self.ui.cancel_pointer();
         if let Some(pos) = world_mouse {
-            let Drag::Item(id) = drag;
             let result = self.drop_catalog_item(id, pos);
             self.debug_result(result);
         }
@@ -1075,11 +1074,11 @@ impl Game {
                 self.ui.block(gfx, f, p - offset, size, ACCENT);
             }
         }
-        if let Some(drag) = &self.debug.dragged
+        if let Some(id) = self.debug.dragged
             && self.ui.mouse.x >= 0.0
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
-            draw_drag(&self.ui, gfx, &mut self.hud_frame, drag, at, 29.0);
+            self.ui.icon_at(gfx, &mut self.hud_frame, id, at, Vec2::splat(29.0), 29.0);
         }
     }
 
@@ -1195,7 +1194,7 @@ impl Game {
                 p.section("Items", &format!("{free} free bag slots"));
                 p.field("Item", Field::Item, "Name or ID", None);
                 if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
-                    p.card(Action::GrabItem, Some(item.id), &item.name, "");
+                    p.card(Action::GrabItem, item.id, &item.name);
                 }
                 p.field("Quantity", Field::Amount, "", None);
                 p.buttons([
@@ -1257,19 +1256,13 @@ impl Game {
         p.block(Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), LINE);
         p.header(tab);
         p.search_results();
-        if let Some(drag) = &p.debug.dragged
+        if let Some(id) = p.debug.dragged
             && p.ui.mouse.x < 0.0
         {
             let at = p.mouse + Vec2::new(10.0, 8.0);
-            draw_drag(p.ui, p.gfx, &mut p.debug.frame, drag, at, 25.0);
+            p.ui.icon_at(p.gfx, &mut p.debug.frame, id, at, Vec2::splat(25.0), 25.0);
         }
     }
-}
-
-/// What follows the cursor while dragging from the panel: the item's icon.
-fn draw_drag(ui: &Ui, gfx: &mut Gfx, f: &mut Frame, drag: &Drag, at: Vec2, size: f32) {
-    let Drag::Item(id) = drag;
-    ui.icon_at(gfx, f, *id, at, Vec2::splat(size), size);
 }
 
 const PAD: f32 = 16.0;
@@ -1431,20 +1424,14 @@ impl Panel<'_> {
     }
 
     /// The thing a search settled on, to be grabbed and dragged into the game.
-    fn card(&mut self, action: Action, icon: Option<u32>, name: &str, detail: &str) {
+    fn card(&mut self, action: Action, id: u32, name: &str) {
         let at = Vec2::new(PAD + LABEL, self.y - GAP + 2.0);
         let size = Vec2::new(self.inner() - LABEL, 32.0);
         let hover = self.control(action, at, size);
         self.frame(at, size, if hover { ACCENT } else { LINE }, if hover { HOVER } else { HEADER });
-        let mut x = 8.0;
-        if let Some(id) = icon {
-            self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 2.0), Vec2::splat(28.0), 26.0);
-            x = 38.0;
-        }
-        let w = self.ui.font.width(detail, 11.0);
-        self.label(detail, at + Vec2::new(size.x - w - 8.0, 10.0), 11.0, MUTED);
-        let name = self.ui.font.wrap(name, size.x - x - w - 16.0, 12.0);
-        self.label(&name[0], at + Vec2::new(x, 9.0), 12.0, TEXT);
+        self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 2.0), Vec2::splat(28.0), 26.0);
+        let name = self.ui.font.wrap(name, size.x - 38.0 - 16.0, 12.0);
+        self.label(&name[0], at + Vec2::new(38.0, 9.0), 12.0, TEXT);
         self.y = at.y + size.y + GAP;
     }
 
@@ -1477,11 +1464,7 @@ impl Panel<'_> {
         let width = (self.inner() - LABEL - GAP * (N - 1) as f32) / N as f32;
         for (i, (text, action, on)) in options.into_iter().enumerate() {
             let at = Vec2::new(PAD + LABEL + (width + GAP) * i as f32, self.y);
-            let hover = self.control(action, at, Vec2::new(width, ROW));
-            let fill = if on { SELECT } else if hover { HOVER } else { BUTTON };
-            self.frame(at, Vec2::new(width, ROW), if on { ACCENT } else { BUTTON }, fill);
-            let w = self.ui.font.width(text, 12.0);
-            self.label(text, at + Vec2::new((width - w) / 2.0, 6.0), 12.0, TEXT);
+            self.button(text, action, at, width, Style::Selected(on));
         }
         self.y += ROW + GAP;
     }
@@ -1544,12 +1527,11 @@ impl Panel<'_> {
         let value_at = at + Vec2::new(8.0, 6.0);
         let empty = input.text.is_empty();
         let visible = if empty { placeholder } else { &value[..end] }.to_owned();
-        let value_width = self.ui.font.width(&visible, 12.0);
-        let caret_x = self.ui.font.width(&input.text[start..cursor], 12.0);
         if focused && self.debug.select_all && !empty {
+            let value_width = self.ui.font.width(&visible, 12.0);
             self.block(value_at - Vec2::new(1.0, 2.0), Vec2::new(value_width + 2.0, 17.0), SELECT);
         } else if focused {
-            let x = if self.debug.select_all { 0.0 } else { caret_x };
+            let x = if self.debug.select_all { 0.0 } else { self.ui.font.width(&input.text[start..cursor], 12.0) };
             self.block(value_at + Vec2::new(x, -2.0), Vec2::new(1.0, 17.0), ACCENT);
         }
         self.label(&visible, value_at, 12.0, if empty { FAINT } else { TEXT });

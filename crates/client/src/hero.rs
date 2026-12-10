@@ -298,18 +298,10 @@ impl Hero {
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
-        let h = world.stacked(cell) as f32;
-        self.cell = cell;
-        self.pos = world.cell_to_world(cell);
-        self.act = Act::Stand { since: now };
+        self.blink(world, cell, now);
         self.last_attack = None;
         self.last_battle = None;
         self.r_weapon_scale = 1.0;
-        self.halt();
-        self.queued_turn = None;
-        self.lift = h;
-        self.ground = h;
-        self.last_update = now;
     }
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
@@ -575,6 +567,7 @@ impl Hero {
         matches!(self.act, Act::Jump { action, .. } if action != JUMP)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn displace(&mut self, cell: IVec2, motion: net::Displacement, now: f64, world: &World, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
         use net::Displacement::*;
         self.halt();
@@ -605,7 +598,7 @@ impl Hero {
         self.last_battle = Some(now);
         // CRole::ProcessAction ends action 0x3a0 (928) after frame 9 (~297 ms); TraceEffectAliveTime=250.
         let clip_ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
-        let ms = clip_ms.min(9.0 * ATTACK_FRAME_MS).max(250.0);
+        let ms = clip_ms.clamp(250.0, 9.0 * ATTACK_FRAME_MS);
         self.act = Act::Dash {
             action,
             origin: self.pos,

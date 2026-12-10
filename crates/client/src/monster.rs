@@ -56,7 +56,6 @@ enum Act {
         action: u32,
         land_action: Option<u32>,
         knockup: bool,
-        die_after: bool,
     },
     Dead { since: f64 },
 }
@@ -242,26 +241,23 @@ impl Monster {
     }
 
     /// Smoothly drags, knocks back, or kicks the monster into the air to `to`.
-    /// When `knockup` is true (Whirlwind Kick), plays `923` (lying flat in air) + `924` (fall & get up)
+    /// When `motion` is `Knockup` (Whirlwind Kick), plays `923` (lying flat in air) + `924` (fall & get up)
     /// when the look has them, or falls back to `DIE` (`330`, flipped onto its back) while airborne.
-    #[allow(clippy::too_many_arguments)]
     pub fn displace(
         &mut self,
         now: f64,
         to: IVec2,
-        ms: f32,
-        peak_lift: f32,
-        knockup: bool,
+        motion: net::Displacement,
         face_from: Option<Vec2>,
         vfs: &Vfs,
         db: &RoleDb,
     ) {
+        let knockup = matches!(motion, net::Displacement::Knockup);
         if let Some(from) = face_from.filter(|&from| self.pos != from) {
             self.aim = facing(from - self.pos);
             self.facing = self.aim;
         }
         self.route.clear();
-        let die_after = !self.alive();
         let (action, land_action) = if knockup {
             if self.model.clip(vfs, db, KNOCKUP_AIR).is_some() {
                 let land = self.model.clip(vfs, db, KNOCKUP_LAND).map(|_| KNOCKUP_LAND);
@@ -281,18 +277,16 @@ impl Monster {
             origin: self.pos,
             to,
             start: now,
-            ms: ms.max(1.0),
-            peak_lift,
+            ms: (motion.duration() as f32).max(1.0),
+            peak_lift: motion.lift(),
             action,
             land_action,
             knockup,
-            die_after,
         };
     }
 
     pub fn confirm_hurt(&mut self, now: f64, hp: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
-        if let Act::Displace { die_after, .. } = &mut self.act {
-            *die_after = hp == 0;
+        if matches!(self.act, Act::Displace { .. }) {
             self.hp = hp;
             return;
         }
@@ -300,10 +294,10 @@ impl Monster {
         self.hp = hp;
     }
 
-    /// Takes a blow, turning toward its source when given; true when it kills.
-    pub fn hurt(&mut self, now: f64, damage: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
+    /// Takes a blow, turning toward its source when given.
+    pub fn hurt(&mut self, now: f64, damage: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
         if !self.alive() {
-            return false;
+            return;
         }
         self.hp = self.hp.saturating_sub(damage);
         if let Some(from) = from.filter(|&from| self.pos != from) {
@@ -316,14 +310,12 @@ impl Monster {
         if self.alive() {
             let ms = self.model.frames(vfs, db, HURT) as f32 * FRAME_MS;
             self.act = Act::Once { action: HURT, start: now, ms };
-            false
         } else {
             self.model.clip(vfs, db, DIE);
             self.act = Act::Dead { since: now };
             self.poison = None;
             self.black_spot_until = 0.0;
             self.fatigue_until = 0.0;
-            true
         }
     }
 
@@ -333,7 +325,7 @@ impl Monster {
         match self.act {
             // Born again when the server says.
             Act::Dead { .. } => return,
-            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, die_after, .. } => {
+            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, .. } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
@@ -358,7 +350,7 @@ impl Monster {
                     self.pos = dest;
                     self.ground = world.stacked(to) as f32;
                     self.lift = self.ground;
-                    if die_after || !self.alive() {
+                    if !self.alive() {
                         self.model.clip(vfs, db, DIE);
                         self.act = Act::Dead { since: now };
                     } else if let Some(land) = land_action {
@@ -460,7 +452,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<f32> 
             verts.clear();
             indices.clear();
             batches.clear();
-            model.build(&pose, &crate::gfx::Graphics::default(), &mut verts, &mut indices, &mut batches);
+            model.build(&pose, &crate::gfx::Graphics { smoothing: 0, ..Default::default() }, &mut verts, &mut indices, &mut batches);
             let top = batches
                 .iter()
                 .filter(|b: &&crate::gfx::Batch| !b.shadow)

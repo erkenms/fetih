@@ -171,17 +171,21 @@ impl Online {
     }
 
     fn sync_items(&mut self, inv: &crate::ui::Inventory) {
-        let (bag, worn) = inv.stacks();
-        let changes: Vec<_> = self.sent.bag.iter().chain(&self.sent.worn)
-            .zip(bag.iter().chain(&worn)).enumerate()
-            .filter_map(|(slot, (&before, &after))| (before != after).then_some(SlotChange { slot, before, after }))
-            .collect();
+        let mut changes = Vec::new();
+        for (slot, (&before, after)) in self.sent.bag.iter().chain(&self.sent.worn)
+            .zip(inv.bag.iter().chain(&inv.worn).map(|s| s.map(|s| [s.id, s.amount])))
+            .enumerate()
+        {
+            if before != after {
+                changes.push(SlotChange { slot, before, after });
+            }
+        }
         if !changes.is_empty() {
             self.sent.item_seq += 1;
             let seq = self.sent.item_seq;
             self.send(Up::Items { seq, changes: changes.clone() });
             self.sent.item_edits.push_back((seq, changes));
-            (self.sent.bag, self.sent.worn) = (bag, worn);
+            (self.sent.bag, self.sent.worn) = inv.stacks();
         }
     }
 
@@ -344,6 +348,16 @@ impl Game {
         }
     }
 
+    fn peer_hit(&mut self, id: u32, by: u32, damage: u32, now: f64) {
+        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        let me = self.online.id;
+        if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+            let color = if by == me { zoomnum::HERO_BLOW } else { [1.0; 3] };
+            p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
+            p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
+        }
+    }
+
     fn apply_skill_impact(&mut self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
         use SkillImpact::*;
         let until = |secs| now + 1000.0 * f64::from(secs);
@@ -412,14 +426,10 @@ impl Game {
                     }
                 }
             }
+        } else if let Damage(damage) = impact {
+            self.peer_hit(id, by, damage, now);
         } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
             match impact {
-                Damage(damage) => {
-                    let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                    let color = if by == self.online.id { zoomnum::HERO_BLOW } else { [1.0; 3] };
-                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
-                    p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
-                }
                 Mark(secs) => p.black_spot_until = until(secs),
                 Poison { step, times, .. } => p.poison_until = until(step * times),
                 Fatigue { secs, .. } => p.fatigue_until = until(secs),
@@ -499,7 +509,7 @@ impl Game {
                 let mut verts = Vec::new();
                 let mut idx = Vec::new();
                 let mut batches = Vec::new();
-                model.build(&pose, &crate::gfx::Graphics::default(), &mut verts, &mut idx, &mut batches);
+                model.build(&pose, &crate::gfx::Graphics { smoothing: 0, ..Default::default() }, &mut verts, &mut idx, &mut batches);
                 let height = verts.iter().map(|v| pos.y - ground - v.pos[1]).fold(80.0f32, f32::max);
                 o.npcs.retain(|n| n.id != id);
                 o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: Vec::new(), height });
@@ -619,14 +629,7 @@ impl Game {
                     self.blows.push((lands, damage));
                 }
             }
-            Down::Struck { id, by, damage } => {
-                let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
-                    let color = if by == o.id { zoomnum::HERO_BLOW } else { [1.0; 3] };
-                    p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
-                    p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
-                }
-            }
+            Down::Struck { id, by, damage } => self.peer_hit(id, by, damage, now),
             Down::Died(id) => {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.shackled = 0.0;

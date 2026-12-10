@@ -22,7 +22,7 @@ pub const BAG: usize = net::BAG_SLOTS;
 pub const QUICK: usize = 5;
 /// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
 /// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
-const SKILL_ICON: (Vec2, f32) = (Vec2::new(6.0, 5.0), 39.0);
+const SKILL_ICON: f32 = 39.0;
 /// A slot's well, inside the button frame's 4 px: a spell's framed icon fills it, its copper
 /// corners against the frame.
 const SKILL_WELL: (Vec2, Vec2) = (Vec2::new(4.0, 4.0), Vec2::new(43.0, 41.0));
@@ -61,7 +61,7 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
 const TIP_LINE: f32 = 16.0;
-const TIP_TEXT: Vec2 = Vec2::new(165.0, 800.0);
+const TIP_WRAP: f32 = 165.0;
 /// `CMyShellDlg::ShowMagicTip` as `ShowMsgDlg` calls it: 12 px white text wrapped at 30 half-
 /// width characters (180 px), 5 px in from a `0xffcccccc` frame whose bottom is 42 px over
 /// the mouse.
@@ -116,7 +116,7 @@ const WHISPER_STEP: Vec2 = Vec2::new(24.0, 24.0);
 const WHISPER_LINES: usize = 100;
 /// `StrRes.ini`: "[System]", "Select a player to trade."
 const SYSTEM_TAG: u32 = 100006;
-pub const PICK_TRADER: u32 = 10065;
+const PICK_TRADER: u32 = 10065;
 /// "wants to trade with you."
 pub const TRADE_ASKED: u32 = 10000;
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
@@ -1096,6 +1096,16 @@ impl Ui {
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
         }
+        // Close takes Help's place on the left, clear of the boxes; we have no help.
+        if let Some(c) = controls.get("153-1667").map(|c| c.pos) {
+            controls.entry("153-1128".into()).and_modify(|close| close.pos = c);
+        }
+        if let Some((pos, size)) = controls.get("152-1667").map(|c| (c.pos, c.size)) {
+            controls.entry("152-1104".into()).and_modify(|close| {
+                close.pos = pos;
+                close.size = size;
+            });
+        }
         let items = tq::item::items(&read("ini/itemtype.dat")?)
             .into_iter()
             .map(|i| (i.id, i))
@@ -1574,10 +1584,6 @@ impl Ui {
             // Silver in the first box; the CP boxes below it stay empty.
             self.control_as(gfx, f, "153-1561", Some("button120"), false);
             self.text(gfx, f, "153-1127", &self.silver.to_string(), dpi);
-            // Close takes Help's place on the left, clear of the boxes; we have no help.
-            if let Some(c) = self.controls.get("153-1667").map(|c| c.pos) {
-                self.controls.entry("153-1128".into()).and_modify(|close| close.pos = c);
-            }
             self.button(gfx, f, "153-1128", "public_closebtn");
             let grid = self.at("153-1126").unwrap_or_default();
             for i in 0..BAG {
@@ -1764,7 +1770,7 @@ impl Ui {
         }
         let cols = listed.len().min(CHOOSER_COLUMNS);
         let rows = listed.len().div_ceil(cols);
-        let cell = SKILL_ICON.1;
+        let cell = SKILL_ICON;
         let size = Vec2::new(cols as f32, rows as f32) * cell + 2.0 * CHOOSER_PAD;
         let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
         let x = (slot.x + (self.skill_slot.width as f32 - size.x) / 2.0).floor().clamp(0.0, (self.screen.x - size.x).max(0.0));
@@ -1853,9 +1859,7 @@ impl Ui {
 
     /// A spell's 50 px picture fit to `size`, as `CMyImage` and `CMyGrid` stretch it.
     fn spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture(&Magic::icon(id), 0).or_else(|| self.picture(&Magic::xp_icon(id), 0)) else { return };
-        let Some(tex) = gfx.texture_size(path) else { return };
-        f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
+        self.spell_art(gfx, f, id, at, size, (0.0, SPELL_CELL));
     }
 
     /// `CDlgXp` prefers `XpSkillType<id>`, falling back to `MagicSkillType<id>`.
@@ -2066,7 +2070,7 @@ impl Ui {
             if let Some(line) = self.controls.get_mut("145-1542") {
                 (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(size.x - x - 26.0, size.y));
             }
-            self.draw_input(gfx, f, "145-1542", self.chat_focused(), dpi, now);
+            self.draw_field(gfx, f, "145-1542", None, self.chat_focused(), dpi, now);
             self.button(gfx, f, "145-1096", "button513");
             self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
         }
@@ -2113,10 +2117,20 @@ impl Ui {
         self.chat_focus = ChatFocus::Message;
     }
 
-    fn draw_input(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, focused: bool, dpi: f32, now: f64) {
-        self.draw_field(gfx, f, key, None, focused, dpi, now);
+    fn rich_width(&self, s: &str) -> f32 {
+        let mut buf = [0u8; 4];
+        s.chars()
+            .map(|c| {
+                if (c as u32).checked_sub(EMOTE).is_some_and(|n| (n as usize) < self.emotions.len()) {
+                    EMOTION
+                } else {
+                    self.font.width(c.encode_utf8(&mut buf), PX)
+                }
+            })
+            .sum()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn draw_field(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, input: Option<&TextInput>, focused: bool, dpi: f32, now: f64) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
@@ -2126,16 +2140,15 @@ impl Ui {
         let pad_x = 4.0;
         let inner_w = (size.x - pad_x * 2.0).max(1.0);
 
-        let (text, cursor) = (input.text.clone(), input.cursor);
-        let width = |s: &str| self.pieces(s, WHITE).iter().map(|p| self.piece_width(p)).sum::<f32>();
+        let (text, cursor) = (input.text.as_str(), input.cursor);
         let mut start = 0;
-        while start < cursor && width(&text[start..cursor]) > inner_w {
-            start = TextInput::next(&text, start);
+        while start < cursor && self.rich_width(&text[start..cursor]) > inner_w {
+            start = TextInput::next(text, start);
         }
         let mut end = start;
         while end < text.len() {
-            let next = TextInput::next(&text, end);
-            if width(&text[start..next]) > inner_w {
+            let next = TextInput::next(text, end);
+            if self.rich_width(&text[start..next]) > inner_w {
                 break;
             }
             end = next;
@@ -2147,7 +2160,7 @@ impl Ui {
             self.rich(gfx, f, &pieces, Vec2::new(at.x + pad_x, text_y), dpi, now);
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
-            let cx = at.x + pad_x + width(&text[start..cursor]).round();
+            let cx = at.x + pad_x + self.rich_width(&text[start..cursor]).round();
             kit::fill(gfx, f, Vec2::new(cx, at.y + 3.0), Vec2::new(1.0, (size.y - 6.0).max(1.0)), WHITE);
         }
     }
@@ -2171,14 +2184,13 @@ impl Ui {
     }
 
     pub fn chat_text(&mut self, s: &str) {
-        if self.chat_focus == ChatFocus::TradeSilver {
-            if let Some(input) = self.active_input() {
-                input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
-            }
-            return;
-        }
+        let digits_only = self.chat_focus == ChatFocus::TradeSilver;
         if let Some(input) = self.active_input() {
-            input.insert(s);
+            if digits_only {
+                input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
+            } else {
+                input.insert(s);
+            }
         }
     }
 
@@ -2226,44 +2238,28 @@ impl Ui {
                 }
                 false
             }
-            KeyCode::Backspace => {
+            KeyCode::Backspace | KeyCode::Delete | KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::Home | KeyCode::End => {
                 if let Some(input) = self.active_input() {
-                    input.backspace();
-                }
-                false
-            }
-            KeyCode::Delete => {
-                if let Some(input) = self.active_input() {
-                    input.delete();
-                }
-                false
-            }
-            KeyCode::ArrowLeft => {
-                if let Some(input) = self.active_input() {
-                    input.left();
-                }
-                false
-            }
-            KeyCode::ArrowRight => {
-                if let Some(input) = self.active_input() {
-                    input.right();
-                }
-                false
-            }
-            KeyCode::Home => {
-                if let Some(input) = self.active_input() {
-                    input.home();
-                }
-                false
-            }
-            KeyCode::End => {
-                if let Some(input) = self.active_input() {
-                    input.end();
+                    match key {
+                        KeyCode::Backspace => input.backspace(),
+                        KeyCode::Delete => input.delete(),
+                        KeyCode::ArrowLeft => input.left(),
+                        KeyCode::ArrowRight => input.right(),
+                        KeyCode::Home => input.home(),
+                        KeyCode::End => input.end(),
+                        _ => {}
+                    }
                 }
                 false
             }
             _ => false,
         }
+    }
+
+    fn remember_whisper(&mut self, name: &str) {
+        self.whispered.retain(|n| n != name);
+        self.whispered.insert(0, name.to_string());
+        self.whispered.truncate(WHISPER_KEPT);
     }
 
     pub fn submit_chat(&mut self, sender: &str, now: f64) -> bool {
@@ -2277,13 +2273,12 @@ impl Ui {
                 if name.is_empty() || said.trim().is_empty() {
                     return false;
                 }
-                self.whispered.retain(|n| n != name);
-                self.whispered.insert(0, name.to_string());
-                self.whispered.truncate(WHISPER_KEPT);
-                if let Some(w) = self.whispers.iter_mut().find(|w| w.name.eq_ignore_ascii_case(name)) {
-                    w.lines.push((sender.to_string(), said.trim().to_string()));
+                let (name, said) = (name.to_string(), said.trim().to_string());
+                self.remember_whisper(&name);
+                if let Some(w) = self.whispers.iter_mut().find(|w| w.name.eq_ignore_ascii_case(&name)) {
+                    w.lines.push((sender.to_string(), said.clone()));
                 }
-                (Channel::Whisper, name.to_string(), said.trim().to_string())
+                (Channel::Whisper, name, said)
             }
             None => (self.chat_channel, String::new(), body.to_string()),
         };
@@ -2349,9 +2344,7 @@ impl Ui {
         w.lines.push((me.clone(), body.clone()));
         let index = CHANNELS.iter().position(|(c, ..)| *c == Channel::Whisper).unwrap_or(1) as u8;
         self.said.push((index, name.clone(), body.clone()));
-        self.whispered.retain(|n| *n != name);
-        self.whispered.insert(0, name.clone());
-        self.whispered.truncate(WHISPER_KEPT);
+        self.remember_whisper(&name);
         self.log(ChatMessage { channel: Channel::Whisper, sender: me, target: name, body });
     }
 
@@ -2382,21 +2375,18 @@ impl Ui {
             if let Some(at) = self.at("2232-2005") {
                 let size = self.size("2232-2005");
                 let rows = (size.y / CHAT_LINE) as usize;
-                let mut lines: Vec<Vec<Piece>> = Vec::new();
-                for (who, body) in &self.whispers[i].lines {
+                let lines = &self.whispers[i].lines;
+                let skip = lines.len().saturating_sub(rows);
+                for (r, (who, body)) in lines[skip..].iter().enumerate() {
                     let mut row = self.pieces(who, MSG_SELF);
                     row.extend(self.pieces(": ", MSG_LINK));
                     row.extend(self.pieces(body, MSG_BODY));
-                    lines.push(row);
-                }
-                for (r, row) in lines.iter().rev().take(rows).rev().enumerate() {
-                    self.rich(gfx, f, row, at + Vec2::new(4.0, r as f32 * CHAT_LINE), dpi, now);
+                    self.rich(gfx, f, &row, at + Vec2::new(4.0, r as f32 * CHAT_LINE), dpi, now);
                 }
             }
             let focused = self.chat_focus == ChatFocus::Whisper(i);
-            std::mem::swap(&mut self.chat_input, &mut self.whispers[i].input);
-            self.draw_input(gfx, f, "2232-2007", focused, dpi, now);
-            std::mem::swap(&mut self.chat_input, &mut self.whispers[i].input);
+            let input = self.whispers[i].input.clone();
+            self.draw_field(gfx, f, "2232-2007", Some(&input), focused, dpi, now);
             let lines = &mut self.whispers[i].lines;
             lines.drain(..lines.len().saturating_sub(WHISPER_LINES));
             for (key, ..) in &mut self.hot[first..] {
@@ -2584,12 +2574,6 @@ impl Ui {
             self.button(gfx, f, "152-1551", "button204");
         }
         self.control_as(gfx, f, "152-1553", Some("sellbtn"), selling || self.down.as_deref() == Some("152-1553"));
-        if let Some(help) = self.controls.get("152-1667").map(|c| (c.pos, c.size)) {
-            self.controls.entry("152-1104".into()).and_modify(|close| {
-                close.pos = help.0;
-                close.size = help.1;
-            });
-        }
         self.button(gfx, f, "152-1104", "public_closebtn");
     }
 
@@ -2632,8 +2616,7 @@ impl Ui {
         const LINK_W: f32 = 210.0;
         const CLOSE_POS: Vec2 = Vec2::new(512.0, 8.0);
         const CLOSE_SIZE: Vec2 = Vec2::splat(20.0);
-        const YELLOW: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
-        const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+        const YELLOW: [f32; 4] = MSG_BODY;
 
         let line_h = PX + 4.0;
         let face = dlg.dialog.face;
@@ -2664,8 +2647,7 @@ impl Ui {
                     .iter()
                     .map(|l| self.font.width(l, PX))
                     .fold(0.0f32, f32::max)
-                    .min(LINK_W)
-                    .max(24.0);
+                    .clamp(24.0, LINK_W);
                 let h = (wrapped.len().max(1) as f32) * line_h;
                 row_h = row_h.max(h);
                 links.push(LinkLayout {
@@ -3004,6 +2986,7 @@ impl Ui {
         Some(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn minimap_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, at: Vec2, size: Vec2, on: bool) {
         if let Some(path) = self.picture(section, on as usize).cloned() {
             self.pic(gfx, f, &path, at);
@@ -3079,9 +3062,6 @@ impl Ui {
         self.minimap_origin = origin;
         self.minimap_scale = scale;
 
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
         let full = [0.0, 0.0, 1.0, 1.0];
         f.quad("white", inner_pos, inner_size, full, [0.04, 0.06, 0.09, 0.85]);
 
@@ -3324,10 +3304,7 @@ impl Ui {
     }
 
     /// A solid rectangle (`CMyBitmap::ShowBlock`).
-    pub fn block(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
+    pub fn block(&self, _gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
         f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
     }
 
@@ -3365,9 +3342,6 @@ impl Ui {
         let Some((magic, rank)) = self.magics.get(&skill.id).and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
             return;
         };
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
         let s = |id: u32| self.strings.get(&id).cloned().unwrap_or_default();
         let level = match skill.level {
             0 => s(11038),
@@ -3378,7 +3352,7 @@ impl Ui {
         } else if rank.need_level > hero.level {
             rank.desc.clone()
         } else {
-            s(10019).replace("%0.3f%%", &format!("{:.3}%", 0.0)).trim_end().to_string()
+            s(10019).replace("%0.3f%%", "0.000%").trim_end().to_string()
         };
         let lines: Vec<String> = [magic.name.clone(), level, rank.desc_ex.clone(), raise]
             .iter()
@@ -3402,7 +3376,7 @@ impl Ui {
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         if let Some((id, _)) = self.held {
             if self.hit(self.mouse) != self.down.as_deref() {
-                let size = Vec2::splat(SKILL_ICON.1);
+                let size = Vec2::splat(SKILL_ICON);
                 self.spell_icon(gfx, f, id, self.mouse - size / 2.0, size);
             }
             return;
@@ -3435,11 +3409,11 @@ impl Ui {
             (item, sell)
         };
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
-        let title = match quality(item.id) {
-            Some((prefix, _, _)) => format!("{prefix} {}", item.name),
-            None => item.name.clone(),
+        let (title, title_color) = match quality(item.id) {
+            Some((prefix, color, _)) => (format!("{prefix} {}", item.name), color),
+            None => (item.name.clone(), WHITE),
         };
-        let mut lines = vec![(title, quality(item.id).map_or(WHITE, |(_, color, _)| color))];
+        let mut lines = vec![(title, title_color)];
         if !item.kind.is_empty() {
             lines.push((item.kind.clone(), WHITE));
         }
@@ -3478,16 +3452,13 @@ impl Ui {
     /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
     /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
     fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[(String, [f32; 4])], dpi: f32) {
-        if !gfx.has("white") {
-            gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
         let lines: Vec<_> = lines
             .iter()
-            .flat_map(|(line, color)| self.font.wrap(line, TIP_TEXT.x, TIP_PX).into_iter().map(move |w| (w, *color)))
+            .flat_map(|(line, color)| self.font.wrap(line, TIP_WRAP, TIP_PX).into_iter().map(move |w| (w, *color)))
             .collect();
         let text_w = lines.iter().map(|(line, _)| self.font.width(line, TIP_PX)).fold(0.0, f32::max);
         let size = Vec2::new(
-            (75.0 + text_w.min(TIP_TEXT.x)).ceil(),
+            (75.0 + text_w.min(TIP_WRAP)).ceil(),
             (lines.len() as f32 * TIP_LINE + 2.0).max(74.0),
         );
         let mut at = self.mouse + Vec2::new(0.0, 42.0);
@@ -3576,7 +3547,7 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(name) = key.strip_prefix("whisper ") {
-            self.whisper_to(&name.to_string());
+            self.whisper_to(name);
             return Hit::Click;
         }
         if let Some(point) = self.minimap_point() {
@@ -3758,16 +3729,21 @@ impl Ui {
         Some((item.hp, item.mp))
     }
 
+    fn try_buy_shop(&mut self, key: &str) -> bool {
+        let Some(idx) = key.strip_prefix("shop ").and_then(|i| i.parse::<usize>().ok()) else {
+            return false;
+        };
+        let Some(shop) = &self.shop else { return false };
+        let Some(&item) = shop.items.get(idx) else { return false };
+        self.shop_acts.push(ShopAct::Buy { npc: shop.npc, item });
+        true
+    }
+
     /// A right click wears a bagged item or puts a worn one back in the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
-        if let Some(idx) = self
-            .hit(self.mouse)
-            .and_then(|k| k.strip_prefix("shop "))
-            .and_then(|i| i.parse::<usize>().ok())
-            && let Some(shop) = &self.shop
-            && let Some(&item) = shop.items.get(idx)
+        if let Some(key) = self.hit(self.mouse).map(str::to_owned)
+            && self.try_buy_shop(&key)
         {
-            self.shop_acts.push(ShopAct::Buy { npc: shop.npc, item });
             return Hit::Click;
         }
         let Some(spot) = self.spot_at(self.mouse) else {
@@ -3815,50 +3791,36 @@ impl Ui {
             self.npc_replies.push((id, String::new()));
             return Hit::Click;
         }
-        if let Some(idx) = key.strip_prefix("shop ").and_then(|i| i.parse::<usize>().ok())
-            && let Some(shop) = &self.shop
-            && let Some(&item) = shop.items.get(idx)
-        {
-            self.shop_acts.push(ShopAct::Buy { npc: shop.npc, item });
-            return Hit::Click;
-        }
-        if key == "152-1104" {
-            self.close_shop();
-            return Hit::Click;
-        }
-        if key == "152-1550" {
-            if let Some(shop) = &mut self.shop {
-                shop.page = shop.page.saturating_sub(1);
-            }
-            return Hit::Click;
-        }
-        if key == "152-1551" {
-            if let Some(shop) = &mut self.shop
-                && (shop.page + 1) * SHOP_SLOTS < shop.items.len()
-            {
-                shop.page += 1;
-            }
-            return Hit::Click;
-        }
-        if key == "152-1553" {
-            if let Some(shop) = &mut self.shop {
-                shop.selling = !shop.selling;
-            }
-            return Hit::Click;
-        }
-        if key == "173-1180" {
-            self.close_npc_dialog();
-            self.npc_replies.push((255, String::new()));
-            return Hit::Click;
-        }
-        if key == "173-1549" {
-            self.submit_npc_input();
+        if self.try_buy_shop(key) {
             return Hit::Click;
         }
         if key.starts_with("0-") {
             return Hit::Handled;
         }
         match key {
+            "152-1104" => self.close_shop(),
+            "152-1550" => {
+                if let Some(shop) = &mut self.shop {
+                    shop.page = shop.page.saturating_sub(1);
+                }
+            }
+            "152-1551" => {
+                if let Some(shop) = &mut self.shop
+                    && (shop.page + 1) * SHOP_SLOTS < shop.items.len()
+                {
+                    shop.page += 1;
+                }
+            }
+            "152-1553" => {
+                if let Some(shop) = &mut self.shop {
+                    shop.selling = !shop.selling;
+                }
+            }
+            "173-1180" => {
+                self.close_npc_dialog();
+                self.npc_replies.push((255, String::new()));
+            }
+            "173-1549" => self.submit_npc_input(),
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;

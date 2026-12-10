@@ -39,7 +39,7 @@ enum Track {
 
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
-    actions: HashMap<String, String>,
+    actions: HashMap<(u32, u32, u32), String>,
     cache: HashMap<String, Option<Arc<[u8]>>>,
     regions: Vec<Region>,
     music: Option<Player>,
@@ -117,8 +117,8 @@ impl Sound {
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
         let path = self.actions
-            .get(&format!("{body}.{stance}.{action}"))
-            .or_else(|| self.actions.get(&format!("{body}.999.{action}")))
+            .get(&(body, stance, action))
+            .or_else(|| self.actions.get(&(body, 999, action)))
             .cloned();
         if let Some(path) = path {
             self.play(vfs, &path);
@@ -216,12 +216,19 @@ impl Sound {
     }
 }
 
-fn parse_actions(data: &[u8]) -> HashMap<String, String> {
+fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
     tq::ini(data)
         .remove("")
         .unwrap_or_default()
         .into_iter()
-        .filter(|(_, v)| !v.is_empty() && !v.eq_ignore_ascii_case("none"))
+        .filter_map(|(k, v)| {
+            if v.is_empty() || v.eq_ignore_ascii_case("none") {
+                return None;
+            }
+            let mut it = k.split('.');
+            let (a, b, c) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+            Some(((a, b, c), v))
+        })
         .collect()
 }
 
@@ -285,12 +292,12 @@ mod tests {
         let vfs = Vfs::open(&root).unwrap();
         let actions = parse_actions(&vfs.read("ini/ActionSound.ini").unwrap());
         for (key, expected) in [
-            ("3.999.110", "sound/walk.wav"),
-            ("3.999.120", "sound/runL.wav"),
-            ("3.999.121", "sound/runR.wav"),
-            ("3.999.130", "sound/jump.wav"),
+            ((3, 999, 110), "sound/walk.wav"),
+            ((3, 999, 120), "sound/runL.wav"),
+            ((3, 999, 121), "sound/runR.wav"),
+            ((3, 999, 130), "sound/jump.wav"),
         ] {
-            assert_eq!(actions.get(key).map(String::as_str), Some(expected));
+            assert_eq!(actions.get(&key).map(String::as_str), Some(expected));
         }
 
         let regions = parse_regions(&vfs.read("ini/MusicRegion.ini").unwrap(), 1002);

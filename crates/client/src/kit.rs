@@ -28,10 +28,7 @@ const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
 }
 
 /// A plain rectangle.
-pub fn fill(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    if !gfx.has("white") {
-        gfx.upload("white", &Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-    }
+pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
     f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
 }
 
@@ -164,6 +161,7 @@ pub fn line(gfx: &mut Gfx, f: &mut Frame, font: &Font, at: Vec2, right: f32, lab
 /// A window's title plate with its picture's words taken out: the rows of the plate between
 /// `x` (texels of the picture) in the colour of their clean ends, `ends` texels each side.
 pub struct Plate {
+    key: String,
     strip: Rgba,
     /// Where the strip goes in the picture, and its size.
     at: Vec2,
@@ -184,17 +182,18 @@ impl Plate {
             pixels.extend(median(texels));
         }
         let strip = Rgba { width: 1, height: y.1 - y.0, pixels };
-        Self { strip, at: Vec2::new((x.0 + ends) as f32, y.0 as f32), size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32) }
+        let at = Vec2::new((x.0 + ends) as f32, y.0 as f32);
+        let key = format!("plate {} {}", at.x, at.y);
+        Self { key, strip, at, size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32) }
     }
 
     /// Covers the words of the picture drawn at `window` and writes `title` there.
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, font: &Font, window: Vec2, title: &str, dpi: f32) {
-        let key = format!("plate {} {}", self.at.x, self.at.y);
-        if !gfx.has(&key) {
-            gfx.upload(&key, &self.strip);
+        if !gfx.has(&self.key) {
+            gfx.upload(&self.key, &self.strip);
         }
         let at = window + self.at;
-        f.quad(&key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
+        f.quad(&self.key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
         let w = font.width(title, TITLE_PX);
         let pos = at + Vec2::new(((self.size.x - w) / 2.0).round(), ((self.size.y - TITLE_PX) / 2.0).round() - 1.0);
         font.draw(gfx, f, title, pos, TITLE_PX, BRASS, dpi);
@@ -254,7 +253,7 @@ impl Pill {
             gfx.upload(key, if down { &self.down } else { &self.up });
         }
         let text = font.width(label, TITLE_PX);
-        let size = Vec2::new(Self::width(font, label).max(min), PILL.1 as f32);
+        let size = Vec2::new((text + 2.0 * CAP as f32).ceil().max(min), PILL.1 as f32);
         let (cap, w) = (CAP as f32, (2 * CAP + 1) as f32);
         let mid = (cap + 0.5) / w;
         f.quad(key, at, Vec2::new(cap, size.y), [0.0, 0.0, cap / w, 1.0], [1.0; 4]);
@@ -402,9 +401,6 @@ impl Orbs {
     /// The orb at `at`, scaled by `scale`; `mirrored` for the right corner.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, scale: f32, mana: bool, mirrored: bool, now: f64) {
-        if !gfx.has("white") {
-            gfx.upload("white", &Rgba { width: 1, height: 1, pixels: vec![255; 4] });
-        }
         if !gfx.has("orb frame left") {
             gfx.upload("orb frame left", &self.frame_left);
             gfx.upload("orb frame right", &self.frame_right);

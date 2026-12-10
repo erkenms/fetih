@@ -295,7 +295,6 @@ pub struct Art {
     /// effect(s) where it lands (parsed from `ini/tme/*.tme` or a direct 3D effect name).
     pub trace_delay: f64,
     pub trace_parabola: bool,
-    pub terrain_effect: String,
     pub terrain_units: Vec<TerrainUnit>,
     /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
     pub dir_terrain: bool,
@@ -307,6 +306,12 @@ pub struct Art {
     pub wound_delay: f64,
     /// `CoolDown`: the least time from one cast of it to the next.
     pub cooldown: f64,
+}
+
+impl Art {
+    pub fn terrain_effect(&self) -> &str {
+        self.terrain_units.first().map_or("", |u| u.name.as_str())
+    }
 }
 
 impl Magic {
@@ -428,31 +433,12 @@ fn parse_tme(data: &[u8]) -> Vec<TerrainUnit> {
     out
 }
 
-/// `GetPrivateProfileString` returns the first key in a section; MagicEffect.ini relies on that
-/// where later lines duplicate `ActOfAttacker`, `Status`, or `TraceEffectAcceleration`.
-fn first_ini(text: &str) -> HashMap<String, HashMap<String, String>> {
-    let mut out: HashMap<String, HashMap<String, String>> = HashMap::new();
-    let mut section = String::new();
-    for line in text.lines().map(str::trim) {
-        if let Some(rest) = line.strip_prefix('[') {
-            section = rest.split(']').next().unwrap_or_default().to_string();
-        } else if let Some((k, v)) = line.split_once('=') {
-            let v = v.split("//").next().unwrap_or_default().trim();
-            out.entry(section.clone())
-                .or_default()
-                .entry(k.trim().to_ascii_lowercase())
-                .or_insert_with(|| v.to_string());
-        }
-    }
-    out
-}
-
 pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     let data = tq::dat(&vfs.read("ini/magictype.dat").context("no ini/magictype.dat")?);
     let bytes = vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?;
     let effects = match String::from_utf8(bytes) {
-        Ok(text) => first_ini(&text),
-        Err(e) => first_ini(&e.as_bytes().iter().map(|&b| b as char).collect::<String>()),
+        Ok(text) => tq::ini_text(&text),
+        Err(e) => tq::ini(e.as_bytes()),
     };
     let text = |s: Option<&HashMap<String, String>>, k: &str| s.and_then(|s| s.get(k)).map(|d| d.replace('~', " "));
     let mut rows: HashMap<u32, Vec<(usize, Rank)>> = HashMap::new();
@@ -485,7 +471,6 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
             vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
         };
-        let terrain_effect = terrain_units.first().map(|u| u.name.clone()).unwrap_or_default();
         let speed = get("traceeffectspeed")
             .parse::<f32>()
             .or_else(|_| get("rraceeffectspeed").parse::<f32>())
@@ -516,7 +501,6 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 trace_speed: (speed, num("traceeffectacceleration", 300.0)),
                 trace_delay: num("traceeffectdelay", 0.0) as f64,
                 trace_parabola: get("traceeffecttype") == "1",
-                terrain_effect,
                 terrain_units,
                 // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE) or ini flag.
                 dir_terrain: get("isdirterrianeffect") == "1" || matches!(n[2] as u32, 3 | FAN | LINE),
@@ -620,18 +604,18 @@ fn spells_load_what_they_cast_with() {
     assert!(!magics[&SUPER_TWOFOLD].held([601309]));
     let super_twofold = &magics[&SUPER_TWOFOLD].ranks[0];
     assert_eq!((super_twofold.close_share, super_twofold.weapon_share()), (112, Some(85)));
-    assert_eq!((fog.sort, fog.represent, fog.ranks[0].art.terrain_effect.as_str(), fog.ranks[0].art.trace_delay), (FOG, THROWN, "poisonblast", 300.0));
+    assert_eq!((fog.sort, fog.represent, fog.ranks[0].art.terrain_effect(), fog.ranks[0].art.trace_delay), (FOG, THROWN, "poisonblast", 300.0));
     assert_eq!((fog.ranks[0].weapon_share(), fog.ranks[0].percent, fog.ranks[0].step_secs, fog.ranks[0].times), (Some(10), 80, 3, 20));
     assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
     let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
     assert_eq!((storm.sort, storm.ranks[0].art.cooldown, storm.ranks[0].weapon_share()), (STORM, 20_000.0, Some(140)));
-    assert_eq!(storm.ranks[0].art.terrain_effect.to_ascii_lowercase(), "ia_cir");
+    assert_eq!(storm.ranks[0].art.terrain_effect().to_ascii_lowercase(), "ia_cir");
     let rain = tq::c3::C3::parse(&vfs.read("c3/effect/skill/icearray/ia_cir/2.c3").unwrap()).unwrap();
     assert!(rain.ptcls.iter().any(|p| p.frames.len() == 31
         && p.frames.iter().any(|frame| !frame.ids.is_empty())));
-    assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect.as_str()), (WAVE, THROWN, 0.0, "dispersionb"));
+    assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect()), (WAVE, THROWN, 0.0, "dispersionb"));
     assert_eq!((shadow.weapon, magics[&11660].need_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
-    assert_eq!(wave.ranks[4].art.terrain_effect, "dispersiony");
+    assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
     assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
     assert_eq!((spark.percent, spark.range, spark.need_level, spark.need_exp), (22, 5, 50, 37056));
@@ -646,7 +630,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!((magics[&11170].weapon, magics[&11180].weapon, magics[&11180].sort), (511616, 511616, MORTAL_DRAG));
     assert!(magics[&11170].held([511309]) && magics[&11180].held([511309]) && !magics[&11180].held([601309]));
     // Pirate direct terrain effects and Blade Tempest's directional caster effect.
-    assert_eq!(magics[&11050].ranks[0].art.terrain_effect, "nag_bom_ass");
+    assert_eq!(magics[&11050].ranks[0].art.terrain_effect(), "nag_bom_ass");
     for i in 1..=9 {
         let p = format!("c3/effect/skill/nag_bom_ass/{i}.c3");
         let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
@@ -657,8 +641,8 @@ fn spells_load_what_they_cast_with() {
         let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
         assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(), "{p} empty");
     }
-    assert_eq!(magics[&11040].ranks[0].art.terrain_effect, "pro_gre_assflo");
-    assert_eq!(magics[&11070].ranks[0].art.terrain_effect, "pro_tir_assflo");
+    assert_eq!(magics[&11040].ranks[0].art.terrain_effect(), "pro_gre_assflo");
+    assert_eq!(magics[&11070].ranks[0].art.terrain_effect(), "pro_tir_assflo");
     assert!(magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola);
     assert_eq!(magics[&11110].ranks[0].art.caster_special, "Rab_Est_att");
     // FastBlade and ScentSword parse multi-unit directional .tme line waves anchored on the caster.
