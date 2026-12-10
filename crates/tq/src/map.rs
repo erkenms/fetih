@@ -20,18 +20,18 @@ pub struct MapInfo {
     pub puzzle_size: u32,
 }
 
-pub struct MapRelation {
-    pub map_id: u32,
-    pub index: u32,
-    pub link_map_id: u32,
-    pub link_index: u32,
-    pub x: i32,
-    pub y: i32,
+struct MapRelation {
+    map_id: u32,
+    index: u32,
+    link_map_id: u32,
+    link_index: u32,
+    x: i32,
+    y: i32,
 }
 
 /// `ini/MapRelationInfo.ini`: pairs each `(MapID, Index)` portal with its `(LinkMapID, LinkIndex)`
 /// and the landing cell `(CellX, CellY)` on `MapID`.
-pub fn map_relations(data: &[u8]) -> Vec<MapRelation> {
+fn map_relations(data: &[u8]) -> Vec<MapRelation> {
     crate::ini(data)
         .into_values()
         .filter_map(|kv| {
@@ -192,7 +192,7 @@ impl DMap {
         Self::parse(file_bytes)
     }
 
-    pub fn parse(d: &[u8]) -> Result<Self> {
+    fn parse(d: &[u8]) -> Result<Self> {
         let puzzle = cstr(d.get(8..268).context("short DMap")?);
         let (width, height) = (u32_at(d, 268)?, u32_at(d, 272)?);
         let mut at = 276;
@@ -208,16 +208,17 @@ impl DMap {
             }));
             at += width as usize * 6 + 4;
         }
-        let mut portals = Vec::new();
-        for _ in 0..u32_at(d, at)? {
+        let portal_count = u32_at(d, at)?;
+        at += 4;
+        let mut portals = Vec::with_capacity(portal_count as usize);
+        for _ in 0..portal_count {
             portals.push(Portal {
-                x: i32_at(d, at + 4)?,
-                y: i32_at(d, at + 8)?,
-                index: u32_at(d, at + 12)?,
+                x: i32_at(d, at)?,
+                y: i32_at(d, at + 4)?,
+                index: u32_at(d, at + 8)?,
             });
             at += 12;
         }
-        at += 4;
         let (mut terrains, mut covers, mut effects) = (Vec::new(), Vec::new(), Vec::new());
         let objects = u32_at(d, at)?;
         at += 4;
@@ -227,7 +228,7 @@ impl DMap {
             match kind {
                 1 => {
                     terrains.push(Terrain {
-                        scene: cstr(&d[at..at + 260]),
+                        scene: cstr(d.get(at..at + 260).context("short DMap terrain")?),
                         x: i32_at(d, at + 260)?,
                         y: i32_at(d, at + 264)?,
                     });
@@ -236,8 +237,8 @@ impl DMap {
                 4 => {
                     let n = |i: usize| i32_at(d, at + 388 + i * 4);
                     covers.push(Cover {
-                        ani: cstr(&d[at..at + 260]),
-                        section: cstr(&d[at + 260..at + 388]),
+                        ani: cstr(d.get(at..at + 260).context("short DMap cover")?),
+                        section: cstr(d.get(at + 260..at + 388).context("short DMap cover")?),
                         x: n(0)?,
                         y: n(1)?,
                         base: (n(2)?, n(3)?),
@@ -284,7 +285,7 @@ impl Puzzle {
         if !d.starts_with(b"PUZZLE") {
             bail!("not a puzzle");
         }
-        let ani = cstr(&d[8..264]);
+        let ani = cstr(d.get(8..264).context("short puzzle")?);
         let (width, height) = (u32_at(d, 264)?, u32_at(d, 268)?);
         let n = (width * height) as usize;
         let raw = d.get(272..272 + n * 2).context("puzzle tiles end early")?;
@@ -322,7 +323,7 @@ pub fn scene(d: &[u8]) -> Result<Vec<ScenePart>> {
         let (w, h) = (n(3)?.max(0), n(4)?.max(0));
         let mut part = ScenePart {
             ani: cstr(d.get(at..at + 256).context("short scene")?),
-            section: cstr(&d[at + 256..at + 320]),
+            section: cstr(d.get(at + 256..at + 320).context("short scene")?),
             offset: (n(0)?, n(1)?),
             interval: n(2)?.max(0) as u32,
             base: (w, h),
@@ -347,14 +348,17 @@ pub fn ani(d: &[u8]) -> HashMap<String, Vec<String>> {
     let mut section = None;
     for line in text.lines().map(str::trim) {
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            section = Some(name.to_ascii_lowercase());
-            out.entry(name.to_ascii_lowercase()).or_default();
-        } else if let (Some(s), Some((k, v))) = (&section, line.split_once('='))
-            && k.trim().to_ascii_lowercase().starts_with("frame")
-            && k.trim().len() > 5
-            && k.trim()[5..].chars().all(|c| c.is_ascii_digit())
-        {
-            out.get_mut(s).unwrap().push(v.trim().to_string());
+            let key = name.to_ascii_lowercase();
+            out.entry(key.clone()).or_default();
+            section = Some(key);
+        } else if let (Some(s), Some((k, v))) = (&section, line.split_once('=')) {
+            let k = k.trim();
+            if k.len() > 5
+                && k[..5].eq_ignore_ascii_case("frame")
+                && k[5..].bytes().all(|b| b.is_ascii_digit())
+            {
+                out.get_mut(s).unwrap().push(v.trim().to_string());
+            }
         }
     }
     out

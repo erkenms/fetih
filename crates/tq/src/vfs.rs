@@ -15,8 +15,16 @@ pub struct Vfs {
     packages: Vec<Package>,
     /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
     /// it each texture's copy is.
-    blobs: Vec<PathBuf>,
-    hd: HashMap<String, (usize, u64, Hd)>,
+    blobs: Vec<Mutex<File>>,
+    hd: HashMap<String, HdEntry>,
+}
+
+struct HdEntry {
+    file: usize,
+    at: u64,
+    width: u32,
+    height: u32,
+    border: u32,
 }
 
 /// An upscaled copy: BC7 blocks, every level down to 1×1, and the texels of its neighbours
@@ -56,15 +64,18 @@ impl Vfs {
             let _ = index_dir(&files, &files, &mut self.loose);
         }
         for (blob, index) in BLOBS {
+            let Ok(f) = File::open(dir.join(blob)) else {
+                continue;
+            };
             let index = std::fs::read_to_string(dir.join(index)).unwrap_or_default();
             let file = self.blobs.len();
-            self.blobs.push(dir.join(blob));
+            self.blobs.push(Mutex::new(f));
             self.hd.extend(index.lines().filter_map(|l| {
                 let mut f = l.split('\t');
                 let path = normalize(f.next()?);
                 let mut n = || f.next()?.parse::<u64>().ok();
                 let (at, width, height, border) = (n()?, n()? as u32, n()? as u32, n()? as u32);
-                Some((path, (file, at, Hd { width, height, border, data: Vec::new() })))
+                Some((path, HdEntry { file, at, width, height, border }))
             }));
         }
         self
@@ -72,10 +83,10 @@ impl Vfs {
 
     /// The texture's upscaled copy, if the pack has one.
     pub fn hd(&self, path: &str) -> Option<Hd> {
-        let (file, at, e) = self.hd.get(&normalize(path))?;
+        let e = self.hd.get(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
-        let mut f = File::open(&self.blobs[*file]).ok()?;
-        f.seek(SeekFrom::Start(*at)).ok()?;
+        let mut f = self.blobs[e.file].lock().ok()?;
+        f.seek(SeekFrom::Start(e.at)).ok()?;
         f.read_exact(&mut data).ok()?;
         Some(Hd { width: e.width, height: e.height, border: e.border, data })
     }
@@ -91,11 +102,11 @@ impl Vfs {
 
     pub fn exists(&self, path: &str) -> bool {
         let key = normalize(path);
-        self.loose.contains_key(&key)
-            || self
-                .packages
-                .iter()
-                .any(|p| p.entries.contains_key(&hash(&key)))
+        if self.loose.contains_key(&key) {
+            return true;
+        }
+        let h = hash(&key);
+        self.packages.iter().any(|p| p.entries.contains_key(&h))
     }
 }
 
@@ -148,10 +159,14 @@ fn index_dir(root: &Path, dir: &Path, out: &mut HashMap<String, PathBuf>) -> Res
 }
 
 fn normalize(path: &str) -> String {
-    let p = path.trim().replace('\\', "/").to_ascii_lowercase();
-    p.trim_start_matches("./")
-        .trim_start_matches('/')
-        .to_string()
+    let mut s = path.trim().replace('\\', "/");
+    s.make_ascii_lowercase();
+    let trimmed = s.trim_start_matches("./").trim_start_matches('/');
+    if trimmed.len() == s.len() {
+        s
+    } else {
+        trimmed.to_string()
+    }
 }
 
 /// TQ's WDF name hash over the lowercased, `/`-separated path.

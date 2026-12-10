@@ -41,29 +41,29 @@ pub struct Mesh {
     /// Indices before this one are opaque, the rest blended.
     pub opaque_indices: usize,
     pub initial: Mat4,
-    pub tex_row: u32,
-    pub alpha_keys: Vec<(f32, f32)>,
-    pub draw_keys: Vec<(f32, bool)>,
-    pub tex_keys: Vec<(f32, u32)>,
-    pub uv_step: Vec2,
+    tex_row: u32,
+    alpha_keys: Vec<(f32, f32)>,
+    draw_keys: Vec<(f32, bool)>,
+    tex_keys: Vec<(f32, u32)>,
+    uv_step: Vec2,
 }
 
 #[derive(Clone, Copy)]
-pub struct Bone {
-    pub scale: Vec3,
-    pub rotation: Quat,
-    pub translation: Vec3,
+struct Bone {
+    scale: Vec3,
+    rotation: Quat,
+    translation: Vec3,
 }
 
-pub struct Key {
-    pub frame: f32,
-    pub bones: Vec<Bone>,
+struct Key {
+    frame: f32,
+    bones: Vec<Bone>,
 }
 
 pub struct Motion {
-    pub bones: usize,
+    bones: usize,
     pub frames: u32,
-    pub keys: Vec<Key>,
+    keys: Vec<Key>,
     /// Quaternions stored off unit length: the jumps' left hand, exported mirrored. Their
     /// turns are noise; the places are fine.
     pub skewed: bool,
@@ -116,18 +116,18 @@ impl Motion {
             out.resize(self.bones, Mat4::IDENTITY);
             return;
         };
-        let next = self.keys.iter().position(|k| k.frame > frame);
-        let (a, b, t) = match next {
-            None => (last, last, 0.0),
-            Some(0) => (&self.keys[0], &self.keys[0], 0.0),
-            Some(i) => {
-                let (a, b) = (&self.keys[i - 1], &self.keys[i]);
-                (
-                    a,
-                    b,
-                    ((frame - a.frame) / (b.frame - a.frame).max(1e-3)).clamp(0.0, 1.0),
-                )
-            }
+        let next = self.keys.partition_point(|k| k.frame <= frame);
+        let (a, b, t) = if next == self.keys.len() {
+            (last, last, 0.0)
+        } else if next == 0 {
+            (&self.keys[0], &self.keys[0], 0.0)
+        } else {
+            let (a, b) = (&self.keys[next - 1], &self.keys[next]);
+            (
+                a,
+                b,
+                ((frame - a.frame) / (b.frame - a.frame).max(1e-3)).clamp(0.0, 1.0),
+            )
         };
         out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| {
             let rotation = if a.scale == Vec3::ZERO {
@@ -225,14 +225,15 @@ impl Mesh {
         let Some(&last) = self.alpha_keys.last() else {
             return 1.0;
         };
-        match self.alpha_keys.iter().position(|&(f, _)| f > frame) {
-            None => last.1,
-            Some(0) => self.alpha_keys[0].1,
-            Some(i) => {
-                let (a, b) = (self.alpha_keys[i - 1], self.alpha_keys[i]);
-                let t = ((frame - a.0) / (b.0 - a.0).max(1e-3)).clamp(0.0, 1.0);
-                a.1 + (b.1 - a.1) * t
-            }
+        let next = self.alpha_keys.partition_point(|&(f, _)| f <= frame);
+        if next == self.alpha_keys.len() {
+            last.1
+        } else if next == 0 {
+            self.alpha_keys[0].1
+        } else {
+            let (a, b) = (self.alpha_keys[next - 1], self.alpha_keys[next]);
+            let t = ((frame - a.0) / (b.0 - a.0).max(1e-3)).clamp(0.0, 1.0);
+            a.1 + (b.1 - a.1) * t
         }
     }
 
@@ -240,7 +241,7 @@ impl Mesh {
         self.draw_keys
             .iter()
             .rfind(|&&(f, _)| f <= frame)
-            .map_or(true, |&(_, v)| v)
+            .is_none_or(|&(_, v)| v)
     }
 
     pub fn tex_offset(&self, frame: f32) -> Vec2 {
@@ -362,7 +363,10 @@ fn motion(r: &mut Reader) -> Result<Motion> {
                     list.push(match &tag {
                         b"KKEY" => from_mat(r.mat4()?),
                         b"XKEY" => {
-                            let c: Vec<f32> = (0..12).map(|_| r.f32()).collect::<Result<_>>()?;
+                            let mut c = [0.0f32; 12];
+                            for v in &mut c {
+                                *v = r.f32()?;
+                            }
                             from_mat(Mat4::from_cols_array(&[
                                 c[0], c[1], c[2], 0.0, c[3], c[4], c[5], 0.0, c[6], c[7], c[8],
                                 0.0, c[9], c[10], c[11], 1.0,

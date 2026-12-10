@@ -169,12 +169,13 @@ fn bc3_alpha(b: &[u8]) -> [u8; 16] {
 /// Halves the image down to 1×1, full size first, averaging in linear light with premultiplied
 /// alpha so transparent texels neither darken nor bleed into what's left.
 pub fn mips(img: &Rgba) -> Vec<Rgba> {
-    let to_linear: Vec<f32> = (0..256)
-        .map(|v| {
+    static TO_LINEAR: std::sync::LazyLock<[f32; 256]> = std::sync::LazyLock::new(|| {
+        std::array::from_fn(|v| {
             let c = v as f32 / 255.0;
             if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
         })
-        .collect();
+    });
+    let to_linear = &*TO_LINEAR;
     let to_srgb = |c: f32| {
         let c = c.clamp(0.0, 1.0);
         let s = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
@@ -183,7 +184,8 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
     let mut levels = vec![img.clone()];
     let mut linear: Vec<[f32; 4]> = img
         .pixels
-        .chunks_exact(4)
+        .as_chunks::<4>().0
+        .iter()
         .map(|p| {
             let a = p[3] as f32 / 255.0;
             [to_linear[p[0] as usize] * a, to_linear[p[1] as usize] * a, to_linear[p[2] as usize] * a, a]
@@ -219,7 +221,7 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
 
 /// Bytes of a BC7 texture with every level down to 1×1: 16 a 4×4 block, a level's edge
 /// blocks padded out.
-pub fn bc7_len(width: u32, height: u32) -> usize {
+pub(crate) fn bc7_len(width: u32, height: u32) -> usize {
     let (mut w, mut h, mut n) = (width, height, 0);
     loop {
         n += (w.div_ceil(4) * h.div_ceil(4) * 16) as usize;

@@ -101,7 +101,9 @@ pub fn effects(data: &[u8]) -> Result<HashMap<String, EffectDef>> {
     let f32_at = |o: usize| -> Result<f32> { Ok(f32::from_bits(u32_at(data, o)?)) };
     for _ in 0..count {
         let name = cstr(data.get(at..at + 32).context("short EFFE record")?).to_ascii_lowercase();
-        let amount = u16::from_le_bytes(data[at + 32..at + 34].try_into()?) as usize;
+        let amount = u16::from_le_bytes(
+            data.get(at + 32..at + 34).context("short EFFE record")?.try_into()?,
+        ) as usize;
         let frame_interval = u32_at(data, at + 42)?;
         let loop_interval = u32_at(data, at + 46)?;
         let offset = [f32_at(at + 50)?, f32_at(at + 54)?, f32_at(at + 58)?];

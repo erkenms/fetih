@@ -25,9 +25,11 @@ pub fn ini_text(text: &str) -> HashMap<String, HashMap<String, String>> {
             section = rest.split(']').next().unwrap_or_default().to_string();
         } else if let Some((k, v)) = line.split_once('=') {
             let v = v.split("//").next().unwrap_or_default().trim();
-            out.entry(section.clone())
-                .or_default()
-                .entry(k.trim().to_ascii_lowercase())
+            let map = match out.get_mut(&section) {
+                Some(m) => m,
+                None => out.entry(section.clone()).or_default(),
+            };
+            map.entry(k.trim().to_ascii_lowercase())
                 .or_insert_with(|| v.to_string());
         }
     }

@@ -75,10 +75,10 @@ pub fn shops(data: &[u8]) -> HashMap<u32, Vec<u32>> {
     let mut silver = true;
     let mut items = Vec::new();
     let flush = |out: &mut HashMap<u32, Vec<u32>>, id: &mut Option<u32>, silver: bool, items: &mut Vec<u32>| {
-        if let Some(npc) = id.take() {
-            if silver {
-                out.entry(npc).or_insert_with(|| std::mem::take(items));
-            }
+        if let Some(npc) = id.take()
+            && silver
+        {
+            out.entry(npc).or_insert_with(|| std::mem::take(items));
         }
         items.clear();
     };
