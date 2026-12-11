@@ -284,8 +284,7 @@ mod tests {
 
     #[test]
     fn client_sounds_parse_and_decode() {
-        let root = PathBuf::from(std::env::var("HOME").unwrap_or_default())
-            .join("Developer/co-clients/win/5939");
+        let root = tq::client_dir();
         if !root.join("c3.wdf").exists() {
             return;
         }

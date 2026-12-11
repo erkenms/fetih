@@ -10,6 +10,16 @@ pub mod vfs;
 pub use vfs::Vfs;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// The Windows client (5939) whose art the game draws: `FETIH_CLIENT`, else
+/// `~/Developer/co-clients/win/5939`.
+pub fn client_dir() -> PathBuf {
+    std::env::var_os("FETIH_CLIENT").map_or_else(
+        || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Developer/co-clients/win/5939"),
+        PathBuf::from,
+    )
+}
 
 /// An `.ini` as sections of lowercase keys; a section's name ends at its `]`.
 pub fn ini(data: &[u8]) -> HashMap<String, HashMap<String, String>> {

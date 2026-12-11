@@ -23,9 +23,8 @@ use world::{Event, World};
 const LOGIN_WAIT: Duration = Duration::from_secs(30);
 
 fn main() -> Result<()> {
-    let home = std::env::var("HOME").unwrap_or_default();
-    let mut client = PathBuf::from(home).join("Developer/co-clients/win/5939");
-    let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.local/fetih.db"));
+    let mut client = tq::client_dir();
+    let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db"));
     let mut bind = format!("0.0.0.0:{}", net::PORT);
     let mut dev = false;
     let mut it = std::env::args().skip(1);

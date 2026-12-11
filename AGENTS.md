@@ -1,18 +1,30 @@
 `crates/tq` reads the Conquer client's files, `crates/client` is the game, always played on a
 server: `cargo run --release -p client -- --name N --password P` (or `FETIH_PASSWORD`; client
-files default to `~/Developer/co-clients/win/5939`, the server to `127.0.0.1`, `--server HOST`).
-`crates/pack` builds what ships into `.local/pack`: `cargo run --release -p pack` upscales the
-maps in `assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from the venv and
-models in `~/Developer/fetih-bake`; copies kept in `.local/bake`) into one BC7 file, and takes
-the Turkish client's (3105, `~/Developer/fetih-legacy/.local/client/fo_3105`) interface pictures,
-its spell and `StrRes.ini` text (5939's where it has none), and the fonts (fetched from Google
-Fonts) into `files/`, which the client reads over its own
-(`pack files` does only that); `pack ui` bakes the interface pictures `assets/ui.txt` lists at
-4× into their own `ui.bc7` (list them again with the client's `--shot … --textures FILE`);
-`pack picker` draws every map into a page to choose them from.
+files default to `~/Developer/co-clients/win/5939`, or `FETIH_CLIENT`, the server to
+`127.0.0.1`, `--server HOST`). The Windows client 5939 is the only client the game takes art
+from; no other client's files, and no client's text, go in.
+
+Where things live:
+- `data/`: the game's own data, in TOML, by our own names: maps, monsters, spawns, NPCs,
+  items, text. The code reads it; it never refers to a client's ids or text lines.
+- `assets/`: what the game draws, as lists of the client's art it keeps (`maps.txt`,
+  `ui.txt`), and art of our own.
+- `build/` (not in git, all of it can be made again): `tools/` the upscaler's Python venv and
+  models, `upscale/` every upscaled copy kept by its input, `fonts/`, `pack/` what ships (to
+  R2), `picker/`.
+- `state/` (not in git): the dev server's heroes, `state/fetih.db`.
+- Screenshots, frames and other scratch go to the system's temp folder, never into the repo.
+
+`crates/pack` builds `build/pack`: `cargo run --release -p pack` upscales the maps in
+`assets/maps.txt` (nomos2-plksr, run by `crates/pack/upscale.py` from `build/tools`; set it
+up with `crates/pack/setup.sh`) into one BC7 file, and fetches the fonts (Google Fonts) into
+`files/`, which the client reads over its own (`pack files` does only that); `pack ui` bakes
+the interface pictures `assets/ui.txt` lists at 4× into their own `ui.bc7` (list them again
+with the client's `--shot … --textures FILE`); `pack picker` draws every map into a page to
+choose them from.
 
 `crates/server` is the game server, one process on one port (`net::PORT`, 5816) with no
-separate login server: `cargo run --release -p server` (heroes in SQLite, `.local/fetih.db`; it
+separate login server: `cargo run --release -p server` (heroes in SQLite, `state/fetih.db`; it
 reads maps and `monster.dat` from the same client files; `--dev` lets the developer panel
 teleport). A connection's first message logs in and makes the hero if the name is new; then the
 same connection plays; when it closes, the client quits. `crates/net` holds the messages both

@@ -583,7 +583,7 @@ pub fn starter(profession: u8) -> &'static [u32] {
 
 #[test]
 fn spells_load_what_they_cast_with() {
-    let Ok(vfs) = Vfs::open(&std::path::Path::new(&std::env::var("HOME").unwrap()).join("Developer/co-clients/win/5939")) else {
+    let Ok(vfs) = Vfs::open(&tq::client_dir()) else {
         return;
     };
     let magics = load(&vfs).unwrap();

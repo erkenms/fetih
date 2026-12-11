@@ -843,8 +843,7 @@ mod tests {
         use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
-        let root = PathBuf::from(std::env::var("HOME").unwrap_or_default())
-            .join("Developer/co-clients/win/5939");
+        let root = tq::client_dir();
         if !root.join("c3.wdf").exists() {
             return;
         }
@@ -889,8 +888,7 @@ mod tests {
 
     #[test]
     fn client_portals_resolve_and_trigger() {
-        let root = PathBuf::from(std::env::var("HOME").unwrap_or_default())
-            .join("Developer/co-clients/win/5939");
+        let root = tq::client_dir();
         if !root.join("c3.wdf").exists() {
             return;
         }

@@ -40,7 +40,7 @@ use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
 const APP_NAME: &str = "Fetih Online";
-const PACK_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.local/pack");
+const PACK_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/pack");
 
 struct Args {
     client: PathBuf,
@@ -62,9 +62,8 @@ struct Args {
 }
 
 fn args() -> Result<Args> {
-    let home = std::env::var("HOME").unwrap_or_default();
     let mut a = Args {
-        client: PathBuf::from(home).join("Developer/co-clients/win/5939"),
+        client: tq::client_dir(),
         shot: None,
         frames: None,
         textures: None,
@@ -4487,8 +4486,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
 
 #[cfg(test)]
 fn test_game_on(server: String) -> Option<Game> {
-    let client = PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-        .join("Developer/co-clients/win/5939");
+    let client = tq::client_dir();
     if !client.join("c3.wdf").exists() {
         return None;
     }

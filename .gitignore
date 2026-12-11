@@ -1,3 +1,4 @@
 target/
-.local/
+build/
+state/
 .DS_Store

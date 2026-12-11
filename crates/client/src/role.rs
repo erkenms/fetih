@@ -749,8 +749,7 @@ pub fn turn(from: f32, to: f32, deg: f32) -> f32 {
 #[cfg(test)]
 #[test]
 fn melee_clips_stay_in_the_equipped_stance() {
-    let path = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-        .join("Developer/co-clients/win/5939");
+    let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }
@@ -821,8 +820,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
 #[cfg(test)]
 #[test]
 fn npc_models_load_and_build() {
-    let path = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-        .join("Developer/co-clients/win/5939");
+    let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }

@@ -1,10 +1,9 @@
-//! Builds what the game ships from the Conquer client: `cargo run --release -p pack`.
-//! `assets/maps.txt` names the maps that go in; `pack files` writes only the files
-//! the client reads over its own (Turkish pictures, fonts);
-//! `pack ui` bakes only the interface pictures `assets/ui.txt` names (made with the client's
-//! `--textures`), every spell icon, emote and kill-count digit;
-//! `pack icon [close|inset|flush]` builds just the desktop icon;
-//! `pack picker` draws every map to choose from.
+//! Builds what the game ships, into `build/pack`, from the Windows client:
+//! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
+//! writes only the files the client reads over its own (fonts); `pack ui` bakes only the
+//! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
+//! icon, emote and kill-count digit; `pack icon [close|inset|flush]` builds just the desktop
+//! icon; `pack picker` draws every map to choose from.
 
 mod bake;
 mod maps;
@@ -28,11 +27,11 @@ fn main() -> Result<()> {
         args.remove(i);
         (i < args.len()).then(|| args.remove(i))
     };
-    let client = flag("--client").map_or_else(|| home.join("Developer/co-clients/win/5939"), PathBuf::from);
-    let tr = flag("--turkish").map_or_else(|| home.join("Developer/fetih-legacy/.local/client/fo_3105"), PathBuf::from);
+    let client = flag("--client").map_or_else(tq::client_dir, PathBuf::from);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let tool = home.join("Developer/fetih-bake");
-    let local = root.join(".local");
+    // What a build makes, and the upscaler's Python and models (see AGENTS.md).
+    let local = root.join("build");
+    let tool = local.join("tools");
     if args.first().map(String::as_str) == Some("icon") {
         let gap = match args.get(1).map(String::as_str) {
             Some("close") => 5,
@@ -40,7 +39,7 @@ fn main() -> Result<()> {
             Some("flush") => 0,
             Some(other) => anyhow::bail!("unknown icon spacing {other}"),
         };
-        return icon(&Vfs::open(&tr)?, &local, gap);
+        return icon(&Vfs::open(&client)?, &local, gap);
     }
     let vfs = Vfs::open(&client)?;
     let listed: Vec<String> = std::fs::read_to_string(root.join("assets/maps.txt"))?
@@ -53,16 +52,15 @@ fn main() -> Result<()> {
             let names = std::fs::read_to_string(home.join("Developer/fetih-legacy/data/maps.json"))
                 .map(|t| picker::legacy_names(&t))
                 .unwrap_or_default();
-            let out = root.join(".local/maps");
+            let out = local.join("picker");
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        Some("files") => files(&vfs, &Vfs::open(&tr)?, &local)?,
+        Some("files") => files(&local)?,
         Some("ui") => ui(&client, &root, &tool, &local)?,
         None => {
-            let tr = Vfs::open(&tr)?;
-            icon(&tr, &local, ICON_GAP)?;
-            files(&vfs, &tr, &local)?;
+            icon(&vfs, &local, ICON_GAP)?;
+            files(&local)?;
             build(&vfs, &listed, &tool, &local)?;
             ui(&client, &root, &tool, &local)?;
         }
@@ -71,7 +69,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Writes `local/pack`'s `textures.bc7` and `index.txt`: each map's upscaled textures.
+/// Writes `build/pack`'s `textures.bc7` and `index.txt`: each map's upscaled textures.
 fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> {
     let out = &local.join("pack");
     let infos = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
@@ -93,16 +91,15 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
         }
     }
     println!("{} maps, {} textures", arts.len(), textures.len());
-    let baked = bake::bake(vfs, &textures, 2, tool, &local.join("bake"))?;
+    let baked = bake::bake(vfs, &textures, 2, tool, &local.join("upscale"))?;
     let paths: Vec<_> = textures.iter().map(|(path, _)| path.clone()).collect();
     write(&paths, &baked, out, tq::vfs::BLOBS[0])
 }
 
-/// Bakes the interface's pictures at 4× into `local/pack`'s `ui.bc7` and `ui.txt`: those in
-/// `assets/ui.txt`, and every spell icon, emote and kill-count digit. Read with the pack's
-/// `files/`, so a Turkish picture is the one baked.
+/// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
+/// `assets/ui.txt`, and every spell icon, emote and kill-count digit.
 fn ui(client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
-    let vfs = Vfs::open(client)?.with_pack(&local.join("pack"));
+    let vfs = Vfs::open(client)?;
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
     for list in ["ani/Magic.Ani", "ani/emotionico.ani"] {
@@ -114,7 +111,7 @@ fn ui(client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
-    let baked = bake::bake(&vfs, &textures, 4, tool, &local.join("bake"))?;
+    let baked = bake::bake(&vfs, &textures, 4, tool, &local.join("upscale"))?;
     write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
 }
 
@@ -179,13 +176,13 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
 
 const ICON_GAP: u32 = 12;
 
-fn icon(tr: &Vfs, local: &Path, gap: u32) -> Result<()> {
+fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
     const SOURCE: &str = "data/main/DialogRoleChoose1024.dds";
-    let art = tq::tex::decode(&tr.read(SOURCE).with_context(|| format!("missing {SOURCE}"))?)?;
+    let art = tq::tex::decode(&vfs.read(SOURCE).with_context(|| format!("missing {SOURCE}"))?)?;
     anyhow::ensure!((art.width, art.height) == (1024, 1024), "unexpected size for {SOURCE}");
     let art = RgbaImage::from_raw(art.width, art.height, art.pixels).context("invalid icon artwork")?;
 
-    // Bounds of the engraved ring on the Turkish character selection sheet.
+    // Bounds of the engraved ring on the character selection sheet.
     let (x, y, width, height) = (332, 96, 352, 340);
     let margin = 18;
     let face = 352;
@@ -220,7 +217,7 @@ fn icon(tr: &Vfs, local: &Path, gap: u32) -> Result<()> {
 }
 
 /// Fonts from Google Fonts, at a fixed revision: the client draws digits with glyphs it
-/// finds by number in these files (`text.rs`). Kept in `local/fonts` once fetched.
+/// finds by number in these files (`text.rs`). Kept in `build/fonts` once fetched.
 const FONTS: &str = "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl";
 const FONT_FILES: [(&str, &str); 3] = [
     ("alegreya/Alegreya%5Bwght%5D.ttf", "Alegreya.ttf"),
@@ -228,13 +225,10 @@ const FONT_FILES: [(&str, &str); 3] = [
     ("alegreya/OFL.txt", "OFL.txt"),
 ];
 
-/// Writes `pack/files/`, which the client reads over its own: the Turkish pictures and text,
-/// and the fonts under `fonts/`.
-fn files(en: &Vfs, tr: &Vfs, local: &Path) -> Result<()> {
+/// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`.
+fn files(local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let _ = std::fs::remove_dir_all(&out);
-    turkish(en, tr, &out)?;
-    turkish_text(en, tr, &out)?;
     std::fs::create_dir_all(out.join("fonts"))?;
     for (url, name) in FONT_FILES {
         let kept = local.join("fonts").join(name);
@@ -251,92 +245,5 @@ fn files(en: &Vfs, tr: &Vfs, local: &Path) -> Result<()> {
         std::fs::copy(&kept, out.join("fonts").join(name))?;
     }
     println!("fonts in {}", out.join("fonts").display());
-    Ok(())
-}
-
-/// `ini/MagicEffect.ini` with each spell's `Name`, `Desc` and `DescEx` and `ini/StrRes.ini`
-/// with each line in Turkish where 3105 has them, else 5939's (newer classes and skills), in
-/// UTF-8: 5939's text is Latin-1, 3105's Windows-1254.
-fn turkish_text(en: &Vfs, tr: &Vfs, out: &Path) -> Result<()> {
-    let latin1 = |d: Vec<u8>| d.into_iter().map(char::from).collect::<String>();
-    let read = |vfs: &Vfs, path: &str, decode: &dyn Fn(Vec<u8>) -> String| {
-        vfs.read(path).map(decode).with_context(|| format!("no {path}"))
-    };
-    std::fs::create_dir_all(out.join("ini"))?;
-
-    let tr_effects = tq::ini_text(&read(tr, "ini/MagicEffect.ini", &cp1254)?);
-    let mut text = String::new();
-    let mut turkish = 0;
-    for (section, mut keys) in tq::ini_text(&read(en, "ini/MagicEffect.ini", &latin1)?) {
-        if let Some(theirs) = tr_effects.get(&section) {
-            turkish += 1;
-            for key in ["name", "desc", "descex"] {
-                if let Some(value) = theirs.get(key) {
-                    keys.insert(key.into(), value.clone());
-                }
-            }
-        }
-        let _ = writeln!(text, "[{section}]");
-        for (key, value) in keys {
-            let _ = writeln!(text, "{key}={value}");
-        }
-    }
-    std::fs::write(out.join("ini/MagicEffect.ini"), text)?;
-
-    // Its comments are Chinese, its lines `number=text`.
-    let lines = |text: String| -> Vec<(u32, String)> {
-        text.lines()
-            .filter_map(|l| l.split_once('=').and_then(|(k, v)| Some((k.trim().parse().ok()?, v.trim_end().to_string()))))
-            .collect()
-    };
-    let mut strings: std::collections::BTreeMap<u32, String> = lines(read(en, "ini/StrRes.ini", &latin1)?).into_iter().collect();
-    strings.extend(lines(read(tr, "ini/StrRes.ini", &cp1254)?));
-    let text: String = strings.iter().map(|(k, v)| format!("{k}={v}\n")).collect();
-    std::fs::write(out.join("ini/StrRes.ini"), text)?;
-    println!("{turkish} Turkish spell texts and {} lines in {}", strings.len(), out.join("ini").display());
-    Ok(())
-}
-
-/// Windows-1254: Latin-1 but for its Turkish letters and the 0x80–0x9f punctuation.
-fn cp1254(data: Vec<u8>) -> String {
-    const HIGH: [char; 32] = [
-        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', '\u{8e}', '\u{8f}',
-        '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', '\u{9e}', 'Ÿ',
-    ];
-    data.into_iter()
-        .map(|b| match b {
-            0x80..=0x9f => HIGH[b as usize - 0x80],
-            0xd0 => 'Ğ',
-            0xdd => 'İ',
-            0xde => 'Ş',
-            0xf0 => 'ğ',
-            0xfd => 'ı',
-            0xfe => 'ş',
-            _ => char::from(b),
-        })
-        .collect()
-}
-
-/// Every interface picture an `ani/` list names that the Turkish client (3105) has at the same
-/// path and size drawn differently, which is its label in Turkish.
-fn turkish(en: &Vfs, tr: &Vfs, out: &Path) -> Result<()> {
-    let mut paths = HashSet::new();
-    for list in ["ani/Control.Ani", "ani/Control1.Ani", "ani/Control2.Ani", "ani/Common.Ani"] {
-        let frames = en.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
-        paths.extend(frames.into_values().flatten().map(|p| p.replace('\\', "/").to_ascii_lowercase()));
-    }
-    let mut n = 0;
-    for path in &paths {
-        let (Some(a), Some(b)) = (en.read(path), tr.read(path)) else { continue };
-        // A picture of another size is other art, such as a whole window where 5939 stacks parts.
-        let size = |d: &[u8]| tq::tex::decode(d).ok().map(|t| (t.width, t.height));
-        if a != b && size(&a) == size(&b) {
-            let file = out.join(path);
-            std::fs::create_dir_all(file.parent().unwrap())?;
-            std::fs::write(file, b)?;
-            n += 1;
-        }
-    }
-    println!("{n} Turkish pictures in {}", out.display());
     Ok(())
 }

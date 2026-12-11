@@ -1866,8 +1866,7 @@ mod tests {
     }
 
     fn test_world() -> Option<World> {
-        let home = std::env::var_os("HOME")?;
-        let path = PathBuf::from(home).join("Developer/co-clients/win/5939");
+        let path = tq::client_dir();
         if !path.join("c3.wdf").exists() {
             return None;
         }
