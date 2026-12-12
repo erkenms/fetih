@@ -34,8 +34,12 @@ impl Stage {
             respawn_ms: 60000., kind: "dummy".into() }).collect();
         w.map(map);
         if !partner { w.populate(map); }
+        if key=="toxic_fog" {
+            for monster in w.monsters.values_mut() { monster.hp=2000; }
+        }
         for (id, pos) in [(1,IVec2::splat(64)),(2,if partner { cells[0] } else { IVec2::splat(4) })] {
             let p = w.place_player(id,map,pos.to_array());
+            p.team = matches!(key,"roar"|"compassion"|"healing_rain"|"nectar").then_some(1);
             p.heroes.clear();
             p.monsters.clear();
             p.fight = fight::Fighter::new(100000.);
@@ -54,7 +58,7 @@ impl Stage {
             if id == 1 {
                 p.hero.worn = worn.clone();
                 p.hero.profession = profession;
-                if matches!(key,"cure"|"healing_rain"|"advanced_cure"|"nectar"|"spirit_healing") { p.hero.hp=50; }
+                if matches!(key,"cure"|"advanced_cure"|"spirit_healing") { p.hero.hp=50; }
                 if key=="death" {p.hero.hp=1;}
                 if key=="meditation" {p.hero.mp=10;}
                 if key=="sit" {p.fight.status.stamina=10;}
@@ -73,6 +77,10 @@ impl Stage {
                 p.hero.profession = 45;
                 p.hero.worn = archer.to_vec();
             }
+            if matches!(key,"healing_rain"|"nectar") { p.hero.hp=50; }
+            if key=="compassion" || key=="serenity" && id==1 || key=="tranquility" && id==2 {
+                p.fight.status.poison = Some(rules::status::Poison {share:10,every:3000.,next:103000.,left:10});
+            }
             p.look = p.derived_look(100000.);
         }
         self.1.try_iter().for_each(drop);
@@ -83,6 +91,8 @@ impl Stage {
         } else {
             for (i,&c) in cells.iter().enumerate() { w.move_monster(i as u32+1,c,false); }
         }
+        if w.players[&1].team.is_some() { w.send_team(1); }
+        else { w.players[&1].tell(Down::TeamRoster {members:vec![],rules:Default::default()}); }
         w.rng = seed;
     }
 

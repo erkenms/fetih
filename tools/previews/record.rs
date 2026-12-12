@@ -61,7 +61,8 @@ fn record_previews() -> Result<()> {
         let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"black_spot"|"adrenaline_rush");
         let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
         let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
-        let partner = incoming || dead || matches!(key,"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
+        let team = matches!(key,"roar"|"compassion"|"healing_rain"|"nectar");
+        let partner = incoming || dead || team || matches!(key,"tranquility"|"magic_shield"|"stigma"|"star_of_accuracy"|"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
         let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
         g.shadow=shadow;
         let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
@@ -73,9 +74,12 @@ fn record_previews() -> Result<()> {
         g.hero.skills=known.iter().map(|&(id,level)|skill::Skill{id,level}).collect();
         let distance = match key {
             "archery"|"throwing_knife"|"jump"|"run"|"jump_attack"|"miss"|"fatal_cross"|"fast_blade"|"scent_sword" => 5,
+            "gale_bomb" => 1,
             "radiant_palm"|"bloody_scythe"|"archer_bane_miss" => 2,
             "mortal_drag"|"blade_tempest"|"breath_focus" => 4,
             _ if incoming || passive || follow || id==0 => 1,
+            _ if dead => 2,
+            _ if team || matches!(key,"magic_shield"|"stigma"|"star_of_accuracy"|"tranquility"|"krakens_revenge"|"blackbeards_rage") => 2,
             _ => g.ui.magics[&action].ranks.last().unwrap().distance.clamp(1,4)
         };
         let dest = start + IVec2::new(distance,-distance);
@@ -87,13 +91,28 @@ fn record_previews() -> Result<()> {
         if blink {
             cells = [(4,-3),(-1,5),(-5,1),(2,4),(1,-5)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if matches!(key,"scatter"|"arrow_rain"|"hercules"|"twilight_dance"|"shuriken_vortex"|"kinetic_spark"|"fire_circle"|"whirlwind_kick"|"toxic_fog"|"dagger_storm"|"cannon_barrage"|"fatal_spin"|"mortal_strike") {
+        if matches!(key,"scatter"|"arrow_rain"|"hercules"|"twilight_dance"|"shuriken_vortex"|"kinetic_spark"|"fire_circle"|"whirlwind_kick"|"dagger_storm"|"cannon_barrage"|"fatal_spin"|"mortal_strike"|"scurvy_bomb"|"blistering_wave"|"lightning"|"speed_lightning"|"volcano"|"fire_of_hell") {
             cells.extend([dest+IVec2::splat(2),dest-IVec2::splat(2)]);
+        }
+        if matches!(key,"fast_blade"|"scent_sword"|"fatal_cross"|"blade_tempest"|"radiant_palm") {
+            cells = [(1,-1),(2,-3),(4,-4)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
+        }
+        if key=="toxic_fog" {
+            cells = [dest, dest+IVec2::new(-3,1), dest+IVec2::new(-1,3)].to_vec();
+        }
+        if key=="bloody_scythe" {
+            cells = [(2,-2),(-2,2),(2,2)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
+        }
+        if key=="gale_bomb" {
+            cells = [(2,0),(0,-2),(-1,0)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
+        }
+        if matches!(key,"blackbeards_rage"|"krakens_revenge") {
+            cells = [(2,-2),(-1,-3),(3,1),(-3,-1),(1,3)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
         if vortex {
             cells = [(3,-2),(-2,3),(0,-1)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if !partner && !follow && g.ui.magics.get(&id).is_some_and(|m|matches!(m.sort,skill::AURA|skill::HEAL|skill::MEDITATE|skill::TRANSFORM)) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
+        if !partner && !follow && g.ui.magics.get(&id).is_some_and(|m|matches!(m.sort,skill::AURA|skill::HEAL|skill::MEDITATE|skill::TRANSFORM|skill::STATUS|skill::SERENITY)) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
         let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
             else { r.below(100)<5 && r.below(100)<10 }}).unwrap();
         stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed,&archer);
@@ -107,7 +126,7 @@ fn record_previews() -> Result<()> {
         let mut encoder=Command::new("ffmpeg").args(["-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba","-s","768x576","-r","30","-i","-","-an","-c:v","libx264","-threads","3","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart"])
             .arg(out.join(format!("{key}.mp4"))).stdin(Stdio::piped()).spawn()?;
         let focus=matches!(key,"intensify"|"spirit_focus");
-        for frame in 0..if vortex {225} else if haste || blink {180} else if focus {240} else if matches!(key,"death"|"counter_kill") {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
+        for frame in 0..if key=="toxic_fog" {285} else if vortex {225} else if haste || blink {180} else if focus {240} else if matches!(key,"death"|"counter_kill") {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm") {150} else {105} {
             let now=frame as f64*1000./30.;
             if frame==12 {
                 if key=="sit" {g.hero.gesture(hero::SIT,now,&g.vfs,&g.db,&mut g.model);}
@@ -121,7 +140,7 @@ fn record_previews() -> Result<()> {
                 } else {
                     let m=&g.ui.magics[&action];
                     let aim=match m.sort {
-                        _ if partner && !incoming=>Aim::Role(Target::Peer(2)),
+                        _ if partner && !incoming && !team=>Aim::Role(Target::Peer(2)),
                         skill::AREA if m.target & skill::AT_CELL!=0=>Aim::Cell(dest),
                         skill::FAN|skill::FOG|skill::STORM|skill::SCURVY_BOMB|skill::GALE_BOMB|skill::CANNON_BARRAGE|skill::LINE|skill::WAVE|skill::RADIANT_PALM|skill::BLADE_TEMPEST|skill::KRAKENS_REVENGE|64|71|76=>Aim::Cell(dest),
                         skill::ATTACK|skill::DASH_HIT|skill::MORTAL_DRAG|skill::BLACKBEARDS_RAGE|74=>Aim::Role(Target::Monster(0)),
@@ -132,6 +151,10 @@ fn record_previews() -> Result<()> {
             }
             if blink && (54..=102).contains(&frame) && (frame-54)%12==0 {
                 g.target=Some((frame-54)/12);
+            }
+            if matches!(key,"fly"|"elementary_fly"|"invisibility"|"water_elf"|"night_devil"|"divine_hare"|"golem"|"path_of_shadow") && matches!(frame,45|78) {
+                let offset = if frame==45 {(-3,2)} else {(3,-2)};
+                g.hero.walk_to_point(g.world.cell_to_world(start+IVec2::from(offset)));
             }
             if haste || vortex {
                 let waypoint = match frame {
