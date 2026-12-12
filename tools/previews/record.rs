@@ -92,7 +92,7 @@ fn record_previews() -> Result<()> {
         if vortex {
             cells = [(3,-2),(-2,3),(0,-1)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if g.ui.magics.get(&id).is_some_and(|m|m.sort==skill::AURA) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
+        if !partner && !follow && g.ui.magics.get(&id).is_some_and(|m|matches!(m.sort,skill::AURA|skill::HEAL|skill::MEDITATE|skill::TRANSFORM)) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
         let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
             else { r.below(100)<5 && r.below(100)<10 }}).unwrap();
         stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed,&archer);
@@ -157,7 +157,8 @@ fn record_previews() -> Result<()> {
                 writeln!(log,"{frame} < {msg:?}")?;
                 g.apply(msg,now);
             }
-            if matches!(key,"triple_attack"|"windstorm") {
+            for kind in stage.impacts() { writeln!(log,"{frame} impact {kind}")?; }
+            if matches!(key,"triple_attack"|"windstorm"|"fatal_strike"|"counter_kill") {
                 let pose=g.hero.pose(now,&mut g.model,&g.vfs,&g.db);
                 writeln!(log,"{frame} pose {} {:.2}",pose.action,pose.frame)?;
             }

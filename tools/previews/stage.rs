@@ -1,4 +1,6 @@
 // Compiled into the isolated server copy by render.py.
+thread_local! { static IMPACTS: std::cell::RefCell<Vec<u32>> = Default::default(); }
+
 pub struct Stage(World, Receiver<Down>);
 
 impl Stage {
@@ -78,6 +80,10 @@ impl Stage {
             for (i,&c) in cells.iter().enumerate() { w.move_monster(i as u32+1,c,false); }
         }
         w.rng = seed;
+    }
+
+    pub fn impacts(&self) -> Vec<u32> {
+        IMPACTS.with(|q| std::mem::take(&mut *q.borrow_mut()))
     }
 
     pub fn tick(&mut self, now:f64, input:Vec<Up>, response:Option<&str>) -> Vec<Down> {
