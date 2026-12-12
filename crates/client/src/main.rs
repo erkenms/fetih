@@ -1087,7 +1087,7 @@ impl Game {
                 None => return false,
             },
             skill::STATUS => Aim::Hero,
-            skill::WAVE | skill::LINE | skill::RADIANT_PALM | skill::BLADE_TEMPEST | skill::KRAKENS_REVENGE => {
+            skill::WAVE | skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST | skill::KRAKENS_REVENGE => {
                 if let Some(target) = self.hostile_at(p) {
                     Aim::Role(target)
                 } else {
@@ -1098,7 +1098,7 @@ impl Game {
                     Aim::Cell(cell)
                 }
             }
-            skill::FAN | skill::FOG | skill::STORM | skill::SCURVY_BOMB | skill::GALE_BOMB | skill::CANNON_BARRAGE => {
+            skill::FAN | skill::FOG | skill::STORM | skill::CHARGING_VORTEX | skill::SCURVY_BOMB | skill::GALE_BOMB | skill::CANNON_BARRAGE => {
                 let ground = self.world.world_to_cell(p);
                 let cell = match magic.sort {
                     skill::FAN => self.hostile_at(p).and_then(|target| self.target_cell(target)).unwrap_or(ground),
@@ -1287,10 +1287,7 @@ impl Game {
         let is_xp = magic.tab == skill::Tab::Xp;
         let duration = (rank.step_secs as f64 * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
-        let direction_only = matches!(
-            sort,
-            skill::FAN | skill::WAVE | skill::LINE | skill::RADIANT_PALM | skill::BLADE_TEMPEST
-        );
+        let direction_only = skill::directional(sort);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
         let origin_cell = if airborne_throw { self.hero.visual_cell(&self.world) } else { self.hero.cell };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
@@ -1494,6 +1491,7 @@ impl Game {
 
         let pulses = match (id, sort) {
             (skill::TWOFOLD, _) => 2,
+            (_, skill::DANCE) => times.max(1),
             (_, skill::STORM) => skill::STORM_PULSES,
             (_, skill::VORTEX) => times.max(1),
             _ => 1,
@@ -1691,7 +1689,8 @@ impl Game {
         let art = &self.ui.magics[&id].ranks[level].art;
         let sound = art.sound.clone();
         // FastBlade beams erupt immediately from the ground; ScentSword's `sword-l` drops from above first.
-        let impact_ms = if id == skill::SCENT_SWORD { 320.0 } else { 80.0 };
+        let cross = self.ui.magics[&id].sort == skill::CROSS;
+        let impact_ms = if cross { art.trace_delay } else if id == skill::SCENT_SWORD { 320.0 } else { 80.0 };
         let units: Vec<(f32, f64)> = art
             .terrain_units
             .iter()
@@ -1706,7 +1705,7 @@ impl Game {
         let start_c = self.world.world_to_cell(from);
         let dir = (aim_c - start_c).as_vec2().normalize_or_zero();
         let end_c = start_c + (dir * reach as f32).round().as_ivec2();
-        let line = self.in_line(start_c, end_c, 1.5);
+        let line = self.in_line(start_c, end_c, if cross { self.ui.magics[&id].ranks[level].range as f32 } else { 1.5 });
         if self.casts[c].targets.is_none() {
             self.sound.play(&self.vfs, &sound);
             self.casts[c].targets = Some(Vec::new());
@@ -1722,6 +1721,7 @@ impl Game {
                 .iter()
                 .min_by(|a, b| (a.0 - proj_ox).abs().total_cmp(&(b.0 - proj_ox).abs()))
                 .map_or(0.0, |&(_, d)| d);
+            let delay = if cross { f64::from(pos.distance(from)) / skill::CROSS_PIXELS_PER_MS } else { delay };
             if age >= delay + impact_ms {
                 ready.push(i);
             }
@@ -1731,6 +1731,7 @@ impl Game {
             self.hit_target(target, damage, Some(from), Some((id, level)), now);
             self.casts[c].struck.push((Some(target), now));
         }
+        let max_delay = if cross { f64::from(reach) * 64.0 / skill::CROSS_PIXELS_PER_MS } else { max_delay };
         if age >= max_delay + impact_ms + 50.0 {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
@@ -1768,6 +1769,9 @@ impl Game {
             let Some(magic) = self.ui.magics.get(&id) else { continue };
             let rank = &magic.ranks[level];
             let (sort, power, reach, mut share, status) = (magic.sort, rank.power, rank.range, rank.weapon_share(), magic.status);
+            if sort == skill::DANCE {
+                share = Some(skill::dance_share(level, self.casts[c].pulses));
+            }
             if id == skill::SUPER_TWOFOLD && self.aim_cell(aim).is_some_and(|cell|
                 (cell - self.world.world_to_cell(from)).abs().max_element() <= 3)
             {
@@ -1779,8 +1783,8 @@ impl Game {
                 self.expanding_hits(c, now, reach, share.unwrap_or(100), sort == skill::WAVE);
                 continue;
             }
-            if sort == skill::LINE {
-                self.line_hits(c, now, reach.max(4), share.unwrap_or(100));
+            if matches!(sort, skill::LINE | skill::CROSS) {
+                self.line_hits(c, now, if sort == skill::CROSS { rank.distance } else { reach.max(4) }, share.unwrap_or(100));
                 continue;
             }
             // Mortal Drag (11180): elongate scythe during thrust/swing, hook target at frame 17, drag behind caster by frame 26.
@@ -1805,6 +1809,7 @@ impl Game {
             }
             let rank = &self.ui.magics[&id].ranks[level];
             let turn_target = share.is_some() || !rank.art.trace_effect.is_empty();
+            let pulse_delay = rank.art.trace_delay;
             let (chance, secs, times, distance) = (rank.percent, rank.step_secs, rank.times, rank.distance);
             let step = f64::from(secs) * 1000.0;
             if sort == skill::VORTEX && !self.casts[c].wounded && now >= land + step.max(1000.0) {
@@ -1889,8 +1894,9 @@ impl Game {
                     (skill::VORTEX, _) => self.around(self.hero.cell, reach, 28, None).into_iter()
                         .filter(|target| !matches!(target, Target::Peer(id) if self.peer(*id).is_some_and(|p| p.hero.flying(now))))
                         .map(Some).collect(),
+                    (skill::DANCE, _) => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => around(self.world.world_to_cell(from), 28),
-                    (skill::AREA | skill::STORM | skill::CANNON_BARRAGE | skill::SCURVY_BOMB, Some(centre)) => around(centre, 28),
+                    (skill::AREA | skill::STORM | skill::CHARGING_VORTEX | skill::CANNON_BARRAGE | skill::SCURVY_BOMB, Some(centre)) => around(centre, 28),
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
                     (skill::KRAKENS_REVENGE, Some(centre)) => around(centre, [3, 3, 4, 4, 5][level.min(4)]),
                     (skill::RADIANT_PALM, Some(aim_c)) => {
@@ -2005,6 +2011,7 @@ impl Game {
                 let gap = match (id, sort) {
                     (skill::TWOFOLD, _) => skill::TWOFOLD_BEAT_MS,
                     (_, skill::VORTEX) => step.max(1000.0),
+                    (_, skill::DANCE) => pulse_delay,
                     _ => skill::STORM_PULSE_MS,
                 };
                 cast.pulses -= 1;
@@ -2356,10 +2363,7 @@ impl Game {
                     && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
             });
             match (ready, self.aim_cell(aim), self.spell_rank(id).map(|(_, magic, rank)| {
-                if matches!(
-                    magic.sort,
-                    skill::FAN | skill::WAVE | skill::LINE | skill::RADIANT_PALM | skill::BLADE_TEMPEST
-                ) {
+                if skill::directional(magic.sort) {
                     i32::MAX
                 } else {
                     rank.distance
@@ -2790,6 +2794,22 @@ impl Game {
                 cast_fx.push((caster, effect, angle, age, false, fade));
             }
             let lead = if magic.represent == skill::THROWN { art.trace_delay } else { 0.0 };
+            if magic.sort == skill::CROSS {
+                let model = "simpleobj614";
+                let elapsed = age - intone_ms - art.trace_delay;
+                let start = w.world_to_cell(cast.from);
+                let dir = (w.world_to_cell(target) - start).as_vec2().normalize_or_zero();
+                let reach = magic.ranks[cast.level].distance as f32;
+                let delta = w.cell_to_world(start + (dir * reach).round().as_ivec2()) - cast.from;
+                let distance = (elapsed * skill::CROSS_PIXELS_PER_MS) as f32;
+                if distance < delta.length() {
+                    self.effects.prepare(gfx, model);
+                    if elapsed >= 0.0 {
+                        let at = cast.from + delta.normalize_or_zero() * distance;
+                        traces.push((model, at, role::facing(delta), elapsed));
+                    }
+                }
+            }
             let flown = age - intone_ms - lead;
             if !art.trace_effect.is_empty() && flown >= 0.0 && flown < cast.flight - lead {
                 let (mut high, low) = art.trace_heights;
@@ -4918,6 +4938,7 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
 #[test]
 fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
     let Some(mut game) = test_game() else { return };
+    assert!(game.effects.texture("simpleobj614").is_some());
     // Zero-scale frames on throwing knife release clips must produce finite bone matrices (no NaN).
     for clip in ["c3/0003/676/401.c3", "c3/0003/676/402.c3"] {
         let c3 = tq::c3::C3::parse(&game.vfs.read(clip).unwrap()).unwrap();

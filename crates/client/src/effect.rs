@@ -76,10 +76,7 @@ impl EffectDb {
         let meshes = vfs.read("ini/3DObj.dbc")
             .and_then(|d| dbc::paths(&d, false).ok())
             .unwrap_or_default();
-        let arrows = flying.into_iter().filter_map(|(key, fields)| {
-            let (bow, ammo) = key.split_once('.')?;
-            let key = (bow.parse().ok()?, ammo.parse().ok()?);
-            let id = fields.get("simpleobjid")?.parse::<u32>().ok()?;
+        let mut simple_model = |id: u32| -> Option<String> {
             let model = format!("simpleobj{id}");
             if !defs.contains_key(&model) {
                 let entries = simple.as_ref().and_then(|table| table.get(&id)).cloned().or_else(|| {
@@ -105,6 +102,14 @@ impl EffectDb {
                     parts,
                 });
             }
+            Some(model)
+        };
+        let _ = simple_model(614);
+        let arrows = flying.into_iter().filter_map(|(key, fields)| {
+            let (bow, ammo) = key.split_once('.')?;
+            let key = (bow.parse().ok()?, ammo.parse().ok()?);
+            let id = fields.get("simpleobjid")?.parse::<u32>().ok()?;
+            let model = simple_model(id)?;
             let value = |key| fields.get(key).filter(|v| !v.eq_ignore_ascii_case("NULL")).cloned();
             Some((key, ArrowArt {
                 model,

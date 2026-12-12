@@ -930,7 +930,7 @@ impl World {
         let Some(aim) = self.valid_aim(id, s, aim, now) else { return };
         let cell = p.cell();
         let Some(at) = self.aim_cell(id, aim) else { return };
-        let direction_only = matches!(s.sort, FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST);
+        let direction_only = directional(s.sort);
         if !direction_only && paces(at, cell) > rank.distance + SLACK_CELLS {
             return;
         }
@@ -1147,21 +1147,27 @@ impl World {
         }
 
         // Fast Blade and Scent Sword strike along their line, the nearer first.
-        if s.sort == LINE {
-            let reach = rank.range.max(4);
+        if matches!(s.sort, LINE | CROSS) {
+            let cross = s.sort == CROSS;
+            let reach = if cross { rank.distance } else { rank.range.max(4) };
             let end = cell + (geo::cell_direction(cell, at) * reach as f32).round().as_ivec2();
-            let impact = if skill_id == SCENT_SWORD { 320.0 } else { 80.0 };
-            for target in geo::in_line(self.hostiles(id, now), cell, end, 1.5) {
+            let impact = if cross { rank.trace_delay } else if skill_id == SCENT_SWORD { 320.0 } else { 80.0 };
+            let targets = geo::in_line(self.hostiles(id, now), cell, end, if cross { rank.range as f32 } else { 1.5 });
+            if targets.is_empty() {
+                self.missed(id, skill_id, level, aim);
+            }
+            for target in targets {
                 let Some(to) = self.target_cell(target) else { continue };
                 let mut spell = Spell::new(id, skill_id, level, aim, cell);
                 spell.targets = Some(vec![Some(target)]);
-                self.schedule(now + impact + 40.0 * f64::from(paces(to, cell)), Pending::Spell(Box::new(spell)));
+                self.schedule(now + impact + if cross { f64::from(geo::pixels(cell, to)) / CROSS_PIXELS_PER_MS } else { 40.0 * f64::from(paces(to, cell)) }, Pending::Spell(Box::new(spell)));
             }
             return;
         }
 
         let (pulses, gap) = match (skill_id, s.sort) {
             (TWOFOLD, _) => (2, TWOFOLD_BEAT_MS),
+            (_, DANCE) => (rank.times.max(1), rank.trace_delay),
             (_, STORM) => (STORM_PULSES, STORM_PULSE_MS),
             (_, VORTEX) => (rank.times.max(1), pulse),
             _ => (1, 0.0),
@@ -1202,9 +1208,9 @@ impl World {
             },
             STATUS if s.target == 0 => hostile(aim)?,
             STATUS => Aim::Me,
-            WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
+            WAVE | LINE | CROSS | DANCE | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
             FAN => cell(aim)?,
-            FOG | STORM | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => match aim {
+            FOG | STORM | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => match aim {
                 Aim::Cell(_) => aim,
                 _ => cell(aim)?,
             },
@@ -1299,8 +1305,9 @@ impl World {
                     .filter(|t| !matches!(t, Target::Hero(q) if self.players[q].fight.status.flying(now)))
                     .map(Some).collect()
             }
+            (DANCE, _) => around(self, from, geo::MOST),
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(self, from, geo::MOST),
-            (AREA | STORM | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
+            (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
             (GALE_BOMB, Some(centre)) => around(self, centre, 3),
             (KRAKENS_REVENGE, Some(centre)) => around(self, centre, [3, 3, 4, 4, 5][level.min(4)]),
             (RADIANT_PALM, Some(at)) => {
@@ -1388,6 +1395,9 @@ impl World {
             self.missed(by, sp.id, sp.level, sp.aim);
         }
         let mut share = rank.weapon_share();
+        if s.sort == DANCE {
+            share = Some(dance_share(sp.level, sp.pulses));
+        }
         if sp.id == SUPER_TWOFOLD && self.aim_cell(by, sp.aim).is_some_and(|cell| paces(cell, sp.from) <= 3) {
             share = Some(rank.close_share);
         }
@@ -1535,7 +1545,7 @@ impl World {
         let (Some(cell), Some(p)) = (self.target_cell(target), self.players.get(&by)) else { return };
         let (here, map) = (p.cell(), p.hero.map);
         match s.sort {
-            WHIRLWIND_KICK => self.displace(by, target, cell, Displacement::Knockup, spell, now),
+            WHIRLWIND_KICK | DANCE => self.displace(by, target, cell, Displacement::Knockup, spell, now),
             GALE_BOMB | DASH_HIT => {
                 let origin = if s.sort == GALE_BOMB { self.aim_cell(by, sp.aim).unwrap_or(from) } else { here };
                 let away = if cell == origin { cell - here } else { cell - origin };
