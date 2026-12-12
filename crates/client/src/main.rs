@@ -2279,23 +2279,7 @@ impl Game {
         } else {
             let impact = now + (ms as f64 * 0.35).clamp(200.0, 360.0);
             self.strikes.push(PendingStrike { at: impact, target, from: self.hero.pos, range });
-            // Monk Triple Attack (10490) and Pirate Windstorm (11140) passive 3-hit combos.
-            let combo = self.hero.skills.iter().find_map(|s| {
-                let magic = self.ui.magics.get(&s.id)?;
-                if magic.sort == skill::TRIPLE_HIT && magic.held(self.hands()) {
-                    let rank = magic.ranks.get(s.level)?;
-                    Some((rank.percent, rank.art.caster_sound.clone()))
-                } else {
-                    None
-                }
-            });
-            if let Some((chance, sound)) = combo
-                && self.rng.below(100) < chance
-            {
-                self.sound.play(&self.vfs, &sound);
-                self.strikes.push(PendingStrike { at: impact + 150.0, target, from: self.hero.pos, range });
-                self.strikes.push(PendingStrike { at: impact + 300.0, target, from: self.hero.pos, range });
-            }
+
         }
     }
 

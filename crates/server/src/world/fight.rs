@@ -814,11 +814,35 @@ impl World {
         let hands = p.inv();
         let combo = p.hero.skills.iter().find_map(|&(kind, level)| {
             let s = skill(kind)?;
-            (s.sort == TRIPLE_HIT && held(s.weapon, hands.hands())).then(|| s.ranks.get(level).map(|r| r.percent)).flatten()
+            (s.sort == TRIPLE_HIT && held(s.weapon, hands.hands())).then(|| s.ranks.get(level).map(|r| (kind, level, r.percent))).flatten()
         });
-        if let Some(chance) = combo
-            && self.below(100) < chance
+        let passive = p.hero.skills.iter().find_map(|&(kind, level)| {
+            let s = skill(kind)?;
+            if !matches!(s.sort, SPIN | MORTAL_STRIKE) || !held(s.weapon, hands.hands()) {
+                return None;
+            }
+            Some((kind, level, s.sort, s.ranks.get(level)?))
+        });
+        if let Some((kind, level, sort, rank)) = passive
+            && self.below(100) < rank.percent
         {
+            let radius = if sort == SPIN { rank.distance } else { rank.range };
+            let targets: Vec<_> = self.hostiles(id, now).into_iter()
+                .filter(|(_, at)| paces(*at, cell) <= radius)
+                .take(geo::MOST).map(|(t, _)| Some(t)).collect();
+            if !targets.is_empty() {
+                let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
+                spell.targets = Some(targets);
+                self.players.get_mut(&id).unwrap().train(kind);
+                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: Aim::Me });
+                self.schedule(now + BLOW_MS, Pending::Spell(Box::new(spell)));
+            }
+        }
+        if let Some((kind, level, chance)) = combo
+            && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
+        {
+            self.players.get_mut(&id).unwrap().train(kind);
+            self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: Aim::Role(target) });
             self.pending.push(blow(now + BLOW_MS + 150.0));
             self.pending.push(blow(now + BLOW_MS + 300.0));
         }
@@ -1395,6 +1419,10 @@ impl World {
                             let marked = now < self.monsters[&m].marks.black_spot_until;
                             let damage = match (sp.settled, s.sort, share) {
                                 (Some(damage), _, _) => damage,
+                                (_, SPIN | MORTAL_STRIKE, _) => {
+                                    let percent = [200, 210, 220, 230, 240, 250, 260, 270, 280, 300][sp.level.min(9)];
+                                    self.blow(by, percent, Target::Monster(m), now)
+                                }
                                 (_, CANNON_BARRAGE, Some(share)) => {
                                     let boss = self.kinds[&self.spawns[self.monsters[&m].spawn].kind].boss;
                                     self.blow(by, if boss { 100 } else { share }, Target::Monster(m), now)
