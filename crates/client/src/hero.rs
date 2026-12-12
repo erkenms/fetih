@@ -14,7 +14,14 @@ const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
 const WALK: [u32; 2] = [110, 111];
 const RUN: [u32; 2] = [120, 121];
+/// `CRole::RideForward`: a steed's stride, left then right.
+const RIDE: [u32; 2] = [122, 123];
 const JUMP: u32 = 130;
+/// `CRole::Charge`: a mounted dash, the jump's clip on a steed that lacks it.
+const CHARGE: u32 = 713;
+/// `CHero::Charge`: farthest a charge goes, and the most the ground may rise or fall.
+pub const CHARGE_RANGE: i32 = 16;
+const CHARGE_CLIMB: i32 = 160;
 const PICK: u32 = 280;
 const HURT: u32 = 320;
 /// `CRole::DieNormal`: falls (330), then lies (331).
@@ -122,6 +129,8 @@ pub struct Hero {
     pub vigor: u32,
     pub max_vigor: u32,
     pub mount_speed: f32,
+    /// The steed's level (0..=12), which sets how fast it charges.
+    pub mount_level: u32,
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
@@ -151,6 +160,8 @@ pub struct Hero {
     searched: Option<(IVec2, i32)>,
     chasing: Option<(IVec2, i32)>,
     queued_jump: Option<IVec2>,
+    /// The queued jump is a charge.
+    charging: bool,
     queued_turn: Option<f32>,
     foot: usize,
     lift: f32,
@@ -183,6 +194,7 @@ impl Hero {
             vigor: 1000,
             max_vigor: 1000,
             mount_speed: 1.0,
+            mount_level: 0,
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
@@ -205,6 +217,7 @@ impl Hero {
             searched: None,
             chasing: None,
             queued_jump: None,
+            charging: false,
             queued_turn: None,
             foot: 0,
             lift: h,
@@ -357,6 +370,7 @@ impl Hero {
         self.far = None;
         self.hops.clear();
         self.queued_jump = None;
+        self.charging = false;
     }
 
     /// Goes to a world point the whole way round, however far: running, or with `leap`
@@ -376,6 +390,25 @@ impl Hero {
         self.queued_jump = Some(target);
     }
 
+    /// Charges the steed straight to `target`, if it may: mounted, with a vigor a cell, up
+    /// to 16 cells over ground that a jump would clear.
+    pub fn charge_to(&mut self, world: &World, target: IVec2) -> bool {
+        let d = (target - self.cell).abs().max_element();
+        if !self.mounted
+            || d == 0
+            || d > CHARGE_RANGE
+            || self.vigor < d as u32
+            || world.jump_target(self.cell, target) != Some(target)
+            || (world.altitude(target) - world.altitude(self.cell)).abs() > CHARGE_CLIMB
+        {
+            return false;
+        }
+        self.halt();
+        self.queued_jump = Some(target);
+        self.charging = true;
+        true
+    }
+
     /// Turns to face a world point without moving.
     pub fn turn_to(&mut self, target: Vec2) {
         self.halt();
@@ -393,6 +426,7 @@ impl Hero {
         self.searched = None;
         self.chasing = None;
         self.queued_jump = None;
+        self.charging = false;
     }
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
@@ -669,6 +703,28 @@ impl Hero {
             }
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
+        let charge = std::mem::take(&mut self.charging);
+        if charge && let Some(cell) = self.queued_jump.take() {
+            let (from, to) = (self.pos, world.cell_to_world(cell));
+            let action = if model.clip(vfs, db, CHARGE).is_some() { CHARGE } else { JUMP };
+            let (adjust, frames) = charge_frames(self.mount_level);
+            let frame_ms = ATTACK_FRAME_MS * adjust / frames;
+            let h = |c| world.stacked(c) as f32;
+            self.aim = facing(to - from);
+            self.facing = self.aim;
+            self.act = Act::Jump {
+                action,
+                landing: None,
+                origin: from,
+                to: cell,
+                start: now,
+                ms: model.frames(vfs, db, action) as f32 * frame_ms,
+                frame_ms,
+                heights: [h(self.cell), h(cell), f32::NAN],
+            };
+            self.follow(now, world);
+            return Some(action);
+        }
         if let Some(target) = self.queued_jump.take()
             && can_jump
             && let Some(cell) = world.jump_target(self.cell, target)
@@ -790,7 +846,11 @@ impl Hero {
 
     fn step_action(&mut self, run: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
         self.foot ^= 1;
-        let feet = if run { RUN } else { WALK };
+        let feet = match run {
+            true if self.mounted && model.clip(vfs, db, RIDE[0]).is_some() => RIDE,
+            true => RUN,
+            false => WALK,
+        };
         if model.clip(vfs, db, feet[self.foot]).is_some() { feet[self.foot] } else { feet[0] }
     }
 
@@ -807,7 +867,10 @@ impl Hero {
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 self.pos = origin.lerp(world.cell_to_world(to), t);
-                self.lift = if t <= 0.5 {
+                // A charge keeps to the ground.
+                self.lift = if peak.is_nan() {
+                    start_h + (end_h - start_h) * t
+                } else if t <= 0.5 {
                     start_h + (peak - start_h) * (PI * t).sin()
                 } else {
                     end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
@@ -920,10 +983,10 @@ impl Hero {
         }
     }
 
-    /// Where a jump under way lands.
-    pub fn jump_dest(&self) -> Option<IVec2> {
+    /// Where a jump under way lands, and whether it's a charge.
+    pub fn jump_dest(&self) -> Option<(IVec2, bool)> {
         match self.act {
-            Act::Jump { to, .. } => Some(to),
+            Act::Jump { to, heights: [.., peak], .. } => Some((to, peak.is_nan())),
             _ => None,
         }
     }
@@ -960,4 +1023,13 @@ impl Hero {
     pub fn visual_cell(&self, world: &World) -> IVec2 {
         world.world_to_cell(self.pos)
     }
+}
+
+/// `CRole::GetRideFrameInterval`: a charge's frames run `adjust / frames` of the usual
+/// length, by the steed's level.
+fn charge_frames(level: u32) -> (f32, f32) {
+    const ADJUST: [u8; 13] = [16, 16, 16, 17, 17, 18, 18, 18, 18, 19, 19, 20, 20];
+    const FRAMES: [u8; 13] = [22, 22, 22, 22, 22, 18, 18, 18, 18, 16, 16, 14, 14];
+    let i = (level as usize).min(12);
+    (f32::from(ADJUST[i]), f32::from(FRAMES[i]))
 }

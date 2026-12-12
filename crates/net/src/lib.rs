@@ -28,6 +28,8 @@ pub enum Step {
     Walk,
     Run,
     Jump,
+    /// A mounted dash straight to a cell, up to 16 away, a vigor a cell.
+    Charge,
 }
 
 /// A hero as the server keeps it.

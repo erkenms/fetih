@@ -97,7 +97,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -858,6 +858,7 @@ impl Game {
         if let Some(steed) = self.ui.inv.steed() {
             self.hero.max_vigor = self.ui.inv.max_vigor();
             self.hero.mount_speed = rules::gear::steed_speed(steed);
+            self.hero.mount_level = rules::gear::steed_mount_id(steed) % 100;
             self.hero.vigor = self.hero.vigor.min(self.hero.max_vigor);
         } else {
             self.hero.mounted = false;
@@ -903,7 +904,7 @@ impl Game {
     fn target_cell(&self, target: Target) -> Option<IVec2> {
         match target {
             Target::Monster(i) => Some(self.monsters[i].cell),
-            Target::Peer(id) => self.peer(id).map(|p| p.hero.displaced().then(|| p.hero.jump_dest()).flatten().unwrap_or(p.hero.cell)),
+            Target::Peer(id) => self.peer(id).map(|p| p.hero.displaced().then(|| p.hero.jump_dest()).flatten().map_or(p.hero.cell, |(to, _)| to)),
         }
     }
 
@@ -3840,6 +3841,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.walk_to(&game.world, target);
                 }
                 "jump" => game.hero.jump_to(target),
+                "charge" => {
+                    game.hero.charge_to(&game.world, target);
+                }
                 "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
                 "esc" => {
                     if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
@@ -4169,6 +4173,8 @@ impl App {
         g.landing_action = None;
         if self.mods.shift_key() {
             g.hero.turn_to(pos);
+        } else if self.mods.alt_key() && g.hero.mounted {
+            g.hero.charge_to(&g.world, g.world.world_to_cell(pos));
         } else if self.mods.control_key() || self.mods.super_key() {
             g.hero.jump_to(g.world.world_to_cell(pos));
         } else {
@@ -4180,7 +4186,7 @@ impl App {
         if !self.held || self.mods.shift_key() {
             return;
         }
-        let jump = self.mods.control_key() || self.mods.super_key();
+        let jump = self.mods.control_key() || self.mods.super_key() || (self.mods.alt_key() && self.game.hero.mounted);
         if jump {
             if !self.game.hero.busy() {
                 self.click();
@@ -4337,7 +4343,8 @@ impl ApplicationHandler for App {
                     if hit == Hit::Missed {
                         let plain = !self.mods.shift_key()
                             && !self.mods.control_key()
-                            && !self.mods.super_key();
+                            && !self.mods.super_key()
+                            && !(self.mods.alt_key() && self.game.hero.mounted);
                         if plain && self.game.click_world(world_mouse, now) {
                             self.held = false;
                         } else {
@@ -4619,6 +4626,30 @@ fn walking_changes_foot_each_step() {
         actions.push(game.hero.pose(f64::from(t), &mut game.model, &game.vfs, &game.db).action);
     }
     assert!(actions.contains(&110) && actions.contains(&111), "{actions:?}");
+}
+
+#[test]
+fn a_charge_dashes_a_mounted_hero_straight_there_for_a_vigor_a_cell() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    let from = game.hero.cell;
+    let to = (1..=hero::CHARGE_RANGE).map(|x| from + IVec2::new(x, 0)).take_while(|&c| game.world.jump_target(from, c) == Some(c)).last();
+    let Some(to) = to.filter(|c| (*c - from).x >= 3) else { return };
+    assert!(!game.hero.charge_to(&game.world, to), "only mounted");
+    game.hero.mounted = true;
+    game.hero.vigor = 2;
+    assert!(!game.hero.charge_to(&game.world, to), "a vigor a cell");
+    game.hero.vigor = 1000;
+    assert!(!game.hero.charge_to(&game.world, from + IVec2::new(hero::CHARGE_RANGE + 1, 0)));
+    assert!(game.hero.charge_to(&game.world, to));
+    game.update(0.0);
+    assert_eq!(game.hero.jump_dest(), Some((to, true)));
+    let mut t = 0.0;
+    while game.hero.airborne() && t < 3000.0 {
+        t += 16.0;
+        game.update(t);
+    }
+    assert_eq!(game.hero.cell, to);
 }
 
 #[test]

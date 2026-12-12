@@ -157,7 +157,8 @@ impl Online {
 
     fn sync_move(&mut self, h: &Hero) {
         let (to, step) = match h.jump_dest() {
-            Some(to) => (to, Step::Jump),
+            Some((to, false)) => (to, Step::Jump),
+            Some((to, true)) => (to, Step::Charge),
             None => (h.cell, if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
         if to != self.sent.cell {
@@ -761,6 +762,7 @@ impl Game {
                 hero.effects = effects;
                 if effects.flying { hero.fly_until = f64::INFINITY; }
                 hero.mounted = effects.mounted || look.mount.is_some();
+                hero.mount_level = look.mount.map_or(0, |m| m % 100);
                 hero.name = format!("{name}{}", role.tag());
                 if dead {
                     // Long dead: lying, or a ghost already.
@@ -813,6 +815,10 @@ impl Game {
                     p.hero.teleport(&self.world, cell, now);
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
+                } else if step == Step::Charge {
+                    if !p.hero.charge_to(&self.world, cell) {
+                        p.hero.jump_to(cell);
+                    }
                 } else {
                     p.hero.stop_gesture(now);
                     p.hero.run = step == Step::Run;
@@ -825,6 +831,7 @@ impl Game {
                 {
                     p.model = model;
                     p.hero.mounted = look.mount.is_some();
+                    p.hero.mount_level = look.mount.map_or(0, |m| m % 100);
                     if is_ghost(look) {
                         p.hero.haunt(now);
                     }

@@ -28,6 +28,8 @@ const STRIDE: i32 = 20;
 const RUN_CELL_MS: f64 = 100.0;
 const JUMP_MS: f64 = 400.0;
 const MOVE_SAVINGS_MS: f64 = 2000.0;
+/// `CHero::Charge`: the farthest a steed charges.
+const CHARGE_RANGE: i32 = 16;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
@@ -1480,13 +1482,16 @@ impl World {
                 };
                 let speed = haste.max(mount_speed);
                 let cost = match step {
-                    net::Step::Jump => JUMP_MS,
+                    net::Step::Jump | net::Step::Charge => JUMP_MS,
                     _ => RUN_CELL_MS * f64::from(far(from, to)),
                 } / speed;
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now);
+                let d = far(from, to);
+                let balked = step == net::Step::Charge
+                    && (!p.fight.status.mounted || d > CHARGE_RANGE || p.fight.status.vigor < d as u32);
                 // A shackled soul can't move (`StatusTips.ini`).
-                if !self.walkable(map, to) || far(from, to) > STRIDE || savings < cost || shackled {
+                if !self.walkable(map, to) || far(from, to) > STRIDE || savings < cost || shackled || balked {
                     let p = self.players.get_mut(&conn).unwrap();
                     (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
@@ -1498,6 +1503,7 @@ impl World {
                     let vigor_cost = match step {
                         net::Step::Jump => 5,
                         net::Step::Run => far(from, to).max(1) as u32,
+                        net::Step::Charge => far(from, to) as u32,
                         net::Step::Walk => 0,
                     };
                     if vigor_cost > 0 {
