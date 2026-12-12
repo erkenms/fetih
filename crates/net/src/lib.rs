@@ -28,7 +28,6 @@ pub enum Step {
     Walk,
     Run,
     Jump,
-    Blink,
 }
 
 /// A hero as the server keeps it.
@@ -341,6 +340,7 @@ pub enum Down {
     /// Monster `id` swings at hero `hero`.
     MonsterAttack { id: u32, hero: u32 },
     /// `by` hit hero `id` for `damage`, leaving it `hp`.
+    FatalStrike { id: u32, cell: [i32; 2], facing: f32 },
     Dodged { id: u32 },
     Struck { id: u32, by: Target, damage: u32, hp: u32 },
     Died(u32),

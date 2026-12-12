@@ -255,7 +255,6 @@ impl Hero {
         matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. })
     }
 
-    /// Ninja Step lands on the monster's cell.
     pub fn blink(&mut self, world: &World, cell: IVec2, now: f64) {
         let h = world.stacked(cell) as f32;
         self.cell = cell;
@@ -924,6 +923,15 @@ impl Hero {
         let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
         if ms > 0.0 && !self.airborne() {
             self.act = Act::Attack { action, start: now, ms, frame_ms: ATTACK_FRAME_MS };
+        }
+    }
+
+    pub fn fatal_attack(&mut self, now: f64, facing: f32, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        self.play(now, 401, facing, vfs, db, model);
+        if let Act::Attack { ms, frame_ms, .. } = &mut self.act {
+            let scale = (300. / *ms).min(0.5);
+            *ms *= scale;
+            *frame_ms *= scale;
         }
     }
 

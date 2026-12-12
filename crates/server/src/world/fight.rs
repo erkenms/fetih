@@ -757,11 +757,12 @@ impl World {
             }
             let kind = &self.kinds[&self.spawns[self.monsters[&m].spawn].kind];
             let map = p.hero.map;
-            if at != cell && !kind.boss && !kind.key.starts_with("guard") && self.walkable(map, at) {
-                self.place_player(id, map, at.to_array());
-                self.tell_watchers(id, Down::Moved { id, cell: at.to_array(), step: net::Step::Blink });
+            let landing = geo::strike_landing(cell, at);
+            if landing != cell && !kind.boss && !kind.key.starts_with("guard") && self.walkable(map, landing) {
+                self.place_player(id, map, landing.to_array());
                 self.refresh(id);
             }
+            self.tell_near(id, Down::FatalStrike { id, cell: self.players[&id].cell().to_array(), facing: geo::facing(cell, at) });
             self.players.get_mut(&id).unwrap().fight.next_swing = now + FATAL_STRIKE_GAP_MS;
             let damage = self.blow(id, share, target, now);
             self.hurt_monster(id, m, damage, Some(cell), false, true);

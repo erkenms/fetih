@@ -367,6 +367,7 @@ struct Game {
     quit: bool,
     online: online::Online,
     /// Numbers over the hero: what it took.
+    dash_lines: Vec<(Vec2, Vec2, f64)>,
     dodges: Vec<(u32, f64)>,
     hero_numbers: Vec<ZoomNum>,
     /// The other hero the hero is fighting, and its blows on their way.
@@ -540,6 +541,7 @@ impl Game {
             quit: false,
             zoom: args.zoom,
             online,
+            dash_lines: Vec::new(),
             dodges: Vec::new(),
             hero_numbers: Vec::new(),
             foe: None,
@@ -591,6 +593,7 @@ impl Game {
         self.oblivion_beads = 0;
         self.oblivion_last_bead = 0.0;
         self.oblivion_fade = 0.0;
+        self.dash_lines.clear();
         self.ghosts.clear();
         self.combo_images.clear();
         self.last_ghost = 0.0;
@@ -2236,15 +2239,12 @@ impl Game {
                 return;
             }
             let from = self.hero.pos;
-            let kind = &self.monsters[i].kind;
-            if cell != self.hero.cell && !kind.boss && !kind.key.starts_with("guard")
-                && self.world.walkable(cell)
-                && self.world.altitude(self.world.highest(self.hero.cell, cell)) - self.world.altitude(self.hero.cell) <= 100
-            {
-                self.hero.blink(&self.world, cell, now);
-                self.send_blink();
-            }
             self.send_swing(target, 0);
+            #[cfg(test)]
+            if !self.online.knows_monster(self.monsters[i].id) {
+                let landing = rules::geo::strike_landing(self.hero.cell, cell);
+                self.fatal_attack(self.online.id, landing, rules::geo::facing(self.hero.cell, cell), now);
+            }
             let damage = self.blow(share, target, now);
             self.monster_blow(i, damage, Some(from), true, now);
             self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
@@ -2321,6 +2321,7 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
+        self.dash_lines.retain(|&(_, _, at)| now - at < 150.);
         self.dodges.retain(|&(_, at)| now - at < 1200.);
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
@@ -3140,6 +3141,13 @@ impl Game {
             for n in &m.numbers {
                 n.draw(&self.effects, gfx, f, m.pos - Vec2::new(0.0, m.lift + zoomnum::ABOVE_FEET), now);
             }
+        }
+        for &(from, to, at) in &self.dash_lines {
+            let mid = Vec2::Y * 46.;
+            let edge = (to - from).normalize_or_zero().perp();
+            let (a, b) = (from - mid, to - mid);
+            let alpha = (1. - (now - at) / 150.) as f32;
+            f.quad_points("white", [a-edge, b-edge, b+edge, a+edge], [0.,0.,1.,1.], [0.76,0.36,1.,alpha]);
         }
         for &(id, at) in &self.dodges {
             let hero = if id == self.online.id { &self.hero }
@@ -5282,7 +5290,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let fly_pose = game.hero.pose(17_000.0, &mut game.model, &game.vfs, &game.db);
     assert!(fly_pose.lift >= fly_pose.ground + 79.0 && fly_pose.action == 501);
 
-    // Ninja: Fatal Strike lands on a distant monster's cell when attacking.
+    // Ninja: Fatal Strike stops beside a distant monster when attacking.
     game.become_class(3, debug::Preset::Skilled);
     place(&mut game, &[IVec2::new(8, 0)]);
     game.hero.add_xp(100, 25_000.0);
@@ -5292,7 +5300,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let target_cell = game.monsters[0].cell;
     game.target = Some(0);
     game.update(27_100.0);
-    assert_eq!(game.hero.cell, target_cell);
+    assert_eq!(game.hero.cell, target_cell - IVec2::X);
     assert!(game.target.is_none() && game.strikes.is_empty());
 
     // XPFULL expires back to 0 after 20 s if unused.
@@ -5509,7 +5517,9 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.rng.0 = seed;
     game.target = Some(0);
     game.update(t_fs + 2000.0);
-    assert_eq!(game.hero.cell, far);
+    assert_eq!(game.hero.cell, far - IVec2::X);
+    assert_eq!(game.hero.pose(t_fs + 2000., &mut game.model, &game.vfs, &game.db).action, 401);
+    assert_eq!(game.dash_lines.len(), 1);
     assert!(game.target.is_none() && game.strikes.is_empty());
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpattack"));
     assert!(!game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpappear" || fx == "endurexpdeath"));
@@ -5521,7 +5531,7 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.monsters[0].hp = 1;
     game.target = Some(0);
     game.update(t_fs + 5100.0);
-    assert_eq!(game.monsters[0].hp, 0, "striking from the same cell still lands");
+    assert_eq!(game.monsters[0].hp, 0, "striking from the adjacent cell still lands");
     assert_eq!(game.fatal_kills, 1);
     assert_eq!(game.fatal_strike_until, t_fs + 60_000.0);
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpdeath"));

@@ -93,6 +93,10 @@ pub fn facing(from: IVec2, to: IVec2) -> f32 {
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }
 
+pub fn strike_landing(from: IVec2, target: IVec2) -> IVec2 {
+    target - cell_direction(from, target).round().as_ivec2()
+}
+
 /// The unit way from `from` toward `to` in cells.
 pub fn cell_direction(from: IVec2, to: IVec2) -> Vec2 {
     (to - from).as_vec2().normalize_or_zero()

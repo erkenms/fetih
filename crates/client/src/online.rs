@@ -233,10 +233,22 @@ impl Game {
         (h.profession.0, h.level, h.exp, h.hp, h.mp, h.xp)
     }
 
-    pub(crate) fn send_blink(&mut self) {
-        let o = &mut self.online;
-        o.sent.cell = self.hero.cell;
-        o.send(Up::Move { cell: self.hero.cell.to_array(), step: Step::Blink });
+    pub(crate) fn fatal_attack(&mut self, id: u32, cell: IVec2, facing: f32, now: f64) {
+        let (hero, model) = if id == self.online.id {
+            self.online.sent.cell = cell;
+            (&mut self.hero, &mut self.model)
+        } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+            (&mut p.hero, &mut p.model)
+        } else { return };
+        let from = hero.pos;
+        hero.blink(&self.world, cell, now);
+        hero.fatal_attack(now, facing, &self.vfs, &self.db, model);
+        if from != hero.pos {
+            self.dash_lines.push((from, hero.pos, now));
+            let mut pose = hero.pose(now, model, &self.vfs, &self.db);
+            pose.feet = from;
+            self.combo_images.push((id, pose, now, 650.));
+        }
     }
 
     pub(crate) fn send_revive(&mut self, here: bool) {
@@ -511,6 +523,7 @@ impl Game {
                     self.refresh_model();
                 }
             }
+            Down::FatalStrike { id, cell, facing } => self.fatal_attack(id, IVec2::from_array(cell), facing, now),
             Down::Dodged { id } => self.dodges.push((id, now)),
             Down::Struck { id, damage, hp, .. } if id == o.id => self.struck(damage, hp, now),
             Down::Died(id) if id == o.id => self.die(now),
@@ -773,8 +786,6 @@ impl Game {
                 let cell = IVec2::from_array(cell);
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
-                } else if step == Step::Blink {
-                    p.hero.blink(&self.world, cell, now);
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
                 } else {

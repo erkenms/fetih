@@ -149,7 +149,7 @@ impl Frame {
         self.quad_points("white", points, [0.0, 0.0, 1.0, 1.0], color);
     }
 
-    fn quad_points(&mut self, texture: &str, points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) {
+    pub(crate) fn quad_points(&mut self, texture: &str, points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) {
         let base = self.vertices.len() as u32;
         for (p, (x, y)) in points.into_iter().zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]) {
             self.vertices.push(Vertex {
