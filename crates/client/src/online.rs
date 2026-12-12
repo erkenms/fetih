@@ -385,7 +385,7 @@ impl Game {
                 let target = (id != self.online.id).then_some(crate::Target::Peer(id));
                 self.hit_fx.push((target, rank.art.target_effect.clone(), now));
             }
-            self.sound.play(&self.vfs, &rank.art.sound);
+            self.sound.impact(&self.vfs, &rank.art.sound, now);
         }
     }
 
@@ -682,10 +682,12 @@ impl Game {
                 let from = if by == o.id { Some(self.hero.pos) } else { o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos) };
                 if (by != o.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
                     && !matches!(impact, SkillImpact::Displace { .. } | SkillImpact::Fatigue { .. })
-                    && let Some(effect) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
-                        .map(|r| r.art.target_effect.clone()).filter(|e| !e.is_empty())
+                    && let Some(rank) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                 {
-                    self.hit_fx.push((Some(crate::Target::Monster(i)), effect, now));
+                    if !rank.art.target_effect.is_empty() {
+                        self.hit_fx.push((Some(crate::Target::Monster(i)), rank.art.target_effect.clone(), now));
+                    }
+                    self.sound.impact(&self.vfs, &rank.art.sound, now);
                 }
                 let m = &mut self.monsters[i];
                 match impact {

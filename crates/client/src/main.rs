@@ -1677,7 +1677,7 @@ impl Game {
             .map(|(hit, _, _)| hit)
             .collect();
         if back < 0.0 {
-            self.sound.play(&self.vfs, &art.sound);
+            self.sound.impact(&self.vfs, &art.sound, now);
         }
         self.casts[c].front = front;
         let spell = (self.casts[c].id, self.casts[c].level);
@@ -1730,7 +1730,7 @@ impl Game {
         let end_c = start_c + (dir * reach as f32).round().as_ivec2();
         let line = self.in_line(start_c, end_c, if cross { self.ui.magics[&id].ranks[level].range as f32 } else { 1.5 });
         if self.casts[c].targets.is_none() {
-            self.sound.play(&self.vfs, &sound);
+            self.sound.impact(&self.vfs, &sound, now);
             self.casts[c].targets = Some(Vec::new());
         }
         let mut ready = Vec::new();
@@ -1885,7 +1885,7 @@ impl Game {
                     if !arrow.knife {
                         self.casts[c].struck.push((Some(arrow.target), now));
                     }
-                    self.sound.play(&self.vfs, &sound);
+                    self.sound.impact(&self.vfs, &sound, now);
                     if arrow.knife && alive {
                         self.spark(arrow.target, arrow.damage, now);
                     }
@@ -1939,7 +1939,7 @@ impl Game {
                     (_, Some(_)) => direct(),
                     _ => Vec::new(),
                 };
-                self.sound.play(&self.vfs, &sound);
+                self.sound.impact(&self.vfs, &sound, now);
                 if !self.casts[c].missed && !matches!(sort, skill::AURA | skill::DEFENDER | skill::COUNTER_KILL)
                     && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
                     self.casts[c].struck.extend(targets.iter().map(|&t| (t, land)));

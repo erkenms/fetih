@@ -45,6 +45,7 @@ pub struct Sound {
     music: Option<Player>,
     region: Option<usize>,
     track: Option<Track>,
+    impacts: HashMap<String, f64>,
 }
 
 impl Sound {
@@ -71,6 +72,7 @@ impl Sound {
             music: None,
             region: None,
             track: None,
+            impacts: HashMap::new(),
         }
     }
 
@@ -98,6 +100,14 @@ impl Sound {
         };
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
             sink.mixer().add(source);
+        }
+    }
+
+    // Area spells deliver one impact per recipient in the same update.
+    pub fn impact(&mut self, vfs: &Vfs, path: &str, now: f64) {
+        if !path.is_empty() && self.impacts.get(path) != Some(&now) {
+            self.impacts.insert(path.to_owned(), now);
+            self.play(vfs, path);
         }
     }
 
