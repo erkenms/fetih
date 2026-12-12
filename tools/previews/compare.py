@@ -97,10 +97,11 @@ def gallery(root):
     items = []
     for path in sorted((root/'current').glob('*.mp4')):
         key = path.stem
-        meta = SKILLS.get(key,{})
+        skill_key = "archer_bane" if key == "archer_bane_miss" else key
+        meta = SKILLS.get(skill_key,{})
         label = 'Combat' if not meta else 'XP' if meta.get('tab')=='xp' else 'Passive' if meta.get('sort') in [26,55,58,59,70,73,75] else 'Active'
         hits, impacts, _ = events(root/'current',key)
-        classes = [name.title() for name, data in CLASSES.items() if key in data['learns']]
+        classes = [name.title() for name, data in CLASSES.items() if skill_key in data['learns']]
         paired = (root/'compare'/path.name).exists()
         old_hits, old_impacts, _ = events(root/'before',key) if paired else ([], [], False)
         items.append(dict(classes=classes,levels=descriptions(root/'current',key),

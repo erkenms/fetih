@@ -15,7 +15,7 @@ fn record_previews() -> Result<()> {
     let start = IVec2::splat(64);
     let mut keys: Vec<_> = data::get().skills.keys().map(String::as_str).collect();
     keys.sort();
-    keys.extend(["melee","archery","throwing_knife","jump","run","duel","sit","receive_hit","spell_hit","dodge","death","miss","jump_attack"]);
+    keys.extend(["melee","archery","throwing_knife","jump","run","duel","sit","receive_hit","spell_hit","dodge","death","miss","archer_bane_miss","jump_attack"]);
     let requested = std::env::var("PREVIEW_KEYS")?;
     for key in requested.split(',').filter(|s|!s.is_empty()) {
         anyhow::ensure!(keys.contains(&key),"unknown scene {key}");
@@ -24,7 +24,8 @@ fn record_previews() -> Result<()> {
     let archer = g.ui.inv.stacks().1;
     for key in keys {
         if !requested.is_empty() && !requested.split(',').any(|s| s==key) { continue; }
-        let id = data::get().skills.get(key).map_or(0,|s|s.kind);
+        let skill_key = if key == "archer_bane_miss" { "archer_bane" } else { key };
+        let id = data::get().skills.get(skill_key).map_or(0,|s|s.kind);
         if id != 0 {
             let mut levels = std::fs::File::create(out.join(format!("{key}.levels")))?;
             for (level, rank) in g.ui.magics[&id].ranks.iter().enumerate() {
@@ -60,7 +61,7 @@ fn record_previews() -> Result<()> {
         let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"black_spot"|"adrenaline_rush");
         let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
         let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
-        let partner = incoming || dead || matches!(key,"archer_bane"|"poison_star"|"duel"|"adrenaline_rush");
+        let partner = incoming || dead || matches!(key,"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
         let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
         g.shadow=shadow;
         let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
@@ -72,7 +73,7 @@ fn record_previews() -> Result<()> {
         g.hero.skills=known.iter().map(|&(id,level)|skill::Skill{id,level}).collect();
         let distance = match key {
             "archery"|"throwing_knife"|"jump"|"run"|"jump_attack"|"miss"|"fatal_cross"|"fast_blade"|"scent_sword" => 5,
-            "radiant_palm"|"bloody_scythe" => 2,
+            "radiant_palm"|"bloody_scythe"|"archer_bane_miss" => 2,
             "mortal_drag"|"blade_tempest"|"breath_focus" => 4,
             _ if incoming || passive || follow || id==0 => 1,
             _ => g.ui.magics[&action].ranks.last().unwrap().distance.clamp(1,4)
@@ -158,7 +159,7 @@ fn record_previews() -> Result<()> {
                 g.apply(msg,now);
             }
             for kind in stage.impacts() { writeln!(log,"{frame} impact {kind}")?; }
-            if matches!(key,"triple_attack"|"windstorm"|"fatal_strike"|"counter_kill") {
+            if matches!(key,"triple_attack"|"windstorm"|"fatal_strike"|"counter_kill"|"shield_block"|"dodge") {
                 let pose=g.hero.pose(now,&mut g.model,&g.vfs,&g.db);
                 writeln!(log,"{frame} pose {} {:.2}",pose.action,pose.frame)?;
             }

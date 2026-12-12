@@ -68,7 +68,11 @@ impl Stage {
             } else if matches!(key,"revive"|"pray"|"restore"|"soul_shackle") {
                 p.hero.hp = 0;
                 p.hero.died_at = 99500;
-            } else if key == "archer_bane" { p.fight.status.fly_until = 110000.; p.hero.profession = 45; p.hero.worn = archer.to_vec(); }
+            } else if matches!(key, "archer_bane" | "archer_bane_miss") {
+                if key == "archer_bane" { p.fight.status.fly_until = 110000.; }
+                p.hero.profession = 45;
+                p.hero.worn = archer.to_vec();
+            }
             p.look = p.derived_look(100000.);
         }
         self.1.try_iter().for_each(drop);
