@@ -38,14 +38,18 @@ separate login server: `cargo run --release -p server` (heroes in SQLite, `state
 reads the maps' cells from the same client files, all else from `data/`). Each hero has a
 role (`net::Role`: banned, player, verified, moderator, game master, admin), set with
 `cargo run --release -p server -- --role NAME=game_master`; the client shows the developer
-panel (F12) to game masters and admins only, and the server does its teleports and items for
-them only; their name shows a ` [GM]` tag. A connection's first message logs in and makes the hero if the name is new; then the
+panel (F12) to game masters and admins only, and the server carries out its orders
+(`net::Command`: teleport, items, level, outfit) for them only; their name shows a ` [GM]` tag. A connection's first message logs in and makes the hero if the name is new; then the
 same connection plays; when it closes, the client quits. `crates/net` holds the messages both
-sides speak. The server keeps the monsters (`data/spawns.toml`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
-client still decides its own blows, damage, experience and items and reports them, and works out
-what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
-hurt each other off peaceful maps, swaps traded items, and drops a hero's old connection
-when it logs in again. A headless `--script` keeps real time, so two scripted clients can play
+sides speak. The server decides everything: the monsters (`data/spawns.toml`; wandering, hunting heroes, life, death, respawn) and who sees whom,
+every blow and spell (`crates/server/src/world/fight.rs`: reach, timing, damage, statuses, XP,
+experience, who dies), each hero's life, mana, level, skills, things worn and carried, and how it
+looks, and how fast it may move. The client only asks (`Up::Swing`, `Up::Cast`, `Up::Swap`,
+`Up::Use`, …), plays what it asked at once, and shows what the server says (`Down::Vitals`,
+`Down::Status`, `Down::Struck`, `Down::Inventory`, …); what it foresees it never reports. Rules
+both sides need (stats, gear, skill numbers, geometry, statuses) are in `crates/rules`. Heroes
+hurt each other only off peaceful maps; the server drops a hero's old connection when it logs in
+again. A headless `--script` keeps real time, so two scripted clients can play
 together (`foe`, `trader`, `offer`, `raise`, `shackle`, `map`); the client's tests welcome it with a server
 of their own.
 

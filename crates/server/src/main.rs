@@ -74,7 +74,7 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     stream.set_read_timeout(Some(LOGIN_WAIT))?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
-    let Up::Login { name, password, profession, look } = net::recv(&mut reader)? else {
+    let Up::Login { name, password, profession } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
     let name = match Db::connect(db)?.login(name.trim(), &password, profession)? {
@@ -102,7 +102,7 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
         }
         let _ = w.get_ref().shutdown(Shutdown::Both);
     });
-    world.send(Event::Joined { conn, name, look, out, stream })?;
+    world.send(Event::Joined { conn, name, out, stream })?;
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
     }

@@ -60,31 +60,7 @@ enum Act {
     Dead { since: f64 },
 }
 
-/// A poison takes `share` percent of the life left every `every` ms, `left` more times, but
-/// never the last point.
-pub struct Poison {
-    pub share: u32,
-    pub every: f64,
-    pub next: f64,
-    pub left: u32,
-}
-
-impl Poison {
-    pub fn tick(poison: &mut Option<Self>, hp: u32, now: f64) -> Option<u32> {
-        if hp == 0 || poison.as_ref().is_some_and(|p| p.left == 0) {
-            *poison = None;
-            return None;
-        }
-        let p = poison.as_mut().filter(|p| now >= p.next)?;
-        p.next += p.every;
-        p.left -= 1;
-        let share = p.share;
-        if p.left == 0 {
-            *poison = None;
-        }
-        (hp > 1).then(|| (u64::from(hp) * u64::from(share) / 100).clamp(1, u64::from(hp - 1)) as u32)
-    }
-}
+pub use rules::status::Poison;
 
 
 pub struct Monster {

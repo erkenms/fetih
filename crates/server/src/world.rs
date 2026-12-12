@@ -12,6 +12,8 @@ use tq::Vfs;
 use tq::map::DMap;
 
 use crate::db::Db;
+
+mod fight;
 use crate::npc::{self, Npc, Reply};
 
 /// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
@@ -21,6 +23,11 @@ const VIEW: i32 = 36;
 /// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 18-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
+/// The quickest a hero runs a cell, and the least a jump takes, in ms; what it saved up by
+/// standing may be spent at once, as a client's steps come in bursts.
+const RUN_CELL_MS: f64 = 100.0;
+const JUMP_MS: f64 = 400.0;
+const MOVE_SAVINGS_MS: f64 = 2000.0;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
@@ -56,10 +63,6 @@ const LANDING_MS: f64 = 200.0;
 const LEASH: i32 = 20;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
-/// How far a Revive spell reaches, and from how far heroes trade.
-const RAISE_REACH: i32 = 10;
-/// Soul Shackle: its reach (`magictype.dat`), and its longest hold, its last rank's.
-const SHACKLE_REACH: i32 = 15;
 const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 /// `CDlgTrade`'s grid: 4 × 5.
@@ -80,7 +83,7 @@ const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
 pub enum Event {
-    Joined { conn: u32, name: String, look: Look, out: Sender<Down>, stream: TcpStream },
+    Joined { conn: u32, name: String, out: Sender<Down>, stream: TcpStream },
     Up { conn: u32, msg: Up },
     Left { conn: u32 },
 }
@@ -196,6 +199,7 @@ struct Monster {
     next_swing: f64,
     next_step: f64,
     returning: bool,
+    marks: fight::Marks,
 }
 
 struct Trade {
@@ -249,11 +253,12 @@ struct Player {
     npcs: HashSet<u32>,
     ground: HashSet<u32>,
     talking_npc: Option<u32>,
-    item_seq: u32,
     displaced_until: f64,
+    /// When it last moved, and how far ahead of time it may move again (ms).
+    moved_at: f64,
+    move_savings: f64,
     dirty: bool,
-    /// Its battle power, as its client says.
-    power: u32,
+    fight: fight::Fighter,
     trade: Option<Trade>,
     /// The hero it asked to trade.
     asked: Option<u32>,
@@ -291,7 +296,6 @@ impl Player {
 
     fn inventory(&self) {
         self.tell(Down::Inventory {
-            seq: self.item_seq,
             bag: self.hero.bag.clone(),
             worn: self.hero.worn.clone(),
             silver: self.hero.silver,
@@ -319,6 +323,8 @@ pub struct World {
     trade_revision: u64,
     next_monster: u32,
     rng: u32,
+    /// Blows and spells on their way, and when they land.
+    pending: Vec<(f64, fight::Pending)>,
     start: Instant,
     epoch_ms: f64,
 }
@@ -378,6 +384,7 @@ impl World {
             trade_revision: 0,
             next_monster: 1,
             rng: 0x2537,
+            pending: Vec::new(),
             start: Instant::now(),
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
         };
@@ -403,7 +410,7 @@ impl World {
         let mut next_save = self.now() + SAVE_MS;
         loop {
             match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
-                Ok(Event::Joined { conn, name, look, out, stream }) => self.joined(conn, &name, look, out, stream),
+                Ok(Event::Joined { conn, name, out, stream }) => self.joined(conn, &name, out, stream),
                 Ok(Event::Up { conn, msg }) => self.handle(conn, msg),
                 Ok(Event::Left { conn }) => self.left(conn),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -482,6 +489,7 @@ impl World {
                         next_swing: 0.0,
                         next_step: 0.0,
                         returning: false,
+                        marks: fight::Marks::default(),
                     },
                 );
             }
@@ -565,7 +573,7 @@ impl World {
         true
     }
 
-    fn joined(&mut self, conn: u32, name: &str, look: Look, out: Sender<Down>, stream: TcpStream) {
+    fn joined(&mut self, conn: u32, name: &str, out: Sender<Down>, stream: TcpStream) {
         // The same hero again, say after a dropped connection: the newer one plays.
         let old = self.players.iter().find(|(_, p)| p.hero.name == name).map(|(&id, p)| (id, p.hero.clone()));
         let mut hero = if let Some((old, hero)) = old {
@@ -591,7 +599,7 @@ impl World {
         let map = hero.map;
         let mut player = Player {
             hero: hero.clone(),
-            look,
+            look: Look::default(),
             gesture: 0,
             out,
             stream,
@@ -600,10 +608,11 @@ impl World {
             npcs: HashSet::new(),
             ground: HashSet::new(),
             talking_npc: None,
-            item_seq: 0,
             displaced_until: 0.0,
+            moved_at: self.now(),
+            move_savings: MOVE_SAVINGS_MS,
             dirty: false,
-            power: 0,
+            fight: fight::Fighter::new(self.now()),
             trade: None,
             asked: None,
             team: None,
@@ -612,6 +621,15 @@ impl World {
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
+        // A new or newly risen hero comes in whole.
+        let stats = player.stats();
+        if !player.dead() && player.hero.hp == 0 {
+            (player.hero.hp, player.hero.mp) = (stats.max_hp, stats.max_mp);
+        }
+        (player.hero.hp, player.hero.mp) = (player.hero.hp.min(stats.max_hp), player.hero.mp.min(stats.max_mp));
+        player.fight.status.shackled_until = player.hero.shackled_until as f64;
+        player.look = player.derived_look(self.now());
+        let hero = player.hero.clone();
         player.tell(Down::Welcome { id: conn, hero, now_ms: self.now() as u64 });
         player.tell(Down::Entered(map));
         self.player_blocks.insert(conn, map, player.cell());
@@ -770,6 +788,7 @@ impl World {
     }
 
     fn tick(&mut self, now: f64) {
+        self.fight_tick(now);
         let expired: Vec<_> = self.players.iter().filter_map(|(&id, p)| {
             p.team_request.filter(|&(_, until)| now >= until).map(|_| id)
         }).collect();
@@ -861,6 +880,7 @@ impl World {
             if now >= m.next_swing {
                 self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
                 self.tell_monster_watchers(id, Down::MonsterAttack { id, hero });
+                self.monster_swings(id, hero, now);
             }
         } else if now >= m.next_step {
             self.step(id, at, reach, now);
@@ -938,9 +958,10 @@ impl World {
         }
     }
 
-    fn drop_item(&mut self, id: u32, slot: usize, stack: net::Stack, near: IVec2) {
+    fn drop_item(&mut self, id: u32, slot: usize, near: IVec2) {
         let p = &self.players[&id];
-        if p.dead() || p.hero.bag.get(slot) != Some(&Some(stack))
+        let Some(&Some(stack)) = p.hero.bag.get(slot) else { return };
+        if p.dead()
             || p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
         {
             return;
@@ -1218,15 +1239,17 @@ impl World {
         }
     }
 
-    fn team_experience(&self, killer: u32, life: u32) {
+    fn team_experience(&mut self, killer: u32, life: u32) {
         let p = &self.players[&killer];
         let Some(leader) = p.team else { return };
-        for id in self.team_members(leader).into_iter().filter(|&id| id != killer) {
+        let mates: Vec<_> = self.team_members(leader).into_iter().filter(|&id| id != killer).filter_map(|id| {
             let q = &self.players[&id];
-            if !q.dead() && q.hero.map == p.hero.map && far(q.cell(), p.cell()) <= VIEW {
-                let amount = (life / 20).clamp(1, q.hero.level * 360);
-                q.tell(Down::TeamExperience(amount));
-            }
+            (!q.dead() && q.hero.map == p.hero.map && far(q.cell(), p.cell()) <= VIEW)
+                .then(|| (id, (life / 20).clamp(1, q.hero.level * 360)))
+        }).collect();
+        for (id, amount) in mates {
+            self.gain_exp(id, u64::from(amount));
+            self.players[&id].tell(Down::TeamExperience(amount));
         }
     }
 
@@ -1302,8 +1325,13 @@ impl World {
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
         (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until) = (0, 0, now as u64 + PROTECTION_MS);
+        let max = p.stats();
+        (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+        p.fight.status.reset();
         Self::save_player(&mut self.db, p);
         self.tell_near(id, Down::Revived(id));
+        self.refresh_look(id);
+        self.send_me(id);
     }
 
     fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
@@ -1418,72 +1446,6 @@ impl World {
         });
     }
 
-    fn skill_impact(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: net::SkillImpact) {
-        use net::SkillImpact::*;
-        let now = self.now();
-        let (p, Some(q)) = (&self.players[&by], self.players.get(&id)) else { return };
-        let map = p.hero.map;
-        if p.dead() || id == by || q.hero.map != map || !p.heroes.contains(&id) {
-            return;
-        }
-        match impact {
-            Heal(_) | Buff { .. } | Roar if q.dead() => return,
-            Roar if p.team.is_none() || q.team != p.team => return,
-            Heal(_) | Buff { .. } | Roar | Cleanse { .. } => {}
-            _ if !q.hurtable(now) || map.get().peaceful => return,
-            _ => {}
-        }
-        let penalty = 5 * q.power.saturating_sub(p.power).min(20);
-        let impact = match impact {
-            PoisonStar { secs, chance } => {
-                let secs = if self.below(100) < chance.min(100).saturating_sub(penalty) { secs.min(60) } else { 0 };
-                PoisonStar { secs, chance: 0 }
-            }
-            Displace { cell, motion } => {
-                use net::Displacement::*;
-                let from = q.cell();
-                let to = IVec2::from_array(cell);
-                let reach = match motion { Drag => 12, Blast => 6, Knockback => 2, Knockup => 0 };
-                let gap = to.as_i64vec2() - from.as_i64vec2();
-                let distance = gap.abs().max_element();
-                if distance > reach || (1..=distance).any(|step| {
-                    !self.walkable(map, from + (gap.as_vec2() * (step as f32 / distance as f32)).round().as_ivec2())
-                }) {
-                    return;
-                }
-                let q = self.place_player(id, map, cell);
-                q.displaced_until = now + f64::from(motion.duration());
-                self.cancel_trade_if_far(id, to);
-                Displace { cell, motion }
-            }
-            Cleanse { shackle: true } => {
-                let q = self.players.get_mut(&id).unwrap();
-                q.hero.shackled_until = 0;
-                Self::save_player(&mut self.db, q);
-                impact
-            }
-            Poison { share, step, times, chance } => {
-                if self.below(100) >= chance.min(100).saturating_sub(penalty) {
-                    return;
-                }
-                Poison { share: share.min(100), step: step.clamp(1, 60), times: times.min(60), chance: 100 }
-            }
-            LifeShare(share) => LifeShare(share.min(100)),
-            DispelFly { share, chance } => {
-                let chance = if self.below(100) < chance.min(100).saturating_sub(penalty) { 100 } else { 0 };
-                DispelFly { share: share.min(100), chance }
-            }
-            Fatigue { secs, stamina } => Fatigue { secs: secs.min(60), stamina: stamina.min(8) },
-            Mark(secs) => Mark(secs.min(60)),
-            Buff { share, secs } => Buff { share: share.min(300), secs: secs.min(300) },
-            _ => impact,
-        };
-        self.tell_near(id, Down::SkillImpact { id, by, spell, impact });
-        if matches!(impact, Displace { .. }) {
-            self.refresh(id);
-        }
-    }
-
     fn handle(&mut self, conn: u32, msg: Up) {
         if !self.players.contains_key(&conn) {
             return;
@@ -1495,14 +1457,25 @@ impl World {
                 if self.now() < p.displaced_until {
                     return;
                 }
+                let now = self.now();
                 let (map, from) = (p.hero.map, p.cell());
                 let to = IVec2::from_array(cell);
+                let haste = if p.fight.status.hasted(now) { f64::from(p.fight.status.haste_scale.max(1.0)) } else { 1.0 };
+                let cost = match step {
+                    net::Step::Jump => JUMP_MS,
+                    _ => RUN_CELL_MS * f64::from(far(from, to)),
+                } / haste;
+                let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
+                let shackled = p.shackled(now);
                 // A shackled soul can't move (`StatusTips.ini`).
-                if !self.walkable(map, to) || far(from, to) > STRIDE || self.players[&conn].shackled(self.now()) {
+                if !self.walkable(map, to) || far(from, to) > STRIDE || savings < cost || shackled {
+                    let p = self.players.get_mut(&conn).unwrap();
+                    (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
                     return;
                 }
-                self.place_player(conn, map, cell);
+                let p = self.place_player(conn, map, cell);
+                (p.moved_at, p.move_savings) = (now, savings - cost);
                 self.cancel_trade_if_far(conn, to);
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
                 self.refresh(conn);
@@ -1523,21 +1496,11 @@ impl World {
                 }
                 self.relocate(conn, map, cell);
             }
-            Up::Teleport { map, cell } => {
-                let commands = self.players[&conn].hero.role.commands();
-                if !commands || !self.walkable(map, IVec2::from_array(cell)) {
-                    let p = &self.players[&conn];
-                    eprintln!("{} may not teleport{}", p.hero.name, if commands { " there" } else { " (not a game master)" });
-                    self.restore_place(conn);
-                    return;
-                }
-                self.relocate(conn, map, cell);
-            }
-            Up::Look(look) => {
-                self.players.get_mut(&conn).unwrap().look = look;
-                self.tell_watchers(conn, Down::Looked { id: conn, look });
-            }
-            Up::Act { action, facing } => self.tell_watchers(conn, Down::Acted { id: conn, action, facing }),
+            Up::Swing { target, action } => self.swing(conn, target, action),
+            Up::Cast { skill, aim } => self.cast(conn, skill, aim),
+            Up::Command(command) => self.command(conn, command),
+            Up::Swap { from, to } => self.swap(conn, from, to),
+            Up::Use(spot) => self.use_item(conn, spot),
             Up::Gesture(action) => {
                 self.players.get_mut(&conn).unwrap().gesture = action;
                 self.tell_watchers(conn, Down::Gestured { id: conn, action });
@@ -1571,48 +1534,6 @@ impl World {
                     _ => {}
                 }
             }
-            Up::Hit { monster, damage, from, poison, fatal } => {
-                let now = self.now();
-                let p = &self.players[&conn];
-                let Some(m) = self.monsters.get_mut(&monster) else { return };
-                if p.dead() || damage == 0 || m.hp == 0 || m.map != p.hero.map || !p.monsters.contains(&monster) {
-                    return;
-                }
-                let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
-                if dealt == 0 {
-                    return;
-                }
-                m.hp -= dealt;
-                if m.hp == 0 {
-                    (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
-                } else if m.target.is_none() {
-                    // It turns on what hit it.
-                    (m.target, m.returning) = (Some(conn), false);
-                }
-                let from = from.filter(|point| point.iter().all(|xy| xy.is_finite()));
-                let hp = m.hp;
-                let killed = (hp == 0).then_some(m.life);
-                self.tell_monster_watchers(
-                    monster,
-                    Down::MonsterHurt { id: monster, by: conn, damage, dealt, hp, from, poison, fatal },
-                );
-                if let Some(life) = killed {
-                    self.team_experience(conn, life);
-                    self.monster_loot(monster, conn, now);
-                }
-            }
-            Up::Strike { hero, damage } => {
-                let now = self.now();
-                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
-                let map = p.hero.map;
-                if p.dead() || damage == 0 || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero)
-                    || map.get().peaceful || far(p.cell(), q.cell()) > net::MELEE_RANGE
-                {
-                    return;
-                }
-                self.tell_near(hero, Down::Struck { id: hero, by: conn, damage });
-            }
-            Up::SkillImpact { hero, spell, impact } => self.skill_impact(conn, hero, spell, impact),
             Up::NpcTalk(npc_id) => {
                 let Some(npc) = self.npcs.get(&npc_id) else { return };
                 let p = &self.players[&conn];
@@ -1639,22 +1560,6 @@ impl World {
             }
             Up::ShopBuy { npc: npc_id, item: type_id } => self.shop_buy(conn, npc_id, type_id),
             Up::ShopSell { npc: npc_id, slot } => self.shop_sell(conn, npc_id, slot),
-            Up::Died => {
-                let now = self.now();
-                let p = self.players.get_mut(&conn).unwrap();
-                if p.dead() {
-                    return;
-                }
-                (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
-                p.asked = None;
-                p.gesture = 0;
-                Self::close_npc(&self.npcs, p);
-                eprintln!("{} died", p.hero.name);
-                Self::save_player(&mut self.db, p);
-                self.cancel_trade(conn);
-                self.clear_team_requests(conn);
-                self.tell_watchers(conn, Down::Died(conn));
-            }
             Up::Revive { here } => {
                 let now = self.now();
                 let p = &self.players[&conn];
@@ -1677,38 +1582,6 @@ impl World {
                 self.players[&conn].tell(Down::Place { map, cell: to });
                 self.relocate(conn, map, to);
                 self.rise(conn, now);
-            }
-            Up::Raise { hero } => {
-                let now = self.now();
-                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
-                if p.dead() || !q.dead() || q.shackled(now) || q.hero.map != p.hero.map || far(q.cell(), p.cell()) > RAISE_REACH {
-                    return;
-                }
-                self.rise(hero, now);
-            }
-            Up::Shackle { hero, secs } => {
-                let now = self.now();
-                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
-                let map = p.hero.map;
-                if p.dead() || !q.dead() || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || map.get().peaceful {
-                    return;
-                }
-                // Sure against a lower battle power, 5 in 100 less for each point above.
-                let above = q.power.saturating_sub(p.power).min(20);
-                let took = !q.shackled(now) && self.below(100) < 100 - 5 * above;
-                let secs = if took { secs.min(SHACKLE_SECS) } else { 0 };
-                if secs > 0 {
-                    let q = self.players.get_mut(&hero).unwrap();
-                    q.hero.shackled_until = now as u64 + u64::from(secs) * 1000;
-                    Self::save_player(&mut self.db, q);
-                }
-                let msg = Down::Shackled { id: hero, by: conn, secs };
-                let (p, q) = (&self.players[&conn], &self.players[&hero]);
-                p.tell(msg.clone());
-                q.tell(msg.clone());
-                for &id in p.heroes.union(&q.heroes).filter(|&&id| id != conn && id != hero) {
-                    self.players[&id].tell(msg.clone());
-                }
             }
             Up::TradeAsk { hero } => {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
@@ -1795,37 +1668,158 @@ impl World {
                 }
             }
             Up::TradeCancel => self.cancel_trade(conn),
-            Up::Items { seq, changes } => {
-                let p = self.players.get_mut(&conn).unwrap();
-                if seq > p.item_seq {
-                    p.item_seq = seq;
-                    let touches_offer = p.trade.as_ref().is_some_and(|t| {
-                        changes.iter().any(|c| t.offered.iter().any(|&(slot, _)| c.slot == slot))
-                    });
-                    if !touches_offer && net::edit_items(&mut p.hero.bag, &mut p.hero.worn, &changes) {
-                        p.dirty = true;
-                    }
+            Up::Drop { slot, near } => self.drop_item(conn, slot, IVec2::from_array(near)),
+            Up::PickUp(id) => self.pick_up(conn, id),
+        }
+    }
+}
+
+/// What a hero does with its own things, and what a game master may make so.
+impl World {
+    /// Moves a thing between bag and body, if the body may wear it and no trade holds it.
+    fn swap(&mut self, id: u32, from: net::Spot, to: net::Spot) {
+        let p = &self.players[&id];
+        let offered = |s: net::Spot| matches!(s, net::Spot::Bag(slot) if p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot)));
+        let mut inv = p.inv();
+        if p.dead() || offered(from) || offered(to) || !inv.swap(p.profession(), p.hero.level, from, to) {
+            p.inventory();
+            return;
+        }
+        self.dressed(id, &inv);
+    }
+
+    /// Drinks a potion, or puts on or takes off what is in `spot`.
+    fn use_item(&mut self, id: u32, spot: net::Spot) {
+        let now = self.now();
+        let p = &self.players[&id];
+        let mut inv = p.inv();
+        let Some(stack) = inv.get(spot) else { return };
+        let offered = matches!(spot, net::Spot::Bag(slot) if p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot)));
+        if p.dead() || offered {
+            p.inventory();
+            return;
+        }
+        if let (Some((hp, mp)), net::Spot::Bag(slot)) = (rules::gear::potion(stack.id), spot) {
+            // Poison Star keeps potions from working.
+            if now < p.fight.status.no_potion_until {
+                p.inventory();
+                return;
+            }
+            let max = p.stats();
+            inv.spend(slot);
+            let p = self.players.get_mut(&id).unwrap();
+            p.hero.hp = p.hero.hp.saturating_add(hp).min(max.max_hp);
+            p.hero.mp = p.hero.mp.saturating_add(mp).min(max.max_mp);
+            p.set_inv(&inv);
+            p.inventory();
+            self.send_me(id);
+            return;
+        }
+        let Some(to) = inv.use_spot(p.profession(), spot) else {
+            p.inventory();
+            return;
+        };
+        self.swap(id, spot, to);
+    }
+
+    /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
+    fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
+        let p = self.players.get_mut(&id).unwrap();
+        p.set_inv(inv);
+        let max = p.stats();
+        (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
+        p.inventory();
+        self.refresh_look(id);
+        self.send_me(id);
+    }
+
+    fn command(&mut self, id: u32, command: net::Command) {
+        use net::Command::*;
+        let p = &self.players[&id];
+        if !p.hero.role.commands() {
+            eprintln!("{} may not give commands (not a game master)", p.hero.name);
+            if matches!(command, Teleport { .. }) {
+                self.restore_place(id);
+            }
+            return;
+        }
+        let now = self.now();
+        let known = |kind: u32| self.item_prices.contains_key(&kind);
+        match command {
+            Teleport { map, cell } => {
+                if self.walkable(map, IVec2::from_array(cell)) {
+                    self.relocate(id, map, cell);
+                } else {
+                    self.restore_place(id);
                 }
+            }
+            SpawnItem { stack, cell } => {
+                let map = p.hero.map;
+                let cell = IVec2::from_array(cell);
+                if stack[1] > 0 && known(stack[0]) && self.walkable(map, cell) && !self.ground_occupied(map, cell) {
+                    self.put_ground(map, cell, Loot::Item(stack), None, now);
+                }
+            }
+            Give(stack) => {
+                if stack[1] == 0 || !known(stack[0]) {
+                    return;
+                }
+                let mut inv = p.inv();
+                let Some(slot) = inv.free_slot() else {
+                    p.notice(BAG_FULL);
+                    return;
+                };
+                inv.bag[slot] = Some(rules::gear::Stack { id: stack[0], amount: stack[1] });
+                let p = self.players.get_mut(&id).unwrap();
+                p.set_inv(&inv);
                 p.inventory();
             }
-            Up::Drop { slot, stack, near } => self.drop_item(conn, slot, stack, IVec2::from_array(near)),
-            Up::PickUp(id) => self.pick_up(conn, id),
-            Up::SpawnItem { stack, cell } => {
-                let [kind, count] = stack;
-                let map = self.players[&conn].hero.map;
-                let cell = IVec2::from_array(cell);
-                if self.players[&conn].hero.role.commands() && count > 0 && self.item_prices.contains_key(&kind) && self.walkable(map, cell)
-                    && !self.ground_occupied(map, cell)
-                {
-                    self.put_ground(map, cell, Loot::Item(stack), None, self.now());
+            Become { profession, level, exp, hp, mp, xp } => {
+                if !data::get().professions().any(|c| c.id == profession) {
+                    return;
                 }
+                let changed = profession != p.hero.profession;
+                let other_class = data::get().class(profession).key != data::get().class(p.hero.profession).key;
+                let p = self.players.get_mut(&id).unwrap();
+                if other_class {
+                    p.hero.skills = rules::skill::starter(profession);
+                    p.fight.status.reset();
+                    p.tell(Down::Skills(p.hero.skills.clone()));
+                }
+                let st = &mut p.fight.status;
+                (st.xp, st.xp_ready_until) = (0, 0.0);
+                st.add_xp(xp, now);
+                p.hero.profession = profession;
+                p.hero.level = level.clamp(1, rules::hero::MAX_LEVEL);
+                p.hero.exp = exp.min(rules::hero::level_exp(p.hero.level).saturating_sub(1));
+                let max = p.stats();
+                if !p.dead() {
+                    (p.hero.hp, p.hero.mp) = (hp.clamp(1, max.max_hp), mp.min(max.max_mp));
+                }
+                p.dirty = true;
+                if changed {
+                    p.tell(Down::Profession(profession));
+                }
+                let level = p.hero.level;
+                self.tell_watchers(id, Down::Leveled { id, level });
+                self.send_me(id);
             }
-            Up::Progress { level, exp, hp, mp, power } => {
-                let p = self.players.get_mut(&conn).unwrap();
-                p.hero.level = level.clamp(1, 140);
-                // The dead stay dead until the server raises them.
-                let hp = if p.dead() { 0 } else { hp };
-                (p.hero.exp, p.hero.hp, p.hero.mp, p.power, p.dirty) = (exp, hp, mp, power, true);
+            Outfit { bag, worn, skills } => {
+                let fits = |slots: &[Option<net::Stack>], len| {
+                    slots.len() <= len && slots.iter().flatten().all(|s| s[1] > 0 && known(s[0]))
+                };
+                let skills_known = skills.iter().all(|&(kind, level)| {
+                    data::get().skill_of(kind).is_some_and(|s| level < s.ranks.len())
+                });
+                if !fits(&bag, net::BAG_SLOTS) || !fits(&worn, net::WORN_SLOTS) || !skills_known {
+                    return;
+                }
+                let inv = rules::gear::Inventory::from_stacks(&bag, &worn);
+                let p = self.players.get_mut(&id).unwrap();
+                p.hero.skills = skills;
+                p.fight.status.reset();
+                p.tell(Down::Skills(p.hero.skills.clone()));
+                self.dressed(id, &inv);
             }
         }
     }
@@ -1862,7 +1856,7 @@ mod tests {
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
         let (out, inbox) = mpsc::channel();
-        world.joined(id, &name, Look::default(), out, stream);
+        world.joined(id, &name, out, stream);
         inbox
     }
 
@@ -1995,8 +1989,10 @@ mod tests {
         assert!(member.try_iter().any(|msg| matches!(msg, Down::Said { channel: net::TEAM_CHAT, .. })));
         assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::Said { .. })));
         let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
-        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
+        let exp = world.players[&2].hero.exp;
+        world.hurt_monster(1, monster, u32::MAX, None, false, false);
         assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(1..))));
+        assert!(world.players[&2].hero.exp > exp || world.players[&2].hero.level > 1);
         assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::TeamExperience(_))));
 
         world.handle(2, Up::Team(TeamAction::Kick(1)));
@@ -2049,10 +2045,10 @@ mod tests {
         let cell = start().at;
         assert!(world.item_prices.contains_key(&stack[0]));
         // Only a game master's panel makes items.
-        world.handle(2, Up::SpawnItem { stack, cell });
+        world.handle(2, Up::Command(net::Command::SpawnItem { stack, cell }));
         assert!(world.ground.is_empty());
 
-        world.handle(1, Up::SpawnItem { stack, cell });
+        world.handle(1, Up::Command(net::Command::SpawnItem { stack, cell }));
         let item = two.try_iter().find_map(|msg| match msg {
             Down::GroundItem { id, .. } => Some(id),
             _ => None,
@@ -2064,7 +2060,7 @@ mod tests {
         assert!(one.try_iter().any(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
         assert!(two.try_iter().any(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
 
-        world.handle(1, Up::Drop { slot: 0, stack, near: cell });
+        world.handle(1, Up::Drop { slot: 0, near: cell });
         let item = *world.ground.keys().next().unwrap();
         assert!(world.db.hero("First").unwrap().unwrap().bag.iter().all(Option::is_none));
         world.handle(2, Up::PickUp(item));
@@ -2075,15 +2071,14 @@ mod tests {
         world.handle(1, Up::TradeAsk { hero: 2 });
         world.handle(2, Up::TradeAsk { hero: 1 });
         world.handle(2, Up::TradeOffer { slot: 0 });
-        world.handle(2, Up::Drop { slot: 0, stack, near: cell });
+        world.handle(2, Up::Drop { slot: 0, near: cell });
         assert!(world.ground.is_empty());
         let revision = world.trade_revision;
         world.handle(2, Up::TradeAgree(revision));
         world.handle(1, Up::TradeAgree(revision));
-        world.handle(2, Up::Items { seq: 1, changes: vec![
-            net::SlotChange { slot: 0, before: Some(stack), after: None },
-            net::SlotChange { slot: 1, before: None, after: Some(stack) },
-        ] });
+        // What it no longer has, it can't move or wear.
+        world.handle(2, Up::Swap { from: net::Spot::Bag(0), to: net::Spot::Bag(1) });
+        world.handle(2, Up::Use(net::Spot::Bag(0)));
         assert_eq!(world.players[&2].hero.bag[1], None);
         assert_eq!(world.db.hero("First").unwrap().unwrap().bag[0], Some(stack));
         assert!(world.db.hero("Second").unwrap().unwrap().bag.iter().all(Option::is_none));
@@ -2097,24 +2092,24 @@ mod tests {
         world.handle(2, Up::PickUp(coin));
         assert_eq!(world.db.hero("Second").unwrap().unwrap().silver, 5);
 
-        world.handle(1, Up::SpawnItem { stack, cell });
+        world.handle(1, Up::Command(net::Command::SpawnItem { stack, cell }));
         world.tick(world.now() + GROUND_MS);
         assert!(world.ground.is_empty());
 
         let monster = *world.players[&1].monsters.iter().next().unwrap();
         world.rng = 3;
         let life = world.monsters[&monster].hp;
-        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: true, fatal: false });
+        world.hurt_monster(2, monster, u32::MAX, None, true, false);
         assert_eq!(world.monsters[&monster].hp, 1);
         if life > 1 {
             assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 2, hp: 1, dealt, poison: true, .. } if dealt == life - 1)));
         }
-        world.handle(1, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
+        world.hurt_monster(1, monster, u32::MAX, None, false, false);
         assert_eq!(world.monsters[&monster].hp, 0);
         assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 1, hp: 0, dealt: 1, .. })));
         assert!(world.ground.values().any(|item| matches!(item.loot, Loot::Silver(_)) && item.owner == Some(1)));
         let drops = world.ground.len();
-        world.handle(2, Up::Hit { monster, damage: u32::MAX, from: None, poison: false, fatal: false });
+        world.hurt_monster(2, monster, u32::MAX, None, false, false);
         assert_eq!(world.ground.len(), drops);
         assert_eq!(two.try_iter().filter_map(|msg| match msg {
             Down::MonsterHurt { by, hp: 0, .. } => Some(by),
@@ -2127,70 +2122,199 @@ mod tests {
             if hero.silver == 5 && hero.bag.iter().all(Option::is_none)));
     }
 
+    /// A spot on Phoenix Castle where heroes may fight, and a walkable cell `gap` paces off.
+    fn arena(world: &mut World, gap: i32) -> (MapId, IVec2, IVec2) {
+        let map = map("phoenix_castle");
+        let from = IVec2::new(193, 266);
+        let to = (-gap..=gap).flat_map(|x| (-gap..=gap).map(move |y| from + IVec2::new(x, y)))
+            .find(|&c| far(from, c) == gap && world.walkable(map, c)).unwrap();
+        (map, from, to)
+    }
+
+    /// Lets what's on its way land.
+    fn land(world: &mut World) {
+        let later = world.now() + 3000.0;
+        world.fight_tick(later);
+    }
+
     #[test]
-    fn skill_impacts_reach_visible_pvp_targets_beyond_melee() {
+    fn the_server_decides_what_a_spell_does() {
         use net::SkillImpact::*;
         let Some(mut world) = test_world() else { return };
         let caster = join(&mut world, 1, "Caster");
         let target = join(&mut world, 2, "Target");
-        let cast = |impact| Up::SkillImpact { hero: 2, spell: Some((1000, 0)), impact };
-        world.handle(1, cast(Damage(12)));
-        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
-        world.handle(1, cast(Heal(10)));
-        assert!(target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { impact: Heal(10), .. })));
+        let thunder = net::Up::Cast { skill: 1000, aim: net::Aim::Role(net::Target::Hero(2)) };
+        // Where heroes may not fight, it hurts no one.
+        world.handle(1, thunder.clone());
+        land(&mut world);
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::Struck { .. })));
 
-        let map = map("phoenix_castle");
-        let from = IVec2::new(193, 266);
-        let to = (-8..=8).flat_map(|x| (-8..=8).map(move |y| from + IVec2::new(x, y)))
-            .find(|&c| far(from, c) > net::MELEE_RANGE && world.walkable(map, c)).unwrap();
+        let (map, from, to) = arena(&mut world, 8);
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
         world.players.get_mut(&2).unwrap().hero.protected_until = world.now() as u64 + 5000;
-        world.handle(1, cast(Damage(12)));
-        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, thunder.clone());
+        land(&mut world);
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::Struck { .. })));
 
         world.players.get_mut(&2).unwrap().hero.protected_until = 0;
-        world.handle(1, cast(Damage(12)));
-        for inbox in [&caster, &target] {
-            assert!(inbox.try_iter().any(|msg| matches!(msg,
-                Down::SkillImpact { by: 1, id: 2, spell: Some((1000, 0)), impact: Damage(12) }
-            )));
-        }
-        world.handle(1, cast(Displace { cell: to.to_array(), motion: net::Displacement::Knockup }));
-        assert!(target.try_iter().any(|msg| matches!(msg,
-            Down::SkillImpact { impact: Displace { motion: net::Displacement::Knockup, .. }, .. }
-        )));
-        assert_eq!(world.players[&2].cell(), to);
+        let (hp, mp) = (world.players[&2].hero.hp, world.players[&1].hero.mp);
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, thunder.clone());
+        assert!(world.players[&1].hero.mp < mp, "it pays for it");
+        // Too soon again: refused.
+        world.handle(1, thunder.clone());
+        land(&mut world);
+        let struck: Vec<_> = target.try_iter().filter_map(|msg| match msg {
+            Down::Struck { id: 2, by: net::Target::Hero(1), damage, hp } => Some((damage, hp)),
+            _ => None,
+        }).collect();
+        assert_eq!(struck.len(), 1);
+        assert_eq!(struck[0].1, hp - struck[0].0);
+        assert!(caster.try_iter().any(|msg| matches!(msg, Down::SkillImpact { id: 2, by: 1, impact: Damage(_), .. })));
 
-        world.handle(2, Up::Died);
-        world.handle(1, cast(Damage(12)));
-        assert!(!target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { .. })));
+        // A skill it doesn't know does nothing.
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, net::Up::Cast { skill: 1045, aim: net::Aim::Role(net::Target::Hero(2)) });
+        land(&mut world);
+        let late: Vec<_> = target.try_iter().filter(|msg| matches!(msg, Down::Struck { .. })).collect();
+        assert!(late.is_empty(), "{late:?}");
+
+        let max = world.players[&2].stats().max_hp;
+        world.players.get_mut(&2).unwrap().hero.hp = 1;
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.status.cooldowns.clear();
+        world.handle(1, net::Up::Cast { skill: 1005, aim: net::Aim::Role(net::Target::Hero(2)) });
+        land(&mut world);
+        assert!(world.players[&2].hero.hp > 1 && world.players[&2].hero.hp <= max);
+
+        world.kill_hero(2, world.now());
+        assert!(target.try_iter().any(|msg| matches!(msg, Down::Died(2))));
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.status.cooldowns.clear();
+        world.handle(1, thunder);
+        land(&mut world);
+        assert!(!target.try_iter().any(|msg| matches!(msg, Down::Struck { .. })));
     }
 
     #[test]
-    fn melee_reach_and_reconnect_preserve_the_death_lifecycle() {
+    fn monsters_hurt_heroes_and_kills_give_experience() {
+        let Some(mut world) = test_world() else { return };
+        let hero = join(&mut world, 1, "Hunter");
+        let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        let at = world.monsters[&monster].cell;
+        let map = world.monsters[&monster].map;
+        world.relocate(1, map, at.to_array());
+        let life = world.monsters[&monster].hp;
+        world.handle(1, Up::Swing { target: net::Target::Monster(monster), action: 0 });
+        land(&mut world);
+        assert!(world.monsters[&monster].hp < life, "a swing lands on the server");
+        world.monsters.get_mut(&monster).unwrap().hp = life;
+        let hp = world.players[&1].hero.hp;
+        world.monster_swings(monster, 1, world.now());
+        land(&mut world);
+        let after = world.players[&1].hero.hp;
+        assert!(after < hp, "a monster's blow lands on the server");
+        assert!(hero.try_iter().any(|msg| matches!(msg, Down::Struck { id: 1, by: net::Target::Monster(m), .. } if m == monster)));
+
+        // A kill in a timed XP skill stretches it a second.
+        let now = world.now();
+        world.players.get_mut(&1).unwrap().fight.status.active_xp =
+            Some(rules::status::ActiveXp { id: rules::skill::SUPERMAN, start: now, until: now + 20_000.0, total_ms: 20_000.0 });
+        world.hurt_monster(1, monster, u32::MAX, None, false, false);
+        assert!(world.players[&1].hero.exp > 0 || world.players[&1].hero.level > 1);
+        assert_eq!(world.players[&1].fight.status.active_xp.map(|xp| xp.until), Some(now + 21_000.0));
+        world.fight_tick(world.now());
+        assert!(hero.try_iter().any(|msg| matches!(msg, Down::Vitals { .. })));
+
+        // Life gone, it dies by the server's word.
+        world.players.get_mut(&1).unwrap().hero.hp = 1;
+        let other = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        let at = world.monsters[&other].cell;
+        world.relocate(1, map, at.to_array());
+        world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+        world.monster_swings(other, 1, world.now());
+        land(&mut world);
+        assert!(world.players[&1].dead());
+        assert!(world.db.hero("Hunter").unwrap().unwrap().died_at > 0);
+    }
+
+    #[test]
+    fn heroes_may_only_wear_and_drink_what_they_have() {
+        let Some(mut world) = test_world() else { return };
+        let gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
+        let _player = join(&mut world, 2, "Plain");
+        let potion = *data::get().items.iter().find(|(key, _)| key.contains("healing")).map(|(_, id)| id).unwrap_or(&1000000);
+        world.handle(2, Up::Command(net::Command::Give([potion, 1])));
+        assert!(world.players[&2].hero.bag.iter().all(Option::is_none), "only a game master gives");
+        world.handle(1, Up::Command(net::Command::Give([potion, 1])));
+        assert_eq!(world.players[&1].hero.bag[0], Some([potion, 1]));
+        let max = world.players[&1].stats().max_hp;
+        world.players.get_mut(&1).unwrap().hero.hp = 1;
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        if rules::gear::potion(potion).is_some() {
+            assert!(world.players[&1].hero.hp > 1 && world.players[&1].hero.hp <= max);
+            assert_eq!(world.players[&1].hero.bag[0], None);
+        }
+        drop(gm);
+
+        world.handle(2, Up::Command(net::Command::Become { profession: 10, level: 130, exp: 0, hp: 1, mp: 0, xp: 0 }));
+        assert_eq!(world.players[&2].hero.level, 1);
+        world.handle(1, Up::Command(net::Command::Become { profession: 15, level: 130, exp: 0, hp: 1, mp: 0, xp: 0 }));
+        assert_eq!((world.players[&1].hero.profession, world.players[&1].hero.level), (15, 130));
+    }
+
+    #[test]
+    fn a_hero_moves_no_quicker_than_it_runs() {
+        let Some(mut world) = test_world() else { return };
+        let _hero = join(&mut world, 1, "Runner");
+        let (map, from, _) = arena(&mut world, 1);
+        world.relocate(1, map, from.to_array());
+        let mut cell = from;
+        let mut moved = 0;
+        for _ in 0..200 {
+            let Some(next) = NEIGHBORS.iter().map(|&d| cell + d).find(|&c| c != cell && world.walkable(map, c) && far(c, from) >= far(cell, from)) else { break };
+            world.handle(1, Up::Move { cell: next.to_array(), step: net::Step::Run });
+            if world.players[&1].cell() != next {
+                break;
+            }
+            (cell, moved) = (next, moved + 1);
+        }
+        assert!(moved > 0 && moved < 40, "moved {moved} cells at once");
+    }
+
+    #[test]
+    fn swings_and_the_death_lifecycle() {
         let Some(mut world) = test_world() else { return };
         let one = join(&mut world, 1, "First");
         let two = join(&mut world, 2, "Second");
-        let map = map("phoenix_castle");
-        let cell = IVec2::new(193, 266);
-        let near = (-3..=3).flat_map(|x| (-3..=3).map(move |y| cell + IVec2::new(x, y)))
-            .find(|&c| world.walkable(map, c)).unwrap();
-        let away = (-5..=5).flat_map(|x| (-5..=5).map(move |y| near + IVec2::new(x, y)))
-            .find(|&c| far(near, c) > net::MELEE_RANGE && world.walkable(map, c)).unwrap();
+        let (map, near, away) = arena(&mut world, 6);
+        let close = (-1..=1).flat_map(|x| (-1..=1).map(move |y| near + IVec2::new(x, y)))
+            .find(|&c| c != near && world.walkable(map, c)).unwrap();
         world.relocate(1, map, near.to_array());
         world.relocate(2, map, away.to_array());
-        let strike = Up::Strike { hero: 2, damage: 10 };
-        world.handle(1, strike.clone());
-        assert!(!two.try_iter().any(|msg| matches!(msg, Down::Struck { .. })));
-        world.handle(2, Up::Move { cell: near.to_array(), step: net::Step::Run });
-        world.handle(1, strike);
-        assert!(one.try_iter().any(|msg| matches!(msg, Down::Struck { by: 1, id: 2, damage: 10 })));
-        assert!(two.try_iter().any(|msg| matches!(msg, Down::Struck { by: 1, id: 2, damage: 10 })));
-        world.handle(2, Up::Died);
+        let swing = Up::Swing { target: net::Target::Hero(2), action: 0 };
+        world.handle(1, swing.clone());
+        land(&mut world);
+        assert!(!two.try_iter().any(|msg| matches!(msg, Down::Struck { .. })), "out of reach");
+        world.relocate(2, map, close.to_array());
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, swing.clone());
+        world.handle(1, swing);
+        land(&mut world);
+        assert_eq!(one.try_iter().filter(|msg| matches!(msg, Down::Struck { by: net::Target::Hero(1), id: 2, .. })).count(), 1);
+        assert_eq!(two.try_iter().filter(|msg| matches!(msg, Down::Struck { by: net::Target::Hero(1), id: 2, .. })).count(), 1);
+
+        world.kill_hero(2, world.now());
         world.handle(2, Up::Revive { here: false });
         assert!(world.players[&2].dead());
-        world.handle(1, Up::Shackle { hero: 2, secs: 60 });
+        // Soul Shackle, from a hero that knows it.
+        let p = world.players.get_mut(&1).unwrap();
+        (p.hero.profession, p.hero.level, p.hero.mp) = (65, 130, 5000);
+        p.hero.skills.push((10405, 4));
+        p.fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: 10405, aim: net::Aim::Role(net::Target::Hero(2)) });
         let saved = world.db.hero("Second").unwrap().unwrap();
         assert!(saved.died_at > 0 && saved.shackled_until > saved.died_at);
 
@@ -2198,13 +2322,19 @@ mod tests {
         assert!(matches!(rejoined.recv().unwrap(), Down::Welcome { hero, .. }
             if hero.died_at == saved.died_at && hero.shackled_until == saved.shackled_until));
         assert!(two.try_iter().any(|msg| matches!(msg, Down::Replaced)));
-        world.handle(1, Up::Raise { hero: 3 });
-        world.handle(3, Up::Move { cell: away.to_array(), step: net::Step::Run });
+        // Shackled, it can't be raised or walk away.
+        let p = world.players.get_mut(&1).unwrap();
+        (p.hero.profession, p.hero.mp) = (105, 5000);
+        p.hero.skills.push((1100, 0));
+        p.fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: 1100, aim: net::Aim::Role(net::Target::Hero(3)) });
+        world.handle(3, Up::Move { cell: near.to_array(), step: net::Step::Run });
         assert!(world.players[&3].dead());
-        assert_eq!(world.players[&3].cell(), near);
+        assert_eq!(world.players[&3].cell(), close);
 
         world.players.get_mut(&3).unwrap().hero.shackled_until = 0;
-        world.handle(1, Up::Raise { hero: 3 });
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: 1100, aim: net::Aim::Role(net::Target::Hero(3)) });
         assert!(rejoined.try_iter().any(|msg| matches!(msg, Down::Revived(3))));
         world.left(3);
         let _inbox = join(&mut world, 4, "Second");
@@ -2403,8 +2533,8 @@ mod tests {
         let to = start().at;
         let from = world.players[&2].hero.cell;
         let elsewhere = (1..40).map(|d| [to[0] + d, to[1]]).find(|&c| world.walkable(start().map, IVec2::from_array(c)) && c != from).unwrap();
-        world.handle(1, Up::Teleport { map: start().map, cell: elsewhere });
-        world.handle(2, Up::Teleport { map: start().map, cell: elsewhere });
+        world.handle(1, Up::Command(net::Command::Teleport { map: start().map, cell: elsewhere }));
+        world.handle(2, Up::Command(net::Command::Teleport { map: start().map, cell: elsewhere }));
         assert_eq!(world.players[&1].hero.cell, elsewhere);
         assert_eq!(world.players[&2].hero.cell, from);
 

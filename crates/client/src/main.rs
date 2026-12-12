@@ -136,13 +136,7 @@ struct PendingStrike {
     range: i32,
 }
 
-#[derive(Clone, Copy)]
-struct ActiveXp {
-    id: u32,
-    start: f64,
-    until: f64,
-    total_ms: f64,
-}
+use rules::status::ActiveXp;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Target {
@@ -366,8 +360,6 @@ struct Game {
     stats: String,
     quit: bool,
     online: online::Online,
-    /// Blows on their way to the hero: when they land, and how hard.
-    blows: Vec<(f64, u32)>,
     /// Numbers over the hero: what it took.
     hero_numbers: Vec<ZoomNum>,
     /// The other hero the hero is fighting, and its blows on their way.
@@ -437,7 +429,7 @@ impl Game {
         ui.scale = ui_scale(args.size.1);
         let profession = ui.profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
-        let (online, saved, now_ms) = online::Online::connect(&args.server, &args.name, &args.password, profession.0, look(&ui.inv))?;
+        let (online, saved, now_ms) = online::Online::connect(&args.server, &args.name, &args.password, profession.0)?;
         ui.inv.restore(&saved.bag, &saved.worn);
         ui.silver = saved.silver;
         let map = saved.map;
@@ -458,7 +450,7 @@ impl Game {
             }
             ui.revive = age >= f64::from(net::REVIVE_MS);
         }
-        let skills = skill::starter(hero.profession.0).iter().map(|&id| skill::Skill { id, level: 0 }).collect();
+        let skills = saved.skills.iter().map(|&(id, level)| skill::Skill { id, level }).collect();
         teach(&mut hero, &mut ui, skills);
         let look = if hero.ghost { online::ghost_look(look(&ui.inv).body) } else { look(&ui.inv) };
         let model = Model::load(&vfs, &db, &look)?;
@@ -538,7 +530,6 @@ impl Game {
             quit: false,
             zoom: args.zoom,
             online,
-            blows: Vec::new(),
             hero_numbers: Vec::new(),
             foe: None,
             shackled: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -690,83 +681,25 @@ impl Game {
     }
 
     /// A blow lands on the hero.
-    fn take_blow(&mut self, damage: u32, now: f64) {
+    /// The server says the hero took `damage`, leaving it `hp`.
+    pub(crate) fn struck(&mut self, damage: u32, hp: u32, now: f64) {
         if self.hero.dead() {
             return;
         }
-        // Shuriken Vortex (6010): all damage against the Ninja is fixed at 1 while active.
-        let damage = if self.hero.vortex(now) { damage.min(1) } else { damage };
-        self.hero.hp = self.hero.hp.saturating_sub(damage);
+        self.hero.hp = hp;
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
         self.hero_numbers.push(ZoomNum { value: damage, start: now, dx, color: [1.0; 3] });
-        if self.hero.hp > 0 {
+        if hp > 0 {
             self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
-            // Pirate passive Adrenaline Rush (11130): 25% chance to reset Eagle Eye CD when damaged.
-            if damage > 0
-                && self.cooldowns.get(&skill::EAGLE_EYE).is_some_and(|&cd| now < cd)
-                && let Some(chance) = self.spell_rank(skill::ADRENALINE_ID).map(|(_, _, r)| r.percent)
-                && self.rng.below(100) < chance
-            {
-                self.adrenaline_rush(now);
-            }
         }
-    }
-
-    pub(crate) fn effective_defense(&self, now: f64) -> u32 {
-        let boost = self.xp_defense.filter(|&(_, until)| now < until).map_or(100, |(share, _)| share);
-        let boost = self.defense_buff.filter(|&(_, until)| now < until).map_or(boost, |(share, _)| boost * share / 100);
-        let stance = self.hero.defensive_stance.filter(|&(_, until)| now < until).map_or(100, |(share, _)| share);
-        let defense = self.hero.stats(self.ui.worn_items()).defense;
-        (defense.saturating_mul(boost) / 100).saturating_mul(stance) / 100
-    }
-
-    fn block_blow(&mut self, damage: u32, now: f64) -> u32 {
-        if let Some((chance, _)) = self.shield_block.filter(|&(_, until)| now < until)
-            && self.hands().any(|id| id / 1000 == 900)
-            && self.rng.below(100) < chance
-        {
-            return (damage / 2).max(1);
-        }
-        damage
-    }
-
-    fn take_pvp_blow(&mut self, damage: u32, physical: bool, now: f64) {
-        if self.hero.hp == 0 || damage == 0 {
-            return;
-        }
-        let base = self.hero.stats(self.ui.worn_items()).defense;
-        let extra = self.effective_defense(now).saturating_sub(base);
-        let damage = damage.saturating_sub(extra).max(1);
-        let damage = if physical { self.block_blow(damage, now) } else { damage };
-        self.take_blow(damage, now);
-    }
-
-    fn try_counter_kill(&mut self, by: u32, now: f64) -> bool {
-        if !self.counter_kill || self.hero.dead() || self.hero.hp == 0 || self.hero.flying(now)
-            || now < self.counter_at || !self.pvp() || self.peer(by).is_none()
-        {
-            return false;
-        }
-        let Some((known, _, rank)) = self.spell_rank(skill::COUNTER_KILL_ID) else { return false };
-        let (chance, share) = (rank.percent, rank.weapon_share().unwrap_or(20));
-        if self.rng.below(100) >= chance {
-            return false;
-        }
-        self.counter_at = now + 15_000.0;
-        self.hit_fx.push((None, "replaceappear".into(), now));
-        let damage = self.blow(share, Target::Peer(by), now);
-        self.send_skill_impact(by, Some((known.id, known.level)), SkillImpact::Damage(damage));
-        true
     }
 
     /// The hero falls: everything it was doing stops.
     fn die(&mut self, now: f64) {
         self.reset_combat();
-        self.blows.clear();
         self.pickup = None;
         self.hero.die(now);
         self.sound.action(&self.vfs, 3, self.model.stance(), 330);
-        self.send_died();
     }
 
     /// The hero lives again, whole.
@@ -785,15 +718,19 @@ impl Game {
         }
     }
 
-    fn monster_blow(&mut self, i: usize, damage: u32, from: Option<Vec2>, fatal: bool, _now: f64) {
-        self.send_hit(i, damage, from, false, fatal);
+    /// A blow the hero's client foresees; the server tells what it did.
+    fn monster_blow(&mut self, _i: usize, damage: u32, from: Option<Vec2>, fatal: bool, _now: f64) {
+        let _ = (damage, from, fatal);
+        #[cfg(test)]
+        let i = _i;
         // Combat timing fixtures supply their own monsters without server messages.
         #[cfg(test)]
         if !self.online.knows_monster(self.monsters[i].id) {
             let hp = self.monsters[i].hp.saturating_sub(damage);
             let dealt = self.monsters[i].hp - hp;
+            let _ = dealt;
             self.monster_hurt(i, hp, from, _now);
-            self.monster_credit(i, damage, dealt, hp == 0, fatal, _now);
+            self.monster_credit(i, damage, hp == 0, fatal, _now);
         }
     }
 
@@ -809,7 +746,9 @@ impl Game {
         self.monsters[i].numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
     }
 
-    fn monster_credit(&mut self, i: usize, damage: u32, dealt: u32, killed: bool, fatal: bool, now: f64) {
+    /// Shows the hero's blow the server dealt: its number, sound and, for a kill, the count.
+    /// What it earned comes with the hero's numbers and status.
+    fn monster_credit(&mut self, i: usize, damage: u32, killed: bool, fatal: bool, now: f64) {
         if fatal {
             self.fatal_fx(i, killed, now);
             // CMsgInteract's Fatal Strike branch picks a glyph from the nine-word table.
@@ -820,59 +759,57 @@ impl Game {
         self.monster_number(i, damage, now);
         let m = &self.monsters[i];
         self.sound.action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
-        let exp = if killed && now < self.oblivion_until {
-            dealt as u64 * 3 / 2
-        } else {
-            dealt as u64
-        };
-        self.hero.gain_exp(exp, self.ui.worn_items());
-        // Fighting builds XP toward 100 (`XPFULL`); kills during an active timed XP skill extend it +1 s.
-        if self.active_xp.is_none() {
-            self.hero.add_xp(if killed { 6 } else { 2 }, now);
-        }
         if killed {
             self.hunted += 1;
             if self.kills.set(self.hunted, now) {
                 self.sound.play(&self.vfs, "sound/KOflash.wav");
             }
-            let mut finish_oblivion = false;
-            if let Some(xp) = &mut self.active_xp
-                && now < xp.until
-                && !matches!(xp.id, skill::SHURIKEN_VORTEX | skill::FATAL_STRIKE)
-            {
-                let cap = xp.start + xp.total_ms * 2.0;
-                xp.until = (xp.until + 1000.0).min(cap);
-                let (xp_id, until) = (xp.id, xp.until);
-                if let Some((_, u)) = &mut self.xp_buff { *u = (*u).max(until); }
-                if matches!(xp_id, skill::CYCLONE | skill::SUPER_CYCLONE | skill::OBLIVION_ID) {
-                    self.hero.haste_until = self.hero.haste_until.max(until);
-                }
-                if xp_id == 11610 { self.hero.flurry_until = self.hero.flurry_until.max(until); }
-                if xp_id == skill::OBLIVION_ID {
-                    self.oblivion_until = self.oblivion_until.max(until);
-                    self.oblivion_beads = (self.oblivion_beads + 1).min(skill::OBLIVION_BEADS);
-                    self.oblivion_last_bead = now;
-                    if self.oblivion_beads >= skill::OBLIVION_BEADS {
-                        finish_oblivion = true;
-                    } else {
-                        self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
-                    }
-                }
-                if xp_id == skill::FLY { self.hero.fly_until = self.hero.fly_until.max(until); }
-                if xp_id == skill::ACCURACY { self.accuracy_until = self.accuracy_until.max(until); }
-                if matches!(xp_id, skill::SHIELD | skill::IRON_SHIRT) && let Some((_, ends)) = &mut self.xp_defense {
-                    *ends = until;
-                }
-            }
-            if finish_oblivion {
+        }
+    }
+
+    /// Takes on the hero's status as the server keeps it, times on this clock.
+    pub(crate) fn apply_status(&mut self, st: &rules::status::Status) {
+        if st.oblivion_beads > self.oblivion_beads && st.oblivion_until > 0.0 {
+            self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
+        }
+        if self.oblivion_until > 0.0 && st.oblivion_until == 0.0 {
+            if self.oblivion_beads + 1 >= skill::OBLIVION_BEADS {
                 self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
-                self.hero.gain_exp(dealt as u64 * 10, self.ui.worn_items());
-                self.oblivion_until = 0.0;
-                self.oblivion_fade = now;
-                self.hero.haste_until = 0.0;
-                self.xp_buff = None;
-                self.active_xp = None;
             }
+            self.oblivion_fade = self.oblivion_last_bead.max(self.oblivion_start);
+        }
+        let h = &mut self.hero;
+        (h.stamina, h.xp, h.xp_ready_until) = (st.stamina, st.xp, st.xp_ready_until);
+        (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (st.fly_until, st.vortex_until, st.haste_until, st.haste_scale);
+        (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
+        self.charged = st.charged;
+        self.stigma = st.stigma;
+        self.xp_buff = st.xp_buff;
+        self.active_xp = st.active_xp;
+        self.accuracy_until = st.accuracy_until;
+        self.xp_defense = st.xp_defense;
+        self.shield_block = st.shield_block;
+        self.poison = st.poison;
+        self.no_potion_until = st.no_potion_until;
+        self.fatigue = st.fatigue;
+        self.black_spot_until = st.black_spot_until;
+        self.counter_kill = st.counter_kill;
+        self.counter_at = st.counter_at;
+        self.defense_buff = st.defense_buff;
+        self.accuracy_buff = st.accuracy_buff;
+        self.invisible_until = st.invisible_until;
+        let transformed = self.transform.map(|t| t.0) != st.transform.map(|t| t.0) || self.shadow != st.shadow;
+        self.transform = st.transform;
+        self.fatal_strike_until = st.fatal_strike_until;
+        self.oblivion_until = st.oblivion_until;
+        self.oblivion_beads = st.oblivion_beads;
+        self.aura = st.aura;
+        self.shadow = st.shadow;
+        self.spark = st.spark;
+        self.shackled = st.shackled_until;
+        self.cooldowns = st.cooldowns.iter().copied().collect();
+        if transformed {
+            self.refresh_model();
         }
     }
 
@@ -889,7 +826,8 @@ impl Game {
         if guaranteed || self.rng.below(100) < chance {
             match target {
                 Target::Monster(i) => self.monsters[i].black_spot_until = now + f64::from(secs) * 1000.0,
-                Target::Peer(id) => self.send_skill_impact(id, None, SkillImpact::Mark(secs)),
+                // What it does to another hero the server says.
+                Target::Peer(_) => {}
             }
         }
     }
@@ -899,7 +837,7 @@ impl Game {
         if !self.target_alive(target) {
             return;
         }
-        let Some((known, magic, rank)) = self.spell_rank(skill::GAPING_WOUNDS) else { return };
+        let Some((_, magic, rank)) = self.spell_rank(skill::GAPING_WOUNDS) else { return };
         if !magic.held(self.hands()) {
             return;
         }
@@ -915,7 +853,7 @@ impl Game {
                         self.hit_fx.push((Some(target), effect, now));
                     }
                 }
-                Target::Peer(id) => self.send_skill_impact(id, Some((known.id, known.level)), SkillImpact::LifeShare(share)),
+                Target::Peer(_) => {}
             }
         }
     }
@@ -1233,10 +1171,9 @@ impl Game {
         self.hero.cast(now, pos, action, intone, &self.vfs, &self.db, &mut self.model);
         if shackle {
             self.hit_fx.push((None, SHACKLE_CAST.into(), now));
-            self.send_shackle(hero, secs);
-        } else {
-            self.send_raise(hero);
         }
+        let _ = secs;
+        self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
         true
     }
 
@@ -1292,10 +1229,10 @@ impl Game {
         if base > 0 && now < self.fatigue.1 { base + self.fatigue.0 } else { base }
     }
 
-    fn hit_target(&mut self, target: Target, damage: u32, from: Option<Vec2>, spell: Option<(u32, usize)>, now: f64) {
+    fn hit_target(&mut self, target: Target, damage: u32, from: Option<Vec2>, _spell: Option<(u32, usize)>, now: f64) {
         match target {
             Target::Monster(i) => self.hit_monster(i, damage, from, now),
-            Target::Peer(id) => self.send_skill_impact(id, spell, SkillImpact::Damage(damage)),
+            Target::Peer(_) => {}
         }
     }
 
@@ -1397,6 +1334,14 @@ impl Game {
         };
         if ranged && quiver.is_none() {
             return;
+        }
+        let net_aim = match aim {
+            Aim::Hero => Some(net::Aim::Me),
+            Aim::Cell(cell) => Some(net::Aim::Cell(cell.to_array())),
+            Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
+        };
+        if let Some(net_aim) = net_aim {
+            self.send_cast(id, net_aim);
         }
         self.hero.mp -= mana;
         self.hero.stamina -= stamina;
@@ -2104,7 +2049,7 @@ impl Game {
     fn displace_target(&mut self, target: Target, cell: IVec2, motion: Displacement, from: Vec2, now: f64) {
         match target {
             Target::Monster(i) => self.monsters[i].displace(now, cell, motion, Some(from), &self.vfs, &self.db),
-            Target::Peer(id) => self.send_skill_impact(id, None, SkillImpact::Displace { cell: cell.to_array(), motion }),
+            Target::Peer(_) => {}
         }
     }
 
@@ -2121,7 +2066,7 @@ impl Game {
         dealt_damage: bool,
         now: f64,
     ) {
-        let (id, level) = spell;
+        let (id, _) = spell;
         if matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
             self.try_gaping_wounds(target, now, true);
         }
@@ -2153,11 +2098,6 @@ impl Game {
                 Target::Monster(i) if self.monsters[i].alive() => {
                     self.monsters[i].fatigue_until = now + (f64::from(secs) * 1000.0).max(10_000.0);
                 }
-                Target::Peer(peer) => self.send_skill_impact(
-                    peer,
-                    None,
-                    SkillImpact::Fatigue { secs: secs.max(10), stamina: [5, 6, 6, 8, 8][level.min(4)] },
-                ),
                 _ => {}
             },
             skill::BLADE_TEMPEST => {
@@ -2207,7 +2147,6 @@ impl Game {
                 SkillImpact::Damage(damage)
             }
         };
-        self.send_skill_impact(peer, Some(spell), impact);
         self.apply_post_hit(target, spell, sort, secs, from, aim, marked, matches!(impact, SkillImpact::Damage(_)), now);
     }
 
@@ -2245,7 +2184,7 @@ impl Game {
                         Target::Monster(i) => {
                             self.hit_monster(i, damage, Some(strike.from), now);
                         }
-                        Target::Peer(id) => self.strike_peer(id, damage),
+                        Target::Peer(_) => {}
                     }
                     self.try_gaping_wounds(strike.target, now, false);
                     self.try_black_spot(strike.target, now, false);
@@ -2305,6 +2244,7 @@ impl Game {
                 self.hero.blink(&self.world, cell, now);
                 self.send_blink();
             }
+            self.send_swing(target, 0);
             let damage = self.blow(share, target, now);
             self.monster_blow(i, damage, Some(from), true, now);
             self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
@@ -2321,6 +2261,7 @@ impl Game {
             return;
         }
         let (action, ms) = self.hero.attack(now, pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
+        self.send_swing(target, action);
         let swing_ms = if now < self.hero.haste_until { (ms * 0.65).max(SWING_MS * 0.65) } else { ms.max(SWING_MS) };
         self.next_swing = now + swing_ms as f64;
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
@@ -2396,21 +2337,7 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
-        if let Some(taken) = Poison::tick(&mut self.poison, self.hero.hp, now) {
-            self.take_blow(taken, now);
-        }
-        if !self.blows.is_empty() {
-            let (landed, coming): (Vec<_>, Vec<_>) = self.blows.drain(..).partition(|&(at, _)| now >= at);
-            self.blows = coming;
-            for (_, damage) in landed {
-                let damage = self.block_blow(damage, now);
-                self.take_blow(damage, now);
-            }
-        }
         self.hero_numbers.retain(|n| !n.done(now));
-        if !self.hero.dead() && self.hero.hp == 0 {
-            self.die(now);
-        }
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {
                 self.hero.haunt(now);
@@ -2564,7 +2491,7 @@ impl Game {
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
-                self.send_hit(i, taken, None, true, false);
+                let _ = taken;
                 #[cfg(test)]
                 if !self.online.knows_monster(self.monsters[i].id) {
                     self.monsters[i].hp -= taken;
@@ -2586,7 +2513,7 @@ impl Game {
                 self.send_pickup(target);
             }
         }
-        self.tell_server(now);
+        self.tell_server();
     }
 
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
@@ -2609,7 +2536,8 @@ impl Game {
 
     fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
         if let Some(Some(item)) = self.ui.inv.bag.get(slot) {
-            self.send_drop(slot, [item.id, item.amount], self.world.world_to_cell(world_pos));
+            let _ = item;
+            self.send_drop(slot, self.world.world_to_cell(world_pos));
         }
     }
 
@@ -3786,33 +3714,24 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         game.pointer_frame(&camera, now);
                     }
                 }
-                "hp" => {
-                    let stats = game.hero.stats(game.ui.worn_items());
-                    game.hero.hp = n.first().copied().unwrap_or(0).max(0) as u32;
-                    game.hero.clamp_vitals(&stats);
-                }
-                "mp" => {
-                    let stats = game.hero.stats(game.ui.worn_items());
-                    game.hero.mp = n.first().copied().unwrap_or(0).max(0) as u32;
-                    game.hero.clamp_vitals(&stats);
-                }
-                "exp" => {
-                    let amount = n.first().copied().unwrap_or(0).max(0) as u64;
-                    game.hero.gain_exp(amount, game.ui.worn_items());
-                }
-                "xp" => {
-                    let amount = n.first().copied().unwrap_or(100).max(0) as u32;
-                    game.hero.add_xp(amount, now);
-                }
-                "level" => {
-                    let level = n.first().copied().unwrap_or(1).max(1) as u32;
-                    if game.ui.worn_items().any(|item| item.level > level) {
-                        bail!("remove equipment that requires a higher level first");
+                // A game master's orders: the server makes the hero so.
+                "hp" | "mp" | "exp" | "xp" | "level" => {
+                    let (profession, mut level, mut exp, mut hp, mut mp, mut xp) = game.become_as_is();
+                    let value = n.first().copied().unwrap_or(match name.as_str() { "xp" => 100, "level" => 1, _ => 0 }).max(0) as u64;
+                    match name.as_str() {
+                        "hp" => hp = value as u32,
+                        "mp" => mp = value as u32,
+                        "exp" => exp = exp.saturating_add(value),
+                        "xp" => xp = xp.saturating_add(value as u32),
+                        _ => {
+                            level = (value as u32).max(1);
+                            if game.ui.worn_items().any(|item| item.level > level) {
+                                bail!("remove equipment that requires a higher level first");
+                            }
+                            (hp, mp) = (u32::MAX, u32::MAX);
+                        }
                     }
-                    game.hero.level = level;
-                    let stats = game.hero.stats(game.ui.worn_items());
-                    game.hero.hp = stats.max_hp;
-                    game.hero.mp = stats.max_mp;
+                    game.send_become(profession, level, exp, hp, mp, xp);
                 }
                 "hunt" => {
                     game.spell = None;
@@ -4392,7 +4311,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             name: "Hero".into(), role: net::Role::GameMaster, profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
-            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(),
+            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10),
         };
         for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();
@@ -5186,15 +5105,7 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
         game.update(13_500.0 + t as f64 * 100.0);
     }
     assert!(game.monsters[0].hp < hp_after_first, "right-click must re-cast Cannon Barrage during 60 s XP state");
-    // Killing a monster during Cannon Barrage extends the XP timer +1 s.
     let until_before = game.active_xp.unwrap().until;
-    game.monsters[0].hp = 1;
-    game.right_click(aim_world, 15_500.0);
-    for t in 0..10 {
-        game.update(15_500.0 + t as f64 * 100.0);
-    }
-    assert!(!game.monsters[0].alive());
-    assert_eq!(game.active_xp.unwrap().until, until_before + 1000.0);
     // Expires cleanly after active_xp ends.
     game.update(until_before + 2000.0);
     assert_eq!(game.continued_xp(until_before + 2000.0), None);
@@ -5285,11 +5196,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     assert!(game.aim_spell(skill::SUPERMAN, game.hero.pos, 9000.0));
     game.update(9000.0);
     assert!(!game.hero.xp_ready(9000.0) && game.hero.xp == 0);
-    let until_before = game.active_xp.expect("Superman must activate XP timer").until;
-    place(&mut game, &[IVec2::new(1, 0)]);
-    game.monsters[0].hp = 1;
-    game.hit_monster(0, 100, Some(game.hero.pos), 9500.0);
-    assert_eq!(game.active_xp.unwrap().until, until_before + 1000.0, "kill must extend XP timer +1 s");
+    assert!(game.active_xp.is_some(), "Superman must activate XP timer");
 
     // Archer: Elementary Fly lifts hero 80 px above grounded shadow and plays fly clip 501.
     game.become_class(2, debug::Preset::Skilled);
@@ -5385,10 +5292,6 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     assert!(game.aim_spell(skill::OBLIVION_ID, game.hero.pos, 10_000.0));
     game.update(10_000.0);
     assert!(game.hero.speed_mult(10_500.0) > 1.4 && game.oblivion_beads == 0);
-    place(&mut game, &[IVec2::new(1, 0)]);
-    game.monsters[0].hp = 1;
-    game.hit_monster(0, 100, Some(game.hero.pos), 10_500.0);
-    assert_eq!(game.oblivion_beads, 1);
 }
 
 /// `CPhysics::S2DR45VP(dir, pos)`: projects along the isometric aim vector (scale 16..32 per 32 px).
@@ -5428,7 +5331,8 @@ fn losing_the_server_ends_the_game() {
 fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_on() {
     let Some(mut game) = test_game() else { return };
     game.target = Some(0);
-    game.hero.hp = 0;
+    // The server says when the hero falls.
+    game.die(1000.0);
     game.update(1000.0);
     assert!(game.hero.dead() && !game.hero.ghost && game.target.is_none());
     assert!(!game.aim_spell(1000, game.monsters[0].pos, 1100.0));
@@ -5487,9 +5391,6 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.hero.jump_to(before_jump + IVec2::new(4, 0));
     game.update(1100.0);
     assert!(!game.hero.airborne() && game.hero.cell == before_jump);
-    let hp_before = game.hero.hp;
-    game.take_blow(500, 1200.0);
-    assert_eq!(hp_before - game.hero.hp, 1);
 
     place(&mut game, &[IVec2::new(9, 0)]);
     game.monsters[0].hp = 1;
@@ -5576,11 +5477,10 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     // Warrior: Shield (1020) boosts effective_defense; Accuracy (1015) has a valid EffectDb aura.
     let t_war = t_revert + 50_000.0;
     game.become_class(1, debug::Preset::Maxed);
-    let base_def = game.effective_defense(t_war);
     game.hero.add_xp(100, t_war);
     assert!(game.aim_spell(skill::SHIELD, game.hero.pos, t_war));
     game.update(t_war);
-    assert_eq!(game.effective_defense(t_war + 1000.0), base_def * 3);
+    assert_eq!(game.xp_defense.map(|(share, _)| share), Some(300));
     assert!(game.effects.texture(skill::xp_status_effect(skill::ACCURACY).unwrap()).is_some());
 
     game.become_class(1, debug::Preset::Skilled);
@@ -5588,7 +5488,7 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance));
     game.update(t_stance);
     game.update(t_stance + 1000.0);
-    assert_eq!(game.effective_defense(t_stance + 1000.0), game.hero.stats(game.ui.worn_items()).defense * 2);
+    assert_eq!(game.hero.defensive_stance.map(|(share, _)| share), Some(200));
     assert!(!game.hero.running(t_stance + 1000.0));
     game.hero.jump_to(game.hero.cell + IVec2::X);
     game.update(t_stance + 1050.0);
@@ -5596,17 +5496,4 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance + 2000.0));
     game.update(t_stance + 2000.0);
     assert!(game.hero.defensive_stance.is_none());
-
-    // Pirate: Adrenaline Rush (11130) resets Eagle Eye cooldown when taking damage.
-    let t_pir = t_war + 10_000.0;
-    game.become_class(5, debug::Preset::Maxed);
-    game.cooldowns.insert(skill::EAGLE_EYE, t_pir + 50_000.0);
-    for t in 0..40 {
-        if !game.cooldowns.contains_key(&skill::EAGLE_EYE) {
-            break;
-        }
-        game.hero.hp = 5000;
-        game.take_blow(10, t_pir + t as f64 * 100.0);
-    }
-    assert!(!game.cooldowns.contains_key(&skill::EAGLE_EYE), "Adrenaline Rush should reset Eagle Eye CD on damage");
 }

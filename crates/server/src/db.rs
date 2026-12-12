@@ -34,6 +34,8 @@ impl Db {
                 protected_until INTEGER NOT NULL DEFAULT 0,
                 -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
                 role INTEGER NOT NULL DEFAULT 1,
+                -- The skills it knows: magic type:level, comma separated.
+                skills TEXT NOT NULL DEFAULT '',
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -50,6 +52,10 @@ impl Db {
             if !exists {
                 c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT {default}"), [])?;
             }
+        }
+        let skills: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = 'skills')", [], |r| r.get(0))?;
+        if !skills {
+            c.execute("ALTER TABLE hero ADD COLUMN skills TEXT NOT NULL DEFAULT ''", [])?;
         }
         Ok(db)
     }
@@ -85,9 +91,10 @@ impl Db {
             .to_string();
         let start = data::get().start;
         let made = self.0.execute(
-            "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp)
-             VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0)",
-            params![name, hash, profession, start.map.key(), start.at[0], start.at[1]],
+            "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp, skills)
+             VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
+            params![name, hash, profession, start.map.key(), start.at[0], start.at[1],
+                skill_list(&rules::skill::starter(profession))],
         );
         Ok(match made {
             Ok(_) => Ok(name.into()),
@@ -107,7 +114,7 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -133,6 +140,10 @@ impl Db {
                         protected_until: r.get(12)?,
                         bag: Vec::new(),
                         worn: Vec::new(),
+                        skills: r.get::<_, String>(14)?.split(',').filter_map(|s| {
+                            let (kind, level) = s.split_once(':')?;
+                            Some((kind.parse().ok()?, level.parse().ok()?))
+                        }).collect(),
                     })
                 },
             )
@@ -169,9 +180,10 @@ impl Db {
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
-                died_at = ?10, shackled_until = ?11, protected_until = ?12 WHERE name = ?1",
+                died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
-                hero.died_at, hero.shackled_until, hero.protected_until],
+                hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
+                skill_list(&hero.skills)],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {
@@ -187,4 +199,9 @@ impl Db {
         }
         Ok(())
     }
+}
+
+/// Skills as the hero table keeps them: `kind:level`, comma separated.
+fn skill_list(skills: &[(u32, usize)]) -> String {
+    skills.iter().map(|(kind, level)| format!("{kind}:{level}")).collect::<Vec<_>>().join(",")
 }

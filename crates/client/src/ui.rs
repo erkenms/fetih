@@ -535,6 +535,12 @@ struct NpcDialogUi {
     input: TextInput,
 }
 
+/// What the hero asks the server to do with its things.
+pub enum ItemAct {
+    Swap { from: Spot, to: Spot },
+    Use(Spot),
+}
+
 pub enum ShopAct {
     Buy { npc: u32, item: u32 },
     Sell { npc: u32, slot: usize },
@@ -833,6 +839,7 @@ pub struct Ui {
     pub npc_replies: Vec<(u8, String)>,
     shop: Option<ShopUi>,
     pub shop_acts: Vec<ShopAct>,
+    pub item_acts: Vec<ItemAct>,
 }
 
 impl Ui {
@@ -1058,6 +1065,7 @@ impl Ui {
             npc_replies: Vec::new(),
             shop: None,
             shop_acts: Vec::new(),
+            item_acts: Vec::new(),
         })
     }
 
@@ -1209,8 +1217,13 @@ impl Ui {
         rules::gear::can_equip(profession, level, id, slot)
     }
 
+    /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
-        self.inv.swap(hero.profession, hero.level, from, to)
+        let swapped = self.inv.swap(hero.profession, hero.level, from, to);
+        if swapped {
+            self.item_acts.push(ItemAct::Swap { from, to });
+        }
+        swapped
     }
 
     pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
@@ -3473,6 +3486,7 @@ impl Ui {
         if dose.amount == 0 {
             *stack = None;
         }
+        self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
         Some((item.hp, item.mp))
     }
 

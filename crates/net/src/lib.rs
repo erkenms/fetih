@@ -19,37 +19,9 @@ pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 pub const REVIVE_MS: u32 = 23_000;
 pub use rules::hero::MELEE_RANGE;
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
-pub struct SlotChange {
-    pub slot: usize,
-    pub before: Option<Stack>,
-    pub after: Option<Stack>,
-}
-
-/// Applies a bag and equipment edit together, against the slots it was made on.
-pub fn edit_items(bag: &mut [Option<Stack>], worn: &mut [Option<Stack>], changes: &[SlotChange]) -> bool {
-    let mut seen = [false; BAG_SLOTS + WORN_SLOTS];
-    let slot = |i: usize| if i < BAG_SLOTS { bag.get(i) } else { worn.get(i - BAG_SLOTS) };
-    for change in changes {
-        let Some(seen) = seen.get_mut(change.slot) else { return false };
-        if slot(change.slot) != Some(&change.before) || *seen
-            || change.after.is_some_and(|[id, count]| id == 0 || count == 0)
-        {
-            return false;
-        }
-        *seen = true;
-    }
-    for change in changes {
-        if change.slot < BAG_SLOTS {
-            bag[change.slot] = change.after;
-        } else {
-            worn[change.slot - BAG_SLOTS] = change.after;
-        }
-    }
-    true
-}
-
+pub use rules::gear::{Gear, Spot};
 pub use rules::hero::Look;
+pub use rules::status::Status;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -126,6 +98,8 @@ pub struct Hero {
     /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
+    /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
+    pub skills: Vec<(u32, usize)>,
 }
 
 pub const TEAM_CHAT: u8 = 2;
@@ -238,50 +212,70 @@ impl Displacement {
     }
 }
 
-/// Client to server.
+/// A role a blow or spell is aimed at.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Target {
+    Hero(u32),
+    Monster(u32),
+}
+
+/// What a spell is aimed at: the caster, a role, or a cell.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Aim {
+    Me,
+    Role(Target),
+    Cell(Cell),
+}
+
+/// What a game master's panel asks of the server for its hero.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum Command {
+    /// Puts the hero there.
+    Teleport { map: MapId, cell: Cell },
+    /// Drops a stack there.
+    SpawnItem { stack: Stack, cell: Cell },
+    /// Puts a stack in the bag.
+    Give(Stack),
+    /// Makes the hero this; its life and mana no more than it can have. A hero of another
+    /// class knows that class's first skills.
+    Become { profession: u8, level: u32, exp: u64, hp: u32, mp: u32, xp: u32 },
+    /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
+    Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, skills: Vec<(u32, usize)> },
+}
+
+/// Client to server. It says what the player wants; the server says what came of it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
-    /// The first message: plays `name`, made with `profession` if it's new, looking `look`.
-    Login { name: String, password: String, profession: u8, look: Look },
+    /// The first message: plays `name`, made with `profession` if it's new.
+    Login { name: String, password: String, profession: u8 },
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move { cell: Cell, step: Step },
     /// Went through a portal.
     Portal { map: MapId, cell: Cell },
-    /// The developer panel put the hero there; only a server for developers lets it.
-    Teleport { map: MapId, cell: Cell },
-    Look(Look),
-    /// An attack or spell motion, facing `facing` degrees.
-    Act { action: u32, facing: f32 },
+    /// A normal blow or shot at `target`, swung as `action`.
+    Swing { target: Target, action: u32 },
+    /// Casts skill `skill` (a magic type) at `aim`.
+    Cast { skill: u32, aim: Aim },
     /// A gesture begun (sit, bow, …), or 0 for none.
     Gesture(u32),
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
     Say { channel: u8, to: String, body: String },
-    Hit { monster: u32, damage: u32, from: Option<[f32; 2]>, poison: bool, fatal: bool },
-    /// Hit hero `hero` for `damage`.
-    Strike { hero: u32, damage: u32 },
-    /// The hero's life ran out.
-    Died,
     /// The revive buttons: where the map's dead rise, or `here`.
     Revive { here: bool },
-    /// Revived dead hero `hero` with a spell.
-    Raise { hero: u32 },
-    /// Soul Shackle on dead hero `hero`: no reviving for `secs`, if it takes.
-    Shackle { hero: u32, secs: u32 },
     /// Asks hero `hero` to trade, or agrees to its asking.
     TradeAsk { hero: u32 },
     /// Puts the bag slot's stack in the trade.
     TradeOffer { slot: usize },
     TradeAgree(u64),
     TradeCancel,
-    /// `power` is the hero's battle power.
-    Progress { level: u32, exp: u64, hp: u32, mp: u32, power: u32 },
-    Items { seq: u32, changes: Vec<SlotChange> },
-    Drop { slot: usize, stack: Stack, near: Cell },
+    /// Moves what is in one place to another, swapping.
+    Swap { from: Spot, to: Spot },
+    /// A right click on a place: drinks a potion, wears what's bagged, bags what's worn.
+    Use(Spot),
+    Drop { slot: usize, near: Cell },
     PickUp(u32),
-    SpawnItem { stack: Stack, cell: Cell },
     Team(TeamAction),
     TradeSilver(u32),
-    SkillImpact { hero: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
     /// Clicked NPC `id` to start talking.
     NpcTalk(u32),
     /// Chose an option (and optional text input) in the open NPC dialog.
@@ -290,6 +284,8 @@ pub enum Up {
     ShopBuy { npc: u32, item: u32 },
     /// Sell bag slot `slot` to shop NPC `npc`.
     ShopSell { npc: u32, slot: usize },
+    /// Only game masters and admins are heard.
+    Command(Command),
 }
 
 /// Server to client.
@@ -316,8 +312,8 @@ pub enum Down {
     MonsterGone(u32),
     /// Monster `id` swings at hero `hero`.
     MonsterAttack { id: u32, hero: u32 },
-    /// Hero `by` hit hero `id` for `damage`.
-    Struck { id: u32, by: u32, damage: u32 },
+    /// `by` hit hero `id` for `damage`, leaving it `hp`.
+    Struck { id: u32, by: Target, damage: u32, hp: u32 },
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
@@ -340,13 +336,28 @@ pub enum Down {
     GroundGone(u32),
     Dropped(u32),
     PickedUp,
-    Inventory { seq: u32, bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, silver: u32 },
+    Inventory { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, silver: u32 },
     TeamRoster { members: Vec<TeamMember>, rules: TeamRules },
     TeamRequest { from: u32, name: String, invite: bool },
     TeamExperience(u32),
     TeamRequestGone(u32),
     TradeSilver { mine: bool, amount: u32, revision: u64 },
+    /// What hero `by`'s spell did to hero `id`, to show.
     SkillImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    /// What hero `by`'s spell did to monster `id`, to show.
+    MonsterImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    /// Hero `by` cast skill `skill` at `level` at `aim`.
+    Cast { by: u32, skill: u32, level: usize, aim: Aim },
+    /// The hero's life, mana, level and experience.
+    Vitals { hp: u32, mp: u32, level: u32, exp: u64 },
+    /// A hero seen reached a new level.
+    Leveled { id: u32, level: u32 },
+    /// The hero's stamina, XP, buffs and ailments, its times in milliseconds from now.
+    Status(Box<Status>),
+    /// The skills the hero knows, by magic type, at their levels.
+    Skills(Vec<(u32, usize)>),
+    /// What the hero is now, as a game master made it.
+    Profession(u8),
     NpcAppear { id: u32, name: String, look: u32, dir: u8, cell: Cell },
     NpcGone(u32),
     NpcDialog(NpcDialog),

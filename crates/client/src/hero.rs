@@ -290,21 +290,6 @@ impl Hero {
         self.mp = self.mp.min(stats.max_mp);
     }
 
-    pub fn gain_exp<'a>(&mut self, amount: u64, worn: impl IntoIterator<Item = &'a Item>) {
-        self.exp = self.exp.saturating_add(amount);
-        let mut leveled = false;
-        while self.exp >= self.next_exp() {
-            self.exp -= self.next_exp();
-            self.level += 1;
-            leveled = true;
-        }
-        if leveled && !self.dead() {
-            let s = self.stats(worn);
-            self.hp = s.max_hp;
-            self.mp = s.max_mp;
-        }
-    }
-
     pub fn busy(&self) -> bool {
         let acting = match self.act {
             Act::Stand { .. } => false,
@@ -891,14 +876,6 @@ impl Hero {
     pub fn jump_dest(&self) -> Option<IVec2> {
         match self.act {
             Act::Jump { to, .. } => Some(to),
-            _ => None,
-        }
-    }
-
-    /// The attack or spell motion under way, and when it began.
-    pub fn swing(&self) -> Option<(u32, f64)> {
-        match self.act {
-            Act::Attack { action, start, .. } | Act::Dash { action, start, .. } => Some((action, start)),
             _ => None,
         }
     }

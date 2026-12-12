@@ -696,6 +696,9 @@ impl Game {
                 }
                 self.debug.confirm_clear_bag = false;
                 self.ui.inv.bag.fill(None);
+                let (bag, worn) = self.ui.inv.stacks();
+                let skills = self.hero.skills.iter().map(|s| (s.id, s.level)).collect();
+                self.send_command(net::Command::Outfit { bag, worn, skills });
                 return Ok(Some("Bag emptied".into()));
             }
             Action::Graphics(setting) => {
@@ -755,6 +758,10 @@ impl Game {
                 })
                 .collect()
         };
+        let (bag, worn) = self.ui.inv.stacks();
+        let known = skills.iter().map(|s: &Skill| (s.id, s.level)).collect();
+        self.send_become(profession.0, level, 0, u32::MAX, u32::MAX, 0);
+        self.send_command(net::Command::Outfit { bag, worn, skills: known });
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.hero.profession = profession;
         self.hero.level = level;
@@ -920,7 +927,9 @@ impl Game {
                 );
             }
         }
-        self.hero.name = name;
+        let _ = name;
+        let xp = self.hero.xp;
+        self.send_become(profession.0, level, exp, hp, mp, xp);
         if self.hero.profession != profession {
             self.hero.profession = profession;
             self.reset_combat();
@@ -951,33 +960,12 @@ impl Game {
         };
         match action {
             Action::Give => {
-                if arrows
-                    && let Some(existing) = self
-                        .ui
-                        .inv
-                        .bag
-                        .iter_mut()
-                        .flatten()
-                        .find(|s| s.id == id)
-                {
-                    existing.amount = existing
-                        .amount
-                        .checked_add(amount)
-                        .context("Arrow quantity is too large")?;
-                } else {
-                    let count = if arrows { 1 } else { amount as usize };
-                    let free = self.ui.inv.bag.iter().filter(|slot| slot.is_none()).count();
-                    ensure!(free >= count, "Not enough free slots in the bag");
-                    for slot in self
-                        .ui
-                        .inv
-                        .bag
-                        .iter_mut()
-                        .filter(|slot| slot.is_none())
-                        .take(count)
-                    {
-                        *slot = Some(stack);
-                    }
+                // The server puts it in the bag, and says so.
+                let count = if arrows { 1 } else { amount as usize };
+                let free = self.ui.inv.bag.iter().filter(|slot| slot.is_none()).count();
+                ensure!(free >= count, "Not enough free slots in the bag");
+                for _ in 0..count {
+                    self.send_command(net::Command::Give([stack.id, stack.amount]));
                 }
             }
             _ => {
@@ -1708,7 +1696,8 @@ mod tests {
         game.debug.set(Field::Level, 3);
         game.run_debug_action(Action::ApplyHero, 0.0).unwrap();
         assert_eq!(game.hero.level, 3);
-        assert_eq!(game.hero.name, "Debug Hero");
+        // A hero's name is the server's.
+        assert_eq!(game.hero.name, "Hero");
 
         let stack = Stack { id: 410009, amount: 1 };
         game.ui.inv.bag[0] = Some(stack);
@@ -1719,8 +1708,9 @@ mod tests {
         assert!(game.ui.inv.bag[0].is_some());
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();
         assert!(game.ui.inv.bag.iter().all(Option::is_none));
+        // The server puts what's given in the bag.
         game.run_debug_action(Action::Give, 0.0).unwrap();
-        assert_eq!(game.ui.inv.bag[0], Some(stack));
+        assert!(game.ui.inv.bag.iter().all(Option::is_none));
 
         game.debug.picked_monster = Some(0);
         game.target = Some(0);
