@@ -237,10 +237,18 @@ impl Model {
     /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`.
     pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
         let &(simple_id, standby) = db.npcs.get(&look).with_context(|| format!("no NpcType{look}"))?;
+        Self::simple(vfs, db, look, simple_id, Some(standby))
+    }
+
+    pub fn decoy(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
+        Self::simple(vfs, db, look, look, None)
+    }
+
+    fn simple(vfs: &Vfs, db: &RoleDb, look: u32, simple_id: u32, standby: Option<u64>) -> Result<Self> {
         let parts = db.simple_objs.get(&simple_id).with_context(|| format!("no ObjIDType{simple_id}"))?;
         let body = load_submeshes(vfs, db, parts.iter().copied())?;
         let mut clips = HashMap::new();
-        if let Some(path) = db.motions.get(&standby)
+        if let Some(path) = standby.and_then(|key| db.motions.get(&key))
             && let Some(bytes) = vfs.read(path)
             && let Ok(c3) = C3::parse(&bytes)
             && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
@@ -321,7 +329,7 @@ impl Model {
                     678 if action == 951 => 679,
                     672 | 511 if action == 953 => 679,
                     672 | 679 if matches!(action, 904 | 905) => 612,
-                    672 | 679 | 511 if action == 909 => 601,
+                    672 | 679 | 511 if matches!(action, 909 | 910) => 601,
                     400..=499 => 410,
                     // These weapons share the spear's body clips in 3dmotion.ini.
                     530 | 561 | 562 | 580 => 560,

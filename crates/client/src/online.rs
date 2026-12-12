@@ -357,6 +357,30 @@ impl Game {
         }
     }
 
+    fn counter_visual(&mut self, by: u32, id: u32, now: f64) {
+        let target = if id == self.online.id { &self.hero }
+            else if let Some(p) = self.online.peers.iter().find(|p| p.id == id) { &p.hero }
+            else { return };
+        let (cell, to) = (target.cell, target.pos);
+        // CScapegoat::SetTargetPlayer places the copy one cell behind its opponent.
+        let angle = (target.dir() as f32 * 45. - 45.).to_radians();
+        let behind = self.world.cell_to_world(cell - Vec2::new(angle.cos(), -angle.sin()).round().as_ivec2());
+        let (hero, model) = if by == self.online.id { (&self.hero, &mut self.model) }
+            else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) { (&p.hero, &mut p.model) }
+            else { return };
+        let mut origin = hero.pose(now, model, &self.vfs, &self.db);
+        origin.facing_deg = role::facing(to - origin.feet);
+        let look = if self.rng.below(3) == 0 { 812 } else { 810 };
+        let Ok(mut decoy) = Model::decoy(&self.vfs, &self.db, look) else { return };
+        let fall = decoy.frames(&self.vfs, &self.db, 330) as f32;
+        let gone = fall + decoy.frames(&self.vfs, &self.db, 331) as f32;
+        let switch = model.frames(&self.vfs, &self.db, 909) as f32;
+        let strike = switch + model.frames(&self.vfs, &self.db, 910) as f32;
+        let end = strike + model.frames(&self.vfs, &self.db, 401) as f32;
+        let facing = role::facing(to - behind);
+        self.counters.push(crate::Counter { by, start: now, decoy, origin, behind, facing, switch, strike, end, fall, gone });
+    }
+
     fn apply_skill_impact(&mut self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
         use SkillImpact::*;
         let until = |secs| now + 1000.0 * f64::from(secs);
@@ -371,23 +395,14 @@ impl Game {
             }
         }
         let counter = matches!(impact, Damage(_)) && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
+        if counter {
+            self.counter_visual(by, id, now);
+        }
         if (counter || by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
             && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
             && let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
         {
-            if counter {
-                let pos = if mine { Some(self.hero.pos) } else {
-                    self.online.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos)
-                };
-                if let Some(to) = pos {
-                    if by == self.online.id {
-                        self.hero.play(now, rank.art.action, crate::role::facing(to - self.hero.pos), &self.vfs, &self.db, &mut self.model);
-                    } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) {
-                        p.hero.play(now, rank.art.action, crate::role::facing(to - p.hero.pos), &self.vfs, &self.db, &mut p.model);
-                    }
-                }
-            }
             if !rank.art.target_effect.is_empty() {
                 let target = (!mine).then_some(crate::Target::Peer(id));
                 self.hit_fx.push((target, rank.art.target_effect.clone(), now));
@@ -936,6 +951,29 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn counter_kill_substitutes_a_decoy_without_moving_or_locking_the_hero() {
+        let Some(mut g) = crate::test_game() else { return };
+        g.apply(net::Down::Entered(g.world.id), 0.);
+        g.become_class(3, crate::debug::Preset::Maxed);
+        let origin = g.hero.cell;
+        let step = glam::IVec2::new(1, -1);
+        g.apply(net::Down::Appear {
+            id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: g.hero_look().into(),
+            cell: (origin + step).to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
+        }, 0.);
+        g.apply(net::Down::Acted { id: 2, action: 401, facing: -450. }, 100.);
+        g.apply_skill_impact(2, g.online.id, Some((crate::skill::COUNTER_KILL_ID, 4)), net::SkillImpact::Damage(73), 400.);
+        let c = &g.counters[0];
+        assert_eq!(c.behind, g.world.cell_to_world(origin + step * 2));
+        assert!(c.fall > 1. && c.gone > c.fall && c.switch > 1. && c.strike > c.switch && c.end > c.strike);
+        assert_eq!(g.hero.cell, origin);
+        assert!(!g.hero.busy());
+        assert!(g.hero_numbers.is_empty());
+        g.update(400. + 33. * f64::from(c.end.max(c.gone)));
+        assert!(g.counters.is_empty());
+    }
+
     #[test]
     fn a_targeted_miss_survives_the_cast_ending() {
         let Some(mut g) = crate::test_game() else { return };

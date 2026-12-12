@@ -250,6 +250,22 @@ enum Role {
     Monster(usize),
     Peer(usize),
     Npc(usize),
+    Decoy(usize),
+    Counter(usize),
+}
+
+struct Counter {
+    by: u32,
+    start: f64,
+    decoy: Model,
+    origin: Pose,
+    behind: Vec2,
+    facing: f32,
+    switch: f32,
+    strike: f32,
+    end: f32,
+    fall: f32,
+    gone: f32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -328,6 +344,7 @@ struct Game {
     no_potion_until: f64,
     fatigue: (u32, f64),
     black_spot_until: f64,
+    counters: Vec<Counter>,
     counter_kill: bool,
     counter_at: f64,
     defense_buff: Option<(u32, f64)>,
@@ -508,6 +525,7 @@ impl Game {
             no_potion_until: 0.0,
             fatigue: (0, 0.0),
             black_spot_until: 0.0,
+            counters: Vec::new(),
             counter_kill: false,
             counter_at: 0.0,
             defense_buff: None,
@@ -560,6 +578,7 @@ impl Game {
         self.landing_action = None;
         self.casts.clear();
         self.hit_fx.clear();
+        self.counters.clear();
         self.cooldowns.clear();
         self.ui.casts.clear();
         self.next_swing = 0.0;
@@ -625,6 +644,7 @@ impl Game {
             cast.pulse_at = f64::INFINITY;
         }
         self.hit_fx.clear();
+        self.counters.clear();
     }
 
     /// The live monster drawn under a world point, nearest its feet.
@@ -2468,6 +2488,7 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
+        self.counters.retain(|c| c.frame(now) < c.end.max(c.gone));
         self.combo_images.retain(|(_, _, at, life)| now < at + life);
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
@@ -2684,6 +2705,15 @@ impl Game {
         for (i, n) in self.online.npcs.iter().enumerate() {
             if in_view(n.pos) {
                 roles.push((n.cell, Role::Npc(i)));
+            }
+        }
+        for (i, c) in self.counters.iter().enumerate() {
+            let frame = c.frame(now);
+            if frame < c.gone {
+                roles.push((w.world_to_cell(c.origin.feet), Role::Decoy(i)));
+            }
+            if frame >= c.switch && frame < c.end {
+                roles.push((w.world_to_cell(c.behind), Role::Counter(i)));
             }
         }
         let hosts: Vec<Option<usize>> = roles
@@ -2967,7 +2997,10 @@ impl Game {
                             }
                             draw_model_alpha(&mut self.model, pose, gfx, f, alpha, false);
                         }
-                        let pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+                        let mut pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+                        if !self.hero.busy() && Counter::substitute(&self.counters, self.online.id, &mut pose, now) {
+                            continue;
+                        }
                         draw_clones(w, &self.hero, &mut self.model, &pose, gfx, f);
                         let layer = if now < self.invisible_until {
                             draw_model_alpha(&mut self.model, &pose, gfx, f, 0.45, true)
@@ -3017,7 +3050,10 @@ impl Game {
                     Role::Peer(i) => {
                         let p = &mut self.online.peers[i];
                         draw_combo(&self.combo_images, p.id, &mut p.model, gfx, f, now);
-                        let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                        let mut pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                        if !p.hero.busy() && Counter::substitute(&self.counters, p.id, &mut pose, now) {
+                            continue;
+                        }
                         draw_clones(w, &p.hero, &mut p.model, &pose, gfx, f);
                         let (layer, h) = if p.hero.effects.invisible {
                             (draw_model_alpha(&mut p.model, &pose, gfx, f, 0.45, true), Vec::new())
@@ -3081,6 +3117,30 @@ impl Game {
                         if m.alive() && now < m.fatigue_until {
                             self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", at, now);
                         }
+                    }
+                    Role::Decoy(i) => {
+                        let c = &mut self.counters[i];
+                        let age = c.frame(now);
+                        let (action, frame) = if age < c.fall { (330, age) } else { (331, age - c.fall) };
+                        let pose = Pose { action, frame, scale: 1., ..c.origin };
+                        let layer = draw_model(&mut c.decoy, &pose, gfx, f);
+                        let at = pose.feet - Vec2::Y * pose.lift;
+                        self.effects.draw_once(&self.vfs, gfx, f, "replaceappear", at, 0., Some(layer), now - c.start, 0.);
+                        // ProcessScapegoat shows a single point on the object, never on its owner.
+                        let number = ZoomNum { value: 1, color: [1.; 3], start: c.start, dx: 0. };
+                        if !number.done(now) {
+                            number.draw(&self.effects, gfx, f, at - Vec2::Y * zoomnum::ABOVE_FEET, now);
+                        }
+                    }
+                    Role::Counter(i) => {
+                        let c = &self.counters[i];
+                        let model = if c.by == self.online.id { &mut self.model }
+                            else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == c.by) { &mut p.model }
+                            else { continue };
+                        let age = c.frame(now);
+                        let (action, frame) = if age < c.strike { (910, age - c.switch) } else { (401, age - c.strike) };
+                        let pose = Pose { action, frame, feet: c.behind, facing_deg: c.facing, ..c.origin };
+                        draw_model(model, &pose, gfx, f);
                     }
                     Role::Npc(i) => {
                         let n = &mut self.online.npcs[i];
@@ -3437,6 +3497,27 @@ fn hull(f: &Frame) -> Vec<[Vec2; 3]> {
         .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
         .map(|t| [at(t[0]), at(t[1]), at(t[2])])
         .collect()
+}
+
+impl Counter {
+    // CRole::Scapegoat returns to its original spot while the copy attacks.
+    fn substitute(counters: &[Self], id: u32, pose: &mut Pose, now: f64) -> bool {
+        let Some(c) = counters.iter().find(|c| c.by == id && pose.feet == c.origin.feet) else { return false };
+        let age = c.frame(now);
+        if (c.switch..c.strike).contains(&age) {
+            return true;
+        }
+        if age < c.switch || (c.strike..c.strike + c.switch).contains(&age) {
+            pose.action = 909;
+            pose.frame = if age < c.switch { age } else { age - c.strike };
+            pose.facing_deg = c.origin.facing_deg;
+        }
+        false
+    }
+
+    fn frame(&self, now: f64) -> f32 {
+        (now - self.start) as f32 / 33.
+    }
 }
 
 fn draw_combo(images: &[(u32, Pose, f64, f64)], id: u32, model: &mut Model, gfx: &mut Gfx, f: &mut Frame, now: f64) {
