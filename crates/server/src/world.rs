@@ -2000,7 +2000,10 @@ mod tests {
         world.handle(1, Up::Say { channel: net::TEAM_CHAT, to: String::new(), body: "Ready".into() });
         assert!(member.try_iter().any(|msg| matches!(msg, Down::Said { channel: net::TEAM_CHAT, .. })));
         assert!(!bystander.try_iter().any(|msg| matches!(msg, Down::Said { .. })));
-        let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        let monster = *world.players[&1].monsters.iter().find(|id| {
+            let m = &world.monsters[id];
+            m.hp > 0 && !world.kinds[&world.spawns[m.spawn].kind].passive
+        }).unwrap();
         let exp = world.players[&2].hero.exp;
         world.hurt_monster(1, monster, u32::MAX, None, false, false);
         assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(1..))));
@@ -2108,7 +2111,10 @@ mod tests {
         world.tick(world.now() + GROUND_MS);
         assert!(world.ground.is_empty());
 
-        let monster = *world.players[&1].monsters.iter().next().unwrap();
+        let monster = *world.players[&1].monsters.iter().find(|id| {
+            let kind = &world.kinds[&world.spawns[world.monsters[id].spawn].kind];
+            !kind.passive && kind.silver > 0
+        }).unwrap();
         world.rng = 3;
         let life = world.monsters[&monster].hp;
         world.hurt_monster(2, monster, u32::MAX, None, true, false);
@@ -2265,7 +2271,7 @@ mod tests {
 
         // Life gone, it dies by the server's word.
         world.players.get_mut(&1).unwrap().hero.hp = 1;
-        let other = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        let other = *world.players[&1].monsters.iter().find(|&id| world.monsters[id].hp > 0 && !passive(&world, id)).unwrap();
         let at = world.monsters[&other].cell;
         world.relocate(1, map, at.to_array());
         world.players.get_mut(&1).unwrap().hero.protected_until = 0;
