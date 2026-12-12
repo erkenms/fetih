@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 bytemuck.workspace = true
+data = { path = "../data" }
 fontdue.workspace = true
 glam.workspace = true
 image.workspace = true

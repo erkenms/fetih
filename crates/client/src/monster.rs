@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
 use tq::Vfs;
-pub use tq::monster::{Kind, kinds};
+pub use data::Monster as Kind;
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
 use crate::role::{self, Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
@@ -119,8 +119,8 @@ impl Monster {
         let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None };
         let mut model = Model::load(vfs, db, &look)?;
         model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
-        let height = height(&mut model, vfs, db, ROLE_SCALE * kind.zoom as f32 / 100.0)
-            .unwrap_or(kind.zoom as f32);
+        let height = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)
+            .unwrap_or(kind.size as f32);
         Ok(Self {
             id: 0,
             kind: kind.clone(),
@@ -422,7 +422,7 @@ impl Monster {
             feet: self.pos,
             lift: self.lift,
             ground: self.ground,
-            scale: ROLE_SCALE * self.kind.zoom as f32 / 100.0,
+            scale: ROLE_SCALE * self.kind.size as f32 / 100.0,
             r_weapon_scale: 1.0,
         }
     }

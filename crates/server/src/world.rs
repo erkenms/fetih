@@ -7,12 +7,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use glam::IVec2;
-use net::{Down, Look, TeamAction, TeamRule, TeamRules, Up};
+use net::{Down, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use tq::Vfs;
-use tq::map::{DMap, Exit};
-use tq::monster::Kind;
+use tq::map::DMap;
 
-use crate::db::{self, Db};
+use crate::db::Db;
 use crate::npc::{self, Npc, Reply};
 
 /// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
@@ -41,13 +40,11 @@ const WHISPER: u8 = 1;
 const BROADCAST: u8 = 5;
 const WORLD: u8 = 6;
 
-/// Generators: up to `amount` of `kind` within `spread` cells of `at`, each back `respawn`
-/// seconds after it dies; fetih-legacy's `data/spawns.json`, its monsters matched to this
-/// client's `monster.dat` by look and level (only those this client can draw).
-const SPAWNS: &str = include_str!("../../../assets/spawns.txt");
-/// Around where heroes start, the weakest monsters: two of each within 12 cells, back 8 s
-/// after they die.
-const START_SPAWNS: [&str; 4] = ["Pheasant", "Turtledove", "Robin", "Apparition"];
+/// Around where heroes start, `data/spawns.toml`'s `start` monsters: two of each within 12
+/// cells, back 8 s after they die.
+const START_SPREAD: i32 = 12;
+const START_AMOUNT: u32 = 2;
+const START_RESPAWN_MS: f64 = 8000.0;
 /// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
 /// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up
 /// 20 cells from home or when its hero is out of sight.
@@ -72,23 +69,15 @@ const TEAM_REQUEST_MS: f64 = 30_000.0;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
-/// Where the dead of a map rise: fetih-legacy's `reborn` map and its portal point.
-const REBORN: [(u32, u32, [i32; 2]); 6] = [
-    (1000, 1000, [499, 650]),
-    (1001, 1000, [499, 650]),
-    (1002, 1002, [430, 380]),
-    (1011, 1011, [193, 266]),
-    (1015, 1015, [717, 577]),
-    (1020, 1020, [566, 565]),
-];
-/// `StrRes.ini` lines the server says.
-const CANT_REVIVE_HERE: u32 = 10484;
-const CANT_REVIVE: u32 = 100033;
-const TRADE_CANCELLED: u32 = 10109;
-const TRADE_FULL: u32 = 10390;
-const TRADE_BUSY: u32 = 10398;
-const BAG_FULL: u32 = 10106;
-const NO_SILVER: u32 = 100075;
+/// `data/text.toml` lines the server says.
+const CANT_REVIVE_HERE: &str = "cant_revive_here";
+const CANT_REVIVE: &str = "cant_revive";
+const TRADE_CANCELLED: &str = "trade_cancelled";
+const TRADE_FULL: &str = "trade_full";
+const TRADE_BUSY: &str = "trade_busy";
+const TEAM_FULL: &str = "team_full";
+const BAG_FULL: &str = "bag_full";
+const NO_SILVER: &str = "no_silver";
 
 pub enum Event {
     Joined { conn: u32, name: String, look: Look, out: Sender<Down>, stream: TcpStream },
@@ -97,7 +86,7 @@ pub enum Event {
 }
 
 struct Spawn {
-    map: u32,
+    map: MapId,
     at: IVec2,
     spread: i32,
     amount: u32,
@@ -109,7 +98,7 @@ struct Map {
     width: i32,
     height: i32,
     blocked: Vec<bool>,
-    exits: Vec<Exit>,
+    exits: &'static [data::Exit],
 }
 
 impl Map {
@@ -152,18 +141,18 @@ impl Map {
 }
 
 #[derive(Default)]
-struct Blocks(HashMap<(u32, IVec2), HashSet<u32>>);
+struct Blocks(HashMap<(MapId, IVec2), HashSet<u32>>);
 
 impl Blocks {
-    fn key(map: u32, cell: IVec2) -> (u32, IVec2) {
+    fn key(map: MapId, cell: IVec2) -> (MapId, IVec2) {
         (map, cell.div_euclid(IVec2::splat(VIEW)))
     }
 
-    fn insert(&mut self, id: u32, map: u32, cell: IVec2) {
+    fn insert(&mut self, id: u32, map: MapId, cell: IVec2) {
         self.0.entry(Self::key(map, cell)).or_default().insert(id);
     }
 
-    fn remove(&mut self, id: u32, map: u32, cell: IVec2) {
+    fn remove(&mut self, id: u32, map: MapId, cell: IVec2) {
         let key = Self::key(map, cell);
         if let std::collections::hash_map::Entry::Occupied(mut block) = self.0.entry(key) {
             block.get_mut().remove(&id);
@@ -173,14 +162,14 @@ impl Blocks {
         }
     }
 
-    fn move_role(&mut self, id: u32, from: (u32, IVec2), to: (u32, IVec2)) {
+    fn move_role(&mut self, id: u32, from: (MapId, IVec2), to: (MapId, IVec2)) {
         if Self::key(from.0, from.1) != Self::key(to.0, to.1) {
             self.remove(id, from.0, from.1);
             self.insert(id, to.0, to.1);
         }
     }
 
-    fn near(&self, map: u32, cell: IVec2, reach: i32) -> impl Iterator<Item = u32> + '_ {
+    fn near(&self, map: MapId, cell: IVec2, reach: i32) -> impl Iterator<Item = u32> + '_ {
         let (_, min) = Self::key(map, cell - IVec2::splat(reach));
         let (_, max) = Self::key(map, cell + IVec2::splat(reach));
         (min.y..=max.y)
@@ -192,7 +181,7 @@ impl Blocks {
 }
 
 struct Monster {
-    map: u32,
+    map: MapId,
     spawn: usize,
     life: u32,
     hp: u32,
@@ -226,7 +215,7 @@ enum Loot {
 
 struct GroundItem {
     loot: Loot,
-    map: u32,
+    map: MapId,
     cell: IVec2,
     expires: f64,
     owner: Option<u32>,
@@ -284,8 +273,8 @@ impl Player {
         let _ = self.out.send(msg);
     }
 
-    fn notice(&self, text: u32) {
-        self.tell(Down::Notice { text, name: String::new() });
+    fn notice(&self, text: &str) {
+        self.tell(Down::Notice { text: text.into(), name: String::new() });
     }
 
     fn hurtable(&self, now: f64) -> bool {
@@ -313,9 +302,9 @@ impl Player {
 pub struct World {
     vfs: Vfs,
     db: Db,
-    kinds: HashMap<String, Kind>,
+    kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
-    maps: HashMap<u32, Option<Map>>,
+    maps: HashMap<MapId, Option<Map>>,
     players: HashMap<u32, Player>,
     player_blocks: Blocks,
     monsters: HashMap<u32, Monster>,
@@ -342,39 +331,34 @@ fn far(a: IVec2, b: IVec2) -> i32 {
 
 impl World {
     pub fn new(vfs: Vfs, db: Db, dev: bool) -> Result<Self> {
-        let kinds = tq::monster::kinds(&vfs)?;
+        let kinds = &data::get().monsters;
         let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
-        let raw_shops = tq::item::shops(&vfs.read("ini/Shop.dat").context("no ini/Shop.dat")?);
         let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
         let mut loot_gear: Vec<(u32, u32)> = items.iter().filter(|item| {
             (3..=5).contains(&(item.id % 10))
                 && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=614 | 900)
         }).map(|item| (item.id, item.level)).collect();
         loot_gear.sort_unstable_by_key(|&(_, level)| level);
-        let spawns = SPAWNS
-            .lines()
-            .filter_map(|line| {
-                let mut f = line.splitn(7, ' ');
-                let mut n = || f.next()?.parse::<i32>().ok();
-                let (map, x, y, spread, amount, respawn) = (n()?, n()?, n()?, n()?, n()?, n()?);
-                Some(Spawn {
-                    map: map as u32,
-                    at: IVec2::new(x, y),
-                    spread,
-                    amount: amount as u32,
-                    respawn_ms: respawn as f64 * 1000.0,
-                    kind: f.next()?.to_string(),
-                })
+        let start = data::get().start;
+        let spawns = data::get()
+            .spawns
+            .iter()
+            .map(|s| Spawn {
+                map: s.map,
+                at: IVec2::from_array(s.at),
+                spread: s.spread,
+                amount: s.amount,
+                respawn_ms: f64::from(s.respawn_secs) * 1000.0,
+                kind: s.monster.clone(),
             })
-            .chain(START_SPAWNS.iter().map(|&kind| Spawn {
-                map: db::START.0,
-                at: IVec2::from_array(db::START.1),
-                spread: 12,
-                amount: 2,
-                respawn_ms: 8000.0,
-                kind: kind.into(),
+            .chain(data::get().start_monsters.iter().map(|kind| Spawn {
+                map: start.map,
+                at: IVec2::from_array(start.at),
+                spread: START_SPREAD,
+                amount: START_AMOUNT,
+                respawn_ms: START_RESPAWN_MS,
+                kind: kind.clone(),
             }))
-            .filter(|s| kinds.contains_key(&s.kind))
             .collect::<Vec<_>>();
         let mut world = Self {
             vfs,
@@ -400,10 +384,7 @@ impl World {
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
             dev,
         };
-        for npc in npc::teleporters() {
-            world.add_npc(npc);
-        }
-        for npc in npc::shops(&raw_shops, &items) {
+        for npc in npc::from_data() {
             world.add_npc(npc);
         }
         Ok(world)
@@ -444,16 +425,16 @@ impl World {
     }
 
     /// Map `id`, loaded and peopled with its monsters the first time it's asked for.
-    fn map(&mut self, id: u32) -> Option<&Map> {
+    fn map(&mut self, id: MapId) -> Option<&Map> {
         if !self.maps.contains_key(&id) {
-            let map = match DMap::find(&self.vfs, id) {
+            let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
                     Some(Map {
                         width: dmap.width as i32,
                         height: dmap.height as i32,
                         blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
-                        exits: dmap.exits(&self.vfs, id),
+                        exits: &id.get().exits,
                     })
                 }
                 Err(e) => {
@@ -470,11 +451,11 @@ impl World {
         self.maps[&id].as_ref()
     }
 
-    fn walkable(&mut self, map: u32, cell: IVec2) -> bool {
+    fn walkable(&mut self, map: MapId, cell: IVec2) -> bool {
         self.map(map).is_some_and(|m| m.walkable(cell))
     }
 
-    fn populate(&mut self, map: u32) {
+    fn populate(&mut self, map: MapId) {
         let now = self.now();
         for spawn in 0..self.spawns.len() {
             if self.spawns[spawn].map != map {
@@ -605,7 +586,8 @@ impl World {
             }
         };
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
-            (hero.map, hero.cell) = db::START;
+            let start = data::get().start;
+            (hero.map, hero.cell) = (start.map, start.at);
         }
         eprintln!("{} joined on map {} at {:?}", hero.name, hero.map, hero.cell);
         let map = hero.map;
@@ -800,7 +782,7 @@ impl World {
         for id in expired {
             self.remove_ground(id);
         }
-        let peopled: HashSet<u32> = self.players.values().map(|p| p.hero.map).collect();
+        let peopled: HashSet<MapId> = self.players.values().map(|p| p.hero.map).collect();
         let ids: Vec<u32> = self.monsters.iter().filter_map(|(&id, m)| {
             ((m.hp == 0 && now - m.died >= self.spawns[m.spawn].respawn_ms)
                 || (m.hp > 0 && peopled.contains(&m.map)))
@@ -906,7 +888,7 @@ impl World {
             .filter(move |p| p.monsters.contains(&id))
     }
 
-    fn spiral_walkable(&mut self, map: u32, near: IVec2, max_r: i32, free_ground: bool) -> Option<IVec2> {
+    fn spiral_walkable(&mut self, map: MapId, near: IVec2, max_r: i32, free_ground: bool) -> Option<IVec2> {
         self.map(map)?;
         let m = self.maps[&map].as_ref()?;
         for r in 0i32..=max_r {
@@ -924,15 +906,15 @@ impl World {
         None
     }
 
-    fn ground_cell(&mut self, map: u32, near: IVec2) -> Option<IVec2> {
+    fn ground_cell(&mut self, map: MapId, near: IVec2) -> Option<IVec2> {
         self.spiral_walkable(map, near, 4, true)
     }
 
-    fn ground_occupied(&self, map: u32, cell: IVec2) -> bool {
+    fn ground_occupied(&self, map: MapId, cell: IVec2) -> bool {
         self.ground_blocks.near(map, cell, 0).any(|id| self.ground[&id].cell == cell)
     }
 
-    fn put_ground(&mut self, map: u32, cell: IVec2, loot: Loot, owner: Option<u32>, now: f64) {
+    fn put_ground(&mut self, map: MapId, cell: IVec2, loot: Loot, owner: Option<u32>, now: f64) {
         let id = self.next_ground;
         self.next_ground += 1;
         let ground = GroundItem { loot, map, cell, expires: now + GROUND_MS, owner };
@@ -1023,7 +1005,7 @@ impl World {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
-        let (silver, hp, mp) = kind.loot;
+        let (silver, [hp, mp]) = (kind.silver, kind.potions);
         let level = kind.level;
         if silver > 0 && self.below(100) < 30 {
             let min = (silver / 2).max(1);
@@ -1216,7 +1198,7 @@ impl World {
                     _ => return,
                 };
                 if !self.players[&leader].team_rules.recruiting || self.team_members(leader).len() >= TEAM_SIZE {
-                    p.notice(100147);
+                    p.notice(TEAM_FULL);
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
@@ -1326,7 +1308,7 @@ impl World {
         self.tell_near(id, Down::Revived(id));
     }
 
-    fn place_player(&mut self, id: u32, map: u32, cell: net::Cell) -> &mut Player {
+    fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
         let p = self.players.get_mut(&id).unwrap();
         self.player_blocks.move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
@@ -1335,7 +1317,7 @@ impl World {
 
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
-    fn relocate(&mut self, id: u32, map: u32, cell: net::Cell) {
+    fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.cancel_trade(id);
         self.clear_team_requests(id);
         self.tell_watchers(id, Down::Gone(id));
@@ -1359,7 +1341,7 @@ impl World {
         self.npcs.insert(npc.id, npc);
     }
 
-    fn nearest_walkable(&mut self, map: u32, at: IVec2) -> Option<IVec2> {
+    fn nearest_walkable(&mut self, map: MapId, at: IVec2) -> Option<IVec2> {
         self.spiral_walkable(map, at, 3, false)
     }
 
@@ -1450,7 +1432,7 @@ impl World {
             Heal(_) | Buff { .. } | Roar if q.dead() => return,
             Roar if p.team.is_none() || q.team != p.team => return,
             Heal(_) | Buff { .. } | Roar | Cleanse { .. } => {}
-            _ if !q.hurtable(now) || net::PEACEFUL.contains(&map) => return,
+            _ if !q.hurtable(now) || map.get().peaceful => return,
             _ => {}
         }
         let penalty = 5 * q.power.saturating_sub(p.power).min(20);
@@ -1534,7 +1516,7 @@ impl World {
                 let to = IVec2::from_array(cell);
                 let through = self.map(from).is_some_and(|m| {
                     m.exits.iter().any(|e| {
-                        e.map == map && far(at, IVec2::new(e.x, e.y)) <= LANDING && far(to, IVec2::new(e.to.0, e.to.1)) <= LANDING
+                        e.to == map && far(at, IVec2::from_array(e.at)) <= LANDING && far(to, IVec2::from_array(e.land)) <= LANDING
                     })
                 });
                 if !through || self.players[&conn].shackled(self.now()) || !self.walkable(map, to) {
@@ -1625,7 +1607,7 @@ impl World {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
                 if p.dead() || damage == 0 || !q.hurtable(now) || q.hero.map != map || !p.heroes.contains(&hero)
-                    || net::PEACEFUL.contains(&map) || far(p.cell(), q.cell()) > net::MELEE_RANGE
+                    || map.get().peaceful || far(p.cell(), q.cell()) > net::MELEE_RANGE
                 {
                     return;
                 }
@@ -1689,8 +1671,10 @@ impl World {
                     p.notice(CANT_REVIVE_HERE);
                     return;
                 }
-                let (map, to) = REBORN.iter().find(|r| r.0 == p.hero.map).map_or(db::START, |&(_, map, cell)| (map, cell));
-                let (map, to) = if self.walkable(map, IVec2::from_array(to)) { (map, to) } else { db::START };
+                let start = data::get().start;
+                let rise = p.hero.map.get().revive.unwrap_or(start);
+                let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) { rise } else { start };
+                let (map, to) = (rise.map, rise.at);
                 self.players[&conn].tell(Down::Place { map, cell: to });
                 self.relocate(conn, map, to);
                 self.rise(conn, now);
@@ -1707,7 +1691,7 @@ impl World {
                 let now = self.now();
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else { return };
                 let map = p.hero.map;
-                if p.dead() || !q.dead() || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || net::PEACEFUL.contains(&map) {
+                if p.dead() || !q.dead() || q.hero.map != map || far(q.cell(), p.cell()) > SHACKLE_REACH || map.get().peaceful {
                     return;
                 }
                 // Sure against a lower battle power, 5 in 100 less for each point above.
@@ -1852,8 +1836,21 @@ impl World {
 mod tests {
     use super::*;
     use std::net::TcpListener;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::mpsc;
+
+    fn map(key: &str) -> MapId {
+        MapId::by_key(key).unwrap()
+    }
+
+    fn start() -> data::Place {
+        data::get().start
+    }
+
+    /// The id of the NPC `data/npcs.toml` names `key`.
+    fn npc(world: &World, key: &str) -> u32 {
+        world.npcs.values().find(|n| n.key == key).unwrap().id
+    }
 
     fn join(world: &mut World, id: u32, name: &str) -> Receiver<Down> {
         let name = world.db.login(name, "test", 10).unwrap().unwrap();
@@ -1876,7 +1873,7 @@ mod tests {
 
     #[test]
     fn monster_steps_around_a_wall_to_attack_range() {
-        let mut map = Map { width: 9, height: 9, blocked: vec![false; 81], exits: Vec::new() };
+        let mut map = Map { width: 9, height: 9, blocked: vec![false; 81], exits: &[] };
         for row in 1..map.height {
             map.blocked[(row * map.width + 4) as usize] = true;
         }
@@ -1903,9 +1900,9 @@ mod tests {
         let one = join(&mut world, 1, "Walker");
         let two = join(&mut world, 2, "Neighbor");
         one.try_iter().for_each(drop);
-        let map = db::START.0;
+        let map = start().map;
         world.maps.insert(map, Some(Map {
-            width: 100, height: 100, blocked: vec![false; 10_000], exits: Vec::new(),
+            width: 100, height: 100, blocked: vec![false; 10_000], exits: &[],
         }));
         let outside = [VIEW - 1, VIEW];
         let inside = [VIEW, VIEW];
@@ -1943,7 +1940,7 @@ mod tests {
         assert!(one.try_iter().any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
         assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
 
-        world.relocate(2, map + 1, inside);
+        world.relocate(2, self::map("market"), inside);
         world.handle(1, Up::Move { cell: outside, step: net::Step::Run });
         let messages: Vec<_> = one.try_iter().collect();
         assert!(messages.iter().any(|msg| matches!(msg, Down::Gone(2))));
@@ -1975,9 +1972,9 @@ mod tests {
         world.handle(1, Up::Team(TeamAction::Accept(2)));
         assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.iter().map(|p| p.id).eq([1, 2]))));
 
-        let cell = IVec2::from_array(db::START.1);
+        let cell = IVec2::from_array(start().at);
         let now = world.now();
-        world.put_ground(db::START.0, cell, Loot::Silver(30), Some(1), now);
+        world.put_ground(start().map, cell, Loot::Silver(30), Some(1), now);
         let silver = world.next_ground - 1;
         world.handle(3, Up::PickUp(silver));
         assert!(world.ground.contains_key(&silver));
@@ -2000,7 +1997,7 @@ mod tests {
 
         world.handle(2, Up::Team(TeamAction::Kick(1)));
         assert_eq!(world.team_members(1), [1, 2]);
-        world.relocate(2, 1011, [193, 266]);
+        world.relocate(2, map("phoenix_castle"), [193, 266]);
         world.team_experience(1, 100);
         assert!(!member.try_iter().any(|msg| matches!(msg, Down::TeamExperience(_))));
         world.handle(1, Up::Say { channel: net::TEAM_CHAT, to: String::new(), body: "Still here".into() });
@@ -2045,7 +2042,7 @@ mod tests {
         let one = join(&mut world, 1, "First");
         let two = join(&mut world, 2, "Second");
         let stack = [1088001, 1];
-        let cell = db::START.1;
+        let cell = start().at;
         assert!(world.item_prices.contains_key(&stack[0]));
 
         world.handle(1, Up::SpawnItem { stack, cell });
@@ -2086,7 +2083,7 @@ mod tests {
 
         let now = world.now();
         let coin = world.next_ground;
-        world.put_ground(db::START.0, IVec2::from_array(cell), Loot::Silver(5), Some(1), now);
+        world.put_ground(start().map, IVec2::from_array(cell), Loot::Silver(5), Some(1), now);
         world.handle(2, Up::PickUp(coin));
         assert!(world.ground.contains_key(&coin));
         world.ground.get_mut(&coin).unwrap().expires -= LOOT_OWNER_MS;
@@ -2135,7 +2132,7 @@ mod tests {
         world.handle(1, cast(Heal(10)));
         assert!(target.try_iter().any(|msg| matches!(msg, Down::SkillImpact { impact: Heal(10), .. })));
 
-        let map = 1011;
+        let map = map("phoenix_castle");
         let from = IVec2::new(193, 266);
         let to = (-8..=8).flat_map(|x| (-8..=8).map(move |y| from + IVec2::new(x, y)))
             .find(|&c| far(from, c) > net::MELEE_RANGE && world.walkable(map, c)).unwrap();
@@ -2168,7 +2165,7 @@ mod tests {
         let Some(mut world) = test_world() else { return };
         let one = join(&mut world, 1, "First");
         let two = join(&mut world, 2, "Second");
-        let map = 1011;
+        let map = map("phoenix_castle");
         let cell = IVec2::new(193, 266);
         let near = (-3..=3).flat_map(|x| (-3..=3).map(move |y| cell + IVec2::new(x, y)))
             .find(|&c| world.walkable(map, c)).unwrap();
@@ -2211,8 +2208,8 @@ mod tests {
     #[test]
     fn npc_dialog_visibility_branching_input_and_range() {
         let Some(mut world) = test_world() else { return };
-        let at = IVec2::from_array(db::START.1) + IVec2::new(2, 0);
-        world.add_npc(Npc::new(9001, "Rehber", 28, 0, db::START.0, at, |_hero, opt, input| {
+        let at = IVec2::from_array(start().at) + IVec2::new(2, 0);
+        world.add_npc(Npc::new(9001, "Rehber", 28, 0, start().map, at, |_hero, opt, input| {
             match opt {
                 0 => Reply::Show(
                     npc::DialogBuilder::new()
@@ -2276,9 +2273,9 @@ mod tests {
         let _ = inbox.try_iter().count();
         let far_cell = (1..=30)
             .map(|dx| at + IVec2::new(dx, 0))
-            .find(|&c| far(c, at) > npc::TALK_REACH && world.walkable(db::START.0, c))
+            .find(|&c| far(c, at) > npc::TALK_REACH && world.walkable(start().map, c))
             .unwrap();
-        world.place_player(1, db::START.0, far_cell.to_array());
+        world.place_player(1, start().map, far_cell.to_array());
         world.refresh(1);
         assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
         assert!(world.players[&1].talking_npc.is_none());
@@ -2289,12 +2286,12 @@ mod tests {
         let Some(mut world) = test_world() else { return };
         let inbox = join(&mut world, 1, "Traveler");
         // Move right next to Twin City's Conductor (10050 at 435, 440 on map 1002).
-        world.relocate(1, 1002, [436, 440]);
+        world.relocate(1, map("twin_city"), [436, 440]);
         let seen: Vec<_> = inbox.try_iter().collect();
-        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id: 10050, name, .. } if name == "Kondüktör")));
+        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id, name, .. } if *id == npc(&world, "twin_city_conductor") && name == "Kondüktör")));
 
         // Talk to Conductor with 0 silver: picking Market (option 6) refuses and stays on map 1002.
-        world.handle(1, Up::NpcTalk(10050));
+        world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
         assert!(matches!(
             inbox.try_recv().unwrap(),
             Down::NpcDialog(d) if d.face == Some(1) && d.options.len() == 7
@@ -2304,31 +2301,31 @@ mod tests {
             inbox.try_recv().unwrap(),
             Down::NpcDialog(d) if d.text.iter().any(|t| t.contains("100 gümüşün yok"))
         ));
-        assert_eq!(world.players[&1].hero.map, 1002);
+        assert_eq!(world.players[&1].hero.map, map("twin_city"));
 
         // Give 250 silver and talk again: option 6 teleports to Market (1036) and deducts 100 silver.
         world.players.get_mut(&1).unwrap().hero.silver = 250;
-        world.handle(1, Up::NpcTalk(10050));
+        world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
         let _ = inbox.try_recv().unwrap();
         world.handle(1, Up::NpcReply { option: 6, input: String::new() });
         let msgs: Vec<_> = inbox.try_iter().collect();
         assert!(msgs.iter().any(|m| matches!(m, Down::Inventory { silver: 150, .. })));
-        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map: 1036, .. })));
-        assert!(msgs.iter().any(|m| matches!(m, Down::Entered(1036))));
-        assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id: 45, name, .. } if name == "MarketKontrolör")));
-        assert_eq!(world.players[&1].hero.map, 1036);
+        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map, .. } if *map == self::map("market"))));
+        assert!(msgs.iter().any(|m| matches!(m, Down::Entered(m) if *m == map("market"))));
+        assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id, name, .. } if *id == npc(&world, "market_controller") && name == "MarketKontrolör")));
+        assert_eq!(world.players[&1].hero.map, map("market"));
         assert_eq!(world.db.hero("Traveler").unwrap().unwrap().silver, 150);
 
         // Walk near MarketKontrolör (45 at 215, 220) and return to Twin City (1002) for free.
-        world.place_player(1, 1036, [215, 218]);
+        world.place_player(1, map("market"), [215, 218]);
         world.refresh(1);
         let _ = inbox.try_iter().count();
-        world.handle(1, Up::NpcTalk(45));
+        world.handle(1, Up::NpcTalk(npc(&world, "market_controller")));
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialog(_)));
         world.handle(1, Up::NpcReply { option: 1, input: String::new() });
         let msgs: Vec<_> = inbox.try_iter().collect();
-        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map: 1002, .. })));
-        assert_eq!(world.players[&1].hero.map, 1002);
+        assert!(msgs.iter().any(|m| matches!(m, Down::Place { map, .. } if *map == self::map("twin_city"))));
+        assert_eq!(world.players[&1].hero.map, map("twin_city"));
         assert_eq!(world.players[&1].hero.silver, 150);
     }
 
@@ -2336,7 +2333,7 @@ mod tests {
     fn shop_npcs_open_buy_sell_and_complete_counterparts() {
         let Some(mut world) = test_world() else { return };
         // Every shop NPC stands on a walkable cell.
-        let shop_npcs: Vec<(u32, u32, IVec2)> = world
+        let shop_npcs: Vec<(u32, MapId, IVec2)> = world
             .npcs
             .values()
             .filter(|n| !n.shop.is_empty())
@@ -2354,37 +2351,38 @@ mod tests {
 
         // Missing class counterparts were added: Assassin lv25 knife in Phoenix Blacksmith (10013),
         // Trojan epic saber in Twin City Blacksmith (5), HeavyRing in Twin City Grocery (1).
-        assert!(world.npcs[&10013].shop.contains(&613033));
-        assert!(world.npcs[&5].shop.contains(&614003));
-        assert!(world.npcs[&1].shop.contains(&151013));
+        assert!(world.npcs[&npc(&world, "phoenix_castle_blacksmith")].shop.contains(&613033));
+        assert!(world.npcs[&npc(&world, "twin_city_blacksmith")].shop.contains(&614003));
+        assert!(world.npcs[&npc(&world, "twin_city_warehouse")].shop.contains(&151013));
 
+        let smith = npc(&world, "twin_city_blacksmith");
         let inbox = join(&mut world, 1, "Shopper");
         // Stand beside Twin City Blacksmith (5 at 296, 268).
-        world.relocate(1, 1002, [297, 268]);
+        world.relocate(1, map("twin_city"), [297, 268]);
         let _ = inbox.try_iter().count();
 
         // Talking opens the shop with its items.
-        world.handle(1, Up::NpcTalk(5));
-        assert!(matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc: 5, items } if items.contains(&614003) && items.contains(&1050000)));
+        world.handle(1, Up::NpcTalk(smith));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc, items } if npc == smith && items.contains(&614003) && items.contains(&1050000)));
 
         // Buying without silver fails with notice.
-        world.handle(1, Up::ShopBuy { npc: 5, item: 1050000 });
-        assert!(matches!(inbox.try_recv().unwrap(), Down::Notice { text: NO_SILVER, .. }));
+        world.handle(1, Up::ShopBuy { npc: smith, item: 1050000 });
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Notice { text, .. } if text == NO_SILVER));
 
         // Give silver and buy arrows (pack of 500) and a ShadowCrossSaber (614003).
         let arrow_price = world.item_prices[&1050000];
         let saber_price = world.item_prices[&614003];
         world.players.get_mut(&1).unwrap().hero.silver = arrow_price + saber_price;
-        world.handle(1, Up::ShopBuy { npc: 5, item: 1050000 });
+        world.handle(1, Up::ShopBuy { npc: smith, item: 1050000 });
         assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price));
         assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 500]));
 
-        world.handle(1, Up::ShopBuy { npc: 5, item: 614003 });
+        world.handle(1, Up::ShopBuy { npc: smith, item: 614003 });
         assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver: 0, .. }));
         assert_eq!(world.players[&1].hero.bag[1], Some([614003, 1]));
 
         // Sell the saber back for a third of its price.
-        world.handle(1, Up::ShopSell { npc: 5, slot: 1 });
+        world.handle(1, Up::ShopSell { npc: smith, slot: 1 });
         assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price / 3));
         assert_eq!(world.players[&1].hero.bag[1], None);
         assert_eq!(world.db.hero("Shopper").unwrap().unwrap().silver, saber_price / 3);

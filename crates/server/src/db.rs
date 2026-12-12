@@ -9,9 +9,6 @@ use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-/// Where a new hero starts: Twin City, by the start's monsters.
-pub const START: (u32, [i32; 2]) = (1002, [300, 278]);
-
 pub struct Db(Connection);
 
 impl Db {
@@ -26,7 +23,7 @@ impl Db {
                 profession INTEGER NOT NULL,
                 level INTEGER NOT NULL,
                 exp INTEGER NOT NULL,
-                map INTEGER NOT NULL,
+                map TEXT NOT NULL,
                 x INTEGER NOT NULL,
                 y INTEGER NOT NULL,
                 hp INTEGER NOT NULL,
@@ -64,10 +61,10 @@ impl Db {
     /// `name`'s hero if `password` is theirs, or a new one with `profession` if there's none.
     pub fn login(&self, name: &str, password: &str, profession: u8) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
-            return Ok(Err("A name is 2 to 15 letters or digits.".into()));
+            return Ok(Err(data::text("name_rules").into()));
         }
         if password.is_empty() {
-            return Ok(Err("No password.".into()));
+            return Ok(Err(data::text("no_password").into()));
         }
         let found = self.0.query_row("SELECT name, password FROM hero WHERE name = ?1", [name], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
@@ -76,23 +73,24 @@ impl Db {
             let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
             return Ok(match Argon2::default().verify_password(password.as_bytes(), &hash) {
                 Ok(()) => Ok(name),
-                Err(_) => Err("Wrong password.".into()),
+                Err(_) => Err(data::text("wrong_password").into()),
             });
         }
         let hash = Argon2::default()
             .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
             .map_err(|e| anyhow::anyhow!("{e}"))?
             .to_string();
+        let start = data::get().start;
         let made = self.0.execute(
             "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp)
              VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0)",
-            params![name, hash, profession, START.0, START.1[0], START.1[1]],
+            params![name, hash, profession, start.map.key(), start.at[0], start.at[1]],
         );
         Ok(match made {
             Ok(_) => Ok(name.into()),
             // Someone made it meanwhile.
             Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::ConstraintViolation => {
-                Err("That name was just taken.".into())
+                Err(data::text("name_taken").into())
             }
             Err(e) => return Err(e.into()),
         })
@@ -105,13 +103,19 @@ impl Db {
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
+                    // A map no longer in the data puts the hero back at the start.
+                    let start = data::get().start;
+                    let (map, cell) = match net::MapId::by_key(&r.get::<_, String>(4)?) {
+                        Some(map) => (map, [r.get(5)?, r.get(6)?]),
+                        None => (start.map, start.at),
+                    };
                     Ok(net::Hero {
                         name: r.get(0)?,
                         profession: r.get(1)?,
                         level: r.get(2)?,
                         exp: r.get::<_, i64>(3)? as u64,
-                        map: r.get(4)?,
-                        cell: [r.get(5)?, r.get(6)?],
+                        map,
+                        cell,
                         hp: r.get(7)?,
                         mp: r.get(8)?,
                         silver: r.get(9)?,
@@ -157,7 +161,7 @@ impl Db {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12 WHERE name = ?1",
-            params![hero.name, hero.level, hero.exp as i64, hero.map, hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
+            params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until],
         )?;
         // A hero that has yet to say what it carries keeps what it had.

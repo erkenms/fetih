@@ -1,0 +1,441 @@
+//! The game's own data, `data/*.toml`, built into every program that reads it, so a client and
+//! the server it plays on always agree. Everything is named by our own keys; checked as it
+//! loads: a name that points nowhere stops the program and says where.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::sync::OnceLock;
+
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+const FILES: [(&str, &str); 7] = [
+    ("maps.toml", include_str!("../../../data/maps.toml")),
+    ("items.toml", include_str!("../../../data/items.toml")),
+    ("monsters.toml", include_str!("../../../data/monsters.toml")),
+    ("spawns.toml", include_str!("../../../data/spawns.toml")),
+    ("shops.toml", include_str!("../../../data/shops.toml")),
+    ("npcs.toml", include_str!("../../../data/npcs.toml")),
+    ("text.toml", include_str!("../../../data/text.toml")),
+];
+
+pub type Cell = [i32; 2];
+
+/// A map, by its place in `maps.toml`; sent and stored by its key.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct MapId(u16);
+
+pub struct Map {
+    pub key: String,
+    pub name: String,
+    /// The client map it's drawn with: its file's name, as in `assets/maps.txt`.
+    pub art: String,
+    pub peaceful: bool,
+    pub revive: Option<Place>,
+    pub exits: Vec<Exit>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Place {
+    pub map: MapId,
+    pub at: Cell,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Exit {
+    pub at: Cell,
+    pub to: MapId,
+    pub land: Cell,
+}
+
+#[derive(Clone)]
+pub struct Monster {
+    pub key: String,
+    pub name: String,
+    /// The client's monster model.
+    pub look: u32,
+    pub level: u32,
+    pub life: u32,
+    pub boss: bool,
+    /// How big it's drawn, in percent; its name and life bar sit with it.
+    pub size: u32,
+    pub attack: (u32, u32),
+    /// Cells it hits from, and sees a hero from.
+    pub reach: i32,
+    pub sight: i32,
+    /// The most silver it drops.
+    pub silver: u32,
+    /// The life and mana potions it may drop, as item types.
+    pub potions: [u32; 2],
+}
+
+pub struct Spawn {
+    pub monster: String,
+    pub map: MapId,
+    pub at: Cell,
+    pub spread: i32,
+    pub amount: u32,
+    pub respawn_secs: u32,
+}
+
+pub struct Npc {
+    pub key: String,
+    pub name: String,
+    /// The client's NPC model.
+    pub look: u32,
+    pub place: Place,
+    pub dir: u8,
+    pub job: Job,
+}
+
+pub enum Job {
+    /// Item types, in the order the shop shows them.
+    Sells(Vec<u32>),
+    Teleports(Teleporter),
+}
+
+pub struct Teleporter {
+    /// The client's portrait.
+    pub face: u16,
+    pub fare: u32,
+    pub text: Vec<String>,
+    pub destinations: Vec<(String, Place)>,
+    pub leave: String,
+}
+
+pub struct Data {
+    pub start: Place,
+    maps: Vec<Map>,
+    by_key: HashMap<String, MapId>,
+    pub monsters: HashMap<String, Monster>,
+    pub spawns: Vec<Spawn>,
+    /// Around where heroes start, the weakest monsters.
+    pub start_monsters: Vec<String>,
+    pub npcs: Vec<Npc>,
+    pub items: HashMap<String, u32>,
+    text: HashMap<String, String>,
+}
+
+/// The data, read the first time it's asked for.
+pub fn get() -> &'static Data {
+    static DATA: OnceLock<Data> = OnceLock::new();
+    DATA.get_or_init(|| load().unwrap_or_else(|e| panic!("data/{e}")))
+}
+
+/// A line of `text.toml`; every key the code says is checked by a test.
+pub fn text(key: &str) -> &'static str {
+    try_text(key).unwrap_or_else(|| panic!("no {key} in data/text.toml"))
+}
+
+/// A line of `text.toml`, for a key that comes from elsewhere (the server).
+pub fn try_text(key: &str) -> Option<&'static str> {
+    get().text.get(key).map(String::as_str)
+}
+
+impl Data {
+    pub fn map(&self, id: MapId) -> &Map {
+        &self.maps[id.0 as usize]
+    }
+
+    pub fn map_by_key(&self, key: &str) -> Option<MapId> {
+        self.by_key.get(key).copied()
+    }
+
+    pub fn maps(&self) -> impl Iterator<Item = (MapId, &Map)> {
+        self.maps.iter().enumerate().map(|(i, m)| (MapId(i as u16), m))
+    }
+}
+
+impl MapId {
+    pub fn get(self) -> &'static Map {
+        get().map(self)
+    }
+
+    pub fn key(self) -> &'static str {
+        &self.get().key
+    }
+
+    pub fn by_key(key: &str) -> Option<Self> {
+        get().map_by_key(key)
+    }
+}
+
+impl fmt::Debug for MapId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.key())
+    }
+}
+
+impl fmt::Display for MapId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.key())
+    }
+}
+
+impl std::str::FromStr for MapId {
+    type Err = String;
+
+    fn from_str(key: &str) -> Result<Self, String> {
+        Self::by_key(key.trim()).ok_or_else(|| format!("no map {key}"))
+    }
+}
+
+impl Serialize for MapId {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.key())
+    }
+}
+
+impl<'de> Deserialize<'de> for MapId {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(d)?;
+        Self::by_key(&key).ok_or_else(|| D::Error::custom(format!("no map {key}")))
+    }
+}
+
+// What the files say, before their names are looked up.
+
+#[derive(Deserialize)]
+struct RawMaps {
+    start: RawPlace,
+    #[serde(flatten)]
+    maps: BTreeMap<String, RawMap>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawMap {
+    name: String,
+    art: String,
+    #[serde(default)]
+    peaceful: bool,
+    revive: Option<RawPlace>,
+    #[serde(default)]
+    exits: Vec<RawExit>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPlace {
+    map: String,
+    at: Cell,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawExit {
+    at: Cell,
+    to: String,
+    land: Cell,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawMonster {
+    name: String,
+    look: u32,
+    level: u32,
+    life: u32,
+    #[serde(default)]
+    boss: bool,
+    size: u32,
+    attack: (u32, u32),
+    reach: i32,
+    sight: i32,
+    loot: RawLoot,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLoot {
+    silver: u32,
+    potions: [String; 2],
+}
+
+#[derive(Deserialize)]
+struct RawSpawns {
+    start: Vec<String>,
+    #[serde(flatten)]
+    maps: BTreeMap<String, Vec<RawSpawn>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSpawn {
+    monster: String,
+    at: Cell,
+    spread: i32,
+    amount: u32,
+    respawn: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawNpc {
+    name: String,
+    look: u32,
+    map: String,
+    at: Cell,
+    dir: u8,
+    sells: Option<String>,
+    face: Option<u16>,
+    #[serde(default)]
+    fare: u32,
+    #[serde(default)]
+    text: Vec<String>,
+    #[serde(default)]
+    destinations: Vec<RawDestination>,
+    leave: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawDestination {
+    name: String,
+    map: String,
+    at: Cell,
+}
+
+fn parse<T: serde::de::DeserializeOwned>(name: &str) -> Result<T, String> {
+    let (_, text) = FILES.iter().find(|(file, _)| *file == name).expect("a data file");
+    toml::from_str(text).map_err(|e| format!("{name}: {e}"))
+}
+
+fn load() -> Result<Data, String> {
+    let raw: RawMaps = parse("maps.toml")?;
+    let by_key: HashMap<String, MapId> = raw.maps.keys().enumerate().map(|(i, k)| (k.clone(), MapId(i as u16))).collect();
+    let map = |file: &str, key: &str| by_key.get(key).copied().ok_or_else(|| format!("{file}: no map {key}"));
+    let place = |file: &str, p: &RawPlace| Ok::<_, String>(Place { map: map(file, &p.map)?, at: p.at });
+    let mut maps = Vec::new();
+    for (key, m) in &raw.maps {
+        maps.push(Map {
+            key: key.clone(),
+            name: m.name.clone(),
+            art: m.art.clone(),
+            peaceful: m.peaceful,
+            revive: m.revive.as_ref().map(|p| place("maps.toml", p)).transpose()?,
+            exits: m
+                .exits
+                .iter()
+                .map(|e| Ok(Exit { at: e.at, to: map("maps.toml", &e.to)?, land: e.land }))
+                .collect::<Result<_, String>>()?,
+        });
+    }
+    let start = place("maps.toml", &raw.start)?;
+
+    let items: HashMap<String, u32> = parse("items.toml")?;
+    let item = |file: &str, key: &str| items.get(key).copied().ok_or_else(|| format!("{file}: no item {key}"));
+
+    let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
+    let mut monsters = HashMap::new();
+    for (key, m) in raw {
+        let potions = [item("monsters.toml", &m.loot.potions[0])?, item("monsters.toml", &m.loot.potions[1])?];
+        monsters.insert(
+            key.clone(),
+            Monster {
+                key,
+                name: m.name,
+                look: m.look,
+                level: m.level,
+                life: m.life.max(1),
+                boss: m.boss,
+                size: m.size,
+                attack: m.attack,
+                reach: m.reach,
+                sight: m.sight,
+                silver: m.loot.silver,
+                potions,
+            },
+        );
+    }
+    let monster = |file: &str, key: &str| {
+        monsters.contains_key(key).then(|| key.to_string()).ok_or_else(|| format!("{file}: no monster {key}"))
+    };
+
+    let raw: RawSpawns = parse("spawns.toml")?;
+    let start_monsters = raw.start.iter().map(|k| monster("spawns.toml", k)).collect::<Result<_, _>>()?;
+    let mut spawns = Vec::new();
+    for (m, list) in &raw.maps {
+        for s in list {
+            spawns.push(Spawn {
+                monster: monster("spawns.toml", &s.monster)?,
+                map: map("spawns.toml", m)?,
+                at: s.at,
+                spread: s.spread,
+                amount: s.amount,
+                respawn_secs: s.respawn,
+            });
+        }
+    }
+
+    let stocks: HashMap<String, Vec<String>> = parse("shops.toml")?;
+    let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
+    let mut npcs = Vec::new();
+    for (key, n) in raw {
+        let file = format!("npcs.toml [{key}]");
+        let job = match (n.sells, n.face) {
+            (Some(stock), None) => {
+                let list = stocks.get(&stock).ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
+                Job::Sells(list.iter().map(|i| item("shops.toml", i)).collect::<Result<_, _>>()?)
+            }
+            (None, Some(face)) => Job::Teleports(Teleporter {
+                face,
+                fare: n.fare,
+                text: n.text,
+                destinations: n
+                    .destinations
+                    .iter()
+                    .map(|d| Ok((d.name.clone(), Place { map: map(&file, &d.map)?, at: d.at })))
+                    .collect::<Result<_, String>>()?,
+                leave: n.leave.ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
+            }),
+            _ => return Err(format!("{file}: either `sells` or `face` and destinations")),
+        };
+        npcs.push(Npc {
+            key,
+            name: n.name,
+            look: n.look,
+            place: Place { map: map(&file, &n.map)?, at: n.at },
+            dir: n.dir % 8,
+            job,
+        });
+    }
+
+    let text = parse("text.toml")?;
+    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, text })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn data_loads() {
+        let data = super::load().unwrap();
+        assert!(data.maps().count() > 50);
+        assert_eq!(data.start.map.key(), "twin_city");
+    }
+
+    /// Every line of text the code asks `data::text` for is there.
+    #[test]
+    fn every_text_the_code_says_is_there() {
+        let data = super::load().unwrap();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut missing = Vec::new();
+        for dir in std::fs::read_dir(crates).unwrap().flatten() {
+            for file in std::fs::read_dir(dir.path().join("src")).into_iter().flatten().flatten() {
+                let code = std::fs::read_to_string(file.path()).unwrap_or_default();
+                // Said directly, as a notice, or as the server's constant for one.
+                let server = dir.file_name() == "server";
+                let said = ["data::text(\"", "notice(\"", ": &str = \""]
+                    .iter()
+                    .filter(|from| server || !from.starts_with(':'))
+                    .flat_map(|from| code.split(from).skip(1).map(|part| part.split('"').next().unwrap()));
+                for key in said {
+                    if !data.text.contains_key(key) && !key.contains(['/', ' ', '.']) && !key.is_empty() {
+                        missing.push(key.to_string());
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "not in data/text.toml: {missing:?}");
+    }
+}

@@ -1,8 +1,6 @@
 //! `ini/itemtype.dat`, once [`crate::dat`] undoes it: one item per line, fields ending in `@@`,
 //! `~` for a space and `` ` `` for an apostrophe; "None" is no description.
 
-use std::collections::HashMap;
-
 pub struct Item {
     pub id: u32,
     pub name: String,
@@ -64,41 +62,4 @@ fn parse(line: &str) -> Option<Item> {
         magic_defense: n(31),
         attack_range: n(32),
     })
-}
-
-/// `ini/Shop.dat`: `[ShopN]` sections with `ID`, `MoneyType` (0 = silver), `ItemAmount` and
-/// `Item0..ItemN-1`. Keeps the first section for each NPC ID.
-pub fn shops(data: &[u8]) -> HashMap<u32, Vec<u32>> {
-    let text: String = data.iter().map(|&b| b as char).collect();
-    let mut out = HashMap::new();
-    let mut id: Option<u32> = None;
-    let mut silver = true;
-    let mut items = Vec::new();
-    let flush = |out: &mut HashMap<u32, Vec<u32>>, id: &mut Option<u32>, silver: bool, items: &mut Vec<u32>| {
-        if let Some(npc) = id.take()
-            && silver
-        {
-            out.entry(npc).or_insert_with(|| std::mem::take(items));
-        }
-        items.clear();
-    };
-    for line in text.lines().map(str::trim) {
-        if line.starts_with('[') {
-            flush(&mut out, &mut id, silver, &mut items);
-            silver = true;
-        } else if let Some((k, v)) = line.split_once('=') {
-            match k.trim() {
-                "ID" => id = v.trim().parse().ok(),
-                "MoneyType" => silver = v.trim() == "0",
-                k if k.starts_with("Item") && k != "ItemAmount" => {
-                    if let Ok(item) = v.trim().parse() {
-                        items.push(item);
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    flush(&mut out, &mut id, silver, &mut items);
-    out
 }

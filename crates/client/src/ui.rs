@@ -114,11 +114,6 @@ pub const TRADE_SLOTS: usize = 20;
 /// A new whisper window opens this far down and right of the last.
 const WHISPER_STEP: Vec2 = Vec2::new(24.0, 24.0);
 const WHISPER_LINES: usize = 100;
-/// `StrRes.ini`: "[System]", "Select a player to trade."
-const SYSTEM_TAG: u32 = 100006;
-const PICK_TRADER: u32 = 10065;
-/// "wants to trade with you."
-pub const TRADE_ASKED: u32 = 10000;
 /// Minimap framed by SmallwindowBG.dds (399 × 246 content, 8 px edge, 15 px corner).
 const MINIMAP_MAX: f32 = 160.0;
 const MINIMAP_MARGIN: f32 = 4.0;
@@ -945,7 +940,6 @@ pub struct Ui {
     emotions: Vec<Vec<String>>,
     professions: HashMap<Profession, String>,
     /// `StrRes.ini`'s lines by number, in the pack's Turkish where it has them.
-    strings: HashMap<u32, String>,
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub silver: u32,
@@ -1172,12 +1166,6 @@ impl Ui {
         let dialog_bubble = common.remove("dialog").unwrap_or_default();
         let arrow_icon = common.remove("noarrow").and_then(|frames| frames.into_iter().next());
         let info = vfs.read("ini/Info.ini").map(|d| tq::ini(&d)).unwrap_or_default();
-        let strings = vfs.read("ini/StrRes.ini").map(|d| match String::from_utf8(d) {
-            Ok(text) => tq::ini_text(&text),
-            Err(e) => tq::ini(e.as_bytes()),
-        }).unwrap_or_default().remove("").unwrap_or_default().into_iter()
-            .filter_map(|(k, v)| Some((k.parse().ok()?, v)))
-            .collect();
         let offset = |key, default| {
             info.get("ArrowShowOffset").and_then(|s| s.get(key)).and_then(|v| v.parse().ok()).unwrap_or(default)
         };
@@ -1199,7 +1187,6 @@ impl Ui {
             arrow_offset,
             emotions,
             professions,
-            strings,
             items,
             silver: 0,
             inv: Inventory {
@@ -1994,7 +1981,7 @@ impl Ui {
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         let mut lines: Vec<Vec<Piece>> = Vec::new();
-        let system = self.strings.get(&SYSTEM_TAG).map_or("[System]", String::as_str);
+        let system = data::text("system_tag");
         for msg in &self.chat_messages {
             let target = if msg.target.is_empty() { "All" } else { &msg.target };
             let spans: Vec<([f32; 4], &str)> = if msg.channel == Channel::System {
@@ -2304,17 +2291,9 @@ impl Ui {
         channel == Channel::Talk
     }
 
-    /// A line of `StrRes.ini` from the system, `%s` filled with `name`.
-    pub fn notice(&mut self, text: u32, name: &str) {
-        let Some(line) = self.strings.get(&text) else { return };
-        let body = line.replacen("%s", name, 1);
-        self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
-    }
-
-    /// The same, after a hero's name: "Ali wants to trade with you."
-    pub fn notice_of(&mut self, name: &str, text: u32) {
-        let Some(line) = self.strings.get(&text) else { return };
-        let body = format!("{name} {line}");
+    /// A line of `data/text.toml` from the system, by its key, `%s` filled with `name`.
+    pub fn notice(&mut self, text: &str, name: &str) {
+        let body = data::try_text(text).unwrap_or(text).replacen("%s", name, 1);
         self.log(ChatMessage { channel: Channel::System, sender: String::new(), target: String::new(), body });
     }
 
@@ -2457,7 +2436,7 @@ impl Ui {
         }
         let text = &t.silver_input.text;
         let Ok(amount) = (if text.is_empty() { Ok(0) } else { text.parse::<u32>() }) else {
-            self.notice(100075, "");
+            self.notice("no_silver", "");
             return true;
         };
         if amount == t.silver {
@@ -2802,7 +2781,7 @@ impl Ui {
             self.button(gfx, f, "141-1642", "button5");
         }
         if let Some(request) = self.team_requests.first() {
-            let line = self.strings.get(&(if request.invite { 10003 } else { 10002 })).cloned().unwrap_or_default();
+            let line = data::text(if request.invite { "team_invite" } else { "team_apply" }).to_string();
             let name = request.name.clone();
             self.control_as(gfx, f, "0-456", Some("dialog15"), false);
             self.text(gfx, f, "456-3023", &name, dpi);
@@ -3335,24 +3314,23 @@ impl Ui {
         hero.skills.iter().find(|s| s.id == id).copied()
     }
 
-    /// `CMyShellDlg::ShowMagicTip`: its name, `StrRes.ini`'s level line, what it does, and
+    /// `CMyShellDlg::ShowMagicTip`: its name, its level line, what it does, and
     /// what it takes to raise: fixed, `Desc` while the hero is under its level, else its
     /// experience.
     fn magic_tip(&self, gfx: &mut Gfx, f: &mut Frame, skill: Skill, hero: &Hero, dpi: f32) {
         let Some((magic, rank)) = self.magics.get(&skill.id).and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
             return;
         };
-        let s = |id: u32| self.strings.get(&id).cloned().unwrap_or_default();
         let level = match skill.level {
-            0 => s(11038),
-            n => s(11039).replace("%u", &n.to_string()),
+            0 => data::text("skill_level_first").to_string(),
+            n => data::text("skill_level").replace("%s", &n.to_string()),
         };
         let raise = if rank.need_exp == 0 {
-            s(11040)
+            data::text("skill_fixed").to_string()
         } else if rank.need_level > hero.level {
             rank.desc.clone()
         } else {
-            s(10019).replace("%0.3f%%", "0.000%").trim_end().to_string()
+            data::text("skill_exp").replace("%s", "0.000%")
         };
         let lines: Vec<String> = [magic.name.clone(), level, rank.desc_ex.clone(), raise]
             .iter()
@@ -3825,7 +3803,7 @@ impl Ui {
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;
                 if self.picking_trader {
-                    self.notice(PICK_TRADER, "");
+                    self.notice("pick_trader", "");
                 }
             }
             "revive" => return Hit::Revive(false),

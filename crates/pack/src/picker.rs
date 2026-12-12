@@ -9,19 +9,20 @@ use std::sync::Mutex;
 use anyhow::Result;
 use image::{RgbaImage, imageops};
 use tq::Vfs;
-use tq::map::game_maps;
+use tq::map::{art_name, game_maps};
 
-use crate::maps::{art, stem};
+use crate::maps::art;
 
 const SCALE: u32 = 8;
 const THUMB: u32 = 640;
 
-pub fn write(vfs: &Vfs, out: &Path, listed: &HashSet<String>, names: &HashMap<u32, String>) -> Result<()> {
+/// `names`: what `data/maps.toml` calls the maps drawn with each file.
+pub fn write(vfs: &Vfs, out: &Path, listed: &HashSet<String>, names: &HashMap<String, String>) -> Result<()> {
     std::fs::create_dir_all(out)?;
     // Many ids share one map file; draw each file once.
     let mut files: BTreeMap<String, Vec<tq::map::MapInfo>> = BTreeMap::new();
     for m in game_maps(&vfs.read("ini/GameMap.dat").unwrap_or_default())? {
-        files.entry(stem(&m.file)).or_default().push(m);
+        files.entry(art_name(&m.file)).or_default().push(m);
     }
     let files: Vec<_> = files.into_iter().collect();
     let cards = Mutex::new(Vec::new());
@@ -52,7 +53,7 @@ pub fn write(vfs: &Vfs, out: &Path, listed: &HashSet<String>, names: &HashMap<u3
     cards.sort_by_key(|c| c.0[0]);
     let mut maps = String::new();
     for (ids, stem, cells) in &cards {
-        let name = ids.iter().find_map(|i| names.get(i)).cloned().unwrap_or_default();
+        let name = names.get(stem).cloned().unwrap_or_default();
         let ids = ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
         writeln!(maps, r#"{{file:"{stem}",name:"{name}",ids:[{ids}],size:"{}×{}"}},"#, cells.0, cells.1)?;
     }
@@ -94,15 +95,4 @@ fn draw(vfs: &Vfs, info: &tq::map::MapInfo) -> Result<(RgbaImage, (u32, u32))> {
         }
     }
     Ok((img, art.cells))
-}
-
-/// `"map": 1002, ... "name": "twin_city"` lines from the old server's maps.json.
-pub fn legacy_names(text: &str) -> HashMap<u32, String> {
-    let field = |line: &str, key: &str| {
-        let rest = &line[line.find(&format!("\"{key}\":"))? + key.len() + 3..];
-        Some(rest.trim_start().trim_start_matches('"').split(['"', ',', '}']).next()?.trim().to_string())
-    };
-    text.lines()
-        .filter_map(|l| Some((field(l, "map")?.parse().ok()?, field(l, "name")?.replace('_', " "))))
-        .collect()
 }

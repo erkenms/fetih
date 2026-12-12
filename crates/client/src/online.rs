@@ -31,7 +31,7 @@ pub struct Online {
     inbox: Receiver<Down>,
     pub id: u32,
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
-    entered: Option<u32>,
+    entered: Option<net::MapId>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
     /// The server's monster ids, to where they are in `Game::monsters`.
@@ -515,11 +515,11 @@ impl Game {
                 o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: Vec::new(), height });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
-            Down::Notice { text, name } => self.ui.notice(text, &name),
+            Down::Notice { text, name } => self.ui.notice(&text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {
-                    self.ui.notice_of(&p.name.clone(), crate::ui::TRADE_ASKED);
+                    self.ui.notice("trade_asked", &p.name.clone());
                 }
             }
             Down::TradeOpen { name, level, revision, .. } => self.ui.open_trade(name, level, revision),
@@ -823,7 +823,7 @@ mod tests {
         }, 0.0);
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];
         assert!(!game.aim_spell(1000, pos, 0.0));
-        game.world.id = 1011;
+        game.world.id = net::MapId::by_key("phoenix_castle").unwrap();
         assert!(game.aim_spell(1000, pos, 0.0));
         assert!(matches!(game.spell, Some((1000, Aim::Role(Target::Peer(2))))));
         assert!(game.in_fan(origin, cell, 6, 45.0).contains(&Target::Peer(2)));
@@ -831,7 +831,7 @@ mod tests {
         assert!(game.in_line(origin, cell, 1.5).contains(&Target::Peer(2)));
         assert!(game.around(cell, 1, 28, None).contains(&Target::Peer(2)));
 
-        game.apply(Down::Entered(1011), 0.0);
+        game.apply(Down::Entered(net::MapId::by_key("phoenix_castle").unwrap()), 0.0);
         game.hero.hp = 12;
         let impact = |impact| Down::SkillImpact { by: 2, id: 1, spell: None, impact };
         game.apply(impact(SkillImpact::Poison { share: 100, step: 3, times: 2, chance: 100 }), 0.0);
@@ -851,7 +851,7 @@ mod tests {
     fn monster_credit_follows_the_confirmed_hit_and_killer() {
         let Some(mut game) = crate::test_game_on(crate::test_server(Vec::new(), false)) else { return };
         game.apply(Down::Entered(game.world.id), 0.0);
-        game.apply(Down::MonsterAppear { id: 10, kind: "Pheasant".into(), cell: game.hero.cell.to_array(), hp: 8 }, 0.0);
+        game.apply(Down::MonsterAppear { id: 10, kind: "pheasant".into(), cell: game.hero.cell.to_array(), hp: 8 }, 0.0);
         let mine = game.online.id;
         game.hit_monster(0, 99, None, 10.0);
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (8, 0, 0));

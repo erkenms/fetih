@@ -496,7 +496,7 @@ impl Debug {
         true
     }
 
-    pub fn reset_map(&mut self, map: u32, cell: IVec2, tile: Option<tq::map::Cell>) {
+    pub fn reset_map(&mut self, map: net::MapId, cell: IVec2, tile: Option<tq::map::Cell>) {
         self.set(Field::Map, map);
         self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
         self.set_cell(cell, tile);
@@ -619,7 +619,7 @@ impl Game {
                 self.debug.set(Field::Access, u8::from(!blocked));
             }
             Action::LoadMap => {
-                let map = self.debug.parse(Field::Map, "map ID")?;
+                let map: net::MapId = self.debug.parse(Field::Map, "map")?;
                 let c = (map == self.world.id).then_some(self.hero.cell);
                 self.change_map(map, c, now)?;
                 self.send_teleport();
@@ -1162,7 +1162,7 @@ impl Game {
             }
             Tab::World => {
                 p.section("Travel", &format!("Map {}", self.world.id));
-                p.field("Map ID", Field::Map, "", Some(("Load map", Action::LoadMap, Style::Normal)));
+                p.field("Map", Field::Map, "", Some(("Load map", Action::LoadMap, Style::Normal)));
                 p.field("Cell", Field::Cell, "X, Y", Some(("Teleport", Action::Teleport, Style::Primary)));
                 p.buttons([("Minimap teleport", Action::MinimapTeleport, Style::Toggle(p.debug.minimap_teleport))]);
 

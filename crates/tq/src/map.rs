@@ -20,33 +20,16 @@ pub struct MapInfo {
     pub puzzle_size: u32,
 }
 
-struct MapRelation {
-    map_id: u32,
-    index: u32,
-    link_map_id: u32,
-    link_index: u32,
-    x: i32,
-    y: i32,
+/// The `ini/GameMap.dat` entry of the client map whose file is named `art`.
+pub fn find_art(vfs: &Vfs, art: &str) -> Result<MapInfo> {
+    let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
+    maps.into_iter().find(|m| art_name(&m.file) == art).with_context(|| format!("no client map {art}"))
 }
 
-/// `ini/MapRelationInfo.ini`: pairs each `(MapID, Index)` portal with its `(LinkMapID, LinkIndex)`
-/// and the landing cell `(CellX, CellY)` on `MapID`.
-fn map_relations(data: &[u8]) -> Vec<MapRelation> {
-    crate::ini(data)
-        .into_values()
-        .filter_map(|kv| {
-            let u = |k| kv.get(k)?.parse().ok();
-            let i = |k| kv.get(k)?.parse().ok();
-            Some(MapRelation {
-                map_id: u("mapid")?,
-                index: u("index")?,
-                link_map_id: u("linkmapid")?,
-                link_index: u("linkindex")?,
-                x: i("cellx")?,
-                y: i("celly")?,
-            })
-        })
-        .collect()
+/// A map file's name without folder or extension: `map/map/desert.7z` is `desert`.
+pub fn art_name(file: &str) -> String {
+    let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
+    name.split('.').next().unwrap_or(name).to_ascii_lowercase()
 }
 
 pub fn game_maps(data: &[u8]) -> Result<Vec<MapInfo>> {
@@ -84,14 +67,6 @@ pub struct Portal {
     pub index: u32,
 }
 
-/// A portal on `(x, y)` that leads to cell `to` of `map`.
-pub struct Exit {
-    pub x: i32,
-    pub y: i32,
-    pub map: u32,
-    pub to: (i32, i32),
-}
-
 pub struct Terrain {
     pub scene: String,
     pub x: i32,
@@ -127,10 +102,10 @@ pub struct DMap {
 }
 
 impl DMap {
-    /// Map `id`'s DMap, as `ini/GameMap.dat` names it.
-    pub fn find(vfs: &Vfs, id: u32) -> Result<(MapInfo, Self)> {
-        let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
-        let info = maps.into_iter().find(|m| m.id == id).with_context(|| format!("no map {id}"))?;
+    /// The client map whose file is named `art` (`map/map/desert.7z` is `desert`), and its
+    /// DMap; the first `ini/GameMap.dat` entry, where several maps share a file.
+    pub fn find(vfs: &Vfs, art: &str) -> Result<(MapInfo, Self)> {
+        let info = find_art(vfs, art)?;
         let dmap = Self::load(&vfs.read(&info.file).with_context(|| format!("no {}", info.file))?)?;
         Ok((info, dmap))
     }
@@ -146,20 +121,6 @@ impl DMap {
                 cell.altitude = alt as i16;
             }
         }
-    }
-
-    /// Where map `id`'s portals lead, as `ini/MapRelationInfo.ini` pairs them.
-    pub fn exits(&self, vfs: &Vfs, id: u32) -> Vec<Exit> {
-        let relations = vfs.read("ini/MapRelationInfo.ini").map(|d| map_relations(&d)).unwrap_or_default();
-        let by_key: HashMap<(u32, u32), &MapRelation> = relations.iter().map(|r| ((r.map_id, r.index), r)).collect();
-        self.portals
-            .iter()
-            .filter_map(|p| {
-                let rel = by_key.get(&(id, p.index))?;
-                let dest = by_key.get(&(rel.link_map_id, rel.link_index))?;
-                Some(Exit { x: p.x, y: p.y, map: rel.link_map_id, to: (dest.x, dest.y) })
-            })
-            .collect()
     }
 
     /// Every terrain's scene stamped, for walking the map without drawing it.

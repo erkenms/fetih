@@ -5,8 +5,13 @@ files default to `~/Developer/co-clients/win/5939`, or `FETIH_CLIENT`, the serve
 from; no other client's files, and no client's text, go in.
 
 Where things live:
-- `data/`: the game's own data, in TOML, by our own names: maps, monsters, spawns, NPCs,
-  items, text. The code reads it; it never refers to a client's ids or text lines.
+- `data/`: the game's own data, in TOML, by our own keys: maps (and where their portals lead),
+  monsters, spawns, NPCs, shops, items, and every line of text the game says. `crates/data`
+  builds it into each program and checks every name in it points somewhere; code asks for
+  text with `data::text("key")`. Neither the data nor the code names a client's ids or text
+  lines: art is named by what it is (a map's file, a model's look), nothing else. Items are
+  half-way: `items.toml` names the client's item types the data uses; their stats and names
+  still come from the client's `itemtype.dat` until the item model is ours.
 - `assets/`: what the game draws, as lists of the client's art it keeps (`maps.txt`,
   `ui.txt`), and art of our own.
 - `build/` (not in git, all of it can be made again): `tools/` the upscaler's Python venv and
@@ -25,11 +30,10 @@ choose them from.
 
 `crates/server` is the game server, one process on one port (`net::PORT`, 5816) with no
 separate login server: `cargo run --release -p server` (heroes in SQLite, `state/fetih.db`; it
-reads maps and `monster.dat` from the same client files; `--dev` lets the developer panel
-teleport). A connection's first message logs in and makes the hero if the name is new; then the
+reads the maps' cells from the same client files, all else from `data/`; `--dev` lets the
+developer panel teleport). A connection's first message logs in and makes the hero if the name is new; then the
 same connection plays; when it closes, the client quits. `crates/net` holds the messages both
-sides speak. The server keeps the monsters (the weakest around the start, the rest
-from `assets/spawns.txt`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
+sides speak. The server keeps the monsters (`data/spawns.toml`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
 client still decides its own blows, damage, experience and items and reports them, and works out
 what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
 hurt each other off `net::PEACEFUL` maps, swaps traded items, and drops a hero's old connection

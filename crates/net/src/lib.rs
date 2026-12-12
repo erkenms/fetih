@@ -11,8 +11,7 @@ pub const PORT: u16 = 5816;
 
 pub type Cell = [i32; 2];
 
-/// Maps where heroes can't hurt each other (fetih-legacy's `PkDisable`).
-pub const PEACEFUL: [u32; 14] = [601, 700, 1002, 1004, 1006, 1008, 1022, 1036, 1039, 1068, 1511, 1765, 2068, 2060];
+pub use data::MapId;
 /// An item type and how many.
 pub type Stack = [u32; 2];
 pub const BAG_SLOTS: usize = 40;
@@ -77,7 +76,7 @@ pub struct Hero {
     pub profession: u8,
     pub level: u32,
     pub exp: u64,
-    pub map: u32,
+    pub map: MapId,
     pub cell: Cell,
     /// 0 for a new or newly revived hero: full if alive.
     pub hp: u32,
@@ -210,9 +209,9 @@ pub enum Up {
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move { cell: Cell, step: Step },
     /// Went through a portal.
-    Portal { map: u32, cell: Cell },
+    Portal { map: MapId, cell: Cell },
     /// The developer panel put the hero there; only a server for developers lets it.
-    Teleport { map: u32, cell: Cell },
+    Teleport { map: MapId, cell: Cell },
     Look(Look),
     /// An attack or spell motion, facing `facing` degrees.
     Act { action: u32, facing: f32 },
@@ -262,9 +261,9 @@ pub enum Down {
     Welcome { id: u32, hero: Hero, now_ms: u64 },
     Refused(String),
     /// The server put the hero here.
-    Place { map: u32, cell: Cell },
+    Place { map: MapId, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
-    Entered(u32),
+    Entered(MapId),
     Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32 },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },
@@ -287,8 +286,8 @@ pub enum Down {
     Revived(u32),
     /// Hero `by` shackled hero `id`, who can't revive for `secs`; 0 when it didn't take.
     Shackled { id: u32, by: u32, secs: u32 },
-    /// A line of the client's `StrRes.ini`, `%s` filled with `name`.
-    Notice { text: u32, name: String },
+    /// A line of `data/text.toml`, by its key, `%s` filled with `name`.
+    Notice { text: String, name: String },
     /// Hero `id` asks to trade.
     TradeAsked(u32),
     /// A trade with hero `id` begins.

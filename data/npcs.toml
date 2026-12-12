@@ -1,0 +1,456 @@
+# Who stands where. Every NPC has a `name`, a `look` (the client's NPC model), the `map`, cell
+# (`at`) and direction (`dir`, 0-7) it stands at, and does one thing:
+# - `sells`, a stock in shops.toml;
+# - or takes heroes away: talking shows its `face` (the client's portrait), `text` and a choice
+#   per destination, each for `fare` silver, and `leave` to say no.
+
+[twin_city_conductor]
+name = "Kondüktör"
+look = 28
+map = "twin_city"
+at = [435, 440]
+dir = 0
+face = 1
+fare = 100
+text = ["Nereye gidiyorsun? 100 gümüş karşılığında seni ışınlayabilirim."]
+destinations = [
+    { name = "Anka Kalesi", map = "twin_city", at = [958, 555] },
+    { name = "Çöl Şehri", map = "twin_city", at = [69, 473] },
+    { name = "Maymun Dağı", map = "twin_city", at = [555, 957] },
+    { name = "Kuş Adası", map = "twin_city", at = [232, 190] },
+    { name = "Maden Mağarası", map = "twin_city", at = [53, 399] },
+    { name = "Market", map = "market", at = [211, 196] },
+]
+leave = "Sadece geçiyordum."
+
+[desert_city_conductor]
+name = "Kondüktör"
+look = 28
+map = "desert_city"
+at = [478, 631]
+dir = 0
+face = 1
+fare = 100
+text = ["Nereye gidiyorsun? 100 gümüş karşılığında seni ışınlayabilirim."]
+destinations = [
+    { name = "İkiz Şehir", map = "desert_city", at = [971, 666] },
+    { name = "Mistik Kale", map = "desert_city", at = [85, 323] },
+    { name = "Market", map = "market", at = [211, 196] },
+]
+leave = "Sadece geçiyordum."
+
+[phoenix_castle_conductor]
+name = "Kondüktör"
+look = 28
+map = "phoenix_castle"
+at = [228, 255]
+dir = 7
+face = 1
+fare = 100
+text = ["Nereye gidiyorsun? 100 gümüşe seni her yere ışınlayabilirim."]
+destinations = [
+    { name = "İkiz Şehir", map = "phoenix_castle", at = [11, 376] },
+    { name = "Market", map = "market", at = [211, 196] },
+]
+leave = "Sadece geçiyordum."
+
+[ape_city_conductor]
+name = "Kondüktör"
+look = 28
+map = "ape_city"
+at = [566, 622]
+dir = 6
+face = 1
+fare = 100
+text = ["Yalnızca 100 gümüşe seni uzak bir yere ışınlayabilirim. Lütfen gideceğin yeri seç."]
+destinations = [
+    { name = "İkiz Şehir", map = "ape_city", at = [381, 21] },
+    { name = "Market", map = "market", at = [211, 196] },
+]
+leave = "Sadece geçiyordum."
+
+[bird_island_conductor]
+name = "Kondüktör"
+look = 28
+map = "bird_island"
+at = [789, 566]
+dir = 0
+face = 1
+fare = 100
+text = ["Nereye gidiyorsun? 100 gümüşe seni her yere ışınlayabilirim."]
+destinations = [
+    { name = "İkiz Şehir", map = "bird_island", at = [1010, 710] },
+    { name = "Market", map = "market", at = [211, 196] },
+]
+leave = "Sadece geçiyordum."
+
+[arena_guard]
+name = "ArenaMuhafızı"
+look = 26
+map = "twin_city"
+at = [459, 291]
+dir = 0
+face = 7
+fare = 50
+text = [
+    "Arena açık. Başkalarına meydan okumaya buyur. Giriş ücreti yalnızca 50 gümüş.",
+    "Arenada OÖ yaparsan tecrübe ya da giyili item kazanmaz, kaybetmezsin; öldüğün yerde canlanırsın.",
+]
+destinations = [
+    { name = "Arenaya gir.", map = "arena", at = [51, 71] },
+]
+leave = "Sadece geçiyordum."
+
+[captain_ali]
+name = "KaptanAli"
+look = 39
+map = "twin_city"
+at = [512, 351]
+dir = 1
+face = 37
+fare = 1000
+text = ["Senin için ne yapabilirim? 1000 gümüşe seni hapse ziyarete götürebilirim."]
+destinations = [
+    { name = "Hapsi ziyaret et.", map = "jail", at = [29, 72] },
+]
+leave = "Sadece geçiyordum."
+
+[market_controller]
+name = "MarketKontrolör"
+look = 41
+map = "market"
+at = [215, 220]
+dir = 7
+face = 156
+fare = 0
+text = ["Marketten çıkmak ister misin? Seni bedavaya ışınlayabilirim."]
+destinations = [
+    { name = "Evet, sağ ol.", map = "twin_city", at = [430, 380] },
+]
+leave = "Hayır, burada kalacağım."
+
+[desert_guard]
+name = "Çöl Muhafızı"
+look = 29
+map = "twin_city"
+at = [60, 463]
+dir = 6
+face = 7
+fare = 0
+text = ["Burası Çöl Şehri'nin yolu. Ne kadar iyi olsan da ileri gitmek tehlikeli."]
+destinations = [
+    { name = "Anlıyorum.", map = "desert_city", at = [971, 666] },
+]
+leave = "Sanırım burada kalacağım."
+
+[guild_gatekeeper]
+name = "LoncaKapısıBekçisi"
+look = 113
+map = "guild_arena"
+at = [354, 345]
+dir = 1
+face = 7
+fare = 0
+text = ["Buradan ayrılacak mısın?"]
+destinations = [
+    { name = "Evet.", map = "twin_city", at = [430, 380] },
+]
+leave = "Hayır. Bir dakika bekle."
+
+[desert_city_guild_conductor]
+name = "LoncaKondüktörü2"
+look = 146
+map = "desert_city"
+at = [492, 669]
+dir = 7
+face = 130
+fare = 500
+text = ["İkiz Şehir'deki Lonca Arenası'na gitmek ister misin? 500 gümüşe seni oraya ışınlayabilirim."]
+destinations = [
+    { name = "Lütfen beni oraya ışınla.", map = "guild_arena", at = [350, 339] },
+]
+leave = "Sadece geçiyordum."
+
+[bird_island_guild_conductor]
+name = "LoncaKondüktörü1"
+look = 145
+map = "bird_island"
+at = [743, 627]
+dir = 7
+face = 130
+fare = 500
+text = ["İkiz Şehir'deki Lonca Arenası'na gitmek ister misin? 500 gümüşe seni oraya ışınlayabilirim."]
+destinations = [
+    { name = "Lütfen beni oraya ışınla.", map = "guild_arena", at = [350, 339] },
+]
+leave = "Sadece geçiyordum."
+
+[ape_city_guild_conductor]
+name = "LoncaKondüktörü3"
+look = 147
+map = "ape_city"
+at = [567, 584]
+dir = 7
+face = 130
+fare = 500
+text = ["İkiz Şehir'deki Lonca Arenası'na gitmek ister misin? 500 gümüşe seni oraya ışınlayabilirim."]
+destinations = [
+    { name = "Lütfen beni oraya ışınla.", map = "guild_arena", at = [350, 339] },
+]
+leave = "Sadece geçiyordum."
+
+[ice_crypt_guild_conductor]
+name = "LoncaKondüktörü4"
+look = 148
+map = "ice_crypt_4"
+at = [383, 454]
+dir = 7
+face = 130
+fare = 500
+text = ["İkiz Şehir'deki Lonca Arenası'na gitmek ister misin? 500 gümüşe seni oraya ışınlayabilirim."]
+destinations = [
+    { name = "Lütfen beni oraya ışınla.", map = "guild_arena", at = [350, 339] },
+]
+leave = "Sadece geçiyordum."
+
+[barber]
+name = "Berber"
+look = 2
+map = "lottery_house"
+at = [37, 49]
+dir = 0
+face = 6
+fare = 0
+text = ["Ayrılmaya hazır mısın?"]
+destinations = [
+    { name = "Evet.", map = "market", at = [205, 196] },
+]
+leave = "Henüz değil!"
+
+[village_gatekeeper]
+name = "KöyünBekçisi"
+look = 19
+map = "birth_village"
+at = [88, 31]
+dir = 0
+face = 6
+fare = 0
+text = ["Doğuş Köyü'nden ayrılıp İkiz Şehir'e gitmeye hazır mısın?"]
+destinations = [
+    { name = "Evet, beni İkiz Şehir'e gönder.", map = "twin_city", at = [430, 380] },
+]
+leave = "Henüz değil!"
+
+[labyrinth_smith]
+name = "Demirci"
+look = 10
+map = "labyrinth"
+at = [901, 618]
+dir = 0
+face = 6
+fare = 0
+text = ["Burası Labirent'in son katı. İkiz Şehir'e dönmeye hazır mısın?"]
+destinations = [
+    { name = "Evet, lütfen.", map = "twin_city", at = [430, 378] },
+]
+leave = "Hazır değilim!"
+
+[twin_city_pharmacist]
+name = "Eczacı"
+look = 3
+map = "twin_city"
+at = [292, 272]
+dir = 0
+sells = "pharmacy"
+
+[twin_city_blacksmith]
+name = "Demirci"
+look = 5
+map = "twin_city"
+at = [296, 268]
+dir = 0
+sells = "twin_city_weapons"
+
+[twin_city_armorer]
+name = "Zırhçı"
+look = 4
+map = "twin_city"
+at = [300, 264]
+dir = 0
+sells = "twin_city_armor"
+
+[twin_city_warehouse]
+name = "Ambarcı"
+look = 1
+map = "twin_city"
+at = [304, 264]
+dir = 0
+sells = "twin_city_warehouse"
+
+[twin_city_peddler]
+name = "SeyyarSatıcı"
+look = 270
+map = "twin_city"
+at = [308, 268]
+dir = 0
+sells = "twin_city_peddler"
+
+[phoenix_castle_pharmacist]
+name = "Eczacı"
+look = 3
+map = "phoenix_castle"
+at = [190, 250]
+dir = 6
+sells = "pharmacy"
+
+[phoenix_castle_blacksmith]
+name = "Demirci"
+look = 5
+map = "phoenix_castle"
+at = [190, 246]
+dir = 6
+sells = "phoenix_castle_weapons"
+
+[phoenix_castle_armorer]
+name = "Zırhçı"
+look = 11
+map = "phoenix_castle"
+at = [203, 241]
+dir = 6
+sells = "phoenix_castle_armor"
+
+[phoenix_castle_warehouse]
+name = "Ambarcı"
+look = 1
+map = "phoenix_castle"
+at = [168, 238]
+dir = 6
+sells = "phoenix_castle_warehouse"
+
+[ape_city_pharmacist]
+name = "Eczacı"
+look = 3
+map = "ape_city"
+at = [561, 565]
+dir = 0
+sells = "pharmacy"
+
+[ape_city_blacksmith]
+name = "Demirci"
+look = 5
+map = "ape_city"
+at = [552, 562]
+dir = 0
+sells = "ape_city_weapons"
+
+[ape_city_armorer]
+name = "Zırhçı"
+look = 4
+map = "ape_city"
+at = [557, 559]
+dir = 0
+sells = "ape_city_armor"
+
+[ape_city_warehouse]
+name = "Ambarcı"
+look = 1
+map = "ape_city"
+at = [531, 512]
+dir = 0
+sells = "ape_city_warehouse"
+
+[desert_city_pharmacist]
+name = "Eczacı"
+look = 3
+map = "desert_city"
+at = [483, 628]
+dir = 0
+sells = "pharmacy"
+
+[desert_city_blacksmith]
+name = "Demirci"
+look = 989
+map = "desert_city"
+at = [486, 621]
+dir = 0
+sells = "desert_city_weapons"
+
+[desert_city_blacksmith_2]
+name = "Demirci"
+look = 988
+map = "desert_city"
+at = [486, 623]
+dir = 0
+sells = "desert_city_weapons_2"
+
+[desert_city_armorer]
+name = "Zırhçı"
+look = 990
+map = "desert_city"
+at = [493, 612]
+dir = 0
+sells = "desert_city_armor"
+
+[desert_city_armorer_2]
+name = "Zırhçı"
+look = 991
+map = "desert_city"
+at = [494, 609]
+dir = 0
+sells = "desert_city_armor_2"
+
+[desert_city_warehouse]
+name = "Ambarcı"
+look = 992
+map = "desert_city"
+at = [467, 633]
+dir = 7
+sells = "desert_city_warehouse"
+
+[desert_city_warehouse_2]
+name = "Ambarcı"
+look = 993
+map = "desert_city"
+at = [467, 635]
+dir = 7
+sells = "desert_city_warehouse_2"
+
+[bird_island_pharmacist]
+name = "Eczacı"
+look = 3
+map = "bird_island"
+at = [725, 568]
+dir = 6
+sells = "pharmacy"
+
+[bird_island_blacksmith]
+name = "Demirci"
+look = 5
+map = "bird_island"
+at = [736, 565]
+dir = 6
+sells = "bird_island_weapons"
+
+[bird_island_armorer]
+name = "Zırhçı"
+look = 4
+map = "bird_island"
+at = [756, 562]
+dir = 6
+sells = "bird_island_armor"
+
+[bird_island_warehouse]
+name = "Ambarcı"
+look = 1
+map = "bird_island"
+at = [721, 541]
+dir = 0
+sells = "bird_island_warehouse"
+
+[market_pharmacist]
+name = "Eczacı"
+look = 3
+map = "market"
+at = [198, 181]
+dir = 2
+sells = "market_pharmacy"

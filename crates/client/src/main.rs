@@ -96,7 +96,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map ID,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -298,7 +298,7 @@ struct Game {
     map_icons: HashMap<String, Vec<String>>,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
-    kinds: HashMap<String, Kind>,
+    kinds: &'static HashMap<String, Kind>,
     monsters: Vec<Monster>,
     rng: Rng,
     /// The monster the hero is after, and any melee blows on their way.
@@ -495,7 +495,7 @@ impl Game {
                 .context("no ani/MapItemIcon.Ani")?,
         );
         let minimap = Some(bake_minimap(&vfs, &world));
-        let kinds = monster::kinds(&vfs)?;
+        let kinds = &data::get().monsters;
         let mut game = Self {
             cursors: cursor_art(&vfs),
             pointer: (Pointer::Normal, 0.0),
@@ -951,7 +951,7 @@ impl Game {
     }
 
     fn pvp(&self) -> bool {
-        !net::PEACEFUL.contains(&self.world.id)
+        !self.world.id.get().peaceful
     }
 
     fn target_alive(&self, target: Target) -> bool {
@@ -2382,7 +2382,7 @@ impl Game {
             }
             let from = self.hero.pos;
             let kind = &self.monsters[i].kind;
-            if cell != self.hero.cell && !kind.boss && !kind.name.starts_with("Guard")
+            if cell != self.hero.cell && !kind.boss && !kind.key.starts_with("guard")
                 && self.world.walkable(cell)
                 && self.world.altitude(self.world.highest(self.hero.cell, cell)) - self.world.altitude(self.hero.cell) <= 100
             {
@@ -2455,7 +2455,7 @@ impl Game {
         self.target.map(Target::Monster).or_else(|| self.foe.filter(|_| self.pvp()).map(Target::Peer))
     }
 
-    fn change_map(&mut self, map_id: u32, cell: Option<IVec2>, now: f64) -> Result<()> {
+    fn change_map(&mut self, map_id: net::MapId, cell: Option<IVec2>, now: f64) -> Result<()> {
         let world = World::load(&self.vfs, map_id)?;
         let cell = match cell {
             Some(cell) => {
@@ -3910,7 +3910,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 "map" => {
-                    game.change_map(target.x as u32, Some(IVec2::new(*n.get(1).unwrap_or(&0), *n.get(2).unwrap_or(&0))), now)?;
+                    let map = text.as_deref().unwrap_or_default().split(',').next().unwrap_or_default().parse()
+                        .map_err(anyhow::Error::msg)?;
+                    game.change_map(map, Some(target), now)?;
                     game.send_teleport();
                 }
                 "talk" => {
@@ -4473,10 +4475,10 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let (mut s, _) = listener.accept().unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
-            name: "Hero".into(), profession: 10, level: 1, exp: 0, map: 1002, cell: [300, 278], hp: 0, mp: 0, silver: 0,
+            name: "Hero".into(), profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
             died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(),
         };
-        for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(1002)].into_iter().chain(then) {
+        for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();
         }
         while !close && net::recv::<net::Up>(&mut s).is_ok() {}
@@ -4512,7 +4514,7 @@ fn test_game_on(server: String) -> Option<Game> {
 fn test_game() -> Option<Game> {
     let mut game = test_game_on(test_server(Vec::new(), false))?;
     let centre = game.hero.cell;
-    for (id, name) in (1..).zip(["Pheasant", "Turtledove", "Robin", "Apparition"].iter().cycle().take(8)) {
+    for (id, name) in (1..).zip(["pheasant", "turtledove", "robin", "apparition"].iter().cycle().take(8)) {
         let kind = &game.kinds[*name];
         for _ in 0..30 {
             let off = IVec2::new(game.rng.below(25) as i32 - 12, game.rng.below(25) as i32 - 12);

@@ -20,7 +20,6 @@ use tq::Vfs;
 use tq::map::game_maps;
 
 fn main() -> Result<()> {
-    let home = PathBuf::from(std::env::var_os("HOME").context("no HOME")?);
     let mut args = std::env::args().skip(1).collect::<Vec<_>>();
     let mut flag = |name: &str| {
         let i = args.iter().position(|a| a == name)?;
@@ -49,9 +48,11 @@ fn main() -> Result<()> {
 
     match args.first().map(String::as_str) {
         Some("picker") => {
-            let names = std::fs::read_to_string(home.join("Developer/fetih-legacy/data/maps.json"))
-                .map(|t| picker::legacy_names(&t))
-                .unwrap_or_default();
+            let mut names: std::collections::HashMap<String, String> = Default::default();
+            for (_, map) in data::get().maps() {
+                let name = names.entry(map.art.clone()).or_default();
+                *name = if name.is_empty() { map.name.clone() } else { format!("{name}, {}", map.name) };
+            }
             let out = local.join("picker");
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
@@ -75,7 +76,7 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     let infos = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
     let mut arts = Vec::new();
     for stem in listed {
-        let info = infos.iter().find(|m| maps::stem(&m.file) == *stem).with_context(|| format!("{stem} is not in GameMap.dat"))?;
+        let info = infos.iter().find(|m| tq::map::art_name(&m.file) == *stem).with_context(|| format!("{stem} is not in GameMap.dat"))?;
         arts.push(maps::art(vfs, info).with_context(|| stem.clone())?);
     }
     let grids = bake::grids(&arts.iter().map(|a| (a.tiles.as_slice(), a.tiles_w)).collect::<Vec<_>>());

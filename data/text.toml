@@ -1,0 +1,33 @@
+# What the game says, by our own key. `%s` is where a name goes.
+
+# Logging in.
+name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."
+no_password = "Şifre yok."
+wrong_password = "Yanlış şifre."
+name_taken = "Bu ad az önce alındı."
+
+# Told to one hero, in the system channel.
+cant_revive_here = "Dua Taşı'nın kutsaması olmadan burada dirilemezsin!"
+cant_revive = "Şu anda dirilemezsin!"
+trade_cancelled = "Karşı taraf takası iptal etti."
+trade_full = "Daha fazla takas edemezsin."
+trade_busy = "Yeni bir takas açmadan önce şu anki takas penceresini kapat."
+pick_trader = "Takas edeceğin oyuncuyu seç."
+trade_asked = "%s seninle takas yapmak istiyor."
+# Under the asker's name in the team request window.
+team_invite = "seni takımına davet ediyor."
+team_apply = "takımına katılmak istiyor."
+team_full = "Takım daha fazla üye alamaz."
+bag_full = "Çantanda yer yok."
+no_silver = "Yeterli gümüşün yok!"
+system_tag = "[Sistem]"
+
+# NPCs.
+fare_missing = "Kusura bakma, %s gümüşün yok."
+understood = "Anlıyorum."
+
+# A skill's tip: its level, and what it takes to raise it.
+skill_level_first = "Seviye: Başlangıç"
+skill_level = "Seviye: %s"
+skill_fixed = "Sabit"
+skill_exp = "Tecrübe: %s"

@@ -3,13 +3,14 @@ use std::collections::{BinaryHeap, HashMap, VecDeque};
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
+use net::MapId;
 use tq::Vfs;
 use tq::map::{DMap, Puzzle, ani, scene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Portal {
     pub cell: IVec2,
-    pub dest_map: u32,
+    pub dest_map: MapId,
     pub dest_cell: IVec2,
 }
 
@@ -29,7 +30,7 @@ pub struct MapEffect {
 }
 
 pub struct World {
-    pub id: u32,
+    pub id: MapId,
     pub width: i32,
     pub height: i32,
     blocked: Vec<bool>,
@@ -48,8 +49,8 @@ pub struct World {
 }
 
 impl World {
-    pub fn load(vfs: &Vfs, id: u32) -> Result<Self> {
-        let (info, mut dmap) = DMap::find(vfs, id)?;
+    pub fn load(vfs: &Vfs, id: MapId) -> Result<Self> {
+        let (info, mut dmap) = DMap::find(vfs, &id.get().art)?;
         let puzzle = Puzzle::parse(
             &vfs.read(&dmap.puzzle)
                 .with_context(|| format!("no {}", dmap.puzzle))?,
@@ -134,10 +135,11 @@ impl World {
             base: Base::new(p.x, p.y, (1, 1)),
         }));
 
-        let portals = dmap
-            .exits(vfs, id)
-            .into_iter()
-            .map(|e| Portal { cell: IVec2::new(e.x, e.y), dest_map: e.map, dest_cell: IVec2::new(e.to.0, e.to.1) })
+        let portals = id
+            .get()
+            .exits
+            .iter()
+            .map(|e| Portal { cell: IVec2::from_array(e.at), dest_map: e.to, dest_cell: IVec2::from_array(e.land) })
             .collect();
 
         Ok(Self {
@@ -740,12 +742,11 @@ impl AniCache<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn flat_world(n: i32) -> World {
         let cells = (n * n) as usize;
         World {
-            id: 0,
+            id: data::get().start.map,
             width: n,
             height: n,
             blocked: vec![false; cells],
@@ -894,17 +895,17 @@ mod tests {
         }
         let vfs = Vfs::open(&root).unwrap();
 
-        let tc = World::load(&vfs, 1002).unwrap();
+        let tc = World::load(&vfs, MapId::by_key("twin_city").unwrap()).unwrap();
         let job = tc
             .portal(IVec2::new(275, 289), IVec2::new(274, 288))
             .expect("Twin City -> Job Center portal");
-        assert_eq!(job.dest_map, 1004);
+        assert_eq!(job.dest_map.key(), "job_center");
         assert_eq!(job.dest_cell, IVec2::new(51, 70));
 
         let stable = tc
             .portal(IVec2::new(256, 289), IVec2::new(255, 288))
             .expect("Twin City -> Stable portal");
-        assert_eq!(stable.dest_map, 1006);
+        assert_eq!(stable.dest_map.key(), "stable");
         assert_eq!(stable.dest_cell, IVec2::new(37, 31));
 
         // Landing cell 68,351 is adjacent to Desert portal 67,350: leaving it does not bounce,
@@ -914,20 +915,20 @@ mod tests {
         let desert = tc
             .portal(IVec2::new(68, 351), IVec2::new(67, 350))
             .expect("Twin City -> Desert portal");
-        assert_eq!(desert.dest_map, 1000);
+        assert_eq!(desert.dest_map.key(), "desert_city");
 
-        let jc = World::load(&vfs, 1004).unwrap();
+        let jc = World::load(&vfs, MapId::by_key("job_center").unwrap()).unwrap();
         let back_jc = jc
             .portal(IVec2::new(51, 71), IVec2::new(51, 72))
             .expect("Job Center -> Twin City portal");
-        assert_eq!(back_jc.dest_map, 1002);
+        assert_eq!(back_jc.dest_map.key(), "twin_city");
         assert_eq!(back_jc.dest_cell, IVec2::new(276, 294));
 
-        let st = World::load(&vfs, 1006).unwrap();
+        let st = World::load(&vfs, MapId::by_key("stable").unwrap()).unwrap();
         let back_st = st
             .portal(IVec2::new(39, 31), IVec2::new(40, 31))
             .expect("Stable -> Twin City portal");
-        assert_eq!(back_st.dest_map, 1002);
+        assert_eq!(back_st.dest_map.key(), "twin_city");
         assert_eq!(back_st.dest_cell, IVec2::new(258, 290));
     }
 }

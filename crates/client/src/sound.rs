@@ -48,7 +48,8 @@ pub struct Sound {
 }
 
 impl Sound {
-    pub fn load(vfs: &Vfs, map_id: u32, headless: bool) -> Self {
+    pub fn load(vfs: &Vfs, map: net::MapId, headless: bool) -> Self {
+        let map_id = music_id(vfs, map);
         let sink = (!headless).then(|| {
             let mut s = DeviceSinkBuilder::open_default_sink().ok()?;
             s.log_on_drop(false);
@@ -73,7 +74,8 @@ impl Sound {
         }
     }
 
-    pub fn set_map(&mut self, vfs: &Vfs, map_id: u32) {
+    pub fn set_map(&mut self, vfs: &Vfs, map: net::MapId) {
+        let map_id = music_id(vfs, map);
         self.regions = vfs
             .read("ini/MusicRegion.ini")
             .map(|d| parse_regions(&d, map_id))
@@ -232,6 +234,11 @@ fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
         .collect()
 }
 
+/// `ini/MusicRegion.ini` gives music by the client's map number: that of the map's art.
+fn music_id(vfs: &Vfs, map: net::MapId) -> u32 {
+    tq::map::find_art(vfs, &map.get().art).map_or(0, |info| info.id)
+}
+
 fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
     let mut sections: Vec<_> = tq::ini(data).into_iter().collect();
     sections.sort_by(|a, b| a.0.cmp(&b.0));
@@ -280,7 +287,6 @@ fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
     fn client_sounds_parse_and_decode() {

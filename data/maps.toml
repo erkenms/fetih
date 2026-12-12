@@ -1,0 +1,299 @@
+# Every place a hero can be, by our own name. `art` is the client map it is drawn with (one of
+# assets/maps.txt, or the original art where a map isn't upscaled). `peaceful`: heroes can't
+# hurt each other there. `revive`: where its dead rise, else where they fell. `exits`: a
+# portal's cell, the map it leads to, and the cell it lands on.
+
+# Where a new hero starts: Twin City, by the start's monsters.
+start = { map = "twin_city", at = [300, 278] }
+
+[training_hall]
+name = "Antrenman Salonu"
+art = "nhouse04"
+peaceful = true
+
+[lottery_house]
+name = "Piyango Evi"
+art = "arena-none"
+peaceful = true
+
+[desert_city]
+name = "Çöl Şehri"
+art = "desert"
+revive = { map = "desert_city", at = [499, 650] }
+exits = [
+    { at = [77, 319], to = "mystic_castle", land = [312, 646] },
+    { at = [977, 668], to = "twin_city", land = [68, 351] },
+]
+
+[mystic_castle]
+name = "Mistik Kale"
+art = "d_antre01"
+revive = { map = "desert_city", at = [499, 650] }
+exits = [
+    { at = [312, 651], to = "desert_city", land = [85, 323] },
+]
+
+[twin_city]
+name = "İkiz Şehir"
+art = "n-newplain"
+peaceful = true
+revive = { map = "twin_city", at = [430, 380] }
+exits = [
+    { at = [273, 287], to = "job_center", land = [51, 70] },
+    { at = [254, 287], to = "stable", land = [37, 31] },
+    { at = [528, 328], to = "bird_island", land = [1013, 708] },
+    { at = [523, 811], to = "ape_city", land = [381, 11] },
+    { at = [67, 350], to = "desert_city", land = [971, 666] },
+    { at = [811, 523], to = "phoenix_castle", land = [11, 376] },
+]
+
+[job_center]
+name = "Meslek Merkezi"
+art = "forum"
+peaceful = true
+exits = [
+    { at = [51, 73], to = "twin_city", land = [276, 294] },
+]
+
+[arena]
+name = "Arena"
+art = "arena"
+
+[stable]
+name = "Ahır"
+art = "horse"
+peaceful = true
+exits = [
+    { at = [41, 31], to = "twin_city", land = [258, 290] },
+]
+
+[smithy]
+name = "Demirhane"
+art = "smith"
+
+[grocery]
+name = "Bakkal"
+art = "grocery"
+peaceful = true
+
+[birth_village]
+name = "Doğuş Köyü"
+art = "newbie"
+
+[phoenix_castle]
+name = "Anka Kalesi"
+art = "woods"
+revive = { map = "phoenix_castle", at = [193, 266] }
+exits = [
+    { at = [5, 376], to = "twin_city", land = [807, 523] },
+]
+
+[sky_pass]
+name = "Gök Geçidi"
+art = "sky"
+
+[tiger_cave]
+name = "Kaplan Mağarası"
+art = "tiger"
+
+[dragon_cave]
+name = "Ejder Mağarası"
+art = "dragon"
+
+[bird_island]
+name = "Kuş Adası"
+art = "island"
+revive = { map = "bird_island", at = [717, 577] }
+exits = [
+    { at = [1014, 706], to = "twin_city", land = [526, 330] },
+]
+
+[kylin_cave]
+name = "Kilin Mağarası"
+art = "qiling"
+
+[west_arena]
+name = "Batı Arenası"
+art = "w-arena"
+
+[team_arena]
+name = "Takım Arenası"
+art = "p-arena"
+
+[ape_city]
+name = "Maymun Dağı"
+art = "canyon"
+revive = { map = "ape_city", at = [566, 565] }
+exits = [
+    { at = [376, 8], to = "twin_city", land = [524, 807] },
+]
+
+[mine]
+name = "Maden Mağarası"
+art = "mine"
+
+[brave_hall]
+name = "Yiğitler Salonu"
+art = "brave"
+peaceful = true
+
+[market]
+name = "Market"
+art = "street"
+peaceful = true
+
+[guild_arena]
+name = "Lonca Arenası"
+art = "faction"
+
+[star_land]
+name = "Yıldız Diyarı"
+art = "star"
+
+[small_house]
+name = "Küçük Ev"
+art = "house01"
+
+[big_house]
+name = "Büyük Ev"
+art = "house03"
+
+[labyrinth]
+name = "Labirent"
+art = "s-task04"
+
+[glacier]
+name = "Buzul"
+art = "jokul01"
+
+[gulf]
+name = "Körfez"
+art = "gulf"
+
+[ice_crypt_1]
+name = "Buz Mahzeni 1"
+art = "icecrypt-lev1"
+
+[ice_crypt_2]
+name = "Buz Mahzeni 2"
+art = "icecrypt-lev2"
+
+[ice_crypt_3]
+name = "Buz Mahzeni 3"
+art = "icecrypt-lev3"
+
+[ice_crypt_4]
+name = "Buz Mahzeni 4"
+art = "icecrypt-lev4"
+
+[ice_crypt_5]
+name = "Buz Mahzeni 5"
+art = "icecrypt-lev5"
+
+[ice_crypt_6]
+name = "Buz Mahzeni 6"
+art = "icecrypt-lev6"
+
+[flower_garden]
+name = "Çiçek Bahçesi"
+art = "flower"
+
+[hallowmas]
+name = "Ruhlar Gecesi"
+art = "hallowmas"
+
+[halloween]
+name = "Korku Kasabası"
+art = "halloween01"
+
+[maze_1]
+name = "Dolambaç 1"
+art = "maze01"
+
+[maze_2]
+name = "Dolambaç 2"
+art = "maze02"
+
+[maze_3]
+name = "Dolambaç 3"
+art = "maze03"
+
+[maze_4]
+name = "Dolambaç 4"
+art = "maze04"
+
+[maze_5]
+name = "Dolambaç 5"
+art = "maze05"
+
+[maze_6]
+name = "Dolambaç 6"
+art = "maze06"
+
+[maze_7]
+name = "Dolambaç 7"
+art = "maze07"
+
+[maze_8]
+name = "Dolambaç 8"
+art = "maze08"
+
+[maze_9]
+name = "Dolambaç 9"
+art = "maze09"
+
+[christmas]
+name = "Noel Köyü"
+art = "09christmas01"
+
+[lost_city_gate]
+name = "Kayıp Şehir Kapısı"
+art = "dgate"
+
+[lost_city_square]
+name = "Kayıp Şehir Meydanı"
+art = "dsquare"
+
+[lost_city_cloister]
+name = "Kayıp Şehir Manastırı"
+art = "dcloister"
+
+[lost_city_sigil]
+name = "Kayıp Şehir Mührü"
+art = "dsigil"
+
+[mansion]
+name = "Konak"
+art = "nhouse03"
+
+[family_hall]
+name = "Aile Salonu"
+art = "family"
+
+[beach]
+name = "Sahil"
+art = "beach"
+
+[seabed]
+name = "Deniz Dibi"
+art = "seabed01"
+
+[epic_quest]
+name = "Destan Diyarı"
+art = "epicmission"
+
+[holiday_island]
+name = "Tatil Adası"
+art = "2014vipholiday"
+
+[jail]
+name = "Hapishane"
+art = "prison"
+
+[babel_tower]
+name = "Babil Kulesi"
+art = "babel"
+
+[new_arena]
+name = "Yeni Arena"
+art = "newarena"

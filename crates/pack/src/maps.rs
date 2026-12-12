@@ -17,12 +17,6 @@ pub struct Art {
     pub cells: (u32, u32),
 }
 
-/// The map file's name without folder or extension: `map/map/desert.7z` is `desert`.
-pub fn stem(file: &str) -> String {
-    let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
-    name.split('.').next().unwrap_or(name).to_ascii_lowercase()
-}
-
 pub fn art(vfs: &Vfs, info: &MapInfo) -> Result<Art> {
     let dmap = DMap::load(&vfs.read(&info.file).context("missing")?)?;
     let puzzle = Puzzle::parse(&vfs.read(&dmap.puzzle).context("no puzzle")?)?;

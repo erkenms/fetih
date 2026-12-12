@@ -332,7 +332,7 @@ pub struct Gfx {
     finish: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
     /// The map whose water mask is up, and the mask.
-    water_mask: Option<(u32, wgpu::BindGroup, (u32, u32))>,
+    water_mask: Option<(net::MapId, wgpu::BindGroup, (u32, u32))>,
     /// Water's group: the mask and the noise.
     water_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
@@ -809,7 +809,7 @@ impl Gfx {
 
     /// Puts up the map's water: one byte a cell, row by row, 255 for water. `mask` is only
     /// called for a map not already up.
-    pub fn set_water(&mut self, map: u32, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
+    pub fn set_water(&mut self, map: net::MapId, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
         if self.water_mask.as_ref().is_some_and(|w| w.0 == map) {
             return;
         }
