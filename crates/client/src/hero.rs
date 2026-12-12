@@ -119,6 +119,7 @@ pub struct Hero {
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
+    pub practice: std::collections::HashMap<u32, u32>,
     /// When it died; none while it lives.
     pub died: Option<f64>,
     /// Dead and walking as a ghost.
@@ -173,6 +174,7 @@ impl Hero {
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
+            practice: Default::default(),
             died: None,
             ghost: false,
             cell,

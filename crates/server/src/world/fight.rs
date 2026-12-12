@@ -120,6 +120,25 @@ impl Player {
         hero::battle_power(self.hero.level, &self.inv())
     }
 
+    fn train(&mut self, id: u32) {
+        let Some((mut level, skill, rank)) = self.known(id) else { return };
+        if rank.need_exp == 0 || self.hero.level < rank.need_level || level + 1 >= skill.ranks.len() {
+            return;
+        }
+        let mut exp = self.hero.practice.iter().find(|p| p.0 == id).map_or(0, |p| p.1);
+        exp = exp.saturating_add(self.hero.level.max(1));
+        self.hero.practice.retain(|p| p.0 != id);
+        if exp >= rank.need_exp {
+            level += 1;
+            exp = 0;
+            self.hero.skills.iter_mut().find(|s| s.0 == id).unwrap().1 = level;
+        } else {
+            self.hero.practice.push((id, exp));
+        }
+        self.dirty = true;
+        self.tell(Down::Practice { skill: id, level, exp });
+    }
+
     /// A skill it knows: its level and its numbers there.
     pub(super) fn known(&self, id: u32) -> Option<(usize, &'static data::Skill, &'static data::Rank)> {
         let &(_, level) = self.hero.skills.iter().find(|&&(kind, _)| kind == id)?;
@@ -872,6 +891,7 @@ impl World {
 
         // Paid for; what it turns on, on.
         let p = self.players.get_mut(&id).unwrap();
+        p.train(skill_id);
         p.hero.mp -= rank.mana;
         p.dirty = true;
         p.fight.next_swing = now + intone.max(SWING_MS);
@@ -1161,6 +1181,7 @@ impl World {
         }
         let (secs, above) = (rank.step_secs, target.power().saturating_sub(p.power()).min(20));
         let p = self.players.get_mut(&id).unwrap();
+        p.train(skill_id);
         p.hero.mp -= rank.mana;
         p.dirty = true;
         p.fight.next_swing = now + rank.intone.max(SWING_MS);

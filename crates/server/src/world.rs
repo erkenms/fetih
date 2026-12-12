@@ -1784,6 +1784,7 @@ impl World {
                 let other_class = data::get().class(profession).key != data::get().class(p.hero.profession).key;
                 let p = self.players.get_mut(&id).unwrap();
                 if other_class {
+                    p.hero.practice.clear();
                     p.hero.skills = rules::skill::starter(profession);
                     p.fight.status.reset();
                     p.tell(Down::Skills(p.hero.skills.clone()));
@@ -1828,6 +1829,7 @@ impl World {
                 }
                 let inv = rules::gear::Inventory::from_stacks(&bag, &worn);
                 let p = self.players.get_mut(&id).unwrap();
+                p.hero.practice.clear();
                 p.hero.skills = skills;
                 p.fight.status.reset();
                 p.tell(Down::Skills(p.hero.skills.clone()));
@@ -2153,6 +2155,30 @@ mod tests {
     fn land(world: &mut World) {
         let later = world.now() + 3000.0;
         world.fight_tick(later);
+    }
+
+    #[test]
+    fn skill_training_survives_login_and_advances_only_on_an_accepted_cast() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "Student");
+        let _two = join(&mut world, 2, "Teacher");
+        let (map, from, to) = arena(&mut world, 3);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        let cast = Up::Cast { skill: 1000, aim: net::Aim::Role(net::Target::Hero(2)) };
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.level = 10;
+        p.hero.practice = vec![(1000, 1980)];
+        world.handle(1, cast.clone());
+        world.handle(1, cast.clone());
+        assert_eq!(world.players[&1].hero.practice, [(1000, 1990)]);
+        world.left(1);
+        let _again = join(&mut world, 3, "Student");
+        assert_eq!(world.players[&3].hero.practice, [(1000, 1990)]);
+        world.relocate(3, map, from.to_array());
+        world.handle(3, cast);
+        assert_eq!(world.players[&3].known(1000).unwrap().0, 1);
+        assert!(world.players[&3].hero.practice.is_empty());
     }
 
     #[test]

@@ -100,6 +100,7 @@ pub struct Hero {
     pub worn: Vec<Option<Stack>>,
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
     pub skills: Vec<(u32, usize)>,
+    pub practice: Vec<(u32, u32)>,
 }
 
 pub const TEAM_CHAT: u8 = 2;
@@ -358,6 +359,7 @@ pub enum Down {
     Status(Box<Status>),
     /// The skills the hero knows, by magic type, at their levels.
     Skills(Vec<(u32, usize)>),
+    Practice { skill: u32, level: usize, exp: u32 },
     /// What the hero is now, as a game master made it.
     Profession(u8),
     NpcAppear { id: u32, name: String, look: u32, dir: u8, cell: Cell },

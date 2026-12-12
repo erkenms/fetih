@@ -450,6 +450,7 @@ impl Game {
             }
             ui.revive = age >= f64::from(net::REVIVE_MS);
         }
+        hero.practice.extend(saved.practice.iter().copied());
         let skills = saved.skills.iter().map(|&(id, level)| skill::Skill { id, level }).collect();
         teach(&mut hero, &mut ui, skills);
         let look = if hero.ghost { online::ghost_look(look(&ui.inv).body) } else { look(&ui.inv) };
@@ -4307,7 +4308,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             name: "Hero".into(), role: net::Role::GameMaster, profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
-            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10),
+            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10), practice: Vec::new(),
         };
         for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();

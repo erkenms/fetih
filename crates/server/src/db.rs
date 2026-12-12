@@ -34,7 +34,7 @@ impl Db {
                 protected_until INTEGER NOT NULL DEFAULT 0,
                 -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
                 role INTEGER NOT NULL DEFAULT 1,
-                -- The skills it knows: magic type:level, comma separated.
+                -- The skills it knows: magic type:level[:experience], comma separated.
                 skills TEXT NOT NULL DEFAULT '',
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
@@ -94,7 +94,7 @@ impl Db {
             "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp, skills)
              VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
             params![name, hash, profession, start.map.key(), start.at[0], start.at[1],
-                skill_list(&rules::skill::starter(profession))],
+                skill_list(&rules::skill::starter(profession), &[])],
         );
         Ok(match made {
             Ok(_) => Ok(name.into()),
@@ -140,8 +140,13 @@ impl Db {
                         protected_until: r.get(12)?,
                         bag: Vec::new(),
                         worn: Vec::new(),
+                        practice: r.get::<_, String>(14)?.split(',').filter_map(|s| {
+                            let mut parts = s.split(':');
+                            Some((parts.next()?.parse().ok()?, parts.nth(1)?.parse().ok()?))
+                        }).collect(),
                         skills: r.get::<_, String>(14)?.split(',').filter_map(|s| {
-                            let (kind, level) = s.split_once(':')?;
+                            let mut parts = s.split(':');
+                            let (kind, level) = (parts.next()?, parts.next()?);
                             Some((kind.parse().ok()?, level.parse().ok()?))
                         }).collect(),
                     })
@@ -183,7 +188,7 @@ impl Db {
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
-                skill_list(&hero.skills)],
+                skill_list(&hero.skills, &hero.practice)],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {
@@ -202,6 +207,12 @@ impl Db {
 }
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.
-fn skill_list(skills: &[(u32, usize)]) -> String {
-    skills.iter().map(|(kind, level)| format!("{kind}:{level}")).collect::<Vec<_>>().join(",")
+fn skill_list(skills: &[(u32, usize)], practice: &[(u32, u32)]) -> String {
+    skills.iter().map(|(kind, level)| {
+        let mut entry = format!("{kind}:{level}");
+        if let Some((_, exp)) = practice.iter().find(|(id, exp)| id == kind && *exp > 0) {
+            entry.push_str(&format!(":{exp}"));
+        }
+        entry
+    }).collect::<Vec<_>>().join(",")
 }

@@ -3104,7 +3104,9 @@ impl Ui {
         } else if rank.need_level > hero.level {
             rank.desc.clone()
         } else {
-            data::text("skill_exp").replace("%s", "0.000%")
+            let exp = hero.practice.get(&skill.id).copied().unwrap_or(0);
+            let percent = 100.0 * f64::from(exp) / f64::from(rank.need_exp);
+            data::text("skill_exp").replace("%s", &format!("{percent:.3}%"))
         };
         let lines: Vec<String> = [magic.name.clone(), level, rank.desc_ex.clone(), raise]
             .iter()

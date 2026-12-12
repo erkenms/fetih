@@ -494,7 +494,14 @@ impl Game {
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
             Down::Status(status) => self.apply_status(&status.shifted(now)),
+            Down::Practice { skill, level, exp } => {
+                if let Some(known) = self.hero.skills.iter_mut().find(|s| s.id == skill) {
+                    known.level = level;
+                    self.hero.practice.insert(skill, exp);
+                }
+            }
             Down::Skills(skills) => {
+                self.hero.practice.clear();
                 let skills = skills.into_iter().map(|(id, level)| crate::skill::Skill { id, level }).collect();
                 crate::teach(&mut self.hero, &mut self.ui, skills);
             }
