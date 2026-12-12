@@ -844,7 +844,7 @@ cooldown = [6000, 6000, 6000, 5000, 5000]
 [counter_kill]
 type = 6003
 name = "Karşı Vuruş"
-about = "Açıkken %{percent} olasılıkla bir yem saldırıyı üstlenir, saldırana normal vuruşun %{share} oranında hasar verir."
+about = "Açıkken %{percent} olasılıkla bir yem darbeyi üstlenir ve saldırana normal vuruş hasarının %{share} kadarını verirsin. En fazla 15 saniyede bir tetiklenir."
 sort = 29
 target = 16
 tab = "magic"
