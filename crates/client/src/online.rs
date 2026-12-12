@@ -357,11 +357,24 @@ impl Game {
                 p.numbers.push(number);
             }
         }
-        if (by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
+        let counter = matches!(impact, Damage(_)) && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
+        if (counter || by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
             && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
             && let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
         {
+            if counter {
+                let pos = if mine { Some(self.hero.pos) } else {
+                    self.online.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos)
+                };
+                if let Some(to) = pos {
+                    if by == self.online.id {
+                        self.hero.play(now, rank.art.action, crate::role::facing(to - self.hero.pos), &self.vfs, &self.db, &mut self.model);
+                    } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) {
+                        p.hero.play(now, rank.art.action, crate::role::facing(to - p.hero.pos), &self.vfs, &self.db, &mut p.model);
+                    }
+                }
+            }
             if !rank.art.target_effect.is_empty() {
                 let target = (!mine).then_some(crate::Target::Peer(id));
                 self.hit_fx.push((target, rank.art.target_effect.clone(), now));
