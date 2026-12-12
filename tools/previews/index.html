@@ -89,23 +89,29 @@ function descriptions(){
 $('level').onchange=rank
 function timeline(){
  $('ticks').replaceChildren();$('marks').replaceChildren()
- const draw=(label,hits,old)=>{
+ const draw=(label,hits,old,effect=false)=>{
   const group=document.createElement('div')
   group.className=old?'old':''
-  group.append(label+' · '+(hits.length?'':'No damage'))
+  group.append(label+' · '+(effect?'Impact ':hits.length?'Damage ':'No impact recorded'))
   for(const n of new Set(hits)){
    const tick=document.createElement('span')
    tick.className=group.className;tick.style.left=100*n/Number(range.max)+'%'
+   if(effect)tick.style.background='#8bbaff'
    $('ticks').append(tick)
    const b=document.createElement('button'),count=hits.filter(x=>x===n).length
    b.textContent='F+'+(n-12)+(count>1?' ×'+count:'')
+   if(effect)b.style.color='#8bbaff'
    b.title=Math.round((n-12)*1000/30)+' ms';b.onclick=()=>seek(n)
    group.append(b)
   }
   $('marks').append(group)
  }
- if(mode!=='before')draw('Current',selected.hits,false)
- if(mode!=='current')draw('Before',selected.oldHits,true)
+ const track=(label,hits,impacts,old)=>{
+  if(hits.length||!impacts.length)draw(label,hits,old)
+  if(impacts.length)draw(label,impacts,old,true)
+ }
+ if(mode!=='before')track('Current',selected.hits,selected.impacts,false)
+ if(mode!=='current')track('Before',selected.oldHits,selected.oldImpacts,true)
 }
 function list(){
  const q=$('find').value.toLowerCase(), category=$('filter').value
