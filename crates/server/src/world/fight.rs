@@ -267,7 +267,9 @@ impl World {
     /// Hero `by` hurts monster `id` for `damage`; the kill is credited and looted.
     pub(super) fn hurt_monster(&mut self, by: u32, id: u32, damage: u32, from: Option<IVec2>, poison: bool, fatal: bool) {
         let now = self.now();
-        let Some(m) = self.monsters.get_mut(&id) else { return };
+        let Some(m) = self.monsters.get(&id) else { return };
+        let passive = self.kinds[&self.spawns[m.spawn].kind].passive;
+        let m = self.monsters.get_mut(&id).unwrap();
         if damage == 0 || m.hp == 0 {
             return;
         }
@@ -279,7 +281,7 @@ impl World {
         if m.hp == 0 {
             (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
             m.marks = Marks::default();
-        } else if m.target.is_none() && self.players.contains_key(&by) {
+        } else if !passive && m.target.is_none() && self.players.contains_key(&by) {
             // It turns on what hit it.
             (m.target, m.returning) = (Some(by), false);
         }
@@ -288,10 +290,11 @@ impl World {
         let width = self.maps.get(&m.map).and_then(Option::as_ref).map_or(0, |map| map.width);
         let from = from.map(|c| cell_point(width, c));
         self.tell_monster_watchers(id, Down::MonsterHurt { id, by, damage, dealt, hp, from, poison, fatal });
+        // A practice target fills the XP gauge but gives no experience or loot.
         if !poison && self.players.contains_key(&by) {
-            self.credit(by, dealt, killed.is_some(), now);
+            self.credit(by, if passive { 0 } else { dealt }, killed.is_some(), now);
         }
-        if let Some(life) = killed {
+        if let Some(life) = killed.filter(|_| !passive) {
             self.team_experience(by, life);
             self.monster_loot(id, by, now);
         }

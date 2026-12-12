@@ -93,7 +93,7 @@ pub struct Monster {
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
         let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None };
-        let mut model = Model::load(vfs, db, &look)?;
+        let mut model = if kind.npc { Model::npc(vfs, db, kind.look)? } else { Model::load(vfs, db, &look)? };
         model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
         let height = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)
             .unwrap_or(kind.size as f32);
@@ -208,12 +208,6 @@ impl Monster {
     /// What its poison takes now, if it's due.
     pub fn poisoned(&mut self, now: f64) -> Option<u32> {
         Poison::tick(&mut self.poison, if self.away { 0 } else { self.hp }, now)
-    }
-
-    pub(crate) fn stop_walking(&mut self, world: &World) {
-        self.route.clear();
-        self.ground = world.stacked(self.cell) as f32;
-        self.lift = self.ground;
     }
 
     /// Smoothly drags, knocks back, or kicks the monster into the air to `to`.

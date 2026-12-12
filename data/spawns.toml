@@ -1,10 +1,13 @@
 # Where monsters live: up to `amount` of `monster` within `spread` cells of `at`, each back
 # `respawn` seconds after it dies. From fetih-legacy's spawns, its monsters matched by look and level.
 
-# Around where heroes start, the weakest monsters: two of each within 12 cells, back 8 s after they die.
-start = ["pheasant", "turtledove", "robin", "apparition"]
+# Around where heroes start, the weakest monsters: six of each within 12 cells, back 8 s after they die.
+start = ["pheasant"]
 
 twin_city = [
+    # Practice targets by where heroes start.
+    { monster = "stake", at = [306, 272], spread = 0, amount = 1, respawn = 3 },
+    { monster = "dummy", at = [294, 284], spread = 0, amount = 1, respawn = 3 },
     { monster = "pheasant", at = [382, 456], spread = 15, amount = 10, respawn = 10 },
     { monster = "pheasant", at = [434, 476], spread = 15, amount = 10, respawn = 10 },
     { monster = "pheasant", at = [483, 463], spread = 15, amount = 10, respawn = 10 },

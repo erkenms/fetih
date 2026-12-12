@@ -54,11 +54,14 @@ pub struct Exit {
 pub struct Monster {
     pub key: String,
     pub name: String,
-    /// The client's monster model.
+    /// The client's monster model, or its `NpcType` when `npc`.
     pub look: u32,
+    pub npc: bool,
     pub level: u32,
     pub life: u32,
     pub boss: bool,
+    /// Stands where it was put and never hits back: a target to practise on, worth nothing.
+    pub passive: bool,
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
@@ -67,7 +70,7 @@ pub struct Monster {
     pub sight: i32,
     /// The most silver it drops.
     pub silver: u32,
-    /// The life and mana potions it may drop, as item types.
+    /// The life and mana potions it may drop, as item types (0: none).
     pub potions: [u32; 2],
 }
 
@@ -613,15 +616,20 @@ struct RawExit {
 struct RawMonster {
     name: String,
     look: u32,
+    #[serde(default)]
+    npc: bool,
     level: u32,
     life: u32,
     #[serde(default)]
     boss: bool,
+    #[serde(default)]
+    passive: bool,
     size: u32,
     attack: (u32, u32),
     reach: i32,
     sight: i32,
-    loot: RawLoot,
+    #[serde(default)]
+    loot: Option<RawLoot>,
 }
 
 #[derive(Deserialize)]
@@ -744,21 +752,26 @@ fn load() -> Result<Data, String> {
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
     let mut monsters = HashMap::new();
     for (key, m) in raw {
-        let potions = [item("monsters.toml", &m.loot.potions[0])?, item("monsters.toml", &m.loot.potions[1])?];
+        let (silver, potions) = match &m.loot {
+            Some(loot) => (loot.silver, [item("monsters.toml", &loot.potions[0])?, item("monsters.toml", &loot.potions[1])?]),
+            None => (0, [0, 0]),
+        };
         monsters.insert(
             key.clone(),
             Monster {
                 key,
                 name: m.name,
                 look: m.look,
+                npc: m.npc,
                 level: m.level,
                 life: m.life.max(1),
                 boss: m.boss,
+                passive: m.passive,
                 size: m.size,
                 attack: m.attack,
                 reach: m.reach,
                 sight: m.sight,
-                silver: m.loot.silver,
+                silver,
                 potions,
             },
         );

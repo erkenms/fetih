@@ -1,8 +1,33 @@
 # Monster kinds, by our own key. `look`: the client's monster model; `size`: how big it is
 # drawn, in percent (also where its name and life bar sit); `attack`: least and most damage;
 # `reach`/`sight`: cells it hits from and sees a hero from (it goes for heroes on sight);
-# `loot`: most silver it drops and the potions it may drop.
+# `loot`: most silver it drops and the potions it may drop. `npc`: `look` is the client's NPC
+# model instead. `passive`: never moves or hits back and gives no experience or loot, to
+# practise on.
 # A name's comment is the client's English name for the monster.
+
+[stake]
+name = "Kazık"  # Stake
+look = 1563
+npc = true
+passive = true
+level = 1
+life = 10000000
+size = 100
+attack = [0, 0]
+reach = 0
+sight = 0
+
+[dummy]
+name = "Talim Haydudu"  # Bandit, to practise on
+look = 201
+passive = true
+level = 1
+life = 10000000
+size = 100
+attack = [0, 0]
+reach = 0
+sight = 0
 
 [pheasant]
 name = "Sülün"  # Pheasant
