@@ -362,7 +362,8 @@ impl Game {
         let until = |secs| now + 1000.0 * f64::from(secs);
         let mine = id == self.online.id;
         if let Heal(value) = impact && value > 0 {
-            let number = ZoomNum { value, start: now, dx: 0., color: [0., 1., 0.] };
+            let color = if by == self.online.id { zoomnum::HERO_BLOW } else { [1.; 3] };
+            let number = ZoomNum { value, start: now, dx: 0., color };
             if mine {
                 self.hero_numbers.push(number);
             } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
@@ -922,6 +923,19 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn healing_numbers_follow_the_caster_and_skip_overheal() {
+        let Some(mut g) = crate::test_game() else { return };
+        let id = g.online.id;
+        for (by, amount) in [(id, 17), (id + 1, 23), (id, 0)] {
+            g.apply_skill_impact(id, by, None, net::SkillImpact::Heal(amount), 400.);
+        }
+        assert_eq!(g.hero_numbers.len(), 2);
+        assert_eq!(g.hero_numbers[0].color, crate::zoomnum::HERO_BLOW);
+        assert_eq!(g.hero_numbers[1].color, [1.; 3]);
+        assert_eq!(g.hero_numbers[1].value, 23);
+    }
+
     #[test]
     fn a_confirmed_combo_plays_three_attacks_without_extending_the_swing() {
         let Some(mut g) = crate::test_game() else { return };
