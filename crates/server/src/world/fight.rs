@@ -569,7 +569,9 @@ impl World {
             Heal(amount) => {
                 let q = self.players.get_mut(&id).unwrap();
                 let max = q.stats().max_hp;
-                q.hero.hp = q.hero.hp.saturating_add(amount).min(max);
+                let before = q.hero.hp;
+                q.hero.hp = before.saturating_add(amount).min(max);
+                shown = Heal(q.hero.hp.saturating_sub(before));
                 q.dirty = true;
             }
             Poison { share, step, times, chance } => {
@@ -1411,6 +1413,9 @@ impl World {
         }
         for target in targets {
             match target {
+                None | Some(Target::Hero(_)) if s.sort == HEAL && target.is_none_or(|t| t == Target::Hero(by)) => {
+                    self.impact_hero(by, by, Some((sp.id, sp.level)), SkillImpact::Heal(rank.power), now);
+                }
                 None => self.on_caster(by, sp.id, s, rank, share, step, now),
                 Some(Target::Hero(q)) if q == by => self.on_caster(by, sp.id, s, rank, share, step, now),
                 Some(Target::Hero(q)) => self.land_on_hero(by, q, &sp, s, rank, share, now),

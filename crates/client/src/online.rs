@@ -349,6 +349,14 @@ impl Game {
         use SkillImpact::*;
         let until = |secs| now + 1000.0 * f64::from(secs);
         let mine = id == self.online.id;
+        if let Heal(value) = impact && value > 0 {
+            let number = ZoomNum { value, start: now, dx: 0., color: [0., 1., 0.] };
+            if mine {
+                self.hero_numbers.push(number);
+            } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+                p.numbers.push(number);
+            }
+        }
         if (by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
             && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
