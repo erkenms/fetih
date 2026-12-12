@@ -23,6 +23,12 @@ fn record_previews() -> Result<()> {
     for key in keys {
         if !requested.is_empty() && !requested.split(',').any(|s| s==key) { continue; }
         let id = data::get().skills.get(key).map_or(0,|s|s.kind);
+        if id != 0 {
+            let mut levels = std::fs::File::create(out.join(format!("{key}.levels")))?;
+            for (level, rank) in g.ui.magics[&id].ranks.iter().enumerate() {
+                writeln!(levels, "{level}\t{}\t{}\t{}", rank.need_level, rank.need_exp, rank.desc_ex.replace(['\r','\n','\t'], " "))?;
+            }
+        }
         let class = match key {
             "archery"|"throwing_knife" => 2,
             "miss"|"jump_attack"|"scent_sword"|"melee"|"duel"|"jump"|"run" => 0,
@@ -71,8 +77,18 @@ fn record_previews() -> Result<()> {
         };
         let dest = start + IVec2::new(distance,-distance);
         let mut cells=vec![dest];
+        let haste = matches!(key,"cyclone"|"super_cyclone"|"oblivion"|"blade_flurry");
+        let blink = key=="fatal_strike";
+        let vortex = key=="shuriken_vortex";
+        if haste { cells[0]=start+IVec2::new(4,-3); }
+        if blink {
+            cells = [(4,-3),(-1,5),(-5,1),(2,4),(1,-5)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
+        }
         if matches!(key,"scatter"|"arrow_rain"|"hercules"|"twilight_dance"|"shuriken_vortex"|"kinetic_spark"|"fire_circle"|"whirlwind_kick"|"toxic_fog"|"dagger_storm"|"cannon_barrage"|"fatal_spin"|"mortal_strike") {
             cells.extend([dest+IVec2::splat(2),dest-IVec2::splat(2)]);
+        }
+        if vortex {
+            cells = [(3,-2),(-2,3),(0,-1)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
         if matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
         let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
@@ -81,14 +97,14 @@ fn record_previews() -> Result<()> {
         INPUT.with(|q|q.borrow_mut().clear());
         let to=g.world.cell_to_world(dest);
         g.hero.turn_to(to);
-        let mid=(g.hero.pos+to)*0.5-Vec2::Y*78.;
-        let scale=if matches!(key,"twilight_dance"|"whirlwind_kick"|"blade_tempest"|"shuriken_vortex"|"cannon_barrage"|"fatal_spin"|"mortal_strike"|"arrow_rain"|"dagger_storm"|"toxic_fog"|"scatter"|"fire_circle"|"hercules") {1.22} else if distance>=4 {1.48} else {2.0};
+        let mid=g.hero.pos-Vec2::Y*78.;
+        let scale=1.08;
         let mut camera=Camera{origin:mid-Vec2::new(384.,288.)/scale,scale};
         let mut log=std::fs::File::create(out.join(format!("{key}.txt")))?;
         let mut encoder=Command::new("ffmpeg").args(["-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba","-s","768x576","-r","30","-i","-","-an","-c:v","libx264","-threads","3","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart"])
             .arg(out.join(format!("{key}.mp4"))).stdin(Stdio::piped()).spawn()?;
         let focus=matches!(key,"intensify"|"spirit_focus");
-        for frame in 0..if focus {240} else if key=="death" {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
+        for frame in 0..if vortex {225} else if haste || blink {180} else if focus {240} else if key=="death" {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
             let now=frame as f64*1000./30.;
             if frame==12 {
                 if key=="sit" {g.hero.gesture(hero::SIT,now,&g.vfs,&g.db,&mut g.model);}
@@ -111,7 +127,25 @@ fn record_previews() -> Result<()> {
                     g.spell=Some((action,aim));
                 }
             }
-            if (follow && frame==if focus {171} else {54}) || (key=="jump_attack" && frame==40) {g.target=Some(0);}
+            if blink && (54..=102).contains(&frame) && (frame-54)%12==0 {
+                g.target=Some((frame-54)/12);
+            }
+            if haste || vortex {
+                let waypoint = match frame {
+                    42 => Some((-4,3)),
+                    56 if haste => Some((3,4)),
+                    78 if vortex => Some((3,4)),
+                    72 if haste => Some((3,-2)),
+                    108 if vortex => Some((4,-3)),
+                    149 if vortex => Some((-3,-3)),
+                    _ => None,
+                };
+                if let Some((x,y))=waypoint {
+                    g.hero.walk_to_point(g.world.cell_to_world(start+IVec2::new(x,y)));
+                }
+                if haste && frame==95 { g.target=Some(0); }
+            }
+            if (follow && !blink && !haste && frame==if focus {171} else {54}) || (key=="jump_attack" && frame==40) {g.target=Some(0);}
             if key=="adrenaline_rush" && frame==72 { g.spell=Some((action,Aim::Role(Target::Peer(2)))); }
             g.update(now);
             let input=INPUT.with(|q|std::mem::take(&mut *q.borrow_mut()));
@@ -120,6 +154,10 @@ fn record_previews() -> Result<()> {
             for msg in stage.tick(now,input,response) {
                 writeln!(log,"{frame} < {msg:?}")?;
                 g.apply(msg,now);
+            }
+            if matches!(key,"triple_attack"|"windstorm") {
+                let pose=g.hero.pose(now,&mut g.model,&g.vfs,&g.db);
+                writeln!(log,"{frame} pose {} {:.2}",pose.action,pose.frame)?;
             }
             /*SHAKE*/
             loop {
