@@ -291,6 +291,30 @@ pub enum Up {
     Command(Command),
 }
 
+/// Only status visible to the other players.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
+pub struct Effects {
+    pub aura: Option<u32>,
+    pub clones: u8,
+    pub defender: bool,
+    pub invisible: bool,
+    pub flying: bool,
+    pub xp: Option<u32>,
+}
+
+impl Effects {
+    pub fn at(st: &Status, now: f64) -> Self {
+        Self {
+            aura: st.aura,
+            clones: st.clones,
+            defender: now < st.defender_until,
+            invisible: now < st.invisible_until,
+            flying: st.flying(now),
+            xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
+        }
+    }
+}
+
 /// Server to client.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Down {
@@ -300,7 +324,8 @@ pub enum Down {
     Place { map: MapId, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
     Entered(MapId),
-    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32 },
+    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32, effects: Effects },
+    Effects { id: u32, effects: Effects },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },
     Acted { id: u32, action: u32, facing: f32 },

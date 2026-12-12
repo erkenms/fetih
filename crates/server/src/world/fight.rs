@@ -69,6 +69,7 @@ impl Spell {
 pub(super) struct Fighter {
     pub status: Status,
     pub next_swing: f64,
+    visible: net::Effects,
     pub stamina_at: f64,
     pub xp_at: f64,
     /// Who poisons it, for whose blow the poison's bites are.
@@ -79,7 +80,7 @@ pub(super) struct Fighter {
 
 impl Fighter {
     pub fn new(now: f64) -> Self {
-        Self { status: Status::default(), next_swing: 0.0, stamina_at: now, xp_at: now, poisoner: None, sent: None }
+        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, stamina_at: now, xp_at: now, poisoner: None, sent: None }
     }
 }
 
@@ -818,7 +819,7 @@ impl World {
         let (Some(m), Some(p)) = (self.monsters.get(&monster), self.players.get(&id)) else { return };
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
         if m.hp == 0 || !p.hurtable(now) || p.hero.map != m.map || paces(m.cell, p.cell()) > kind.reach + 1
-            || p.fight.status.flying(now)
+            || p.fight.status.flying(now) || now < p.fight.status.invisible_until
         {
             return;
         }
@@ -1576,7 +1577,12 @@ impl World {
         if sent_status != Some(&status) {
             p.tell(Down::Status(Box::new(status.shifted(-now))));
         }
+        let effects = net::Effects::at(&status, now);
         p.fight.sent = Some((status, vitals));
+        if effects != p.fight.visible {
+            p.fight.visible = effects;
+            self.tell_watchers(id, Down::Effects { id, effects });
+        }
     }
 
     /// Shows hero `id` as it now looks to all who see it.

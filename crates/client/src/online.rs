@@ -603,10 +603,18 @@ impl Game {
                     p.fx.push((crate::SHACKLE_CAST, now));
                 }
             }
-            Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms } => {
+            Down::Effects { id, effects } => {
+                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.hero.effects = effects;
+                    p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
+                }
+            }
+            Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms, effects } => {
                 o.peers.retain(|p| p.id != id);
                 let Some(mut model) = model(&self.vfs, &self.db, look) else { return };
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
+                hero.effects = effects;
+                if effects.flying { hero.fly_until = f64::INFINITY; }
                 hero.name = format!("{name}{}", role.tag());
                 if dead {
                     // Long dead: lying, or a ghost already.
@@ -803,7 +811,7 @@ mod tests {
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(Down::Appear {
             id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: game.hero_look().into(),
-            cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0,
+            cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
         }, 0.0);
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];
         assert!(!game.aim_spell(1000, pos, 0.0));

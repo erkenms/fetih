@@ -521,6 +521,7 @@ impl World {
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
+            effects: net::Effects::at(&p.fight.status, self.now()),
             shackle_ms: (p.hero.shackled_until as f64 - self.now()).ceil() as u32,
         }
     }
@@ -848,14 +849,14 @@ impl World {
             return true;
         }
         let keeps = m.target.and_then(|t| self.players.get(&t)).is_some_and(|p| {
-            p.hero.map == map && p.hurtable(now) && far(p.cell(), cell) <= VIEW && far(p.cell(), home) <= LEASH + reach
+            p.hero.map == map && p.hurtable(now) && now >= p.fight.status.invisible_until && far(p.cell(), cell) <= VIEW && far(p.cell(), home) <= LEASH + reach
         });
         if !keeps {
             let nearest = self.player_blocks.near(map, cell, sight)
                 .filter_map(|id| {
                     let p = &self.players[&id];
                     let distance = far(p.cell(), cell);
-                    (p.hurtable(now) && distance <= sight && far(p.cell(), home) <= LEASH + reach).then_some((distance, id))
+                    (p.hurtable(now) && now >= p.fight.status.invisible_until && distance <= sight && far(p.cell(), home) <= LEASH + reach).then_some((distance, id))
                 })
                 .min()
                 .map(|(_, id)| id);

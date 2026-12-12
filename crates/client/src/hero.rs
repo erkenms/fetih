@@ -110,6 +110,7 @@ pub struct Hero {
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
     pub xp: u32,
     pub xp_ready_until: f64,
+    pub effects: net::Effects,
     pub fly_until: f64,
     pub flurry_until: f64,
     pub vortex_until: f64,
@@ -165,6 +166,7 @@ impl Hero {
             stamina: MAX_STAMINA,
             xp: 0,
             xp_ready_until: 0.0,
+            effects: net::Effects::default(),
             fly_until: 0.0,
             flurry_until: 0.0,
             vortex_until: 0.0,

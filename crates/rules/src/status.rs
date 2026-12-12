@@ -79,6 +79,8 @@ pub struct Status {
     pub oblivion_beads: u32,
     /// The one Monk aura on.
     pub aura: Option<u32>,
+    pub clones: u8,
+    pub defender_until: f64,
     /// Path of Shadow on, and the Kinetic Spark toggled on in it.
     pub shadow: bool,
     pub spark: Option<u32>,
@@ -121,6 +123,8 @@ impl Default for Status {
             oblivion_until: 0.0,
             oblivion_beads: 0,
             aura: None,
+            clones: 0,
+            defender_until: 0.0,
             shadow: false,
             spark: None,
             fly_until: 0.0,
@@ -169,6 +173,8 @@ impl Status {
             oblivion_until: t(self.oblivion_until),
             oblivion_beads: self.oblivion_beads,
             aura: self.aura,
+            clones: self.clones,
+            defender_until: t(self.defender_until),
             shadow: self.shadow,
             spark: self.spark,
             fly_until: t(self.fly_until),
