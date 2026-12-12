@@ -808,6 +808,14 @@ impl World {
         }
         let blow = |at| (at, Pending::Blow { by: id, target, damage: None, from: cell, reach: range + SLACK_CELLS, knife: false });
         self.pending.push(blow(now + BLOW_MS));
+        let p = &self.players[&id];
+        if let Some((level, s, _)) = p.known(SHADOW_CLONE) {
+            for i in 0..p.fight.status.clones {
+                let mut spell = Spell::new(id, s.kind, level, Aim::Role(target), cell);
+                spell.targets = Some(vec![Some(target)]);
+                self.schedule(now + BLOW_MS + f64::from(i + 1) * 150.0, Pending::Spell(Box::new(spell)));
+            }
+        }
         // Monk Triple Attack (10490) and Pirate Windstorm (11140): two more blows, now and then.
         let p = &self.players[&id];
         let hands = p.inv();
@@ -1169,7 +1177,7 @@ impl World {
             HEAL => friend(aim, false),
             TRANQUILITY => friend(aim, true),
             SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | TRANSFORM | MEDITATE | VORTEX | SERENITY | COMPASSION | AURA
-            | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK => Aim::Me,
+            | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | DEFENDER | CLONE => Aim::Me,
             STATUS if matches!(kind, STIGMA | MAGIC_SHIELD | STAR_ACCURACY) => friend(aim, false),
             DISPEL_FLY | STATUS if kind == POISON_STAR || kind == ARCHER_BANE => match aim {
                 Aim::Role(Target::Hero(_)) => hostile(aim)?,
@@ -1267,7 +1275,7 @@ impl World {
             (COMPASSION, _) => self.team_spell_targets(by, Aim::Me, reach),
             (ROAR_SORT, _) => self.team_spell_targets(by, Aim::Me, i32::MAX).into_iter().flatten().map(Some).collect(),
             (HEAL | SERENITY | TRANQUILITY | STATUS, _) => support(),
-            (SPARK | MEDITATE | AURA | SHIELD_BLOCK | OBLIVION | COUNTER_KILL | TRANSFORM, _) => vec![None],
+            (SPARK | MEDITATE | AURA | DEFENDER | CLONE | SHIELD_BLOCK | OBLIVION | COUNTER_KILL | TRANSFORM, _) => vec![None],
             (VORTEX, _) => {
                 let at = self.players[&by].cell();
                 self.around(by, at, reach, geo::MOST, None, now).into_iter()
@@ -1338,6 +1346,18 @@ impl World {
         let Some(rank) = s.ranks.get(sp.level) else { return };
         if self.players.get(&sp.by).is_none_or(Player::dead) {
             return;
+        }
+        if let Some(targets) = &mut sp.targets {
+            targets.retain(|t| t.is_none_or(|t| self.hostile(sp.by, t, now)));
+            if targets.is_empty() { return; }
+        }
+        if s.sort == CLONE && sp.targets.is_some() {
+            let p = &self.players[&sp.by];
+            let Aim::Role(target) = sp.aim else { return };
+            if p.fight.status.clones == 0 || !self.hostile(sp.by, target, now)
+                || self.target_cell(target).is_none_or(|at| paces(at, p.cell()) > rank.distance) {
+                return;
+            }
         }
         if s.sort == VORTEX {
             sp.from = self.players[&sp.by].cell();
@@ -1432,6 +1452,9 @@ impl World {
             }
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
             STATUS | TRANSFORM | OBLIVION | ROAR_SORT => {}
+            DEFENDER if shield => st.defender_until = now + step,
+            DEFENDER => {}
+            CLONE => st.clones = if st.clones > 0 { 0 } else { 1 + u8::from(rank.weapon_share().unwrap_or(0) >= 75) },
             AURA => st.aura = if st.aura == Some(id) { None } else { Some(id) },
             SERENITY | TRANQUILITY | COMPASSION => {
                 st.cleanse();
@@ -1603,6 +1626,7 @@ impl World {
             st.transform = None;
             look = true;
         }
+        if !shield { st.defender_until = 0.0; }
         if st.defensive_stance.is_some_and(|(_, until)| now >= until || !shield) {
             st.defensive_stance = None;
         }

@@ -333,6 +333,7 @@ struct Game {
     defense_buff: Option<(u32, f64)>,
     accuracy_buff: Option<(u32, f64)>,
     invisible_until: f64,
+    defender_until: f64,
     transform: Option<(u32, f64)>,
     fatal_strike_until: f64,
     fatal_fade: f64,
@@ -511,6 +512,7 @@ impl Game {
             defense_buff: None,
             accuracy_buff: None,
             invisible_until: 0.0,
+            defender_until: 0.0,
             transform: None,
             fatal_strike_until: 0.0,
             fatal_fade: 0.0,
@@ -576,6 +578,8 @@ impl Game {
         self.defense_buff = None;
         self.accuracy_buff = None;
         self.invisible_until = 0.0;
+        self.defender_until = 0.0;
+        self.hero.effects = Default::default();
         self.transform = None;
         self.fatal_strike_until = 0.0;
         self.fatal_fade = 0.0;
@@ -806,12 +810,14 @@ impl Game {
         self.defense_buff = st.defense_buff;
         self.accuracy_buff = st.accuracy_buff;
         self.invisible_until = st.invisible_until;
+        self.defender_until = st.defender_until;
         let transformed = self.transform.map(|t| t.0) != st.transform.map(|t| t.0) || self.shadow != st.shadow;
         self.transform = st.transform;
         self.fatal_strike_until = st.fatal_strike_until;
         self.oblivion_until = st.oblivion_until;
         self.oblivion_beads = st.oblivion_beads;
         self.aura = st.aura;
+        self.hero.effects.clones = st.clones;
         self.shadow = st.shadow;
         self.spark = st.spark;
         self.shackled = st.shackled_until;
@@ -1094,7 +1100,7 @@ impl Game {
             | skill::AURA
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
-            | skill::WHIRLWIND_KICK => Aim::Hero,
+            | skill::WHIRLWIND_KICK | skill::DEFENDER | skill::CLONE => Aim::Hero,
             skill::STATUS if matches!(id, skill::STIGMA | skill::MAGIC_SHIELD | skill::STAR_ACCURACY) => {
                 friendly().filter(|p| !p.hero.dead()).map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
             }
@@ -1905,7 +1911,7 @@ impl Game {
                     (skill::COMPASSION, _) => self.team_spell_targets(Aim::Hero, reach),
                     (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX).into_iter().flatten().map(Some).collect(),
                     (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => support(),
-                    (skill::SPARK | skill::MEDITATE | skill::AURA | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
+                    (skill::SPARK | skill::MEDITATE | skill::AURA | skill::DEFENDER | skill::CLONE | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
                     (skill::VORTEX, _) => self.around(self.hero.cell, reach, 28, None).into_iter()
                         .filter(|target| !matches!(target, Target::Peer(id) if self.peer(*id).is_some_and(|p| p.hero.flying(now))))
                         .map(Some).collect(),
@@ -1972,7 +1978,7 @@ impl Game {
                         }
                     }
                     (None, skill::SHIELD_BLOCK) => self.shield_block = Some((power, now + step)),
-                    (None, skill::STATUS | skill::TRANSFORM | skill::OBLIVION | skill::ROAR_SORT) => {}
+                    (None, skill::DEFENDER | skill::CLONE | skill::STATUS | skill::TRANSFORM | skill::OBLIVION | skill::ROAR_SORT) => {}
                     (None, skill::AURA) => {
                         self.aura = if self.aura == Some(id) { None } else { Some(id) };
                     }
@@ -2986,6 +2992,7 @@ impl Game {
                             draw_model_alpha(&mut self.model, pose, gfx, f, alpha, false);
                         }
                         let pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+                        draw_clones(w, &self.hero, &mut self.model, &pose, gfx, f);
                         let layer = if now < self.invisible_until {
                             draw_model_alpha(&mut self.model, &pose, gfx, f, 0.45, true)
                         } else {
@@ -2993,6 +3000,9 @@ impl Game {
                         };
                         draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         let at = self.hero.pos - Vec2::new(0.0, self.hero.lift());
+                        if now < self.defender_until {
+                            self.effects.draw(&self.vfs, gfx, f, "mag_pro_rep", at, now);
+                        }
                         if let Some(aura) = self.aura.and_then(skill::aura_effect) {
                             self.effects.draw(&self.vfs, gfx, f, aura, at, now);
                         }
@@ -3032,10 +3042,24 @@ impl Game {
                         let p = &mut self.online.peers[i];
                         draw_combo(&self.combo_images, p.id, &mut p.model, gfx, f, now);
                         let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
-                        let (layer, h) = draw_model_hull(&mut p.model, &pose, gfx, f);
+                        draw_clones(w, &p.hero, &mut p.model, &pose, gfx, f);
+                        let (layer, h) = if p.hero.effects.invisible {
+                            (draw_model_alpha(&mut p.model, &pose, gfx, f, 0.45, true), Vec::new())
+                        } else {
+                            draw_model_hull(&mut p.model, &pose, gfx, f)
+                        };
                         p.hull = h;
                         draw_role_effects(&p.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         let at = p.hero.pos - Vec2::new(0.0, p.hero.lift());
+                        if p.hero.effects.defender {
+                            self.effects.draw(&self.vfs, gfx, f, "mag_pro_rep", at, now);
+                        }
+                        if let Some(name) = p.hero.effects.aura.and_then(skill::aura_effect) {
+                            self.effects.draw(&self.vfs, gfx, f, name, at, now);
+                        }
+                        if let Some(name) = p.hero.effects.xp.and_then(skill::xp_status_effect) {
+                            self.effects.draw(&self.vfs, gfx, f, name, at, now);
+                        }
                         if now < p.poison_until {
                             self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
                         }
@@ -3438,6 +3462,21 @@ fn draw_combo(images: &[(u32, Pose, f64, f64)], id: u32, model: &mut Model, gfx:
             let alpha = 0.42 * (1.0 - (now - start) / lifetime) as f32;
             draw_model_alpha(model, pose, gfx, f, alpha, false);
         }
+    }
+}
+
+fn draw_clones(world: &World, hero: &Hero, model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) {
+    if hero.dead() || hero.effects.clones == 0 {
+        return;
+    }
+    // CCloneMgr::GetStandPos tries the second ring before the first.
+    let cells = [2, 1].into_iter().flat_map(|r| {
+        [IVec2::new(r, -r), IVec2::new(-r, r), IVec2::new(r, 0), IVec2::new(-r, 0),
+            IVec2::new(0, r), IVec2::new(0, -r), IVec2::splat(r), IVec2::splat(-r)]
+    });
+    for cell in cells.map(|d| hero.cell + d).filter(|&c| world.walkable(c)).take(hero.effects.clones as usize) {
+        let feet = pose.feet + world.cell_to_world(cell) - world.cell_to_world(hero.cell);
+        draw_model(model, &Pose { feet, ..*pose }, gfx, f);
     }
 }
 

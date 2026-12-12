@@ -1339,6 +1339,9 @@ impl World {
 
     fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
         let p = self.players.get_mut(&id).unwrap();
+        if p.hero.cell != cell || p.hero.map != map {
+            p.fight.status.defender_until = 0.0;
+        }
         self.player_blocks.move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
         p
@@ -2180,6 +2183,34 @@ mod tests {
         world.handle(3, cast);
         assert_eq!(world.players[&3].known(1000).unwrap().0, 1);
         assert!(world.players[&3].hero.practice.is_empty());
+    }
+
+    #[test]
+    fn shadow_clone_can_be_dismissed_and_disappears_on_death() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "Clone");
+        let id = rules::skill::SHADOW_CLONE;
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.skills = vec![(id, 0)];
+        for expected in [1, 0, 1] {
+            let p = world.players.get_mut(&1).unwrap();
+            p.fight.next_swing = 0.0;
+            p.fight.status.stamina = 100;
+            world.handle(1, Up::Cast { skill: id, aim: net::Aim::Me });
+            land(&mut world);
+            assert_eq!(world.players[&1].fight.status.clones, expected);
+        }
+        let target = join(&mut world, 2, "Other");
+        let (map, from, to) = arena(&mut world, 1);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Swing { target: net::Target::Hero(2), action: 401 });
+        land(&mut world);
+        let hits = target.try_iter().filter(|msg| matches!(msg, Down::Struck { id: 2, .. })).count();
+        assert_eq!(hits, 2);
+        world.kill_hero(1, world.now());
+        assert_eq!(world.players[&1].fight.status.clones, 0);
     }
 
     #[test]
