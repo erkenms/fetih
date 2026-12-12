@@ -656,7 +656,7 @@ mod inventory_tests {
         assert!(ui.release(hero) == Hit::Gear);
         assert_eq!(ui.inv.get(body), armor);
         assert_eq!(ui.inv.get(bag), coat);
-        assert_eq!(ui.profession_name(hero.profession), "WarriorMaster");
+        assert_eq!(ui.profession_name(hero.profession), "Savaşçı Ustası");
     }
 
     #[test]
@@ -954,7 +954,6 @@ pub struct Ui {
     arrow_icon: Option<String>,
     arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
-    professions: HashMap<Profession, String>,
     /// `StrRes.ini`'s lines by number, in the pack's Turkish where it has them.
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
@@ -1120,15 +1119,6 @@ impl Ui {
             .into_iter()
             .map(|i| (i.id, i))
             .collect();
-        let profession_data = read("ini/ProfessionalName.ini")?;
-        let professions = String::from_utf8_lossy(&profession_data)
-            .lines()
-            .filter_map(|line| {
-                let (id, names) = line.trim().split_once(',')?;
-                let (name, _) = names.split_once(',')?;
-                Some((Profession(id.parse().ok()?), name.to_owned()))
-            })
-            .collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
         // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
@@ -1202,7 +1192,6 @@ impl Ui {
             arrow_icon,
             arrow_offset,
             emotions,
-            professions,
             items,
             silver: 0,
             inv: Inventory {
@@ -1406,20 +1395,17 @@ impl Ui {
         self.inv.worn.iter().flatten().filter_map(|stack| self.items.get(&stack.id))
     }
 
+    /// A profession by its `classes.toml` key or name ("InternTrojan" works too).
     pub fn profession(&self, name: &str) -> Option<Profession> {
-        let name = name.replace(' ', "");
-        self.professions.iter()
-            .filter(|(_, title)| title.eq_ignore_ascii_case(&name))
-            .map(|(&profession, _)| profession)
-            .min_by_key(|profession| profession.0)
+        data::get().profession_named(name).map(|p| Profession(p.id))
     }
 
-    pub(crate) fn profession_name(&self, profession: Profession) -> &str {
-        self.professions.get(&profession).map_or("", String::as_str)
+    pub(crate) fn profession_name(&self, profession: Profession) -> &'static str {
+        data::get().profession(profession.0).map_or("", |p| p.name.as_str())
     }
 
-    pub(crate) fn professions(&self) -> impl Iterator<Item = (u8, &str)> {
-        self.professions.iter().map(|(id, name)| (id.0, name.as_str()))
+    pub(crate) fn professions(&self) -> impl Iterator<Item = (u8, &'static str)> {
+        data::get().professions().map(|p| (p.id, p.name.as_str()))
     }
 
     pub(crate) fn can_equip(&self, hero: &Hero, id: u32, slot: Gear) -> bool {

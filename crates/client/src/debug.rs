@@ -1647,10 +1647,10 @@ mod tests {
             return;
         };
         game.debug_action(Action::Edit(Field::Class), 0.0);
-        game.debug_key(None, Some("ARCH"), false, false, false, 0.0);
+        game.debug_key(None, Some("okçu"), false, false, false, 0.0);
         assert!(game.debug_field_key(Some(KeyCode::Enter), 0.0));
         let class = game.debug.value(Field::Class).parse::<u8>().unwrap();
-        assert_eq!(game.ui.profession_name(Profession(class)), "Archer");
+        assert_eq!(game.ui.profession_name(Profession(class)), "Okçu");
 
         game.debug_action(Action::Edit(Field::Item), 0.0);
         game.debug_key(None, Some("108800"), false, false, false, 0.0);

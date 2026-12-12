@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 8] = [
+const FILES: [(&str, &str); 9] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
@@ -17,6 +17,7 @@ const FILES: [(&str, &str); 8] = [
     ("shops.toml", include_str!("../../../data/shops.toml")),
     ("npcs.toml", include_str!("../../../data/npcs.toml")),
     ("skills.toml", include_str!("../../../data/skills.toml")),
+    ("classes.toml", include_str!("../../../data/classes.toml")),
     ("text.toml", include_str!("../../../data/text.toml")),
 ];
 
@@ -117,13 +118,32 @@ pub struct Skill {
     pub about: String,
 }
 
-/// What a class learns, and what a new hero of it starts with, by skill key.
+/// A class: its ranks, what it learns, and what a new hero of it starts with, by skill key.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Class {
-    pub profession: u8,
+    #[serde(skip)]
+    pub key: String,
+    pub name: String,
     pub learns: Vec<String>,
     pub starts: Vec<String>,
+    professions: BTreeMap<String, Profession>,
+}
+
+/// A rank of a class: the number a hero's profession is, and its name.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profession {
+    #[serde(skip)]
+    pub key: String,
+    pub id: u8,
+    pub name: String,
+}
+
+impl Class {
+    pub fn professions(&self) -> impl Iterator<Item = &Profession> {
+        self.professions.values()
+    }
 }
 
 /// The numbers a skill's `about` may name.
@@ -172,10 +192,26 @@ impl Data {
         self.skill_by_kind.get(&kind).map(|key| &self.skills[key])
     }
 
-    /// The class of a profession: its tens, any other is a taoist.
+    /// The class of a profession, by its tens; any other is a taoist.
     pub fn class(&self, profession: u8) -> &Class {
-        let first = profession / 10 * 10;
-        self.classes.iter().find(|c| c.profession == first).unwrap_or_else(|| self.classes.iter().find(|c| c.profession == 100).unwrap())
+        let tens = |c: &&Class| c.professions().any(|p| p.id / 10 == profession / 10);
+        self.classes.iter().find(tens).unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
+    }
+
+    pub fn professions(&self) -> impl Iterator<Item = &Profession> {
+        self.classes.iter().flat_map(Class::professions)
+    }
+
+    pub fn profession(&self, id: u8) -> Option<&Profession> {
+        self.professions().find(|p| p.id == id)
+    }
+
+    /// A profession by its key or name, in any case and with or without spaces or underscores
+    /// ("InternTrojan" is `intern_trojan`).
+    pub fn profession_named(&self, name: &str) -> Option<&Profession> {
+        let squash = |s: &str| s.chars().filter(|c| !matches!(c, ' ' | '_')).flat_map(char::to_lowercase).collect::<String>();
+        let name = squash(name);
+        self.professions().find(|p| squash(&p.key) == name || squash(&p.name) == name)
     }
 
     pub fn map_by_key(&self, key: &str) -> Option<MapId> {
@@ -442,16 +478,10 @@ fn load() -> Result<Data, String> {
         });
     }
 
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct RawSkills {
-        classes: BTreeMap<String, Class>,
-        skills: BTreeMap<String, Skill>,
-    }
-    let raw: RawSkills = parse("skills.toml")?;
+    let raw: BTreeMap<String, Skill> = parse("skills.toml")?;
     let mut skills = HashMap::new();
     let mut skill_by_kind = HashMap::new();
-    for (key, mut s) in raw.skills {
+    for (key, mut s) in raw {
         let mut rest = s.about.as_str();
         while let Some(open) = rest.find('{') {
             let field = rest[open + 1..].split('}').next().unwrap_or_default();
@@ -466,14 +496,20 @@ fn load() -> Result<Data, String> {
         s.key = key.clone();
         skills.insert(key, s);
     }
-    for (name, class) in &raw.classes {
-        if let Some(key) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
-            return Err(format!("skills.toml: {name} has no skill {key}"));
+    let raw: BTreeMap<String, Class> = parse("classes.toml")?;
+    let mut classes = Vec::new();
+    for (key, mut class) in raw {
+        if let Some(skill) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
+            return Err(format!("classes.toml: {key} has no skill {skill}"));
         }
+        for (key, p) in &mut class.professions {
+            p.key = key.clone();
+        }
+        class.key = key;
+        classes.push(class);
     }
-    let classes: Vec<Class> = raw.classes.into_values().collect();
-    if !classes.iter().any(|c| c.profession == 100) {
-        return Err("skills.toml: no taoist (profession 100)".into());
+    if !classes.iter().any(|c| c.key == "taoist") {
+        return Err("classes.toml: no taoist".into());
     }
 
     let text = parse("text.toml")?;
