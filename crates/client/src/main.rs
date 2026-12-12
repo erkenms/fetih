@@ -368,7 +368,6 @@ struct Game {
     online: online::Online,
     /// Numbers over the hero: what it took.
     dash_lines: Vec<(Vec2, Vec2, f64)>,
-    dodges: Vec<(u32, f64)>,
     hero_numbers: Vec<ZoomNum>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
@@ -542,7 +541,6 @@ impl Game {
             zoom: args.zoom,
             online,
             dash_lines: Vec::new(),
-            dodges: Vec::new(),
             hero_numbers: Vec::new(),
             foe: None,
             shackled: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -2322,7 +2320,6 @@ impl Game {
     fn update(&mut self, now: f64) {
         self.hear_server(now);
         self.dash_lines.retain(|&(_, _, at)| now - at < 150.);
-        self.dodges.retain(|&(_, at)| now - at < 1200.);
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {
@@ -3148,14 +3145,6 @@ impl Game {
             let (a, b) = (from - mid, to - mid);
             let alpha = (1. - (now - at) / 150.) as f32;
             f.quad_points("white", [a-edge, b-edge, b+edge, a+edge], [0.,0.,1.,1.], [0.76,0.36,1.,alpha]);
-        }
-        for &(id, at) in &self.dodges {
-            let hero = if id == self.online.id { &self.hero }
-                else if let Some(p) = self.online.peers.iter().find(|p| p.id == id) { &p.hero }
-                else { continue };
-            let age = ((now - at) / 1200.) as f32;
-            let top = hero.pos - Vec2::Y * (hero.lift() + zoomnum::ABOVE_FEET + 36. + 80. * age);
-            self.ui.dodge_label(gfx, f, top, age);
         }
         for n in &self.hero_numbers {
             n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);

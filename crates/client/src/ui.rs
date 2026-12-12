@@ -3056,14 +3056,6 @@ impl Ui {
         self.font.draw(gfx, f, text, at, PX, color, dpi);
     }
 
-    pub fn dodge_label(&self, gfx: &mut Gfx, f: &mut Frame, top: Vec2, age: f32) {
-        let text = data::text("combat_miss");
-        let size = PX * (1.5 + (1. - age * 5.).max(0.));
-        let at = top - Vec2::X * (self.font.width(text, size) / 2.).trunc();
-        self.font.draw(gfx, f, text, at + Vec2::ONE, size, [0., 0., 0., 1. - age], 1.);
-        self.font.draw(gfx, f, text, at, size, [1., 1., 1., 1. - age], 1.);
-    }
-
     /// A solid rectangle (`CMyBitmap::ShowBlock`).
     pub fn block(&self, _gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
         f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);

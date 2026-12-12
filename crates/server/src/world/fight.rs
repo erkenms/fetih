@@ -860,7 +860,7 @@ impl World {
             let accuracy = if now < st.accuracy_until { 300 } else { st.accuracy_buff(now).unwrap_or(100) };
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
             if dodge > 0 && self.below(100) < dodge {
-                self.tell_near(q, Down::Dodged { id: q });
+                self.tell_near(q, Down::Dodged { id: q, facing: geo::facing(self.players[&q].cell(), from) });
                 return;
             }
         }

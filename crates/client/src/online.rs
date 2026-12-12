@@ -448,7 +448,6 @@ impl Game {
                 self.quit = true;
             }
             Down::Entered(map) => {
-                self.dodges.clear();
                 let reset = o.entered.is_some();
                 o.entered = Some(map);
                 self.ground.clear();
@@ -525,7 +524,13 @@ impl Game {
                 }
             }
             Down::FatalStrike { id, cell, facing } => self.fatal_attack(id, IVec2::from_array(cell), facing, now),
-            Down::Dodged { id } => self.dodges.push((id, now)),
+            Down::Dodged { id, facing } => {
+                if id == o.id {
+                    self.hero.dodge(now, facing, &self.vfs, &self.db, &mut self.model);
+                } else if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                    p.hero.dodge(now, facing, &self.vfs, &self.db, &mut p.model);
+                }
+            }
             Down::Struck { id, damage, hp, .. } if id == o.id => self.struck(damage, hp, now),
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
@@ -923,6 +928,20 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_dodge_faces_the_attacker_without_interrupting_a_swing() {
+        let Some(mut g) = crate::test_game() else { return };
+        let dodge = net::Down::Dodged { id: g.online.id, facing: 45. };
+        g.apply(dodge.clone(), 100.);
+        let pose = g.hero.pose(100., &mut g.model, &g.vfs, &g.db);
+        assert_eq!((pose.action, pose.facing_deg), (310, 45.));
+        assert!(g.hero_numbers.is_empty());
+        g.hero.play(200., 401, 90., &g.vfs, &g.db, &mut g.model);
+        g.apply(dodge, 210.);
+        let pose = g.hero.pose(210., &mut g.model, &g.vfs, &g.db);
+        assert_eq!((pose.action, pose.facing_deg), (401, 90.));
+    }
+
     #[test]
     fn healing_numbers_follow_the_caster_and_skip_overheal() {
         let Some(mut g) = crate::test_game() else { return };
