@@ -225,14 +225,14 @@ impl GroundItem {
     fn appearance(&self, id: u32) -> Down {
         let type_id = match self.loot {
             Loot::Item([id, _]) => id,
-            Loot::Silver(amount) => match amount {
-                0..=50 => 1090000,
-                51..=100 => 1090010,
-                101..=1000 => 1090020,
-                1001..=5000 => 1091000,
-                5001..=10000 => 1091010,
-                _ => 1091020,
-            },
+            Loot::Silver(amount) => data::get().items[match amount {
+                0..=50 => "silver_coins",
+                51..=100 => "silver_handful",
+                101..=1000 => "silver_pile",
+                1001..=5000 => "gold_coins",
+                5001..=10000 => "gold_handful",
+                _ => "gold_pile",
+            }],
         };
         Down::GroundItem { id, type_id, cell: self.cell.to_array() }
     }

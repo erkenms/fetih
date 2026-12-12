@@ -549,4 +549,25 @@ mod tests {
         }
         assert!(missing.is_empty(), "not in data/text.toml: {missing:?}");
     }
+
+    /// Every item key the code names is in `items.toml`.
+    #[test]
+    fn every_item_the_code_says_is_there() {
+        let data = super::load().unwrap();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut missing = Vec::new();
+        for dir in std::fs::read_dir(crates).unwrap().flatten() {
+            for file in std::fs::read_dir(dir.path().join("src")).into_iter().flatten().flatten() {
+                let code = std::fs::read_to_string(file.path()).unwrap_or_default();
+                let mut named: Vec<&str> = code.split("items[\"").skip(1).map(|part| part.split('"').next().unwrap()).collect();
+                // A key picked by a match, as world.rs does for silver on the ground.
+                if let Some(at) = code.find("items[match") {
+                    let arms = code[at..].split("}]").next().unwrap();
+                    named.extend(arms.split("=> \"").skip(1).map(|part| part.split('"').next().unwrap()));
+                }
+                missing.extend(named.into_iter().filter(|key| !data.items.contains_key(*key)).map(String::from));
+            }
+        }
+        assert!(missing.is_empty(), "not in data/items.toml: {missing:?}");
+    }
 }

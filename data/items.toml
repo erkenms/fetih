@@ -1,6 +1,14 @@
 # Items the game's data names, by our own key: the Windows client's item type, whose art and
 # stats the game still draws and reads until the item model is ours.
 
+# Silver on the ground, by how much there is.
+silver_coins = 1090000
+silver_handful = 1090010
+silver_pile = 1090020
+gold_coins = 1091000
+gold_handful = 1091010
+gold_pile = 1091020
+
 iron_helmet = 111003
 bronze_helmet = 111013
 silver_helmet = 111023
