@@ -33,13 +33,16 @@ choose them from.
 
 `crates/server` is the game server, one process on one port (`net::PORT`, 5816) with no
 separate login server: `cargo run --release -p server` (heroes in SQLite, `state/fetih.db`; it
-reads the maps' cells from the same client files, all else from `data/`; `--dev` lets the
-developer panel teleport). A connection's first message logs in and makes the hero if the name is new; then the
+reads the maps' cells from the same client files, all else from `data/`). Each hero has a
+role (`net::Role`: banned, player, verified, moderator, game master, admin), set with
+`cargo run --release -p server -- --role NAME=game_master`; the client shows the developer
+panel (F12) to game masters and admins only, and the server does its teleports and items for
+them only; their name shows a ` [GM]` tag. A connection's first message logs in and makes the hero if the name is new; then the
 same connection plays; when it closes, the client quits. `crates/net` holds the messages both
 sides speak. The server keeps the monsters (`data/spawns.toml`; wandering, hunting heroes, life, death, respawn) and who sees whom; the
 client still decides its own blows, damage, experience and items and reports them, and works out
 what a monster's swing does to it. The server decides who's dead and where they rise, lets heroes
-hurt each other off `net::PEACEFUL` maps, swaps traded items, and drops a hero's old connection
+hurt each other off peaceful maps, swaps traded items, and drops a hero's old connection
 when it logs in again. A headless `--script` keeps real time, so two scripted clients can play
 together (`foe`, `trader`, `offer`, `raise`, `shackle`, `map`); the client's tests welcome it with a server
 of their own.
@@ -54,7 +57,7 @@ of their own.
   fix the label or the design.
 - Nothing on screen steals focus or shuts because of something else: a player flees, casts and
   picks from a window at once, so one thing never closes or blocks another.
-- Show visible changes with `--shot` or `--frames`, on a `--dev` server (`map` and the
+- Show visible changes with `--shot` or `--frames`, as a game master (`map` and the
   developer panel then teleport).
 - Commits: Conventional, one short line, no trailers. Small, per feature.
 

@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use net::{Down, Up};
 use tq::Vfs;
 
@@ -26,7 +26,7 @@ fn main() -> Result<()> {
     let mut client = tq::client_dir();
     let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db"));
     let mut bind = format!("0.0.0.0:{}", net::PORT);
-    let mut dev = false;
+    let mut grant = None;
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
@@ -34,14 +34,23 @@ fn main() -> Result<()> {
             "--client" => client = value()?.into(),
             "--db" => db = value()?.into(),
             "--bind" => bind = value()?,
-            "--dev" => dev = true,
-            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --bind ADDR:PORT --dev (teleports allowed)"),
+            // `--role NAME=ROLE` sets a hero's role and stops.
+            "--role" => grant = Some(value()?),
+            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --bind ADDR:PORT --role NAME=ROLE"),
         }
     }
     if let Some(dir) = db.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let world = World::new(Vfs::open(&client)?, Db::open(&db)?, dev)?;
+    if let Some(grant) = grant {
+        let (name, role) = grant.split_once('=').context("--role takes NAME=ROLE")?;
+        let keys = net::Role::ALL.map(net::Role::key).join(", ");
+        let role = net::Role::by_key(role).with_context(|| format!("no role {role}; roles: {keys}"))?;
+        ensure!(Db::open(&db)?.set_role(name, role)?, "no hero {name} in {}", db.display());
+        eprintln!("{name} is now {}", role.key());
+        return Ok(());
+    }
+    let world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
     eprintln!("listening on {}", listener.local_addr()?);
     let (tx, rx) = mpsc::channel();

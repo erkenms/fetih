@@ -515,7 +515,11 @@ impl Debug {
 }
 
 impl Game {
+    /// Opens the panel for a game master, or closes it.
     pub(crate) fn toggle_debug(&mut self) {
+        if !self.debug.open && !self.online.role.commands() {
+            return;
+        }
         self.debug.open = !self.debug.open;
         self.debug.blur();
         self.debug.cancel_drag();

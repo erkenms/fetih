@@ -30,6 +30,8 @@ pub struct Online {
     stream: TcpStream,
     inbox: Receiver<Down>,
     pub id: u32,
+    /// What the server lets this account do: the developer panel is for game masters.
+    pub role: net::Role,
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
     entered: Option<net::MapId>,
     pub peers: Vec<Peer>,
@@ -161,7 +163,7 @@ impl Online {
         let mut sent = Sent { cell: IVec2::from_array(hero.cell), bag: hero.bag.clone(), worn: hero.worn.clone(), ..Sent::default() };
         sent.bag.resize(net::BAG_SLOTS, None);
         sent.worn.resize(net::WORN_SLOTS, None);
-        let online = Self { stream, inbox, id, entered: None, peers: Vec::new(), npcs: Vec::new(), monsters: HashMap::new(), sent };
+        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), monsters: HashMap::new(), sent };
         Ok((online, hero, now_ms))
     }
 
@@ -596,11 +598,11 @@ impl Game {
                     p.fx.push((crate::SHACKLE_CAST, now));
                 }
             }
-            Down::Appear { id, name, profession, level, look, cell, gesture, dead, shackle_ms } => {
+            Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms } => {
                 o.peers.retain(|p| p.id != id);
                 let Some(mut model) = model(&self.vfs, &self.db, look) else { return };
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
-                hero.name = name.clone();
+                hero.name = format!("{name}{}", role.tag());
                 if dead {
                     // Long dead: lying, or a ghost already.
                     hero.die(now - 2.0 * GHOST_MS);
@@ -818,7 +820,7 @@ mod tests {
         let pos = game.world.cell_to_world(cell);
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(Down::Appear {
-            id: 2, name: "Rival".into(), profession: 10, level: 1, look: game.hero_look().into(),
+            id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: game.hero_look().into(),
             cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0,
         }, 0.0);
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];

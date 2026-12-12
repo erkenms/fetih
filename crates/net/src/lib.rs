@@ -70,9 +70,56 @@ pub enum Step {
 }
 
 /// A hero as the server keeps it.
+/// What an account may do, kept by the server. The developer panel is for game masters and
+/// admins: the client shows it to them, and the server does what it asks only for them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Role {
+    /// May not log in.
+    Banned,
+    #[default]
+    Player,
+    Verified,
+    Moderator,
+    GameMaster,
+    Admin,
+}
+
+impl Role {
+    pub const ALL: [Role; 6] = [Role::Banned, Role::Player, Role::Verified, Role::Moderator, Role::GameMaster, Role::Admin];
+
+    /// The developer panel's teleports, items and the like.
+    pub fn commands(self) -> bool {
+        self >= Role::GameMaster
+    }
+
+    /// Its number in the database, 0 (banned) to 5 (admin).
+    pub fn number(self) -> u8 {
+        self as u8
+    }
+
+    pub fn from_number(n: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(n)).copied()
+    }
+
+    /// As it is typed: `banned`, `player`, `verified`, `moderator`, `game_master`, `admin`.
+    pub fn key(self) -> &'static str {
+        ["banned", "player", "verified", "moderator", "game_master", "admin"][self as usize]
+    }
+
+    pub fn by_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| r.key() == key)
+    }
+
+    /// The tag after the name of someone who runs the game.
+    pub fn tag(self) -> &'static str {
+        if self.commands() { " [GM]" } else { "" }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
     pub name: String,
+    pub role: Role,
     pub profession: u8,
     pub level: u32,
     pub exp: u64,
@@ -264,7 +311,7 @@ pub enum Down {
     Place { map: MapId, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
     Entered(MapId),
-    Appear { id: u32, name: String, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32 },
+    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32 },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },
     Acted { id: u32, action: u32, facing: f32 },

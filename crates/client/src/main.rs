@@ -4475,7 +4475,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let (mut s, _) = listener.accept().unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
-            name: "Hero".into(), profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
+            name: "Hero".into(), role: net::Role::GameMaster, profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
             died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(),
         };
         for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {

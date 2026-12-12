@@ -65,6 +65,7 @@ type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
 pub struct Npc {
     pub id: u32,
     /// Its key in `data/npcs.toml`.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub key: String,
     name: String,
     look: u32,

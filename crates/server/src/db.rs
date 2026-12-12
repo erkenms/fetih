@@ -32,6 +32,8 @@ impl Db {
                 died_at INTEGER NOT NULL DEFAULT 0,
                 shackled_until INTEGER NOT NULL DEFAULT 0,
                 protected_until INTEGER NOT NULL DEFAULT 0,
+                -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
+                role INTEGER NOT NULL DEFAULT 1,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -43,10 +45,10 @@ impl Db {
                 PRIMARY KEY (hero, worn, slot)
             )",
         )?;
-        for column in ["silver", "died_at", "shackled_until", "protected_until"] {
+        for (column, default) in [("silver", 0), ("died_at", 0), ("shackled_until", 0), ("protected_until", 0), ("role", 1)] {
             let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
             if !exists {
-                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"), [])?;
+                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT {default}"), [])?;
             }
         }
         Ok(db)
@@ -66,12 +68,13 @@ impl Db {
         if password.is_empty() {
             return Ok(Err(data::text("no_password").into()));
         }
-        let found = self.0.query_row("SELECT name, password FROM hero WHERE name = ?1", [name], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        let found = self.0.query_row("SELECT name, password, role FROM hero WHERE name = ?1", [name], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, u8>(2)?))
         }).optional()?;
-        if let Some((name, hash)) = found {
+        if let Some((name, hash, role)) = found {
             let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
             return Ok(match Argon2::default().verify_password(password.as_bytes(), &hash) {
+                Ok(()) if role == net::Role::Banned.number() => Err(data::text("banned").into()),
                 Ok(()) => Ok(name),
                 Err(_) => Err(data::text("wrong_password").into()),
             });
@@ -96,10 +99,15 @@ impl Db {
         })
     }
 
+    /// Sets `name`'s role; false if there's no such hero.
+    pub fn set_role(&self, name: &str, role: net::Role) -> Result<bool> {
+        Ok(self.0.execute("UPDATE hero SET role = ?2 WHERE name = ?1", params![name, role.number()])? > 0)
+    }
+
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -111,6 +119,7 @@ impl Db {
                     };
                     Ok(net::Hero {
                         name: r.get(0)?,
+                        role: net::Role::from_number(r.get(13)?).unwrap_or_default(),
                         profession: r.get(1)?,
                         level: r.get(2)?,
                         exp: r.get::<_, i64>(3)? as u64,

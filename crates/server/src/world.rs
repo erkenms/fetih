@@ -321,8 +321,6 @@ pub struct World {
     rng: u32,
     start: Instant,
     epoch_ms: f64,
-    /// Lets heroes teleport as the developer panel does.
-    dev: bool,
 }
 
 fn far(a: IVec2, b: IVec2) -> i32 {
@@ -330,7 +328,7 @@ fn far(a: IVec2, b: IVec2) -> i32 {
 }
 
 impl World {
-    pub fn new(vfs: Vfs, db: Db, dev: bool) -> Result<Self> {
+    pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
         let kinds = &data::get().monsters;
         let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
         let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
@@ -382,7 +380,6 @@ impl World {
             rng: 0x2537,
             start: Instant::now(),
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
-            dev,
         };
         for npc in npc::from_data() {
             world.add_npc(npc);
@@ -509,6 +506,7 @@ impl World {
         Down::Appear {
             id,
             name: p.hero.name.clone(),
+            role: p.hero.role,
             profession: p.hero.profession,
             level: p.hero.level,
             look: p.look,
@@ -1526,9 +1524,10 @@ impl World {
                 self.relocate(conn, map, cell);
             }
             Up::Teleport { map, cell } => {
-                if !self.dev || !self.walkable(map, IVec2::from_array(cell)) {
+                let commands = self.players[&conn].hero.role.commands();
+                if !commands || !self.walkable(map, IVec2::from_array(cell)) {
                     let p = &self.players[&conn];
-                    eprintln!("{} may not teleport{}", p.hero.name, if self.dev { " there" } else { " (start the server with --dev)" });
+                    eprintln!("{} may not teleport{}", p.hero.name, if commands { " there" } else { " (not a game master)" });
                     self.restore_place(conn);
                     return;
                 }
@@ -1815,7 +1814,7 @@ impl World {
                 let [kind, count] = stack;
                 let map = self.players[&conn].hero.map;
                 let cell = IVec2::from_array(cell);
-                if self.dev && count > 0 && self.item_prices.contains_key(&kind) && self.walkable(map, cell)
+                if self.players[&conn].hero.role.commands() && count > 0 && self.item_prices.contains_key(&kind) && self.walkable(map, cell)
                     && !self.ground_occupied(map, cell)
                 {
                     self.put_ground(map, cell, Loot::Item(stack), None, self.now());
@@ -1853,7 +1852,12 @@ mod tests {
     }
 
     fn join(world: &mut World, id: u32, name: &str) -> Receiver<Down> {
+        join_as(world, id, name, net::Role::Player)
+    }
+
+    fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Receiver<Down> {
         let name = world.db.login(name, "test", 10).unwrap().unwrap();
+        world.db.set_role(&name, role).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
@@ -1868,7 +1872,7 @@ mod tests {
             return None;
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
-        Some(World::new(Vfs::open(&path).unwrap(), db, true).unwrap())
+        Some(World::new(Vfs::open(&path).unwrap(), db).unwrap())
     }
 
     #[test]
@@ -2039,11 +2043,14 @@ mod tests {
     #[test]
     fn shared_loot_and_trade_keep_one_copy_across_relogins() {
         let Some(mut world) = test_world() else { return };
-        let one = join(&mut world, 1, "First");
+        let one = join_as(&mut world, 1, "First", net::Role::GameMaster);
         let two = join(&mut world, 2, "Second");
         let stack = [1088001, 1];
         let cell = start().at;
         assert!(world.item_prices.contains_key(&stack[0]));
+        // Only a game master's panel makes items.
+        world.handle(2, Up::SpawnItem { stack, cell });
+        assert!(world.ground.is_empty());
 
         world.handle(1, Up::SpawnItem { stack, cell });
         let item = two.try_iter().find_map(|msg| match msg {
@@ -2386,5 +2393,22 @@ mod tests {
         assert!(matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price / 3));
         assert_eq!(world.players[&1].hero.bag[1], None);
         assert_eq!(world.db.hero("Shopper").unwrap().unwrap().silver, saber_price / 3);
+    }
+
+    #[test]
+    fn only_game_masters_teleport_and_the_banned_stay_out() {
+        let Some(mut world) = test_world() else { return };
+        let _gm = join_as(&mut world, 1, "Master", net::Role::GameMaster);
+        let _player = join(&mut world, 2, "Walker");
+        let to = start().at;
+        let from = world.players[&2].hero.cell;
+        let elsewhere = (1..40).map(|d| [to[0] + d, to[1]]).find(|&c| world.walkable(start().map, IVec2::from_array(c)) && c != from).unwrap();
+        world.handle(1, Up::Teleport { map: start().map, cell: elsewhere });
+        world.handle(2, Up::Teleport { map: start().map, cell: elsewhere });
+        assert_eq!(world.players[&1].hero.cell, elsewhere);
+        assert_eq!(world.players[&2].hero.cell, from);
+
+        world.db.set_role("Walker", net::Role::Banned).unwrap();
+        assert_eq!(world.db.login("Walker", "test", 10).unwrap(), Err(data::text("banned").into()));
     }
 }

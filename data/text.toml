@@ -6,6 +6,7 @@ name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."  # A name is 2 to
 no_password = "Şifre yok."  # No password.
 wrong_password = "Yanlış şifre."  # Wrong password.
 name_taken = "Bu ad az önce alındı."  # That name was just taken.
+banned = "Bu hesap yasaklandı."
 cant_load_hero = "Kahraman yüklenemedi."  # Could not load hero.
 
 # Told to one hero, in the system channel.
