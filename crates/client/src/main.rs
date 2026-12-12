@@ -1257,10 +1257,8 @@ impl Game {
             };
             damage = damage * u64::from(xp) / 100;
         }
-        // Tyrant Aura grants +30% Critical Strike (1.5x blow); Accuracy XP grants +50% Crit.
-        let crit = if self.aura == Some(skill::TYRANT_AURA) { 30 } else { 0 }
-            + if now < self.accuracy_until { 50 } else { 0 }
-            + self.accuracy_buff.filter(|&(_, until)| now < until).map_or(0, |(share, _)| share.saturating_sub(100));
+        let crit = self.aura.filter(|&id| id == skill::TYRANT_AURA)
+            .and_then(|id| self.spell_rank(id)).map_or(0, |(_, _, rank)| rank.power);
         if crit > 0 && self.rng.below(100) < crit {
             damage = damage * 3 / 2;
         }

@@ -244,8 +244,22 @@ impl World {
         self.pending.push((at, what));
     }
 
-    /// Hero `by`'s blow at `share` percent of its weapon's on `target`: Intensify, Stigma,
-    /// the XP skills and critical strikes counted in.
+    fn aura_power(&self, id: u32, aura: u32, now: f64) -> u32 {
+        let p = &self.players[&id];
+        std::iter::once(p).chain(p.heroes.iter().filter_map(|q| self.players.get(q))
+            .filter(|q| p.team.is_some() && p.team == q.team && q.hero.map == p.hero.map))
+            .filter(|q| !q.dead() && if aura == MAGIC_DEFENDER {
+                now < q.fight.status.defender_until && q.holds(SHIELDS)
+            } else {
+                q.fight.status.aura == Some(aura)
+            })
+            .filter_map(|q| {
+                let (_, _, rank) = q.known(aura)?;
+                let power = if aura == MAGIC_DEFENDER { q.power().saturating_add(20) } else { rank.power };
+                (paces(q.cell(), p.cell()) <= rank.range).then_some(power)
+            }).max().unwrap_or(0)
+    }
+
     fn blow(&mut self, by: u32, mut share: u32, target: Target, now: f64) -> u32 {
         let s = self.players[&by].stats();
         let st = &mut self.players.get_mut(&by).unwrap().fight.status;
@@ -254,8 +268,7 @@ impl World {
         {
             share += charge.saturating_sub(100);
         }
-        let (stigma, xp, active, aura, accuracy, accuracy_buff) =
-            (st.stigma(now), st.xp_buff(now), st.active_xp.map(|x| x.id), st.aura, now < st.accuracy_until, st.accuracy_buff(now));
+        let (stigma, xp, active) = (st.stigma(now), st.xp_buff(now), st.active_xp.map(|x| x.id));
         let mut damage = u64::from(self.range(s.min_attack, s.max_attack)) * u64::from(share) / 100;
         if let Some(stigma) = stigma {
             damage = damage * u64::from(stigma) / 100;
@@ -267,10 +280,11 @@ impl World {
             };
             damage = damage * u64::from(xp) / 100;
         }
-        // Tyrant Aura grants +30% Critical Strike (1.5x blow); Accuracy XP grants +50% Crit.
-        let crit = if aura == Some(TYRANT_AURA) { 30 } else { 0 }
-            + if accuracy { 50 } else { 0 }
-            + accuracy_buff.map_or(0, |share| share.saturating_sub(100));
+        let resist = match target {
+            Target::Hero(q) => self.aura_power(q, FEND_AURA, now),
+            Target::Monster(_) => 0,
+        };
+        let crit = self.aura_power(by, TYRANT_AURA, now).saturating_sub(resist);
         if crit > 0 && self.below(100) < crit {
             damage = damage * 3 / 2;
         }
@@ -460,10 +474,17 @@ impl World {
         if p.dead() || damage == 0 {
             return;
         }
+        if !physical && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1) {
+            return;
+        }
         let base = p.stats().defense;
         let extra = p.fight.status.defense(base, now).saturating_sub(base);
         let damage = damage.saturating_sub(extra).max(1);
-        let damage = if physical { self.block(id, damage, now) } else { damage };
+        let damage = if physical {
+            self.block(id, damage, now)
+        } else {
+            damage.saturating_sub(p.stats().magic_defense).max(1)
+        };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
 
@@ -512,10 +533,15 @@ impl World {
         let mut shown = impact;
         match impact {
             Damage(damage) => {
-                let physical = spell.is_none_or(|(skill, level)| {
-                    data::get().skill_of(skill).and_then(|s| s.ranks.get(level)).is_some_and(|r| r.weapon_share().is_some())
+                let source = spell.and_then(|(kind, level)| Some((skill(kind)?, level)));
+                let physical = source.is_none_or(|(s, level)| {
+                    s.sort == DANCE || s.ranks.get(level).is_some_and(|r| r.weapon_share().is_some())
                 });
-                self.tell_near(id, Down::SkillImpact { id, by, spell, impact });
+                let resistance = source.and_then(|(s, _)| s.resisted_by.as_ref()).map_or(0, |key| {
+                    self.aura_power(id, data::get().skills[key].kind, now).min(100)
+                });
+                let damage = (u64::from(damage) * u64::from(100 - resistance) / 100).max(1) as u32;
+                self.tell_near(id, Down::SkillImpact { id, by, spell, impact: Damage(damage) });
                 self.hurt_hero(by, id, damage, physical, now);
                 return;
             }
@@ -793,6 +819,14 @@ impl World {
             || self.target_cell(target).is_none_or(|at| paces(at, from) > reach)
         {
             return;
+        }
+        if let Target::Hero(q) = target {
+            let st = &self.players[&by].fight.status;
+            let accuracy = if now < st.accuracy_until { 300 } else { st.accuracy_buff(now).unwrap_or(100) };
+            let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
+            if dodge > 0 && self.below(100) < dodge {
+                return;
+            }
         }
         let melee = damage.is_none();
         let damage = damage.unwrap_or_else(|| self.blow(by, 100, target, now));
