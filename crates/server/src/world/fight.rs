@@ -663,7 +663,6 @@ impl World {
         }
     }
 
-    /// Ninja passive Gaping Wounds (11230): a chance to take 20% of the target's life left.
     fn try_gaping_wounds(&mut self, by: u32, target: Target, double: bool, now: f64) {
         if !self.alive(target) {
             return;
@@ -674,16 +673,10 @@ impl World {
             return;
         }
         let chance = if double { (rank.percent * 2).min(100) } else { rank.percent };
-        let share = rank.weapon_share().unwrap_or(20);
         if self.below(100) < chance {
-            match target {
-                Target::Monster(m) => {
-                    let extra = (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32;
-                    self.tell_monster_watchers(m, Down::MonsterImpact { id: m, by, spell: Some((GAPING_WOUNDS, level)), impact: SkillImpact::LifeShare(share) });
-                    self.hurt_monster(by, m, extra, None, false, false);
-                }
-                Target::Hero(q) => self.impact_hero(by, q, Some((GAPING_WOUNDS, level)), SkillImpact::LifeShare(share), now),
-            }
+            self.players.get_mut(&by).unwrap().train(GAPING_WOUNDS);
+            let spell = Spell::new(by, GAPING_WOUNDS, level, Aim::Role(target), self.players[&by].cell());
+            self.schedule(now + rank.wound_delay, Pending::Spell(Box::new(spell)));
         }
     }
 
@@ -1193,7 +1186,7 @@ impl World {
             },
             AREA if s.target & AT_CELL != 0 => cell(aim)?,
             AREA => Aim::Me,
-            ATTACK | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => hostile(aim)?,
+            ATTACK | SHADE | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => hostile(aim)?,
             _ => return None,
         })
     }
@@ -1406,10 +1399,13 @@ impl World {
                                     let boss = self.kinds[&self.spawns[self.monsters[&m].spawn].kind].boss;
                                     self.blow(by, if boss { 100 } else { share }, Target::Monster(m), now)
                                 }
-                                (_, DISPEL_FLY, Some(share)) => (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32,
+                                (_, DISPEL_FLY | SHADE | GAPING, Some(share)) => (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32,
                                 (_, _, Some(share)) => self.blow(by, share, Target::Monster(m), now),
                                 _ => self.magic_blow(by, rank.power),
                             };
+                            self.tell_monster_watchers(m, Down::MonsterImpact {
+                                id: m, by, spell: Some((sp.id, sp.level)), impact: SkillImpact::Damage(damage),
+                            });
                             let turn = share.is_some() || rank.trace.is_some();
                             self.hurt_monster(by, m, damage, turn.then_some(sp.from), false, false);
                             self.post_hit(by, Target::Monster(m), &sp, s, rank, marked, true, now);
@@ -1486,6 +1482,7 @@ impl World {
             STATUS => return,
             FOG => SkillImpact::Poison { share: share.unwrap_or(0), step: secs, times, chance },
             KRAKENS_REVENGE => SkillImpact::Mark(secs.max(8)),
+            GAPING | SHADE => SkillImpact::LifeShare(share.unwrap_or(0)),
             DISPEL_FLY => SkillImpact::DispelFly { share: share.unwrap_or(0), chance },
             CANNON_BARRAGE => SkillImpact::Damage(self.blow(by, 20, Target::Hero(q), now)),
             _ => SkillImpact::Damage(sp.settled.unwrap_or_else(|| match share {
@@ -1503,8 +1500,9 @@ impl World {
     fn post_hit(&mut self, by: u32, target: Target, sp: &Spell, s: &data::Skill, rank: &data::Rank, marked: bool, dealt: bool, now: f64) {
         let (id, level, from) = (sp.id, sp.level, sp.from);
         let spell = Some((id, level));
-        if matches!(id, TWOFOLD | SUPER_TWOFOLD) {
-            self.try_gaping_wounds(by, target, true, now);
+        if s.sort == ATTACK && dealt && s.represent != VOLLEY {
+            let close = id == SUPER_TWOFOLD && self.target_cell(target).is_some_and(|at| paces(from, at) <= 3);
+            self.try_gaping_wounds(by, target, close, now);
         }
         let (Some(cell), Some(p)) = (self.target_cell(target), self.players.get(&by)) else { return };
         let (here, map) = (p.cell(), p.hero.map);

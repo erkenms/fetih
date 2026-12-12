@@ -2186,6 +2186,27 @@ mod tests {
     }
 
     #[test]
+    fn shade_takes_a_share_of_remaining_health_and_passives_cannot_be_aimed() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "Shade");
+        let _two = join(&mut world, 2, "Target");
+        let (map, from, to) = arena(&mut world, 3);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.skills = vec![(3050, 0), (11960, 0), (11990, 0), (12110, 0)];
+        let hp = world.players[&2].hero.hp;
+        let aim = net::Aim::Role(net::Target::Hero(2));
+        for skill in [11960, 11990, 12110] {
+            world.handle(1, Up::Cast { skill, aim });
+            assert_eq!(world.players[&1].fight.next_swing, 0.0);
+        }
+        world.handle(1, Up::Cast { skill: 3050, aim });
+        land(&mut world);
+        assert_eq!(world.players[&2].hero.hp, hp - (hp / 10).max(1));
+    }
+
+    #[test]
     fn shadow_clone_can_be_dismissed_and_disappears_on_death() {
         let Some(mut world) = test_world() else { return };
         let _one = join(&mut world, 1, "Clone");

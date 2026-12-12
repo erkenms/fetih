@@ -846,32 +846,6 @@ impl Game {
         }
     }
 
-    /// Ninja passive Gaping Wounds (11230): chance to deal 20% of target's current HP on melee / Twofold.
-    fn try_gaping_wounds(&mut self, target: Target, now: f64, double_chance: bool) {
-        if !self.target_alive(target) {
-            return;
-        }
-        let Some((_, magic, rank)) = self.spell_rank(skill::GAPING_WOUNDS) else { return };
-        if !magic.held(self.hands()) {
-            return;
-        }
-        let chance = if double_chance { (rank.percent * 2).min(100) } else { rank.percent };
-        let share = rank.weapon_share().unwrap_or(20);
-        let effect = rank.art.target_effect.clone();
-        if self.rng.below(100) < chance {
-            match target {
-                Target::Monster(i) => {
-                    let extra = (u64::from(self.monsters[i].hp) * u64::from(share) / 100).max(1) as u32;
-                    self.hit_monster(i, extra, None, now);
-                    if !effect.is_empty() {
-                        self.hit_fx.push((Some(target), effect, now));
-                    }
-                }
-                Target::Peer(_) => {}
-            }
-        }
-    }
-
     fn peer(&self, id: u32) -> Option<&online::Peer> {
         self.online.peers.iter().find(|p| p.id == id)
     }
@@ -1137,7 +1111,7 @@ impl Game {
             }
             skill::AREA if magic.target & skill::AT_CELL != 0 => Aim::Cell(self.world.world_to_cell(p)),
             skill::AREA => Aim::Hero,
-            skill::ATTACK | skill::DISPEL_FLY | skill::DASH_HIT | skill::MORTAL_DRAG | skill::BLACKBEARDS_RAGE => {
+            skill::ATTACK | skill::SHADE | skill::DISPEL_FLY | skill::DASH_HIT | skill::MORTAL_DRAG | skill::BLACKBEARDS_RAGE => {
                 match self.hostile_at(p) {
                     Some(target) => Aim::Role(target),
                     None => return false,
@@ -2013,7 +1987,7 @@ impl Game {
                                     let share = if self.monsters[i].kind.boss { 100 } else { share };
                                     self.blow(share, Target::Monster(i), now)
                                 }
-                                (_, skill::DISPEL_FLY, Some(share)) => {
+                                (_, skill::DISPEL_FLY | skill::SHADE, Some(share)) => {
                                     ((self.monsters[i].hp as u64 * u64::from(share)) / 100).max(1) as u32
                                 }
                                 (_, _, Some(share)) => self.blow(share, Target::Monster(i), now),
@@ -2087,9 +2061,6 @@ impl Game {
         now: f64,
     ) {
         let (id, _) = spell;
-        if matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
-            self.try_gaping_wounds(target, now, true);
-        }
         let cell = match target {
             Target::Monster(i) => self.monsters[i].cell,
             Target::Peer(peer) => match self.peer(peer) {
@@ -2157,6 +2128,7 @@ impl Game {
             skill::STATUS => return,
             skill::FOG => SkillImpact::Poison { share: share.unwrap_or(0), step: secs, times, chance },
             skill::KRAKENS_REVENGE => SkillImpact::Mark(secs.max(8)),
+            skill::SHADE => SkillImpact::LifeShare(share.unwrap_or(0)),
             skill::DISPEL_FLY => SkillImpact::DispelFly { share: share.unwrap_or(0), chance },
             skill::CANNON_BARRAGE => SkillImpact::Damage(self.blow(20, target, now)),
             _ => {
@@ -2206,7 +2178,6 @@ impl Game {
                         }
                         Target::Peer(_) => {}
                     }
-                    self.try_gaping_wounds(strike.target, now, false);
                     self.try_black_spot(strike.target, now, false);
                 }
                 continue;
