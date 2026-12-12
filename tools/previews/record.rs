@@ -100,14 +100,14 @@ fn record_previews() -> Result<()> {
         INPUT.with(|q|q.borrow_mut().clear());
         let to=g.world.cell_to_world(dest);
         g.hero.turn_to(to);
-        let mid=g.hero.pos-Vec2::Y*78.;
+        let mid=g.hero.pos-Vec2::Y*if key=="counter_kill" {150.} else {78.};
         let scale=1.08;
         let mut camera=Camera{origin:mid-Vec2::new(384.,288.)/scale,scale};
         let mut log=std::fs::File::create(out.join(format!("{key}.txt")))?;
         let mut encoder=Command::new("ffmpeg").args(["-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba","-s","768x576","-r","30","-i","-","-an","-c:v","libx264","-threads","3","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart"])
             .arg(out.join(format!("{key}.mp4"))).stdin(Stdio::piped()).spawn()?;
         let focus=matches!(key,"intensify"|"spirit_focus");
-        for frame in 0..if vortex {225} else if haste || blink {180} else if focus {240} else if key=="death" {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
+        for frame in 0..if vortex {225} else if haste || blink {180} else if focus {240} else if matches!(key,"death"|"counter_kill") {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
             let now=frame as f64*1000./30.;
             if frame==12 {
                 if key=="sit" {g.hero.gesture(hero::SIT,now,&g.vfs,&g.db,&mut g.model);}

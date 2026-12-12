@@ -18,7 +18,7 @@ FPS = 30
 def events(folder, key):
     log = (folder/f'{key}.txt').read_text()
     hits = [int(n) for n in re.findall(r'^(\d+) < (?:MonsterHurt|Struck) ', log, re.M)]
-    impacts = {int(n) for n in re.findall(r'^(\d+) (?:impact |< (?:Dodged |Miss |Revived\(|Shackled |SkillImpact .*impact: Heal\())', log, re.M)}
+    impacts = {int(n) for n in re.findall(r'^(\d+) (?:impact |< (?:Countered |Dodged |Miss |Revived\(|Shackled |SkillImpact .*impact: Heal\())', log, re.M)}
     # Older captures reported restored HP only through the following vitals update.
     if key in {'advanced_cure','cure','healing_rain','nectar','spirit_healing'} and not impacts:
         hp = [(int(n),int(v)) for n,v in re.findall(r'^(\d+) < Vitals \{ hp: (\d+)',log,re.M)]
