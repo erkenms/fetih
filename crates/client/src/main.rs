@@ -1286,20 +1286,16 @@ impl Game {
         let art = &rank.art;
         let Some((to, _)) = aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers) else { return };
         let flight = art.flight_ms(magic.represent, to.distance(self.hero.pos));
-        let (mut action, mut intone, mut cooldown) = (art.action, art.intone_ms, art.cooldown);
+        let (mut action, intone, mut cooldown) = (art.action, art.intone_ms, art.cooldown);
         if magic.sort == skill::VORTEX {
             action = 0;
         }
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        // Radiant Palm's wave visual starts immediately with action 922; skip dead intone stall.
-        if magic.sort == skill::RADIANT_PALM {
-            intone = 0.0;
-        }
         let (reach, mana, stamina, share) = (rank.distance, rank.mana, self.stamina_cost(rank.stamina, now), rank.weapon_share().unwrap_or(100));
         let (skill_level, range, times, step_secs, power) = (skill.level, rank.range, rank.times, rank.step_secs, rank.power);
-        let (target_delay, wound_delay, impact_lead) = (art.target_delay, art.wound_delay, art.impact_lead_ms());
+        let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
         let is_xp = magic.tab == skill::Tab::Xp;
         let duration = (rank.step_secs as f64 * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
@@ -1453,25 +1449,7 @@ impl Game {
         self.sound.play(&self.vfs, if sort == skill::VORTEX { "sound/stormbegin.wav" } else { &sound });
         self.ui.cast(id, now, self.next_swing.max(now + cooldown));
 
-        let land = match (id, sort) {
-            (skill::TWOFOLD, _) => now + skill::TWOFOLD_BEAT_MS,
-            (skill::BLOODY_SCYTHE, _) => now + 11.0 * 33.0,
-            (_, skill::MORTAL_DRAG) => now + skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS,
-            (_, skill::RADIANT_PALM) => now + 8.0 * 33.0,
-            (_, skill::WHIRLWIND_KICK) => now + 8.0 * 33.0,
-            (_, skill::BLADE_TEMPEST) => now + 120.0,
-            (_, skill::CANNON_BARRAGE) => now + 300.0,
-            (_, skill::VORTEX) => now + f64::from(step_secs.max(1)) * 1000.0,
-            (_, skill::LINE) => now + 150.0,
-            (_, skill::DASH_HIT) => now + 220.0,
-            _ => now + intone + flight + target_delay,
-        };
-        let wound = match (id, sort) {
-            (skill::BLOODY_SCYTHE, _) => 0.0,
-            (_, skill::MORTAL_DRAG | skill::RADIANT_PALM | skill::WHIRLWIND_KICK | skill::BLADE_TEMPEST | skill::LINE | skill::DASH_HIT) => 0.0,
-            _ => wound_delay.max(impact_lead),
-        };
-
+        let land = now + impact;
         let mut arrows = Vec::new();
         if let Some((bow, quiver)) = quiver {
             let volley = represent == skill::VOLLEY;
@@ -1542,7 +1520,7 @@ impl Game {
             start: now,
             flight,
             land,
-            wound: land + wound + if id == skill::SHADOW_SKILL { skill::SHADOW_CHANGE_MS } else { 0.0 },
+            wound: land + wound,
             front: -1.0,
             targets: ranged.then(Vec::new),
             wounded: false,
@@ -2789,7 +2767,7 @@ impl Game {
             let age = now - cast.start;
             let Some((target, lift)) = cast.aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers) else { continue };
             let to = target - Vec2::new(0.0, lift);
-            let intone_ms = if magic.sort == skill::RADIANT_PALM { 0.0 } else { art.intone_ms };
+            let intone_ms = art.intone_ms;
             if cast.damage.is_none() {
                 if age < intone_ms || intone_ms == 0.0 {
                     cast_fx.push((None, art.intone_effect.as_str(), 0.0, age, intone_ms > 0.0, 0.0));
@@ -4944,14 +4922,14 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.refresh_model();
 
-    // Bloody Scythe hits monsters within 4 cells at frame 11 (363 ms), leaving distant monster untouched.
+    // Bloody Scythe shows the impact first and wounds at 500 ms.
     game.spell = Some((11170, Aim::Hero));
     game.update(0.0);
-    game.update(362.0);
+    game.update(499.0);
     assert_eq!(game.monsters[0].hp, 10_000);
-    game.update(363.0);
+    game.update(500.0);
     assert!(game.monsters[0].hp < 10_000 && game.monsters[1].hp < 10_000 && game.monsters[2].hp == 10_000);
-    assert_eq!(game.monsters[0].numbers.last().unwrap().start, 363.0);
+    assert_eq!(game.monsters[0].numbers.last().unwrap().start, 500.0);
 
     // Mortal Drag elongates the scythe, hooks at DRAG_HOOK_MS, and swings target behind the hero.
     let origin = game.hero.cell;
@@ -4986,7 +4964,9 @@ fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
     let aim = game.hero.cell + IVec2::new(4, 0);
     game.spell = Some((10381, Aim::Cell(aim)));
     game.update(0.0);
-    game.update(300.0);
+    game.update(499.0);
+    assert_eq!(game.monsters[0].hp, 10_000);
+    game.update(500.0);
     assert!(game.monsters[0].hp < 10_000 && game.monsters[1].hp == 10_000 && game.monsters[2].hp == 10_000);
 
     // Whirlwind Kick hits within 3 paces (front + back), knocks targets airborne, and respects 1.5 s cd.

@@ -116,8 +116,6 @@ pub struct Art {
     /// intone and the flight; the target is hurt `WoundDelayOfTarget` after that.
     pub target_effect: String,
     pub sound: String,
-    pub target_delay: f64,
-    pub wound_delay: f64,
     /// `CoolDown`: the least time from one cast of it to the next.
     pub cooldown: f64,
 }
@@ -147,15 +145,6 @@ impl Magic {
 }
 
 impl Art {
-    pub fn impact_lead_ms(&self) -> f64 {
-        // Thunder and RedThunder share a flash that starts transparent (66 ms/frame).
-        if self.target_effect.eq_ignore_ascii_case("thunder") || self.target_effect.eq_ignore_ascii_case("redthunder") {
-            66.0
-        } else {
-            0.0
-        }
-    }
-
     /// How long its trace flies `distance` world pixels; a thrown one takes
     /// `TraceEffectSpeed` ms a pixel after its delay (`GetTerainEffectDelay`).
     pub fn flight_ms(&self, represent: u32, distance: f32) -> f64 {
@@ -247,8 +236,6 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 dir_terrain: get("isdirterrianeffect") == "1" || matches!(skill.sort, 3 | FAN | LINE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
-                target_delay: numbers.target_delay,
-                wound_delay: numbers.wound_delay,
                 cooldown: numbers.cooldown,
             };
             let desc = if numbers.need_exp == 0 {
@@ -337,7 +324,7 @@ fn spells_load_what_they_cast_with() {
     assert!(thunder.tab == Tab::Magic && magics[&1010].tab == Tab::Xp && magics[&1045].tab == Tab::KungFu);
     assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
     assert_eq!((magics[&1120].sort, magics[&1120].target & AT_CELL, magics[&1120].ranks[0].range), (AREA, AT_CELL, 8));
-    assert_eq!((magics[&1180].ranks[0].art.target_delay, magics[&1180].ranks[0].art.wound_delay), (500.0, 500.0));
+    assert_eq!((magics[&1180].ranks[0].target_delay, magics[&1180].ranks[0].wound_delay), (500.0, 500.0));
     assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|(id, _)| magics.contains_key(&id)));
     let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
     assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));

@@ -887,7 +887,7 @@ impl World {
         if skill_id == WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        let intone = if s.sort == RADIANT_PALM { 0.0 } else { rank.intone };
+        let intone = rank.intone;
 
         // Paid for; what it turns on, on.
         let p = self.players.get_mut(&id).unwrap();
@@ -989,22 +989,7 @@ impl World {
         }
 
         let flight = flight_ms(s.represent, rank.trace, rank.trace_delay, geo::pixels(cell, at));
-        let land = match (skill_id, s.sort) {
-            (TWOFOLD, _) => TWOFOLD_BEAT_MS,
-            (BLOODY_SCYTHE, _) => 11.0 * 33.0,
-            (_, MORTAL_DRAG) => DRAG_HOOK_MS + DRAG_SWING_MS,
-            (_, RADIANT_PALM | WHIRLWIND_KICK) => 8.0 * 33.0,
-            (_, BLADE_TEMPEST) => 120.0,
-            (_, CANNON_BARRAGE) => 300.0,
-            (_, VORTEX) => pulse,
-            (_, LINE) => 150.0,
-            (_, DASH_HIT) => 220.0,
-            _ => intone + flight + rank.target_delay,
-        };
-        let wound = match (skill_id, s.sort) {
-            (BLOODY_SCYTHE, _) | (_, MORTAL_DRAG | RADIANT_PALM | WHIRLWIND_KICK | BLADE_TEMPEST | LINE | DASH_HIT) => 0.0,
-            _ => rank.wound_delay.max(rank.lead),
-        } + if skill_id == SHADOW_SKILL { SHADOW_CHANGE_MS } else { 0.0 };
+        let (land, wound) = impact(skill_id, s.sort, rank, flight);
 
         // Arrows and knives fly one by one; a volley shares one blow.
         if ranged {
