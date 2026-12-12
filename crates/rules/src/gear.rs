@@ -1,0 +1,372 @@
+//! What a hero carries and wears, and what may go where.
+
+use serde::{Deserialize, Serialize};
+
+use crate::hero::Profession;
+
+pub const BAG_SLOTS: usize = 40;
+pub const WORN_SLOTS: usize = 9;
+
+/// Arrows, by item number.
+pub fn is_arrow(id: u32) -> bool {
+    id / 10_000 == 105
+}
+
+pub fn is_bow(id: u32) -> bool {
+    id / 1000 == 500
+}
+
+/// Throwing knives, by item number / 1000.
+pub const KNIFE: u32 = 613;
+
+/// Where something is worn, in the order the server keeps the worn slots.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
+pub enum Gear {
+    Head,
+    Neck,
+    Ring,
+    Right,
+    Left,
+    Body,
+    Boots,
+    RightAccessory,
+    LeftAccessory,
+}
+
+impl Gear {
+    pub const ALL: [Gear; WORN_SLOTS] = [
+        Gear::Head, Gear::Neck, Gear::Ring, Gear::Right, Gear::Left, Gear::Body, Gear::Boots,
+        Gear::RightAccessory, Gear::LeftAccessory,
+    ];
+
+    /// Where an item goes, by the thousands of its id.
+    pub fn of(id: u32) -> Option<Self> {
+        Some(match id / 1000 {
+            111..=119 | 123 | 141..=145 => Gear::Head,
+            120..=121 => Gear::Neck,
+            150..=152 => Gear::Ring,
+            130..=139 => Gear::Body,
+            160 => Gear::Boots,
+            900 | 1050..=1059 => Gear::Left,
+            350..=370 => Gear::RightAccessory,
+            380 => Gear::LeftAccessory,
+            400..=699 => Gear::Right,
+            _ => return None,
+        })
+    }
+
+    // C3DRole::GetWeaponActionData keys ordinary pairs by the two weapon families.
+    pub fn dual_stance(right: u32, left: u32) -> Option<u32> {
+        Some(match (right / 1000, left / 1000) {
+            (right @ 410..=499, left @ 410..=499) => 600 + right / 10 % 10 * 10 + left / 10 % 10,
+            (601, 601) => 672,
+            (610, 610) => 673,
+            (611, 612) => 674,
+            (613, 613) => 676,
+            _ => return None,
+        })
+    }
+}
+
+/// A place in the bag or on the body.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Spot {
+    Bag(usize),
+    Worn(Gear),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stack {
+    pub id: u32,
+    pub amount: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Inventory {
+    pub bag: [Option<Stack>; BAG_SLOTS],
+    pub worn: [Option<Stack>; WORN_SLOTS],
+}
+
+impl Default for Inventory {
+    fn default() -> Self {
+        Self { bag: [None; BAG_SLOTS], worn: [None; WORN_SLOTS] }
+    }
+}
+
+/// A stack as it is sent and stored: its item and how many.
+pub type Slot = Option<[u32; 2]>;
+
+impl Inventory {
+    /// Bag and worn slots as they are sent and stored.
+    pub fn stacks(&self) -> (Vec<Slot>, Vec<Slot>) {
+        let out = |slots: &[Option<Stack>]| slots.iter().map(|s| s.map(|s| [s.id, s.amount])).collect();
+        (out(&self.bag), out(&self.worn))
+    }
+
+    /// From slots as they are sent and stored; none for a hero yet to play.
+    pub fn from_stacks(bag: &[Slot], worn: &[Slot]) -> Self {
+        let stack = |s: &Slot| s.map(|[id, amount]| Stack { id, amount });
+        Self {
+            bag: std::array::from_fn(|i| bag.get(i).and_then(stack)),
+            worn: std::array::from_fn(|i| worn.get(i).and_then(stack)),
+        }
+    }
+
+    /// Takes the slots the server kept, if it kept any.
+    pub fn restore(&mut self, bag: &[Slot], worn: &[Slot]) {
+        if !bag.is_empty() || !worn.is_empty() {
+            *self = Self::from_stacks(bag, worn);
+        }
+    }
+
+    pub fn worn(&self, g: Gear) -> Option<u32> {
+        self.worn[g as usize].map(|s| s.id)
+    }
+
+    pub fn get(&self, s: Spot) -> Option<Stack> {
+        match s {
+            Spot::Bag(i) => self.bag.get(i).copied().flatten(),
+            Spot::Worn(g) => self.worn[g as usize],
+        }
+    }
+
+    pub fn set(&mut self, s: Spot, stack: Option<Stack>) {
+        match s {
+            Spot::Bag(i) => self.bag[i] = stack,
+            Spot::Worn(g) => self.worn[g as usize] = stack,
+        }
+    }
+
+    /// What it wears, as items.
+    pub fn worn_items(&self) -> impl Iterator<Item = &'static data::Item> + '_ {
+        self.worn.iter().flatten().filter_map(|stack| data::get().item(stack.id))
+    }
+
+    /// What is in its hands, right first.
+    pub fn hands(&self) -> impl Iterator<Item = u32> + use<> {
+        [self.worn(Gear::Right), self.worn(Gear::Left)].into_iter().flatten()
+    }
+
+    pub fn arrows(&self) -> Option<Stack> {
+        self.worn[Gear::Left as usize].filter(|s| is_arrow(s.id))
+    }
+
+    pub fn bow(&self) -> Option<u32> {
+        self.worn(Gear::Right).filter(|&id| is_bow(id))
+    }
+
+    /// A throwing knife in either hand.
+    pub fn knife(&self) -> Option<u32> {
+        self.hands().find(|id| id / 1000 == KNIFE)
+    }
+
+    pub fn spend_arrow(&mut self) {
+        let slot = &mut self.worn[Gear::Left as usize];
+        if let Some(stack) = slot.as_mut().filter(|s| is_arrow(s.id)) {
+            stack.amount -= 1;
+            if stack.amount == 0 {
+                *slot = None;
+            }
+        }
+    }
+
+    /// Takes one from the stack in bag slot `slot`.
+    pub fn spend(&mut self, slot: usize) -> Option<u32> {
+        let place = self.bag.get_mut(slot)?;
+        let stack = place.as_mut()?;
+        let id = stack.id;
+        stack.amount = stack.amount.saturating_sub(1);
+        if stack.amount == 0 {
+            *place = None;
+        }
+        Some(id)
+    }
+
+    /// Swaps two places, returning an incompatible offhand to the bag when the main hand
+    /// changes; whether a hero may wear it is `can_equip`'s to say.
+    pub fn swap_unchecked(&mut self, a: Spot, b: Spot) -> bool {
+        let fits = |s: Spot, stack: Option<Stack>| match (s, stack.map(|stack| stack.id)) {
+            (Spot::Bag(i), _) => i < BAG_SLOTS,
+            (Spot::Worn(Gear::Left), Some(id)) => matches!(Gear::of(id), Some(Gear::Left | Gear::Right)),
+            (Spot::Worn(Gear::Right), Some(id)) if id / 1000 == 612 => false,
+            (Spot::Worn(g), Some(id)) => Gear::of(id) == Some(g),
+            _ => true,
+        };
+        let (x, y) = (self.get(a), self.get(b));
+        if a == b || !fits(a, y) || !fits(b, x) {
+            return false;
+        }
+        let mut next = *self;
+        next.set(a, y);
+        next.set(b, x);
+        if let Some(left) = next.get(Spot::Worn(Gear::Left)) {
+            let right = next.worn(Gear::Right);
+            let moving_left = matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
+            let incompatible = if is_arrow(left.id) || right.is_some_and(is_bow) {
+                is_arrow(left.id) != right.is_some_and(is_bow)
+            } else {
+                Gear::of(left.id) == Some(Gear::Right)
+                    && !right.is_some_and(|r| Gear::dual_stance(r, left.id).is_some())
+                    && (moving_left || right.is_some() || left.id / 1000 == 612)
+            };
+            if incompatible {
+                if moving_left {
+                    return false;
+                }
+                let Some(free) = next.bag.iter_mut().find(|slot| slot.is_none()) else {
+                    return false;
+                };
+                *free = Some(left);
+                next.set(Spot::Worn(Gear::Left), None);
+            }
+        }
+        *self = next;
+        true
+    }
+
+    /// Swaps two places if a hero of `profession` at `level` may wear what ends up worn.
+    pub fn swap(&mut self, profession: Profession, level: u32, from: Spot, to: Spot) -> bool {
+        for (source, destination) in [(from, to), (to, from)] {
+            if let (Some(stack), Spot::Worn(slot)) = (self.get(source), destination)
+                && !can_equip(profession, level, stack.id, slot)
+            {
+                return false;
+            }
+        }
+        self.swap_unchecked(from, to)
+    }
+
+    /// Where a right click on `spot` sends what is there: a bagged item onto the body, a worn
+    /// one back into the bag.
+    pub fn use_spot(&self, profession: Profession, spot: Spot) -> Option<Spot> {
+        let id = self.get(spot)?.id;
+        match spot {
+            Spot::Bag(_) => {
+                let paired = self.worn(Gear::Right).is_some_and(|right| Gear::dual_stance(right, id).is_some());
+                if paired && profession.dual_wields() && (self.worn(Gear::Left).is_none() || id / 1000 == 612) {
+                    Some(Spot::Worn(Gear::Left))
+                } else {
+                    Gear::of(id).map(Spot::Worn)
+                }
+            }
+            Spot::Worn(_) => self.bag.iter().position(Option::is_none).map(Spot::Bag),
+        }
+    }
+
+    /// The bag slot of the best arrows a hero may nock, when no arrows are worn.
+    pub fn arrow_slot(&self, profession: Profession, level: u32) -> Option<usize> {
+        if self.worn(Gear::Left).is_some() {
+            return None;
+        }
+        self.bag.iter().enumerate().filter_map(|(i, slot)| {
+            let stack = slot.filter(|s| is_arrow(s.id))?;
+            let item = data::get().item(stack.id)?;
+            can_equip(profession, level, stack.id, Gear::Left).then_some((i, (item.level, stack.amount)))
+        }).max_by_key(|&(_, priority)| priority).map(|(slot, _)| slot)
+    }
+
+    /// The arrows worn, or those that would be nocked.
+    pub fn available_arrows(&self, profession: Profession, level: u32) -> Option<Stack> {
+        self.arrows().or_else(|| self.arrow_slot(profession, level).and_then(|slot| self.bag[slot]))
+    }
+
+    /// Nocks the best arrows from the bag if none are worn, and says what is worn.
+    pub fn ready_arrows(&mut self, profession: Profession, level: u32) -> Option<Stack> {
+        if let Some(slot) = self.arrow_slot(profession, level) {
+            self.swap(profession, level, Spot::Bag(slot), Spot::Worn(Gear::Left));
+        }
+        self.arrows()
+    }
+
+    /// The first free bag slot.
+    pub fn free_slot(&self) -> Option<usize> {
+        self.bag.iter().position(Option::is_none)
+    }
+}
+
+/// Whether a hero of `profession` at `level` may wear item `id` in `slot`.
+pub fn can_equip(profession: Profession, level: u32, id: u32, slot: Gear) -> bool {
+    data::get().item(id).is_some_and(|item| profession.meets(item.profession) && level >= item.level)
+        && match slot {
+            Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
+            Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
+            _ => true,
+        }
+}
+
+/// A potion's life and mana, if `id` is one.
+pub fn potion(id: u32) -> Option<(u32, u32)> {
+    let item = data::get().item(id)?;
+    ((1_000_000..=1_002_050).contains(&id) && (item.hp > 0 || item.mp > 0)).then_some((item.hp, item.mp))
+}
+
+/// How far a hero holding `right` hits, or shoots with `ammo`.
+pub fn attack_range(right: Option<u32>, ammo: Option<u32>) -> i32 {
+    let item = |id: Option<u32>| id.and_then(|id| data::get().item(id));
+    if let (Some(bow), Some(ammo)) = (item(right), item(ammo)) {
+        return bow.attack_range.midpoint(ammo.attack_range).max(1) as i32;
+    }
+    item(right).map_or(crate::hero::MELEE_RANGE, |item| item.attack_range.max(1) as i32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stack(id: u32) -> Option<Stack> {
+        Some(Stack { id, amount: 1 })
+    }
+
+    #[test]
+    fn replacing_a_dual_wield_pair_respects_bag_capacity() {
+        let mut inv = Inventory { bag: [stack(500209); BAG_SLOTS], worn: [None; WORN_SLOTS] };
+        let right = Spot::Worn(Gear::Right);
+        let left = Spot::Worn(Gear::Left);
+        inv.set(right, stack(420309));
+        inv.set(Spot::Bag(0), stack(410209));
+
+        assert!(inv.swap_unchecked(Spot::Bag(0), left));
+        assert!(!inv.swap_unchecked(Spot::Bag(1), left));
+        assert_eq!(inv.get(left), stack(410209));
+        assert_eq!(inv.bag[1], stack(500209));
+
+        inv.bag[0] = stack(1000000);
+        let full_bag = inv.bag;
+        assert!(!inv.swap_unchecked(Spot::Bag(1), right));
+        assert_eq!(inv.bag, full_bag);
+        assert_eq!(inv.get(right), stack(420309));
+        assert_eq!(inv.get(left), stack(410209));
+
+        inv.bag[0] = None;
+        assert!(inv.swap_unchecked(Spot::Bag(1), right));
+        assert_eq!(inv.get(right), stack(500209));
+        assert_eq!(inv.get(left), None);
+        assert_eq!(inv.bag[0], stack(410209));
+        assert_eq!(inv.bag[1], stack(420309));
+    }
+
+    #[test]
+    fn arrows_require_a_bow_and_keep_their_count_when_moved() {
+        let ammo = Spot::Bag(0);
+        let bow = Spot::Bag(1);
+        let sword = Spot::Bag(2);
+        let left = Spot::Worn(Gear::Left);
+        let right = Spot::Worn(Gear::Right);
+        let mut inv = Inventory { bag: [None; BAG_SLOTS], worn: [None; WORN_SLOTS] };
+        inv.set(ammo, Some(Stack { id: 1050000, amount: 2 }));
+        inv.set(bow, stack(500209));
+        inv.set(sword, stack(420309));
+        assert!(!inv.swap_unchecked(ammo, left));
+        assert!(inv.swap_unchecked(bow, right));
+        assert!(inv.swap_unchecked(ammo, left));
+        inv.spend_arrow();
+        assert!(inv.swap_unchecked(sword, right));
+        assert_eq!(inv.get(left), None);
+        assert_eq!(inv.get(ammo), stack(1050000));
+        assert!(inv.swap_unchecked(sword, right));
+        assert!(inv.swap_unchecked(ammo, left));
+        inv.spend_arrow();
+        assert_eq!(inv.arrows(), None);
+    }
+
+}

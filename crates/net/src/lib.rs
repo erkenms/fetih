@@ -14,11 +14,10 @@ pub type Cell = [i32; 2];
 pub use data::MapId;
 /// An item type and how many.
 pub type Stack = [u32; 2];
-pub const BAG_SLOTS: usize = 40;
-pub const WORN_SLOTS: usize = 9;
+pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
-pub const MELEE_RANGE: i32 = 1;
+pub use rules::hero::MELEE_RANGE;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub struct SlotChange {
@@ -50,16 +49,7 @@ pub fn edit_items(bag: &mut [Option<Stack>], worn: &mut [Option<Stack>], changes
     true
 }
 
-/// The keys of a role's look, as the client's `role::Look`.
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Look {
-    pub body: u32,
-    pub armor: u32,
-    pub head: u32,
-    pub stance: u32,
-    pub right: Option<u32>,
-    pub left: Option<u32>,
-}
+pub use rules::hero::Look;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {

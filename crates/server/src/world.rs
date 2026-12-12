@@ -1395,7 +1395,7 @@ impl World {
             p.notice(BAG_FULL);
             return;
         };
-        let amount = if tq::item::is_arrow(type_id) { 500 } else { 1 };
+        let amount = if rules::gear::is_arrow(type_id) { 500 } else { 1 };
         self.edit_items(conn, |hero| {
             hero.silver -= price;
             hero.bag[slot] = Some([type_id, amount]);

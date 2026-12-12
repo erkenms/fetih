@@ -28,7 +28,6 @@ const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
 const GESTURE_FRAME_MS: f32 = 33.0;
 pub const SIT: u32 = 250;
-pub const MAX_STAMINA: u32 = 100;
 // The standard sword's long swing is 36 frames.
 const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
 const BATTLE_MS: f64 = 10_000.0;
@@ -99,35 +98,7 @@ fn gesture_loop(action: u32) -> Option<u32> {
     }
 }
 
-#[derive(Default, Clone, Copy)]
-pub struct Stats {
-    pub max_hp: u32,
-    pub max_mp: u32,
-    pub min_attack: u32,
-    pub max_attack: u32,
-    pub defense: u32,
-    pub magic_attack: u32,
-    pub magic_defense: u32,
-    pub dodge: u32,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Profession(pub u8);
-
-impl Profession {
-    pub fn meets(self, required: u8) -> bool {
-        data::get().meets(self.0, required)
-    }
-
-    pub fn offhand_open(self) -> bool {
-        // CPlayer::IsItemPositionWeaponLOpen.
-        matches!(self.0, 12..=15 | 21..=25 | 40..=45 | 50..=55 | 62..=65 | 72..=75)
-    }
-
-    pub fn dual_wields(self) -> bool {
-        self.offhand_open() && matches!(self.0 / 10, 1 | 4..=7)
-    }
-}
+pub use rules::hero::{Profession, Stats, MAX_STAMINA};
 
 pub struct Hero {
     pub name: String,
@@ -299,32 +270,7 @@ impl Hero {
     }
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
-        let lvl = self.level.saturating_sub(1);
-        let mana_scale = match self.profession.0 {
-            132..=135 | 142..=145 => u32::from(self.profession.0 % 10 + 1),
-            _ => 1,
-        };
-        let mut s = Stats {
-            max_hp: 120 + lvl * 30,
-            max_mp: (40 + lvl * 5) * mana_scale,
-            min_attack: 5 + lvl * 2,
-            max_attack: 10 + lvl * 3,
-            defense: 5 + lvl,
-            magic_attack: 0,
-            magic_defense: 0,
-            dodge: 0,
-        };
-        for item in worn {
-            s.max_hp += item.hp;
-            s.max_mp += item.mp;
-            s.min_attack += item.min_attack;
-            s.max_attack += item.max_attack;
-            s.defense += item.defense;
-            s.magic_attack += item.magic_attack;
-            s.magic_defense += item.magic_defense;
-            s.dodge += item.dodge;
-        }
-        s
+        rules::hero::stats(self.profession, self.level, worn)
     }
 
     pub fn next_exp(&self) -> u64 {
@@ -332,8 +278,7 @@ impl Hero {
     }
 
     pub(crate) fn level_exp(level: u32) -> u64 {
-        let l = level.max(1) as u64;
-        100 * l * l
+        rules::hero::level_exp(level)
     }
 
     pub fn exp_ratio(&self) -> f32 {

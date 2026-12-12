@@ -377,6 +377,7 @@ dependencies = [
  "objc2-foundation 0.2.2",
  "pollster",
  "rodio",
+ "rules",
  "tq",
  "wgpu",
  "winit",
@@ -1421,6 +1422,7 @@ version = "0.1.0"
 dependencies = [
  "data",
  "postcard",
+ "rules",
  "serde",
 ]
 
@@ -2127,6 +2129,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rules"
+version = "0.1.0"
+dependencies = [
+ "data",
+ "glam",
+ "serde",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.32.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2276,6 +2287,7 @@ dependencies = [
  "glam",
  "net",
  "password-hash",
+ "rules",
  "rusqlite",
  "tq",
 ]

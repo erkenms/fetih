@@ -1,0 +1,81 @@
+//! Who stands where a skill reaches, cell by cell. `hostiles` are the roles that may be hit,
+//! each with its cell.
+
+use glam::{IVec2, Vec2};
+
+/// The most roles one blow reaches.
+pub const MOST: usize = 28;
+
+/// Paces between two cells: the longer of the two ways.
+pub fn paces(a: IVec2, b: IVec2) -> i32 {
+    (a - b).abs().max_element()
+}
+
+/// Up to `limit` of `hostiles` within `reach` of `centre`, nearest first, but `except`.
+pub fn around<T: Copy + PartialEq>(hostiles: impl IntoIterator<Item = (T, IVec2)>, centre: IVec2, reach: i32, limit: usize, except: Option<T>) -> Vec<T> {
+    let mut near: Vec<_> = hostiles.into_iter()
+        .filter(|&(target, cell)| Some(target) != except && paces(cell, centre) <= reach)
+        .collect();
+    near.sort_by_key(|&(_, cell)| (cell - centre).length_squared());
+    near.into_iter().take(limit).map(|(target, _)| target).collect()
+}
+
+/// Those of `hostiles` within `width` of the line from `from` to `to`, nearest first.
+pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, from: IVec2, to: IVec2, width: f32) -> Vec<T> {
+    let seg = (to - from).as_vec2();
+    let len_sq = seg.length_squared();
+    if len_sq < 1e-3 {
+        return Vec::new();
+    }
+    let len = len_sq.sqrt();
+    let mut hits: Vec<_> = hostiles.into_iter()
+        .filter_map(|(target, cell)| {
+            let off = (cell - from).as_vec2();
+            let along = off.dot(seg) / len;
+            if along < -0.5 || along > len + 0.75 {
+                return None;
+            }
+            let perp = (off.x * seg.y - off.y * seg.x).abs() / len;
+            (perp <= width).then_some((target, along))
+        })
+        .collect();
+    hits.sort_by(|a, b| a.1.total_cmp(&b.1));
+    hits.into_iter().take(MOST).map(|(i, _)| i).collect()
+}
+
+/// Those of `hostiles` within `reach` of `origin` and `half` degrees of the way to `aim`.
+pub fn in_fan<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, origin: IVec2, aim: IVec2, reach: i32, half: f32) -> Vec<T> {
+    let half = half.to_radians();
+    let toward = (aim - origin).as_vec2();
+    hostiles.into_iter()
+        .filter(|&(_, cell)| {
+            let off = (cell - origin).as_vec2();
+            off.abs().max_element() <= reach as f32
+                && toward != Vec2::ZERO
+                && (off == Vec2::ZERO || toward.angle_to(off).abs() <= half)
+        })
+        .take(MOST)
+        .map(|(target, _)| target)
+        .collect()
+}
+
+/// The last cell `steps` cells from `from` along `dir` before blocked ground.
+pub fn walkable_line(from: IVec2, dir: Vec2, steps: i32, walkable: impl Fn(IVec2) -> bool) -> IVec2 {
+    let len = dir.length();
+    if len < 1e-3 || steps <= 0 {
+        return from;
+    }
+    let unit = dir / len;
+    let mut last = from;
+    for step in 1..=steps {
+        let cell = from + (unit * step as f32).round().as_ivec2();
+        if cell == last {
+            continue;
+        }
+        if !walkable(cell) {
+            break;
+        }
+        last = cell;
+    }
+    last
+}

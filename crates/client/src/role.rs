@@ -96,15 +96,7 @@ impl RoleDb {
 }
 
 /// Keys into the role tables; `head` is a helmet, or 119000 + a hair style.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Look {
-    pub body: u32,
-    pub armor: u32,
-    pub head: u32,
-    pub stance: u32,
-    pub right: Option<u32>,
-    pub left: Option<u32>,
-}
+pub use rules::hero::Look;
 
 struct SubMesh {
     mesh: Mesh,
@@ -714,18 +706,6 @@ pub fn covers(hull: &[[Vec2; 3]], p: Vec2) -> bool {
         let (x, y, z) = (side(a, b), side(b, c), side(c, a));
         (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
     })
-}
-
-impl From<Look> for net::Look {
-    fn from(l: Look) -> Self {
-        Self { body: l.body, armor: l.armor, head: l.head, stance: l.stance, right: l.right, left: l.left }
-    }
-}
-
-impl From<net::Look> for Look {
-    fn from(l: net::Look) -> Self {
-        Self { body: l.body, armor: l.armor, head: l.head, stance: l.stance, right: l.right, left: l.left }
-    }
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half

@@ -1,0 +1,10 @@
+[package]
+name = "rules"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+data = { path = "../data" }
+glam.workspace = true
+serde = { version = "1", features = ["derive"] }

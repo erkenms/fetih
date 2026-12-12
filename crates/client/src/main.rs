@@ -21,7 +21,8 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use glam::{IVec2, Mat4, Vec2, Vec3};
-use tq::{Vfs, cursor::CursorArt, item::{is_arrow, is_bow}};
+use tq::{Vfs, cursor::CursorArt};
+use rules::gear::{is_arrow, is_bow};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -375,7 +376,7 @@ struct Game {
     shackled: f64,
 }
 
-const HAIR: u32 = 321;
+use rules::hero::HAIR;
 /// Revive (XP) and Pray raise a dead hero.
 const RAISING: [u32; 2] = [1050, 1100];
 /// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
@@ -408,7 +409,6 @@ fn ui_scale(height: u32) -> f32 {
 const SWING_MS: f32 = 800.0;
 /// Throwing knives, by item id / 1000.
 const KNIFE: u32 = 613;
-const GEAR_FOR_POWER: [Gear; 7] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots];
 const MELEE_TARGET_RANGE: i32 = 6;
 const QUICK_KEYS: [KeyCode; ui::QUICK] = [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyT];
 
@@ -424,33 +424,7 @@ fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
 }
 
 fn look(inv: &Inventory) -> Look {
-    let round = |id: u32| id / 10 * 10;
-    let right = inv.worn(Gear::Right);
-    let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
-    let solo = |id| match id / 1000 {
-        611 => 675,
-        613 => 677,
-        kind => kind,
-    };
-    let stance = match (right, left) {
-        (Some(r), Some(l)) if Gear::of(l) == Some(Gear::Left) => match r / 10_000 {
-            40..=49 | 56 => 700 + r / 10_000,
-            _ => solo(r),
-        },
-        (Some(r), Some(l)) => Gear::dual_stance(r, l).unwrap_or(solo(r)),
-        (Some(r), None) => solo(r),
-        (None, Some(_)) => 700,
-        _ => 0,
-    };
-    Look {
-        body: 3,
-        armor: inv.worn(Gear::Body).map_or(0, round),
-        head: inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
-        stance,
-        // An accessory shows instead of what it dresses.
-        right: right.map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
-        left: left.map(|w| inv.worn(Gear::LeftAccessory).unwrap_or(w)),
-    }
+    rules::hero::look(inv).into()
 }
 
 impl Game {
@@ -986,54 +960,16 @@ impl Game {
     }
 
     fn around(&self, centre: IVec2, reach: i32, limit: usize, except: Option<Target>) -> Vec<Target> {
-        let mut near: Vec<_> = self.hostiles()
-            .filter(|&(target, cell, _)| Some(target) != except && (cell - centre).abs().max_element() <= reach)
-            .collect();
-        near.sort_by_key(|&(_, cell, _)| (cell - centre).length_squared());
-        near.into_iter().take(limit).map(|(target, _, _)| target).collect()
+        rules::geo::around(self.hostiles().map(|(t, cell, _)| (t, cell)), centre, reach, limit, except)
     }
 
     /// Walks cell-by-cell from `from` along `dir` up to `steps` cells, stopping before blocked ground.
     fn walkable_line(&self, from: IVec2, dir: Vec2, steps: i32) -> IVec2 {
-        let len = dir.length();
-        if len < 1e-3 || steps <= 0 {
-            return from;
-        }
-        let unit = dir / len;
-        let mut last = from;
-        for step in 1..=steps {
-            let cell = from + (unit * step as f32).round().as_ivec2();
-            if cell == last {
-                continue;
-            }
-            if !self.world.walkable(cell) {
-                break;
-            }
-            last = cell;
-        }
-        last
+        rules::geo::walkable_line(from, dir, steps, |cell| self.world.walkable(cell))
     }
 
     fn in_line(&self, from: IVec2, to: IVec2, width: f32) -> Vec<Target> {
-        let seg = (to - from).as_vec2();
-        let len_sq = seg.length_squared();
-        if len_sq < 1e-3 {
-            return Vec::new();
-        }
-        let len = len_sq.sqrt();
-        let mut hits: Vec<_> = self.hostiles()
-            .filter_map(|(target, cell, _)| {
-                let off = (cell - from).as_vec2();
-                let along = off.dot(seg) / len;
-                if along < -0.5 || along > len + 0.75 {
-                    return None;
-                }
-                let perp = (off.x * seg.y - off.y * seg.x).abs() / len;
-                (perp <= width).then_some((target, along))
-            })
-            .collect();
-        hits.sort_by(|a, b| a.1.total_cmp(&b.1));
-        hits.into_iter().take(28).map(|(i, _)| i).collect()
+        rules::geo::in_line(self.hostiles().map(|(t, cell, _)| (t, cell)), from, to, width)
     }
 
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
@@ -1059,12 +995,7 @@ impl Game {
     }
 
     pub(crate) fn battle_power(&self) -> u32 {
-        self.debug.battle_power.unwrap_or_else(|| {
-            self.hero.level + GEAR_FOR_POWER.iter().filter_map(|&gear| self.ui.inv.worn(gear))
-                .filter(|&id| !is_arrow(id))
-                .map(|id| (id % 10).saturating_sub(5))
-                .sum::<u32>()
-        })
+        self.debug.battle_power.unwrap_or_else(|| rules::hero::battle_power(self.hero.level, &self.ui.inv))
     }
 
     fn hero_look(&self) -> Look {
@@ -1074,13 +1005,9 @@ impl Game {
         if let Some((body, _)) = self.transform {
             return Look { body, armor: 0, head: 0, stance: 0, right: None, left: None };
         }
-        let mut look = look(&self.ui.inv);
+        let look = look(&self.ui.inv);
         if self.shadow {
-            // SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit.
-            let power = self.battle_power();
-            let tier = [200, 300, 370].into_iter().filter(|&threshold| power >= threshold).count();
-            look.armor = 899_050 + tier as u32 * 10;
-            look.head = if tier == 0 { 119_357 } else { 119_000 + HAIR };
+            return rules::hero::shadow_look(look.into(), self.battle_power()).into();
         }
         look
     }
@@ -1401,18 +1328,7 @@ impl Game {
     }
 
     fn in_fan(&self, origin: IVec2, aim: IVec2, reach: i32, half: f32) -> Vec<Target> {
-        let half = half.to_radians();
-        let toward = (aim - origin).as_vec2();
-        self.hostiles()
-            .filter(|&(_, cell, _)| {
-                let off = (cell - origin).as_vec2();
-                off.abs().max_element() <= reach as f32
-                    && toward != Vec2::ZERO
-                    && (off == Vec2::ZERO || toward.angle_to(off).abs() <= half)
-            })
-            .take(28)
-            .map(|(target, _, _)| target)
-            .collect()
+        rules::geo::in_fan(self.hostiles().map(|(t, cell, _)| (t, cell)), origin, aim, reach, half)
     }
 
     /// Casts the chosen spell once its aim is within reach, the hero free and the spell cool.

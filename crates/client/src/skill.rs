@@ -7,89 +7,8 @@ use anyhow::{Context, Result};
 use glam::Vec2;
 use tq::Vfs;
 
-/// magictype's sorts this client casts.
-pub const ATTACK: u32 = 1;
-pub const HEAL: u32 = 2;
-pub const ROAR_SORT: u32 = 11;
-/// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
-pub const AREA: u32 = 5;
-pub const AT_CELL: u32 = 4;
-pub const CORPSE_TARGET: u32 = 64;
-/// Every monster within `distance` of the hero and within a fan toward the cell aimed at.
-pub const FAN: u32 = 4;
-/// A status on the hero, or on a target when `target` is 0 or 64.
-pub const STATUS: u32 = 6;
-/// ArcherBane / Revive sort.
-pub const DISPEL_FLY: u32 = 7;
-/// Warrior Dash knockback melee.
-pub const DASH_HIT: u32 = 12;
-/// Line slash (FastBlade / ScentSword).
-pub const LINE: u32 = 14;
-/// Poisons every monster within `range` of the cell aimed at (Toxic Fog).
-pub const FOG: u32 = 27;
-/// Passive extra blow on normal/single-target attacks (Gaping Wounds).
-pub const GAPING: u32 = 26;
-/// Shuriken Vortex spinning area attack.
-pub const VORTEX: u32 = 28;
-pub const COUNTER_KILL: u32 = 29;
-/// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
-/// (Dagger Storm, "lasts 4 seconds").
-pub const STORM: u32 = 21;
-pub const STORM_PULSES: u32 = 4;
-pub const STORM_PULSE_MS: f64 = 1000.0;
-/// Monk skill sorts.
-pub const SERENITY: u32 = 46;
-pub const TRANQUILITY: u32 = 47;
-pub const RADIANT_PALM: u32 = 48;
-pub const COMPASSION: u32 = 50;
-pub const AURA: u32 = 51;
-pub const SHIELD_BLOCK: u32 = 52;
-pub const OBLIVION: u32 = 53;
-pub const WHIRLWIND_KICK: u32 = 54;
-pub const TRIPLE_HIT: u32 = 55;
-/// Pirate skill sorts.
-pub const SCURVY_BOMB: u32 = 56;
-pub const CANNON_BARRAGE: u32 = 57;
-pub const BLACK_SPOT: u32 = 58;
-pub const ADRENALINE_RUSH: u32 = 59;
-pub const GALE_BOMB: u32 = 60;
-pub const BLADE_TEMPEST: u32 = 61;
-pub const KRAKENS_REVENGE: u32 = 62;
-pub const BLACKBEARDS_RAGE: u32 = 63;
-/// Ninja Scythe hook & drag (Mortal Drag).
-pub const MORTAL_DRAG: u32 = 65;
-pub const FLURRY: u32 = 68;
-pub const TRANSFORM: u32 = 19;
-pub const MEDITATE: u32 = 20;
-pub const SHADOW_SKILL: u32 = 11620;
-pub const MORTAL_WOUND: u32 = 11660;
-pub const TRANQUILITY_ID: u32 = 10425;
-pub const HEALING_RAIN: u32 = 1055;
-pub const NECTAR: u32 = 1170;
-pub const INVISIBILITY: u32 = 1075;
-pub const COUNTER_KILL_ID: u32 = 6003;
-pub const STAR_ACCURACY: u32 = 1085;
-pub const MAGIC_SHIELD: u32 = 1090;
-pub const STIGMA: u32 = 1095;
-pub const ACCURACY: u32 = 1015;
-pub const SHIELD: u32 = 1020;
-pub const DEFENSIVE_STANCE: u32 = 11160;
-pub const IRON_SHIRT: u32 = 5100;
-pub const SUPERMAN: u32 = 1025;
-pub const SCENT_SWORD: u32 = 1046;
-pub const CYCLONE: u32 = 1110;
-pub const SUPER_CYCLONE: u32 = 11970;
-pub const FLY: u32 = 8002;
-pub const FLY_STAMINA: u32 = 8003;
-pub const OBLIVION_ID: u32 = 10390;
-pub const OBLIVION_BEADS: u32 = 32;
-pub const TWOFOLD: u32 = 6000;
-pub const SUPER_TWOFOLD: u32 = 12080;
-pub const POISON_STAR: u32 = 6002;
-pub const ARCHER_BANE: u32 = 6004;
-pub const SHURIKEN_VORTEX: u32 = 6010;
-pub const FATAL_STRIKE: u32 = 6011;
-pub const FATAL_STRIKE_GAP_MS: f64 = 100.0;
+pub use rules::skill::*;
+
 pub const FATAL_GLYPHS: [&str; 9] = [
     "endurexpwordlin", "endurexpwordb", "endurexpwordd", "endurexpwordzhe", "endurexpwordj",
     "endurexpwordzhen", "endurexpwordl", "endurexpwordzai", "endurexpwordq",
@@ -98,46 +17,6 @@ pub const FATAL_DIGITS: [&str; 10] = [
     "a-endurexpnum0", "a-endurexpnum1", "a-endurexpnum2", "a-endurexpnum3", "a-endurexpnum4",
     "a-endurexpnum5", "a-endurexpnum6", "a-endurexpnum7", "a-endurexpnum8", "a-endurexpnum9",
 ];
-pub const BLOODY_SCYTHE: u32 = 11170;
-pub const GAPING_WOUNDS: u32 = 11230;
-pub const TYRANT_AURA: u32 = 10395;
-pub const SOUL_SHACKLE: u32 = 10405;
-pub const WHIRLWIND_KICK_ID: u32 = 10415;
-pub const EAGLE_EYE: u32 = 11030;
-pub const CANNON_BARRAGE_ID: u32 = 11050;
-pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
-pub const BLACK_SPOT_ID: u32 = 11120;
-pub const ADRENALINE_ID: u32 = 11130;
-/// `CHero::ProcessXp`: XP reaches 100 (`0x64`), ticks every 3 s (`0xbb8`), ready for 20 s (`0x4e20`).
-pub const XP_MAX: u32 = 100;
-pub const XP_TICK_MS: f64 = 3000.0;
-pub const XP_WINDOW_MS: f64 = 20_000.0;
-pub const CHARGE: u32 = 28;
-/// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
-pub const SPARK: u32 = 67;
-/// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
-pub const WAVE: u32 = 69;
-/// `Status` of Path of Shadow, the archer's knife form, and every skill's `NeedStatus` for it.
-pub const SHADOW: u32 = 145;
-
-/// `ClientRepresent`: a trace thrown at the cell aimed at, then its `TerrainEffect` there
-/// (`CMagicEffectBodyTerrainBody`); a volley of `level + 2` arrows 150 ms apart sharing the
-/// blow (Rapid Fire), one arrow to each target (Scatter), as `GenerateMagicEffect` makes them.
-pub const THROWN: u32 = 3;
-pub const VOLLEY: u32 = 96;
-pub const FAN_ARROWS: u32 = 97;
-pub const QUICK_HAND: u32 = 102;
-pub const LIGHT_CHAIN: u32 = 109;
-pub const VOLLEY_GAP_MS: f64 = 150.0;
-// The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
-pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
-// 511/933.c3 (Mortal Drag): thrust hooks around frame 17, swings overhead to behind by frame 26.
-pub const DRAG_HOOK_MS: f64 = 17.0 * 33.0;
-pub const DRAG_SWING_MS: f64 = 9.0 * 33.0;
-pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
-pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
-pub const FLURRY_RADIUS: f32 = 670.0;
-pub const WAVE_MS: f64 = 23.0 * 33.0;
 
 /// Looping `statuseffect.ini` 3D effect for an active Monk aura.
 pub fn aura_effect(id: u32) -> Option<&'static str> {
@@ -149,17 +28,6 @@ pub fn aura_effect(id: u32) -> Option<&'static str> {
         10422 => Some("halo_shui_cyc"),
         10423 => Some("halo_huo_cyc"),
         10424 => Some("halo_tu_cyc"),
-        _ => None,
-    }
-}
-
-/// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
-pub fn transform_look(power: u32) -> Option<u32> {
-    match power {
-        2000..=2003 | 2010..=2013 => Some(214), // Golem
-        2005..=2009 | 2040..=2043 => Some(213), // WaterElf
-        2020..=2024 => Some(207),               // DivineHare
-        2030..=2034 => Some(217),               // NightDevil
         _ => None,
     }
 }
@@ -180,30 +48,6 @@ pub fn xp_status_effect(id: u32) -> Option<&'static str> {
     }
 }
 
-pub fn wave_front(age: f64) -> f32 {
-    // Radius of the blades in dispersion's 33 ms frames, before their trails.
-    let frame = (age / 33.0) as f32;
-    if frame < 1.0 {
-        return -1.0;
-    }
-    const FRONT: [(f32, f32); 7] = [
-        (1.0, 83.0), (5.0, 146.0), (10.0, 327.0), (15.0, 597.0),
-        (17.0, 725.0), (20.0, 933.0), (22.0, 1080.0),
-    ];
-    for [(start, near), (end, far)] in FRONT.array_windows() {
-        if frame <= *end {
-            return near + (far - near) * (frame - start) / (end - start);
-        }
-    }
-    FRONT[FRONT.len() - 1].1
-}
-
-pub fn flurry_front(age: f64) -> f32 {
-    // Bf_attack releases the first blades on frame 5, then covers about 67 px per frame.
-    let frame = (age / 33.0) as f32 - 5.0;
-    if frame < 0.0 { -1.0 } else { (frame * 67.0).min(FLURRY_RADIUS) }
-}
-
 /// A level of a spell: its numbers, its art, and its tip.
 pub struct Rank {
     pub numbers: &'static data::Rank,
@@ -218,14 +62,6 @@ impl std::ops::Deref for Rank {
 
     fn deref(&self) -> &data::Rank {
         self.numbers
-    }
-}
-
-pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
-    match represent {
-        VOLLEY => [2, 2, 3, 3, 4, 5][level.min(5)],
-        FAN_ARROWS => if level < 3 { 2 } else { 3 },
-        _ => 0,
     }
 }
 
@@ -305,26 +141,7 @@ impl Magic {
 
     /// Whether a hand holds a weapon it needs.
     pub fn held(&self, hands: impl IntoIterator<Item = u32>) -> bool {
-        if self.weapon == 0 {
-            return true;
-        }
-        let mut hands = hands.into_iter();
-        if matches!(self.weapon, 601616 | 60601616) {
-            let right = hands.next().map(|id| id / 1000);
-            let left = hands.next().map(|id| id / 1000);
-            return right == left && matches!(right, Some(601 | 616));
-        }
-        if self.weapon / 1_000_000 == 61 {
-            let right = hands.next().map(|id| id / 1000);
-            let left = hands.next().map(|id| id / 1000);
-            return right == Some(self.weapon / 1000 % 1000) && left == Some(self.weapon % 1000);
-        }
-        let accepts = |id| {
-            let kind = id / 1000;
-            std::iter::successors(Some(self.weapon), |&n| (n >= 1000).then_some(n / 1000))
-                .any(|n| n % 1000 == kind)
-        };
-        hands.any(accepts)
+        held(self.weapon, hands)
     }
 
 }
@@ -342,35 +159,8 @@ impl Art {
     /// How long its trace flies `distance` world pixels; a thrown one takes
     /// `TraceEffectSpeed` ms a pixel after its delay (`GetTerainEffectDelay`).
     pub fn flight_ms(&self, represent: u32, distance: f32) -> f64 {
-        // Without a trace, `GetTraceEffectSpeed` and `GetTraceEffectDelay` give 0.
-        if represent == THROWN && !self.trace_effect.is_empty() {
-            return self.trace_delay + (self.trace_speed.0 * distance.trunc()) as f64;
-        }
-        if self.trace_effect.is_empty() || distance <= 0.0 {
-            return 0.0;
-        }
-        if represent == LIGHT_CHAIN {
-            return (f64::from(distance) / 1.4).clamp(80.0, 260.0);
-        }
-        if represent == QUICK_HAND {
-            return (f64::from(distance) * f64::from(self.trace_speed.0.max(0.5))).clamp(120.0, 550.0);
-        }
-        let (v, a) = self.trace_speed;
-        // CMagicEffectBodyTraceBody::ProcessTraceEffect advances m_posCurrent every tick by
-        // (v + a * t) * t pixels (30 Hz integration): s(t) = 30 * (0.5 * v * t^2 + (a/3) * t^3).
-        let v = v.max(1.0) as f64;
-        let a = a.max(0.0) as f64;
-        let target = f64::from(distance);
-        let eval = |t: f64| 30.0 * (0.5 * v * t * t + (a / 3.0) * t * t * t);
-        let (mut lo, mut hi) = (0.0_f64, 4.0_f64);
-        while eval(hi) < target && hi < 20.0 {
-            hi *= 2.0;
-        }
-        for _ in 0..24 {
-            let mid = 0.5 * (lo + hi);
-            if eval(mid) < target { lo = mid; } else { hi = mid; }
-        }
-        (0.5 * (lo + hi)) * 1000.0
+        let trace = (!self.trace_effect.is_empty()).then_some(self.trace_speed);
+        flight_ms(represent, trace, self.trace_delay, distance)
     }
 
     pub fn progress(&self, represent: u32, elapsed: f64, duration: f64) -> f32 {

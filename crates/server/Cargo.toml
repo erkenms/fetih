@@ -9,6 +9,7 @@ anyhow.workspace = true
 argon2 = "0.5"
 password-hash = { version = "0.5", features = ["getrandom"] }
 data = { path = "../data" }
+rules = { path = "../rules" }
 glam.workspace = true
 net = { path = "../net" }
 rusqlite = { version = "0.32", features = ["bundled"] }

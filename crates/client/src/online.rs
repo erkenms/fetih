@@ -117,14 +117,12 @@ impl Npc {
     }
 }
 
-/// `Life.Mesh`: the ghost is a body of its own, 98 for men and 99 for women.
 pub fn ghost_look(body: u32) -> Look {
-    let ghost = if body % 10 < 3 { 99 } else { 98 };
-    Look { body: ghost, armor: 0, head: 0, stance: 0, right: None, left: None }
+    Look::ghost(body)
 }
 
 fn is_ghost(look: net::Look) -> bool {
-    matches!(look.body, 98 | 99)
+    look.is_ghost()
 }
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
