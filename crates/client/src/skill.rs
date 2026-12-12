@@ -233,7 +233,8 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 intone_effect: get("intoneeffect").into(),
                 caster_effect: get("role3deffectofattaker").into(),
                 caster_special: get("role3deffectofattakerspecial").into(),
-                caster_sound: get("soundofattacker").replace('\\', "/"),
+                // Gaping Wounds spells the sound directory "soud".
+                caster_sound: get("soundofattacker").replace('\\', "/").replacen("soud/", "sound/", 1),
                 trace_effect: get("traceeffect").into(),
                 trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
                 trace_speed: numbers.trace.unwrap_or((100.0, 300.0)),
@@ -325,6 +326,13 @@ fn spells_load_what_they_cast_with() {
         return;
     };
     let magics = load(&vfs).unwrap();
+    for magic in magics.values() {
+        for rank in &magic.ranks {
+            for path in [&rank.art.caster_sound, &rank.art.sound] {
+                assert!(path.is_empty() || vfs.read(path).is_some(), "{}: {path}", magic.name);
+            }
+        }
+    }
     let thunder = &magics[&1000];
     assert_eq!(thunder.name, "Şimşek");
     assert_eq!(thunder.ranks[1].desc_ex, "Tek hedefe büyü saldırısı, büyü gücüne +16. Bedel: 6 mana.");
