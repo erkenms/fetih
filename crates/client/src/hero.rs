@@ -11,7 +11,8 @@ use crate::skill::Skill;
 use crate::world::{self, JUMP_RANGE, STILL, World};
 
 const STAND: u32 = 100;
-const WALK: u32 = 110;
+/// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
+const WALK: [u32; 2] = [110, 111];
 const RUN: [u32; 2] = [120, 121];
 const JUMP: u32 = 130;
 const PICK: u32 = 280;
@@ -722,7 +723,7 @@ impl Hero {
             }
         } else {
             let run = self.running(now);
-            let base = if run { RUN[0] } else { WALK };
+            let base = if run { RUN[0] } else { WALK[0] };
             let speed = self.speed_mult(now);
             let clip_ms = |model: &mut Model, action| model.frames(vfs, db, action) as f32 * (STEP_FRAME_MS / speed);
             if let Act::Move { since, action } = self.act {
@@ -789,11 +790,8 @@ impl Hero {
 
     fn step_action(&mut self, run: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
         self.foot ^= 1;
-        match run {
-            true if model.clip(vfs, db, RUN[self.foot]).is_some() => RUN[self.foot],
-            true => RUN[0],
-            false => WALK,
-        }
+        let feet = if run { RUN } else { WALK };
+        if model.clip(vfs, db, feet[self.foot]).is_some() { feet[self.foot] } else { feet[0] }
     }
 
     fn follow(&mut self, now: f64, world: &World) {

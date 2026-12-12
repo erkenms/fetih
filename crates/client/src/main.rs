@@ -4606,6 +4606,22 @@ fn test_game() -> Option<Game> {
 }
 
 #[test]
+fn walking_changes_foot_each_step() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.hero.run = false;
+    let to = (1..12).map(|x| game.hero.cell + IVec2::new(x, 0)).take_while(|&c| game.world.walkable(c)).last();
+    let Some(to) = to.filter(|c| (*c - game.hero.cell).x >= 4) else { return };
+    game.hero.walk_to(&game.world, to);
+    let mut actions = Vec::new();
+    for t in (0..4000).step_by(16) {
+        game.update(f64::from(t));
+        actions.push(game.hero.pose(f64::from(t), &mut game.model, &game.vfs, &game.db).action);
+    }
+    assert!(actions.contains(&110) && actions.contains(&111), "{actions:?}");
+}
+
+#[test]
 fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_six_paces() {
     let Some(mut game) = test_game() else { return };
     game.monsters.truncate(4);
