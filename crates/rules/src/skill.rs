@@ -228,3 +228,12 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
     }
     (0.5 * (lo + hi)) * 1000.0
 }
+
+/// The skills a new hero of `profession` knows, at their first level.
+pub fn starter(profession: u8) -> Vec<(u32, usize)> {
+    let data = data::get();
+    data.class(profession).starts.iter().map(|key| (data.skills[key].kind, 0)).collect()
+}
+
+/// Blade Flurry, the ninja XP skill.
+pub const BLADE_FLURRY: u32 = 11610;

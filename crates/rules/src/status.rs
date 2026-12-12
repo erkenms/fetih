@@ -1,0 +1,293 @@
+//! What spells and blows leave on a hero: its stamina and XP, its buffs and ailments, what it
+//! may not cast yet. The server keeps it; the client is sent it to show. Times are in the
+//! keeper's milliseconds; `shifted` moves them to another clock.
+
+use serde::{Deserialize, Serialize};
+
+use crate::hero::MAX_STAMINA;
+use crate::skill;
+
+/// A poison takes `share` percent of the life left every `every` ms, `left` more times, but
+/// never the last point.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Poison {
+    pub share: u32,
+    pub every: f64,
+    pub next: f64,
+    pub left: u32,
+}
+
+impl Poison {
+    /// What it takes of `hp` if it bites by `now`.
+    pub fn tick(poison: &mut Option<Self>, hp: u32, now: f64) -> Option<u32> {
+        if hp == 0 || poison.as_ref().is_some_and(|p| p.left == 0) {
+            *poison = None;
+            return None;
+        }
+        let p = poison.as_mut().filter(|p| now >= p.next)?;
+        p.next += p.every;
+        p.left -= 1;
+        let share = p.share;
+        if p.left == 0 {
+            *poison = None;
+        }
+        (hp > 1).then(|| (u64::from(hp) * u64::from(share) / 100).clamp(1, u64::from(hp - 1)) as u32)
+    }
+}
+
+/// A timed XP skill running (`CXpCounterDown`), which kills stretch.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActiveXp {
+    pub id: u32,
+    pub start: f64,
+    pub until: f64,
+    pub total_ms: f64,
+}
+
+/// A share in percent, until when.
+pub type Timed = Option<(u32, f64)>;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Status {
+    pub stamina: u32,
+    /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
+    pub xp: u32,
+    pub xp_ready_until: f64,
+    /// The next blow hits at this share of the weapon's (Intensify).
+    pub charged: Timed,
+    pub stigma: Timed,
+    /// Active XP damage multiplier (Superman, Oblivion).
+    pub xp_buff: Timed,
+    pub active_xp: Option<ActiveXp>,
+    pub accuracy_until: f64,
+    pub xp_defense: Timed,
+    pub shield_block: Timed,
+    pub poison: Option<Poison>,
+    pub no_potion_until: f64,
+    /// Extra stamina skills cost, until.
+    pub fatigue: (u32, f64),
+    pub black_spot_until: f64,
+    pub counter_kill: bool,
+    pub counter_at: f64,
+    pub defense_buff: Timed,
+    pub accuracy_buff: Timed,
+    pub invisible_until: f64,
+    /// A monster's body it took, until.
+    pub transform: Option<(u32, f64)>,
+    pub fatal_strike_until: f64,
+    pub oblivion_until: f64,
+    pub oblivion_beads: u32,
+    /// The one Monk aura on.
+    pub aura: Option<u32>,
+    /// Path of Shadow on, and the Kinetic Spark toggled on in it.
+    pub shadow: bool,
+    pub spark: Option<u32>,
+    pub fly_until: f64,
+    pub vortex_until: f64,
+    pub haste_until: f64,
+    pub haste_scale: f32,
+    pub flurry_until: f64,
+    pub defensive_stance: Timed,
+    /// Soul Shackle holds its ghost until then.
+    pub shackled_until: f64,
+    /// When each skill may be cast again, by magic type.
+    pub cooldowns: Vec<(u32, f64)>,
+}
+
+impl Default for Status {
+    fn default() -> Self {
+        Self {
+            stamina: MAX_STAMINA,
+            xp: 0,
+            xp_ready_until: 0.0,
+            charged: None,
+            stigma: None,
+            xp_buff: None,
+            active_xp: None,
+            accuracy_until: 0.0,
+            xp_defense: None,
+            shield_block: None,
+            poison: None,
+            no_potion_until: 0.0,
+            fatigue: (0, 0.0),
+            black_spot_until: 0.0,
+            counter_kill: false,
+            counter_at: 0.0,
+            defense_buff: None,
+            accuracy_buff: None,
+            invisible_until: 0.0,
+            transform: None,
+            fatal_strike_until: 0.0,
+            oblivion_until: 0.0,
+            oblivion_beads: 0,
+            aura: None,
+            shadow: false,
+            spark: None,
+            fly_until: 0.0,
+            vortex_until: 0.0,
+            haste_until: 0.0,
+            haste_scale: 1.0,
+            flurry_until: 0.0,
+            defensive_stance: None,
+            shackled_until: 0.0,
+            cooldowns: Vec::new(),
+        }
+    }
+}
+
+fn on(t: Timed, now: f64) -> Option<u32> {
+    t.filter(|&(_, until)| now < until).map(|(share, _)| share)
+}
+
+impl Status {
+    /// The same, its times moved by `by` ms: what's left of each, from another clock's now.
+    pub fn shifted(&self, by: f64) -> Self {
+        let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
+        let timed = |x: Timed| x.map(|(share, until)| (share, t(until)));
+        Self {
+            stamina: self.stamina,
+            xp: self.xp,
+            xp_ready_until: t(self.xp_ready_until),
+            charged: timed(self.charged),
+            stigma: timed(self.stigma),
+            xp_buff: timed(self.xp_buff),
+            active_xp: self.active_xp.map(|x| ActiveXp { start: t(x.start), until: t(x.until), ..x }),
+            accuracy_until: t(self.accuracy_until),
+            xp_defense: timed(self.xp_defense),
+            shield_block: timed(self.shield_block),
+            poison: self.poison.map(|p| Poison { next: t(p.next), ..p }),
+            no_potion_until: t(self.no_potion_until),
+            fatigue: (self.fatigue.0, t(self.fatigue.1)),
+            black_spot_until: t(self.black_spot_until),
+            counter_kill: self.counter_kill,
+            counter_at: t(self.counter_at),
+            defense_buff: timed(self.defense_buff),
+            accuracy_buff: timed(self.accuracy_buff),
+            invisible_until: t(self.invisible_until),
+            transform: timed(self.transform),
+            fatal_strike_until: t(self.fatal_strike_until),
+            oblivion_until: t(self.oblivion_until),
+            oblivion_beads: self.oblivion_beads,
+            aura: self.aura,
+            shadow: self.shadow,
+            spark: self.spark,
+            fly_until: t(self.fly_until),
+            vortex_until: t(self.vortex_until),
+            haste_until: t(self.haste_until),
+            haste_scale: self.haste_scale,
+            flurry_until: t(self.flurry_until),
+            defensive_stance: timed(self.defensive_stance),
+            shackled_until: t(self.shackled_until),
+            cooldowns: self.cooldowns.iter().map(|&(id, until)| (id, t(until))).collect(),
+        }
+    }
+
+    pub fn xp_ready(&self, now: f64) -> bool {
+        now < self.xp_ready_until
+    }
+
+    /// Adds XP toward 100 (`CHero::IncXp`); reaching 100 opens the 20 s `XPFULL` window.
+    pub fn add_xp(&mut self, amount: u32, now: f64) {
+        if self.xp_ready(now) || amount == 0 {
+            return;
+        }
+        self.xp = (self.xp + amount).min(skill::XP_MAX);
+        if self.xp >= skill::XP_MAX {
+            self.xp_ready_until = now + skill::XP_WINDOW_MS;
+        }
+    }
+
+    pub fn consume_xp(&mut self) {
+        self.xp = 0;
+        self.xp_ready_until = 0.0;
+    }
+
+    pub fn flying(&self, now: f64) -> bool {
+        now < self.fly_until
+    }
+
+    pub fn vortex(&self, now: f64) -> bool {
+        now < self.vortex_until
+    }
+
+    pub fn hasted(&self, now: f64) -> bool {
+        now < self.haste_until
+    }
+
+    pub fn shackled(&self, now: f64) -> bool {
+        now < self.shackled_until
+    }
+
+    pub fn cooldown(&self, id: u32) -> f64 {
+        self.cooldowns.iter().find(|&&(skill, _)| skill == id).map_or(0.0, |&(_, until)| until)
+    }
+
+    pub fn cool(&mut self, id: u32, until: f64) {
+        self.cooldowns.retain(|&(skill, _)| skill != id);
+        if until > 0.0 {
+            self.cooldowns.push((id, until));
+        }
+    }
+
+    /// Cooldowns past are let go.
+    pub fn forget_cool(&mut self, now: f64) {
+        self.cooldowns.retain(|&(_, until)| now < until);
+    }
+
+    /// The active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
+    pub fn continued_xp(&self, now: f64) -> Option<u32> {
+        self.active_xp
+            .filter(|xp| now < xp.until && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID))
+            .map(|xp| xp.id)
+    }
+
+    /// A skill's stamina, with fatigue's extra.
+    pub fn stamina_cost(&self, base: u32, now: f64) -> u32 {
+        if base > 0 && now < self.fatigue.1 { base + self.fatigue.0 } else { base }
+    }
+
+    /// `defense` with Shield / Iron Shirt, Magic Shield and Defensive Stance.
+    pub fn defense(&self, defense: u32, now: f64) -> u32 {
+        let boost = on(self.xp_defense, now).unwrap_or(100);
+        let boost = on(self.defense_buff, now).map_or(boost, |share| boost * share / 100);
+        let stance = on(self.defensive_stance, now).unwrap_or(100);
+        (defense.saturating_mul(boost) / 100).saturating_mul(stance) / 100
+    }
+
+    pub fn stigma(&self, now: f64) -> Option<u32> {
+        on(self.stigma, now)
+    }
+
+    pub fn xp_buff(&self, now: f64) -> Option<u32> {
+        on(self.xp_buff, now)
+    }
+
+    pub fn shield_block(&self, now: f64) -> Option<u32> {
+        on(self.shield_block, now)
+    }
+
+    pub fn accuracy_buff(&self, now: f64) -> Option<u32> {
+        on(self.accuracy_buff, now)
+    }
+
+    /// Clears poison, fatigue and marks (Serenity, Tranquility, Compassion).
+    pub fn cleanse(&mut self) {
+        self.poison = None;
+        self.no_potion_until = 0.0;
+        self.fatigue = (0, 0.0);
+        self.black_spot_until = 0.0;
+    }
+
+    /// Ends Path of Shadow and what it lets on.
+    pub fn leave_shadow(&mut self) {
+        self.shadow = false;
+        self.spark = None;
+        self.charged = None;
+        self.flurry_until = 0.0;
+    }
+
+    /// What a death or a new profession leaves: all but stamina and XP gone.
+    pub fn reset(&mut self) {
+        *self = Self { stamina: self.stamina, xp: self.xp, ..Self::default() };
+    }
+}

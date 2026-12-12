@@ -79,3 +79,32 @@ pub fn walkable_line(from: IVec2, dir: Vec2, steps: i32, walkable: impl Fn(IVec2
     }
     last
 }
+
+/// World pixels between two cells' middles: a cell is 64 across and 32 down.
+pub fn pixels(a: IVec2, b: IVec2) -> f32 {
+    let d = b - a;
+    Vec2::new((32 * (d.x - d.y)) as f32, (16 * (d.x + d.y)) as f32).length()
+}
+
+/// The way a role at `from` faces to look at `to`, in the client's degrees.
+pub fn facing(from: IVec2, to: IVec2) -> f32 {
+    let d = to - from;
+    let delta = Vec2::new((32 * (d.x - d.y)) as f32, (16 * (d.x + d.y)) as f32);
+    -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
+}
+
+/// The unit way from `from` toward `to` in cells.
+pub fn cell_direction(from: IVec2, to: IVec2) -> Vec2 {
+    (to - from).as_vec2().normalize_or_zero()
+}
+
+/// Where `to` is from `from` in world pixels, a cell being 64×32.
+pub fn offset(from: IVec2, to: IVec2) -> Vec2 {
+    let d = to - from;
+    Vec2::new((32 * (d.x - d.y)) as f32, (16 * (d.x + d.y)) as f32)
+}
+
+/// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
+pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
+    (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
+}

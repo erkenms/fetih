@@ -5,3 +5,4 @@ pub mod gear;
 pub mod geo;
 pub mod hero;
 pub mod skill;
+pub mod status;
