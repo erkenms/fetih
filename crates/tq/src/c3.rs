@@ -85,7 +85,12 @@ impl C3 {
             };
             let mut r = Reader { d: chunk, at: 0 };
             if tag.starts_with(b"PHY") {
-                meshes.push(mesh(&mut r, if tag == b"PHY4" { 1 } else { 4 })?);
+                let (morphs, tail) = match tag {
+                    b"PHY4" => (1, 0),
+                    b"PHY3" => (1, 12),
+                    _ => (4, 0),
+                };
+                meshes.push(mesh(&mut r, morphs, tail)?);
             } else if tag == b"MOTI" {
                 motions.push(motion(&mut r)?);
             } else if matches!(tag, b"PTCL" | b"PTC3") {
@@ -146,7 +151,7 @@ impl Motion {
     }
 }
 
-fn mesh(r: &mut Reader, morphs: usize) -> Result<Mesh> {
+fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
     let name = r.string()?;
     r.skip(4)?;
     let opaque_vertices = r.i32()?.max(0) as usize;
@@ -159,6 +164,7 @@ fn mesh(r: &mut Reader, morphs: usize) -> Result<Mesh> {
         r.skip(4)?;
         let bones = [r.u32()?, r.u32()?];
         let weights = [r.f32()?, r.f32()?];
+        r.skip(tail)?;
         vertices.push(Vertex {
             pos,
             uv,
