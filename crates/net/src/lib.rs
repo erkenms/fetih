@@ -402,6 +402,7 @@ pub enum Down {
     TeamRequestGone(u32),
     TradeSilver { mine: bool, amount: u32, revision: u64 },
     /// What hero `by`'s spell did to hero `id`, to show.
+    SpellEffect { id: u32, skill: u32, level: usize },
     SkillImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
     /// What hero `by`'s spell did to monster `id`, to show.
     MonsterImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },

@@ -378,6 +378,17 @@ impl Game {
         self.counters.push(crate::Counter { by, start: now, decoy, origin, behind, facing, switch, strike, end, fall, gone });
     }
 
+    fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64) {
+        if let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
+        {
+            if !rank.art.target_effect.is_empty() {
+                let target = (id != self.online.id).then_some(crate::Target::Peer(id));
+                self.hit_fx.push((target, rank.art.target_effect.clone(), now));
+            }
+            self.sound.play(&self.vfs, &rank.art.sound);
+        }
+    }
+
     fn apply_skill_impact(&mut self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
         use SkillImpact::*;
         let mine = id == self.online.id;
@@ -394,13 +405,8 @@ impl Game {
         if (counter || by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
             && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
-            && let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
         {
-            if !rank.art.target_effect.is_empty() {
-                let target = (!mine).then_some(crate::Target::Peer(id));
-                self.hit_fx.push((target, rank.art.target_effect.clone(), now));
-            }
-            self.sound.play(&self.vfs, &rank.art.sound);
+            self.spell_effect(id, spell, level, now);
         }
         if mine {
             if (self.hero.dead() || self.hero.hp == 0) && !matches!(impact, Cleanse { .. } | Displace { .. }) {
@@ -706,6 +712,7 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
+            Down::SpellEffect { id, skill, level } => self.spell_effect(id, skill, level, now),
             Down::SkillImpact { id, by, spell, impact } => self.apply_skill_impact(id, by, spell, impact, now),
             Down::GroundItem { id, type_id, cell } => {
                 self.ground.push(GroundItem { id, type_id, cell: IVec2::from_array(cell) });
@@ -935,6 +942,19 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn confirmed_resurrections_play_the_rank_effect_on_the_recipient() {
+        let Some(mut g) = crate::test_game() else { return };
+        g.apply(net::Down::Entered(g.world.id), 0.);
+        for key in ["revive", "pray", "restore"] {
+            let skill = data::get().skills[key].kind;
+            g.apply(net::Down::SpellEffect { id: g.online.id, skill, level: 0 }, 50.);
+            let effect = &g.ui.magics[&skill].ranks[0].art.target_effect;
+            assert!(!effect.is_empty());
+            assert_eq!(g.hit_fx.pop(), Some((None, effect.clone(), 50.)));
+        }
+    }
+
     #[test]
     fn counter_kill_substitutes_a_decoy_without_moving_or_locking_the_hero() {
         let Some(mut g) = crate::test_game() else { return };

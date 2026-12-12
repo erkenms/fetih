@@ -1267,6 +1267,7 @@ impl World {
         self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Role(Target::Hero(q)) });
         if !shackle {
             self.rise(q, now);
+            self.tell_near(q, Down::SpellEffect { id: q, skill: skill_id, level });
             return;
         }
         // Sure against a lower battle power, 5 in 100 less for each point above.
@@ -1420,14 +1421,20 @@ impl World {
             self.refresh_look(by);
         }
         for target in targets {
-            match target {
-                None | Some(Target::Hero(_)) if s.sort == HEAL && target.is_none_or(|t| t == Target::Hero(by)) => {
+            if target.is_none_or(|t| t == Target::Hero(by)) {
+                if s.sort == HEAL {
                     self.impact_hero(by, by, Some((sp.id, sp.level)), SkillImpact::Heal(rank.power), now);
+                } else {
+                    self.on_caster(by, sp.id, s, rank, share, step, now);
+                    if !matches!(s.sort, AURA | DEFENDER | COUNTER_KILL) {
+                        self.tell_watchers(by, Down::SpellEffect { id: by, skill: sp.id, level: sp.level });
+                    }
                 }
-                None => self.on_caster(by, sp.id, s, rank, share, step, now),
-                Some(Target::Hero(q)) if q == by => self.on_caster(by, sp.id, s, rank, share, step, now),
-                Some(Target::Hero(q)) => self.land_on_hero(by, q, &sp, s, rank, share, now),
-                Some(Target::Monster(m)) => {
+                continue;
+            }
+            match target.unwrap() {
+                Target::Hero(q) => self.land_on_hero(by, q, &sp, s, rank, share, now),
+                Target::Monster(m) => {
                     if self.monsters.get(&m).is_none_or(|m| m.hp == 0) {
                         continue;
                     }
