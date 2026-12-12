@@ -102,6 +102,59 @@ pub const CHARGE: u32 = 28;
 pub const SPARK: u32 = 67;
 /// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
 pub const WAVE: u32 = 69;
+pub const CLONE: u32 = 23;
+pub const CHARGING_VORTEX: u32 = 64;
+pub const BREATH: u32 = 70;
+pub const CROSS: u32 = 71;
+pub const CROSS_PIXELS_PER_MS: f64 = 1.4;
+pub const SPIN: u32 = 73;
+pub const SHADE: u32 = 74;
+pub const MORTAL_STRIKE: u32 = 75;
+pub const DANCE: u32 = 76;
+pub const DEFENDER: u32 = 77;
+pub const RAISING: [u32; 3] = [1050, 1100, 1105];
+pub const FEND_AURA: u32 = 10410;
+pub const MAGIC_DEFENDER: u32 = 11200;
+pub const SHADOW_CLONE: u32 = 12090;
+pub const BREATH_FOCUS: u32 = 11960;
+
+/// First target effect, then the extra time before a wound (both in ms).
+pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
+    let land = match (id, sort) {
+        (TWOFOLD, _) => TWOFOLD_BEAT_MS,
+        (_, MORTAL_DRAG) => DRAG_HOOK_MS + DRAG_SWING_MS,
+        (_, WHIRLWIND_KICK) => 8.0 * 33.0,
+        (_, BLADE_TEMPEST) => 120.0,
+        (_, CANNON_BARRAGE) => 300.0,
+        (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 1000.0,
+        (_, DANCE | CROSS) => rank.trace_delay,
+        (_, DASH_HIT) => 220.0,
+        _ => rank.intone + flight + rank.target_delay,
+    };
+    let wound = if id == SHADOW_SKILL { SHADOW_CHANGE_MS } else { rank.wound_delay.max(rank.lead) };
+    (land, wound)
+}
+
+pub fn dance_share(level: usize, remaining: u32) -> u32 {
+    let waves = [
+        [92, 102, 120], [96, 106, 125], [100, 110, 130], [104, 114, 135],
+        [108, 120, 140], [112, 124, 145], [122, 134, 155],
+    ];
+    waves[level.min(6)][3 - remaining.clamp(1, 3) as usize]
+}
+
+pub fn passive(sort: u32) -> bool {
+    matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | BREATH | SPIN | MORTAL_STRIKE)
+}
+
+pub fn directional(sort: u32) -> bool {
+    matches!(sort, FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE)
+}
+
+pub fn combo_chance(chance: u32, player: bool) -> u32 {
+    if player { chance / 3 } else { chance }
+}
+
 /// `Status` of Path of Shadow, the archer's knife form, and every skill's `NeedStatus` for it.
 pub const SHADOW: u32 = 145;
 
@@ -237,3 +290,30 @@ pub fn starter(profession: u8) -> Vec<(u32, usize)> {
 
 /// Blade Flurry, the ninja XP skill.
 pub const BLADE_FLURRY: u32 = 11610;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn independent_skills_do_not_inherit_unrelated_behaviour() {
+        for (key, sort) in [
+            ("cruel_shade", SHADE), ("gaping_wounds", GAPING), ("twilight_dance", DANCE),
+            ("dagger_storm", STORM), ("mortal_strike", MORTAL_STRIKE), ("blistering_wave", WAVE),
+            ("magic_defender", DEFENDER), ("shadow_clone", CLONE), ("fatal_cross", CROSS),
+        ] {
+            assert_eq!(data::get().skills[key].sort, sort, "{key}");
+        }
+        assert_eq!([3, 2, 1].map(|n| dance_share(0, n)), [92, 102, 120]);
+        assert_eq!(combo_chance(45, true), 15);
+        assert_eq!(combo_chance(45, false), 45);
+        let timing = |key: &str| {
+            let s = &data::get().skills[key];
+            impact(s.kind, s.sort, &s.ranks[0], 0.0)
+        };
+        assert_eq!(timing("bloody_scythe"), (0.0, 500.0));
+        assert_eq!(timing("radiant_palm"), (500.0, 0.0));
+        assert_eq!(timing("fire_meteor"), (500.0, 500.0));
+        assert_eq!(timing("twilight_dance"), (500.0, 0.0));
+    }
+}
