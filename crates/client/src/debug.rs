@@ -54,7 +54,7 @@ struct Class {
 const JEWELS: [(Gear, &[u32]); 3] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 151]), (Gear::Boots, &[160])];
 
 const CLASSES: [Class; 7] = [
-    Class { name: "Trojan", first: 10, top: 15, bag: &[], gear: &[
+    Class { name: "Trojan", first: 10, top: 15, bag: &[614, 614], gear: &[
         (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[410]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2],
     ] },
     Class { name: "Warrior", first: 20, top: 25, bag: &[], gear: &[
@@ -63,7 +63,7 @@ const CLASSES: [Class; 7] = [
     Class { name: "Archer", first: 40, top: 45, bag: &[613], gear: &[
         (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2],
     ] },
-    Class { name: "Ninja", first: 50, top: 55, bag: &[511], gear: &[
+    Class { name: "Ninja", first: 50, top: 55, bag: &[511, 616, 616], gear: &[
         (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2],
     ] },
     Class { name: "Monk", first: 60, top: 65, bag: &[], gear: &[

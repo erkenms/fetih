@@ -317,8 +317,11 @@ impl Model {
                     _ => action,
                 };
                 let fallback = match stance {
-                    672 if matches!(action, 904 | 905) => 612,
-                    672 | 511 if action == 909 => 601,
+                    // 5939 keeps Twilight Dance and Shadow Clone only in 679.
+                    678 if action == 951 => 679,
+                    672 | 511 if action == 953 => 679,
+                    672 | 679 if matches!(action, 904 | 905) => 612,
+                    672 | 679 | 511 if action == 909 => 601,
                     400..=499 => 410,
                     // These weapons share the spear's body clips in 3dmotion.ini.
                     530 | 561 | 562 | 580 => 560,
@@ -735,6 +738,15 @@ fn melee_clips_stay_in_the_equipped_stance() {
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
+    for (id, actions) in [(614303, [950, 951]), (616303, [953, 954]), (601303, [953, 904])] {
+        let stance = rules::gear::Gear::dual_stance(id, id).unwrap();
+        let mut model = Model::load(&vfs, &db, &Look {
+            body: 3, armor: 130250, head: 0, stance, right: Some(id), left: Some(id),
+        }).unwrap();
+        for action in actions {
+            assert!(model.frames(&vfs, &db, action) > 1, "{id} lacks action {action}");
+        }
+    }
     for id in [530309, 560309, 561309, 580309] {
         let mut model = Model::load(&vfs, &db, &Look {
             body: 3,

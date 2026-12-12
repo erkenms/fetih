@@ -20010,6 +20010,16 @@ attack = [[3627, 3929], [3666, 3978], [3694, 4012], [3760, 4094], [3827, 4177], 
 hp = [2306, 2329, 2346, 2384, 2423, 2539, 2656]
 range = 15
 
+[night_edge]
+name = "Gece Ağzı"
+type = 616303
+grades = 7
+kind = "epic_weapon"
+needs = "intern_ninja"
+level = 127
+price = 100000
+attack = [[1588, 2999], [1609, 3067], [1622, 3110], [1660, 3223], [1698, 3334], [1810, 3668], [1920, 4000]]
+
 [shadow_cross_saber_5]
 name = "Gölge Haç Kılıcı"  # ShadowCrossSaber
 type = 614003
