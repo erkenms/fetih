@@ -585,16 +585,17 @@ impl Game {
                     }
                     (p.hero.pos, p.hero.lift(), facing)
                 };
-                if magic.sort == crate::skill::TRIPLE_HIT && art.trace_lifetime > 0.0 {
+                if magic.sort == crate::skill::TRIPLE_HIT && art.extra_command > 0.0 {
                     let (hero, model) = if by == o.id {
-                        (&self.hero, &mut self.model)
+                        (&mut self.hero, &mut self.model)
                     } else {
                         let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
-                        (&p.hero, &mut p.model)
+                        (&mut p.hero, &mut p.model)
                     };
+                    hero.triple_hit(art.extra_command);
                     for beat in [0.5, 1.0] {
-                        let at = now + beat * art.extra_command;
-                        let pose = hero.pose(at, model, &self.vfs, &self.db);
+                        let at = now + rules::skill::BLOW_MS + (beat - 0.25) * art.extra_command;
+                        let pose = hero.pose(at - art.extra_command * 0.25, model, &self.vfs, &self.db);
                         self.combo_images.push((by, pose, at, art.trace_lifetime));
                     }
                 }
@@ -887,6 +888,23 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_confirmed_combo_plays_three_attacks_without_extending_the_swing() {
+        let Some(mut g) = crate::test_game() else { return };
+        g.apply(net::Down::Entered(g.world.id), 0.0);
+        for (class, key) in [(4, "triple_attack"), (5, "windstorm")] {
+            g.become_class(class, crate::debug::Preset::Maxed);
+            g.hero.play(0.0, 401, 0.0, &g.vfs, &g.db, &mut g.model);
+            let skill = data::get().skills[key].kind;
+            g.apply(net::Down::Cast { by: g.online.id, skill, level: 0, aim: net::Aim::Me }, 0.0);
+            for (time, expected) in [(280.0, 401), (430.0, 402), (580.0, 403)] {
+                g.hero.update(time, &g.world, None, &g.vfs, &g.db, &mut g.model);
+                assert_eq!(g.hero.pose(time, &mut g.model, &g.vfs, &g.db).action, expected, "{key}");
+            }
+            assert!(!g.hero.busy());
+        }
+    }
+
     #[test]
     fn player_targets_share_spell_geometry_and_status_effects() {
         use crate::{Aim, Poison, Target, test_game};

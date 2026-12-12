@@ -132,6 +132,7 @@ pub struct Hero {
     /// Where the model is turning to.
     aim: f32,
     act: Act,
+    combo: Option<(f64, u32, f64)>,
     last_attack: Option<(f64, u32)>,
     last_battle: Option<f64>,
     /// A walk order not yet routed: a point, and how many cells short of it will do.
@@ -185,6 +186,7 @@ impl Hero {
             facing: 0.0,
             aim: 0.0,
             act: Act::Stand { since: 0.0 },
+            combo: None,
             last_attack: None,
             last_battle: None,
             goal: None,
@@ -268,6 +270,7 @@ impl Hero {
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
         self.blink(world, cell, now);
+        self.combo = None;
         self.last_attack = None;
         self.last_battle = None;
         self.r_weapon_scale = 1.0;
@@ -806,6 +809,12 @@ impl Hero {
         }
     }
 
+    pub fn triple_hit(&mut self, extra_ms: f64) {
+        if let Act::Attack { action: action @ 401..=409, start, .. } = self.act {
+            self.combo = Some((start, action, extra_ms / 2.0));
+        }
+    }
+
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
         let vortex = self.vortex(now);
@@ -862,6 +871,20 @@ impl Hero {
                     (DIE, (fell - 1.0).max(0.0))
                 }
             }
+        };
+        // The two follow-up motions straddle the server hits. They must not extend the attack lock.
+        let (action, frame) = if let Some((start, first, gap)) = self.combo
+            && (matches!(self.act, Act::Stand { .. }) || matches!(self.act, Act::Attack { start: t, .. } if t == start))
+            && let phase = (now - start - rules::skill::BLOW_MS) / gap - 0.5
+            && (0.0..2.0).contains(&phase)
+        {
+            let count = if matches!(model.stance(), 610 | 673) { 3 } else { 4 };
+            let group = first - (first - 401) % count;
+            let next = group + (first - group + 1 + phase as u32) % count;
+            let clip = if model.frames(vfs, db, next) > 1 { next } else { first };
+            (clip, phase.fract() as f32 * model.frames(vfs, db, clip).saturating_sub(1) as f32)
+        } else {
+            (action, frame)
         };
         model.clip(vfs, db, action);
         Pose {

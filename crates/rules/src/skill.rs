@@ -1,5 +1,8 @@
 //! What skills do, by number: their sorts, the skills the rules single out, and their timing.
 
+/// Time from the start of a normal swing to its first hit.
+pub const BLOW_MS: f64 = 280.0;
+
 /// magictype's sorts this client casts.
 pub const ATTACK: u32 = 1;
 pub const HEAL: u32 = 2;

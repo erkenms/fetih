@@ -19,8 +19,6 @@ const HASTE_SWING_MS: f64 = SWING_MS * 0.65;
 const SLACK_MS: f64 = 80.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;
-/// A normal blow lands a third of the way into its swing; a monster's too.
-const BLOW_MS: f64 = 280.0;
 /// A bow is drawn 800 ms before it looses (`CMagicEffect::ProcessArrow`), a knife 100.
 const DRAW_MS: f64 = 800.0;
 const THROW_MS: f64 = 100.0;
