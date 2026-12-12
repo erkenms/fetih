@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use glam::{IVec2, Vec2};
-use tq::item::{Item, is_arrow};
+use data::Item;
+use tq::item::is_arrow;
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Camera, Frame, Gfx, Graphics};

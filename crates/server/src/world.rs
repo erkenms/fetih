@@ -5,7 +5,7 @@ use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use glam::IVec2;
 use net::{Down, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use tq::Vfs;
@@ -330,7 +330,7 @@ fn far(a: IVec2, b: IVec2) -> i32 {
 impl World {
     pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
         let kinds = &data::get().monsters;
-        let items = tq::item::items(&vfs.read("ini/itemtype.dat").context("no ini/itemtype.dat")?);
+        let items: Vec<&data::Item> = data::get().all_items().collect();
         let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
         let mut loot_gear: Vec<(u32, u32)> = items.iter().filter(|item| {
             (3..=5).contains(&(item.id % 10))

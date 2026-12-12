@@ -10,8 +10,10 @@ Where things live:
   builds it into each program and checks every name in it points somewhere; code asks for
   text with `data::text("key")`. Neither the data nor the code names a client's ids or text
   lines: art is named by what it is (a map's file, a model's look), nothing else. Items are
-  half-way: `items.toml` names the client's item types the data uses; their stats and names
-  still come from the client's `itemtype.dat` until the item model is ours. Skills are too:
+  ours: `items.toml` holds every item the game has, its Turkish name, stats by grade and who
+  may use it; neither program reads `itemtype.dat`. They still go by the client's numbers
+  (`type`), in saves, messages and to pick their art, until they get ids of their own. Skills
+  are half-way:
   `skills.toml` has each one's Turkish name and its tip (a template the level's numbers fill),
   `classes.toml` the classes, their ranks' names and what each learns; skills' numbers and
   art are still the client's `magictype.dat` and `MagicEffect.ini`.

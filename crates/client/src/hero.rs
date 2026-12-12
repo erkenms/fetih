@@ -3,7 +3,7 @@ use std::f32::consts::{PI, SQRT_2};
 
 use glam::{IVec2, Vec2};
 use tq::Vfs;
-use tq::item::Item;
+use data::Item;
 
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
@@ -116,13 +116,7 @@ pub struct Profession(pub u8);
 
 impl Profession {
     pub fn meets(self, required: u8) -> bool {
-        let same_class = if (190..=199).contains(&required) {
-            // The item table uses 19x for requirements shared by all Taoist branches.
-            (100..=199).contains(&self.0)
-        } else {
-            self.0 / 10 == required / 10
-        };
-        required == 0 || (same_class && self.0 % 10 >= required % 10)
+        data::get().meets(self.0, required)
     }
 
     pub fn offhand_open(self) -> bool {

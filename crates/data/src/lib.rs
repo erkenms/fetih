@@ -105,6 +105,148 @@ pub struct Teleporter {
     pub leave: String,
 }
 
+/// An item as one of its numbers has it: its grade's stats, and its text in Turkish.
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub id: u32,
+    pub key: String,
+    pub name: String,
+    pub kind_key: String,
+    /// What kind of thing it is, as the tip says it.
+    pub kind: &'static str,
+    pub description: &'static str,
+    /// The profession that may use it, or a higher rank of its class; 0 for anyone.
+    pub profession: u8,
+    pub level: u32,
+    pub price: u32,
+    pub min_attack: u32,
+    pub max_attack: u32,
+    pub defense: u32,
+    pub dodge: u32,
+    pub hp: u32,
+    pub mp: u32,
+    pub magic_attack: u32,
+    pub magic_defense: u32,
+    pub attack_range: u32,
+}
+
+/// A stat the same for every grade, or one a grade.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Graded<T> {
+    One(T),
+    Each(Vec<T>),
+}
+
+impl<T: Copy + Default> Graded<T> {
+    fn at(o: &Option<Self>, grade: usize) -> T {
+        match o {
+            None => T::default(),
+            Some(Graded::One(v)) => *v,
+            Some(Graded::Each(v)) => v[grade],
+        }
+    }
+
+    fn fits(o: &Option<Self>, grades: usize) -> bool {
+        !matches!(o, Some(Graded::Each(v)) if v.len() != grades)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawItem {
+    name: String,
+    #[serde(rename = "type")]
+    first: u32,
+    #[serde(default = "one")]
+    grades: u32,
+    kind: String,
+    needs: Option<String>,
+    #[serde(default)]
+    level: u32,
+    #[serde(default)]
+    price: u32,
+    attack: Option<Graded<[u32; 2]>>,
+    defense: Option<Graded<u32>>,
+    dodge: Option<Graded<u32>>,
+    hp: Option<Graded<u32>>,
+    mp: Option<Graded<u32>>,
+    magic_attack: Option<Graded<u32>>,
+    magic_defense: Option<Graded<u32>>,
+    #[serde(default = "one")]
+    range: u32,
+    about: Option<String>,
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// The key suffix of a grade, by the last digit of its number.
+const GRADE_KEYS: [&str; 10] = ["", "", "", "", "_v2", "_v3", "_refined", "_unique", "_elite", "_super"];
+
+fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
+    let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
+    let line = |key: String, item: &str| -> Result<&'static str, String> {
+        let line = text.get(&key).ok_or_else(|| format!("items.toml: {item} has no text {key}"))?;
+        // The data lives as long as the program.
+        Ok(Box::leak(line.clone().into_boxed_str()))
+    };
+    let mut keys = HashMap::new();
+    let mut types = HashMap::new();
+    for (key, r) in raw {
+        let profession = match &r.needs {
+            None => 0,
+            Some(needs) => classes
+                .iter()
+                .flat_map(Class::professions)
+                .find(|p| &p.key == needs)
+                .ok_or_else(|| format!("items.toml: {key} needs no profession {needs}"))?
+                .id,
+        };
+        let grades = r.grades as usize;
+        let fit = Graded::fits(&r.attack, grades)
+            && [&r.defense, &r.dodge, &r.hp, &r.mp, &r.magic_attack, &r.magic_defense].iter().all(|g| Graded::fits(g, grades));
+        if !fit {
+            return Err(format!("items.toml: {key} has a stat for other than its {grades} grades"));
+        }
+        let kind = line(format!("kind_{}", r.kind), &key)?;
+        let description = r.about.as_ref().map(|a| line(format!("item_{a}"), &key)).transpose()?.unwrap_or("");
+        for grade in 0..grades {
+            let id = r.first + grade as u32;
+            let grade_key = if grade == 0 { key.clone() } else { format!("{key}{}", GRADE_KEYS[id as usize % 10]) };
+            let [min_attack, max_attack] = Graded::at(&r.attack, grade);
+            let item = Item {
+                id,
+                key: grade_key.clone(),
+                name: r.name.clone(),
+                kind_key: r.kind.clone(),
+                kind,
+                description,
+                profession,
+                level: r.level,
+                price: r.price,
+                min_attack,
+                max_attack,
+                defense: Graded::at(&r.defense, grade),
+                dodge: Graded::at(&r.dodge, grade),
+                hp: Graded::at(&r.hp, grade),
+                mp: Graded::at(&r.mp, grade),
+                magic_attack: Graded::at(&r.magic_attack, grade),
+                magic_defense: Graded::at(&r.magic_defense, grade),
+                attack_range: r.range,
+            };
+            if types.insert(id, item).is_some() {
+                return Err(format!("items.toml: two items are number {id}"));
+            }
+            if keys.insert(grade_key.clone(), id).is_some() {
+                return Err(format!("items.toml: two items are {grade_key}"));
+            }
+        }
+    }
+    Ok((keys, types))
+}
+
 /// A skill: its name and its tip. Its numbers and art are still the client's magic `kind`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,7 +301,9 @@ pub struct Data {
     /// Around where heroes start, the weakest monsters.
     pub start_monsters: Vec<String>,
     pub npcs: Vec<Npc>,
+    /// Every item key, a grade's (`_v2`, `_refined`, …) too, to its number.
     pub items: HashMap<String, u32>,
+    item_types: HashMap<u32, Item>,
     pub skills: HashMap<String, Skill>,
     skill_by_kind: HashMap<u32, String>,
     classes: Vec<Class>,
@@ -185,6 +329,25 @@ pub fn try_text(key: &str) -> Option<&'static str> {
 impl Data {
     pub fn map(&self, id: MapId) -> &Map {
         &self.maps[id.0 as usize]
+    }
+
+    /// The item that is number `id`.
+    pub fn item(&self, id: u32) -> Option<&Item> {
+        self.item_types.get(&id)
+    }
+
+    pub fn all_items(&self) -> impl Iterator<Item = &Item> {
+        self.item_types.values()
+    }
+
+    /// Whether a hero of `profession` may use what `needs` (an item's profession): that rank
+    /// or higher of its branch (a taoist's element), or of its whole class when it needs the
+    /// class's first profession.
+    pub fn meets(&self, profession: u8, needs: u8) -> bool {
+        let class = self.class(needs);
+        let first = class.professions().map(|p| p.id).min() == Some(needs);
+        let branch = profession / 10 == needs / 10 || (first && self.class(profession).key == class.key);
+        needs == 0 || (branch && profession % 10 >= needs % 10)
     }
 
     /// The skill that is the client's magic `kind`.
@@ -400,7 +563,43 @@ fn load() -> Result<Data, String> {
     }
     let start = place("maps.toml", &raw.start)?;
 
-    let items: HashMap<String, u32> = parse("items.toml")?;
+    let raw: BTreeMap<String, Skill> = parse("skills.toml")?;
+    let mut skills = HashMap::new();
+    let mut skill_by_kind = HashMap::new();
+    for (key, mut s) in raw {
+        let mut rest = s.about.as_str();
+        while let Some(open) = rest.find('{') {
+            let field = rest[open + 1..].split('}').next().unwrap_or_default();
+            if !SKILL_FIELDS.contains(&field) {
+                return Err(format!("skills.toml: {key} names no field {field}"));
+            }
+            rest = &rest[open + 1..];
+        }
+        if let Some(other) = skill_by_kind.insert(s.kind, key.clone()) {
+            return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
+        }
+        s.key = key.clone();
+        skills.insert(key, s);
+    }
+    let raw: BTreeMap<String, Class> = parse("classes.toml")?;
+    let mut classes = Vec::new();
+    for (key, mut class) in raw {
+        if let Some(skill) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
+            return Err(format!("classes.toml: {key} has no skill {skill}"));
+        }
+        for (key, p) in &mut class.professions {
+            p.key = key.clone();
+        }
+        class.key = key;
+        classes.push(class);
+    }
+    if !classes.iter().any(|c| c.key == "taoist") {
+        return Err("classes.toml: no taoist".into());
+    }
+
+    let text: HashMap<String, String> = parse("text.toml")?;
+
+    let (items, item_types) = load_items(&classes, &text)?;
     let item = |file: &str, key: &str| items.get(key).copied().ok_or_else(|| format!("{file}: no item {key}"));
 
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
@@ -478,42 +677,7 @@ fn load() -> Result<Data, String> {
         });
     }
 
-    let raw: BTreeMap<String, Skill> = parse("skills.toml")?;
-    let mut skills = HashMap::new();
-    let mut skill_by_kind = HashMap::new();
-    for (key, mut s) in raw {
-        let mut rest = s.about.as_str();
-        while let Some(open) = rest.find('{') {
-            let field = rest[open + 1..].split('}').next().unwrap_or_default();
-            if !SKILL_FIELDS.contains(&field) {
-                return Err(format!("skills.toml: {key} names no field {field}"));
-            }
-            rest = &rest[open + 1..];
-        }
-        if let Some(other) = skill_by_kind.insert(s.kind, key.clone()) {
-            return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
-        }
-        s.key = key.clone();
-        skills.insert(key, s);
-    }
-    let raw: BTreeMap<String, Class> = parse("classes.toml")?;
-    let mut classes = Vec::new();
-    for (key, mut class) in raw {
-        if let Some(skill) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
-            return Err(format!("classes.toml: {key} has no skill {skill}"));
-        }
-        for (key, p) in &mut class.professions {
-            p.key = key.clone();
-        }
-        class.key = key;
-        classes.push(class);
-    }
-    if !classes.iter().any(|c| c.key == "taoist") {
-        return Err("classes.toml: no taoist".into());
-    }
-
-    let text = parse("text.toml")?;
-    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, skills, skill_by_kind, classes, text })
+    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, item_types, skills, skill_by_kind, classes, text })
 }
 
 #[cfg(test)]

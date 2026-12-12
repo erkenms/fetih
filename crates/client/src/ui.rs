@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use anyhow::{Context, Result};
 use glam::Vec2;
 use tq::Vfs;
-use tq::item::{Item, is_arrow, is_bow};
+use data::Item;
+use tq::item::{is_arrow, is_bow};
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
@@ -661,12 +662,13 @@ mod inventory_tests {
 
     #[test]
     fn taoist_branches_share_general_gear_and_keep_branch_requirements() {
-        assert!(Profession(100).meets(190));
-        assert!(Profession(135).meets(190));
+        // Gear for every taoist needs the class's first profession, `intern_taoist`.
+        assert!(Profession(100).meets(100));
+        assert!(Profession(135).meets(100));
         assert!(Profession(143).meets(143));
         assert!(!Profession(142).meets(143));
         assert!(!Profession(135).meets(143));
-        assert!(!Profession(75).meets(190));
+        assert!(!Profession(75).meets(100));
     }
 }
 
@@ -1115,10 +1117,7 @@ impl Ui {
                 close.size = size;
             });
         }
-        let items = tq::item::items(&read("ini/itemtype.dat")?)
-            .into_iter()
-            .map(|i| (i.id, i))
-            .collect();
+        let items = data::get().all_items().map(|i| (i.id, i.clone())).collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
         // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
@@ -3395,7 +3394,7 @@ impl Ui {
         };
         let mut lines = vec![(title, title_color)];
         if !item.kind.is_empty() {
-            lines.push((item.kind.clone(), WHITE));
+            lines.push((item.kind.to_string(), WHITE));
         }
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
@@ -3422,7 +3421,7 @@ impl Ui {
             lines.push((price, [1.0, 1.0, 0.0, 1.0]));
         }
         if !item.description.is_empty() {
-            lines.push((item.description.clone(), WHITE));
+            lines.push((item.description.to_string(), WHITE));
         }
         let id = item.id;
         self.tip(gfx, f, id, &lines, dpi);
