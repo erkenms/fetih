@@ -4,108 +4,108 @@
 # `skills.toml` keys.
 
 [trojan]
-name = "Truva"
+name = "Truva"  # Trojan
 learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "breath_focus", "fatal_cross", "mortal_strike", "twilight_dance"]
 starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
 
 [trojan.professions]
-intern_trojan = { id = 10, name = "Çırak Truva" }
-trojan = { id = 11, name = "Truva" }
-veteran_trojan = { id = 12, name = "Kıdemli Truva" }
-tiger_trojan = { id = 13, name = "Kaplan Truva" }
-dragon_trojan = { id = 14, name = "Ejder Truva" }
-trojan_master = { id = 15, name = "Truva Ustası" }
+intern_trojan = { id = 10, name = "Çırak Truva" }  # InternTrojan
+trojan = { id = 11, name = "Truva" }  # Trojan
+veteran_trojan = { id = 12, name = "Kıdemli Truva" }  # VeteranTrojan
+tiger_trojan = { id = 13, name = "Kaplan Truva" }  # TigerTrojan
+dragon_trojan = { id = 14, name = "Ejder Truva" }  # DragonTrojan
+trojan_master = { id = 15, name = "Truva Ustası" }  # TrojanMaster
 
 [warrior]
-name = "Savaşçı"
+name = "Savaşçı"  # Warrior
 learns = ["accuracy", "superman", "shield", "roar", "dash", "flying_moon", "fast_blade", "scent_sword", "iron_shirt", "shield_block", "defensive_stance", "magic_defender", "charging_vortex"]
 starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
 
 [warrior.professions]
-intern_warrior = { id = 20, name = "Çırak Savaşçı" }
-warrior = { id = 21, name = "Savaşçı" }
-brass_warrior = { id = 22, name = "Pirinç Savaşçı" }
-silver_warrior = { id = 23, name = "Gümüş Savaşçı" }
-gold_warrior = { id = 24, name = "Altın Savaşçı" }
-warrior_master = { id = 25, name = "Savaşçı Ustası" }
+intern_warrior = { id = 20, name = "Çırak Savaşçı" }  # InternWarrior
+warrior = { id = 21, name = "Savaşçı" }  # Warrior
+brass_warrior = { id = 22, name = "Pirinç Savaşçı" }  # BrassWarrior
+silver_warrior = { id = 23, name = "Gümüş Savaşçı" }  # SilverWarrior
+gold_warrior = { id = 24, name = "Altın Savaşçı" }  # GoldWarrior
+warrior_master = { id = 25, name = "Savaşçı Ustası" }  # WarriorMaster
 
 [archer]
-name = "Okçu"
+name = "Okçu"  # Archer
 learns = ["scatter", "rapid_fire", "arrow_rain", "elementary_fly", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry", "fly"]
 starts = ["rapid_fire", "scatter", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry"]
 
 [archer.professions]
-intern_archer = { id = 40, name = "Çırak Okçu" }
-archer = { id = 41, name = "Okçu" }
-eagle_archer = { id = 42, name = "Kartal Okçu" }
-tiger_archer = { id = 43, name = "Kaplan Okçu" }
-dragon_archer = { id = 44, name = "Ejder Okçu" }
-archer_master = { id = 45, name = "Okçu Ustası" }
+intern_archer = { id = 40, name = "Çırak Okçu" }  # InternArcher
+archer = { id = 41, name = "Okçu" }  # Archer
+eagle_archer = { id = 42, name = "Kartal Okçu" }  # EagleArcher
+tiger_archer = { id = 43, name = "Kaplan Okçu" }  # TigerArcher
+dragon_archer = { id = 44, name = "Ejder Okçu" }  # DragonArcher
+archer_master = { id = 45, name = "Okçu Ustası" }  # ArcherMaster
 
 [ninja]
-name = "Ninja"
+name = "Ninja"  # Ninja
 learns = ["twofold_blades", "archer_bane", "toxic_fog", "shuriken_vortex", "fatal_strike", "poison_star", "gaping_wounds", "bloody_scythe", "mortal_drag", "counter_kill", "super_twofold_blade", "shadow_clone", "fatal_spin"]
 starts = ["twofold_blades", "toxic_fog", "bloody_scythe", "mortal_drag"]
 
 [ninja.professions]
-intern_ninja = { id = 50, name = "Çırak Ninja" }
-ninja = { id = 51, name = "Ninja" }
-middle_ninja = { id = 52, name = "Orta Ninja" }
-dark_ninja = { id = 53, name = "Kara Ninja" }
-mystic_ninja = { id = 54, name = "Gizemli Ninja" }
-ninja_master = { id = 55, name = "Ninja Ustası" }
+intern_ninja = { id = 50, name = "Çırak Ninja" }  # InternNinja
+ninja = { id = 51, name = "Ninja" }  # Ninja
+middle_ninja = { id = 52, name = "Orta Ninja" }  # MiddleNinja
+dark_ninja = { id = 53, name = "Kara Ninja" }  # DarkNinja
+mystic_ninja = { id = 54, name = "Gizemli Ninja" }  # MysticNinja
+ninja_master = { id = 55, name = "Ninja Ustası" }  # NinjaMaster
 
 [monk]
-name = "Keşiş"
+name = "Keşiş"  # Monk
 learns = ["triple_attack", "oblivion", "whirlwind_kick", "tyrant_aura", "fend_aura", "serenity", "radiant_palm", "tranquility", "soul_shackle", "compassion", "metal_aura", "wood_aura", "water_aura", "fire_aura", "earth_aura"]
 starts = ["radiant_palm", "whirlwind_kick", "triple_attack", "tyrant_aura", "serenity", "oblivion"]
 
 [monk.professions]
-intern_monk = { id = 60, name = "Çırak Keşiş" }
-monk = { id = 61, name = "Keşiş" }
-dhyana_monk = { id = 62, name = "Dhyana Keşişi" }
-dharma_monk = { id = 63, name = "Dharma Keşişi" }
-prajna_monk = { id = 64, name = "Prajna Keşişi" }
-nirvana_monk = { id = 65, name = "Nirvana Keşişi" }
+intern_monk = { id = 60, name = "Çırak Keşiş" }  # InternMonk
+monk = { id = 61, name = "Keşiş" }  # Monk
+dhyana_monk = { id = 62, name = "Dhyana Keşişi" }  # DhyanaMonk
+dharma_monk = { id = 63, name = "Dharma Keşişi" }  # DharmaMonk
+prajna_monk = { id = 64, name = "Prajna Keşişi" }  # PrajnaMonk
+nirvana_monk = { id = 65, name = "Nirvana Keşişi" }  # NirvanaMonk
 
 [pirate]
-name = "Korsan"
+name = "Korsan"  # Pirate
 learns = ["windstorm", "blade_tempest", "cannon_barrage", "gale_bomb", "eagle_eye", "scurvy_bomb", "black_spot", "adrenaline_rush", "blackbeards_rage", "krakens_revenge"]
 starts = ["blade_tempest", "eagle_eye", "gale_bomb", "scurvy_bomb", "krakens_revenge", "black_spot", "windstorm", "cannon_barrage", "blackbeards_rage"]
 
 [pirate.professions]
-intern_pirate = { id = 70, name = "Çırak Korsan" }
-pirate = { id = 71, name = "Korsan" }
-pirate_gunner = { id = 72, name = "Korsan Topçu" }
-quartermaster = { id = 73, name = "Levazımcı" }
-pirate_captain = { id = 74, name = "Korsan Kaptan" }
-pirate_lord = { id = 75, name = "Korsan Lordu" }
+intern_pirate = { id = 70, name = "Çırak Korsan" }  # InternMalePirate
+pirate = { id = 71, name = "Korsan" }  # MalePirate
+pirate_gunner = { id = 72, name = "Korsan Topçu" }  # PirateGunner
+quartermaster = { id = 73, name = "Levazımcı" }  # Quartermaster
+pirate_captain = { id = 74, name = "Korsan Kaptan" }  # PirateCaptain
+pirate_lord = { id = 75, name = "Korsan Lordu" }  # PirateLord
 
 [taoist]
-name = "Taocu"
+name = "Taocu"  # Taoist
 learns = ["meditation", "thunder", "cure", "lightning", "fire", "speed_lightning", "revive", "healing_rain", "star_of_accuracy", "magic_shield", "invisibility", "stigma", "pray", "advanced_cure", "nectar", "water_elf", "divine_hare", "volcano", "fire_meteor", "fire_ring", "fire_circle", "bomb", "fire_of_hell", "tornado", "restore", "golem", "night_devil"]
 starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
 
 [taoist.professions]
-intern_taoist = { id = 100, name = "Çırak Taocu" }
-taoist = { id = 101, name = "Taocu" }
-metal_taoist = { id = 112, name = "Metal Taocu" }
-metal_wizard = { id = 113, name = "Metal Büyücü" }
-metal_master = { id = 114, name = "Metal Ustası" }
-metal_saint = { id = 115, name = "Metal Ermişi" }
-wood_taoist = { id = 122, name = "Ağaç Taocu" }
-wood_wizard = { id = 123, name = "Ağaç Büyücü" }
-wood_master = { id = 124, name = "Ağaç Ustası" }
-wood_saint = { id = 125, name = "Ağaç Ermişi" }
-water_taoist = { id = 132, name = "Su Taocu" }
-water_wizard = { id = 133, name = "Su Büyücü" }
-water_master = { id = 134, name = "Su Ustası" }
-water_saint = { id = 135, name = "Su Ermişi" }
-fire_taoist = { id = 142, name = "Ateş Taocu" }
-fire_wizard = { id = 143, name = "Ateş Büyücü" }
-fire_master = { id = 144, name = "Ateş Ustası" }
-fire_saint = { id = 145, name = "Ateş Ermişi" }
-earth_taoist = { id = 152, name = "Toprak Taocu" }
-earth_wizard = { id = 153, name = "Toprak Büyücü" }
-earth_master = { id = 154, name = "Toprak Ustası" }
-earth_saint = { id = 155, name = "Toprak Ermişi" }
+intern_taoist = { id = 100, name = "Çırak Taocu" }  # InternTaoist
+taoist = { id = 101, name = "Taocu" }  # Taoist
+metal_taoist = { id = 112, name = "Metal Taocu" }  # MetalTaoist
+metal_wizard = { id = 113, name = "Metal Büyücü" }  # MetalWizard
+metal_master = { id = 114, name = "Metal Ustası" }  # MetalMaster
+metal_saint = { id = 115, name = "Metal Ermişi" }  # MetalSaint
+wood_taoist = { id = 122, name = "Ağaç Taocu" }  # WoodTaoist
+wood_wizard = { id = 123, name = "Ağaç Büyücü" }  # WoodWizard
+wood_master = { id = 124, name = "Ağaç Ustası" }  # WoodMaster
+wood_saint = { id = 125, name = "Ağaç Ermişi" }  # WoodSaint
+water_taoist = { id = 132, name = "Su Taocu" }  # WaterTaoist
+water_wizard = { id = 133, name = "Su Büyücü" }  # WaterWizard
+water_master = { id = 134, name = "Su Ustası" }  # WaterMaster
+water_saint = { id = 135, name = "Su Ermişi" }  # WaterSaint
+fire_taoist = { id = 142, name = "Ateş Taocu" }  # FireTaoist
+fire_wizard = { id = 143, name = "Ateş Büyücü" }  # FireWizard
+fire_master = { id = 144, name = "Ateş Ustası" }  # FireMaster
+fire_saint = { id = 145, name = "Ateş Ermişi" }  # FireSaint
+earth_taoist = { id = 152, name = "Toprak Taocu" }  # EarthTaoist
+earth_wizard = { id = 153, name = "Toprak Büyücü" }  # EarthWizard
+earth_master = { id = 154, name = "Toprak Ustası" }  # EarthMaster
+earth_saint = { id = 155, name = "Toprak Ermişi" }  # EarthSaint

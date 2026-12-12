@@ -2,9 +2,10 @@
 # drawn, in percent (also where its name and life bar sit); `attack`: least and most damage;
 # `reach`/`sight`: cells it hits from and sees a hero from (it goes for heroes on sight);
 # `loot`: most silver it drops and the potions it may drop.
+# A name's comment is the client's English name for the monster.
 
 [pheasant]
-name = "Sülün"
+name = "Sülün"  # Pheasant
 look = 104
 level = 1
 life = 33
@@ -15,7 +16,7 @@ sight = 1
 loot = { silver = 5, potions = ["stancher", "agrypnotic"] }
 
 [turtledove]
-name = "Kumru"
+name = "Kumru"  # Turtledove
 look = 304
 level = 7
 life = 81
@@ -26,7 +27,7 @@ sight = 6
 loot = { silver = 12, potions = ["stancher", "agrypnotic"] }
 
 [robin]
-name = "Kızılgerdan"
+name = "Kızılgerdan"  # Robin
 look = 132
 level = 12
 life = 122
@@ -37,7 +38,7 @@ sight = 8
 loot = { silver = 16, potions = ["stancher", "agrypnotic"] }
 
 [apparition]
-name = "Hortlak"
+name = "Hortlak"  # Apparition
 look = 108
 level = 17
 life = 202
@@ -48,7 +49,7 @@ sight = 8
 loot = { silver = 20, potions = ["stancher", "agrypnotic"] }
 
 [poltergeist]
-name = "Gulyabani"
+name = "Gulyabani"  # Poltergeist
 look = 108
 level = 22
 life = 366
@@ -59,7 +60,7 @@ sight = 8
 loot = { silver = 22, potions = ["resolutive", "tonic"] }
 
 [winged_snake]
-name = "Kanatlı Yılan"
+name = "Kanatlı Yılan"  # WingedSnake
 look = 203
 level = 27
 life = 445
@@ -70,7 +71,7 @@ sight = 8
 loot = { silver = 27, potions = ["resolutive", "tonic"] }
 
 [bandit]
-name = "Haydut"
+name = "Haydut"  # Bandit
 look = 201
 level = 32
 life = 545
@@ -81,7 +82,7 @@ sight = 8
 loot = { silver = 31, potions = ["resolutive", "tonic"] }
 
 [ratling]
-name = "Sıçan Adam"
+name = "Sıçan Adam"  # Ratling
 look = 202
 level = 37
 life = 666
@@ -92,7 +93,7 @@ sight = 8
 loot = { silver = 36, potions = ["resolutive", "tonic"] }
 
 [fire_spirit]
-name = "Ateş Ruhu"
+name = "Ateş Ruhu"  # FireSpirit
 look = 202
 level = 42
 life = 1219
@@ -103,7 +104,7 @@ sight = 8
 loot = { silver = 52, potions = ["painkiller", "pearl_ointment"] }
 
 [macaque]
-name = "Makak"
+name = "Makak"  # Macaque
 look = 156
 level = 47
 life = 1467
@@ -114,7 +115,7 @@ sight = 8
 loot = { silver = 58, potions = ["painkiller", "pearl_ointment"] }
 
 [giant_ape]
-name = "Dev Maymun"
+name = "Dev Maymun"  # GiantApe
 look = 156
 level = 52
 life = 1763
@@ -125,7 +126,7 @@ sight = 8
 loot = { silver = 63, potions = ["painkiller", "pearl_ointment"] }
 
 [thunder_ape]
-name = "Şimşek Maymunu"
+name = "Şimşek Maymunu"  # ThunderApe
 look = 103
 level = 57
 life = 2124
@@ -136,7 +137,7 @@ sight = 8
 loot = { silver = 69, potions = ["painkiller", "pearl_ointment"] }
 
 [snakeman]
-name = "Yılan Adam"
+name = "Yılan Adam"  # Snakeman
 look = 204
 level = 62
 life = 3182
@@ -147,7 +148,7 @@ sight = 8
 loot = { silver = 89, potions = ["amrita", "recovery_pill"] }
 
 [sand_monster]
-name = "Kum Canavarı"
+name = "Kum Canavarı"  # SandMonster
 look = 131
 level = 67
 life = 3842
@@ -158,7 +159,7 @@ sight = 8
 loot = { silver = 98, potions = ["amrita", "recovery_pill"] }
 
 [hill_monster]
-name = "Tepe Canavarı"
+name = "Tepe Canavarı"  # HillMonster
 look = 105
 level = 72
 life = 4908
@@ -169,7 +170,7 @@ sight = 8
 loot = { silver = 106, potions = ["amrita", "recovery_pill"] }
 
 [rock_monster]
-name = "Kaya Canavarı"
+name = "Kaya Canavarı"  # RockMonster
 look = 105
 level = 77
 life = 5642
@@ -180,7 +181,7 @@ sight = 8
 loot = { silver = 114, potions = ["amrita", "recovery_pill"] }
 
 [blade_ghost]
-name = "Kılıç Hayaleti"
+name = "Kılıç Hayaleti"  # BladeGhost
 look = 200
 level = 82
 life = 7786
@@ -191,7 +192,7 @@ sight = 12
 loot = { silver = 140, potions = ["panacea", "soul_pill"] }
 
 [birdman]
-name = "Kuş Adam"
+name = "Kuş Adam"  # Birdman
 look = 205
 level = 87
 life = 8952
@@ -202,7 +203,7 @@ sight = 8
 loot = { silver = 149, potions = ["panacea", "soul_pill"] }
 
 [hawk_king]
-name = "Şahin Kral"
+name = "Şahin Kral"  # HawKing
 look = 205
 level = 92
 life = 10293
@@ -213,7 +214,7 @@ sight = 10
 loot = { silver = 156, potions = ["panacea", "soul_pill"] }
 
 [tomb_bat]
-name = "Mezar Yarasası"
+name = "Mezar Yarasası"  # TombBat
 look = 206
 level = 102
 life = 24472
@@ -224,7 +225,7 @@ sight = 10
 loot = { silver = 176, potions = ["ginseng", "refreshing_pill"] }
 
 [flying_rooster]
-name = "Uçan Horoz"
+name = "Uçan Horoz"  # FlyingRooster
 look = 304
 level = 3
 life = 3300
@@ -236,7 +237,7 @@ sight = 15
 loot = { silver = 5, potions = ["stancher", "agrypnotic"] }
 
 [blue_cooer]
-name = "Mavi Kumru"
+name = "Mavi Kumru"  # BlueCooer
 look = 304
 level = 10
 life = 8100
@@ -248,7 +249,7 @@ sight = 15
 loot = { silver = 12, potions = ["resolutive", "agrypnotic"] }
 
 [game_bird]
-name = "Av Kuşu"
+name = "Av Kuşu"  # GameBird
 look = 332
 level = 15
 life = 18300
@@ -260,7 +261,7 @@ sight = 15
 loot = { silver = 16, potions = ["painkiller", "agrypnotic"] }
 
 [war_ghost]
-name = "Savaş Hayaleti"
+name = "Savaş Hayaleti"  # WarGhost
 look = 308
 level = 20
 life = 30300
@@ -272,7 +273,7 @@ sight = 15
 loot = { silver = 20, potions = ["painkiller", "tonic"] }
 
 [battle_ghost]
-name = "Cenk Hayaleti"
+name = "Cenk Hayaleti"  # BattleGhost
 look = 308
 level = 25
 life = 548

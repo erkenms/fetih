@@ -1,39 +1,40 @@
-# What the game says, by our own key. `%s` is where a name goes.
+# What the game says, by our own key. `%s` is where a name goes. A comment is the English
+# the line was made from (the client's or the code's); a line with none was Turkish already.
 
 # Logging in.
-name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."
-no_password = "Şifre yok."
-wrong_password = "Yanlış şifre."
-name_taken = "Bu ad az önce alındı."
-cant_load_hero = "Kahraman yüklenemedi."
+name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."  # A name is 2 to 15 letters or digits.
+no_password = "Şifre yok."  # No password.
+wrong_password = "Yanlış şifre."  # Wrong password.
+name_taken = "Bu ad az önce alındı."  # That name was just taken.
+cant_load_hero = "Kahraman yüklenemedi."  # Could not load hero.
 
 # Told to one hero, in the system channel.
-cant_revive_here = "Dua Taşı'nın kutsaması olmadan burada dirilemezsin!"
-cant_revive = "Şu anda dirilemezsin!"
-trade_cancelled = "Karşı taraf takası iptal etti."
-trade_full = "Daha fazla takas edemezsin."
-trade_busy = "Yeni bir takas açmadan önce şu anki takas penceresini kapat."
-pick_trader = "Takas edeceğin oyuncuyu seç."
-trade_asked = "%s seninle takas yapmak istiyor."
+cant_revive_here = "Dua Taşı'nın kutsaması olmadan burada dirilemezsin!"  # You can't revive here unless blessed by a Praying Stone!
+cant_revive = "Şu anda dirilemezsin!"  # You can't revive at the moment!
+trade_cancelled = "Karşı taraf takası iptal etti."  # The target cancelled the trade.
+trade_full = "Daha fazla takas edemezsin."  # You can't trade any more.
+trade_busy = "Yeni bir takas açmadan önce şu anki takas penceresini kapat."  # Close the current trade interface before you open a new one.
+pick_trader = "Takas edeceğin oyuncuyu seç."  # Select a player to trade.
+trade_asked = "%s seninle takas yapmak istiyor."  # %s wants to trade with you.
 # Under the asker's name in the team request window.
-team_invite = "seni takımına davet ediyor."
-team_apply = "takımına katılmak istiyor."
-team_full = "Takım daha fazla üye alamaz."
-bag_full = "Çantanda yer yok."
-no_silver = "Yeterli gümüşün yok!"
-system_tag = "[Sistem]"
+team_invite = "seni takımına davet ediyor."  # invites you to the team.
+team_apply = "takımına katılmak istiyor."  # wants to join your team.
+team_full = "Takım daha fazla üye alamaz."  # The team can't accept any more members.
+bag_full = "Çantanda yer yok."  # There's no space in your inventory.
+no_silver = "Yeterli gümüşün yok!"  # You don't have enough silver!
+system_tag = "[Sistem]"  # [System]
 
 # NPCs.
 fare_missing = "Kusura bakma, %s gümüşün yok."
 understood = "Anlıyorum."
 
 # A skill's tip: its level, and what it takes to raise it.
-skill_level_first = "Seviye: Başlangıç"
-skill_level = "Seviye: %s"
-skill_fixed = "Sabit"
-skill_needs_level = "%s. seviyede yükseltilebilir."
-skill_upgradable = "Yükseltilebilir."
-skill_exp = "Tecrübe: %s"
+skill_level_first = "Seviye: Başlangıç"  # Level: Elementary
+skill_level = "Seviye: %s"  # Level: %s
+skill_fixed = "Sabit"  # Fixed
+skill_needs_level = "%s. seviyede yükseltilebilir."  # Upgradable at level %s
+skill_upgradable = "Yükseltilebilir."  # Upgradable
+skill_exp = "Tecrübe: %s"  # EXP: %s
 
 # Chat: the channel buttons, and what a line in each starts with.
 channel_talk = "Konuş"
@@ -43,18 +44,18 @@ channel_guild = "Lonca"
 channel_clan = "Klan"
 channel_broadcast = "Duyuru"
 channel_world = "Dünya"
-tag_talk = "[Konuş]"
-tag_whisper = "[Fısıltı]"
-tag_team = "[Takım]"
-tag_guild = "[Lonca]"
-tag_clan = "[Klan]"
-tag_broadcast = "[Duyuru]"
-tag_world = "[Dünya]"
+tag_talk = "[Konuş]"  # [Talk]
+tag_whisper = "[Fısıltı]"  # [Whisper]
+tag_team = "[Takım]"  # [Team]
+tag_guild = "[Lonca]"  # [Guild]
+tag_clan = "[Klan]"  # [Clan]
+tag_broadcast = "[Duyuru]"  # [Broadcast]
+tag_world = "[Dünya]"  # [World]
 # Who a line is to when it's to no one in particular.
-everyone = "Herkes"
+everyone = "Herkes"  # All
 
 # The exit window.
-exit_question = "Şimdi ne yapmak istersin?"
+exit_question = "Şimdi ne yapmak istersin?"  # What would you like to do now?
 
 # The character window: its pages, the hero's lines and attributes.
 page_role = "Statü"
@@ -98,18 +99,18 @@ stat_final_damage_reduction = "Son Hasar Azaltma"
 stat_final_magic_damage_reduction = "Son Büyü Hasarı Azaltma"
 
 # An item's tip.
-quality_refined = "Rafine"
-quality_unique = "Eşsiz"
-quality_elite = "Seçkin"
-quality_super = "Süper"
-tip_price = "Fiyat: %s"
-tip_sell = "Satış: %s"
-tip_class = "Sınıf: %s"
-tip_level = "Seviye: %s"
-tip_attack = "Saldırı: %s"
-tip_defense = "Savunma: +%s"
-tip_magic_attack = "Büyü Saldırısı: +%s"
-tip_magic_defense = "Büyü Savunması: +%s"
-tip_dodge = "Kaçınma: +%s"
-tip_hp = "Can: +%s"
-tip_mp = "Mana: +%s"
+quality_refined = "Rafine"  # Refined
+quality_unique = "Eşsiz"  # Unique
+quality_elite = "Seçkin"  # Elite
+quality_super = "Süper"  # Super
+tip_price = "Fiyat: %s"  # Price: %s
+tip_sell = "Satış: %s"  # Sell: %s
+tip_class = "Sınıf: %s"  # Class: %s
+tip_level = "Seviye: %s"  # Level: %s
+tip_attack = "Saldırı: %s"  # Attack: %s
+tip_defense = "Savunma: +%s"  # Defense: +%s
+tip_magic_attack = "Büyü Saldırısı: +%s"  # Magic Attack: +%s
+tip_magic_defense = "Büyü Savunması: +%s"  # Magic Defense: +%s
+tip_dodge = "Kaçınma: +%s"  # Dodge: +%s
+tip_hp = "Can: +%s"  # HP: +%s
+tip_mp = "Mana: +%s"  # MP: +%s
