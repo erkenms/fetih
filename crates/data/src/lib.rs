@@ -9,13 +9,14 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 7] = [
+const FILES: [(&str, &str); 8] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
     ("spawns.toml", include_str!("../../../data/spawns.toml")),
     ("shops.toml", include_str!("../../../data/shops.toml")),
     ("npcs.toml", include_str!("../../../data/npcs.toml")),
+    ("skills.toml", include_str!("../../../data/skills.toml")),
     ("text.toml", include_str!("../../../data/text.toml")),
 ];
 
@@ -103,6 +104,32 @@ pub struct Teleporter {
     pub leave: String,
 }
 
+/// A skill: its name and its tip. Its numbers and art are still the client's magic `kind`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Skill {
+    #[serde(skip)]
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: u32,
+    pub name: String,
+    /// With `{field}` where a level's number goes; see `skills.toml`.
+    pub about: String,
+}
+
+/// What a class learns, and what a new hero of it starts with, by skill key.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Class {
+    pub profession: u8,
+    pub learns: Vec<String>,
+    pub starts: Vec<String>,
+}
+
+/// The numbers a skill's `about` may name.
+pub const SKILL_FIELDS: [&str; 12] =
+    ["mana", "stamina", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times", "cool"];
+
 pub struct Data {
     pub start: Place,
     maps: Vec<Map>,
@@ -113,6 +140,9 @@ pub struct Data {
     pub start_monsters: Vec<String>,
     pub npcs: Vec<Npc>,
     pub items: HashMap<String, u32>,
+    pub skills: HashMap<String, Skill>,
+    skill_by_kind: HashMap<u32, String>,
+    classes: Vec<Class>,
     text: HashMap<String, String>,
 }
 
@@ -135,6 +165,17 @@ pub fn try_text(key: &str) -> Option<&'static str> {
 impl Data {
     pub fn map(&self, id: MapId) -> &Map {
         &self.maps[id.0 as usize]
+    }
+
+    /// The skill that is the client's magic `kind`.
+    pub fn skill_of(&self, kind: u32) -> Option<&Skill> {
+        self.skill_by_kind.get(&kind).map(|key| &self.skills[key])
+    }
+
+    /// The class of a profession: its tens, any other is a taoist.
+    pub fn class(&self, profession: u8) -> &Class {
+        let first = profession / 10 * 10;
+        self.classes.iter().find(|c| c.profession == first).unwrap_or_else(|| self.classes.iter().find(|c| c.profession == 100).unwrap())
     }
 
     pub fn map_by_key(&self, key: &str) -> Option<MapId> {
@@ -401,8 +442,42 @@ fn load() -> Result<Data, String> {
         });
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RawSkills {
+        classes: BTreeMap<String, Class>,
+        skills: BTreeMap<String, Skill>,
+    }
+    let raw: RawSkills = parse("skills.toml")?;
+    let mut skills = HashMap::new();
+    let mut skill_by_kind = HashMap::new();
+    for (key, mut s) in raw.skills {
+        let mut rest = s.about.as_str();
+        while let Some(open) = rest.find('{') {
+            let field = rest[open + 1..].split('}').next().unwrap_or_default();
+            if !SKILL_FIELDS.contains(&field) {
+                return Err(format!("skills.toml: {key} names no field {field}"));
+            }
+            rest = &rest[open + 1..];
+        }
+        if let Some(other) = skill_by_kind.insert(s.kind, key.clone()) {
+            return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
+        }
+        s.key = key.clone();
+        skills.insert(key, s);
+    }
+    for (name, class) in &raw.classes {
+        if let Some(key) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
+            return Err(format!("skills.toml: {name} has no skill {key}"));
+        }
+    }
+    let classes: Vec<Class> = raw.classes.into_values().collect();
+    if !classes.iter().any(|c| c.profession == 100) {
+        return Err("skills.toml: no taoist (profession 100)".into());
+    }
+
     let text = parse("text.toml")?;
-    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, text })
+    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, skills, skill_by_kind, classes, text })
 }
 
 #[cfg(test)]

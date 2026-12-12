@@ -31,6 +31,8 @@ understood = "Anlıyorum."
 skill_level_first = "Seviye: Başlangıç"
 skill_level = "Seviye: %s"
 skill_fixed = "Sabit"
+skill_needs_level = "%s. seviyede yükseltilebilir."
+skill_upgradable = "Yükseltilebilir."
 skill_exp = "Tecrübe: %s"
 
 # Chat: the channel buttons, and what a line in each starts with.

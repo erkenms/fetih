@@ -1,0 +1,550 @@
+# Skills, by our own key.
+#
+# `type` is the client's magic type: its numbers and art still come from the client until they
+# move here too. `about` is the skill's tip; a `{field}` in it takes the number of the skill's
+# level: mana, stamina, power, share (% of a normal blow), bonus (share - 100), close (% of a
+# blow up close), distance, range, percent (a chance), secs, times, cool (seconds).
+
+# Each class by the first of its professions (a hero's profession over ten picks it; any
+# other is a taoist): what it learns, in the order its skill pages list them, and what a new hero starts with.
+[classes.trojan]
+profession = 10
+learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "breath_focus", "fatal_cross", "mortal_strike", "twilight_dance"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+
+[classes.warrior]
+profession = 20
+learns = ["accuracy", "superman", "shield", "roar", "dash", "flying_moon", "fast_blade", "scent_sword", "iron_shirt", "shield_block", "defensive_stance", "magic_defender", "charging_vortex"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+
+[classes.archer]
+profession = 40
+learns = ["scatter", "rapid_fire", "arrow_rain", "elementary_fly", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry", "fly"]
+starts = ["rapid_fire", "scatter", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry"]
+
+[classes.ninja]
+profession = 50
+learns = ["twofold_blades", "archer_bane", "toxic_fog", "shuriken_vortex", "fatal_strike", "poison_star", "gaping_wounds", "bloody_scythe", "mortal_drag", "counter_kill", "super_twofold_blade", "shadow_clone", "fatal_spin"]
+starts = ["twofold_blades", "toxic_fog", "bloody_scythe", "mortal_drag"]
+
+[classes.monk]
+profession = 60
+learns = ["triple_attack", "oblivion", "whirlwind_kick", "tyrant_aura", "fend_aura", "serenity", "radiant_palm", "tranquility", "soul_shackle", "compassion", "metal_aura", "wood_aura", "water_aura", "fire_aura", "earth_aura"]
+starts = ["radiant_palm", "whirlwind_kick", "triple_attack", "tyrant_aura", "serenity", "oblivion"]
+
+[classes.pirate]
+profession = 70
+learns = ["windstorm", "blade_tempest", "cannon_barrage", "gale_bomb", "eagle_eye", "scurvy_bomb", "black_spot", "adrenaline_rush", "blackbeards_rage", "krakens_revenge"]
+starts = ["blade_tempest", "eagle_eye", "gale_bomb", "scurvy_bomb", "krakens_revenge", "black_spot", "windstorm", "cannon_barrage", "blackbeards_rage"]
+
+[classes.taoist]
+profession = 100
+learns = ["meditation", "thunder", "cure", "lightning", "fire", "speed_lightning", "revive", "healing_rain", "star_of_accuracy", "magic_shield", "invisibility", "stigma", "pray", "advanced_cure", "nectar", "water_elf", "divine_hare", "volcano", "fire_meteor", "fire_ring", "fire_circle", "bomb", "fire_of_hell", "tornado", "restore", "golem", "night_devil"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+
+# Trojan.
+[skills.cyclone]
+type = 1110
+name = "Kasırga"
+about = "XP yeteneği. {secs} saniye boyunca saldırı hızın artar."
+
+[skills.accuracy]
+type = 1015
+name = "Keskin Göz"
+about = "XP yeteneği. {secs} saniye boyunca isabetin artar."
+
+[skills.hercules]
+type = 1115
+name = "Herkül"
+about = "İki elinde tek elli silah gerekir. {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.spirit_healing]
+type = 1190
+name = "Ruh Şifası"
+about = "{power} can yeniler. Bedel: {stamina} dayanıklılık."
+
+[skills.fast_blade]
+type = 1045
+name = "Hızlı Pala"
+about = "Pala gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.scent_sword]
+type = 1046
+name = "Kılıç Rüzgârı"
+about = "Kılıç gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.cruel_shade]
+type = 3050
+name = "Zalim Gölge"
+about = "Hedefin canından %{share} oranında götürür. Bedel: {stamina} dayanıklılık."
+
+[skills.super_cyclone]
+type = 11970
+name = "Büyük Kasırga"
+about = "XP yeteneği. {secs} saniye boyunca yürüyüşün ve saldırın hızlanır, öteki yetenekler yarı dayanıklılığa mal olur. Bu sürede XP dolmaz."
+
+[skills.breath_focus]
+type = 11960
+name = "Nefes Odağı"
+about = "Edilgen yetenek. Bir yetenekle ıskaladığında {power} dayanıklılık yenilersin."
+
+[skills.fatal_cross]
+type = 11980
+name = "Ölümcül Haç"
+about = "İki elinde Truva silahı gerekir. Haç kılıcını fırlatır; yolundaki {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.mortal_strike]
+type = 11990
+name = "Ölümcül Darbe"
+about = "Edilgen yetenek. İki elinde Truva silahı gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki oyunculara normal vuruşun %{share} oranında hasar verirsin."
+
+[skills.twilight_dance]
+type = 12070
+name = "Alacakaranlık Dansı"
+about = "İki elinde Truva silahı gerekir. Art arda {times} dalga pala kasırgası salar; çevredeki tüm hedefleri her dalgada daha sert vurur. Dayanıklılık harcamaz. Bekleme: {cool} saniye."
+
+# Warrior.
+[skills.superman]
+type = 1025
+name = "Süper Adam"
+about = "XP yeteneği. {secs} saniye boyunca canavarlara verdiğin hasar on katına çıkar."
+
+[skills.shield]
+type = 1020
+name = "Kalkan"
+about = "XP yeteneği. {secs} saniye boyunca savunman artar."
+
+[skills.roar]
+type = 1040
+name = "Kükreme"
+about = "Takım arkadaşlarının XP'sini doldurur."
+
+[skills.dash]
+type = 1051
+name = "Hamle"
+about = "Hedefe atılıp onu geri iter, normal vuruşun %{share} oranında hasar verir."
+
+[skills.flying_moon]
+type = 1320
+name = "Uçan Ay"
+about = "XP yeteneği. {distance} adıma kadar uzaktaki hedefe güçlü bir vuruş."
+
+[skills.iron_shirt]
+type = 5100
+name = "Demir Gömlek"
+about = "{secs} saniye boyunca fiziksel savunman artar."
+
+[skills.shield_block]
+type = 10470
+name = "Kalkan Bloğu"
+about = "{secs} saniye boyunca blok oranın %{power} artar. Bedel: {stamina} dayanıklılık."
+
+[skills.defensive_stance]
+type = 11160
+name = "Savunma Duruşu"
+about = "Kalkan gerekir. Savunma duruşuna geçersin (zıplayamaz, koşamaz, binemezsin) ve fiziksel savunman %{share} olur. Yeniden kullanınca biter."
+
+[skills.magic_defender]
+type = 11200
+name = "Büyü Kalkanı"
+about = "Kalkan gerekir. Seni ve yanındaki takım arkadaşlarını büyüye karşı korur; kımıldarsan dağılır. Bekleme: {cool} saniye."
+
+[skills.charging_vortex]
+type = 11190
+name = "Atlı Girdap"
+about = "İki elli silah ve kamçıyla ata binmiş olmak gerekir. {distance} adım öteye bir fırtına salar; {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+# Archer.
+[skills.scatter]
+type = 8001
+name = "Saçma Ok"
+about = "Yay gerekir. {range} adım içindeki hedeflere normal vuruşun %{share} oranında hasar verir."
+
+[skills.rapid_fire]
+type = 8000
+name = "Seri Atış"
+about = "Yay gerekir. Normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.arrow_rain]
+type = 8030
+name = "Ok Yağmuru"
+about = "XP yeteneği. Yay gerekir. {range} adım içine ok yağdırır."
+
+[skills.elementary_fly]
+type = 8002
+name = "Kanatlan"
+about = "XP yeteneği. {secs} saniye uçar, fiziksel saldırılardan kaçarsın."
+
+[skills.intensify]
+type = 9000
+name = "Gerilim"
+about = "Yay gerekir. Hedefe normal vuruşun %{share} oranında hasar verir."
+
+[skills.path_of_shadow]
+type = 11620
+name = "Gölge Yolu"
+about = "Doğu Suikastçısı'na dönüşür, fırlatma bıçaklarını kullanırsın; bu biçimde yay isteyen yetenekleri kullanamazsın. Yeniden tıklayınca dönersin."
+
+[skills.mortal_wound]
+type = 11660
+name = "Ölümcül Yara"
+about = "Yalnız Doğu Suikastçısı. Tek hedefin can alıcı yerlerine bıçaklar fırlatıp normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.spirit_focus]
+type = 11670
+name = "Ruh Odağı"
+about = "Yalnız Doğu Suikastçısı. Ruhunu toplar, saldırı gücünü %{share} düzeyine çıkarır; toplanırken kımıldayamazsın. Ölümcül Yara ile daha etkilidir."
+
+[skills.blistering_wave]
+type = 11650
+name = "Kızgın Dalga"
+about = "Yalnız Doğu Suikastçısı. Bıçaklarını kızdırır, {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.dagger_storm]
+type = 11600
+name = "Hançer Fırtınası"
+about = "Yalnız Doğu Suikastçısı. Bir alana hançer yağdırır, içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bekleme: {cool} saniye."
+
+[skills.kinetic_spark]
+type = 11590
+name = "Kinetik Kıvılcım"
+about = "Yalnız Doğu Suikastçısı. Açıkken bıçakların %{percent} olasılıkla çarpınca parçalanır, yakındaki {times} düşmana daha hasar verir; her yeni hedefte hasar azalır. Yeniden tıklayınca kapanır."
+
+[skills.blade_flurry]
+type = 11610
+name = "Bıçak Seli"
+about = "XP yeteneği. Yalnız Doğu Suikastçısı. {secs} saniye boyunca daha hızlı yürür, her yöne dönen bıçaklar fırlatırsın: canavarlara %{share}, oyunculara daha az hasar."
+
+[skills.fly]
+type = 8003
+name = "Uçuş"
+about = "Yay gerekir. {secs} saniye uçar, fiziksel saldırılardan kaçarsın. Bedel: {stamina} dayanıklılık."
+
+# Ninja.
+[skills.twofold_blades]
+type = 6000
+name = "İkiz Kılıç"
+about = "İki elinde katana gerekir. {distance} adım içindeki tek hedefe iki kez vurur, normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.archer_bane]
+type = 6004
+name = "Okçu Belası"
+about = "Hedefin uçuşunu bozar, canından %{share} oranında götürür. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık."
+
+[skills.toxic_fog]
+type = 6001
+name = "Zehirli Sis"
+about = "{range} adım içindeki hedefleri zehirler; bir dakikada canlarından %{share} oranında götürür, can 1'e inince durur. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık."
+
+[skills.shuriken_vortex]
+type = 6010
+name = "Şuriken Girdabı"
+about = "XP yeteneği. Hedeflerin arasında dönerek şuriken saçarsın; bu sürede sana gelen her vuruş 1 hasar verir ve zıplayamazsın."
+
+[skills.fatal_strike]
+type = 6011
+name = "Ölüm Vuruşu"
+about = "XP yeteneği. {secs} saniye boyunca hedefin yanında belirir, normal vuruşun %{share} oranında hasar verirsin. Yalnız canavarlara işler."
+
+[skills.poison_star]
+type = 6002
+name = "Zehir Yıldızı"
+about = "Hedef {secs} saniye iksir içemez. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık."
+
+[skills.gaping_wounds]
+type = 11230
+name = "Derin Yaralar"
+about = "Edilgen yetenek. Normal ya da tek hedefli vuruşların %{percent} olasılıkla hedefin canından %{share} oranında götürür."
+
+[skills.bloody_scythe]
+type = 11170
+name = "Kanlı Tırpan"
+about = "Tırpan gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.mortal_drag]
+type = 11180
+name = "Ölüm Kancası"
+about = "Tırpan gerekir. Hedefi kancalayıp arkana savurur, normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık. Bekleme: {cool} saniye."
+
+[skills.counter_kill]
+type = 6003
+name = "Karşı Vuruş"
+about = "Açıkken %{percent} olasılıkla bir yem saldırıyı üstlenir, saldırana normal vuruşun %{share} oranında hasar verir."
+
+[skills.super_twofold_blade]
+type = 12080
+name = "Büyük İkiz Kılıç"
+about = "İki elinde katana gerekir. {distance} adıma kadar tek hedefe iki kez vurur: yakındaysa normal vuruşun %{close}, uzaktaysa %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.shadow_clone]
+type = 12090
+name = "Gölge Klon"
+about = "Bir yetenek kullandıktan sonra seninle yürüyüp düşmana saldıran bir klon çağırır. Yeniden tıklayınca kapanır."
+
+[skills.fatal_spin]
+type = 12110
+name = "Ölümcül Dönüş"
+about = "Edilgen yetenek. İki elinde ninja silahı gerekir. Saldırırken %{percent} olasılıkla çevrendeki tüm oyunculara normal vuruşun %{share} oranında hasar verirsin."
+
+# Monk.
+[skills.triple_attack]
+type = 10490
+name = "Üçlü Saldırı"
+about = "Tespih gerekir. Canavarlara %{percent} olasılıkla art arda üç kez vurursun; oyunculara olasılık üçte birdir."
+
+[skills.oblivion]
+type = 10390
+name = "Nirvana"
+about = "XP yeteneği. {secs} saniye boyunca hızlanır, iki kat hasar verirsin; öldürdüğün her canavar daha çok tecrübe getirir."
+
+[skills.whirlwind_kick]
+type = 10415
+name = "Kasırga Tekmesi"
+about = "Tespih gerekir. {range} adım içindeki düşmanları havaya tekmeler, normal vuruşun %{share} oranında hasar verir; vurulanlar kımıldayamaz. Bedel: {stamina} dayanıklılık."
+
+[skills.tyrant_aura]
+type = 10395
+name = "Zorba Havası"
+about = "{range} adım içindeki takım arkadaşlarının kritik vuruşunu artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.fend_aura]
+type = 10410
+name = "Siper Havası"
+about = "{range} adım içindeki takım arkadaşlarının kritik vuruşa bağışıklığını {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.serenity]
+type = 10400
+name = "Dinginlik"
+about = "Senin üzerindeki tüm kötü etkileri siler. Bedel: {stamina} dayanıklılık, {mana} mana. Bekleme: {cool} saniye."
+
+[skills.radiant_palm]
+type = 10381
+name = "Işıyan Avuç"
+about = "Tespih gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+
+[skills.tranquility]
+type = 10425
+name = "Huzur"
+about = "Bir hedefin, ölü de olsa, üzerindeki tüm kötü etkileri siler. Bedel: {stamina} dayanıklılık, {mana} mana. Bekleme: {cool} saniye."
+
+[skills.soul_shackle]
+type = 10405
+name = "Ruh Prangası"
+about = "Ölü bir savaşçının ruhunu bağlar, {secs} saniye dirilemez. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bekleme: {cool} saniye."
+
+[skills.compassion]
+type = 10430
+name = "Merhamet"
+about = "{range} adım içindeki takım arkadaşlarının üzerindeki kötü etkileri (Ruh Prangası dışında) siler. Bedel: {stamina} dayanıklılık, {mana} mana. Bekleme: {cool} saniye."
+
+[skills.metal_aura]
+type = 10420
+name = "Metal Havası"
+about = "{range} adım içindeki takım arkadaşlarının metale direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.wood_aura]
+type = 10421
+name = "Ağaç Havası"
+about = "{range} adım içindeki takım arkadaşlarının ağaca direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.water_aura]
+type = 10422
+name = "Su Havası"
+about = "{range} adım içindeki takım arkadaşlarının suya direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.fire_aura]
+type = 10423
+name = "Ateş Havası"
+about = "{range} adım içindeki takım arkadaşlarının ateşe direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+[skills.earth_aura]
+type = 10424
+name = "Toprak Havası"
+about = "{range} adım içindeki takım arkadaşlarının toprağa direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
+
+# Pirate.
+[skills.windstorm]
+type = 11140
+name = "Fırtına"
+about = "Edilgen yetenek. Meç gerekir. Canavarlara %{percent} olasılıkla seri vurursun; oyunculara olasılık üçte birdir."
+
+[skills.blade_tempest]
+type = 11110
+name = "Kılıç Tufanı"
+about = "Meç gerekir. Hedefe atılıp yolundakilere normal vuruşun %{share} oranında hasar verir, Kara Leke bırakır (öğrendiysen) ve Kartal Gözü'nü yeniler. Bedel: {stamina} dayanıklılık."
+
+[skills.cannon_barrage]
+type = 11050
+name = "Top Ateşi"
+about = "XP yeteneği. {secs} saniye boyunca her saniye {range} adım içine top yağdırır; canavarlara %{share}, oyunculara çok daha az hasar."
+
+[skills.gale_bomb]
+type = 11070
+name = "Bora Bombası"
+about = "{range} adım içindeki üç hedefe normal vuruşun %{share} oranında hasar verip geri iter. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık. Bekleme: {cool} saniye."
+
+[skills.eagle_eye]
+type = 11030
+name = "Kartal Gözü"
+about = "Tabanca gerekir. Normal vuruşun %{share} oranında hasar verir; hedefte Kara Leke varsa beklemesi sıfırlanır. Bekleme: {cool} saniye."
+
+[skills.scurvy_bomb]
+type = 11040
+name = "İskorbüt Bombası"
+about = "{range} adım içindeki düşmanlara normal vuruşun %{share} oranında hasar verir, {secs} saniye yorgun düşürür (yetenekleri daha çok dayanıklılığa mal olur). Bedel: {stamina} dayanıklılık. Bekleme: {cool} saniye."
+
+[skills.black_spot]
+type = 11120
+name = "Kara Leke"
+about = "Edilgen yetenek. Vurduğun düşmana %{percent} olasılıkla {secs} saniyelik Kara Leke bırakırsın; lekeliye Kartal Gözü atmak Adrenalin'i tetikler."
+
+[skills.adrenaline_rush]
+type = 11130
+name = "Adrenalin"
+about = "Edilgen yetenek. Hasar alınca %{percent} olasılıkla Kartal Gözü'nün beklemesi biter."
+
+[skills.blackbeards_rage]
+type = 11060
+name = "Karasakal'ın Öfkesi"
+about = "XP yeteneği. Tabanca gerekir. Her atışta en çok {times} hedefe normal vuruşun %{share} oranında hasar verir."
+
+[skills.krakens_revenge]
+type = 11100
+name = "Kraken'in İntikamı"
+about = "{range} adım içindeki birkaç düşmana {secs} saniyelik Kara Leke bırakır. Bedel: {stamina} dayanıklılık. Bekleme: {cool} saniye."
+
+# Taoist.
+[skills.meditation]
+type = 1195
+name = "Meditasyon"
+about = "{power} mana yeniler. Bedel: {stamina} dayanıklılık."
+
+[skills.thunder]
+type = 1000
+name = "Şimşek"
+about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.cure]
+type = 1005
+name = "Şifa"
+about = "{power} can yeniler. Bedel: {mana} mana."
+
+[skills.lightning]
+type = 1010
+name = "Yıldırım"
+about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
+
+[skills.fire]
+type = 1001
+name = "Ateş"
+about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.speed_lightning]
+type = 5001
+name = "Hızlı Yıldırım"
+about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
+
+[skills.revive]
+type = 1050
+name = "Diriliş"
+about = "XP yeteneği. Ölü bir oyuncuyu diriltir."
+
+[skills.healing_rain]
+type = 1055
+name = "Şifa Yağmuru"
+about = "Tüm takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
+
+[skills.star_of_accuracy]
+type = 1085
+name = "İsabet Yıldızı"
+about = "{secs} saniye boyunca isabeti %{bonus} artırır. Bedel: {mana} mana."
+
+[skills.magic_shield]
+type = 1090
+name = "Büyü Kalkanı"
+about = "{secs} saniye boyunca savunmayı %{bonus} artırır. Bedel: {mana} mana."
+
+[skills.invisibility]
+type = 1075
+name = "Görünmezlik"
+about = "{secs} saniye görünmez kılar. Bedel: {mana} mana."
+
+[skills.stigma]
+type = 1095
+name = "Damga"
+about = "{secs} saniye boyunca saldırıyı %{bonus} artırır. Bedel: {mana} mana."
+
+[skills.pray]
+type = 1100
+name = "Dua"
+about = "Ölü bir takım arkadaşını diriltir. Bedel: {mana} mana."
+
+[skills.advanced_cure]
+type = 1175
+name = "Büyük Şifa"
+about = "{power} can yeniler. Bedel: {mana} mana."
+
+[skills.nectar]
+type = 1170
+name = "Nektar"
+about = "Takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
+
+[skills.water_elf]
+type = 1280
+name = "Su Perisi"
+about = "{secs} saniye su perisine dönüşürsün."
+
+[skills.divine_hare]
+type = 1350
+name = "Kutsal Tavşan"
+about = "{secs} saniye kutsal tavşana dönüşürsün. Bedel: {stamina} dayanıklılık."
+
+[skills.volcano]
+type = 1125
+name = "Yanardağ"
+about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
+
+[skills.fire_meteor]
+type = 1180
+name = "Ateş Meteoru"
+about = "Büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.fire_ring]
+type = 1150
+name = "Ateş Halkası"
+about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.fire_circle]
+type = 1120
+name = "Ateş Çemberi"
+about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.bomb]
+type = 1160
+name = "Bomba"
+about = "Büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.fire_of_hell]
+type = 1165
+name = "Cehennem Ateşi"
+about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.tornado]
+type = 1002
+name = "Hortum"
+about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+
+[skills.restore]
+type = 1105
+name = "Yeniden Doğuş"
+about = "Ölü bir oyuncuyu diriltir."
+
+[skills.golem]
+type = 1270
+name = "Golem"
+about = "{secs} saniye goleme dönüşürsün."
+
+[skills.night_devil]
+type = 1360
+name = "Gece Şeytanı"
+about = "{secs} saniye gece şeytanına dönüşürsün."

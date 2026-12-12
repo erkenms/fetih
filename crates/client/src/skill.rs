@@ -1,8 +1,8 @@
-//! Spells as `ini/magictype.dat` has them, a line a level with fields ending in `@@` (0 id,
-//! 1 type, 2 sort, 3 name, 7 target flags, 8 level, 9 mana, 10 power, 12 percent, 13 step
-//! seconds, 14 range, 15 distance, 21 use_xp, 22 weapon, 23 active times, 29 stamina), and as
-//! `ini/MagicEffect.ini` shows them: `[<type><level>]`, where level 0 holds what the others
-//! leave out; the pack writes it in UTF-8 with the Turkish client's names and descriptions.
+//! Spells: their numbers as `ini/magictype.dat` has them, a line a level with fields ending in
+//! `@@` (0 id, 1 type, 2 sort, 7 target flags, 8 level, 9 mana, 10 power, 12 percent, 13 step
+//! seconds, 14 range, 15 distance, 21 use_xp, 22 weapon, 23 active times, 29 stamina), their art
+//! as `ini/MagicEffect.ini` shows it (`[<type><level>]`, where level 0 holds what the others
+//! leave out), and their names and tips from `data/skills.toml`.
 
 use std::collections::HashMap;
 
@@ -222,8 +222,8 @@ pub struct Rank {
     pub percent: u32,
     pub step_secs: u32,
     pub times: u32,
-    /// Its use (`DescEx`), and what it takes to raise (`Desc`): magictype's experience to the
-    /// next level (none when it's fixed) and the hero's level for it.
+    /// Its use (`skills.toml`'s `about` with this level's numbers), and what it takes to raise:
+    /// magictype's experience to the next level (none when it's fixed) and the hero's level for it.
     pub desc_ex: String,
     pub desc: String,
     pub need_exp: u32,
@@ -440,19 +440,17 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
         Ok(text) => tq::ini_text(&text),
         Err(e) => tq::ini(e.as_bytes()),
     };
-    let text = |s: Option<&HashMap<String, String>>, k: &str| s.and_then(|s| s.get(k)).map(|d| d.replace('~', " "));
     let mut rows: HashMap<u32, Vec<(usize, Rank)>> = HashMap::new();
     // Name, sort, target flags, use_xp and weapon from level 0.
     let mut heads: HashMap<u32, (String, u32, u32, i64, u32)> = HashMap::new();
     for line in String::from_utf8_lossy(&data).lines() {
         let f: Vec<&str> = line.split("@@").collect();
         let n: Vec<i64> = f.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
-        let (Some(&id), Some(&level), Some(name)) = (n.get(1), n.get(8), f.get(3)) else { continue };
+        let (Some(&id), Some(&level)) = (n.get(1), n.get(8)) else { continue };
         if n.len() < 24 || id <= 0 || level < 0 {
             continue;
         }
         let (own, first) = (effects.get(&format!("{id}{level}")), effects.get(&format!("{id}0")));
-        let line = |k: &str| text(own, k).or_else(|| text(first, k)).unwrap_or_default();
         let get = |k: &str| own.and_then(|s| s.get(k))
             .or_else(|| first.and_then(|s| s.get(k)))
             .map(String::as_str).unwrap_or_default();
@@ -485,8 +483,8 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             percent: n[12] as u32,
             step_secs: n[13] as u32,
             times: n[23] as u32,
-            desc_ex: line("descex"),
-            desc: line("desc"),
+            desc_ex: String::new(),
+            desc: String::new(),
             need_exp: n[18] as u32,
             need_level: n[20] as u32,
             art: Art {
@@ -512,7 +510,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             },
         };
         if level == 0 {
-            let name = text(first, "name").unwrap_or_else(|| name.to_string());
+            let name = data::get().skill_of(id as u32).map(|s| s.name.clone()).unwrap_or_default();
             heads.insert(id as u32, (name, n[2] as u32, n[7] as u32, n[21], n[22] as u32));
         }
         rows.entry(id as u32).or_default().push((level as usize, rank));
@@ -541,7 +539,20 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 2 => Tab::KungFu,
                 _ => Tab::Magic,
             },
-            ranks: ranks.into_iter().map(|(_, rank)| rank).collect(),
+            ranks: ranks
+                .into_iter()
+                .map(|(_, mut rank)| {
+                    rank.desc_ex = data::get().skill_of(id).map(|s| about(&s.about, &rank)).unwrap_or_default();
+                    rank.desc = if rank.need_exp == 0 {
+                        data::text("skill_fixed").to_string()
+                    } else if rank.need_level == 0 {
+                        data::text("skill_upgradable").to_string()
+                    } else {
+                        data::text("skill_needs_level").replace("%s", &rank.need_level.to_string())
+                    };
+                    rank
+                })
+                .collect(),
         });
     }
     Ok(out)
@@ -554,31 +565,51 @@ pub struct Skill {
     pub level: usize,
 }
 
-/// Skills available in the class presets.
-pub fn class_skills(profession: u8) -> &'static [u32] {
-    match profession / 10 {
-        1 => &[1110, 1015, 1115, 1190, 1045, 1046, 3050, 11970, 11960, 11980, 11990, 12070],
-        2 => &[1015, 1025, 1020, 1040, 1051, 1320, 1045, 1046, 5100, 10470, 11160, 11200, 11190],
-        4 => &[8001, 8000, 8030, 8002, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610, 8003],
-        5 => &[6000, 6004, 6001, 6010, 6011, 6002, 11230, 11170, 11180, 6003, 12080, 12090, 12110],
-        6 => &[10490, 10390, 10415, 10395, 10410, 10400, 10381, 10425, 10405, 10430, 10420, 10421, 10422, 10423, 10424],
-        7 => &[11140, 11110, 11050, 11070, 11030, 11040, 11120, 11130, 11060, 11100],
-        _ => &[
-            1195, 1000, 1005, 1010, 1001, 5001, 1050, 1055, 1085, 1090, 1075, 1095, 1100, 1175, 1170, 1280, 1350,
-            1125, 1180, 1150, 1120, 1160, 1165, 1002, 1105, 1270, 1360,
-        ],
+/// A skill's `about` with a level's numbers in it.
+pub fn about(template: &str, rank: &Rank) -> String {
+    let share = rank.weapon_share().unwrap_or(0);
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let (field, after) = rest[open + 1..].split_once('}').unwrap_or((&rest[open + 1..], ""));
+        let n = match field {
+            "mana" => rank.mana as i64,
+            "stamina" => rank.stamina as i64,
+            "power" => rank.power as i64,
+            "share" => share as i64,
+            "bonus" => share as i64 - 100,
+            "close" => rank.close_share as i64,
+            "distance" => rank.distance as i64,
+            "range" => rank.range as i64,
+            "percent" => rank.percent as i64,
+            "secs" => rank.step_secs as i64,
+            "times" => rank.times as i64,
+            "cool" => {
+                let secs = rank.art.cooldown / 1000.0;
+                out.push_str(&format!("{secs}"));
+                rest = after;
+                continue;
+            }
+            _ => 0,
+        };
+        out.push_str(&n.to_string());
+        rest = after;
     }
+    out.push_str(rest);
+    out
+}
+
+/// The skills of the class presets, by magic type.
+pub fn class_skills(profession: u8) -> Vec<u32> {
+    let data = data::get();
+    data.class(profession).learns.iter().map(|key| data.skills[key].kind).collect()
 }
 
 /// Starter skills until something hands them out.
-pub fn starter(profession: u8) -> &'static [u32] {
-    match profession / 10 {
-        4 => &[8000, 8001, 9000, 11620, 11660, 11670, 11650, 11600, 11590, 11610],
-        5 => &[6000, 6001, 11170, 11180],
-        6 => &[10381, 10415, 10490, 10395, 10400, 10390],
-        7 => &[11110, 11030, 11070, 11040, 11100, 11120, 11140, 11050, 11060],
-        _ => &[1000, 1005, 1001, 1055, 1150, 1180, 1120, 1160, 1175, 1165, 1002, 1170],
-    }
+pub fn starter(profession: u8) -> Vec<u32> {
+    let data = data::get();
+    data.class(profession).starts.iter().map(|key| data.skills[key].kind).collect()
 }
 
 #[test]
@@ -588,14 +619,15 @@ fn spells_load_what_they_cast_with() {
     };
     let magics = load(&vfs).unwrap();
     let thunder = &magics[&1000];
-    assert!(["Thunder", "Şimşek"].contains(&thunder.name.as_str()));
+    assert_eq!(thunder.name, "Şimşek");
+    assert_eq!(thunder.ranks[1].desc_ex, "Tek hedefe büyü saldırısı, büyü gücüne +16. Bedel: 6 mana.");
     assert_eq!((thunder.ranks[0].mana, thunder.ranks[0].power, thunder.ranks[0].distance), (1, 7, 9));
     assert_eq!((thunder.ranks[0].art.action, thunder.ranks[0].art.intone_ms, thunder.sort), (903, 500.0, ATTACK));
     assert!(thunder.tab == Tab::Magic && magics[&1010].tab == Tab::Xp && magics[&1045].tab == Tab::KungFu);
     assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
     assert_eq!((magics[&1120].sort, magics[&1120].target & AT_CELL, magics[&1120].ranks[0].range), (AREA, AT_CELL, 8));
     assert_eq!((magics[&1180].ranks[0].art.target_delay, magics[&1180].ranks[0].art.wound_delay), (500.0, 500.0));
-    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|id| magics.contains_key(id)));
+    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|id| magics.contains_key(&id)));
     let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
     assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));
     assert_eq!((scatter.sort, scatter.represent, scatter.ranks[0].distance), (FAN, FAN_ARROWS, 15));
@@ -619,8 +651,8 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
     assert_eq!((spark.percent, spark.range, spark.need_level, spark.need_exp), (22, 5, 50, 37056));
-    assert!(magics[&8000].ranks[0].desc_ex.contains('%') && magics[&8000].ranks.last().unwrap().need_exp == 0);
-    assert!([10, 20, 40, 50, 60, 70, 100].iter().flat_map(|&p| class_skills(p)).all(|id| magics.contains_key(id)));
+    assert!(magics[&8000].ranks[0].desc_ex.contains("%150") && magics[&8000].ranks.last().unwrap().need_exp == 0);
+    assert!([10, 20, 40, 50, 60, 70, 100].iter().flat_map(|&p| class_skills(p)).all(|id| magics.contains_key(&id)));
     // Duplicate INI keys keep the first entry (GetPrivateProfileString), matching the client.
     assert_eq!(magics[&STIGMA].status, 7);
     assert_eq!(magics[&11610].ranks[0].art.action, 949);
@@ -650,3 +682,4 @@ fn spells_load_what_they_cast_with() {
     assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
     assert!(magics[&1046].ranks[0].art.dir_terrain && magics[&1046].ranks[4].art.terrain_units.len() == 20);
 }
+
