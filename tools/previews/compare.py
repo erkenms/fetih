@@ -28,11 +28,52 @@ def events(folder, key):
 def title(key):
     return key.replace('_',' ').title()
 
+def frames(path):
+    return int(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
+               '-show_entries','stream=nb_frames','-of','csv=p=0',path]))
+
+def verify(root):
+    current = root/'current'
+    keys = {p.stem for p in current.glob('*.mp4')}
+    missing = SKILLS.keys() - keys
+    if missing:
+        raise ValueError(f'Missing skill scenes: {sorted(missing)}')
+    outcomes = {
+        'roar': ('impact: Roar', 1), 'compassion': ('impact: Cleanse', 1),
+        'tranquility': ('impact: Cleanse', 1), 'counter_kill': ('< Struck { id: 2', 1),
+        'archer_bane': ('impact: DispelFly', 1), 'toxic_fog': ('poison: true', 6),
+        'krakens_revenge': ('impact: Mark', 5), 'blackbeards_rage': ('< MonsterHurt', 5),
+        'gale_bomb': ('impact: Displace', 3),
+        **{k: ('impact: Heal(', 2) for k in ('healing_rain','nectar')},
+        **{k: ('< SpellEffect { id: 2', 1) for k in ('revive','restore','pray')},
+    }
+    for key in sorted(keys):
+        if key in SKILLS:
+            levels = descriptions(current,key)
+            if [r['rank'] for r in levels] != list(range(SKILLS[key].get('levels',1))) or any(
+                    not r['text'].strip() or re.search(r'[{}]',r['text']) for r in levels):
+                raise ValueError(f'{key}: incomplete rank descriptions')
+        if key in outcomes:
+            event, count = outcomes[key]
+            if (current/f'{key}.txt').read_text().count(event) < count:
+                raise ValueError(f'{key}: expected at least {count} occurrences of {event}')
+        name = f'{key}.mp4'
+        total = frames(current/name)
+        paired = (root/'compare'/name).exists()
+        if paired and any(frames(root/d/name) != total for d in ('before','compare','slow')):
+            raise ValueError(f'{key}: comparison lengths differ')
+        for folder in ([current,root/'before'] if paired else [current]):
+            hits, impacts, _ = events(folder,key)
+            if folder == current and key in SKILLS and not (hits or impacts):
+                raise ValueError(f'{key}: no hit or impact')
+            if any(n < 0 or n >= total for n in hits + impacts):
+                raise ValueError(f'{key}: marker outside recording')
+    print(f'Checked {len(keys)} scenes covering {len(SKILLS)} skills')
+
 def compare(root, key, left, right):
     paths = [root/side for side in ('before','current')]
     files = [p/f'{key}.mp4' for p in paths]
-    counts = [int(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
-              '-show_entries','stream=nb_frames','-of','csv=p=0',f])) for f in files]
+    counts = [frames(f) for f in files]
     if len(set(counts)) != 1:
         raise ValueError(f'{key} duration mismatch, render both with the same fixture')
     total = counts[0]
@@ -117,9 +158,13 @@ if __name__=='__main__':
     parser.add_argument('root',type=Path)
     parser.add_argument('--left',default='baseline')
     parser.add_argument('--right',default='current')
+    parser.add_argument('--verify',action='store_true',help='validate the full gallery and exit')
     parser.add_argument('--index-only',action='store_true')
     parser.add_argument('keys',nargs='*')
     args=parser.parse_intermixed_args()
+    if args.verify:
+        verify(args.root)
+        raise SystemExit
     if not args.index_only:
         for key in args.keys or sorted(p.stem for p in (args.root/'before').glob('*.mp4')):
             compare(args.root,key,args.left,args.right)

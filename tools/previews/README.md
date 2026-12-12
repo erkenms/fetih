@@ -24,6 +24,8 @@ The first command also works on its own for clean clips. Use `compare.py ROOT --
 
 Class filtering uses each class’s learned skills in `data/classes.toml`. A skill shared by two classes appears under both. The `.levels` files carry the client’s Turkish tooltip for each rank, with its next rank requirements. Selecting another level updates the text. The recording shows the highest rank.
 
+Run `compare.py ROOT --verify` on a complete gallery to check skill coverage, rank descriptions, selected combat outcomes, marker bounds and comparison lengths.
+
 ## Scene rules
 
 - The recorder builds temporary test copies under `build/previews/`. It uses the client's test login, in-memory SQLite, a synthetic walkable grid and fixed practice targets or a second hero. A map key supplies PvP eligibility. No terrain, map objects, map files, spawns from the live world, HUD or saved heroes are needed. Run one rendering command at a time.
