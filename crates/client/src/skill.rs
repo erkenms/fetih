@@ -1,8 +1,5 @@
-//! Spells: their numbers as `ini/magictype.dat` has them, a line a level with fields ending in
-//! `@@` (0 id, 1 type, 2 sort, 7 target flags, 8 level, 9 mana, 10 power, 12 percent, 13 step
-//! seconds, 14 range, 15 distance, 21 use_xp, 22 weapon, 23 active times, 29 stamina), their art
-//! as `ini/MagicEffect.ini` shows it (`[<type><level>]`, where level 0 holds what the others
-//! leave out), and their names and tips from `data/skills.toml`.
+//! Spells: what they do from `data/skills.toml`, their art as `ini/MagicEffect.ini` shows it
+//! (`[<type><level>]`, where level 0 holds what the others leave out).
 
 use std::collections::HashMap;
 
@@ -207,33 +204,20 @@ pub fn flurry_front(age: f64) -> f32 {
     if frame < 0.0 { -1.0 } else { (frame * 67.0).min(FLURRY_RADIUS) }
 }
 
+/// A level of a spell: its numbers, its art, and its tip.
 pub struct Rank {
-    pub mana: u32,
-    pub stamina: u32,
+    pub numbers: &'static data::Rank,
     pub art: Art,
-    pub power: u32,
-    pub close_share: u32,
-    /// How many cells away the target may stand.
-    pub distance: i32,
-    /// How far from where it lands an area spell reaches.
-    pub range: i32,
-    /// The chance in 100 it takes; a poison's share of life left, `times` times, `step_secs`
-    /// apart; a status's seconds.
-    pub percent: u32,
-    pub step_secs: u32,
-    pub times: u32,
-    /// Its use (`skills.toml`'s `about` with this level's numbers), and what it takes to raise:
-    /// magictype's experience to the next level (none when it's fixed) and the hero's level for it.
+    /// Its use (`skills.toml`'s `about` with this level's numbers), and what it takes to raise.
     pub desc_ex: String,
     pub desc: String,
-    pub need_exp: u32,
-    pub need_level: u32,
 }
 
-impl Rank {
-    /// From 30000 on, power is a share of the weapon's blow in percent (30150 is 150%).
-    pub fn weapon_share(&self) -> Option<u32> {
-        self.power.checked_sub(30000)
+impl std::ops::Deref for Rank {
+    type Target = data::Rank;
+
+    fn deref(&self) -> &data::Rank {
+        self.numbers
     }
 }
 
@@ -245,14 +229,8 @@ pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     }
 }
 
-/// Which `CDlgQuery_Skill` tab lists a spell, by magictype's use_xp: kung fu (2), magic (0),
-/// XP skills (1); `CDlgNormalSkill` leaves the XP skills out.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Tab {
-    KungFu,
-    Magic,
-    Xp,
-}
+/// Which `CDlgQuery_Skill` tab lists a spell; `CDlgNormalSkill` leaves the XP skills out.
+pub use data::Tab;
 
 pub struct Magic {
     pub name: String,
@@ -434,125 +412,74 @@ fn parse_tme(data: &[u8]) -> Vec<TerrainUnit> {
 }
 
 pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
-    let data = tq::dat(&vfs.read("ini/magictype.dat").context("no ini/magictype.dat")?);
     let bytes = vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?;
     let effects = match String::from_utf8(bytes) {
         Ok(text) => tq::ini_text(&text),
         Err(e) => tq::ini(e.as_bytes()),
     };
-    let mut rows: HashMap<u32, Vec<(usize, Rank)>> = HashMap::new();
-    // Name, sort, target flags, use_xp and weapon from level 0.
-    let mut heads: HashMap<u32, (String, u32, u32, i64, u32)> = HashMap::new();
-    for line in String::from_utf8_lossy(&data).lines() {
-        let f: Vec<&str> = line.split("@@").collect();
-        let n: Vec<i64> = f.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
-        let (Some(&id), Some(&level)) = (n.get(1), n.get(8)) else { continue };
-        if n.len() < 24 || id <= 0 || level < 0 {
-            continue;
-        }
-        let (own, first) = (effects.get(&format!("{id}{level}")), effects.get(&format!("{id}0")));
-        let get = |k: &str| own.and_then(|s| s.get(k))
-            .or_else(|| first.and_then(|s| s.get(k)))
-            .map(String::as_str).unwrap_or_default();
-        let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
-        let terrain = match (n[2] as u32, get("terraineffect")) {
-            // Dagger Storm's lasting map effect is in MapMagicItem.ini, not MagicEffect.ini.
-            (STORM, "") => "Ia_Cir.TME",
-            (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
-            (_, terrain) => terrain,
-        };
-        let terrain_units = if terrain.is_empty() {
-            Vec::new()
-        } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
-            parse_tme(&d)
-        } else {
-            // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
-            vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
-        };
-        let speed = get("traceeffectspeed")
-            .parse::<f32>()
-            .or_else(|_| get("rraceeffectspeed").parse::<f32>())
-            .unwrap_or(100.0);
-        let rank = Rank {
-            mana: n[9] as u32,
-            stamina: n.get(29).copied().unwrap_or(0) as u32,
-            power: n[10] as u32,
-            close_share: n.get(44).copied().unwrap_or(0) as u32,
-            range: n[14] as i32,
-            distance: n[15] as i32,
-            percent: n[12] as u32,
-            step_secs: n[13] as u32,
-            times: n[23] as u32,
-            desc_ex: String::new(),
-            desc: String::new(),
-            need_exp: n[18] as u32,
-            need_level: n[20] as u32,
-            art: Art {
+    let mut out = HashMap::new();
+    for skill in data::get().skills.values() {
+        let id = skill.kind;
+        let ranks = skill.ranks.iter().enumerate().map(|(level, numbers)| {
+            let (own, first) = (effects.get(&format!("{id}{level}")), effects.get(&format!("{id}0")));
+            let get = |k: &str| own.and_then(|s| s.get(k))
+                .or_else(|| first.and_then(|s| s.get(k)))
+                .map(String::as_str).unwrap_or_default();
+            let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
+            let terrain = match (skill.sort, get("terraineffect")) {
+                // Dagger Storm's lasting map effect is in MapMagicItem.ini, not MagicEffect.ini.
+                (STORM, "") => "Ia_Cir.TME",
+                (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
+                (_, terrain) => terrain,
+            };
+            let terrain_units = if terrain.is_empty() {
+                Vec::new()
+            } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
+                parse_tme(&d)
+            } else {
+                // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
+                vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
+            };
+            let art = Art {
                 action: num("actofattacker", 0.0) as u32,
-                intone_ms: num("intoneduration", 0.0) as f64,
+                intone_ms: numbers.intone,
                 intone_effect: get("intoneeffect").into(),
                 caster_effect: get("role3deffectofattaker").into(),
                 caster_special: get("role3deffectofattakerspecial").into(),
                 caster_sound: get("soundofattacker").replace('\\', "/"),
                 trace_effect: get("traceeffect").into(),
                 trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
-                trace_speed: (speed, num("traceeffectacceleration", 300.0)),
-                trace_delay: num("traceeffectdelay", 0.0) as f64,
+                trace_speed: numbers.trace.unwrap_or((100.0, 300.0)),
+                trace_delay: numbers.trace_delay,
                 trace_parabola: get("traceeffecttype") == "1",
                 terrain_units,
                 // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE) or ini flag.
-                dir_terrain: get("isdirterrianeffect") == "1" || matches!(n[2] as u32, 3 | FAN | LINE),
+                dir_terrain: get("isdirterrianeffect") == "1" || matches!(skill.sort, 3 | FAN | LINE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
-                target_delay: num("delayoftarget3deffect", 0.0) as f64,
-                wound_delay: num("wounddelayoftarget", 0.0) as f64,
-                cooldown: f64::from(num("cooldown", 0.0)).max(n.get(47).copied().unwrap_or(0) as f64),
-            },
-        };
-        if level == 0 {
-            let name = data::get().skill_of(id as u32).map(|s| s.name.clone()).unwrap_or_default();
-            heads.insert(id as u32, (name, n[2] as u32, n[7] as u32, n[21], n[22] as u32));
-        }
-        rows.entry(id as u32).or_default().push((level as usize, rank));
-    }
-    let mut out = HashMap::new();
-    for (id, mut ranks) in rows {
-        ranks.sort_by_key(|(level, _)| *level);
-        ranks.dedup_by_key(|(level, _)| *level);
-        let Some((name, sort, target, use_xp, weapon)) = heads.remove(&id) else { continue };
-        if ranks.iter().enumerate().any(|(i, (level, _))| i != *level) {
-            continue;
-        }
-        let art = effects.get(&format!("{id}0"));
-        let get = |k: &str| art.and_then(|s| s.get(k)).cloned().unwrap_or_default();
-        let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
+                target_delay: numbers.target_delay,
+                wound_delay: numbers.wound_delay,
+                cooldown: numbers.cooldown,
+            };
+            let desc = if numbers.need_exp == 0 {
+                data::text("skill_fixed").to_string()
+            } else if numbers.need_level == 0 {
+                data::text("skill_upgradable").to_string()
+            } else {
+                data::text("skill_needs_level").replace("%s", &numbers.need_level.to_string())
+            };
+            Rank { numbers, art, desc_ex: about(&skill.about, numbers), desc }
+        });
         out.insert(id, Magic {
-            name,
-            sort,
-            target,
-            weapon,
-            represent: num("clientrepresent", 0.0) as u32,
-            need_status: num("needstatus", 0.0) as u32,
-            status: num("status", 0.0) as u32,
-            tab: match use_xp {
-                1 => Tab::Xp,
-                2 => Tab::KungFu,
-                _ => Tab::Magic,
-            },
-            ranks: ranks
-                .into_iter()
-                .map(|(_, mut rank)| {
-                    rank.desc_ex = data::get().skill_of(id).map(|s| about(&s.about, &rank)).unwrap_or_default();
-                    rank.desc = if rank.need_exp == 0 {
-                        data::text("skill_fixed").to_string()
-                    } else if rank.need_level == 0 {
-                        data::text("skill_upgradable").to_string()
-                    } else {
-                        data::text("skill_needs_level").replace("%s", &rank.need_level.to_string())
-                    };
-                    rank
-                })
-                .collect(),
+            name: skill.name.clone(),
+            sort: skill.sort,
+            target: skill.target,
+            weapon: skill.weapon,
+            represent: skill.represent,
+            need_status: skill.needs_status,
+            status: skill.status,
+            tab: skill.tab,
+            ranks: ranks.collect(),
         });
     }
     Ok(out)
@@ -566,7 +493,7 @@ pub struct Skill {
 }
 
 /// A skill's `about` with a level's numbers in it.
-pub fn about(template: &str, rank: &Rank) -> String {
+pub fn about(template: &str, rank: &data::Rank) -> String {
     let share = rank.weapon_share().unwrap_or(0);
     let mut out = String::new();
     let mut rest = template;
@@ -586,7 +513,7 @@ pub fn about(template: &str, rank: &Rank) -> String {
             "secs" => rank.step_secs as i64,
             "times" => rank.times as i64,
             "cool" => {
-                let secs = rank.art.cooldown / 1000.0;
+                let secs = rank.cooldown / 1000.0;
                 out.push_str(&format!("{secs}"));
                 rest = after;
                 continue;
@@ -682,4 +609,5 @@ fn spells_load_what_they_cast_with() {
     assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
     assert!(magics[&1046].ranks[0].art.dir_terrain && magics[&1046].ranks[4].art.terrain_units.len() == 20);
 }
+
 

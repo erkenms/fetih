@@ -247,17 +247,156 @@ fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(Hash
     Ok((keys, types))
 }
 
-/// A skill: its name and its tip. Its numbers and art are still the client's magic `kind`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// A skill: its name, its tip and what it does at each level. Its art is still the client's,
+/// by magic `kind`.
+#[derive(Debug)]
 pub struct Skill {
-    #[serde(skip)]
     pub key: String,
-    #[serde(rename = "type")]
     pub kind: u32,
     pub name: String,
     /// With `{field}` where a level's number goes; see `skills.toml`.
     pub about: String,
+    pub sort: u32,
+    pub target: u32,
+    pub tab: Tab,
+    pub weapon: u32,
+    pub represent: u32,
+    pub needs_status: u32,
+    pub status: u32,
+    pub ranks: Vec<Rank>,
+}
+
+/// Which list a skill is in: kung fu, magic, or the XP skills.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tab {
+    KungFu,
+    Magic,
+    Xp,
+}
+
+/// What a skill does at one of its levels. Times are in milliseconds.
+#[derive(Clone, Debug, Default)]
+pub struct Rank {
+    pub mana: u32,
+    pub stamina: u32,
+    /// From 30000 on, a share of the weapon's blow in percent (30150 is 150%).
+    pub power: u32,
+    pub close_share: u32,
+    /// How many cells away the target may stand.
+    pub distance: i32,
+    /// How far from where it lands an area skill reaches.
+    pub range: i32,
+    pub percent: u32,
+    pub step_secs: u32,
+    pub times: u32,
+    /// Experience to the next level, none when it's the last; the hero's level it needs.
+    pub need_exp: u32,
+    pub need_level: u32,
+    pub cooldown: f64,
+    pub intone: f64,
+    /// What flies to the target: its speed and acceleration, if anything does.
+    pub trace: Option<(f32, f32)>,
+    pub trace_delay: f64,
+    pub target_delay: f64,
+    pub wound_delay: f64,
+    /// How long before its flash the target is hurt.
+    pub lead: f64,
+}
+
+impl Rank {
+    pub fn weapon_share(&self) -> Option<u32> {
+        self.power.checked_sub(30000)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSkill {
+    #[serde(rename = "type")]
+    kind: u32,
+    name: String,
+    about: String,
+    sort: u32,
+    target: u32,
+    tab: Tab,
+    #[serde(default)]
+    weapon: u32,
+    #[serde(default)]
+    represent: u32,
+    #[serde(default)]
+    needs_status: u32,
+    #[serde(default)]
+    status: u32,
+    levels: usize,
+    mana: Option<Graded<u32>>,
+    stamina: Option<Graded<u32>>,
+    power: Option<Graded<u32>>,
+    close: Option<Graded<u32>>,
+    distance: Option<Graded<i32>>,
+    range: Option<Graded<i32>>,
+    percent: Option<Graded<u32>>,
+    secs: Option<Graded<u32>>,
+    times: Option<Graded<u32>>,
+    exp: Option<Graded<u32>>,
+    hero_level: Option<Graded<u32>>,
+    cooldown: Option<Graded<f64>>,
+    intone: Option<Graded<f64>>,
+    trace: Option<Graded<[f32; 2]>>,
+    trace_delay: Option<Graded<f64>>,
+    target_delay: Option<Graded<f64>>,
+    wound_delay: Option<Graded<f64>>,
+    lead: Option<Graded<f64>>,
+}
+
+impl RawSkill {
+    fn into_skill(self, key: String) -> Result<Skill, String> {
+        let n = self.levels;
+        let fits = [&self.mana, &self.stamina, &self.power, &self.close, &self.percent, &self.secs, &self.times, &self.exp, &self.hero_level]
+            .iter().all(|g| Graded::fits(g, n))
+            && [&self.distance, &self.range].iter().all(|g| Graded::fits(g, n))
+            && [&self.cooldown, &self.intone, &self.trace_delay, &self.target_delay, &self.wound_delay, &self.lead].iter().all(|g| Graded::fits(g, n))
+            && Graded::fits(&self.trace, n);
+        if n == 0 || !fits {
+            return Err(format!("skills.toml: {key} has a number for other than its {n} levels"));
+        }
+        let ranks = (0..n)
+            .map(|l| Rank {
+                mana: Graded::at(&self.mana, l),
+                stamina: Graded::at(&self.stamina, l),
+                power: Graded::at(&self.power, l),
+                close_share: Graded::at(&self.close, l),
+                distance: Graded::at(&self.distance, l),
+                range: Graded::at(&self.range, l),
+                percent: Graded::at(&self.percent, l),
+                step_secs: Graded::at(&self.secs, l),
+                times: Graded::at(&self.times, l),
+                need_exp: Graded::at(&self.exp, l),
+                need_level: Graded::at(&self.hero_level, l),
+                cooldown: Graded::at(&self.cooldown, l),
+                intone: Graded::at(&self.intone, l),
+                trace: self.trace.is_some().then(|| Graded::at(&self.trace, l)).filter(|&[v, a]| v != 0.0 || a != 0.0).map(|[v, a]| (v, a)),
+                trace_delay: Graded::at(&self.trace_delay, l),
+                target_delay: Graded::at(&self.target_delay, l),
+                wound_delay: Graded::at(&self.wound_delay, l),
+                lead: Graded::at(&self.lead, l),
+            })
+            .collect();
+        Ok(Skill {
+            key,
+            kind: self.kind,
+            name: self.name,
+            about: self.about,
+            sort: self.sort,
+            target: self.target,
+            tab: self.tab,
+            weapon: self.weapon,
+            represent: self.represent,
+            needs_status: self.needs_status,
+            status: self.status,
+            ranks,
+        })
+    }
 }
 
 /// A class: its ranks, what it learns, and what a new hero of it starts with, by skill key.
@@ -563,10 +702,11 @@ fn load() -> Result<Data, String> {
     }
     let start = place("maps.toml", &raw.start)?;
 
-    let raw: BTreeMap<String, Skill> = parse("skills.toml")?;
+    let raw: BTreeMap<String, RawSkill> = parse("skills.toml")?;
     let mut skills = HashMap::new();
     let mut skill_by_kind = HashMap::new();
-    for (key, mut s) in raw {
+    for (key, raw) in raw {
+        let s = raw.into_skill(key.clone())?;
         let mut rest = s.about.as_str();
         while let Some(open) = rest.find('{') {
             let field = rest[open + 1..].split('}').next().unwrap_or_default();
@@ -578,7 +718,6 @@ fn load() -> Result<Data, String> {
         if let Some(other) = skill_by_kind.insert(s.kind, key.clone()) {
             return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
         }
-        s.key = key.clone();
         skills.insert(key, s);
     }
     let raw: BTreeMap<String, Class> = parse("classes.toml")?;
