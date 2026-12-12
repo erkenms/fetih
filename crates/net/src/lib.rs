@@ -342,6 +342,7 @@ pub enum Down {
     /// `by` hit hero `id` for `damage`, leaving it `hp`.
     FatalStrike { id: u32, cell: [i32; 2], facing: f32 },
     Dodged { id: u32, facing: f32 },
+    Blocked { id: u32 },
     Struck { id: u32, by: Target, damage: u32, hp: u32 },
     Died(u32),
     /// Hero `id` lives again.

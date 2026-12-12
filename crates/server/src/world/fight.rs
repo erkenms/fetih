@@ -460,6 +460,7 @@ impl World {
             && p.holds(SHIELDS)
             && self.below(100) < chance
         {
+            self.tell_near(id, Down::Blocked { id });
             return (damage / 2).max(1);
         }
         damage

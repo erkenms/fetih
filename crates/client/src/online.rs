@@ -524,11 +524,18 @@ impl Game {
                 }
             }
             Down::FatalStrike { id, cell, facing } => self.fatal_attack(id, IVec2::from_array(cell), facing, now),
-            Down::Dodged { id, facing } => {
+            Down::Dodged { id, .. } | Down::Blocked { id } => {
+                let dodge = if let Down::Dodged { facing, .. } = msg {
+                    Some(facing)
+                } else {
+                    let target = (id != o.id).then_some(crate::Target::Peer(id));
+                    self.hit_fx.push((target, "ShieldBlock".into(), now));
+                    None
+                };
                 if id == o.id {
-                    self.hero.dodge(now, facing, &self.vfs, &self.db, &mut self.model);
+                    self.hero.defend(now, dodge, &self.vfs, &self.db, &mut self.model);
                 } else if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
-                    p.hero.dodge(now, facing, &self.vfs, &self.db, &mut p.model);
+                    p.hero.defend(now, dodge, &self.vfs, &self.db, &mut p.model);
                 }
             }
             Down::Struck { id, damage, hp, .. } if id == o.id => self.struck(damage, hp, now),

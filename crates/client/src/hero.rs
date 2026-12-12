@@ -420,10 +420,11 @@ impl Hero {
         self.died.is_some()
     }
 
-    pub fn dodge(&mut self, now: f64, direction: f32, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+    pub fn defend(&mut self, now: f64, dodge_facing: Option<f32>, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
         // CMsgInteract::Process keeps ongoing movement and attacks on a zero-damage blow.
         if matches!(self.act, Act::Stand { .. }) && !self.dead() && !self.vortex(now) {
-            self.play(now, 310, direction, vfs, db, model);
+            let (action, direction) = dodge_facing.map_or((461, self.facing), |dir| (310, dir));
+            self.play(now, action, direction, vfs, db, model);
         }
     }
 
