@@ -23,6 +23,10 @@ team_apply = "takımına katılmak istiyor."  # wants to join your team.
 team_full = "Takım daha fazla üye alamaz."  # The team can't accept any more members.
 bag_full = "Çantanda yer yok."  # There's no space in your inventory.
 no_silver = "Yeterli gümüşün yok!"  # You don't have enough silver!
+need_steed = "Binek kuşanmalısın."  # You must equip a steed.
+need_mounted = "Binek üzerindeyken kullanılabilir."  # Available when mounted.
+spook_resisted = "%s binek üstünde kaldı."  # %s stayed mounted.
+dismounted_by = "%s seni binekten indirdi!"  # %s knocked you off your steed!
 system_tag = "[Sistem]"  # [System]
 
 # NPCs.
@@ -115,6 +119,9 @@ tip_magic_defense = "Büyü Savunması: +%s"  # Magic Defense: +%s
 tip_dodge = "Kaçınma: +%s"  # Dodge: +%s
 tip_hp = "Can: +%s"  # HP: +%s
 tip_mp = "Mana: +%s"  # MP: +%s
+tip_speed = "Hız: +%s%%"  # Speed: +%s%
+tip_vigor = "Dinçlik: %s"  # Vigor: %s
+tip_lineage = "Soy: %s"  # Lineage: %s
 
 # Items: their kinds, and what an item says about itself (`items.toml`).
 kind_archer_coat = "Okçu Ceketi"  # ArcherCoat
@@ -168,6 +175,7 @@ kind_scythe = "Tırpan"  # NinjaScythe
 kind_shield = "Kalkan"  # Shield
 kind_skill_book = "Yetenek Kitabı"  # SkillBook
 kind_spear = "Mızrak"  # Spear
+kind_steed = "Binek"  # Steed
 kind_sword = "Kılıç"  # Sword
 kind_taoist_bag = "Taocu Kesesi"  # TaoistBag
 kind_taoist_cap = "Taocu Başlığı"  # TaoistCap

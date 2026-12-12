@@ -20,6 +20,11 @@ pharmacy = [
     "castle_gate",
     "ape_city_gate",
     "desert_city_gate",
+    "maroon_steed",
+    "red_steed",
+    "golden_steed",
+    "snowy_steed",
+    "black_steed",
 ]
 
 twin_city_weapons = [

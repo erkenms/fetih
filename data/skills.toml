@@ -1891,3 +1891,51 @@ percent = 100
 secs = [60, 80, 90, 100, 110]
 exp = [40, 250, 450, 700, 0]
 hero_level = [80, 90, 100, 110, 0]
+
+# Riding: Fixed. Right click to mount your steed. Costs 20 Stamina.
+[riding]
+type = 7001
+market = true
+name = "Binicilik"
+about = "Bineğine binmek ya da inmek için kullan. Bedel: {stamina} dayanıklılık."
+sort = 32
+target = 2
+tab = "kung_fu"
+represent = 1
+levels = 1
+stamina = 20
+percent = 100
+
+# Spook: Used to cause target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 15 seconds.
+[spook]
+type = 7002
+market = true
+name = "Ürkütme"
+about = "Binek üzerindeyken, soyu senden düşük bir biniciyi {distance} adım öteden binekten indirir. Bekleme: {cool} sn."
+sort = 30
+target = 0
+tab = "kung_fu"
+represent = 1
+levels = 1
+stamina = 10
+distance = 10
+range = 10
+percent = 100
+cooldown = 15000
+
+# WarCry: Used to cause targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 60 seconds.
+[warcry]
+type = 7003
+market = true
+name = "Savaş Narası"
+about = "Binek üzerindeyken, {range} adım içindeki soyu senden düşük tüm binicileri binekten indirir. Bekleme: {cool} sn."
+sort = 31
+target = 2
+tab = "kung_fu"
+represent = 1
+levels = 1
+stamina = 10
+distance = 10
+range = 10
+percent = 100
+cooldown = 60000

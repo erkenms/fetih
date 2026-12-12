@@ -21455,3 +21455,53 @@ kind = "rare"
 name = "Altın Külçe"  # GoldBars
 type = 1091020
 kind = "rare"
+
+[maroon_steed]
+name = "Bordo Küheylan"  # MaroonSteed
+type = 300003
+grades = 7
+kind = "steed"
+level = 1
+price = 5000
+defense = [5, 10, 15, 25, 40, 60, 90]
+hp = [50, 75, 100, 150, 220, 320, 450]
+
+[red_steed]
+name = "Kızıl Küheylan"  # RedSteed
+type = 300013
+grades = 7
+kind = "steed"
+level = 1
+price = 8000
+defense = [5, 10, 15, 25, 40, 60, 90]
+hp = [50, 75, 100, 150, 220, 320, 450]
+
+[golden_steed]
+name = "Altın Küheylan"  # GoldenSteed
+type = 300083
+grades = 7
+kind = "steed"
+level = 1
+price = 12000
+defense = [5, 10, 15, 25, 40, 60, 90]
+hp = [50, 75, 100, 150, 220, 320, 450]
+
+[snowy_steed]
+name = "Kar Küheylan"  # SnowySteed
+type = 300143
+grades = 7
+kind = "steed"
+level = 1
+price = 12000
+defense = [5, 10, 15, 25, 40, 60, 90]
+hp = [50, 75, 100, 150, 220, 320, 450]
+
+[black_steed]
+name = "Kara Küheylan"  # BlackSteed
+type = 300243
+grades = 7
+kind = "steed"
+level = 1
+price = 15000
+defense = [5, 10, 15, 25, 40, 60, 90]
+hp = [50, 75, 100, 150, 220, 320, 450]

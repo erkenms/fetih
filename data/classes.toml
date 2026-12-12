@@ -5,8 +5,8 @@
 
 [trojan]
 name = "Truva"  # Trojan
-learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "breath_focus", "fatal_cross", "mortal_strike", "twilight_dance"]
-starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "breath_focus", "fatal_cross", "mortal_strike", "twilight_dance", "riding", "spook", "warcry"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
 
 [trojan.professions]
 intern_trojan = { id = 10, name = "Çırak Truva" }  # InternTrojan
@@ -18,8 +18,8 @@ trojan_master = { id = 15, name = "Truva Ustası" }  # TrojanMaster
 
 [warrior]
 name = "Savaşçı"  # Warrior
-learns = ["accuracy", "superman", "shield", "roar", "dash", "flying_moon", "fast_blade", "scent_sword", "iron_shirt", "shield_block", "defensive_stance", "magic_defender", "charging_vortex"]
-starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+learns = ["accuracy", "superman", "shield", "roar", "dash", "flying_moon", "fast_blade", "scent_sword", "iron_shirt", "shield_block", "defensive_stance", "magic_defender", "charging_vortex", "riding", "spook", "warcry"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
 
 [warrior.professions]
 intern_warrior = { id = 20, name = "Çırak Savaşçı" }  # InternWarrior
@@ -31,8 +31,8 @@ warrior_master = { id = 25, name = "Savaşçı Ustası" }  # WarriorMaster
 
 [archer]
 name = "Okçu"  # Archer
-learns = ["scatter", "rapid_fire", "arrow_rain", "elementary_fly", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry", "fly"]
-starts = ["rapid_fire", "scatter", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry"]
+learns = ["scatter", "rapid_fire", "arrow_rain", "elementary_fly", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry", "fly", "riding", "spook", "warcry"]
+starts = ["rapid_fire", "scatter", "intensify", "path_of_shadow", "mortal_wound", "spirit_focus", "blistering_wave", "dagger_storm", "kinetic_spark", "blade_flurry", "riding", "spook", "warcry"]
 
 [archer.professions]
 intern_archer = { id = 40, name = "Çırak Okçu" }  # InternArcher
@@ -44,8 +44,8 @@ archer_master = { id = 45, name = "Okçu Ustası" }  # ArcherMaster
 
 [ninja]
 name = "Ninja"  # Ninja
-learns = ["twofold_blades", "archer_bane", "toxic_fog", "shuriken_vortex", "fatal_strike", "poison_star", "gaping_wounds", "bloody_scythe", "mortal_drag", "counter_kill", "super_twofold_blade", "shadow_clone", "fatal_spin"]
-starts = ["twofold_blades", "toxic_fog", "bloody_scythe", "mortal_drag"]
+learns = ["twofold_blades", "archer_bane", "toxic_fog", "shuriken_vortex", "fatal_strike", "poison_star", "gaping_wounds", "bloody_scythe", "mortal_drag", "counter_kill", "super_twofold_blade", "shadow_clone", "fatal_spin", "riding", "spook", "warcry"]
+starts = ["twofold_blades", "toxic_fog", "bloody_scythe", "mortal_drag", "riding", "spook", "warcry"]
 
 [ninja.professions]
 intern_ninja = { id = 50, name = "Çırak Ninja" }  # InternNinja
@@ -57,8 +57,8 @@ ninja_master = { id = 55, name = "Ninja Ustası" }  # NinjaMaster
 
 [monk]
 name = "Keşiş"  # Monk
-learns = ["triple_attack", "oblivion", "whirlwind_kick", "tyrant_aura", "fend_aura", "serenity", "radiant_palm", "tranquility", "soul_shackle", "compassion", "metal_aura", "wood_aura", "water_aura", "fire_aura", "earth_aura"]
-starts = ["radiant_palm", "whirlwind_kick", "triple_attack", "tyrant_aura", "serenity", "oblivion"]
+learns = ["triple_attack", "oblivion", "whirlwind_kick", "tyrant_aura", "fend_aura", "serenity", "radiant_palm", "tranquility", "soul_shackle", "compassion", "metal_aura", "wood_aura", "water_aura", "fire_aura", "earth_aura", "riding", "spook", "warcry"]
+starts = ["radiant_palm", "whirlwind_kick", "triple_attack", "tyrant_aura", "serenity", "oblivion", "riding", "spook", "warcry"]
 
 [monk.professions]
 intern_monk = { id = 60, name = "Çırak Keşiş" }  # InternMonk
@@ -70,8 +70,8 @@ nirvana_monk = { id = 65, name = "Nirvana Keşişi" }  # NirvanaMonk
 
 [pirate]
 name = "Korsan"  # Pirate
-learns = ["windstorm", "blade_tempest", "cannon_barrage", "gale_bomb", "eagle_eye", "scurvy_bomb", "black_spot", "adrenaline_rush", "blackbeards_rage", "krakens_revenge"]
-starts = ["blade_tempest", "eagle_eye", "gale_bomb", "scurvy_bomb", "krakens_revenge", "black_spot", "windstorm", "cannon_barrage", "blackbeards_rage"]
+learns = ["windstorm", "blade_tempest", "cannon_barrage", "gale_bomb", "eagle_eye", "scurvy_bomb", "black_spot", "adrenaline_rush", "blackbeards_rage", "krakens_revenge", "riding", "spook", "warcry"]
+starts = ["blade_tempest", "eagle_eye", "gale_bomb", "scurvy_bomb", "krakens_revenge", "black_spot", "windstorm", "cannon_barrage", "blackbeards_rage", "riding", "spook", "warcry"]
 
 [pirate.professions]
 intern_pirate = { id = 70, name = "Çırak Korsan" }  # InternMalePirate
@@ -83,8 +83,8 @@ pirate_lord = { id = 75, name = "Korsan Lordu" }  # PirateLord
 
 [taoist]
 name = "Taocu"  # Taoist
-learns = ["meditation", "thunder", "cure", "lightning", "fire", "speed_lightning", "revive", "healing_rain", "star_of_accuracy", "magic_shield", "invisibility", "stigma", "pray", "advanced_cure", "nectar", "water_elf", "divine_hare", "volcano", "fire_meteor", "fire_ring", "fire_circle", "bomb", "fire_of_hell", "tornado", "restore", "golem", "night_devil"]
-starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar"]
+learns = ["meditation", "thunder", "cure", "lightning", "fire", "speed_lightning", "revive", "healing_rain", "star_of_accuracy", "magic_shield", "invisibility", "stigma", "pray", "advanced_cure", "nectar", "water_elf", "divine_hare", "volcano", "fire_meteor", "fire_ring", "fire_circle", "bomb", "fire_of_hell", "tornado", "restore", "golem", "night_devil", "riding", "spook", "warcry"]
+starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
 
 [taoist.professions]
 intern_taoist = { id = 100, name = "Çırak Taocu" }  # InternTaoist
