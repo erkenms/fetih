@@ -804,7 +804,7 @@ wound_delay = 500
 [bloody_scythe]
 type = 11170
 name = "Kanlı Tırpan"
-about = "Tırpan gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
+about = "Tırpan gerekir. Çevrendeki {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bedel: {stamina} dayanıklılık."
 sort = 5
 target = 0
 tab = "magic"
