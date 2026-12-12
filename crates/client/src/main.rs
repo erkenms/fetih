@@ -3154,8 +3154,8 @@ impl Game {
                 else if let Some(p) = self.online.peers.iter().find(|p| p.id == id) { &p.hero }
                 else { continue };
             let age = ((now - at) / 1200.) as f32;
-            let top = hero.pos - Vec2::Y * (hero.lift() + zoomnum::ABOVE_FEET + 80. * age);
-            self.ui.role_name(gfx, f, data::text("combat_miss"), [1., 1., 1., 1.-age], [0., 0., 0., 1.-age], top, 1.);
+            let top = hero.pos - Vec2::Y * (hero.lift() + zoomnum::ABOVE_FEET + 36. + 80. * age);
+            self.ui.dodge_label(gfx, f, top, age);
         }
         for n in &self.hero_numbers {
             n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);
