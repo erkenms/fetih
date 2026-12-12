@@ -47,10 +47,10 @@ const WHISPER: u8 = 1;
 const BROADCAST: u8 = 5;
 const WORLD: u8 = 6;
 
-/// Around where heroes start, `data/spawns.toml`'s `start` monsters: two of each within 12
+/// Around where heroes start, `data/spawns.toml`'s `start` monsters: six of each within 12
 /// cells, back 8 s after they die.
 const START_SPREAD: i32 = 12;
-const START_AMOUNT: u32 = 2;
+const START_AMOUNT: u32 = 6;
 const START_RESPAWN_MS: f64 = 8000.0;
 /// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
 /// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up
@@ -816,6 +816,8 @@ impl World {
                     m.next_wander = now + WANDER_MS.1 as f64;
                     self.move_monster(id, home, true);
                 }
+            } else if self.kinds[&self.spawns[m.spawn].kind].passive {
+                // It stands where it was put.
             } else if peopled.contains(&m.map) && !self.think(id, now) && now >= self.monsters[&id].next_wander {
                 let m = &self.monsters[&id];
                 let (map, home, cell) = (m.map, m.home, m.cell);
@@ -1804,6 +1806,16 @@ impl World {
                 self.tell_watchers(id, Down::Leveled { id, level });
                 self.send_me(id);
             }
+            Refill => {
+                let p = self.players.get_mut(&id).unwrap();
+                if !p.dead() {
+                    let max = p.stats();
+                    (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+                    p.fight.status.stamina = rules::hero::MAX_STAMINA;
+                    p.dirty = true;
+                }
+                self.send_me(id);
+            }
             Outfit { bag, worn, skills } => {
                 let fits = |slots: &[Option<net::Stack>], len| {
                     slots.len() <= len && slots.iter().flatten().all(|s| s[1] > 0 && known(s[0]))
@@ -2199,10 +2211,33 @@ mod tests {
     }
 
     #[test]
+    fn practice_targets_stand_still_and_never_hit_back() {
+        let Some(mut world) = test_world() else { return };
+        let _hero = join(&mut world, 1, "Trainee");
+        for key in ["stake", "dummy"] {
+            let id = *world.monsters.iter()
+                .find(|(_, m)| world.spawns[m.spawn].kind == key)
+                .map(|(id, _)| id)
+                .unwrap_or_else(|| panic!("no {key} by the start"));
+            let (map, cell) = (world.monsters[&id].map, world.monsters[&id].cell);
+            world.relocate(1, map, cell.to_array());
+            let (hp, exp) = (world.players[&1].hero.hp, world.players[&1].hero.exp);
+            world.hurt_monster(1, id, 500, None, false, false);
+            for step in 1..40 {
+                world.tick(world.now() + f64::from(step) * 100.0);
+            }
+            let m = &world.monsters[&id];
+            assert!(m.hp < m.life && m.target.is_none() && m.cell == cell, "{key} stays put");
+            assert_eq!((world.players[&1].hero.hp, world.players[&1].hero.exp), (hp, exp), "{key} neither hurts nor pays");
+        }
+    }
+
+    #[test]
     fn monsters_hurt_heroes_and_kills_give_experience() {
         let Some(mut world) = test_world() else { return };
         let hero = join(&mut world, 1, "Hunter");
-        let monster = *world.players[&1].monsters.iter().find(|&&id| world.monsters[&id].hp > 0).unwrap();
+        let passive = |world: &World, id: &u32| world.kinds[&world.spawns[world.monsters[id].spawn].kind].passive;
+        let monster = *world.players[&1].monsters.iter().find(|&id| world.monsters[id].hp > 0 && !passive(&world, id)).unwrap();
         let at = world.monsters[&monster].cell;
         let map = world.monsters[&monster].map;
         world.relocate(1, map, at.to_array());
@@ -2263,6 +2298,10 @@ mod tests {
         assert_eq!(world.players[&2].hero.level, 1);
         world.handle(1, Up::Command(net::Command::Become { profession: 15, level: 130, exp: 0, hp: 1, mp: 0, xp: 0 }));
         assert_eq!((world.players[&1].hero.profession, world.players[&1].hero.level), (15, 130));
+        world.players.get_mut(&1).unwrap().fight.status.stamina = 0;
+        world.handle(1, Up::Command(net::Command::Refill));
+        let p = &world.players[&1];
+        assert_eq!((p.hero.hp, p.hero.mp, p.fight.status.stamina), (p.stats().max_hp, p.stats().max_mp, rules::hero::MAX_STAMINA));
     }
 
     #[test]

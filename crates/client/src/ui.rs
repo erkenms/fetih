@@ -1209,14 +1209,6 @@ impl Ui {
         data::get().profession(profession.0).map_or("", |p| p.name.as_str())
     }
 
-    pub(crate) fn professions(&self) -> impl Iterator<Item = (u8, &'static str)> {
-        data::get().professions().map(|p| (p.id, p.name.as_str()))
-    }
-
-    pub(crate) fn can_equip_as(&self, profession: Profession, level: u32, id: u32, slot: Gear) -> bool {
-        rules::gear::can_equip(profession, level, id, slot)
-    }
-
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
         let swapped = self.inv.swap(hero.profession, hero.level, from, to);

@@ -323,12 +323,6 @@ pub fn class_skills(profession: u8) -> Vec<u32> {
     data.class(profession).learns.iter().map(|key| data.skills[key].kind).collect()
 }
 
-/// Starter skills until something hands them out.
-pub fn starter(profession: u8) -> Vec<u32> {
-    let data = data::get();
-    data.class(profession).starts.iter().map(|key| data.skills[key].kind).collect()
-}
-
 #[test]
 fn spells_load_what_they_cast_with() {
     let Ok(vfs) = Vfs::open(&tq::client_dir()) else {
@@ -344,7 +338,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
     assert_eq!((magics[&1120].sort, magics[&1120].target & AT_CELL, magics[&1120].ranks[0].range), (AREA, AT_CELL, 8));
     assert_eq!((magics[&1180].ranks[0].art.target_delay, magics[&1180].ranks[0].art.wound_delay), (500.0, 500.0));
-    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|id| magics.contains_key(&id)));
+    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|(id, _)| magics.contains_key(&id)));
     let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
     assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));
     assert_eq!((scatter.sort, scatter.represent, scatter.ranks[0].distance), (FAN, FAN_ARROWS, 15));

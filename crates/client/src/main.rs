@@ -933,7 +933,7 @@ impl Game {
     }
 
     pub(crate) fn battle_power(&self) -> u32 {
-        self.debug.battle_power.unwrap_or_else(|| rules::hero::battle_power(self.hero.level, &self.ui.inv))
+        rules::hero::battle_power(self.hero.level, &self.ui.inv)
     }
 
     fn hero_look(&self) -> Look {
@@ -3806,10 +3806,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let slot = game.ui.quick.get_mut(target.x as usize).context("unknown quick slot")?;
                     *slot = Some(target.y as u32);
                 }
-                "power" => {
-                    game.debug.battle_power = n.first().copied().map(|power| power.max(0) as u32);
-                    game.refresh_shadow();
-                }
                 other => bail!("unknown script command {other}"),
             }
         }
@@ -4543,7 +4539,7 @@ fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
 #[cfg(test)]
 fn archer(game: &mut Game, arrows: u32) {
     game.hero.profession = game.ui.profession("InternArcher").unwrap();
-    let skills = skill::starter(game.hero.profession.0).iter().map(|&id| skill::Skill { id, level: 0 }).collect();
+    let skills = skill::starter(game.hero.profession.0).into_iter().map(|(id, level)| skill::Skill { id, level }).collect();
     teach(&mut game.hero, &mut game.ui, skills);
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 500209, amount: 1 });
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack { id: 1050000, amount: arrows });
@@ -4608,7 +4604,7 @@ fn intensify_doubles_the_next_blow_only() {
 fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     let Some(mut game) = test_game() else { return };
     game.hero.profession = game.ui.profession("InternNinja").unwrap();
-    let skills = skill::starter(game.hero.profession.0).iter().map(|&id| skill::Skill { id, level: 0 }).collect();
+    let skills = skill::starter(game.hero.profession.0).into_iter().map(|(id, level)| skill::Skill { id, level }).collect();
     teach(&mut game.hero, &mut game.ui, skills);
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 410309, amount: 1 });
     place(&mut game, &[IVec2::new(6, 0), IVec2::new(6, 4), IVec2::new(6, 5), IVec2::new(-6, 0)]);
@@ -4809,7 +4805,8 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     game.update(skill::SHADOW_CHANGE_MS - 1.0);
     assert_eq!(game.model.armor(), armour);
     for (power, mantle) in [(199, 899_050), (200, 899_060), (299, 899_060), (300, 899_070), (369, 899_070), (370, 899_080)] {
-        game.debug.battle_power = Some(power);
+        // Basic gear adds nothing to it.
+        game.hero.level = power;
         game.update(1000.0);
         assert_eq!(game.model.armor(), mantle);
     }

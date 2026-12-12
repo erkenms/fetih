@@ -201,14 +201,6 @@ impl World {
         })
     }
 
-    pub fn set_tile(&mut self, c: IVec2, tile: tq::map::Cell) -> bool {
-        let Some(i) = self.at(c) else { return false };
-        self.blocked[i] = tile.access != 0;
-        self.surface[i] = tile.surface;
-        self.altitude[i] = tile.altitude;
-        true
-    }
-
     pub fn altitude(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| self.altitude[i] as i32)
     }

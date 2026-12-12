@@ -39,7 +39,7 @@ reads the maps' cells from the same client files, all else from `data/`). Each h
 role (`net::Role`: banned, player, verified, moderator, game master, admin), set with
 `cargo run --release -p server -- --role NAME=game_master`; the client shows the developer
 panel (F12) to game masters and admins only, and the server carries out its orders
-(`net::Command`: teleport, items, level, outfit) for them only; their name shows a ` [GM]` tag. A connection's first message logs in and makes the hero if the name is new; then the
+(`net::Command`: teleport, items, level, refill, outfit) for them only; their name shows a ` [GM]` tag. A connection's first message logs in and makes the hero if the name is new; then the
 same connection plays; when it closes, the client quits. `crates/net` holds the messages both
 sides speak. The server decides everything: the monsters (`data/spawns.toml`; wandering, hunting heroes, life, death, respawn) and who sees whom,
 every blow and spell (`crates/server/src/world/fight.rs`: reach, timing, damage, statuses, XP,

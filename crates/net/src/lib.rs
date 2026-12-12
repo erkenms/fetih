@@ -239,6 +239,8 @@ pub enum Command {
     /// Makes the hero this; its life and mana no more than it can have. A hero of another
     /// class knows that class's first skills.
     Become { profession: u8, level: u32, exp: u64, hp: u32, mp: u32, xp: u32 },
+    /// Fills the hero's life, mana and stamina.
+    Refill,
     /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
     Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, skills: Vec<(u32, usize)> },
 }

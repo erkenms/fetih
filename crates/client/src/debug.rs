@@ -7,7 +7,7 @@ use winit::keyboard::KeyCode;
 use crate::gfx::{Camera, Frame, Gfx, Graphics};
 use crate::hero::Profession;
 use crate::skill::{Skill, class_skills};
-use crate::ui::{GEAR, Gear, Stack, TextInput, Ui};
+use crate::ui::{Gear, Stack, TextInput, Ui};
 use crate::{Game, pair};
 
 // sRGB colours as linear values: the panel draws into an sRGB target.
@@ -82,7 +82,7 @@ pub(crate) enum Tab {
     World,
     #[default]
     Hero,
-    Spawn,
+    Items,
     Graphics,
 }
 
@@ -90,16 +90,7 @@ pub(crate) enum Tab {
 pub(crate) enum Field {
     Map,
     Cell,
-    Access,
-    Surface,
-    Altitude,
-    Name,
-    Class,
     Level,
-    Hp,
-    Mp,
-    Exp,
-    BattlePower,
     Item,
     Amount,
 }
@@ -108,21 +99,13 @@ pub(crate) enum Field {
 pub(crate) enum Action {
     Toggle,
     Page(Tab),
-    Details,
     Edit(Field),
-    LoadMap,
     Teleport,
     MinimapTeleport,
     Overlay(Overlay),
-    UseHeroCell,
-    TileBlocked,
-    ReadTile,
-    ApplyTile,
-    ReadHero,
-    ApplyHero,
+    SetLevel,
     Refill,
     FillXp,
-    ClassResult(u8),
     Preset(Preset),
     Class(usize),
     ApplyPreset,
@@ -130,7 +113,6 @@ pub(crate) enum Action {
     GrabItem,
     Give,
     ClearBag,
-    DropItem,
     Graphics(Setting),
 }
 
@@ -208,17 +190,8 @@ impl Search {
                 matches.push((rank, name.to_owned(), id));
             }
         };
-        match field {
-            Field::Item => {
-                for item in ui.items.values() {
-                    add(item.id, &item.name);
-                }
-            }
-            _ => {
-                for (id, name) in ui.professions() {
-                    add(u32::from(id), name);
-                }
-            }
+        for item in ui.items.values() {
+            add(item.id, &item.name);
         }
         matches.sort_unstable();
         self.rows = matches
@@ -271,7 +244,6 @@ fn search_rank(id: u32, name: &str, query: &str) -> Option<u8> {
 }
 
 pub(crate) struct Debug {
-    pub battle_power: Option<u32>,
     pub open: bool,
     pub graphics: Graphics,
     sliding: Option<Slider>,
@@ -281,15 +253,15 @@ pub(crate) struct Debug {
     select_all: bool,
     confirm_clear_bag: bool,
     preset: Preset,
-    class: Option<usize>,
-    tile_tools: bool,
-    character_editor: bool,
+    class: usize,
     scroll_y: f32,
     scroll_max: f32,
     body_bottom: f32,
     controls: Vec<Control>,
     status: Option<(String, bool)>,
+    /// The tile Alt-click chose, as it is.
     cell: IVec2,
+    tile: Option<tq::map::Cell>,
     picked_monster: Option<usize>,
     overlays: [bool; 3],
     minimap_teleport: bool,
@@ -303,7 +275,6 @@ pub(crate) struct Debug {
 impl Default for Debug {
     fn default() -> Self {
         let mut debug = Self {
-            battle_power: None,
             open: false,
             graphics: Graphics::default(),
             sliding: None,
@@ -313,15 +284,14 @@ impl Default for Debug {
             select_all: false,
             confirm_clear_bag: false,
             preset: Preset::default(),
-            class: None,
-            tile_tools: false,
-            character_editor: false,
+            class: 0,
             scroll_y: 0.0,
             scroll_max: 0.0,
             body_bottom: 0.0,
             controls: Vec::new(),
             status: None,
             cell: IVec2::ZERO,
+            tile: None,
             picked_monster: None,
             overlays: [false; 3],
             minimap_teleport: true,
@@ -369,10 +339,7 @@ impl Debug {
         self.blur();
         self.controls.iter().rev().find_map(|c| {
             let header = matches!(c.action, Action::Toggle | Action::Page(_));
-            let result = matches!(
-                c.action,
-                Action::ClassResult(_) | Action::ItemResult(_)
-            );
+            let result = matches!(c.action, Action::ItemResult(_));
             let visible = if header { at.y < HEADER_HEIGHT } else if result { in_search } else { (HEADER_HEIGHT..self.body_bottom).contains(&at.y) };
             (visible && result == in_search && at.cmpge(c.at).all() && at.cmplt(c.at + c.size).all())
                 .then_some(c.action)
@@ -401,8 +368,7 @@ impl Debug {
     }
 
     fn search_field(&self) -> Option<Field> {
-        self.focus
-            .filter(|f| matches!(f, Field::Class | Field::Item))
+        self.focus.filter(|&f| f == Field::Item)
     }
 
     fn update_search(&mut self, ui: &Ui) -> Option<Field> {
@@ -506,12 +472,7 @@ impl Debug {
     }
 
     fn set_cell(&mut self, cell: IVec2, tile: Option<tq::map::Cell>) {
-        self.cell = cell;
-        if let Some(tile) = tile {
-            self.set(Field::Access, tile.access);
-            self.set(Field::Surface, tile.surface);
-            self.set(Field::Altitude, tile.altitude);
-        }
+        (self.cell, self.tile) = (cell, tile);
     }
 }
 
@@ -533,15 +494,9 @@ impl Game {
     }
 
     fn read_debug_hero(&mut self) {
-        let h = &self.hero;
-        self.debug.set(Field::Name, &h.name);
-        self.debug
-            .set(Field::Class, self.ui.profession_name(h.profession));
-        self.debug.set(Field::Level, h.level);
-        self.debug.set(Field::Hp, h.hp);
-        self.debug.set(Field::Mp, h.mp);
-        self.debug.set(Field::Exp, h.exp);
-        self.debug.set(Field::BattlePower, self.debug.battle_power.map_or_else(String::new, |power| power.to_string()));
+        let p = self.hero.profession.0;
+        self.debug.class = CLASSES.iter().position(|c| (c.first..=c.top).contains(&p)).unwrap_or(self.debug.class);
+        self.debug.set(Field::Level, self.hero.level);
     }
 
     /// Alt-click: shows the monster or tile under the cursor in its tab, ready to edit.
@@ -557,12 +512,7 @@ impl Game {
         self.debug.set_cell(cell, Some(tile));
         self.debug.status = None;
         self.debug.scroll_y = 0.0;
-        if monster.is_some() {
-            self.debug.tab = Tab::Spawn;
-        } else {
-            self.debug.tab = Tab::World;
-            self.debug.tile_tools = true;
-        }
+        self.debug.tab = Tab::World;
     }
 
     pub(crate) fn debug_action(&mut self, action: Action, now: f64) {
@@ -600,37 +550,19 @@ impl Game {
                 self.debug.tab = tab;
                 self.debug.cancel_drag();
             }
-            Action::Details => match self.debug.tab {
-                Tab::World => self.debug.tile_tools ^= true,
-                Tab::Hero => {
-                    self.debug.character_editor ^= true;
-                    if self.debug.character_editor {
-                        self.read_debug_hero();
-                    }
-                }
-                _ => unreachable!(),
-            },
             Action::Edit(_) => unreachable!(),
-            Action::UseHeroCell => {
-                let cell = self.hero.cell;
-                self.debug.set_cell(cell, self.world.tile(cell));
-            }
-            Action::ReadTile => {
-                let cell = self.debug.cell;
-                self.debug.set_cell(cell, self.world.tile(cell));
-            }
-            Action::TileBlocked => {
-                let blocked = self.debug.value(Field::Access) != "0";
-                self.debug.set(Field::Access, u8::from(!blocked));
-            }
-            Action::LoadMap => {
+            Action::Teleport => {
                 let map: net::MapId = self.debug.parse(Field::Map, "map")?;
-                let c = (map == self.world.id).then_some(self.hero.cell);
-                self.change_map(map, c, now)?;
+                let cell = self.debug.value(Field::Cell);
+                if map == self.world.id {
+                    return self.debug_teleport(pair(cell)?, now);
+                }
+                // A cell left from the old map lands on the new one's entry if it's not on it.
+                let cell = pair(cell).ok();
+                self.change_map(map, cell, now).or_else(|_| self.change_map(map, None, now))?;
                 self.send_teleport();
-                return Ok(Some(format!("Loaded map {map}")));
+                return Ok(Some(format!("Went to {map}")));
             }
-            Action::Teleport => return self.debug_teleport(pair(self.debug.value(Field::Cell))?, now),
             Action::MinimapTeleport => {
                 self.debug.minimap_teleport = !self.debug.minimap_teleport;
                 if self.debug.minimap_teleport {
@@ -640,46 +572,16 @@ impl Game {
             Action::Overlay(overlay) => {
                 self.debug.overlays[overlay as usize] ^= true;
             }
-            Action::ApplyTile => {
-                let c = self.debug.cell;
-                let tile = tq::map::Cell {
-                    access: self.debug.parse(Field::Access, "access")?,
-                    surface: self.debug.parse(Field::Surface, "surface")?,
-                    altitude: self.debug.parse(Field::Altitude, "elevation")?,
-                };
-                ensure!(tile.access <= 1, "Access must be 0 (open) or 1 (blocked)");
-                ensure!(self.world.set_tile(c, tile), "Cell is outside this map");
-                self.debug_reposition(self.hero.cell, now);
-                for monster in &mut self.monsters {
-                    monster.stop_walking(&self.world);
-                }
-                return Ok(Some("Tile updated for this map load".into()));
-            }
-            Action::ReadHero => self.read_debug_hero(),
-            Action::Refill => {
-                let stats = self.hero.stats(self.ui.worn_items());
-                self.hero.hp = stats.max_hp;
-                self.hero.mp = stats.max_mp;
-                self.hero.stamina = crate::hero::MAX_STAMINA;
-                self.debug.set(Field::Hp, stats.max_hp);
-                self.debug.set(Field::Mp, stats.max_mp);
-                return Ok(Some("Vitals restored".into()));
-            }
+            // The server's word comes back in Vitals and Status.
+            Action::Refill => self.send_command(net::Command::Refill),
             Action::FillXp => {
-                self.hero.consume_xp(now);
-                self.hero.add_xp(crate::skill::XP_MAX, now);
+                let (profession, level, exp, hp, mp, _) = self.become_as_is();
+                self.send_become(profession, level, exp, hp, mp, crate::skill::XP_MAX);
             }
-            Action::ApplyHero => {
-                self.apply_debug_hero()?;
-                return Ok(Some("Character updated".into()));
-            }
-            Action::ClassResult(id) => self.debug.set(Field::Class, id),
+            Action::SetLevel => return self.debug_level(),
             Action::Preset(preset) => self.debug.preset = preset,
-            Action::Class(n) => self.debug.class = Some(n),
-            Action::ApplyPreset => {
-                let class = self.debug.class.context("Choose a class")?;
-                return Ok(Some(self.become_class(class, self.debug.preset)));
-            }
+            Action::Class(n) => self.debug.class = n,
+            Action::ApplyPreset => return Ok(Some(self.become_class(self.debug.class, self.debug.preset))),
             Action::ItemResult(id) => {
                 self.debug.set(Field::Item, id);
                 self.debug.dragged = Some(id);
@@ -688,7 +590,7 @@ impl Game {
                 let id = find_item(&self.ui, self.debug.value(Field::Item))?.id;
                 self.debug.dragged = Some(id);
             }
-            Action::Give | Action::DropItem => return self.debug_item(action),
+            Action::Give => return self.debug_give(),
             Action::ClearBag => {
                 if !self.debug.confirm_clear_bag {
                     self.debug.confirm_clear_bag = true;
@@ -696,9 +598,7 @@ impl Game {
                 }
                 self.debug.confirm_clear_bag = false;
                 self.ui.inv.bag.fill(None);
-                let (bag, worn) = self.ui.inv.stacks();
-                let skills = self.hero.skills.iter().map(|s| (s.id, s.level)).collect();
-                self.send_command(net::Command::Outfit { bag, worn, skills });
+                self.send_outfit();
                 return Ok(Some("Bag emptied".into()));
             }
             Action::Graphics(setting) => {
@@ -766,7 +666,6 @@ impl Game {
         self.hero.profession = profession;
         self.hero.level = level;
         self.hero.exp = 0;
-        self.debug.battle_power = None;
         self.reset_combat();
         self.refresh_model();
         let stats = self.hero.stats(self.ui.worn_items());
@@ -808,11 +707,9 @@ impl Game {
             };
             self.debug.blur();
             let action = match focus {
-                Field::Map => Action::LoadMap,
-                Field::Cell => Action::Teleport,
-                Field::Access | Field::Surface | Field::Altitude => Action::ApplyTile,
+                Field::Map | Field::Cell => Action::Teleport,
+                Field::Level => Action::SetLevel,
                 Field::Item | Field::Amount => Action::Give,
-                _ => Action::ApplyHero,
             };
             self.debug_action(action, now);
             return true;
@@ -861,6 +758,7 @@ impl Game {
                 }
                 Some(_) => bail!("Choose an empty bag slot"),
             }
+            self.send_outfit();
         } else {
             ensure!(!self.ui.over_ui(), "Drop on the ground or into the bag");
             self.debug_drop(stack, self.world.world_to_cell(pos))?;
@@ -889,93 +787,34 @@ impl Game {
         self.next_swing = now;
     }
 
-    fn apply_debug_hero(&mut self) -> Result<()> {
-        let name = self.debug.value(Field::Name).to_owned();
-        ensure!(
-            !name.is_empty() && name.chars().count() <= 24,
-            "Name must have 1–24 characters"
-        );
-        let class = self.debug.value(Field::Class);
-        let profession = self
-            .ui
-            .profession(class)
-            .or_else(|| {
-                class
-                    .parse::<u8>()
-                    .ok()
-                    .map(Profession)
-                    .filter(|&p| !self.ui.profession_name(p).is_empty())
-            })
-            .context("Unknown class name or ID")?;
-        let level: u8 = self.debug.parse(Field::Level, "level (1–255)")?;
-        ensure!(level > 0, "Level must be at least 1");
-        let level = u32::from(level);
-        let hp = self.debug.parse(Field::Hp, "HP")?;
-        let mp = self.debug.parse(Field::Mp, "MP")?;
-        let exp = self.debug.parse::<u64>(Field::Exp, "XP")?;
-        let power = self.debug.value(Field::BattlePower);
-        let power = if power.is_empty() { None } else { Some(self.debug.parse(Field::BattlePower, "Battle Power")?) };
-        ensure!(
-            exp < crate::hero::Hero::level_exp(level),
-            "XP must be below the next level threshold"
-        );
-        for (gear, _) in GEAR {
-            if let Some(id) = self.ui.inv.worn(gear) {
-                ensure!(
-                    self.ui.can_equip_as(profession, level, id, gear),
-                    "Unequip incompatible gear first"
-                );
-            }
-        }
-        let _ = name;
-        let xp = self.hero.xp;
-        self.send_become(profession.0, level, exp, hp, mp, xp);
-        if self.hero.profession != profession {
-            self.hero.profession = profession;
-            self.reset_combat();
-            let skills = crate::skill::starter(profession.0).iter().map(|&id| crate::skill::Skill { id, level: 0 }).collect();
-            crate::teach(&mut self.hero, &mut self.ui, skills);
-        }
-        self.hero.level = level;
-        self.hero.hp = hp;
-        self.hero.mp = mp;
-        self.hero.exp = exp;
-        self.debug.battle_power = power;
-        self.refresh_shadow();
-        self.hero
-            .clamp_vitals(&self.hero.stats(self.ui.worn_items()));
-        self.read_debug_hero();
-        Ok(())
+    /// The hero's bag, gear and skills as they are now, for the server to take.
+    fn send_outfit(&mut self) {
+        let (bag, worn) = self.ui.inv.stacks();
+        let skills = self.hero.skills.iter().map(|s| (s.id, s.level)).collect();
+        self.send_command(net::Command::Outfit { bag, worn, skills });
     }
 
-    fn debug_item(&mut self, action: Action) -> Result<Option<String>> {
+    fn debug_level(&mut self) -> Result<Option<String>> {
+        let level: u32 = self.debug.parse(Field::Level, "level")?;
+        ensure!((1..=rules::hero::MAX_LEVEL).contains(&level), "Level must be 1–{}", rules::hero::MAX_LEVEL);
+        let (profession, _, _, hp, mp, xp) = self.become_as_is();
+        self.send_become(profession, level, 0, hp, mp, xp);
+        self.hero.level = level;
+        self.hero.exp = 0;
+        Ok(Some(format!("Level {level}")))
+    }
+
+    fn debug_give(&mut self) -> Result<Option<String>> {
         let item = find_item(&self.ui, self.debug.value(Field::Item))?;
         let (id, name) = (item.id, item.name.clone());
         let amount: u32 = self.debug.parse(Field::Amount, "quantity")?;
         ensure!(amount > 0, "Quantity must be positive");
-        let arrows = is_arrow(id);
-        let stack = Stack {
-            id,
-            amount: if arrows { amount } else { 1 },
-        };
-        match action {
-            Action::Give => {
-                // The server puts it in the bag, and says so.
-                let count = if arrows { 1 } else { amount as usize };
-                let free = self.ui.inv.bag.iter().filter(|slot| slot.is_none()).count();
-                ensure!(free >= count, "Not enough free slots in the bag");
-                for _ in 0..count {
-                    self.send_command(net::Command::Give([stack.id, stack.amount]));
-                }
-            }
-            _ => {
-                ensure!(
-                    arrows || amount == 1,
-                    "Drop one item per cell. Arrows can stack."
-                );
-                self.debug_drop(stack, self.hero.cell)?;
-                return Ok(None);
-            }
+        // Arrows come in one stack; anything else one to a slot.
+        let (count, each) = if is_arrow(id) { (1, amount) } else { (amount as usize, 1) };
+        let free = self.ui.inv.bag.iter().filter(|slot| slot.is_none()).count();
+        ensure!(free >= count, "Not enough free slots in the bag");
+        for _ in 0..count {
+            self.send_command(net::Command::Give([id, each]));
         }
         Ok(Some(format!("Spawned {amount} × {name}")))
     }
@@ -1038,7 +877,7 @@ impl Game {
                 }
             }
         }
-        let inspecting_tiles = self.debug.tab == Tab::World && self.debug.tile_tools;
+        let inspecting_tiles = self.debug.tab == Tab::World;
         if inspecting_tiles {
             f.diamond(
                 center(self.debug.cell),
@@ -1115,101 +954,68 @@ impl Game {
         });
         match tab {
             Tab::Hero => {
-                p.section("Character preset", "");
-                p.label("Class", Vec2::new(PAD, p.y), 12.0, MUTED);
-                p.y += 20.0;
+                let hero = &self.hero;
+                let class = p.ui.profession_name(hero.profession);
+                p.section(&hero.name, &format!("{class} · Level {}", hero.level));
+                p.buttons([
+                    ("Restore HP & MP", Action::Refill, Style::Normal),
+                    ("Fill XP", Action::FillXp, Style::Normal),
+                ]);
+                p.field("Level", Field::Level, "", Some(("Set", Action::SetLevel, Style::Normal)));
+
+                p.section("Class", "");
                 let class = p.debug.class;
-                let option = |n: usize| (CLASSES[n].name, Action::Class(n), Style::Selected(class == Some(n)));
+                let option = |n: usize| (CLASSES[n].name, Action::Class(n), Style::Selected(class == n));
                 p.buttons(std::array::from_fn::<_, 4, _>(option));
                 p.buttons(std::array::from_fn::<_, 3, _>(|n| option(n + 4)));
                 p.y += 6.0;
-
-                p.label("Loadout", Vec2::new(PAD, p.y), 12.0, MUTED);
-                p.y += 20.0;
                 p.preset("Starter", "Level 1 · Basic gear · No skills", Preset::Starter);
                 p.preset("Skill testing", "Level 139 · Basic gear · All skills at rank 1", Preset::Skilled);
                 p.preset("Fully geared", "Level 139 · Super gear · Max-rank skills", Preset::Maxed);
-                p.buttons([("Apply preset", Action::ApplyPreset, if class.is_some() { Style::Primary } else { Style::Disabled })]);
-
-                let hero = &self.hero;
-                let class = p.ui.profession_name(hero.profession);
-                p.section("Current character", "");
-                p.note(&format!("{} · {class} · Level {}", hero.name, hero.level), TEXT);
-                p.buttons([("Restore HP, MP & stamina", Action::Refill, Style::Normal)]);
-                p.buttons([("Fill XP bar", Action::FillXp, Style::Normal)]);
-                if p.details("Edit character", p.debug.character_editor) {
-                    p.field("Name", Field::Name, "", None);
-                    p.field("Class", Field::Class, "", None);
-                    p.fields([
-                        ("Level", Field::Level),
-                        ("HP", Field::Hp),
-                        ("MP", Field::Mp),
-                        ("XP", Field::Exp),
-                    ]);
-                    p.field("Battle power", Field::BattlePower, "", None);
-                    p.buttons([
-                        ("Reset fields", Action::ReadHero, Style::Normal),
-                        ("Save character", Action::ApplyHero, Style::Primary),
-                    ]);
-                }
+                p.buttons([(&format!("Become {}", CLASSES[class].name), Action::ApplyPreset, Style::Primary)]);
             }
             Tab::World => {
-                p.section("Travel", &format!("Map {}", self.world.id));
-                p.field("Map", Field::Map, "", Some(("Load map", Action::LoadMap, Style::Normal)));
+                p.section("Travel", "");
+                p.field("Map", Field::Map, "", None);
                 p.field("Cell", Field::Cell, "X, Y", Some(("Teleport", Action::Teleport, Style::Primary)));
                 p.buttons([("Minimap teleport", Action::MinimapTeleport, Style::Toggle(p.debug.minimap_teleport))]);
 
-                if p.details("Tile tools", p.debug.tile_tools) {
-                    let [blocked, height, depth] = p.debug.overlays;
-                    p.section("Map overlays", "");
-                    p.buttons([
-                        ("Blocked", Action::Overlay(Overlay::Blocked), Style::Toggle(blocked)),
-                        ("Height", Action::Overlay(Overlay::Height), Style::Toggle(height)),
-                        ("Depth", Action::Overlay(Overlay::Depth), Style::Toggle(depth)),
-                    ]);
+                let [blocked, height, depth] = p.debug.overlays;
+                p.section("Overlays", "");
+                p.buttons([
+                    ("Blocked", Action::Overlay(Overlay::Blocked), Style::Toggle(blocked)),
+                    ("Height", Action::Overlay(Overlay::Height), Style::Toggle(height)),
+                    ("Depth", Action::Overlay(Overlay::Depth), Style::Toggle(depth)),
+                ]);
 
-                    let c = p.debug.cell;
-                    p.section("Selected tile", &format!("{}, {}", c.x, c.y));
-                    p.buttons([("Select character’s tile", Action::UseHeroCell, Style::Normal)]);
+                let c = p.debug.cell;
+                if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
+                    p.section(&m.kind.name, &format!("{}, {}", m.cell.x, m.cell.y));
+                    let life = if m.alive() { format!("HP {} / {}", m.hp, m.kind.life) } else { "Defeated".into() };
+                    p.note(&format!("Level {} · {life}", m.kind.level), TEXT);
+                } else if let Some(tile) = p.debug.tile {
+                    p.section("Tile", &format!("{}, {}", c.x, c.y));
+                    let access = if tile.access == 0 { "Open" } else { "Blocked" };
+                    p.note(&format!("{access} · Surface {} · Elevation {}", tile.surface, tile.altitude), TEXT);
                     if let Some(portal) = self.world.portals.iter().find(|portal| portal.cell == c) {
                         p.note(&format!("Portal to map {} · {}, {}", portal.dest_map, portal.dest_cell.x, portal.dest_cell.y), ACCENT);
                     }
-                    p.buttons([("Blocked", Action::TileBlocked, Style::Toggle(p.debug.value(Field::Access) != "0"))]);
-                    p.fields([("Surface", Field::Surface), ("Elevation", Field::Altitude)]);
-                    p.buttons([
-                        ("Reset fields", Action::ReadTile, Style::Normal),
-                        ("Save tile", Action::ApplyTile, Style::Primary),
-                    ]);
                 }
             }
-            Tab::Spawn => {
+            Tab::Items => {
                 let free = self.ui.inv.bag.iter().filter(|s| s.is_none()).count();
                 p.section("Items", &format!("{free} free bag slots"));
                 p.field("Item", Field::Item, "Name or ID", None);
                 if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
                     p.card(Action::GrabItem, item.id, &item.name);
                 }
-                p.field("Quantity", Field::Amount, "", None);
-                p.buttons([
-                    ("Drop at character", Action::DropItem, Style::Normal),
-                    ("Add to bag", Action::Give, Style::Primary),
-                ]);
+                p.field("Quantity", Field::Amount, "", Some(("Add to bag", Action::Give, Style::Primary)));
                 let confirm = p.debug.confirm_clear_bag;
                 p.buttons([(
                     if confirm { "Confirm empty bag" } else { "Empty bag" },
                     Action::ClearBag,
                     Style::Danger(confirm),
                 )]);
-
-                if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
-                    p.section("Selected monster", &format!("{}, {}", m.cell.x, m.cell.y));
-                    p.note(&format!("{} · Level {}", m.kind.name, m.kind.level), TEXT);
-                    if m.alive() {
-                        p.note(&format!("HP {} / {}", m.hp, m.kind.life), MUTED);
-                    } else {
-                        p.note("Defeated", MUTED);
-                    }
-                }
             }
             Tab::Graphics => {
                 let g = p.debug.graphics;
@@ -1271,7 +1077,6 @@ enum Style {
     Selected(bool),
     Toggle(bool),
     Danger(bool),
-    Disabled,
 }
 
 struct Panel<'a> {
@@ -1316,13 +1121,13 @@ impl Panel<'_> {
 
     fn header(&mut self, tab: Tab) {
         self.block(Vec2::ZERO, Vec2::new(self.size.x - 1.0, HEADER_HEIGHT), HEADER);
-        self.label("Developer", Vec2::new(PAD, 15.0), 15.0, TEXT);
+        self.label("Game master", Vec2::new(PAD, 15.0), 15.0, TEXT);
         let close = Vec2::new(self.size.x - PAD - 26.0, 11.0);
         self.button("×", Action::Toggle, close, 26.0, Style::Normal);
         let tabs = [
             (Tab::Hero, "Character"),
             (Tab::World, "World"),
-            (Tab::Spawn, "Spawn"),
+            (Tab::Items, "Items"),
             (Tab::Graphics, "Graphics"),
         ];
         let width = self.inner() / tabs.len() as f32;
@@ -1354,7 +1159,7 @@ impl Panel<'_> {
 
     fn button(&mut self, label: &str, action: Action, at: Vec2, width: f32, style: Style) {
         let size = Vec2::new(width, ROW);
-        let hover = !matches!(style, Style::Disabled) && self.control(action, at, size);
+        let hover = self.control(action, at, size);
         let (border, fill, text) = match style {
             Style::Primary => {
                 let fill = if hover { PRIMARY_HOVER } else { PRIMARY };
@@ -1363,7 +1168,6 @@ impl Panel<'_> {
             Style::Selected(true) | Style::Toggle(true) => (ACCENT, SELECT, TEXT),
             Style::Danger(true) => (ERROR, DANGER, TEXT),
             Style::Danger(false) => (BUTTON, if hover { HOVER } else { BUTTON }, ERROR),
-            Style::Disabled => (LINE, HEADER, MUTED),
             _ => (BUTTON, if hover { HOVER } else { BUTTON }, TEXT),
         };
         self.frame(at, size, border, fill);
@@ -1402,18 +1206,6 @@ impl Panel<'_> {
             self.label(line, at + Vec2::new(34.0, 24.0 + 14.0 * i as f32), 11.0, if selected { TEXT } else { MUTED });
         }
         self.y += size.y + GAP;
-    }
-
-    fn details(&mut self, label: &str, open: bool) -> bool {
-        self.y += GAP;
-        let at = Vec2::new(PAD, self.y);
-        let size = Vec2::new(self.inner(), 32.0);
-        let hover = self.control(Action::Details, at, size);
-        self.frame(at, size, LINE, if hover { HOVER } else { HEADER });
-        self.label(label, at + Vec2::new(10.0, 8.0), 13.0, TEXT);
-        self.label(if open { "−" } else { "+" }, at + Vec2::new(size.x - 22.0, 6.0), 15.0, MUTED);
-        self.y += size.y + GAP;
-        open
     }
 
     /// The thing a search settled on, to be grabbed and dragged into the game.
@@ -1484,17 +1276,6 @@ impl Panel<'_> {
         }
         self.input(field, Vec2::new(PAD + LABEL, self.y), width, placeholder);
         self.y += ROW + GAP;
-    }
-
-    /// Inputs side by side, labels above.
-    fn fields<const N: usize>(&mut self, fields: [(&str, Field); N]) {
-        let width = (self.inner() - GAP * (N - 1) as f32) / N as f32;
-        for (i, (label, field)) in fields.into_iter().enumerate() {
-            let x = PAD + (width + GAP) * i as f32;
-            self.label(label, Vec2::new(x, self.y), 11.0, MUTED);
-            self.input(field, Vec2::new(x, self.y + 16.0), width, "");
-        }
-        self.y += 16.0 + ROW + GAP;
     }
 
     fn input(&mut self, field: Field, at: Vec2, width: f32, placeholder: &str) {
@@ -1592,10 +1373,7 @@ impl Panel<'_> {
         for (row, (id, name)) in rows.iter().enumerate() {
             let at = at + Vec2::new(1.0, 1.0 + row as f32 * 28.0);
             let size = Vec2::new(width - 2.0, 28.0);
-            let action = match field {
-                Field::Item => Action::ItemResult(*id),
-                _ => Action::ClassResult(*id as u8),
-            };
+            let action = Action::ItemResult(*id);
             let hover = self.control(action, at, size);
             if row + offset == self.debug.search.selected {
                 self.block(at, size, SELECT);
@@ -1639,12 +1417,6 @@ mod tests {
         let Some(mut game) = crate::test_game() else {
             return;
         };
-        game.debug_action(Action::Edit(Field::Class), 0.0);
-        game.debug_key(None, Some("okçu"), false, false, false, 0.0);
-        assert!(game.debug_field_key(Some(KeyCode::Enter), 0.0));
-        let class = game.debug.value(Field::Class).parse::<u8>().unwrap();
-        assert_eq!(game.ui.profession_name(Profession(class)), "Okçu");
-
         game.debug_action(Action::Edit(Field::Item), 0.0);
         game.debug_key(None, Some("108800"), false, false, false, 0.0);
         assert_eq!(game.debug.update_search(&game.ui), Some(Field::Item));
@@ -1662,20 +1434,11 @@ mod tests {
     }
 
     #[test]
-    fn dev_commands_keep_edits_scoped_to_the_loaded_map() {
+    fn game_master_orders_go_to_the_server() {
         let Some(mut game) = crate::test_game() else {
             return;
         };
         let cell = game.hero.cell;
-        let tile = game.world.tile(cell).unwrap();
-
-        game.debug.set(Field::Access, 1);
-        game.run_debug_action(Action::ApplyTile, 0.0).unwrap();
-        assert!(!game.world.walkable(cell));
-        assert!(game.run_debug_action(Action::Teleport, 0.0).is_err());
-        game.debug.set(Field::Access, tile.access);
-        game.run_debug_action(Action::ApplyTile, 0.0).unwrap();
-
         game.toggle_debug();
         assert!(game.debug.minimap_teleport);
         let collapsed_width = Debug::default().width(2560, 2.0);
@@ -1692,18 +1455,15 @@ mod tests {
             Some(camera.origin + Vec2::Y * 20.0 / camera.scale)
         );
 
-        game.debug.set(Field::Name, "Debug Hero");
         game.debug.set(Field::Level, 3);
-        game.run_debug_action(Action::ApplyHero, 0.0).unwrap();
+        game.run_debug_action(Action::SetLevel, 0.0).unwrap();
         assert_eq!(game.hero.level, 3);
-        // A hero's name is the server's.
-        assert_eq!(game.hero.name, "Hero");
+        game.debug.set(Field::Level, 0);
+        assert!(game.run_debug_action(Action::SetLevel, 0.0).is_err());
 
         let stack = Stack { id: 410009, amount: 1 };
         game.ui.inv.bag[0] = Some(stack);
         game.debug.set(Field::Item, stack.id);
-        game.run_debug_action(Action::DropItem, 0.0).unwrap();
-        assert!(game.ground.is_empty());
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();
         assert!(game.ui.inv.bag[0].is_some());
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();
@@ -1714,13 +1474,15 @@ mod tests {
 
         game.debug.picked_monster = Some(0);
         game.target = Some(0);
+        game.debug.set(Field::Cell, format!("{},{}", cell.x, cell.y));
         game.run_debug_action(Action::Teleport, 10.0).unwrap();
         assert!(game.target.is_none());
 
-        game.debug.set(Field::Access, 1);
-        game.run_debug_action(Action::ApplyTile, 10.0).unwrap();
-        game.run_debug_action(Action::LoadMap, 10.0).unwrap();
-        assert_eq!(game.world.tile(cell).unwrap().access, tile.access);
+        // Another map takes the cell if it's on it.
+        game.debug.set(Field::Map, "phoenix_castle");
+        game.debug.set(Field::Cell, "193,266");
+        game.run_debug_action(Action::Teleport, 10.0).unwrap();
+        assert_eq!((game.world.id.to_string(), game.hero.cell), ("phoenix_castle".into(), IVec2::new(193, 266)));
         assert!(game.debug.picked_monster.is_none());
         assert!(game.ground.is_empty());
     }
@@ -1738,6 +1500,8 @@ mod tests {
         assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
         game.debug_action(Action::ApplyPreset, 0.0);
         assert_eq!((game.hero.level, game.hero.profession.0), (1, 40));
+        game.toggle_debug();
+        assert_eq!(game.debug.class, archer, "the panel opens on the hero's class");
         assert!(game.hero.skills.is_empty());
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
         assert_eq!(game.ui.items[&bow].level, 1);
