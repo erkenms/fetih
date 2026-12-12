@@ -296,6 +296,12 @@ pub struct Effects {
     pub aura: Option<u32>,
     pub clones: u8,
     pub defender: bool,
+    pub stigma: bool,
+    pub shield: bool,
+    pub accuracy: bool,
+    pub poisoned: bool,
+    pub marked: bool,
+    pub fatigued: bool,
     pub invisible: bool,
     pub flying: bool,
     pub xp: Option<u32>,
@@ -307,11 +313,33 @@ impl Effects {
             aura: st.aura,
             clones: st.clones,
             defender: now < st.defender_until,
+            stigma: st.stigma(now).is_some(),
+            shield: st.defense_buff.is_some_and(|(_, until)| now < until),
+            accuracy: st.accuracy_buff(now).is_some(),
+            poisoned: st.poison.is_some(),
+            marked: now < st.black_spot_until,
+            fatigued: now < st.fatigue.1,
             invisible: now < st.invisible_until,
             flying: st.flying(now),
             xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
         }
     }
+}
+
+#[test]
+fn visible_status_follows_timers_and_cleanses() {
+    let mut st = Status {
+        stigma: Some((120, 500.)), defense_buff: Some((110, 500.)), accuracy_buff: Some((115, 500.)),
+        black_spot_until: 450., fatigue: (5, 450.),
+        poison: Some(rules::status::Poison { share: 10, every: 3000., next: 3000., left: 2 }),
+        ..Default::default()
+    };
+    let visible = Effects::at(&st, 200.);
+    assert!(visible.stigma && visible.shield && visible.accuracy);
+    assert!(visible.marked && visible.poisoned && visible.fatigued);
+    st.cleanse();
+    assert_eq!(Effects::at(&st, 200.), Effects { stigma: true, shield: true, accuracy: true, ..Default::default() });
+    assert_eq!(Effects::at(&st, 500.), Effects::default());
 }
 
 /// Server to client.

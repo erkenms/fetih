@@ -62,9 +62,6 @@ pub struct Peer {
     pub fx: Vec<(&'static str, f64)>,
     /// Soul Shackle holds it until then.
     pub shackled: f64,
-    pub black_spot_until: f64,
-    pub poison_until: f64,
-    pub fatigue_until: f64,
 }
 
 impl Peer {
@@ -383,7 +380,6 @@ impl Game {
 
     fn apply_skill_impact(&mut self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
         use SkillImpact::*;
-        let until = |secs| now + 1000.0 * f64::from(secs);
         let mine = id == self.online.id;
         if let Heal(value) = impact && value > 0 {
             let color = if by == self.online.id { zoomnum::HERO_BLOW } else { [1.; 3] };
@@ -421,15 +417,7 @@ impl Game {
             }
         } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
             match impact {
-                Mark(secs) => p.black_spot_until = until(secs),
-                Poison { step, times, .. } => p.poison_until = until(step * times),
-                Fatigue { secs, .. } => p.fatigue_until = until(secs),
-                Cleanse { shackle } => {
-                    p.poison_until = 0.0;
-                    p.fatigue_until = 0.0;
-                    p.black_spot_until = 0.0;
-                    if shackle { p.shackled = 0.0; }
-                }
+                Cleanse { shackle: true } => p.shackled = 0.0,
                 Displace { cell, motion } => {
                     p.hero.displace(IVec2::from_array(cell), motion, now, &self.world, &self.vfs, &self.db, &mut p.model);
                 }
@@ -771,7 +759,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms), black_spot_until: 0.0, poison_until: 0.0, fatigue_until: 0.0 });
+                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms) });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
@@ -793,9 +781,7 @@ impl Game {
                 self.combo_images.retain(|(by, ..)| *by != id);
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.shackled = 0.0;
-                    p.black_spot_until = 0.0;
-                    p.poison_until = 0.0;
-                    p.fatigue_until = 0.0;
+                    p.hero.effects = Default::default();
                     p.hero.die(now);
                 }
                 if self.foe == Some(id) {

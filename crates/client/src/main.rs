@@ -2142,7 +2142,7 @@ impl Game {
         if id == skill::SUPER_TWOFOLD && (cell - self.world.world_to_cell(from)).abs().max_element() <= 3 {
             share = Some(rank.close_share);
         }
-        let marked = now < p.black_spot_until;
+        let marked = p.hero.effects.marked;
         if p.hero.dead() && sort != skill::TRANQUILITY {
             return;
         }
@@ -3015,24 +3015,15 @@ impl Game {
                         if let Some(aura) = self.aura.and_then(skill::aura_effect) {
                             self.effects.draw(&self.vfs, gfx, f, aura, at, now);
                         }
-                        if self.stigma.is_some_and(|(_, until)| now < until) {
-                            self.effects.draw(&self.vfs, gfx, f, "attackfast40", at, now);
-                        }
-                        if self.defense_buff.is_some_and(|(_, until)| now < until) {
-                            self.effects.draw(&self.vfs, gfx, f, "zf2-e307", at, now);
-                        }
-                        if self.accuracy_buff.is_some_and(|(_, until)| now < until) {
-                            self.effects.draw(&self.vfs, gfx, f, "attackup40", at, now);
-                        }
-                        if self.poison.is_some() {
-                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
-                        }
-                        if now < self.black_spot_until {
-                            self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, now);
-                        }
-                        if now < self.fatigue.1 {
-                            self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", at, now);
-                        }
+                        draw_status(&mut self.effects, &self.vfs, gfx, f, at, net::Effects {
+                            stigma: self.stigma.is_some_and(|(_, until)| now < until),
+                            shield: self.defense_buff.is_some_and(|(_, until)| now < until),
+                            accuracy: self.accuracy_buff.is_some_and(|(_, until)| now < until),
+                            poisoned: self.poison.is_some(),
+                            marked: now < self.black_spot_until,
+                            fatigued: now < self.fatigue.1,
+                            ..Default::default()
+                        }, now);
                         if self.hero.dead() && now < self.shackled {
                             self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
                         }
@@ -3072,15 +3063,8 @@ impl Game {
                         if let Some(name) = p.hero.effects.xp.and_then(skill::xp_status_effect) {
                             self.effects.draw(&self.vfs, gfx, f, name, at, now);
                         }
-                        if now < p.poison_until {
-                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
-                        }
-                        if now < p.black_spot_until {
-                            self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, now);
-                        }
-                        if now < p.fatigue_until {
-                            self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", at, now);
-                        }
+                        let effects = p.hero.effects;
+                        draw_status(&mut self.effects, &self.vfs, gfx, f, at, effects, now);
                         if p.hero.dead() && now < p.shackled {
                             self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
                         }
@@ -3517,6 +3501,21 @@ impl Counter {
 
     fn frame(&self, now: f64) -> f32 {
         (now - self.start) as f32 / 33.
+    }
+}
+
+fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: Vec2, effects: net::Effects, now: f64) {
+    for (active, name) in [
+        (effects.stigma, "attackfast40"),
+        (effects.shield, "zf2-e307"),
+        (effects.accuracy, "attackup40"),
+        (effects.poisoned, "poisonstate"),
+        (effects.marked, "die_paa_ass"),
+        (effects.fatigued, "pro_tir_sta"),
+    ] {
+        if active {
+            db.draw(vfs, gfx, f, name, at, now);
+        }
     }
 }
 
