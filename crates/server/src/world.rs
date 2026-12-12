@@ -2424,6 +2424,31 @@ mod tests {
     }
 
     #[test]
+    fn counter_kill_absorbs_the_blow_then_hits_once_after_the_switch() {
+        use rules::skill::{COUNTER_HIT_MS, COUNTER_KILL_ID};
+        let Some(mut world) = test_world() else { return };
+        let one = join(&mut world, 1, "First");
+        let _two = join(&mut world, 2, "Second");
+        let (map, near, _) = arena(&mut world, 6);
+        world.relocate(1, map, near.to_array());
+        world.relocate(2, map, near.to_array());
+        let p = world.players.get_mut(&2).unwrap();
+        p.hero.skills.push((COUNTER_KILL_ID, 4));
+        p.fight.status.counter_kill = true;
+        world.handle(1, Up::Swing { target: net::Target::Hero(2), action: 401 });
+        let now = world.now() + 400.;
+        world.rng = 0;
+        world.fight_tick(now);
+        let messages: Vec<_> = one.try_iter().collect();
+        assert!(messages.iter().any(|m| matches!(m, Down::Countered { by: 2, target: 1 })));
+        assert!(!messages.iter().any(|m| matches!(m, Down::Struck { .. })));
+        world.fight_tick(now + COUNTER_HIT_MS - 1.);
+        assert!(!one.try_iter().any(|m| matches!(m, Down::Struck { .. })));
+        world.fight_tick(now + COUNTER_HIT_MS);
+        assert_eq!(one.try_iter().filter(|m| matches!(m, Down::Struck { by: net::Target::Hero(2), id: 1, damage: 1.., .. })).count(), 1);
+    }
+
+    #[test]
     fn swings_and_the_death_lifecycle() {
         let Some(mut world) = test_world() else { return };
         let one = join(&mut world, 1, "First");

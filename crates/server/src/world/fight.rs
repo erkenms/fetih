@@ -696,7 +696,12 @@ impl World {
         }
         self.players.get_mut(&id).unwrap().fight.status.counter_at = now + COUNTER_KILL_MS;
         let damage = self.blow(id, share, Target::Hero(by), now);
-        self.impact_hero(id, by, Some((COUNTER_KILL_ID, level)), SkillImpact::Damage(damage), now);
+        self.tell_near(id, Down::Countered { by: id, target: by });
+        let target = Target::Hero(by);
+        let mut counter = Spell::new(id, COUNTER_KILL_ID, level, Aim::Role(target), self.players[&id].cell());
+        counter.targets = Some(vec![Some(target)]);
+        counter.settled = Some(damage);
+        self.schedule(now + COUNTER_HIT_MS, Pending::Spell(Box::new(counter)));
         true
     }
 

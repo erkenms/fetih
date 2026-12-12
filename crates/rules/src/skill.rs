@@ -2,6 +2,8 @@
 
 /// Time from the start of a normal swing to its first hit.
 pub const BLOW_MS: f64 = 280.0;
+/// The 5939 ninja vanishes for six frames and descends for nineteen before swinging.
+pub const COUNTER_HIT_MS: f64 = (6.0 + 19.0) * 33.0 + BLOW_MS;
 
 /// magictype's sorts this client casts.
 pub const ATTACK: u32 = 1;

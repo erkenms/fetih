@@ -395,9 +395,6 @@ impl Game {
             }
         }
         let counter = matches!(impact, Damage(_)) && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
-        if counter {
-            self.counter_visual(by, id, now);
-        }
         if (counter || by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
             && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
@@ -539,6 +536,7 @@ impl Game {
                 }
             }
             Down::FatalStrike { id, cell, facing } => self.fatal_attack(id, IVec2::from_array(cell), facing, now),
+            Down::Countered { by, target } => self.counter_visual(by, target, now),
             Down::Dodged { id, .. } | Down::Blocked { id } => {
                 let dodge = if let Down::Dodged { facing, .. } = msg {
                     Some(facing)
@@ -963,8 +961,9 @@ mod tests {
             cell: (origin + step).to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
         }, 0.);
         g.apply(net::Down::Acted { id: 2, action: 401, facing: -450. }, 100.);
-        g.apply_skill_impact(2, g.online.id, Some((crate::skill::COUNTER_KILL_ID, 4)), net::SkillImpact::Damage(73), 400.);
+        g.apply(net::Down::Countered { by: g.online.id, target: 2 }, 400.);
         let c = &g.counters[0];
+        assert_eq!(33. * f64::from(c.strike) + rules::skill::BLOW_MS, rules::skill::COUNTER_HIT_MS);
         assert_eq!(c.behind, g.world.cell_to_world(origin + step * 2));
         assert!(c.fall > 1. && c.gone > c.fall && c.switch > 1. && c.strike > c.switch && c.end > c.strike);
         assert_eq!(g.hero.cell, origin);
