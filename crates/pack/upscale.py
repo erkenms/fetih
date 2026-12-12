@@ -10,7 +10,8 @@ import torch
 from PIL import Image
 
 DEVICE = torch.device("mps")
-TILE, OVERLAP = 256, 24
+# Ground tiles come with their margin (304 px): one pass each, a third of the time 256 took (M1).
+TILE, OVERLAP = 512, 24
 
 
 def load(path):
