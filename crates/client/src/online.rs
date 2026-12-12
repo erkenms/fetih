@@ -570,13 +570,14 @@ impl Game {
                 }) {
                     cast.missed = true;
                     cast.struck.clear();
-                    if let net::Aim::Role(net::Target::Hero(id)) = aim
-                        && let Some(rank) = self.ui.magics.get(&skill).and_then(|m| m.ranks.get(level))
-                        && let Some(miss) = rank.art.miss.first()
-                    {
-                        let target = (id != o.id).then_some(crate::Target::Peer(id));
-                        self.hit_fx.push((target, miss.name.clone(), now));
-                    }
+                }
+                // A delayed server miss can arrive after the predicted cast has expired.
+                if let net::Aim::Role(net::Target::Hero(id)) = aim
+                    && let Some(rank) = self.ui.magics.get(&skill).and_then(|m| m.ranks.get(level))
+                {
+                    let target = (id != o.id).then_some(crate::Target::Peer(id));
+                    let name = rank.art.miss.first().map_or("poisonmiss", |fx| fx.name.as_str());
+                    self.hit_fx.push((target, name.into(), now));
                 }
             }
             Down::Cast { by, skill, level, .. } | Down::Flight { by, skill, level, target: _, .. } => {
@@ -935,6 +936,14 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_targeted_miss_survives_the_cast_ending() {
+        let Some(mut g) = crate::test_game() else { return };
+        g.apply(net::Down::Miss { by: 2, skill: crate::skill::ARCHER_BANE, level: 0,
+            aim: net::Aim::Role(net::Target::Hero(g.online.id)) }, 400.);
+        assert!(g.hit_fx.iter().any(|(target, name, _)| target.is_none() && name == "poisonmiss"));
+    }
+
     #[test]
     fn a_dodge_faces_the_attacker_without_interrupting_a_swing() {
         let Some(mut g) = crate::test_game() else { return };
