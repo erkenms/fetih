@@ -553,7 +553,7 @@ impl World {
                 return;
             }
             DispelFly { share, chance } => {
-                let took = self.below(100) < chance.min(100).saturating_sub(penalty);
+                let took = q.fight.status.flying(now) && self.below(100) < chance.min(100).saturating_sub(penalty);
                 let q = self.players.get_mut(&id).unwrap();
                 shown = DispelFly { share, chance: if took { 100 } else { 0 } };
                 if took && q.fight.status.flying(now) {
@@ -622,6 +622,12 @@ impl World {
                 q.displaced_until = now + f64::from(motion.duration());
                 self.cancel_trade_if_far(id, to);
             }
+        }
+        if matches!(shown, PoisonStar { secs: 0, .. } | DispelFly { chance: 0, .. })
+            && let Some((skill, level)) = spell
+        {
+            self.missed(by, skill, level, Aim::Role(Target::Hero(id)));
+            return;
         }
         self.tell_near(id, Down::SkillImpact { id, by, spell, impact: shown });
         if matches!(impact, Displace { .. }) {
@@ -1317,6 +1323,16 @@ impl World {
     }
 
     /// A spell lands: what it does to each it reaches, and its next pulse.
+    fn missed(&mut self, by: u32, skill: u32, level: usize, aim: Aim) {
+        let p = self.players.get_mut(&by).unwrap();
+        if let Some((_, _, rank)) = p.known(BREATH_FOCUS) {
+            let st = &mut p.fight.status;
+            st.stamina = st.stamina.saturating_add(rank.power).min(hero::MAX_STAMINA);
+            p.train(BREATH_FOCUS);
+        }
+        self.tell_near(by, Down::Miss { by, skill, level, aim });
+    }
+
     fn land_spell(&mut self, mut sp: Spell, now: f64) {
         let Some(s) = skill(sp.id) else { return };
         let Some(rank) = s.ranks.get(sp.level) else { return };
@@ -1331,6 +1347,9 @@ impl World {
             Some(targets) => targets,
             None => self.spell_targets(&sp, s, rank, now),
         };
+        if targets.is_empty() && sp.pulses == 1 && matches!(s.sort, AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | SCURVY_BOMB | GALE_BOMB) {
+            self.missed(by, sp.id, sp.level, sp.aim);
+        }
         let mut share = rank.weapon_share();
         if sp.id == SUPER_TWOFOLD && self.aim_cell(by, sp.aim).is_some_and(|cell| paces(cell, sp.from) <= 3) {
             share = Some(rank.close_share);

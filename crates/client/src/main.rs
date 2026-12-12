@@ -1931,7 +1931,7 @@ impl Game {
                     _ => Vec::new(),
                 };
                 self.sound.play(&self.vfs, &sound);
-                if id != skill::TWOFOLD || self.casts[c].pulses == 2 {
+                if !self.casts[c].missed && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
                     self.casts[c].struck.extend(targets.iter().map(|&t| (t, land)));
                 }
                 self.casts[c].targets = Some(targets);
