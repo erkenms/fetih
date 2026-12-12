@@ -349,7 +349,8 @@ impl Game {
         use SkillImpact::*;
         let until = |secs| now + 1000.0 * f64::from(secs);
         let mine = id == self.online.id;
-        if by != self.online.id
+        if (by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
+            && !matches!(impact, Displace { .. } | Fatigue { .. })
             && let Some((spell, level)) = spell
             && let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level))
         {
@@ -514,34 +515,115 @@ impl Game {
                     (p.level, p.hero.level) = (level, level);
                 }
             }
-            Down::Cast { by, skill, level, aim } => {
-                if by == o.id {
+            Down::Miss { by, skill, level, aim } => {
+                if let Some(cast) = self.casts.iter_mut().rev().find(|c| {
+                    c.id == skill && c.level == level && c.replay.unwrap_or(o.id) == by && !c.missed
+                }) {
+                    cast.missed = true;
+                    cast.struck.clear();
+                    if let net::Aim::Role(net::Target::Hero(id)) = aim
+                        && let Some(rank) = self.ui.magics.get(&skill).and_then(|m| m.ranks.get(level))
+                        && let Some(miss) = rank.art.miss.first()
+                    {
+                        let target = (id != o.id).then_some(crate::Target::Peer(id));
+                        self.hit_fx.push((target, miss.name.clone(), now));
+                    }
+                }
+            }
+            Down::Cast { by, skill, level, .. } | Down::Flight { by, skill, level, target: _, .. } => {
+                let (aim, leg) = match msg {
+                    Down::Cast { aim, .. } => (aim, None),
+                    Down::Flight { from, target, delay, gear, .. } => (net::Aim::Role(target), Some((from, delay, gear))),
+                    _ => unreachable!(),
+                };
+                use crate::{Aim, Target};
+                let Some(magic) = self.ui.magics.get(&skill) else { return };
+                let Some(rank) = magic.ranks.get(level) else { return };
+                if (by == o.id && !crate::skill::passive(magic.sort)) || o.entered != Some(self.world.id) {
                     return;
                 }
-                let to = match aim {
-                    net::Aim::Me => None,
-                    net::Aim::Cell(cell) => Some(self.world.cell_to_world(IVec2::from_array(cell))),
-                    net::Aim::Role(net::Target::Hero(id)) if id == o.id => Some(self.hero.pos),
-                    net::Aim::Role(net::Target::Hero(id)) => o.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos),
-                    net::Aim::Role(net::Target::Monster(id)) => o.monsters.get(&id).map(|&i| self.monsters[i].pos),
-                };
-                let Some(art) = self.ui.magics.get(&skill).and_then(|m| m.ranks.get(level)).map(|r| &r.art) else { return };
-                let (action, caster) = (art.action, art.caster_effect.clone());
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == by) {
-                    let facing = to.map_or(p.hero.facing(), |to| role::facing(to - p.hero.pos));
-                    if action > 0 {
-                        p.hero.play(now, action, facing, &self.vfs, &self.db, &mut p.model);
+                let aim = match aim {
+                    net::Aim::Cell(cell) => Aim::Cell(IVec2::from_array(cell)),
+                    net::Aim::Role(net::Target::Monster(id)) => {
+                        let Some(&i) = o.monsters.get(&id) else { return };
+                        Aim::Role(Target::Monster(i))
                     }
-                    if !caster.is_empty() {
-                        self.hit_fx.push((Some(crate::Target::Peer(by)), caster, now));
+                    other => {
+                        let id = match other {
+                            net::Aim::Role(net::Target::Hero(id)) => id,
+                            _ => by,
+                        };
+                        if id == o.id { Aim::Hero } else { Aim::Role(Target::Peer(id)) }
+                    }
+                };
+                let Some((to, _)) = aim.point(&self.world, &self.hero, &self.monsters, &o.peers) else { return };
+                let art = &rank.art;
+                let mut arrows = Vec::new();
+                let mut start = now;
+                let (from, lift, facing) = if let Some((cell, delay, gear)) = leg {
+                    start += delay;
+                    let from = self.world.cell_to_world(IVec2::from_array(cell));
+                    if let Some([weapon, ammo]) = gear {
+                        let target = aim.target().unwrap_or(Target::Peer(o.id));
+                        let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
+                        let knife = weapon / 1000 == rules::gear::KNIFE;
+                        let pose = p.hero.pose(start, &mut p.model, &self.vfs, &self.db);
+                        let origin = p.model.weapon_grip(&pose, !knife).unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
+                        arrows.push(crate::Arrow {
+                            target, from, origin, art: self.effects.arrow(weapon, ammo), damage: 0,
+                            release: start, launched: true, knife, action: art.action,
+                        });
+                    }
+                    (from, 0.0, role::facing(to - from))
+                } else if by == o.id {
+                    (self.hero.pos, self.hero.lift(), self.hero.facing())
+                } else {
+                    let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
+                    let facing = if to == p.hero.pos { p.hero.facing() } else { role::facing(to - p.hero.pos) };
+                    if art.action > 0 && !crate::skill::passive(magic.sort) {
+                        p.hero.cast(now, to, art.action, art.intone_ms, &self.vfs, &self.db, &mut p.model);
+                    }
+                    (p.hero.pos, p.hero.lift(), facing)
+                };
+                if magic.sort == crate::skill::TRIPLE_HIT && art.trace_lifetime > 0.0 {
+                    let (hero, model) = if by == o.id {
+                        (&self.hero, &mut self.model)
+                    } else {
+                        let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
+                        (&p.hero, &mut p.model)
+                    };
+                    for beat in [0.5, 1.0] {
+                        let at = now + beat * art.extra_command;
+                        let pose = hero.pose(at, model, &self.vfs, &self.db);
+                        self.combo_images.push((by, pose, at, art.trace_lifetime));
                     }
                 }
+                if leg.is_none() {
+                    self.sound.play(&self.vfs, &art.caster_sound);
+                }
+                let flight = if leg.is_none() && magic.represent == crate::skill::LIGHT_CHAIN {
+                    0.0
+                } else {
+                    art.flight_ms(magic.represent, from.distance(to))
+                };
+                let (impact, wound) = crate::skill::impact(skill, magic.sort, rank.numbers, flight);
+                let land = start + impact;
+                let duration = if magic.sort == crate::skill::VORTEX {
+                    f64::from(rank.times) * f64::from(rank.step_secs) * 1000.0
+                } else { 0.0 };
+                self.casts.push(crate::Cast {
+                    replay: Some(by), missed: false, id: skill, level, aim, from, lift, facing, start,
+                    flight, land, wound: land + wound + duration, front: -1.0, targets: None,
+                    wounded: true, arrows, struck: Vec::new(), damage: leg.map(|_| 0),
+                    pulses: 1, pulse_at: now, dest: None, dragged: false,
+                });
             }
             Down::MonsterImpact { id, by, spell, impact } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
                 let until = |secs| now + 1000.0 * f64::from(secs);
                 let from = if by == o.id { Some(self.hero.pos) } else { o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos) };
-                if by != o.id
+                if (by != o.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
+                    && !matches!(impact, SkillImpact::Displace { .. } | SkillImpact::Fatigue { .. })
                     && let Some(effect) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                         .map(|r| r.art.target_effect.clone()).filter(|e| !e.is_empty())
                 {
@@ -643,6 +725,8 @@ impl Game {
                 self.peer_hit(id, mine, damage, now);
             }
             Down::Died(id) => {
+                self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
+                self.combo_images.retain(|(by, ..)| *by != id);
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.shackled = 0.0;
                     p.black_spot_until = 0.0;
@@ -700,6 +784,8 @@ impl Game {
                 }
             }
             Down::Gone(id) => {
+                self.casts.retain(|c| c.replay != Some(id));
+                self.combo_images.retain(|(by, ..)| *by != id);
                 o.peers.retain(|p| p.id != id);
                 if self.foe == Some(id) {
                     self.foe = None;
@@ -813,6 +899,16 @@ mod tests {
             id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: game.hero_look().into(),
             cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
         }, 0.0);
+        let before = (game.hero.hp, game.hero.mp, game.hero.stamina);
+        game.apply(Down::Cast {
+            by: 2, skill: 1120, level: 0, aim: net::Aim::Cell(origin.to_array()),
+        }, 0.0);
+        let cast = game.casts.last().unwrap();
+        assert_eq!(cast.replay, Some(2));
+        assert_eq!(cast.from, pos);
+        assert!(matches!(cast.aim, Aim::Cell(c) if c == origin));
+        game.spells_land(2000.0);
+        assert_eq!((game.hero.hp, game.hero.mp, game.hero.stamina), before);
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];
         assert!(!game.aim_spell(1000, pos, 0.0));
         game.world.id = net::MapId::by_key("phoenix_castle").unwrap();

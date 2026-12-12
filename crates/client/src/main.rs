@@ -147,7 +147,7 @@ enum Target {
 impl Target {
     fn point(self, monsters: &[Monster], peers: &[online::Peer]) -> Option<(Vec2, f32)> {
         match self {
-            Self::Monster(i) => Some((monsters[i].pos, monsters[i].lift)),
+            Self::Monster(i) => monsters.get(i).map(|m| (m.pos, m.lift)),
             Self::Peer(id) => peers.iter().find(|p| p.id == id).map(|p| (p.hero.pos, p.hero.lift())),
         }
     }
@@ -181,6 +181,9 @@ impl Aim {
 /// what it lands on picked at `land` (`None` is the hero), and hurt or healed at `wound`; or
 /// an arrow skill's arrows, each hurting its target as it lands.
 struct Cast {
+    /// Server playback never predicts hits or changes the local hero.
+    replay: Option<u32>,
+    missed: bool,
     id: u32,
     level: usize,
     aim: Aim,
@@ -304,6 +307,7 @@ struct Game {
     /// The spell the hero walks within reach of its aim to cast.
     spell: Option<(u32, Aim)>,
     casts: Vec<Cast>,
+    shake: f32,
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
     /// When each spell may be cast again (`CoolDown`).
@@ -341,6 +345,7 @@ struct Game {
     oblivion_last_bead: f64,
     oblivion_fade: f64,
     ghosts: Vec<(role::Pose, f64)>,
+    combo_images: Vec<(u32, role::Pose, f64, f64)>,
     last_ghost: f64,
     /// Active Monk aura skill ID (only one aura may be active at a time).
     aura: Option<u32>,
@@ -486,6 +491,7 @@ impl Game {
             arrow: None,
             spell: None,
             casts: Vec::new(),
+            shake: 0.0,
             hit_fx: Vec::new(),
             cooldowns: HashMap::new(),
             charged: None,
@@ -515,6 +521,7 @@ impl Game {
             oblivion_last_bead: 0.0,
             oblivion_fade: 0.0,
             ghosts: Vec::new(),
+            combo_images: Vec::new(),
             last_ghost: 0.0,
             aura: None,
             shadow: false,
@@ -579,6 +586,7 @@ impl Game {
         self.oblivion_last_bead = 0.0;
         self.oblivion_fade = 0.0;
         self.ghosts.clear();
+        self.combo_images.clear();
         self.last_ghost = 0.0;
         self.aura = None;
         self.shadow = false;
@@ -1511,6 +1519,7 @@ impl Game {
             _ => 1,
         };
         self.casts.push(Cast {
+            replay: None, missed: false,
             id,
             level: skill_level,
             aim,
@@ -1550,6 +1559,7 @@ impl Game {
             let share = if matches!(target, Target::Peer(_)) { [20, 22, 24, 27, 30][level.min(4)] } else { share };
             let damage = self.blow(share, target, now);
             self.casts.push(Cast {
+                replay: None, missed: false,
                 id,
                 level,
                 aim: Aim::Role(target),
@@ -1599,6 +1609,7 @@ impl Game {
             let flight = art.flight_ms(represent, delta.length());
             damage = (damage * 80 / 100).max(1);
             self.casts.push(Cast {
+                replay: None, missed: false,
                 id,
                 level: skill.level,
                 aim: Aim::Role(target),
@@ -1748,7 +1759,31 @@ impl Game {
 
     fn spells_land(&mut self, now: f64) {
         self.hero.r_weapon_scale = 1.0;
+        self.shake = 0.0;
         for c in 0..self.casts.len() {
+            let cast = &self.casts[c];
+            let rank = &self.ui.magics[&cast.id].ranks[cast.level];
+            let age = now - cast.start - rank.art.intone_ms - cast.flight;
+            if rank.art.quake > 0 && age >= 0.0 {
+                // EarthQuakeEffect.ini [Normal], 500 ms between successive starts.
+                let pulse = (age / 500.0).floor().min(f64::from(rank.art.quake - 1));
+                let phase = (age - pulse * 500.0) / 200.0;
+                if let Some(amplitude) = [-10.0, 5.0, -5.0, 2.0].get(phase as usize) {
+                    self.shake = amplitude * (1.0 - phase.fract() as f32);
+                }
+            }
+            if let Some(by) = cast.replay {
+                if self.ui.magics[&cast.id].sort == skill::VORTEX {
+                    let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
+                    if let Some(p) = self.online.peers.iter().find(|p| p.id == by) {
+                        let cast = &mut self.casts[c];
+                        cast.from = p.hero.pos;
+                        cast.lift = p.hero.lift();
+                        cast.pulse_at = cast.start + (age / gap).floor().clamp(1.0, f64::from(rank.times.max(1))) * gap;
+                    }
+                }
+                continue;
+            }
             let Cast { id, level, aim, mut land, mut wound, mut from, start, dest, dragged, .. } = self.casts[c];
             let Some(magic) = self.ui.magics.get(&id) else { continue };
             let rank = &magic.ranks[level];
@@ -2467,6 +2502,7 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
+        self.combo_images.retain(|(_, _, at, life)| now < at + life);
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
@@ -2563,7 +2599,7 @@ impl Game {
     fn camera(&self, size: (u32, u32)) -> Camera {
         let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
         let half = Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * scale);
-        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0) - half) * scale).round() / scale;
+        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0 + self.shake) - half) * scale).round() / scale;
         Camera { origin, scale }
     }
 
@@ -2733,12 +2769,17 @@ impl Game {
             }
         }
         let arrow_draw: Vec<_> = flying.filter_map(|arrow| {
-            if !arrow.launched {
+            if !arrow.launched || now < arrow.release {
                 return None;
             }
-            let (target, lift) = arrow.target.point(&self.monsters, &self.online.peers)?;
+            let (target, lift) = if arrow.target == Target::Peer(self.online.id) {
+                (self.hero.pos, self.hero.lift())
+            } else {
+                arrow.target.point(&self.monsters, &self.online.peers)?
+            };
             let to = arrow_destination(target, lift);
             let (pos, progress) = arrow.flight(to, now);
+            if progress >= 1.0 { return None; }
             let cell = w.world_to_cell(arrow.from.lerp(target, progress.min(1.0)));
             let slot = bases.len();
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
@@ -2765,12 +2806,14 @@ impl Game {
                 }
             }
             let age = now - cast.start;
+            if age < 0.0 { continue; }
+            let caster = cast.replay.filter(|&id| id != self.online.id).map(Target::Peer);
             let Some((target, lift)) = cast.aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers) else { continue };
             let to = target - Vec2::new(0.0, lift);
             let intone_ms = art.intone_ms;
             if cast.damage.is_none() {
                 if age < intone_ms || intone_ms == 0.0 {
-                    cast_fx.push((None, art.intone_effect.as_str(), 0.0, age, intone_ms > 0.0, 0.0));
+                    cast_fx.push((caster, art.intone_effect.as_str(), 0.0, age, intone_ms > 0.0, 0.0));
                 }
                 let (effect, angle, fade) = match (cast.id, magic.sort) {
                     (skill::SHADOW_SKILL, _) => ("assassin", 0.0, skill::SHADOW_FADE_MS),
@@ -2783,7 +2826,7 @@ impl Game {
                     }
                     _ => (art.caster_effect.as_str(), 0.0, 0.0),
                 };
-                cast_fx.push((None, effect, angle, age, false, fade));
+                cast_fx.push((caster, effect, angle, age, false, fade));
             }
             let lead = if magic.represent == skill::THROWN { art.trace_delay } else { 0.0 };
             let flown = age - intone_ms - lead;
@@ -2803,7 +2846,19 @@ impl Game {
                 traces.push((art.trace_effect.as_str(), at, role::facing(target - cast.from), flown));
             }
             let landed = now - cast.start - intone_ms - cast.flight;
-            if !art.terrain_units.is_empty() && landed >= 0.0 {
+            let terrain = if cast.missed && !art.miss.is_empty() && !matches!(magic.sort, skill::STATUS | skill::DISPEL_FLY) {
+                &art.miss
+            } else {
+                &art.terrain_units
+            };
+            if !terrain.is_empty() && landed >= 0.0 {
+                let landed = if magic.sort == skill::DANCE {
+                    let gap = art.trace_delay.max(1.0);
+                    let pulse = (landed / gap).floor().min(f64::from(magic.ranks[cast.level].times));
+                    landed - pulse.max(1.0) * gap
+                } else {
+                    landed
+                };
                 if magic.sort == skill::STORM {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
                         && let Aim::Cell(cell) = cast.aim
@@ -2815,7 +2870,7 @@ impl Game {
                     // Shuriken Vortex replays cyclonehandattack.tme at the hero's position each pulse.
                     let origin = cast.from - Vec2::new(0.0, cast.lift);
                     let pulse_age = now - cast.pulse_at;
-                    for unit in &art.terrain_units {
+                    for unit in terrain {
                         let unit_age = pulse_age - unit.delay_ms;
                         if unit_age >= 0.0 {
                             let pos = origin + Vec2::new(unit.offset.x, unit.offset.y * 0.5);
@@ -2831,7 +2886,7 @@ impl Game {
                     let origin = cast.from - Vec2::new(0.0, cast.lift);
                     let delta = target - cast.from;
                     let step = s2dr45vp_step(delta);
-                    for unit in &art.terrain_units {
+                    for unit in terrain {
                         let unit_age = landed - unit.delay_ms;
                         if unit_age < 0.0 {
                             continue;
@@ -2846,7 +2901,7 @@ impl Game {
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else {
-                    for unit in &art.terrain_units {
+                    for unit in terrain {
                         let unit_age = landed - unit.delay_ms;
                         if unit_age >= 0.0 {
                             let pos = to + Vec2::new(unit.offset.x, unit.offset.y * 0.5);
@@ -2921,6 +2976,7 @@ impl Game {
                         for g in &hero_items {
                             Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
                         }
+                        draw_combo(&self.combo_images, self.online.id, &mut self.model, gfx, f, now);
                         // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
                         for (pose, at_t) in &self.ghosts {
                             let alpha = (0.42 * (1.0 - (now - *at_t) / 650.0)).clamp(0.0, 0.42) as f32;
@@ -2974,6 +3030,7 @@ impl Game {
                     }
                     Role::Peer(i) => {
                         let p = &mut self.online.peers[i];
+                        draw_combo(&self.combo_images, p.id, &mut p.model, gfx, f, now);
                         let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
                         let (layer, h) = draw_model_hull(&mut p.model, &pose, gfx, f);
                         p.hull = h;
@@ -2991,8 +3048,12 @@ impl Game {
                         if p.hero.dead() && now < p.shackled {
                             self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
                         }
-                        for (_, name, angle, age, _, fade) in cast_fx.iter().filter(|fx| fx.0 == Some(Target::Peer(p.id))) {
-                            self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
+                        for (_, name, angle, age, repeat, fade) in cast_fx.iter().filter(|fx| fx.0 == Some(Target::Peer(p.id))) {
+                            if *repeat {
+                                self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, at, 1.0, None, *age);
+                            } else {
+                                self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
+                            }
                         }
                         for (name, start) in &p.fx {
                             self.effects.draw_once(&self.vfs, gfx, f, name, at, 0.0, Some(layer), now - start, 0.0);
@@ -3369,6 +3430,15 @@ fn hull(f: &Frame) -> Vec<[Vec2; 3]> {
         .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
         .map(|t| [at(t[0]), at(t[1]), at(t[2])])
         .collect()
+}
+
+fn draw_combo(images: &[(u32, Pose, f64, f64)], id: u32, model: &mut Model, gfx: &mut Gfx, f: &mut Frame, now: f64) {
+    for (by, pose, start, lifetime) in images {
+        if *by == id && now >= *start && now < start + lifetime {
+            let alpha = 0.42 * (1.0 - (now - start) / lifetime) as f32;
+            draw_model_alpha(model, pose, gfx, f, alpha, false);
+        }
+    }
 }
 
 fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {

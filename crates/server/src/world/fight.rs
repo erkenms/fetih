@@ -714,6 +714,9 @@ impl World {
         let (mut source, mut at, mut damage) = (centre, now, u64::from(damage));
         for target in near {
             let Some(cell) = self.target_cell(target) else { continue };
+            self.tell_watchers(by, Down::Flight {
+                by, skill: id, level, from: source.to_array(), target, delay: at - now, gear: None,
+            });
             at += flight_ms(represent, trace, delay, geo::pixels(source, cell));
             damage = (damage * 80 / 100).max(1);
             let mut spell = Spell::new(by, id, level, Aim::Role(target), source);
@@ -1041,6 +1044,11 @@ impl World {
                 };
                 let Some(to) = self.target_cell(target) else { continue };
                 let release = now + draw + if volley { k as f64 * VOLLEY_GAP_MS } else { 0.0 };
+                let gear = inv.knife().map(|knife| [knife, knife])
+                    .or_else(|| Some([inv.bow()?, inv.worn(Gear::Left)?]));
+                self.tell_watchers(id, Down::Flight {
+                    by: id, skill: skill_id, level, from: cell.to_array(), target, delay: release - now, gear,
+                });
                 let lands = release + ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
                 let mut spell = Spell::new(id, skill_id, level, Aim::Role(target), cell);
                 (spell.targets, spell.settled) = (Some(vec![Some(target)]), Some(damage.max(1)));
@@ -1070,6 +1078,9 @@ impl World {
             let (mut source, mut start) = (cell, now);
             for target in chain {
                 let Some(to) = self.target_cell(target) else { continue };
+                self.tell_watchers(id, Down::Flight {
+                    by: id, skill: skill_id, level, from: source.to_array(), target, delay: start - now, gear: None,
+                });
                 start += flight_ms(LIGHT_CHAIN, rank.trace, rank.trace_delay, geo::pixels(source, to));
                 let share = if matches!(target, Target::Hero(_)) { hero_share } else { monster_share };
                 let damage = self.blow(id, share, target, now);

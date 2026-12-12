@@ -113,8 +113,10 @@ pub struct Art {
     pub terrain_units: Vec<TerrainUnit>,
     /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
     pub dir_terrain: bool,
-    /// `Role3DEffectOfTarget` and `SoundOfTarget` start `DelayOfTarget3DEffect` after the
-    /// intone and the flight; the target is hurt `WoundDelayOfTarget` after that.
+    pub miss: Vec<TerrainUnit>,
+    pub quake: u32,
+    pub trace_lifetime: f64,
+    pub extra_command: f64,
     pub target_effect: String,
     pub sound: String,
     /// `CoolDown`: the least time from one cast of it to the next.
@@ -212,7 +214,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
                 (_, terrain) => terrain,
             };
-            let terrain_units = if terrain.is_empty() {
+            let units = |terrain: &str| if terrain.is_empty() {
                 Vec::new()
             } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
                 parse_tme(&d)
@@ -220,7 +222,12 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
                 vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
             };
+            let terrain_units = units(terrain);
             let art = Art {
+                miss: units(get("role3deffectoftargetmiss")),
+                quake: num("earthquaketimes", 0.0) as u32,
+                trace_lifetime: f64::from(num("traceeffectalivetime", 0.0)),
+                extra_command: f64::from(num("extracmdtime", 0.0)),
                 action: num("actofattacker", 0.0) as u32,
                 intone_ms: numbers.intone,
                 intone_effect: get("intoneeffect").into(),

@@ -376,6 +376,8 @@ pub enum Down {
     MonsterImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
     /// Hero `by` cast skill `skill` at `level` at `aim`.
     Cast { by: u32, skill: u32, level: usize, aim: Aim },
+    Miss { by: u32, skill: u32, level: usize, aim: Aim },
+    Flight { by: u32, skill: u32, level: usize, from: Cell, target: Target, delay: f64, gear: Option<[u32; 2]> },
     /// The hero's life, mana, level and experience.
     Vitals { hp: u32, mp: u32, level: u32, exp: u64 },
     /// A hero seen reached a new level.
