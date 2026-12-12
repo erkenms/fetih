@@ -20,7 +20,9 @@ build/tools/venv/bin/python tools/previews/compare.py /private/tmp/fetih-review 
   --left a9a3a39 --right work radiant_palm
 ```
 
-The first command also works on its own for clean clips. Use `compare.py ROOT --index-only` to index a directory with just a `current/` subdirectory. Keep the gallery with its media folders. No web server is needed. In the player, Space toggles playback and the arrow keys step through source frames. Each comparison is a single synchronized quarter-speed movie.
+The first command also works on its own for clean clips. Use `compare.py ROOT --index-only` to index a directory with just a `current/` subdirectory. Keep the gallery with its media folders. No web server is needed. In the player, Space toggles playback and the arrow keys step through source frames. The gallery plays synchronized 30 fps comparisons at quarter speed by default and remembers your speed choice while switching clips. The download link uses the quarter-speed copy in `slow/`. Select a damage frame to pause there. Teal marks show current hits and amber marks show earlier hits.
+
+Class filtering uses each class’s learned skills in `data/classes.toml`. A skill shared by two classes appears under both. The `.levels` files carry the client’s Turkish tooltip for each rank, with its next rank requirements. Selecting another level updates the text. The recording shows the highest rank.
 
 ## Scene rules
 

@@ -19,33 +19,100 @@ nav button{width:100%;text-align:left;border:0;background:none;padding:10px}
 nav small{display:block;margin-top:3px}
 h1{font:normal 32px Georgia;margin:0}#desc{margin:5px 0 14px}
 video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12;border-radius:9px;object-fit:contain}
-#scrub{width:100%;padding:0;margin:15px 0;accent-color:#78dbca}
+#scrub{width:100%;padding:0;margin:0;accent-color:#78dbca;display:block}
+#timeline{position:relative;padding:12px 0;margin:8px 0}
+#ticks{position:absolute;inset:0 8px;pointer-events:none}
+#ticks span{position:absolute;top:2px;height:9px;width:3px;background:#72dbca;transform:translateX(-50%);border-radius:2px}
+#ticks .old{top:auto;bottom:2px;background:#efbc7f}
+#marks{display:flex;gap:14px;flex-wrap:wrap}
+#marks button{font-size:13px;padding:3px 7px;margin:2px;color:#72dbca}
+#marks .old button{color:#efbc7f}
+#tip{margin:12px 0;border-left:3px solid #72dbca;background:#141f2b;padding:12px 16px;line-height:1.5}
+#tip p{margin:7px 0}#tip summary{cursor:pointer;color:#b9c9dd;margin-top:5px}
+#tip table{width:100%;border-collapse:collapse;font-size:14px}
+#tip td,#tip th{padding:8px 10px 8px 0;border-bottom:1px solid #2b394a;text-align:left;vertical-align:top}
+#tip td:first-child,#tip td:last-child{white-space:nowrap}
+#tip select{padding:5px 8px}
+#tip [data-active]{color:#96e4d6}
+#tip .table{overflow-x:auto}
+#tip small{font-size:13px}
 #time{font:14px ui-monospace,monospace;color:#99e6d7;margin-left:auto}
 #note{margin-top:16px;color:#edc895;line-height:1.5}#marks{margin:12px 0;color:#bfcbdc}
 @media(max-width:850px){section{display:flex;flex-direction:column}article{order:-1}nav{max-height:38vh}main{padding:16px}video{height:40vh}}
 </style>
 <main><header><strong>FETIH &nbsp; / &nbsp; Combat studies</strong><small id="count"></small></header>
 <section><aside><input id="find" type="search" placeholder="Search skills" aria-label="Search skills">
+<select id="profession" aria-label="Class"><option value="">All classes</option></select>
 <select id="filter" aria-label="Scene type"><option>All</option><option>Comparisons</option><option>Active</option><option>Passive</option><option>XP</option><option>Combat</option></select>
 <nav id="list"></nav></aside>
 <article><h1 id="title"></h1><div id="desc"></div>
 <div class="row" style="margin-bottom:15px"><button id="pair">Side by side</button><button id="solo">Current</button><button id="old">Before</button><a id="save" download>MP4 ↗</a></div>
 <video id="film" muted loop playsinline preload="auto"></video>
-<input id="scrub" type="range" min="0" value="0" step="1" aria-label="Frame">
+<div id="timeline"><div id="ticks"></div><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Frame"></div>
 <div class="row"><button id="play">Play</button><button id="prev">−1 frame</button><button id="next">+1 frame</button>
 <select id="speed" aria-label="Playback speed"><option>0.125</option><option>0.25</option><option>0.5</option><option>1</option></select>×
 <button id="full">Full screen</button><span id="time"></span></div>
-<div id="marks"></div><div id="note"></div>
+<div id="marks"></div>
+<div id="tip" hidden><div class="row"><label for="level">Skill level</label><select id="level"></select><small id="recorded"></small></div>
+<p id="about" lang="tr"></p><small id="raise"></small>
+<details><summary>All levels</summary><div class="table"><table><thead><tr><th>Level</th><th>Description</th><th>Next rank</th></tr></thead><tbody id="ranks"></tbody></table></div></details></div><div id="note"></div>
 <small>30 source frames per second · Action cue at frame 0 · Space to pause · Arrow keys to step</small>
 </article></section></main>
 <script>
 const rows=/*CATALOG*/, $=id=>document.getElementById(id), v=$('film'), range=$('scrub')
-let selected,mode,fps=30
+let selected,mode,fps=30,levels=[],rate=null
+for(const name of [...new Set(rows.flatMap(r=>r.classes))].sort())$('profession').add(new Option(name,name))
+function levelName(n){return n===0?'Beginner':String(n)}
+function nextRank(r){return r.xp?'Lv. '+r.hero+' · '+r.xp.toLocaleString('en-US')+' XP':'Max'}
+function rank(){
+ const r=levels[$('level').selectedIndex]
+ if(!r)return
+ $('about').textContent=r.text
+ $('raise').textContent=r.xp?'Next rank · '+nextRank(r):'Maximum skill level'
+ for(const tr of $('ranks').rows)tr.toggleAttribute('data-active',tr.rowIndex-1===r.rank)
+}
+function descriptions(){
+ levels=mode==='before'?selected.oldLevels:selected.levels
+ $('tip').hidden=!levels.length
+ $('level').replaceChildren();$('ranks').replaceChildren()
+ if(!levels.length)return
+ for(const r of levels){
+  $('level').add(new Option(levelName(r.rank),r.rank))
+  const tr=$('ranks').insertRow()
+  for(const value of [levelName(r.rank),r.text,nextRank(r)])tr.insertCell().textContent=value
+ }
+ const top=levels.length-1
+ $('level').selectedIndex=top
+ $('recorded').textContent=(mode==='compare'?'Current · ':'')+'Video level · '+levelName(top)
+ rank()
+}
+$('level').onchange=rank
+function timeline(){
+ $('ticks').replaceChildren();$('marks').replaceChildren()
+ const draw=(label,hits,old)=>{
+  const group=document.createElement('div')
+  group.className=old?'old':''
+  group.append(label+' · '+(hits.length?'':'No damage'))
+  for(const n of new Set(hits)){
+   const tick=document.createElement('span')
+   tick.className=group.className;tick.style.left=100*n/Number(range.max)+'%'
+   $('ticks').append(tick)
+   const b=document.createElement('button'),count=hits.filter(x=>x===n).length
+   b.textContent='F+'+(n-12)+(count>1?' ×'+count:'')
+   b.title=Math.round((n-12)*1000/30)+' ms';b.onclick=()=>seek(n)
+   group.append(b)
+  }
+  $('marks').append(group)
+ }
+ if(mode!=='before')draw('Current',selected.hits,false)
+ if(mode!=='current')draw('Before',selected.oldHits,true)
+}
 function list(){
  const q=$('find').value.toLowerCase(), category=$('filter').value
  $('list').replaceChildren()
  for(const r of rows){
   if(!(r.title+' '+r.name+' '+r.key).toLowerCase().includes(q))continue
+  if($('profession').value&&!r.classes.includes($('profession').value))continue
   if(category==='Comparisons'?!r.compare:category!=='All'&&r.group!==category)continue
   let b=document.createElement('button'),sub=document.createElement('small')
   b.textContent=r.title
@@ -56,7 +123,7 @@ function list(){
 }
 function choose(r){
  selected=r;location.hash=r.key;$('title').textContent=r.title
- $('desc').textContent=[r.group,r.name].filter(Boolean).join('   /   ')
+ $('desc').textContent=[r.group,r.classes.join(' · '),r.name].filter(Boolean).join('   /   ')
  $('pair').disabled=$('old').disabled=!r.compare
  $('note').textContent=({charging_vortex:'Art preview only. The stage waives the riding equipment requirement. Mounted combat is unavailable.',
  adrenaline_rush:'Eagle Eye begins on cooldown. The partner strikes first, then the pirate attempts Eagle Eye.',
@@ -67,16 +134,43 @@ function choose(r){
  restore:'The baseline does not support Restore as a resurrection skill.'})[r.key]||''
  list();load(r.compare?'compare':'current')
 }
-function load(m){
- mode=m;fps=m==='compare'?7.5:30
+let generation=0,localURL
+async function load(m){
+ const token=++generation
+ v.onloadedmetadata=null
+ v.removeAttribute('src');v.load()
+ if(localURL){URL.revokeObjectURL(localURL);localURL=null}
+ $('marks').replaceChildren();$('ticks').replaceChildren()
+ mode=m;fps=m==='compare'&&!selected.normal?7.5:30
  for(let [id,t] of [['pair','compare'],['old','before'],['solo','current']])$(id).setAttribute('aria-pressed',t===m)
- v.src=m+'/'+selected.key+'.mp4';$('save').href=v.src
- $('speed').value=m==='compare'?'0.25':'1'
- $('marks').textContent=m==='before'?'':('Current damage frames   ·   '+(selected.hits.map(n=>'+'+(n-12)).join(', ')||'none'))
- $('speed').options[0].disabled=m!=='compare'
- v.onloadedmetadata=()=>{range.max=Math.round(v.duration*fps)-1;speed();v.play().catch(()=>{})}
+ v.pause();descriptions()
+ const path='/'+selected.key+'.mp4'
+ $('save').href=(m==='compare'&&selected.normal?'slow':m)+path
+ $('save').textContent=m==='compare'?'0.25× MP4 ↗':'MP4 ↗'
+ $('speed').value=rate??(m==='compare'?'0.25':'1')
+ v.onloadedmetadata=()=>{
+  if(token!==generation)return
+  range.max=Math.round(v.duration*fps)-1
+  timeline();speed();v.play().catch(()=>{})
+ }
+ // Static servers without byte ranges can only seek to zero. Keep one short clip in memory.
+ if(location.protocol==='file:'){v.src=m+path;return}
+ try{
+  const response=await fetch(m+path)
+  if(!response.ok)throw Error(response.status)
+  const blob=await response.blob()
+  if(token!==generation)return
+  localURL=URL.createObjectURL(blob)
+  v.src=localURL
+ }catch{
+  if(token===generation)v.src=m+path
+ }
 }
-function speed(){v.playbackRate=Number($('speed').value)*30/fps}
+function speed(){
+ const value=Number($('speed').value)*30/fps
+ v.defaultPlaybackRate=value
+ v.playbackRate=value
+}
 function seek(n){v.pause();v.currentTime=(Math.max(0,Math.min(Number(range.max),n))+.01)/fps}
 function step(n){seek(Number(range.value)+n)}
 function toggle(){if(v.paused)v.play();else v.pause()}
@@ -86,10 +180,10 @@ function update(){
  $('play').textContent=v.paused?'Play':'Pause';requestAnimationFrame(update)
 }
 $('pair').onclick=()=>load('compare');$('solo').onclick=()=>load('current');$('old').onclick=()=>load('before')
-$('speed').onchange=speed;$('play').onclick=v.onclick=toggle
+$('speed').onchange=()=>{rate=$('speed').value;speed()};$('play').onclick=v.onclick=toggle
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 $('full').onclick=()=>v.requestFullscreen();range.oninput=()=>seek(Number(range.value))
-$('filter').onchange=$('find').oninput=list
+$('profession').onchange=$('filter').onchange=$('find').oninput=list
 document.onkeydown=e=>{
  if(['INPUT','SELECT'].includes(e.target.tagName))return
  if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();e.key===' '?toggle():step(e.key==='ArrowLeft'?-1:1)}

@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SKILLS = tomllib.loads((ROOT/'data/skills.toml').read_text())
+CLASSES = tomllib.loads((ROOT/'data/classes.toml').read_text())
 INPUT = 12
 FPS = 30
 
@@ -38,8 +39,8 @@ def compare(root, key, left, right):
     cmd = ['ffmpeg','-loglevel','error','-y','-i',files[0],'-i',files[1],
            '-f','rawvideo','-pix_fmt','rgb24','-s','1536x110','-r','30','-i','-',
            '-filter_complex','[0:v][1:v]hstack,drawbox=x=767:y=0:w=2:h=ih:c=0x455167:t=fill[p];'
-                             '[2:v]format=yuv420p[h];[h][p]vstack,setpts=4*PTS[v]',
-           '-map','[v]','-r','15/2','-c:v','libx264','-threads','4','-preset','veryfast',
+                             '[2:v]format=yuv420p[h];[h][p]vstack[v]',
+           '-map','[v]','-r','30','-c:v','libx264','-threads','4','-preset','veryfast',
            '-crf','16','-pix_fmt','yuv420p','-movflags','+faststart',dest/f'{key}.mp4']
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
         for frame in range(total):
@@ -47,7 +48,7 @@ def compare(root, key, left, right):
             d = ImageDraw.Draw(img)
             d.text((26,6),title(key),font=big,fill='white')
             d.text((768,10),f'{round((frame-INPUT)*1000/FPS):+d} ms',anchor='mt',font=big,fill='white')
-            d.text((1510,13),f'0.25×    /    frame {frame-INPUT:+d}',anchor='rt',font=small,fill='#cbd5e1')
+            d.text((1510,13),f'frame {frame-INPUT:+d}',anchor='rt',font=small,fill='#cbd5e1')
             for i,(hits,attempt) in enumerate(tracks):
                 x = 768*i+26
                 color = ['#efbc7f','#72dbca'][i]
@@ -66,7 +67,22 @@ def compare(root, key, left, right):
             proc.stdin.write(img.tobytes())
         proc.stdin.close()
         if proc.wait(): raise RuntimeError(key)
+    # Keep normal timestamps for playback at 1× even on browsers that throttle 4× video.
+    slow = root/'slow'
+    slow.mkdir(exist_ok=True)
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-itsscale','4','-i',dest/f'{key}.mp4',
+                    '-c','copy','-movflags','+faststart',slow/f'{key}.mp4'],check=True)
     print('Compared',key,flush=True)
+
+def descriptions(folder, key):
+    path = folder/f'{key}.levels'
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text().splitlines():
+        rank, hero, xp, text = line.split('\t',3)
+        rows.append(dict(rank=int(rank),hero=int(hero),xp=int(xp),text=text))
+    return rows
 
 def gallery(root):
     items = []
@@ -75,8 +91,13 @@ def gallery(root):
         meta = SKILLS.get(key,{})
         label = 'Combat' if not meta else 'XP' if meta.get('tab')=='xp' else 'Passive' if meta.get('sort') in [26,55,58,59,70,73,75] else 'Active'
         hits, _ = events(root/'current',key)
-        items.append(dict(key=key,title=title(key),name=meta.get('name',''),group=label,hits=hits,
-                          compare=(root/'compare'/path.name).exists()))
+        classes = [name.title() for name, data in CLASSES.items() if key in data['learns']]
+        paired = (root/'compare'/path.name).exists()
+        items.append(dict(classes=classes,levels=descriptions(root/'current',key),
+                          oldLevels=descriptions(root/'before',key) if paired else [],
+                          oldHits=events(root/'before',key)[0] if paired else [],
+                          key=key,title=title(key),name=meta.get('name',''),group=label,hits=hits,
+                          compare=paired,normal=(root/'slow'/path.name).exists()))
     page = (HERE/'index.html').read_text().replace('/*CATALOG*/',json.dumps(items,ensure_ascii=False))
     (root/'index.html').write_text(page)
 
