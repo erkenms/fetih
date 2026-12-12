@@ -1,0 +1,139 @@
+
+thread_local! { static INPUT: std::cell::RefCell<Vec<net::Up>> = Default::default(); }
+
+#[test]
+fn record_previews() -> Result<()> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let out = PathBuf::from(std::env::var("PREVIEW_DIR")?);
+    let mut g = test_game_on(test_server(vec![],false)).context("missing client")?;
+    let mut stage = server::Stage::new();
+    let adapter = pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default())).context("no GPU")?;
+    let (device, queue) = gfx::device(&adapter)?;
+    let mut gfx = Gfx::new(device,queue,g.vfs.clone());
+    let size = (768,576);
+    let start = IVec2::splat(64);
+    let mut keys: Vec<_> = data::get().skills.keys().map(String::as_str).collect();
+    keys.sort();
+    keys.extend(["melee","archery","throwing_knife","jump","run","duel","sit","receive_hit","spell_hit","dodge","death","miss","jump_attack"]);
+    let requested = std::env::var("PREVIEW_KEYS")?;
+    for key in requested.split(',').filter(|s|!s.is_empty()) {
+        anyhow::ensure!(keys.contains(&key),"unknown scene {key}");
+    }
+    for key in keys {
+        if !requested.is_empty() && !requested.split(',').any(|s| s==key) { continue; }
+        let id = data::get().skills.get(key).map_or(0,|s|s.kind);
+        let class = match key {
+            "archery"|"throwing_knife" => 2,
+            "miss"|"jump_attack"|"scent_sword"|"melee"|"duel"|"jump"|"run" => 0,
+            _ => [15,25,45,55,65,75,145].iter().position(|&p|skill::class_skills(p).contains(&id)).unwrap_or(6)
+        };
+        g.apply(net::Down::Entered(g.world.id),0.);
+        g.hero = Hero::new(&g.world,start,hero::Profession(10),139);
+        g.hero_numbers.clear();
+        g.rng = Rng(1);
+        g.become_class(class,debug::Preset::Maxed);
+        let weapon = g.ui.magics.get(&id).map_or(0,|m|m.weapon);
+        let blade = match key {
+            "bloody_scythe"|"mortal_drag" => 511,
+            "scent_sword" => 420,
+            "throwing_knife" => 613,
+            "fatal_cross"|"mortal_strike"|"twilight_dance" => 614,
+            "fatal_spin" => 616,
+            _ if weapon==613 => 613,
+            _ => 0
+        };
+        if blade!=0 {
+            let item = g.ui.items.values().filter(|i|i.id/1000==blade).max_by_key(|i|(i.level,i.id)).map(|i|Stack{id:i.id,amount:1});
+            g.ui.inv.worn[Gear::Right as usize]=item;
+            g.ui.inv.worn[Gear::Left as usize]=if blade==511 {None} else {item};
+            g.refresh_model();
+        }
+        let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"black_spot"|"adrenaline_rush");
+        let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
+        let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"fire_aura"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
+        let partner = incoming || dead || matches!(key,"archer_bane"|"poison_star"|"duel"|"adrenaline_rush");
+        let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
+        g.shadow=shadow;
+        let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
+        let action = if key=="adrenaline_rush" {data::get().skills["eagle_eye"].kind} else if matches!(key,"breath_focus"|"miss") { data::get().skills["fast_blade"].kind } else {id};
+        let mut known = vec![];
+        for kind in [id,action] {
+            if kind!=0 && !known.iter().any(|&(k,_)|k==kind) { known.push((kind,g.ui.magics[&kind].ranks.len()-1)); }
+        }
+        g.hero.skills=known.iter().map(|&(id,level)|skill::Skill{id,level}).collect();
+        let distance = match key {
+            "archery"|"throwing_knife"|"jump"|"run"|"jump_attack"|"miss"|"fatal_cross"|"fast_blade"|"scent_sword" => 5,
+            "radiant_palm"|"bloody_scythe" => 2,
+            "mortal_drag"|"blade_tempest"|"breath_focus" => 4,
+            _ if incoming || passive || follow || id==0 => 1,
+            _ => g.ui.magics[&action].ranks.last().unwrap().distance.clamp(1,4)
+        };
+        let dest = start + IVec2::new(distance,-distance);
+        let mut cells=vec![dest];
+        if matches!(key,"scatter"|"arrow_rain"|"hercules"|"twilight_dance"|"shuriken_vortex"|"kinetic_spark"|"fire_circle"|"whirlwind_kick"|"toxic_fog"|"dagger_storm"|"cannon_barrage"|"fatal_spin"|"mortal_strike") {
+            cells.extend([dest+IVec2::splat(2),dest-IVec2::splat(2)]);
+        }
+        if matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
+        let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
+            else { r.below(100)<5 && r.below(100)<10 }}).unwrap();
+        stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed);
+        INPUT.with(|q|q.borrow_mut().clear());
+        let to=g.world.cell_to_world(dest);
+        g.hero.turn_to(to);
+        let mid=(g.hero.pos+to)*0.5-Vec2::Y*78.;
+        let scale=if matches!(key,"twilight_dance"|"whirlwind_kick"|"blade_tempest"|"shuriken_vortex"|"cannon_barrage"|"fatal_spin"|"mortal_strike"|"arrow_rain"|"dagger_storm"|"toxic_fog"|"scatter"|"fire_circle"|"hercules") {1.22} else if distance>=4 {1.48} else {2.0};
+        let mut camera=Camera{origin:mid-Vec2::new(384.,288.)/scale,scale};
+        let mut log=std::fs::File::create(out.join(format!("{key}.txt")))?;
+        let mut encoder=Command::new("ffmpeg").args(["-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba","-s","768x576","-r","30","-i","-","-an","-c:v","libx264","-threads","3","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart"])
+            .arg(out.join(format!("{key}.mp4"))).stdin(Stdio::piped()).spawn()?;
+        let focus=matches!(key,"intensify"|"spirit_focus");
+        for frame in 0..if focus {240} else if key=="death" {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm"|"toxic_fog") {150} else {105} {
+            let now=frame as f64*1000./30.;
+            if frame==12 {
+                if key=="sit" {g.hero.gesture(hero::SIT,now,&g.vfs,&g.db,&mut g.model);}
+                else if incoming && (id==0 || passive) {}
+                else if dead { g.on_the_dead(action,0,now); }
+                else if key=="jump" {g.hero.jump_to(dest);}
+                else if key=="jump_attack" {g.hero.jump_to(dest-IVec2::new(1,-1));}
+                else if key=="run" {g.hero.walk_to_point(to);}
+                else if passive || action==0 {
+                    if partner {g.foe=Some(2);} else {g.target=Some(0);}
+                } else {
+                    let m=&g.ui.magics[&action];
+                    let aim=match m.sort {
+                        _ if partner && !incoming=>Aim::Role(Target::Peer(2)),
+                        skill::AREA if m.target & skill::AT_CELL!=0=>Aim::Cell(dest),
+                        skill::FAN|skill::FOG|skill::STORM|skill::SCURVY_BOMB|skill::GALE_BOMB|skill::CANNON_BARRAGE|skill::LINE|skill::WAVE|skill::RADIANT_PALM|skill::BLADE_TEMPEST|skill::KRAKENS_REVENGE|64|71|76=>Aim::Cell(dest),
+                        skill::ATTACK|skill::DASH_HIT|skill::MORTAL_DRAG|skill::BLACKBEARDS_RAGE|74=>Aim::Role(Target::Monster(0)),
+                        _=>Aim::Hero,
+                    };
+                    g.spell=Some((action,aim));
+                }
+            }
+            if (follow && frame==if focus {171} else {54}) || (key=="jump_attack" && frame==40) {g.target=Some(0);}
+            if key=="adrenaline_rush" && frame==72 { g.spell=Some((action,Aim::Role(Target::Peer(2)))); }
+            g.update(now);
+            let input=INPUT.with(|q|std::mem::take(&mut *q.borrow_mut()));
+            for msg in &input {writeln!(log,"{frame} > {msg:?}")?;}
+            let response = (incoming && (frame==42 || (key=="adrenaline_rush" && frame==12))).then_some(key);
+            for msg in stage.tick(now,input,response) {
+                writeln!(log,"{frame} < {msg:?}")?;
+                g.apply(msg,now);
+            }
+            /*SHAKE*/
+            loop {
+                gfx.receive();
+                g.build(&mut gfx,&camera,size,now);
+                if gfx.loading()==0 {break;}
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let image=gfx.screenshot(size,&[(&camera,&g.frame),(&camera,&g.ui_frame)],0)?;
+            encoder.stdin.as_mut().unwrap().write_all(image.as_raw())?;
+        }
+        drop(encoder.stdin.take());
+        anyhow::ensure!(encoder.wait()?.success(),"encoder failed for {key}");
+        println!("Rendered {key}");
+    }
+    Ok(())
+}
