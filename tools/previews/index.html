@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fetih · Combat studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c121b;color:#ebeff6;font:15px system-ui}
+main{max-width:1660px;margin:auto;padding:28px 3vw}
+header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #34404d;padding-bottom:18px}
+strong{font:600 24px Georgia;letter-spacing:.07em}small,#count,#desc{color:#9eacbe}
+section{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;margin-top:22px}
+button,select,input,a{border-radius:7px;border:1px solid #334055;background:#151f2e;color:inherit;font:inherit;padding:9px 12px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#25354b}button:disabled{opacity:.4;cursor:default}
+[aria-pressed=true]{background:#204443;color:#97f1dc;border-color:#447972}
+aside input,aside select{width:100%;margin-bottom:8px}
+nav{overflow:auto;max-height:70vh;scrollbar-width:thin}
+nav button{width:100%;text-align:left;border:0;background:none;padding:10px}
+nav small{display:block;margin-top:3px}
+h1{font:normal 32px Georgia;margin:0}#desc{margin:5px 0 14px}
+video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12;border-radius:9px;object-fit:contain}
+#scrub{width:100%;padding:0;margin:15px 0;accent-color:#78dbca}
+#time{font:14px ui-monospace,monospace;color:#99e6d7;margin-left:auto}
+#note{margin-top:16px;color:#edc895;line-height:1.5}#marks{margin:12px 0;color:#bfcbdc}
+@media(max-width:850px){section{display:flex;flex-direction:column}article{order:-1}nav{max-height:38vh}main{padding:16px}video{height:40vh}}
+</style>
+<main><header><strong>FETIH &nbsp; / &nbsp; Combat studies</strong><small id="count"></small></header>
+<section><aside><input id="find" type="search" placeholder="Search skills" aria-label="Search skills">
+<select id="filter" aria-label="Scene type"><option>All</option><option>Comparisons</option><option>Active</option><option>Passive</option><option>XP</option><option>Combat</option></select>
+<nav id="list"></nav></aside>
+<article><h1 id="title"></h1><div id="desc"></div>
+<div class="row" style="margin-bottom:15px"><button id="pair">Side by side</button><button id="solo">Current</button><button id="old">Before</button><a id="save" download>MP4 ↗</a></div>
+<video id="film" muted loop playsinline preload="auto"></video>
+<input id="scrub" type="range" min="0" value="0" step="1" aria-label="Frame">
+<div class="row"><button id="play">Play</button><button id="prev">−1 frame</button><button id="next">+1 frame</button>
+<select id="speed" aria-label="Playback speed"><option>0.125</option><option>0.25</option><option>0.5</option><option>1</option></select>×
+<button id="full">Full screen</button><span id="time"></span></div>
+<div id="marks"></div><div id="note"></div>
+<small>30 source frames per second · Action cue at frame 0 · Space to pause · Arrow keys to step</small>
+</article></section></main>
+<script>
+const rows=/*CATALOG*/, $=id=>document.getElementById(id), v=$('film'), range=$('scrub')
+let selected,mode,fps=30
+function list(){
+ const q=$('find').value.toLowerCase(), category=$('filter').value
+ $('list').replaceChildren()
+ for(const r of rows){
+  if(!(r.title+' '+r.name+' '+r.key).toLowerCase().includes(q))continue
+  if(category==='Comparisons'?!r.compare:category!=='All'&&r.group!==category)continue
+  let b=document.createElement('button'),sub=document.createElement('small')
+  b.textContent=r.title
+  sub.textContent=r.group+(r.compare?'   ·   A/B':'')+'   '+r.name
+  b.append(sub);b.setAttribute('aria-pressed',r===selected);b.onclick=()=>choose(r)
+  $('list').append(b)
+ }
+}
+function choose(r){
+ selected=r;location.hash=r.key;$('title').textContent=r.title
+ $('desc').textContent=[r.group,r.name].filter(Boolean).join('   /   ')
+ $('pair').disabled=$('old').disabled=!r.compare
+ $('note').textContent=({charging_vortex:'Art preview only. The stage waives the riding equipment requirement. Mounted combat is unavailable.',
+ adrenaline_rush:'Eagle Eye begins on cooldown. The partner strikes first, then the pirate attempts Eagle Eye.',
+ breath_focus:'Fast Blade misses. The refund offsets its stamina cost.',
+ fatal_spin:'The earlier catalog lacks the Ninja epic blades. The baseline can only show a normal attack.',
+ twilight_dance:'The baseline does not accept this cast with paired cross sabers.',
+ cruel_shade:'The baseline classifies this skill as passive and rejects a direct cast.',
+ restore:'The baseline does not support Restore as a resurrection skill.'})[r.key]||''
+ list();load(r.compare?'compare':'current')
+}
+function load(m){
+ mode=m;fps=m==='compare'?7.5:30
+ for(let [id,t] of [['pair','compare'],['old','before'],['solo','current']])$(id).setAttribute('aria-pressed',t===m)
+ v.src=m+'/'+selected.key+'.mp4';$('save').href=v.src
+ $('speed').value=m==='compare'?'0.25':'1'
+ $('marks').textContent=m==='before'?'':('Current damage frames   ·   '+(selected.hits.map(n=>'+'+(n-12)).join(', ')||'none'))
+ $('speed').options[0].disabled=m!=='compare'
+ v.onloadedmetadata=()=>{range.max=Math.round(v.duration*fps)-1;speed();v.play().catch(()=>{})}
+}
+function speed(){v.playbackRate=Number($('speed').value)*30/fps}
+function seek(n){v.pause();v.currentTime=(Math.max(0,Math.min(Number(range.max),n))+.01)/fps}
+function step(n){seek(Number(range.value)+n)}
+function toggle(){if(v.paused)v.play();else v.pause()}
+function update(){
+ const n=Math.floor(v.currentTime*fps+.001);range.value=n
+ $('time').textContent='F '+(n-12)+'   /   '+Math.round((n-12)*1000/30)+' ms'
+ $('play').textContent=v.paused?'Play':'Pause';requestAnimationFrame(update)
+}
+$('pair').onclick=()=>load('compare');$('solo').onclick=()=>load('current');$('old').onclick=()=>load('before')
+$('speed').onchange=speed;$('play').onclick=v.onclick=toggle
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('full').onclick=()=>v.requestFullscreen();range.oninput=()=>seek(Number(range.value))
+$('filter').onchange=$('find').oninput=list
+document.onkeydown=e=>{
+ if(['INPUT','SELECT'].includes(e.target.tagName))return
+ if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();e.key===' '?toggle():step(e.key==='ArrowLeft'?-1:1)}
+}
+$('count').textContent=rows.length+' scenes    /    '+rows.filter(r=>r.compare).length+' comparisons'
+choose(rows.find(r=>r.key===location.hash.slice(1))||rows.find(r=>r.key==='bloody_scythe')||rows[0]);update()
+</script></html>
