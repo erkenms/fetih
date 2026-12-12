@@ -16,10 +16,12 @@ pub struct RoleDb {
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
     motions: HashMap<u64, String>,
+    mount_motions: HashMap<u64, String>,
     weapon_motions: HashMap<u64, String>,
     armor: HashMap<u32, Vec<Part>>,
     armet: HashMap<u32, Vec<Part>>,
     weapon: HashMap<u32, Vec<Part>>,
+    mount: HashMap<u32, Vec<Part>>,
     /// `BodyMotionTrans.ini *Look`: a body without motions of its own borrows another's.
     motion_looks: HashMap<u32, u32>,
     /// `npc.ini` `[NpcType<look>]`: `(SimpleObjID, StandByMotion)`.
@@ -35,6 +37,10 @@ impl RoleDb {
             objects: dbc::paths(&read("ini/3DObj.dbc")?, false)?,
             textures: dbc::paths(&read("ini/3DTexture.dbc")?, false)?,
             motions: dbc::paths(&read("ini/3dmotion.dbc")?, true)?,
+            mount_motions: vfs.read("ini/mountmotion.dbc")
+                .map(|data| dbc::paths(&data, true))
+                .transpose()?
+                .unwrap_or_default(),
             weapon_motions: vfs.read("ini/weaponmotion.dbc")
                 .map(|data| dbc::paths(&data, true))
                 .transpose()?
@@ -42,21 +48,36 @@ impl RoleDb {
             armor: dbc::parts(&read("ini/armor.dbc")?)?,
             armet: dbc::parts(&read("ini/armet.dbc")?)?,
             weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
+            mount: vfs.read("ini/mount.dbc")
+                .map(|data| dbc::parts(&data))
+                .transpose()?
+                .unwrap_or_default(),
             motion_looks: vfs.read("ini/BodyMotionTrans.ini").map(|d| motion_looks(&d)).unwrap_or_default(),
             npcs: vfs.read("ini/npc.ini").map(|d| parse_npcs(&d)).unwrap_or_default(),
             simple_objs: vfs.read("ini/3DSimpleObj.ini").map(|d| parse_simple_objs(&d)).unwrap_or_default(),
         })
     }
 
-    /// `C3DRoleDataX::GetBodyMotion`: the look's own motion, else its `BodyMotionTrans` look's.
-    fn motion_path(&self, look: u32, stance: u32, action: u32) -> Option<&String> {
+    /// `C3DRoleDataX::GetBodyMotion` + `C3DRole::GetActionData`: mounted rider motions add
+    /// `((mount_id / 10000) % 100) * 10_000_000_000`.
+    fn motion_path(&self, look: u32, stance: u32, action: u32, mount: Option<u32>) -> Option<&String> {
+        let mount_prefix = mount.map_or(0u64, |id| ((id / 10_000) % 100) as u64 * 10_000_000_000);
         let get = |look: u32| {
             let (l, s, a) = (look as u64, stance as u64, action as u64);
             self.motions
-                .get(&(l * 10_000_000 + s * 10_000 + a))
-                .or_else(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
+                .get(&(mount_prefix + l * 10_000_000 + s * 10_000 + a))
+                .or_else(|| (mount_prefix == 0).then(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a))).flatten())
         };
         get(look).or_else(|| get(*self.motion_looks.get(&look)?))
+    }
+
+    /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
+    fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&String> {
+        let base = ((mount_id / 10_000) % 1000) as u64;
+        let head = if action == 713 { (mount_id % 100) as u64 * 1000 + base } else { base };
+        self.mount_motions
+            .get(&(head * 10_000_000 + action as u64))
+            .or_else(|| self.mount_motions.get(&(base * 10_000_000 + action as u64)))
     }
 
     // GetWeaponMotion uses the item and body, with 999 for a shared body and 9999 for a shared action.
@@ -184,6 +205,7 @@ const LIGHT: Vec3 = Vec3::new(-0.45, -0.55, -0.70);
 pub struct Clip {
     pub frames: u32,
     tracks: Vec<Motion>,
+    mount: Vec<Motion>,
     right: Vec<Motion>,
     left: Vec<Motion>,
 }
@@ -194,10 +216,14 @@ pub struct Model {
     armor: u32,
     right_id: Option<u32>,
     left_id: Option<u32>,
+    mount_id: Option<u32>,
     body: Vec<SubMesh>,
     head: Vec<SubMesh>,
     right: Vec<SubMesh>,
     left: Vec<SubMesh>,
+    /// Each mount part (horse + saddle) shares the mount's 0..N skeleton tracks, so keep the
+    /// submesh's index within its part.
+    mount: Vec<(usize, SubMesh)>,
     clips: HashMap<u32, Option<Clip>>,
     dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
@@ -218,16 +244,30 @@ impl Model {
             id.and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
                 .unwrap_or_default()
         };
+        let mut mount = Vec::new();
+        if let Some(m_id) = look.mount
+            && let Some(list) = db.mount.get(&m_id).or_else(|| db.mount.get(&(m_id / 100 * 100)))
+        {
+            for p in list {
+                if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)]) {
+                    for (local_i, sm) in submeshes.into_iter().enumerate() {
+                        mount.push((local_i, sm));
+                    }
+                }
+            }
+        }
         Ok(Self {
             look: look.body,
             stance: look.stance,
             armor: look.armor,
             right_id: look.right,
             left_id: look.left,
+            mount_id: (!mount.is_empty()).then_some(look.mount).flatten(),
             body,
             head,
             right: held(look.right),
             left: held(look.left),
+            mount,
             clips: HashMap::new(),
             dummies: HashMap::new(),
             scratch: Vec::new(),
@@ -256,6 +296,7 @@ impl Model {
             clips.insert(100, Some(Clip {
                 frames: frames.max(1),
                 tracks: c3.motions,
+                mount: Vec::new(),
                 right: Vec::new(),
                 left: Vec::new(),
             }));
@@ -266,10 +307,12 @@ impl Model {
             armor: 0,
             right_id: None,
             left_id: None,
+            mount_id: None,
             body,
             head: Vec::new(),
             right: Vec::new(),
             left: Vec::new(),
+            mount: Vec::new(),
             clips,
             dummies: HashMap::new(),
             scratch: Vec::new(),
@@ -339,17 +382,35 @@ impl Model {
                     741..=749 => 700,
                     _ => stance,
                 };
-                let c3 = [stance, fallback, 0].into_iter().find_map(|stance| {
-                    [action, partner].into_iter().find_map(|action| {
-                        let path = db.motion_path(look, stance, action)?;
-                        C3::parse(&vfs.read(path)?).ok()
+                let find_body = |mount: Option<u32>| {
+                    let attacks = matches!(action, 401..=409);
+                    let extra = if mount.is_some() && matches!(stance, 400..=499) { 422 } else { stance };
+                    [stance, fallback, extra, 0].into_iter().find_map(|s| {
+                        let acts = if mount.is_some() && attacks { [action, partner, 401] } else { [action, partner, action] };
+                        acts.into_iter().find_map(|a| {
+                            let path = db.motion_path(look, s, a, mount)?;
+                            C3::parse(&vfs.read(path)?).ok()
+                        })
                     })
-                })?;
+                };
+                // Never fall back to unmounted clips when mounted: an unmounted standing pose on
+                // top of v_mount makes the rider stand upright on the saddle.
+                let c3 = match self.mount_id {
+                    Some(m) => find_body(Some(m))?,
+                    None => find_body(None)?,
+                };
+                let mount = self.mount_id.and_then(|m_id| {
+                    [action, partner, 100].into_iter().find_map(|a| {
+                        let path = db.mount_motion_path(m_id, a)?;
+                        C3::parse(&vfs.read(path)?).ok().filter(|c| !c.motions.is_empty()).map(|c| c.motions)
+                    })
+                }).unwrap_or_default();
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
                 let weapon = |id| db.weapon_motion(vfs, look, id, action, partner);
                 Some(Clip {
                     frames,
                     tracks: c3.motions,
+                    mount,
                     right: weapon(self.right_id),
                     left: weapon(self.left_id),
                 })
@@ -366,10 +427,23 @@ impl Model {
         let i = self.body.iter().position(|sm| sm.mesh.name.eq_ignore_ascii_case(hand))?;
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let stand = self.clips.get(&100).and_then(Option::as_ref);
-        let grip = dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut Vec::new());
+        let mut scratch = Vec::new();
+        let mount_root = self.mount_root(clip, stand, pose.frame, &mut scratch);
+        let grip = mount_root * dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut scratch);
         // Throw clips can hide the held weapon with a degenerate grip matrix.
         let q = pose.view().transform_point3(grip.w_axis.truncate());
         q.is_finite().then(|| pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
+    }
+
+    fn mount_root(&self, clip: Option<&Clip>, stand: Option<&Clip>, frame: f32, scratch: &mut Vec<Mat4>) -> Mat4 {
+        let Some((local_i, sm)) = self.mount.iter().find(|(_, sm)| sm.lower == "v_mount") else {
+            return Mat4::IDENTITY;
+        };
+        let motion = clip.and_then(|c| c.mount.get(*local_i))
+            .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
+            .or(sm.own_motion.as_ref());
+        sample(motion, frame, scratch);
+        scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
     }
 
     /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.
@@ -391,15 +465,30 @@ impl Model {
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
         let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4)> = Vec::new();
+        let body_root = if self.mount.is_empty() {
+            Mat4::IDENTITY
+        } else {
+            let root = self.mount_root(clip, stand, pose.frame, &mut scratch);
+            for (local_i, sm) in &self.mount {
+                let motion = clip.and_then(|c| c.mount.get(*local_i))
+                    .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
+                    .or(sm.own_motion.as_ref());
+                if !sm.dummy {
+                    groups.push((sm, motion, Mat4::IDENTITY));
+                }
+            }
+            root
+        };
         for (i, sm) in self.body.iter().enumerate() {
             if sm.dummy {
-                dummies.insert(sm.lower.clone(), dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
+                dummies.insert(sm.lower.clone(), body_root * dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
             } else {
                 groups.push((
                     sm,
                     clip.and_then(|c| c.tracks.get(i))
+                        .or_else(|| stand.and_then(|c| c.tracks.get(i)))
                         .or(sm.own_motion.as_ref()),
-                    Mat4::IDENTITY,
+                    body_root,
                 ));
             }
         }
@@ -749,7 +838,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
     for (id, actions) in [(614303, [950, 951]), (616303, [953, 954]), (601303, [953, 904])] {
         let stance = rules::gear::Gear::dual_stance(id, id).unwrap();
         let mut model = Model::load(&vfs, &db, &Look {
-            body: 3, armor: 130250, head: 0, stance, right: Some(id), left: Some(id),
+            body: 3, armor: 130250, head: 0, stance, right: Some(id), left: Some(id), mount: None,
         }).unwrap();
         for action in actions {
             assert!(model.frames(&vfs, &db, action) > 1, "{id} lacks action {action}");
@@ -763,6 +852,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             stance: id / 1000,
             right: Some(id),
             left: None,
+            mount: None,
         }).unwrap();
         assert_eq!(
             [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
@@ -778,6 +868,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
         stance: 673,
         right: Some(610309),
         left: Some(610309),
+        mount: None,
     }).unwrap();
     assert_eq!([401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)), [15; 4]);
     // Ninja Scythe loads weapon motions on idle, walk, run, and sit as well as attacks.
@@ -788,6 +879,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
         stance: 511,
         right: Some(511309),
         left: None,
+        mount: None,
     }).unwrap();
     for action in [100, 110, 120, 250, 300, 401] {
         assert!(!scythe.clip(&vfs, &db, action).unwrap().right.is_empty(), "511 missing weapon motion for action {action}");
@@ -800,6 +892,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
         stance: 410,
         right: Some(410439),
         left: Some(410439),
+        mount: None,
     }).unwrap();
     assert!(trojan.head.iter().any(|sm| is_dummy(&sm.mesh.name.to_ascii_lowercase())));
     let mut verts = Vec::new();
@@ -840,4 +933,43 @@ fn npc_models_load_and_build() {
         );
         assert!(!batches.is_empty(), "look {look} drew no batches");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn mounted_model_loads_and_builds() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    let mut model = Model::load(&vfs, &db, &Look {
+        body: 3,
+        armor: 130300,
+        head: 118260,
+        stance: 410,
+        right: Some(410439),
+        left: None,
+        mount: Some(rules::gear::steed_mount_id(300089)),
+    }).unwrap();
+    assert!(!model.mount.is_empty(), "steed mount meshes should load");
+    for action in [100, 110, 120, 130, 401, 701, 702] {
+        let clip = model.clip(&vfs, &db, action).unwrap_or_else(|| panic!("missing mounted clip {action}"));
+        assert!(!clip.mount.is_empty(), "missing mount motion for action {action}");
+    }
+    // Battle-stand (300) has no mounted clip and must not fall back to an unmounted standing pose.
+    assert!(model.clip(&vfs, &db, 300).is_none(), "mounted model must not fall back to unmounted 300");
+    let mut verts = Vec::new();
+    let mut inds = Vec::new();
+    let mut batches = Vec::new();
+    model.build(
+        &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: ROLE_SCALE, r_weapon_scale: 1.0 },
+        &Graphics::default(),
+        &mut verts,
+        &mut inds,
+        &mut batches,
+    );
+    // Horse (1) + saddle (1) + body (1) + head (1) + right weapon (1) = 5 meshes × 2 (shadow + lit) = 10 batches.
+    assert_eq!(batches.len(), 10);
 }

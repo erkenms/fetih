@@ -817,6 +817,9 @@ impl Game {
         (h.stamina, h.xp, h.xp_ready_until) = (st.stamina, st.xp, st.xp_ready_until);
         (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (st.fly_until, st.vortex_until, st.haste_until, st.haste_scale);
         (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
+        let mounted_changed = h.mounted != st.mounted;
+        h.mounted = st.mounted;
+        h.vigor = st.vigor;
         self.charged = st.charged;
         self.stigma = st.stigma;
         self.xp_buff = st.xp_buff;
@@ -845,8 +848,21 @@ impl Game {
         self.spark = st.spark;
         self.shackled = st.shackled_until;
         self.cooldowns = st.cooldowns.iter().copied().collect();
-        if transformed {
+        self.sync_steed();
+        if transformed || mounted_changed {
             self.refresh_model();
+        }
+    }
+
+    pub(crate) fn sync_steed(&mut self) {
+        if let Some(steed) = self.ui.inv.steed() {
+            self.hero.max_vigor = rules::gear::steed_max_vigor(steed);
+            self.hero.mount_speed = rules::gear::steed_speed(steed);
+            self.hero.vigor = self.hero.vigor.min(self.hero.max_vigor);
+        } else {
+            self.hero.mounted = false;
+            self.hero.max_vigor = 1000;
+            self.hero.mount_speed = 1.0;
         }
     }
 
@@ -952,16 +968,22 @@ impl Game {
             return online::ghost_look(look(&self.ui.inv).body);
         }
         if let Some((body, _)) = self.transform {
-            return Look { body, armor: 0, head: 0, stance: 0, right: None, left: None };
+            return Look { body, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
         }
-        let look = look(&self.ui.inv);
+        let mut look = look(&self.ui.inv);
         if self.shadow {
-            return rules::hero::shadow_look(look.into(), self.battle_power()).into();
+            look = rules::hero::shadow_look(look.into(), self.battle_power()).into();
+        }
+        if self.hero.mounted
+            && let Some(steed) = self.ui.inv.steed()
+        {
+            look = rules::hero::mounted_look(look, rules::gear::steed_mount_id(steed));
         }
         look
     }
 
     fn refresh_model(&mut self) {
+        self.sync_steed();
         match Model::load(&self.vfs, &self.db, &self.hero_look()) {
             Ok(model) => self.model = model,
             Err(err) => eprintln!("hero appearance: {err:#}"),
@@ -1072,10 +1094,15 @@ impl Game {
             return self.online.peer_at(p).is_some_and(|i| self.on_the_dead(id, i, now));
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
+        let stamina_needed = if magic.sort == skill::RIDING_SORT && self.hero.mounted {
+            0
+        } else {
+            self.stamina_cost(rank.stamina, now)
+        };
         if !self.can_cast(skill, magic)
             || !self.xp_castable(id, magic, now)
             || self.hero.mp < rank.mana
-            || self.hero.stamina < self.stamina_cost(rank.stamina, now)
+            || self.hero.stamina < stamina_needed
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return false;
@@ -1097,7 +1124,11 @@ impl Game {
             | skill::AURA
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
-            | skill::WHIRLWIND_KICK | skill::DEFENDER | skill::CLONE => Aim::Hero,
+            | skill::WHIRLWIND_KICK | skill::DEFENDER | skill::CLONE | skill::RIDING_SORT | skill::WARCRY_SORT => Aim::Hero,
+            skill::SPOOK_SORT => {
+                let Some(peer) = friendly().filter(|p| !p.hero.dead()) else { return false };
+                Aim::Role(Target::Peer(peer.id))
+            }
             skill::STATUS if matches!(id, skill::STIGMA | skill::MAGIC_SHIELD | skill::STAR_ACCURACY) => {
                 friendly().filter(|p| !p.hero.dead()).map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
             }
@@ -1195,6 +1226,12 @@ impl Game {
         // Passive skills trigger automatically on attacks/hits, never manually cast.
         if skill::passive(magic.sort) || (self.world.id.key() == "market" && !magic.market) {
             return false;
+        }
+        if magic.sort == skill::RIDING_SORT {
+            return self.hero.mounted || self.ui.inv.steed().is_some();
+        }
+        if matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
+            return self.hero.mounted;
         }
         let arrows = if magic.weapon == 500 { skill::arrows_per_cast(magic.represent, known.level) } else { 0 };
         let form = match magic.need_status {
@@ -1322,9 +1359,55 @@ impl Game {
         }
         let sound = art.caster_sound.clone();
         let release_sound = art.sound.clone();
+        let attacker_fx = art.caster_effect.clone();
         self.spell = None;
+        if sort == skill::RIDING_SORT {
+            if self.hero.mounted {
+                self.send_cast(id, net::Aim::Me);
+                self.hero.mounted = false;
+                self.refresh_model();
+                self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+                return;
+            }
+            if self.ui.inv.steed().is_none() || self.hero.flying(now) || self.transform.is_some() || self.hero.stamina < stamina {
+                return;
+            }
+            self.send_cast(id, net::Aim::Me);
+            self.hero.stamina -= stamina;
+            self.hero.stop_gesture(now);
+            self.hero.mounted = true;
+            self.sync_steed();
+            self.refresh_model();
+            self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+            return;
+        }
+        if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
+            if !self.hero.mounted || self.hero.stamina < stamina {
+                return;
+            }
+            let Some(net_aim) = (match aim {
+                Aim::Hero => Some(net::Aim::Me),
+                Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
+                Aim::Cell(_) => None,
+            }) else { return };
+            self.send_cast(id, net_aim);
+            self.hero.stamina -= stamina;
+            // CHero::TryBrowbeatAll / CHero::BrowbeatSingle play emotion 701 (0x2bd) and "ride_suck".
+            let ms = self.hero.cast(now, to, 701, intone, &self.vfs, &self.db, &mut self.model);
+            self.next_swing = now + (ms as f64).max(SWING_MS as f64);
+            let fx = if !attacker_fx.is_empty() { attacker_fx } else { "ride_suck".to_string() };
+            self.hit_fx.push((None, fx, now));
+            self.sound.play(&self.vfs, if !release_sound.is_empty() { &release_sound } else { &sound });
+            self.ui.cast(id, now, self.next_swing.max(now + cooldown));
+            self.cooldowns.insert(id, now + cooldown);
+            return;
+        }
         if self.hero.mp < mana || self.hero.stamina < stamina {
             return;
+        }
+        if skill::dismounts_on_cast(id, sort) && self.hero.mounted {
+            self.hero.mounted = false;
+            self.refresh_model();
         }
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
         let shots = match (represent, aim.target()) {

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::hero::Profession;
 
 pub const BAG_SLOTS: usize = 40;
-pub const WORN_SLOTS: usize = 9;
+pub const WORN_SLOTS: usize = 10;
 
 /// Arrows, by item number.
 pub fn is_arrow(id: u32) -> bool {
@@ -14,6 +14,40 @@ pub fn is_arrow(id: u32) -> bool {
 
 pub fn is_bow(id: u32) -> bool {
     id / 1000 == 500
+}
+
+pub fn is_steed(id: u32) -> bool {
+    id / 1000 == 300
+}
+
+/// Coat variant of a steed (`mounttype.dat` / `ItemMinIcon.Ani` index 0..=24).
+pub fn steed_coat(id: u32) -> u32 {
+    (id % 1000) / 10
+}
+
+/// Lineage tier of a steed, 0 for normal through 4 for super.
+pub fn steed_lineage(id: u32) -> u32 {
+    (id % 10).saturating_sub(5)
+}
+
+/// `mount.dbc` key for a steed: base horse 801, coat variant, and armored saddle tier (0..=12).
+pub fn steed_mount_id(id: u32) -> u32 {
+    801_0000 + steed_coat(id) * 100 + steed_lineage(id) * 3
+}
+
+/// Maximum vigor (`MountMovePoint`) of a steed.
+pub fn steed_max_vigor(id: u32) -> u32 {
+    1000 + steed_lineage(id) * 500
+}
+
+/// Gallop speed multiplier of a steed.
+pub fn steed_speed(id: u32) -> f32 {
+    1.30 + steed_lineage(id) as f32 * 0.05
+}
+
+/// Gallop speed bonus in percent, for item tooltips.
+pub fn steed_speed_percent(id: u32) -> u32 {
+    30 + steed_lineage(id) * 5
 }
 
 /// Throwing knives, by item number / 1000.
@@ -31,12 +65,13 @@ pub enum Gear {
     Boots,
     RightAccessory,
     LeftAccessory,
+    Steed,
 }
 
 impl Gear {
     pub const ALL: [Gear; WORN_SLOTS] = [
         Gear::Head, Gear::Neck, Gear::Ring, Gear::Right, Gear::Left, Gear::Body, Gear::Boots,
-        Gear::RightAccessory, Gear::LeftAccessory,
+        Gear::RightAccessory, Gear::LeftAccessory, Gear::Steed,
     ];
 
     /// Where an item goes, by the thousands of its id.
@@ -47,6 +82,7 @@ impl Gear {
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
             160 => Gear::Boots,
+            300 => Gear::Steed,
             900 | 1050..=1059 => Gear::Left,
             350..=370 => Gear::RightAccessory,
             380 => Gear::LeftAccessory,
@@ -155,6 +191,10 @@ impl Inventory {
 
     pub fn bow(&self) -> Option<u32> {
         self.worn(Gear::Right).filter(|&id| is_bow(id))
+    }
+
+    pub fn steed(&self) -> Option<u32> {
+        self.worn(Gear::Steed).filter(|&id| is_steed(id))
     }
 
     /// A throwing knife in either hand.
@@ -371,4 +411,25 @@ mod tests {
         assert_eq!(inv.arrows(), None);
     }
 
+    #[test]
+    fn steed_slot_and_properties() {
+        assert!(is_steed(300003));
+        assert!(is_steed(300089));
+        assert!(!is_steed(410309));
+        assert_eq!(Gear::of(300089), Some(Gear::Steed));
+        assert_eq!(steed_coat(300089), 8);
+        assert_eq!(steed_lineage(300003), 0);
+        assert_eq!(steed_lineage(300089), 4);
+        assert_eq!(steed_mount_id(300003), 801_0000);
+        assert_eq!(steed_mount_id(300089), 801_0812);
+        assert_eq!(steed_max_vigor(300003), 1000);
+        assert_eq!(steed_max_vigor(300089), 3000);
+        assert_eq!(steed_speed_percent(300003), 30);
+        assert_eq!(steed_speed_percent(300089), 50);
+
+        let mut inv = Inventory::default();
+        inv.set(Spot::Bag(0), stack(300089));
+        assert!(inv.swap(Profession(10), 1, Spot::Bag(0), Spot::Worn(Gear::Steed)));
+        assert_eq!(inv.steed(), Some(300089));
+    }
 }

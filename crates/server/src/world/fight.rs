@@ -156,10 +156,17 @@ impl Player {
         {
             return Look::monster(body);
         }
-        if self.fight.status.shadow {
-            return hero::shadow_look(dressed, self.power());
+        let mut look = if self.fight.status.shadow {
+            hero::shadow_look(dressed, self.power())
+        } else {
+            dressed
+        };
+        if self.fight.status.mounted
+            && let Some(steed) = inv.steed()
+        {
+            look = hero::mounted_look(look, rules::gear::steed_mount_id(steed));
         }
-        dressed
+        look
     }
 
     /// Whether it may cast a skill it knows: passives fire by themselves, and the hands and
@@ -169,6 +176,12 @@ impl Player {
             return false;
         }
         let inv = self.inv();
+        if s.sort == RIDING_SORT {
+            return self.fight.status.mounted || inv.steed().is_some();
+        }
+        if matches!(s.sort, SPOOK_SORT | WARCRY_SORT) {
+            return self.fight.status.mounted;
+        }
         let arrows = if s.weapon == 500 { arrows_per_cast(s.represent, level) } else { 0 };
         let shadow = self.fight.status.shadow;
         let form = match s.needs_status {
@@ -639,7 +652,20 @@ impl World {
     fn displace(&mut self, by: u32, target: Target, to: IVec2, motion: Displacement, spell: Option<(u32, usize)>, now: f64) {
         match target {
             Target::Monster(m) => self.displace_monster(by, m, to, motion, spell, now),
-            Target::Hero(q) => self.impact_hero(by, q, spell, SkillImpact::Displace { cell: to.to_array(), motion }, now),
+            Target::Hero(q) => {
+                let mut dismounted = false;
+                if let Some(p) = self.players.get_mut(&q)
+                    && p.fight.status.mounted
+                {
+                    p.fight.status.mounted = false;
+                    dismounted = true;
+                }
+                if dismounted {
+                    self.refresh_look(q);
+                    self.send_me(q);
+                }
+                self.impact_hero(by, q, spell, SkillImpact::Displace { cell: to.to_array(), motion }, now);
+            }
         }
     }
 
@@ -929,6 +955,81 @@ impl World {
             return;
         }
         let Some((level, s, rank)) = p.known(skill_id) else { return };
+        if s.sort == RIDING_SORT {
+            let mounted = st.mounted;
+            if mounted {
+                let p = self.players.get_mut(&id).unwrap();
+                p.fight.status.mounted = false;
+                self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Me });
+                self.refresh_look(id);
+                self.send_me(id);
+                return;
+            }
+            let stamina = st.stamina_cost(rank.stamina, now);
+            if p.inv().steed().is_none() {
+                p.notice("need_steed");
+                return;
+            }
+            if st.flying(now) || st.transform.is_some() || st.stamina < stamina || now + SLACK_MS < st.cooldown(skill_id) {
+                return;
+            }
+            let p = self.players.get_mut(&id).unwrap();
+            p.gesture = 0;
+            p.fight.status.stamina -= stamina;
+            p.fight.status.mounted = true;
+            self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Me });
+            self.refresh_look(id);
+            self.send_me(id);
+            return;
+        }
+        if matches!(s.sort, SPOOK_SORT | WARCRY_SORT) {
+            if !st.mounted {
+                p.notice("need_mounted");
+                return;
+            }
+            let stamina = st.stamina_cost(rank.stamina, now);
+            if st.stamina < stamina || now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing {
+                return;
+            }
+            let Some(aim) = self.valid_aim(id, s, aim, now) else { return };
+            let cell = p.cell();
+            let Some(at) = self.aim_cell(id, aim) else { return };
+            if paces(at, cell) > rank.distance + SLACK_CELLS {
+                return;
+            }
+            let caster_lineage = p.inv().steed().map_or(0, rules::gear::steed_lineage);
+            let caster_name = p.hero.name.clone();
+            let candidates: Vec<u32> = match (s.sort, aim) {
+                (SPOOK_SORT, Aim::Role(Target::Hero(q))) => vec![q],
+                (WARCRY_SORT, _) => p.heroes.iter().copied()
+                    .filter(|&q| self.players.get(&q).is_some_and(|t| !t.dead() && t.fight.status.mounted && paces(t.cell(), cell) <= rank.range))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let p = self.players.get_mut(&id).unwrap();
+            p.fight.status.stamina -= stamina;
+            p.fight.status.cool(skill_id, now + rank.cooldown);
+            p.fight.next_swing = now + SWING_MS;
+            self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim });
+            for q in candidates {
+                let Some(target) = self.players.get(&q) else { continue };
+                let target_mounted = target.fight.status.mounted;
+                let target_lineage = target.inv().steed().map_or(0, rules::gear::steed_lineage);
+                let target_name = target.hero.name.clone();
+                if target_mounted && caster_lineage > target_lineage {
+                    self.players.get_mut(&q).unwrap().fight.status.mounted = false;
+                    self.refresh_look(q);
+                    self.send_me(q);
+                    self.tell_near(q, Down::SpellEffect { id: q, skill: skill_id, level });
+                    self.players[&q].tell(Down::Notice { text: "dismounted_by".into(), name: caster_name.clone() });
+                } else if s.sort == SPOOK_SORT {
+                    self.missed(id, skill_id, level, aim);
+                    self.players[&id].tell(Down::Notice { text: "spook_resisted".into(), name: target_name });
+                }
+            }
+            self.send_me(id);
+            return;
+        }
         let stamina = st.stamina_cost(rank.stamina, now);
         if !p.can_cast(level, s) || !p.xp_castable(skill_id, s, now) || p.hero.mp < rank.mana || st.stamina < stamina
             || now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing
@@ -973,6 +1074,9 @@ impl World {
         p.fight.next_swing = now + intone.max(SWING_MS);
         let st = &mut p.fight.status;
         st.stamina -= stamina;
+        if dismounts_on_cast(skill_id, s.sort) {
+            st.mounted = false;
+        }
         if is_xp && !continued {
             st.consume_xp();
         }
@@ -1208,7 +1312,12 @@ impl World {
             HEAL => friend(aim, false),
             TRANQUILITY => friend(aim, true),
             SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | TRANSFORM | MEDITATE | VORTEX | SERENITY | COMPASSION | AURA
-            | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | DEFENDER | CLONE => Aim::Me,
+            | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | DEFENDER | CLONE | RIDING_SORT | WARCRY_SORT => Aim::Me,
+            SPOOK_SORT => match aim {
+                Aim::Role(Target::Hero(q)) if q != id && p.heroes.contains(&q)
+                    && self.players.get(&q).is_some_and(|q| !q.dead()) => aim,
+                _ => return None,
+            },
             STATUS if matches!(kind, STIGMA | MAGIC_SHIELD | STAR_ACCURACY) => friend(aim, false),
             DISPEL_FLY | STATUS if kind == POISON_STAR || kind == ARCHER_BANE => match aim {
                 Aim::Role(Target::Hero(_)) => hostile(aim)?,
@@ -1642,6 +1751,8 @@ impl World {
         }
         let shield = p.holds(SHIELDS);
         let knife = p.inv().knife().is_some();
+        let steed = p.inv().steed();
+        let moved_at = p.moved_at;
         let gesture = p.gesture;
         let max = p.stats();
         let f = &mut p.fight;
@@ -1653,6 +1764,12 @@ impl World {
                 _ => 3,
             };
             f.status.stamina = (f.status.stamina + ticks.saturating_mul(gain)).min(hero::MAX_STAMINA);
+            if let Some(steed) = steed {
+                let max_vigor = rules::gear::steed_max_vigor(steed);
+                if !f.status.mounted || now - moved_at >= 600.0 {
+                    f.status.vigor = (f.status.vigor + ticks.saturating_mul(50)).min(max_vigor);
+                }
+            }
             f.stamina_at += f64::from(ticks) * 1000.0;
         }
         let st = &mut f.status;
@@ -1667,6 +1784,10 @@ impl World {
             }
         }
         let mut look = false;
+        if st.mounted && steed.is_none() {
+            st.mounted = false;
+            look = true;
+        }
         if st.active_xp.is_some_and(|xp| now >= xp.until) {
             let xp = st.active_xp.take().unwrap();
             match xp.id {

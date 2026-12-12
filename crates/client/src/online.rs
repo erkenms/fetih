@@ -114,7 +114,7 @@ fn is_ghost(look: net::Look) -> bool {
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
 fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
-    let naked = Look { body: 3, armor: 0, head: 119_000 + crate::HAIR, stance: 0, right: None, left: None };
+    let naked = Look { body: 3, armor: 0, head: 119_000 + crate::HAIR, stance: 0, right: None, left: None, mount: None };
     Model::load(vfs, db, &look.into()).or_else(|_| Model::load(vfs, db, &naked)).ok()
 }
 
@@ -158,7 +158,7 @@ impl Online {
     fn sync_move(&mut self, h: &Hero) {
         let (to, step) = match h.jump_dest() {
             Some(to) => (to, Step::Jump),
-            None => (h.cell, if h.run && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
+            None => (h.cell, if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
         if to != self.sent.cell {
             self.sent.cell = to;
@@ -525,6 +525,7 @@ impl Game {
                 let before = self.ui.inv.worn;
                 self.ui.inv.restore(&bag, &worn);
                 self.ui.silver = silver;
+                self.sync_steed();
                 if before != self.ui.inv.worn {
                     self.refresh_model();
                 }
@@ -750,6 +751,7 @@ impl Game {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
+                    p.hero.mounted = effects.mounted;
                 }
             }
             Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms, effects } => {
@@ -758,6 +760,7 @@ impl Game {
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
                 hero.effects = effects;
                 if effects.flying { hero.fly_until = f64::INFINITY; }
+                hero.mounted = effects.mounted || look.mount.is_some();
                 hero.name = format!("{name}{}", role.tag());
                 if dead {
                     // Long dead: lying, or a ghost already.
@@ -821,6 +824,7 @@ impl Game {
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
                     p.model = model;
+                    p.hero.mounted = look.mount.is_some();
                     if is_ghost(look) {
                         p.hero.haunt(now);
                     }

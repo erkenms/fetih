@@ -94,7 +94,7 @@ pub fn gain_exp(level: u32, exp: u64, more: u64) -> (u32, u64) {
     (level, exp)
 }
 
-const GEAR_FOR_POWER: [Gear; 7] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots];
+const GEAR_FOR_POWER: [Gear; 8] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots, Gear::Steed];
 
 /// Its level and a point for each grade of what it wears above normal.
 pub fn battle_power(level: u32, inv: &Inventory) -> u32 {
@@ -113,13 +113,15 @@ pub struct Look {
     pub stance: u32,
     pub right: Option<u32>,
     pub left: Option<u32>,
+    #[serde(default)]
+    pub mount: Option<u32>,
 }
 
 impl Look {
     /// `Life.Mesh`: the ghost is a body of its own, 98 for men and 99 for women.
     pub fn ghost(body: u32) -> Look {
         let ghost = if body % 10 < 3 { 99 } else { 98 };
-        Look { body: ghost, armor: 0, head: 0, stance: 0, right: None, left: None }
+        Look { body: ghost, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None }
     }
 
     pub fn is_ghost(self) -> bool {
@@ -128,7 +130,7 @@ impl Look {
 
     /// A monster's body, for a hero that took its form.
     pub fn monster(body: u32) -> Look {
-        Look { body, armor: 0, head: 0, stance: 0, right: None, left: None }
+        Look { body, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None }
     }
 }
 
@@ -160,7 +162,14 @@ pub fn look(inv: &Inventory) -> Look {
         // An accessory shows instead of what it dresses.
         right: right.map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
         left: left.map(|w| inv.worn(Gear::LeftAccessory).unwrap_or(w)),
+        mount: None,
     }
+}
+
+/// Puts `look` on mount `mount_id` (`mount.dbc` key).
+pub fn mounted_look(mut look: Look, mount_id: u32) -> Look {
+    look.mount = Some(mount_id);
+    look
 }
 
 /// Path of Shadow's suit (SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit) over `look`.

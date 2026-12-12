@@ -227,6 +227,7 @@ pub(crate) const GEAR: [(Gear, &str); net::WORN_SLOTS] = [
     (Gear::Boots, "135-1676"),
     (Gear::RightAccessory, "135-1682"),
     (Gear::LeftAccessory, "135-1681"),
+    (Gear::Steed, "135-2331"),
 ];
 
 #[cfg(test)]
@@ -1110,8 +1111,16 @@ impl Ui {
         frames.get(frame).or(frames.first())
     }
 
-    /// Worn items have an icon per body: 3 in front for this one.
+    /// Worn items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
     fn icon(&self, id: u32) -> Option<&String> {
+        if rules::gear::is_steed(id) {
+            return self
+                .icons
+                .get(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
+                .or_else(|| self.icons.get("item300000"))
+                .or_else(|| self.icons.get("itemdefault"))?
+                .first();
+        }
         self.icons
             .get(&format!("item{id}"))
             .or_else(|| self.icons.get(&format!("item{}", 3_000_000 + id)))
@@ -1599,6 +1608,30 @@ impl Ui {
                 f.xp_liquid(at + Vec2::new(cap, 2.0), Vec2::new(mid, size.y - 4.0), ratio, countdown.is_some(), time);
             }
             self.hot.push(("0-xp".into(), at, size, false));
+        }
+        // Compact mount button & vigor bar beside the left orb whenever a steed is equipped.
+        if self.inv.steed().is_some() {
+            let btn = Vec2::splat(34.0);
+            let bar_h = 5.0;
+            let pos = Vec2::new(x + 8.0, self.screen.y - XP_BAR_HEIGHT - btn.y - bar_h - 6.0);
+            kit::fill(gfx, f, pos, btn, kit::WELL);
+            self.spell_icon(gfx, f, crate::skill::RIDING_ID, pos, btn);
+            let frame_color = if hero.mounted { [0.95, 0.80, 0.25, 1.0] } else { kit::BRASS };
+            kit::outline(gfx, f, pos, btn, frame_color);
+            let bar_pos = Vec2::new(pos.x, pos.y + btn.y + 2.0);
+            let bar_size = Vec2::new(btn.x, bar_h);
+            kit::fill(gfx, f, bar_pos, bar_size, [0.08, 0.08, 0.10, 0.85]);
+            let vigor_ratio = (hero.vigor as f32 / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+            if vigor_ratio > 0.0 {
+                let fill_color = if vigor_ratio > 0.25 {
+                    [0.25, 0.82, 0.42, 1.0]
+                } else {
+                    [0.90, 0.40, 0.18, 1.0]
+                };
+                kit::fill(gfx, f, bar_pos + Vec2::ONE, Vec2::new((bar_size.x - 2.0) * vigor_ratio, bar_size.y - 2.0), fill_color);
+            }
+            kit::outline(gfx, f, bar_pos, bar_size, kit::BRASS);
+            self.hot.push((format!("xp {}", crate::skill::RIDING_ID), pos, btn, true));
         }
         // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
         if !xp_skills.is_empty() {
@@ -3192,6 +3225,12 @@ impl Ui {
         add(item.dodge, data::text("tip_dodge").replace("%s", &item.dodge.to_string()));
         add(item.hp, data::text("tip_hp").replace("%s", &item.hp.to_string()));
         add(item.mp, data::text("tip_mp").replace("%s", &item.mp.to_string()));
+        if rules::gear::is_steed(item.id) {
+            let cyan = [0.45, 0.85, 1.0, 1.0];
+            lines.push((data::text("tip_speed").replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()), cyan));
+            lines.push((data::text("tip_vigor").replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()), cyan));
+            lines.push((data::text("tip_lineage").replace("%s", &rules::gear::steed_lineage(item.id).to_string()), cyan));
+        }
         if let Some(price) = price_line {
             lines.push((price, [1.0, 1.0, 0.0, 1.0]));
         }

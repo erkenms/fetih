@@ -30,6 +30,13 @@ pub const GAPING: u32 = 26;
 /// Shuriken Vortex spinning area attack.
 pub const VORTEX: u32 = 28;
 pub const COUNTER_KILL: u32 = 29;
+/// Mounted skills: Spook (dismount target), WarCry (area dismount), Riding (mount/dismount).
+pub const SPOOK_SORT: u32 = 30;
+pub const WARCRY_SORT: u32 = 31;
+pub const RIDING_SORT: u32 = 32;
+pub const RIDING_ID: u32 = 7001;
+pub const SPOOK_ID: u32 = 7002;
+pub const WARCRY_ID: u32 = 7003;
 /// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
 /// (Dagger Storm, "lasts 4 seconds").
 pub const STORM: u32 = 21;
@@ -154,6 +161,12 @@ pub fn passive(sort: u32) -> bool {
 
 pub fn directional(sort: u32) -> bool {
     matches!(sort, FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE)
+}
+
+/// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
+pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
+    matches!(id, FLY | FLY_STAMINA | FATAL_STRIKE | SHURIKEN_VORTEX)
+        || matches!(sort, TRANSFORM | VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG)
 }
 
 pub fn combo_chance(chance: u32, player: bool) -> u32 {

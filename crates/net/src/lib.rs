@@ -304,6 +304,7 @@ pub struct Effects {
     pub fatigued: bool,
     pub invisible: bool,
     pub flying: bool,
+    pub mounted: bool,
     pub xp: Option<u32>,
 }
 
@@ -321,6 +322,7 @@ impl Effects {
             fatigued: now < st.fatigue.1,
             invisible: now < st.invisible_until,
             flying: st.flying(now),
+            mounted: st.mounted,
             xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
         }
     }

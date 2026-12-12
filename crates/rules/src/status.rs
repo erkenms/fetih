@@ -92,6 +92,9 @@ pub struct Status {
     pub defensive_stance: Timed,
     /// Soul Shackle holds its ghost until then.
     pub shackled_until: f64,
+    /// Mounted on the equipped steed, and its current vigor (`MountMovePoint`).
+    pub mounted: bool,
+    pub vigor: u32,
     /// When each skill may be cast again, by magic type.
     pub cooldowns: Vec<(u32, f64)>,
 }
@@ -134,6 +137,8 @@ impl Default for Status {
             flurry_until: 0.0,
             defensive_stance: None,
             shackled_until: 0.0,
+            mounted: false,
+            vigor: 1000,
             cooldowns: Vec::new(),
         }
     }
@@ -184,6 +189,8 @@ impl Status {
             flurry_until: t(self.flurry_until),
             defensive_stance: timed(self.defensive_stance),
             shackled_until: t(self.shackled_until),
+            mounted: self.mounted,
+            vigor: self.vigor,
             cooldowns: self.cooldowns.iter().map(|&(id, until)| (id, t(until))).collect(),
         }
     }
@@ -292,8 +299,8 @@ impl Status {
         self.flurry_until = 0.0;
     }
 
-    /// What a death or a new profession leaves: all but stamina and XP gone.
+    /// What a death or a new profession leaves: all but stamina, vigor and XP gone.
     pub fn reset(&mut self) {
-        *self = Self { stamina: self.stamina, xp: self.xp, ..Self::default() };
+        *self = Self { stamina: self.stamina, vigor: self.vigor, xp: self.xp, ..Self::default() };
     }
 }

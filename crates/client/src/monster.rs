@@ -92,7 +92,7 @@ pub struct Monster {
 
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
-        let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None };
+        let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
         let mut model = if kind.npc { Model::npc(vfs, db, kind.look)? } else { Model::load(vfs, db, &look)? };
         model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
         let height = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)

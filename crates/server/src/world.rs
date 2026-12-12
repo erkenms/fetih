@@ -622,6 +622,12 @@ impl World {
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
+        for skill in [rules::skill::RIDING_ID, rules::skill::SPOOK_ID, rules::skill::WARCRY_ID] {
+            if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
+                player.hero.skills.push((skill, 0));
+            }
+        }
+        player.fight.status.vigor = player.inv().steed().map_or(1000, rules::gear::steed_max_vigor);
         // A new or newly risen hero comes in whole.
         let stats = player.stats();
         if !player.dead() && player.hero.hp == 0 {
@@ -1467,10 +1473,16 @@ impl World {
                 let (map, from) = (p.hero.map, p.cell());
                 let to = IVec2::from_array(cell);
                 let haste = if p.fight.status.hasted(now) { f64::from(p.fight.status.haste_scale.max(1.0)) } else { 1.0 };
+                let mount_speed = if p.fight.status.mounted && p.fight.status.vigor > 0 {
+                    p.inv().steed().map_or(1.0, |s| f64::from(rules::gear::steed_speed(s)))
+                } else {
+                    1.0
+                };
+                let speed = haste.max(mount_speed);
                 let cost = match step {
                     net::Step::Jump => JUMP_MS,
                     _ => RUN_CELL_MS * f64::from(far(from, to)),
-                } / haste;
+                } / speed;
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now);
                 // A shackled soul can't move (`StatusTips.ini`).
@@ -1482,6 +1494,16 @@ impl World {
                 }
                 let p = self.place_player(conn, map, cell);
                 (p.moved_at, p.move_savings) = (now, savings - cost);
+                if p.fight.status.mounted {
+                    let vigor_cost = match step {
+                        net::Step::Jump => 5,
+                        net::Step::Run => far(from, to).max(1) as u32,
+                        net::Step::Walk => 0,
+                    };
+                    if vigor_cost > 0 {
+                        p.fight.status.vigor = p.fight.status.vigor.saturating_sub(vigor_cost);
+                    }
+                }
                 self.cancel_trade_if_far(conn, to);
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
                 self.refresh(conn);
@@ -1508,7 +1530,11 @@ impl World {
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::Use(spot) => self.use_item(conn, spot),
             Up::Gesture(action) => {
-                self.players.get_mut(&conn).unwrap().gesture = action;
+                let p = self.players.get_mut(&conn).unwrap();
+                if p.fight.status.mounted && action != 0 {
+                    return;
+                }
+                p.gesture = action;
                 self.tell_watchers(conn, Down::Gestured { id: conn, action });
             }
             Up::Say { channel, to, body } => {
@@ -1731,7 +1757,18 @@ impl World {
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         let p = self.players.get_mut(&id).unwrap();
+        let prev_steed = p.inv().steed();
         p.set_inv(inv);
+        let steed = inv.steed();
+        if steed.is_none() {
+            p.fight.status.mounted = false;
+        }
+        let max_vigor = steed.map_or(1000, rules::gear::steed_max_vigor);
+        if steed != prev_steed {
+            p.fight.status.vigor = max_vigor;
+        } else {
+            p.fight.status.vigor = p.fight.status.vigor.min(max_vigor);
+        }
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
         p.inventory();
@@ -1815,8 +1852,10 @@ impl World {
                 let p = self.players.get_mut(&id).unwrap();
                 if !p.dead() {
                     let max = p.stats();
+                    let max_vigor = p.inv().steed().map_or(1000, rules::gear::steed_max_vigor);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
                     p.fight.status.stamina = rules::hero::MAX_STAMINA;
+                    p.fight.status.vigor = max_vigor;
                     p.dirty = true;
                 }
                 self.send_me(id);
@@ -2704,5 +2743,66 @@ mod tests {
 
         world.db.set_role("Walker", net::Role::Banned).unwrap();
         assert_eq!(world.db.login("Walker", "test", 10).unwrap(), Err(data::text("banned").into()));
+    }
+
+    #[test]
+    fn steeds_riding_spook_warcry_and_mounted_combat() {
+        let Some(mut world) = test_world() else { return };
+        let _gm = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+        let _peer = join_as(&mut world, 2, "Rival", net::Role::GameMaster);
+        let map = start().map;
+        let at = start().at;
+        let next = [at[0] + 1, at[1]];
+
+        // Casting Riding without a steed fails.
+        world.handle(1, Up::Cast { skill: rules::skill::RIDING_ID, aim: net::Aim::Me });
+        assert!(!world.players[&1].fight.status.mounted);
+
+        // Give Rider a Super Golden Steed (lineage 4) and Rival a Normal Maroon Steed (lineage 0).
+        world.handle(1, Up::Command(net::Command::Give([300089, 1])));
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(world.players[&1].inv().steed(), Some(300089));
+        assert_eq!(world.players[&1].fight.status.vigor, 3000);
+
+        world.handle(2, Up::Command(net::Command::Give([300003, 1])));
+        world.handle(2, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(world.players[&2].inv().steed(), Some(300003));
+        assert_eq!(world.players[&2].fight.status.vigor, 1000);
+
+        // Both mount up via Riding (7001).
+        world.handle(1, Up::Cast { skill: rules::skill::RIDING_ID, aim: net::Aim::Me });
+        world.handle(2, Up::Cast { skill: rules::skill::RIDING_ID, aim: net::Aim::Me });
+        assert!(world.players[&1].fight.status.mounted);
+        assert!(world.players[&2].fight.status.mounted);
+        assert_eq!(world.players[&1].look.mount, Some(801_0812));
+        assert_eq!(world.players[&2].look.mount, Some(801_0000));
+        assert_eq!(world.players[&1].fight.status.stamina, rules::hero::MAX_STAMINA - 20);
+
+        // Galloping spends vigor.
+        if world.walkable(map, IVec2::from_array(next)) {
+            world.handle(1, Up::Move { cell: next, step: net::Step::Run });
+            assert!(world.players[&1].fight.status.vigor < 3000);
+        }
+
+        // Rival (lineage 0) fails to Spook Rider (lineage 4).
+        world.handle(2, Up::Cast { skill: rules::skill::SPOOK_ID, aim: net::Aim::Role(net::Target::Hero(1)) });
+        assert!(world.players[&1].fight.status.mounted);
+
+        // Rider (lineage 4) Spooks Rival (lineage 0) off their steed!
+        world.handle(1, Up::Cast { skill: rules::skill::SPOOK_ID, aim: net::Aim::Role(net::Target::Hero(2)) });
+        assert!(!world.players[&2].fight.status.mounted);
+        assert_eq!(world.players[&2].look.mount, None);
+
+        // Rival remounts, then Rider uses WarCry to dismount Rival in AoE.
+        world.handle(2, Up::Cast { skill: rules::skill::RIDING_ID, aim: net::Aim::Me });
+        assert!(world.players[&2].fight.status.mounted);
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: rules::skill::WARCRY_ID, aim: net::Aim::Me });
+        assert!(!world.players[&2].fight.status.mounted);
+
+        // Unequipping a steed while mounted automatically dismounts.
+        world.handle(1, Up::Use(net::Spot::Worn(net::Gear::Steed)));
+        assert!(!world.players[&1].fight.status.mounted);
+        assert_eq!(world.players[&1].look.mount, None);
     }
 }

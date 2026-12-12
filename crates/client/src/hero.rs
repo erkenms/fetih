@@ -117,6 +117,10 @@ pub struct Hero {
     pub defensive_stance: Option<(u32, f64)>,
     pub haste_until: f64,
     pub haste_scale: f32,
+    pub mounted: bool,
+    pub vigor: u32,
+    pub max_vigor: u32,
+    pub mount_speed: f32,
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
@@ -174,6 +178,10 @@ impl Hero {
             defensive_stance: None,
             haste_until: 0.0,
             haste_scale: 1.0,
+            mounted: false,
+            vigor: 1000,
+            max_vigor: 1000,
+            mount_speed: 1.0,
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
@@ -240,14 +248,19 @@ impl Hero {
     }
 
     /// Movement and jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry,
-    /// 1.5x for Oblivion).
+    /// 1.5x for Oblivion, 1.30x–1.50x while galloping on a steed).
     pub fn speed_mult(&self, now: f64) -> f32 {
-        if now < self.flurry_until {
+        let base = if now < self.flurry_until {
             2.0
         } else if now < self.haste_until {
             self.haste_scale.max(1.0)
         } else {
             1.0
+        };
+        if self.mounted && self.vigor > 0 && self.running(now) {
+            base.max(self.mount_speed.max(1.0))
+        } else {
+            base
         }
     }
 
@@ -322,7 +335,7 @@ impl Hero {
 
     /// `CRole::Show` hangs `CSayHello` its `ZoomPercent` (100 for players) above the lifted feet.
     pub fn bubble_world_pos(&self) -> Vec2 {
-        self.pos - Vec2::new(0.0, self.lift + 100.0)
+        self.pos - Vec2::new(0.0, self.lift + if self.mounted { 155.0 } else { 100.0 })
     }
 
     pub fn dir(&self) -> u8 {
@@ -382,7 +395,8 @@ impl Hero {
     }
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
-        if matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. })
+        if self.mounted
+            || matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
         {
             return false;
@@ -768,7 +782,9 @@ impl Hero {
     }
 
     pub fn running(&self, now: f64) -> bool {
-        self.run && self.defensive_stance.is_none_or(|(_, until)| now >= until)
+        self.run
+            && (!self.mounted || self.vigor > 0)
+            && self.defensive_stance.is_none_or(|(_, until)| now >= until)
     }
 
     fn step_action(&mut self, run: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
