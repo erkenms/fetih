@@ -75,11 +75,13 @@ def prepare(rev):
     patch(main,'let world = World::load(&vfs, map)?;', 'let world = World::stage();')
     patch(main,'let minimap = Some(bake_minimap(&vfs, &world));','let minimap = None;')
     patch(main,'let cell = world.nearest_walkable(IVec2::from_array(saved.cell));','let cell = IVec2::splat(64);')
-    patch(main,'self.hear_server(now);','// The preview drives the server synchronously.')
+    patch(main,'self.hear_server(now);','self.advance_peers(now);')
     with main.open('a') as f:
         shake = "camera.origin.y = mid.y - 288./scale - g.shake;" if 'shake: f32' in main.read_text() else ''
         f.write((HERE/'record.rs').read_text().replace('/*SHAKE*/',shake))
     path = client/'online.rs'
+    patch(path,'        for p in &mut self.online.peers {\n            p.numbers.retain',
+          '    }\n    pub(crate) fn advance_peers(&mut self, now: f64) {\n        for p in &mut self.online.peers {\n            p.numbers.retain')
     patch(path,'fn apply(&mut self, msg: Down','pub(crate) fn apply(&mut self, msg: Down')
     patch(path,'let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());',
           'crate::INPUT.with(|q| q.borrow_mut().push(msg));')

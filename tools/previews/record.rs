@@ -20,6 +20,8 @@ fn record_previews() -> Result<()> {
     for key in requested.split(',').filter(|s|!s.is_empty()) {
         anyhow::ensure!(keys.contains(&key),"unknown scene {key}");
     }
+    g.become_class(2,debug::Preset::Maxed);
+    let archer = g.ui.inv.stacks().1;
     for key in keys {
         if !requested.is_empty() && !requested.split(',').any(|s| s==key) { continue; }
         let id = data::get().skills.get(key).map_or(0,|s|s.kind);
@@ -57,7 +59,7 @@ fn record_previews() -> Result<()> {
         }
         let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"black_spot"|"adrenaline_rush");
         let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
-        let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"fire_aura"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
+        let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
         let partner = incoming || dead || matches!(key,"archer_bane"|"poison_star"|"duel"|"adrenaline_rush");
         let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
         g.shadow=shadow;
@@ -90,10 +92,10 @@ fn record_previews() -> Result<()> {
         if vortex {
             cells = [(3,-2),(-2,3),(0,-1)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
+        if g.ui.magics.get(&id).is_some_and(|m|m.sort==skill::AURA) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
         let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
             else { r.below(100)<5 && r.below(100)<10 }}).unwrap();
-        stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed);
+        stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed,&archer);
         INPUT.with(|q|q.borrow_mut().clear());
         let to=g.world.cell_to_world(dest);
         g.hero.turn_to(to);

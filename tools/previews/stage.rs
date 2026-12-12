@@ -20,7 +20,7 @@ impl Stage {
     }
 
     pub fn reset(&mut self, key: &str, profession: u8, worn: Vec<Option<net::Stack>>,
-        skills: Vec<(u32,usize)>, cells: &[IVec2], partner: bool, shadow: bool, seed: u32) {
+        skills: Vec<(u32,usize)>, cells: &[IVec2], partner: bool, shadow: bool, seed: u32, archer: &[Option<net::Stack>]) {
         let w = &mut self.0;
         let map = MapId::by_key("phoenix_castle").unwrap();
         w.epoch_ms = 100000.;
@@ -46,6 +46,9 @@ impl Stage {
             p.move_savings = MOVE_SAVINGS_MS;
             p.hero.hp = 10000;
             p.hero.mp = 10000;
+            p.hero.skills.clear();
+            p.hero.worn.clear();
+            p.hero.profession = 10;
             if id == 1 {
                 p.hero.worn = worn.clone();
                 p.hero.profession = profession;
@@ -58,12 +61,13 @@ impl Stage {
                 p.fight.status.add_xp(100,100000.);
                 p.fight.status.shadow = shadow;
                 if key == "breath_focus" { p.fight.status.stamina = 60; }
-            } else if matches!(key,"fire_aura"|"magic_defender"|"spell_hit") {
+            } else if matches!(key,"magic_defender"|"spell_hit") {
                 p.hero.skills=vec![(data::get().skills["fire"].kind,0)];
             } else if matches!(key,"revive"|"pray"|"restore"|"soul_shackle") {
                 p.hero.hp = 0;
                 p.hero.died_at = 99500;
-            } else if key == "archer_bane" { p.fight.status.fly_until = 110000.; }
+            } else if key == "archer_bane" { p.fight.status.fly_until = 110000.; p.hero.profession = 45; p.hero.worn = archer.to_vec(); }
+            p.look = p.derived_look(100000.);
         }
         self.1.try_iter().for_each(drop);
         if partner {
@@ -81,7 +85,7 @@ impl Stage {
         w.epoch_ms = 100000. + now;
         for cmd in input { w.handle(1,cmd); }
         if let Some(key)=response {
-            if matches!(key,"fire_aura"|"magic_defender"|"spell_hit") {
+            if matches!(key,"magic_defender"|"spell_hit") {
                 w.cast(2,data::get().skills["fire"].kind,net::Aim::Role(net::Target::Hero(1)));
             } else {
                 w.swing(2,net::Target::Hero(1),401);
