@@ -35,6 +35,7 @@ hero_level = 3
 # Accuracy: Increase hit rate
 [accuracy]
 type = 1015
+market = true
 name = "Keskin Göz"
 about = "XP yeteneği. {secs} saniye boyunca isabetin artar."
 sort = 6
@@ -69,6 +70,7 @@ hero_level = [40, 50, 60, 70, 0]
 # SpiritHealing: Recover HP
 [spirit_healing]
 type = 1190
+market = true
 name = "Ruh Şifası"
 about = "{power} can yeniler. Bedel: {stamina} dayanıklılık."
 sort = 2
@@ -159,6 +161,7 @@ secs = 40
 # BreathFocus: Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 5.
 [breath_focus]
 type = 11960
+market = true
 name = "Nefes Odağı"
 about = "Edilgen yetenek. Bir yetenekle ıskaladığında {power} dayanıklılık yenilersin."
 sort = 70
@@ -250,6 +253,7 @@ hero_level = 3
 # Shield: Increase defense
 [shield]
 type = 1020
+market = true
 name = "Kalkan"
 about = "XP yeteneği. {secs} saniye boyunca savunman artar."
 sort = 6
@@ -266,6 +270,7 @@ hero_level = 15
 # Roar: Increase all teammates' XP
 [roar]
 type = 1040
+market = true
 name = "Kükreme"
 about = "Takım arkadaşlarının XP'sini doldurur."
 sort = 11
@@ -312,6 +317,7 @@ trace = [100, 300]
 # IronShirt: +Physical defense
 [iron_shirt]
 type = 5100
+market = true
 name = "Demir Gömlek"
 about = "{secs} saniye boyunca fiziksel savunman artar."
 sort = 6
@@ -1389,6 +1395,7 @@ trace = [1, 300]
 # Meditation: Recover MP
 [meditation]
 type = 1195
+market = true
 name = "Meditasyon"
 about = "{power} mana yeniler. Bedel: {stamina} dayanıklılık."
 sort = 20
@@ -1427,6 +1434,7 @@ lead = 66
 # Cure: Recover HP
 [cure]
 type = 1005
+market = true
 name = "Şifa"
 about = "{power} can yeniler. Bedel: {mana} mana."
 sort = 2
@@ -1462,6 +1470,7 @@ hero_level = 3
 # Fire: Magic attack
 [fire]
 type = 1001
+resisted_by = "fire_aura"
 name = "Ateş"
 about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
@@ -1498,6 +1507,7 @@ hero_level = 80
 # Revive: Revive
 [revive]
 type = 1050
+market = true
 name = "Diriliş"
 about = "XP yeteneği. Ölü bir oyuncuyu diriltir."
 sort = 7
@@ -1512,6 +1522,7 @@ percent = 100
 # HealingRain: Recover all teammates' HP
 [healing_rain]
 type = 1055
+market = true
 name = "Şifa Yağmuru"
 about = "Tüm takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
 sort = 2
@@ -1529,6 +1540,7 @@ hero_level = [40, 50, 60, 70, 0]
 # StarofAccuracy: Accuracy increased by 10 percent in 60 secs
 [star_of_accuracy]
 type = 1085
+market = true
 name = "İsabet Yıldızı"
 about = "{secs} saniye boyunca isabeti %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
@@ -1548,6 +1560,7 @@ hero_level = [40, 40, 50, 60, 70]
 # MagicShield: Defense increased by 10 percent in 60 secs
 [magic_shield]
 type = 1090
+market = true
 name = "Büyü Kalkanı"
 about = "{secs} saniye boyunca savunmayı %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
@@ -1567,6 +1580,7 @@ hero_level = [40, 40, 50, 60, 70]
 # Invisibility: Invisible for 20 secs
 [invisibility]
 type = 1075
+market = true
 name = "Görünmezlik"
 about = "{secs} saniye görünmez kılar. Bedel: {mana} mana."
 sort = 6
@@ -1586,6 +1600,7 @@ hero_level = [60, 70, 80, 90, 0]
 # Stigma: Attack increased by 10 percent in 60 secs
 [stigma]
 type = 1095
+market = true
 name = "Damga"
 about = "{secs} saniye boyunca saldırıyı %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
@@ -1605,6 +1620,7 @@ hero_level = [40, 40, 50, 60, 70]
 # Pray: Revive a teammate
 [pray]
 type = 1100
+market = true
 name = "Dua"
 about = "Ölü bir takım arkadaşını diriltir. Bedel: {mana} mana."
 sort = 7
@@ -1620,6 +1636,7 @@ hero_level = 70
 # AdvancedCure: Recover HP
 [advanced_cure]
 type = 1175
+market = true
 name = "Büyük Şifa"
 about = "{power} can yeniler. Bedel: {mana} mana."
 sort = 2
@@ -1638,6 +1655,7 @@ intone = 1000
 # Nectar: Recover teammates' HP
 [nectar]
 type = 1170
+market = true
 name = "Nektar"
 about = "Takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
 sort = 2
@@ -1655,6 +1673,7 @@ hero_level = [94, 104, 114, 118, 0]
 # WaterElf: Transform
 [water_elf]
 type = 1280
+market = true
 name = "Su Perisi"
 about = "{secs} saniye su perisine dönüşürsün."
 sort = 19
@@ -1672,6 +1691,7 @@ hero_level = [55, 60, 65, 70, 80, 90, 100, 110, 0]
 # DivineHare: Transform
 [divine_hare]
 type = 1350
+market = true
 name = "Kutsal Tavşan"
 about = "{secs} saniye kutsal tavşana dönüşürsün. Bedel: {stamina} dayanıklılık."
 sort = 19
@@ -1690,6 +1710,7 @@ hero_level = [55, 65, 75, 85, 0]
 # Volcano: Magic attack
 [volcano]
 type = 1125
+resisted_by = "fire_aura"
 name = "Yanardağ"
 about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
 sort = 5
@@ -1706,6 +1727,7 @@ hero_level = 40
 # FireMeteor: Magic attack
 [fire_meteor]
 type = 1180
+resisted_by = "fire_aura"
 name = "Ateş Meteoru"
 about = "Büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
@@ -1726,6 +1748,7 @@ wound_delay = 500
 # FireRing: Magic attack
 [fire_ring]
 type = 1150
+resisted_by = "fire_aura"
 name = "Ateş Halkası"
 about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
@@ -1745,6 +1768,7 @@ trace = [100, 300]
 # FireCircle: Area attack
 [fire_circle]
 type = 1120
+resisted_by = "fire_aura"
 name = "Ateş Çemberi"
 about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 5
@@ -1783,6 +1807,7 @@ trace = [100, 300]
 # FireofHell: Attack all targets within 3 spaces, increasing M-Attack by 180. Cost: 120 MP.
 [fire_of_hell]
 type = 1165
+resisted_by = "fire_aura"
 name = "Cehennem Ateşi"
 about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 5
@@ -1820,6 +1845,7 @@ intone = 500
 # Restore: Revive
 [restore]
 type = 1105
+market = true
 name = "Yeniden Doğuş"
 about = "Ölü bir oyuncuyu diriltir."
 sort = 2
@@ -1833,6 +1859,7 @@ percent = 100
 # Golem: Transform
 [golem]
 type = 1270
+market = true
 name = "Golem"
 about = "{secs} saniye goleme dönüşürsün."
 sort = 19
@@ -1850,6 +1877,7 @@ hero_level = [41, 46, 51, 61, 71, 81, 91, 0]
 # NightDevil: Transform
 [night_devil]
 type = 1360
+market = true
 name = "Gece Şeytanı"
 about = "{secs} saniye gece şeytanına dönüşürsün."
 sort = 19

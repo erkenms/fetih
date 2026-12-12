@@ -26,8 +26,7 @@ const DRAW_MS: f64 = 800.0;
 const THROW_MS: f64 = 100.0;
 /// An arrow's flight, a world pixel.
 const ARROW_MS_PER_PIXEL: f64 = 0.7;
-/// Revive (XP) and Pray raise a dead hero.
-const RAISING: [u32; 2] = [1050, 1100];
+
 /// Shields are of this family.
 const SHIELDS: u32 = 900;
 const COUNTER_KILL_MS: f64 = 15_000.0;
@@ -167,7 +166,7 @@ impl Player {
     /// Whether it may cast a skill it knows: passives fire by themselves, and the hands and
     /// form must be right.
     fn can_cast(&self, level: usize, s: &data::Skill) -> bool {
-        if matches!(s.sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH) {
+        if passive(s.sort) || (self.hero.map.key() == "market" && !s.market) {
             return false;
         }
         let inv = self.inv();
@@ -1161,7 +1160,7 @@ impl World {
         {
             return;
         }
-        if !shackle && target.shackled(now) {
+        if now + SLACK_MS < p.fight.status.cooldown(skill_id) || (!shackle && target.shackled(now)) {
             return;
         }
         let (secs, above) = (rank.step_secs, target.power().saturating_sub(p.power()).min(20));
@@ -1170,6 +1169,7 @@ impl World {
         p.hero.mp -= rank.mana;
         p.dirty = true;
         p.fight.next_swing = now + rank.intone.max(SWING_MS);
+        p.fight.status.cool(skill_id, now + rank.cooldown);
         if s.tab == data::Tab::Xp {
             p.fight.status.consume_xp();
         }

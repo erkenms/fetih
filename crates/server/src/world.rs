@@ -2182,6 +2182,21 @@ mod tests {
     }
 
     #[test]
+    fn market_accepts_support_but_rejects_offensive_ground_casts_before_payment() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "Market");
+        let map = map("market");
+        let at = world.nearest_walkable(map, IVec2::new(100, 100)).unwrap();
+        world.relocate(1, map, at.to_array());
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.mp = 500;
+        world.handle(1, Up::Cast { skill: 1120, aim: net::Aim::Cell(at.to_array()) });
+        assert_eq!(world.players[&1].hero.mp, 500);
+        world.handle(1, Up::Cast { skill: 1005, aim: net::Aim::Me });
+        assert!(world.players[&1].hero.mp < 500);
+    }
+
+    #[test]
     fn the_server_decides_what_a_spell_does() {
         use net::SkillImpact::*;
         let Some(mut world) = test_world() else { return };

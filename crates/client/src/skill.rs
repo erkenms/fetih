@@ -78,6 +78,7 @@ pub struct Magic {
     pub weapon: u32,
     pub represent: u32,
     /// `NeedStatus`: a status it's cast in, or 0; `Status`, the one it gives.
+    pub market: bool,
     pub need_status: u32,
     pub status: u32,
 }
@@ -253,6 +254,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             target: skill.target,
             weapon: skill.weapon,
             represent: skill.represent,
+            market: skill.market,
             need_status: skill.needs_status,
             status: skill.status,
             tab: skill.tab,

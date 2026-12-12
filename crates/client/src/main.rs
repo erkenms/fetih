@@ -369,8 +369,7 @@ struct Game {
 }
 
 use rules::hero::HAIR;
-/// Revive (XP) and Pray raise a dead hero.
-const RAISING: [u32; 2] = [1050, 1100];
+use skill::RAISING;
 /// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
 const SHACKLE_CAST: &str = "wssfs_fire";
 const SHACKLE_MISS: &str = "poisonmiss";
@@ -1148,12 +1147,13 @@ impl Game {
             return false;
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
-        let (mana, reach, action, intone, secs) = (rank.mana, rank.distance, rank.art.action, rank.art.intone_ms, rank.step_secs);
+        let (mana, reach, action, intone, cooldown) = (rank.mana, rank.distance, rank.art.action, rank.intone, rank.cooldown);
         let shackle = id == skill::SOUL_SHACKLE;
         if shackle && !self.pvp() {
             return false;
         }
         if !self.can_cast(skill, magic)
+            || now < self.next_swing || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
             || self.hero.mp < mana
             || self.hero.busy()
@@ -1173,14 +1173,16 @@ impl Game {
         if shackle {
             self.hit_fx.push((None, SHACKLE_CAST.into(), now));
         }
-        let _ = secs;
+        self.next_swing = now + intone.max(f64::from(SWING_MS));
+        self.cooldowns.insert(id, now + cooldown);
+        self.ui.cast(id, now, self.next_swing.max(now + cooldown));
         self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
         true
     }
 
     fn can_cast(&self, known: skill::Skill, magic: &skill::Magic) -> bool {
         // Passive skills trigger automatically on attacks/hits, never manually cast.
-        if matches!(magic.sort, skill::GAPING | skill::TRIPLE_HIT | skill::BLACK_SPOT | skill::ADRENALINE_RUSH) {
+        if skill::passive(magic.sort) || (self.world.id.key() == "market" && !magic.market) {
             return false;
         }
         let arrows = if magic.weapon == 500 { skill::arrows_per_cast(magic.represent, known.level) } else { 0 };
@@ -3269,7 +3271,7 @@ impl Game {
                     ) || (m.sort == skill::STATUS && m.target != 0 && m.target & skill::CORPSE_TARGET == 0)
                         || (m.sort == skill::AREA && m.target & skill::AT_CELL == 0)
                 });
-                if instant {
+                if instant && !RAISING.contains(&id) {
                     self.armed_xp = None;
                     self.aim_spell(id, self.hero.pos, now);
                 } else {

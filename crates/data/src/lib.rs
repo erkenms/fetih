@@ -264,6 +264,8 @@ pub struct Skill {
     pub tab: Tab,
     pub weapon: u32,
     pub represent: u32,
+    pub resisted_by: Option<String>,
+    pub market: bool,
     pub needs_status: u32,
     pub status: u32,
     pub ranks: Vec<Rank>,
@@ -327,6 +329,9 @@ struct RawSkill {
     weapon: u32,
     #[serde(default)]
     represent: u32,
+    resisted_by: Option<String>,
+    #[serde(default)]
+    market: bool,
     #[serde(default)]
     needs_status: u32,
     #[serde(default)]
@@ -395,6 +400,8 @@ impl RawSkill {
             tab: self.tab,
             weapon: self.weapon,
             represent: self.represent,
+            resisted_by: self.resisted_by,
+            market: self.market,
             needs_status: self.needs_status,
             status: self.status,
             ranks,
@@ -727,6 +734,11 @@ fn load() -> Result<Data, String> {
             return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
         }
         skills.insert(key, s);
+    }
+    for (key, skill) in &skills {
+        if let Some(aura) = &skill.resisted_by && !skills.contains_key(aura) {
+            return Err(format!("skills.toml: {key} names unknown resistance {aura}"));
+        }
     }
     let raw: BTreeMap<String, Class> = parse("classes.toml")?;
     let mut classes = Vec::new();
