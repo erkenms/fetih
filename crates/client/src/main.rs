@@ -4299,7 +4299,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.mods = m.state();
-                self.game.debug.inspect_key = self.mods.alt_key();
+                self.game.debug.inspect_key = self.mods.alt_key() && self.mods.super_key();
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
