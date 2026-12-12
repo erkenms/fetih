@@ -702,7 +702,7 @@ trace = [100, 300]
 [toxic_fog]
 type = 6001
 name = "Zehirli Sis"
-about = "{range} adım içindeki hedefleri zehirler; bir dakikada canlarından %{share} oranında götürür, can 1'e inince durur. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık."
+about = "{range} adım içindeki hedefleri zehirler. Her {secs} saniyede bir, en fazla {times} kez, kalan canlarının %{share} kadarını götürür. Can 1'e inince durur. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bedel: {stamina} dayanıklılık."
 sort = 27
 target = 4
 tab = "kung_fu"
