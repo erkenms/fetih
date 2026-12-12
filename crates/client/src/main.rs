@@ -856,7 +856,7 @@ impl Game {
 
     pub(crate) fn sync_steed(&mut self) {
         if let Some(steed) = self.ui.inv.steed() {
-            self.hero.max_vigor = rules::gear::steed_max_vigor(steed);
+            self.hero.max_vigor = self.ui.inv.max_vigor();
             self.hero.mount_speed = rules::gear::steed_speed(steed);
             self.hero.vigor = self.hero.vigor.min(self.hero.max_vigor);
         } else {
@@ -1405,7 +1405,7 @@ impl Game {
         if self.hero.mp < mana || self.hero.stamina < stamina {
             return;
         }
-        if skill::dismounts_on_cast(id, sort) && self.hero.mounted {
+        if (skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none()) && self.hero.mounted {
             self.hero.mounted = false;
             self.refresh_model();
         }
@@ -2361,6 +2361,10 @@ impl Game {
             || (bow.is_some() && ammo.is_none())
         {
             return;
+        }
+        if self.hero.mounted && self.ui.inv.crop().is_none() {
+            self.hero.mounted = false;
+            self.refresh_model();
         }
         let (action, ms) = self.hero.attack(now, pos, &self.vfs, &self.db, &mut self.model, &mut self.rng);
         self.send_swing(target, action);

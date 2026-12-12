@@ -228,6 +228,7 @@ pub(crate) const GEAR: [(Gear, &str); net::WORN_SLOTS] = [
     (Gear::RightAccessory, "135-1682"),
     (Gear::LeftAccessory, "135-1681"),
     (Gear::Steed, "135-2331"),
+    (Gear::Crop, "135-2996"),
 ];
 
 #[cfg(test)]
@@ -3230,6 +3231,10 @@ impl Ui {
             lines.push((data::text("tip_speed").replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()), cyan));
             lines.push((data::text("tip_vigor").replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()), cyan));
             lines.push((data::text("tip_lineage").replace("%s", &rules::gear::steed_lineage(item.id).to_string()), cyan));
+        }
+        if rules::gear::is_crop(item.id) {
+            let cyan = [0.45, 0.85, 1.0, 1.0];
+            lines.push((data::text("tip_vigor").replace("%s", &format!("+{}", rules::gear::crop_extra_vigor(item.id))), cyan));
         }
         if let Some(price) = price_line {
             lines.push((price, [1.0, 1.0, 0.0, 1.0]));

@@ -94,7 +94,7 @@ pub fn gain_exp(level: u32, exp: u64, more: u64) -> (u32, u64) {
     (level, exp)
 }
 
-const GEAR_FOR_POWER: [Gear; 8] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots, Gear::Steed];
+const GEAR_FOR_POWER: [Gear; 9] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots, Gear::Steed, Gear::Crop];
 
 /// Its level and a point for each grade of what it wears above normal.
 pub fn battle_power(level: u32, inv: &Inventory) -> u32 {

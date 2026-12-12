@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::hero::Profession;
 
 pub const BAG_SLOTS: usize = 40;
-pub const WORN_SLOTS: usize = 10;
+pub const WORN_SLOTS: usize = 11;
 
 /// Arrows, by item number.
 pub fn is_arrow(id: u32) -> bool {
@@ -18,6 +18,26 @@ pub fn is_bow(id: u32) -> bool {
 
 pub fn is_steed(id: u32) -> bool {
     id / 1000 == 300
+}
+
+pub fn is_crop(id: u32) -> bool {
+    id / 1000 == 203
+}
+
+/// Extra vigor (`MountMovePoint`) granted by a riding crop, by grade (Normal..Super).
+pub fn crop_extra_vigor(id: u32) -> u32 {
+    match id % 10 {
+        6 => 300,
+        7 => 500,
+        8 => 700,
+        9 => 1000,
+        _ => 100,
+    }
+}
+
+/// Extra lineage resistance against Spook / WarCry granted by a riding crop.
+pub fn crop_lineage_bonus(id: u32) -> u32 {
+    (id % 10).saturating_sub(5)
 }
 
 /// Coat variant of a steed (`mounttype.dat` / `ItemMinIcon.Ani` index 0..=24).
@@ -66,12 +86,13 @@ pub enum Gear {
     RightAccessory,
     LeftAccessory,
     Steed,
+    Crop,
 }
 
 impl Gear {
     pub const ALL: [Gear; WORN_SLOTS] = [
         Gear::Head, Gear::Neck, Gear::Ring, Gear::Right, Gear::Left, Gear::Body, Gear::Boots,
-        Gear::RightAccessory, Gear::LeftAccessory, Gear::Steed,
+        Gear::RightAccessory, Gear::LeftAccessory, Gear::Steed, Gear::Crop,
     ];
 
     /// Where an item goes, by the thousands of its id.
@@ -82,6 +103,7 @@ impl Gear {
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
             160 => Gear::Boots,
+            203 => Gear::Crop,
             300 => Gear::Steed,
             900 | 1050..=1059 => Gear::Left,
             350..=370 => Gear::RightAccessory,
@@ -195,6 +217,16 @@ impl Inventory {
 
     pub fn steed(&self) -> Option<u32> {
         self.worn(Gear::Steed).filter(|&id| is_steed(id))
+    }
+
+    pub fn crop(&self) -> Option<u32> {
+        self.worn(Gear::Crop).filter(|&id| is_crop(id))
+    }
+
+    /// Maximum vigor from the equipped steed plus any riding crop bonus.
+    pub fn max_vigor(&self) -> u32 {
+        self.steed()
+            .map_or(0, |s| steed_max_vigor(s) + self.crop().map_or(0, crop_extra_vigor))
     }
 
     /// A throwing knife in either hand.
@@ -431,5 +463,12 @@ mod tests {
         inv.set(Spot::Bag(0), stack(300089));
         assert!(inv.swap(Profession(10), 1, Spot::Bag(0), Spot::Worn(Gear::Steed)));
         assert_eq!(inv.steed(), Some(300089));
+        assert_eq!(inv.max_vigor(), 3000);
+        assert_eq!(Gear::of(203009), Some(Gear::Crop));
+        inv.bag[1] = stack(203009);
+        assert!(!inv.swap(Profession(10), 1, Spot::Bag(1), Spot::Worn(Gear::Crop)));
+        assert!(inv.swap(Profession(10), 30, Spot::Bag(1), Spot::Worn(Gear::Crop)));
+        assert_eq!(inv.crop(), Some(203009));
+        assert_eq!(inv.max_vigor(), 4000);
     }
 }

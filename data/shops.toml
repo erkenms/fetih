@@ -25,6 +25,7 @@ pharmacy = [
     "golden_steed",
     "snowy_steed",
     "black_steed",
+    "riding_crop",
 ]
 
 twin_city_weapons = [

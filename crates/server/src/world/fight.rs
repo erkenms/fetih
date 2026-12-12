@@ -787,6 +787,12 @@ impl World {
             if gap > reach + SLACK_CELLS {
                 return;
             }
+            if p.fight.status.mounted && p.inv().crop().is_none() {
+                self.players.get_mut(&id).unwrap().fight.status.mounted = false;
+                self.refresh_look(id);
+                self.send_me(id);
+            }
+            let p = &self.players[&id];
             let kind = &self.kinds[&self.spawns[self.monsters[&m].spawn].kind];
             let map = p.hero.map;
             let landing = geo::strike_landing(cell, at);
@@ -816,6 +822,7 @@ impl World {
         if gap > range + SLACK_CELLS {
             return;
         }
+        let dismounted = p.fight.status.mounted && inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
         if bow.is_some() {
             inv.spend_arrow();
@@ -823,7 +830,15 @@ impl World {
             p.set_inv(&inv);
             p.inventory();
         }
-        self.players.get_mut(&id).unwrap().fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS };
+        let p = self.players.get_mut(&id).unwrap();
+        if dismounted {
+            p.fight.status.mounted = false;
+        }
+        p.fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS };
+        if dismounted {
+            self.refresh_look(id);
+            self.send_me(id);
+        }
         self.tell_watchers(id, Down::Acted { id, action, facing: geo::facing(cell, at) });
         if bow.is_some() || knife.is_some() {
             let damage = self.blow(id, 100, target, now);
@@ -1014,7 +1029,8 @@ impl World {
             for q in candidates {
                 let Some(target) = self.players.get(&q) else { continue };
                 let target_mounted = target.fight.status.mounted;
-                let target_lineage = target.inv().steed().map_or(0, rules::gear::steed_lineage);
+                let target_lineage = target.inv().steed().map_or(0, rules::gear::steed_lineage)
+                    + target.inv().crop().map_or(0, rules::gear::crop_lineage_bonus);
                 let target_name = target.hero.name.clone();
                 if target_mounted && caster_lineage > target_lineage {
                     self.players.get_mut(&q).unwrap().fight.status.mounted = false;
@@ -1068,13 +1084,14 @@ impl World {
 
         // Paid for; what it turns on, on.
         let p = self.players.get_mut(&id).unwrap();
+        let has_crop = p.inv().crop().is_some();
         p.train(skill_id);
         p.hero.mp -= rank.mana;
         p.dirty = true;
         p.fight.next_swing = now + intone.max(SWING_MS);
         let st = &mut p.fight.status;
         st.stamina -= stamina;
-        if dismounts_on_cast(skill_id, s.sort) {
+        if dismounts_on_cast(skill_id, s.sort) || !has_crop {
             st.mounted = false;
         }
         if is_xp && !continued {
@@ -1752,6 +1769,7 @@ impl World {
         let shield = p.holds(SHIELDS);
         let knife = p.inv().knife().is_some();
         let steed = p.inv().steed();
+        let max_vigor = p.inv().max_vigor();
         let moved_at = p.moved_at;
         let gesture = p.gesture;
         let max = p.stats();
@@ -1764,11 +1782,8 @@ impl World {
                 _ => 3,
             };
             f.status.stamina = (f.status.stamina + ticks.saturating_mul(gain)).min(hero::MAX_STAMINA);
-            if let Some(steed) = steed {
-                let max_vigor = rules::gear::steed_max_vigor(steed);
-                if !f.status.mounted || now - moved_at >= 600.0 {
-                    f.status.vigor = (f.status.vigor + ticks.saturating_mul(50)).min(max_vigor);
-                }
+            if steed.is_some() && (!f.status.mounted || now - moved_at >= 600.0) {
+                f.status.vigor = (f.status.vigor + ticks.saturating_mul(50)).min(max_vigor);
             }
             f.stamina_at += f64::from(ticks) * 1000.0;
         }

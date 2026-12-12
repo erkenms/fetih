@@ -21505,3 +21505,12 @@ level = 1
 price = 15000
 defense = [5, 10, 15, 25, 40, 60, 90]
 hp = [50, 75, 100, 150, 220, 320, 450]
+
+[riding_crop]
+name = "Binicilik Kırbacı"  # RidingCrop
+type = 203003
+grades = 7
+kind = "crop"
+level = 30
+price = 20000
+

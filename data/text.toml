@@ -176,6 +176,7 @@ kind_shield = "Kalkan"  # Shield
 kind_skill_book = "Yetenek Kitabı"  # SkillBook
 kind_spear = "Mızrak"  # Spear
 kind_steed = "Binek"  # Steed
+kind_crop = "Kırbaç"  # Riding Crop
 kind_sword = "Kılıç"  # Sword
 kind_taoist_bag = "Taocu Kesesi"  # TaoistBag
 kind_taoist_cap = "Taocu Başlığı"  # TaoistCap

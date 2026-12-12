@@ -51,29 +51,29 @@ struct Class {
     bag: &'static [u32],
 }
 
-const JEWELS: [(Gear, &[u32]); 4] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 151]), (Gear::Boots, &[160]), (Gear::Steed, &[300])];
+const JEWELS: [(Gear, &[u32]); 5] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 151]), (Gear::Boots, &[160]), (Gear::Steed, &[300]), (Gear::Crop, &[203])];
 
 const CLASSES: [Class; 7] = [
     Class { name: "Trojan", first: 10, top: 15, bag: &[614, 614], gear: &[
-        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[410]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[410]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Warrior", first: 20, top: 25, bag: &[], gear: &[
-        (Gear::Head, &[111]), (Gear::Body, &[131]), (Gear::Right, &[410]), (Gear::Left, &[900]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Head, &[111]), (Gear::Body, &[131]), (Gear::Right, &[410]), (Gear::Left, &[900]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Archer", first: 40, top: 45, bag: &[613], gear: &[
-        (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Ninja", first: 50, top: 55, bag: &[511, 616, 616], gear: &[
-        (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Monk", first: 60, top: 65, bag: &[], gear: &[
-        (Gear::Body, &[136]), (Gear::Right, &[610]), (Gear::Left, &[610]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Body, &[136]), (Gear::Right, &[610]), (Gear::Left, &[610]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Pirate", first: 70, top: 75, bag: &[], gear: &[
-        (Gear::Body, &[139]), (Gear::Right, &[611]), (Gear::Left, &[612]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3],
+        (Gear::Body, &[139]), (Gear::Right, &[611]), (Gear::Left, &[612]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Taoist", first: 100, top: 145, bag: &[], gear: &[
-        (Gear::Head, &[114]), (Gear::Body, &[134]), (Gear::Right, &[421]), (Gear::Neck, &[121]), (Gear::Ring, &[152]), JEWELS[2], JEWELS[3],
+        (Gear::Head, &[114]), (Gear::Body, &[134]), (Gear::Right, &[421]), (Gear::Neck, &[121]), (Gear::Ring, &[152]), JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
 ];
 

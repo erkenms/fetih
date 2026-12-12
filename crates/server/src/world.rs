@@ -627,7 +627,7 @@ impl World {
                 player.hero.skills.push((skill, 0));
             }
         }
-        player.fight.status.vigor = player.inv().steed().map_or(1000, rules::gear::steed_max_vigor);
+        player.fight.status.vigor = player.inv().max_vigor().max(1000);
         // A new or newly risen hero comes in whole.
         let stats = player.stats();
         if !player.dead() && player.hero.hp == 0 {
@@ -1763,7 +1763,7 @@ impl World {
         if steed.is_none() {
             p.fight.status.mounted = false;
         }
-        let max_vigor = steed.map_or(1000, rules::gear::steed_max_vigor);
+        let max_vigor = inv.max_vigor().max(1000);
         if steed != prev_steed {
             p.fight.status.vigor = max_vigor;
         } else {
@@ -1852,7 +1852,7 @@ impl World {
                 let p = self.players.get_mut(&id).unwrap();
                 if !p.dead() {
                     let max = p.stats();
-                    let max_vigor = p.inv().steed().map_or(1000, rules::gear::steed_max_vigor);
+                    let max_vigor = p.inv().max_vigor().max(1000);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
                     p.fight.status.stamina = rules::hero::MAX_STAMINA;
                     p.fight.status.vigor = max_vigor;
@@ -2799,6 +2799,34 @@ mod tests {
         world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
         world.handle(1, Up::Cast { skill: rules::skill::WARCRY_ID, aim: net::Aim::Me });
         assert!(!world.players[&2].fight.status.mounted);
+
+        // Attacking without a Riding Crop dismounts the rider.
+        let m_id = *world.monsters.iter()
+            .find(|(_, m)| m.map == map && m.hp > 0 && !world.kinds[&world.spawns[m.spawn].kind].key.starts_with("guard"))
+            .unwrap().0;
+        let m_cell = world.monsters[&m_id].cell;
+        world.place_player(1, map, [m_cell[0] + 1, m_cell[1]]);
+        world.refresh(1);
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        assert!(world.players[&1].fight.status.mounted);
+        assert_eq!(world.players[&1].inv().crop(), None);
+        world.handle(1, Up::Swing { target: net::Target::Monster(m_id), action: 401 });
+        assert!(!world.players[&1].fight.status.mounted, "attacking without a riding crop must dismount");
+        assert_eq!(world.players[&1].look.mount, None);
+
+        // Equip a Super Riding Crop (level 30+): adds +1000 max vigor and enables mounted combat.
+        world.handle(1, Up::Command(net::Command::Become { profession: 10, level: 30, exp: 0, hp: 100, mp: 0, xp: 0 }));
+        world.handle(1, Up::Command(net::Command::Give([203009, 1])));
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(world.players[&1].inv().crop(), Some(203009));
+        assert_eq!(world.players[&1].inv().max_vigor(), 4000);
+        world.handle(1, Up::Command(net::Command::Refill));
+        assert_eq!(world.players[&1].fight.status.vigor, 4000);
+        world.handle(1, Up::Cast { skill: rules::skill::RIDING_ID, aim: net::Aim::Me });
+        assert!(world.players[&1].fight.status.mounted);
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Swing { target: net::Target::Monster(m_id), action: 401 });
+        assert!(world.players[&1].fight.status.mounted, "attacking with a riding crop must keep the rider mounted");
 
         // Unequipping a steed while mounted automatically dismounts.
         world.handle(1, Up::Use(net::Spot::Worn(net::Gear::Steed)));
