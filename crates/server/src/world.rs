@@ -580,7 +580,7 @@ impl World {
                 Ok(Some(hero)) => hero,
                 result => {
                     eprintln!("loading {name}: {result:?}");
-                    let _ = out.send(Down::Refused("Could not load hero.".into()));
+                    let _ = out.send(Down::Refused(data::text("cant_load_hero").into()));
                     return;
                 }
             }

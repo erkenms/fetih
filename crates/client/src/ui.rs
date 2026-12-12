@@ -192,14 +192,13 @@ const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
-/// `454-3012` line, StrRes.ini's 11000 in GUI.ini's 14 px `0xffffff00`.
+/// `454-3012` line in GUI.ini's 14 px `0xffffff00`.
 const EXIT_BUTTONS: [(&str, &str); 4] = [
     ("454-1669", "retent_exityxbtn"),
     ("454-1672", "retent_retbtn"),
     ("454-3013", "retent_huabaolgbtn"),
     ("454-1671", "retent_contbtn"),
 ];
-const EXIT_TEXT: &str = "What would you like to do now?";
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
@@ -207,10 +206,10 @@ fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
         return None;
     }
     Some(match id % 10 {
-        6 => ("Refined", [0.369, 0.529, 0.792, 1.0], "royalbluelight"),
-        7 => ("Unique", [0.0, 1.0, 0.0, 1.0], "bluelight"),
-        8 => ("Elite", [0.910, 0.016, 0.992, 1.0], "redlight"),
-        9 => ("Super", [0.922, 0.898, 0.498, 1.0], "firelight"),
+        6 => (data::text("quality_refined"), [0.369, 0.529, 0.792, 1.0], "royalbluelight"),
+        7 => (data::text("quality_unique"), [0.0, 1.0, 0.0, 1.0], "bluelight"),
+        8 => (data::text("quality_elite"), [0.910, 0.016, 0.992, 1.0], "redlight"),
+        9 => (data::text("quality_super"), [0.922, 0.898, 0.498, 1.0], "firelight"),
         _ => return None,
     })
 }
@@ -683,24 +682,41 @@ enum Channel {
     World,
 }
 
-/// `CMenuTalk` (window `174`) buttons, their labels, and `StrRes.ini` channel tags.
-const CHANNELS: [(Channel, &str, &str, &str); 7] = [
-    (Channel::Talk, "174-1182", "Konuş", "[Talk]"),
-    (Channel::Whisper, "174-1183", "Fısılda", "[Whisper]"),
-    (Channel::Team, "174-1184", "Takım", "[Team]"),
-    (Channel::Guild, "174-1546", "Lonca", "[Guild]"),
-    (Channel::Clan, "174-1550", "Klan", "[Clan]"),
-    (Channel::Broadcast, "174-1549", "Duyuru", "[Broadcast]"),
-    (Channel::World, "174-2444", "Dünya", "[World]"),
+/// `CMenuTalk` (window `174`) buttons.
+const CHANNELS: [(Channel, &str); 7] = [
+    (Channel::Talk, "174-1182"),
+    (Channel::Whisper, "174-1183"),
+    (Channel::Team, "174-1184"),
+    (Channel::Guild, "174-1546"),
+    (Channel::Clan, "174-1550"),
+    (Channel::Broadcast, "174-1549"),
+    (Channel::World, "174-2444"),
 ];
 
 impl Channel {
     fn label(self) -> &'static str {
-        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("", |(_, _, l, _)| *l)
+        match self {
+            Channel::Talk | Channel::System => data::text("channel_talk"),
+            Channel::Whisper => data::text("channel_whisper"),
+            Channel::Team => data::text("channel_team"),
+            Channel::Guild => data::text("channel_guild"),
+            Channel::Clan => data::text("channel_clan"),
+            Channel::Broadcast => data::text("channel_broadcast"),
+            Channel::World => data::text("channel_world"),
+        }
     }
 
+    /// What a line in the channel starts with.
     fn tag(self) -> &'static str {
-        CHANNELS.iter().find(|(c, ..)| *c == self).map_or("[Talk]", |(_, _, _, t)| *t)
+        match self {
+            Channel::Talk | Channel::System => data::text("tag_talk"),
+            Channel::Whisper => data::text("tag_whisper"),
+            Channel::Team => data::text("tag_team"),
+            Channel::Guild => data::text("tag_guild"),
+            Channel::Clan => data::text("tag_clan"),
+            Channel::Broadcast => data::text("tag_broadcast"),
+            Channel::World => data::text("tag_world"),
+        }
     }
 }
 
@@ -1375,7 +1391,7 @@ impl Ui {
         let Some(at) = self.at(key) else { return };
         let down = self.down.as_deref() == Some(key);
         // The channel buttons are one column, as wide as its longest label.
-        let min = CHANNELS.iter().map(|(.., l, _)| Pill::width(&self.title, l)).fold(self.size(key).x, f32::max);
+        let min = CHANNELS.iter().map(|(c, _)| Pill::width(&self.title, c.label())).fold(self.size(key).x, f32::max);
         let size = self.pill.draw(gfx, f, &self.title, at, min, label, down, dpi);
         self.hot.push((key.to_string(), at, size, true));
     }
@@ -1537,9 +1553,9 @@ impl Ui {
             self.control(gfx, f, "0-131", false);
             if let Some(at) = self.at("0-131") {
                 let title = match page {
-                    Page::Role => "Statü",
-                    Page::Equipment => "Ekipman",
-                    Page::Skill(_) => "Yetenek",
+                    Page::Role => data::text("page_role"),
+                    Page::Equipment => data::text("page_equipment"),
+                    Page::Skill(_) => data::text("page_skill"),
                 };
                 self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
             }
@@ -1600,7 +1616,7 @@ impl Ui {
         if self.exit {
             self.control(gfx, f, "0-454", false);
             if let Some(at) = self.at("454-3012") {
-                self.font.draw(gfx, f, EXIT_TEXT, at, TIP_PX, MSG_BODY, dpi);
+                self.font.draw(gfx, f, data::text("exit_question"), at, TIP_PX, MSG_BODY, dpi);
             }
             for (key, section) in EXIT_BUTTONS {
                 self.button(gfx, f, key, section);
@@ -1983,7 +1999,7 @@ impl Ui {
         let mut lines: Vec<Vec<Piece>> = Vec::new();
         let system = data::text("system_tag");
         for msg in &self.chat_messages {
-            let target = if msg.target.is_empty() { "All" } else { &msg.target };
+            let target = if msg.target.is_empty() { data::text("everyone") } else { &msg.target };
             let spans: Vec<([f32; 4], &str)> = if msg.channel == Channel::System {
                 vec![(MSG_TAG, system), (MSG_BODY, &msg.body)]
             } else {
@@ -2066,8 +2082,8 @@ impl Ui {
         }
 
         if self.chat_menu && open {
-            for (_, key, label, _) in CHANNELS {
-                self.pill(gfx, f, key, label, dpi);
+            for (channel, key) in CHANNELS {
+                self.pill(gfx, f, key, channel.label(), dpi);
             }
         }
     }
@@ -3149,15 +3165,15 @@ impl Ui {
         let level = hero.level.to_string();
         let exp = format!("%{:.1}", hero.exp_ratio() * 100.0).replace('.', ",");
         let lines = [
-            ("İsim", hero.name.as_str()),
-            ("Seviye", level.as_str()),
-            ("Tecrübe", exp.as_str()),
-            ("Sınıf", self.profession_name(hero.profession)),
-            ("PK Puanı", "0"),
-            ("Eş", ""),
-            ("Lonca", ""),
-            ("Pozisyon", ""),
-            ("Unvan", ""),
+            (data::text("role_name"), hero.name.as_str()),
+            (data::text("role_level"), level.as_str()),
+            (data::text("role_exp"), exp.as_str()),
+            (data::text("role_class"), self.profession_name(hero.profession)),
+            (data::text("role_pk"), "0"),
+            (data::text("role_spouse"), ""),
+            (data::text("role_guild"), ""),
+            (data::text("role_position"), ""),
+            (data::text("role_title"), ""),
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
             kit::line(gfx, f, &self.font, at + Vec2::new(12.0, 12.0 + i as f32 * 23.0), right, label, value, dpi);
@@ -3166,8 +3182,8 @@ impl Ui {
         kit::inset(gfx, f, box_at, box_size);
         let half = box_size.x / 2.0;
         let cells = [
-            [("Kuvvet", ""), ("Çeviklik", "")],
-            [("Hayatiyet", ""), ("Maneviyat", "")],
+            [(data::text("attr_strength"), ""), (data::text("attr_agility"), "")],
+            [(data::text("attr_vitality"), ""), (data::text("attr_spirit"), "")],
         ];
         for (row, pair) in cells.iter().enumerate() {
             for (col, (label, value)) in pair.iter().enumerate() {
@@ -3176,7 +3192,7 @@ impl Ui {
             }
         }
         let p = box_at + Vec2::new(10.0, 72.0);
-        kit::line(gfx, f, &self.font, p, box_at.x + box_size.x - 10.0, "Öznitelik Puanı", "0", dpi);
+        kit::line(gfx, f, &self.font, p, box_at.x + box_size.x - 10.0, data::text("attr_points"), "0", dpi);
     }
 
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
@@ -3195,33 +3211,33 @@ impl Ui {
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
         let sections: [(&str, Vec<(&str, String)>); 3] = [
-            ("451-3038", vec![("Can", n(stats.max_hp)), ("Mana", n(stats.max_mp))]),
+            ("451-3038", vec![(data::text("stat_hp"), n(stats.max_hp)), (data::text("stat_mp"), n(stats.max_mp))]),
             (
                 "451-3039",
                 vec![
-                    ("Saldırı", format!("{}–{}", stats.min_attack, stats.max_attack)),
-                    ("Savunma", n(stats.defense)),
-                    ("Büyü Saldırısı", n(stats.magic_attack)),
-                    ("Büyü Savunması", n(stats.magic_defense)),
-                    ("Kaçınma", n(stats.dodge)),
-                    ("Çeviklik", n(0)),
-                    ("İsabet", n(0)),
-                    ("Kritik Vuruş", "0.00%".into()),
-                    ("Büyü Kritiği", "0.00%".into()),
-                    ("Bağışıklık", "0.00%".into()),
-                    ("Delme", "0.00%".into()),
-                    ("Blok", "0.00%".into()),
-                    ("Kırılma", "0.0%".into()),
-                    ("Karşı Koyma", "0.0%".into()),
+                    (data::text("stat_attack"), format!("{}–{}", stats.min_attack, stats.max_attack)),
+                    (data::text("stat_defense"), n(stats.defense)),
+                    (data::text("stat_magic_attack"), n(stats.magic_attack)),
+                    (data::text("stat_magic_defense"), n(stats.magic_defense)),
+                    (data::text("stat_dodge"), n(stats.dodge)),
+                    (data::text("stat_agility"), n(0)),
+                    (data::text("stat_accuracy"), n(0)),
+                    (data::text("stat_critical"), "0.00%".into()),
+                    (data::text("stat_magic_critical"), "0.00%".into()),
+                    (data::text("stat_immunity"), "0.00%".into()),
+                    (data::text("stat_penetration"), "0.00%".into()),
+                    (data::text("stat_block"), "0.00%".into()),
+                    (data::text("stat_breakthrough"), "0.0%".into()),
+                    (data::text("stat_counteraction"), "0.0%".into()),
                 ],
             ),
             (
                 "451-3040",
                 vec![
-                    ("Son Saldırı", n(0)),
-                    ("Son Büyü Saldırısı", n(0)),
-                    ("Son Hasar Azaltma", n(0)),
-                    ("Son Büyü Hasarı Azaltma", n(0)),
+                    (data::text("stat_final_attack"), n(0)),
+                    (data::text("stat_final_magic_attack"), n(0)),
+                    (data::text("stat_final_damage_reduction"), n(0)),
+                    (data::text("stat_final_magic_damage_reduction"), n(0)),
                 ],
             ),
         ];
@@ -3376,14 +3392,14 @@ impl Ui {
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| self.items.get(&id));
         let (item, price_line) = if let Some(item) = shop_item {
-            (item, (item.price > 0).then(|| format!("Price: {}", item.price)))
+            (item, (item.price > 0).then(|| data::text("tip_price").replace("%s", &item.price.to_string())))
         } else {
             let Some(spot) = self.spot_at(self.mouse) else { return };
             let Some(item) = self.inv.get(spot).and_then(|stack| self.items.get(&stack.id)) else {
                 return;
             };
             let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
-                .then(|| format!("Sell: {}", item.price / 3));
+                .then(|| data::text("tip_sell").replace("%s", &(item.price / 3).to_string()));
             (item, sell)
         };
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
@@ -3398,24 +3414,24 @@ impl Ui {
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
             let color = if hero.profession.meets(item.profession) { WHITE } else { RED };
-            lines.push((format!("Class: {name}"), color));
+            lines.push((data::text("tip_class").replace("%s", name), color));
         }
         if item.level > 0 {
             let color = if hero.level >= item.level { WHITE } else { RED };
-            lines.push((format!("Level: {}", item.level), color));
+            lines.push((data::text("tip_level").replace("%s", &item.level.to_string()), color));
         }
         let mut add = |v: u32, line: String| {
             if v > 0 {
                 lines.push((line, WHITE));
             }
         };
-        add(item.max_attack, format!("Attack: {}-{}", item.min_attack, item.max_attack));
-        add(item.defense, format!("Defense: +{}", item.defense));
-        add(item.magic_attack, format!("Magic Attack:+{}", item.magic_attack));
-        add(item.magic_defense, format!("Magic Defense:+{}", item.magic_defense));
-        add(item.dodge, format!("Dodge: +{}", item.dodge));
-        add(item.hp, format!("HP: +{}", item.hp));
-        add(item.mp, format!("MP: +{}", item.mp));
+        add(item.max_attack, data::text("tip_attack").replace("%s", &format!("{}-{}", item.min_attack, item.max_attack)));
+        add(item.defense, data::text("tip_defense").replace("%s", &item.defense.to_string()));
+        add(item.magic_attack, data::text("tip_magic_attack").replace("%s", &item.magic_attack.to_string()));
+        add(item.magic_defense, data::text("tip_magic_defense").replace("%s", &item.magic_defense.to_string()));
+        add(item.dodge, data::text("tip_dodge").replace("%s", &item.dodge.to_string()));
+        add(item.hp, data::text("tip_hp").replace("%s", &item.hp.to_string()));
+        add(item.mp, data::text("tip_mp").replace("%s", &item.mp.to_string()));
         if let Some(price) = price_line {
             lines.push((price, [1.0, 1.0, 0.0, 1.0]));
         }
