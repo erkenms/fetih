@@ -20,7 +20,7 @@
 [cyclone]
 type = 1110
 name = "Kasırga"
-about = "XP yeteneği. {secs} saniye boyunca saldırı hızın artar."
+about = "XP yeteneği. {secs} saniye boyunca hareket ve saldırı hızın artar."
 sort = 6
 target = 2
 tab = "xp"
