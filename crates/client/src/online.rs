@@ -435,6 +435,7 @@ impl Game {
                 self.quit = true;
             }
             Down::Entered(map) => {
+                self.dodges.clear();
                 let reset = o.entered.is_some();
                 o.entered = Some(map);
                 self.ground.clear();
@@ -510,6 +511,7 @@ impl Game {
                     self.refresh_model();
                 }
             }
+            Down::Dodged { id } => self.dodges.push((id, now)),
             Down::Struck { id, damage, hp, .. } if id == o.id => self.struck(damage, hp, now),
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {

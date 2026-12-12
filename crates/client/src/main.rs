@@ -367,6 +367,7 @@ struct Game {
     quit: bool,
     online: online::Online,
     /// Numbers over the hero: what it took.
+    dodges: Vec<(u32, f64)>,
     hero_numbers: Vec<ZoomNum>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
@@ -539,6 +540,7 @@ impl Game {
             quit: false,
             zoom: args.zoom,
             online,
+            dodges: Vec::new(),
             hero_numbers: Vec::new(),
             foe: None,
             shackled: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -2319,6 +2321,7 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
+        self.dodges.retain(|&(_, at)| now - at < 1200.);
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {
@@ -3137,6 +3140,14 @@ impl Game {
             for n in &m.numbers {
                 n.draw(&self.effects, gfx, f, m.pos - Vec2::new(0.0, m.lift + zoomnum::ABOVE_FEET), now);
             }
+        }
+        for &(id, at) in &self.dodges {
+            let hero = if id == self.online.id { &self.hero }
+                else if let Some(p) = self.online.peers.iter().find(|p| p.id == id) { &p.hero }
+                else { continue };
+            let age = ((now - at) / 1200.) as f32;
+            let top = hero.pos - Vec2::Y * (hero.lift() + zoomnum::ABOVE_FEET + 80. * age);
+            self.ui.role_name(gfx, f, data::text("combat_miss"), [1., 1., 1., 1.-age], [0., 0., 0., 1.-age], top, 1.);
         }
         for n in &self.hero_numbers {
             n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);

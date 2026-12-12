@@ -1,6 +1,8 @@
 # What the game says, by our own key. `%s` is where a name goes. A comment is the English
 # the line was made from (the client's or the code's); a line with none was Turkish already.
 
+combat_miss = "Miss"
+
 # Logging in.
 name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."  # A name is 2 to 15 letters or digits.
 no_password = "Şifre yok."  # No password.

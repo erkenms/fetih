@@ -341,6 +341,7 @@ pub enum Down {
     /// Monster `id` swings at hero `hero`.
     MonsterAttack { id: u32, hero: u32 },
     /// `by` hit hero `id` for `damage`, leaving it `hp`.
+    Dodged { id: u32 },
     Struck { id: u32, by: Target, damage: u32, hp: u32 },
     Died(u32),
     /// Hero `id` lives again.
