@@ -322,3 +322,56 @@ pub fn ani(d: &[u8]) -> HashMap<String, Vec<String>> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dmap_stamp_bounds_and_coordinates() {
+        let mut s = 0x8001u64;
+        let mut next = || {
+            s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        for _ in 0..200 {
+            let (w, h) = (1 + (next() % 12) as u32, 1 + (next() % 12) as u32);
+            let mut dmap = DMap {
+                width: w,
+                height: h,
+                puzzle: String::new(),
+                cells: vec![Cell { access: 0, surface: 0, altitude: 0 }; (w * h) as usize],
+                portals: Vec::new(),
+                terrains: Vec::new(),
+                covers: Vec::new(),
+                effects: Vec::new(),
+            };
+            let (pw, ph) = (1 + (next() % 5) as i32, 1 + (next() % 5) as i32);
+            let cells: Vec<(i32, i32, i32)> = (0..(pw * ph))
+                .map(|_| ((next() % 3) as i32, 0, ((next() % 200) as i32) - 100))
+                .collect();
+            let part = ScenePart {
+                ani: String::new(),
+                section: String::new(),
+                offset: (0, 0),
+                interval: 0,
+                base: (pw, ph),
+                cell: (0, 0),
+                cells,
+            };
+            let (sx, sy) = ((next() % 20) as i32 - 4, (next() % 20) as i32 - 4);
+            dmap.stamp(sx, sy, &part);
+            for (i, &(access, _, alt)) in part.cells.iter().enumerate() {
+                let (cx, cy) = (sx - i as i32 % pw, sy - i as i32 / pw);
+                if (0..w as i32).contains(&cx) && (0..h as i32).contains(&cy) {
+                    let c = dmap.cells[(cy as u32 * w + cx as u32) as usize];
+                    assert_eq!(c.access, u16::from(access != 0));
+                    assert_eq!(c.altitude, alt as i16);
+                }
+            }
+        }
+    }
+}

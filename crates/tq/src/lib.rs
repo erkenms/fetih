@@ -59,3 +59,47 @@ pub(crate) fn u32_at(b: &[u8], at: usize) -> anyhow::Result<u32> {
 pub(crate) fn i32_at(b: &[u8], at: usize) -> anyhow::Result<i32> {
     Ok(u32_at(b, at)? as i32)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ini_text_keeps_first_key_lowercased_and_strips_comments() {
+        let mut s = 0x7001u64;
+        let mut next = || {
+            s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        let keys = ["KeyA", "keya", "KEYA", "Beta", "BETA", "gamma"];
+        for _ in 0..200 {
+            let mut doc = String::new();
+            let mut expected: HashMap<String, HashMap<String, String>> = HashMap::new();
+            let mut sec = String::new();
+            for _ in 0..30 {
+                if next() % 5 == 0 {
+                    sec = format!("Sec{}", next() % 4);
+                    doc.push_str(&format!("  [{sec}] // trailing\n"));
+                } else {
+                    let k = keys[(next() as usize) % keys.len()];
+                    let val = format!("v{}", next() % 100);
+                    let comment = if next() % 2 == 0 { " // ignored" } else { "" };
+                    doc.push_str(&format!(" {k} = {val}{comment}\n"));
+                    expected
+                        .entry(sec.clone())
+                        .or_default()
+                        .entry(k.to_ascii_lowercase())
+                        .or_insert(val);
+                }
+            }
+            let got = ini_text(&doc);
+            assert_eq!(got, expected);
+            for map in got.values() {
+                assert!(map.keys().all(|k| k == &k.to_ascii_lowercase()));
+            }
+        }
+    }
+}

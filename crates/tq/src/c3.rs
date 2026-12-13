@@ -481,3 +481,104 @@ impl<'a> Reader<'a> {
         Ok(self.take(n)?.iter().map(|&b| b as char).collect())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn push_str(buf: &mut Vec<u8>, s: &str) {
+        buf.extend_from_slice(&(s.len() as i32).to_le_bytes());
+        buf.extend_from_slice(s.as_bytes());
+    }
+
+    fn build_phy_chunk(tag: &[u8; 4], morphs: usize, tail: usize, verts: &[Vertex], indices: &[u16]) -> Vec<u8> {
+        let mut body = Vec::new();
+        push_str(&mut body, "part");
+        body.extend_from_slice(&0u32.to_le_bytes()); // blend
+        body.extend_from_slice(&(verts.len() as i32).to_le_bytes());
+        body.extend_from_slice(&0i32.to_le_bytes());
+        for v in verts {
+            for c in v.pos.to_array() { body.extend_from_slice(&c.to_le_bytes()); }
+            body.extend(std::iter::repeat_n(0u8, 12 * (morphs - 1)));
+            for c in v.uv.to_array() { body.extend_from_slice(&c.to_le_bytes()); }
+            body.extend_from_slice(&0u32.to_le_bytes()); // color
+            for b in v.bones { body.extend_from_slice(&b.to_le_bytes()); }
+            for w in v.weights { body.extend_from_slice(&w.to_le_bytes()); }
+            body.extend(std::iter::repeat_n(0xAAu8, tail));
+        }
+        body.extend_from_slice(&((indices.len() / 3) as i32).to_le_bytes());
+        body.extend_from_slice(&0i32.to_le_bytes());
+        for &i in indices { body.extend_from_slice(&i.to_le_bytes()); }
+        push_str(&mut body, "tex.dds");
+        body.extend_from_slice(&[0u8; 24]);
+        for c in Mat4::IDENTITY.to_cols_array() { body.extend_from_slice(&c.to_le_bytes()); }
+        let mut chunk = Vec::with_capacity(8 + body.len());
+        chunk.extend_from_slice(tag);
+        chunk.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        chunk.extend_from_slice(&body);
+        chunk
+    }
+
+    #[test]
+    fn c3_phy3_phy4_phy_roundtrip_and_zero_scale_motion_stays_finite() {
+        let verts = vec![
+            Vertex { pos: Vec3::new(1.5, -2.0, 3.25), uv: Vec2::new(0.25, 0.75), bones: [0, 1], weights: [0.6, 0.4] },
+            Vertex { pos: Vec3::new(-4.0, 5.0, 0.5), uv: Vec2::new(0.5, 0.1), bones: [1, 2], weights: [0.8, 0.2] },
+            Vertex { pos: Vec3::new(0.0, 1.0, -3.0), uv: Vec2::new(0.9, 0.4), bones: [2, 0], weights: [1.0, 0.0] },
+        ];
+        let indices = vec![0, 1, 2];
+        for (tag, morphs, tail) in [(*b"PHY3", 1, 12), (*b"PHY4", 1, 0), (*b"PHY ", 4, 0)] {
+            let mut file = b"MAXFILE C3 00001".to_vec();
+            file.extend_from_slice(&build_phy_chunk(&tag, morphs, tail, &verts, &indices));
+            let parsed = C3::parse(&file).expect("valid C3");
+            assert_eq!(parsed.meshes.len(), 1);
+            let m = &parsed.meshes[0];
+            assert_eq!(m.indices, indices);
+            assert_eq!(m.vertices.len(), verts.len());
+            for (got, want) in m.vertices.iter().zip(&verts) {
+                assert_eq!(got.pos, want.pos);
+                assert_eq!(got.uv, want.uv);
+                assert_eq!(got.bones, want.bones);
+                assert_eq!(got.weights, want.weights);
+            }
+        }
+
+        // Regression for zero-scale bone keyframes: sampling at any fractional frame must stay finite.
+        let motion = Motion {
+            bones: 2,
+            frames: 10,
+            skewed: false,
+            keys: vec![
+                Key {
+                    frame: 0.0,
+                    bones: vec![
+                        Bone { scale: Vec3::ZERO, rotation: Quat::IDENTITY, translation: Vec3::ZERO },
+                        Bone { scale: Vec3::ONE, rotation: Quat::from_rotation_y(0.5), translation: Vec3::X },
+                    ],
+                },
+                Key {
+                    frame: 5.0,
+                    bones: vec![
+                        Bone { scale: Vec3::ONE, rotation: Quat::from_rotation_x(1.0), translation: Vec3::Y },
+                        Bone { scale: Vec3::ZERO, rotation: Quat::IDENTITY, translation: Vec3::Z },
+                    ],
+                },
+                Key {
+                    frame: 9.0,
+                    bones: vec![
+                        Bone { scale: Vec3::ZERO, rotation: Quat::IDENTITY, translation: Vec3::ZERO },
+                        Bone { scale: Vec3::splat(2.0), rotation: Quat::from_rotation_z(-0.7), translation: Vec3::NEG_X },
+                    ],
+                },
+            ],
+        };
+        let mut out = Vec::new();
+        for step in 0..=100 {
+            motion.pose(step as f32 * 0.1, &mut out);
+            assert_eq!(out.len(), 2);
+            for mat in &out {
+                assert!(mat.to_cols_array().iter().all(|v| v.is_finite()), "non-finite matrix at step {step}");
+            }
+        }
+    }
+}
