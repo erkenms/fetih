@@ -128,8 +128,75 @@ impl Map {
         }
     }
 
+    fn at(&self, c: IVec2) -> Option<usize> {
+        ((0..self.width).contains(&c.x) && (0..self.height).contains(&c.y))
+            .then(|| (c.y * self.width + c.x) as usize)
+    }
+
     fn walkable(&self, c: IVec2) -> bool {
-        (0..self.width).contains(&c.x) && (0..self.height).contains(&c.y) && !self.blocked[(c.y * self.width + c.x) as usize]
+        self.at(c).is_some_and(|i| !self.blocked[i])
+    }
+
+    fn altitude(&self, c: IVec2) -> i32 {
+        self.at(c).and_then(|i| self.altitude.get(i)).map_or(0, |&h| i32::from(h))
+    }
+
+    fn can_step(&self, from: IVec2, to: IVec2) -> bool {
+        rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
+    }
+
+    fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
+        rules::geo::can_jump(from, to, |c| self.walkable(c), |c| self.altitude(c))
+    }
+
+    /// Whether a walk/run/charge from `from` to `to` (within `STRIDE`) crosses only walkable cells
+    /// climbing or dropping at most `rules::geo::STEP` per cell.
+    fn can_walk(&self, from: IVec2, to: IVec2) -> bool {
+        let d = far(from, to);
+        if d == 0 {
+            return self.walkable(to);
+        }
+        if d == 1 {
+            return self.can_step(from, to);
+        }
+        if d > STRIDE || !self.walkable(to) {
+            return false;
+        }
+        let mut prev = from;
+        if rules::geo::line(from, to).into_iter().all(|c| {
+            let ok = self.can_step(prev, c);
+            prev = c;
+            ok
+        }) {
+            return true;
+        }
+        let same_region = self
+            .at(from)
+            .and_then(|a| self.region.get(a).copied())
+            .zip(self.at(to).and_then(|b| self.region.get(b).copied()))
+            .is_some_and(|(a, b)| a != 0 && a == b);
+        if !same_region {
+            return false;
+        }
+        let limit = d + 1;
+        let mut seen = HashSet::from([from]);
+        let mut queue = VecDeque::from([(from, 0)]);
+        while let Some((cell, dist)) = queue.pop_front() {
+            if dist >= limit {
+                continue;
+            }
+            for offset in NEIGHBORS {
+                let next = cell + offset;
+                if !self.can_step(cell, next) || !seen.insert(next) {
+                    continue;
+                }
+                if next == to {
+                    return true;
+                }
+                queue.push_back((next, dist + 1));
+            }
+        }
+        false
     }
 
     fn ground(&self, c: IVec2) -> Ground {
@@ -148,14 +215,15 @@ impl Map {
         if far(from, to) <= reach || far(home, to) > LEASH + reach {
             return None;
         }
-        let can_step = |cell| far(home, cell) <= LEASH && self.walkable(cell);
+        let can_step = |from, next| far(home, next) <= LEASH && self.can_step(from, next);
         // A clear direct route takes the minimum number of steps without a search.
         let first = from + (to - from).signum();
-        let mut cell = first;
-        while can_step(cell) {
+        let (mut prev, mut cell) = (from, first);
+        while can_step(prev, cell) {
             if far(cell, to) <= reach {
                 return Some(first);
             }
+            prev = cell;
             cell += (to - cell).signum();
         }
 
@@ -169,7 +237,7 @@ impl Map {
         while let Some((cell, first)) = queue.pop_front() {
             for offset in NEIGHBORS {
                 let next = cell + offset;
-                if !can_step(next) {
+                if !can_step(cell, next) {
                     continue;
                 }
                 let slot = &mut seen[idx(next)];
@@ -517,6 +585,17 @@ impl World {
 
     fn walkable(&mut self, map: MapId, cell: IVec2) -> bool {
         self.map(map).is_some_and(|m| m.walkable(cell))
+    }
+
+    fn can_step(&mut self, map: MapId, from: IVec2, to: IVec2) -> bool {
+        self.map(map).is_some_and(|m| m.can_step(from, to))
+    }
+
+    fn can_move(&mut self, map: MapId, from: IVec2, to: IVec2, step: net::Step) -> bool {
+        self.map(map).is_some_and(|m| match step {
+            net::Step::Jump => m.can_jump(from, to),
+            net::Step::Walk | net::Step::Run | net::Step::Charge => m.can_walk(from, to),
+        })
     }
 
     fn populate(&mut self, map: MapId) {
@@ -887,7 +966,7 @@ impl World {
                 let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
                 let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
                 self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
-                if far(home, goal) <= WANDER && self.walkable(map, goal) {
+                if far(home, goal) <= WANDER && self.can_step(map, cell, goal) {
                     self.move_monster(id, goal, false);
                 }
             }
@@ -1551,7 +1630,7 @@ impl World {
                     _ => false,
                 };
                 // A shackled soul can't move (`StatusTips.ini`).
-                if !self.walkable(map, to) || d > STRIDE || savings < cost || shackled || balked {
+                if !self.can_move(map, from, to, step) || savings < cost || shackled || balked {
                     let p = self.players.get_mut(&conn).unwrap();
                     (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
@@ -3026,5 +3105,62 @@ mod tests {
             blocks.remove(id, m, c);
         }
         assert!(blocks.0.is_empty());
+    }
+
+    #[test]
+    fn elevation_limits_for_walk_jump_and_monsters() {
+        let (w, h) = (25, 10);
+        let mut altitude = vec![0i16; (w * h) as usize];
+        let set = |alt: &mut [i16], x: i32, y: i32, v: i16| alt[(y * w + x) as usize] = v;
+        // Row y = 1: stairs going up by 20 per cell (walkable).
+        for x in 1..=5 {
+            set(&mut altitude, x, 1, (x * 20) as i16);
+        }
+        // Row y = 3: sheer cliff of +26 at x = 2 (unwalkable by foot, jumpable).
+        for x in 2..w {
+            set(&mut altitude, x, 3, 26);
+        }
+        // Row y = 5: 201-high ridge at x = 4, flat 0 on both sides (blocks jumps across).
+        set(&mut altitude, 4, 5, 201);
+        // Row y = 7: 200-high plateau at x = 6 (jumpable), 201-high peak at x = 8 (not jumpable).
+        set(&mut altitude, 6, 7, 200);
+        set(&mut altitude, 8, 7, 201);
+
+        let region = rules::geo::regions(w, h, |c| Some(i32::from(altitude[(c.y * w + c.x) as usize])));
+        let map = Map {
+            width: w,
+            height: h,
+            blocked: vec![false; (w * h) as usize],
+            water: vec![false; (w * h) as usize],
+            altitude,
+            region,
+            exits: &[],
+        };
+
+        // Walking/running: <= 25 per step, including multi-cell stairs in one packet.
+        assert!(map.can_walk(IVec2::new(0, 1), IVec2::new(1, 1)));
+        assert!(map.can_walk(IVec2::new(0, 1), IVec2::new(4, 1)));
+        // Sheer cliff of +26 (and -26 down) is rejected for walking, even in a single step.
+        assert!(!map.can_walk(IVec2::new(1, 3), IVec2::new(2, 3)));
+        assert!(!map.can_walk(IVec2::new(2, 3), IVec2::new(1, 3)));
+        // Jumping: <= 200 over the highest cell on the line, range <= 16, dropping any height ok.
+        assert!(map.can_jump(IVec2::new(1, 3), IVec2::new(2, 3)));
+        assert!(map.can_jump(IVec2::new(2, 7), IVec2::new(6, 7)));
+        assert!(!map.can_jump(IVec2::new(2, 7), IVec2::new(8, 7)));
+        assert!(!map.can_jump(IVec2::new(2, 5), IVec2::new(6, 5)));
+        assert!(map.can_jump(IVec2::new(8, 7), IVec2::new(2, 7)));
+        assert!(map.can_jump(IVec2::new(0, 0), IVec2::new(16, 0)));
+        assert!(!map.can_jump(IVec2::new(0, 0), IVec2::new(17, 0)));
+        // Monsters also cannot step straight up a cliff.
+        let cliff_wall = Map {
+            width: 10,
+            height: 10,
+            blocked: vec![false; 100],
+            water: vec![false; 100],
+            altitude: (0..100).map(|i| if i % 10 >= 5 { 30 } else { 0 }).collect(),
+            region: vec![1; 100],
+            exits: &[],
+        };
+        assert_eq!(cliff_wall.monster_step(IVec2::new(4, 5), IVec2::new(7, 5), 1, IVec2::new(4, 5)), None);
     }
 }

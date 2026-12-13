@@ -219,7 +219,7 @@ impl World {
     }
 
     pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
-        self.walkable(to) && (self.altitude(to) - self.altitude(from)).abs() <= rules::geo::STEP
+        rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
     /// Where Blade Tempest's dash from `from` toward `aim` lands, and the cells it leaps from and onto.
@@ -245,19 +245,12 @@ impl World {
 
     /// The cell with the highest ground on the line to `to`.
     pub fn highest(&self, from: IVec2, to: IVec2) -> IVec2 {
-        line(from, to)
-            .into_iter()
-            .rev()
-            .max_by_key(|&c| self.altitude(c))
-            .unwrap_or(from)
+        rules::geo::highest(from, to, |c| self.altitude(c))
     }
 
     /// A jump may climb at most 200 over the highest ground it crosses, up to 16 cells.
     fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
-        to != from
-            && (to - from).as_vec2().length().round() <= JUMP_RANGE
-            && self.walkable(to)
-            && self.altitude(self.highest(from, to)) - self.altitude(from) <= 200
+        rules::geo::can_jump(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
     /// Where a jump toward `target` lands: the target itself, or the farthest cell that can
@@ -272,7 +265,7 @@ impl World {
         } else {
             target
         };
-        for c in line(from, end).into_iter().rev() {
+        for c in rules::geo::line(from, end).into_iter().rev() {
             if self.can_jump(from, c) {
                 return Some(c);
             }
@@ -646,7 +639,7 @@ fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
     out
 }
 
-pub const JUMP_RANGE: f32 = 16.0;
+pub use rules::geo::JUMP_RANGE;
 /// Cells A* looks at before settling for the closest: a goal walled off from the hero
 /// otherwise floods the whole town, 30 ms on Twin City.
 const BUDGET: usize = 4000;
@@ -654,21 +647,6 @@ const BUDGET: usize = 4000;
 const MAX_DETOUR: f32 = 30.0;
 /// Shorter than this (in cells) a walk is no move at all.
 pub const STILL: f32 = 0.25;
-
-/// The client's line of cells from `from` (left out) to `to`.
-fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
-    let d = to - from;
-    let steep = d.x.abs() <= d.y.abs();
-    let (major, minor) = if steep { (d.y, d.x) } else { (d.x, d.y) };
-    let n = major.abs();
-    (1..=n)
-        .map(|k| {
-            let m = (minor.signum() * n + 2 * minor * k) / (2 * n);
-            let a = major.signum() * k;
-            from + if steep { IVec2::new(m, a) } else { IVec2::new(a, m) }
-        })
-        .collect()
-}
 
 fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     Vec2::new(

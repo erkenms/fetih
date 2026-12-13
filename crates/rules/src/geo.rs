@@ -80,12 +80,54 @@ pub fn walkable_line(from: IVec2, dir: Vec2, steps: i32, walkable: impl Fn(IVec2
     last
 }
 
-/// The most height a walker climbs or drops in one step.
+/// The most height a walker climbs or drops in one step (`CMapSeeker::FindPath`).
 pub const STEP: i32 = 25;
+/// The most height a jump climbs over the highest ground it crosses (`CHero::CHero` / `CanJump`).
+pub const JUMP_CLIMB: i32 = 200;
+/// The farthest a jump reaches, in cells (`CHero::Jump`).
+pub const JUMP_RANGE: f32 = 16.0;
 /// The most cells of obstacle a dash leaps: rails, fences, rims and trees, not houses or walls.
 pub const LEAP: i32 = 4;
 /// The most a dash climbs from where it stands to where it lands.
 pub const DASH_CLIMB: i32 = 60;
+
+/// The client's DDA line of cells from `from` (left out) to `to` (`CGameMap::DDALine`).
+pub fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
+    let d = to - from;
+    let steep = d.x.abs() <= d.y.abs();
+    let (major, minor) = if steep { (d.y, d.x) } else { (d.x, d.y) };
+    let n = major.abs();
+    (1..=n)
+        .map(|k| {
+            let m = (minor.signum() * n + 2 * minor * k) / (2 * n);
+            let a = major.signum() * k;
+            from + if steep { IVec2::new(m, a) } else { IVec2::new(a, m) }
+        })
+        .collect()
+}
+
+/// The cell with the highest ground on the line from `from` to `to` (`CGameMap::Sampling`).
+pub fn highest(from: IVec2, to: IVec2, altitude: impl Fn(IVec2) -> i32) -> IVec2 {
+    line(from, to)
+        .into_iter()
+        .rev()
+        .max_by_key(|&c| altitude(c))
+        .unwrap_or(from)
+}
+
+/// Whether a walker may step from `from` to adjacent `to`.
+pub fn can_step(from: IVec2, to: IVec2, walkable: impl Fn(IVec2) -> bool, altitude: impl Fn(IVec2) -> i32) -> bool {
+    walkable(to) && (altitude(to) - altitude(from)).abs() <= STEP
+}
+
+/// Whether a jump from `from` to `to` is within range, lands on walkable ground, and crosses no
+/// ground more than `JUMP_CLIMB` above `from`.
+pub fn can_jump(from: IVec2, to: IVec2, walkable: impl Fn(IVec2) -> bool, altitude: impl Fn(IVec2) -> i32) -> bool {
+    to != from
+        && (to - from).as_vec2().length().round() <= JUMP_RANGE
+        && walkable(to)
+        && altitude(highest(from, to, &altitude)) - altitude(from) <= JUMP_CLIMB
+}
 
 /// What a cell is to a dash.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -490,5 +532,25 @@ mod tests {
                 assert!(paces(hostiles[id].1, origin) <= reach);
             }
         }
+    }
+
+    #[test]
+    fn step_and_jump_elevation_limits() {
+        let open = |_| true;
+        // Walk/run: |delta| <= 25 (both up and down).
+        assert!(can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { 25 } else { 0 }));
+        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { 26 } else { 0 }));
+        assert!(can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { -25 } else { 0 }));
+        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { -26 } else { 0 }));
+
+        // Jump: highest cell along the line <= from + 200; dropping any height is allowed.
+        let to = IVec2::new(6, 0);
+        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to { 200 } else { 0 }));
+        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c == to { 201 } else { 0 }));
+        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c.x == 3 { 201 } else { 0 }));
+        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to { -500 } else { 0 }));
+        // Jump range: <= 16 cells.
+        assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
+        assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));
     }
 }
