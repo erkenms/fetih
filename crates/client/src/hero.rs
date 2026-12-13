@@ -153,6 +153,8 @@ pub struct Hero {
     /// Cells of the way a jumping trip still has to cover.
     hops: VecDeque<IVec2>,
     route: VecDeque<Vec2>,
+    /// Where the walk toward the route's next point began, and that point.
+    leg: (Vec2, Vec2),
     /// The cell the last A* search went to, so steering within it doesn't search again.
     searched: Option<(IVec2, i32)>,
     chasing: Option<(IVec2, i32)>,
@@ -211,6 +213,7 @@ impl Hero {
             far: None,
             hops: VecDeque::new(),
             route: VecDeque::new(),
+            leg: (Vec2::NAN, Vec2::NAN),
             searched: None,
             chasing: None,
             queued_jump: None,
@@ -760,7 +763,7 @@ impl Hero {
             }
             let pace = if charging { rules::gear::CHARGE_PACE } else { 1.0 };
             let cells = dt * CELLS_PER_CLIP * pace / self.clip_ms(now, base, vfs, db, model);
-            if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
+            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells) {
                 self.aim = facing(dir);
             }
             self.cell = world.world_to_cell(self.pos);

@@ -310,6 +310,13 @@ impl World {
             }
             let x = if cell.x == end.x { f32::INFINITY } else { edge.x };
             let y = if cell.y == end.y { f32::INFINITY } else { edge.y };
+            // Through a corner, a walker rounds into either cell beside it.
+            let corner = (x - y).abs() * delta.abs().max_element() < 0.02;
+            if corner
+                && !(self.can_step(cell, cell + IVec2::new(step.x, 0)) && self.can_step(cell, cell + IVec2::new(0, step.y)))
+            {
+                return x.min(y).clamp(0.0, 1.0);
+            }
             let mut next = cell;
             if x <= y {
                 next.x += step.x;
@@ -512,23 +519,29 @@ impl World {
 }
 
 /// Moves `pos` up to `cells` (in ground cells) along `route`, dropping the points it reaches;
-/// returns the direction it last moved in.
-pub fn advance(pos: &mut Vec2, route: &mut VecDeque<Vec2>, mut cells: f32) -> Option<Vec2> {
+/// returns the direction it last moved in. `leg` is where the walk toward the next point
+/// began, and that point: each step is put back on the line between them, as small steps far
+/// from the origin round the same way each time and drift into the cells beside it.
+pub fn advance(pos: &mut Vec2, leg: &mut (Vec2, Vec2), route: &mut VecDeque<Vec2>, mut cells: f32) -> Option<Vec2> {
     let mut dir = None;
     while cells > 0.0
         && let Some(&next) = route.front()
     {
-        let d = next - *pos;
+        if leg.1 != next {
+            *leg = (*pos, next);
+        }
+        let (from, d) = (leg.0, next - leg.0);
         let len = cell_delta(d).length();
+        let done = if len > 0.0 { cell_delta(*pos - from).dot(cell_delta(d)) / (len * len) } else { 1.0 };
         if d != Vec2::ZERO {
             dir = Some(d);
         }
-        if len <= cells {
+        if (1.0 - done) * len <= cells {
             *pos = next;
             route.pop_front();
-            cells -= len;
+            cells -= (1.0 - done).max(0.0) * len;
         } else {
-            *pos += d * (cells / len);
+            *pos = from + d * (done + cells / len);
             cells = 0.0;
         }
     }

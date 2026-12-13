@@ -4385,6 +4385,23 @@ fn a_held_charge_covers_twice_a_gallop() {
 }
 
 #[test]
+fn walks_at_any_pace_keep_off_blocked_cells() {
+    let Some(game) = test_game() else { return };
+    let w = &game.world;
+    for (a, b) in [((600, 600), (300, 278)), ((300, 278), (600, 600))] {
+        let from = w.cell_to_world(IVec2::from(a));
+        let route: std::collections::VecDeque<Vec2> = w.travel(from, w.cell_to_world(IVec2::from(b))).into();
+        for k in 1..100 {
+            let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
+            while !route.is_empty() {
+                world::advance(&mut pos, &mut leg, &mut route, k as f32 * 0.0013);
+                assert!(w.walkable(w.world_to_cell(pos)), "{a:?} at {} a frame", k as f32 * 0.0013);
+            }
+        }
+    }
+}
+
+#[test]
 fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_six_paces() {
     let Some(mut game) = test_game() else { return };
     game.monsters.truncate(4);

@@ -74,6 +74,8 @@ pub struct Monster {
     aim: f32,
     act: Act,
     route: VecDeque<Vec2>,
+    /// Where the walk toward the route's next point began, and that point.
+    leg: (Vec2, Vec2),
     last_update: f64,
     pub lift: f32,
     ground: f32,
@@ -107,6 +109,7 @@ impl Monster {
             aim: 0.0,
             act: Act::Stand { since: 0.0 },
             route: VecDeque::new(),
+            leg: (Vec2::NAN, Vec2::NAN),
             last_update: 0.0,
             lift: world.stacked(cell) as f32,
             ground: world.stacked(cell) as f32,
@@ -339,7 +342,7 @@ impl Monster {
             }
             let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
             let cells = dt * CELLS_PER_CLIP / clip_ms;
-            if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
+            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells) {
                 self.aim = facing(dir);
             }
             self.cell = world.world_to_cell(self.pos);
