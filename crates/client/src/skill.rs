@@ -69,18 +69,15 @@ impl std::ops::Deref for Rank {
 pub use data::Tab;
 
 pub struct Magic {
-    pub name: String,
-    pub sort: u32,
-    pub target: u32,
-    pub tab: Tab,
+    pub data: &'static data::Skill,
     pub ranks: Vec<Rank>,
-    /// The weapons it needs held, each by item id / 1000, two packed in one (601616), or 0.
-    pub weapon: u32,
-    pub represent: u32,
-    /// `NeedStatus`: a status it's cast in, or 0; `Status`, the one it gives.
-    pub market: bool,
-    pub need_status: u32,
-    pub status: u32,
+}
+
+impl std::ops::Deref for Magic {
+    type Target = data::Skill;
+    fn deref(&self) -> &data::Skill {
+        self.data
+    }
 }
 
 #[derive(Clone)]
@@ -257,15 +254,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             Rank { numbers, art, desc_ex: about(&skill.about, numbers), desc }
         });
         out.insert(id, Magic {
-            name: skill.name.clone(),
-            sort: skill.sort,
-            target: skill.target,
-            weapon: skill.weapon,
-            represent: skill.represent,
-            market: skill.market,
-            need_status: skill.needs_status,
-            status: skill.status,
-            tab: skill.tab,
+            data: skill,
             ranks: ranks.collect(),
         });
     }
@@ -361,7 +350,7 @@ fn spells_load_what_they_cast_with() {
     assert!(rain.ptcls.iter().any(|p| p.frames.len() == 31
         && p.frames.iter().any(|frame| !frame.ids.is_empty())));
     assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect()), (WAVE, THROWN, 0.0, "dispersionb"));
-    assert_eq!((shadow.weapon, magics[&11660].need_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
+    assert_eq!((shadow.weapon, magics[&11660].needs_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
     assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
     assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];

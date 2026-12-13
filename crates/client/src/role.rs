@@ -807,13 +807,46 @@ impl Pose {
     }
 }
 
-/// Whether a world point falls on a figure drawn as `hull`'s triangles.
-pub fn covers(hull: &[[Vec2; 3]], p: Vec2) -> bool {
-    hull.iter().any(|&[a, b, c]| {
-        let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
-        let (x, y, z) = (side(a, b), side(b, c), side(c, a));
-        (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
-    })
+/// A role's drawn triangles with their 2D bounding box for fast mouse picking.
+#[derive(Default)]
+pub struct Hull {
+    min: Vec2,
+    max: Vec2,
+    tris: Vec<[Vec2; 3]>,
+}
+
+impl From<Vec<[Vec2; 3]>> for Hull {
+    fn from(tris: Vec<[Vec2; 3]>) -> Self {
+        Self::from_tris(tris)
+    }
+}
+
+impl Hull {
+    pub fn from_tris(tris: Vec<[Vec2; 3]>) -> Self {
+        let mut min = Vec2::splat(f32::INFINITY);
+        let mut max = Vec2::splat(f32::NEG_INFINITY);
+        for &[a, b, c] in &tris {
+            min = min.min(a).min(b).min(c);
+            max = max.max(a).max(b).max(c);
+        }
+        Self { min, max, tris }
+    }
+
+    pub fn clear(&mut self) {
+        self.tris.clear();
+    }
+
+    /// Whether a world point falls on a figure drawn as `self`'s triangles.
+    pub fn covers(&self, p: Vec2) -> bool {
+        if self.tris.is_empty() || p.x < self.min.x || p.x > self.max.x || p.y < self.min.y || p.y > self.max.y {
+            return false;
+        }
+        self.tris.iter().any(|&[a, b, c]| {
+            let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
+            let (x, y, z) = (side(a, b), side(b, c), side(c, a));
+            (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
+        })
+    }
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half

@@ -583,12 +583,7 @@ impl Game {
 
     /// The live monster drawn under a world point, nearest its feet.
     fn monster_at(&self, p: Vec2) -> Option<usize> {
-        self.monsters
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.alive() && m.covers(p))
-            .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
-            .map(|(i, _)| i)
+        online::nearest_at(&self.monsters, p, |m| m.alive() && m.covers(p), |m| m.pos)
     }
 
     /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
@@ -874,25 +869,16 @@ impl Game {
     }
 
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
-        if let Some(bow) = bow.and_then(|id| self.ui.items.get(&id))
-            && let Some(ammo) = ammo.and_then(|s| self.ui.items.get(&s.id))
-        {
-            return bow.attack_range.midpoint(ammo.attack_range).max(1) as i32;
-        }
-        self.ui
-            .inv
-            .worn(Gear::Right)
-            .and_then(|id| self.ui.items.get(&id))
-            .map_or(hero::MELEE_RANGE, |item| item.attack_range.max(1) as i32)
+        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), bow.and(ammo).map(|s| s.id))
     }
 
     fn bow(&self) -> Option<u32> {
-        self.ui.inv.worn(Gear::Right).filter(|&id| is_bow(id))
+        self.ui.inv.bow()
     }
 
     /// A throwing knife in either hand.
     fn knife(&self) -> Option<u32> {
-        self.hands().find(|id| id / 1000 == KNIFE)
+        self.ui.inv.knife()
     }
 
     pub(crate) fn battle_power(&self) -> u32 {
@@ -900,22 +886,15 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
-        if self.hero.ghost {
-            return Look::ghost(look(&self.ui.inv).body);
-        }
-        if let Some((body, _)) = self.status.transform {
-            return Look { body, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
-        }
-        let mut look = look(&self.ui.inv);
-        if self.status.shadow {
-            look = rules::hero::shadow_look(look.into(), self.battle_power()).into();
-        }
-        if self.hero.mounted
-            && let Some(steed) = self.ui.inv.steed()
-        {
-            look = rules::hero::mounted_look(look, rules::gear::steed_mount_id(steed));
-        }
-        look
+        let transform = self.status.transform.map(|(body, _)| body);
+        rules::hero::effective_look(
+            &self.ui.inv,
+            self.hero.ghost,
+            transform,
+            self.status.shadow,
+            self.hero.mounted,
+            self.battle_power(),
+        )
     }
 
     fn refresh_model(&mut self) {
@@ -928,9 +907,7 @@ impl Game {
 
     fn refresh_shadow(&mut self) {
         if self.status.shadow && self.knife().is_none() {
-            self.status.shadow = false;
-            self.status.spark = None;
-            self.status.charged = None;
+            self.status.leave_shadow();
             self.hero.flurry_until = 0.0;
         }
         let look = self.hero_look();
@@ -993,9 +970,7 @@ impl Game {
 
     /// Active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
     fn continued_xp(&self, now: f64) -> Option<u32> {
-        self.status.active_xp
-            .filter(|xp| now < xp.until && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID))
-            .map(|xp| xp.id)
+        self.status.continued_xp(now)
     }
 
     fn xp_castable(&self, id: u32, magic: &skill::Magic, now: f64) -> bool {
@@ -1170,7 +1145,7 @@ impl Game {
             return self.hero.mounted;
         }
         let arrows = if magic.weapon == 500 { skill::arrows_per_cast(magic.represent, known.level) } else { 0 };
-        let form = match magic.need_status {
+        let form = match magic.needs_status {
             skill::SHADOW => self.status.shadow,
             _ => !(self.status.shadow && magic.weapon == 500),
         };
@@ -1179,7 +1154,7 @@ impl Game {
     }
 
     fn hands(&self) -> impl Iterator<Item = u32> + use<> {
-        [self.ui.inv.worn(Gear::Right), self.ui.inv.worn(Gear::Left)].into_iter().flatten()
+        self.ui.inv.hands()
     }
 
     /// The hero's spell and its level's numbers.
@@ -1206,14 +1181,11 @@ impl Game {
     }
 
     fn cleanse(&mut self) {
-        self.status.poison = None;
-        self.status.no_potion_until = 0.0;
-        self.status.fatigue = (0, 0.0);
-        self.status.black_spot_until = 0.0;
+        self.status.cleanse();
     }
 
     fn stamina_cost(&self, base: u32, now: f64) -> u32 {
-        if base > 0 && now < self.status.fatigue.1 { base + self.status.fatigue.0 } else { base }
+        self.status.stamina_cost(base, now)
     }
 
     fn blow(&mut self, mut share: u32, target: Target, now: f64) -> u32 {
@@ -3319,15 +3291,17 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
 }
 
 /// The triangles of the role just built into `f`, in world pixels, for the mouse.
-fn hull(f: &Frame) -> Vec<[Vec2; 3]> {
+fn hull(f: &Frame) -> role::Hull {
     let v = &f.role_vertices;
     let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
-    f.role_batches
-        .iter()
-        .filter(|b| !b.shadow)
-        .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
-        .map(|t| [at(t[0]), at(t[1]), at(t[2])])
-        .collect()
+    role::Hull::from_tris(
+        f.role_batches
+            .iter()
+            .filter(|b| !b.shadow)
+            .flat_map(|b| f.role_indices[b.first as usize..(b.first + b.count) as usize].as_chunks::<3>().0)
+            .map(|t| [at(t[0]), at(t[1]), at(t[2])])
+            .collect(),
+    )
 }
 
 impl Counter {
@@ -3392,7 +3366,7 @@ fn draw_clones(world: &World, hero: &Hero, model: &mut Model, pose: &Pose, gfx: 
     }
 }
 
-fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, tint: [f32; 4], keep_shadow: bool, need_hull: bool) -> (u32, Vec<[Vec2; 3]>) {
+fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, tint: [f32; 4], keep_shadow: bool, need_hull: bool) -> (u32, role::Hull) {
     let look = *gfx.look();
     let v0 = f.role_vertices.len();
     model.build(pose, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
@@ -3411,7 +3385,7 @@ fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame,
             }
         }
     }
-    let h = if need_hull { hull(f) } else { Vec::new() };
+    let h = if need_hull { hull(f) } else { role::Hull::default() };
     for b in &f.role_batches {
         gfx.texture_size(&b.texture);
     }
@@ -3422,7 +3396,7 @@ fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u
     draw_model_with(model, pose, gfx, f, [1.0; 4], true, false).0
 }
 
-fn draw_model_hull(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> (u32, Vec<[Vec2; 3]>) {
+fn draw_model_hull(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> (u32, role::Hull) {
     draw_model_with(model, pose, gfx, f, [1.0; 4], true, true)
 }
 

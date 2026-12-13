@@ -854,6 +854,7 @@ pub struct Ui {
     whispered: Vec<String>,
     chat_focus: ChatFocus,
     chat_messages: Vec<ChatMessage>,
+    chat_cache: Option<(f32, Vec<Vec<Piece>>)>,
     pub chat_bubble: Option<(String, f64)>,
     /// Lines sent and not yet handed to the server: channel, whom to, what.
     pub said: Vec<(u8, String, String)>,
@@ -1083,6 +1084,7 @@ impl Ui {
             whispered: Vec::new(),
             chat_focus: ChatFocus::None,
             chat_messages: Vec::new(),
+            chat_cache: None,
             chat_bubble: None,
             said: Vec::new(),
             chat_scroll: 0,
@@ -1824,61 +1826,65 @@ impl Ui {
         let open = self.chat_focused() || self.chat_menu || self.action_panel.is_some();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
-        let mut lines: Vec<Vec<Piece>> = Vec::new();
-        let system = data::text("system_tag");
-        for msg in &self.chat_messages {
-            let target = if msg.target.is_empty() { data::text("everyone") } else { &msg.target };
-            let spans: Vec<([f32; 4], &str)> = if msg.channel == Channel::System {
-                vec![(MSG_TAG, system), (MSG_BODY, &msg.body)]
-            } else {
-                vec![
-                    (MSG_TAG, msg.channel.tag()),
-                    (MSG_SELF, &msg.sender),
-                    (MSG_LINK, " speaks to "),
-                    (WHITE, target),
-                    (MSG_LINK, ": "),
-                    (MSG_BODY, &msg.body),
-                ]
-            };
-            let mut cur: Vec<Piece> = Vec::new();
-            let mut x = 0.0f32;
-            for (color, text) in spans {
-                for piece in self.pieces(text, color) {
-                    let w = self.piece_width(&piece);
-                    if x + w > max_w && x > 0.0 {
-                        lines.push(std::mem::take(&mut cur));
-                        x = 0.0;
+        if self.chat_cache.as_ref().is_none_or(|(w, _)| (*w - max_w).abs() > 0.5) {
+            let mut lines: Vec<Vec<Piece>> = Vec::new();
+            let system = data::text("system_tag");
+            for msg in &self.chat_messages {
+                let target = if msg.target.is_empty() { data::text("everyone") } else { &msg.target };
+                let spans: &[([f32; 4], &str)] = if msg.channel == Channel::System {
+                    &[(MSG_TAG, system), (MSG_BODY, &msg.body)]
+                } else {
+                    &[
+                        (MSG_TAG, msg.channel.tag()),
+                        (MSG_SELF, &msg.sender),
+                        (MSG_LINK, " speaks to "),
+                        (WHITE, target),
+                        (MSG_LINK, ": "),
+                        (MSG_BODY, &msg.body),
+                    ]
+                };
+                let mut cur: Vec<Piece> = Vec::new();
+                let mut x = 0.0f32;
+                for &(color, text) in spans {
+                    for piece in self.pieces(text, color) {
+                        let w = self.piece_width(&piece);
+                        if x + w > max_w && x > 0.0 {
+                            lines.push(std::mem::take(&mut cur));
+                            x = 0.0;
+                        }
+                        match (cur.last_mut(), piece) {
+                            (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => buf.push_str(&ps),
+                            (_, piece) => cur.push(piece),
+                        }
+                        x += w;
                     }
-                    match (cur.last_mut(), piece) {
-                        (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => buf.push_str(&ps),
-                        (_, piece) => cur.push(piece),
-                    }
-                    x += w;
+                }
+                if !cur.is_empty() {
+                    lines.push(cur);
                 }
             }
-            if !cur.is_empty() {
-                lines.push(cur);
-            }
+            self.chat_cache = Some((max_w, lines));
         }
         let mut shown = ((CHAT_SLIDER - self.chat_slider) / CHAT_LINE) as usize + 1;
         if open {
             shown = shown.max(CHAT_LINES_OPEN);
         }
-        if !lines.is_empty() {
-            let max_scroll = lines.len().saturating_sub(shown);
+        let line_count = self.chat_cache.as_ref().map_or(0, |(_, l)| l.len());
+        if line_count > 0 {
+            let max_scroll = line_count.saturating_sub(shown);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
-            let end = lines.len() - self.chat_scroll;
+            let end = line_count - self.chat_scroll;
             let start = end.saturating_sub(shown);
-            let visible = &lines[start..end];
-
-            let total_h = visible.len() as f32 * CHAT_LINE;
+            let total_h = (end - start) as f32 * CHAT_LINE;
             let top_y = (bar.y - 4.0 - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
-            for (i, row) in visible.iter().enumerate() {
+            let cache = self.chat_cache.take().unwrap();
+            for (i, row) in cache.1[start..end].iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
                 self.rich(gfx, f, row, Vec2::new(CHAT_X, y), dpi, now);
             }
+            self.chat_cache = Some(cache);
         } else {
             self.chat_scroll = 0;
             self.chat_log_rect = None;
@@ -2611,6 +2617,7 @@ impl Ui {
             self.chat_messages.drain(..drop);
         }
         self.chat_scroll = 0;
+        self.chat_cache = None;
     }
 
     /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
@@ -3519,8 +3526,7 @@ impl Ui {
         };
         let Some(Stack { id, .. }) = self.inv.get(spot) else { return Hit::Handled };
         if let Spot::Bag(slot) = spot
-            && (1_000_000..=1_002_050).contains(&id)
-            && self.items.get(&id).is_some_and(|item| item.hp > 0 || item.mp > 0)
+            && rules::gear::potion(id).is_some()
         {
             return Hit::Potion(slot);
         }

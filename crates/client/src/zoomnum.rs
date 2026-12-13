@@ -59,7 +59,8 @@ impl ZoomNum {
         if e < 0.0 {
             return;
         }
-        let text = self.value.to_string();
+        let mut buf = [0u8; 10];
+        let text = fmt_u32(self.value, &mut buf);
         let len = text.len() as f32;
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
         let [r, g, b] = self.color;
@@ -68,18 +69,31 @@ impl ZoomNum {
             let s = BIG - (BIG - SMALL) * t;
             let alpha = 32 + (t * 223.0) as u32;
             let color = [r, g, b, alpha as f32 / 255.0];
-            string(effects, gfx, f, &text, Vec2::new(x(s), anchor.y.trunc()), s, color);
+            string(effects, gfx, f, text, Vec2::new(x(s), anchor.y.trunc()), s, color);
             // An echo 1.3 times the size, 6.4 px up, at 30 % of the alpha.
             let s = s * 1.3;
             let color = [r, g, b, (alpha as f32 * 0.3).trunc() / 255.0];
-            string(effects, gfx, f, &text, Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()), s, color);
+            string(effects, gfx, f, text, Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()), s, color);
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
             let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
             let y = (anchor.y - RISE_PX * u).trunc();
-            string(effects, gfx, f, &text, Vec2::new(x(SMALL), y), SMALL, color);
+            string(effects, gfx, f, text, Vec2::new(x(SMALL), y), SMALL, color);
         }
     }
+}
+
+fn fmt_u32(mut n: u32, buf: &mut [u8; 10]) -> &str {
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    std::str::from_utf8(&buf[i..]).unwrap()
 }
 
 /// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned
@@ -267,6 +281,35 @@ fn string(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, text: &str, at: Vec2
         if gfx.texture_size(path).is_some() {
             let centre = at + Vec2::new(i as f32 * CHAR_PX * scale, 0.0);
             f.quad(path, centre - size / 2.0, size, [0.0, 0.0, 1.0, 1.0], color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_conserves_total_and_stays_positive() {
+        let mut s = 0x6001u64;
+        let mut next = || {
+            s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        for _ in 0..1000 {
+            let total = (next() % 1_000_000) as u32;
+            let hits = 1 + (next() % 8) as usize;
+            let parts = split(total, hits, || 1 + (next() % 20) as u32);
+            assert_eq!(parts.iter().sum::<u32>(), total);
+            if hits <= 1 || total < hits as u32 {
+                assert_eq!(parts, vec![total]);
+            } else {
+                assert_eq!(parts.len(), hits);
+                assert!(parts.iter().all(|&p| p >= 1));
+            }
         }
     }
 }

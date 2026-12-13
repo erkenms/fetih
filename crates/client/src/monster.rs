@@ -8,7 +8,7 @@ use tq::Vfs;
 pub use data::Monster as Kind;
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
-use crate::role::{self, Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::world::{self, World};
 use crate::zoomnum::ZoomNum;
 
@@ -96,7 +96,7 @@ pub struct Monster {
     ground: f32,
     model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
-    hull: Vec<[Vec2; 3]>,
+    hull: crate::role::Hull,
     /// Where its name and life bar stand over its lifted feet, for good.
     height: f32,
     /// Where the bottom of its body stands over its lifted feet: a bird's off the ground.
@@ -114,7 +114,7 @@ impl Monster {
         let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
         let mut model = if kind.npc { Model::npc(vfs, db, kind.look)? } else { Model::load(vfs, db, &look)? };
         model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
-        let (height, bottom) = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)
+        let (height, bottom) = cached_height(kind.npc, kind.look, kind.size, &mut model, vfs, db)
             .unwrap_or((kind.size as f32, 0.0));
         Ok(Self {
             id: 0,
@@ -131,7 +131,7 @@ impl Monster {
             lift: world.stacked(cell) as f32,
             ground: world.stacked(cell) as f32,
             model,
-            hull: Vec::new(),
+            hull: crate::role::Hull::default(),
             height,
             bottom,
             numbers: Vec::new(),
@@ -209,11 +209,11 @@ impl Monster {
 
     /// Whether a world point falls on the drawn figure (`CRole::IsMouseFocus` asks the model).
     pub fn covers(&self, p: Vec2) -> bool {
-        role::covers(&self.hull, p)
+        self.hull.covers(p)
     }
 
-    pub fn set_hull(&mut self, hull: Vec<[Vec2; 3]>) {
-        self.hull = hull;
+    pub fn set_hull(&mut self, hull: impl Into<crate::role::Hull>) {
+        self.hull = hull.into();
     }
 
     pub fn height(&self) -> f32 {
@@ -468,6 +468,19 @@ impl Monster {
     pub fn model(&mut self) -> &mut Model {
         &mut self.model
     }
+}
+
+fn cached_height(npc: bool, look: u32, size: u32, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Option<(f32, f32)> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<(bool, u32, u32), Option<(f32, f32)>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(&hit) = cache.lock().unwrap().get(&(npc, look, size)) {
+        return hit;
+    }
+    let measured = height(model, vfs, db, ROLE_SCALE * size as f32 / 100.0);
+    cache.lock().unwrap().insert((npc, look, size), measured);
+    measured
 }
 
 /// How high a figure's top and bottom stand over its feet: medians through the stand and walk

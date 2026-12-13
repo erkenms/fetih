@@ -55,7 +55,7 @@ pub struct Peer {
     pub hero: Hero,
     pub model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
-    pub hull: Vec<[Vec2; 3]>,
+    pub hull: role::Hull,
     pub bubble: Option<(String, f64)>,
     pub level: u32,
     /// What it took, over its head.
@@ -68,7 +68,7 @@ pub struct Peer {
 
 impl Peer {
     pub fn covers(&self, p: Vec2) -> bool {
-        role::covers(&self.hull, p)
+        self.hull.covers(p)
     }
 }
 
@@ -81,13 +81,13 @@ pub struct Npc {
     pub pos: Vec2,
     pub ground: f32,
     pub model: Model,
-    pub hull: Vec<[Vec2; 3]>,
+    pub hull: role::Hull,
     pub height: f32,
 }
 
 impl Npc {
     pub fn covers(&self, p: Vec2) -> bool {
-        role::covers(&self.hull, p)
+        self.hull.covers(p)
     }
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> role::Pose {
@@ -491,7 +491,7 @@ impl Game {
                 model.build(&pose, &crate::gfx::Graphics { smoothing: 0, ..Default::default() }, &mut verts, &mut idx, &mut batches);
                 let height = verts.iter().map(|v| pos.y - ground - v.pos[1]).fold(80.0f32, f32::max);
                 o.npcs.retain(|n| n.id != id);
-                o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: Vec::new(), height });
+                o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: role::Hull::default(), height });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
             Down::Notice { text, name } => self.ui.notice(&text, &name),
@@ -536,7 +536,7 @@ impl Game {
                 };
                 if id == o.id {
                     self.hero.defend(now, dodge, &self.vfs, &self.db, &mut self.model);
-                } else if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                } else if let Some(p) = o.peer_mut(id) {
                     p.hero.defend(now, dodge, &self.vfs, &self.db, &mut p.model);
                 }
             }
@@ -562,7 +562,7 @@ impl Game {
                 self.refresh_model();
             }
             Down::Leveled { id, level } => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     (p.level, p.hero.level) = (level, level);
                 }
             }
@@ -617,7 +617,7 @@ impl Game {
                     let from = self.world.cell_to_world(IVec2::from_array(cell));
                     if let Some([weapon, ammo]) = gear {
                         let target = aim.target().unwrap_or(Target::Peer(o.id));
-                        let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
+                        let Some(p) = o.peer_mut(by) else { return };
                         let knife = weapon / 1000 == rules::gear::KNIFE;
                         let pose = p.hero.pose(start, &mut p.model, &self.vfs, &self.db);
                         let origin = p.model.weapon_grip(&pose, !knife).unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
@@ -630,7 +630,7 @@ impl Game {
                 } else if by == o.id {
                     (self.hero.pos, self.hero.lift(), self.hero.facing())
                 } else {
-                    let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
+                    let Some(p) = o.peer_mut(by) else { return };
                     let facing = if to == p.hero.pos { p.hero.facing() } else { role::facing(to - p.hero.pos) };
                     if magic.sort == crate::skill::BLADE_TEMPEST {
                         let dash = self.world.dash(p.hero.cell, self.world.world_to_cell(to));
@@ -729,7 +729,7 @@ impl Game {
                         self.hero.halt();
                     }
                     self.hit_fx.push((None, effect.into(), now));
-                } else if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                } else if let Some(p) = o.peer_mut(id) {
                     if secs > 0 {
                         p.shackled = until;
                         p.hero.halt();
@@ -741,7 +741,7 @@ impl Game {
                 }
             }
             Down::Effects { id, effects } => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
                     p.hero.mounted = effects.mounted;
@@ -765,7 +765,7 @@ impl Game {
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
-                o.peers.push(Peer { id, name, hero, model, hull: Vec::new(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms) });
+                o.peers.push(Peer { id, name, hero, model, hull: role::Hull::default(), bubble: None, level, numbers: Vec::new(), fx: Vec::new(), shackled: now + f64::from(shackle_ms) });
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
@@ -780,7 +780,7 @@ impl Game {
             Down::Died(id) => {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
                 self.combo_images.retain(|(by, ..)| *by != id);
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     p.shackled = 0.0;
                     p.hero.effects = Default::default();
                     p.hero.die(now);
@@ -790,13 +790,13 @@ impl Game {
                 }
             }
             Down::Revived(id) => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     p.shackled = 0.0;
                     p.hero.revive(now);
                 }
             }
             Down::Moved { id, cell, step } => {
-                let Some(p) = o.peers.iter_mut().find(|p| p.id == id) else { return };
+                let Some(p) = o.peer_mut(id) else { return };
                 let cell = IVec2::from_array(cell);
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
@@ -826,12 +826,12 @@ impl Game {
                 }
             }
             Down::Acted { id, action, facing } => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     p.hero.play(now, action, facing, &self.vfs, &self.db, &mut p.model);
                 }
             }
             Down::Gestured { id, action } => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     if action == 0 {
                         p.hero.stop_gesture(now);
                     } else {
@@ -1054,7 +1054,7 @@ mod tests {
         assert!(matches!(cast.aim, Aim::Cell(c) if c == origin));
         game.spells_land(2000.0);
         assert_eq!((game.hero.hp, game.hero.mp, game.hero.stamina), before);
-        game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]];
+        game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]].into();
         assert!(!game.aim_spell(1000, pos, 0.0));
         game.world.id = net::MapId::by_key("phoenix_castle").unwrap();
         assert!(game.aim_spell(1000, pos, 0.0));
