@@ -331,6 +331,8 @@ struct Game {
     landing_action: Option<LandingAction>,
     strikes: Vec<PendingStrike>,
     arrow: Option<Arrow>,
+    /// Arrows the server took for a volley that stay in the quiver until each is loosed.
+    held_arrows: Option<Stack>,
     /// The spell the hero walks within reach of its aim to cast.
     spell: Option<(u32, Aim)>,
     casts: Vec<Cast>,
@@ -489,6 +491,7 @@ impl Game {
             landing_action: None,
             strikes: Vec::new(),
             arrow: None,
+            held_arrows: None,
             spell: None,
             casts: Vec::new(),
             shake: 0.0,
@@ -1444,8 +1447,12 @@ impl Game {
                     action,
                 });
             }
-            if !knife {
-                for _ in 0..skill::arrows_per_cast(represent, skill_level) {
+            let spent = skill::arrows_per_cast(represent, skill_level);
+            if volley && !knife {
+                self.loose_held(u32::MAX);
+                self.held_arrows = Some(Stack { id: quiver.id, amount: spent });
+            } else if !knife {
+                for _ in 0..spent {
                     self.ui.inv.spend_arrow();
                 }
             }
@@ -1543,6 +1550,18 @@ impl Game {
             self.casts.push(Cast::bolt(id, skill.level, target, from, lift, delta, start, flight, damage as u32));
             source = target;
             start += flight;
+        }
+    }
+
+    /// Lets up to `count` held volley arrows leave the quiver.
+    fn loose_held(&mut self, count: u32) {
+        let Some(held) = &mut self.held_arrows else { return };
+        for _ in 0..count.min(held.amount) {
+            self.ui.inv.spend_arrow();
+        }
+        held.amount = held.amount.saturating_sub(count);
+        if held.amount == 0 {
+            self.held_arrows = None;
         }
     }
 
@@ -1796,6 +1815,16 @@ impl Game {
                         }
                     }
                 }
+                // Arrows not yet released leave from where the archer is now.
+                if self.casts[c].arrows.iter().any(|a| now < a.release)
+                    && let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by)
+                {
+                    let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                    for arrow in self.casts[c].arrows.iter_mut().filter(|a| now < a.release) {
+                        let grip = p.model.weapon_grip(&pose, !arrow.knife);
+                        (arrow.from, arrow.origin) = (p.hero.pos, grip.unwrap_or(p.hero.pos - Vec2::Y * (pose.lift + 60.0)));
+                    }
+                }
                 continue;
             }
             let Cast { id, level, aim, land, wound, from, start, dest, dragged, .. } = self.casts[c];
@@ -1851,14 +1880,16 @@ impl Game {
             let (chance, secs, times, distance) = (rank.percent, rank.step_secs, rank.times, rank.distance);
             let step = f64::from(secs) * 1000.0;
             let sound = rank.art.sound.clone();
+            let volley = self.ui.magics[&id].represent == skill::VOLLEY;
             let mut k = 0;
             while k < self.casts[c].arrows.len() {
-                if id == skill::MORTAL_WOUND
-                    && !self.casts[c].arrows[k].launched
-                    && now >= self.casts[c].arrows[k].release
+                let arrow = &self.casts[c].arrows[k];
+                if !arrow.launched
+                    && now >= arrow.release
+                    && (id == skill::MORTAL_WOUND || arrow.from != self.hero.pos)
                 {
-                    let act = self.casts[c].arrows[k].action;
-                    let origin = self.projectile_origin(now, true, act);
+                    let (knife, act) = (arrow.knife, arrow.action);
+                    let origin = self.projectile_origin(now, knife, act);
                     let arrow = &mut self.casts[c].arrows[k];
                     arrow.origin = origin;
                     arrow.from = self.hero.pos;
@@ -1866,7 +1897,9 @@ impl Game {
                 }
                 let target = self.casts[c].arrows[k].target;
                 let Some((pos, lift)) = target.point(&self.monsters, &self.online.peers) else {
-                    self.casts[c].arrows.remove(k);
+                    if volley && !self.casts[c].arrows.remove(k).launched {
+                        self.loose_held(1);
+                    }
                     continue;
                 };
                 let arrow = &mut self.casts[c].arrows[k];
@@ -1875,7 +1908,11 @@ impl Game {
                     if let Some(path) = &arrow.art.sound {
                         self.sound.play(&self.vfs, path);
                     }
+                    if volley {
+                        self.loose_held(1);
+                    }
                 }
+                let arrow = &self.casts[c].arrows[k];
                 if arrow.launched && arrow.flight(arrow_destination(pos, lift), now).1 >= 1.0 {
                     let arrow = self.casts[c].arrows.remove(k);
                     let alive = self.target_alive(arrow.target);
@@ -2043,6 +2080,9 @@ impl Game {
         }
         // Done once its effects have played, or a while after where they can't be seen.
         self.casts.retain(|c| !c.wounded || now < c.wound + 5000.0);
+        if !self.casts.iter().any(|c| c.replay.is_none() && c.arrows.iter().any(|a| !a.launched)) {
+            self.loose_held(u32::MAX);
+        }
         self.hit_fx.retain(|(_, name, at)| now < at + hit_fx_ms(name));
     }
 
@@ -2145,6 +2185,14 @@ impl Game {
             s += 1;
         }
         if let Some(target) = self.arrow.as_ref().map(|arrow| arrow.target) {
+            if let Some(&Arrow { launched: false, release, from, knife, action, .. }) = self.arrow.as_ref()
+                && now >= release
+                && from != self.hero.pos
+            {
+                let origin = self.projectile_origin(now, knife, action);
+                let arrow = self.arrow.as_mut().unwrap();
+                (arrow.origin, arrow.from) = (origin, self.hero.pos);
+            }
             if let Some((pos, lift)) = target.point(&self.monsters, &self.online.peers).filter(|_| self.target_alive(target)) {
                 let arrow = self.arrow.as_mut().unwrap();
                 if now >= arrow.release {
@@ -4709,11 +4757,19 @@ fn rapid_fire_looses_two_arrows_a_gap_apart_that_share_one_blow() {
     game.update(0.0);
     let releases: Vec<f64> = game.casts[0].arrows.iter().map(|a| a.release).collect();
     assert_eq!(releases, [800.0, 950.0]);
-    assert_eq!(game.ui.inv.arrows().unwrap().amount, 3);
+    assert_eq!(game.ui.inv.arrows().unwrap().amount, 5);
     let dealt: u32 = game.casts[0].arrows.iter().map(|a| a.damage).sum();
-    for t in (0..40).map(|k| k as f64 * 100.0) {
+    game.update(850.0);
+    assert_eq!(game.ui.inv.arrows().unwrap().amount, 4);
+    // The second arrow leaves from where the archer has stepped to.
+    game.hero.cell += IVec2::new(0, 2);
+    game.hero.pos = game.world.cell_to_world(game.hero.cell);
+    game.update(1000.0);
+    assert_eq!(game.casts[0].arrows.last().unwrap().from, game.hero.pos);
+    for t in (11..40).map(|k| k as f64 * 100.0) {
         game.update(t);
     }
+    assert_eq!(game.ui.inv.arrows().unwrap().amount, 3);
     assert!(game.casts.iter().all(|c| c.arrows.is_empty()));
     assert_eq!(game.monsters[0].hp, 10_000 - dealt);
 }

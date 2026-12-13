@@ -520,6 +520,14 @@ impl Game {
                 }
                 let before = self.ui.inv.worn;
                 self.ui.inv.restore(&bag, &worn);
+                if let Some(held) = self.held_arrows {
+                    let quiver = &mut self.ui.inv.worn[rules::gear::Gear::Left as usize];
+                    match quiver {
+                        Some(stack) if stack.id == held.id => stack.amount += held.amount,
+                        None => *quiver = Some(held),
+                        Some(_) => self.held_arrows = None,
+                    }
+                }
                 self.ui.silver = silver;
                 self.sync_steed();
                 if before != self.ui.inv.worn {
