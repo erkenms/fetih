@@ -2918,14 +2918,15 @@ impl Game {
                                 self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
                             }
                         }
+                        let body = m.body_anchor();
                         if m.poison.is_some() {
-                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", at, now);
+                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", body, now);
                         }
                         if m.alive() && now < m.black_spot_until {
                             self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, now);
                         }
                         if m.alive() && now < m.fatigue_until {
-                            self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", at, now);
+                            self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", body, now);
                         }
                     }
                     Role::Decoy(i) => {
