@@ -245,9 +245,14 @@ pub fn vortex_front(age: f64) -> f32 {
     if frame < 1.0 { -1.0 } else { frame * 48.0 }
 }
 
+/// Arrows a volley looses, each costing one.
+pub fn volley_shots(level: usize) -> usize {
+    level + 2
+}
+
 pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     match represent {
-        VOLLEY => [2, 2, 3, 3, 4, 5][level.min(5)],
+        VOLLEY => volley_shots(level) as u32,
         FAN_ARROWS => if level < 3 { 2 } else { 3 },
         _ => 0,
     }

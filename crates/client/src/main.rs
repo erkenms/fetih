@@ -1309,7 +1309,7 @@ impl Game {
         }
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
         let shots = match (represent, aim.target()) {
-            (skill::VOLLEY, Some(target)) => vec![target; skill_level + 2],
+            (skill::VOLLEY, Some(target)) => vec![target; skill::volley_shots(skill_level)],
             (skill::FAN_ARROWS, _) if sort == skill::FAN => self.in_fan(self.hero.cell, cell, reach, 120.0),
             _ => Vec::new(),
         };

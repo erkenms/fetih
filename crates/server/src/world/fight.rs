@@ -1109,7 +1109,7 @@ impl World {
         let share = rank.weapon_share().unwrap_or(100);
         let ranged = matches!(s.represent, VOLLEY | FAN_ARROWS);
         let shots = match (s.represent, aim) {
-            (VOLLEY, Aim::Role(target)) => vec![target; level + 2],
+            (VOLLEY, Aim::Role(target)) => vec![target; volley_shots(level)],
             (FAN_ARROWS, _) if s.sort == FAN => geo::in_fan(self.hostiles(id, now), cell, at, rank.distance, 120.0),
             _ => Vec::new(),
         };
