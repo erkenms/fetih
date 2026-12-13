@@ -29,6 +29,13 @@ const CORPSE_MS: f64 = 3000.0;
 const HERO_BODY: (f32, f32) = (-7.5, 122.0);
 /// How high `poisonstate`'s particles center over a hero's feet.
 const WORN_AT: f32 = 90.0;
+/// A knock-up's launch and its blows at the top, as shares of its time; then it falls.
+const RISE: f32 = 0.2;
+const HANG: f32 = 0.45;
+/// How far below the top each blow knocks it, as a share of the lift.
+const DIP: f32 = 0.25;
+/// Whirlwind Kick's blows on each target, the same on every client.
+const KICK_HITS: u32 = 4;
 /// xorshift32: blows only need to vary, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 
@@ -60,6 +67,10 @@ enum Act {
         action: u32,
         land_action: Option<u32>,
         knockup: bool,
+        /// Blows that bounce it at the top of a knock-up.
+        hits: u32,
+        /// When it bounces no more: the end of the bounce it died in.
+        still: f64,
     },
     Dead { since: f64 },
 }
@@ -229,6 +240,7 @@ impl Monster {
     /// Smoothly drags, knocks back, or kicks the monster into the air to `to`.
     /// When `motion` is `Knockup` (Whirlwind Kick), plays `923` (lying flat in air) + `924` (fall & get up)
     /// when the look has them, or falls back to `DIE` (`330`, flipped onto its back) while airborne.
+    /// `CMagicEffectMultiHit` lands a knock-up's blow as `KICK_HITS`, each replaying `923` while it lives.
     pub fn displace(
         &mut self,
         now: f64,
@@ -239,6 +251,10 @@ impl Monster {
         db: &RoleDb,
     ) {
         let knockup = matches!(motion, net::Displacement::Knockup);
+        // The server's knock-up of one the hero's cast already kicked.
+        if knockup && matches!(self.act, Act::Displace { knockup: true, start, ms, .. } if now - start < f64::from(ms * RISE)) {
+            return;
+        }
         if let Some(from) = face_from.filter(|&from| self.pos != from) {
             self.aim = facing(from - self.pos);
             self.facing = self.aim;
@@ -268,11 +284,44 @@ impl Monster {
             action,
             land_action,
             knockup,
+            hits: if knockup { KICK_HITS } else { 0 },
+            still: f64::INFINITY,
         };
+    }
+
+    /// When the blows of a Whirlwind Kick that began at `start` land: at each bounce.
+    pub fn kick_times(start: f64) -> Vec<f64> {
+        let ms = net::Displacement::Knockup.duration() as f32;
+        (0..KICK_HITS).map(|k| start + f64::from(ms * (RISE + HANG * k as f32 / KICK_HITS as f32))).collect()
+    }
+
+    pub fn kicked(&self) -> bool {
+        matches!(self.act, Act::Displace { hits: 1.., .. })
+    }
+
+    /// When a blow landing now shows: at each bounce still to come, else now.
+    pub fn blow_times(&self, now: f64) -> Vec<f64> {
+        let Act::Displace { start, hits: 1.., .. } = self.act else { return vec![now] };
+        let times: Vec<f64> = Self::kick_times(start).into_iter().filter(|&at| at >= now).collect();
+        if times.is_empty() { vec![now] } else { times }
+    }
+
+    /// When the latest bounce came, and when it ends, if it is bouncing.
+    fn bounce(&self, now: f64) -> Option<(f64, f64)> {
+        let Act::Displace { start, ms, hits, still, .. } = self.act else { return None };
+        let t = ((now - start) as f32 / ms - RISE) / HANG;
+        let at = |k: f32| start + f64::from(ms * (RISE + HANG * k / hits as f32));
+        let k = (t * hits as f32).floor();
+        (hits > 0 && (0.0..1.0).contains(&t) && at(k) < still).then(|| (at(k), at(k + 1.0)))
     }
 
     pub fn confirm_hurt(&mut self, now: f64, hp: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
         if matches!(self.act, Act::Displace { .. }) {
+            // Killed in the air: it finishes this bounce, then only falls.
+            let end = self.bounce(now).map_or(now, |(_, end)| end);
+            if let Act::Displace { still, .. } = &mut self.act && hp == 0 && *still == f64::INFINITY {
+                *still = end;
+            }
             self.hp = hp;
             return;
         }
@@ -311,20 +360,21 @@ impl Monster {
         match self.act {
             // Born again when the server says.
             Act::Dead { .. } => return,
-            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, .. } => {
+            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, hits, still, .. } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
                 self.cell = world.world_to_cell(self.pos);
                 self.ground = world.stacked(self.cell) as f32;
                 let arc = if knockup {
-                    // Launch quickly into the air, hang supine, then drop back down onto its back.
-                    if t < 0.25 {
-                        (std::f32::consts::FRAC_PI_2 * (t / 0.25)).sin()
-                    } else if t < 0.55 {
-                        1.0
+                    // Launch quickly, bounce a little under the top with each blow, then drop onto its back.
+                    if t < RISE {
+                        (std::f32::consts::FRAC_PI_2 * (t / RISE)).sin()
+                    } else if t < RISE + HANG {
+                        let bounce = ((t - RISE) / HANG * hits as f32).fract();
+                        1.0 - DIP * (std::f32::consts::PI * bounce).sin() * f32::from(u8::from(now < still))
                     } else {
-                        let fall = (t - 0.55) / 0.45;
+                        let fall = (t - RISE - HANG) / (1.0 - RISE - HANG);
                         (1.0 - fall * fall).max(0.0)
                     }
                 } else {
@@ -337,8 +387,9 @@ impl Monster {
                     self.ground = world.stacked(to) as f32;
                     self.lift = self.ground;
                     if !self.alive() {
-                        self.model.clip(vfs, db, DIE);
-                        self.act = Act::Dead { since: now };
+                        // Already fallen: it lands as it lies, without falling again.
+                        let fell = self.model.frames(vfs, db, DIE) as f64 * f64::from(FRAME_MS);
+                        self.act = Act::Dead { since: now - fell };
                     } else if let Some(land) = land_action {
                         let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
                         self.act = Act::Once { action: land, start: now, ms: land_ms };
@@ -388,7 +439,8 @@ impl Monster {
             Act::Displace { start, ms, action, knockup, .. } => {
                 let frames = self.model.frames(vfs, db, action) as f32;
                 let frame = if knockup && action == KNOCKUP_AIR {
-                    ((now - start) as f32 / FRAME_MS) % frames.max(1.0)
+                    let since = self.bounce(now).map_or(start, |(at, _)| at);
+                    ((now - since) as f32 / FRAME_MS) % frames.max(1.0)
                 } else if knockup && action == DIE {
                     // Hold the flipped-onto-back peak pose while airborne, then settle on landing.
                     let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);

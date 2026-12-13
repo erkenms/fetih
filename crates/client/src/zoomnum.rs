@@ -33,6 +33,21 @@ pub struct ZoomNum {
     pub color: [f32; 3],
 }
 
+/// `CMagicEffectMultiHit::ProcessDropBloodEffectOfTarget`: a blow shown as `hits` numbers, each
+/// but the last its share ±5 % (`roll` gives 1..=20), the last what is left.
+pub fn split(total: u32, hits: usize, mut roll: impl FnMut() -> u32) -> Vec<u32> {
+    let hits = hits as u32;
+    if hits <= 1 || total < hits {
+        return vec![total];
+    }
+    let share = total / hits;
+    let mut parts: Vec<u32> = (1..hits)
+        .map(|_| (i64::from(share) + (i64::from(roll()) - 10) * i64::from(share / 20) / 10) as u32)
+        .collect();
+    parts.push(total - parts.iter().sum::<u32>());
+    parts
+}
+
 impl ZoomNum {
     pub fn done(&self, now: f64) -> bool {
         now - self.start > POP_MS + RISE_MS

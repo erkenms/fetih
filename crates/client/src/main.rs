@@ -711,8 +711,35 @@ impl Game {
     }
 
     fn monster_number(&mut self, i: usize, damage: u32, now: f64) {
-        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        self.monsters[i].numbers.push(ZoomNum { value: damage, start: now, dx, color: zoomnum::HERO_BLOW });
+        let times = self.monsters[i].blow_times(now);
+        self.monster_numbers(i, damage, times, now);
+    }
+
+    /// Shows a blow as one number at each of `times`.
+    fn monster_numbers(&mut self, i: usize, damage: u32, times: Vec<f64>, now: f64) {
+        let parts = zoomnum::split(damage, times.len(), || self.rng.range(1, 20));
+        let times = if parts.len() == 1 { vec![now] } else { times };
+        for (value, start) in parts.into_iter().zip(times) {
+            let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+            self.monsters[i].numbers.push(ZoomNum { value, start, dx, color: zoomnum::HERO_BLOW });
+        }
+    }
+
+    /// Whirlwind Kick: kicks it up for its blows; one that landed this instant shows with them.
+    /// `CMagicEffectMultiHit::ProcessTargetWound` leaves the dead where they fell.
+    fn knock_up(&mut self, i: usize, cell: IVec2, from: Option<Vec2>, now: f64) {
+        let dead = !self.monsters[i].alive();
+        let fallen = dead && !self.monsters[i].kicked();
+        if !dead {
+            self.monsters[i].displace(now, cell, Displacement::Knockup, from, &self.vfs, &self.db);
+        }
+        let numbers = &mut self.monsters[i].numbers;
+        let landed: Vec<u32> = numbers.iter().filter(|n| n.start == now).map(|n| n.value).collect();
+        numbers.retain(|n| n.start != now);
+        for value in landed {
+            let times = if fallen { Monster::kick_times(now) } else { self.monsters[i].blow_times(now) };
+            self.monster_numbers(i, value, times, now);
+        }
     }
 
     /// Shows the hero's blow the server dealt: its number, sound and, for a kill, the count.
@@ -2010,7 +2037,7 @@ impl Game {
     ) {
         let cell = self.monsters[monster].cell;
         match sort {
-            skill::WHIRLWIND_KICK => self.monsters[monster].displace(now, cell, Displacement::Knockup, Some(from), &self.vfs, &self.db),
+            skill::WHIRLWIND_KICK => self.knock_up(monster, cell, Some(from), now),
             skill::GALE_BOMB | skill::DASH_HIT => {
                 let origin = if sort == skill::GALE_BOMB {
                     self.aim_cell(aim).unwrap_or_else(|| self.world.world_to_cell(from))

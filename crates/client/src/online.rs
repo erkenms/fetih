@@ -689,6 +689,7 @@ impl Game {
                     SkillImpact::Poison { share, step, times, .. } => {
                         m.poison = Some(crate::monster::Poison { share, every: f64::from(step) * 1000.0, next: until(step), left: times });
                     }
+                    SkillImpact::Displace { cell, motion: net::Displacement::Knockup } => self.knock_up(i, IVec2::from_array(cell), from, now),
                     SkillImpact::Displace { cell, motion } => {
                         m.displace(now, IVec2::from_array(cell), motion, from, &self.vfs, &self.db);
                     }
