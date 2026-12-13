@@ -11,6 +11,10 @@ use crate::gfx::{Batch, Graphics, Vertex};
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
 const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
+/// View-space depth bias pulling hair/helmets slightly ahead of the scalp: several Conquer
+/// hair meshes (including 321, scaled to 0.928 in its own motion) sit ~0.1–0.7 units inside
+/// the low-poly back of the head on starter/naked bodies.
+const HEAD_DEPTH_BIAS: f32 = 1.2;
 
 pub struct RoleDb {
     objects: HashMap<u64, String>,
@@ -464,7 +468,7 @@ impl Model {
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4)> = Vec::new();
+        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4, f32)> = Vec::new();
         let body_root = if self.mount.is_empty() {
             Mat4::IDENTITY
         } else {
@@ -474,7 +478,7 @@ impl Model {
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, Mat4::IDENTITY));
+                    groups.push((sm, motion, Mat4::IDENTITY, 0.0));
                 }
             }
             root
@@ -489,6 +493,7 @@ impl Model {
                         .or_else(|| stand.and_then(|c| c.tracks.get(i)))
                         .or(sm.own_motion.as_ref()),
                     body_root,
+                    0.0,
                 ));
             }
         }
@@ -497,7 +502,7 @@ impl Model {
             self.head
                 .iter()
                 .filter(|sm| !sm.dummy)
-                .map(|sm| (sm, sm.own_motion.as_ref(), armet)),
+                .map(|sm| (sm, sm.own_motion.as_ref(), armet, HEAD_DEPTH_BIAS)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -516,7 +521,7 @@ impl Model {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks.and_then(|tracks| tracks.get(i)).or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, root));
+                    groups.push((sm, motion, root, 0.0));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
@@ -529,7 +534,7 @@ impl Model {
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
             let mut low = f32::MIN;
-            for (sm, motion, parent) in &groups {
+            for (sm, motion, parent, _) in &groups {
                 sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
                 for v in &sm.mesh.vertices {
                     low = low.max(parent.transform_point3(skin(&scratch, sm.mesh.initial, v)).z);
@@ -541,7 +546,7 @@ impl Model {
             }
         }
 
-        for (shadow, (sm, motion, parent)) in [true, false]
+        for (shadow, (sm, motion, parent, depth_bias)) in [true, false]
             .into_iter()
             .flat_map(|s| groups.iter().map(move |g| (s, g)))
         {
@@ -566,8 +571,9 @@ impl Model {
                 view_pos.push(view.transform_point3(world));
             }
             let lift = if shadow { pose.ground } else { pose.lift };
+            let bias = if shadow { 0.0 } else { *depth_bias };
             let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
-                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y],
+                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y - bias],
                 uv: [uv.x, uv.y],
                 color: [shade, shade, shade, 1.0],
             };
