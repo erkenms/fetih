@@ -8,6 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::Result;
 use glam::IVec2;
 use net::{Down, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
+use rules::geo::{Ground, paces as far};
 use tq::Vfs;
 use tq::map::DMap;
 
@@ -131,8 +132,7 @@ impl Map {
         (0..self.width).contains(&c.x) && (0..self.height).contains(&c.y) && !self.blocked[(c.y * self.width + c.x) as usize]
     }
 
-    fn ground(&self, c: IVec2) -> rules::geo::Ground {
-        use rules::geo::Ground;
+    fn ground(&self, c: IVec2) -> Ground {
         if !(0..self.width).contains(&c.x) || !(0..self.height).contains(&c.y) {
             return Ground::Obstacle;
         }
@@ -159,14 +159,24 @@ impl Map {
             cell += (to - cell).signum();
         }
 
-        let mut seen = HashSet::from([from]);
+        const SIDE: usize = (LEASH as usize) * 2 + 1;
+        let idx = |c: IVec2| (c.y - home.y + LEASH) as usize * SIDE + (c.x - home.x + LEASH) as usize;
+        let mut seen = [false; SIDE * SIDE];
+        if far(home, from) <= LEASH {
+            seen[idx(from)] = true;
+        }
         let mut queue = VecDeque::from([(from, from)]);
         while let Some((cell, first)) = queue.pop_front() {
             for offset in NEIGHBORS {
                 let next = cell + offset;
-                if !can_step(next) || !seen.insert(next) {
+                if !can_step(next) {
                     continue;
                 }
+                let slot = &mut seen[idx(next)];
+                if *slot {
+                    continue;
+                }
+                *slot = true;
                 let first = if cell == from { next } else { first };
                 if far(next, to) <= reach {
                     return Some(first);
@@ -382,10 +392,6 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     start: Instant,
     epoch_ms: f64,
-}
-
-fn far(a: IVec2, b: IVec2) -> i32 {
-    a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)).min(i32::MAX as u32) as i32
 }
 
 fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
@@ -2913,5 +2919,109 @@ mod tests {
         world.handle(1, Up::Use(net::Spot::Worn(net::Gear::Steed)));
         assert!(!world.players[&1].fight.status.mounted);
         assert_eq!(world.players[&1].look.mount, None);
+    }
+
+    #[test]
+    fn monster_step_converges_and_respects_leash_and_walls() {
+        let mut s = 0x9001u64;
+        let mut next = || {
+            s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        for _ in 0..150 {
+            let (w, h) = (25, 25);
+            let blocked: Vec<bool> = (0..(w * h) as usize).map(|_| next() % 4 == 0).collect();
+            let map = Map {
+                width: w,
+                height: h,
+                blocked,
+                water: vec![false; (w * h) as usize],
+                altitude: vec![0; (w * h) as usize],
+                region: vec![1; (w * h) as usize],
+                exits: &[],
+            };
+            let home = IVec2::new(12, 12);
+            let from = IVec2::new((next() % w as u64) as i32, (next() % h as u64) as i32);
+            let to = IVec2::new((next() % w as u64) as i32, (next() % h as u64) as i32);
+            let reach = 1 + (next() % 4) as i32;
+            if !map.walkable(from) || far(home, from) > LEASH {
+                continue;
+            }
+            if far(from, to) <= reach || far(home, to) > LEASH + reach {
+                assert_eq!(map.monster_step(from, to, reach, home), None);
+                continue;
+            }
+            let mut cell = from;
+            let mut visited = HashSet::from([cell]);
+            if let Some(first) = map.monster_step(cell, to, reach, home) {
+                assert_eq!(far(cell, first), 1);
+                assert!(map.walkable(first));
+                assert!(far(home, first) <= LEASH);
+                cell = first;
+                visited.insert(cell);
+                while far(cell, to) > reach {
+                    let step = map.monster_step(cell, to, reach, home).expect("path must continue to target");
+                    assert_eq!(far(cell, step), 1);
+                    assert!(map.walkable(step));
+                    assert!(far(home, step) <= LEASH);
+                    assert!(visited.insert(step), "monster_step cycled");
+                    cell = step;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn blocks_spatial_index_matches_naive_scan() {
+        let mut s = 0x9002u64;
+        let mut next = || {
+            s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^ (z >> 31)
+        };
+        let maps = [MapId::by_key("twin_city").unwrap(), MapId::by_key("market").unwrap()];
+        let mut blocks = Blocks::default();
+        let mut truth: HashMap<u32, (MapId, IVec2)> = HashMap::new();
+        for _ in 0..1500 {
+            let id = (next() % 80) as u32;
+            let m = maps[(next() as usize) % maps.len()];
+            let c = IVec2::new((next() % 120) as i32 - 60, (next() % 120) as i32 - 60);
+            match next() % 4 {
+                0 => {
+                    if let Some((om, oc)) = truth.insert(id, (m, c)) {
+                        blocks.move_role(id, (om, oc), (m, c));
+                    } else {
+                        blocks.insert(id, m, c);
+                    }
+                }
+                1 => {
+                    if let Some((om, oc)) = truth.remove(&id) {
+                        blocks.remove(id, om, oc);
+                    }
+                }
+                _ => {
+                    let reach = (next() % 40) as i32;
+                    let got: HashSet<u32> = blocks.near(m, c, reach).collect();
+                    for (&rid, &(rm, rc)) in &truth {
+                        if rm == m && far(rc, c) <= reach {
+                            assert!(got.contains(&rid), "missing nearby role {rid}");
+                        }
+                    }
+                    for &rid in &got {
+                        let &(rm, _) = truth.get(&rid).expect("ghost role in blocks");
+                        assert_eq!(rm, m);
+                    }
+                }
+            }
+        }
+        for (id, (m, c)) in truth {
+            blocks.remove(id, m, c);
+        }
+        assert!(blocks.0.is_empty());
     }
 }

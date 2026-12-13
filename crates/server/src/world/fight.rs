@@ -149,26 +149,9 @@ impl Player {
     /// How it looks: a ghost, a monster it became, Path of Shadow's suit, or its clothes.
     pub(super) fn derived_look(&self, now: f64) -> Look {
         let inv = self.inv();
-        let dressed = hero::look(&inv);
-        if self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS {
-            return Look::ghost(dressed.body);
-        }
-        if let Some((body, until)) = self.fight.status.transform
-            && now < until
-        {
-            return Look::monster(body);
-        }
-        let mut look = if self.fight.status.shadow {
-            hero::shadow_look(dressed, self.power())
-        } else {
-            dressed
-        };
-        if self.fight.status.mounted
-            && let Some(steed) = inv.steed()
-        {
-            look = hero::mounted_look(look, rules::gear::steed_mount_id(steed));
-        }
-        look
+        let ghost = self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS;
+        let transform = self.fight.status.transform.and_then(|(body, until)| (now < until).then_some(body));
+        hero::effective_look(&inv, ghost, transform, self.fight.status.shadow, self.fight.status.mounted, self.power())
     }
 
     /// Whether it may cast a skill it knows: passives fire by themselves, and the hands and
@@ -1676,16 +1659,26 @@ impl World {
 
     /// Lands what is due, and moves every hero's and monster's status on.
     pub(super) fn fight_tick(&mut self, now: f64) {
-        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending).into_iter().partition(|(at, _)| *at <= now);
-        self.pending = later;
-        let mut due = due;
-        due.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, what) in due {
-            match what {
-                Pending::Blow { by, target, damage, from, reach, knife } => self.land_blow(by, target, damage, from, reach, knife, now),
-                Pending::MonsterBlow { monster, hero } => self.land_monster_blow(monster, hero, now),
-                Pending::Spell(spell) => self.land_spell(*spell, now),
-                Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
+        if !self.pending.is_empty() {
+            let mut due = Vec::new();
+            let mut i = 0;
+            while i < self.pending.len() {
+                if self.pending[i].0 <= now {
+                    due.push(self.pending.swap_remove(i));
+                } else {
+                    i += 1;
+                }
+            }
+            if !due.is_empty() {
+                due.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for (_, what) in due {
+                    match what {
+                        Pending::Blow { by, target, damage, from, reach, knife } => self.land_blow(by, target, damage, from, reach, knife, now),
+                        Pending::MonsterBlow { monster, hero } => self.land_monster_blow(monster, hero, now),
+                        Pending::Spell(spell) => self.land_spell(*spell, now),
+                        Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
+                    }
+                }
             }
         }
         let ids: Vec<u32> = self.players.keys().copied().collect();
@@ -1799,19 +1792,22 @@ impl World {
         let now = self.now();
         let Some(p) = self.players.get_mut(&id) else { return };
         let vitals = [u64::from(p.hero.hp), u64::from(p.hero.mp), u64::from(p.hero.level), p.hero.exp];
-        let status = p.fight.status.clone();
-        let (sent_status, sent_vitals) = match &p.fight.sent {
-            Some((status, vitals)) => (Some(status), Some(*vitals)),
-            None => (None, None),
+        let (vitals_changed, status_changed) = match &p.fight.sent {
+            Some((sent_status, sent_vitals)) => (*sent_vitals != vitals, *sent_status != p.fight.status),
+            None => (true, true),
         };
-        if sent_vitals != Some(vitals) {
+        if vitals_changed {
             p.tell(Down::Vitals { hp: p.hero.hp, mp: p.hero.mp, level: p.hero.level, exp: p.hero.exp });
         }
-        if sent_status != Some(&status) {
-            p.tell(Down::Status(Box::new(status.shifted(-now))));
+        if status_changed {
+            p.tell(Down::Status(Box::new(p.fight.status.shifted(-now))));
         }
-        let effects = net::Effects::at(&status, now);
-        p.fight.sent = Some((status, vitals));
+        let effects = net::Effects::at(&p.fight.status, now);
+        if status_changed {
+            p.fight.sent = Some((p.fight.status.clone(), vitals));
+        } else if let Some((_, sent_vitals)) = &mut p.fight.sent {
+            *sent_vitals = vitals;
+        }
         if effects != p.fight.visible {
             p.fight.visible = effects;
             self.tell_watchers(id, Down::Effects { id, effects });

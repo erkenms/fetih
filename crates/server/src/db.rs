@@ -16,6 +16,7 @@ impl Db {
         let db = Self::connect(path)?;
         let c = &db.0;
         c.pragma_update(None, "journal_mode", "wal")?;
+        c.pragma_update(None, "synchronous", "NORMAL")?;
         c.execute_batch(
             "CREATE TABLE IF NOT EXISTS hero (
                 name TEXT PRIMARY KEY COLLATE NOCASE,
