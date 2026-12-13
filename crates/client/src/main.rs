@@ -31,7 +31,7 @@ use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
 use effect::{ArrowArt, EffectDb};
 use gfx::{Camera, Frame, Gfx};
-use hero::Hero;
+use hero::{Hero, Travel};
 use monster::{Kind, Monster, Poison, Rng};
 use net::Displacement;
 use role::{Look, Model, Pose, RoleDb};
@@ -97,7 +97,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -739,7 +739,7 @@ impl Game {
     }
 
     /// Takes on the hero's status as the server keeps it, times on this clock.
-    pub(crate) fn apply_status(&mut self, st: &rules::status::Status) {
+    pub(crate) fn apply_status(&mut self, st: &rules::status::Status, now: f64) {
         if st.oblivion_beads > self.status.oblivion_beads && st.oblivion_until > 0.0 {
             self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
         }
@@ -755,7 +755,9 @@ impl Game {
         (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
         let mounted_changed = h.mounted != st.mounted;
         h.mounted = st.mounted;
-        h.vigor = st.vigor;
+        if h.vigor != st.vigor {
+            (h.vigor, h.vigor_at) = (st.vigor, now);
+        }
         let transformed = self.status.transform.map(|t| t.0) != st.transform.map(|t| t.0) || self.status.shadow != st.shadow;
         self.status = st.clone();
         self.hero.effects.clones = st.clones;
@@ -3212,13 +3214,13 @@ impl Game {
                     self.armed_xp = Some(id);
                 }
             }
-            Hit::Walk(pos, leap) => {
+            Hit::Walk(pos, travel) => {
                 self.pickup = None;
                 self.target = None;
                 self.foe = None;
                 self.spell = None;
                 self.landing_action = None;
-                self.hero.travel_to(pos, leap);
+                self.hero.travel_to(pos, travel);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
             Hit::Revive(here) => {
@@ -3571,7 +3573,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 }
                 "jump" => game.hero.jump_to(target),
                 "charge" => game.hero.charge_to_point(game.world.cell_to_world(target)),
-                "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
+                "leap" => game.hero.travel_to(game.world.cell_to_world(target), Travel::Leap),
+                "far-charge" => game.hero.travel_to(game.world.cell_to_world(target), Travel::Charge),
                 "esc" => {
                     if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
                         game.ui.toggle_exit();
@@ -4084,7 +4087,8 @@ impl ApplicationHandler for App {
                     } else {
                         self.held = false;
                         let hit = match hit {
-                            Hit::Walk(p, _) => Hit::Walk(p, self.mods.control_key() || self.mods.super_key()),
+                            Hit::Walk(p, _) if self.mods.control_key() || self.mods.super_key() => Hit::Walk(p, Travel::Leap),
+                            Hit::Walk(p, _) if self.mods.alt_key() && self.game.hero.mounted => Hit::Walk(p, Travel::Charge),
                             hit => hit,
                         };
                         self.game.hit(hit, world_mouse, now);
@@ -4379,26 +4383,42 @@ fn a_held_charge_covers_twice_a_gallop() {
     };
     let (gallop, charge) = (gone(false), gone(true));
     assert!((charge / gallop - 2.0).abs() < 0.2, "gallop {gallop} charge {charge}");
-    game.hero.vigor = 0;
+    game.hero.mounted = true;
+    game.hero.travel_to(to, Travel::Charge);
+    game.hero.update(16.0, &game.world, None, &game.vfs, &game.db, &mut game.model);
+    assert!(game.hero.charging(), "a far trip charges the whole way");
+    (game.hero.vigor, game.hero.max_vigor) = (99, 1000);
     game.hero.charge_to_point(to);
-    assert!(!game.hero.charging(), "no charge without vigor");
+    assert!(!game.hero.charging(), "no charge under a tenth of vigor");
 }
 
 #[test]
-fn walks_at_any_pace_keep_off_blocked_cells() {
-    let Some(game) = test_game() else { return };
-    let w = &game.world;
-    for (a, b) in [((600, 600), (300, 278)), ((300, 278), (600, 600))] {
-        let from = w.cell_to_world(IVec2::from(a));
-        let route: std::collections::VecDeque<Vec2> = w.travel(from, w.cell_to_world(IVec2::from(b))).into();
-        for k in 1..100 {
-            let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
-            while !route.is_empty() {
-                world::advance(&mut pos, &mut leg, &mut route, k as f32 * 0.0013);
-                assert!(w.walkable(w.world_to_cell(pos)), "{a:?} at {} a frame", k as f32 * 0.0013);
-            }
-        }
-    }
+fn a_steed_jumps_at_its_riders_pace_while_it_has_the_vigor() {
+    let Some(mut game) = test_game() else { return };
+    let start = game.hero.cell;
+    let Some(to) = (2..6).map(|x| start + IVec2::new(x, 0)).rfind(|&c| game.world.jump_target(start, c) == Some(c)) else { return };
+    let mut jump_ms = |mounted: bool, vigor: u32| {
+        let g = &mut game;
+        g.hero.blink(&g.world, start, 0.0);
+        (g.hero.mounted, g.hero.run, g.hero.vigor) = (mounted, true, vigor);
+        g.hero.jump_to(to);
+        (0..200).map(|t| f64::from(t * 16)).find(|&t| {
+            g.hero.update(t, &g.world, None, &g.vfs, &g.db, &mut g.model);
+            g.hero.cell == to
+        })
+    };
+    let afoot = jump_ms(false, 0).expect("jumps on foot");
+    assert_eq!(jump_ms(true, 1000), Some(afoot));
+    assert_eq!(jump_ms(true, 0), None, "no jump without vigor");
+}
+
+#[test]
+fn a_mounted_hero_sits_only() {
+    let Some(mut game) = test_game() else { return };
+    game.hero.mounted = true;
+    assert!(!game.gesture(270, 0.0));
+    assert!(game.gesture(hero::SIT, 0.0));
+    assert_eq!(game.hero.posture(), hero::SIT);
 }
 
 #[test]
@@ -5533,4 +5553,21 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance + 2000.0));
     game.update(t_stance + 2000.0);
     assert!(game.hero.defensive_stance.is_none());
+}
+
+#[test]
+fn walks_at_any_pace_keep_off_blocked_cells() {
+    let Some(game) = test_game() else { return };
+    let w = &game.world;
+    for (a, b) in [((600, 600), (300, 278)), ((300, 278), (600, 600))] {
+        let from = w.cell_to_world(IVec2::from(a));
+        let route: std::collections::VecDeque<Vec2> = w.travel(from, w.cell_to_world(IVec2::from(b))).into();
+        for k in 1..100 {
+            let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
+            while !route.is_empty() {
+                world::advance(&mut pos, &mut leg, &mut route, k as f32 * 0.0013);
+                assert!(w.walkable(w.world_to_cell(pos)), "{a:?} at {} a frame", k as f32 * 0.0013);
+            }
+        }
+    }
 }

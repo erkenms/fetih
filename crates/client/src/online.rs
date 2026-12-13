@@ -147,13 +147,14 @@ impl Online {
         let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
     }
 
-    fn sync_move(&mut self, h: &Hero) {
+    fn sync_move(&mut self, h: &mut Hero) {
         let (to, step) = match h.jump_dest() {
             Some(to) => (to, Step::Jump),
             None if h.charging() => (h.cell, Step::Charge),
             None => (h.cell, if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
         if to != self.sent.cell {
+            h.spend_vigor(step, (to - self.sent.cell).abs().max_element() as u32);
             self.sent.cell = to;
             self.send(Up::Move { cell: to.to_array(), step });
         }
@@ -214,7 +215,7 @@ impl Game {
 
     pub(crate) fn send_synced(&mut self, msg: Up) {
         self.send_item_acts();
-        self.online.sync_move(&self.hero);
+        self.online.sync_move(&mut self.hero);
         self.online.send(msg);
     }
 
@@ -529,7 +530,7 @@ impl Game {
             Down::Vitals { hp, mp, level, exp } => {
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
-            Down::Status(status) => self.apply_status(&status.shifted(now)),
+            Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Practice { skill, level, exp } => {
                 if let Some(known) = self.hero.skills.iter_mut().find(|s| s.id == skill) {
                     known.level = level;
@@ -910,8 +911,8 @@ impl Game {
                 TradeAct::Cancel => Up::TradeCancel,
             });
         }
+        o.sync_move(&mut self.hero);
         let h = &self.hero;
-        o.sync_move(h);
         if h.posture() != o.sent.gesture {
             o.sent.gesture = h.posture();
             o.send(Up::Gesture(o.sent.gesture));

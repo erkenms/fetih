@@ -70,6 +70,10 @@ pub(super) struct Fighter {
     visible: net::Effects,
     pub stamina_at: f64,
     pub xp_at: f64,
+    /// Its last step, blow or spell; its last vigor regained; when galloping spent the last.
+    pub busy_at: f64,
+    pub vigor_at: f64,
+    pub vigor_out: f64,
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
     /// What its client was last told.
@@ -78,7 +82,7 @@ pub(super) struct Fighter {
 
 impl Fighter {
     pub fn new(now: f64) -> Self {
-        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, stamina_at: now, xp_at: now, poisoner: None, sent: None }
+        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, stamina_at: now, xp_at: now, busy_at: now, vigor_at: now, vigor_out: f64::NEG_INFINITY, poisoner: None, sent: None }
     }
 }
 
@@ -1705,7 +1709,6 @@ impl World {
         let knife = inv.knife().is_some();
         let steed = inv.steed();
         let max_vigor = inv.max_vigor();
-        let moved_at = p.moved_at;
         let gesture = p.gesture;
         let max = hero::stats(p.profession(), p.hero.level, inv.worn_items());
         let f = &mut p.fight;
@@ -1717,10 +1720,19 @@ impl World {
                 _ => 3,
             };
             f.status.stamina = (f.status.stamina + ticks.saturating_mul(gain)).min(hero::MAX_STAMINA);
-            if steed.is_some() && (!f.status.mounted || now - moved_at >= 600.0) {
-                f.status.vigor = (f.status.vigor + ticks.saturating_mul(50)).min(max_vigor);
-            }
             f.stamina_at += f64::from(ticks) * 1000.0;
+        }
+        // A second of rest at a time, counted from when it began, as the client's bar fills;
+        // an unridden steed rests whatever its hero does.
+        let mounted = f.status.mounted;
+        let rest = if mounted { f.vigor_at.max(f.busy_at + rules::gear::REST_MS) } else { f.vigor_at };
+        let ticks = ((now - rest) / 1000.0).max(0.0) as u32;
+        if steed.is_some() && ticks > 0 {
+            let gain = rules::gear::vigor_regen(!mounted || gesture == hero::SIT);
+            f.status.vigor = (f.status.vigor + ticks.saturating_mul(gain)).min(max_vigor);
+            f.vigor_at = rest + f64::from(ticks) * 1000.0;
+        } else if now < rest {
+            f.vigor_at = now;
         }
         let st = &mut f.status;
         if st.xp_ready_until > 0.0 && now >= st.xp_ready_until {

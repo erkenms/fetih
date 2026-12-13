@@ -962,7 +962,7 @@ fn mounted_model_loads_and_builds() {
         mount: Some(rules::gear::steed_mount_id(300089)),
     }).unwrap();
     assert!(!model.mount.is_empty(), "steed mount meshes should load");
-    for action in [100, 110, 120, 130, 401, 701, 702] {
+    for action in [100, 110, 120, 130, 250, 401, 701, 702] {
         let clip = model.clip(&vfs, &db, action).unwrap_or_else(|| panic!("missing mounted clip {action}"));
         assert!(!clip.mount.is_empty(), "missing mount motion for action {action}");
     }
@@ -981,3 +981,4 @@ fn mounted_model_loads_and_builds() {
     // Horse (1) + saddle (1) + body (1) + head (1) + right weapon (1) = 5 meshes × 2 (shadow + lit) = 10 batches.
     assert_eq!(batches.len(), 10);
 }
+

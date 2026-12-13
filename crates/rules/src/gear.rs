@@ -67,8 +67,23 @@ pub fn steed_speed(id: u32) -> f32 {
 
 /// A charge covers ground this many times as fast as a gallop.
 pub const CHARGE_PACE: f32 = 2.0;
-/// Vigor a charge spends a cell.
-pub const CHARGE_VIGOR: u32 = 4;
+/// Vigor a gallop, charge and mounted jump spend a cell.
+pub const RUN_VIGOR: u32 = 1;
+pub const CHARGE_VIGOR: u32 = 2;
+pub const JUMP_VIGOR: u32 = 4;
+
+/// A steed only charges above a tenth of its vigor.
+pub fn can_charge(vigor: u32, max_vigor: u32) -> bool {
+    vigor >= CHARGE_VIGOR && vigor * 10 >= max_vigor
+}
+
+/// How long a rider does nothing (no step, blow or spell) before its steed regains vigor.
+pub const REST_MS: f64 = 1000.0;
+
+/// Vigor a steed regains a second: standing under its rider, or unridden or its rider sitting.
+pub fn vigor_regen(eased: bool) -> u32 {
+    if eased { 16 } else { 4 }
+}
 
 /// Gallop speed bonus in percent, for item tooltips.
 pub fn steed_speed_percent(id: u32) -> u32 {

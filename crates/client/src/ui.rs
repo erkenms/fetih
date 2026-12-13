@@ -14,7 +14,7 @@ pub use rules::gear::{Gear, Inventory, Spot, Stack};
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
-use crate::hero::{Hero, Profession, Stats};
+use crate::hero::{Hero, Profession, Stats, Travel};
 use crate::kit::{self, Grip, Orbs, Pill, Plate};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
@@ -689,6 +689,21 @@ impl TextInput {
     }
 }
 
+/// The vigor bar's fill: red when spent, through orange and yellow, to green when full.
+fn vigor_color(ratio: f32) -> [f32; 4] {
+    const STOPS: [(f32, [f32; 3]); 4] = [
+        (0.0, [0.85, 0.18, 0.15]),
+        (0.3, [0.92, 0.48, 0.16]),
+        (0.6, [0.92, 0.80, 0.22]),
+        (1.0, [0.25, 0.82, 0.42]),
+    ];
+    let i = STOPS.iter().rposition(|(at, _)| *at <= ratio).unwrap_or(0).min(STOPS.len() - 2);
+    let ((a, from), (b, to)) = (STOPS[i], STOPS[i + 1]);
+    let t = ((ratio - a) / (b - a)).clamp(0.0, 1.0);
+    let c = |k: usize| from[k] + (to[k] - from[k]) * t;
+    [c(0), c(1), c(2), 1.0]
+}
+
 fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
     if frames.is_empty() {
         return None;
@@ -735,7 +750,7 @@ pub enum Hit {
     /// A revive button: Revive Here if true.
     Revive(bool),
     /// A minimap point to go to; `true` to jump there (Ctrl).
-    Walk(Vec2, bool),
+    Walk(Vec2, Travel),
     Drop(usize),
     Quit,
 }
@@ -1648,17 +1663,14 @@ impl Ui {
             let bar_pos = Vec2::new(pos.x, pos.y + btn.y + 2.0);
             let bar_size = Vec2::new(btn.x, bar_h);
             kit::fill(gfx, f, bar_pos, bar_size, [0.08, 0.08, 0.10, 0.85]);
-            let vigor_ratio = (hero.vigor as f32 / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+            let vigor_ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
             if vigor_ratio > 0.0 {
-                let fill_color = if vigor_ratio > 0.25 {
-                    [0.25, 0.82, 0.42, 1.0]
-                } else {
-                    [0.90, 0.40, 0.18, 1.0]
-                };
-                kit::fill(gfx, f, bar_pos + Vec2::ONE, Vec2::new((bar_size.x - 2.0) * vigor_ratio, bar_size.y - 2.0), fill_color);
+                let fill = Vec2::new((bar_size.x - 2.0) * vigor_ratio, bar_size.y - 2.0);
+                kit::fill(gfx, f, bar_pos + Vec2::ONE, fill, vigor_color(vigor_ratio));
             }
             kit::outline(gfx, f, bar_pos, bar_size, kit::BRASS);
             self.hot.push((format!("xp {}", crate::skill::RIDING_ID), pos, btn, true));
+            self.hot.push(("vigor".into(), bar_pos - Vec2::Y * 2.0, bar_size + Vec2::Y * 5.0, false));
         }
         // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
         if !xp_skills.is_empty() {
@@ -3087,7 +3099,12 @@ impl Ui {
             let percent = 100.0 * f64::from(exp) / f64::from(rank.need_exp);
             data::text("skill_exp").replace("%s", &format!("{percent:.3}%"))
         };
-        let lines: Vec<String> = [magic.name.clone(), level, rank.desc_ex.clone(), raise]
+        self.text_tip(gfx, f, &[magic.name.clone(), level, rank.desc_ex.clone(), raise], dpi);
+    }
+
+    /// `CMyShellDlg::ShowMagicTip`'s box: wrapped white lines, half-black, above the mouse.
+    fn text_tip(&self, gfx: &mut Gfx, f: &mut Frame, lines: &[String], dpi: f32) {
+        let lines: Vec<String> = lines
             .iter()
             .filter(|line| !line.is_empty())
             .flat_map(|line| self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX))
@@ -3122,6 +3139,11 @@ impl Ui {
         }
         if let Some(skill) = self.spell_under_mouse(hero) {
             self.magic_tip(gfx, f, skill, hero, dpi);
+            return;
+        }
+        if self.hit(self.mouse) == Some("vigor") {
+            let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
+            self.text_tip(gfx, f, &[data::text("tip_vigor").replace("%s", &vigor)], dpi);
             return;
         }
         let shop_item = self
@@ -3296,7 +3318,7 @@ impl Ui {
             return Hit::Click;
         }
         if let Some(point) = self.minimap_point() {
-            return Hit::Walk(point, false);
+            return Hit::Walk(point, Travel::Run);
         }
         if key == "minimap-frame" {
             return Hit::Handled;

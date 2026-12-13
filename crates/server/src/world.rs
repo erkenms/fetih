@@ -1492,22 +1492,29 @@ impl World {
                 let (map, from) = (p.hero.map, p.cell());
                 let to = IVec2::from_array(cell);
                 let d = far(from, to);
-                let haste = if p.fight.status.hasted(now) { f64::from(p.fight.status.haste_scale.max(1.0)) } else { 1.0 };
-                let mount_speed = if p.fight.status.mounted && p.fight.status.vigor > 0 {
-                    p.inv().steed().map_or(1.0, |s| f64::from(rules::gear::steed_speed(s)))
-                } else {
-                    1.0
+                let st = &p.fight.status;
+                let haste = if st.hasted(now) { f64::from(st.haste_scale.max(1.0)) } else { 1.0 };
+                // The client learns vigor ran out a round trip late: gallop on for a second.
+                let galloping = st.mounted && (st.vigor > 0 || now - p.fight.vigor_out < 1000.0);
+                let mount_speed = match galloping {
+                    true => p.inv().steed().map_or(1.0, |s| f64::from(rules::gear::steed_speed(s))),
+                    false => 1.0,
                 };
-                let speed = haste.max(mount_speed);
+                // A steed jumps no faster than its rider.
                 let cost = match step {
-                    net::Step::Jump => JUMP_MS,
-                    net::Step::Charge => RUN_CELL_MS * f64::from(d) / f64::from(rules::gear::CHARGE_PACE),
-                    _ => RUN_CELL_MS * f64::from(d),
-                } / speed;
+                    net::Step::Jump => JUMP_MS / haste,
+                    net::Step::Charge => RUN_CELL_MS * f64::from(d) / f64::from(rules::gear::CHARGE_PACE) / haste.max(mount_speed),
+                    _ => RUN_CELL_MS * f64::from(d) / haste.max(mount_speed),
+                };
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now);
-                let balked = step == net::Step::Charge
-                    && (!p.fight.status.mounted || p.fight.status.vigor < rules::gear::CHARGE_VIGOR * d as u32);
+                // The client stops charging and jumps by vigor it last heard of; only refuse a
+                // steed with none left.
+                let balked = match step {
+                    net::Step::Charge => !galloping,
+                    net::Step::Jump => st.mounted && !galloping,
+                    _ => false,
+                };
                 // A shackled soul can't move (`StatusTips.ini`).
                 if !self.walkable(map, to) || d > STRIDE || savings < cost || shackled || balked {
                     let p = self.players.get_mut(&conn).unwrap();
@@ -1516,15 +1523,19 @@ impl World {
                     return;
                 }
                 let p = self.place_player(conn, map, cell);
-                (p.moved_at, p.move_savings) = (now, savings - cost);
+                (p.moved_at, p.move_savings, p.fight.busy_at) = (now, savings - cost, now);
                 if p.fight.status.mounted {
                     let vigor_cost = d as u32 * match step {
                         net::Step::Charge => rules::gear::CHARGE_VIGOR,
-                        net::Step::Jump => 2,
-                        net::Step::Run => 1,
+                        net::Step::Jump => rules::gear::JUMP_VIGOR,
+                        net::Step::Run => rules::gear::RUN_VIGOR,
                         net::Step::Walk => 0,
                     };
-                    p.fight.status.vigor = p.fight.status.vigor.saturating_sub(vigor_cost);
+                    let vigor = &mut p.fight.status.vigor;
+                    if *vigor > 0 && *vigor <= vigor_cost {
+                        p.fight.vigor_out = now;
+                    }
+                    *vigor = vigor.saturating_sub(vigor_cost);
                 }
                 self.cancel_trade_if_far(conn, to);
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });
@@ -1546,14 +1557,20 @@ impl World {
                 }
                 self.relocate(conn, map, cell);
             }
-            Up::Swing { target, action } => self.swing(conn, target, action),
-            Up::Cast { skill, aim } => self.cast(conn, skill, aim),
+            Up::Swing { target, action } => {
+                self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
+                self.swing(conn, target, action);
+            }
+            Up::Cast { skill, aim } => {
+                self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
+                self.cast(conn, skill, aim);
+            }
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::Use(spot) => self.use_item(conn, spot),
             Up::Gesture(action) => {
                 let p = self.players.get_mut(&conn).unwrap();
-                if p.fight.status.mounted && action != 0 {
+                if p.fight.status.mounted && action != 0 && action != rules::hero::SIT {
                     return;
                 }
                 p.gesture = action;
@@ -2792,7 +2809,31 @@ mod tests {
         if world.walkable(map, IVec2::from_array(next)) {
             world.handle(1, Up::Move { cell: next, step: net::Step::Run });
             assert!(world.players[&1].fight.status.vigor < 3000);
+            // A spent steed neither charges nor jumps, once the client has had time to hear so.
+            let rider = world.players.get_mut(&1).unwrap();
+            (rider.fight.status.vigor, rider.fight.vigor_out, rider.move_savings) = (0, f64::NEG_INFINITY, MOVE_SAVINGS_MS);
+            for step in [net::Step::Charge, net::Step::Jump] {
+                world.handle(1, Up::Move { cell: at, step });
+                assert_eq!(world.players[&1].cell(), IVec2::from_array(next), "{step:?} without vigor");
+            }
         }
+
+        // Vigor comes back a second after the rider last did anything, four a second.
+        let now = world.now();
+        let rider = world.players.get_mut(&1).unwrap();
+        (rider.fight.status.vigor, rider.fight.busy_at, rider.fight.vigor_at) = (100, now - 500.0, 0.0);
+        world.fight_tick(now);
+        assert_eq!(world.players[&1].fight.status.vigor, 100, "busy half a second ago");
+        let rider = world.players.get_mut(&1).unwrap();
+        (rider.fight.busy_at, rider.fight.vigor_at) = (now - 2500.0, 0.0);
+        world.fight_tick(now);
+        assert_eq!(world.players[&1].fight.status.vigor, 104);
+        // Unridden, sixteen a second, however busy its hero.
+        let rider = world.players.get_mut(&1).unwrap();
+        (rider.fight.status.mounted, rider.fight.busy_at, rider.fight.vigor_at) = (false, now, now - 1000.0);
+        world.fight_tick(now);
+        assert_eq!(world.players[&1].fight.status.vigor, 120);
+        world.players.get_mut(&1).unwrap().fight.status.mounted = true;
 
         // Rival (lineage 0) fails to Spook Rider (lineage 4).
         world.handle(2, Up::Cast { skill: rules::skill::SPOOK_ID, aim: net::Aim::Role(net::Target::Hero(1)) });

@@ -105,6 +105,14 @@ fn gesture_loop(action: u32) -> Option<u32> {
 
 pub use rules::hero::{Profession, Stats, MAX_STAMINA};
 
+/// How a far trip goes: at the hero's own pace, jumping cell to cell, or at a charge.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Travel {
+    Run,
+    Leap,
+    Charge,
+}
+
 pub struct Hero {
     pub name: String,
     pub profession: Profession,
@@ -124,6 +132,11 @@ pub struct Hero {
     pub haste_scale: f32,
     pub mounted: bool,
     pub vigor: u32,
+    /// When the server last changed `vigor`, when the hero last stepped, struck or cast, and
+    /// the vigor the bar shows, which eases to the vigor there is.
+    pub vigor_at: f64,
+    pub busy_at: f64,
+    pub vigor_shown: f32,
     pub max_vigor: u32,
     pub mount_speed: f32,
     /// The steed's level (0..=12), which sets how fast it charges.
@@ -191,6 +204,9 @@ impl Hero {
             haste_scale: 1.0,
             mounted: false,
             vigor: 1000,
+            vigor_at: 0.0,
+            busy_at: 0.0,
+            vigor_shown: 1000.0,
             max_vigor: 1000,
             mount_speed: 1.0,
             mount_level: 0,
@@ -261,21 +277,30 @@ impl Hero {
         now < self.vortex_until
     }
 
-    /// Movement and jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry,
-    /// 1.5x for Oblivion, 1.30x–1.50x while galloping on a steed).
-    pub fn speed_mult(&self, now: f64) -> f32 {
-        let base = if now < self.flurry_until {
+    /// Jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry, 1.5x
+    /// for Oblivion); a steed jumps no faster than its rider.
+    pub fn haste(&self, now: f64) -> f32 {
+        if now < self.flurry_until {
             2.0
         } else if now < self.haste_until {
             self.haste_scale.max(1.0)
         } else {
             1.0
-        };
-        if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
-            base.max(self.mount_speed.max(1.0))
-        } else {
-            base
         }
+    }
+
+    /// Movement speed multiplier: haste, or 1.30x–1.50x while galloping on a steed.
+    pub fn speed_mult(&self, now: f64) -> f32 {
+        if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
+            self.haste(now).max(self.mount_speed.max(1.0))
+        } else {
+            self.haste(now)
+        }
+    }
+
+    /// Mounted jumps spend vigor by the cell.
+    fn affords_jump(&self, to: IVec2) -> bool {
+        !self.mounted || self.vigor >= rules::gear::JUMP_VIGOR * (to - self.cell).abs().max_element() as u32
     }
 
     pub fn is_moving(&self) -> bool {
@@ -379,15 +404,15 @@ impl Hero {
         self.charge = true;
     }
 
-    /// Goes to a world point the whole way round, however far: running, or with `leap`
-    /// jumping from cell to cell of the way.
-    pub fn travel_to(&mut self, target: Vec2, leap: bool) {
+    /// Goes to a world point the whole way round, however far.
+    pub fn travel_to(&mut self, target: Vec2, travel: Travel) {
         self.halt();
-        self.far = Some((target, leap));
+        self.far = Some((target, travel == Travel::Leap));
+        self.charge = travel == Travel::Charge;
     }
 
     pub fn walk_to(&mut self, world: &World, target: IVec2) {
-        self.travel_to(world.cell_to_world(target), false);
+        self.travel_to(world.cell_to_world(target), Travel::Run);
     }
 
     /// Jumps toward `target`, as far as the ground allows.
@@ -417,7 +442,7 @@ impl Hero {
     }
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
-        if self.mounted
+        if (self.mounted && action != SIT)
             || matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
         {
@@ -605,6 +630,11 @@ impl Hero {
         model: &mut Model,
     ) -> Option<u32> {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
+        if matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. } | Act::Attack { .. }) {
+            self.busy_at = now;
+        }
+        let vigor = self.vigor_now(now);
+        self.vigor_shown += (vigor - self.vigor_shown) * (dt / 150.0).min(1.0);
         let ticks = ((now - self.stamina_tick) / 1000.0) as u32;
         if ticks > 0 {
             let gain = match self.act {
@@ -677,6 +707,14 @@ impl Hero {
         if !can_jump {
             self.hops.clear();
         }
+        // A steed short of vigor for the next hop goes the rest of the way on foot.
+        if let Some(&end) = self.hops.back()
+            && self.queued_jump.is_none()
+            && !self.affords_jump(self.hops[0])
+        {
+            self.hops.clear();
+            self.route = world.travel(self.pos, world.cell_to_world(end)).into();
+        }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
             // The farthest cell of the way one jump reaches.
             let mut pick = 0;
@@ -684,17 +722,23 @@ impl Hero {
                 if (c - self.cell).as_vec2().length().round() > JUMP_RANGE {
                     break;
                 }
-                if world.jump_target(self.cell, c) == Some(c) {
+                if world.jump_target(self.cell, c) == Some(c) && self.affords_jump(c) {
                     pick = i;
                 }
             }
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
-        if let Some(cell) = self.queued_jump.take().filter(|_| can_jump).and_then(|t| world.jump_target(self.cell, t)) {
+        if let Some(cell) = self
+            .queued_jump
+            .take()
+            .filter(|_| can_jump)
+            .and_then(|t| world.jump_target(self.cell, t))
+            .filter(|&c| self.affords_jump(c))
+        {
             let (from, to) = (self.pos, world.cell_to_world(cell));
             let h = |c| world.stacked(c) as f32;
             let d = from.distance(to);
-            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
+            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.haste(now);
             let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
             self.aim = facing(to - from);
             self.facing = self.aim;
@@ -726,6 +770,7 @@ impl Hero {
 
         let mut started = None;
         if self.route.is_empty() {
+            self.charge = false;
             if matches!(self.act, Act::Move { .. }) {
                 self.act = Act::Stand { since: now };
             }
@@ -810,9 +855,31 @@ impl Hero {
             && self.defensive_stance.is_none_or(|(_, until)| now >= until)
     }
 
-    /// Mounted with vigor and charging.
+    /// Vigor there is: the server's, plus the part of the second of rest it's regaining, as
+    /// the server counts seconds from when the rest began.
+    fn vigor_now(&self, now: f64) -> f32 {
+        let rest = if self.mounted { self.vigor_at.max(self.busy_at + rules::gear::REST_MS) } else { self.vigor_at };
+        let eased = !self.mounted || matches!(self.act, Act::Gesture { action: SIT, .. });
+        let since = ((now - rest) / 1000.0).clamp(0.0, 1.0) as f32;
+        (self.vigor as f32 + rules::gear::vigor_regen(eased) as f32 * since).min(self.max_vigor as f32)
+    }
+
+    /// Takes off what a step sent to the server spends, before the server says so.
+    pub fn spend_vigor(&mut self, step: net::Step, cells: u32) {
+        let per_cell = match step {
+            net::Step::Charge => rules::gear::CHARGE_VIGOR,
+            net::Step::Jump => rules::gear::JUMP_VIGOR,
+            net::Step::Run => rules::gear::RUN_VIGOR,
+            net::Step::Walk => 0,
+        };
+        if self.mounted {
+            self.vigor = self.vigor.saturating_sub(per_cell * cells);
+        }
+    }
+
+    /// Mounted with over a tenth of its vigor left, and charging.
     pub fn charging(&self) -> bool {
-        self.charge && self.mounted && self.vigor >= rules::gear::CHARGE_VIGOR && self.defensive_stance.is_none()
+        self.charge && self.mounted && rules::gear::can_charge(self.vigor, self.max_vigor) && self.defensive_stance.is_none()
     }
 
     /// How long one loop of a walk, run or charge clip lasts.
