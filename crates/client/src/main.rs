@@ -812,7 +812,7 @@ impl Game {
     fn target_cell(&self, target: Target) -> Option<IVec2> {
         match target {
             Target::Monster(i) => Some(self.monsters[i].cell),
-            Target::Peer(id) => self.peer(id).map(|p| p.hero.displaced().then(|| p.hero.jump_dest()).flatten().map_or(p.hero.cell, |(to, _)| to)),
+            Target::Peer(id) => self.peer(id).map(|p| p.hero.displaced().then(|| p.hero.jump_dest()).flatten().unwrap_or(p.hero.cell)),
         }
     }
 
@@ -3570,9 +3570,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.hero.walk_to(&game.world, target);
                 }
                 "jump" => game.hero.jump_to(target),
-                "charge" => {
-                    game.hero.charge_to(&game.world, target);
-                }
+                "charge" => game.hero.charge_to_point(game.world.cell_to_world(target)),
                 "leap" => game.hero.travel_to(game.world.cell_to_world(target), true),
                 "esc" => {
                     if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
@@ -3903,7 +3901,7 @@ impl App {
         if self.mods.shift_key() {
             g.hero.turn_to(pos);
         } else if self.mods.alt_key() && g.hero.mounted {
-            g.hero.charge_to(&g.world, g.world.world_to_cell(pos));
+            g.hero.charge_to_point(pos);
         } else if self.mods.control_key() || self.mods.super_key() {
             g.hero.jump_to(g.world.world_to_cell(pos));
         } else {
@@ -3915,13 +3913,16 @@ impl App {
         if !self.held || self.mods.shift_key() {
             return;
         }
-        let jump = self.mods.control_key() || self.mods.super_key() || (self.mods.alt_key() && self.game.hero.mounted);
-        if jump {
+        if self.mods.control_key() || self.mods.super_key() {
             if !self.game.hero.busy() {
                 self.click();
             }
         } else if let Some(pos) = self.cursor_world() {
-            self.game.hero.walk_to_point(pos);
+            if self.mods.alt_key() && self.game.hero.mounted {
+                self.game.hero.charge_to_point(pos);
+            } else {
+                self.game.hero.walk_to_point(pos);
+            }
         }
     }
 }
@@ -4358,27 +4359,29 @@ fn walking_changes_foot_each_step() {
 }
 
 #[test]
-fn a_charge_dashes_a_mounted_hero_straight_there_for_a_vigor_a_cell() {
+fn a_held_charge_covers_twice_a_gallop() {
     let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
-    let from = game.hero.cell;
-    let to = (1..=hero::CHARGE_RANGE).map(|x| from + IVec2::new(x, 0)).take_while(|&c| game.world.jump_target(from, c) == Some(c)).last();
-    let Some(to) = to.filter(|c| (*c - from).x >= 3) else { return };
-    assert!(!game.hero.charge_to(&game.world, to), "only mounted");
-    game.hero.mounted = true;
-    game.hero.vigor = 2;
-    assert!(!game.hero.charge_to(&game.world, to), "a vigor a cell");
-    game.hero.vigor = 1000;
-    assert!(!game.hero.charge_to(&game.world, from + IVec2::new(hero::CHARGE_RANGE + 1, 0)));
-    assert!(game.hero.charge_to(&game.world, to));
-    game.update(0.0);
-    assert_eq!(game.hero.jump_dest(), Some((to, true)));
-    let mut t = 0.0;
-    while game.hero.airborne() && t < 3000.0 {
-        t += 16.0;
-        game.update(t);
-    }
-    assert_eq!(game.hero.cell, to);
+    let to = (1..30).map(|x| game.hero.cell + IVec2::new(x, 0)).take_while(|&c| game.world.walkable(c)).last();
+    let Some(to) = to.filter(|c| (*c - game.hero.cell).x >= 12).map(|c| game.world.cell_to_world(c)) else { return };
+    let mut gone = |charge: bool| {
+        let g = &mut game;
+        let start = g.hero.cell;
+        g.hero.blink(&g.world, start, 0.0);
+        g.hero.mounted = true;
+        let from = g.hero.pos;
+        for t in (0..=400).step_by(16) {
+            if charge { g.hero.charge_to_point(to) } else { g.hero.walk_to_point(to) }
+            g.hero.update(f64::from(t), &g.world, None, &g.vfs, &g.db, &mut g.model);
+        }
+        let d = g.hero.pos.distance(from);
+        g.hero.blink(&g.world, start, 0.0);
+        d
+    };
+    let (gallop, charge) = (gone(false), gone(true));
+    assert!((charge / gallop - 2.0).abs() < 0.2, "gallop {gallop} charge {charge}");
+    game.hero.vigor = 0;
+    game.hero.charge_to_point(to);
+    assert!(!game.hero.charging(), "no charge without vigor");
 }
 
 #[test]

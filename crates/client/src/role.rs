@@ -403,13 +403,15 @@ impl Model {
                     Some(m) => find_body(Some(m))?,
                     None => find_body(None)?,
                 };
-                let mount = self.mount_id.and_then(|m_id| {
+                let mut mount = self.mount_id.and_then(|m_id| {
                     [action, partner, 100].into_iter().find_map(|a| {
                         let path = db.mount_motion_path(m_id, a)?;
                         C3::parse(&vfs.read(path)?).ok().filter(|c| !c.motions.is_empty()).map(|c| c.motions)
                     })
                 }).unwrap_or_default();
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
+                // A strong steed's charge (713) has fewer frames than its rider's; the two end together.
+                mount.iter_mut().for_each(|m| m.stretch(frames));
                 let weapon = |id| db.weapon_motion(vfs, look, id, action, partner);
                 Some(Clip {
                     frames,

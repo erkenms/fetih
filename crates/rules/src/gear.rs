@@ -65,6 +65,11 @@ pub fn steed_speed(id: u32) -> f32 {
     1.30 + steed_lineage(id) as f32 * 0.05
 }
 
+/// A charge covers ground this many times as fast as a gallop.
+pub const CHARGE_PACE: f32 = 2.0;
+/// Vigor a charge spends a cell.
+pub const CHARGE_VIGOR: u32 = 4;
+
 /// Gallop speed bonus in percent, for item tooltips.
 pub fn steed_speed_percent(id: u32) -> u32 {
     30 + steed_lineage(id) * 5

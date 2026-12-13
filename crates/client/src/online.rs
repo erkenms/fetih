@@ -149,8 +149,8 @@ impl Online {
 
     fn sync_move(&mut self, h: &Hero) {
         let (to, step) = match h.jump_dest() {
-            Some((to, false)) => (to, Step::Jump),
-            Some((to, true)) => (to, Step::Charge),
+            Some(to) => (to, Step::Jump),
+            None if h.charging() => (h.cell, Step::Charge),
             None => (h.cell, if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
         if to != self.sent.cell {
@@ -783,9 +783,8 @@ impl Game {
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
                 } else if step == Step::Charge {
-                    if !p.hero.charge_to(&self.world, cell) {
-                        p.hero.jump_to(cell);
-                    }
+                    p.hero.stop_gesture(now);
+                    p.hero.charge_to_point(self.world.cell_to_world(cell));
                 } else {
                     p.hero.stop_gesture(now);
                     p.hero.run = step == Step::Run;

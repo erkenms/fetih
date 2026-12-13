@@ -28,7 +28,7 @@ pub enum Step {
     Walk,
     Run,
     Jump,
-    /// A mounted dash straight to a cell, up to 16 away, a vigor a cell.
+    /// A mounted dash, twice a gallop's pace, four vigor a cell.
     Charge,
 }
 

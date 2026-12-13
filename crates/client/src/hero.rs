@@ -17,11 +17,8 @@ const RUN: [u32; 2] = [120, 121];
 /// `CRole::RideForward`: a steed's stride, left then right.
 const RIDE: [u32; 2] = [122, 123];
 const JUMP: u32 = 130;
-/// `CRole::Charge`: a mounted dash, the jump's clip on a steed that lacks it.
+/// `CRole::Charge`: a mounted dash, looped while the charge is held.
 const CHARGE: u32 = 713;
-/// `CHero::Charge`: farthest a charge goes, and the most the ground may rise or fall.
-pub const CHARGE_RANGE: i32 = 16;
-const CHARGE_CLIMB: i32 = 160;
 const PICK: u32 = 280;
 const HURT: u32 = 320;
 /// `CRole::DieNormal`: falls (330), then lies (331).
@@ -160,8 +157,8 @@ pub struct Hero {
     searched: Option<(IVec2, i32)>,
     chasing: Option<(IVec2, i32)>,
     queued_jump: Option<IVec2>,
-    /// The queued jump is a charge.
-    charging: bool,
+    /// Charges rather than gallops while mounted with vigor.
+    charge: bool,
     queued_turn: Option<f32>,
     foot: usize,
     lift: f32,
@@ -217,7 +214,7 @@ impl Hero {
             searched: None,
             chasing: None,
             queued_jump: None,
-            charging: false,
+            charge: false,
             queued_turn: None,
             foot: 0,
             lift: h,
@@ -271,7 +268,7 @@ impl Hero {
         } else {
             1.0
         };
-        if self.mounted && self.vigor > 0 && self.running(now) {
+        if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
             base.max(self.mount_speed.max(1.0))
         } else {
             base
@@ -370,7 +367,13 @@ impl Hero {
         self.far = None;
         self.hops.clear();
         self.queued_jump = None;
-        self.charging = false;
+        self.charge = false;
+    }
+
+    /// Walks to a world point at a charge, if mounted; called every frame while held.
+    pub fn charge_to_point(&mut self, target: Vec2) {
+        self.walk_to_point(target);
+        self.charge = true;
     }
 
     /// Goes to a world point the whole way round, however far: running, or with `leap`
@@ -390,25 +393,6 @@ impl Hero {
         self.queued_jump = Some(target);
     }
 
-    /// Charges the steed straight to `target`, if it may: mounted, with a vigor a cell, up
-    /// to 16 cells over ground that a jump would clear.
-    pub fn charge_to(&mut self, world: &World, target: IVec2) -> bool {
-        let d = (target - self.cell).abs().max_element();
-        if !self.mounted
-            || d == 0
-            || d > CHARGE_RANGE
-            || self.vigor < d as u32
-            || world.jump_target(self.cell, target) != Some(target)
-            || (world.altitude(target) - world.altitude(self.cell)).abs() > CHARGE_CLIMB
-        {
-            return false;
-        }
-        self.halt();
-        self.queued_jump = Some(target);
-        self.charging = true;
-        true
-    }
-
     /// Turns to face a world point without moving.
     pub fn turn_to(&mut self, target: Vec2) {
         self.halt();
@@ -426,7 +410,7 @@ impl Hero {
         self.searched = None;
         self.chasing = None;
         self.queued_jump = None;
-        self.charging = false;
+        self.charge = false;
     }
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
@@ -703,38 +687,26 @@ impl Hero {
             }
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
-        let charge = std::mem::take(&mut self.charging);
-        let jump_cell = if charge {
-            self.queued_jump.take()
-        } else {
-            self.queued_jump.take().filter(|_| can_jump).and_then(|t| world.jump_target(self.cell, t))
-        };
-        if let Some(cell) = jump_cell {
+        if let Some(cell) = self.queued_jump.take().filter(|_| can_jump).and_then(|t| world.jump_target(self.cell, t)) {
             let (from, to) = (self.pos, world.cell_to_world(cell));
             let h = |c| world.stacked(c) as f32;
-            let (action, frame_ms, peak) = if charge {
-                let action = if model.clip(vfs, db, CHARGE).is_some() { CHARGE } else { JUMP };
-                let (adjust, frames) = charge_frames(self.mount_level);
-                (action, ATTACK_FRAME_MS * adjust / frames, f32::NAN)
-            } else {
-                let d = from.distance(to);
-                let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
-                (JUMP, frame_ms, (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0)
-            };
+            let d = from.distance(to);
+            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
+            let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
             self.aim = facing(to - from);
             self.facing = self.aim;
             self.act = Act::Jump {
-                action,
+                action: JUMP,
                 landing: None,
                 origin: from,
                 to: cell,
                 start: now,
-                ms: model.frames(vfs, db, action) as f32 * frame_ms,
+                ms: model.frames(vfs, db, JUMP) as f32 * frame_ms,
                 frame_ms,
                 heights: [h(self.cell), h(cell), peak],
             };
             self.follow(now, world);
-            return Some(action);
+            return Some(JUMP);
         }
 
         match chase {
@@ -764,25 +736,30 @@ impl Hero {
                 }
             }
         } else {
-            let run = self.running(now);
+            let charging = self.charging();
+            let run = charging || self.running(now);
+            let charge_clip = charging && model.clip(vfs, db, CHARGE).is_some();
             let base = if run { RUN[0] } else { WALK[0] };
-            let speed = self.speed_mult(now);
-            let clip_ms = |model: &mut Model, action| model.frames(vfs, db, action) as f32 * (STEP_FRAME_MS / speed);
             if let Act::Move { since, action } = self.act {
-                let ms = clip_ms(model, action) as f64;
-                if now - since >= ms {
+                let ms = self.clip_ms(now, action, vfs, db, model) as f64;
+                if (action == CHARGE) != charge_clip {
+                    let action = self.step_action(run, charge_clip, vfs, db, model);
+                    self.act = Act::Move { since: now, action };
+                    started = Some(action);
+                } else if now - since >= ms {
                     // Keep the stride's phase unless a long frame left it behind.
                     let since = if now - since < 2.0 * ms { since + ms } else { now };
-                    let action = self.step_action(run, vfs, db, model);
+                    let action = self.step_action(run, charge_clip, vfs, db, model);
                     self.act = Act::Move { since, action };
                     started = Some(action);
                 }
             } else {
-                let action = self.step_action(run, vfs, db, model);
+                let action = self.step_action(run, charge_clip, vfs, db, model);
                 self.act = Act::Move { since: now, action };
                 started = Some(action);
             }
-            let cells = dt * CELLS_PER_CLIP / clip_ms(model, base);
+            let pace = if charging { rules::gear::CHARGE_PACE } else { 1.0 };
+            let cells = dt * CELLS_PER_CLIP * pace / self.clip_ms(now, base, vfs, db, model);
             if let Some(dir) = world::advance(&mut self.pos, &mut self.route, cells) {
                 self.aim = facing(dir);
             }
@@ -830,7 +807,24 @@ impl Hero {
             && self.defensive_stance.is_none_or(|(_, until)| now >= until)
     }
 
-    fn step_action(&mut self, run: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
+    /// Mounted with vigor and charging.
+    pub fn charging(&self) -> bool {
+        self.charge && self.mounted && self.vigor >= rules::gear::CHARGE_VIGOR && self.defensive_stance.is_none()
+    }
+
+    /// How long one loop of a walk, run or charge clip lasts.
+    fn clip_ms(&self, now: f64, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        if action == CHARGE {
+            charge_ms(self.mount_level)
+        } else {
+            model.frames(vfs, db, action) as f32 * STEP_FRAME_MS / self.speed_mult(now)
+        }
+    }
+
+    fn step_action(&mut self, run: bool, charge: bool, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> u32 {
+        if charge {
+            return CHARGE;
+        }
         self.foot ^= 1;
         let feet = match run {
             true if self.mounted && model.clip(vfs, db, RIDE[0]).is_some() => RIDE,
@@ -853,10 +847,7 @@ impl Hero {
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 self.pos = origin.lerp(world.cell_to_world(to), t);
-                // A charge keeps to the ground.
-                self.lift = if peak.is_nan() {
-                    start_h + (end_h - start_h) * t
-                } else if t <= 0.5 {
+                self.lift = if t <= 0.5 {
                     start_h + (peak - start_h) * (PI * t).sin()
                 } else {
                     end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
@@ -909,7 +900,7 @@ impl Hero {
                 } else if flying && model.clip(vfs, db, 510).is_some() {
                     (510, STEP_FRAME_MS / self.speed_mult(now))
                 } else {
-                    (action, STEP_FRAME_MS / self.speed_mult(now))
+                    (action, self.clip_ms(now, action, vfs, db, model) / model.frames(vfs, db, action) as f32)
                 };
                 let frames = model.frames(vfs, db, action) as f32;
                 (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
@@ -969,10 +960,10 @@ impl Hero {
         }
     }
 
-    /// Where a jump under way lands, and whether it's a charge.
-    pub fn jump_dest(&self) -> Option<(IVec2, bool)> {
+    /// Where a jump under way lands.
+    pub fn jump_dest(&self) -> Option<IVec2> {
         match self.act {
-            Act::Jump { to, heights: [.., peak], .. } => Some((to, peak.is_nan())),
+            Act::Jump { to, .. } => Some(to),
             _ => None,
         }
     }
@@ -1011,11 +1002,9 @@ impl Hero {
     }
 }
 
-/// `CRole::GetRideFrameInterval`: a charge's frames run `adjust / frames` of the usual
-/// length, by the steed's level.
-fn charge_frames(level: u32) -> (f32, f32) {
+/// `CRole::GetRideFrameInterval`: a steed's charge clip lasts `adjust` attack frames, by its
+/// level, however many frames it has.
+fn charge_ms(level: u32) -> f32 {
     const ADJUST: [u8; 13] = [16, 16, 16, 17, 17, 18, 18, 18, 18, 19, 19, 20, 20];
-    const FRAMES: [u8; 13] = [22, 22, 22, 22, 22, 18, 18, 18, 18, 16, 16, 14, 14];
-    let i = (level as usize).min(12);
-    (f32::from(ADJUST[i]), f32::from(FRAMES[i]))
+    ATTACK_FRAME_MS * f32::from(ADJUST[(level as usize).min(12)])
 }

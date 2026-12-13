@@ -29,7 +29,6 @@ const RUN_CELL_MS: f64 = 100.0;
 const JUMP_MS: f64 = 400.0;
 const MOVE_SAVINGS_MS: f64 = 2000.0;
 /// `CHero::Charge`: the farthest a steed charges.
-const CHARGE_RANGE: i32 = 16;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
@@ -1501,13 +1500,14 @@ impl World {
                 };
                 let speed = haste.max(mount_speed);
                 let cost = match step {
-                    net::Step::Jump | net::Step::Charge => JUMP_MS,
+                    net::Step::Jump => JUMP_MS,
+                    net::Step::Charge => RUN_CELL_MS * f64::from(d) / f64::from(rules::gear::CHARGE_PACE),
                     _ => RUN_CELL_MS * f64::from(d),
                 } / speed;
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now);
                 let balked = step == net::Step::Charge
-                    && (!p.fight.status.mounted || d > CHARGE_RANGE || p.fight.status.vigor < d as u32);
+                    && (!p.fight.status.mounted || p.fight.status.vigor < rules::gear::CHARGE_VIGOR * d as u32);
                 // A shackled soul can't move (`StatusTips.ini`).
                 if !self.walkable(map, to) || d > STRIDE || savings < cost || shackled || balked {
                     let p = self.players.get_mut(&conn).unwrap();
@@ -1518,15 +1518,13 @@ impl World {
                 let p = self.place_player(conn, map, cell);
                 (p.moved_at, p.move_savings) = (now, savings - cost);
                 if p.fight.status.mounted {
-                    let vigor_cost = match step {
-                        net::Step::Jump => 5,
-                        net::Step::Run => d.max(1) as u32,
-                        net::Step::Charge => d as u32,
+                    let vigor_cost = d as u32 * match step {
+                        net::Step::Charge => rules::gear::CHARGE_VIGOR,
+                        net::Step::Jump => 2,
+                        net::Step::Run => 1,
                         net::Step::Walk => 0,
                     };
-                    if vigor_cost > 0 {
-                        p.fight.status.vigor = p.fight.status.vigor.saturating_sub(vigor_cost);
-                    }
+                    p.fight.status.vigor = p.fight.status.vigor.saturating_sub(vigor_cost);
                 }
                 self.cancel_trade_if_far(conn, to);
                 self.tell_watchers(conn, Down::Moved { id: conn, cell, step });

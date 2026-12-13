@@ -114,6 +114,15 @@ impl C3 {
 }
 
 impl Motion {
+    /// Spreads the keys over `frames` frames.
+    pub fn stretch(&mut self, frames: u32) {
+        if self.frames > 1 && frames != self.frames {
+            let k = (frames - 1) as f32 / (self.frames - 1) as f32;
+            self.keys.iter_mut().for_each(|key| key.frame *= k);
+            self.frames = frames;
+        }
+    }
+
     /// Bone matrices at any point between frames: rotations slerp, the rest lerps.
     pub fn pose(&self, frame: f32, out: &mut Vec<Mat4>) {
         out.clear();
