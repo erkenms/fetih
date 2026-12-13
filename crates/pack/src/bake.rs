@@ -1,7 +1,7 @@
-//! Textures redrawn bigger by an AI upscaler (`upscale.py`): maps at twice their size, the
-//! interface at four times (the model's own), as big as 4K draws it. A copy is kept by
-//! what went into the model, in `build/upscale`, so a texture is only ever
-//! upscaled once, and a stopped bake goes on where it was.
+//! Textures redrawn bigger by an AI upscaler (`upscale.py`): maps and 3D models at twice their
+//! size, the interface at four times (the model's own), as big as 4K draws them. A copy is kept
+//! by what went into the model, in `build/upscale`, so a texture is only ever upscaled once,
+//! and a stopped bake goes on where it was.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

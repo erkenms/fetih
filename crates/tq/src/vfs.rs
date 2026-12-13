@@ -44,8 +44,9 @@ impl SyncFile {
     }
 }
 
-/// A pack's files of upscaled copies, each with its index: the maps', and the interface's.
-pub const BLOBS: [(&str, &str); 2] = [("textures.bc7", "index.txt"), ("ui.bc7", "ui.txt")];
+/// A pack's files of upscaled copies, each with its index: the maps', the interface's, and
+/// the models'.
+pub const BLOBS: [(&str, &str); 3] = [("textures.bc7", "index.txt"), ("ui.bc7", "ui.txt"), ("roles.bc7", "roles.txt")];
 
 /// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages.
 pub struct Vfs {

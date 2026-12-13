@@ -2,7 +2,8 @@
 //! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
 //! writes only the files the client reads over its own (fonts); `pack ui` bakes only the
 //! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
-//! icon, emote and kill-count digit; `pack icon [close|inset|flush]` builds just the desktop
+//! icon, emote and kill-count digit; `pack roles` bakes only the textures of every 3D model
+//! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack picker` draws every map to choose from.
 
 mod bake;
@@ -59,11 +60,13 @@ fn main() -> Result<()> {
         }
         Some("files") => files(&local)?,
         Some("ui") => ui(&vfs, &root, &tool, &local)?,
+        Some("roles") => roles(&vfs, &tool, &local)?,
         None => {
             icon(&vfs, &local, ICON_GAP)?;
             files(&local)?;
             build(&vfs, &listed, &tool, &local)?;
             ui(&vfs, &root, &tool, &local)?;
+            roles(&vfs, &tool, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -113,6 +116,30 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     println!("{} interface pictures", textures.len());
     let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
     write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
+}
+
+/// Bakes the textures of every 3D model at 2× into `build/pack`'s `roles.bc7` and
+/// `roles.txt`: the parts of each armour (monsters' bodies too), helmet, weapon, steed and NPC.
+fn roles(vfs: &Vfs, tool: &Path, local: &Path) -> Result<()> {
+    let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
+    let names = tq::dbc::paths(&read("ini/3DTexture.dbc")?, false)?;
+    let mut ids: Vec<u64> = Vec::new();
+    for table in ["ini/armor.dbc", "ini/armet.dbc", "ini/weapon.dbc", "ini/mount.dbc"] {
+        ids.extend(tq::dbc::parts(&read(table)?)?.values().flatten().map(|p| p.texture as u64));
+    }
+    ids.extend(tq::dbc::simple_parts(&read("ini/3DSimpleObj.dbc")?)?.values().flatten().map(|p| p.texture as u64));
+    ids.sort_unstable();
+    let mut seen = HashSet::new();
+    let paths: Vec<String> = ids
+        .into_iter()
+        .filter_map(|id| names.get(&id))
+        .filter(|p| seen.insert(p.to_ascii_lowercase()) && vfs.exists(p))
+        .cloned()
+        .collect();
+    let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
+    println!("{} model textures", textures.len());
+    let baked = bake::bake(vfs, &textures, 2, tool, &local.join("upscale"))?;
+    write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[2])
 }
 
 /// Writes the copies of `paths` there are, in BC7, into `out`'s `blob` file, and its index, a
