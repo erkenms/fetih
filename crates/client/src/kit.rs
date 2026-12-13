@@ -1,7 +1,7 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
 
@@ -303,14 +303,16 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
     Rgba { width: out_w, height: h, pixels }
 }
 
-/// The ring in `MainDialogBG`'s corner (its left edge cut by the screen), hollowed along this
-/// ellipse to drop the XP band. Right of x 86 the curls are kept apart from the bar behind.
-const ORB_FRAME: (u32, u32) = (108, 112);
-pub const ORB_SIZE: Vec2 = Vec2::new(ORB_FRAME.0 as f32, ORB_FRAME.1 as f32);
-const ORB_CENTRE: Vec2 = Vec2::new(46.8, 67.2);
-const ORB_INNER_R: Vec2 = Vec2::new(42.8, 43.2);
-/// Wider than `ORB_INNER_R`, so the brass covers the globe's edge.
-const ORB_GLOBE: f32 = 44.4;
+/// Our own ring (`art/orb_frame.png`), its side on the interface: at the 1.5 scale the window
+/// opens at, 256 px, a quarter of the picture.
+pub const ORB_SIDE: f32 = 256.0 / 1.5;
+/// Where the brass reaches in the picture, as shares of its side: left, top, right, bottom.
+pub const ORB_BRASS: [f32; 4] = [133.0 / 2000.0, 53.0 / 2000.0, 1866.0 / 2000.0, 1929.0 / 2000.0];
+/// The ring's hole, as shares of its side.
+const HOLE_CENTRE: Vec2 = Vec2::new(995.5 / 2000.0, 1122.5 / 2000.0);
+const HOLE_R: f32 = 695.5 / 2000.0;
+/// The globe a little wider than the hole, so the brass covers its edge.
+const GLOBE_R: f32 = HOLE_R * 1.037;
 
 /// One orb's liquid: its level, a trail that follows it down after a hit, and a slosh.
 struct OrbFluid {
@@ -370,11 +372,10 @@ impl OrbFluid {
     }
 }
 
-/// Life and mana globes, shaded on the GPU (`fs_orb`), under the bar's ring. The right ring
-/// is the left one mirrored, but for its gem, so both catch the light from the upper left.
+/// Life and mana globes, shaded on the GPU (`fs_orb`), each in our own ring, lit and casting
+/// its shadow.
 pub struct Orbs {
-    frame_left: Rgba,
-    frame_right: Rgba,
+    ring: Rgba,
     shadow: Rgba,
     life: OrbFluid,
     mana: OrbFluid,
@@ -382,12 +383,9 @@ pub struct Orbs {
 }
 
 impl Orbs {
-    /// From the bar's picture.
-    pub fn new(bar: &Rgba) -> Self {
-        let frame_left = cut_orb_frame(bar);
-        let frame_right = mirror_orb_frame(&frame_left);
-        let shadow = drop_shadow(&frame_left, 10);
-        Self { frame_left, frame_right, shadow, life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
+    /// From the ring's picture.
+    pub fn new(ring: &Rgba) -> Self {
+        Self { ring: light_brass(ring), shadow: brass_shadow(ring), life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
     }
 
     /// Moves both liquids on to `now` (ms).
@@ -398,198 +396,117 @@ impl Orbs {
         self.mana.update(mp_ratio, dt);
     }
 
-    /// The orb at `at`, scaled by `scale`; `mirrored` for the right corner.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, scale: f32, mana: bool, mirrored: bool, now: f64) {
-        if !gfx.has("orb frame left") {
-            gfx.upload("orb frame left", &self.frame_left);
-            gfx.upload("orb frame right", &self.frame_right);
+    /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
+        if !gfx.has("orb ring") {
+            gfx.upload("orb ring", &self.ring);
             gfx.upload("orb shadow", &self.shadow);
         }
-        let centre = if mirrored { Vec2::new(ORB_FRAME.0 as f32 - ORB_CENTRE.x, ORB_CENTRE.y) } else { ORB_CENTRE };
-        let r = ORB_GLOBE * scale;
-        let top = at + centre * scale - Vec2::splat(r);
-        let size = Vec2::splat(2.0 * r);
+        let r = GLOBE_R * ORB_SIDE;
         let fluid = if mana { &self.mana } else { &self.life };
         let t = ((now / 1000.0) % 3600.0) as f32;
         let signed_t = if mana { -(t + 1.0) } else { t };
-        f.orb(top, size, [fluid.level, fluid.trail, fluid.slosh, signed_t]);
-        let sh_uv = if mirrored { [1.0, 0.0, 0.0, 1.0] } else { [0.0, 0.0, 1.0, 1.0] };
-        let pad = 10.0 * scale;
-        let sh_off = Vec2::new(if mirrored { -1.0 } else { 1.0 }, 2.0) * scale;
-        f.quad(
-            "orb shadow",
-            at - Vec2::splat(pad) + sh_off,
-            Vec2::new(self.shadow.width as f32, self.shadow.height as f32) * scale,
-            sh_uv,
-            [1.0; 4],
-        );
-        let frame_key = if mirrored { "orb frame right" } else { "orb frame left" };
-        f.quad(frame_key, at, ORB_SIZE * scale, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+        f.orb(at + HOLE_CENTRE * ORB_SIDE - Vec2::splat(r), Vec2::splat(2.0 * r), [fluid.level, fluid.trail, fluid.slosh, signed_t]);
+        let size = Vec2::splat(ORB_SIDE);
+        f.quad("orb shadow", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+        f.quad("orb ring", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
     }
 }
 
-/// The rightmost texel of the ring's scrollwork in `MainDialogBG`, rows 32..112, traced by
-/// hand to leave out the chat strip and F1 slot.
-const ORB_RIGHT_X: [u32; 80] = [
-    // y = 32..39
-    89, 89, 90, 91, 91, 91, 91, 91,
-    // y = 40..49
-    91, 91, 91, 91, 92, 92, 94, 94, 95, 95,
-    // y = 50..59
-    95, 95, 96, 96, 96, 97, 99, 99, 99, 98,
-    // y = 60..69
-    98, 98, 98, 98, 98, 98, 98, 98, 98, 98,
-    // y = 70..79
-    99, 99, 99, 99, 98, 97, 95, 95, 95, 94,
-    // y = 80..89
-    94, 94, 94, 93, 93, 93, 93, 93, 91, 91,
-    // y = 90..99
-    91, 91, 91, 91, 93, 94, 95, 95, 95, 98,
-    // y = 100..111
-    103, 103, 103, 103, 103, 104, 105, 106, 106, 105, 105, 105,
-];
-
-fn cut_orb_frame(bar: &Rgba) -> Rgba {
-    let (w, h) = ORB_FRAME;
-    let mut frame = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let right_max = if y >= 32 { ORB_RIGHT_X[(y - 32) as usize] } else { w - 1 };
-        let bar_seam = (32..=36).contains(&y) || (59..=63).contains(&y) || (79..=95).contains(&y);
-        for x in 0..w {
-            if x > right_max {
-                frame.extend([0; 4]);
-                continue;
-            }
-            let i = ((y * bar.width + x) * 4) as usize;
-            let mut p = [bar.pixels[i], bar.pixels[i + 1], bar.pixels[i + 2], bar.pixels[i + 3]];
-            let o = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - ORB_CENTRE;
-            let d = (o / ORB_INNER_R).length();
-            let inner_a = ((d - 0.985) / 0.032).clamp(0.0, 1.0);
-            let mut darken = 1.0 - 0.55 * (-((d - 1.01) / 0.028).powi(2)).exp();
-            if bar_seam && x == right_max {
-                darken *= 0.45;
-            }
-            for c in &mut p[..3] {
-                *c = (*c as f32 * darken).round() as u8;
-            }
-            p[3] = (p[3] as f32 * inner_a).round() as u8;
-            frame.extend(p);
-        }
-        if y >= 32 {
-            let row_start = (y * w * 4) as usize;
-            paint_orb_edge(&mut frame[row_start..], bar, y, right_max);
-        }
-    }
-    Rgba { width: w, height: h, pixels: frame }
+/// `n` texels of a 1024-texel picture, in `w`-texel one's.
+fn texels(n: f32, w: usize) -> usize {
+    ((n * w as f32 / 1024.0).round() as usize).max(1)
 }
 
-fn paint_orb_edge(row: &mut [u8], bar: &Rgba, y: u32, end: u32) {
-    // Dark outer brushstroke on the untouched left shoulder, rows 15..=31 of MainDialogBG.
-    const SHOULDER_X: [u32; 17] = [25, 24, 23, 22, 20, 19, 18, 12, 11, 10, 9, 9, 8, 8, 7, 6, 5];
-    let sample = ((y - 32) * 16 + 39) / 79;
-    let donor = ((bar.width * (15 + sample) + SHOULDER_X[sample as usize]) * 4) as usize;
-    let inside = ((bar.width * y + end - 2) * 4) as usize;
-    let [r, g, b] = [0, 1, 2].map(|c| bar.pixels[inside + c] as f32);
-    let shade = 0.74 + 0.26 * ((0.24 * r + 0.65 * g + 0.11 * b) / 120.0).min(1.0);
-
-    // Subpixel silhouette where the lower scroll narrows above the foot, rows 74..=98.
-    const NECK_EDGE: [f32; 25] = [
-        99.2, 98.0, 97.1, 96.6, 96.1, 95.8, 95.55, 95.3, 95.05, 94.8,
-        94.55, 94.25, 93.95, 93.6, 93.25, 92.95, 92.7, 92.5, 92.45, 92.7,
-        93.55, 94.7, 95.65, 96.15, 96.6,
-    ];
-    let (edge, feather) = match y {
-        74..=98 => (NECK_EDGE[(y - 74) as usize], 1.6),
-        _ => (end as f32 + 1.0 + 68.0 / 255.0, 1.0),
-    };
-    let edge_alpha = row[end as usize * 4 + 3];
-    for x in end - 2..=(end + 2).min(ORB_FRAME.0 - 1) {
-        let coverage = (0.5 + (edge - (x as f32 + 0.5)) / feather).clamp(0.0, 1.0);
-        if x > end && coverage == 0.0 {
-            continue;
-        }
-        let at = x as usize * 4;
-        let mix = match x as i32 - end as i32 {
-            -2 => 0.0,
-            -1 => 0.11,
-            0 => 0.78,
-            _ => 1.0,
-        };
-        for c in 0..3 {
-            let ink = bar.pixels[donor + c] as f32 * shade;
-            row[at + c] = (row[at + c] as f32 * (1.0 - mix) + ink * mix).round() as u8;
-        }
-        let alpha = if x > end { edge_alpha } else { row[at + 3] };
-        row[at + 3] = (alpha as f32 * coverage).round() as u8;
-    }
-}
-
-/// `left` mirrored, but for the gem and crown (x 37..57, y 0..25), copied unflipped.
-fn mirror_orb_frame(left: &Rgba) -> Rgba {
-    let (w, h) = (left.width, left.height);
-    let mut pixels = vec![0u8; (w * h * 4) as usize];
+/// The ring's relief, raised from its coverage and brightness, lit from the upper left with
+/// a glint, its crevices darkened; and a dark rim around it to stand off any ground.
+fn light_brass(src: &Rgba) -> Rgba {
+    let (w, h) = (src.width as usize, src.height as usize);
+    let px = src.pixels.as_chunks::<4>().0;
+    let alpha: Vec<f32> = px.iter().map(|p| p[3] as f32 / 255.0).collect();
+    let bright: Vec<f32> = px.iter().zip(&alpha).map(|(p, a)| (0.3 * p[0] as f32 + 0.59 * p[1] as f32 + 0.11 * p[2] as f32) / 255.0 * a).collect();
+    let body = blur(&alpha, w, texels(3.0, w));
+    let fine = blur(&bright, w, texels(1.0, w));
+    let height: Vec<f32> = body.iter().zip(&fine).map(|(b, f)| 0.6 * b + 0.4 * f).collect();
+    let around = blur(&height, w, texels(8.0, w));
+    let edge = blur(&alpha, w, texels(3.5, w));
+    let light = Vec3::new(-0.5, -0.7, 0.55).normalize();
+    let half = (light + Vec3::Z).normalize();
+    let slope = 4.0 * w as f32 / 1024.0;
+    let at = |x: usize, y: usize| height[y.min(h - 1) * w + x.min(w - 1)];
+    let mut out = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         for x in 0..w {
-            let src = ((y * w + (w - 1 - x)) * 4) as usize;
-            let dst = ((y * w + x) * 4) as usize;
-            pixels[dst..dst + 4].copy_from_slice(&left.pixels[src..src + 4]);
+            let i = y * w + x;
+            let dx = at(x + 1, y) - at(x.saturating_sub(1), y);
+            let dy = at(x, y + 1) - at(x, y.saturating_sub(1));
+            let n = Vec3::new(-dx * slope, -dy * slope, 1.0).normalize();
+            let glint = n.dot(half).max(0.0).powf(28.0) * 0.9;
+            let hollow = (1.0 - (around[i] - height[i]).max(0.0) * 3.0).clamp(0.4, 1.0);
+            let shade = (0.3 + 1.2 * n.dot(light).max(0.0)) * hollow;
+            let a = alpha[i];
+            let rim = (edge[i] * 2.5).min(1.0) * 0.9 * (1.0 - a);
+            let total = a + rim;
+            let lit = [0, 1, 2].map(|c| {
+                let metal = px[i][c] as f32 * shade + glint * [255.0, 235.0, 190.0][c];
+                let c = (metal * a + [26.0, 18.0, 10.0][c] * rim) / total.max(1e-4);
+                c.round().clamp(0.0, 255.0) as u8
+            });
+            out.extend(lit);
+            out.push((total * 255.0).round() as u8);
         }
     }
-    for y in 0..25u32 {
-        for dx in 0..20u32 {
-            let src = ((y * w + (37 + dx)) * 4) as usize;
-            let dst = ((y * w + (51 + dx)) * 4) as usize;
-            pixels[dst..dst + 4].copy_from_slice(&left.pixels[src..src + 4]);
-        }
-    }
-    Rgba { width: w, height: h, pixels }
+    Rgba { width: src.width, height: src.height, pixels: out }
 }
 
-fn drop_shadow(src: &Rgba, pad: u32) -> Rgba {
-    let (w, h) = (src.width + 2 * pad, src.height + 2 * pad);
-    let mut base = vec![0.0f32; (w * h) as usize];
-    for y in 0..src.height {
-        for x in 0..src.width {
-            base[((y + pad) * w + (x + pad)) as usize] = src.pixels[((y * src.width + x) * 4 + 3) as usize] as f32 / 255.0;
+/// What the ring casts, down and right of it, on the ground and on the globe; and the globe
+/// sunk into it, darker at its rim.
+fn brass_shadow(src: &Rgba) -> Rgba {
+    let (w, h) = (src.width as usize, src.height as usize);
+    let alpha: Vec<f32> = src.pixels.as_chunks::<4>().0.iter().map(|p| p[3] as f32 / 255.0).collect();
+    let soft = blur(&alpha, w, texels(12.0, w));
+    let (ox, oy) = (texels(10.0, w), texels(18.0, w));
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            let cast = if x >= ox && y >= oy { soft[(y - oy) * w + x - ox] * 0.85 } else { 0.0 };
+            let off = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / w as f32 - HOLE_CENTRE;
+            let depth = (HOLE_R - off.length()) / HOLE_R;
+            // Deeper under the upper left lip, which the light comes over.
+            let facing = 0.5 - 0.5 * off.normalize_or_zero().dot(Vec2::new(0.58, 0.81));
+            let sunk = if depth > 0.0 { (0.45 + 0.4 * facing) * (-depth / (0.05 + 0.1 * facing)).exp() } else { 0.0 };
+            out.extend([0, 0, 0, (cast.max(sunk) * 255.0).round() as u8]);
         }
     }
-    let blur = |input: &[f32], sigma: f32| {
-        let r = pad as i32;
-        let kernel: Vec<f32> = (-r..=r).map(|k| (-((k as f32).powi(2)) / (2.0 * sigma * sigma)).exp()).collect();
-        let ksum: f32 = kernel.iter().sum();
-        let mut tmp = vec![0.0f32; (w * h) as usize];
-        for y in 0..h {
-            for x in 0..w {
-                let mut s = 0.0;
-                for (ki, &kw) in kernel.iter().enumerate() {
-                    let nx = (x as i32 + ki as i32 - r).clamp(0, w as i32 - 1) as u32;
-                    s += input[(y * w + nx) as usize] * kw;
-                }
-                tmp[(y * w + x) as usize] = s / ksum;
-            }
-        }
-        let mut out = vec![0.0f32; (w * h) as usize];
-        for y in 0..h {
-            for x in 0..w {
-                let mut s = 0.0;
-                for (ki, &kw) in kernel.iter().enumerate() {
-                    let ny = (y as i32 + ki as i32 - r).clamp(0, h as i32 - 1) as u32;
-                    s += tmp[(ny * w + x) as usize] * kw;
-                }
-                out[(y * w + x) as usize] = s / ksum;
-            }
-        }
-        out
-    };
-    let tight = blur(&base, 1.4);
-    let broad = blur(&base, 3.8);
-    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
-    for i in 0..(w * h) as usize {
-        let a_tight = (tight[i] * 1.15).clamp(0.0, 1.0) * 0.72;
-        let a_broad = (broad[i] * 1.05).clamp(0.0, 1.0) * 0.68;
-        let alpha = (a_tight + a_broad * (1.0 - a_tight)).clamp(0.0, 0.92);
-        pixels.extend([4, 3, 2, (alpha * 255.0).round() as u8]);
+    Rgba { width: src.width, height: src.height, pixels: out }
+}
+
+/// A `w`-wide plane blurred `r` texels each way, three box passes each way (near a Gaussian),
+/// nothing beyond its edges.
+fn blur(src: &[f32], w: usize, r: usize) -> Vec<f32> {
+    let h = src.len() / w;
+    let (mut a, mut b) = (src.to_vec(), vec![0.0; src.len()]);
+    for _ in 0..3 {
+        box_pass(&a, &mut b, (w, 1), (h, w), r);
+        box_pass(&b, &mut a, (h, w), (w, 1), r);
     }
-    Rgba { width: w, height: h, pixels }
+    a
+}
+
+/// Each line's running mean: `(len, step)` along it, `(lines, stride)` across.
+fn box_pass(src: &[f32], dst: &mut [f32], (len, step): (usize, usize), (lines, stride): (usize, usize), r: usize) {
+    let n = (2 * r + 1) as f32;
+    for l in 0..lines {
+        let at = |i: usize| l * stride + i * step;
+        let mut sum: f32 = (0..=r.min(len - 1)).map(|i| src[at(i)]).sum();
+        for i in 0..len {
+            dst[at(i)] = sum / n;
+            if i + r + 1 < len {
+                sum += src[at(i + r + 1)];
+            }
+            if i >= r {
+                sum -= src[at(i - r)];
+            }
+        }
+    }
 }

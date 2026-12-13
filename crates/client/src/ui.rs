@@ -134,8 +134,6 @@ const FRAME_CORNER: f32 = 15.0;
 /// them; after `@`, the names last whispered to are offered, and Tab takes the first, as it
 /// otherwise takes the next channel.
 const CHAT_X: f32 = 2.0;
-/// The orbs a little over their pictures' size, as big beside the rows as when they were made.
-const ORB_SCALE: f32 = 1.18;
 const XP_BAR_HEIGHT: f32 = 10.0;
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
@@ -921,7 +919,8 @@ impl Ui {
         let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
-        let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SIZE.y * ORB_SCALE - CHAT_ORB_GAP - CHAT_BAR.y);
+        let orb_h = (kit::ORB_BRASS[3] - kit::ORB_BRASS[1]) * kit::ORB_SIDE;
+        let bar = Vec2::new(CHAT_X, 768.0 - orb_h - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
         controls.entry("0-456".into()).and_modify(|c| {
             c.pos = Vec2::new(371.0, 198.0);
@@ -992,7 +991,12 @@ impl Ui {
             .and_then(|c| c.ani.as_deref())
             .and_then(&decode_pic)
             .context("no main bar picture")?;
-        let orbs = Orbs::new(&bar);
+        let ring = vfs
+            .read("art/orb_frame.png")
+            .and_then(|d| image::load_from_memory(&d).ok())
+            .context("no art/orb_frame.png in the pack (pack files)")?
+            .to_rgba8();
+        let orbs = Orbs::new(&tq::tex::Rgba { width: ring.width(), height: ring.height(), pixels: ring.into_raw() });
         // Thin the small well in MainDialogBG while keeping both rows of brass trim.
         let xp_well = tq::tex::Rgba {
             width: 107,
@@ -1353,14 +1357,16 @@ impl Ui {
         self.skill_row(gfx, f, dpi, now);
         self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
         // Over the rows.
-        let orb_size = kit::ORB_SIZE * ORB_SCALE;
         self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
-        let left = Vec2::new(0.0, self.screen.y - orb_size.y);
-        let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
-        self.orbs.draw(gfx, f, left, ORB_SCALE, false, false, now);
-        self.orbs.draw(gfx, f, right, ORB_SCALE, true, true, now);
-        self.hot.push(("0-orb".into(), left, orb_size, false));
-        self.hot.push(("0-orb".into(), right, orb_size, false));
+        // Each ring's brass in its corner.
+        let [l, t, r, b] = kit::ORB_BRASS.map(|e| e * kit::ORB_SIDE);
+        let y = self.screen.y - b;
+        let (left, right) = (Vec2::new(-l, y), Vec2::new(self.screen.x - r, y));
+        self.orbs.draw(gfx, f, left, false, now);
+        self.orbs.draw(gfx, f, right, true, now);
+        let brass = Vec2::new(r - l, b - t);
+        self.hot.push(("0-orb".into(), Vec2::new(0.0, self.screen.y - brass.y), brass, false));
+        self.hot.push(("0-orb".into(), Vec2::new(self.screen.x - brass.x, self.screen.y - brass.y), brass, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
 
         if let Some(page) = self.sheet {
@@ -1633,7 +1639,7 @@ impl Ui {
             .map_or(hero.xp as f32 / crate::skill::XP_MAX as f32, |(rem, total)| (rem / total.max(1.0)) as f32)
             .clamp(0.0, 1.0);
         // Tuck the ends under the scrollwork on both orbs.
-        let x = (99.0 * ORB_SCALE).round();
+        let x = ((kit::ORB_BRASS[2] - kit::ORB_BRASS[0] - 0.06) * kit::ORB_SIDE).round();
         let at = Vec2::new(x, self.screen.y - XP_BAR_HEIGHT);
         let size = Vec2::new(self.screen.x - 2.0 * x, XP_BAR_HEIGHT);
         let cap = 10.0;

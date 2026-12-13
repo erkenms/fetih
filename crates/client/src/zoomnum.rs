@@ -117,7 +117,7 @@ const KILL_MARK: f32 = 0.66;
 const KILL_GAP: f32 = 5.0;
 const KILL_RIGHT: f32 = 26.0;
 /// Clear of the mana orb's crown (`y2bottomS` was 85, over the bar the orbs replaced).
-const KILL_BOTTOM: f32 = 130.0;
+const KILL_BOTTOM: f32 = (crate::kit::ORB_BRASS[3] - crate::kit::ORB_BRASS[1]) * crate::kit::ORB_SIDE - 2.0;
 const TURN_MS: f64 = 100.0;
 
 impl KillCount {
