@@ -21,6 +21,7 @@ pub use rules::hero::MELEE_RANGE;
 
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::Look;
+pub use rules::pk::{Infamy, Mode as PkMode};
 pub use rules::status::Status;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,6 +97,8 @@ pub struct Hero {
     pub died_at: u64,
     pub shackled_until: u64,
     pub protected_until: u64,
+    pub pk_points: u32,
+    pub pk_mode: PkMode,
     /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
@@ -287,6 +290,8 @@ pub enum Up {
     ShopBuy { npc: u32, item: u32 },
     /// Sell bag slot `slot` to shop NPC `npc`.
     ShopSell { npc: u32, slot: usize },
+    /// What the hero's attacks may hit.
+    PkMode(PkMode),
     /// Only game masters and admins are heard.
     Command(Command),
 }
@@ -352,7 +357,9 @@ pub enum Down {
     Place { map: MapId, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
     Entered(MapId),
-    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32, effects: Effects },
+    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32, effects: Effects, infamy: Infamy },
+    /// Hero `id`'s PK points or blue name changed; the hero's own too.
+    Infamy { id: u32, infamy: Infamy },
     Effects { id: u32, effects: Effects },
     Moved { id: u32, cell: Cell, step: Step },
     Looked { id: u32, look: Look },

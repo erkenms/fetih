@@ -33,6 +33,9 @@ impl Db {
                 died_at INTEGER NOT NULL DEFAULT 0,
                 shackled_until INTEGER NOT NULL DEFAULT 0,
                 protected_until INTEGER NOT NULL DEFAULT 0,
+                pk_points INTEGER NOT NULL DEFAULT 0,
+                -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
+                pk_mode INTEGER NOT NULL DEFAULT 3,
                 -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
                 role INTEGER NOT NULL DEFAULT 1,
                 -- The skills it knows: magic type:level[:experience], comma separated.
@@ -55,6 +58,8 @@ impl Db {
             ("protected_until", "INTEGER NOT NULL DEFAULT 0"),
             ("role", "INTEGER NOT NULL DEFAULT 1"),
             ("skills", "TEXT NOT NULL DEFAULT ''"),
+            ("pk_points", "INTEGER NOT NULL DEFAULT 0"),
+            ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
         ] {
             let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
             if !exists {
@@ -118,7 +123,7 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -142,6 +147,8 @@ impl Db {
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
+                        pk_points: r.get(15)?,
+                        pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
                         bag: Vec::new(),
                         worn: Vec::new(),
                         practice: Vec::new(),
@@ -192,10 +199,11 @@ impl Db {
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
-                died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14 WHERE name = ?1",
+                died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
+                pk_points = ?15, pk_mode = ?16 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
-                skill_list(&hero.skills, &hero.practice)],
+                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number()],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {

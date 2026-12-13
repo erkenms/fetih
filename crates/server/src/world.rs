@@ -379,6 +379,10 @@ struct Player {
     team_rules: TeamRules,
     /// One outgoing invitation or application, and when it expires.
     team_request: Option<(u32, f64)>,
+    /// Its name is blue until then.
+    crime_until: f64,
+    /// When it next loses PK points.
+    pk_decay_at: f64,
 }
 
 impl Player {
@@ -401,6 +405,10 @@ impl Player {
 
     fn dead(&self) -> bool {
         self.hero.died_at != 0
+    }
+
+    fn infamy(&self, now: f64) -> net::Infamy {
+        net::Infamy { points: self.hero.pk_points, crime: now < self.crime_until }
     }
 
     fn shackled(&self, now: f64) -> bool {
@@ -661,6 +669,7 @@ impl World {
             gesture: p.gesture,
             dead: p.dead(),
             effects: net::Effects::at(&p.fight.status, self.now()),
+            infamy: p.infamy(self.now()),
             shackle_ms: (p.hero.shackled_until as f64 - self.now()).ceil() as u32,
         }
     }
@@ -757,6 +766,8 @@ impl World {
             team: None,
             team_rules: TeamRules::default(),
             team_request: None,
+            crime_until: 0.0,
+            pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
@@ -1683,6 +1694,11 @@ impl World {
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::Use(spot) => self.use_item(conn, spot),
+            Up::PkMode(mode) => {
+                let p = self.players.get_mut(&conn).unwrap();
+                p.hero.pk_mode = mode;
+                p.dirty = true;
+            }
             Up::Gesture(action) => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
@@ -2331,7 +2347,11 @@ mod tests {
     }
 
     /// A spot on Phoenix Castle where heroes may fight, and a walkable cell `gap` paces off.
+    /// A fighting map's cell, and one `gap` from it; the heroes there attack anyone.
     fn arena(world: &mut World, gap: i32) -> (MapId, IVec2, IVec2) {
+        for p in world.players.values_mut() {
+            p.hero.pk_mode = net::PkMode::Pk;
+        }
         let map = map("phoenix_castle");
         let from = IVec2::new(193, 266);
         let to = (-gap..=gap).flat_map(|x| (-gap..=gap).map(move |y| from + IVec2::new(x, y)))
@@ -2706,6 +2726,56 @@ mod tests {
         let _inbox = join(&mut world, 4, "Second");
         assert!(!world.players[&4].dead());
         assert!(!world.players[&4].hurtable(world.now()));
+    }
+
+    #[test]
+    fn pk_modes_pick_targets_and_crimes_turn_names() {
+        let Some(mut world) = test_world() else { return };
+        let one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let (map, near, close) = arena(&mut world, 1);
+        world.relocate(1, map, near.to_array());
+        world.relocate(2, map, close.to_array());
+        let swing = |world: &mut World, by: u32, at: u32| {
+            world.players.get_mut(&by).unwrap().fight.next_swing = 0.0;
+            world.handle(by, Up::Swing { target: net::Target::Hero(at), action: 0 });
+            land(world);
+            world.players[&at].hero.hp
+        };
+        let full = world.players[&2].hero.hp;
+        for mode in [net::PkMode::Peace, net::PkMode::Capture] {
+            world.handle(1, Up::PkMode(mode));
+            assert_eq!(swing(&mut world, 1, 2), full, "{mode:?} spares a white name");
+        }
+        world.handle(1, Up::PkMode(net::PkMode::Team));
+        world.players.get_mut(&1).unwrap().team = Some(1);
+        world.players.get_mut(&2).unwrap().team = Some(1);
+        assert_eq!(swing(&mut world, 1, 2), full, "team mode spares teammates");
+        world.players.get_mut(&2).unwrap().team = None;
+        assert!(swing(&mut world, 1, 2) < full);
+        let blue = net::Infamy { points: 0, crime: true };
+        assert!(two.try_iter().any(|m| matches!(m, Down::Infamy { id: 1, infamy } if infamy == blue)));
+
+        // A blue name may be captured, and attacking it is no crime.
+        world.handle(2, Up::PkMode(net::PkMode::Capture));
+        let before = world.players[&1].hero.hp;
+        assert!(swing(&mut world, 2, 1) < before);
+        assert!(!world.players[&2].infamy(world.now()).crime);
+
+        world.players.get_mut(&2).unwrap().hero.hp = 1;
+        swing(&mut world, 1, 2);
+        assert!(world.players[&2].dead());
+        assert_eq!(world.players[&1].hero.pk_points, rules::pk::KILL_POINTS);
+
+        let now = world.now();
+        world.fight_tick(now + rules::pk::CRIME_MS + 5000.0);
+        assert!(one.try_iter().any(|m| matches!(m, Down::Infamy { id: 1, infamy }
+            if infamy == net::Infamy { points: rules::pk::KILL_POINTS, crime: false })));
+        world.fight_tick(now + rules::pk::DECAY_MS);
+        assert_eq!(world.players[&1].hero.pk_points, rules::pk::KILL_POINTS - rules::pk::DECAY);
+        world.players.get_mut(&1).unwrap().hero.map = self::map("jail");
+        world.fight_tick(now + 2.0 * rules::pk::DECAY_MS);
+        assert_eq!(world.players[&1].hero.pk_points, rules::pk::KILL_POINTS - rules::pk::DECAY - rules::pk::JAIL_DECAY);
     }
 
     #[test]

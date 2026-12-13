@@ -747,11 +747,19 @@ impl Game {
                     p.hero.mounted = effects.mounted;
                 }
             }
-            Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms, effects } => {
+            Down::Infamy { id, infamy } => {
+                if id == o.id {
+                    self.hero.infamy = infamy;
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.hero.infamy = infamy;
+                }
+            }
+            Down::Appear { id, name, role, profession, level, look, cell, gesture, dead, shackle_ms, effects, infamy } => {
                 o.peers.retain(|p| p.id != id);
                 let Some(mut model) = model(&self.vfs, &self.db, look) else { return };
                 let mut hero = Hero::new(&self.world, IVec2::from_array(cell), Profession(profession), level);
                 hero.effects = effects;
+                hero.infamy = infamy;
                 if effects.flying { hero.fly_until = f64::INFINITY; }
                 hero.mounted = effects.mounted || look.mount.is_some();
                 hero.mount_level = look.mount.map_or(0, |m| m % 100);
@@ -965,7 +973,7 @@ mod tests {
         let step = glam::IVec2::new(1, -1);
         g.apply(net::Down::Appear {
             id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: g.hero_look().into(),
-            cell: (origin + step).to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
+            cell: (origin + step).to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(), infamy: Default::default(),
         }, 0.);
         g.apply(net::Down::Acted { id: 2, action: 401, facing: -450. }, 100.);
         g.apply(net::Down::Countered { by: g.online.id, target: 2 }, 400.);
@@ -1042,7 +1050,7 @@ mod tests {
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(Down::Appear {
             id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: game.hero_look().into(),
-            cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
+            cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(), infamy: Default::default(),
         }, 0.0);
         let before = (game.hero.hp, game.hero.mp);
         game.apply(Down::Cast {
@@ -1057,6 +1065,8 @@ mod tests {
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]].into();
         assert!(!game.aim_spell(1000, pos, 0.0));
         game.world.id = net::MapId::by_key("phoenix_castle").unwrap();
+        assert!(!game.aim_spell(1000, pos, 0.0), "capture mode spares a white name");
+        game.hero.pk_mode = net::PkMode::Pk;
         assert!(game.aim_spell(1000, pos, 0.0));
         assert!(matches!(game.spell, Some((1000, Aim::Role(Target::Peer(2))))));
         assert!(game.in_fan(origin, cell, 6, 45.0).contains(&Target::Peer(2)));

@@ -199,13 +199,71 @@ impl World {
         }
     }
 
-    /// Whether hero `by` may hurt `t`: it sees it, it lives, and heroes only where they fight.
+    /// Whether hero `by` may hurt `t`: it sees it, it lives, and heroes only where they fight
+    /// and its PK mode lets it.
     fn hostile(&self, by: u32, t: Target, now: f64) -> bool {
         let Some(p) = self.players.get(&by) else { return false };
         match t {
             Target::Monster(m) => p.monsters.contains(&m) && self.monsters.get(&m).is_some_and(|m| m.hp > 0 && m.map == p.hero.map),
             Target::Hero(q) => q != by && p.heroes.contains(&q) && !p.hero.map.get().peaceful
-                && self.players.get(&q).is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map),
+                && self.players.get(&q).is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map)
+                && self.pk_allows(by, q, now),
+        }
+    }
+
+    /// Whether hero `by`'s PK mode lets it attack hero `q`.
+    fn pk_allows(&self, by: u32, q: u32, now: f64) -> bool {
+        let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&q)) else { return false };
+        rules::pk::may_attack(p.hero.pk_mode, p.team.is_some() && p.team == q.team, q.infamy(now))
+    }
+
+    /// Hero `by` attacked hero `id`: an innocent's attacker's name turns blue, or stays so longer.
+    fn pk_attack(&mut self, by: u32, id: u32, now: f64) {
+        if by == id || !self.players.get(&id).is_some_and(|q| q.infamy(now).innocent()) {
+            return;
+        }
+        let Some(p) = self.players.get_mut(&by) else { return };
+        let was = p.infamy(now);
+        p.crime_until = now + rules::pk::CRIME_MS;
+        if !was.crime {
+            let infamy = p.infamy(now);
+            self.tell_near(by, Down::Infamy { id: by, infamy });
+        }
+    }
+
+    /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points.
+    fn pk_kill(&mut self, by: u32, id: u32, innocent: bool, now: f64) {
+        if by == id || !innocent {
+            return;
+        }
+        let Some(p) = self.players.get_mut(&by) else { return };
+        p.hero.pk_points = p.hero.pk_points.saturating_add(rules::pk::KILL_POINTS);
+        p.dirty = true;
+        let infamy = p.infamy(now);
+        self.tell_near(by, Down::Infamy { id: by, infamy });
+    }
+
+    /// A blue name fades, and PK points wear off for as long as the hero is online.
+    fn pk_tick(&mut self, id: u32, now: f64) {
+        let p = self.players.get_mut(&id).unwrap();
+        let mut changed = false;
+        if p.crime_until > 0.0 && now >= p.crime_until {
+            p.crime_until = 0.0;
+            changed = true;
+        }
+        if now >= p.pk_decay_at {
+            p.pk_decay_at = now + rules::pk::DECAY_MS;
+            if p.hero.pk_points > 0 {
+                let mut infamy = p.infamy(now);
+                infamy.decay(p.hero.map.key() == "jail");
+                p.hero.pk_points = infamy.points;
+                p.dirty = true;
+                changed = true;
+            }
+        }
+        if changed {
+            let infamy = p.infamy(now);
+            self.tell_near(id, Down::Infamy { id, infamy });
         }
     }
 
@@ -416,6 +474,7 @@ impl World {
             return;
         }
         let damage = if p.fight.status.vortex(now) { damage.min(1) } else { damage };
+        let innocent = p.infamy(now).innocent();
         p.hero.hp = p.hero.hp.saturating_sub(damage);
         p.dirty = true;
         let hp = p.hero.hp;
@@ -427,8 +486,14 @@ impl World {
             self.players.get_mut(&id).unwrap().fight.status.cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
+        if let Target::Hero(by) = by {
+            self.pk_attack(by, id, now);
+        }
         if hp == 0 {
             self.kill_hero(id, now);
+            if let Target::Hero(by) = by {
+                self.pk_kill(by, id, innocent, now);
+            }
         }
     }
 
@@ -506,6 +571,13 @@ impl World {
         if !friendly && (!q.hurtable(now) || map.get().peaceful) && !matches!(impact, Displace { .. }) {
             return;
         }
+        if !friendly && id != by && !matches!(impact, Displace { .. }) {
+            if !self.pk_allows(by, id, now) {
+                return;
+            }
+            self.pk_attack(by, id, now);
+        }
+        let (p, q) = (&self.players[&by], &self.players[&id]);
         // Sure against a lower battle power, 5 in 100 less for each point above.
         let penalty = 5 * q.power().saturating_sub(p.power()).min(20);
         let until = |secs: u32| now + f64::from(secs) * 1000.0;
@@ -1291,7 +1363,7 @@ impl World {
         let Some((level, s, rank)) = p.known(skill_id) else { return };
         let shackle = skill_id == SOUL_SHACKLE;
         let map = p.hero.map;
-        if !target.dead() || target.hero.map != map || !p.heroes.contains(&q) || (shackle && map.get().peaceful)
+        if !target.dead() || target.hero.map != map || !p.heroes.contains(&q) || (shackle && (map.get().peaceful || !self.pk_allows(id, q, now)))
             || !p.can_cast(level, s) || (s.tab == data::Tab::Xp && !p.fight.status.xp_ready(now)) || p.hero.mp < rank.mana
             || now + SLACK_MS < p.fight.next_swing
             || paces(target.cell(), p.cell()) > rank.distance + SLACK_CELLS
@@ -1692,6 +1764,7 @@ impl World {
     }
 
     fn hero_tick(&mut self, id: u32, now: f64) {
+        self.pk_tick(id, now);
         let p = self.players.get_mut(&id).unwrap();
         if p.dead() {
             p.fight.xp_at = now;

@@ -2543,6 +2543,10 @@ impl Ui {
         self.team = roster;
     }
 
+    pub fn teammate(&self, id: u32) -> bool {
+        self.team.iter().any(|member| member.id == id)
+    }
+
     pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
         self.team_request_gone(id);
         self.team_requests.push(TeamRequest { id, name, invite });
@@ -2935,12 +2939,13 @@ impl Ui {
         let right = at.x + self.size("0-132").x - 12.0;
         let level = hero.level.to_string();
         let exp = format!("%{:.1}", hero.exp_ratio() * 100.0).replace('.', ",");
+        let pk = hero.infamy.points.to_string();
         let lines = [
             (data::text("role_name"), hero.name.as_str()),
             (data::text("role_level"), level.as_str()),
             (data::text("role_exp"), exp.as_str()),
             (data::text("role_class"), self.profession_name(hero.profession)),
-            (data::text("role_pk"), "0"),
+            (data::text("role_pk"), pk.as_str()),
             (data::text("role_spouse"), ""),
             (data::text("role_guild"), ""),
             (data::text("role_position"), ""),

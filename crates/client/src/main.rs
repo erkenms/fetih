@@ -442,6 +442,7 @@ impl Game {
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
+        (hero.infamy.points, hero.pk_mode) = (saved.pk_points, saved.pk_mode);
         (hero.hp, hero.mp) = if saved.hp > 0 { (saved.hp.min(stats.max_hp), saved.mp.min(stats.max_mp)) } else { (stats.max_hp, stats.max_mp) };
         if saved.died_at != 0 {
             let age = now_ms.saturating_sub(saved.died_at).min(u64::from(net::REVIVE_MS)) as f64;
@@ -621,7 +622,7 @@ impl Game {
                 self.send(net::Up::TradeAsk { hero: id });
                 return true;
             }
-            if !peer.hero.dead() && self.pvp() {
+            if !peer.hero.dead() && self.may_attack(peer) {
                 self.target = None;
                 self.pickup = None;
                 self.foe = Some(id);
@@ -824,6 +825,11 @@ impl Game {
         !self.world.id.get().peaceful
     }
 
+    /// Whether the hero's attacks may hit `peer`: where heroes fight, as its PK mode lets it.
+    fn may_attack(&self, peer: &online::Peer) -> bool {
+        self.pvp() && rules::pk::may_attack(self.hero.pk_mode, self.ui.teammate(peer.id), peer.hero.infamy)
+    }
+
     fn target_alive(&self, target: Target) -> bool {
         match target {
             Target::Monster(i) => self.monsters[i].alive(),
@@ -839,9 +845,9 @@ impl Game {
     }
 
     fn hostile_at(&self, p: Vec2) -> Option<Target> {
-        if self.pvp()
-            && let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i])
+        if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i])
             && !peer.hero.dead()
+            && self.may_attack(peer)
         {
             return Some(Target::Peer(peer.id));
         }
@@ -851,7 +857,7 @@ impl Game {
     fn hostiles(&self) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
         self.monsters.iter().enumerate().filter(|(_, m)| m.alive())
             .map(|(i, m)| (Target::Monster(i), m.cell, m.pos))
-            .chain(self.online.peers.iter().filter(|p| self.pvp() && !p.hero.dead())
+            .chain(self.online.peers.iter().filter(|p| !p.hero.dead() && self.may_attack(p))
                 .map(|p| (Target::Peer(p.id), p.hero.cell, p.hero.pos)))
     }
 
@@ -1096,7 +1102,7 @@ impl Game {
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
         let (mana, reach, action, intone, cooldown) = (rank.mana, rank.distance, rank.art.action, rank.intone, rank.cooldown);
         let shackle = id == skill::SOUL_SHACKLE;
-        if shackle && !self.pvp() {
+        if shackle && !self.may_attack(target) {
             return false;
         }
         if !self.can_cast(skill, magic)
@@ -2245,7 +2251,7 @@ impl Game {
     }
 
     fn attack_target(&self) -> Option<Target> {
-        self.target.map(Target::Monster).or_else(|| self.foe.filter(|_| self.pvp()).map(Target::Peer))
+        self.target.map(Target::Monster).or_else(|| self.foe.filter(|&id| self.peer(id).is_some_and(|p| self.may_attack(p))).map(Target::Peer))
     }
 
     fn change_map(&mut self, map_id: net::MapId, cell: Option<IVec2>, now: f64) -> Result<()> {
@@ -4341,7 +4347,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             name: "Hero".into(), role: net::Role::GameMaster, profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
-            died_at: 0, shackled_until: 0, protected_until: 0, bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10), practice: Vec::new(),
+            died_at: 0, shackled_until: 0, protected_until: 0, pk_points: 0, pk_mode: Default::default(), bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10), practice: Vec::new(),
         };
         for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();
