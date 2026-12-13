@@ -398,14 +398,19 @@ impl World {
 
     fn displace_monster(&mut self, by: u32, id: u32, to: IVec2, motion: Displacement, spell: Option<(u32, usize)>, now: f64) {
         let Some(m) = self.monsters.get_mut(&id) else { return };
+        let told = Down::MonsterImpact { id, by, spell, impact: SkillImpact::Displace { cell: to.to_array(), motion } };
+        // Its numbers still follow the killing kick's blows.
         if m.hp == 0 {
+            if matches!(motion, Displacement::Knockup) {
+                self.tell_monster_watchers(id, told);
+            }
             return;
         }
         let (map, from) = (m.map, m.cell);
         m.cell = to;
         m.next_step = m.next_step.max(now + f64::from(motion.duration()));
         self.monster_blocks.move_role(id, (map, from), (map, to));
-        self.tell_monster_watchers(id, Down::MonsterImpact { id, by, spell, impact: SkillImpact::Displace { cell: to.to_array(), motion } });
+        self.tell_monster_watchers(id, told);
     }
 
     fn mark_monster(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
