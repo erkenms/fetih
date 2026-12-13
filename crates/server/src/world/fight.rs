@@ -1133,7 +1133,11 @@ impl World {
         // Where the caster goes: Blade Tempest dashes ten paces through.
         let mut dest = None;
         if s.sort == BLADE_TEMPEST {
-            let end = self.walkable_line(map, cell, (at - cell).as_vec2(), 10);
+            self.map(map);
+            let end = match self.maps.get(&map).and_then(Option::as_ref) {
+                Some(m) => geo::dash(cell, (at - cell).as_vec2(), DASH_PACES, |c| m.ground(c)).0,
+                None => cell,
+            };
             dest = Some(end);
             if end != cell {
                 self.place_player(id, map, end.to_array());

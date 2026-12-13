@@ -1398,10 +1398,9 @@ impl Game {
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
         let ms = if sort == skill::BLADE_TEMPEST {
-            let dash_dir = (cell - self.hero.cell).as_vec2();
-            let dash_end = self.walkable_line(self.hero.cell, dash_dir, 10);
-            dest = Some(dash_end);
-            self.hero.dash(now, dash_end, &self.world, action, &self.vfs, &self.db, &mut self.model)
+            let dash = self.world.dash(self.hero.cell, cell);
+            dest = Some(dash.0);
+            self.hero.dash(now, dash, &self.world, action, &self.vfs, &self.db, &mut self.model)
         } else if action > 0 {
             self.hero.cast(now, to, action, intone, &self.vfs, &self.db, &mut self.model)
         } else {

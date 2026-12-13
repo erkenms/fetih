@@ -83,6 +83,8 @@ enum Act {
         action: u32,
         origin: Vec2,
         to: IVec2,
+        /// The cells it leaps from and onto, over what stands between.
+        leap: Option<(IVec2, IVec2)>,
         start: f64,
         ms: f32,
         frame_ms: f32,
@@ -585,9 +587,10 @@ impl Hero {
         };
     }
 
-    /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`).
+    /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`),
+    /// leaping over what stands between the cells of `leap`.
     #[allow(clippy::too_many_arguments)]
-    pub fn dash(&mut self, now: f64, to: IVec2, world: &World, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+    pub fn dash(&mut self, now: f64, (to, leap): (IVec2, Option<(IVec2, IVec2)>), world: &World, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
         self.halt();
         let target = world.cell_to_world(to);
         if target != self.pos {
@@ -602,6 +605,7 @@ impl Hero {
             action,
             origin: self.pos,
             to,
+            leap,
             start: now,
             ms,
             frame_ms: ATTACK_FRAME_MS,
@@ -925,13 +929,26 @@ impl Hero {
                 .trunc();
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
-            Act::Dash { origin, to, start, .. } => {
+            Act::Dash { origin, to, leap, start, .. } => {
                 // MagicEffect.ini TraceEffectAliveTime=250 ms; CRole::ProcessAction snaps after frame 9.
                 let t = (((now - start) as f32) / 250.0).clamp(0.0, 1.0);
-                self.pos = origin.lerp(world.cell_to_world(to), t);
+                let end = world.cell_to_world(to);
+                self.pos = origin.lerp(end, t);
                 self.cell = world.world_to_cell(self.pos);
                 self.lift = h(self.cell);
                 self.ground = self.lift;
+                if let Some((from, onto)) = leap {
+                    let way = end - origin;
+                    let at = |c| ((world.cell_to_world(c) - origin).dot(way) / way.length_squared()).clamp(0.0, 1.0);
+                    let (a, b) = (at(from), at(onto));
+                    let u = ((t - a) / (b - a).max(1e-3)).clamp(0.0, 1.0);
+                    if u > 0.0 && u < 1.0 {
+                        let over = (onto - from).abs().max_element() - 1;
+                        let peak = (18 + 12 * over).min(66) as f32;
+                        self.lift = h(from) + (h(onto) - h(from)) * u + peak * (PI * u).sin();
+                        self.ground = self.lift.min(h(self.cell));
+                    }
+                }
             }
             Act::Move { .. } | Act::Stand { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Gesture { .. } | Act::Dead { .. } => {
                 self.ground = h(self.cell);
@@ -1034,6 +1051,14 @@ impl Hero {
     pub fn jump_dest(&self) -> Option<IVec2> {
         match self.act {
             Act::Jump { to, .. } => Some(to),
+            _ => None,
+        }
+    }
+
+    /// Where a dash under way lands.
+    pub fn dash_dest(&self) -> Option<IVec2> {
+        match self.act {
+            Act::Dash { to, .. } => Some(to),
             _ => None,
         }
     }
