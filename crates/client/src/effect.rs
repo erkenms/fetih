@@ -90,7 +90,7 @@ impl EffectDb {
                 let parts: Vec<_> = entries.into_iter().filter_map(|part| {
                     let (effect, texture) = (part.mesh, part.texture);
                     objects.insert(u64::from(effect), meshes.get(&u64::from(effect))?.clone());
-                    Some(EffectPart { effect, texture, scale: 1.0, asb: 5, adb: 6 })
+                    Some(EffectPart { effect, texture, scale: 1.0, adb: 6 })
                 }).collect();
                 if parts.is_empty() {
                     return None;

@@ -64,7 +64,6 @@ pub struct Cell {
 pub struct Portal {
     pub x: i32,
     pub y: i32,
-    pub index: u32,
 }
 
 pub struct Terrain {
@@ -176,7 +175,6 @@ impl DMap {
             portals.push(Portal {
                 x: i32_at(d, at)?,
                 y: i32_at(d, at + 4)?,
-                index: u32_at(d, at + 8)?,
             });
             at += 12;
         }

@@ -112,9 +112,7 @@ pub struct Teleporter {
 #[derive(Clone, Debug)]
 pub struct Item {
     pub id: u32,
-    pub key: String,
     pub name: String,
-    pub kind_key: String,
     /// What kind of thing it is, as the tip says it.
     pub kind: &'static str,
     pub description: &'static str,
@@ -221,9 +219,7 @@ fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(Hash
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
             let item = Item {
                 id,
-                key: grade_key.clone(),
                 name: r.name.clone(),
-                kind_key: r.kind.clone(),
                 kind,
                 description,
                 profession,
@@ -254,7 +250,6 @@ fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(Hash
 /// by magic `kind`.
 #[derive(Debug)]
 pub struct Skill {
-    pub key: String,
     pub kind: u32,
     pub name: String,
     /// With `{field}` where a level's number goes; see `skills.toml`.
@@ -358,7 +353,7 @@ struct RawSkill {
 }
 
 impl RawSkill {
-    fn into_skill(self, key: String) -> Result<Skill, String> {
+    fn into_skill(self, key: &str) -> Result<Skill, String> {
         let n = self.levels;
         let fits = [&self.mana, &self.stamina, &self.power, &self.close, &self.percent, &self.secs, &self.times, &self.exp, &self.hero_level]
             .iter().all(|g| Graded::fits(g, n))
@@ -391,7 +386,6 @@ impl RawSkill {
             })
             .collect();
         Ok(Skill {
-            key,
             kind: self.kind,
             name: self.name,
             about: self.about,
@@ -526,10 +520,6 @@ impl Data {
         self.professions().find(|p| squash(&p.key) == name || squash(&p.name) == name)
     }
 
-    pub fn map_by_key(&self, key: &str) -> Option<MapId> {
-        self.by_key.get(key).copied()
-    }
-
     pub fn maps(&self) -> impl Iterator<Item = (MapId, &Map)> {
         self.maps.iter().enumerate().map(|(i, m)| (MapId(i as u16), m))
     }
@@ -545,7 +535,7 @@ impl MapId {
     }
 
     pub fn by_key(key: &str) -> Option<Self> {
-        get().map_by_key(key)
+        get().by_key.get(key).copied()
     }
 }
 
@@ -721,7 +711,7 @@ fn load() -> Result<Data, String> {
     let mut skills = HashMap::new();
     let mut skill_by_kind = HashMap::new();
     for (key, raw) in raw {
-        let s = raw.into_skill(key.clone())?;
+        let s = raw.into_skill(&key)?;
         let mut rest = s.about.as_str();
         while let Some(open) = rest.find('{') {
             let field = rest[open + 1..].split('}').next().unwrap_or_default();

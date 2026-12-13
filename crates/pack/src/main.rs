@@ -58,12 +58,12 @@ fn main() -> Result<()> {
             println!("{}", out.join("index.html").display());
         }
         Some("files") => files(&local)?,
-        Some("ui") => ui(&client, &root, &tool, &local)?,
+        Some("ui") => ui(&vfs, &root, &tool, &local)?,
         None => {
             icon(&vfs, &local, ICON_GAP)?;
             files(&local)?;
             build(&vfs, &listed, &tool, &local)?;
-            ui(&client, &root, &tool, &local)?;
+            ui(&vfs, &root, &tool, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -99,8 +99,7 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
 
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
 /// `assets/ui.txt`, and every spell icon, emote and kill-count digit.
-fn ui(client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
-    let vfs = Vfs::open(client)?;
+fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
     for list in ["ani/Magic.Ani", "ani/emotionico.ani"] {
@@ -112,7 +111,7 @@ fn ui(client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
-    let baked = bake::bake(&vfs, &textures, 4, tool, &local.join("upscale"))?;
+    let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
     write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
 }
 

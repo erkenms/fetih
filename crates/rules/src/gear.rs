@@ -90,11 +90,6 @@ pub enum Gear {
 }
 
 impl Gear {
-    pub const ALL: [Gear; WORN_SLOTS] = [
-        Gear::Head, Gear::Neck, Gear::Ring, Gear::Right, Gear::Left, Gear::Body, Gear::Boots,
-        Gear::RightAccessory, Gear::LeftAccessory, Gear::Steed, Gear::Crop,
-    ];
-
     /// Where an item goes, by the thousands of its id.
     pub fn of(id: u32) -> Option<Self> {
         Some(match id / 1000 {
