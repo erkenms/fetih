@@ -714,18 +714,7 @@ impl Gfx {
 
     /// The texture's size once loaded; asks for it otherwise.
     pub fn texture_size(&mut self, path: &str) -> Option<Vec2> {
-        match self.textures.get_mut(path) {
-            Some(Slot::Ready { size, used, .. }) => {
-                *used = self.tick;
-                Some(*size)
-            }
-            Some(_) => None,
-            None => {
-                self.textures.insert(path.to_string(), Slot::Loading);
-                let _ = self.requests.send(path.to_string());
-                None
-            }
-        }
+        self.ground_tile(path).map(|(size, _)| size)
     }
 
     /// Makes a texture from pixels made here, such as text.

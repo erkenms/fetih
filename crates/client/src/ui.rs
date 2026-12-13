@@ -674,6 +674,37 @@ impl TextInput {
         self.text.clear();
         self.cursor = 0;
     }
+
+    pub(crate) fn edit_key(&mut self, key: KeyCode) -> bool {
+        match key {
+            KeyCode::Backspace => self.backspace(),
+            KeyCode::Delete => self.delete(),
+            KeyCode::ArrowLeft => self.left(),
+            KeyCode::ArrowRight => self.right(),
+            KeyCode::Home => self.home(),
+            KeyCode::End => self.end(),
+            _ => return false,
+        }
+        true
+    }
+}
+
+fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
+    if frames.is_empty() {
+        return None;
+    }
+    let path = &frames[(now as u64 / ms) as usize % frames.len()];
+    let ready = gfx.texture_size(path).is_some();
+    for other in frames {
+        gfx.texture_size(other);
+    }
+    ready.then_some(path.as_str())
+}
+
+fn draw_part(gfx: &mut Gfx, f: &mut Frame, path: &str, at: Vec2, size: Vec2, part: (f32, f32)) -> bool {
+    let Some(tex) = gfx.texture_size(path) else { return false };
+    f.quad(path, at, size, [part.0 / tex.x, part.0 / tex.y, part.1 / tex.x, part.1 / tex.y], WHITE);
+    true
 }
 
 struct ChatMessage {
@@ -933,18 +964,17 @@ impl Ui {
                 pictures.entry(section).or_insert(frames);
             }
         }
+        let decode_pic = |section: &str| {
+            pictures.get(section)?.first().and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+        };
         // The plate's inside is 57..112 × 27..41, its words in the middle.
-        let sheet_plate = pictures
-            .get("openhole_equipoutbg")
-            .and_then(|f| f.first())
-            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+        let sheet_plate = decode_pic("openhole_equipoutbg")
             .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
             .context("no character window picture")?;
         let bar = controls
             .get("0-130")
-            .and_then(|c| c.ani.as_ref())
-            .and_then(|a| pictures.get(a)?.first())
-            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+            .and_then(|c| c.ani.as_deref())
+            .and_then(&decode_pic)
             .context("no main bar picture")?;
         let orbs = Orbs::new(&bar);
         // Thin the small well in MainDialogBG while keeping both rows of brass trim.
@@ -961,9 +991,8 @@ impl Ui {
         };
         let button = controls
             .get(MENU[0])
-            .and_then(|c| c.ani.as_ref())
-            .and_then(|a| pictures.get(a)?.first())
-            .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
+            .and_then(|c| c.ani.as_deref())
+            .and_then(&decode_pic)
             .context("no menu button picture")?;
         let (menu_grip, skill_slot) = (Grip::new(&button), kit::well(&button, 51));
         let slot_fx = vfs
@@ -1149,16 +1178,17 @@ impl Ui {
     fn slot_light(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, now: f64) {
         let Some((_, _, ani)) = quality(id) else { return };
         let Some(frames) = self.slot_fx.get(ani) else { return };
-        if frames.is_empty() {
-            return;
-        }
-        let path = &frames[(now as u64 / 100) as usize % frames.len()];
-        if gfx.texture_size(path).is_some() {
+        if let Some(path) = anim_frame(gfx, frames, now, 100) {
             f.sprite(path, at, size);
         }
-        for other in frames {
-            gfx.texture_size(other);
-        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_item_slot(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, box_size: f32, icon_size: f32, now: f64) {
+        let size = Vec2::splat(box_size);
+        self.slot_light(gfx, f, stack.id, at, size, now);
+        self.icon_at(gfx, f, stack.id, at, size, icon_size);
+        self.stack_count(gfx, f, stack, at + size);
     }
 
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
@@ -1306,13 +1336,12 @@ impl Ui {
         self.skill_row(gfx, f, dpi, now);
         self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
         // Over the rows.
-        let orb_scale = ORB_SCALE;
-        let orb_size = kit::ORB_SIZE * orb_scale;
+        let orb_size = kit::ORB_SIZE * ORB_SCALE;
         self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
         let left = Vec2::new(0.0, self.screen.y - orb_size.y);
         let right = Vec2::new(self.screen.x - orb_size.x, self.screen.y - orb_size.y);
-        self.orbs.draw(gfx, f, left, orb_scale, false, false, now);
-        self.orbs.draw(gfx, f, right, orb_scale, true, true, now);
+        self.orbs.draw(gfx, f, left, ORB_SCALE, false, false, now);
+        self.orbs.draw(gfx, f, right, ORB_SCALE, true, true, now);
         self.hot.push(("0-orb".into(), left, orb_size, false));
         self.hot.push(("0-orb".into(), right, orb_size, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
@@ -1365,11 +1394,7 @@ impl Ui {
                     && !self.offered(i)
                     && let Some(stack) = self.inv.bag[i]
                 {
-                    let box_at = at + FRAME;
-                    let box_size = Vec2::splat(40.0);
-                    self.slot_light(gfx, f, stack.id, box_at, box_size, now);
-                    self.icon_at(gfx, f, stack.id, box_at, box_size, ICON);
-                    self.stack_count(gfx, f, stack, box_at + box_size);
+                    self.draw_item_slot(gfx, f, stack, at + FRAME, 40.0, ICON, now);
                 }
             }
         }
@@ -1447,13 +1472,18 @@ impl Ui {
         Vec2::new(x, self.screen.y - ROWS_BOTTOM - MENU_H - lift)
     }
 
-    /// Whether a row at `offset` would overlap the other, the brass edge they share aside.
-    fn rows_overlap(&self, group: &str, offset: Vec2) -> bool {
+    fn row_pair(&self, group: &str, offset: Vec2) -> (Vec2, Vec2, Vec2, Vec2) {
         let other = if group == "menu" { "skills" } else { "menu" };
         let at = self.row_home(group) + offset;
         let size = self.size(&format!("0-{group}"));
         let lo = self.row_home(other) + self.offsets.get(other).copied().unwrap_or_default() + 1.0;
         let hi = lo + self.size(&format!("0-{other}")) - 2.0;
+        (at, size, lo, hi)
+    }
+
+    /// Whether a row at `offset` would overlap the other, the brass edge they share aside.
+    fn rows_overlap(&self, group: &str, offset: Vec2) -> bool {
+        let (at, size, lo, hi) = self.row_pair(group, offset);
         at.x < hi.x && lo.x < at.x + size.x && at.y < hi.y && lo.y < at.y + size.y
     }
 
@@ -1493,11 +1523,7 @@ impl Ui {
         if !self.rows_overlap(group, offset) {
             return offset;
         }
-        let other = if group == "menu" { "skills" } else { "menu" };
-        let at = self.row_home(group) + offset;
-        let size = self.size(&format!("0-{group}"));
-        let lo = self.row_home(other) + self.offsets.get(other).copied().unwrap_or_default() + 1.0;
-        let hi = lo + self.size(&format!("0-{other}")) - 2.0;
+        let (at, size, lo, hi) = self.row_pair(group, offset);
         let was = self.row_home(group) + from;
         // Left, right, over, under; and which of them `from` is clear on.
         let pushes = [
@@ -1659,16 +1685,16 @@ impl Ui {
 
     /// `CDlgXp` prefers `XpSkillType<id>`, falling back to `MagicSkillType<id>`.
     fn xp_spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture(&Magic::xp_icon(id), 0).or_else(|| self.picture(&Magic::icon(id), 0)) else { return };
-        let Some(tex) = gfx.texture_size(path) else { return };
-        f.quad(path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
+        if let Some(path) = self.picture(&Magic::xp_icon(id), 0).or_else(|| self.picture(&Magic::icon(id), 0)) {
+            draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL));
+        }
     }
 
     /// Part of a spell's picture, from `part.0` to `part.1` texels each way, stretched over `size`.
     fn spell_art(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, part: (f32, f32)) {
-        let Some(path) = self.picture(&Magic::icon(id), 0).or_else(|| self.picture(&Magic::xp_icon(id), 0)) else { return };
-        let Some(tex) = gfx.texture_size(path) else { return };
-        f.quad(path, at, size, [part.0 / tex.x, part.0 / tex.y, part.1 / tex.x, part.1 / tex.y], WHITE);
+        if let Some(path) = self.picture(&Magic::icon(id), 0).or_else(|| self.picture(&Magic::xp_icon(id), 0)) {
+            draw_part(gfx, f, path, at, size, part);
+        }
     }
 
     /// Spell `id` has gone off, and can go again at `ready`.
@@ -1756,9 +1782,7 @@ impl Ui {
         let Some(skill) = page.chosen.and_then(|i| listed.get(i)) else { return };
         let (Some(magic), Some(top)) = (self.magics.get(&skill.id), self.at("0-163")) else { return };
         let Some(rank) = magic.ranks.get(skill.level) else { return };
-        let mut lines = vec![magic.name.clone()];
-        lines.push(rank.desc.clone());
-        for (n, line) in lines.iter().enumerate() {
+        for (n, line) in [&magic.name, &rank.desc].into_iter().enumerate() {
             let at = top + SKILL_INFO + Vec2::new(0.0, n as f32 * SKILL_INFO_LINE);
             self.font.draw(gfx, f, line, at, PX, WHITE, dpi);
         }
@@ -1912,16 +1936,14 @@ impl Ui {
         self.chat_focus = ChatFocus::Message;
     }
 
+    fn emote_index(&self, c: char) -> Option<usize> {
+        (c as u32).checked_sub(EMOTE).map(|n| n as usize).filter(|&n| n < self.emotions.len())
+    }
+
     fn rich_width(&self, s: &str) -> f32 {
         let mut buf = [0u8; 4];
         s.chars()
-            .map(|c| {
-                if (c as u32).checked_sub(EMOTE).is_some_and(|n| (n as usize) < self.emotions.len()) {
-                    EMOTION
-                } else {
-                    self.font.width(c.encode_utf8(&mut buf), PX)
-                }
-            })
+            .map(|c| if self.emote_index(c).is_some() { EMOTION } else { self.font.width(c.encode_utf8(&mut buf), PX) })
             .sum()
     }
 
@@ -2033,21 +2055,12 @@ impl Ui {
                 }
                 false
             }
-            KeyCode::Backspace | KeyCode::Delete | KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::Home | KeyCode::End => {
+            key => {
                 if let Some(input) = self.active_input() {
-                    match key {
-                        KeyCode::Backspace => input.backspace(),
-                        KeyCode::Delete => input.delete(),
-                        KeyCode::ArrowLeft => input.left(),
-                        KeyCode::ArrowRight => input.right(),
-                        KeyCode::Home => input.home(),
-                        KeyCode::End => input.end(),
-                        _ => {}
-                    }
+                    input.edit_key(key);
                 }
                 false
             }
-            _ => false,
         }
     }
 
@@ -2191,11 +2204,11 @@ impl Ui {
         let at = self.screen - REVIVE_AT;
         for (section, key, x) in REVIVE {
             let Some(path) = self.picture(section, 0).cloned() else { continue };
-            let Some(tex) = gfx.texture_size(&path) else { continue };
             let at = at + Vec2::X * x;
             let size = Vec2::splat(SPELL_CELL);
-            f.quad(&path, at, size, [0.0, 0.0, SPELL_CELL / tex.x, SPELL_CELL / tex.y], WHITE);
-            self.hot.push((key.into(), at, size, true));
+            if draw_part(gfx, f, &path, at, size, (0.0, SPELL_CELL)) {
+                self.hot.push((key.into(), at, size, true));
+            }
         }
     }
 
@@ -2294,10 +2307,7 @@ impl Ui {
             self.hot.push((key.into(), grid, self.size(key), false));
             for (i, &stack) in stacks.iter().enumerate().take(TRADE_SLOTS) {
                 let at = grid + CELL * Vec2::new((i % TRADE_COLUMNS) as f32, (i / TRADE_COLUMNS) as f32) + FRAME;
-                let size = Vec2::splat(40.0);
-                self.slot_light(gfx, f, stack.id, at, size, now);
-                self.icon_at(gfx, f, stack.id, at, size, ICON);
-                self.stack_count(gfx, f, stack, at + size);
+                self.draw_item_slot(gfx, f, stack, at, 40.0, ICON, now);
             }
         }
         self.text(gfx, f, "137-1142", &their_silver, dpi);
@@ -2345,13 +2355,7 @@ impl Ui {
             for (slot, (idx, id)) in page_items.into_iter().enumerate() {
                 let at = grid + CELL * Vec2::new((slot % SHOP_COLS) as f32, (slot / SHOP_COLS) as f32);
                 self.hot.push((format!("shop {idx}"), at, Vec2::splat(CELL), false));
-                let box_at = at + FRAME;
-                let box_size = Vec2::splat(40.0);
-                self.slot_light(gfx, f, id, box_at, box_size, now);
-                self.icon_at(gfx, f, id, box_at, box_size, ICON);
-                if is_arrow(id) {
-                    self.stack_count(gfx, f, Stack { id, amount: 500 }, box_at + box_size);
-                }
+                self.draw_item_slot(gfx, f, Stack { id, amount: 500 }, at + FRAME, 40.0, ICON, now);
             }
         }
         if has_prev {
@@ -2471,12 +2475,7 @@ impl Ui {
             }
         }
 
-        let close_at = origin + CLOSE_POS;
-        let close_down = self.down.as_deref() == Some("173-1180");
-        if let Some(path) = self.picture("button5", close_down as usize).cloned() {
-            self.pic(gfx, f, &path, close_at);
-        }
-        self.hot.push(("173-1180".into(), close_at, CLOSE_SIZE, true));
+        self.pic_button(gfx, f, "173-1180", "button5", origin + CLOSE_POS, CLOSE_SIZE, self.down.as_deref() == Some("173-1180"));
 
         for (i, line) in text_lines.iter().enumerate() {
             let pos = origin + Vec2::new(text_x, TEXT_Y + i as f32 * line_h);
@@ -2510,13 +2509,7 @@ impl Ui {
                 let cx = self.font.width(&input.text[..input.cursor], PX);
                 kit::fill(gfx, f, text_at + Vec2::new(cx, 0.0), Vec2::new(1.0, PX), WHITE);
             }
-            let btn_at = field_at + Vec2::new(field_size.x + 6.0, 0.0);
-            let btn_size = Vec2::splat(20.0);
-            let btn_down = self.down.as_deref() == Some("173-1549");
-            if let Some(path) = self.picture("button230", btn_down as usize).cloned() {
-                self.pic(gfx, f, &path, btn_at);
-            }
-            self.hot.push(("173-1549".into(), btn_at, btn_size, true));
+            self.pic_button(gfx, f, "173-1549", "button230", field_at + Vec2::new(field_size.x + 6.0, 0.0), Vec2::splat(20.0), self.down.as_deref() == Some("173-1549"));
         }
     }
 
@@ -2640,27 +2633,12 @@ impl Ui {
         }
     }
 
-    /// Text split into runs and `#NN` emotions (`CMyBitmap::ShowEmotionStringEx`).
+    /// Text split into one-character pieces and `#NN` emotions (`CMyBitmap::ShowEmotionStringEx`).
     fn pieces(&self, text: &str, color: [f32; 4]) -> Vec<Piece> {
-        let mut out: Vec<Piece> = Vec::new();
-        let mut rest = text;
-        while let Some(c) = rest.chars().next() {
-            if let Some(n) = (c as u32).checked_sub(EMOTE).map(|n| n as usize).filter(|&n| n < self.emotions.len()) {
-                out.push(Piece::Emotion(n));
-                rest = &rest[c.len_utf8()..];
-                continue;
-            }
-            match out.last_mut() {
-                Some(Piece::Text(_, s)) => s.push(c),
-                _ => out.push(Piece::Text(color, c.to_string())),
-            }
-            rest = &rest[c.len_utf8()..];
-        }
-        // One piece per character, so a line can break anywhere.
-        out.into_iter()
-            .flat_map(|p| match p {
-                Piece::Text(c, s) => s.chars().map(|ch| Piece::Text(c, ch.to_string())).collect(),
-                e => vec![e],
+        text.chars()
+            .map(|c| match self.emote_index(c) {
+                Some(n) => Piece::Emotion(n),
+                None => Piece::Text(color, c.to_string()),
             })
             .collect()
     }
@@ -2692,13 +2670,9 @@ impl Ui {
     }
 
     fn emotion(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, now: f64) {
-        let Some(frames) = self.emotions.get(n).filter(|fs| !fs.is_empty()) else { return };
-        let path = &frames[(now as u64 / 300) as usize % frames.len()];
-        if gfx.texture_size(path).is_some() {
+        let Some(frames) = self.emotions.get(n) else { return };
+        if let Some(path) = anim_frame(gfx, frames, now, 300) {
             f.quad(path, at, Vec2::splat(EMOTION), [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0], WHITE);
-        }
-        for other in frames {
-            gfx.texture_size(other);
         }
     }
 
@@ -2774,7 +2748,7 @@ impl Ui {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn minimap_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, at: Vec2, size: Vec2, on: bool) {
+    fn pic_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str, at: Vec2, size: Vec2, on: bool) {
         if let Some(path) = self.picture(section, on as usize).cloned() {
             self.pic(gfx, f, &path, at);
         }
@@ -2805,7 +2779,7 @@ impl Ui {
             self.screen.x - MINIMAP_MARGIN
         };
         let top = MINIMAP_MARGIN + 2.0;
-        self.minimap_button(
+        self.pic_button(
             gfx,
             f,
             "579-4167",
@@ -2814,7 +2788,7 @@ impl Ui {
             Vec2::new(38.0, 37.0),
             run,
         );
-        self.minimap_button(
+        self.pic_button(
             gfx,
             f,
             "579-4166",
@@ -2849,24 +2823,18 @@ impl Ui {
         self.minimap_origin = origin;
         self.minimap_scale = scale;
 
-        let full = [0.0, 0.0, 1.0, 1.0];
-        f.quad("white", inner_pos, inner_size, full, [0.04, 0.06, 0.09, 0.85]);
+        kit::fill(gfx, f, inner_pos, inner_size, [0.04, 0.06, 0.09, 0.85]);
+        let draw_clipped = |f: &mut Frame, path: &str, p0: Vec2, size: Vec2| {
+            let c0 = p0.max(inner_pos);
+            let c1 = (p0 + size).min(inner_max);
+            if c0.x < c1.x && c0.y < c1.y {
+                let uv = [(c0.x - p0.x) / size.x, (c0.y - p0.y) / size.y, (c1.x - p0.x) / size.x, (c1.y - p0.y) / size.y];
+                f.quad(path, c0, c1 - c0, uv, WHITE);
+            }
+        };
 
         if gfx.has("minimap") {
-            let p0 = inner_pos + (bg_min - origin) * scale;
-            let p1 = p0 + bg_size * scale;
-            let c0 = p0.max(inner_pos);
-            let c1 = p1.min(inner_max);
-            if c0.x < c1.x && c0.y < c1.y {
-                let span = p1 - p0;
-                let uv = [
-                    (c0.x - p0.x) / span.x,
-                    (c0.y - p0.y) / span.y,
-                    (c1.x - p0.x) / span.x,
-                    (c1.y - p0.y) / span.y,
-                ];
-                f.quad("minimap", c0, c1 - c0, uv, WHITE);
-            }
+            draw_clipped(f, "minimap", inner_pos + (bg_min - origin) * scale, bg_size * scale);
         }
 
         if let Some(&goal) = hero_route.last() {
@@ -2882,8 +2850,8 @@ impl Ui {
                     let p = a.lerp(b, gap / len.max(1e-3));
                     if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
                         let q = p.round();
-                        f.quad("white", q - 2.0, Vec2::splat(4.0), full, [0.0, 0.0, 0.0, 0.5]);
-                        f.quad("white", q - 1.0, Vec2::splat(2.0), full, [1.0, 0.88, 0.25, 0.95]);
+                        kit::fill(gfx, f, q - 2.0, Vec2::splat(4.0), [0.0, 0.0, 0.0, 0.5]);
+                        kit::fill(gfx, f, q - 1.0, Vec2::splat(2.0), [1.0, 0.88, 0.25, 0.95]);
                     }
                     gap += 4.0;
                 }
@@ -2892,27 +2860,15 @@ impl Ui {
             let p = to_map(goal);
             if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
                 let q = p.round();
-                f.quad("white", q - 3.0, Vec2::splat(6.0), full, [0.0, 0.0, 0.0, 0.8]);
-                f.quad("white", q - 2.0, Vec2::splat(4.0), full, [1.0, 0.35, 0.15, 1.0]);
+                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.0, 0.0, 0.0, 0.8]);
+                kit::fill(gfx, f, q - 2.0, Vec2::splat(4.0), [1.0, 0.35, 0.15, 1.0]);
             }
         }
 
         if let Some(path) = self.hero_icon.as_deref()
             && let Some(size) = gfx.texture_size(path)
         {
-            let p0 = (inner_pos + (hero_pos - origin) * scale - size / 2.0).round();
-            let p1 = p0 + size;
-            let c0 = p0.max(inner_pos);
-            let c1 = p1.min(inner_max);
-            if c0.x < c1.x && c0.y < c1.y {
-                let uv = [
-                    (c0.x - p0.x) / size.x,
-                    (c0.y - p0.y) / size.y,
-                    (c1.x - p0.x) / size.x,
-                    (c1.y - p0.y) / size.y,
-                ];
-                f.quad(path, c0, c1 - c0, uv, WHITE);
-            }
+            draw_clipped(f, path, (inner_pos + (hero_pos - origin) * scale - size / 2.0).round(), size);
         }
 
         if let Some(path) = self.picture("smallwindow_smallwindowbg", 0).cloned()
@@ -2937,7 +2893,7 @@ impl Ui {
         // Original client overlays the magnifying-glass buttons (0-1199 / 0-1200) inside the top-right.
         for (key, section, dx) in [("minimap-in", "button00", -42.0), ("minimap-out", "button01", -22.0)] {
             let held = self.down.as_deref() == Some(key);
-            self.minimap_button(
+            self.pic_button(
                 gfx,
                 f,
                 key,
@@ -3053,13 +3009,7 @@ impl Ui {
         // centred 1 px right of it, whether GUI.ini makes the control 38 or 40 px.
         let hole = Vec2::new(at.x + ((size.x - 38.0) / 2.0).floor() + 1.0, at.y + 1.0);
         if let Some(stack) = self.inv.get(spot) {
-            self.slot_light(gfx, f, stack.id, hole, Vec2::splat(38.0), now);
-            if let Some(path) = self.icon(stack.id)
-                && gfx.texture_size(path).is_some()
-            {
-                f.sprite(path, hole, Vec2::splat(38.0));
-            }
-            self.stack_count(gfx, f, stack, hole + Vec2::splat(38.0));
+            self.draw_item_slot(gfx, f, stack, hole, 38.0, 38.0, now);
         }
     }
 
@@ -3090,16 +3040,11 @@ impl Ui {
         self.font.draw(gfx, f, text, at, PX, color, dpi);
     }
 
-    /// A solid rectangle (`CMyBitmap::ShowBlock`).
-    pub fn block(&self, _gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
-    }
-
     /// `C2DMapItem::Show` for the item under the mouse: its name in `0xffff00`, centred on `top`.
     pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
         let Some(item) = self.items.get(&id) else { return };
         let at = Vec2::new(top.x - (self.font.width(&item.name, PX) / 2.0).trunc(), top.y);
-        self.font.draw(gfx, f, &item.name, at, PX, [1.0, 1.0, 0.0, 1.0], dpi);
+        self.font.draw(gfx, f, &item.name, at, PX, MSG_BODY, dpi);
     }
 
     pub fn over_ui(&self) -> bool {
@@ -3153,7 +3098,7 @@ impl Ui {
             self.mouse.x.min(self.screen.x - size.x).max(0.0),
             (self.mouse.y - 42.0 - size.y).max(0.0),
         );
-        f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.5]);
+        kit::fill(gfx, f, at, size, [0.0, 0.0, 0.0, 0.5]);
         kit::outline(gfx, f, at, size, MAGIC_TIP_FRAME);
         for (row, line) in lines.iter().enumerate() {
             let p = at + MAGIC_TIP_PAD + Vec2::new(0.0, row as f32 * MAGIC_TIP_LINE);
@@ -3214,30 +3159,32 @@ impl Ui {
             let color = if hero.level >= item.level { WHITE } else { RED };
             lines.push((data::text("tip_level").replace("%s", &item.level.to_string()), color));
         }
-        let mut add = |v: u32, line: String| {
-            if v > 0 {
-                lines.push((line, WHITE));
+        if item.max_attack > 0 {
+            lines.push((data::text("tip_attack").replace("%s", &format!("{}-{}", item.min_attack, item.max_attack)), WHITE));
+        }
+        for (key, value) in [
+            ("tip_defense", item.defense),
+            ("tip_magic_attack", item.magic_attack),
+            ("tip_magic_defense", item.magic_defense),
+            ("tip_dodge", item.dodge),
+            ("tip_hp", item.hp),
+            ("tip_mp", item.mp),
+        ] {
+            if value > 0 {
+                lines.push((data::text(key).replace("%s", &value.to_string()), WHITE));
             }
-        };
-        add(item.max_attack, data::text("tip_attack").replace("%s", &format!("{}-{}", item.min_attack, item.max_attack)));
-        add(item.defense, data::text("tip_defense").replace("%s", &item.defense.to_string()));
-        add(item.magic_attack, data::text("tip_magic_attack").replace("%s", &item.magic_attack.to_string()));
-        add(item.magic_defense, data::text("tip_magic_defense").replace("%s", &item.magic_defense.to_string()));
-        add(item.dodge, data::text("tip_dodge").replace("%s", &item.dodge.to_string()));
-        add(item.hp, data::text("tip_hp").replace("%s", &item.hp.to_string()));
-        add(item.mp, data::text("tip_mp").replace("%s", &item.mp.to_string()));
+        }
+        const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
         if rules::gear::is_steed(item.id) {
-            let cyan = [0.45, 0.85, 1.0, 1.0];
-            lines.push((data::text("tip_speed").replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()), cyan));
-            lines.push((data::text("tip_vigor").replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()), cyan));
-            lines.push((data::text("tip_lineage").replace("%s", &rules::gear::steed_lineage(item.id).to_string()), cyan));
+            lines.push((data::text("tip_speed").replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()), CYAN));
+            lines.push((data::text("tip_vigor").replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()), CYAN));
+            lines.push((data::text("tip_lineage").replace("%s", &rules::gear::steed_lineage(item.id).to_string()), CYAN));
         }
         if rules::gear::is_crop(item.id) {
-            let cyan = [0.45, 0.85, 1.0, 1.0];
-            lines.push((data::text("tip_vigor").replace("%s", &format!("+{}", rules::gear::crop_extra_vigor(item.id))), cyan));
+            lines.push((data::text("tip_vigor").replace("%s", &format!("+{}", rules::gear::crop_extra_vigor(item.id))), CYAN));
         }
         if let Some(price) = price_line {
-            lines.push((price, [1.0, 1.0, 0.0, 1.0]));
+            lines.push((price, MSG_BODY));
         }
         if !item.description.is_empty() {
             lines.push((item.description.to_string(), WHITE));

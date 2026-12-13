@@ -704,12 +704,23 @@ impl Hero {
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
         let charge = std::mem::take(&mut self.charging);
-        if charge && let Some(cell) = self.queued_jump.take() {
+        let jump_cell = if charge {
+            self.queued_jump.take()
+        } else {
+            self.queued_jump.take().filter(|_| can_jump).and_then(|t| world.jump_target(self.cell, t))
+        };
+        if let Some(cell) = jump_cell {
             let (from, to) = (self.pos, world.cell_to_world(cell));
-            let action = if model.clip(vfs, db, CHARGE).is_some() { CHARGE } else { JUMP };
-            let (adjust, frames) = charge_frames(self.mount_level);
-            let frame_ms = ATTACK_FRAME_MS * adjust / frames;
             let h = |c| world.stacked(c) as f32;
+            let (action, frame_ms, peak) = if charge {
+                let action = if model.clip(vfs, db, CHARGE).is_some() { CHARGE } else { JUMP };
+                let (adjust, frames) = charge_frames(self.mount_level);
+                (action, ATTACK_FRAME_MS * adjust / frames, f32::NAN)
+            } else {
+                let d = from.distance(to);
+                let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
+                (JUMP, frame_ms, (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0)
+            };
             self.aim = facing(to - from);
             self.facing = self.aim;
             self.act = Act::Jump {
@@ -720,35 +731,10 @@ impl Hero {
                 start: now,
                 ms: model.frames(vfs, db, action) as f32 * frame_ms,
                 frame_ms,
-                heights: [h(self.cell), h(cell), f32::NAN],
+                heights: [h(self.cell), h(cell), peak],
             };
             self.follow(now, world);
             return Some(action);
-        }
-        if let Some(target) = self.queued_jump.take()
-            && can_jump
-            && let Some(cell) = world.jump_target(self.cell, target)
-        {
-            let (from, to) = (self.pos, world.cell_to_world(cell));
-            let d = from.distance(to);
-            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.speed_mult(now);
-            let frames = model.frames(vfs, db, JUMP) as f32;
-            let top = world.highest(self.cell, cell);
-            let h = |c| world.stacked(c) as f32;
-            self.aim = facing(to - from);
-            self.facing = self.aim;
-            self.act = Act::Jump {
-                action: JUMP,
-                landing: None,
-                origin: from,
-                to: cell,
-                start: now,
-                ms: frames * frame_ms,
-                frame_ms,
-                heights: [h(self.cell), h(cell), (h(top) + d / 3.0).trunc() + 20.0],
-            };
-            self.follow(now, world);
-            return Some(JUMP);
         }
 
         match chase {

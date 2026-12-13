@@ -104,14 +104,6 @@ impl Npc {
     }
 }
 
-pub fn ghost_look(body: u32) -> Look {
-    Look::ghost(body)
-}
-
-fn is_ghost(look: net::Look) -> bool {
-    look.is_ghost()
-}
-
 /// A look whose model loads, the naked hero's if `look`'s won't.
 fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
     let naked = Look { body: 3, armor: 0, head: 119_000 + crate::HAIR, stance: 0, right: None, left: None, mount: None };
@@ -167,23 +159,40 @@ impl Online {
         }
     }
 
+    pub fn peer_mut(&mut self, id: u32) -> Option<&mut Peer> {
+        self.peers.iter_mut().find(|p| p.id == id)
+    }
+
+    pub(crate) fn actor_mut<'a>(&'a mut self, id: u32, hero: &'a mut Hero, model: &'a mut Model) -> Option<(&'a mut Hero, &'a mut Model)> {
+        if id == self.id {
+            Some((hero, model))
+        } else {
+            self.peer_mut(id).map(|p| (&mut p.hero, &mut p.model))
+        }
+    }
+
+    pub(crate) fn actor_pos(&self, id: u32, hero_pos: Vec2) -> Option<Vec2> {
+        if id == self.id {
+            Some(hero_pos)
+        } else {
+            self.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos)
+        }
+    }
+
     pub fn peer_at(&self, p: Vec2) -> Option<usize> {
-        self.peers
-            .iter()
-            .enumerate()
-            .filter(|(_, peer)| peer.covers(p))
-            .min_by(|a, b| a.1.hero.pos.distance_squared(p).total_cmp(&b.1.hero.pos.distance_squared(p)))
-            .map(|(i, _)| i)
+        nearest_at(&self.peers, p, |peer| peer.covers(p), |peer| peer.hero.pos)
     }
 
     pub fn npc_at(&self, p: Vec2) -> Option<usize> {
-        self.npcs
-            .iter()
-            .enumerate()
-            .filter(|(_, npc)| npc.covers(p))
-            .min_by(|a, b| a.1.pos.distance_squared(p).total_cmp(&b.1.pos.distance_squared(p)))
-            .map(|(i, _)| i)
+        nearest_at(&self.npcs, p, |npc| npc.covers(p), |npc| npc.pos)
     }
+}
+
+pub(crate) fn nearest_at<T>(items: &[T], p: Vec2, covers: impl Fn(&T) -> bool, pos: impl Fn(&T) -> Vec2) -> Option<usize> {
+    items.iter().enumerate()
+        .filter(|(_, x)| covers(x))
+        .min_by(|a, b| pos(a.1).distance_squared(p).total_cmp(&pos(b.1).distance_squared(p)))
+        .map(|(i, _)| i)
 }
 
 impl Game {
@@ -199,25 +208,33 @@ impl Game {
         o.sent.cell = self.hero.cell;
     }
 
+    pub(crate) fn send(&mut self, msg: Up) {
+        self.online.send(msg);
+    }
+
+    pub(crate) fn send_synced(&mut self, msg: Up) {
+        self.send_item_acts();
+        self.online.sync_move(&self.hero);
+        self.online.send(msg);
+    }
+
     /// Tells the server the hero went through a portal.
     pub(crate) fn send_portal(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        let o = &mut self.online;
-        o.sent.cell = cell;
-        o.send(Up::Portal { map, cell: cell.to_array() });
+        self.online.sent.cell = cell;
+        self.send(Up::Portal { map, cell: cell.to_array() });
     }
 
     /// Asks the server to put the hero where the developer panel did.
     pub(crate) fn send_teleport(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        let o = &mut self.online;
-        o.sent.cell = cell;
-        o.send(Up::Command(net::Command::Teleport { map, cell: cell.to_array() }));
+        self.online.sent.cell = cell;
+        self.send_command(net::Command::Teleport { map, cell: cell.to_array() });
     }
 
     /// A game master's order.
     pub(crate) fn send_command(&mut self, command: net::Command) {
-        self.online.send(Up::Command(command));
+        self.send(Up::Command(command));
     }
 
     /// Asks the server to make the hero this, as a game master may.
@@ -232,12 +249,10 @@ impl Game {
     }
 
     pub(crate) fn fatal_attack(&mut self, id: u32, cell: IVec2, facing: f32, now: f64) {
-        let (hero, model) = if id == self.online.id {
+        if id == self.online.id {
             self.online.sent.cell = cell;
-            (&mut self.hero, &mut self.model)
-        } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
-            (&mut p.hero, &mut p.model)
-        } else { return };
+        }
+        let Some((hero, model)) = self.online.actor_mut(id, &mut self.hero, &mut self.model) else { return };
         let from = hero.pos;
         hero.blink(&self.world, cell, now);
         hero.fatal_attack(now, facing, &self.vfs, &self.db, model);
@@ -247,24 +262,6 @@ impl Game {
             pose.feet = from;
             self.combo_images.push((id, pose, now, 650.));
         }
-    }
-
-    pub(crate) fn send_revive(&mut self, here: bool) {
-        self.online.send(Up::Revive { here });
-    }
-
-    pub(crate) fn send_team(&mut self, action: net::TeamAction) {
-        self.online.send(Up::Team(action));
-    }
-
-    pub(crate) fn send_trade_ask(&mut self, hero: u32) {
-        self.online.send(Up::TradeAsk { hero });
-    }
-
-    pub(crate) fn send_drop(&mut self, slot: usize, near: IVec2) {
-        self.send_item_acts();
-        self.online.sync_move(&self.hero);
-        self.online.send(Up::Drop { slot, near: near.to_array() });
     }
 
     /// What the hero did with its things, in order.
@@ -279,17 +276,14 @@ impl Game {
 
     /// The hero swings at `target`: what comes of it the server says.
     pub(crate) fn send_swing(&mut self, target: crate::Target, action: u32) {
-        let Some(target) = self.net_target(target) else { return };
-        self.send_item_acts();
-        self.online.sync_move(&self.hero);
-        self.online.send(Up::Swing { target, action });
+        if let Some(target) = self.net_target(target) {
+            self.send_synced(Up::Swing { target, action });
+        }
     }
 
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
-        self.send_item_acts();
-        self.online.sync_move(&self.hero);
-        self.online.send(Up::Cast { skill, aim });
+        self.send_synced(Up::Cast { skill, aim });
     }
 
     pub(crate) fn net_target(&self, target: crate::Target) -> Option<net::Target> {
@@ -297,21 +291,6 @@ impl Game {
             crate::Target::Monster(i) => self.monsters.get(i).map(|m| net::Target::Monster(m.id)),
             crate::Target::Peer(id) => Some(net::Target::Hero(id)),
         }
-    }
-
-    pub(crate) fn send_pickup(&mut self, id: u32) {
-        self.send_item_acts();
-        self.online.sync_move(&self.hero);
-        self.online.send(Up::PickUp(id));
-    }
-
-    pub(crate) fn send_spawn_item(&mut self, stack: net::Stack, cell: IVec2) {
-        self.online.send(Up::Command(net::Command::SpawnItem { stack, cell: cell.to_array() }));
-    }
-
-    pub(crate) fn send_npc_talk(&mut self, id: u32) {
-        self.online.sync_move(&self.hero);
-        self.online.send(Up::NpcTalk(id));
     }
 
     /// Takes in what the server said and moves the other heroes on.
@@ -348,7 +327,7 @@ impl Game {
 
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, now: f64) {
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+        if let Some(p) = self.online.peer_mut(id) {
             let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
             p.numbers.push(ZoomNum { value: damage, start: now, dx, color });
             p.hero.flinch(now, &self.vfs, &self.db, &mut p.model);
@@ -363,9 +342,7 @@ impl Game {
         // CScapegoat::SetTargetPlayer places the copy one cell behind its opponent.
         let angle = (target.dir() as f32 * 45. - 45.).to_radians();
         let behind = self.world.cell_to_world(cell - Vec2::new(angle.cos(), -angle.sin()).round().as_ivec2());
-        let (hero, model) = if by == self.online.id { (&self.hero, &mut self.model) }
-            else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) { (&p.hero, &mut p.model) }
-            else { return };
+        let Some((hero, model)) = self.online.actor_mut(by, &mut self.hero, &mut self.model) else { return };
         let mut origin = hero.pose(now, model, &self.vfs, &self.db);
         origin.facing_deg = role::facing(to - origin.feet);
         let look = if self.rng.below(3) == 0 { 812 } else { 810 };
@@ -398,7 +375,7 @@ impl Game {
             let number = ZoomNum { value, start: now, dx: 0., color };
             if mine {
                 self.hero_numbers.push(number);
-            } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+            } else if let Some(p) = self.online.peer_mut(id) {
                 p.numbers.push(number);
             }
         }
@@ -422,7 +399,7 @@ impl Game {
                     self.hero.displace(IVec2::from_array(cell), motion, now, &self.world, &self.vfs, &self.db, &mut self.model);
                 }
             }
-        } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == id) {
+        } else if let Some(p) = self.online.peer_mut(id) {
             match impact {
                 Cleanse { shackle: true } => p.shackled = 0.0,
                 Displace { cell, motion } => {
@@ -508,7 +485,7 @@ impl Game {
                     self.ui.notice("trade_asked", &p.name.clone());
                 }
             }
-            Down::TradeOpen { name, level, revision, .. } => self.ui.open_trade(name, level, revision),
+            Down::TradeOpen { name, level, revision } => self.ui.open_trade(name, level, revision),
             Down::TradeOffered { slot, stack, revision } => self.ui.trade_offered(slot, stack, revision),
             Down::TradeSilver { mine, amount, revision } => self.ui.trade_silver(mine, amount, revision),
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
@@ -645,12 +622,7 @@ impl Game {
                     (p.hero.pos, p.hero.lift(), facing)
                 };
                 if magic.sort == crate::skill::TRIPLE_HIT && art.extra_command > 0.0 {
-                    let (hero, model) = if by == o.id {
-                        (&mut self.hero, &mut self.model)
-                    } else {
-                        let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
-                        (&mut p.hero, &mut p.model)
-                    };
+                    let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else { return };
                     hero.triple_hit(art.extra_command);
                     for beat in [0.5, 1.0] {
                         let at = now + rules::skill::BLOW_MS + (beat - 0.25) * art.extra_command;
@@ -681,7 +653,7 @@ impl Game {
             Down::MonsterImpact { id, by, spell, impact } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
                 let until = |secs| now + 1000.0 * f64::from(secs);
-                let from = if by == o.id { Some(self.hero.pos) } else { o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos) };
+                let from = o.actor_pos(by, self.hero.pos);
                 if (by != o.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
                     && !matches!(impact, SkillImpact::Displace { .. } | SkillImpact::Fatigue { .. })
                     && let Some(rank) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
@@ -733,7 +705,7 @@ impl Game {
                 let until = now + f64::from(secs) * 1000.0;
                 if id == o.id {
                     if secs > 0 {
-                        self.shackled = until;
+                        self.status.shackled_until = until;
                         self.hero.halt();
                     }
                     self.hit_fx.push((None, effect.into(), now));
@@ -767,7 +739,7 @@ impl Game {
                 if dead {
                     // Long dead: lying, or a ghost already.
                     hero.die(now - 2.0 * GHOST_MS);
-                    if is_ghost(look) {
+                    if look.is_ghost() {
                         hero.haunt(now);
                     }
                 } else if gesture != 0 {
@@ -777,12 +749,7 @@ impl Game {
             }
             Down::MonsterAttack { id, hero } => {
                 let Some(&i) = o.monsters.get(&id) else { return };
-                let target = if hero == o.id {
-                    Some(self.hero.pos)
-                } else {
-                    o.peers.iter().find(|p| p.id == hero).map(|p| p.hero.pos)
-                };
-                let Some(target) = target else { return };
+                let Some(target) = o.actor_pos(hero, self.hero.pos) else { return };
                 // What it takes the server says when it lands.
                 self.monsters[i].strike(now, target, &self.vfs, &self.db);
             }
@@ -832,7 +799,7 @@ impl Game {
                     p.model = model;
                     p.hero.mounted = look.mount.is_some();
                     p.hero.mount_level = look.mount.map_or(0, |m| m % 100);
-                    if is_ghost(look) {
+                    if look.is_ghost() {
                         p.hero.haunt(now);
                     }
                 }
@@ -1087,7 +1054,7 @@ mod tests {
         let mut status = rules::status::Status { poison: Some(Poison { share: 100, every: 3000.0, next: 3000.0, left: 2 }), ..Default::default() };
         status.cooldowns.push((1000, 5000.0));
         game.apply(Down::Status(Box::new(status)), 1000.0);
-        assert_eq!(game.poison.map(|p| p.next), Some(4000.0));
+        assert_eq!(game.status.poison.map(|p| p.next), Some(4000.0));
         assert_eq!(game.cooldowns.get(&1000), Some(&6000.0));
         game.apply(Down::Vitals { hp: 15, mp: 3, level: 2, exp: 9 }, 3300.0);
         assert_eq!((game.hero.hp, game.hero.mp, game.hero.level, game.hero.exp), (15, 3, 2, 9));

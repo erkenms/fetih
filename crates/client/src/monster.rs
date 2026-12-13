@@ -153,10 +153,10 @@ impl Monster {
         self.act = Act::Once { action: BORN, start: now, ms };
     }
 
-    /// Swings at what stands at `at`; returns when the blow lands.
-    pub fn strike(&mut self, now: f64, at: Vec2, vfs: &Vfs, db: &RoleDb) -> f64 {
+    /// Swings at what stands at `at`.
+    pub fn strike(&mut self, now: f64, at: Vec2, vfs: &Vfs, db: &RoleDb) {
         if !self.alive() {
-            return now;
+            return;
         }
         if at != self.pos {
             self.aim = facing(at - self.pos);
@@ -166,8 +166,6 @@ impl Monster {
         if ms > 0.0 {
             self.act = Act::Once { action: ATTACK, start: now, ms };
         }
-        // As the hero's own swing: the blow lands a third of the way in.
-        now + (ms as f64 * 0.35).clamp(200.0, 360.0)
     }
 
     /// Goes out of sight.
