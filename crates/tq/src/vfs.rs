@@ -2,9 +2,47 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+#[cfg(not(unix))]
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, bail};
+
+/// Positioned file reader: lock-free `pread` on Unix, mutex-guarded seek+read elsewhere.
+#[cfg(unix)]
+struct SyncFile(File);
+#[cfg(not(unix))]
+struct SyncFile(Mutex<File>);
+
+impl SyncFile {
+    fn new(file: File) -> Self {
+        #[cfg(unix)]
+        { Self(file) }
+        #[cfg(not(unix))]
+        { Self(Mutex::new(file)) }
+    }
+
+    fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::FileExt;
+            while !buf.is_empty() {
+                let n = self.0.read_at(buf, offset).ok()?;
+                if n == 0 {
+                    return None;
+                }
+                buf = &mut buf[n..];
+                offset += n as u64;
+            }
+            Some(())
+        }
+        #[cfg(not(unix))]
+        {
+            let mut f = self.0.lock().ok()?;
+            f.seek(SeekFrom::Start(offset)).ok()?;
+            f.read_exact(buf).ok()
+        }
+    }
+}
 
 /// A pack's files of upscaled copies, each with its index: the maps', and the interface's.
 pub const BLOBS: [(&str, &str); 2] = [("textures.bc7", "index.txt"), ("ui.bc7", "ui.txt")];
@@ -15,7 +53,7 @@ pub struct Vfs {
     packages: Vec<Package>,
     /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
     /// it each texture's copy is.
-    blobs: Vec<Mutex<File>>,
+    blobs: Vec<SyncFile>,
     hd: HashMap<String, HdEntry>,
 }
 
@@ -37,7 +75,7 @@ pub struct Hd {
 }
 
 struct Package {
-    file: Mutex<File>,
+    file: SyncFile,
     entries: HashMap<u32, (u32, u32)>,
 }
 
@@ -69,7 +107,7 @@ impl Vfs {
             };
             let index = std::fs::read_to_string(dir.join(index)).unwrap_or_default();
             let file = self.blobs.len();
-            self.blobs.push(Mutex::new(f));
+            self.blobs.push(SyncFile::new(f));
             self.hd.extend(index.lines().filter_map(|l| {
                 let mut f = l.split('\t');
                 let path = normalize(f.next()?);
@@ -85,9 +123,7 @@ impl Vfs {
     pub fn hd(&self, path: &str) -> Option<Hd> {
         let e = self.hd.get(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
-        let mut f = self.blobs[e.file].lock().ok()?;
-        f.seek(SeekFrom::Start(e.at)).ok()?;
-        f.read_exact(&mut data).ok()?;
+        self.blobs[e.file].read_exact_at(&mut data, e.at)?;
         Some(Hd { width: e.width, height: e.height, border: e.border, data })
     }
 
@@ -131,17 +167,15 @@ impl Package {
             })
             .collect();
         Ok(Self {
-            file: Mutex::new(file),
+            file: SyncFile::new(file),
             entries,
         })
     }
 
     fn read(&self, hash: u32) -> Option<Vec<u8>> {
         let &(offset, size) = self.entries.get(&hash)?;
-        let mut file = self.file.lock().ok()?;
-        file.seek(SeekFrom::Start(offset as u64)).ok()?;
         let mut buf = vec![0u8; size as usize];
-        file.read_exact(&mut buf).ok()?;
+        self.file.read_exact_at(&mut buf, offset as u64)?;
         Some(buf)
     }
 }
