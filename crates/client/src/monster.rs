@@ -25,6 +25,10 @@ const KNOCKUP_LAND: u32 = 924;
 const STAND_MS: f32 = 66.0;
 const FRAME_MS: f32 = 33.0;
 const CORPSE_MS: f64 = 3000.0;
+/// A hero's body bottom and top over its feet, as `height` measures them.
+const HERO_BODY: (f32, f32) = (-7.5, 122.0);
+/// How high `poisonstate`'s particles center over a hero's feet.
+const WORN_AT: f32 = 90.0;
 /// xorshift32: blows only need to vary, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 
@@ -84,6 +88,8 @@ pub struct Monster {
     hull: Vec<[Vec2; 3]>,
     /// Where its name and life bar stand over its lifted feet, for good.
     height: f32,
+    /// Where the bottom of its body stands over its lifted feet: a bird's off the ground.
+    bottom: f32,
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
     pub black_spot_until: f64,
@@ -97,8 +103,8 @@ impl Monster {
         let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
         let mut model = if kind.npc { Model::npc(vfs, db, kind.look)? } else { Model::load(vfs, db, &look)? };
         model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
-        let height = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)
-            .unwrap_or(kind.size as f32);
+        let (height, bottom) = height(&mut model, vfs, db, ROLE_SCALE * kind.size as f32 / 100.0)
+            .unwrap_or((kind.size as f32, 0.0));
         Ok(Self {
             id: 0,
             kind: kind.clone(),
@@ -116,6 +122,7 @@ impl Monster {
             model,
             hull: Vec::new(),
             height,
+            bottom,
             numbers: Vec::new(),
             poison: None,
             black_spot_until: 0.0,
@@ -200,6 +207,14 @@ impl Monster {
 
     pub fn height(&self) -> f32 {
         self.height
+    }
+
+    /// Where an effect worn on a hero's body (`poisonstate`) draws from, so it sits as high on this
+    /// body as on a hero's: a pheasant's low, a bird's up where it flies.
+    pub fn body_anchor(&self) -> Vec2 {
+        let share = (WORN_AT - HERO_BODY.0) / (HERO_BODY.1 - HERO_BODY.0);
+        let at = self.bottom + share * (self.height - self.bottom);
+        self.pos - Vec2::new(0.0, self.lift + at - WORN_AT)
     }
 
     pub fn look(&self) -> u32 {
@@ -403,11 +418,12 @@ impl Monster {
     }
 }
 
-/// How high a name sits over a figure: the middle of its tops through the stand and walk loops,
-/// so a bird's wings that rise standing and fall walking neither bury it nor leave it floating.
-fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<f32> {
+/// How high a figure's top and bottom stand over its feet: medians through the stand and walk
+/// loops, so a bird's wings that rise standing and fall walking neither bury its name nor leave it
+/// floating.
+fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32, f32)> {
     let (mut verts, mut indices, mut batches) = (Vec::new(), Vec::new(), Vec::new());
-    let mut tops = Vec::new();
+    let (mut tops, mut bottoms) = (Vec::new(), Vec::new());
     for action in [STAND, WALK] {
         for frame in 0..model.frames(vfs, db, action) {
             let pose = Pose {
@@ -424,15 +440,20 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<f32> 
             indices.clear();
             batches.clear();
             model.build(&pose, &crate::gfx::Graphics { smoothing: 0, ..Default::default() }, &mut verts, &mut indices, &mut batches);
-            let top = batches
+            let ys = batches
                 .iter()
                 .filter(|b: &&crate::gfx::Batch| !b.shadow)
                 .flat_map(|b| &indices[b.first as usize..(b.first + b.count) as usize])
-                .map(|&i| verts[i as usize].pos[1])
-                .reduce(f32::min);
-            tops.extend(top.map(|t: f32| -t));
+                .map(|&i| verts[i as usize].pos[1]);
+            if let Some((top, bottom)) = ys.fold(None, |span: Option<(f32, f32)>, y| {
+                Some(span.map_or((y, y), |(lo, hi)| (lo.min(y), hi.max(y))))
+            }) {
+                tops.push(-top);
+                bottoms.push(-bottom);
+            }
         }
     }
     tops.sort_by(f32::total_cmp);
-    tops.get(tops.len() / 2).copied()
+    bottoms.sort_by(f32::total_cmp);
+    Some((*tops.get(tops.len() / 2)?, *bottoms.get(bottoms.len() / 2)?))
 }
