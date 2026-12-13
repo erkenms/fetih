@@ -17,6 +17,7 @@ use crate::hero::GHOST_MS;
 use crate::monster::Monster;
 use crate::role::{self, Look, Model, RoleDb};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
+use crate::world::World;
 use crate::zoomnum::{self, ZoomNum};
 
 /// The chat channel whispers go by, as the server numbers them.
@@ -149,7 +150,7 @@ impl Online {
         let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
     }
 
-    fn sync_move(&mut self, h: &mut Hero) {
+    fn sync_move(&mut self, h: &mut Hero, world: &World) {
         // The server dashes the hero itself, over cells a walk can't enter.
         if let Some(to) = h.dash_dest() {
             self.sent.cell = to;
@@ -160,7 +161,8 @@ impl Online {
             None if h.charging() => (h.cell, Step::Charge),
             None => (h.cell, if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() { Step::Run } else { Step::Walk }),
         };
-        if to != self.sent.cell {
+        // The server turns back a step onto a cell no one stands on; wait for the next.
+        if to != self.sent.cell && world.walkable(to) {
             h.spend_vigor(step, (to - self.sent.cell).abs().max_element() as u32);
             self.sent.cell = to;
             self.send(Up::Move { cell: to.to_array(), step });
@@ -222,7 +224,7 @@ impl Game {
 
     pub(crate) fn send_synced(&mut self, msg: Up) {
         self.send_item_acts();
-        self.online.sync_move(&mut self.hero);
+        self.online.sync_move(&mut self.hero, &self.world);
         self.online.send(msg);
     }
 
@@ -940,7 +942,7 @@ impl Game {
                 TradeAct::Cancel => Up::TradeCancel,
             });
         }
-        o.sync_move(&mut self.hero);
+        o.sync_move(&mut self.hero, &self.world);
         let h = &self.hero;
         if h.posture() != o.sent.gesture {
             o.sent.gesture = h.posture();

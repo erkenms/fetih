@@ -5664,3 +5664,27 @@ fn walks_at_any_pace_keep_off_blocked_cells() {
         }
     }
 }
+
+#[test]
+fn held_walks_round_the_shrine_never_stand_in_it() {
+    let Some(mut game) = test_game() else { return };
+    let g = &mut game;
+    // Twin City's shrine fills 306–307, 342–346; the server turned back a steed cutting its corner.
+    let start = IVec2::new(305, 343);
+    for k in 0..16 {
+        let a = k as f32 * std::f32::consts::TAU / 16.0;
+        let d = Vec2::new(a.cos(), a.sin()) * 10.0;
+        let off = Vec2::new(32.0 * (d.x - d.y), 16.0 * (d.x + d.y));
+        for (mounted, run, charge, follow) in [(false, false, false, true), (false, true, false, false), (true, true, false, true), (true, true, true, false)] {
+            g.hero.blink(&g.world, start, 0.0);
+            (g.hero.mounted, g.hero.run, g.hero.vigor, g.hero.max_vigor) = (mounted, run, 1000, 1000);
+            let fixed = g.hero.pos + off;
+            for t in (0..=2500).step_by(16) {
+                let to = if follow { g.hero.pos + off } else { fixed };
+                if charge { g.hero.charge_to_point(to) } else { g.hero.walk_to_point(to) }
+                g.hero.update(f64::from(t), &g.world, None, &g.vfs, &g.db, &mut g.model);
+                assert!(g.world.walkable(g.hero.cell), "toward {k}/16 at {t} ms stood on {}", g.hero.cell);
+            }
+        }
+    }
+}

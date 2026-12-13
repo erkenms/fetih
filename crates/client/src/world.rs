@@ -411,6 +411,11 @@ impl World {
     fn taut(&self, from: Vec2, points: &[Vec2]) -> Vec<Vec2> {
         let mut out = Vec::new();
         let mut at = from;
+        // Off its cell's centre, the walk to the first cell may clip a corner beside it.
+        if points.first().is_some_and(|&first| !self.clear_walk(from, first)) {
+            at = self.cell_to_world(self.world_to_cell(from));
+            out.push(at);
+        }
         let mut i = 0;
         while i < points.len() {
             let mut j = i;
@@ -503,7 +508,9 @@ impl World {
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
                 let ng = g + if i < 4 { 10 } else { 14 };
-                if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || !self.can_step(c, nb) {
+                // A diagonal rounds a corner only past open cells either side, as a straight walk does.
+                let corner = i >= 4 && !(self.can_step(c, c + IVec2::new(d.x, 0)) && self.can_step(c, c + IVec2::new(0, d.y)));
+                if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || corner || !self.can_step(c, nb) {
                     continue;
                 }
                 let nh = h(nb);
@@ -777,7 +784,8 @@ mod tests {
 
         let blocked = world.at(adjacent).unwrap();
         world.blocked[blocked] = true;
-        assert_eq!(world.path_within(start, mob, 1), [IVec2::new(2, 1)]);
+        // Not diagonally past the blocked cell's corner, but round it.
+        assert_eq!(world.path_within(start, mob, 1), [IVec2::new(1, 1), IVec2::new(2, 1)]);
     }
 
     #[test]
