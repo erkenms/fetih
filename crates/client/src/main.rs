@@ -97,7 +97,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -3712,12 +3712,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     game.pointer_frame(&camera, now);
                 }
+                // At the nearest monster, or at the hero named.
                 "aim" => {
                     let hero = game.hero.pos;
-                    if let Some(m) = game.monsters.iter().filter(|m| m.alive())
+                    let peer = text.as_deref().map(|who| game.online.peers.iter().find(|p| p.name == who)
+                        .map(|p| (p.hero.pos + p.hero.bubble_world_pos()) / 2.0)
+                        .with_context(|| format!("no hero {who} in sight"))).transpose()?;
+                    if let Some(body) = peer.or_else(|| game.monsters.iter().filter(|m| m.alive())
                         .min_by(|a, b| a.pos.distance_squared(hero).total_cmp(&b.pos.distance_squared(hero)))
+                        .map(|m| m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0)))
                     {
-                        let body = m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0);
                         mouse = (body - camera.origin) * camera.scale + Vec2::X * dock as f32;
                         game.set_mouse(mouse, dock);
                         show_cursor = true;
