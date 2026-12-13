@@ -232,21 +232,22 @@ impl World {
     }
 
     /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points, and a black name
-    /// rises in jail. Nobody cares what happens in jail.
+    /// is jailed there and then. Nobody cares what happens in jail.
     fn pk_kill(&mut self, by: u32, id: u32, innocent: bool, now: f64) {
-        let Some(q) = self.players.get_mut(&id) else { return };
+        let Some(q) = self.players.get(&id) else { return };
         if by == id || q.jailed() {
             return;
         }
-        q.to_jail = q.infamy(now).black();
-        if !innocent {
-            return;
+        let black = q.infamy(now).black();
+        if innocent && let Some(p) = self.players.get_mut(&by) {
+            p.hero.pk_points = p.hero.pk_points.saturating_add(rules::pk::KILL_POINTS);
+            p.dirty = true;
+            let infamy = p.infamy(now);
+            self.tell_near(by, Down::Infamy { id: by, infamy });
         }
-        let Some(p) = self.players.get_mut(&by) else { return };
-        p.hero.pk_points = p.hero.pk_points.saturating_add(rules::pk::KILL_POINTS);
-        p.dirty = true;
-        let infamy = p.infamy(now);
-        self.tell_near(by, Down::Infamy { id: by, infamy });
+        if black {
+            self.send_to_jail(id, now);
+        }
     }
 
     /// A blue name fades, and PK points wear off for as long as the hero is online.
