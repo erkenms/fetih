@@ -103,6 +103,8 @@ pub struct Teleporter {
     /// The client's portrait.
     pub face: u16,
     pub fare: u32,
+    /// Only heroes with fewer PK points are taken.
+    pub pk_below: Option<u32>,
     pub text: Vec<String>,
     pub destinations: Vec<(String, Place)>,
     pub leave: String,
@@ -662,6 +664,7 @@ struct RawNpc {
     face: Option<u16>,
     #[serde(default)]
     fare: u32,
+    pk_below: Option<u32>,
     #[serde(default)]
     text: Vec<String>,
     #[serde(default)]
@@ -808,6 +811,7 @@ fn load() -> Result<Data, String> {
             (None, Some(face)) => Job::Teleports(Teleporter {
                 face,
                 fare: n.fare,
+                pk_below: n.pk_below,
                 text: n.text,
                 destinations: n
                     .destinations

@@ -2,7 +2,8 @@
 # (`at`) and direction (`dir`, 0-7) it stands at, and does one thing:
 # - `sells`, a stock in shops.toml;
 # - or takes heroes away: talking shows its `face` (the client's portrait), `text` and a choice
-#   per destination, each for `fare` silver, and `leave` to say no.
+#   per destination, each for `fare` silver, and `leave` to say no; with `pk_below`, only for
+#   heroes with fewer PK points.
 
 [twin_city_conductor]
 name = "Kondüktör"
@@ -109,6 +110,7 @@ at = [512, 351]
 dir = 1
 face = 37
 fare = 1000
+pk_below = 30
 text = ["Senin için ne yapabilirim? 1000 gümüşe seni hapse ziyarete götürebilirim."]
 destinations = [
     { name = "Hapsi ziyaret et.", map = "jail", at = [29, 72] },

@@ -32,6 +32,7 @@ system_tag = "[Sistem]"  # [System]
 # NPCs.
 fare_missing = "Kusura bakma, %s gümüşün yok."
 understood = "Anlıyorum."
+pk_too_high = "PK puanın %s ya da daha fazla; sana yardım edemem."  # You have %s or more PK points; I can't help you.
 
 # A skill's tip: its level, and what it takes to raise it.
 skill_level_first = "Seviye: Başlangıç"  # Level: Elementary

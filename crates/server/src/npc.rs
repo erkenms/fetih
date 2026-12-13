@@ -135,6 +135,15 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         let Some((_, to)) = usize::from(opt).checked_sub(1).and_then(|i| spec.destinations.get(i)) else {
             return Reply::Close;
         };
+        if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
+            return Reply::Show(
+                DialogBuilder::new()
+                    .face(spec.face)
+                    .text(data::text("pk_too_high").replace("%s", &limit.to_string()))
+                    .close(data::text("understood"))
+                    .build(),
+            );
+        }
         if hero.silver < spec.fare {
             return Reply::Show(
                 DialogBuilder::new()
