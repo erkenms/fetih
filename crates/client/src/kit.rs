@@ -306,8 +306,11 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
 /// Our own ring (`art/orb_frame.png`), its side on the interface: at the 1.5 scale the window
 /// opens at, 256 px, a quarter of the picture.
 pub const ORB_SIDE: f32 = 256.0 / 1.5;
-/// Where the brass reaches in the picture, as shares of its side: left, top, right, bottom.
-pub const ORB_BRASS: [f32; 4] = [133.0 / 2000.0, 53.0 / 2000.0, 1866.0 / 2000.0, 1929.0 / 2000.0];
+/// Where the screen's side and bottom cut the picture, as shares of its side: through the
+/// dragons' tails and the foot's flourishes, so the ring sits tight in its corner.
+pub const ORB_CUT: Vec2 = Vec2::new(200.0 / 2000.0, 1870.0 / 2000.0);
+/// What shows of the ring: from the cuts to the brass's far side (x 1866) and top (y 53).
+pub const ORB_SHOWN: Vec2 = Vec2::new((1866.0 / 2000.0 - ORB_CUT.x) * ORB_SIDE, (ORB_CUT.y - 53.0 / 2000.0) * ORB_SIDE);
 /// The ring's hole, as shares of its side.
 const HOLE_CENTRE: Vec2 = Vec2::new(995.5 / 2000.0, 1122.5 / 2000.0);
 const HOLE_R: f32 = 695.5 / 2000.0;

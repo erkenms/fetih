@@ -919,8 +919,7 @@ impl Ui {
         let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
         controls.insert("0-skills".into(), Control { pos: Vec2::ZERO, size: Vec2::new(skills_w, MENU_H), base: 0, ani: None, stacked: false });
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
-        let orb_h = (kit::ORB_BRASS[3] - kit::ORB_BRASS[1]) * kit::ORB_SIDE;
-        let bar = Vec2::new(CHAT_X, 768.0 - orb_h - CHAT_ORB_GAP - CHAT_BAR.y);
+        let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
         controls.entry("0-456".into()).and_modify(|c| {
             c.pos = Vec2::new(371.0, 198.0);
@@ -1358,15 +1357,14 @@ impl Ui {
         self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
         // Over the rows.
         self.orbs.update(hero.hp as f32 / stats.max_hp.max(1) as f32, hero.mp as f32 / stats.max_mp.max(1) as f32, now);
-        // Each ring's brass in its corner.
-        let [l, t, r, b] = kit::ORB_BRASS.map(|e| e * kit::ORB_SIDE);
-        let y = self.screen.y - b;
-        let (left, right) = (Vec2::new(-l, y), Vec2::new(self.screen.x - r, y));
+        let cut = kit::ORB_CUT * kit::ORB_SIDE;
+        let y = self.screen.y - cut.y;
+        let (left, right) = (Vec2::new(-cut.x, y), Vec2::new(self.screen.x - kit::ORB_SIDE + cut.x, y));
         self.orbs.draw(gfx, f, left, false, now);
         self.orbs.draw(gfx, f, right, true, now);
-        let brass = Vec2::new(r - l, b - t);
-        self.hot.push(("0-orb".into(), Vec2::new(0.0, self.screen.y - brass.y), brass, false));
-        self.hot.push(("0-orb".into(), Vec2::new(self.screen.x - brass.x, self.screen.y - brass.y), brass, false));
+        let shown = kit::ORB_SHOWN;
+        self.hot.push(("0-orb".into(), Vec2::new(0.0, self.screen.y - shown.y), shown, false));
+        self.hot.push(("0-orb".into(), self.screen - shown, shown, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
 
         if let Some(page) = self.sheet {
@@ -1639,7 +1637,7 @@ impl Ui {
             .map_or(hero.xp as f32 / crate::skill::XP_MAX as f32, |(rem, total)| (rem / total.max(1.0)) as f32)
             .clamp(0.0, 1.0);
         // Tuck the ends under the scrollwork on both orbs.
-        let x = ((kit::ORB_BRASS[2] - kit::ORB_BRASS[0] - 0.06) * kit::ORB_SIDE).round();
+        let x = (kit::ORB_SHOWN.x - 0.06 * kit::ORB_SIDE).round();
         let at = Vec2::new(x, self.screen.y - XP_BAR_HEIGHT);
         let size = Vec2::new(self.screen.x - 2.0 * x, XP_BAR_HEIGHT);
         let cap = 10.0;
