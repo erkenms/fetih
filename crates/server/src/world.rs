@@ -1470,6 +1470,7 @@ impl World {
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
         p.fight.status.reset();
+        p.fight.xp_at = now;
         Self::save_player(&mut self.db, p);
         self.tell_near(id, Down::Revived(id));
         self.refresh_look(id);
@@ -2537,17 +2538,35 @@ mod tests {
         assert!(after < hp, "a monster's blow lands on the server");
         assert!(hero.try_iter().any(|msg| matches!(msg, Down::Struck { id: 1, by: net::Target::Monster(m), .. } if m == monster)));
 
-        // A kill in a timed XP skill stretches it a second.
+        // Hitting/killing does not add XP to the gauge; a kill in a timed XP skill stretches it.
         let now = world.now();
+        world.players.get_mut(&1).unwrap().fight.status.xp = 10;
         world.players.get_mut(&1).unwrap().fight.status.active_xp =
-            Some(rules::status::ActiveXp { id: rules::skill::SUPERMAN, start: now, until: now + 20_000.0, total_ms: 20_000.0 });
+            Some(rules::status::ActiveXp::new(rules::skill::SUPERMAN, now, 20_000.0));
         world.hurt_monster(1, monster, u32::MAX, None, false, false);
         assert!(world.players[&1].hero.exp > 0 || world.players[&1].hero.level > 1);
-        assert_eq!(world.players[&1].fight.status.active_xp.map(|xp| xp.until), Some(now + 21_000.0));
+        assert_eq!(world.players[&1].fight.status.xp, 10);
+        assert_eq!(
+            world.players[&1].fight.status.active_xp.map(|xp| xp.until),
+            Some(now + 20_000.0 + rules::skill::XP_KO_BASE_MS),
+        );
         world.fight_tick(world.now());
         assert!(hero.try_iter().any(|msg| matches!(msg, Down::Vitals { .. })));
 
-        // Life gone, it dies by the server's word.
+        // Periodic XP ticks pause on the market map and resume outside it.
+        let home = world.players[&1].hero.cell;
+        let before_market = world.players[&1].fight.status.xp;
+        let t0 = world.now();
+        world.players.get_mut(&1).unwrap().fight.xp_at = t0;
+        world.relocate(1, self::map("market"), [215, 218]);
+        world.fight_tick(t0 + rules::skill::XP_TICK_MS * 3.0);
+        assert_eq!(world.players[&1].fight.status.xp, before_market);
+        world.relocate(1, map, home);
+        world.fight_tick(t0 + rules::skill::XP_TICK_MS * 4.0);
+        assert_eq!(world.players[&1].fight.status.xp, before_market + 1);
+
+        // Life gone, it dies by the server's word and clears XP.
+        world.players.get_mut(&1).unwrap().fight.status.xp = 50;
         world.players.get_mut(&1).unwrap().hero.hp = 1;
         let other = *world.players[&1].monsters.iter().find(|&id| world.monsters[id].hp > 0 && !passive(&world, id)).unwrap();
         let at = world.monsters[&other].cell;
@@ -2556,6 +2575,8 @@ mod tests {
         world.monster_swings(other, 1, world.now());
         land(&mut world);
         assert!(world.players[&1].dead());
+        assert_eq!(world.players[&1].fight.status.xp, 0);
+        assert_eq!(world.players[&1].fight.status.xp_ready_until, 0.0);
         assert!(world.db.hero("Hunter").unwrap().unwrap().died_at > 0);
     }
 

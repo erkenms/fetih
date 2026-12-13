@@ -42,6 +42,23 @@ pub struct ActiveXp {
     pub start: f64,
     pub until: f64,
     pub total_ms: f64,
+    pub kills: u32,
+}
+
+impl ActiveXp {
+    pub fn new(id: u32, start: f64, total_ms: f64) -> Self {
+        Self { id, start, until: start + total_ms, total_ms, kills: 0 }
+    }
+
+    /// Stretches `until` by a decaying KO bonus, capped at `XP_KO_CAP_MS` over `total_ms`.
+    pub fn extend(&mut self) -> f64 {
+        let gain = skill::xp_ko_extend_ms(self.kills);
+        let cap = self.start + self.total_ms + skill::XP_KO_CAP_MS;
+        let before = self.until;
+        self.until = (self.until + gain).min(cap);
+        self.kills = self.kills.saturating_add(1);
+        self.until - before
+    }
 }
 
 /// A share in percent, until when.
@@ -299,9 +316,9 @@ impl Status {
         self.flurry_until = 0.0;
     }
 
-    /// What a death or a new profession leaves: all but stamina, vigor and XP gone.
+    /// What a death or a new profession leaves: all but stamina and vigor gone.
     pub fn reset(&mut self) {
-        *self = Self { stamina: self.stamina, vigor: self.vigor, xp: self.xp, ..Self::default() };
+        *self = Self { stamina: self.stamina, vigor: self.vigor, ..Self::default() };
     }
 }
 
@@ -348,7 +365,7 @@ mod tests {
                 vigor: rng.range(0, 3000) as u32,
                 xp: rng.range(0, 100) as u32,
                 xp_ready_until: t(&mut rng),
-                active_xp: (rng.usize(2) == 0).then(|| ActiveXp { id: crate::skill::CANNON_BARRAGE_ID, start: 0.0, until: t(&mut rng).max(1.0), total_ms: 1000.0 }),
+                active_xp: (rng.usize(2) == 0).then(|| ActiveXp { id: crate::skill::CANNON_BARRAGE_ID, start: 0.0, until: t(&mut rng).max(1.0), total_ms: 1000.0, kills: 0 }),
                 fly_until: t(&mut rng),
                 vortex_until: t(&mut rng),
                 haste_until: t(&mut rng),
@@ -431,9 +448,21 @@ mod tests {
         st.cleanse();
         assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.fatigue == (0, 0.0) && st.black_spot_until == 0.0);
         assert_eq!(st.stigma, Some((20, 999_999.0)));
-        let (stam, vig, xp) = (st.stamina, st.vigor, st.xp);
+        let (stam, vig) = (st.stamina, st.vigor);
         st.reset();
-        assert_eq!((st.stamina, st.vigor, st.xp), (stam, vig, xp));
+        assert_eq!((st.stamina, st.vigor, st.xp, st.xp_ready_until), (stam, vig, 0, 0.0));
         assert_eq!(st.stigma, None);
+
+        // KO extension decays strictly per kill and never exceeds XP_KO_CAP_MS.
+        let mut xp = ActiveXp::new(skill::SUPERMAN, 1000.0, 20_000.0);
+        let mut prev = f64::INFINITY;
+        for _ in 0..300 {
+            let gain = xp.extend();
+            assert!(gain <= prev);
+            prev = gain;
+        }
+        let added = xp.until - (xp.start + xp.total_ms);
+        assert!(added <= skill::XP_KO_CAP_MS + 1e-6);
+        assert!(added > skill::XP_KO_CAP_MS - 1.0);
     }
 }

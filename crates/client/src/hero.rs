@@ -461,6 +461,7 @@ impl Hero {
     pub fn die(&mut self, now: f64) {
         self.halt();
         self.queued_turn = None;
+        self.consume_xp(now);
         (self.died, self.ghost) = (Some(now), false);
         self.act = Act::Dead { since: now };
     }
@@ -651,6 +652,8 @@ impl Hero {
         }
         if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {
             self.consume_xp(now);
+        } else if self.dead() || world.id.key() == "market" {
+            self.xp_tick = now;
         } else if !self.xp_ready(now) {
             let xp_ticks = ((now - self.xp_tick) / crate::skill::XP_TICK_MS) as u32;
             if xp_ticks > 0 {

@@ -1382,7 +1382,7 @@ impl Game {
             _ => None,
         };
         if let Some(total) = xp_total {
-            self.status.active_xp = Some(ActiveXp { id, start: now, until: now + total, total_ms: total });
+            self.status.active_xp = Some(ActiveXp::new(id, now, total));
         }
         self.cooldowns.insert(id, now + cooldown);
         if id == skill::DEFENSIVE_STANCE
@@ -3258,7 +3258,7 @@ impl Game {
                     {
                         let duration = (rank.step_secs as f64 * 1000.0).max(20_000.0);
                         self.hero.consume_xp(now);
-                        self.status.active_xp = Some(ActiveXp { id, start: now, until: now + duration, total_ms: duration });
+                        self.status.active_xp = Some(ActiveXp::new(id, now, duration));
                         self.armed_xp = Some(id);
                     }
                     return;

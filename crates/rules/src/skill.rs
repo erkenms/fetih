@@ -110,6 +110,15 @@ pub const ADRENALINE_ID: u32 = 11130;
 pub const XP_MAX: u32 = 100;
 pub const XP_TICK_MS: f64 = 3000.0;
 pub const XP_WINDOW_MS: f64 = 20_000.0;
+/// KO extension per kill during a timed XP skill: `N(k) = 1500 * 0.95^k` ms,
+/// whose geometric sum `1500 / (1 - 0.95)` converges to 30 s.
+pub const XP_KO_BASE_MS: f64 = 1500.0;
+pub const XP_KO_DECAY: f64 = 0.95;
+pub const XP_KO_CAP_MS: f64 = 30_000.0;
+
+pub fn xp_ko_extend_ms(kills: u32) -> f64 {
+    XP_KO_BASE_MS * XP_KO_DECAY.powi(kills.min(i32::MAX as u32) as i32)
+}
 pub const CHARGE: u32 = 28;
 /// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;

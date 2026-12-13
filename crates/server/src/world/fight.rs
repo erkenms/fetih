@@ -313,9 +313,9 @@ impl World {
         let width = self.maps.get(&m.map).and_then(Option::as_ref).map_or(0, |map| map.width);
         let from = from.map(|c| cell_point(width, c));
         self.tell_monster_watchers(id, Down::MonsterHurt { id, by, damage, dealt, hp, from, poison, fatal });
-        // A practice target fills the XP gauge but gives no experience or loot.
-        if !poison && self.players.contains_key(&by) {
-            self.credit(by, if passive { 0 } else { dealt }, killed.is_some(), now);
+        // A practice target gives no experience, loot, or KO extension.
+        if !poison && !passive && self.players.contains_key(&by) {
+            self.credit(by, dealt, killed.is_some(), now);
         }
         if let Some(life) = killed.filter(|_| !passive) {
             self.team_experience(by, life);
@@ -323,23 +323,18 @@ impl World {
         }
     }
 
-    /// What a blow that took `dealt` gives hero `by`: experience, XP, and a kill's stretch of
-    /// its XP skill.
+    /// What a blow that took `dealt` gives hero `by`: experience and a kill's stretch of its XP skill.
     fn credit(&mut self, by: u32, dealt: u32, killed: bool, now: f64) {
         let p = self.players.get_mut(&by).unwrap();
         let st = &mut p.fight.status;
         let exp = if killed && now < st.oblivion_until { u64::from(dealt) * 3 / 2 } else { u64::from(dealt) };
-        if st.active_xp.is_none() {
-            st.add_xp(if killed { 6 } else { 2 }, now);
-        }
         let mut bonus = 0;
         if killed
             && let Some(xp) = &mut st.active_xp
             && now < xp.until
             && !matches!(xp.id, SHURIKEN_VORTEX | FATAL_STRIKE)
         {
-            let cap = xp.start + xp.total_ms * 2.0;
-            xp.until = (xp.until + 1000.0).min(cap);
+            xp.extend();
             let (xp_id, until) = (xp.id, xp.until);
             if let Some((_, u)) = &mut st.xp_buff {
                 *u = (*u).max(until);
@@ -482,6 +477,7 @@ impl World {
         p.asked = None;
         p.gesture = 0;
         p.fight.status.reset();
+        p.fight.xp_at = now;
         p.fight.poisoner = None;
         super::World::close_npc(&self.npcs, p);
         eprintln!("{} died", p.hero.name);
@@ -1108,7 +1104,7 @@ impl World {
             _ => None,
         };
         if let Some(total) = xp_total {
-            st.active_xp = Some(ActiveXp { id: skill_id, start: now, until: now + total, total_ms: total });
+            st.active_xp = Some(ActiveXp::new(skill_id, now, total));
         }
         st.cool(skill_id, now + cooldown);
         if skill_id == DEFENSIVE_STANCE && st.defensive_stance.take().is_some_and(|(_, until)| now < until) {
@@ -1722,6 +1718,7 @@ impl World {
     fn hero_tick(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
         if p.dead() {
+            p.fight.xp_at = now;
             self.refresh_look(id);
             self.send_me(id);
             return;
@@ -1756,9 +1753,12 @@ impl World {
         } else if now < rest {
             f.vigor_at = now;
         }
+        let in_market = p.hero.map.key() == "market";
         let st = &mut f.status;
         if st.xp_ready_until > 0.0 && now >= st.xp_ready_until {
             st.consume_xp();
+            f.xp_at = now;
+        } else if in_market {
             f.xp_at = now;
         } else if !st.xp_ready(now) {
             let ticks = ((now - f.xp_at) / XP_TICK_MS) as u32;
