@@ -59,6 +59,8 @@ pub const BLACK_SPOT: u32 = 58;
 pub const ADRENALINE_RUSH: u32 = 59;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
+/// How far Blade Tempest dashes.
+pub const DASH_PACES: i32 = 10;
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).

@@ -103,11 +103,45 @@ struct Map {
     height: i32,
     blocked: Vec<bool>,
     exits: &'static [data::Exit],
+    /// Per cell, for dashes: its height and water, and its `geo::regions` region.
+    altitude: Vec<i16>,
+    water: Vec<bool>,
+    region: Vec<u32>,
 }
 
 impl Map {
+    fn new(dmap: &DMap, exits: &'static [data::Exit]) -> Self {
+        let (width, height) = (dmap.width as i32, dmap.height as i32);
+        let open = |c: IVec2| {
+            let cell = dmap.cells[(c.y * width + c.x) as usize];
+            (cell.access == 0).then_some(i32::from(cell.altitude))
+        };
+        Map {
+            width,
+            height,
+            blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
+            exits,
+            altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
+            water: dmap.cells.iter().map(|c| c.surface == 1).collect(),
+            region: rules::geo::regions(width, height, open),
+        }
+    }
+
     fn walkable(&self, c: IVec2) -> bool {
         (0..self.width).contains(&c.x) && (0..self.height).contains(&c.y) && !self.blocked[(c.y * self.width + c.x) as usize]
+    }
+
+    fn ground(&self, c: IVec2) -> rules::geo::Ground {
+        use rules::geo::Ground;
+        if !(0..self.width).contains(&c.x) || !(0..self.height).contains(&c.y) {
+            return Ground::Obstacle;
+        }
+        let i = (c.y * self.width + c.x) as usize;
+        match self.region.get(i) {
+            Some(&region) if !self.blocked[i] => Ground::Open { height: i32::from(self.altitude[i]), region },
+            _ if self.water.get(i) == Some(&true) => Ground::Water,
+            _ => Ground::Obstacle,
+        }
     }
 
     fn monster_step(&self, from: IVec2, to: IVec2, reach: i32, home: IVec2) -> Option<IVec2> {
@@ -459,12 +493,7 @@ impl World {
             let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
-                    Some(Map {
-                        width: dmap.width as i32,
-                        height: dmap.height as i32,
-                        blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
-                        exits: &id.get().exits,
-                    })
+                    Some(Map::new(&dmap, &id.get().exits))
                 }
                 Err(e) => {
                     eprintln!("map {id}: {e:#}");
@@ -1955,7 +1984,7 @@ mod tests {
 
     #[test]
     fn monster_steps_around_a_wall_to_attack_range() {
-        let mut map = Map { width: 9, height: 9, blocked: vec![false; 81], exits: &[] };
+        let mut map = Map { width: 9, height: 9, blocked: vec![false; 81], exits: &[], altitude: Vec::new(), water: Vec::new(), region: Vec::new() };
         for row in 1..map.height {
             map.blocked[(row * map.width + 4) as usize] = true;
         }
@@ -1985,6 +2014,7 @@ mod tests {
         let map = start().map;
         world.maps.insert(map, Some(Map {
             width: 100, height: 100, blocked: vec![false; 10_000], exits: &[],
+            altitude: Vec::new(), water: Vec::new(), region: Vec::new(),
         }));
         let outside = [VIEW - 1, VIEW];
         let inside = [VIEW, VIEW];

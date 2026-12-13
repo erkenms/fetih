@@ -38,6 +38,8 @@ pub struct World {
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
+    /// Each cell's `geo::regions` region.
+    region: Vec<u32>,
     pub tile_px: f32,
     pub tile_origin: Vec2,
     pub tiles_w: i32,
@@ -142,10 +144,15 @@ impl World {
             .map(|e| Portal { cell: IVec2::from_array(e.at), dest_map: e.to, dest_cell: IVec2::from_array(e.land) })
             .collect();
 
+        let region = rules::geo::regions(width, height, |c| {
+            let cell = dmap.cells[(c.y * width + c.x) as usize];
+            (cell.access == 0).then_some(i32::from(cell.altitude))
+        });
         Ok(Self {
             id,
             width,
             height,
+            region,
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface: dmap.cells.iter().map(|c| c.surface).collect(),
@@ -212,7 +219,17 @@ impl World {
     }
 
     pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
-        self.walkable(to) && (self.altitude(to) - self.altitude(from)).abs() <= 25
+        self.walkable(to) && (self.altitude(to) - self.altitude(from)).abs() <= rules::geo::STEP
+    }
+
+    /// Where Blade Tempest's dash from `from` toward `aim` lands, and the cells it leaps from and onto.
+    pub fn dash(&self, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
+        use rules::geo::Ground;
+        rules::geo::dash(from, (aim - from).as_vec2(), rules::skill::DASH_PACES, |c| match self.at(c) {
+            Some(i) if !self.blocked[i] => Ground::Open { height: self.altitude(c), region: self.region[i] },
+            Some(i) if self.surface[i] == 1 => Ground::Water,
+            _ => Ground::Obstacle,
+        })
     }
 
     /// `CHero::ProcessChgMap` checks the 3×3 square around the hero for a DMap portal.
@@ -758,6 +775,7 @@ mod tests {
             surface: vec![0; cells],
             altitude: vec![0; cells],
             ground: vec![0; cells],
+            region: vec![1; cells],
             tile_px: 0.0,
             tile_origin: Vec2::ZERO,
             tiles_w: 0,
@@ -782,6 +800,17 @@ mod tests {
         let blocked = world.at(adjacent).unwrap();
         world.blocked[blocked] = true;
         assert_eq!(world.path_within(start, mob, 1), [IVec2::new(2, 1)]);
+    }
+
+    #[test]
+    fn blade_tempest_leaps_a_rail_but_not_water() {
+        let mut world = flat_world(16);
+        let rail = world.at(IVec2::new(3, 1)).unwrap();
+        world.blocked[rail] = true;
+        let from = IVec2::new(1, 1);
+        assert_eq!(world.dash(from, IVec2::new(11, 1)), (IVec2::new(11, 1), Some((IVec2::new(2, 1), IVec2::new(4, 1)))));
+        world.surface[rail] = 1;
+        assert_eq!(world.dash(from, IVec2::new(11, 1)), (IVec2::new(2, 1), None));
     }
 
     #[test]

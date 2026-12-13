@@ -150,6 +150,11 @@ impl Online {
     }
 
     fn sync_move(&mut self, h: &mut Hero) {
+        // The server dashes the hero itself, over cells a walk can't enter.
+        if let Some(to) = h.dash_dest() {
+            self.sent.cell = to;
+            return;
+        }
         let (to, step) = match h.jump_dest() {
             Some(to) => (to, Step::Jump),
             None if h.charging() => (h.cell, Step::Charge),
@@ -627,7 +632,10 @@ impl Game {
                 } else {
                     let Some(p) = o.peers.iter_mut().find(|p| p.id == by) else { return };
                     let facing = if to == p.hero.pos { p.hero.facing() } else { role::facing(to - p.hero.pos) };
-                    if art.action > 0 && !crate::skill::passive(magic.sort) {
+                    if magic.sort == crate::skill::BLADE_TEMPEST {
+                        let dash = self.world.dash(p.hero.cell, self.world.world_to_cell(to));
+                        p.hero.dash(now, dash, &self.world, art.action, &self.vfs, &self.db, &mut p.model);
+                    } else if art.action > 0 && !crate::skill::passive(magic.sort) {
                         p.hero.cast(now, to, art.action, art.intone_ms, &self.vfs, &self.db, &mut p.model);
                     }
                     (p.hero.pos, p.hero.lift(), facing)
@@ -791,6 +799,8 @@ impl Game {
                 let cell = IVec2::from_array(cell);
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
+                } else if p.hero.dash_dest() == Some(cell) {
+                    // Its Blade Tempest already lands there.
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
                 } else if step == Step::Charge {
