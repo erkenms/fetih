@@ -1661,7 +1661,7 @@ impl Ui {
         if self.inv.steed().is_some() {
             let btn = Vec2::splat(34.0);
             let bar_h = 5.0;
-            let pos = Vec2::new(x + 8.0, self.screen.y - XP_BAR_HEIGHT - btn.y - bar_h - 6.0);
+            let pos = Vec2::new(kit::ORB_SHOWN.x + 6.0, self.screen.y - XP_BAR_HEIGHT - btn.y - bar_h - 6.0);
             kit::fill(gfx, f, pos, btn, kit::WELL);
             self.spell_icon(gfx, f, crate::skill::RIDING_ID, pos, btn);
             let frame_color = if hero.mounted { [0.95, 0.80, 0.25, 1.0] } else { kit::BRASS };
