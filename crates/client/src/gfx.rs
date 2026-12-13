@@ -348,7 +348,20 @@ pub struct Gfx {
     look: Graphics,
     /// Textures read from the client's files, which an upscaled copy can stand in for.
     files: std::collections::HashSet<String>,
+    glyphs: GlyphAtlas,
     tick: u64,
+}
+
+const ATLAS_SIZE: u32 = 1024;
+pub const GLYPH_ATLAS: &str = "glyph_atlas";
+
+struct GlyphAtlas {
+    tex: wgpu::Texture,
+    /// `(font_name, px_bits, glyph_index)` -> `[u0, v0, u1, v1]` in `tex`.
+    rects: HashMap<(&'static str, u32, u16), [f32; 4]>,
+    x: u32,
+    y: u32,
+    row_h: u32,
 }
 
 struct Targets {
@@ -674,6 +687,25 @@ impl Gfx {
                 resource: scene.as_entire_binding(),
             }],
         });
+        let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(GLYPH_ATLAS),
+            size: wgpu::Extent3d { width: ATLAS_SIZE, height: ATLAS_SIZE, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let atlas_view = atlas_tex.create_view(&Default::default());
+        let atlas_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(GLYPH_ATLAS),
+            layout: &texture_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&atlas_view),
+            }],
+        });
         let mut gfx = Self {
             device,
             queue,
@@ -700,10 +732,20 @@ impl Gfx {
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
             files: Default::default(),
+            glyphs: GlyphAtlas { tex: atlas_tex, rects: HashMap::new(), x: 1, y: 1, row_h: 0 },
             hd,
             tick: 0,
         };
         gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        gfx.textures.insert(
+            GLYPH_ATLAS.to_string(),
+            Slot::Ready {
+                group: atlas_group,
+                size: Vec2::splat(ATLAS_SIZE as f32),
+                uv: [0.0, 0.0, 1.0, 1.0],
+                used: 0,
+            },
+        );
         gfx
     }
 
@@ -717,10 +759,59 @@ impl Gfx {
         self.ground_tile(path).map(|(size, _)| size)
     }
 
-    /// Makes a texture from pixels made here, such as text.
+    /// Makes a texture from pixels made here.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
         let slot = self.slot(&Levels::rgba(img), Vec2::new(img.width as f32, img.height as f32), [0.0, 0.0, 1.0, 1.0]);
         self.textures.insert(key.to_string(), slot);
+    }
+
+    /// Packs a rasterized glyph into the shared glyph atlas and returns its UV rectangle.
+    pub fn glyph_uv(
+        &mut self,
+        font: &'static str,
+        px: f32,
+        glyph: u16,
+        rasterize: impl FnOnce() -> (u32, u32, Vec<u8>),
+    ) -> [f32; 4] {
+        let key = (font, px.to_bits(), glyph);
+        if let Some(&uv) = self.glyphs.rects.get(&key) {
+            return uv;
+        }
+        let (w, h, rgba) = rasterize();
+        let a = &mut self.glyphs;
+        if a.x + w + 1 > ATLAS_SIZE {
+            a.x = 1;
+            a.y += a.row_h + 1;
+            a.row_h = 0;
+        }
+        if a.y + h + 1 > ATLAS_SIZE {
+            a.rects.clear();
+            a.x = 1;
+            a.y = 1;
+            a.row_h = 0;
+        }
+        let (gx, gy) = (a.x, a.y);
+        a.x += w + 1;
+        a.row_h = a.row_h.max(h);
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &a.tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x: gx, y: gy, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+        let inv = 1.0 / ATLAS_SIZE as f32;
+        let uv = [gx as f32 * inv, gy as f32 * inv, (gx + w) as f32 * inv, (gy + h) as f32 * inv];
+        a.rects.insert(key, uv);
+        uv
     }
 
     pub fn has(&self, key: &str) -> bool {

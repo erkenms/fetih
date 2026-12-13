@@ -1,9 +1,8 @@
 use anyhow::{Context, Result};
 use glam::Vec2;
 use tq::Vfs;
-use tq::tex::Rgba;
 
-use crate::gfx::{Frame, Gfx};
+use crate::gfx::{Frame, GLYPH_ATLAS, Gfx};
 
 /// Text size: the client writes in Arial 12 (`ini/Font.ini`); Alegreya is smaller on the same size.
 pub const PX: f32 = 13.0;
@@ -53,28 +52,60 @@ impl Font {
 
     /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
     pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
+        let space_g = self.glyph(' ');
+        let space_adv = self.0.metrics_indexed(space_g, px).advance_width;
         let mut lines = vec![String::new()];
+        let mut line_w = 0.0f32;
+        let mut line_last = None;
         for word in s.split(' ') {
+            let mut word_w = 0.0f32;
+            let mut first_g = None;
+            let mut word_last = None;
+            for ch in word.chars() {
+                let g = self.glyph(ch);
+                first_g.get_or_insert(g);
+                word_w += self.kern(word_last.replace(g), g, px) + self.0.metrics_indexed(g, px).advance_width;
+            }
             let line = lines.last_mut().unwrap();
-            let next = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-            if self.width(&next, px) <= max {
-                *line = next;
+            let join_w = if line.is_empty() {
+                word_w
+            } else {
+                let k1 = self.kern(line_last, space_g, px);
+                let k2 = first_g.map_or(0.0, |fg| self.kern(Some(space_g), fg, px));
+                line_w + k1 + space_adv + k2 + word_w
+            };
+            if join_w <= max {
+                if !line.is_empty() {
+                    line.push(' ');
+                }
+                line.push_str(word);
+                line_w = join_w;
+                line_last = word_last.or_else(|| (!line.is_empty()).then_some(space_g));
                 continue;
             }
             if !line.is_empty() {
                 lines.push(String::new());
+                line_w = 0.0;
+                line_last = None;
             }
-            if self.width(word, px) <= max {
+            if word_w <= max {
                 *lines.last_mut().unwrap() = word.to_string();
+                line_w = word_w;
+                line_last = word_last;
             } else {
                 for ch in word.chars() {
+                    let g = self.glyph(ch);
+                    let adv = self.0.metrics_indexed(g, px).advance_width;
                     let line = lines.last_mut().unwrap();
-                    let mut cand = line.clone();
-                    cand.push(ch);
-                    if self.width(&cand, px) > max && !line.is_empty() {
+                    let next_w = line_w + self.kern(line_last, g, px) + adv;
+                    if next_w > max && !line.is_empty() {
                         lines.push(ch.to_string());
+                        line_w = adv;
+                        line_last = Some(g);
                     } else {
                         line.push(ch);
+                        line_w = next_w;
+                        line_last = Some(g);
                     }
                 }
             }
@@ -95,18 +126,17 @@ impl Font {
             x += self.kern(last.replace(g), g, px);
             let m = self.0.metrics_indexed(g, px);
             if m.width > 0 && m.height > 0 {
-                let key = format!("glyph {} {px} {c}", self.1);
-                if !gfx.has(&key) {
+                let uv = gfx.glyph_uv(self.1, px, g, || {
                     let (m, coverage) = self.0.rasterize_indexed(g, px);
                     let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();
-                    gfx.upload(&key, &Rgba { width: m.width as u32, height: m.height as u32, pixels });
-                }
+                    (m.width as u32, m.height as u32, pixels)
+                });
                 let at = Vec2::new(
                     x + m.xmin as f32,
                     baseline - m.height as f32 - m.ymin as f32,
                 );
                 let size = Vec2::new(m.width as f32, m.height as f32);
-                f.glyph(&key, at / dpi, size / dpi, [0.0, 0.0, 1.0, 1.0], color);
+                f.glyph(GLYPH_ATLAS, at / dpi, size / dpi, uv, color);
             }
             x += m.advance_width;
         }
