@@ -106,7 +106,7 @@ leave = "Sadece geçiyordum."
 name = "KaptanAli"
 look = 39
 map = "twin_city"
-at = [512, 351]
+at = [384, 251]
 dir = 1
 face = 37
 fare = 1000
@@ -127,7 +127,7 @@ face = 7
 pk_below = 100
 text = ["PK puanın 100'ün altındaysa seni salıveririm."]
 destinations = [
-    { name = "Beni çıkar.", map = "twin_city", at = [510, 355] },
+    { name = "Beni çıkar.", map = "twin_city", at = [384, 253] },
 ]
 leave = "Burada kalacağım."
 
