@@ -84,6 +84,17 @@ const ATTR_BANDS: [(f32, f32); 5] = [(0.0, 70.0), (118.0, 126.0), (126.0, 353.0)
 /// are 50 px apart as on the bar; their pictures are 51 × 49 whatever their controls' sizes.
 const MENU: [&str; 7] = ["130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024"];
 const MENU_STEP: f32 = 50.0;
+/// The PK mode button (`130-1006`) shows the mode's picture (`CDlgMain::RefreshPkModeBtn`) and
+/// opens `CDlgPk` (window 191): the modes in a row of 50 × 45 buttons, in `CDlgPk::ResetData`'s
+/// order, whose right end is 1 px in from the button's and whose bottom is 5 px over its top.
+const PK_MODES: [(net::PkMode, &str); 4] = [
+    (net::PkMode::Pk, "button47"),
+    (net::PkMode::Peace, "button49"),
+    (net::PkMode::Team, "button48"),
+    (net::PkMode::Capture, "button412"),
+];
+const PK_BUTTON: Vec2 = Vec2::new(50.0, 45.0);
+const PK_GAP: f32 = 5.0;
 const MENU_H: f32 = 49.0;
 /// The button row and the skill row start docked at the bottom centre, `ROWS_BOTTOM` above the
 /// edge, the buttons on the skills with the grips one over the other and the brass edge between
@@ -749,6 +760,7 @@ pub enum Hit {
     Revive(bool),
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, Travel),
+    PkMode(net::PkMode),
     Drop(usize),
     Quit,
 }
@@ -861,6 +873,8 @@ pub struct Ui {
     chat_slider: f32,
     slider_grab: f32,
     action_panel: Option<ActionPanel>,
+    /// `CDlgPk`, the PK modes to choose from.
+    pk_open: bool,
     exit: bool,
     /// Dead long enough to rise: the revive buttons show.
     pub revive: bool,
@@ -1095,6 +1109,7 @@ impl Ui {
             chat_slider: CHAT_SLIDER_START,
             slider_grab: 0.0,
             action_panel: None,
+            pk_open: false,
             exit: false,
             revive: false,
             trade: None,
@@ -1351,7 +1366,26 @@ impl Ui {
                 "130-1007" => self.bag,
                 _ => false,
             };
-            self.control(gfx, f, key, on);
+            if key == "130-1006" {
+                let section = PK_MODES.iter().find(|(m, _)| *m == hero.pk_mode).map_or("button412", |(_, s)| s);
+                self.control_as(gfx, f, key, Some(section), self.down.as_deref() == Some(key));
+            } else {
+                self.control(gfx, f, key, on);
+            }
+        }
+        if self.pk_open
+            && let Some(button) = self.at("130-1006")
+        {
+            let right = button.x + PK_BUTTON.x - 1.0;
+            for (i, (_, section)) in PK_MODES.iter().enumerate() {
+                let key = format!("191-{i}");
+                let at = Vec2::new(right - (PK_MODES.len() - i) as f32 * PK_BUTTON.x, button.y - PK_GAP - PK_BUTTON.y);
+                let held = self.down.as_deref() == Some(key.as_str());
+                if let Some(path) = self.picture(section, held as usize).cloned() {
+                    self.pic(gfx, f, &path, at);
+                }
+                self.hot.push((key, at, PK_BUTTON, true));
+            }
         }
         self.skill_row(gfx, f, dpi, now);
         self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
@@ -3592,6 +3626,11 @@ impl Ui {
             }
             "173-1549" => self.submit_npc_input(),
             "130-1503" => self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) },
+            "130-1006" => self.pk_open = !self.pk_open,
+            "191-0" | "191-1" | "191-2" | "191-3" => {
+                self.pk_open = false;
+                return Hit::PkMode(PK_MODES[usize::from(key.as_bytes()[4] - b'0')].0);
+            }
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;
                 if self.picking_trader {

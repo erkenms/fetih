@@ -3233,6 +3233,11 @@ impl Game {
             Hit::Gesture(action) => {
                 self.perform_action(LandingAction::Gesture(action), now);
             }
+            Hit::PkMode(mode) => {
+                self.sound.click(&self.vfs);
+                self.hero.pk_mode = mode;
+                self.send(net::Up::PkMode(mode));
+            }
             Hit::XpSpell(id) => {
                 self.sound.click(&self.vfs);
                 if !self.hero.dead() && matches!(id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID) {

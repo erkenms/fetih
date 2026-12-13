@@ -90,6 +90,13 @@ data/main/Num0Pic.dds
 data/main/Num2Pic.dds
 data/main/OrganiseBtnNormal.dds
 data/main/PkArre.dds
+data/main/PkArreClick.dds
+data/main/PkFree.dds
+data/main/PkFreeClick.dds
+data/main/PkGroup.dds
+data/main/PkGroupClick.dds
+data/main/PkSafe.dds
+data/main/PkSafeClick.dds
 # data/main/QueryBtn.dds  (the portrait gains a band across the eyes)
 # data/main/QueryBtnClick.dds  (the portrait gains a band across the eyes)
 data/main/QueryMissionBtn.dds
