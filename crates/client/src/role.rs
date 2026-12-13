@@ -85,6 +85,8 @@ impl RoleDb {
     }
 
     // GetWeaponMotion uses the item and body, with 999 for a shared body and 9999 for a shared action.
+    // It falls back to the item's quality-free id, never to another item: a bow with no motion
+    // of its own (500330 and up) stays still, as 500000's would pull it off the hand.
     fn weapon_motion(
         &self,
         vfs: &Vfs,
@@ -95,7 +97,7 @@ impl RoleDb {
     ) -> Vec<Motion> {
         let Some(id) = id else { return Vec::new() };
         let body = (look % 1000) as u64 * 10_000;
-        for id in [id, id / 10 * 10, id / 1000 * 1000] {
+        for id in [id, id / 10 * 10] {
             let base = id as u64 * 10_000_000;
             for key in [
                 base + body + action as u64,
