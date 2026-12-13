@@ -104,7 +104,6 @@ pub struct Monster {
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
     pub black_spot_until: f64,
-    pub fatigue_until: f64,
     /// Out of the hero's sight, by the server's say.
     away: bool,
 }
@@ -137,7 +136,6 @@ impl Monster {
             numbers: Vec::new(),
             poison: None,
             black_spot_until: 0.0,
-            fatigue_until: 0.0,
             away: false,
         })
     }
@@ -350,7 +348,6 @@ impl Monster {
             self.act = Act::Dead { since: now };
             self.poison = None;
             self.black_spot_until = 0.0;
-            self.fatigue_until = 0.0;
         }
     }
 

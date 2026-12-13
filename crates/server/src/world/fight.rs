@@ -68,7 +68,6 @@ pub(super) struct Fighter {
     pub status: Status,
     pub next_swing: f64,
     visible: net::Effects,
-    pub stamina_at: f64,
     pub xp_at: f64,
     /// Its last step, blow or spell; its last vigor regained; when galloping spent the last.
     pub busy_at: f64,
@@ -82,7 +81,7 @@ pub(super) struct Fighter {
 
 impl Fighter {
     pub fn new(now: f64) -> Self {
-        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, stamina_at: now, xp_at: now, busy_at: now, vigor_at: now, vigor_out: f64::NEG_INFINITY, poisoner: None, sent: None }
+        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, xp_at: now, busy_at: now, vigor_at: now, vigor_out: f64::NEG_INFINITY, poisoner: None, sent: None }
     }
 }
 
@@ -573,9 +572,6 @@ impl World {
                 }
                 shown = PoisonStar { secs, chance: 0 };
             }
-            Fatigue { secs, stamina } => {
-                self.players.get_mut(&id).unwrap().fight.status.fatigue = (stamina.min(8), until(secs.min(60)));
-            }
             Mark(secs) => self.players.get_mut(&id).unwrap().fight.status.black_spot_until = until(secs.min(60)),
             Buff { share, secs } => {
                 let st = &mut self.players.get_mut(&id).unwrap().fight.status;
@@ -952,17 +948,15 @@ impl World {
             if st.mounted {
                 self.players.get_mut(&id).unwrap().fight.status.mounted = false;
             } else {
-                let stamina = st.stamina_cost(rank.stamina, now);
                 if p.inv().steed().is_none() {
                     p.notice("need_steed");
                     return;
                 }
-                if st.flying(now) || st.transform.is_some() || st.stamina < stamina || now + SLACK_MS < st.cooldown(skill_id) {
+                if st.flying(now) || st.transform.is_some() || now + SLACK_MS < st.cooldown(skill_id) {
                     return;
                 }
                 let p = self.players.get_mut(&id).unwrap();
                 p.gesture = 0;
-                p.fight.status.stamina -= stamina;
                 p.fight.status.mounted = true;
             }
             self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Me });
@@ -975,8 +969,7 @@ impl World {
                 p.notice("need_mounted");
                 return;
             }
-            let stamina = st.stamina_cost(rank.stamina, now);
-            if st.stamina < stamina || now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing {
+            if now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing {
                 return;
             }
             let Some(aim) = self.valid_aim(id, s, aim, now) else { return };
@@ -995,7 +988,6 @@ impl World {
                 _ => Vec::new(),
             };
             let p = self.players.get_mut(&id).unwrap();
-            p.fight.status.stamina -= stamina;
             p.fight.status.cool(skill_id, now + rank.cooldown);
             p.fight.next_swing = now + SWING_MS;
             self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim });
@@ -1017,8 +1009,7 @@ impl World {
             self.send_me(id);
             return;
         }
-        let stamina = st.stamina_cost(rank.stamina, now);
-        if !p.can_cast(level, s) || !p.xp_castable(skill_id, s, now) || p.hero.mp < rank.mana || st.stamina < stamina
+        if !p.can_cast(level, s) || !p.xp_castable(skill_id, s, now) || p.hero.mp < rank.mana
             || now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing
         {
             return;
@@ -1062,7 +1053,6 @@ impl World {
         p.dirty = true;
         p.fight.next_swing = now + intone.max(SWING_MS);
         let st = &mut p.fight.status;
-        st.stamina -= stamina;
         if dismounts_on_cast(skill_id, s.sort) || !has_crop {
             st.mounted = false;
         }
@@ -1083,7 +1073,7 @@ impl World {
             // Superman: 10x physical damage on monsters while XP status lasts.
             (SUPERMAN, _) => { st.xp_buff = Some((1000, now + duration)); Some(duration) }
             (FATAL_STRIKE, _) => { st.fatal_strike_until = now + duration; Some(duration) }
-            (FLY | FLY_STAMINA, _) => {
+            (ELEMENTARY_FLY | FLY, _) => {
                 let fly = duration.max(40_000.0);
                 st.fly_until = now + fly;
                 is_xp.then_some(fly)
@@ -1421,12 +1411,6 @@ impl World {
 
     /// A spell lands: what it does to each it reaches, and its next pulse.
     fn missed(&mut self, by: u32, skill: u32, level: usize, aim: Aim) {
-        let p = self.players.get_mut(&by).unwrap();
-        if let Some((_, _, rank)) = p.known(BREATH_FOCUS) {
-            let st = &mut p.fight.status;
-            st.stamina = st.stamina.saturating_add(rank.power).min(hero::MAX_STAMINA);
-            p.train(BREATH_FOCUS);
-        }
         self.tell_near(by, Down::Miss { by, skill, level, aim });
     }
 
@@ -1539,7 +1523,7 @@ impl World {
                             });
                             let turn = share.is_some() || rank.trace.is_some();
                             self.hurt_monster(by, m, damage, turn.then_some(sp.from), false, false);
-                            self.post_hit(by, Target::Monster(m), &sp, s, rank, marked, true, now);
+                            self.post_hit(by, Target::Monster(m), &sp, s, marked, true, now);
                         }
                     }
                 }
@@ -1623,12 +1607,12 @@ impl World {
         };
         let dealt = matches!(impact, SkillImpact::Damage(_));
         self.impact_hero(by, q, Some((id, sp.level)), impact, now);
-        self.post_hit(by, Target::Hero(q), sp, s, rank, marked, dealt, now);
+        self.post_hit(by, Target::Hero(q), sp, s, marked, dealt, now);
     }
 
-    /// What follows a spell's blow: knock-ups and knock-backs, fatigue, marks.
+    /// What follows a spell's blow: knock-ups and knock-backs, marks.
     #[allow(clippy::too_many_arguments)]
-    fn post_hit(&mut self, by: u32, target: Target, sp: &Spell, s: &data::Skill, rank: &data::Rank, marked: bool, dealt: bool, now: f64) {
+    fn post_hit(&mut self, by: u32, target: Target, sp: &Spell, s: &data::Skill, marked: bool, dealt: bool, now: f64) {
         let (id, level, from) = (sp.id, sp.level, sp.from);
         let spell = Some((id, level));
         if s.sort == ATTACK && dealt && s.represent != VOLLEY {
@@ -1645,14 +1629,6 @@ impl World {
                 let (steps, motion) = if s.sort == GALE_BOMB { (6, Displacement::Blast) } else { (2, Displacement::Knockback) };
                 let to = self.walkable_line(map, cell, away.as_vec2(), steps);
                 self.displace(by, target, to, motion, spell, now);
-            }
-            SCURVY_BOMB => {
-                let secs = rank.step_secs.max(10);
-                let impact = SkillImpact::Fatigue { secs, stamina: [5, 6, 6, 8, 8][level.min(4)] };
-                match target {
-                    Target::Monster(m) => self.mark_monster(by, m, spell, impact, now),
-                    Target::Hero(q) => self.impact_hero(by, q, None, impact, now),
-                }
             }
             BLADE_TEMPEST => {
                 self.try_black_spot(by, target, true, now);
@@ -1731,16 +1707,6 @@ impl World {
         let gesture = p.gesture;
         let max = hero::stats(p.profession(), p.hero.level, inv.worn_items());
         let f = &mut p.fight;
-        let ticks = ((now - f.stamina_at) / 1000.0) as u32;
-        if ticks > 0 {
-            let gain = match gesture {
-                hero::SIT => 15,
-                271 => 7,
-                _ => 3,
-            };
-            f.status.stamina = (f.status.stamina + ticks.saturating_mul(gain)).min(hero::MAX_STAMINA);
-            f.stamina_at += f64::from(ticks) * 1000.0;
-        }
         // A second of rest at a time, counted from when it began, as the client's bar fills;
         // an unridden steed rests whatever its hero does.
         let mounted = f.status.mounted;

@@ -1,10 +1,9 @@
-//! What spells and blows leave on a hero: its stamina and XP, its buffs and ailments, what it
+//! What spells and blows leave on a hero: its XP, its buffs and ailments, what it
 //! may not cast yet. The server keeps it; the client is sent it to show. Times are in the
 //! keeper's milliseconds; `shifted` moves them to another clock.
 
 use serde::{Deserialize, Serialize};
 
-use crate::hero::MAX_STAMINA;
 use crate::skill;
 
 /// A poison takes `share` percent of the life left every `every` ms, `left` more times, but
@@ -66,7 +65,6 @@ pub type Timed = Option<(u32, f64)>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Status {
-    pub stamina: u32,
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
     pub xp: u32,
     pub xp_ready_until: f64,
@@ -81,8 +79,6 @@ pub struct Status {
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
-    /// Extra stamina skills cost, until.
-    pub fatigue: (u32, f64),
     pub black_spot_until: f64,
     pub counter_kill: bool,
     pub counter_at: f64,
@@ -119,7 +115,6 @@ pub struct Status {
 impl Default for Status {
     fn default() -> Self {
         Self {
-            stamina: MAX_STAMINA,
             xp: 0,
             xp_ready_until: 0.0,
             charged: None,
@@ -131,7 +126,6 @@ impl Default for Status {
             shield_block: None,
             poison: None,
             no_potion_until: 0.0,
-            fatigue: (0, 0.0),
             black_spot_until: 0.0,
             counter_kill: false,
             counter_at: 0.0,
@@ -171,7 +165,6 @@ impl Status {
         let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
         let timed = |x: Timed| x.map(|(share, until)| (share, t(until)));
         Self {
-            stamina: self.stamina,
             xp: self.xp,
             xp_ready_until: t(self.xp_ready_until),
             charged: timed(self.charged),
@@ -183,7 +176,6 @@ impl Status {
             shield_block: timed(self.shield_block),
             poison: self.poison.map(|p| Poison { next: t(p.next), ..p }),
             no_potion_until: t(self.no_potion_until),
-            fatigue: (self.fatigue.0, t(self.fatigue.1)),
             black_spot_until: t(self.black_spot_until),
             counter_kill: self.counter_kill,
             counter_at: t(self.counter_at),
@@ -271,11 +263,6 @@ impl Status {
             .map(|xp| xp.id)
     }
 
-    /// A skill's stamina, with fatigue's extra.
-    pub fn stamina_cost(&self, base: u32, now: f64) -> u32 {
-        if base > 0 && now < self.fatigue.1 { base + self.fatigue.0 } else { base }
-    }
-
     /// `defense` with Shield / Iron Shirt, Magic Shield and Defensive Stance.
     pub fn defense(&self, defense: u32, now: f64) -> u32 {
         let boost = on(self.xp_defense, now).unwrap_or(100);
@@ -300,11 +287,10 @@ impl Status {
         on(self.accuracy_buff, now)
     }
 
-    /// Clears poison, fatigue and marks (Serenity, Tranquility, Compassion).
+    /// Clears poison and marks (Serenity, Tranquility, Compassion).
     pub fn cleanse(&mut self) {
         self.poison = None;
         self.no_potion_until = 0.0;
-        self.fatigue = (0, 0.0);
         self.black_spot_until = 0.0;
     }
 
@@ -316,9 +302,9 @@ impl Status {
         self.flurry_until = 0.0;
     }
 
-    /// What a death or a new profession leaves: all but stamina and vigor gone.
+    /// What a death or a new profession leaves: all but vigor gone.
     pub fn reset(&mut self) {
-        *self = Self { stamina: self.stamina, vigor: self.vigor, ..Self::default() };
+        *self = Self { vigor: self.vigor, ..Self::default() };
     }
 }
 
@@ -361,7 +347,6 @@ mod tests {
         let t = |r: &mut crate::Rng| if r.usize(3) == 0 { 0.0 } else { r.range(10_000, 50_000) as f64 };
         for _ in 0..300 {
             let st = Status {
-                stamina: rng.range(0, 100) as u32,
                 vigor: rng.range(0, 3000) as u32,
                 xp: rng.range(0, 100) as u32,
                 xp_ready_until: t(&mut rng),
@@ -380,7 +365,6 @@ mod tests {
                 accuracy_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
                 defender_until: t(&mut rng),
                 defensive_stance: (rng.usize(2) == 0).then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
-                fatigue: (rng.range(1, 30) as u32, t(&mut rng)),
                 no_potion_until: t(&mut rng),
                 black_spot_until: t(&mut rng),
                 shadow: rng.usize(2) == 0,
@@ -401,7 +385,6 @@ mod tests {
             assert_eq!(st.shackled(now), shifted.shackled(now2));
             assert_eq!(st.xp_ready(now), shifted.xp_ready(now2));
             assert_eq!(st.continued_xp(now), shifted.continued_xp(now2));
-            assert_eq!(st.stamina_cost(10, now), shifted.stamina_cost(10, now2));
             assert_eq!(st.defense(500, now), shifted.defense(500, now2));
             assert_eq!(st.stigma(now), shifted.stigma(now2));
             assert_eq!(st.xp_buff(now), shifted.xp_buff(now2));
@@ -442,15 +425,14 @@ mod tests {
         }
         st.stigma = Some((20, 999_999.0));
         st.poison = Some(Poison { share: 10, every: 1000.0, next: 1000.0, left: 2 });
-        st.fatigue = (10, 999_999.0);
         st.no_potion_until = 999_999.0;
         st.black_spot_until = 999_999.0;
         st.cleanse();
-        assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.fatigue == (0, 0.0) && st.black_spot_until == 0.0);
+        assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.black_spot_until == 0.0);
         assert_eq!(st.stigma, Some((20, 999_999.0)));
-        let (stam, vig) = (st.stamina, st.vigor);
+        let vig = st.vigor;
         st.reset();
-        assert_eq!((st.stamina, st.vigor, st.xp, st.xp_ready_until), (stam, vig, 0, 0.0));
+        assert_eq!((st.vigor, st.xp, st.xp_ready_until), (vig, 0, 0.0));
         assert_eq!(st.stigma, None);
 
         // KO extension decays strictly per kill and never exceeds XP_KO_CAP_MS.

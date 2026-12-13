@@ -2003,7 +2003,6 @@ impl World {
                     let max = p.stats();
                     let max_vigor = p.inv().max_vigor().max(1000);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
-                    p.fight.status.stamina = rules::hero::MAX_STAMINA;
                     p.fight.status.vigor = max_vigor;
                     p.dirty = true;
                 }
@@ -2379,10 +2378,10 @@ mod tests {
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
         let p = world.players.get_mut(&1).unwrap();
-        p.hero.skills = vec![(3050, 0), (11960, 0), (11990, 0), (12110, 0)];
+        p.hero.skills = vec![(3050, 0), (11990, 0), (12110, 0)];
         let hp = world.players[&2].hero.hp;
         let aim = net::Aim::Role(net::Target::Hero(2));
-        for skill in [11960, 11990, 12110] {
+        for skill in [11990, 12110] {
             world.handle(1, Up::Cast { skill, aim });
             assert_eq!(world.players[&1].fight.next_swing, 0.0);
         }
@@ -2401,7 +2400,6 @@ mod tests {
         for expected in [1, 0, 1] {
             let p = world.players.get_mut(&1).unwrap();
             p.fight.next_swing = 0.0;
-            p.fight.status.stamina = 100;
             world.handle(1, Up::Cast { skill: id, aim: net::Aim::Me });
             land(&mut world);
             assert_eq!(world.players[&1].fight.status.clones, expected);
@@ -2603,10 +2601,9 @@ mod tests {
         assert_eq!(world.players[&2].hero.level, 1);
         world.handle(1, Up::Command(net::Command::Become { profession: 15, level: 130, exp: 0, hp: 1, mp: 0, xp: 0 }));
         assert_eq!((world.players[&1].hero.profession, world.players[&1].hero.level), (15, 130));
-        world.players.get_mut(&1).unwrap().fight.status.stamina = 0;
         world.handle(1, Up::Command(net::Command::Refill));
         let p = &world.players[&1];
-        assert_eq!((p.hero.hp, p.hero.mp, p.fight.status.stamina), (p.stats().max_hp, p.stats().max_mp, rules::hero::MAX_STAMINA));
+        assert_eq!((p.hero.hp, p.hero.mp), (p.stats().max_hp, p.stats().max_mp));
     }
 
     #[test]
@@ -2942,7 +2939,6 @@ mod tests {
         assert!(world.players[&2].fight.status.mounted);
         assert_eq!(world.players[&1].look.mount, Some(801_0812));
         assert_eq!(world.players[&2].look.mount, Some(801_0000));
-        assert_eq!(world.players[&1].fight.status.stamina, rules::hero::MAX_STAMINA - 20);
 
         // Galloping spends vigor.
         if world.walkable(map, IVec2::from_array(next)) {

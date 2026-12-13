@@ -61,7 +61,7 @@ def prepare(rev):
         if !self.maps.contains_key(&id) {''')
     fight = server/'world/fight.rs'
     for anchor, condition, kind in [
-        ('st.cool(skill_id, now + cooldown);', 'id == 1 && (is_xp || matches!(skill_id, FLY | FLY_STAMINA))', 'skill_id'),
+        ('st.cool(skill_id, now + cooldown);', 'id == 1 && (is_xp || matches!(skill_id, ELEMENTARY_FLY | FLY))', 'skill_id'),
         ('None => self.spell_targets(&sp, s, rank, now),\n        };', 'by == 1 && !targets.is_empty()', 'sp.id'),
     ]:
         patch(fight, anchor, anchor + f'\n        if {condition} {{ super::IMPACTS.with(|q| q.borrow_mut().push({kind})); }}')

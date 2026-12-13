@@ -66,7 +66,7 @@ fn record_previews() -> Result<()> {
         let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
         g.shadow=shadow;
         let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
-        let action = if key=="adrenaline_rush" {data::get().skills["eagle_eye"].kind} else if matches!(key,"breath_focus"|"miss") { data::get().skills["fast_blade"].kind } else {id};
+        let action = if key=="adrenaline_rush" {data::get().skills["eagle_eye"].kind} else if key == "miss" { data::get().skills["fast_blade"].kind } else {id};
         let mut known = vec![];
         for kind in [id,action] {
             if kind!=0 && !known.iter().any(|&(k,_)|k==kind) { known.push((kind,g.ui.magics[&kind].ranks.len()-1)); }
@@ -76,7 +76,7 @@ fn record_previews() -> Result<()> {
             "archery"|"throwing_knife"|"jump"|"run"|"jump_attack"|"miss"|"fatal_cross"|"fast_blade"|"scent_sword" => 5,
             "gale_bomb" => 1,
             "radiant_palm"|"bloody_scythe"|"archer_bane_miss" => 2,
-            "mortal_drag"|"blade_tempest"|"breath_focus" => 4,
+            "mortal_drag"|"blade_tempest" => 4,
             _ if incoming || passive || follow || id==0 => 1,
             _ if dead => 2,
             _ if team || matches!(key,"magic_shield"|"stigma"|"star_of_accuracy"|"tranquility"|"krakens_revenge"|"blackbeards_rage") => 2,
@@ -112,7 +112,7 @@ fn record_previews() -> Result<()> {
         if vortex {
             cells = [(3,-2),(-2,3),(0,-1)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if !partner && !follow && g.ui.magics.get(&id).is_some_and(|m|matches!(m.sort,skill::AURA|skill::HEAL|skill::MEDITATE|skill::TRANSFORM|skill::STATUS|skill::SERENITY)) || matches!(key,"jump"|"run"|"sit"|"breath_focus"|"miss") {cells.clear();}
+        if !partner && !follow && g.ui.magics.get(&id).is_some_and(|m|matches!(m.sort,skill::AURA|skill::HEAL|skill::MEDITATE|skill::TRANSFORM|skill::STATUS|skill::SERENITY)) || matches!(key,"jump"|"run"|"sit"|"miss") {cells.clear();}
         let seed = (1..1000000u32).find(|&s| {let mut r=Rng(s); if key=="dodge" {r.below(100)==0} else if incoming { r.below(100)==99 && r.below(100)<6 && r.below(100)<10 }
             else { r.below(100)<5 && r.below(100)<10 }}).unwrap();
         stage.reset(key,g.hero.profession.0,g.ui.inv.stacks().1,known,&cells,partner,shadow,seed,&archer);

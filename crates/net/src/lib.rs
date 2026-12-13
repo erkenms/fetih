@@ -177,7 +177,6 @@ pub enum SkillImpact {
     DispelFly { share: u32, chance: u32 },
     Poison { share: u32, step: u32, times: u32, chance: u32 },
     PoisonStar { secs: u32, chance: u32 },
-    Fatigue { secs: u32, stamina: u32 },
     Mark(u32),
     Displace { cell: Cell, motion: Displacement },
     Heal(u32),
@@ -241,7 +240,7 @@ pub enum Command {
     /// Makes the hero this; its life and mana no more than it can have. A hero of another
     /// class knows that class's first skills.
     Become { profession: u8, level: u32, exp: u64, hp: u32, mp: u32, xp: u32 },
-    /// Fills the hero's life, mana and stamina.
+    /// Fills the hero's life and mana.
     Refill,
     /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
     Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, skills: Vec<(u32, usize)> },
@@ -303,7 +302,6 @@ pub struct Effects {
     pub accuracy: bool,
     pub poisoned: bool,
     pub marked: bool,
-    pub fatigued: bool,
     pub invisible: bool,
     pub flying: bool,
     pub mounted: bool,
@@ -321,7 +319,6 @@ impl Effects {
             accuracy: st.accuracy_buff(now).is_some(),
             poisoned: st.poison.is_some(),
             marked: now < st.black_spot_until,
-            fatigued: now < st.fatigue.1,
             invisible: now < st.invisible_until,
             flying: st.flying(now),
             mounted: st.mounted,
@@ -334,13 +331,13 @@ impl Effects {
 fn visible_status_follows_timers_and_cleanses() {
     let mut st = Status {
         stigma: Some((120, 500.)), defense_buff: Some((110, 500.)), accuracy_buff: Some((115, 500.)),
-        black_spot_until: 450., fatigue: (5, 450.),
+        black_spot_until: 450.,
         poison: Some(rules::status::Poison { share: 10, every: 3000., next: 3000., left: 2 }),
         ..Default::default()
     };
     let visible = Effects::at(&st, 200.);
     assert!(visible.stigma && visible.shield && visible.accuracy);
-    assert!(visible.marked && visible.poisoned && visible.fatigued);
+    assert!(visible.marked && visible.poisoned);
     st.cleanse();
     assert_eq!(Effects::at(&st, 200.), Effects { stigma: true, shield: true, accuracy: true, ..Default::default() });
     assert_eq!(Effects::at(&st, 500.), Effects::default());
@@ -418,7 +415,7 @@ pub enum Down {
     Vitals { hp: u32, mp: u32, level: u32, exp: u64 },
     /// A hero seen reached a new level.
     Leveled { id: u32, level: u32 },
-    /// The hero's stamina, XP, buffs and ailments, its times in milliseconds from now.
+    /// The hero's XP, buffs and ailments, its times in milliseconds from now.
     Status(Box<Status>),
     /// The skills the hero knows, by magic type, at their levels.
     Skills(Vec<(u32, usize)>),

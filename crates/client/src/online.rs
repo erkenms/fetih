@@ -397,7 +397,7 @@ impl Game {
         }
         let counter = matches!(impact, Damage(_)) && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
         if (counter || by != self.online.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
-            && !matches!(impact, Displace { .. } | Fatigue { .. })
+            && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
         {
             self.spell_effect(id, spell, level, now);
@@ -675,7 +675,7 @@ impl Game {
                 let until = |secs| now + 1000.0 * f64::from(secs);
                 let from = o.actor_pos(by, self.hero.pos);
                 if (by != o.id || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| crate::skill::passive(m.sort))))
-                    && !matches!(impact, SkillImpact::Displace { .. } | SkillImpact::Fatigue { .. })
+                    && !matches!(impact, SkillImpact::Displace { .. })
                     && let Some(rank) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                 {
                     if !rank.art.target_effect.is_empty() {
@@ -686,7 +686,6 @@ impl Game {
                 let m = &mut self.monsters[i];
                 match impact {
                     SkillImpact::Mark(secs) => m.black_spot_until = until(secs),
-                    SkillImpact::Fatigue { secs, .. } => m.fatigue_until = until(secs),
                     SkillImpact::Poison { share, step, times, .. } => {
                         m.poison = Some(crate::monster::Poison { share, every: f64::from(step) * 1000.0, next: until(step), left: times });
                     }
@@ -1045,7 +1044,7 @@ mod tests {
             id: 2, name: "Rival".into(), role: net::Role::Player, profession: 10, level: 1, look: game.hero_look().into(),
             cell: cell.to_array(), gesture: 0, dead: false, shackle_ms: 0, effects: Default::default(),
         }, 0.0);
-        let before = (game.hero.hp, game.hero.mp, game.hero.stamina);
+        let before = (game.hero.hp, game.hero.mp);
         game.apply(Down::Cast {
             by: 2, skill: 1120, level: 0, aim: net::Aim::Cell(origin.to_array()),
         }, 0.0);
@@ -1054,7 +1053,7 @@ mod tests {
         assert_eq!(cast.from, pos);
         assert!(matches!(cast.aim, Aim::Cell(c) if c == origin));
         game.spells_land(2000.0);
-        assert_eq!((game.hero.hp, game.hero.mp, game.hero.stamina), before);
+        assert_eq!((game.hero.hp, game.hero.mp), before);
         game.online.peers[0].hull = vec![[pos - Vec2::splat(10.0), pos + Vec2::new(10.0, -10.0), pos + Vec2::Y * 20.0]].into();
         assert!(!game.aim_spell(1000, pos, 0.0));
         game.world.id = net::MapId::by_key("phoenix_castle").unwrap();

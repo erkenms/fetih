@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::gear::{Gear, Inventory, is_arrow};
 
-pub const MAX_STAMINA: u32 = 100;
 pub const MELEE_RANGE: i32 = 1;
 /// The hair every hero has until heroes choose theirs.
 /// A ghost shows this long after its hero fell.

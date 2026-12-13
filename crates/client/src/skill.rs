@@ -278,7 +278,6 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
         let (field, after) = rest[open + 1..].split_once('}').unwrap_or((&rest[open + 1..], ""));
         let n = match field {
             "mana" => rank.mana as i64,
-            "stamina" => rank.stamina as i64,
             "power" => rank.power as i64,
             "share" => share as i64,
             "bonus" => share as i64 - 100,

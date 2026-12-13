@@ -770,7 +770,7 @@ impl Game {
             self.oblivion_fade = self.oblivion_last_bead.max(self.oblivion_start);
         }
         let h = &mut self.hero;
-        (h.stamina, h.xp, h.xp_ready_until) = (st.stamina, st.xp, st.xp_ready_until);
+        (h.xp, h.xp_ready_until) = (st.xp, st.xp_ready_until);
         (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (st.fly_until, st.vortex_until, st.haste_until, st.haste_scale);
         (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
         let mounted_changed = h.mounted != st.mounted;
@@ -1005,15 +1005,9 @@ impl Game {
             return self.online.peer_at(p).is_some_and(|i| self.on_the_dead(id, i, now));
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else { return false };
-        let stamina_needed = if magic.sort == skill::RIDING_SORT && self.hero.mounted {
-            0
-        } else {
-            self.stamina_cost(rank.stamina, now)
-        };
         if !self.can_cast(skill, magic)
             || !self.xp_castable(id, magic, now)
             || self.hero.mp < rank.mana
-            || self.hero.stamina < stamina_needed
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return false;
@@ -1184,10 +1178,6 @@ impl Game {
         self.status.cleanse();
     }
 
-    fn stamina_cost(&self, base: u32, now: f64) -> u32 {
-        self.status.stamina_cost(base, now)
-    }
-
     fn blow(&mut self, mut share: u32, target: Target, now: f64) -> u32 {
         let s = self.hero.stats(self.ui.worn_items());
         if let Some((charge, until)) = self.status.charged.take()
@@ -1242,7 +1232,7 @@ impl Game {
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        let (reach, mana, stamina, share) = (rank.distance, rank.mana, self.stamina_cost(rank.stamina, now), rank.weapon_share().unwrap_or(100));
+        let (reach, mana, share) = (rank.distance, rank.mana, rank.weapon_share().unwrap_or(100));
         let (skill_level, range, times, step_secs, power) = (skill.level, rank.range, rank.times, rank.step_secs, rank.power);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
         let is_xp = magic.tab == skill::Tab::Xp;
@@ -1270,11 +1260,10 @@ impl Game {
                 self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
                 return;
             }
-            if self.ui.inv.steed().is_none() || self.hero.flying(now) || self.status.transform.is_some() || self.hero.stamina < stamina {
+            if self.ui.inv.steed().is_none() || self.hero.flying(now) || self.status.transform.is_some() {
                 return;
             }
             self.send_cast(id, net::Aim::Me);
-            self.hero.stamina -= stamina;
             self.hero.stop_gesture(now);
             self.hero.mounted = true;
             self.sync_steed();
@@ -1283,7 +1272,7 @@ impl Game {
             return;
         }
         if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
-            if !self.hero.mounted || self.hero.stamina < stamina {
+            if !self.hero.mounted {
                 return;
             }
             let Some(net_aim) = (match aim {
@@ -1292,7 +1281,6 @@ impl Game {
                 Aim::Cell(_) => None,
             }) else { return };
             self.send_cast(id, net_aim);
-            self.hero.stamina -= stamina;
             // CHero::TryBrowbeatAll / CHero::BrowbeatSingle play emotion 701 (0x2bd) and "ride_suck".
             let ms = self.hero.cast(now, to, 701, intone, &self.vfs, &self.db, &mut self.model);
             self.next_swing = now + (ms as f64).max(SWING_MS as f64);
@@ -1303,7 +1291,7 @@ impl Game {
             self.cooldowns.insert(id, now + cooldown);
             return;
         }
-        if self.hero.mp < mana || self.hero.stamina < stamina {
+        if self.hero.mp < mana {
             return;
         }
         if (skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none()) && self.hero.mounted {
@@ -1333,7 +1321,6 @@ impl Game {
             self.send_cast(id, net_aim);
         }
         self.hero.mp -= mana;
-        self.hero.stamina -= stamina;
         let continued = self.continued_xp(now) == Some(id);
         if is_xp && !continued {
             self.hero.consume_xp(now);
@@ -1360,7 +1347,7 @@ impl Game {
                 (self.status.fatal_strike_until, self.fatal_kills, self.fatal_fade) = (now + duration, 0, 0.0);
                 Some(duration)
             }
-            (skill::FLY | skill::FLY_STAMINA, _) => {
+            (skill::ELEMENTARY_FLY | skill::FLY, _) => {
                 let fly_ms = duration.max(40_000.0);
                 self.hero.fly_until = now + fly_ms;
                 is_xp.then_some(fly_ms)
@@ -2028,7 +2015,7 @@ impl Game {
                                 _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1),
                             };
                             self.hit_monster(i, damage, turn_target.then_some(from), now);
-                            self.apply_post_hit(i, id, sort, (step / 1000.0) as u32, from, aim, had_black_spot, now);
+                            self.apply_post_hit(i, id, sort, from, aim, had_black_spot, now);
                         }
                     },
                     (Some(_), _) => {}
@@ -2080,7 +2067,6 @@ impl Game {
         monster: usize,
         id: u32,
         sort: u32,
-        secs: u32,
         from: Vec2,
         aim: Aim,
         had_black_spot: bool,
@@ -2103,9 +2089,6 @@ impl Game {
                 };
                 let to = self.walkable_line(cell, away.as_vec2(), steps);
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
-            }
-            skill::SCURVY_BOMB if self.monsters[monster].alive() => {
-                self.monsters[monster].fatigue_until = now + (f64::from(secs) * 1000.0).max(10_000.0);
             }
             skill::BLADE_TEMPEST => {
                 self.try_black_spot(monster, now, true);
@@ -2330,7 +2313,6 @@ impl Game {
                 self.can_cast(skill, magic)
                     && self.xp_castable(id, magic, now)
                     && self.hero.mp >= rank.mana
-                    && self.hero.stamina >= self.stamina_cost(rank.stamina, now)
                     && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
             });
             match (ready, self.aim_cell(aim), self.spell_rank(id).map(|(_, magic, rank)| {
@@ -3001,9 +2983,6 @@ impl Game {
                         if m.alive() && now < m.black_spot_until {
                             self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, now);
                         }
-                        if m.alive() && now < m.fatigue_until {
-                            self.effects.draw(&self.vfs, gfx, f, "pro_tir_sta", body, now);
-                        }
                     }
                     Role::Decoy(i) => {
                         let c = &mut self.counters[i];
@@ -3409,7 +3388,6 @@ fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: V
         (effects.accuracy, "attackup40"),
         (effects.poisoned, "poisonstate"),
         (effects.marked, "die_paa_ass"),
-        (effects.fatigued, "pro_tir_sta"),
     ] {
         if active {
             db.draw(vfs, gfx, f, name, at, now);
@@ -4962,7 +4940,6 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     assert_eq!(game.monsters[2].hp, hp);
     assert!(game.monsters[3].hp < hp);
     assert_eq!(game.monsters[4].hp, hp);
-    assert_eq!(game.hero.stamina, 70);
 
     // Blade Flurry is an XP skill: requires XPFULL before casting.
     assert!(!game.aim_spell(11610, game.hero.pos, 3300.0));
@@ -5201,14 +5178,14 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
     assert!(game.monsters[0].hp < 10_000);
     assert!(game.monsters[0].cell.x > before0.x, "Gale Bomb should knock target away from blast");
 
-    // Scurvy Bomb applies Fatigue.
+    // Scurvy Bomb deals AoE damage.
     place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 2)]);
     game.spell = Some((11040, Aim::Cell(game.hero.cell + IVec2::new(4, 0))));
     game.update(8000.0);
     for t in 1..25 {
         game.update(8000.0 + t as f64 * 100.0);
     }
-    assert!(game.monsters[0].hp < 10_000 && game.monsters[0].fatigue_until > 10_000.0);
+    assert!(game.monsters[0].hp < 10_000);
 
     // Cannon Barrage (XP skill) activates a 60 s Continued XP state, firing once per cast (1 s CD),
     // dealing 500% damage to normal monsters and 100% to bosses.
@@ -5298,14 +5275,7 @@ fn failed_skill_cast_does_not_interrupt_walking() {
     game.update(0.0);
     assert!(game.hero.busy(), "hero should be walking");
 
-    // Spamming Blade Tempest with insufficient stamina must NOT halt movement.
-    game.hero.stamina = 0;
-    assert!(!game.aim_spell(11110, aim, 50.0));
-    game.update(100.0);
-    assert!(game.hero.busy() && game.spell.is_none(), "low stamina must not stop walking");
-
-    // Spamming a skill on cooldown must NOT halt movement either.
-    game.hero.stamina = 100;
+    // Spamming a skill on cooldown must NOT halt movement.
     game.cooldowns.insert(11110, 5000.0);
     assert!(!game.aim_spell(11110, aim, 150.0));
     game.update(200.0);

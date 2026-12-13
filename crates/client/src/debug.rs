@@ -632,7 +632,6 @@ impl Game {
         let stats = self.hero.stats(self.ui.worn_items());
         self.hero.hp = stats.max_hp;
         self.hero.mp = stats.max_mp;
-        self.hero.stamina = crate::hero::MAX_STAMINA;
         self.read_debug_hero();
         format!("{} at level {level}", self.ui.profession_name(profession))
     }

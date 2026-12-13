@@ -86,8 +86,8 @@ pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
 pub const SUPER_CYCLONE: u32 = 11970;
-pub const FLY: u32 = 8002;
-pub const FLY_STAMINA: u32 = 8003;
+pub const ELEMENTARY_FLY: u32 = 8002;
+pub const FLY: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
@@ -126,7 +126,6 @@ pub const SPARK: u32 = 67;
 pub const WAVE: u32 = 69;
 pub const CLONE: u32 = 23;
 pub const CHARGING_VORTEX: u32 = 64;
-pub const BREATH: u32 = 70;
 pub const CROSS: u32 = 71;
 pub const CROSS_PIXELS_PER_MS: f64 = 1.4;
 pub const SPIN: u32 = 73;
@@ -138,7 +137,6 @@ pub const RAISING: [u32; 3] = [1050, 1100, 1105];
 pub const FEND_AURA: u32 = 10410;
 pub const MAGIC_DEFENDER: u32 = 11200;
 pub const SHADOW_CLONE: u32 = 12090;
-pub const BREATH_FOCUS: u32 = 11960;
 
 /// First target effect, then the extra time before a wound (both in ms).
 pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
@@ -166,7 +164,7 @@ pub fn dance_share(level: usize, remaining: u32) -> u32 {
 }
 
 pub fn passive(sort: u32) -> bool {
-    matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | BREATH | SPIN | MORTAL_STRIKE)
+    matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE)
 }
 
 pub fn directional(sort: u32) -> bool {
@@ -175,7 +173,7 @@ pub fn directional(sort: u32) -> bool {
 
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
-    matches!(id, FLY | FLY_STAMINA | FATAL_STRIKE | SHURIKEN_VORTEX)
+    matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
         || matches!(sort, TRANSFORM | VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG)
 }
 

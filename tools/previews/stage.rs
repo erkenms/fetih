@@ -61,12 +61,10 @@ impl Stage {
                 if matches!(key,"cure"|"advanced_cure"|"spirit_healing") { p.hero.hp=50; }
                 if key=="death" {p.hero.hp=1;}
                 if key=="meditation" {p.hero.mp=10;}
-                if key=="sit" {p.fight.status.stamina=10;}
                 if key=="adrenaline_rush" {p.fight.status.cool(data::get().skills["eagle_eye"].kind,120000.);}
                 p.hero.skills = skills.clone();
                 p.fight.status.add_xp(100,100000.);
                 p.fight.status.shadow = shadow;
-                if key == "breath_focus" { p.fight.status.stamina = 60; }
             } else if matches!(key,"magic_defender"|"spell_hit") {
                 p.hero.skills=vec![(data::get().skills["fire"].kind,0)];
             } else if matches!(key,"revive"|"pray"|"restore"|"soul_shackle") {

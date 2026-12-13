@@ -279,7 +279,6 @@ pub enum Tab {
 #[derive(Clone, Debug, Default)]
 pub struct Rank {
     pub mana: u32,
-    pub stamina: u32,
     /// From 30000 on, a share of the weapon's blow in percent (30150 is 150%).
     pub power: u32,
     pub close_share: u32,
@@ -333,7 +332,6 @@ struct RawSkill {
     status: u32,
     levels: usize,
     mana: Option<Graded<u32>>,
-    stamina: Option<Graded<u32>>,
     power: Option<Graded<u32>>,
     close: Option<Graded<u32>>,
     distance: Option<Graded<i32>>,
@@ -355,7 +353,7 @@ struct RawSkill {
 impl RawSkill {
     fn into_skill(self, key: &str) -> Result<Skill, String> {
         let n = self.levels;
-        let fits = [&self.mana, &self.stamina, &self.power, &self.close, &self.percent, &self.secs, &self.times, &self.exp, &self.hero_level]
+        let fits = [&self.mana, &self.power, &self.close, &self.percent, &self.secs, &self.times, &self.exp, &self.hero_level]
             .iter().all(|g| Graded::fits(g, n))
             && [&self.distance, &self.range].iter().all(|g| Graded::fits(g, n))
             && [&self.cooldown, &self.intone, &self.trace_delay, &self.target_delay, &self.wound_delay, &self.lead].iter().all(|g| Graded::fits(g, n))
@@ -366,7 +364,6 @@ impl RawSkill {
         let ranks = (0..n)
             .map(|l| Rank {
                 mana: Graded::at(&self.mana, l),
-                stamina: Graded::at(&self.stamina, l),
                 power: Graded::at(&self.power, l),
                 close_share: Graded::at(&self.close, l),
                 distance: Graded::at(&self.distance, l),
@@ -432,8 +429,8 @@ impl Class {
 }
 
 /// The numbers a skill's `about` may name.
-pub const SKILL_FIELDS: [&str; 12] =
-    ["mana", "stamina", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times", "cool"];
+pub const SKILL_FIELDS: [&str; 11] =
+    ["mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times", "cool"];
 
 pub struct Data {
     pub start: Place,

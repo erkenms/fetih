@@ -104,7 +104,7 @@ fn gesture_loop(action: u32) -> Option<u32> {
     }
 }
 
-pub use rules::hero::{Profession, Stats, MAX_STAMINA};
+pub use rules::hero::{Profession, Stats};
 
 /// How a far trip goes: at the hero's own pace, jumping cell to cell, or at a charge.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -120,7 +120,6 @@ pub struct Hero {
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
-    pub stamina: u32,
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
     pub xp: u32,
     pub xp_ready_until: f64,
@@ -180,7 +179,6 @@ pub struct Hero {
     lift: f32,
     ground: f32,
     last_update: f64,
-    stamina_tick: f64,
     xp_tick: f64,
 }
 
@@ -193,7 +191,6 @@ impl Hero {
             level,
             hp: 0,
             mp: 0,
-            stamina: MAX_STAMINA,
             xp: 0,
             xp_ready_until: 0.0,
             effects: net::Effects::default(),
@@ -240,7 +237,6 @@ impl Hero {
             lift: h,
             ground: h,
             last_update: 0.0,
-            stamina_tick: 0.0,
             xp_tick: 0.0,
         };
         let s = hero.stats([]);
@@ -640,16 +636,6 @@ impl Hero {
         }
         let vigor = self.vigor_now(now);
         self.vigor_shown += (vigor - self.vigor_shown) * (dt / 150.0).min(1.0);
-        let ticks = ((now - self.stamina_tick) / 1000.0) as u32;
-        if ticks > 0 {
-            let gain = match self.act {
-                Act::Gesture { action: SIT, .. } => 15,
-                Act::Gesture { action: 271, .. } => 7,
-                _ => 3,
-            };
-            self.stamina = (self.stamina + ticks.saturating_mul(gain)).min(MAX_STAMINA);
-            self.stamina_tick += f64::from(ticks) * 1000.0;
-        }
         if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {
             self.consume_xp(now);
         } else if self.dead() || world.id.key() == "market" {

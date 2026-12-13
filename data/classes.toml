@@ -5,7 +5,7 @@
 
 [trojan]
 name = "Truva"  # Trojan
-learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "breath_focus", "fatal_cross", "mortal_strike", "twilight_dance", "riding", "spook", "warcry"]
+learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "fatal_cross", "mortal_strike", "twilight_dance", "riding", "spook", "warcry"]
 starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
 
 [trojan.professions]
