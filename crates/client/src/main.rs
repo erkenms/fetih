@@ -3179,14 +3179,15 @@ impl Game {
                 self.ui.role_name(gfx, &mut self.ui_frame, &n.name, argb(0xffffff00), argb(0xff000000), top, dpi);
             }
         }
-        // Another hero's name, as a monster's of the hero's level.
+        // Another hero's name, coloured by its crimes.
         if focus.is_none()
             && free
             && let Some(p) = self.online.peer_at(world_mouse).map(|i| &self.online.peers[i])
         {
             let head = to_screen(p.hero.bubble_world_pos());
             let top = Vec2::new(head.x, head.y - text::PX);
-            self.ui.role_name(gfx, &mut self.ui_frame, &p.name, argb(0xffffffff), argb(0xff000000), top, dpi);
+            let (color, shadow) = name_colors(p.hero.infamy, now);
+            self.ui.role_name(gfx, &mut self.ui_frame, &p.name, argb(color), argb(shadow), top, dpi);
         }
         self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
@@ -3335,6 +3336,25 @@ impl Game {
         self.hit(hit, Vec2::ZERO, now);
         false
     }
+}
+
+/// `CPlayer::ShowName`'s colours for a hero's name and its shadow: black from `pk::BLACK` PK
+/// points, red from `pk::RED`, else white; a blue name turns blue every other 100 ms. A name
+/// too dark to read gets a 0xaaaaaa shadow.
+fn name_colors(infamy: net::Infamy, now: f64) -> (u32, u32) {
+    let base = if infamy.black() { 0xff000000 } else if infamy.red() { 0xffff0000 } else { 0xffffffff };
+    let color = if infamy.crime && (now / 100.0) as u64 % 2 == 1 { 0xff0000ff } else { base };
+    (color, if color == 0xff000000 { 0xffaaaaaa } else { 0xff000000 })
+}
+
+#[test]
+fn hero_names_show_crimes() {
+    let white = net::Infamy::default();
+    assert_eq!(name_colors(white, 150.0), (0xffffffff, 0xff000000));
+    assert_eq!(name_colors(net::Infamy { points: rules::pk::RED, crime: false }, 0.0).0, 0xffff0000);
+    assert_eq!(name_colors(net::Infamy { points: rules::pk::BLACK, crime: false }, 0.0), (0xff000000, 0xffaaaaaa));
+    let blue = net::Infamy { points: 0, crime: true };
+    assert_eq!([50.0, 150.0, 250.0].map(|t| name_colors(blue, t).0), [0xffffffff, 0xff0000ff, 0xffffffff]);
 }
 
 /// A client colour, `0xAARRGGBB`.
