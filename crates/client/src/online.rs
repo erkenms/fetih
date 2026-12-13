@@ -666,7 +666,8 @@ impl Game {
                     replay: Some(by), missed: false, id: skill, level, aim, from, lift, facing, start,
                     flight, land, wound: land + wound + duration, front: -1.0, targets: None,
                     wounded: true, arrows, struck: Vec::new(), damage: leg.map(|_| 0),
-                    pulses: 1, pulse_at: now, dest: None, dragged: false,
+                    pulses: 1, pulse_at: if magic.sort == crate::skill::VORTEX { f64::INFINITY } else { now },
+                    dest: None, dragged: false,
                 });
             }
             Down::MonsterImpact { id, by, spell, impact } => {

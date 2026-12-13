@@ -444,6 +444,7 @@ impl Hero {
 
     pub fn gesture(&mut self, action: u32, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> bool {
         if (self.mounted && action != SIT)
+            || self.vortex(now)
             || matches!(self.act, Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
         {
@@ -965,57 +966,59 @@ impl Hero {
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
         let vortex = self.vortex(now);
-        let (action, frame) = match self.act {
-            Act::Stand { since } => {
-                let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
-                let (action, frame_ms) = if vortex && model.clip(vfs, db, 912).is_some() {
-                    (912, ATTACK_FRAME_MS)
-                } else if flying && model.clip(vfs, db, 501).is_some() {
-                    (501, STAND_MS)
-                } else if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
-                    (BATTLE_STAND, ATTACK_FRAME_MS)
-                } else {
-                    (STAND, STAND_MS)
-                };
-                let frames = model.frames(vfs, db, action) as f32;
-                (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
-            }
-            Act::Move { since, action } => {
-                let (action, frame_ms) = if vortex && model.clip(vfs, db, 912).is_some() {
-                    (912, ATTACK_FRAME_MS)
-                } else if flying && model.clip(vfs, db, 510).is_some() {
-                    (510, STEP_FRAME_MS / self.speed_mult(now))
-                } else {
-                    (action, self.clip_ms(now, action, vfs, db, model) / model.frames(vfs, db, action) as f32)
-                };
-                let frames = model.frames(vfs, db, action) as f32;
-                (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
-            }
-            Act::Jump {
-                action, start, frame_ms, ..
-            } => (action, (now - start) as f32 / frame_ms),
-            Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
-            Act::Gesture { action, since, frames } => {
-                let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
-                (action, if gesture_loop(action) == Some(action) { frame % frames } else { frame })
-            }
-            Act::Attack { action, start, frame_ms, .. } | Act::Dash { action, start, frame_ms, .. } => {
-                let action = if flying && matches!(action, 401..=404) && model.clip(vfs, db, 520).is_some() {
-                    520
-                } else {
-                    action
-                };
-                (action, (now - start) as f32 / frame_ms)
-            }
-            Act::Dead { since } => {
-                let fell = model.frames(vfs, db, DIE) as f32;
-                let frame = (now - since) as f32 / ATTACK_FRAME_MS;
-                if frame < fell {
-                    (DIE, frame)
-                } else if model.clip(vfs, db, LIE).is_some() {
-                    (LIE, (frame - fell) % model.frames(vfs, db, LIE).max(1) as f32)
-                } else {
-                    (DIE, (fell - 1.0).max(0.0))
+        let (action, frame) = if vortex && !self.dead() && model.clip(vfs, db, 912).is_some() {
+            // CRole::SetActionData forces action 912 for every living state while status 46 is set.
+            let frames = model.frames(vfs, db, 912).max(1) as f32;
+            (912, (((now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames)) as f32).max(0.0))
+        } else {
+            match self.act {
+                Act::Stand { since } => {
+                    let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
+                    let (action, frame_ms) = if flying && model.clip(vfs, db, 501).is_some() {
+                        (501, STAND_MS)
+                    } else if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
+                        (BATTLE_STAND, ATTACK_FRAME_MS)
+                    } else {
+                        (STAND, STAND_MS)
+                    };
+                    let frames = model.frames(vfs, db, action) as f32;
+                    (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
+                }
+                Act::Move { since, action } => {
+                    let (action, frame_ms) = if flying && model.clip(vfs, db, 510).is_some() {
+                        (510, STEP_FRAME_MS / self.speed_mult(now))
+                    } else {
+                        (action, self.clip_ms(now, action, vfs, db, model) / model.frames(vfs, db, action) as f32)
+                    };
+                    let frames = model.frames(vfs, db, action) as f32;
+                    (action, (((now - since) as f32 / frame_ms) % frames).max(0.0))
+                }
+                Act::Jump {
+                    action, start, frame_ms, ..
+                } => (action, (now - start) as f32 / frame_ms),
+                Act::Pick { start, .. } => (PICK, (now - start) as f32 / PICK_FRAME_MS),
+                Act::Gesture { action, since, frames } => {
+                    let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
+                    (action, if gesture_loop(action) == Some(action) { frame % frames } else { frame })
+                }
+                Act::Attack { action, start, frame_ms, .. } | Act::Dash { action, start, frame_ms, .. } => {
+                    let action = if flying && matches!(action, 401..=404) && model.clip(vfs, db, 520).is_some() {
+                        520
+                    } else {
+                        action
+                    };
+                    (action, (now - start) as f32 / frame_ms)
+                }
+                Act::Dead { since } => {
+                    let fell = model.frames(vfs, db, DIE) as f32;
+                    let frame = (now - since) as f32 / ATTACK_FRAME_MS;
+                    if frame < fell {
+                        (DIE, frame)
+                    } else if model.clip(vfs, db, LIE).is_some() {
+                        (LIE, (frame - fell) % model.frames(vfs, db, LIE).max(1) as f32)
+                    } else {
+                        (DIE, (fell - 1.0).max(0.0))
+                    }
                 }
             }
         };

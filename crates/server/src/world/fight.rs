@@ -1062,6 +1062,7 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         p.train(skill_id);
         p.hero.mp -= rank.mana;
+        p.gesture = 0;
         p.dirty = true;
         p.fight.next_swing = now + intone.max(SWING_MS);
         let st = &mut p.fight.status;
@@ -1318,6 +1319,7 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         p.train(skill_id);
         p.hero.mp -= rank.mana;
+        p.gesture = 0;
         p.dirty = true;
         p.fight.next_swing = now + rank.intone.max(SWING_MS);
         p.fight.status.cool(skill_id, now + rank.cooldown);
@@ -1450,8 +1452,27 @@ impl World {
                 return;
             }
         }
-        if s.sort == VORTEX {
+        if s.sort == VORTEX && sp.targets.is_none() {
+            let vortex_until = self.players[&sp.by].fight.status.vortex_until;
+            if now >= vortex_until {
+                return;
+            }
             sp.from = self.players[&sp.by].cell();
+            for target in self.spell_targets(&sp, s, rank, now).into_iter().flatten() {
+                let Some(to) = self.target_cell(target) else { continue };
+                let distance = (geo::offset(sp.from, to) * Vec2::new(1.0, 2.0)).length();
+                let mut age = 0.0;
+                while age < VORTEX_MS && vortex_front(age) < distance {
+                    age += 33.0;
+                }
+                self.schedule_hit(now + age, sp.by, sp.id, sp.level, sp.aim, sp.from, target, None);
+            }
+            if sp.pulses > 1 && now + sp.gap < vortex_until {
+                sp.pulses -= 1;
+                let gap = sp.gap;
+                self.schedule(now + gap, Pending::Spell(Box::new(sp)));
+            }
+            return;
         }
         let by = sp.by;
         let targets = match sp.targets.clone() {

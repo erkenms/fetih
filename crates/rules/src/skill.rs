@@ -139,7 +139,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (_, WHIRLWIND_KICK) => 8.0 * 33.0,
         (_, BLADE_TEMPEST) => 120.0,
         (_, CANNON_BARRAGE) => 300.0,
-        (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 1000.0,
+        (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,
         (_, DANCE | CROSS) => rank.trace_delay,
         (_, DASH_HIT) => 220.0,
         _ => rank.intone + flight + rank.target_delay,
@@ -195,6 +195,7 @@ pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
 pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
 pub const WAVE_MS: f64 = 23.0 * 33.0;
+pub const VORTEX_MS: f64 = 19.0 * 33.0;
 
 /// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
 pub fn transform_look(power: u32) -> Option<u32> {
@@ -229,6 +230,12 @@ pub fn flurry_front(age: f64) -> f32 {
     // Bf_attack releases the first blades on frame 5, then covers about 67 px per frame.
     let frame = (age / 33.0) as f32 - 5.0;
     if frame < 0.0 { -1.0 } else { (frame * 67.0).min(FLURRY_RADIUS) }
+}
+
+pub fn vortex_front(age: f64) -> f32 {
+    // cyclonehandattack's visible shurikens launch on frame 4 and expand ~48 px per 33 ms frame.
+    let frame = (age / 33.0) as f32 - 3.0;
+    if frame < 1.0 { -1.0 } else { frame * 48.0 }
 }
 
 pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {

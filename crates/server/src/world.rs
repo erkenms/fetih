@@ -1604,8 +1604,11 @@ impl World {
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::Use(spot) => self.use_item(conn, spot),
             Up::Gesture(action) => {
+                let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
-                if p.fight.status.mounted && action != 0 && action != rules::hero::SIT {
+                if (p.fight.status.mounted && action != 0 && action != rules::hero::SIT)
+                    || (p.fight.status.vortex(now) && action != 0)
+                {
                     return;
                 }
                 p.gesture = action;
