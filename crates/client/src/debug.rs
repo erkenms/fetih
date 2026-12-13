@@ -783,9 +783,9 @@ impl Game {
         if !self.debug.open {
             return;
         }
-        let to_screen = |pos: Vec2| (pos - camera.origin) * camera.scale / dpi;
+        let zoom = camera.scale / self.ui.scale;
+        let to_screen = |pos: Vec2| (pos - camera.origin) * zoom;
         let center = |c| to_screen(self.world.cell_to_world(c));
-        let zoom = camera.scale / dpi;
         let half = Vec2::new(32.0, 16.0) * zoom;
         let f = &mut self.ui_frame;
         let [blocked, height, depth] = self.debug.overlays;

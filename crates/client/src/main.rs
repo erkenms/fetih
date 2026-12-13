@@ -2578,7 +2578,7 @@ impl Game {
         self.build_ui(gfx, camera, pixels / ui, ui, now);
         let world_mouse = self.game_mouse(camera).filter(|_| !self.ui.over_ui());
         self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi);
-        self.draw_debug_scene(gfx, camera, pixels / dpi, dpi, world_mouse);
+        self.draw_debug_scene(gfx, camera, pixels / ui, dpi, world_mouse);
     }
 
     fn build(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
