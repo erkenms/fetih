@@ -1108,14 +1108,17 @@ impl World {
         let duration = (f64::from(rank.step_secs) * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
         let share = rank.weapon_share().unwrap_or(100);
         let ranged = matches!(s.represent, VOLLEY | FAN_ARROWS);
-        let shots = match (s.represent, aim) {
+        let mut shots = match (s.represent, aim) {
             (VOLLEY, Aim::Role(target)) => vec![target; volley_shots(level)],
             (FAN_ARROWS, _) if s.sort == FAN => geo::in_fan(self.hostiles(id, now), cell, at, rank.distance, 120.0),
             _ => Vec::new(),
         };
         let mut inv = p.inv();
-        if ranged && s.weapon != rules::gear::KNIFE && inv.ready_arrows(profession, hero_level).is_none() {
-            return;
+        if ranged && s.weapon != rules::gear::KNIFE {
+            let Some(quiver) = inv.ready_arrows(profession, hero_level) else { return };
+            if s.represent == FAN_ARROWS {
+                shots.truncate(quiver.amount as usize);
+            }
         }
         let mut cooldown = rank.cooldown;
         if skill_id == WHIRLWIND_KICK_ID {
@@ -1234,7 +1237,8 @@ impl World {
                 self.schedule_hit(lands, id, skill_id, level, Aim::Role(target), cell, target, Some(damage.max(1)));
             }
             if s.weapon != rules::gear::KNIFE {
-                for _ in 0..arrows_per_cast(s.represent, level) {
+                let spent = if s.represent == FAN_ARROWS { shots.len() as u32 } else { arrows_per_cast(s.represent, level) };
+                for _ in 0..spent {
                     inv.spend_arrow();
                 }
                 self.players.get_mut(&id).unwrap().apply_inv(&inv);

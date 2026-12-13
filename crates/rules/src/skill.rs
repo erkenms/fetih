@@ -253,7 +253,8 @@ pub fn volley_shots(level: usize) -> usize {
 pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     match represent {
         VOLLEY => volley_shots(level) as u32,
-        FAN_ARROWS => if level < 3 { 2 } else { 3 },
+        // One per target shot, so one to cast at all.
+        FAN_ARROWS => 1,
         _ => 0,
     }
 }

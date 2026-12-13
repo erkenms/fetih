@@ -1308,7 +1308,7 @@ impl Game {
             self.refresh_model();
         }
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
-        let shots = match (represent, aim.target()) {
+        let mut shots = match (represent, aim.target()) {
             (skill::VOLLEY, Some(target)) => vec![target; skill::volley_shots(skill_level)],
             (skill::FAN_ARROWS, _) if sort == skill::FAN => self.in_fan(self.hero.cell, cell, reach, 120.0),
             _ => Vec::new(),
@@ -1318,8 +1318,11 @@ impl Game {
             KNIFE => self.knife().map(|id| (id, Stack { id, amount: u32::MAX })),
             _ => self.bow().zip(self.ui.ready_arrows(&self.hero)),
         };
-        if ranged && quiver.is_none() {
-            return;
+        if ranged {
+            let Some((_, ammo)) = quiver else { return };
+            if represent == skill::FAN_ARROWS {
+                shots.truncate(ammo.amount as usize);
+            }
         }
         let net_aim = match aim {
             Aim::Hero => Some(net::Aim::Me),
@@ -1447,7 +1450,7 @@ impl Game {
                     action,
                 });
             }
-            let spent = skill::arrows_per_cast(represent, skill_level);
+            let spent = if represent == skill::FAN_ARROWS { count as u32 } else { skill::arrows_per_cast(represent, skill_level) };
             if volley && !knife {
                 self.loose_held(u32::MAX);
                 self.held_arrows = Some(Stack { id: quiver.id, amount: spent });
@@ -4783,8 +4786,20 @@ fn scatter_shoots_each_monster_in_its_fan_and_not_behind() {
     game.spell = Some((8001, Aim::Cell(aim)));
     game.update(0.0);
     let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
-    assert_eq!(shots, [Target::Monster(0), Target::Monster(1)]);
+    assert_eq!(shots, [Target::Monster(1), Target::Monster(0)]);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 18);
+}
+
+#[test]
+fn scatter_shoots_only_the_nearest_it_has_arrows_for() {
+    let Some(mut game) = test_game() else { return };
+    archer(&mut game, 1);
+    place(&mut game, &[IVec2::new(6, 0), IVec2::new(4, 3)]);
+    game.spell = Some((8001, Aim::Cell(game.hero.cell + IVec2::new(8, 0))));
+    game.update(0.0);
+    let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
+    assert_eq!(shots, [Target::Monster(1)]);
+    assert_eq!(game.ui.inv.arrows(), None);
 }
 
 #[test]

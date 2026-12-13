@@ -47,13 +47,16 @@ pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, from: IV
 pub fn in_fan<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, origin: IVec2, aim: IVec2, reach: i32, half: f32) -> Vec<T> {
     let half = half.to_radians();
     let toward = (aim - origin).as_vec2();
-    hostiles.into_iter()
+    let mut near: Vec<_> = hostiles.into_iter()
         .filter(|&(_, cell)| {
             let off = (cell - origin).as_vec2();
             off.abs().max_element() <= reach as f32
                 && toward != Vec2::ZERO
                 && (off == Vec2::ZERO || toward.angle_to(off).abs() <= half)
         })
+        .collect();
+    near.sort_by_key(|&(_, cell)| (cell - origin).length_squared());
+    near.into_iter()
         .take(MOST)
         .map(|(target, _)| target)
         .collect()
