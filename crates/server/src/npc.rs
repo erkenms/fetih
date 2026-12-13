@@ -92,28 +92,6 @@ impl Npc {
         Self { id, key: String::new(), name: name.into(), look, dir: dir % 8, map, cell, shop: Vec::new(), handler: Box::new(handler) }
     }
 
-    pub fn shop(
-        id: u32,
-        name: impl Into<String>,
-        look: u32,
-        dir: u8,
-        map: MapId,
-        cell: IVec2,
-        items: Vec<u32>,
-    ) -> Self {
-        Self {
-            id,
-            key: String::new(),
-            name: name.into(),
-            look,
-            dir: dir % 8,
-            map,
-            cell,
-            shop: items,
-            handler: Box::new(|_, _, _| Reply::OpenShop),
-        }
-    }
-
     pub fn appearance(&self) -> Down {
         Down::NpcAppear {
             id: self.id,
@@ -140,7 +118,7 @@ pub fn from_data() -> Vec<Npc> {
 fn from(id: u32, npc: &'static data::Npc) -> Npc {
     let (map, cell) = (npc.place.map, IVec2::from_array(npc.place.at));
     let spec = match &npc.job {
-        Job::Sells(items) => return Npc::shop(id, &npc.name, npc.look, npc.dir, map, cell, items.clone()),
+        Job::Sells(items) => return Npc { shop: items.clone(), ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| Reply::OpenShop) },
         Job::Teleports(spec) => spec,
     };
     Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, move |hero, opt, _input| {

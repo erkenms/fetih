@@ -303,6 +303,26 @@ impl Player {
             silver: self.hero.silver,
         });
     }
+
+    fn apply_inv(&mut self, inv: &rules::gear::Inventory) {
+        self.set_inv(inv);
+        self.inventory();
+    }
+
+    fn is_offered(&self, slot: usize) -> bool {
+        self.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
+    }
+
+    fn spot_offered(&self, spot: net::Spot) -> bool {
+        matches!(spot, net::Spot::Bag(slot) if self.is_offered(slot))
+    }
+
+    fn reset_skills(&mut self, skills: Vec<(u32, usize)>) {
+        self.hero.practice.clear();
+        self.hero.skills = skills;
+        self.fight.status.reset();
+        self.tell(Down::Skills(self.hero.skills.clone()));
+    }
 }
 
 pub struct World {
@@ -333,6 +353,10 @@ pub struct World {
 
 fn far(a: IVec2, b: IVec2) -> i32 {
     a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)).min(i32::MAX as u32) as i32
+}
+
+fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
+    Down::MonsterAppear { id, kind: spawns[m.spawn].kind.clone(), cell: m.cell.to_array(), hp: m.hp }
 }
 
 impl World {
@@ -529,8 +553,7 @@ impl World {
     }
 
     fn monster_appearance(&self, id: u32) -> Down {
-        let m = &self.monsters[&id];
-        Down::MonsterAppear { id, kind: self.spawns[m.spawn].kind.clone(), cell: m.cell.to_array(), hp: m.hp }
+        monster_appear(&self.spawns, &self.monsters[&id], id)
     }
 
     /// Tells everyone who sees hero `id` (not the hero).
@@ -719,54 +742,55 @@ impl World {
                 self.players[&q].tell(Down::Gone(id));
             }
         }
+        fn sync_seen(
+            seen: &mut HashSet<u32>,
+            blocks: &Blocks,
+            map: MapId,
+            cell: IVec2,
+            out: &Sender<Down>,
+            near: impl Fn(u32) -> bool,
+            gone: impl Fn(u32) -> Down,
+            appear: impl Fn(u32) -> Option<Down>,
+        ) {
+            seen.retain(|&k| {
+                let keep = near(k);
+                if !keep {
+                    let _ = out.send(gone(k));
+                }
+                keep
+            });
+            for k in blocks.near(map, cell, VIEW) {
+                if near(k) && let Some(msg) = appear(k) && seen.insert(k) {
+                    let _ = out.send(msg);
+                }
+            }
+        }
         let p = self.players.get_mut(&id).unwrap();
         let out = &p.out;
-        p.monsters.retain(|&m| {
-            let near = self.monsters[&m].map == map && far(self.monsters[&m].cell, cell) <= VIEW;
-            if !near {
-                let _ = out.send(Down::MonsterGone(m));
-            }
-            near
-        });
-        for m in self.monster_blocks.near(map, cell, VIEW) {
-            let mon = &self.monsters[&m];
-            if mon.map == map && far(mon.cell, cell) <= VIEW && mon.hp > 0 && p.monsters.insert(m) {
-                let _ = out.send(Down::MonsterAppear { id: m, kind: self.spawns[mon.spawn].kind.clone(), cell: mon.cell.to_array(), hp: mon.hp });
-            }
-        }
-        p.npcs.retain(|&npc_id| {
-            let near = self.npcs[&npc_id].map == map && far(self.npcs[&npc_id].cell, cell) <= VIEW;
-            if !near {
-                let _ = out.send(Down::NpcGone(npc_id));
-            }
-            near
-        });
-        for npc_id in self.npc_blocks.near(map, cell, VIEW) {
-            let npc = &self.npcs[&npc_id];
-            if npc.map == map && far(npc.cell, cell) <= VIEW && p.npcs.insert(npc_id) {
-                let _ = out.send(npc.appearance());
-            }
-        }
+        sync_seen(
+            &mut p.monsters, &self.monster_blocks, map, cell, out,
+            |m| self.monsters[&m].map == map && far(self.monsters[&m].cell, cell) <= VIEW,
+            Down::MonsterGone,
+            |m| (self.monsters[&m].hp > 0).then(|| monster_appear(&self.spawns, &self.monsters[&m], m)),
+        );
+        sync_seen(
+            &mut p.npcs, &self.npc_blocks, map, cell, out,
+            |n| self.npcs[&n].map == map && far(self.npcs[&n].cell, cell) <= VIEW,
+            Down::NpcGone,
+            |n| Some(self.npcs[&n].appearance()),
+        );
         if let Some(npc_id) = p.talking_npc
             && self.npcs.get(&npc_id).is_none_or(|n| !n.in_reach(map, cell))
         {
             Self::close_npc(&self.npcs, p);
         }
         let out = &p.out;
-        p.ground.retain(|&item_id| {
-            let item = &self.ground[&item_id];
-            let near = item.map == map && far(item.cell, cell) <= VIEW;
-            if !near {
-                let _ = out.send(Down::GroundGone(item_id));
-            }
-            near
-        });
-        for item_id in self.ground_blocks.near(map, cell, VIEW) {
-            let item = &self.ground[&item_id];
-            if item.map == map && far(item.cell, cell) <= VIEW && p.ground.insert(item_id) {
-                let _ = out.send(item.appearance(item_id));
-            }
-        }
+        sync_seen(
+            &mut p.ground, &self.ground_blocks, map, cell, out,
+            |g| self.ground[&g].map == map && far(self.ground[&g].cell, cell) <= VIEW,
+            Down::GroundGone,
+            |g| Some(self.ground[&g].appearance(g)),
+        );
     }
 
     fn move_monster(&mut self, id: u32, cell: IVec2, born: bool) {
@@ -786,7 +810,7 @@ impl World {
                 continue;
             }
             let msg = if p.monsters.insert(id) {
-                Down::MonsterAppear { id, kind: self.spawns[m.spawn].kind.clone(), cell: cell.to_array(), hp: m.hp }
+                monster_appear(&self.spawns, m, id)
             } else if born {
                 Down::MonsterBorn { id, cell: cell.to_array() }
             } else {
@@ -811,23 +835,19 @@ impl World {
         let peopled: HashSet<MapId> = self.players.values().map(|p| p.hero.map).collect();
         let ids: Vec<u32> = self.monsters.iter().filter_map(|(&id, m)| {
             ((m.hp == 0 && now - m.died >= self.spawns[m.spawn].respawn_ms)
-                || (m.hp > 0 && peopled.contains(&m.map)))
+                || (m.hp > 0 && peopled.contains(&m.map) && !self.kinds[&self.spawns[m.spawn].kind].passive))
                 .then_some(id)
         }).collect();
         for id in ids {
             let m = &self.monsters[&id];
             if m.hp == 0 {
-                if now - m.died >= self.spawns[m.spawn].respawn_ms {
-                    let spawn = m.spawn;
-                    let home = self.spawn_cell(spawn).unwrap_or(self.monsters[&id].home);
-                    let m = self.monsters.get_mut(&id).unwrap();
-                    (m.hp, m.home) = (m.life, home);
-                    m.next_wander = now + WANDER_MS.1 as f64;
-                    self.move_monster(id, home, true);
-                }
-            } else if self.kinds[&self.spawns[m.spawn].kind].passive {
-                // It stands where it was put.
-            } else if peopled.contains(&m.map) && !self.think(id, now) && now >= self.monsters[&id].next_wander {
+                let (spawn, fallback) = (m.spawn, m.home);
+                let home = self.spawn_cell(spawn).unwrap_or(fallback);
+                let m = self.monsters.get_mut(&id).unwrap();
+                (m.hp, m.home) = (m.life, home);
+                m.next_wander = now + WANDER_MS.1 as f64;
+                self.move_monster(id, home, true);
+            } else if !self.think(id, now) && now >= self.monsters[&id].next_wander {
                 let m = &self.monsters[&id];
                 let (map, home, cell) = (m.map, m.home, m.cell);
                 let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
@@ -972,9 +992,7 @@ impl World {
     fn drop_item(&mut self, id: u32, slot: usize, near: IVec2) {
         let p = &self.players[&id];
         let Some(&Some(stack)) = p.hero.bag.get(slot) else { return };
-        if p.dead()
-            || p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
-        {
+        if p.dead() || p.is_offered(slot) {
             return;
         }
         let map = p.hero.map;
@@ -1467,13 +1485,14 @@ impl World {
         match msg {
             Up::Login { .. } => {}
             Up::Move { cell, step } => {
+                let now = self.now();
                 let p = &self.players[&conn];
-                if self.now() < p.displaced_until {
+                if now < p.displaced_until {
                     return;
                 }
-                let now = self.now();
                 let (map, from) = (p.hero.map, p.cell());
                 let to = IVec2::from_array(cell);
+                let d = far(from, to);
                 let haste = if p.fight.status.hasted(now) { f64::from(p.fight.status.haste_scale.max(1.0)) } else { 1.0 };
                 let mount_speed = if p.fight.status.mounted && p.fight.status.vigor > 0 {
                     p.inv().steed().map_or(1.0, |s| f64::from(rules::gear::steed_speed(s)))
@@ -1483,15 +1502,14 @@ impl World {
                 let speed = haste.max(mount_speed);
                 let cost = match step {
                     net::Step::Jump | net::Step::Charge => JUMP_MS,
-                    _ => RUN_CELL_MS * f64::from(far(from, to)),
+                    _ => RUN_CELL_MS * f64::from(d),
                 } / speed;
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now);
-                let d = far(from, to);
                 let balked = step == net::Step::Charge
                     && (!p.fight.status.mounted || d > CHARGE_RANGE || p.fight.status.vigor < d as u32);
                 // A shackled soul can't move (`StatusTips.ini`).
-                if !self.walkable(map, to) || far(from, to) > STRIDE || savings < cost || shackled || balked {
+                if !self.walkable(map, to) || d > STRIDE || savings < cost || shackled || balked {
                     let p = self.players.get_mut(&conn).unwrap();
                     (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place { map, cell: from.to_array() });
@@ -1502,8 +1520,8 @@ impl World {
                 if p.fight.status.mounted {
                     let vigor_cost = match step {
                         net::Step::Jump => 5,
-                        net::Step::Run => far(from, to).max(1) as u32,
-                        net::Step::Charge => far(from, to) as u32,
+                        net::Step::Run => d.max(1) as u32,
+                        net::Step::Charge => d as u32,
                         net::Step::Walk => 0,
                     };
                     if vigor_cost > 0 {
@@ -1638,7 +1656,7 @@ impl World {
                 let revision = self.next_trade_revision();
                 for (a, b) in [(conn, hero), (hero, conn)] {
                     let other = &self.players[&b];
-                    let open = Down::TradeOpen { id: b, name: other.hero.name.clone(), level: other.hero.level, revision };
+                    let open = Down::TradeOpen { name: other.hero.name.clone(), level: other.hero.level, revision };
                     let p = self.players.get_mut(&a).unwrap();
                     (p.asked, p.trade) = (None, Some(Trade { with: b, offered: Vec::new(), agreed: false, silver: 0, revision }));
                     p.tell(open);
@@ -1648,7 +1666,7 @@ impl World {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
                 let Some(&Some(stack)) = p.hero.bag.get(slot) else { return };
-                if trade.offered.len() >= TRADE_SLOTS || trade.offered.iter().any(|&(s, _)| s == slot) {
+                if trade.offered.len() >= TRADE_SLOTS || p.is_offered(slot) {
                     return;
                 }
                 let with = trade.with;
@@ -1717,9 +1735,8 @@ impl World {
     /// Moves a thing between bag and body, if the body may wear it and no trade holds it.
     fn swap(&mut self, id: u32, from: net::Spot, to: net::Spot) {
         let p = &self.players[&id];
-        let offered = |s: net::Spot| matches!(s, net::Spot::Bag(slot) if p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot)));
         let mut inv = p.inv();
-        if p.dead() || offered(from) || offered(to) || !inv.swap(p.profession(), p.hero.level, from, to) {
+        if p.dead() || p.spot_offered(from) || p.spot_offered(to) || !inv.swap(p.profession(), p.hero.level, from, to) {
             p.inventory();
             return;
         }
@@ -1732,8 +1749,7 @@ impl World {
         let p = &self.players[&id];
         let mut inv = p.inv();
         let Some(stack) = inv.get(spot) else { return };
-        let offered = matches!(spot, net::Spot::Bag(slot) if p.trade.as_ref().is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot)));
-        if p.dead() || offered {
+        if p.dead() || p.spot_offered(spot) {
             p.inventory();
             return;
         }
@@ -1748,8 +1764,7 @@ impl World {
             let p = self.players.get_mut(&id).unwrap();
             p.hero.hp = p.hero.hp.saturating_add(hp).min(max.max_hp);
             p.hero.mp = p.hero.mp.saturating_add(mp).min(max.max_mp);
-            p.set_inv(&inv);
-            p.inventory();
+            p.apply_inv(&inv);
             self.send_me(id);
             return;
         }
@@ -1819,9 +1834,7 @@ impl World {
                     return;
                 };
                 inv.bag[slot] = Some(rules::gear::Stack { id: stack[0], amount: stack[1] });
-                let p = self.players.get_mut(&id).unwrap();
-                p.set_inv(&inv);
-                p.inventory();
+                self.players.get_mut(&id).unwrap().apply_inv(&inv);
             }
             Become { profession, level, exp, hp, mp, xp } => {
                 if !data::get().professions().any(|c| c.id == profession) {
@@ -1831,10 +1844,7 @@ impl World {
                 let other_class = data::get().class(profession).key != data::get().class(p.hero.profession).key;
                 let p = self.players.get_mut(&id).unwrap();
                 if other_class {
-                    p.hero.practice.clear();
-                    p.hero.skills = rules::skill::starter(profession);
-                    p.fight.status.reset();
-                    p.tell(Down::Skills(p.hero.skills.clone()));
+                    p.reset_skills(rules::skill::starter(profession));
                 }
                 let st = &mut p.fight.status;
                 (st.xp, st.xp_ready_until) = (0, 0.0);
@@ -1877,11 +1887,7 @@ impl World {
                     return;
                 }
                 let inv = rules::gear::Inventory::from_stacks(&bag, &worn);
-                let p = self.players.get_mut(&id).unwrap();
-                p.hero.practice.clear();
-                p.hero.skills = skills;
-                p.fight.status.reset();
-                p.tell(Down::Skills(p.hero.skills.clone()));
+                self.players.get_mut(&id).unwrap().reset_skills(skills);
                 self.dressed(id, &inv);
             }
         }

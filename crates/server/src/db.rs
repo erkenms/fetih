@@ -47,15 +47,18 @@ impl Db {
                 PRIMARY KEY (hero, worn, slot)
             )",
         )?;
-        for (column, default) in [("silver", 0), ("died_at", 0), ("shackled_until", 0), ("protected_until", 0), ("role", 1)] {
+        for (column, spec) in [
+            ("silver", "INTEGER NOT NULL DEFAULT 0"),
+            ("died_at", "INTEGER NOT NULL DEFAULT 0"),
+            ("shackled_until", "INTEGER NOT NULL DEFAULT 0"),
+            ("protected_until", "INTEGER NOT NULL DEFAULT 0"),
+            ("role", "INTEGER NOT NULL DEFAULT 1"),
+            ("skills", "TEXT NOT NULL DEFAULT ''"),
+        ] {
             let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
             if !exists {
-                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} INTEGER NOT NULL DEFAULT {default}"), [])?;
+                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} {spec}"), [])?;
             }
-        }
-        let skills: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = 'skills')", [], |r| r.get(0))?;
-        if !skills {
-            c.execute("ALTER TABLE hero ADD COLUMN skills TEXT NOT NULL DEFAULT ''", [])?;
         }
         Ok(db)
     }
@@ -124,7 +127,7 @@ impl Db {
                         Some(map) => (map, [r.get(5)?, r.get(6)?]),
                         None => (start.map, start.at),
                     };
-                    Ok(net::Hero {
+                    let mut hero = net::Hero {
                         name: r.get(0)?,
                         role: net::Role::from_number(r.get(13)?).unwrap_or_default(),
                         profession: r.get(1)?,
@@ -140,16 +143,19 @@ impl Db {
                         protected_until: r.get(12)?,
                         bag: Vec::new(),
                         worn: Vec::new(),
-                        practice: r.get::<_, String>(14)?.split(',').filter_map(|s| {
-                            let mut parts = s.split(':');
-                            Some((parts.next()?.parse().ok()?, parts.nth(1)?.parse().ok()?))
-                        }).collect(),
-                        skills: r.get::<_, String>(14)?.split(',').filter_map(|s| {
-                            let mut parts = s.split(':');
-                            let (kind, level) = (parts.next()?, parts.next()?);
-                            Some((kind.parse().ok()?, level.parse().ok()?))
-                        }).collect(),
-                    })
+                        practice: Vec::new(),
+                        skills: Vec::new(),
+                    };
+                    for entry in r.get::<_, String>(14)?.split(',') {
+                        let mut parts = entry.split(':');
+                        if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {
+                            hero.skills.push((kind, level));
+                            if let Some(Ok(exp)) = parts.next().map(str::parse) {
+                                hero.practice.push((kind, exp));
+                            }
+                        }
+                    }
+                    Ok(hero)
                 },
             )
             .optional()?

@@ -386,8 +386,8 @@ pub enum Down {
     Notice { text: String, name: String },
     /// Hero `id` asks to trade.
     TradeAsked(u32),
-    /// A trade with hero `id` begins.
-    TradeOpen { id: u32, name: String, level: u32, revision: u64 },
+    /// A trade with another hero begins.
+    TradeOpen { name: String, level: u32, revision: u64 },
     /// A stack went into the trade, the hero's own if `mine`.
     TradeOffered { slot: Option<usize>, stack: Stack, revision: u64 },
     TradeAgreed { mine: bool },
