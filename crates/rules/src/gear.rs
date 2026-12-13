@@ -486,4 +486,78 @@ mod tests {
         assert_eq!(inv.crop(), Some(203009));
         assert_eq!(inv.max_vigor(), 4000);
     }
+
+    #[test]
+    fn inventory_random_swaps_conserve_items_and_validity() {
+        let mut rng = crate::Rng::new(0x2001);
+        let pool = [
+            500209, 1050000, 410209, 420309, 601209, 611209, 612209, 613209,
+            900209, 300089, 203009, 1000000, 111009, 130009, 150009, 120009, 160009,
+        ];
+        let mut inv = Inventory::default();
+        for (i, &id) in pool.iter().enumerate() {
+            let amount = if is_arrow(id) { 50 } else { 1 };
+            inv.bag[i] = Some(Stack { id, amount });
+        }
+        let multiset = |inv: &Inventory| {
+            let mut items: Vec<(u32, u32)> = inv.bag.iter().chain(&inv.worn).flatten().map(|s| (s.id, s.amount)).collect();
+            items.sort();
+            items
+        };
+        let initial = multiset(&inv);
+        let all_gear = [
+            Gear::Head, Gear::Neck, Gear::Ring, Gear::Right, Gear::Left,
+            Gear::Body, Gear::Boots, Gear::RightAccessory, Gear::LeftAccessory,
+            Gear::Steed, Gear::Crop,
+        ];
+        let spots: Vec<Spot> = (0..BAG_SLOTS).map(Spot::Bag).chain(all_gear.into_iter().map(Spot::Worn)).collect();
+
+        for _ in 0..2000 {
+            let from = spots[rng.usize(spots.len())];
+            let to = spots[rng.usize(spots.len())];
+            let before = inv.clone();
+            let ok = inv.swap_unchecked(from, to);
+            if !ok {
+                assert_eq!(inv, before, "failed swap mutated inventory");
+            }
+            assert_eq!(multiset(&inv), initial, "swap did not conserve items");
+            // Slot legality invariants:
+            if let Some(r) = inv.worn(Gear::Right) {
+                assert_ne!(r / 1000, 612, "612xxx must never sit in right hand");
+            }
+            for slot in all_gear {
+                if slot == Gear::Left { continue; }
+                if let Some(id) = inv.worn(slot) {
+                    assert_eq!(Gear::of(id), Some(slot), "illegal item {id} in {slot:?}");
+                }
+            }
+            if let Some(l) = inv.worn(Gear::Left) {
+                if is_arrow(l) {
+                    assert!(inv.bow().is_some(), "arrow worn without bow");
+                } else if Gear::of(l) == Some(Gear::Right) && let Some(r) = inv.worn(Gear::Right) {
+                    assert!(Gear::dual_stance(r, l).is_some(), "illegal dual pair ({r}, {l})");
+                }
+            }
+            let (bag, worn) = inv.stacks();
+            assert_eq!(Inventory::from_stacks(&bag, &worn), inv);
+        }
+    }
+
+    #[test]
+    fn steed_and_charge_invariants() {
+        for id in 300_000..=300_249 {
+            if !is_steed(id) { continue; }
+            assert_eq!(Gear::of(id), Some(Gear::Steed));
+            let expected = 1.0 + steed_speed_percent(id) as f32 / 100.0;
+            assert!((steed_speed(id) - expected).abs() < 1e-5);
+        }
+        let mut rng = crate::Rng::new(0x2002);
+        for _ in 0..500 {
+            let max_v = rng.range(0, 5000) as u32;
+            let v = rng.range(0, 5000) as u32;
+            if can_charge(v, max_v) {
+                assert!(v >= CHARGE_VIGOR && v * 10 >= max_v);
+            }
+        }
+    }
 }

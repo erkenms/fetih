@@ -270,4 +270,225 @@ mod tests {
         assert_eq!(r[0], r[3]);
         assert_eq!(r[1], 0);
     }
+
+    #[test]
+    fn paces_is_a_metric() {
+        let mut rng = crate::Rng::new(0x1001);
+        for _ in 0..1000 {
+            let pt = |r: &mut crate::Rng| IVec2::new(r.range(-500, 500), r.range(-500, 500));
+            let (a, b, c) = (pt(&mut rng), pt(&mut rng), pt(&mut rng));
+            assert_eq!(paces(a, a), 0);
+            assert_eq!(paces(a, b), paces(b, a));
+            assert!(paces(a, c) <= paces(a, b) + paces(b, c));
+        }
+    }
+
+    #[test]
+    fn regions_are_exact_walkable_connected_components() {
+        let mut rng = crate::Rng::new(0x1002);
+        for _ in 0..200 {
+            let (w, h) = (rng.range(2, 16), rng.range(2, 16));
+            let grid: Vec<Option<i32>> = (0..(w * h) as usize)
+                .map(|_| (rng.usize(4) != 0).then(|| rng.range(-100, 200)))
+                .collect();
+            let open = |c: IVec2| grid[(c.y * w + c.x) as usize];
+            let r = regions(w, h, open);
+            for y in 0..h {
+                for x in 0..w {
+                    let i = (y * w + x) as usize;
+                    assert_eq!(grid[i].is_none(), r[i] == 0);
+                    let Some(hi) = grid[i] else { continue };
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            if dx == 0 && dy == 0 { continue; }
+                            let (nx, ny) = (x + dx, y + dy);
+                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) { continue; }
+                            let ni = (ny * w + nx) as usize;
+                            if let Some(hn) = grid[ni]
+                                && (hi - hn).abs() <= STEP
+                            {
+                                assert_eq!(r[i], r[ni]);
+                            }
+                        }
+                    }
+                }
+            }
+            // Verify each non-zero region is a single connected component via BFS.
+            let mut checked = vec![false; (w * h) as usize];
+            for start in 0..(w * h) as usize {
+                if r[start] == 0 || checked[start] { continue; }
+                let id = r[start];
+                let mut stack = vec![start];
+                checked[start] = true;
+                while let Some(i) = stack.pop() {
+                    let (x, y, hi) = (i as i32 % w, i as i32 / w, grid[i].unwrap());
+                    for dy in -1..=1 {
+                        for dx in -1..=1 {
+                            if dx == 0 && dy == 0 { continue; }
+                            let (nx, ny) = (x + dx, y + dy);
+                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) { continue; }
+                            let ni = (ny * w + nx) as usize;
+                            if !checked[ni] && grid[ni].is_some_and(|hn| (hi - hn).abs() <= STEP) {
+                                checked[ni] = true;
+                                stack.push(ni);
+                            }
+                        }
+                    }
+                }
+                for (i, &ri) in r.iter().enumerate() {
+                    if ri == id {
+                        assert!(checked[i], "disconnected cells share region id {id}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dash_invariants_on_random_2d_terrain() {
+        let mut rng = crate::Rng::new(0x1003);
+        for _ in 0..300 {
+            let (w, h) = (16, 16);
+            // 0 = water, 1 = obstacle, 2.. = open with height
+            let mut kinds = Vec::with_capacity((w * h) as usize);
+            let mut heights = Vec::with_capacity((w * h) as usize);
+            for _ in 0..(w * h) {
+                let roll = rng.usize(10);
+                if roll == 0 {
+                    kinds.push(0u8);
+                    heights.push(None);
+                } else if roll <= 2 {
+                    kinds.push(1u8);
+                    heights.push(None);
+                } else {
+                    kinds.push(2u8);
+                    heights.push(Some(rng.range(0, 120)));
+                }
+            }
+            let regs = regions(w, h, |c| heights[(c.y * w + c.x) as usize]);
+            let ground = |c: IVec2| {
+                if !(0..w).contains(&c.x) || !(0..h).contains(&c.y) {
+                    return Ground::Obstacle;
+                }
+                let i = (c.y * w + c.x) as usize;
+                match kinds[i] {
+                    0 => Ground::Water,
+                    1 => Ground::Obstacle,
+                    _ => Ground::Open { height: heights[i].unwrap(), region: regs[i] },
+                }
+            };
+            let from = IVec2::new(rng.range(0, w - 1), rng.range(0, h - 1));
+            let dir = Vec2::new(rng.range(-5, 5) as f32, rng.range(-5, 5) as f32);
+            let steps = rng.range(-2, 18);
+            let (end, leap) = dash(from, dir, steps, ground);
+            let Ground::Open { region: from_reg, .. } = ground(from) else {
+                assert_eq!((end, leap), (from, None));
+                continue;
+            };
+            if dir.length() < 1e-3 || steps <= 0 {
+                assert_eq!((end, leap), (from, None));
+                continue;
+            }
+            assert!(matches!(ground(end), Ground::Open { region, .. } if region == from_reg));
+            if let Some((start, land)) = leap {
+                assert_ne!(start, land);
+                assert!(matches!(ground(start), Ground::Open { region, .. } if region == from_reg));
+                assert!(matches!(ground(land), Ground::Open { region, .. } if region == from_reg));
+            }
+        }
+    }
+
+    #[test]
+    fn strike_landing_is_nearest_walkable_neighbor() {
+        let mut rng = crate::Rng::new(0x1004);
+        for _ in 0..500 {
+            let target = IVec2::new(rng.range(-20, 20), rng.range(-20, 20));
+            let from = IVec2::new(rng.range(-20, 20), rng.range(-20, 20));
+            let mask = rng.next_u64() as u16;
+            let walkable = |c: IVec2| {
+                let d = c - target;
+                if d.x.abs() <= 1 && d.y.abs() <= 1 {
+                    let bit = ((d.y + 1) * 3 + (d.x + 1)) as u32;
+                    (mask & (1 << bit)) != 0
+                } else {
+                    true
+                }
+            };
+            let got = strike_landing(from, target, walkable);
+            if paces(from, target) <= 1 {
+                assert_eq!(got, Some(from));
+                continue;
+            }
+            let best_dist = (-1..=1)
+                .flat_map(|dy| (-1..=1).map(move |dx| IVec2::new(dx, dy)))
+                .filter(|&d| d != IVec2::ZERO && walkable(target + d))
+                .map(|d| (target + d - from).length_squared())
+                .min();
+            match (got, best_dist) {
+                (None, None) => {}
+                (Some(c), Some(best)) => {
+                    assert_eq!(paces(c, target), 1);
+                    assert_ne!(c, target);
+                    assert!(walkable(c));
+                    assert_eq!((c - from).length_squared(), best);
+                }
+                _ => panic!("mismatch: got {got:?}, best_dist {best_dist:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn walkable_line_never_enters_or_crosses_blocked_cells() {
+        let mut rng = crate::Rng::new(0x1005);
+        for _ in 0..300 {
+            let grid: Vec<bool> = (0..16 * 16).map(|_| rng.usize(4) != 0).collect();
+            let walkable = |c: IVec2| (0..16).contains(&c.x) && (0..16).contains(&c.y) && grid[(c.y * 16 + c.x) as usize];
+            let from = IVec2::new(rng.range(0, 15), rng.range(0, 15));
+            let dir = Vec2::new(rng.range(-4, 4) as f32, rng.range(-4, 4) as f32);
+            let steps = rng.range(0, 15);
+            let end = walkable_line(from, dir, steps, walkable);
+            assert!(end == from || walkable(end));
+        }
+    }
+
+    #[test]
+    fn around_in_line_and_in_fan_bounds_and_order() {
+        let mut rng = crate::Rng::new(0x1006);
+        for _ in 0..300 {
+            let n = rng.usize(40);
+            let hostiles: Vec<(usize, IVec2)> = (0..n)
+                .map(|i| (i, IVec2::new(rng.range(-15, 15), rng.range(-15, 15))))
+                .collect();
+            let origin = IVec2::new(rng.range(-5, 5), rng.range(-5, 5));
+            let aim = IVec2::new(rng.range(-10, 10), rng.range(-10, 10));
+            let reach = rng.range(1, 12);
+            let limit = rng.usize(25);
+            let except = (rng.usize(2) == 0).then(|| rng.usize(n.max(1)));
+
+            let a = around(hostiles.iter().copied(), origin, reach, limit, except);
+            assert!(a.len() <= limit);
+            for w in a.windows(2) {
+                assert!((hostiles[w[0]].1 - origin).length_squared() <= (hostiles[w[1]].1 - origin).length_squared());
+            }
+            for &id in &a {
+                assert_ne!(Some(id), except);
+                assert!(paces(hostiles[id].1, origin) <= reach);
+            }
+
+            let l = in_line(hostiles.iter().copied(), origin, aim, 1.5);
+            assert!(l.len() <= MOST);
+            if origin == aim {
+                assert!(l.is_empty());
+            }
+
+            let f = in_fan(hostiles.iter().copied(), origin, aim, reach, 60.0);
+            assert!(f.len() <= MOST);
+            if origin == aim {
+                assert!(f.is_empty());
+            }
+            for &id in &f {
+                assert!(paces(hostiles[id].1, origin) <= reach);
+            }
+        }
+    }
 }

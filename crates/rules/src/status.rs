@@ -304,3 +304,136 @@ impl Status {
         *self = Self { stamina: self.stamina, vigor: self.vigor, xp: self.xp, ..Self::default() };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn poison_tick_never_kills_and_terminates() {
+        let mut rng = crate::Rng::new(0x3001);
+        for _ in 0..500 {
+            let share = rng.range(0, 200) as u32;
+            let every = rng.range(100, 5000) as f64;
+            let left = rng.range(0, 20) as u32;
+            let initial_hp = rng.range(0, 10_000) as u32;
+            let mut hp = initial_hp;
+            let mut slot = Some(Poison { share, every, next: 1000.0, left });
+            let mut now = 1000.0;
+            let mut ticks = 0;
+            while slot.is_some() {
+                if let Some(dmg) = Poison::tick(&mut slot, hp, now) {
+                    assert!(initial_hp >= 2);
+                    assert!(dmg >= 1 && dmg < hp);
+                    hp -= dmg;
+                    ticks += 1;
+                }
+                now += every;
+                assert!(ticks <= left + 1);
+            }
+            if initial_hp >= 1 {
+                assert!(hp >= 1, "poison must never kill the last HP");
+            }
+            assert!(ticks <= left);
+        }
+    }
+
+    #[test]
+    fn status_shift_is_clock_equivariant_and_reversible() {
+        let mut rng = crate::Rng::new(0x3002);
+        let t = |r: &mut crate::Rng| if r.usize(3) == 0 { 0.0 } else { r.range(10_000, 50_000) as f64 };
+        for _ in 0..300 {
+            let st = Status {
+                stamina: rng.range(0, 100) as u32,
+                vigor: rng.range(0, 3000) as u32,
+                xp: rng.range(0, 100) as u32,
+                xp_ready_until: t(&mut rng),
+                active_xp: (rng.usize(2) == 0).then(|| ActiveXp { id: crate::skill::CANNON_BARRAGE_ID, start: 0.0, until: t(&mut rng).max(1.0), total_ms: 1000.0 }),
+                fly_until: t(&mut rng),
+                vortex_until: t(&mut rng),
+                haste_until: t(&mut rng),
+                haste_scale: 1.5,
+                fatal_strike_until: t(&mut rng),
+                oblivion_until: t(&mut rng),
+                shackled_until: t(&mut rng),
+                stigma: (rng.usize(2) == 0).then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
+                defense_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
+                xp_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
+                shield_block: (rng.usize(2) == 0).then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
+                accuracy_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
+                defender_until: t(&mut rng),
+                defensive_stance: (rng.usize(2) == 0).then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
+                fatigue: (rng.range(1, 30) as u32, t(&mut rng)),
+                no_potion_until: t(&mut rng),
+                black_spot_until: t(&mut rng),
+                shadow: rng.usize(2) == 0,
+                mounted: rng.usize(2) == 0,
+                poison: (rng.usize(2) == 0).then(|| Poison { share: 10, every: 1000.0, next: t(&mut rng).max(1.0), left: 3 }),
+                transform: (rng.usize(2) == 0).then(|| (100, t(&mut rng).max(1.0))),
+                cooldowns: vec![(1000, t(&mut rng).max(1.0)), (1002, t(&mut rng).max(1.0))],
+                ..Status::default()
+            };
+            let now = rng.range(10_000, 60_000) as f64;
+            let shift = rng.range(-5_000, 5_000) as f64;
+            let shifted = st.shifted(shift);
+            let now2 = now + shift;
+
+            assert_eq!(st.flying(now), shifted.flying(now2));
+            assert_eq!(st.vortex(now), shifted.vortex(now2));
+            assert_eq!(st.hasted(now), shifted.hasted(now2));
+            assert_eq!(st.shackled(now), shifted.shackled(now2));
+            assert_eq!(st.xp_ready(now), shifted.xp_ready(now2));
+            assert_eq!(st.continued_xp(now), shifted.continued_xp(now2));
+            assert_eq!(st.stamina_cost(10, now), shifted.stamina_cost(10, now2));
+            assert_eq!(st.defense(500, now), shifted.defense(500, now2));
+            assert_eq!(st.stigma(now), shifted.stigma(now2));
+            assert_eq!(st.xp_buff(now), shifted.xp_buff(now2));
+            assert_eq!(st.shield_block(now), shifted.shield_block(now2));
+            assert_eq!(st.accuracy_buff(now), shifted.accuracy_buff(now2));
+
+            let back = shifted.shifted(-shift);
+            assert_eq!(back.fly_until == 0.0, st.fly_until == 0.0);
+            assert!((back.fly_until - st.fly_until).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn status_xp_cooldown_cleanse_reset_invariants() {
+        let mut rng = crate::Rng::new(0x3003);
+        let mut st = Status::default();
+        for step in 0..300 {
+            let now = step as f64 * 500.0;
+            let was_ready = st.xp_ready(now);
+            let prev_xp = st.xp;
+            let prev_until = st.xp_ready_until;
+            st.add_xp(rng.range(0, 30) as u32, now);
+            assert!(st.xp <= crate::skill::XP_MAX);
+            if was_ready {
+                assert_eq!((st.xp, st.xp_ready_until), (prev_xp, prev_until));
+            }
+            let skill_id = rng.range(1, 5) as u32;
+            st.cool(skill_id, now + rng.range(100, 2000) as f64);
+            st.forget_cool(now);
+            assert!(st.cooldowns.iter().all(|&(_, until)| until > now));
+            for i in 0..st.cooldowns.len() {
+                for j in i + 1..st.cooldowns.len() {
+                    assert_ne!(st.cooldowns[i].0, st.cooldowns[j].0);
+                }
+            }
+            assert!(st.defense(100, now) <= st.defense(200, now));
+            let _ = st.defense(u32::MAX, now);
+        }
+        st.stigma = Some((20, 999_999.0));
+        st.poison = Some(Poison { share: 10, every: 1000.0, next: 1000.0, left: 2 });
+        st.fatigue = (10, 999_999.0);
+        st.no_potion_until = 999_999.0;
+        st.black_spot_until = 999_999.0;
+        st.cleanse();
+        assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.fatigue == (0, 0.0) && st.black_spot_until == 0.0);
+        assert_eq!(st.stigma, Some((20, 999_999.0)));
+        let (stam, vig, xp) = (st.stamina, st.vigor, st.xp);
+        st.reset();
+        assert_eq!((st.stamina, st.vigor, st.xp), (stam, vig, xp));
+        assert_eq!(st.stigma, None);
+    }
+}

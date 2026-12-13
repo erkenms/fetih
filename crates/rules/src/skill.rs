@@ -335,4 +335,40 @@ mod tests {
         assert_eq!(timing("fire_meteor"), (500.0, 500.0));
         assert_eq!(timing("twilight_dance"), (500.0, 0.0));
     }
+
+    #[test]
+    fn flight_ms_and_wave_fronts_are_monotonic_and_accurate() {
+        let mut rng = crate::Rng::new(0x5001);
+        for _ in 0..300 {
+            let v = 10.0 + rng.f32() * 400.0;
+            let a = rng.f32() * 600.0;
+            let d1 = rng.f32() * 800.0;
+            let d2 = d1 + rng.f32() * 800.0;
+            let t1 = flight_ms(0, Some((v, a)), 0.0, d1);
+            let t2 = flight_ms(0, Some((v, a)), 0.0, d2);
+            assert!(t1.is_finite() && t2.is_finite() && t1 >= 0.0);
+            assert!(t1 <= t2 + 1e-6);
+            if d2 > 1.0 && t2 < 19_000.0 {
+                let s = t2 / 1000.0;
+                let dist = 30.0 * (0.5 * f64::from(v) * s * s + (f64::from(a) / 3.0) * s * s * s);
+                assert!((dist - f64::from(d2)).abs() / f64::from(d2) < 1e-3);
+            }
+        }
+        let mut prev_w = -1.0f32;
+        let mut prev_f = -1.0f32;
+        for age in (0..=3000).step_by(25) {
+            let w = wave_front(age as f64);
+            let f = flurry_front(age as f64);
+            assert!(w >= prev_w && w <= 1080.0);
+            assert!(f >= prev_f && f <= FLURRY_RADIUS);
+            prev_w = w;
+            prev_f = f;
+        }
+        for level in 0..=20 {
+            let s3 = dance_share(level, 3);
+            let s2 = dance_share(level, 2);
+            let s1 = dance_share(level, 1);
+            assert!(s3 <= s2 && s2 <= s1);
+        }
+    }
 }

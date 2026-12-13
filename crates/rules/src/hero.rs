@@ -179,3 +179,86 @@ pub fn shadow_look(mut look: Look, power: u32) -> Look {
     look.head = if tier == 0 { 119_357 } else { 119_000 + HAIR };
     look
 }
+
+/// How a hero looks after ghost, transformation, Path of Shadow, and mount overrides.
+pub fn effective_look(
+    inv: &Inventory,
+    ghost: bool,
+    transform: Option<u32>,
+    shadow: bool,
+    mounted: bool,
+    power: u32,
+) -> Look {
+    let dressed = look(inv);
+    if ghost {
+        return Look::ghost(dressed.body);
+    }
+    if let Some(body) = transform {
+        return Look::monster(body);
+    }
+    let mut out = if shadow { shadow_look(dressed, power) } else { dressed };
+    if mounted
+        && let Some(steed) = inv.steed()
+    {
+        out = mounted_look(out, crate::gear::steed_mount_id(steed));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gear::{Spot, Stack};
+
+    #[test]
+    fn gain_exp_is_associative_bounded_and_overflow_safe() {
+        let mut rng = crate::Rng::new(0x4001);
+        for _ in 0..1000 {
+            let level = rng.range(1, 145) as u32;
+            let cap = level_exp(level);
+            let exp = if cap > 0 { rng.next_u64() % cap } else { 0 };
+            let a = rng.next_u64() % 50_000;
+            let b = rng.next_u64() % 50_000;
+
+            let (l1, e1) = gain_exp(level, exp, a);
+            let (l2, e2) = gain_exp(l1, e1, b);
+            let (ls, es) = gain_exp(level, exp, a + b);
+            assert_eq!((l2, e2), (ls, es));
+            assert!(l2 <= MAX_LEVEL.max(level));
+            assert!(e2 < level_exp(l2));
+        }
+        // Extreme u64::MAX must never panic or loop infinitely.
+        let (l, e) = gain_exp(1, 0, u64::MAX);
+        assert_eq!(l, MAX_LEVEL);
+        assert!(e < level_exp(l));
+    }
+
+    #[test]
+    fn stats_battle_power_and_effective_look_invariants() {
+        let mut rng = crate::Rng::new(0x4002);
+        let profs = [10u8, 20, 40, 50, 60, 70, 100];
+        for _ in 0..300 {
+            let p = Profession(profs[rng.usize(profs.len())]);
+            let l1 = rng.range(1, 130) as u32;
+            let l2 = l1 + rng.range(0, 10) as u32;
+            let s1 = stats(p, l1, std::iter::empty());
+            let s2 = stats(p, l2, std::iter::empty());
+            assert!(s2.max_hp >= s1.max_hp && s2.max_mp >= s1.max_mp && s2.min_attack >= s1.min_attack && s2.max_attack >= s1.max_attack);
+
+            let mut inv = Inventory::default();
+            inv.set(Spot::Worn(Gear::Right), Some(Stack { id: 500209, amount: 1 }));
+            let bp_no_arrow = battle_power(l1, &inv);
+            assert!(bp_no_arrow >= l1);
+            inv.set(Spot::Worn(Gear::Left), Some(Stack { id: 1050000, amount: 50 }));
+            assert_eq!(battle_power(l1, &inv), bp_no_arrow);
+
+            // Precedence: ghost > transform > shadow + mount.
+            inv.set(Spot::Worn(Gear::Steed), Some(Stack { id: 300089, amount: 1 }));
+            assert!(effective_look(&inv, true, Some(200), true, true, 400).is_ghost());
+            assert_eq!(effective_look(&inv, false, Some(200), true, true, 400).body, 200);
+            let mounted_shadow = effective_look(&inv, false, None, true, true, 400);
+            assert!(mounted_shadow.mount.is_some());
+            assert!(mounted_shadow.armor >= 899_050);
+        }
+    }
+}
