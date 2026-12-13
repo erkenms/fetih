@@ -290,6 +290,7 @@ art = "2014vipholiday"
 [jail]
 name = "Hapishane"  # Jail
 art = "prison"
+revive = { map = "jail", at = [29, 72] }
 
 [babel_tower]
 name = "Babil Kulesi"  # Babel Tower

@@ -77,6 +77,7 @@ const LOOT_OWNER_MS: f64 = 20_000.0;
 /// `data/text.toml` lines the server says.
 const CANT_REVIVE_HERE: &str = "cant_revive_here";
 const CANT_REVIVE: &str = "cant_revive";
+const NO_TEAM_IN_JAIL: &str = "no_team_in_jail";
 const TRADE_CANCELLED: &str = "trade_cancelled";
 const TRADE_FULL: &str = "trade_full";
 const TRADE_BUSY: &str = "trade_busy";
@@ -383,6 +384,8 @@ struct Player {
     crime_until: f64,
     /// When it next loses PK points.
     pk_decay_at: f64,
+    /// A black name a hero killed: it rises in jail.
+    to_jail: bool,
 }
 
 impl Player {
@@ -405,6 +408,10 @@ impl Player {
 
     fn dead(&self) -> bool {
         self.hero.died_at != 0
+    }
+
+    fn jailed(&self) -> bool {
+        self.hero.map == jail().map
     }
 
     fn infamy(&self, now: f64) -> net::Infamy {
@@ -468,6 +475,11 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     start: Instant,
     epoch_ms: f64,
+}
+
+/// Where the jailed rise: the jail's own revive point.
+fn jail() -> data::Place {
+    MapId::by_key("jail").and_then(|map| map.get().revive).expect("maps.toml: the jail needs a revive point")
 }
 
 fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
@@ -768,6 +780,7 @@ impl World {
             team_request: None,
             crime_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
+            to_jail: false,
         };
         player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
@@ -1320,6 +1333,10 @@ impl World {
 
     fn team_action(&mut self, id: u32, action: TeamAction) {
         let p = &self.players[&id];
+        if p.jailed() && matches!(action, TeamAction::Create | TeamAction::Invite(_) | TeamAction::Join(_) | TeamAction::Accept(_)) {
+            p.notice(NO_TEAM_IN_JAIL);
+            return;
+        }
         match action {
             TeamAction::Create if p.team.is_none() && !p.dead() => {
                 self.clear_team_requests(id);
@@ -1478,6 +1495,7 @@ impl World {
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
         (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until) = (0, 0, now as u64 + PROTECTION_MS);
+        p.to_jail = false;
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
         p.fight.status.reset();
@@ -1503,6 +1521,9 @@ impl World {
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.cancel_trade(id);
         self.clear_team_requests(id);
+        if map == jail().map {
+            self.leave_team(id, false);
+        }
         self.tell_watchers(id, Down::Gone(id));
         let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
@@ -1781,7 +1802,7 @@ impl World {
                     return;
                 }
                 let start = data::get().start;
-                let rise = p.hero.map.get().revive.unwrap_or(start);
+                let rise = if p.to_jail { jail() } else { p.hero.map.get().revive.unwrap_or(start) };
                 let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) { rise } else { start };
                 let (map, to) = (rise.map, rise.at);
                 self.players[&conn].tell(Down::Place { map, cell: to });
@@ -2776,6 +2797,65 @@ mod tests {
         world.players.get_mut(&1).unwrap().hero.map = self::map("jail");
         world.fight_tick(now + 2.0 * rules::pk::DECAY_MS);
         assert_eq!(world.players[&1].hero.pk_points, rules::pk::KILL_POINTS - rules::pk::DECAY - rules::pk::JAIL_DECAY);
+    }
+
+    #[test]
+    fn black_names_rise_in_jail_where_nobody_cares_and_the_warden_frees_the_reformed() {
+        let Some(mut world) = test_world() else { return };
+        let _one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let (map, near, close) = arena(&mut world, 1);
+        world.relocate(1, map, near.to_array());
+        world.relocate(2, map, close.to_array());
+        let kill = |world: &mut World, by: u32, id: u32| {
+            world.players.get_mut(&id).unwrap().hero.hp = 1;
+            world.players.get_mut(&by).unwrap().fight.next_swing = 0.0;
+            world.handle(by, Up::Swing { target: net::Target::Hero(id), action: 0 });
+            land(world);
+            assert!(world.players[&id].dead());
+            world.players.get_mut(&id).unwrap().hero.died_at -= u64::from(net::REVIVE_MS) + 5000;
+            world.handle(id, Up::Revive { here: false });
+            assert!(!world.players[&id].dead());
+        };
+        world.handle(2, Up::Team(TeamAction::Create));
+        world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::BLACK;
+        kill(&mut world, 1, 2);
+        assert_eq!(world.players[&1].hero.pk_points, 0, "a black name is no innocent");
+        assert!(world.players[&2].jailed() && world.players[&2].team.is_none());
+        world.handle(2, Up::Team(TeamAction::Create));
+        assert!(world.players[&2].team.is_none());
+
+        // In jail a kill earns nothing, the dead rise there, and a white name stays white.
+        let jail = jail();
+        world.relocate(1, jail.map, jail.at);
+        world.players.get_mut(&1).unwrap().hero.pk_points = 0;
+        kill(&mut world, 2, 1);
+        assert_eq!(world.players[&2].hero.pk_points, rules::pk::BLACK);
+        assert!(!world.players[&2].infamy(world.now()).crime);
+        assert!(world.players[&1].jailed());
+
+        let warden = npc(&world, "jail_warden");
+        world.place_player(2, jail.map, [35, 70]);
+        world.refresh(2);
+        let _ = two.try_iter().count();
+        world.handle(2, Up::NpcTalk(warden));
+        world.handle(2, Up::NpcReply { option: 1, input: String::new() });
+        assert!(world.players[&2].jailed());
+        world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::BLACK - 1;
+        world.handle(2, Up::NpcTalk(warden));
+        world.handle(2, Up::NpcReply { option: 1, input: String::new() });
+        assert_eq!(world.players[&2].hero.map, self::map("twin_city"));
+
+        // Captain Ali takes only white names to visit.
+        world.relocate(2, self::map("twin_city"), [512, 353]);
+        world.players.get_mut(&2).unwrap().hero.silver = 5000;
+        world.handle(2, Up::NpcTalk(npc(&world, "captain_ali")));
+        world.handle(2, Up::NpcReply { option: 1, input: String::new() });
+        assert!(!world.players[&2].jailed());
+        world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::RED - 1;
+        world.handle(2, Up::NpcTalk(npc(&world, "captain_ali")));
+        world.handle(2, Up::NpcReply { option: 1, input: String::new() });
+        assert!(world.players[&2].jailed());
     }
 
     #[test]

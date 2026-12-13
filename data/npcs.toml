@@ -117,6 +117,20 @@ destinations = [
 ]
 leave = "Sadece geçiyordum."
 
+[jail_warden]
+name = "Gardiyan"
+look = 29
+map = "jail"
+at = [35, 69]
+dir = 0
+face = 7
+pk_below = 100
+text = ["PK puanın 100'ün altındaysa seni salıveririm."]
+destinations = [
+    { name = "Beni çıkar.", map = "twin_city", at = [510, 355] },
+]
+leave = "Burada kalacağım."
+
 [market_controller]
 name = "MarketKontrolör"
 look = 41

@@ -219,7 +219,7 @@ impl World {
 
     /// Hero `by` attacked hero `id`: an innocent's attacker's name turns blue, or stays so longer.
     fn pk_attack(&mut self, by: u32, id: u32, now: f64) {
-        if by == id || !self.players.get(&id).is_some_and(|q| q.infamy(now).innocent()) {
+        if by == id || !self.players.get(&id).is_some_and(|q| q.infamy(now).innocent() && !q.jailed()) {
             return;
         }
         let Some(p) = self.players.get_mut(&by) else { return };
@@ -231,9 +231,15 @@ impl World {
         }
     }
 
-    /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points.
+    /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points, and a black name
+    /// rises in jail. Nobody cares what happens in jail.
     fn pk_kill(&mut self, by: u32, id: u32, innocent: bool, now: f64) {
-        if by == id || !innocent {
+        let Some(q) = self.players.get_mut(&id) else { return };
+        if by == id || q.jailed() {
+            return;
+        }
+        q.to_jail = q.infamy(now).black();
+        if !innocent {
             return;
         }
         let Some(p) = self.players.get_mut(&by) else { return };
@@ -255,7 +261,7 @@ impl World {
             p.pk_decay_at = now + rules::pk::DECAY_MS;
             if p.hero.pk_points > 0 {
                 let mut infamy = p.infamy(now);
-                infamy.decay(p.hero.map.key() == "jail");
+                infamy.decay(p.jailed());
                 p.hero.pk_points = infamy.points;
                 p.dirty = true;
                 changed = true;

@@ -21,6 +21,7 @@ trade_asked = "%s seninle takas yapmak istiyor."  # %s wants to trade with you.
 team_invite = "seni takımına davet ediyor."  # invites you to the team.
 team_apply = "takımına katılmak istiyor."  # wants to join your team.
 team_full = "Takım daha fazla üye alamaz."  # The team can't accept any more members.
+no_team_in_jail = "Hapiste takım olmaz."  # There are no teams in jail.
 bag_full = "Çantanda yer yok."  # There's no space in your inventory.
 no_silver = "Yeterli gümüşün yok!"  # You don't have enough silver!
 need_steed = "Binek kuşanmalısın."  # You must equip a steed.
