@@ -350,7 +350,8 @@ struct Game {
     oblivion_last_bead: f64,
     oblivion_fade: f64,
     ghosts: Vec<(role::Pose, f64)>,
-    combo_images: Vec<(u32, role::Pose, f64, f64)>,
+    /// Stills of a role: who, the pose, since, how long, and whether it is a Fatal Strike's.
+    combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
     last_ghost: f64,
     next_swing: f64,
     hunted: u32,
@@ -366,7 +367,6 @@ struct Game {
     quit: bool,
     online: online::Online,
     /// Numbers over the hero: what it took.
-    dash_lines: Vec<(Vec2, Vec2, f64)>,
     hero_numbers: Vec<ZoomNum>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
@@ -518,7 +518,6 @@ impl Game {
             quit: false,
             zoom: args.zoom,
             online,
-            dash_lines: Vec::new(),
             hero_numbers: Vec::new(),
             foe: None,
         };
@@ -549,7 +548,6 @@ impl Game {
         self.oblivion_start = 0.0;
         self.oblivion_last_bead = 0.0;
         self.oblivion_fade = 0.0;
-        self.dash_lines.clear();
         self.ghosts.clear();
         self.combo_images.clear();
         self.last_ghost = 0.0;
@@ -2120,16 +2118,20 @@ impl Game {
                 return;
             }
             self.target = None;
-            let cell = self.monsters[i].cell;
-            if !self.monsters[i].alive() || (cell - self.hero.cell).abs().max_element() > reach {
+            let (cell, kind) = (self.monsters[i].cell, &self.monsters[i].kind);
+            let landing = if kind.boss || kind.key.starts_with("guard") {
+                Some(self.hero.cell)
+            } else {
+                rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c))
+            };
+            if landing.is_none() || !self.monsters[i].alive() || (cell - self.hero.cell).abs().max_element() > reach {
                 return;
             }
             let from = self.hero.pos;
             self.send_swing(target, 0);
             #[cfg(test)]
             if !self.online.knows_monster(self.monsters[i].id) {
-                let landing = rules::geo::strike_landing(self.hero.cell, cell);
-                self.fatal_attack(self.online.id, landing, rules::geo::facing(self.hero.cell, cell), now);
+                self.fatal_attack(self.online.id, landing.unwrap(), rules::geo::facing(self.hero.cell, cell), now);
             }
             let damage = self.blow(share, target, now);
             self.monster_blow(i, damage, Some(from), true, now);
@@ -2211,7 +2213,6 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
-        self.dash_lines.retain(|&(_, _, at)| now - at < 150.);
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {
@@ -2361,7 +2362,7 @@ impl Game {
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.counters.retain(|c| c.frame(now) < c.end.max(c.gone));
-        self.combo_images.retain(|(_, _, at, life)| now < at + life);
+        self.combo_images.retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow();
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
@@ -3009,13 +3010,6 @@ impl Game {
                 n.draw(&self.effects, gfx, f, m.pos - Vec2::new(0.0, m.lift + zoomnum::ABOVE_FEET), now);
             }
         }
-        for &(from, to, at) in &self.dash_lines {
-            let mid = Vec2::Y * 46.;
-            let edge = (to - from).normalize_or_zero().perp();
-            let (a, b) = (from - mid, to - mid);
-            let alpha = (1. - (now - at) / 150.) as f32;
-            f.quad_points("white", [a-edge, b-edge, b+edge, a+edge], [0.,0.,1.,1.], [0.76,0.36,1.,alpha]);
-        }
         for n in &self.hero_numbers {
             n.draw(&self.effects, gfx, f, self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET), now);
         }
@@ -3345,11 +3339,13 @@ fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: V
     }
 }
 
-fn draw_combo(images: &[(u32, Pose, f64, f64)], id: u32, model: &mut Model, gfx: &mut Gfx, f: &mut Frame, now: f64) {
-    for (by, pose, start, lifetime) in images {
+fn draw_combo(images: &[(u32, Pose, f64, f64, bool)], id: u32, model: &mut Model, gfx: &mut Gfx, f: &mut Frame, now: f64) {
+    for (by, pose, start, lifetime, ko) in images {
         if *by == id && now >= *start && now < start + lifetime {
-            let alpha = 0.42 * (1.0 - (now - start) / lifetime) as f32;
-            draw_model_alpha(model, pose, gfx, f, alpha, false);
+            // `CPlayer::ShowImage`: a Fatal Strike's still keeps `info.ini` [KOImage] Alpha=90 and
+            // halves green; the rest fade.
+            let tint = if *ko { [1.0, 0.5, 1.0, 0.9] } else { [1.0, 1.0, 1.0, 0.42 * (1.0 - (now - start) / lifetime) as f32] };
+            draw_model_with(model, pose, gfx, f, tint, false, false);
         }
     }
 }
@@ -3369,21 +3365,23 @@ fn draw_clones(world: &World, hero: &Hero, model: &mut Model, pose: &Pose, gfx: 
     }
 }
 
-fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, alpha: f32, keep_shadow: bool, need_hull: bool) -> (u32, Vec<[Vec2; 3]>) {
+fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, tint: [f32; 4], keep_shadow: bool, need_hull: bool) -> (u32, Vec<[Vec2; 3]>) {
     let look = *gfx.look();
     let v0 = f.role_vertices.len();
     model.build(pose, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
     if !keep_shadow {
         f.role_batches.retain(|b| !b.shadow);
     }
-    if alpha < 1.0 {
+    if tint != [1.0; 4] {
         for b in &mut f.role_batches {
             if !b.shadow {
                 b.opaque = 0;
             }
         }
         for v in &mut f.role_vertices[v0..] {
-            v.color[3] *= alpha;
+            for (c, t) in v.color.iter_mut().zip(tint) {
+                *c *= t;
+            }
         }
     }
     let h = if need_hull { hull(f) } else { Vec::new() };
@@ -3394,15 +3392,15 @@ fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame,
 }
 
 fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
-    draw_model_with(model, pose, gfx, f, 1.0, true, false).0
+    draw_model_with(model, pose, gfx, f, [1.0; 4], true, false).0
 }
 
 fn draw_model_hull(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> (u32, Vec<[Vec2; 3]>) {
-    draw_model_with(model, pose, gfx, f, 1.0, true, true)
+    draw_model_with(model, pose, gfx, f, [1.0; 4], true, true)
 }
 
 fn draw_model_alpha(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, alpha: f32, keep_shadow: bool) -> u32 {
-    draw_model_with(model, pose, gfx, f, alpha, keep_shadow, false).0
+    draw_model_with(model, pose, gfx, f, [1.0, 1.0, 1.0, alpha], keep_shadow, false).0
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -5491,8 +5489,8 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.target = Some(0);
     game.update(t_fs + 2000.0);
     assert_eq!(game.hero.cell, far - IVec2::X);
-    assert_eq!(game.hero.pose(t_fs + 2000., &mut game.model, &game.vfs, &game.db).action, 401);
-    assert_eq!(game.dash_lines.len(), 1);
+    assert_eq!(game.hero.pose(t_fs + 2000., &mut game.model, &game.vfs, &game.db).action, 300);
+    assert!(game.combo_images.iter().any(|c| c.4 && c.1.feet == game.hero.pos && (915..=917).contains(&c.1.action)));
     assert!(game.target.is_none() && game.strikes.is_empty());
     assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpattack"));
     assert!(!game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpappear" || fx == "endurexpdeath"));

@@ -91,8 +91,15 @@ pub fn facing(from: IVec2, to: IVec2) -> f32 {
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }
 
-pub fn strike_landing(from: IVec2, target: IVec2) -> IVec2 {
-    target - cell_direction(from, target).round().as_ivec2()
+/// Where a Fatal Strike from `from` lands: beside `target` on walkable ground, nearest `from`.
+pub fn strike_landing(from: IVec2, target: IVec2, walkable: impl Fn(IVec2) -> bool) -> Option<IVec2> {
+    if (target - from).abs().max_element() <= 1 {
+        return Some(from);
+    }
+    (-1..=1)
+        .flat_map(|y| (-1..=1).map(move |x| target + IVec2::new(x, y)))
+        .filter(|&c| c != target && walkable(c))
+        .min_by_key(|&c| (c - from).length_squared())
 }
 
 /// The unit way from `from` toward `to` in cells.
@@ -109,4 +116,13 @@ pub fn offset(from: IVec2, to: IVec2) -> Vec2 {
 /// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
 pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
     (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
+}
+
+#[test]
+fn strike_lands_beside_the_target_around_walls() {
+    let (from, target) = (IVec2::ZERO, IVec2::new(5, 0));
+    assert_eq!(strike_landing(from, target, |_| true), Some(IVec2::new(4, 0)));
+    let landing = strike_landing(from, target, |c| c.x != 4);
+    assert!(landing.is_some_and(|c| c.x == 5 || c.x == 6));
+    assert_eq!(strike_landing(from, target, |c| c == target), None);
 }

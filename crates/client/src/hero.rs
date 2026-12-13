@@ -1058,13 +1058,12 @@ impl Hero {
         }
     }
 
-    pub fn fatal_attack(&mut self, now: f64, facing: f32, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
-        self.play(now, 401, facing, vfs, db, model);
-        if let Act::Attack { ms, frame_ms, .. } = &mut self.act {
-            let scale = (300. / *ms).min(0.5);
-            *ms *= scale;
-            *frame_ms *= scale;
-        }
+    /// Lands from a Fatal Strike in battle stand (`CRole::CtrlAction`).
+    pub fn fatal_attack(&mut self, now: f64, facing: f32) {
+        self.halt();
+        self.aim = facing;
+        self.facing = facing;
+        self.last_battle = Some(now);
     }
 
     pub fn visual_cell(&self, world: &World) -> IVec2 {

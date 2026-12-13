@@ -790,17 +790,16 @@ impl World {
         if let Target::Monster(m) = target
             && let Some((reach, share)) = self.fatal_strike(id, now)
         {
-            if gap > reach + SLACK_CELLS {
-                return;
-            }
-            if p.inv().crop().is_none() {
+            let kind = &self.kinds[&self.spawns[self.monsters[&m].spawn].kind];
+            let stays = kind.boss || kind.key.starts_with("guard");
+            let map = p.hero.map;
+            let Some(grid) = self.map(map) else { return };
+            let landing = if stays { Some(cell) } else { geo::strike_landing(cell, at, |c| grid.walkable(c)) };
+            let Some(landing) = landing.filter(|_| gap <= reach + SLACK_CELLS) else { return };
+            if self.players[&id].inv().crop().is_none() {
                 self.dismount(id);
             }
-            let p = &self.players[&id];
-            let kind = &self.kinds[&self.spawns[self.monsters[&m].spawn].kind];
-            let map = p.hero.map;
-            let landing = geo::strike_landing(cell, at);
-            if landing != cell && !kind.boss && !kind.key.starts_with("guard") && self.walkable(map, landing) {
+            if landing != cell {
                 self.place_player(id, map, landing.to_array());
                 self.refresh(id);
             }

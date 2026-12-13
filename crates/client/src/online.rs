@@ -23,6 +23,8 @@ use crate::zoomnum::{self, ZoomNum};
 const WHISPER: u8 = 1;
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
+/// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
+const KO_IMAGE_MS: f64 = 5000.0;
 
 pub struct Online {
     stream: TcpStream,
@@ -254,14 +256,22 @@ impl Game {
             self.online.sent.cell = cell;
         }
         let Some((hero, model)) = self.online.actor_mut(id, &mut self.hero, &mut self.model) else { return };
-        let from = hero.pos;
         hero.blink(&self.world, cell, now);
-        hero.fatal_attack(now, facing, &self.vfs, &self.db, model);
-        if from != hero.pos {
-            self.dash_lines.push((from, hero.pos, now));
+        hero.fatal_attack(now, facing);
+        // `CRole::CtrlAction` leaves a still of a random frame of 915–917 where the hero lands,
+        // three at most (`CPlayer::AddImage`).
+        let seed = (now.to_bits() >> 12).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let action = 915 + (seed % 3) as u32;
+        if model.clip(&self.vfs, &self.db, action).is_some() {
+            let frames = model.frames(&self.vfs, &self.db, action);
             let mut pose = hero.pose(now, model, &self.vfs, &self.db);
-            pose.feet = from;
-            self.combo_images.push((id, pose, now, 650.));
+            (pose.action, pose.frame) = (action, ((seed >> 8) % u64::from(frames.max(1))) as f32);
+            if self.combo_images.iter().filter(|c| c.0 == id && c.4).count() >= 3
+                && let Some(oldest) = self.combo_images.iter().position(|c| c.0 == id && c.4)
+            {
+                self.combo_images.remove(oldest);
+            }
+            self.combo_images.push((id, pose, now, KO_IMAGE_MS, true));
         }
     }
 
@@ -628,7 +638,7 @@ impl Game {
                     for beat in [0.5, 1.0] {
                         let at = now + rules::skill::BLOW_MS + (beat - 0.25) * art.extra_command;
                         let pose = hero.pose(at - art.extra_command * 0.25, model, &self.vfs, &self.db);
-                        self.combo_images.push((by, pose, at, art.trace_lifetime));
+                        self.combo_images.push((by, pose, at, art.trace_lifetime, false));
                     }
                 }
                 if leg.is_none() {
