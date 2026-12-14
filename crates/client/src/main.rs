@@ -1067,7 +1067,7 @@ impl Game {
                 None => return false,
             },
             skill::STATUS => Aim::Hero,
-            skill::LINE | skill::CROSS | skill::RADIANT_PALM | skill::BLADE_TEMPEST => {
+            skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST => {
                 if self.world.tile(self.world.world_to_cell(p)).is_none() {
                     return false;
                 }
@@ -1081,7 +1081,7 @@ impl Game {
                 }
                 Aim::Cell(self.hero.cell + (dir * AIM_CELLS).round().as_ivec2())
             }
-            skill::WAVE | skill::DANCE | skill::KRAKENS_REVENGE => {
+            skill::WAVE | skill::KRAKENS_REVENGE => {
                 if let Some(target) = self.hostile_at(p) {
                     Aim::Role(target)
                 } else {
@@ -1957,7 +1957,11 @@ impl Game {
                     (skill::ROAR_SORT, _) => self.team_spell_targets(Aim::Hero, i32::MAX).into_iter().flatten().map(Some).collect(),
                     (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => support(),
                     (skill::SPARK | skill::MEDITATE | skill::AURA | skill::DEFENDER | skill::CLONE | skill::SHIELD_BLOCK | skill::OBLIVION | skill::COUNTER_KILL | skill::TRANSFORM, _) => vec![None],
-                    (skill::DANCE, _) => around(self.world.world_to_cell(from), 28),
+                    (skill::DANCE, Some(aim_c)) => {
+                        let wave = times.max(1).saturating_sub(self.casts[c].pulses);
+                        around(skill::dance_wave_cell(self.world.world_to_cell(from), aim_c, wave, reach), 28)
+                    }
+                    (skill::DANCE, None) => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::STORM | skill::CHARGING_VORTEX | skill::CANNON_BARRAGE | skill::SCURVY_BOMB, Some(centre)) => around(centre, 28),
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
@@ -2888,14 +2892,36 @@ impl Game {
                 &art.terrain_units
             };
             if !terrain.is_empty() && landed >= 0.0 {
-                let landed = if magic.sort == skill::DANCE {
+                if magic.sort == skill::DANCE {
+                    self.effects.prepare(gfx, "Evendanceapp");
                     let gap = art.trace_delay.max(1.0);
-                    let pulse = (landed / gap).floor().min(f64::from(magic.ranks[cast.level].times));
-                    landed - pulse.max(1.0) * gap
-                } else {
-                    landed
-                };
-                if magic.sort == skill::STORM {
+                    let from_cell = w.world_to_cell(cast.from);
+                    let aim_cell = w.world_to_cell(target);
+                    let reach = magic.ranks[cast.level].range;
+                    let waves = magic.ranks[cast.level].times.max(1);
+                    let facing = cast.forward_angle();
+                    let mut lay = |name, pos: Vec2, age: f64| {
+                        if age >= 0.0 {
+                            let cell = w.world_to_cell(pos);
+                            grounds.push((bases.len(), name, pos, facing, age));
+                            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                        }
+                    };
+                    for wave in 0..waves {
+                        let cell = skill::dance_wave_cell(from_cell, aim_cell, wave, reach);
+                        let pos = w.cell_to_world(cell);
+                        let warn_age = landed - f64::from(wave) * gap;
+                        if (0.0..gap).contains(&warn_age) {
+                            lay("Evendanceapp", pos, warn_age);
+                        }
+                        let burst_age = landed - f64::from(wave + 1) * gap;
+                        if burst_age >= 0.0 {
+                            for unit in terrain {
+                                lay(&unit.name, pos, burst_age - unit.delay_ms);
+                            }
+                        }
+                    }
+                } else if magic.sort == skill::STORM {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
                         && let Aim::Cell(cell) = cast.aim
                     {

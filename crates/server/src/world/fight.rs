@@ -1386,8 +1386,8 @@ impl World {
             },
             STATUS if s.target == 0 => hostile(aim)?,
             STATUS => Aim::Me,
-            WAVE | LINE | CROSS | DANCE | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
-            FAN | FOG | STORM | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => cell(aim)?,
+            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
+            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => cell(aim)?,
             AREA if s.target & AT_CELL != 0 => cell(aim)?,
             AREA => Aim::Me,
             ATTACK | SHADE | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => hostile(aim)?,
@@ -1476,7 +1476,11 @@ impl World {
                     .filter(|t| !matches!(t, Target::Hero(q) if self.players[q].fight.status.flying(now)))
                     .map(Some).collect()
             }
-            (DANCE, _) => around(self, from, geo::MOST),
+            (DANCE, Some(centre)) => {
+                let wave = rank.times.max(1).saturating_sub(sp.pulses);
+                around(self, dance_wave_cell(from, centre, wave, reach), geo::MOST)
+            }
+            (DANCE, None) => around(self, from, geo::MOST),
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(self, from, geo::MOST),
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
             (GALE_BOMB, Some(centre)) => around(self, centre, 3),
