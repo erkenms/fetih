@@ -227,7 +227,7 @@ pub struct Model {
     look: u32,
     stance: u32,
     armor: u32,
-    right_id: Option<u32>,
+    pub right_id: Option<u32>,
     left_id: Option<u32>,
     mount_id: Option<u32>,
     body: Vec<SubMesh>,

@@ -185,6 +185,20 @@ pub fn dance_share(level: usize, remaining: u32) -> u32 {
     waves[level.min(6)][3 - remaining.clamp(1, 3) as usize]
 }
 
+/// Center cell of Twilight Dance's `wave` (0-based) stepping forward along the aimed direction.
+pub fn dance_wave_cell(from: glam::IVec2, aim: glam::IVec2, wave: u32, range: i32) -> glam::IVec2 {
+    let dir = (aim - from).as_vec2().normalize_or_zero();
+    if dir == glam::Vec2::ZERO {
+        return from;
+    }
+    from + (dir * (range.max(1) as f32 * (wave + 1) as f32)).round().as_ivec2()
+}
+
+/// Outward throw distance of Fatal Cross in cells (`close` is one leg, `distance` is out and back).
+pub fn cross_reach(rank: &data::Rank) -> i32 {
+    if rank.close_share > 0 { rank.close_share as i32 } else { (rank.distance / 2).max(1) }
+}
+
 pub fn passive(sort: u32) -> bool {
     matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE)
 }

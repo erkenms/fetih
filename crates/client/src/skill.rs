@@ -248,8 +248,8 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 trace_delay: numbers.trace_delay,
                 trace_parabola: get("traceeffecttype") == "1",
                 terrain_units,
-                // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE) or ini flag.
-                dir_terrain: get("isdirterrianeffect") == "1" || matches!(skill.sort, 3 | FAN | LINE),
+                // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE, MortalStrike) or ini flag.
+                dir_terrain: get("isdirterrianeffect") == "1" || matches!(skill.sort, 3 | FAN | LINE | MORTAL_STRIKE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
                 cooldown: numbers.cooldown,
@@ -394,6 +394,16 @@ fn spells_load_what_they_cast_with() {
     assert!(magics[&1045].ranks[0].art.dir_terrain && magics[&1045].ranks[0].art.terrain_units.len() == 6);
     assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
     assert!(magics[&1046].ranks[0].art.dir_terrain && magics[&1046].ranks[4].art.terrain_units.len() == 20);
+    assert_eq!(magics[&11990].ranks[0].art.terrain_effect(), "HitOne");
+    assert!(magics[&11990].ranks[0].art.dir_terrain);
+    for i in 1..=4 {
+        let p = format!("c3/effect/skill/hitone/{i}.c3");
+        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty(), "{p} empty");
+        if i != 3 {
+            assert!(parsed.meshes.iter().all(|m| m.two_sided), "{p} must parse 2SID");
+        }
+    }
 }
 
 

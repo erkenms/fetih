@@ -923,7 +923,6 @@ impl World {
             return;
         }
         let blow = |at| (at, Pending::Blow { by: id, target, damage: None, from: cell, reach: range + SLACK_CELLS, knife: false });
-        self.pending.push(blow(now + BLOW_MS));
         let p = &self.players[&id];
         if let Some((level, s, _)) = p.known(SHADOW_CLONE) {
             for i in 0..p.fight.status.clones {
@@ -944,20 +943,35 @@ impl World {
             }
             Some((kind, level, s.sort, s.ranks.get(level)?))
         });
+        let mut replaced_blow = false;
         if let Some((kind, level, sort, rank)) = passive
             && self.below(100) < rank.percent
         {
             let radius = if sort == SPIN { rank.distance } else { rank.range };
-            let targets: Vec<_> = self.hostiles(id, now).into_iter()
-                .filter(|(_, at)| paces(*at, cell) <= radius)
-                .take(geo::MOST).map(|(t, _)| Some(t)).collect();
+            let mut targets = Vec::new();
+            if self.target_cell(target).is_some_and(|at| paces(at, cell) <= radius) {
+                targets.push(Some(target));
+            }
+            for (t, at) in self.hostiles(id, now) {
+                if t != target && paces(at, cell) <= radius {
+                    if targets.len() >= geo::MOST {
+                        break;
+                    }
+                    targets.push(Some(t));
+                }
+            }
             if !targets.is_empty() {
+                replaced_blow = true;
                 let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
                 spell.targets = Some(targets);
                 self.players.get_mut(&id).unwrap().train(kind);
-                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: Aim::Me });
+                let cast_aim = if sort == MORTAL_STRIKE { Aim::Role(target) } else { Aim::Me };
+                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: cast_aim });
                 self.schedule(now + BLOW_MS, Pending::Spell(Box::new(spell)));
             }
+        }
+        if !replaced_blow {
+            self.pending.push(blow(now + BLOW_MS));
         }
         if let Some((kind, level, chance)) = combo
             && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
@@ -1307,7 +1321,7 @@ impl World {
         // Fast Blade and Scent Sword strike each in their line as their art gets there.
         if matches!(s.sort, LINE | CROSS) {
             let cross = s.sort == CROSS;
-            let reach = if cross { rank.distance } else { rank.range.max(4) } as f32;
+            let reach = if cross { cross_reach(rank) } else { rank.range.max(4) } as f32;
             let impact = if cross { rank.trace_delay } else { LINE_IMPACT_MS };
             let targets = self.in_line(id, cell, at, reach, if cross { rank.range as f32 } else { LINE_WIDTH }, now);
             if targets.is_empty() {
@@ -1372,8 +1386,8 @@ impl World {
             },
             STATUS if s.target == 0 => hostile(aim)?,
             STATUS => Aim::Me,
-            WAVE | LINE | CROSS | DANCE | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
-            FAN | FOG | STORM | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => cell(aim)?,
+            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
+            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => cell(aim)?,
             AREA if s.target & AT_CELL != 0 => cell(aim)?,
             AREA => Aim::Me,
             ATTACK | SHADE | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => hostile(aim)?,
@@ -1462,7 +1476,11 @@ impl World {
                     .filter(|t| !matches!(t, Target::Hero(q) if self.players[q].fight.status.flying(now)))
                     .map(Some).collect()
             }
-            (DANCE, _) => around(self, from, geo::MOST),
+            (DANCE, Some(centre)) => {
+                let wave = rank.times.max(1).saturating_sub(sp.pulses);
+                around(self, dance_wave_cell(from, centre, wave, reach), geo::MOST)
+            }
+            (DANCE, None) => around(self, from, geo::MOST),
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(self, from, geo::MOST),
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
             (GALE_BOMB, Some(centre)) => around(self, centre, 3),

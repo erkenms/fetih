@@ -3421,4 +3421,78 @@ mod tests {
         };
         assert_eq!(cliff_wall.monster_step(IVec2::new(4, 5), IVec2::new(7, 5), 1, IVec2::new(4, 5)), None);
     }
+
+    #[test]
+    fn trojan_epic_skills_hit_once_and_advance_as_expected() {
+        let Some(mut world) = test_world() else { return };
+        let one = join(&mut world, 1, "Trojan");
+        let two = join(&mut world, 2, "Near");
+        let three = join(&mut world, 3, "Far");
+        let (map, from, _) = arena(&mut world, 1);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, (from + IVec2::new(1, 0)).to_array());
+        world.relocate(3, map, (from + IVec2::new(3, 0)).to_array());
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1]);
+        p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1]);
+        p.hero.skills = vec![(11980, 0), (11990, 0), (12070, 0)];
+        for id in [2, 3] {
+            world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        }
+
+        // Mortal Strike (11990): when it triggers on a swing, the primary target takes 1 hit, not 2.
+        let mut triggered = false;
+        for _ in 0..40 {
+            let _ = one.try_iter().count();
+            let _ = two.try_iter().count();
+            let _ = three.try_iter().count();
+            for id in [2, 3] {
+                world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+            }
+            world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+            world.handle(1, Up::Swing { target: net::Target::Hero(2), action: 401 });
+            let cast_passive = one.try_iter().any(|m| matches!(m, Down::Cast { skill: 11990, .. }));
+            land(&mut world);
+            if cast_passive {
+                let near_hits = two.try_iter().filter(|m| matches!(m, Down::Struck { id: 2, .. })).count();
+                let far_hits = three.try_iter().filter(|m| matches!(m, Down::Struck { id: 3, .. })).count();
+                assert_eq!(near_hits, 1, "primary target must not take both normal and passive damage");
+                assert_eq!(far_hits, 1, "nearby target within range must take passive damage");
+                triggered = true;
+                break;
+            }
+        }
+        assert!(triggered, "Mortal Strike should trigger within 40 swings");
+
+        // Twilight Dance (12070): 3 waves advance along the aimed direction.
+        world.relocate(2, map, (from + IVec2::new(3, 0)).to_array());
+        world.relocate(3, map, (from + IVec2::new(9, 0)).to_array());
+        for id in [2, 3] {
+            world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        }
+        let _ = two.try_iter().count();
+        let _ = three.try_iter().count();
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: 12070, aim: net::Aim::Cell((from + IVec2::new(12, 0)).to_array()) });
+        let t0 = world.now();
+        world.fight_tick(t0 + 550.0);
+        assert!(two.try_iter().any(|m| matches!(m, Down::Struck { id: 2, .. })), "wave 1 hits near target");
+        assert!(!three.try_iter().any(|m| matches!(m, Down::Struck { id: 3, .. })), "wave 1 must not hit wave 3 target");
+        world.fight_tick(t0 + 1600.0);
+        assert!(three.try_iter().any(|m| matches!(m, Down::Struck { id: 3, .. })), "wave 3 hits far target");
+
+        // Fatal Cross (11980): hits within outward leg (13 paces), not at 18 paces.
+        world.relocate(2, map, (from + IVec2::new(10, 0)).to_array());
+        world.relocate(3, map, (from + IVec2::new(18, 0)).to_array());
+        for id in [2, 3] {
+            world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        }
+        let _ = two.try_iter().count();
+        let _ = three.try_iter().count();
+        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.handle(1, Up::Cast { skill: 11980, aim: net::Aim::Cell((from + IVec2::new(20, 0)).to_array()) });
+        land(&mut world);
+        assert!(two.try_iter().any(|m| matches!(m, Down::Struck { id: 2, .. })), "Fatal Cross hits target at 10 paces");
+        assert!(!three.try_iter().any(|m| matches!(m, Down::Struck { id: 3, .. })), "Fatal Cross does not hit beyond 13 paces");
+    }
 }
