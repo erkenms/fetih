@@ -284,6 +284,26 @@ impl World {
             .collect()
     }
 
+    /// Those `by` may hit as the ways they are drawn walking: a monster from the cell it
+    /// left to where it is until its step is done.
+    fn spans(&self, by: u32, now: f64) -> Vec<(Target, Vec2, Vec2)> {
+        self.hostiles(by, now).into_iter().map(|(t, cell)| {
+            let left = match t {
+                Target::Monster(id) => self.monsters.get(&id)
+                    .filter(|m| now - m.stepped < super::STEP_MS)
+                    .map_or(cell, |m| m.left),
+                Target::Hero(_) => cell,
+            };
+            (t, left.as_vec2(), cell.as_vec2())
+        }).collect()
+    }
+
+    /// Those `by` may hit along the line from `from` toward `at`, nearest first, with how far along.
+    fn in_line(&self, by: u32, from: IVec2, at: IVec2, reach: f32, width: f32, now: f64) -> Vec<(Target, f32)> {
+        let dir = (at - from).as_vec2().normalize_or_zero();
+        geo::in_line(self.spans(by, now), from.as_vec2(), dir, reach, width)
+    }
+
     fn around(&self, by: u32, centre: IVec2, reach: i32, limit: usize, except: Option<Target>, now: f64) -> Vec<Target> {
         geo::around(self.hostiles(by, now), centre, reach, limit, except)
     }
@@ -449,7 +469,7 @@ impl World {
             return;
         }
         let (map, from) = (m.map, m.cell);
-        m.cell = to;
+        (m.cell, m.left) = (to, to);
         m.next_step = m.next_step.max(now + f64::from(motion.duration()));
         self.monster_blocks.move_role(id, (map, from), (map, to));
         self.tell_monster_watchers(id, told);
@@ -1284,20 +1304,22 @@ impl World {
             return;
         }
 
-        // Fast Blade and Scent Sword strike along their line, the nearer first.
+        // Fast Blade and Scent Sword strike each in their line as their art gets there.
         if matches!(s.sort, LINE | CROSS) {
             let cross = s.sort == CROSS;
-            let reach = if cross { rank.distance } else { rank.range.max(4) };
-            let end = cell + (geo::cell_direction(cell, at) * reach as f32).round().as_ivec2();
-            let impact = if cross { rank.trace_delay } else if skill_id == SCENT_SWORD { 320.0 } else { 80.0 };
-            let targets = geo::in_line(self.hostiles(id, now), cell, end, if cross { rank.range as f32 } else { 1.5 });
+            let reach = if cross { rank.distance } else { rank.range.max(4) } as f32;
+            let impact = if cross { rank.trace_delay } else { LINE_IMPACT_MS };
+            let targets = self.in_line(id, cell, at, reach, if cross { rank.range as f32 } else { LINE_WIDTH }, now);
             if targets.is_empty() {
                 self.missed(id, skill_id, level, aim);
             }
-            for target in targets {
-                let Some(to) = self.target_cell(target) else { continue };
-                let hit_at = now + impact + if cross { f64::from(geo::pixels(cell, to)) / CROSS_PIXELS_PER_MS } else { 40.0 * f64::from(paces(to, cell)) };
-                self.schedule_hit(hit_at, id, skill_id, level, aim, cell, target, None);
+            for (target, along) in targets {
+                let front = if cross {
+                    f64::from(geo::screen((at - cell).as_vec2().normalize_or_zero() * along).length()) / CROSS_PIXELS_PER_MS
+                } else {
+                    line_front_ms(along, reach)
+                };
+                self.schedule_hit(now + impact + front, id, skill_id, level, aim, cell, target, None);
             }
             return;
         }
@@ -1445,13 +1467,12 @@ impl World {
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
             (GALE_BOMB, Some(centre)) => around(self, centre, 3),
             (KRAKENS_REVENGE, Some(centre)) => around(self, centre, [3, 3, 4, 4, 5][level.min(4)]),
-            (RADIANT_PALM, Some(at)) => {
-                let end = from + (geo::cell_direction(from, at) * rank.distance.max(4) as f32).round().as_ivec2();
-                geo::in_line(self.hostiles(by, now), from, end, 1.5).into_iter().map(Some).collect()
-            }
-            (BLADE_TEMPEST, _) => {
-                let end = sp.dest.unwrap_or(from);
-                geo::in_line(self.hostiles(by, now), from, end, 1.8).into_iter().map(Some).collect()
+            (RADIANT_PALM, Some(at)) => self.in_line(by, from, at, rank.distance.max(4) as f32, LINE_WIDTH, now)
+                .into_iter().map(|(t, _)| Some(t)).collect(),
+            (BLADE_TEMPEST, Some(at)) => {
+                let dashed = sp.dest.map_or(0.0, |end| (end - from).as_vec2().length());
+                self.in_line(by, from, at, dashed + TEMPEST_REACH, TEMPEST_WIDTH, now)
+                    .into_iter().map(|(t, _)| Some(t)).collect()
             }
             (FOG, Some(centre)) => {
                 let near = self.around(by, centre, reach, geo::MOST, None, now);

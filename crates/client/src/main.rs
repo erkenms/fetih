@@ -196,6 +196,8 @@ struct Cast {
     wound: f64,
     front: f32,
     targets: Option<Vec<Option<Target>>>,
+    /// Whom a line slash strikes, fixed as it's cast as the server fixes them, and how far along.
+    line: Vec<(Target, f32)>,
     wounded: bool,
     arrows: Vec<Arrow>,
     /// Whom its `Role3DEffectOfTarget` plays on, from when.
@@ -230,6 +232,7 @@ impl Cast {
             land: start + flight, wound: start + flight, front: -1.0,
             targets: None, wounded: false, arrows: Vec::new(), struck: Vec::new(),
             damage: Some(damage), pulses: 1, pulse_at: start, dest: None, dragged: false,
+            line: Vec::new(),
         }
     }
 }
@@ -407,6 +410,8 @@ const SWING_MS: f32 = 800.0;
 /// Throwing knives, by item id / 1000.
 const KNIFE: u32 = 613;
 const MELEE_TARGET_RANGE: i32 = 6;
+/// How far off a line skill's aim is sent, so its way is exact to half a degree.
+const AIM_CELLS: f32 = 64.0;
 const QUICK_KEYS: [KeyCode; ui::QUICK] = [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyT];
 
 /// Gives the hero `skills`, each but the XP skills put in the first free slot as
@@ -873,8 +878,15 @@ impl Game {
         rules::geo::walkable_line(from, dir, steps, |cell| self.world.walkable(cell))
     }
 
-    fn in_line(&self, from: IVec2, to: IVec2, width: f32) -> Vec<Target> {
-        rules::geo::in_line(self.hostiles().map(|(t, cell, _)| (t, cell)), from, to, width)
+    /// Those in the line `reach` cells long from `from` toward `at`, as they are drawn,
+    /// nearest first, with how far along.
+    fn in_line(&self, from: Vec2, at: IVec2, reach: f32, width: f32) -> Vec<(Target, f32)> {
+        let dir = (at.as_vec2() - from).normalize_or_zero();
+        let spans = self.hostiles().map(|(t, _, pos)| {
+            let at = self.world.cell_at(pos);
+            (t, at, at)
+        });
+        rules::geo::in_line(spans, from, dir, reach, width)
     }
 
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
@@ -1055,7 +1067,21 @@ impl Game {
                 None => return false,
             },
             skill::STATUS => Aim::Hero,
-            skill::WAVE | skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST | skill::KRAKENS_REVENGE => {
+            skill::LINE | skill::CROSS | skill::RADIANT_PALM | skill::BLADE_TEMPEST => {
+                if self.world.tile(self.world.world_to_cell(p)).is_none() {
+                    return false;
+                }
+                // The exact way to the role under the pointer or the ground, as a far cell.
+                let toward = self.hostile_at(p)
+                    .and_then(|t| t.point(&self.monsters, &self.online.peers))
+                    .map_or(p, |(pos, _)| pos);
+                let dir = (self.world.cell_at(toward) - self.hero.cell.as_vec2()).normalize_or_zero();
+                if dir == Vec2::ZERO {
+                    return false;
+                }
+                Aim::Cell(self.hero.cell + (dir * AIM_CELLS).round().as_ivec2())
+            }
+            skill::WAVE | skill::DANCE | skill::KRAKENS_REVENGE => {
                 if let Some(target) = self.hostile_at(p) {
                     Aim::Role(target)
                 } else {
@@ -1504,6 +1530,7 @@ impl Game {
             pulse_at: if sort == skill::VORTEX { f64::INFINITY } else { now },
             dest,
             dragged: false,
+            line: Vec::new(),
         });
     }
 
@@ -1716,8 +1743,8 @@ impl Game {
         }
     }
 
-    /// FastBlade (`1045`) and ScentSword (`1046`): strike each target along the line right as its
-    /// matching `.tme` unit erupts (`FastBlade`) or drops from the sky onto the ground (`ScentSword`).
+    /// FastBlade (`1045`) and ScentSword (`1046`): strike each in the line as it is cast, right as
+    /// the art gets to it: FastBlade's beams erupt from the ground, ScentSword's swords drop first.
     fn line_hits(&mut self, c: usize, now: f64, reach: i32, share: u32) {
         let cast = &self.casts[c];
         if cast.wounded {
@@ -1729,48 +1756,31 @@ impl Game {
             return;
         };
         let (id, level, from, start) = (cast.id, cast.level, cast.from, cast.start);
-        let Some((target_pos, _)) = cast.aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers) else { return };
         let age = now - start;
         let art = &self.ui.magics[&id].ranks[level].art;
-        let sound = art.sound.clone();
-        // FastBlade beams erupt immediately from the ground; ScentSword's `sword-l` drops from above first.
         let cross = self.ui.magics[&id].sort == skill::CROSS;
-        let impact_ms = if cross { art.trace_delay } else if id == skill::SCENT_SWORD { 320.0 } else { 80.0 };
-        let units: Vec<(f32, f64)> = art
-            .terrain_units
-            .iter()
-            .filter(|u| !u.name.get(..9).is_some_and(|p| p.eq_ignore_ascii_case("flyflower")))
-            .map(|u| (u.offset.x.abs(), u.delay_ms))
-            .collect();
-        let max_delay = units.iter().map(|&(_, d)| d).fold(0.0_f64, f64::max);
-        let step = s2dr45vp_step(target_pos - from);
-        let step_len = step.length().max(1.0);
-        let step_dir = step / step_len;
-
-        let start_c = self.world.world_to_cell(from);
-        let dir = (aim_c - start_c).as_vec2().normalize_or_zero();
-        let end_c = start_c + (dir * reach as f32).round().as_ivec2();
-        let line = self.in_line(start_c, end_c, if cross { self.ui.magics[&id].ranks[level].range as f32 } else { 1.5 });
+        let impact_ms = if cross { art.trace_delay } else { skill::LINE_IMPACT_MS };
+        let start_c = self.world.cell_at(from);
+        let dir = (aim_c.as_vec2() - start_c).normalize_or_zero();
+        let reach = reach as f32;
+        let front = |along: f32| if cross {
+            f64::from(rules::geo::screen(dir * along).length()) / skill::CROSS_PIXELS_PER_MS
+        } else {
+            skill::line_front_ms(along, reach)
+        };
         if self.casts[c].targets.is_none() {
+            let sound = art.sound.clone();
             self.sound.impact(&self.vfs, &sound, now);
+            let width = if cross { self.ui.magics[&id].ranks[level].range as f32 } else { skill::LINE_WIDTH };
+            self.casts[c].line = self.in_line(start_c, aim_c, reach, width);
             self.casts[c].targets = Some(Vec::new());
         }
-        let mut ready = Vec::new();
-        for i in line {
-            if self.casts[c].struck.iter().any(|&(t, _)| t == Some(i)) {
-                continue;
-            }
-            let Some((pos, _)) = i.point(&self.monsters, &self.online.peers) else { continue };
-            let proj_ox = ((pos - from).dot(step_dir).max(0.0) / step_len) * 32.0;
-            let delay = units
-                .iter()
-                .min_by(|a, b| (a.0 - proj_ox).abs().total_cmp(&(b.0 - proj_ox).abs()))
-                .map_or(0.0, |&(_, d)| d);
-            let delay = if cross { f64::from(pos.distance(from)) / skill::CROSS_PIXELS_PER_MS } else { delay };
-            if age >= delay + impact_ms {
-                ready.push(i);
-            }
-        }
+        let ready: Vec<_> = self.casts[c].line.iter()
+            .filter(|&&(t, along)| age >= front(along) + impact_ms
+                && !self.casts[c].struck.iter().any(|&(s, _)| s == Some(t)))
+            .map(|&(t, _)| t)
+            .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
+            .collect();
         for target in ready {
             let damage = self.blow(share, target, now);
             if let Target::Monster(i) = target {
@@ -1778,8 +1788,7 @@ impl Game {
             }
             self.casts[c].struck.push((Some(target), now));
         }
-        let max_delay = if cross { f64::from(reach) * 64.0 / skill::CROSS_PIXELS_PER_MS } else { max_delay };
-        if age >= max_delay + impact_ms + 50.0 {
+        if age >= front(reach) + impact_ms + 50.0 {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
         }
@@ -1954,15 +1963,14 @@ impl Game {
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
                     (skill::KRAKENS_REVENGE, Some(centre)) => around(centre, [3, 3, 4, 4, 5][level.min(4)]),
                     (skill::RADIANT_PALM, Some(aim_c)) => {
-                        let start_c = self.world.world_to_cell(from);
-                        let unit = (aim_c - start_c).as_vec2().normalize_or_zero();
-                        let end_c = start_c + (unit * distance.max(4) as f32).round().as_ivec2();
-                        self.in_line(start_c, end_c, 1.5).into_iter().map(Some).collect()
+                        self.in_line(self.world.cell_at(from), aim_c, distance.max(4) as f32, skill::LINE_WIDTH)
+                            .into_iter().map(|(t, _)| Some(t)).collect()
                     }
-                    (skill::BLADE_TEMPEST, _) => {
-                        let start_c = self.world.world_to_cell(from);
-                        let end_c = dest.unwrap_or(self.hero.cell);
-                        self.in_line(start_c, end_c, 1.8).into_iter().map(Some).collect()
+                    (skill::BLADE_TEMPEST, Some(aim_c)) => {
+                        let start = self.world.cell_at(from);
+                        let dashed = dest.map_or(0.0, |end| (end.as_vec2() - start).length());
+                        self.in_line(start, aim_c, dashed + skill::TEMPEST_REACH, skill::TEMPEST_WIDTH)
+                            .into_iter().map(|(t, _)| Some(t)).collect()
                     }
                     (skill::FOG, Some(centre)) => self.around(centre, reach, 28, None).into_iter()
                         .filter(|target| matches!(target, Target::Peer(_)) || self.rng.below(100) < chance)
@@ -2872,29 +2880,53 @@ impl Game {
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else {
-                    // Shuriken Vortex replays cyclonehandattack.tme at the hero each pulse;
-                    // directional TME (`S2DR45VP`) projects unit.offset.x along the aim vector.
                     let origin = cast.from - Vec2::new(0.0, cast.lift);
                     let base_age = if magic.sort == skill::VORTEX { now - cast.pulse_at } else { landed };
-                    let step = art.dir_terrain.then(|| s2dr45vp_step(target - cast.from));
-                    for unit in terrain {
-                        let unit_age = base_age - unit.delay_ms;
-                        if unit_age < 0.0 {
-                            continue;
+                    let mut lay = |name, pos: Vec2, facing: f32, age: f64| {
+                        if age >= 0.0 {
+                            let cell = w.world_to_cell(pos);
+                            grounds.push((bases.len(), name, pos, facing, age));
+                            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                         }
-                        let (pos, facing) = if let Some(step) = step {
-                            if unit.offset.x == 0.0 {
-                                (origin, cast.forward_angle())
-                            } else {
-                                (origin + step * (unit.offset.x.abs() / 32.0), 0.0)
+                    };
+                    if magic.sort == skill::LINE {
+                        // A line slash lies along its exact way as far as it hits: its farthest
+                        // unit's art every `LINE_SPACING` out, each as the front gets there, and
+                        // its flowers as laid. The art is flat, so it faces the viewer: FastBlade's
+                        // beams stand upright, ScentSword's swords lean `\` and flip to lean across.
+                        let dir = (w.cell_at(target) - w.cell_at(cast.from)).normalize_or_zero();
+                        let reach = magic.ranks[cast.level].range.max(4) as f32;
+                        let far = terrain.iter().filter(|u| !u.flower()).map(|u| u.offset.x.abs()).fold(0.0, f32::max).max(1.0);
+                        let way = rules::geo::screen(dir);
+                        let across = if way.y.abs() * 20.0 < way.x.abs() { way.x > 0.0 } else { way.x * way.y < 0.0 };
+                        let facing = if cast.id == skill::SCENT_SWORD && !across { 180.0 } else { 0.0 };
+                        for unit in terrain.iter().filter(|u| u.flower()) {
+                            let along = unit.offset.x.abs() / far * reach;
+                            lay(&unit.name, origin + rules::geo::screen(dir * along), 0.0, base_age - unit.delay_ms);
+                        }
+                        if let Some(unit) = terrain.iter().filter(|u| !u.flower()).max_by(|a, b| a.offset.x.abs().total_cmp(&b.offset.x.abs())) {
+                            let n = (reach / skill::LINE_SPACING).round().max(1.0) as usize;
+                            for k in 1..=n {
+                                let along = reach * k as f32 / n as f32;
+                                let age = base_age - skill::line_front_ms(along, reach);
+                                let age = if cast.id == skill::SCENT_SWORD && age >= 0.0 { age * skill::SWORD_PACE + skill::SWORD_SKIP_MS } else { age };
+                                lay(&unit.name, origin + rules::geo::screen(dir * along), facing, age);
                             }
-                        } else {
-                            let anchor = if magic.sort == skill::VORTEX { origin } else { to };
-                            (anchor + Vec2::new(unit.offset.x, unit.offset.y * 0.5), 0.0)
-                        };
-                        let cell = w.world_to_cell(pos);
-                        grounds.push((bases.len(), unit.name.as_str(), pos, facing, unit_age));
-                        bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                        }
+                    } else {
+                        // Shuriken Vortex replays cyclonehandattack.tme at the hero each pulse;
+                        // directional TME (`S2DR45VP`) projects unit.offset.x along the aim vector,
+                        // and `CTerainEffectUnit::Process` turns every unit the attacker's way.
+                        let step = art.dir_terrain.then(|| (s2dr45vp_step(target - cast.from) / 32.0, cast.forward_angle()));
+                        for unit in terrain {
+                            let (pos, facing) = if let Some((per, angle)) = step {
+                                (origin + per * unit.offset.x.abs(), angle)
+                            } else {
+                                let anchor = if magic.sort == skill::VORTEX { origin } else { to };
+                                (anchor + Vec2::new(unit.offset.x, unit.offset.y * 0.5), 0.0)
+                            };
+                            lay(&unit.name, pos, facing, base_age - unit.delay_ms);
+                        }
                     }
                 }
             }
@@ -5454,7 +5486,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     let p2 = step * (444.0 / 32.0);
     assert!((p1.x * p2.y - p1.y * p2.x).abs() < 1e-3, "FastBlade units must be collinear");
 
-    // 2. ScentSword waits for its falling sword longer than FastBlade's ground eruption.
+    // 2. ScentSword strikes as its sword lands, with FastBlade's timing.
     game.become_class(0, debug::Preset::Skilled);
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: 420309, amount: 1 });
     place(&mut game, &[IVec2::new(3, 0)]);
@@ -5462,7 +5494,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     let hp_before = game.monsters[0].hp;
     assert!(game.aim_spell(skill::SCENT_SWORD, aim, 0.0));
     game.update(0.0);
-    game.update(180.0);
+    game.update(60.0);
     assert_eq!(game.monsters[0].hp, hp_before, "ScentSword must not hit before sword drops");
     game.update(600.0);
     assert!(game.monsters[0].hp < hp_before, "ScentSword must hit once sword lands");

@@ -55,7 +55,7 @@ const JEWELS: [(Gear, &[u32]); 5] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 1
 
 const CLASSES: [Class; 7] = [
     Class { name: "Trojan", first: 10, top: 15, bag: &[614, 614], gear: &[
-        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[410]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
+        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[420]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
     ] },
     Class { name: "Warrior", first: 20, top: 25, bag: &[], gear: &[
         (Gear::Head, &[111]), (Gear::Body, &[131]), (Gear::Right, &[410]), (Gear::Left, &[900]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],

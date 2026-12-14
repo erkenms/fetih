@@ -88,6 +88,13 @@ pub struct TerrainUnit {
     pub offset: Vec2,
 }
 
+impl TerrainUnit {
+    /// ScentSword's petals, strewn about its line, not a blade of it.
+    pub fn flower(&self) -> bool {
+        self.name.get(..9).is_some_and(|p| p.eq_ignore_ascii_case("flyflower"))
+    }
+}
+
 pub struct Art {
     /// `ActOfAttacker`, played with `IntoneEffect` for `IntoneDuration` and
     /// `Role3DEffectOfAttaker` on the caster.

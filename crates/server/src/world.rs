@@ -309,6 +309,9 @@ struct Monster {
     hp: u32,
     home: IVec2,
     cell: IVec2,
+    /// The cell it last stepped from, and when: its client draws it walking between them.
+    left: IVec2,
+    stepped: f64,
     next_wander: f64,
     died: f64,
     /// The hero it's after, the one it's watching and when it makes up its mind.
@@ -657,6 +660,8 @@ impl World {
                 hp: life,
                 home,
                 cell: home,
+                left: home,
+                stepped: 0.0,
                 next_wander,
                 died: 0.0,
                 target: None,
@@ -948,9 +953,10 @@ impl World {
     }
 
     fn move_monster(&mut self, id: u32, cell: IVec2, born: bool) {
+        let now = self.now();
         let m = self.monsters.get_mut(&id).unwrap();
         let (map, from) = (m.map, m.cell);
-        m.cell = cell;
+        (m.cell, m.left, m.stepped) = (cell, if born { cell } else { from }, now);
         self.monster_blocks.move_role(id, (map, from), (map, cell));
         for hero in self.player_blocks.near(map, from, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();

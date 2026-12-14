@@ -23,6 +23,25 @@ pub const DISPEL_FLY: u32 = 7;
 pub const DASH_HIT: u32 = 12;
 /// Line slash (FastBlade / ScentSword).
 pub const LINE: u32 = 14;
+/// How far either side of a line slash or Radiant Palm a role's middle is hit, in cells.
+pub const LINE_WIDTH: f32 = 1.0;
+/// A line slash's art unfolds to its reach over 300 ms (`.tme` unit delays).
+pub const LINE_UNFOLD_MS: f64 = 300.0;
+/// Cells between a line slash's units of art.
+pub const LINE_SPACING: f32 = 0.75;
+
+/// When a line slash's art reaches `along` cells of its `reach`, after its first unit strikes.
+pub fn line_front_ms(along: f32, reach: f32) -> f64 {
+    LINE_UNFOLD_MS * f64::from((along / reach.max(1.0)).clamp(0.0, 1.0))
+}
+
+/// When a line slash's first unit strikes: FastBlade's beams erupt from the ground, and
+/// ScentSword's swords are played to land with them.
+pub const LINE_IMPACT_MS: f64 = 80.0;
+/// ScentSword's sword art (`sword-l-3`) lands 320 ms in: it is played this much faster, from
+/// this far in, to land at `LINE_IMPACT_MS`.
+pub const SWORD_PACE: f64 = 2.0;
+pub const SWORD_SKIP_MS: f64 = 320.0 - LINE_IMPACT_MS * SWORD_PACE;
 /// Poisons every monster within `range` of the cell aimed at (Toxic Fog).
 pub const FOG: u32 = 27;
 /// Passive extra blow on normal/single-target attacks (Gaping Wounds).
@@ -59,6 +78,9 @@ pub const BLACK_SPOT: u32 = 58;
 pub const ADRENALINE_RUSH: u32 = 59;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
+/// How far past where Blade Tempest lands its slash hits, and either side, in cells.
+pub const TEMPEST_REACH: f32 = 1.5;
+pub const TEMPEST_WIDTH: f32 = 1.8;
 /// How far Blade Tempest dashes.
 pub const DASH_PACES: i32 = 10;
 pub const KRAKENS_REVENGE: u32 = 62;

@@ -689,7 +689,7 @@ impl Game {
                     flight, land, wound: land + wound + duration, front: -1.0, targets: None,
                     wounded: true, arrows, struck: Vec::new(), damage: leg.map(|_| 0),
                     pulses: 1, pulse_at: if magic.sort == crate::skill::VORTEX { f64::INFINITY } else { now },
-                    dest: None, dragged: false,
+                    dest: None, dragged: false, line: Vec::new(),
                 });
             }
             Down::MonsterImpact { id, by, spell, impact } => {
@@ -1093,7 +1093,7 @@ mod tests {
         assert!(matches!(game.spell, Some((1000, Aim::Role(Target::Peer(2))))));
         assert!(game.in_fan(origin, cell, 6, 45.0).contains(&Target::Peer(2)));
         assert!(!game.in_fan(origin, cell, 4, 45.0).contains(&Target::Peer(2)));
-        assert!(game.in_line(origin, cell, 1.5).contains(&Target::Peer(2)));
+        assert!(game.in_line(origin.as_vec2(), cell, 6.0, 1.5).iter().any(|&(t, _)| t == Target::Peer(2)));
         assert!(game.around(cell, 1, 28, None).contains(&Target::Peer(2)));
 
         game.apply(Down::Entered(net::MapId::by_key("phoenix_castle").unwrap()), 0.0);

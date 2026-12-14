@@ -181,6 +181,11 @@ impl World {
         world_to_cell(self.width, p)
     }
 
+    /// Where `p` is in cells, between their middles.
+    pub fn cell_at(&self, p: Vec2) -> Vec2 {
+        cell_delta(p - cell_to_world(self.width, IVec2::ZERO))
+    }
+
     fn at(&self, c: IVec2) -> Option<usize> {
         ((0..self.width).contains(&c.x) && (0..self.height).contains(&c.y))
             .then(|| (c.y * self.width + c.x) as usize)

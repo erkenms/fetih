@@ -20,27 +20,30 @@ pub fn around<T: Copy + PartialEq>(hostiles: impl IntoIterator<Item = (T, IVec2)
     near.into_iter().take(limit).map(|(target, _)| target).collect()
 }
 
-/// Those of `hostiles` within `width` of the line from `from` to `to`, nearest first.
-pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, from: IVec2, to: IVec2, width: f32) -> Vec<T> {
-    let seg = (to - from).as_vec2();
-    let len_sq = seg.length_squared();
-    if len_sq < 1e-3 {
+/// How far past a cell's middle a role's body reaches, in cells.
+pub const BODY: f32 = 0.5;
+
+/// Those of `hostiles` within `width` cells of the line `reach` cells long from `from` along
+/// unit `dir`, nearest first, each with how far along it stands. Each hostile is the way it
+/// walks between two points, so one drawn mid-step on the line is on it.
+pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>, from: Vec2, dir: Vec2, reach: f32, width: f32) -> Vec<(T, f32)> {
+    if dir == Vec2::ZERO {
         return Vec::new();
     }
-    let len = len_sq.sqrt();
     let mut hits: Vec<_> = hostiles.into_iter()
-        .filter_map(|(target, cell)| {
-            let off = (cell - from).as_vec2();
-            let along = off.dot(seg) / len;
-            if along < -0.5 || along > len + 0.75 {
-                return None;
-            }
-            let perp = (off.x * seg.y - off.y * seg.x).abs() / len;
-            (perp <= width).then_some((target, along))
+        .filter_map(|(target, a, b)| {
+            (0..=4)
+                .map(|k| a.lerp(b, k as f32 / 4.0) - from)
+                .filter(|off| off.perp_dot(dir).abs() <= width)
+                .map(|off| off.dot(dir))
+                .filter(|&along| (-BODY..=reach + BODY).contains(&along))
+                .min_by(f32::total_cmp)
+                .map(|along| (target, along.max(0.0)))
         })
         .collect();
     hits.sort_by(|a, b| a.1.total_cmp(&b.1));
-    hits.into_iter().take(MOST).map(|(i, _)| i).collect()
+    hits.truncate(MOST);
+    hits
 }
 
 /// Those of `hostiles` within `reach` of `origin` and `half` degrees of the way to `aim`.
@@ -228,15 +231,14 @@ pub fn strike_landing(from: IVec2, target: IVec2, walkable: impl Fn(IVec2) -> bo
         .min_by_key(|&c| (c - from).length_squared())
 }
 
-/// The unit way from `from` toward `to` in cells.
-pub fn cell_direction(from: IVec2, to: IVec2) -> Vec2 {
-    (to - from).as_vec2().normalize_or_zero()
-}
-
 /// Where `to` is from `from` in world pixels, a cell being 64×32.
 pub fn offset(from: IVec2, to: IVec2) -> Vec2 {
-    let d = to - from;
-    Vec2::new((32 * (d.x - d.y)) as f32, (16 * (d.x + d.y)) as f32)
+    screen((to - from).as_vec2())
+}
+
+/// A way in cells as world pixels.
+pub fn screen(cells: Vec2) -> Vec2 {
+    Vec2::new(32.0 * (cells.x - cells.y), 16.0 * (cells.x + cells.y))
 }
 
 /// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
@@ -520,10 +522,15 @@ mod tests {
                 assert!(paces(hostiles[id].1, origin) <= reach);
             }
 
-            let l = in_line(hostiles.iter().copied(), origin, aim, 1.5);
-            assert!(l.len() <= MOST);
+            let dir = (aim - origin).as_vec2().normalize_or_zero();
+            let spans = hostiles.iter().map(|&(i, c)| (i, c.as_vec2(), c.as_vec2()));
+            let l = in_line(spans, origin.as_vec2(), dir, reach as f32, 1.5);
+            assert!(l.len() <= MOST && l.windows(2).all(|w| w[0].1 <= w[1].1));
             if origin == aim {
                 assert!(l.is_empty());
+            }
+            for &(_, along) in &l {
+                assert!((0.0..=reach as f32 + BODY).contains(&along));
             }
 
             let f = in_fan(hostiles.iter().copied(), origin, aim, reach, 60.0);
@@ -556,4 +563,16 @@ mod tests {
         assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
         assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));
     }
+}
+
+#[test]
+fn a_line_reaches_as_far_every_way_and_catches_a_role_mid_step() {
+    let me = Vec2::ZERO;
+    for dir in [Vec2::X, Vec2::new(1.0, -1.0).normalize(), Vec2::new(1.0, 1.0).normalize(), Vec2::new(0.3, 0.9).normalize()] {
+        let at = |d: f32| dir * d;
+        let hit = |p: Vec2| !in_line([((), p, p)], me, dir, 8.0, 1.0).is_empty();
+        assert!(hit(at(8.4)) && !hit(at(8.6)) && !hit(at(-0.6)));
+        assert!(hit(at(4.0) + dir.perp() * 0.9) && !hit(at(4.0) + dir.perp() * 1.1));
+    }
+    assert!(!in_line([((), Vec2::new(4.0, 2.0), Vec2::new(4.0, 0.0))], me, Vec2::X, 8.0, 0.5).is_empty());
 }
