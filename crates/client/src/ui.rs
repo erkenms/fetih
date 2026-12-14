@@ -3089,15 +3089,17 @@ impl Ui {
         }
     }
 
-    /// A line of text in the top left corner.
-    /// `GameShow`'s line at the top left, yellow over a grey shadow 1 px down right.
+    /// `GameShow`'s line at the top left: its yellow, shadowed, on a dim strip to read on any ground.
     pub fn status_line(&self, gfx: &mut Gfx, f: &mut Frame, cell: IVec2, ping: Option<u32>, fps: u32, dpi: f32) {
         let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
         let s = [format!("{},{}", cell.x, cell.y), ping, fps.to_string()]
             .iter()
             .fold(data::text("status_line").to_owned(), |s, part| s.replacen("%s", part, 1));
-        self.font.draw(gfx, f, &s, Vec2::new(6.0, 3.0), PX, crate::argb(0xff7f7f7f), dpi);
-        self.font.draw(gfx, f, &s, Vec2::new(5.0, 2.0), PX, MSG_BODY, dpi);
+        let at = Vec2::new(5.0, 2.0);
+        let width = self.font.width(&s, PX);
+        crate::kit::fill(gfx, f, Vec2::ZERO, Vec2::new(at.x * 2.0 + width + 1.0, at.y * 2.0 + PX + 3.0), [0.0, 0.0, 0.0, 0.8]);
+        self.font.draw(gfx, f, &s, at + Vec2::ONE, PX, BLACK, dpi);
+        self.font.draw(gfx, f, &s, at, PX, MSG_BODY, dpi);
     }
 
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
