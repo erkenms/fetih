@@ -83,6 +83,10 @@ attr_vitality = "Hayatiyet"
 attr_spirit = "Maneviyat"
 attr_points = "Öznitelik Puanı"
 
+# The line at the top left: cell, round trip, frame rate, server date and time.
+status_line = "(%s) Ping: %s; FPS: %s; %s"  # [%s] (%03d,%03d) Ping: %s; Fps: %02d; %02d/%02d/%d %s %02d:%02d
+weekdays = "Pazar Pazartesi Salı Çarşamba Perşembe Cuma Cumartesi"
+
 # The attribute panel.
 stat_hp = "Can"
 stat_mp = "Mana"
