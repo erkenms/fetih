@@ -413,6 +413,11 @@ const MELEE_TARGET_RANGE: i32 = 6;
 /// How far off a line skill's aim is sent, so its way is exact to half a degree.
 const AIM_CELLS: f32 = 64.0;
 
+/// Skills aimed as a way from the hero, sent as a far cell along it.
+fn is_line(sort: u32) -> bool {
+    matches!(sort, skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST)
+}
+
 /// The view's offset `age` ms after a skill with `EarthQuakeTimes` is cast: one soft push up
 /// and back down, eased so it never jerks. The original's `EarthQuakeEffect.ini` steps (-10, 5,
 /// -5, 2 px every 200 ms, again each 500 ms) read as a bounce, so only its first push and
@@ -1082,19 +1087,18 @@ impl Game {
                 None => return false,
             },
             skill::STATUS => Aim::Hero,
-            skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST => {
+            sort if is_line(sort) => {
                 if self.world.tile(self.world.world_to_cell(p)).is_none() {
                     return false;
                 }
-                // The exact way to the role under the pointer or the ground, as a far cell.
-                let toward = self.hostile_at(p)
-                    .and_then(|t| t.point(&self.monsters, &self.online.peers))
-                    .map_or(p, |(pos, _)| pos);
-                let dir = (self.world.cell_at(toward) - self.hero.cell.as_vec2()).normalize_or_zero();
-                if dir == Vec2::ZERO {
-                    return false;
+                // A role is aimed at as it is when cast; the ground from where the hero lands.
+                match self.hostile_at(p) {
+                    Some(target) => Aim::Role(target),
+                    None => match self.far_cell(self.hero.landing(), p) {
+                        Some(cell) => Aim::Cell(cell),
+                        None => return false,
+                    },
                 }
-                Aim::Cell(self.hero.cell + (dir * AIM_CELLS).round().as_ivec2())
             }
             skill::WAVE | skill::KRAKENS_REVENGE => {
                 if let Some(target) = self.hostile_at(p) {
@@ -1208,6 +1212,12 @@ impl Game {
         Some((skill, magic, magic.ranks.get(skill.level)?))
     }
 
+    /// The exact way from `from` to a world point, as a far cell.
+    fn far_cell(&self, from: IVec2, toward: Vec2) -> Option<IVec2> {
+        let dir = (self.world.cell_at(toward) - from.as_vec2()).normalize_or_zero();
+        (dir != Vec2::ZERO).then(|| from + (dir * AIM_CELLS).round().as_ivec2())
+    }
+
     fn aim_cell(&self, aim: Aim) -> Option<IVec2> {
         match aim {
             Aim::Role(target) => self.target_cell(target),
@@ -1260,7 +1270,17 @@ impl Game {
 
     /// Casts the chosen spell once its aim is within reach, the hero free and the spell cool.
     fn cast_spell(&mut self, now: f64) {
-        let Some((id, aim)) = self.spell else { return };
+        let Some((id, mut aim)) = self.spell else { return };
+        if let Aim::Role(target) = aim
+            && self.spell_rank(id).is_some_and(|(_, magic, _)| is_line(magic.sort))
+        {
+            let far = target.point(&self.monsters, &self.online.peers).and_then(|(pos, _)| self.far_cell(self.hero.cell, pos));
+            let Some(cell) = far else {
+                self.spell = None;
+                return;
+            };
+            aim = Aim::Cell(cell);
+        }
         let (Some(cell), Some((skill, magic, rank))) = (self.aim_cell(aim), self.spell_rank(id)) else {
             self.spell = None;
             return;

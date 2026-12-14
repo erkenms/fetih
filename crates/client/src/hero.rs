@@ -369,6 +369,14 @@ impl Hero {
             || self.queued_jump.is_some()
     }
 
+    /// Where a jump or dash ends, else where it stands.
+    pub fn landing(&self) -> IVec2 {
+        match self.act {
+            Act::Jump { to, .. } | Act::Dash { to, .. } => to,
+            _ => self.cell,
+        }
+    }
+
     pub fn airborne(&self) -> bool {
         matches!(self.act, Act::Jump { .. })
     }
