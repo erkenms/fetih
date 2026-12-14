@@ -4,7 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::hero::Profession;
 
-pub const BAG_SLOTS: usize = 40;
+/// The bag is a grid of cells, `BAG_COLUMNS` wide; an item takes the cells of its `size` from
+/// the cell its stack is kept at, its top left.
+pub const BAG_COLUMNS: usize = 6;
+pub const BAG_ROWS: usize = 12;
+pub const BAG_SLOTS: usize = BAG_COLUMNS * BAG_ROWS;
 pub const WORN_SLOTS: usize = 11;
 
 /// Arrows, by item number.
@@ -88,6 +92,18 @@ pub fn vigor_regen(eased: bool) -> u32 {
 /// Gallop speed bonus in percent, for item tooltips.
 pub fn steed_speed_percent(id: u32) -> u32 {
     30 + steed_lineage(id) * 5
+}
+
+/// The cells an item takes in the bag, columns by rows.
+pub fn size(id: u32) -> (usize, usize) {
+    match id / 1000 {
+        130..=139 | 500 | 900 => (2, 3),
+        111..=116 | 118..=119 | 123 | 141..=145 | 160 | 300 => (2, 2),
+        510..=599 => (1, 4),
+        400..=489 | 601 | 611 | 614..=699 | 1050..=1059 => (1, 3),
+        490..=499 | 610 | 612 | 613 => (1, 2),
+        _ => (1, 1),
+    }
 }
 
 /// Throwing knives, by item number / 1000.
@@ -178,13 +194,17 @@ impl Inventory {
         (out(&self.bag), out(&self.worn))
     }
 
-    /// From slots as they are sent and stored; none for a hero yet to play.
+    /// From slots as they are sent and stored; none for a hero yet to play. A stack that
+    /// doesn't fit where it was kept (a bag from before the grid) goes where it fits.
     pub fn from_stacks(bag: &[Slot], worn: &[Slot]) -> Self {
         let stack = |s: &Slot| s.map(|[id, amount]| Stack { id, amount });
-        Self {
-            bag: std::array::from_fn(|i| bag.get(i).and_then(stack)),
-            worn: std::array::from_fn(|i| worn.get(i).and_then(stack)),
+        let mut inv = Self { bag: [None; BAG_SLOTS], worn: std::array::from_fn(|i| worn.get(i).and_then(stack)) };
+        for (i, stack) in bag.iter().enumerate().filter_map(|(i, s)| Some((i, stack(s)?))) {
+            if let Some(cell) = Some(i).filter(|&i| i < BAG_SLOTS && inv.fits(i, stack.id)).or_else(|| inv.free_spot(stack.id)) {
+                inv.bag[cell] = Some(stack);
+            }
         }
+        inv
     }
 
     /// Takes the slots the server kept, if it kept any.
@@ -271,23 +291,121 @@ impl Inventory {
         Some(id)
     }
 
-    /// Swaps two places, returning an incompatible offhand to the bag when the main hand
-    /// changes; whether a hero may wear it is `can_equip`'s to say.
+    /// The cells `id` would take with its top left at `cell`, if they are all in the bag.
+    fn footprint(cell: usize, id: u32) -> Option<impl Iterator<Item = usize>> {
+        let (w, h) = size(id);
+        let (x, y) = (cell % BAG_COLUMNS, cell / BAG_COLUMNS);
+        (x + w <= BAG_COLUMNS && y + h <= BAG_ROWS)
+            .then(|| (0..h).flat_map(move |dy| (0..w).map(move |dx| cell + dy * BAG_COLUMNS + dx)))
+    }
+
+    /// The bag slot of the item that takes `cell`.
+    pub fn at_cell(&self, cell: usize) -> Option<usize> {
+        self.bag.iter().enumerate().find_map(|(i, s)| {
+            let stack = (*s)?;
+            Self::footprint(i, stack.id)?.any(|c| c == cell).then_some(i)
+        })
+    }
+
+    /// The bag slots of the items under `id` laid with its top left at `cell`, but `skip`'s;
+    /// none if it would stick out of the bag.
+    pub fn under(&self, cell: usize, id: u32, skip: Option<usize>) -> Option<Vec<usize>> {
+        let mut found = Vec::new();
+        for c in Self::footprint(cell, id)? {
+            if let Some(i) = self.at_cell(c).filter(|&i| Some(i) != skip && !found.contains(&i)) {
+                found.push(i);
+            }
+        }
+        Some(found)
+    }
+
+    /// Whether `id` can lie with its top left at `cell`.
+    pub fn fits(&self, cell: usize, id: u32) -> bool {
+        self.under(cell, id, None).is_some_and(|under| under.is_empty())
+    }
+
+    /// The first place `id` fits, row by row.
+    pub fn free_spot(&self, id: u32) -> Option<usize> {
+        (0..BAG_SLOTS).find(|&cell| self.fits(cell, id))
+    }
+
+    /// Whether all of `ids` fit in the bag once `taken` slots are emptied, each where
+    /// `free_spot` would put it, in order.
+    pub fn room_for(&self, taken: &[usize], ids: &[Stack]) -> Option<Vec<usize>> {
+        let mut next = *self;
+        for &i in taken {
+            next.bag[i] = None;
+        }
+        ids.iter()
+            .map(|&stack| {
+                let cell = next.free_spot(stack.id)?;
+                next.bag[cell] = Some(stack);
+                Some(cell)
+            })
+            .collect()
+    }
+
+    /// Moves what is at `a` to `b`, and what it lands on to `a` (or, from the bag, where it
+    /// fits), returning an incompatible offhand to the bag when the main hand changes; whether
+    /// a hero may wear it is `can_equip`'s to say. In the bag, `b` is the cell the moved
+    /// item's top left goes to, and it may land on one item at most.
     pub fn swap_unchecked(&mut self, a: Spot, b: Spot) -> bool {
-        let fits = |s: Spot, stack: Option<Stack>| match (s, stack.map(|stack| stack.id)) {
-            (Spot::Bag(i), _) => i < BAG_SLOTS,
-            (Spot::Worn(Gear::Left), Some(id)) => matches!(Gear::of(id), Some(Gear::Left | Gear::Right)),
-            (Spot::Worn(Gear::Right), Some(id)) if id / 1000 == 612 => false,
-            (Spot::Worn(g), Some(id)) => Gear::of(id) == Some(g),
-            _ => true,
-        };
-        let (x, y) = (self.get(a), self.get(b));
-        if a == b || !fits(a, y) || !fits(b, x) {
+        let (a, b) = if self.get(a).is_none() { (b, a) } else { (a, b) };
+        let Some(x) = self.get(a) else { return false };
+        if a == b {
             return false;
         }
+        let worn_fits = |g: Gear, id: u32| match g {
+            Gear::Left => matches!(Gear::of(id), Some(Gear::Left | Gear::Right)),
+            Gear::Right if id / 1000 == 612 => false,
+            g => Gear::of(id) == Some(g),
+        };
+        let landed = match b {
+            Spot::Bag(cell) => {
+                let skip = match a {
+                    Spot::Bag(i) => Some(i),
+                    Spot::Worn(_) => None,
+                };
+                match self.under(cell, x.id, skip).as_deref() {
+                    Some([]) => None,
+                    Some(&[i]) => Some(Spot::Bag(i)),
+                    _ => return false,
+                }
+            }
+            Spot::Worn(_) => self.get(b).is_some().then_some(b),
+        };
         let mut next = *self;
-        next.set(a, y);
-        next.set(b, x);
+        next.set(a, None);
+        let y = landed.and_then(|spot| next.get(spot));
+        if let Some(spot) = landed {
+            next.set(spot, None);
+        }
+        match b {
+            Spot::Bag(cell) if !next.fits(cell, x.id) => return false,
+            Spot::Worn(g) if !worn_fits(g, x.id) => return false,
+            _ => {}
+        }
+        next.set(b, Some(x));
+        if let Some(y) = y {
+            let to = match a {
+                Spot::Bag(i) if next.fits(i, y.id) => i,
+                Spot::Bag(_) => match next.free_spot(y.id) {
+                    Some(cell) => cell,
+                    None => return false,
+                },
+                Spot::Worn(g) if worn_fits(g, y.id) => {
+                    next.set(a, Some(y));
+                    return self.settle(next, a, b);
+                }
+                Spot::Worn(_) => return false,
+            };
+            next.bag[to] = Some(y);
+        }
+        self.settle(next, a, b)
+    }
+
+    /// Takes `next`, after a move between `a` and `b`, if its hands still go together.
+    fn settle(&mut self, mut next: Self, a: Spot, b: Spot) -> bool {
         if let Some(left) = next.get(Spot::Worn(Gear::Left)) {
             let right = next.worn(Gear::Right);
             let moving_left = matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
@@ -302,11 +420,11 @@ impl Inventory {
                 if moving_left {
                     return false;
                 }
-                let Some(free) = next.bag.iter_mut().find(|slot| slot.is_none()) else {
+                next.set(Spot::Worn(Gear::Left), None);
+                let Some(free) = next.free_spot(left.id) else {
                     return false;
                 };
-                *free = Some(left);
-                next.set(Spot::Worn(Gear::Left), None);
+                next.bag[free] = Some(left);
             }
         }
         *self = next;
@@ -338,7 +456,7 @@ impl Inventory {
                     Gear::of(id).map(Spot::Worn)
                 }
             }
-            Spot::Worn(_) => self.bag.iter().position(Option::is_none).map(Spot::Bag),
+            Spot::Worn(_) => self.free_spot(id).map(Spot::Bag),
         }
     }
 
@@ -367,10 +485,6 @@ impl Inventory {
         self.arrows()
     }
 
-    /// The first free bag slot.
-    pub fn free_slot(&self) -> Option<usize> {
-        self.bag.iter().position(Option::is_none)
-    }
 }
 
 /// Whether a hero of `profession` at `level` may wear item `id` in `slot`.
@@ -407,38 +521,58 @@ mod tests {
     }
 
     #[test]
+    fn items_take_their_cells_and_land_on_one_item_at_most() {
+        let mut inv = Inventory::default();
+        inv.bag[0] = stack(130009);
+        assert!(!inv.fits(1, 1000000) && !inv.fits(13, 1000000) && inv.fits(2, 1000000));
+        assert_eq!(inv.at_cell(13), Some(0));
+        assert!(!inv.fits(BAG_COLUMNS - 1, 130009) && !inv.fits(BAG_SLOTS - BAG_COLUMNS, 420309), "it would stick out");
+        assert_eq!(inv.free_spot(130009), Some(2));
+        // A sword on the armour's right column swaps with it; on two items, it doesn't move.
+        inv.bag[2] = stack(420309);
+        assert!(inv.swap_unchecked(Spot::Bag(2), Spot::Bag(1)));
+        assert_eq!(inv.bag[1], stack(420309));
+        assert_eq!(inv.bag[2], stack(130009));
+        inv.bag[0] = stack(1000000);
+        let before = inv;
+        assert!(!inv.swap_unchecked(Spot::Bag(2), Spot::Bag(0)));
+        assert_eq!(inv, before);
+        assert!(inv.swap_unchecked(Spot::Bag(0), Spot::Bag(4)));
+        assert_eq!(inv.bag[4], stack(1000000));
+    }
+
+    #[test]
     fn replacing_a_dual_wield_pair_respects_bag_capacity() {
-        let mut inv = Inventory { bag: [stack(500209); BAG_SLOTS], worn: [None; WORN_SLOTS] };
         let right = Spot::Worn(Gear::Right);
         let left = Spot::Worn(Gear::Left);
+        let mut inv = Inventory { bag: [stack(1000000); BAG_SLOTS], worn: [None; WORN_SLOTS] };
         inv.set(right, stack(420309));
-        inv.set(Spot::Bag(0), stack(410209));
+        inv.set(left, stack(410209));
+        for cell in [0, 6, 12, 18] {
+            inv.bag[cell] = None;
+        }
+        inv.bag[0] = stack(560209);
+        // The sword takes the spear's column; the blade finds no room after it.
+        let full = inv;
+        assert!(!inv.swap_unchecked(Spot::Bag(0), right));
+        assert_eq!(inv, full);
+        assert!(!inv.swap_unchecked(Spot::Bag(1), left), "a potion is no offhand");
 
-        assert!(inv.swap_unchecked(Spot::Bag(0), left));
-        assert!(!inv.swap_unchecked(Spot::Bag(1), left));
-        assert_eq!(inv.get(left), stack(410209));
-        assert_eq!(inv.bag[1], stack(500209));
-
-        inv.bag[0] = stack(1000000);
-        let full_bag = inv.bag;
-        assert!(!inv.swap_unchecked(Spot::Bag(1), right));
-        assert_eq!(inv.bag, full_bag);
-        assert_eq!(inv.get(right), stack(420309));
-        assert_eq!(inv.get(left), stack(410209));
-
-        inv.bag[0] = None;
-        assert!(inv.swap_unchecked(Spot::Bag(1), right));
-        assert_eq!(inv.get(right), stack(500209));
+        inv.bag[1] = None;
+        inv.bag[7] = None;
+        inv.bag[13] = None;
+        assert!(inv.swap_unchecked(Spot::Bag(0), right));
+        assert_eq!(inv.get(right), stack(560209));
         assert_eq!(inv.get(left), None);
-        assert_eq!(inv.bag[0], stack(410209));
-        assert_eq!(inv.bag[1], stack(420309));
+        assert_eq!(inv.bag[0], stack(420309));
+        assert_eq!(inv.bag[1], stack(410209));
     }
 
     #[test]
     fn arrows_require_a_bow_and_keep_their_count_when_moved() {
         let ammo = Spot::Bag(0);
         let bow = Spot::Bag(1);
-        let sword = Spot::Bag(2);
+        let sword = Spot::Bag(3);
         let left = Spot::Worn(Gear::Left);
         let right = Spot::Worn(Gear::Right);
         let mut inv = Inventory { bag: [None; BAG_SLOTS], worn: [None; WORN_SLOTS] };
@@ -495,9 +629,10 @@ mod tests {
             900209, 300089, 203009, 1000000, 111009, 130009, 150009, 120009, 160009,
         ];
         let mut inv = Inventory::default();
-        for (i, &id) in pool.iter().enumerate() {
+        for &id in &pool {
             let amount = if is_arrow(id) { 50 } else { 1 };
-            inv.bag[i] = Some(Stack { id, amount });
+            let cell = inv.free_spot(id).unwrap();
+            inv.bag[cell] = Some(Stack { id, amount });
         }
         let multiset = |inv: &Inventory| {
             let mut items: Vec<(u32, u32)> = inv.bag.iter().chain(&inv.worn).flatten().map(|s| (s.id, s.amount)).collect();

@@ -801,8 +801,9 @@ impl World {
             crime_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
-        player.hero.bag.resize(net::BAG_SLOTS, None);
         player.hero.worn.resize(net::WORN_SLOTS, None);
+        let inv = player.inv();
+        player.hero.bag = inv.stacks().0;
         for skill in [rules::skill::RIDING_ID, rules::skill::SPOOK_ID, rules::skill::WARCRY_ID] {
             if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
                 player.hero.skills.push((skill, 0));
@@ -1188,8 +1189,9 @@ impl World {
                 true
             }
             Loot::Item(stack) => {
-                let Some(slot) = hero.bag.iter_mut().find(|s| s.is_none()) else { return false };
-                *slot = Some(stack);
+                let inv = rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn);
+                let Some(cell) = inv.free_spot(stack[0]) else { return false };
+                hero.bag[cell] = Some(stack);
                 true
             }
         }) {
@@ -1467,7 +1469,7 @@ impl World {
         }
     }
 
-    /// Both agreed: each gets the other's stacks in its first empty bag slots, if it has
+    /// Both agreed: each gets the other's stacks where they first fit in its bag, if it has
     /// room once its own are gone.
     fn finish_trade(&mut self, a: u32, b: u32) {
         let give = |w: &World, id: u32| -> Option<Vec<(usize, net::Stack)>> {
@@ -1479,13 +1481,17 @@ impl World {
             self.cancel_trade(a);
             return;
         };
-        let room = |w: &World, id: u32, gives: usize| w.players[&id].hero.bag.iter().filter(|s| s.is_none()).count() + gives;
-        if room(self, a, from_a.len()) < from_b.len() || room(self, b, from_b.len()) < from_a.len() {
+        let room = |w: &World, id: u32, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
+            let taken: Vec<usize> = gave.iter().map(|&(slot, _)| slot).collect();
+            let stacks: Vec<_> = got.iter().map(|&(_, [id, amount])| rules::gear::Stack { id, amount }).collect();
+            w.players[&id].inv().room_for(&taken, &stacks)
+        };
+        let (Some(to_a), Some(to_b)) = (room(self, a, &from_a, &from_b), room(self, b, &from_b, &from_a)) else {
             self.players[&a].notice(TRADE_FULL);
             self.players[&b].notice(TRADE_FULL);
             self.cancel_trade(a);
             return;
-        }
+        };
         let a_silver = self.players[&a].trade.as_ref().unwrap().silver;
         let b_silver = self.players[&b].trade.as_ref().unwrap().silver;
         let balance = |id, gives, gets| self.players[&id].hero.silver.checked_sub(gives)?.checked_add(gets);
@@ -1493,19 +1499,19 @@ impl World {
             self.cancel_trade(a);
             return;
         };
-        let transfer = |id, silver, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
+        let transfer = |id, silver, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)], to: &[usize]| {
             let mut hero = self.players[&id].hero.clone();
             hero.silver = silver;
             for &(slot, _) in gave {
                 hero.bag[slot] = None;
             }
-            let empty = hero.bag.iter_mut().filter(|slot| slot.is_none());
-            for (slot, &(_, stack)) in empty.zip(got) {
-                *slot = Some(stack);
+            for (&cell, &(_, stack)) in to.iter().zip(got) {
+                hero.bag[cell] = Some(stack);
             }
             hero
         };
-        let (hero_a, hero_b) = (transfer(a, balance_a, &from_a, &from_b), transfer(b, balance_b, &from_b, &from_a));
+        let hero_a = transfer(a, balance_a, &from_a, &from_b, &to_a);
+        let hero_b = transfer(b, balance_b, &from_b, &from_a, &to_b);
         if !self.save_items(&[&hero_a, &hero_b]) {
             self.cancel_trade(a);
             return;
@@ -1636,7 +1642,7 @@ impl World {
             p.notice(NO_SILVER);
             return;
         }
-        let Some(slot) = p.hero.bag.iter().position(Option::is_none) else {
+        let Some(slot) = p.inv().free_spot(type_id) else {
             p.notice(BAG_FULL);
             return;
         };
@@ -2039,7 +2045,7 @@ impl World {
                     return;
                 }
                 let mut inv = p.inv();
-                let Some(slot) = inv.free_slot() else {
+                let Some(slot) = inv.free_spot(stack[0]) else {
                     p.notice(BAG_FULL);
                     return;
                 };
