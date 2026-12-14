@@ -586,11 +586,12 @@ impl Hero {
         let action = if model.clip(vfs, db, action).is_some() { action } else { HURT };
         let landing = landing.filter(|&action| model.clip(vfs, db, action).is_some());
         let height = world.stacked(cell) as f32;
+        let peak = if matches!(motion, Knockup) { height + motion.lift() } else { self.lift.max(height) + motion.lift() };
         self.act = Act::Jump {
             action, landing, origin: self.pos, to: cell, start: now,
             ms: motion.duration() as f32,
             frame_ms: ATTACK_FRAME_MS,
-            heights: [self.lift, height, self.lift.max(height) + motion.lift()],
+            heights: [self.lift, height, peak],
         };
     }
 
@@ -959,6 +960,7 @@ impl Hero {
         let h = |c| world.stacked(c) as f32;
         match self.act {
             Act::Jump {
+                action,
                 origin,
                 to,
                 start,
@@ -968,7 +970,11 @@ impl Hero {
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 self.pos = origin.lerp(world.cell_to_world(to), t);
-                self.lift = if t <= 0.5 {
+                self.lift = if action == 923 {
+                    let caster_h = end_h + (peak - end_h) * rules::skill::knockup_arc(t);
+                    let base_h = end_h + if self.flying(now) { 80.0 } else { 0.0 };
+                    caster_h.max(base_h)
+                } else if t <= 0.5 {
                     start_h + (peak - start_h) * (PI * t).sin()
                 } else {
                     end_h + (peak - end_h) * (PI * (1.0 - t)).sin()

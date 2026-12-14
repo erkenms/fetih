@@ -202,7 +202,8 @@ impl Displacement {
             Self::Drag => 55.0,
             Self::Knockback => 12.0,
             Self::Blast => 18.0,
-            Self::Knockup => 85.0,
+            // Matches Monk action 921's peak vertical lift (frames 15..=19: ~236 px above standing feet).
+            Self::Knockup => 236.0,
         }
     }
 
@@ -211,7 +212,8 @@ impl Displacement {
             Self::Drag => 297,
             Self::Knockback => 220,
             Self::Blast => 300,
-            Self::Knockup => 1000,
+            // Matches Monk action 921's airborne window (frames 4..=28: 24 * 33 ms).
+            Self::Knockup => 792,
         }
     }
 }

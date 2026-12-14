@@ -165,7 +165,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
     let land = match (id, sort) {
         (TWOFOLD, _) => TWOFOLD_BEAT_MS,
         (_, MORTAL_DRAG) => DRAG_HOOK_MS + DRAG_SWING_MS,
-        (_, WHIRLWIND_KICK) => 8.0 * 33.0,
+        (_, WHIRLWIND_KICK) => 4.0 * 33.0,
         (_, BLADE_TEMPEST) => 120.0,
         (_, CANNON_BARRAGE) => 300.0,
         (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,
@@ -225,6 +225,20 @@ pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
 pub const WAVE_MS: f64 = 23.0 * 33.0;
 pub const VORTEX_MS: f64 = 19.0 * 33.0;
+
+/// Vertical lift of Monk action 921 (frames 4..=28, 792 ms) as a share of its 236 px peak.
+const KNOCKUP_ARC: [f32; 25] = [
+    0.000, 0.057, 0.215, 0.324, 0.409, 0.489, 0.573, 0.675, 0.778, 0.894, 0.967, 0.997,
+    1.000, 1.000, 1.000, 0.996, 0.934, 0.868, 0.786, 0.645, 0.501, 0.364, 0.232, 0.115, 0.000,
+];
+
+/// Normalized height (`0.0..=1.0`) of a Whirlwind Kick target at progress `t` in `0.0..=1.0`.
+pub fn knockup_arc(t: f32) -> f32 {
+    let u = t.clamp(0.0, 1.0) * (KNOCKUP_ARC.len() - 1) as f32;
+    let i = (u as usize).min(KNOCKUP_ARC.len() - 2);
+    let f = u - i as f32;
+    KNOCKUP_ARC[i] + (KNOCKUP_ARC[i + 1] - KNOCKUP_ARC[i]) * f
+}
 
 /// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
 pub fn transform_look(power: u32) -> Option<u32> {

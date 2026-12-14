@@ -29,11 +29,13 @@ const CORPSE_MS: f64 = 3000.0;
 const HERO_BODY: (f32, f32) = (-7.5, 122.0);
 /// How high `poisonstate`'s particles center over a hero's feet.
 const WORN_AT: f32 = 90.0;
-/// A knock-up's launch and its blows at the top, as shares of its time; then it falls.
-const RISE: f32 = 0.2;
-const HANG: f32 = 0.45;
-/// How far below the top each blow knocks it, as a share of the lift.
-const DIP: f32 = 0.25;
+/// When Whirlwind Kick's four blows land across the 792 ms airborne window (rise + peak spin).
+const BLOW_START: f32 = 0.12;
+const BLOW_SPAN: f32 = 0.50;
+/// Subtle downward jiggle on each kick blow, as a share of peak lift.
+const DIP: f32 = 0.06;
+/// Minimum natural hover height (px above feet) to treat a monster as floating in air.
+const HOVER_MIN: f32 = 5.0;
 /// Whirlwind Kick's blows on each target, the same on every client.
 const KICK_HITS: u32 = 4;
 /// xorshift32: blows only need to vary, and the same seed keeps shots the same.
@@ -144,6 +146,10 @@ impl Monster {
         self.hp > 0 && !self.away
     }
 
+    pub fn just_died(&self, now: f64) -> bool {
+        matches!(self.act, Act::Dead { since } if now - since < 250.0)
+    }
+
     pub fn shown(&self, now: f64) -> bool {
         !self.away && !matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS)
     }
@@ -218,6 +224,11 @@ impl Monster {
         self.height
     }
 
+    /// Natural hover height above the monster's feet (0 for ground monsters, >0 for flyers).
+    pub fn hover(&self) -> f32 {
+        self.bottom.max(0.0)
+    }
+
     /// Where an effect worn on a hero's body (`poisonstate`) draws from, so it sits as high on this
     /// body as on a hero's: a pheasant's low, a bird's up where it flies.
     pub fn body_anchor(&self) -> Vec2 {
@@ -250,7 +261,7 @@ impl Monster {
     ) {
         let knockup = matches!(motion, net::Displacement::Knockup);
         // The server's knock-up of one the hero's cast already kicked.
-        if knockup && matches!(self.act, Act::Displace { knockup: true, start, ms, .. } if now - start < f64::from(ms * RISE)) {
+        if knockup && matches!(self.act, Act::Displace { knockup: true, start, .. } if now - start < 250.0) {
             return;
         }
         if let Some(from) = face_from.filter(|&from| self.pos != from) {
@@ -262,8 +273,11 @@ impl Monster {
             if self.model.clip(vfs, db, KNOCKUP_AIR).is_some() {
                 let land = self.model.clip(vfs, db, KNOCKUP_LAND).map(|_| KNOCKUP_LAND);
                 (KNOCKUP_AIR, land)
+            } else if self.hover() > HOVER_MIN && self.model.clip(vfs, db, HURT).is_some() {
+                // Hovering monsters' DIE clip drops them to the ground; HURT keeps their hover height.
+                (HURT, None)
             } else {
-                // Non-humanoid monsters lack 923/924; DIE (330) flips them onto their backs in mid-air.
+                // Non-humanoid ground monsters lack 923/924; DIE (330) flips them onto their backs in mid-air.
                 let act = if self.model.clip(vfs, db, DIE).is_some() { DIE } else { HURT };
                 (act, None)
             }
@@ -290,7 +304,7 @@ impl Monster {
     /// When the blows of a Whirlwind Kick that began at `start` land: at each bounce.
     pub fn kick_times(start: f64) -> Vec<f64> {
         let ms = net::Displacement::Knockup.duration() as f32;
-        (0..KICK_HITS).map(|k| start + f64::from(ms * (RISE + HANG * k as f32 / KICK_HITS as f32))).collect()
+        (0..KICK_HITS).map(|k| start + f64::from(ms * (BLOW_START + BLOW_SPAN * k as f32 / KICK_HITS as f32))).collect()
     }
 
     pub fn kicked(&self) -> bool {
@@ -307,8 +321,8 @@ impl Monster {
     /// When the latest bounce came, and when it ends, if it is bouncing.
     fn bounce(&self, now: f64) -> Option<(f64, f64)> {
         let Act::Displace { start, ms, hits, still, .. } = self.act else { return None };
-        let t = ((now - start) as f32 / ms - RISE) / HANG;
-        let at = |k: f32| start + f64::from(ms * (RISE + HANG * k / hits as f32));
+        let t = ((now - start) as f32 / ms - BLOW_START) / BLOW_SPAN;
+        let at = |k: f32| start + f64::from(ms * (BLOW_START + BLOW_SPAN * k / hits as f32));
         let k = (t * hits as f32).floor();
         (hits > 0 && (0.0..1.0).contains(&t) && at(k) < still).then(|| (at(k), at(k + 1.0)))
     }
@@ -357,36 +371,41 @@ impl Monster {
         match self.act {
             // Born again when the server says.
             Act::Dead { .. } => return,
-            Act::Displace { origin, to, start, ms, peak_lift, land_action, knockup, hits, still, .. } => {
+            Act::Displace { origin, to, start, ms, peak_lift, action, land_action, knockup, hits, still } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
                 self.cell = world.world_to_cell(self.pos);
                 self.ground = world.stacked(self.cell) as f32;
-                let arc = if knockup {
-                    // Launch quickly, bounce a little under the top with each blow, then drop onto its back.
-                    if t < RISE {
-                        (std::f32::consts::FRAC_PI_2 * (t / RISE)).sin()
-                    } else if t < RISE + HANG {
-                        let bounce = ((t - RISE) / HANG * hits as f32).fract();
-                        1.0 - DIP * (std::f32::consts::PI * bounce).sin() * f32::from(u8::from(now < still))
+                let lift = if knockup {
+                    // Follow Monk action 921's exact vertical trajectory; hovering monsters stay at
+                    // their natural hover height until the caster reaches them, then rise together.
+                    let caster_h = peak_lift * rules::skill::knockup_arc(t);
+                    let hover = self.hover();
+                    let extra = (caster_h - hover).max(0.0);
+                    if extra > 0.0 && hits > 0 && now < still && t >= BLOW_START && t < BLOW_START + BLOW_SPAN {
+                        let bounce = ((t - BLOW_START) / BLOW_SPAN * hits as f32).fract();
+                        (extra - peak_lift * DIP * (std::f32::consts::PI * bounce).sin()).max(0.0)
                     } else {
-                        let fall = (t - RISE - HANG) / (1.0 - RISE - HANG);
-                        (1.0 - fall * fall).max(0.0)
+                        extra
                     }
                 } else {
-                    (std::f32::consts::PI * t).sin()
+                    peak_lift * (std::f32::consts::PI * t).sin()
                 };
-                self.lift = self.ground + peak_lift * arc;
+                self.lift = self.ground + lift;
                 if t >= 1.0 {
                     self.cell = to;
                     self.pos = dest;
                     self.ground = world.stacked(to) as f32;
                     self.lift = self.ground;
                     if !self.alive() {
-                        // Already fallen: it lands as it lies, without falling again.
-                        let fell = self.model.frames(vfs, db, DIE) as f64 * f64::from(FRAME_MS);
-                        self.act = Act::Dead { since: now - fell };
+                        // Ground monsters already played DIE in air; hovering ones fall to ground now.
+                        let since = if action == DIE {
+                            now - self.model.frames(vfs, db, DIE) as f64 * f64::from(FRAME_MS)
+                        } else {
+                            now
+                        };
+                        self.act = Act::Dead { since };
                     } else if let Some(land) = land_action {
                         let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
                         self.act = Act::Once { action: land, start: now, ms: land_ms };
@@ -433,19 +452,25 @@ impl Monster {
                 (WALK, ((now - since) as f32 / FRAME_MS) % frames)
             }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
-            Act::Displace { start, ms, action, knockup, .. } => {
-                let frames = self.model.frames(vfs, db, action) as f32;
-                let frame = if knockup && action == KNOCKUP_AIR {
-                    let since = self.bounce(now).map_or(start, |(at, _)| at);
-                    ((now - since) as f32 / FRAME_MS) % frames.max(1.0)
-                } else if knockup && action == DIE {
-                    // Hold the flipped-onto-back peak pose while airborne, then settle on landing.
-                    let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                    (frames - 1.0).max(0.0) * (t * 2.2).min(1.0)
+            Act::Displace { start, ms, peak_lift, action, knockup, .. } => {
+                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                let waiting_for_caster = knockup && self.hover() > HOVER_MIN && t < 0.5 && peak_lift * rules::skill::knockup_arc(t) <= self.hover();
+                if waiting_for_caster {
+                    let frames = self.model.frames(vfs, db, STAND) as f32;
+                    (STAND, ((now - start) as f32 / STAND_MS) % frames.max(1.0))
                 } else {
-                    (now - start) as f32 / FRAME_MS
-                };
-                (action, frame)
+                    let frames = self.model.frames(vfs, db, action) as f32;
+                    let frame = if knockup && (action == KNOCKUP_AIR || action == HURT) {
+                        let since = self.bounce(now).map_or(start, |(at, _)| at);
+                        ((now - since) as f32 / FRAME_MS) % frames.max(1.0)
+                    } else if knockup && action == DIE {
+                        // Hold the flipped-onto-back peak pose while airborne, then settle on landing.
+                        (frames - 1.0).max(0.0) * (t * 2.2).min(1.0)
+                    } else {
+                        (now - start) as f32 / FRAME_MS
+                    };
+                    (action, frame)
+                }
             }
             Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
         };
