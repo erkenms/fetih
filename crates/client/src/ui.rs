@@ -86,23 +86,23 @@ const CELL_FRAME: (Vec2, f32) = (Vec2::new(28.0, 28.0), 40.0);
 const CELL_EDGE: f32 = 4.0;
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// The equipment page's slots, where `0-135`'s are, shaped as the bag's cells are taken in
-/// `DOLL_CELL` px cells; a column's slots moved down only as far as the ones over them need,
-/// the right one kept to its right edge, the left hand clear of the steed. Left and top in
-/// px from the page's corner, then columns and rows.
-const DOLL_CELL: f32 = 26.0;
+/// The equipment page's slots, shaped as the bag's cells are taken in `DOLL_CELL` px
+/// cells: a column each side of the figure, rows level across, each piece on the side
+/// `0-135` has it (the left hand comes up beside the figure, the crop stays under it). Left
+/// and top in px from the page's corner, then columns and rows.
+const DOLL_CELL: f32 = 28.0;
 const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
-    (Gear::Head, [148.0, 8.0, 2.0, 2.0]),
-    (Gear::Neck, [148.0, 64.0, 1.0, 1.0]),
-    (Gear::Right, [148.0, 113.0, 2.0, 4.0]),
-    (Gear::RightAccessory, [148.0, 221.0, 1.0, 1.0]),
-    (Gear::Body, [148.0, 251.0, 2.0, 3.0]),
-    (Gear::Ring, [7.0, 55.0, 1.0, 1.0]),
-    (Gear::Boots, [7.0, 155.0, 2.0, 2.0]),
-    (Gear::Steed, [7.0, 211.0, 2.0, 2.0]),
-    (Gear::Left, [63.0, 246.0, 2.0, 4.0]),
-    (Gear::LeftAccessory, [119.0, 246.0, 1.0, 1.0]),
-    (Gear::Crop, [119.0, 308.0, 1.0, 1.0]),
+    (Gear::Steed, [0.0, 8.0, 2.0, 2.0]),
+    (Gear::Head, [144.0, 8.0, 2.0, 2.0]),
+    (Gear::Ring, [14.0, 70.0, 1.0, 1.0]),
+    (Gear::Neck, [158.0, 70.0, 1.0, 1.0]),
+    (Gear::Left, [0.0, 104.0, 2.0, 4.0]),
+    (Gear::Right, [144.0, 104.0, 2.0, 4.0]),
+    (Gear::LeftAccessory, [14.0, 222.0, 1.0, 1.0]),
+    (Gear::RightAccessory, [158.0, 222.0, 1.0, 1.0]),
+    (Gear::Boots, [0.0, 256.0, 2.0, 2.0]),
+    (Gear::Body, [144.0, 256.0, 2.0, 3.0]),
+    (Gear::Crop, [86.0, 284.0, 1.0, 1.0]),
 ];
 /// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
 /// blue between rows 130 and 350.
@@ -502,7 +502,7 @@ mod inventory_tests {
         ui.inv.set(bag, armor);
         ui.hot = vec![
             ("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false),
-            ("gear 4".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
+            ("gear 9".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
         ];
 
         hero.level = 125;
@@ -3221,7 +3221,7 @@ impl Ui {
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
-        let close_at = at + Vec2::new(size.x - close.x - 10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
+        let close_at = at + Vec2::new(10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
         self.pic_button(gfx, f, "153-close", "public_closesignbtn", close_at, close, held);
 
         let grid = at + GRID_AT;
