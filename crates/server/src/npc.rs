@@ -2,7 +2,7 @@
 
 use glam::IVec2;
 use data::{Job, MapId};
-use net::{Cell, DialogInput, DialogOption, Down, Hero, NpcDialog};
+use net::{Cell, DialogInput, DialogOption, Down, Hero, NpcDialog, NpcEdit};
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub const CLOSE_OPTION: u8 = 255;
@@ -22,6 +22,7 @@ impl DialogBuilder {
         Self::default()
     }
 
+    #[cfg(test)]
     pub fn face(mut self, face: u16) -> Self {
         self.face = Some(face);
         self
@@ -65,11 +66,12 @@ type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
 pub struct Npc {
     pub id: u32,
     /// Its key in `data/npcs.toml`.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub key: String,
-    name: String,
-    look: u32,
-    dir: u8,
+    pub name: String,
+    pub look: u32,
+    pub dir: u8,
+    /// Shown on its dialogs.
+    pub face: Option<u16>,
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
@@ -89,16 +91,22 @@ impl Npc {
         cell: IVec2,
         handler: impl Fn(&Hero, u8, &str) -> Reply + Send + 'static,
     ) -> Self {
-        Self { id, key: String::new(), name: name.into(), look, dir: dir % 8, map, cell, shop: Vec::new(), handler: Box::new(handler) }
+        Self { id, key: String::new(), name: name.into(), look, dir: dir % 8, face: None, map, cell, shop: Vec::new(), handler: Box::new(handler) }
     }
 
     pub fn appearance(&self) -> Down {
-        Down::NpcAppear {
-            id: self.id,
+        Down::NpcAppear { id: self.id, name: self.name.clone(), look: self.look, dir: self.dir, cell: self.cell.to_array() }
+    }
+
+    /// What a game master may change.
+    pub fn edit(&self) -> NpcEdit {
+        NpcEdit {
+            key: self.key.clone(),
             name: self.name.clone(),
             look: self.look,
             dir: self.dir,
-            cell: self.cell.to_array(),
+            face: self.face,
+            shop: !self.shop.is_empty(),
         }
     }
 
@@ -106,24 +114,31 @@ impl Npc {
         if option == CLOSE_OPTION {
             return Reply::Close;
         }
-        (self.handler)(hero, option, input)
+        match (self.handler)(hero, option, input) {
+            Reply::Show(mut dialog) => {
+                dialog.face = self.face.or(dialog.face);
+                Reply::Show(dialog)
+            }
+            reply => reply,
+        }
     }
 }
 
 /// Every NPC in `data/npcs.toml`, numbered in its order.
 pub fn from_data() -> Vec<Npc> {
-    (1..).zip(&data::get().npcs).map(|(id, npc)| Npc { key: npc.key.clone(), ..from(id, npc) }).collect()
+    (1..).zip(&data::get().npcs).map(|(id, npc)| Npc { key: npc.key.clone(), face: npc.face, ..from(id, npc) }).collect()
 }
 
 fn from(id: u32, npc: &'static data::Npc) -> Npc {
     let (map, cell) = (npc.place.map, IVec2::from_array(npc.place.at));
     let spec = match &npc.job {
-        Job::Sells(items) => return Npc { shop: items.clone(), ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| Reply::OpenShop) },
-        Job::Teleports(spec) => spec,
+        Some(Job::Sells(items)) => return Npc { shop: items.clone(), ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| Reply::OpenShop) },
+        Some(Job::Teleports(spec)) => spec,
+        None => return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| Reply::Close),
     };
     Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, move |hero, opt, _input| {
         if opt == 0 {
-            let mut dlg = DialogBuilder::new().face(spec.face);
+            let mut dlg = DialogBuilder::new();
             for line in &spec.text {
                 dlg = dlg.text(line);
             }
@@ -138,7 +153,6 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
             return Reply::Show(
                 DialogBuilder::new()
-                    .face(spec.face)
                     .text(data::text("pk_too_high").replace("%s", &limit.to_string()))
                     .close(data::text("understood"))
                     .build(),
@@ -147,7 +161,6 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         if hero.silver < spec.fare {
             return Reply::Show(
                 DialogBuilder::new()
-                    .face(spec.face)
                     .text(data::text("fare_missing").replace("%s", &spec.fare.to_string()))
                     .close(data::text("understood"))
                     .build(),

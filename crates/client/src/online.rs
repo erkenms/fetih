@@ -37,6 +37,9 @@ pub struct Online {
     entered: Option<net::MapId>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
+    /// For a game master: the map's NPCs (out of sight too) and spawns, by the server's ids.
+    pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
+    pub spawns: Vec<(u32, net::SpawnArea)>,
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
     sent: Sent,
@@ -141,7 +144,7 @@ impl Online {
             }
         });
         let sent = Sent { cell: IVec2::from_array(hero.cell), ..Sent::default() };
-        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), monsters: HashMap::new(), sent };
+        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), edit_npcs: Vec::new(), spawns: Vec::new(), monsters: HashMap::new(), sent };
         Ok((online, hero, now_ms))
     }
 
@@ -212,6 +215,8 @@ impl Game {
         o.entered = None;
         o.peers.clear();
         o.npcs.clear();
+        o.edit_npcs.clear();
+        o.spawns.clear();
         o.monsters.clear();
         self.ui.close_npc_dialog();
         self.ui.close_shop();
@@ -454,6 +459,8 @@ impl Game {
                 o.entered = Some(map);
                 self.ground.clear();
                 self.pickup = None;
+                o.edit_npcs.clear();
+                o.spawns.clear();
                 if reset {
                     o.peers.clear();
                     o.npcs.clear();
@@ -496,6 +503,11 @@ impl Game {
                 o.npcs.push(Npc { id, name, dir, cell, pos, ground, model, hull: role::Hull::default(), height });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
+            Down::Editable { npcs, spawns } => {
+                o.edit_npcs = npcs.into_iter().map(|(id, npc, cell)| (id, npc, IVec2::from_array(cell))).collect();
+                o.spawns = spawns;
+                self.edited();
+            }
             Down::Notice { text, name } => self.ui.notice(&text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {

@@ -26,6 +26,8 @@ fn main() -> Result<()> {
     let mut client = tq::client_dir();
     let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db"));
     let mut bind = format!("0.0.0.0:{}", net::PORT);
+    // Where game masters' NPC and spawn edits go, to be committed; none when it isn't there.
+    let mut data = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"));
     let mut grant = None;
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -34,9 +36,10 @@ fn main() -> Result<()> {
             "--client" => client = value()?.into(),
             "--db" => db = value()?.into(),
             "--bind" => bind = value()?,
+            "--data" => data = value()?.into(),
             // `--role NAME=ROLE` sets a hero's role and stops.
             "--role" => grant = Some(value()?),
-            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --bind ADDR:PORT --role NAME=ROLE"),
+            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role NAME=ROLE"),
         }
     }
     if let Some(dir) = db.parent() {
@@ -50,7 +53,10 @@ fn main() -> Result<()> {
         eprintln!("{name} is now {}", role.key());
         return Ok(());
     }
-    let world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
+    let mut world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
+    if data.join("npcs.toml").is_file() {
+        world = world.with_data_dir(data);
+    }
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
     eprintln!("listening on {}", listener.local_addr()?);
     let (tx, rx) = mpsc::channel();

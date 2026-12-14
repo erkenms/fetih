@@ -13,4 +13,5 @@ rules = { path = "../rules" }
 glam.workspace = true
 net = { path = "../net" }
 rusqlite = { version = "0.32", features = ["bundled"] }
+toml_edit = "0.25"
 tq = { path = "../tq" }

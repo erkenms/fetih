@@ -14,6 +14,7 @@ use tq::map::DMap;
 
 use crate::db::Db;
 
+mod edit;
 mod fight;
 use crate::npc::{self, Npc, Reply};
 
@@ -98,6 +99,10 @@ struct Spawn {
     amount: u32,
     respawn_ms: f64,
     kind: String,
+    /// Its place among its map's in `data/spawns.toml`.
+    toml: Option<usize>,
+    /// A game master's one monster, gone once dead.
+    once: bool,
 }
 
 struct Map {
@@ -473,6 +478,8 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     start: Instant,
     epoch_ms: f64,
+    /// Where a game master's changes to NPCs and spawns are written.
+    data_dir: Option<std::path::PathBuf>,
 }
 
 /// Where the jailed rise: the jail's own revive point.
@@ -498,13 +505,16 @@ impl World {
         let spawns = data::get()
             .spawns
             .iter()
-            .map(|s| Spawn {
+            .enumerate()
+            .map(|(i, s)| Spawn {
                 map: s.map,
                 at: IVec2::from_array(s.at),
                 spread: s.spread,
                 amount: s.amount,
                 respawn_ms: f64::from(s.respawn_secs) * 1000.0,
                 kind: s.monster.clone(),
+                toml: Some(data::get().spawns[..i].iter().filter(|o| o.map == s.map).count()),
+                once: false,
             })
             .chain(data::get().start_monsters.iter().map(|kind| Spawn {
                 map: start.map,
@@ -513,6 +523,8 @@ impl World {
                 amount: START_AMOUNT,
                 respawn_ms: START_RESPAWN_MS,
                 kind: kind.clone(),
+                toml: None,
+                once: false,
             }))
             .collect::<Vec<_>>();
         let mut world = Self {
@@ -538,6 +550,7 @@ impl World {
             pending: Vec::new(),
             start: Instant::now(),
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
+            data_dir: None,
         };
         for npc in npc::from_data() {
             world.add_npc(npc);
@@ -623,34 +636,38 @@ impl World {
                 continue;
             }
             for _ in 0..self.spawns[spawn].amount {
-                let Some(home) = self.spawn_cell(spawn) else { continue };
-                let life = self.kinds[&self.spawns[spawn].kind].life;
-                let id = self.next_monster;
-                self.next_monster += 1;
-                let next_wander = now + self.below(WANDER_MS.1) as f64;
-                self.monster_blocks.insert(id, map, home);
-                self.monsters.insert(
-                    id,
-                    Monster {
-                        map,
-                        spawn,
-                        life,
-                        hp: life,
-                        home,
-                        cell: home,
-                        next_wander,
-                        died: 0.0,
-                        target: None,
-                        noticed: None,
-                        decides: 0.0,
-                        next_swing: 0.0,
-                        next_step: 0.0,
-                        returning: false,
-                        marks: fight::Marks::default(),
-                    },
-                );
+                self.add_monster(spawn, now);
             }
         }
+    }
+
+    fn add_monster(&mut self, spawn: usize, now: f64) {
+        let Some(home) = self.spawn_cell(spawn) else { return };
+        let (map, life) = (self.spawns[spawn].map, self.kinds[&self.spawns[spawn].kind].life);
+        let id = self.next_monster;
+        self.next_monster += 1;
+        let next_wander = now + self.below(WANDER_MS.1) as f64;
+        self.monster_blocks.insert(id, map, home);
+        self.monsters.insert(
+            id,
+            Monster {
+                map,
+                spawn,
+                life,
+                hp: life,
+                home,
+                cell: home,
+                next_wander,
+                died: 0.0,
+                target: None,
+                noticed: None,
+                decides: 0.0,
+                next_swing: 0.0,
+                next_step: 0.0,
+                returning: false,
+                marks: fight::Marks::default(),
+            },
+        );
     }
 
     /// A walkable cell within the spawn's spread.
@@ -798,6 +815,9 @@ impl World {
         let hero = player.hero.clone();
         player.tell(Down::Welcome { id: conn, hero, now_ms: self.now() as u64 });
         player.tell(Down::Entered(map));
+        if player.hero.role.commands() {
+            player.tell(self.editable(map));
+        }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         self.refresh(conn);
@@ -974,7 +994,9 @@ impl World {
         }).collect();
         for id in ids {
             let m = &self.monsters[&id];
-            if m.hp == 0 {
+            if m.hp == 0 && self.spawns[m.spawn].once {
+                self.remove_monster(id);
+            } else if m.hp == 0 {
                 let (spawn, fallback) = (m.spawn, m.home);
                 let home = self.spawn_cell(spawn).unwrap_or(fallback);
                 let m = self.monsters.get_mut(&id).unwrap();
@@ -1231,6 +1253,9 @@ impl World {
         let map = p.hero.map;
         p.tell(Down::Place { map, cell: p.hero.cell });
         p.tell(Down::Entered(map));
+        if p.hero.role.commands() {
+            p.tell(self.editable(map));
+        }
         for &hero in &p.heroes {
             p.tell(self.appearance(hero));
         }
@@ -1538,6 +1563,10 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         Self::close_npc(&self.npcs, p);
         p.tell(Down::Entered(map));
+        if p.hero.role.commands() {
+            let editable = self.editable(map);
+            self.players[&id].tell(editable);
+        }
         for q in seen {
             self.players.get_mut(&q).unwrap().heroes.remove(&id);
         }
@@ -2063,7 +2092,25 @@ impl World {
                 self.players.get_mut(&id).unwrap().reset_skills(skills);
                 self.dressed(id, &inv);
             }
+            PlaceNpc { id: npc, npc: edit, cell } => self.edited(id, |w| w.place_npc(id, npc, edit, cell)),
+            AddNpc(cell) => self.edited(id, |w| w.add_editor_npc(id, cell)),
+            RemoveNpc(npc) => self.edited(id, |w| w.remove_npc(id, npc)),
+            PlaceSpawn { id: spawn, spawn: area } => self.edited(id, |w| w.place_spawn(id, spawn, area)),
+            RemoveSpawn(spawn) => self.edited(id, |w| w.remove_spawn(id, spawn)),
+            SpawnMonster { monster, cell } => self.edited(id, |w| w.spawn_monster(id, monster, cell)),
         }
+    }
+
+    fn edited(&mut self, id: u32, edit: impl FnOnce(&mut Self) -> Result<()>) {
+        if let Err(e) = edit(self) {
+            eprintln!("{}'s edit: {e:#}", self.players[&id].hero.name);
+        }
+    }
+
+    /// Writes a game master's changes to NPCs and spawns into `dir`.
+    pub fn with_data_dir(mut self, dir: std::path::PathBuf) -> Self {
+        self.data_dir = Some(dir);
+        self
     }
 }
 
@@ -2132,6 +2179,36 @@ mod tests {
 
         map.blocked[4] = true;
         assert_eq!(map.monster_step(home, hero, 1, home), None);
+    }
+
+    #[test]
+    fn game_masters_move_npcs_and_change_spawns() {
+        let Some(mut world) = test_world() else { return };
+        let gm = join_as(&mut world, 1, "Placer", net::Role::GameMaster);
+        let Some(Down::Editable { npcs, spawns }) = gm.try_iter().filter(|m| matches!(m, Down::Editable { .. })).last() else {
+            panic!("a game master is told what it can edit");
+        };
+        let (id, mut edit, _) = npcs[0].clone();
+        edit.key = "moved".into();
+        let cell = world.players[&1].hero.cell;
+        world.handle(1, Up::Command(net::Command::PlaceNpc { id, npc: edit, cell }));
+        assert_eq!((world.npcs[&id].key.as_str(), world.npcs[&id].cell), ("moved", IVec2::from_array(cell)));
+        assert!(gm.try_iter().any(|m| matches!(m, Down::NpcAppear { id: n, .. } if n == id)));
+
+        let (first, (second, area)) = (spawns[0].0 as usize, spawns[1].clone());
+        world.handle(1, Up::Command(net::Command::RemoveSpawn(first as u32)));
+        assert_eq!(world.spawns[second as usize].toml, Some(0), "the spawns after it move up in the file");
+        assert!(world.monsters.values().all(|m| m.spawn != first));
+        world.handle(1, Up::Command(net::Command::PlaceSpawn { id: Some(second), spawn: net::SpawnArea { amount: 2, ..area } }));
+        assert_eq!(world.monsters.values().filter(|m| m.spawn == second as usize).count(), 2);
+
+        let monster = world.monsters.len();
+        world.handle(1, Up::Command(net::Command::SpawnMonster { monster: "pheasant".into(), cell }));
+        assert_eq!(world.monsters.len(), monster + 1);
+        let (&one, _) = world.monsters.iter().max_by_key(|(id, _)| **id).unwrap();
+        world.monsters.get_mut(&one).unwrap().hp = 0;
+        world.tick(world.now() + 6000.0);
+        assert!(!world.monsters.contains_key(&one), "a game master's one monster doesn't come back");
     }
 
     #[test]

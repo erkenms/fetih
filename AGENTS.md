@@ -8,6 +8,7 @@
   - **Roles**: Set via `--role NAME=game_master` (`net::Role`: `banned`, `player`, `verified`, `moderator`, `game master`, `admin`). Only GMs/admins get the ` [GM]` tag, F12 dev panel, and `net::Command` (`teleport`, `items`, `level`, `refill`, `outfit`).
   - **Authority & sync**: Server is authoritative for spawns (`data/spawns.toml`), visibility, combat (`crates/server/src/world/fight.rs`), and hero state. Client sends intents (`Up::*`), plays them locally immediately, applies server truth (`Down::*`), and never reports its predictions.
   - **Testing**: Headless `--script` keeps real time so two scripted clients can play together.
+  - **World editing**: A GM's F12 NPCs/Spawns tabs change the live world and write `data/npcs.toml` / `data/spawns.toml` (`--data DIR`); commit those files.
 - **`crates/net`**: Wire protocol messages.
 - **`crates/rules`**: Shared client/server rules.
 - **`crates/pack`**: Builds `build/pack`.

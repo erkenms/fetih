@@ -1,9 +1,10 @@
 # Who stands where. Every NPC has a `name`, a `look` (the client's NPC model), the `map`, cell
-# (`at`) and direction (`dir`, 0-7) it stands at, and does one thing:
-# - `sells`, a stock in shops.toml;
-# - or takes heroes away: talking shows its `face` (the client's portrait), `text` and a choice
-#   per destination, each for `fare` silver, and `leave` to say no; with `pk_below`, only for
-#   heroes with fewer PK points.
+# (`at`) and direction (`dir`, 0-7) it stands at, maybe a `face` (the client's portrait, shown
+# when it talks), and does at most one thing:
+# - `sells`, a stock in shops.toml (a shop has no face);
+# - or takes heroes away: talking shows its `text` and a choice per destination, each for
+#   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
+# The game master panel's NPC tab moves and changes them here.
 
 [twin_city_conductor]
 name = "Kondüktör"
@@ -283,7 +284,7 @@ sells = "pharmacy"
 name = "Demirci"
 look = 5
 map = "twin_city"
-at = [296, 268]
+at = [295, 267]
 dir = 0
 sells = "twin_city_weapons"
 

@@ -90,7 +90,10 @@ pub struct Npc {
     pub look: u32,
     pub place: Place,
     pub dir: u8,
-    pub job: Job,
+    /// The client's portrait, shown when it talks.
+    pub face: Option<u16>,
+    /// None for one that only stands there.
+    pub job: Option<Job>,
 }
 
 pub enum Job {
@@ -100,8 +103,6 @@ pub enum Job {
 }
 
 pub struct Teleporter {
-    /// The client's portrait.
-    pub face: u16,
     pub fare: u32,
     /// Only heroes with fewer PK points are taken.
     pub pk_below: Option<u32>,
@@ -803,13 +804,13 @@ fn load() -> Result<Data, String> {
     let mut npcs = Vec::new();
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
-        let job = match (n.sells, n.face) {
-            (Some(stock), None) => {
+        let job = match (n.sells, n.destinations.is_empty()) {
+            (Some(_), _) if n.face.is_some() => return Err(format!("{file}: a shop has no `face`")),
+            (Some(stock), true) => {
                 let list = stocks.get(&stock).ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
-                Job::Sells(list.iter().map(|i| item("shops.toml", i)).collect::<Result<_, _>>()?)
+                Some(Job::Sells(list.iter().map(|i| item("shops.toml", i)).collect::<Result<_, _>>()?))
             }
-            (None, Some(face)) => Job::Teleports(Teleporter {
-                face,
+            (None, false) => Some(Job::Teleports(Teleporter {
                 fare: n.fare,
                 pk_below: n.pk_below,
                 text: n.text,
@@ -819,8 +820,9 @@ fn load() -> Result<Data, String> {
                     .map(|d| Ok((d.name.clone(), Place { map: map(&file, &d.map)?, at: d.at })))
                     .collect::<Result<_, String>>()?,
                 leave: n.leave.ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
-            }),
-            _ => return Err(format!("{file}: either `sells` or `face` and destinations")),
+            })),
+            (None, true) => None,
+            (Some(_), false) => return Err(format!("{file}: either `sells` or destinations")),
         };
         npcs.push(Npc {
             key,
@@ -828,6 +830,7 @@ fn load() -> Result<Data, String> {
             look: n.look,
             place: Place { map: map(&file, &n.map)?, at: n.at },
             dir: n.dir % 8,
+            face: n.face,
             job,
         });
     }

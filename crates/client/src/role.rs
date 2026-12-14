@@ -35,6 +35,13 @@ pub struct RoleDb {
 }
 
 impl RoleDb {
+    /// The NPC looks `npc.ini` has, in order.
+    pub fn npc_looks(&self) -> Vec<u32> {
+        let mut looks: Vec<u32> = self.npcs.keys().copied().collect();
+        looks.sort_unstable();
+        looks
+    }
+
     pub fn load(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
         Ok(Self {

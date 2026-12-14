@@ -97,7 +97,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -2591,11 +2591,17 @@ impl Game {
     }
 
     fn debug_press(&mut self, mouse: Vec2, dock: u32, dpi: f32, camera: &Camera, now: f64) -> bool {
-        if self.debug.open && self.debug.inspect_key && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera) {
-            self.debug_inspect(p);
-            return true;
+        if self.debug.open && !self.ui.over_ui() && let Some(p) = self.game_mouse(camera) {
+            if self.debug.inspect_key {
+                self.debug_inspect(p);
+                return true;
+            }
+            if self.place_press(p) || self.editor_press(p) {
+                return true;
+            }
         }
         if (0.0..dock as f32).contains(&mouse.x) {
+            self.drop_held();
             if let Some(action) = self.debug.click(mouse / dpi) {
                 if matches!(action, debug::Action::Edit(_)) {
                     self.ui.blur_chat();
@@ -3693,7 +3699,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             }
         }
         let input_command = commands.last().is_some_and(|(name, _, _)| {
-            matches!(name.as_str(), "mouse" | "pointer" | "aim" | "devtext" | "click" | "altclick" | "down" | "up" | "key" | "wait" | "slot")
+            matches!(name.as_str(), "mouse" | "pointer" | "aim" | "devtext" | "click" | "altclick" | "down" | "up" | "key" | "wait" | "slot" | "scroll")
         });
         if now >= wait_until && (input_command || idle)
             && let Some((name, text, n)) = commands.pop()
@@ -3780,6 +3786,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     }
                 }
+                // The wheel over the developer panel, in lines (up is positive).
+                "scroll" => game.debug.scroll(mouse, target.x),
                 "rdown" => {
                     game.ui.press_rows();
                 }

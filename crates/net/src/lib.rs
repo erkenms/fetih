@@ -247,6 +247,38 @@ pub enum Command {
     Refill,
     /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
     Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, skills: Vec<(u32, usize)> },
+    /// Makes NPC `id` on the hero's map so, here and in `data/npcs.toml`; a new key renames it.
+    PlaceNpc { id: u32, npc: NpcEdit, cell: Cell },
+    /// Puts a new NPC there, with nothing to do yet.
+    AddNpc(Cell),
+    RemoveNpc(u32),
+    /// Makes spawn `id` so, or adds one to the hero's map; here and in `data/spawns.toml`.
+    PlaceSpawn { id: Option<u32>, spawn: SpawnArea },
+    RemoveSpawn(u32),
+    /// Puts one monster there that doesn't come back once dead.
+    SpawnMonster { monster: String, cell: Cell },
+}
+
+/// An NPC as `data/npcs.toml` has it, for a game master to change.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct NpcEdit {
+    pub key: String,
+    pub name: String,
+    pub look: u32,
+    pub dir: u8,
+    /// Its portrait in dialogs; shops have none.
+    pub face: Option<u16>,
+    pub shop: bool,
+}
+
+/// Where up to `amount` of `monster` live, within `spread` cells of `at`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SpawnArea {
+    pub monster: String,
+    pub at: Cell,
+    pub spread: i32,
+    pub amount: u32,
+    pub respawn_secs: u32,
 }
 
 /// Client to server. It says what the player wants; the server says what came of it.
@@ -436,6 +468,8 @@ pub enum Down {
     /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.
     ShopOpen { npc: u32, items: Vec<u32> },
     ShopClose,
+    /// For game masters: the NPCs and spawns of the map entered, by id; again when one changes.
+    Editable { npcs: Vec<(u32, NpcEdit, Cell)>, spawns: Vec<(u32, SpawnArea)> },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {
