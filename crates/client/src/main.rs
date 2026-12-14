@@ -369,7 +369,6 @@ struct Game {
     /// The windows, at `ui_scale`.
     hud_frame: Frame,
     zoom: f32,
-    stats: String,
     quit: bool,
     online: online::Online,
     /// Numbers over the hero: what it took.
@@ -542,7 +541,6 @@ impl Game {
             frame: Frame::default(),
             ui_frame: Frame::default(),
             hud_frame: Frame::default(),
-            stats: String::new(),
             quit: false,
             zoom: args.zoom,
             online,
@@ -3379,7 +3377,6 @@ impl Game {
             self.ui.role_name(gfx, &mut self.ui_frame, &p.name, argb(color), argb(shadow), top, dpi);
         }
         self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
-        self.ui.note(gfx, &mut self.ui_frame, &self.stats, dpi);
     }
 
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
@@ -4570,7 +4567,7 @@ impl App {
         *worst = worst.max(now - *last);
         *last = now;
         if now - *since >= 1000.0 {
-            self.game.stats = format!("{frames} fps, slowest {worst:.0} ms");
+            self.game.debug.frames = (*frames, *worst);
             (*frames, *since, *worst) = (0, now, 0.0);
         }
     }

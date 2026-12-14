@@ -396,6 +396,8 @@ fn outline(f: &mut Frame, center: Vec2, half: Vec2, width: f32, color: [f32; 4])
 pub(crate) struct Debug {
     pub open: bool,
     pub graphics: Graphics,
+    /// Frames drawn in the last second, and the slowest of them in ms.
+    pub frames: (u32, f64),
     sliding: Option<Slider>,
     tab: Tab,
     fields: [TextInput; Field::Respawn as usize + 1],
@@ -446,6 +448,7 @@ impl Default for Debug {
         let mut debug = Self {
             open: false,
             graphics: Graphics::default(),
+            frames: (0, 0.0),
             sliding: None,
             tab: Tab::default(),
             fields: std::array::from_fn(|_| TextInput::new(48)),
@@ -1582,6 +1585,9 @@ impl Game {
             }
             Tab::Graphics => {
                 let g = p.debug.graphics;
+                let (fps, slowest) = p.debug.frames;
+                p.section("Performance", "");
+                p.note(&format!("{fps} FPS · Slowest frame {slowest:.0} ms"), TEXT);
                 p.section("Textures", "");
                 p.buttons([
                     ("Upscaled textures", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),

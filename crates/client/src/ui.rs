@@ -3090,10 +3090,6 @@ impl Ui {
     }
 
     /// A line of text in the top left corner.
-    pub fn note(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, dpi: f32) {
-        self.font.draw(gfx, f, s, Vec2::new(4.0, 4.0), PX, WHITE, dpi);
-    }
-
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
     #[allow(clippy::too_many_arguments)]
     pub fn role_name(&self, gfx: &mut Gfx, f: &mut Frame, text: &str, color: [f32; 4], shadow: [f32; 4], top: Vec2, dpi: f32) {
