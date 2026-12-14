@@ -2,7 +2,7 @@
 //! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
 //! writes only the files the client reads over its own (fonts, and our own art in `art/`); `pack ui` bakes only the
 //! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
-//! icon, emote and kill-count digit; `pack roles` bakes only the textures of every 3D model
+//! and item icon, emote and kill-count digit; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack picker` draws every map to choose from.
 
@@ -101,7 +101,7 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
 }
 
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
-/// `assets/ui.txt`, and every spell icon, emote and kill-count digit.
+/// `assets/ui.txt`, and every spell and item icon, emote and kill-count digit.
 fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string).collect();
@@ -110,6 +110,13 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         paths.extend(ani.into_values().flatten());
     }
     paths.extend("0123456789z".chars().map(|c| format!("c3/effect/countb/countb{c}.dds")));
+    // Every item's icon (as the client picks it), drawn up to two cells wide in the bag.
+    let icons = vfs.read("ani/ItemMinIcon.Ani").map(|d| tq::map::ani(&d)).unwrap_or_default();
+    let keys = data::get()
+        .all_items()
+        .filter_map(|item| [item.id, 3_000_000 + item.id].into_iter().find(|id| icons.contains_key(&format!("item{id}"))))
+        .chain((0..25).map(|coat| 30_000_000 + coat));
+    paths.extend(keys.filter_map(|id| icons.get(&format!("item{id}"))?.first().cloned()));
     let mut seen = HashSet::new();
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
