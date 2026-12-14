@@ -76,9 +76,9 @@ const MAGIC_TIP_WRAP: f32 = 180.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
 /// The bag window (ours, on `0-153`'s place, its right edge kept): the bag picture's own
-/// 40 px cells, `GRID` apart, from `GRID_AT` in, a column more and rows down; the silver
-/// under them.
-const GRID: f32 = 43.0;
+/// 40 px cells, `GRID` apart on black (the picture's are 43), from `GRID_AT` in, a column
+/// more and rows down; the silver under them.
+const GRID: f32 = 41.0;
 const GRID_AT: Vec2 = Vec2::new(26.0, 29.0);
 const BAG_FOOT: f32 = 44.0;
 /// `Dialog12`'s first cell frame, and its brass edge, kept whole when a frame is stretched.
@@ -86,21 +86,23 @@ const CELL_FRAME: (Vec2, f32) = (Vec2::new(28.0, 28.0), 40.0);
 const CELL_EDGE: f32 = 4.0;
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// The equipment page's slots round the figure, in `DOLL_CELL` px cells as the bag's take:
-/// left, top, columns and rows, from the page's corner.
-const DOLL_CELL: f32 = 30.0;
+/// The equipment page's slots, where `0-135`'s are, shaped as the bag's cells are taken in
+/// `DOLL_CELL` px cells; a column's slots moved down only as far as the ones over them need,
+/// the right one kept to its right edge, the left hand clear of the steed. Left and top in
+/// px from the page's corner, then columns and rows.
+const DOLL_CELL: f32 = 26.0;
 const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
-    (Gear::Head, [0.0, 0.0, 2.0, 2.0]),
-    (Gear::Body, [0.0, 2.2, 2.0, 3.0]),
-    (Gear::Right, [0.0, 5.4, 2.0, 4.0]),
-    (Gear::Steed, [140.0 / DOLL_CELL, 0.0, 2.0, 2.0]),
-    (Gear::Left, [140.0 / DOLL_CELL, 2.2, 2.0, 4.0]),
-    (Gear::Boots, [140.0 / DOLL_CELL, 6.4, 2.0, 2.0]),
-    (Gear::RightAccessory, [13.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
-    (Gear::Neck, [49.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
-    (Gear::Ring, [85.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
-    (Gear::Crop, [121.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
-    (Gear::LeftAccessory, [157.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+    (Gear::Head, [148.0, 8.0, 2.0, 2.0]),
+    (Gear::Neck, [148.0, 64.0, 1.0, 1.0]),
+    (Gear::Right, [148.0, 113.0, 2.0, 4.0]),
+    (Gear::RightAccessory, [148.0, 221.0, 1.0, 1.0]),
+    (Gear::Body, [148.0, 251.0, 2.0, 3.0]),
+    (Gear::Ring, [7.0, 55.0, 1.0, 1.0]),
+    (Gear::Boots, [7.0, 155.0, 2.0, 2.0]),
+    (Gear::Steed, [7.0, 211.0, 2.0, 2.0]),
+    (Gear::Left, [63.0, 246.0, 2.0, 4.0]),
+    (Gear::LeftAccessory, [119.0, 246.0, 1.0, 1.0]),
+    (Gear::Crop, [119.0, 308.0, 1.0, 1.0]),
 ];
 /// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
 /// blue between rows 130 and 350.
@@ -115,6 +117,8 @@ const BLOCKED: [f32; 4] = [0.9, 0.15, 0.1, 0.35];
 const ITEM_GROUND: [f32; 4] = [0.0, 0.02, 0.05, 0.45];
 /// How strong an item's quality's colour lines its place.
 const QUALITY_LINE: f32 = 0.8;
+/// A model keeps this far in from its box's edges.
+const MODEL_PAD: f32 = 2.0;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
@@ -498,7 +502,7 @@ mod inventory_tests {
         ui.inv.set(bag, armor);
         ui.hot = vec![
             ("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false),
-            ("gear 1".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
+            ("gear 4".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
         ];
 
         hero.level = 125;
@@ -1065,7 +1069,7 @@ impl Ui {
         }
         if let Some(bag) = controls.get_mut("0-153") {
             let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
-            let size = Vec2::new(bag.size.x + grid.x - 5.0 * GRID, GRID_AT.y + grid.y + BAG_FOOT);
+            let size = Vec2::new(bag.size.x + grid.x - 5.0 * 43.0, GRID_AT.y + grid.y + BAG_FOOT);
             bag.pos.x += bag.size.x - size.x;
             bag.size = size;
         }
@@ -3192,7 +3196,7 @@ impl Ui {
         let Some(page) = self.at("0-135") else { return };
         let dragged = self.drag.and_then(|spot| self.inv.get(spot));
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
-            let (pos, size) = ((page + Vec2::new(x, y) * DOLL_CELL).round(), Vec2::new(w, h) * DOLL_CELL);
+            let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_CELL);
             self.hot.push((format!("gear {i}"), pos, size, false));
             self.cell_frame(gfx, f, pos, size);
             if let Some(stack) = dragged
@@ -3222,6 +3226,8 @@ impl Ui {
 
         let grid = at + GRID_AT;
         self.grid_at = grid;
+        let lines = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID + (GRID - CELL_FRAME.1);
+        kit::fill(gfx, f, grid + FRAME - (GRID - CELL_FRAME.1), lines, BLACK);
         for cell in 0..BAG {
             let pos = grid + cell_pos(cell) * GRID;
             self.hot.push((format!("bag {cell}"), pos, Vec2::splat(GRID), false));
@@ -3234,9 +3240,9 @@ impl Ui {
                 continue;
             }
             let (pos, size) = (grid + cell_pos(i) * GRID + FRAME, footprint(stack.id));
-            kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, ITEM_GROUND);
+            kit::fill(gfx, f, pos, size, ITEM_GROUND);
             if self.drag.is_none() && hovered == Some(Spot::Bag(i)) {
-                kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, [1.0, 1.0, 1.0, 0.08]);
+                kit::fill(gfx, f, pos, size, [1.0, 1.0, 1.0, 0.08]);
             }
             self.item_cell(gfx, f, stack, pos, size);
         }
@@ -3254,7 +3260,7 @@ impl Ui {
                 _ => BLOCKED,
             };
             let pos = grid + cell_pos(cell) * GRID + FRAME;
-            kit::fill(gfx, f, pos + CELL_EDGE, footprint(stack.id) - 2.0 * CELL_EDGE, color);
+            kit::fill(gfx, f, pos, footprint(stack.id), color);
         }
         if let Some(icon) = self.picture("button120", 0).cloned() {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
@@ -3277,7 +3283,7 @@ impl Ui {
     /// An item where it lies: in its quality's colour, its picture and count.
     fn item_cell(&mut self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, size: Vec2) {
         if let Some((_, [r, g, b, _], _)) = quality(stack.id) {
-            kit::outline(gfx, f, at + CELL_EDGE, size - 2.0 * CELL_EDGE, [r, g, b, QUALITY_LINE]);
+            kit::outline(gfx, f, at, size, [r, g, b, QUALITY_LINE]);
         }
         self.item_picture(gfx, f, stack.id, at, size, 0.0);
         self.stack_count(gfx, f, stack, at + size);
@@ -3286,7 +3292,7 @@ impl Ui {
     /// An item's own model as large as fits in the box, or its icon.
     fn item_picture(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, depth: f32) {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
-            let pad = (size * 0.08).max(Vec2::splat(3.0));
+            let pad = Vec2::splat(MODEL_PAD);
             let look = *gfx.look();
             mesh.build(at + pad, size - 2.0 * pad, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
             for b in &f.role_batches {
@@ -3299,8 +3305,7 @@ impl Ui {
         let Some(tex) = gfx.texture_size(path) else { return };
         let uv = self.icon_crops.get(path).copied().unwrap_or([0.0, 0.0, 1.0, 1.0]);
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
-        let room = size - 2.0 * CELL_EDGE;
-        let shown = picture * (room / picture).min_element();
+        let shown = picture * (size / picture).min_element();
         f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
     }
 
@@ -4048,4 +4053,5 @@ impl Ui {
         Hit::Click
     }
 }
+
 
