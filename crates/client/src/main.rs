@@ -2653,6 +2653,7 @@ impl Game {
         let shooter = self.shooter();
         let f = &mut self.frame;
         f.clear();
+        f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
 
         let w = &self.world;
         let tile = Vec2::splat(w.tile_px);
@@ -2777,15 +2778,18 @@ impl Game {
             let to = arrow_destination(target, lift);
             let (pos, progress) = arrow.flight(to, now);
             if progress >= 1.0 { return None; }
-            let cell = w.world_to_cell(arrow.from.lerp(target, progress.min(1.0)));
+            let ground = arrow.from.lerp(target, progress.min(1.0));
+            let cell = w.world_to_cell(ground);
             let slot = bases.len();
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
-            Some((slot, arrow, pos, role::facing(to - arrow.origin)))
+            Some((slot, arrow, pos, role::facing(to - arrow.origin), gfx::ground_depth(ground, ground.y - pos.y)))
         }).collect();
         let mut cast_fx = Vec::new();
         let mut traces = Vec::new();
         let mut grounds = Vec::new();
         let mut storms = Vec::new();
+        // Ground effects with the cell they stand on, to draw after the roles they wrap.
+        let mut wraps: Vec<(usize, IVec2)> = Vec::new();
         for cast in &self.casts {
             let Some(magic) = self.ui.magics.get(&cast.id) else { continue };
             let art = &magic.ranks[cast.level].art;
@@ -2812,18 +2816,31 @@ impl Game {
                 if age < intone_ms || intone_ms == 0.0 {
                     cast_fx.push((caster, art.intone_effect.as_str(), 0.0, age, intone_ms > 0.0, 0.0));
                 }
-                let (effect, angle, fade) = match (cast.id, magic.sort) {
-                    (skill::SHADOW_SKILL, _) => ("assassin", 0.0, skill::SHADOW_FADE_MS),
+                let reach = match (cast.id, magic.sort) {
                     (skill::TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
-                        (art.caster_effect.as_str(), cast.forward_angle(), 0.0)
+                        Some((art.caster_effect.as_str(), cast.forward_angle()))
                     }
+                    // Rab_Est_att faces along -Y like a role (ProcessAttacker uses (dir + 6) % 8).
                     (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
-                        // Rab_Est_att faces along -Y like a role (ProcessAttacker uses (dir + 6) % 8).
-                        (art.caster_special.as_str(), cast.facing, 0.0)
+                        Some((art.caster_special.as_str(), cast.facing))
                     }
-                    _ => (art.caster_effect.as_str(), 0.0, 0.0),
+                    _ => None,
                 };
-                cast_fx.push((caster, effect, angle, age, false, fade));
+                if let Some((effect, angle)) = reach {
+                    // It reaches the targets, so it is laid as a ground effect to meet them in depth.
+                    let cell = w.world_to_cell(cast.from);
+                    let at = cast.from - Vec2::new(0.0, cast.lift);
+                    wraps.push((bases.len(), cell));
+                    grounds.push((bases.len(), effect, at, angle, age, gfx::ground_depth(cast.from, cast.lift)));
+                    bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                } else {
+                    let (effect, fade) = if cast.id == skill::SHADOW_SKILL {
+                        ("assassin", skill::SHADOW_FADE_MS)
+                    } else {
+                        (art.caster_effect.as_str(), 0.0)
+                    };
+                    cast_fx.push((caster, effect, 0.0, age, false, fade));
+                }
             }
             let lead = if magic.represent == skill::THROWN { art.trace_delay } else { 0.0 };
             if magic.sort == skill::CROSS {
@@ -2876,6 +2893,7 @@ impl Game {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
                         && let Aim::Cell(cell) = cast.aim
                     {
+                        wraps.push((bases.len(), cell));
                         storms.push((bases.len(), art.terrain_effect(), to, landed));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
@@ -2885,7 +2903,8 @@ impl Game {
                     let mut lay = |name, pos: Vec2, facing: f32, age: f64| {
                         if age >= 0.0 {
                             let cell = w.world_to_cell(pos);
-                            grounds.push((bases.len(), name, pos, facing, age));
+                            wraps.push((bases.len(), cell));
+                            grounds.push((bases.len(), name, pos, facing, age, gfx::ground_depth(pos, 0.0)));
                             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                         }
                     };
@@ -2947,7 +2966,10 @@ impl Game {
                 bases.len() - 1
             }));
         }
-        for i in world::order(&bases) {
+        let mut order = world::order(&bases);
+        let role_cells: Vec<(usize, IVec2)> = slots.iter().zip(&roles).map(|(&slot, &(c, _))| (slot, c)).collect();
+        wrap_roles(&mut order, &wraps, &role_cells);
+        for i in order {
             if let Some(s) = visible.get(i) {
                 let at = if s.frames.len() > 1 && s.interval > 0 {
                     (now / s.interval as f64) as usize % s.frames.len()
@@ -2969,19 +2991,19 @@ impl Game {
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
-                self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, now);
-            } else if let Some(&(_, arrow, pos, angle)) = arrow_draw.iter().find(|a| a.0 == i) {
+                self.effects.draw(&self.vfs, gfx, f, &e.name, e.pos, None, now);
+            } else if let Some(&(_, arrow, pos, angle, depth)) = arrow_draw.iter().find(|a| a.0 == i) {
                 let age = now - arrow.release;
                 for name in std::iter::once(arrow.art.model.as_str()).chain(arrow.art.trail.as_deref()) {
                     self.effects.draw_attached(
                         // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
-                        &self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, angle, pos, 0.65, None, age,
+                        &self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, angle, pos, 0.65, Some(depth), age,
                     );
                 }
             } else if let Some(&(_, name, pos, age)) = storms.iter().find(|storm| storm.0 == i) {
-                self.effects.draw(&self.vfs, gfx, f, name, pos, age);
-            } else if let Some(&(_, name, pos, facing, age)) = grounds.iter().find(|g| g.0 == i) {
-                self.effects.draw_once(&self.vfs, gfx, f, name, pos, facing, None, age, 0.0);
+                self.effects.draw(&self.vfs, gfx, f, name, pos, Some(gfx::ground_depth(pos, 0.0)), age);
+            } else if let Some(&(_, name, pos, facing, age, depth)) = grounds.iter().find(|g| g.0 == i) {
+                self.effects.draw_once(&self.vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0);
             } else if i >= item_start && i < role_start {
                 Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
             }
@@ -3034,22 +3056,23 @@ impl Game {
                         };
                         draw_role_effects(model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
                         let at = hero.pos - Vec2::new(0.0, hero.lift());
+                        let depth = Some(layer);
                         if effects.defender {
-                            self.effects.draw(&self.vfs, gfx, f, "mag_pro_rep", at, now);
+                            self.effects.draw(&self.vfs, gfx, f, "mag_pro_rep", at, depth, now);
                         }
                         if let Some(name) = effects.aura.and_then(skill::aura_effect) {
-                            self.effects.draw(&self.vfs, gfx, f, name, at, now);
+                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
                         }
                         if let Some(name) = effects.xp.and_then(skill::xp_status_effect) {
-                            self.effects.draw(&self.vfs, gfx, f, name, at, now);
+                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
                         }
-                        draw_status(&mut self.effects, &self.vfs, gfx, f, at, effects, now);
+                        draw_status(&mut self.effects, &self.vfs, gfx, f, at, layer, effects, now);
                         if hero.dead() && now < shackled {
-                            self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, now);
+                            self.effects.draw(&self.vfs, gfx, f, SHACKLED, at, depth, now);
                         }
                         for (_, name, angle, age, repeat, fade) in cast_fx.iter().filter(|fx| fx.0 == target_filter) {
                             if *repeat {
-                                self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, at, 1.0, None, *age);
+                                self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, at, 1.0, depth, *age);
                             } else {
                                 self.effects.draw_once(&self.vfs, gfx, f, name, at, *angle, Some(layer), *age, *fade);
                             }
@@ -3073,10 +3096,10 @@ impl Game {
                         }
                         let body = m.body_anchor();
                         if m.poison.is_some() {
-                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", body, now);
+                            self.effects.draw(&self.vfs, gfx, f, "poisonstate", body, Some(gfx::ground_depth(m.pos, m.pos.y - body.y)), now);
                         }
                         if m.alive() && now < m.black_spot_until {
-                            self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, now);
+                            self.effects.draw(&self.vfs, gfx, f, "die_paa_ass", at, Some(layer), now);
                         }
                     }
                     Role::Decoy(i) => {
@@ -3136,11 +3159,11 @@ impl Game {
         if now < self.status.oblivion_until {
             let age = now - self.oblivion_start;
             self.effects.draw_once(&self.vfs, gfx, f, "wumo_onap", screen_center, 0.0, None, age, 0.0);
-            self.effects.draw(&self.vfs, gfx, f, "wumo_oncyc", screen_center, now);
+            self.effects.draw(&self.vfs, gfx, f, "wumo_oncyc", screen_center, None, now);
             let burst_y = screen_center.y + 213.0 * bead_scale;
             for k in 1..=self.status.oblivion_beads {
                 let x = screen_center.x + oblivion_bead_x(k, bead_scale);
-                self.effects.draw(&self.vfs, gfx, f, "wumo_godcyc", Vec2::new(x, burst_y), now);
+                self.effects.draw(&self.vfs, gfx, f, "wumo_godcyc", Vec2::new(x, burst_y), None, now);
             }
             if self.status.oblivion_beads > 0 && now - self.oblivion_last_bead < 900.0 {
                 let x = screen_center.x + oblivion_bead_x(self.status.oblivion_beads, bead_scale);
@@ -3501,7 +3524,7 @@ impl Counter {
     }
 }
 
-fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: Vec2, effects: net::Effects, now: f64) {
+fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: Vec2, depth: f32, effects: net::Effects, now: f64) {
     for (active, name) in [
         (effects.stigma, "attackfast40"),
         (effects.shield, "zf2-e307"),
@@ -3510,7 +3533,25 @@ fn draw_status(db: &mut EffectDb, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, at: V
         (effects.marked, "die_paa_ass"),
     ] {
         if active {
-            db.draw(vfs, gfx, f, name, at, now);
+            db.draw(vfs, gfx, f, name, at, Some(depth), now);
+        }
+    }
+}
+
+/// Ground effects write no depth, so each moves after the last role within `WRAP_CELLS` of it:
+/// that role's body then hides what is behind it and leaves what is in front.
+fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2)], roles: &[(usize, IVec2)]) {
+    const WRAP_CELLS: i32 = 5;
+    for &(effect, cell) in effects {
+        let Some(from) = order.iter().position(|&i| i == effect) else { continue };
+        let last = roles
+            .iter()
+            .filter(|(_, c)| (*c - cell).abs().max_element() <= WRAP_CELLS)
+            .filter_map(|(slot, _)| order.iter().position(|i| i == slot))
+            .max();
+        if let Some(to) = last.filter(|&to| to > from) {
+            order.remove(from);
+            order.insert(to, effect);
         }
     }
 }
@@ -3541,7 +3582,7 @@ fn draw_clones(world: &World, hero: &Hero, model: &mut Model, pose: &Pose, gfx: 
     }
 }
 
-fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, tint: [f32; 4], keep_shadow: bool, need_hull: bool) -> (u32, role::Hull) {
+fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, tint: [f32; 4], keep_shadow: bool, need_hull: bool) -> (f32, role::Hull) {
     let look = *gfx.look();
     let v0 = f.role_vertices.len();
     model.build(pose, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
@@ -3564,18 +3605,20 @@ fn draw_model_with(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame,
     for b in &f.role_batches {
         gfx.texture_size(&b.texture);
     }
-    (f.take_role(), h)
+    let depth = gfx::ground_depth(pose.feet, pose.lift);
+    f.take_role(depth);
+    (depth, h)
 }
 
-fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> u32 {
+fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> f32 {
     draw_model_with(model, pose, gfx, f, [1.0; 4], true, false).0
 }
 
-fn draw_model_hull(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> (u32, role::Hull) {
+fn draw_model_hull(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> (f32, role::Hull) {
     draw_model_with(model, pose, gfx, f, [1.0; 4], true, true)
 }
 
-fn draw_model_alpha(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, alpha: f32, keep_shadow: bool) -> u32 {
+fn draw_model_alpha(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame, alpha: f32, keep_shadow: bool) -> f32 {
     draw_model_with(model, pose, gfx, f, [1.0, 1.0, 1.0, alpha], keep_shadow, false).0
 }
 
@@ -3587,7 +3630,7 @@ fn draw_role_effects(
     vfs: &Vfs,
     gfx: &mut Gfx,
     f: &mut Frame,
-    layer: u32,
+    depth: f32,
     now: f64,
 ) {
     let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
@@ -3609,7 +3652,7 @@ fn draw_role_effects(
                 pose.facing_deg,
                 origin,
                 pose.scale,
-                Some(layer),
+                Some(depth),
                 now,
             );
         }

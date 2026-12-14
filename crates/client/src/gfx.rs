@@ -14,12 +14,19 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
 const SHADOW_TAPS: u32 = 8;
-/// Each role gets 1/BANDS of the depth range; more bands leave hair fighting the scalp.
-const BANDS: f32 = 256.0;
+/// View-space units the world's depth range spans around `Frame::depth_origin`.
+const DEPTH_SPAN: f32 = 32768.0;
 
-fn role_depth(layer: u32, view_y: f32) -> f32 {
-    let depth = ((view_y + 500.0) / 1000.0).clamp(0.0, 1.0);
-    1.0 - (layer as f32 + 1.0 - depth) / BANDS
+/// View-space depth of a point `lift` pixels above the ground at screen `ground`. The 30° tilt
+/// draws the ground at half height: one screen pixel nearer on the ground is √3 units nearer,
+/// one pixel up is 1/√3 units nearer.
+pub fn ground_depth(ground: Vec2, lift: f32) -> f32 {
+    -(ground.y * 3f32.sqrt() + lift / 3f32.sqrt())
+}
+
+/// Depth for a view depth; 0 stays in front of all for overlays.
+fn depth_at(origin: f32, view: f32) -> f32 {
+    (0.5 + (view - origin) / DEPTH_SPAN).clamp(1e-6, 1.0)
 }
 
 #[repr(C)]
@@ -47,6 +54,8 @@ enum Kind {
     Shadow,
     Opaque,
     Alpha,
+    /// Depth of a role's alpha triangles where they are mostly solid, so effects meet them.
+    AlphaDepth,
     EffectAlpha,
     EffectAdd,
 }
@@ -65,7 +74,8 @@ pub struct Frame {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     draws: Vec<Draw>,
-    layer: u32,
+    /// View depth at the middle of the depth range; the world's camera sets it.
+    pub depth_origin: f32,
     /// Draws before this are the ground, which water is drawn into.
     ground: Option<usize>,
     pub role_vertices: Vec<Vertex>,
@@ -80,7 +90,6 @@ impl Frame {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
-        self.layer = 0;
         self.ground = None;
     }
 
@@ -180,13 +189,13 @@ impl Frame {
         });
     }
 
-    /// Attached effects share the role's depth band. Standalone effects use painter's order.
+    /// An effect at view depth `depth` meets roles in 3D; with none it lies over all drawn before.
     pub fn effect(
         &mut self,
         texture: &str,
         additive: bool,
         clamp_uv: bool,
-        role_layer: Option<u32>,
+        depth: Option<f32>,
         verts: &[Vertex],
         tris: &[u32],
     ) {
@@ -195,8 +204,9 @@ impl Frame {
         }
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
+        let origin = self.depth_origin;
         self.vertices.extend(verts.iter().copied().map(|mut v| {
-            v.pos[2] = role_layer.map_or(0.0, |layer| role_depth(layer, v.pos[2]));
+            v.pos[2] = depth.map_or(0.0, |d| depth_at(origin, d + v.pos[2]));
             v
         }));
         self.indices.extend(tris.iter().map(|&i| base + i));
@@ -213,26 +223,24 @@ impl Frame {
         });
     }
 
-    /// Moves the role geometry built into `role_*` into the frame, in its own depth band.
-    pub fn take_role(&mut self) -> u32 {
-        let layer = self.layer;
-        self.layer += 1;
+    /// Moves the role geometry built into `role_*` into the frame at view depth `depth`.
+    pub fn take_role(&mut self, depth: f32) {
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
-        self.vertices
-            .extend(self.role_vertices.drain(..).map(|mut v| {
-                v.pos[2] = role_depth(layer, v.pos[2]);
-                v
-            }));
+        let origin = self.depth_origin;
+        self.vertices.extend(self.role_vertices.drain(..).map(|mut v| {
+            v.pos[2] = depth_at(origin, depth + v.pos[2]);
+            v
+        }));
         self.indices
             .extend(self.role_indices.drain(..).map(|i| i + base));
         let batches = std::mem::take(&mut self.role_batches);
-        for pass in [Kind::Shadow, Kind::Opaque, Kind::Alpha] {
+        for pass in [Kind::Shadow, Kind::Opaque, Kind::Alpha, Kind::AlphaDepth] {
             for b in &batches {
                 let (start, count) = match pass {
                     Kind::Shadow if b.shadow => (0, b.count),
                     Kind::Opaque if !b.shadow => (0, b.opaque),
-                    Kind::Alpha if !b.shadow => (b.opaque, b.count - b.opaque),
+                    Kind::Alpha | Kind::AlphaDepth if !b.shadow => (b.opaque, b.count - b.opaque),
                     _ => continue,
                 };
                 if count > 0 {
@@ -246,7 +254,6 @@ impl Frame {
                 }
             }
         }
-        layer
     }
 }
 
@@ -524,6 +531,7 @@ impl Gfx {
             (Kind::Opaque, "fs_opaque", None, true, wgpu::CompareFunction::Less),
             (Kind::Opaque, "fs_opaque_cut", None, true, wgpu::CompareFunction::Less),
             (Kind::Alpha, "fs_alpha", blend, false, wgpu::CompareFunction::Less),
+            (Kind::AlphaDepth, "fs_alpha_depth", None, true, wgpu::CompareFunction::Less),
             (Kind::EffectAlpha, "fs_sprite", blend, false, wgpu::CompareFunction::LessEqual),
             (Kind::EffectAdd, "fs_sprite", additive, false, wgpu::CompareFunction::LessEqual),
         ]
@@ -564,7 +572,11 @@ impl Gfx {
                     targets: &[Some(wgpu::ColorTargetState {
                         format: COLOR,
                         blend,
-                        write_mask: wgpu::ColorWrites::ALL,
+                        write_mask: if kind == Kind::AlphaDepth {
+                            wgpu::ColorWrites::empty()
+                        } else {
+                            wgpu::ColorWrites::ALL
+                        },
                     })],
                 }),
                 primitive: wgpu::PrimitiveState::default(),
@@ -1722,6 +1734,12 @@ fn fs_opaque_cut(i: Out) -> @location(0) vec4<f32> {
     let c = sample(i.uv);
     if (c.a < 0.1) { discard; }
     return vec4<f32>(c.rgb * i.color.rgb, 1.0);
+}
+
+@fragment
+fn fs_alpha_depth(i: Out) -> @location(0) vec4<f32> {
+    if (sample(i.uv).a * i.color.a < 0.5) { discard; }
+    return vec4<f32>(0.0);
 }
 
 @fragment

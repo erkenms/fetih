@@ -584,7 +584,7 @@ impl Model {
             let lift = if shadow { pose.ground } else { pose.lift };
             let bias = if shadow { 0.0 } else { *depth_bias };
             let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
-                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y - bias],
+                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y * pose.scale - bias],
                 uv: [uv.x, uv.y],
                 color: [shade, shade, shade, 1.0],
             };
