@@ -266,8 +266,9 @@ pub struct Skill {
     pub market: bool,
     pub needs_status: u32,
     pub status: u32,
-    /// When the view, pushed up by a skill that shakes it, drops back: ms from the cast.
-    pub shake: Option<f64>,
+    /// For a skill that shakes the view, ms from the cast: when the view starts up, when it
+    /// drops back from the top and when it's at rest.
+    pub shake: Option<[f64; 3]>,
     pub ranks: Vec<Rank>,
 }
 
@@ -335,7 +336,7 @@ struct RawSkill {
     needs_status: u32,
     #[serde(default)]
     status: u32,
-    shake: Option<f64>,
+    shake: Option<[f64; 3]>,
     levels: usize,
     mana: Option<Graded<u32>>,
     power: Option<Graded<u32>>,
@@ -733,6 +734,9 @@ fn load() -> Result<Data, String> {
     for (key, skill) in &skills {
         if let Some(aura) = &skill.resisted_by && !skills.contains_key(aura) {
             return Err(format!("skills.toml: {key} names unknown resistance {aura}"));
+        }
+        if let Some([start, drop, end]) = skill.shake && !(0.0 <= start && start < drop && drop < end) {
+            return Err(format!("skills.toml: {key}'s shake times are out of order"));
         }
     }
     let raw: BTreeMap<String, Class> = parse("classes.toml")?;

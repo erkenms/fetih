@@ -119,8 +119,8 @@ pub struct Art {
     pub dir_terrain: bool,
     pub miss: Vec<TerrainUnit>,
     pub quake: u32,
-    /// When a shaken view drops back, from `skills.toml`'s `shake`.
-    pub shake: Option<f64>,
+    /// When a shaken view starts up, drops from the top and is at rest (`skills.toml`'s `shake`).
+    pub shake: Option<[f64; 3]>,
     pub trace_lifetime: f64,
     pub extra_command: f64,
     pub target_effect: String,
