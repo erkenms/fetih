@@ -3377,7 +3377,7 @@ impl Game {
             self.ui.role_name(gfx, &mut self.ui_frame, &p.name, argb(color), argb(shadow), top, dpi);
         }
         self.kills.draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
-        self.ui.status_line(gfx, &mut self.ui_frame, self.hero.cell, self.online.ping, self.debug.frames.0, dpi);
+        self.ui.status_line(gfx, &mut self.ui_frame, self.world.world_to_cell(self.hero.pos), self.online.ping, self.debug.frames.0, dpi);
     }
 
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
