@@ -20,6 +20,11 @@ pub fn is_bow(id: u32) -> bool {
     id / 1000 == 500
 }
 
+/// Long weapons that leave the other hand empty (a bow takes arrows there).
+pub fn is_two_handed(id: u32) -> bool {
+    matches!(id / 1000, 510..=599)
+}
+
 pub fn is_steed(id: u32) -> bool {
     id / 1000 == 300
 }
@@ -97,10 +102,9 @@ pub fn steed_speed_percent(id: u32) -> u32 {
 /// The cells an item takes in the bag, columns by rows.
 pub fn size(id: u32) -> (usize, usize) {
     match id / 1000 {
-        130..=139 | 500 | 900 => (2, 3),
+        130..=139 | 500..=599 | 614 | 900 => (2, 3),
         111..=116 | 118..=119 | 123 | 141..=145 | 160 => (2, 2),
-        510..=599 => (1, 4),
-        400..=489 | 601 | 611 | 614..=699 | 1050..=1059 => (1, 3),
+        400..=489 | 601 | 611 | 615..=699 | 1050..=1059 => (1, 3),
         490..=499 | 610 | 612 | 613 => (1, 2),
         _ => (1, 1),
     }
@@ -409,7 +413,9 @@ impl Inventory {
         if let Some(left) = next.get(Spot::Worn(Gear::Left)) {
             let right = next.worn(Gear::Right);
             let moving_left = matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
-            let incompatible = if is_arrow(left.id) || right.is_some_and(is_bow) {
+            let incompatible = if right.is_some_and(is_two_handed) {
+                true
+            } else if is_arrow(left.id) || right.is_some_and(is_bow) {
                 is_arrow(left.id) != right.is_some_and(is_bow)
             } else {
                 Gear::of(left.id) == Some(Gear::Right)
@@ -542,30 +548,31 @@ mod tests {
     }
 
     #[test]
-    fn replacing_a_dual_wield_pair_respects_bag_capacity() {
+    fn a_two_handed_weapon_empties_the_other_hand_if_the_bag_has_room() {
         let right = Spot::Worn(Gear::Right);
         let left = Spot::Worn(Gear::Left);
         let mut inv = Inventory { bag: [stack(1000000); BAG_SLOTS], worn: [None; WORN_SLOTS] };
         inv.set(right, stack(420309));
-        inv.set(left, stack(410209));
-        for cell in [0, 6, 12, 18] {
+        inv.set(left, stack(900209));
+        for cell in [0, 1, 6, 7, 12, 13] {
             inv.bag[cell] = None;
         }
         inv.bag[0] = stack(560209);
-        // The sword takes the spear's column; the blade finds no room after it.
+        // The sword takes the spear's left column; the shield finds no room after it.
         let full = inv;
         assert!(!inv.swap_unchecked(Spot::Bag(0), right));
         assert_eq!(inv, full);
-        assert!(!inv.swap_unchecked(Spot::Bag(1), left), "a potion is no offhand");
+        assert!(!inv.swap_unchecked(Spot::Bag(2), left), "a potion is no offhand");
 
-        inv.bag[1] = None;
-        inv.bag[7] = None;
-        inv.bag[13] = None;
+        for cell in [2, 8, 14] {
+            inv.bag[cell] = None;
+        }
         assert!(inv.swap_unchecked(Spot::Bag(0), right));
         assert_eq!(inv.get(right), stack(560209));
         assert_eq!(inv.get(left), None);
         assert_eq!(inv.bag[0], stack(420309));
-        assert_eq!(inv.bag[1], stack(410209));
+        assert_eq!(inv.bag[1], stack(900209));
+        assert!(!inv.swap_unchecked(Spot::Bag(1), left), "no shield beside a spear");
     }
 
     #[test]
@@ -625,7 +632,7 @@ mod tests {
     fn inventory_random_swaps_conserve_items_and_validity() {
         let mut rng = crate::Rng::new(0x2001);
         let pool = [
-            500209, 1050000, 410209, 420309, 601209, 611209, 612209, 613209,
+            500209, 560209, 1050000, 410209, 420309, 601209, 611209, 612209, 613209,
             900209, 300089, 203009, 1000000, 111009, 130009, 150009, 120009, 160009,
         ];
         let mut inv = Inventory::default();
@@ -667,6 +674,7 @@ mod tests {
                 }
             }
             if let Some(l) = inv.worn(Gear::Left) {
+                assert!(!inv.worn(Gear::Right).is_some_and(is_two_handed), "{l} beside a two-handed weapon");
                 if is_arrow(l) {
                     assert!(inv.bow().is_some(), "arrow worn without bow");
                 } else if Gear::of(l) == Some(Gear::Right) && let Some(r) = inv.worn(Gear::Right) {
