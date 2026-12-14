@@ -201,21 +201,6 @@ const MSG_TAG: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
-/// The server tells time in Türkiye's zone, UTC+3.
-const SERVER_ZONE_MS: f64 = 3.0 * 3_600_000.0;
-
-/// The year, month and day `days` after 1970-01-01 (Howard Hinnant's `civil_from_days`).
-fn civil(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(m <= 2), m, d)
-}
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
 /// `454-3012` line in GUI.ini's 14 px `0xffffff00`.
@@ -3106,17 +3091,9 @@ impl Ui {
 
     /// A line of text in the top left corner.
     /// `GameShow`'s line at the top left, yellow over a grey shadow 1 px down right.
-    #[allow(clippy::too_many_arguments)]
-    pub fn status_line(&self, gfx: &mut Gfx, f: &mut Frame, cell: IVec2, ping: Option<u32>, fps: u32, server_ms: Option<f64>, dpi: f32) {
+    pub fn status_line(&self, gfx: &mut Gfx, f: &mut Frame, cell: IVec2, ping: Option<u32>, fps: u32, dpi: f32) {
         let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
-        let time = server_ms.map_or("–".into(), |ms| {
-            let minutes = ((ms + SERVER_ZONE_MS) / 60_000.0).floor() as i64;
-            let (days, minute) = (minutes.div_euclid(1440), minutes.rem_euclid(1440));
-            let (y, m, d) = civil(days);
-            let weekday = data::text("weekdays").split(' ').nth((days + 4).rem_euclid(7) as usize).unwrap_or_default();
-            format!("{d:02}.{m:02}.{y} {weekday} {:02}:{:02}", minute / 60, minute % 60)
-        });
-        let s = [format!("{},{}", cell.x, cell.y), ping, fps.to_string(), time]
+        let s = [format!("{},{}", cell.x, cell.y), ping, fps.to_string()]
             .iter()
             .fold(data::text("status_line").to_owned(), |s, part| s.replacen("%s", part, 1));
         self.font.draw(gfx, f, &s, Vec2::new(6.0, 3.0), PX, crate::argb(0xff7f7f7f), dpi);
@@ -3822,11 +3799,3 @@ impl Ui {
     }
 }
 
-
-#[test]
-fn civil_dates() {
-    assert_eq!(civil(0), (1970, 1, 1));
-    assert_eq!(civil(11_016), (2000, 2, 29));
-    assert_eq!(civil(20_801), (2026, 12, 14));
-    assert_eq!(civil(-1), (1969, 12, 31));
-}

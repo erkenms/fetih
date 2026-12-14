@@ -47,9 +47,8 @@ pub struct Online {
     /// When the unanswered ping went, or the last one did.
     pinged: Option<f64>,
     waiting: bool,
-    /// The last round trip in ms, and the server's clock less ours.
+    /// The last round trip in ms.
     pub ping: Option<u32>,
-    pub clock: Option<f64>,
 }
 
 /// What the server last heard of the hero.
@@ -151,7 +150,7 @@ impl Online {
             }
         });
         let sent = Sent { cell: IVec2::from_array(hero.cell), ..Sent::default() };
-        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), edit_npcs: Vec::new(), spawns: Vec::new(), monsters: HashMap::new(), sent, pinged: None, waiting: false, ping: None, clock: None };
+        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), edit_npcs: Vec::new(), spawns: Vec::new(), monsters: HashMap::new(), sent, pinged: None, waiting: false, ping: None };
         Ok((online, hero, now_ms))
     }
 
@@ -462,10 +461,8 @@ impl Game {
         let o = &mut self.online;
         match msg {
             Down::Welcome { .. } | Down::Refused(_) | Down::Place { .. } => {}
-            Down::Pong { now_ms } => {
-                let trip = now - o.pinged.unwrap_or(now);
-                o.ping = Some(trip.round() as u32);
-                o.clock = Some(now_ms as f64 + trip / 2.0 - now);
+            Down::Pong => {
+                o.ping = Some((now - o.pinged.unwrap_or(now)).round() as u32);
                 o.waiting = false;
             }
             Down::Replaced => {

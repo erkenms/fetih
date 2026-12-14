@@ -1669,7 +1669,7 @@ impl World {
         }
         match msg {
             Up::Login { .. } => {}
-            Up::Ping => self.players[&conn].tell(Down::Pong { now_ms: self.now() as u64 }),
+            Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();
                 let p = &self.players[&conn];

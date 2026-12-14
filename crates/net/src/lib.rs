@@ -328,7 +328,7 @@ pub enum Up {
     PkMode(PkMode),
     /// Only game masters and admins are heard.
     Command(Command),
-    /// Asks the server's clock, to time the round trip.
+    /// Times the round trip.
     Ping,
 }
 
@@ -389,8 +389,8 @@ fn visible_status_follows_timers_and_cleanses() {
 pub enum Down {
     Welcome { id: u32, hero: Hero, now_ms: u64 },
     Refused(String),
-    /// The server's clock, answering `Up::Ping`.
-    Pong { now_ms: u64 },
+    /// Answers `Up::Ping`.
+    Pong,
     /// The server put the hero here.
     Place { map: MapId, cell: Cell },
     /// From now on what's said of roles is of `map`'s.
