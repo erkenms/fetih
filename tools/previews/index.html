@@ -27,6 +27,7 @@ video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12
 #ticks .shake{top:-4px;height:30px;width:2px;background:#f0e68c}
 #ticks .pick{background:#ff8fb3}
 #shake output{font:14px ui-monospace,monospace;color:#f0e68c}
+#shake output.wrong{color:#ff7a7a}
 #marks{display:flex;gap:14px;flex-wrap:wrap}
 #marks button{font-size:13px;padding:3px 7px;margin:2px;color:#72dbca}
 #marks .old button{color:#efbc7f}
@@ -55,7 +56,7 @@ video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12
 <div class="row"><button id="play">Play</button><button id="prev">−1 frame</button><button id="next">+1 frame</button>
 <select id="speed" aria-label="Playback speed"><option>0.125</option><option>0.25</option><option>0.5</option><option>1</option></select>×
 <button id="full">Full screen</button><button id="sound" aria-pressed="false">Sound</button><span id="time"></span></div>
-<div class="row" id="shake" hidden><button id="mark">Mark shake drop (M)</button><output id="picked"></output><button id="copy" hidden>Copy</button></div>
+<div class="row" id="shake" hidden><button data-mark="0">Shake start (S)</button><button data-mark="1">Shake drop (D)</button><button data-mark="2">Shake end (E)</button><output id="picked"></output><button id="copy" hidden>Copy</button></div>
 <div id="marks"></div>
 <div id="tip" hidden><div class="row"><label for="level">Skill level</label><select id="level"></select><small id="recorded"></small></div>
 <p id="about" lang="tr"></p><small id="raise"></small>
@@ -94,21 +95,27 @@ $('level').onchange=rank
 // Frame 12 is the cast; a shake time counts from it.
 const msAt=f=>Math.round((f-12)*1000/30), frameAt=ms=>12+ms*30/1000
 let picked=null
+const line=t=>'shake = ['+t.join(', ')+']'
 function shakeTicks(){
  for(const t of $('ticks').querySelectorAll('.shake'))t.remove()
- for(const [ms,cls] of [[selected.shake,'shake'],[picked,'shake pick']]){
-  if(ms==null||mode==='before')continue
-  const tick=document.createElement('span')
-  tick.className=cls;tick.style.left=100*frameAt(ms)/Number(range.max)+'%'
-  tick.title=(cls==='shake'?'skills.toml':'Marked')+' · '+ms+' ms'
-  $('ticks').append(tick)
+ for(const [times,cls] of [[selected.shake,'shake'],[picked,'shake pick']]){
+  if(times==null||mode==='before')continue
+  for(const ms of times){
+   const tick=document.createElement('span')
+   tick.className=cls;tick.style.left=100*frameAt(ms)/Number(range.max)+'%'
+   tick.title=(cls==='shake'?'skills.toml':'Marked')+' · '+ms+' ms'
+   $('ticks').append(tick)
+  }
  }
- $('picked').textContent=picked==null?(selected.shake!=null?'shake = '+selected.shake:''):'['+selected.key+']  shake = '+picked
+ const shown=picked??selected.shake
+ $('picked').textContent=shown==null?'':(picked?'['+selected.key+']  ':'')+line(shown)
+ $('picked').classList.toggle('wrong',!!shown&&!(shown[0]<shown[1]&&shown[1]<shown[2]))
  $('copy').hidden=picked==null
 }
-function mark(){
+function mark(i){
  if(selected.shake==null||mode==='before')return
- picked=Math.max(0,msAt(v.currentTime*fps));shakeTicks()
+ picked=[...(picked??selected.shake)]
+ picked[i]=Math.max(0,msAt(v.currentTime*fps));shakeTicks()
 }
 function timeline(){
  $('ticks').replaceChildren();$('marks').replaceChildren()
@@ -214,12 +221,14 @@ $('speed').onchange=()=>{rate=$('speed').value;speed()};$('play').onclick=v.oncl
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 $('full').onclick=()=>v.requestFullscreen();
 $('sound').onclick=()=>{v.muted=!v.muted;$('sound').setAttribute('aria-pressed',!v.muted)}
-$('mark').onclick=mark;$('copy').onclick=()=>navigator.clipboard.writeText('shake = '+picked)
+for(const b of document.querySelectorAll('[data-mark]'))b.onclick=()=>mark(Number(b.dataset.mark))
+$('copy').onclick=()=>navigator.clipboard.writeText(line(picked))
 range.oninput=()=>seek(Number(range.value))
 $('profession').onchange=$('filter').onchange=$('find').oninput=list
 document.onkeydown=e=>{
  if(['INPUT','SELECT'].includes(e.target.tagName))return
- if(e.key==='m'||e.key==='M'){e.preventDefault();mark();return}
+ const k='sde'.indexOf(e.key.toLowerCase())
+ if(k>=0&&!e.metaKey&&!e.ctrlKey){e.preventDefault();mark(k);return}
  if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();e.key===' '?toggle():step(e.key==='ArrowLeft'?-1:1)}
 }
 $('count').textContent=rows.length+' scenes    /    '+rows.filter(r=>r.compare).length+' comparisons'
