@@ -51,11 +51,13 @@ pub struct Sound {
 impl Sound {
     pub fn load(vfs: &Vfs, map: net::MapId, headless: bool) -> Self {
         let map_id = music_id(vfs, map);
-        let sink = (!headless).then(|| {
-            let mut s = DeviceSinkBuilder::open_default_sink().ok()?;
-            s.log_on_drop(false);
-            Some(s)
-        }).flatten();
+        let sink = (!headless)
+            .then(|| {
+                let mut s = DeviceSinkBuilder::open_default_sink().ok()?;
+                s.log_on_drop(false);
+                Some(s)
+            })
+            .flatten();
         let actions = vfs
             .read("ini/ActionSound.ini")
             .map(|d| parse_actions(&d))
@@ -128,7 +130,8 @@ impl Sound {
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
-        let path = self.actions
+        let path = self
+            .actions
             .get(&(body, stance, action))
             .or_else(|| self.actions.get(&(body, 999, action)))
             .cloned();
@@ -144,9 +147,7 @@ impl Sound {
         }
         let now_s = now / 1000.0;
         let in_current = self.region.is_some_and(|i| self.regions[i].contains(cell));
-        if !in_current
-            && let Some(next) = self.regions.iter().position(|r| r.contains(cell))
-        {
+        if !in_current && let Some(next) = self.regions.iter().position(|r| r.contains(cell)) {
             self.region = Some(next);
             let first = if self.regions[next].title.is_some() {
                 None
@@ -238,7 +239,11 @@ fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
                 return None;
             }
             let mut it = k.split('.');
-            let (a, b, c) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+            let (a, b, c) = (
+                it.next()?.parse().ok()?,
+                it.next()?.parse().ok()?,
+                it.next()?.parse().ok()?,
+            );
             Some(((a, b, c), v))
         })
         .collect()
@@ -316,10 +321,16 @@ mod tests {
         }
 
         let regions = parse_regions(&vfs.read("ini/MusicRegion.ini").unwrap(), 1002);
-        let town = regions.iter().find(|r| r.contains(IVec2::new(400, 300))).unwrap();
+        let town = regions
+            .iter()
+            .find(|r| r.contains(IVec2::new(400, 300)))
+            .unwrap();
         assert_eq!(town.title.as_ref().unwrap().0, "sound/music03.mp3");
         assert_eq!(town.tracks[0].0, "sound/Centralplains.mp3");
-        let shore = regions.iter().find(|r| r.contains(IVec2::new(300, 278))).unwrap();
+        let shore = regions
+            .iter()
+            .find(|r| r.contains(IVec2::new(300, 278)))
+            .unwrap();
         assert!(shore.title.is_none());
         assert_eq!(shore.tracks[0].0, "sound/Shore.mp3");
 
@@ -339,8 +350,8 @@ mod tests {
             "sound/Shore.mp3",
         ] {
             let bytes = vfs.read(path).unwrap_or_else(|| panic!("missing {path}"));
-            let mut dec = Decoder::new(Cursor::new(bytes))
-                .unwrap_or_else(|e| panic!("decode {path}: {e}"));
+            let mut dec =
+                Decoder::new(Cursor::new(bytes)).unwrap_or_else(|e| panic!("decode {path}: {e}"));
             assert!(dec.next().is_some(), "empty decode for {path}");
         }
     }

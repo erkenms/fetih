@@ -23,8 +23,11 @@ impl Font {
     }
 
     fn open(vfs: &Vfs, name: &'static str, path: &str, zero: u16) -> Result<Self> {
-        let bytes = vfs.read(path).with_context(|| format!("no {path}; run `cargo run -p pack files`"))?;
-        let font = fontdue::Font::from_bytes(bytes, Default::default()).map_err(anyhow::Error::msg)?;
+        let bytes = vfs
+            .read(path)
+            .with_context(|| format!("no {path}; run `cargo run -p pack files`"))?;
+        let font =
+            fontdue::Font::from_bytes(bytes, Default::default()).map_err(anyhow::Error::msg)?;
         Ok(Self(font, name, zero))
     }
 
@@ -47,7 +50,8 @@ impl Font {
     }
 
     fn kern(&self, left: Option<u16>, right: u16, px: f32) -> f32 {
-        left.and_then(|l| self.0.horizontal_kern_indexed(l, right, px)).unwrap_or(0.0)
+        left.and_then(|l| self.0.horizontal_kern_indexed(l, right, px))
+            .unwrap_or(0.0)
     }
 
     /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
@@ -64,7 +68,8 @@ impl Font {
             for ch in word.chars() {
                 let g = self.glyph(ch);
                 first_g.get_or_insert(g);
-                word_w += self.kern(word_last.replace(g), g, px) + self.0.metrics_indexed(g, px).advance_width;
+                word_w += self.kern(word_last.replace(g), g, px)
+                    + self.0.metrics_indexed(g, px).advance_width;
             }
             let line = lines.last_mut().unwrap();
             let join_w = if line.is_empty() {
@@ -115,7 +120,16 @@ impl Font {
 
     /// Writes `s` at `size` px with its top left at `pos`, rasterized for `dpi`.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, pos: Vec2, size: f32, color: [f32; 4], dpi: f32) {
+    pub fn draw(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        s: &str,
+        pos: Vec2,
+        size: f32,
+        color: [f32; 4],
+        dpi: f32,
+    ) {
         let px = size * dpi;
         let ascent = self.0.horizontal_line_metrics(px).map_or(px, |m| m.ascent);
         let mut x = pos.x * dpi;

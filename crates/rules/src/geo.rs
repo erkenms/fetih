@@ -12,12 +12,22 @@ pub fn paces(a: IVec2, b: IVec2) -> i32 {
 }
 
 /// Up to `limit` of `hostiles` within `reach` of `centre`, nearest first, but `except`.
-pub fn around<T: Copy + PartialEq>(hostiles: impl IntoIterator<Item = (T, IVec2)>, centre: IVec2, reach: i32, limit: usize, except: Option<T>) -> Vec<T> {
-    let mut near: Vec<_> = hostiles.into_iter()
+pub fn around<T: Copy + PartialEq>(
+    hostiles: impl IntoIterator<Item = (T, IVec2)>,
+    centre: IVec2,
+    reach: i32,
+    limit: usize,
+    except: Option<T>,
+) -> Vec<T> {
+    let mut near: Vec<_> = hostiles
+        .into_iter()
         .filter(|&(target, cell)| Some(target) != except && paces(cell, centre) <= reach)
         .collect();
     near.sort_by_key(|&(_, cell)| (cell - centre).length_squared());
-    near.into_iter().take(limit).map(|(target, _)| target).collect()
+    near.into_iter()
+        .take(limit)
+        .map(|(target, _)| target)
+        .collect()
 }
 
 /// How far past a cell's middle a role's body reaches, in cells.
@@ -26,11 +36,18 @@ pub const BODY: f32 = 0.5;
 /// Those of `hostiles` within `width` cells of the line `reach` cells long from `from` along
 /// unit `dir`, nearest first, each with how far along it stands. Each hostile is the way it
 /// walks between two points, so one drawn mid-step on the line is on it.
-pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>, from: Vec2, dir: Vec2, reach: f32, width: f32) -> Vec<(T, f32)> {
+pub fn in_line<T: Copy>(
+    hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
+    from: Vec2,
+    dir: Vec2,
+    reach: f32,
+    width: f32,
+) -> Vec<(T, f32)> {
     if dir == Vec2::ZERO {
         return Vec::new();
     }
-    let mut hits: Vec<_> = hostiles.into_iter()
+    let mut hits: Vec<_> = hostiles
+        .into_iter()
         .filter_map(|(target, a, b)| {
             (0..=4)
                 .map(|k| a.lerp(b, k as f32 / 4.0) - from)
@@ -47,10 +64,17 @@ pub fn in_line<T: Copy>(hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>, fro
 }
 
 /// Those of `hostiles` within `reach` of `origin` and `half` degrees of the way to `aim`.
-pub fn in_fan<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, origin: IVec2, aim: IVec2, reach: i32, half: f32) -> Vec<T> {
+pub fn in_fan<T: Copy>(
+    hostiles: impl IntoIterator<Item = (T, IVec2)>,
+    origin: IVec2,
+    aim: IVec2,
+    reach: i32,
+    half: f32,
+) -> Vec<T> {
     let half = half.to_radians();
     let toward = (aim - origin).as_vec2();
-    let mut near: Vec<_> = hostiles.into_iter()
+    let mut near: Vec<_> = hostiles
+        .into_iter()
         .filter(|&(_, cell)| {
             let off = (cell - origin).as_vec2();
             off.abs().max_element() <= reach as f32
@@ -66,7 +90,12 @@ pub fn in_fan<T: Copy>(hostiles: impl IntoIterator<Item = (T, IVec2)>, origin: I
 }
 
 /// The last cell `steps` cells from `from` along `dir` before blocked ground.
-pub fn walkable_line(from: IVec2, dir: Vec2, steps: i32, walkable: impl Fn(IVec2) -> bool) -> IVec2 {
+pub fn walkable_line(
+    from: IVec2,
+    dir: Vec2,
+    steps: i32,
+    walkable: impl Fn(IVec2) -> bool,
+) -> IVec2 {
     let len = dir.length();
     if len < 1e-3 || steps <= 0 {
         return from;
@@ -107,7 +136,11 @@ pub fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
         .map(|k| {
             let m = (minor.signum() * n + 2 * minor * k) / (2 * n);
             let a = major.signum() * k;
-            from + if steep { IVec2::new(m, a) } else { IVec2::new(a, m) }
+            from + if steep {
+                IVec2::new(m, a)
+            } else {
+                IVec2::new(a, m)
+            }
         })
         .collect()
 }
@@ -122,13 +155,23 @@ pub fn highest(from: IVec2, to: IVec2, altitude: impl Fn(IVec2) -> i32) -> IVec2
 }
 
 /// Whether a walker may step from `from` to adjacent `to`.
-pub fn can_step(from: IVec2, to: IVec2, walkable: impl Fn(IVec2) -> bool, altitude: impl Fn(IVec2) -> i32) -> bool {
+pub fn can_step(
+    from: IVec2,
+    to: IVec2,
+    walkable: impl Fn(IVec2) -> bool,
+    altitude: impl Fn(IVec2) -> i32,
+) -> bool {
     walkable(to) && (altitude(to) - altitude(from)).abs() <= STEP
 }
 
 /// Whether a jump from `from` to `to` is within range, lands on walkable ground, and crosses no
 /// ground more than `JUMP_CLIMB` above `from`.
-pub fn can_jump(from: IVec2, to: IVec2, walkable: impl Fn(IVec2) -> bool, altitude: impl Fn(IVec2) -> i32) -> bool {
+pub fn can_jump(
+    from: IVec2,
+    to: IVec2,
+    walkable: impl Fn(IVec2) -> bool,
+    altitude: impl Fn(IVec2) -> i32,
+) -> bool {
     to != from
         && (to - from).as_vec2().length().round() <= JUMP_RANGE
         && walkable(to)
@@ -139,7 +182,10 @@ pub fn can_jump(from: IVec2, to: IVec2, walkable: impl Fn(IVec2) -> bool, altitu
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ground {
     /// Standing room at `height`, in the `region` every cell walkable from it shares.
-    Open { height: i32, region: u32 },
+    Open {
+        height: i32,
+        region: u32,
+    },
     Obstacle,
     Water,
 }
@@ -159,7 +205,16 @@ pub fn regions(width: i32, height: i32, open: impl Fn(IVec2) -> Option<i32>) -> 
         stack.push(cell);
         while let Some(cell) = stack.pop() {
             let h = open(cell).unwrap_or(0);
-            for d in [IVec2::X, IVec2::NEG_X, IVec2::Y, IVec2::NEG_Y, IVec2::ONE, IVec2::NEG_ONE, IVec2::new(1, -1), IVec2::new(-1, 1)] {
+            for d in [
+                IVec2::X,
+                IVec2::NEG_X,
+                IVec2::Y,
+                IVec2::NEG_Y,
+                IVec2::ONE,
+                IVec2::NEG_ONE,
+                IVec2::new(1, -1),
+                IVec2::new(-1, 1),
+            ] {
                 let n = cell + d;
                 if !(0..width).contains(&n.x) || !(0..height).contains(&n.y) {
                     continue;
@@ -178,8 +233,19 @@ pub fn regions(width: i32, height: i32, open: impl Fn(IVec2) -> Option<i32>) -> 
 /// Where a dash of `steps` cells along `dir` lands, and the cells it leaps from and onto.
 /// It lands only where its caster could have walked, at most `DASH_CLIMB` up, and leaps up to
 /// `LEAP` cells of anything else but water.
-pub fn dash(from: IVec2, dir: Vec2, steps: i32, ground: impl Fn(IVec2) -> Ground) -> (IVec2, Option<(IVec2, IVec2)>) {
-    let Ground::Open { height: mut stand, region } = ground(from) else { return (from, None) };
+pub fn dash(
+    from: IVec2,
+    dir: Vec2,
+    steps: i32,
+    ground: impl Fn(IVec2) -> Ground,
+) -> (IVec2, Option<(IVec2, IVec2)>) {
+    let Ground::Open {
+        height: mut stand,
+        region,
+    } = ground(from)
+    else {
+        return (from, None);
+    };
     let len = dir.length();
     if len < 1e-3 || steps <= 0 {
         return (from, None);
@@ -221,7 +287,11 @@ pub fn facing(from: IVec2, to: IVec2) -> f32 {
 }
 
 /// Where a Fatal Strike from `from` lands: beside `target` on walkable ground, nearest `from`.
-pub fn strike_landing(from: IVec2, target: IVec2, walkable: impl Fn(IVec2) -> bool) -> Option<IVec2> {
+pub fn strike_landing(
+    from: IVec2,
+    target: IVec2,
+    walkable: impl Fn(IVec2) -> bool,
+) -> Option<IVec2> {
     if (target - from).abs().max_element() <= 1 {
         return Some(from);
     }
@@ -249,7 +319,10 @@ pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
 #[test]
 fn strike_lands_beside_the_target_around_walls() {
     let (from, target) = (IVec2::ZERO, IVec2::new(5, 0));
-    assert_eq!(strike_landing(from, target, |_| true), Some(IVec2::new(4, 0)));
+    assert_eq!(
+        strike_landing(from, target, |_| true),
+        Some(IVec2::new(4, 0))
+    );
     let landing = strike_landing(from, target, |c| c.x != 4);
     assert!(landing.is_some_and(|c| c.x == 5 || c.x == 6));
     assert_eq!(strike_landing(from, target, |c| c == target), None);
@@ -262,10 +335,23 @@ mod tests {
     /// A row of cells from `x = 0`: `.` ground, a digit ground that many 10s up, `p` ground no walk
     /// reaches, `#` obstacle, `~` water.
     fn row(cells: &'static str) -> impl Fn(IVec2) -> Ground {
-        move |c: IVec2| match cells.as_bytes().get(c.x as usize).filter(|_| c.y == 0 && c.x >= 0) {
-            Some(b'.') => Ground::Open { height: 0, region: 1 },
-            Some(&d @ b'0'..=b'9') => Ground::Open { height: i32::from(d - b'0') * 10, region: 1 },
-            Some(b'p') => Ground::Open { height: 0, region: 2 },
+        move |c: IVec2| match cells
+            .as_bytes()
+            .get(c.x as usize)
+            .filter(|_| c.y == 0 && c.x >= 0)
+        {
+            Some(b'.') => Ground::Open {
+                height: 0,
+                region: 1,
+            },
+            Some(&d @ b'0'..=b'9') => Ground::Open {
+                height: i32::from(d - b'0') * 10,
+                region: 1,
+            },
+            Some(b'p') => Ground::Open {
+                height: 0,
+                region: 2,
+            },
             Some(b'~') => Ground::Water,
             _ => Ground::Obstacle,
         }
@@ -347,9 +433,13 @@ mod tests {
                     let Some(hi) = grid[i] else { continue };
                     for dy in -1..=1 {
                         for dx in -1..=1 {
-                            if dx == 0 && dy == 0 { continue; }
+                            if dx == 0 && dy == 0 {
+                                continue;
+                            }
                             let (nx, ny) = (x + dx, y + dy);
-                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) { continue; }
+                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) {
+                                continue;
+                            }
                             let ni = (ny * w + nx) as usize;
                             if let Some(hn) = grid[ni]
                                 && (hi - hn).abs() <= STEP
@@ -363,7 +453,9 @@ mod tests {
             // Verify each non-zero region is a single connected component via BFS.
             let mut checked = vec![false; (w * h) as usize];
             for start in 0..(w * h) as usize {
-                if r[start] == 0 || checked[start] { continue; }
+                if r[start] == 0 || checked[start] {
+                    continue;
+                }
                 let id = r[start];
                 let mut stack = vec![start];
                 checked[start] = true;
@@ -371,9 +463,13 @@ mod tests {
                     let (x, y, hi) = (i as i32 % w, i as i32 / w, grid[i].unwrap());
                     for dy in -1..=1 {
                         for dx in -1..=1 {
-                            if dx == 0 && dy == 0 { continue; }
+                            if dx == 0 && dy == 0 {
+                                continue;
+                            }
                             let (nx, ny) = (x + dx, y + dy);
-                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) { continue; }
+                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) {
+                                continue;
+                            }
                             let ni = (ny * w + nx) as usize;
                             if !checked[ni] && grid[ni].is_some_and(|hn| (hi - hn).abs() <= STEP) {
                                 checked[ni] = true;
@@ -421,14 +517,20 @@ mod tests {
                 match kinds[i] {
                     0 => Ground::Water,
                     1 => Ground::Obstacle,
-                    _ => Ground::Open { height: heights[i].unwrap(), region: regs[i] },
+                    _ => Ground::Open {
+                        height: heights[i].unwrap(),
+                        region: regs[i],
+                    },
                 }
             };
             let from = IVec2::new(rng.range(0, w - 1), rng.range(0, h - 1));
             let dir = Vec2::new(rng.range(-5, 5) as f32, rng.range(-5, 5) as f32);
             let steps = rng.range(-2, 18);
             let (end, leap) = dash(from, dir, steps, ground);
-            let Ground::Open { region: from_reg, .. } = ground(from) else {
+            let Ground::Open {
+                region: from_reg, ..
+            } = ground(from)
+            else {
                 assert_eq!((end, leap), (from, None));
                 continue;
             };
@@ -489,7 +591,9 @@ mod tests {
         let mut rng = crate::Rng::new(0x1005);
         for _ in 0..300 {
             let grid: Vec<bool> = (0..16 * 16).map(|_| rng.usize(4) != 0).collect();
-            let walkable = |c: IVec2| (0..16).contains(&c.x) && (0..16).contains(&c.y) && grid[(c.y * 16 + c.x) as usize];
+            let walkable = |c: IVec2| {
+                (0..16).contains(&c.x) && (0..16).contains(&c.y) && grid[(c.y * 16 + c.x) as usize]
+            };
             let from = IVec2::new(rng.range(0, 15), rng.range(0, 15));
             let dir = Vec2::new(rng.range(-4, 4) as f32, rng.range(-4, 4) as f32);
             let steps = rng.range(0, 15);
@@ -515,7 +619,10 @@ mod tests {
             let a = around(hostiles.iter().copied(), origin, reach, limit, except);
             assert!(a.len() <= limit);
             for w in a.windows(2) {
-                assert!((hostiles[w[0]].1 - origin).length_squared() <= (hostiles[w[1]].1 - origin).length_squared());
+                assert!(
+                    (hostiles[w[0]].1 - origin).length_squared()
+                        <= (hostiles[w[1]].1 - origin).length_squared()
+                );
             }
             for &id in &a {
                 assert_ne!(Some(id), except);
@@ -548,17 +655,47 @@ mod tests {
     fn step_and_jump_elevation_limits() {
         let open = |_| true;
         // Walk/run: |delta| <= 25 (both up and down).
-        assert!(can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { 25 } else { 0 }));
-        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { 26 } else { 0 }));
-        assert!(can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { -25 } else { 0 }));
-        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| if c == IVec2::X { -26 } else { 0 }));
+        assert!(can_step(
+            IVec2::ZERO,
+            IVec2::X,
+            open,
+            |c| if c == IVec2::X { 25 } else { 0 }
+        ));
+        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| {
+            if c == IVec2::X { 26 } else { 0 }
+        }));
+        assert!(can_step(
+            IVec2::ZERO,
+            IVec2::X,
+            open,
+            |c| if c == IVec2::X { -25 } else { 0 }
+        ));
+        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| {
+            if c == IVec2::X { -26 } else { 0 }
+        }));
 
         // Jump: highest cell along the line <= from + 200; dropping any height is allowed.
         let to = IVec2::new(6, 0);
-        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to { 200 } else { 0 }));
-        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c == to { 201 } else { 0 }));
-        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c.x == 3 { 201 } else { 0 }));
-        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to { -500 } else { 0 }));
+        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to {
+            200
+        } else {
+            0
+        }));
+        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c == to {
+            201
+        } else {
+            0
+        }));
+        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c.x == 3 {
+            201
+        } else {
+            0
+        }));
+        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to {
+            -500
+        } else {
+            0
+        }));
         // Jump range: <= 16 cells.
         assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
         assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));
@@ -568,11 +705,25 @@ mod tests {
 #[test]
 fn a_line_reaches_as_far_every_way_and_catches_a_role_mid_step() {
     let me = Vec2::ZERO;
-    for dir in [Vec2::X, Vec2::new(1.0, -1.0).normalize(), Vec2::new(1.0, 1.0).normalize(), Vec2::new(0.3, 0.9).normalize()] {
+    for dir in [
+        Vec2::X,
+        Vec2::new(1.0, -1.0).normalize(),
+        Vec2::new(1.0, 1.0).normalize(),
+        Vec2::new(0.3, 0.9).normalize(),
+    ] {
         let at = |d: f32| dir * d;
         let hit = |p: Vec2| !in_line([((), p, p)], me, dir, 8.0, 1.0).is_empty();
         assert!(hit(at(8.4)) && !hit(at(8.6)) && !hit(at(-0.6)));
         assert!(hit(at(4.0) + dir.perp() * 0.9) && !hit(at(4.0) + dir.perp() * 1.1));
     }
-    assert!(!in_line([((), Vec2::new(4.0, 2.0), Vec2::new(4.0, 0.0))], me, Vec2::X, 8.0, 0.5).is_empty());
+    assert!(
+        !in_line(
+            [((), Vec2::new(4.0, 2.0), Vec2::new(4.0, 0.0))],
+            me,
+            Vec2::X,
+            8.0,
+            0.5
+        )
+        .is_empty()
+    );
 }

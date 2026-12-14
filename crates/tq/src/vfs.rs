@@ -16,9 +16,13 @@ struct SyncFile(Mutex<File>);
 impl SyncFile {
     fn new(file: File) -> Self {
         #[cfg(unix)]
-        { Self(file) }
+        {
+            Self(file)
+        }
         #[cfg(not(unix))]
-        { Self(Mutex::new(file)) }
+        {
+            Self(Mutex::new(file))
+        }
     }
 
     fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
@@ -46,7 +50,11 @@ impl SyncFile {
 
 /// A pack's files of upscaled copies, each with its index: the maps', the interface's, and
 /// the models'.
-pub const BLOBS: [(&str, &str); 3] = [("textures.bc7", "index.txt"), ("ui.bc7", "ui.txt"), ("roles.bc7", "roles.txt")];
+pub const BLOBS: [(&str, &str); 3] = [
+    ("textures.bc7", "index.txt"),
+    ("ui.bc7", "ui.txt"),
+    ("roles.bc7", "roles.txt"),
+];
 
 /// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages.
 pub struct Vfs {
@@ -91,7 +99,12 @@ impl Vfs {
             .iter()
             .map(|name| Package::open(&root.join(name)))
             .collect::<Result<_>>()?;
-        Ok(Self { loose, packages, blobs: Vec::new(), hd: HashMap::new() })
+        Ok(Self {
+            loose,
+            packages,
+            blobs: Vec::new(),
+            hd: HashMap::new(),
+        })
     }
 
     /// Takes a pack built by `pack`: `files/`, read over the client's own, and the upscaled
@@ -114,7 +127,16 @@ impl Vfs {
                 let path = normalize(f.next()?);
                 let mut n = || f.next()?.parse::<u64>().ok();
                 let (at, width, height, border) = (n()?, n()? as u32, n()? as u32, n()? as u32);
-                Some((path, HdEntry { file, at, width, height, border }))
+                Some((
+                    path,
+                    HdEntry {
+                        file,
+                        at,
+                        width,
+                        height,
+                        border,
+                    },
+                ))
             }));
         }
         self
@@ -125,7 +147,12 @@ impl Vfs {
         let e = self.hd.get(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
         self.blobs[e.file].read_exact_at(&mut data, e.at)?;
-        Some(Hd { width: e.width, height: e.height, border: e.border, data })
+        Some(Hd {
+            width: e.width,
+            height: e.height,
+            border: e.border,
+            data,
+        })
     }
 
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
@@ -161,7 +188,9 @@ impl Package {
         let mut index = vec![0u8; count * 16];
         file.read_exact(&mut index)?;
         let entries = index
-            .as_chunks::<16>().0.iter()
+            .as_chunks::<16>()
+            .0
+            .iter()
             .map(|e| {
                 let n = |i: usize| u32::from_le_bytes(e[i..i + 4].try_into().unwrap());
                 (n(0), (n(4), n(8)))

@@ -187,12 +187,19 @@ fn one() -> u32 {
 }
 
 /// The key suffix of a grade, by the last digit of its number.
-const GRADE_KEYS: [&str; 10] = ["", "", "", "", "_v2", "_v3", "_refined", "_unique", "_elite", "_super"];
+const GRADE_KEYS: [&str; 10] = [
+    "", "", "", "", "_v2", "_v3", "_refined", "_unique", "_elite", "_super",
+];
 
-fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
+fn load_items(
+    classes: &[Class],
+    text: &HashMap<String, String>,
+) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
     let line = |key: String, item: &str| -> Result<&'static str, String> {
-        let line = text.get(&key).ok_or_else(|| format!("items.toml: {item} has no text {key}"))?;
+        let line = text
+            .get(&key)
+            .ok_or_else(|| format!("items.toml: {item} has no text {key}"))?;
         // The data lives as long as the program.
         Ok(Box::leak(line.clone().into_boxed_str()))
     };
@@ -201,24 +208,46 @@ fn load_items(classes: &[Class], text: &HashMap<String, String>) -> Result<(Hash
     for (key, r) in raw {
         let profession = match &r.needs {
             None => 0,
-            Some(needs) => classes
-                .iter()
-                .flat_map(Class::professions)
-                .find(|p| &p.key == needs)
-                .ok_or_else(|| format!("items.toml: {key} needs no profession {needs}"))?
-                .id,
+            Some(needs) => {
+                classes
+                    .iter()
+                    .flat_map(Class::professions)
+                    .find(|p| &p.key == needs)
+                    .ok_or_else(|| format!("items.toml: {key} needs no profession {needs}"))?
+                    .id
+            }
         };
         let grades = r.grades as usize;
         let fit = Graded::fits(&r.attack, grades)
-            && [&r.defense, &r.dodge, &r.hp, &r.mp, &r.magic_attack, &r.magic_defense].iter().all(|g| Graded::fits(g, grades));
+            && [
+                &r.defense,
+                &r.dodge,
+                &r.hp,
+                &r.mp,
+                &r.magic_attack,
+                &r.magic_defense,
+            ]
+            .iter()
+            .all(|g| Graded::fits(g, grades));
         if !fit {
-            return Err(format!("items.toml: {key} has a stat for other than its {grades} grades"));
+            return Err(format!(
+                "items.toml: {key} has a stat for other than its {grades} grades"
+            ));
         }
         let kind = line(format!("kind_{}", r.kind), &key)?;
-        let description = r.about.as_ref().map(|a| line(format!("item_{a}"), &key)).transpose()?.unwrap_or("");
+        let description = r
+            .about
+            .as_ref()
+            .map(|a| line(format!("item_{a}"), &key))
+            .transpose()?
+            .unwrap_or("");
         for grade in 0..grades {
             let id = r.first + grade as u32;
-            let grade_key = if grade == 0 { key.clone() } else { format!("{key}{}", GRADE_KEYS[id as usize % 10]) };
+            let grade_key = if grade == 0 {
+                key.clone()
+            } else {
+                format!("{key}{}", GRADE_KEYS[id as usize % 10])
+            };
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
             let item = Item {
                 id,
@@ -360,13 +389,36 @@ struct RawSkill {
 impl RawSkill {
     fn into_skill(self, key: &str) -> Result<Skill, String> {
         let n = self.levels;
-        let fits = [&self.mana, &self.power, &self.close, &self.percent, &self.secs, &self.times, &self.exp, &self.hero_level]
-            .iter().all(|g| Graded::fits(g, n))
-            && [&self.distance, &self.range].iter().all(|g| Graded::fits(g, n))
-            && [&self.cooldown, &self.intone, &self.trace_delay, &self.target_delay, &self.wound_delay, &self.lead].iter().all(|g| Graded::fits(g, n))
+        let fits = [
+            &self.mana,
+            &self.power,
+            &self.close,
+            &self.percent,
+            &self.secs,
+            &self.times,
+            &self.exp,
+            &self.hero_level,
+        ]
+        .iter()
+        .all(|g| Graded::fits(g, n))
+            && [&self.distance, &self.range]
+                .iter()
+                .all(|g| Graded::fits(g, n))
+            && [
+                &self.cooldown,
+                &self.intone,
+                &self.trace_delay,
+                &self.target_delay,
+                &self.wound_delay,
+                &self.lead,
+            ]
+            .iter()
+            .all(|g| Graded::fits(g, n))
             && Graded::fits(&self.trace, n);
         if n == 0 || !fits {
-            return Err(format!("skills.toml: {key} has a number for other than its {n} levels"));
+            return Err(format!(
+                "skills.toml: {key} has a number for other than its {n} levels"
+            ));
         }
         let ranks = (0..n)
             .map(|l| Rank {
@@ -382,7 +434,12 @@ impl RawSkill {
                 need_level: Graded::at(&self.hero_level, l),
                 cooldown: Graded::at(&self.cooldown, l),
                 intone: Graded::at(&self.intone, l),
-                trace: self.trace.is_some().then(|| Graded::at(&self.trace, l)).filter(|&[v, a]| v != 0.0 || a != 0.0).map(|[v, a]| (v, a)),
+                trace: self
+                    .trace
+                    .is_some()
+                    .then(|| Graded::at(&self.trace, l))
+                    .filter(|&[v, a]| v != 0.0 || a != 0.0)
+                    .map(|[v, a]| (v, a)),
                 trace_delay: Graded::at(&self.trace_delay, l),
                 target_delay: Graded::at(&self.target_delay, l),
                 wound_delay: Graded::at(&self.wound_delay, l),
@@ -437,8 +494,10 @@ impl Class {
 }
 
 /// The numbers a skill's `about` may name.
-pub const SKILL_FIELDS: [&str; 11] =
-    ["mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times", "cool"];
+pub const SKILL_FIELDS: [&str; 11] = [
+    "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times",
+    "cool",
+];
 
 pub struct Data {
     pub start: Place,
@@ -494,7 +553,8 @@ impl Data {
     pub fn meets(&self, profession: u8, needs: u8) -> bool {
         let class = self.class(needs);
         let first = class.professions().map(|p| p.id).min() == Some(needs);
-        let branch = profession / 10 == needs / 10 || (first && self.class(profession).key == class.key);
+        let branch =
+            profession / 10 == needs / 10 || (first && self.class(profession).key == class.key);
         needs == 0 || (branch && profession % 10 >= needs % 10)
     }
 
@@ -506,7 +566,10 @@ impl Data {
     /// The class of a profession, by its tens; any other is a taoist.
     pub fn class(&self, profession: u8) -> &Class {
         let tens = |c: &&Class| c.professions().any(|p| p.id / 10 == profession / 10);
-        self.classes.iter().find(tens).unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
+        self.classes
+            .iter()
+            .find(tens)
+            .unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
     }
 
     pub fn professions(&self) -> impl Iterator<Item = &Profession> {
@@ -520,13 +583,22 @@ impl Data {
     /// A profession by its key or name, in any case and with or without spaces or underscores
     /// ("InternTrojan" is `intern_trojan`).
     pub fn profession_named(&self, name: &str) -> Option<&Profession> {
-        let squash = |s: &str| s.chars().filter(|c| !matches!(c, ' ' | '_')).flat_map(char::to_lowercase).collect::<String>();
+        let squash = |s: &str| {
+            s.chars()
+                .filter(|c| !matches!(c, ' ' | '_'))
+                .flat_map(char::to_lowercase)
+                .collect::<String>()
+        };
         let name = squash(name);
-        self.professions().find(|p| squash(&p.key) == name || squash(&p.name) == name)
+        self.professions()
+            .find(|p| squash(&p.key) == name || squash(&p.name) == name)
     }
 
     pub fn maps(&self) -> impl Iterator<Item = (MapId, &Map)> {
-        self.maps.iter().enumerate().map(|(i, m)| (MapId(i as u16), m))
+        self.maps
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (MapId(i as u16), m))
     }
 }
 
@@ -687,15 +759,33 @@ struct RawDestination {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(name: &str) -> Result<T, String> {
-    let (_, text) = FILES.iter().find(|(file, _)| *file == name).expect("a data file");
+    let (_, text) = FILES
+        .iter()
+        .find(|(file, _)| *file == name)
+        .expect("a data file");
     toml::from_str(text).map_err(|e| format!("{name}: {e}"))
 }
 
 fn load() -> Result<Data, String> {
     let raw: RawMaps = parse("maps.toml")?;
-    let by_key: HashMap<String, MapId> = raw.maps.keys().enumerate().map(|(i, k)| (k.clone(), MapId(i as u16))).collect();
-    let map = |file: &str, key: &str| by_key.get(key).copied().ok_or_else(|| format!("{file}: no map {key}"));
-    let place = |file: &str, p: &RawPlace| Ok::<_, String>(Place { map: map(file, &p.map)?, at: p.at });
+    let by_key: HashMap<String, MapId> = raw
+        .maps
+        .keys()
+        .enumerate()
+        .map(|(i, k)| (k.clone(), MapId(i as u16)))
+        .collect();
+    let map = |file: &str, key: &str| {
+        by_key
+            .get(key)
+            .copied()
+            .ok_or_else(|| format!("{file}: no map {key}"))
+    };
+    let place = |file: &str, p: &RawPlace| {
+        Ok::<_, String>(Place {
+            map: map(file, &p.map)?,
+            at: p.at,
+        })
+    };
     let mut maps = Vec::new();
     for (key, m) in &raw.maps {
         maps.push(Map {
@@ -703,11 +793,21 @@ fn load() -> Result<Data, String> {
             name: m.name.clone(),
             art: m.art.clone(),
             peaceful: m.peaceful,
-            revive: m.revive.as_ref().map(|p| place("maps.toml", p)).transpose()?,
+            revive: m
+                .revive
+                .as_ref()
+                .map(|p| place("maps.toml", p))
+                .transpose()?,
             exits: m
                 .exits
                 .iter()
-                .map(|e| Ok(Exit { at: e.at, to: map("maps.toml", &e.to)?, land: e.land }))
+                .map(|e| {
+                    Ok(Exit {
+                        at: e.at,
+                        to: map("maps.toml", &e.to)?,
+                        land: e.land,
+                    })
+                })
                 .collect::<Result<_, String>>()?,
         });
     }
@@ -727,22 +827,36 @@ fn load() -> Result<Data, String> {
             rest = &rest[open + 1..];
         }
         if let Some(other) = skill_by_kind.insert(s.kind, key.clone()) {
-            return Err(format!("skills.toml: {key} and {other} are both type {}", s.kind));
+            return Err(format!(
+                "skills.toml: {key} and {other} are both type {}",
+                s.kind
+            ));
         }
         skills.insert(key, s);
     }
     for (key, skill) in &skills {
-        if let Some(aura) = &skill.resisted_by && !skills.contains_key(aura) {
-            return Err(format!("skills.toml: {key} names unknown resistance {aura}"));
+        if let Some(aura) = &skill.resisted_by
+            && !skills.contains_key(aura)
+        {
+            return Err(format!(
+                "skills.toml: {key} names unknown resistance {aura}"
+            ));
         }
-        if let Some([start, drop, end]) = skill.shake && !(0.0 <= start && start < drop && drop < end) {
+        if let Some([start, drop, end]) = skill.shake
+            && !(0.0 <= start && start < drop && drop < end)
+        {
             return Err(format!("skills.toml: {key}'s shake times are out of order"));
         }
     }
     let raw: BTreeMap<String, Class> = parse("classes.toml")?;
     let mut classes = Vec::new();
     for (key, mut class) in raw {
-        if let Some(skill) = class.learns.iter().chain(&class.starts).find(|k| !skills.contains_key(*k)) {
+        if let Some(skill) = class
+            .learns
+            .iter()
+            .chain(&class.starts)
+            .find(|k| !skills.contains_key(*k))
+        {
             return Err(format!("classes.toml: {key} has no skill {skill}"));
         }
         for (key, p) in &mut class.professions {
@@ -758,13 +872,24 @@ fn load() -> Result<Data, String> {
     let text: HashMap<String, String> = parse("text.toml")?;
 
     let (items, item_types) = load_items(&classes, &text)?;
-    let item = |file: &str, key: &str| items.get(key).copied().ok_or_else(|| format!("{file}: no item {key}"));
+    let item = |file: &str, key: &str| {
+        items
+            .get(key)
+            .copied()
+            .ok_or_else(|| format!("{file}: no item {key}"))
+    };
 
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
     let mut monsters = HashMap::new();
     for (key, m) in raw {
         let (silver, potions) = match &m.loot {
-            Some(loot) => (loot.silver, [item("monsters.toml", &loot.potions[0])?, item("monsters.toml", &loot.potions[1])?]),
+            Some(loot) => (
+                loot.silver,
+                [
+                    item("monsters.toml", &loot.potions[0])?,
+                    item("monsters.toml", &loot.potions[1])?,
+                ],
+            ),
             None => (0, [0, 0]),
         };
         monsters.insert(
@@ -788,11 +913,18 @@ fn load() -> Result<Data, String> {
         );
     }
     let monster = |file: &str, key: &str| {
-        monsters.contains_key(key).then(|| key.to_string()).ok_or_else(|| format!("{file}: no monster {key}"))
+        monsters
+            .contains_key(key)
+            .then(|| key.to_string())
+            .ok_or_else(|| format!("{file}: no monster {key}"))
     };
 
     let raw: RawSpawns = parse("spawns.toml")?;
-    let start_monsters = raw.start.iter().map(|k| monster("spawns.toml", k)).collect::<Result<_, _>>()?;
+    let start_monsters = raw
+        .start
+        .iter()
+        .map(|k| monster("spawns.toml", k))
+        .collect::<Result<_, _>>()?;
     let mut spawns = Vec::new();
     for (m, list) in &raw.maps {
         for s in list {
@@ -813,10 +945,18 @@ fn load() -> Result<Data, String> {
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         let job = match (n.sells, n.destinations.is_empty()) {
-            (Some(_), _) if n.face.is_some() => return Err(format!("{file}: a shop has no `face`")),
+            (Some(_), _) if n.face.is_some() => {
+                return Err(format!("{file}: a shop has no `face`"));
+            }
             (Some(stock), true) => {
-                let list = stocks.get(&stock).ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
-                Some(Job::Sells(list.iter().map(|i| item("shops.toml", i)).collect::<Result<_, _>>()?))
+                let list = stocks
+                    .get(&stock)
+                    .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
+                Some(Job::Sells(
+                    list.iter()
+                        .map(|i| item("shops.toml", i))
+                        .collect::<Result<_, _>>()?,
+                ))
             }
             (None, false) => Some(Job::Teleports(Teleporter {
                 fare: n.fare,
@@ -825,9 +965,19 @@ fn load() -> Result<Data, String> {
                 destinations: n
                     .destinations
                     .iter()
-                    .map(|d| Ok((d.name.clone(), Place { map: map(&file, &d.map)?, at: d.at })))
+                    .map(|d| {
+                        Ok((
+                            d.name.clone(),
+                            Place {
+                                map: map(&file, &d.map)?,
+                                at: d.at,
+                            },
+                        ))
+                    })
                     .collect::<Result<_, String>>()?,
-                leave: n.leave.ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
+                leave: n
+                    .leave
+                    .ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
             })),
             (None, true) => None,
             (Some(_), false) => return Err(format!("{file}: either `sells` or destinations")),
@@ -836,14 +986,31 @@ fn load() -> Result<Data, String> {
             key,
             name: n.name,
             look: n.look,
-            place: Place { map: map(&file, &n.map)?, at: n.at },
+            place: Place {
+                map: map(&file, &n.map)?,
+                at: n.at,
+            },
             dir: n.dir % 8,
             face: n.face,
             job,
         });
     }
 
-    Ok(Data { start, maps, by_key, monsters, spawns, start_monsters, npcs, items, item_types, skills, skill_by_kind, classes, text })
+    Ok(Data {
+        start,
+        maps,
+        by_key,
+        monsters,
+        spawns,
+        start_monsters,
+        npcs,
+        items,
+        item_types,
+        skills,
+        skill_by_kind,
+        classes,
+        text,
+    })
 }
 
 #[cfg(test)]
@@ -862,16 +1029,27 @@ mod tests {
         let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut missing = Vec::new();
         for dir in std::fs::read_dir(crates).unwrap().flatten() {
-            for file in std::fs::read_dir(dir.path().join("src")).into_iter().flatten().flatten() {
+            for file in std::fs::read_dir(dir.path().join("src"))
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
                 let code = std::fs::read_to_string(file.path()).unwrap_or_default();
                 // Said directly, as a notice, or as the server's constant for one.
                 let server = dir.file_name() == "server";
                 let said = ["data::text(\"", "notice(\"", ": &str = \""]
                     .iter()
                     .filter(|from| server || !from.starts_with(':'))
-                    .flat_map(|from| code.split(from).skip(1).map(|part| part.split('"').next().unwrap()));
+                    .flat_map(|from| {
+                        code.split(from)
+                            .skip(1)
+                            .map(|part| part.split('"').next().unwrap())
+                    });
                 for key in said {
-                    if !data.text.contains_key(key) && !key.contains(['/', ' ', '.']) && !key.is_empty() {
+                    if !data.text.contains_key(key)
+                        && !key.contains(['/', ' ', '.'])
+                        && !key.is_empty()
+                    {
                         missing.push(key.to_string());
                     }
                 }
@@ -887,15 +1065,32 @@ mod tests {
         let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut missing = Vec::new();
         for dir in std::fs::read_dir(crates).unwrap().flatten() {
-            for file in std::fs::read_dir(dir.path().join("src")).into_iter().flatten().flatten() {
+            for file in std::fs::read_dir(dir.path().join("src"))
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
                 let code = std::fs::read_to_string(file.path()).unwrap_or_default();
-                let mut named: Vec<&str> = code.split("items[\"").skip(1).map(|part| part.split('"').next().unwrap()).collect();
+                let mut named: Vec<&str> = code
+                    .split("items[\"")
+                    .skip(1)
+                    .map(|part| part.split('"').next().unwrap())
+                    .collect();
                 // A key picked by a match, as world.rs does for silver on the ground.
                 if let Some(at) = code.find("items[match") {
                     let arms = code[at..].split("}]").next().unwrap();
-                    named.extend(arms.split("=> \"").skip(1).map(|part| part.split('"').next().unwrap()));
+                    named.extend(
+                        arms.split("=> \"")
+                            .skip(1)
+                            .map(|part| part.split('"').next().unwrap()),
+                    );
                 }
-                missing.extend(named.into_iter().filter(|key| !data.items.contains_key(*key)).map(String::from));
+                missing.extend(
+                    named
+                        .into_iter()
+                        .filter(|key| !data.items.contains_key(*key))
+                        .map(String::from),
+                );
             }
         }
         assert!(missing.is_empty(), "not in data/items.toml: {missing:?}");

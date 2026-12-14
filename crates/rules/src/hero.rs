@@ -43,7 +43,11 @@ pub struct Stats {
 }
 
 /// What a hero of `profession` at `level` wearing `worn` has.
-pub fn stats<'a>(profession: Profession, level: u32, worn: impl IntoIterator<Item = &'a data::Item>) -> Stats {
+pub fn stats<'a>(
+    profession: Profession,
+    level: u32,
+    worn: impl IntoIterator<Item = &'a data::Item>,
+) -> Stats {
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
         132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),
@@ -93,14 +97,27 @@ pub fn gain_exp(level: u32, exp: u64, more: u64) -> (u32, u64) {
     (level, exp)
 }
 
-const GEAR_FOR_POWER: [Gear; 9] = [Gear::Head, Gear::Body, Gear::Right, Gear::Left, Gear::Neck, Gear::Ring, Gear::Boots, Gear::Steed, Gear::Crop];
+const GEAR_FOR_POWER: [Gear; 9] = [
+    Gear::Head,
+    Gear::Body,
+    Gear::Right,
+    Gear::Left,
+    Gear::Neck,
+    Gear::Ring,
+    Gear::Boots,
+    Gear::Steed,
+    Gear::Crop,
+];
 
 /// Its level and a point for each grade of what it wears above normal.
 pub fn battle_power(level: u32, inv: &Inventory) -> u32 {
-    level + GEAR_FOR_POWER.iter().filter_map(|&gear| inv.worn(gear))
-        .filter(|&id| !is_arrow(id))
-        .map(|id| (id % 10).saturating_sub(5))
-        .sum::<u32>()
+    level
+        + GEAR_FOR_POWER
+            .iter()
+            .filter_map(|&gear| inv.worn(gear))
+            .filter(|&id| !is_arrow(id))
+            .map(|id| (id % 10).saturating_sub(5))
+            .sum::<u32>()
 }
 
 /// How a role looks: its body, what it wears and how it holds its weapons.
@@ -120,7 +137,15 @@ impl Look {
     /// `Life.Mesh`: the ghost is a body of its own, 98 for men and 99 for women.
     pub fn ghost(body: u32) -> Look {
         let ghost = if body % 10 < 3 { 99 } else { 98 };
-        Look { body: ghost, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None }
+        Look {
+            body: ghost,
+            armor: 0,
+            head: 0,
+            stance: 0,
+            right: None,
+            left: None,
+            mount: None,
+        }
     }
 
     pub fn is_ghost(self) -> bool {
@@ -129,7 +154,15 @@ impl Look {
 
     /// A monster's body, for a hero that took its form.
     pub fn monster(body: u32) -> Look {
-        Look { body, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None }
+        Look {
+            body,
+            armor: 0,
+            head: 0,
+            stance: 0,
+            right: None,
+            left: None,
+            mount: None,
+        }
     }
 }
 
@@ -173,7 +206,10 @@ pub fn mounted_look(mut look: Look, mount_id: u32) -> Look {
 
 /// Path of Shadow's suit (SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit) over `look`.
 pub fn shadow_look(mut look: Look, power: u32) -> Look {
-    let tier = [200, 300, 370].into_iter().filter(|&threshold| power >= threshold).count();
+    let tier = [200, 300, 370]
+        .into_iter()
+        .filter(|&threshold| power >= threshold)
+        .count();
     look.armor = 899_050 + tier as u32 * 10;
     look.head = if tier == 0 { 119_357 } else { 119_000 + HAIR };
     look
@@ -195,10 +231,12 @@ pub fn effective_look(
     if let Some(body) = transform {
         return Look::monster(body);
     }
-    let mut out = if shadow { shadow_look(dressed, power) } else { dressed };
-    if mounted
-        && let Some(steed) = inv.steed()
-    {
+    let mut out = if shadow {
+        shadow_look(dressed, power)
+    } else {
+        dressed
+    };
+    if mounted && let Some(steed) = inv.steed() {
         out = mounted_look(out, crate::gear::steed_mount_id(steed));
     }
     out
@@ -242,19 +280,45 @@ mod tests {
             let l2 = l1 + rng.range(0, 10) as u32;
             let s1 = stats(p, l1, std::iter::empty());
             let s2 = stats(p, l2, std::iter::empty());
-            assert!(s2.max_hp >= s1.max_hp && s2.max_mp >= s1.max_mp && s2.min_attack >= s1.min_attack && s2.max_attack >= s1.max_attack);
+            assert!(
+                s2.max_hp >= s1.max_hp
+                    && s2.max_mp >= s1.max_mp
+                    && s2.min_attack >= s1.min_attack
+                    && s2.max_attack >= s1.max_attack
+            );
 
             let mut inv = Inventory::default();
-            inv.set(Spot::Worn(Gear::Right), Some(Stack { id: 500209, amount: 1 }));
+            inv.set(
+                Spot::Worn(Gear::Right),
+                Some(Stack {
+                    id: 500209,
+                    amount: 1,
+                }),
+            );
             let bp_no_arrow = battle_power(l1, &inv);
             assert!(bp_no_arrow >= l1);
-            inv.set(Spot::Worn(Gear::Left), Some(Stack { id: 1050000, amount: 50 }));
+            inv.set(
+                Spot::Worn(Gear::Left),
+                Some(Stack {
+                    id: 1050000,
+                    amount: 50,
+                }),
+            );
             assert_eq!(battle_power(l1, &inv), bp_no_arrow);
 
             // Precedence: ghost > transform > shadow + mount.
-            inv.set(Spot::Worn(Gear::Steed), Some(Stack { id: 300089, amount: 1 }));
+            inv.set(
+                Spot::Worn(Gear::Steed),
+                Some(Stack {
+                    id: 300089,
+                    amount: 1,
+                }),
+            );
             assert!(effective_look(&inv, true, Some(200), true, true, 400).is_ghost());
-            assert_eq!(effective_look(&inv, false, Some(200), true, true, 400).body, 200);
+            assert_eq!(
+                effective_look(&inv, false, Some(200), true, true, 400).body,
+                200
+            );
             let mounted_shadow = effective_look(&inv, false, None, true, true, 400);
             assert!(mounted_shadow.mount.is_some());
             assert!(mounted_shadow.armor >= 899_050);

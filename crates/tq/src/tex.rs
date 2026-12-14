@@ -172,23 +172,37 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
     static TO_LINEAR: std::sync::LazyLock<[f32; 256]> = std::sync::LazyLock::new(|| {
         std::array::from_fn(|v| {
             let c = v as f32 / 255.0;
-            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
         })
     });
     let to_linear = &*TO_LINEAR;
     let to_srgb = |c: f32| {
         let c = c.clamp(0.0, 1.0);
-        let s = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        let s = if c <= 0.0031308 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        };
         (s * 255.0 + 0.5) as u8
     };
     let mut levels = vec![img.clone()];
     let mut linear: Vec<[f32; 4]> = img
         .pixels
-        .as_chunks::<4>().0
+        .as_chunks::<4>()
+        .0
         .iter()
         .map(|p| {
             let a = p[3] as f32 / 255.0;
-            [to_linear[p[0] as usize] * a, to_linear[p[1] as usize] * a, to_linear[p[2] as usize] * a, a]
+            [
+                to_linear[p[0] as usize] * a,
+                to_linear[p[1] as usize] * a,
+                to_linear[p[2] as usize] * a,
+                a,
+            ]
         })
         .collect();
     let (mut w, mut h) = (img.width, img.height);
@@ -200,7 +214,8 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
             for x in 0..nw {
                 let mut sum = [0.0f32; 4];
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    let p = linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
+                    let p =
+                        linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
                     for c in 0..4 {
                         sum[c] += p[c] * 0.25;
                     }
@@ -209,10 +224,19 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
                 next[i] = sum;
                 let a = sum[3];
                 let un = |c: f32| if a > 0.0 { to_srgb(c / a) } else { 0 };
-                bytes[i * 4..i * 4 + 4].copy_from_slice(&[un(sum[0]), un(sum[1]), un(sum[2]), (a * 255.0 + 0.5) as u8]);
+                bytes[i * 4..i * 4 + 4].copy_from_slice(&[
+                    un(sum[0]),
+                    un(sum[1]),
+                    un(sum[2]),
+                    (a * 255.0 + 0.5) as u8,
+                ]);
             }
         }
-        levels.push(Rgba { width: nw, height: nh, pixels: bytes });
+        levels.push(Rgba {
+            width: nw,
+            height: nh,
+            pixels: bytes,
+        });
         linear = next;
         (w, h) = (nw, nh);
     }

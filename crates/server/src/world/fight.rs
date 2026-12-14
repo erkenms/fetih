@@ -33,7 +33,14 @@ const COUNTER_KILL_MS: f64 = 15_000.0;
 pub(super) enum Pending {
     /// A hero's normal blow: it lands if `target` is still within `reach` of `from`; a shot
     /// was settled when loosed.
-    Blow { by: u32, target: Target, damage: Option<u32>, from: IVec2, reach: i32, knife: bool },
+    Blow {
+        by: u32,
+        target: Target,
+        damage: Option<u32>,
+        from: IVec2,
+        reach: i32,
+        knife: bool,
+    },
     /// A monster's swing at a hero.
     MonsterBlow { monster: u32, hero: u32 },
     /// A spell hurting or helping where it lands.
@@ -59,7 +66,18 @@ pub(super) struct Spell {
 
 impl Spell {
     fn new(by: u32, id: u32, level: usize, aim: Aim, from: IVec2) -> Self {
-        Self { by, id, level, aim, from, dest: None, targets: None, settled: None, pulses: 1, gap: 0.0 }
+        Self {
+            by,
+            id,
+            level,
+            aim,
+            from,
+            dest: None,
+            targets: None,
+            settled: None,
+            pulses: 1,
+            gap: 0.0,
+        }
     }
 }
 
@@ -81,7 +99,17 @@ pub(super) struct Fighter {
 
 impl Fighter {
     pub fn new(now: f64) -> Self {
-        Self { visible: net::Effects::default(), status: Status::default(), next_swing: 0.0, xp_at: now, busy_at: now, vigor_at: now, vigor_out: f64::NEG_INFINITY, poisoner: None, sent: None }
+        Self {
+            visible: net::Effects::default(),
+            status: Status::default(),
+            next_swing: 0.0,
+            xp_at: now,
+            busy_at: now,
+            vigor_at: now,
+            vigor_out: f64::NEG_INFINITY,
+            poisoner: None,
+            sent: None,
+        }
     }
 }
 
@@ -98,7 +126,12 @@ fn skill(id: u32) -> Option<&'static data::Skill> {
 
 impl Player {
     pub(super) fn inv(&self) -> Inventory {
-        Inventory::from_stacks(&self.hero.bag, &self.hero.worn, &self.hero.alt, self.hero.alt_on)
+        Inventory::from_stacks(
+            &self.hero.bag,
+            &self.hero.worn,
+            &self.hero.alt,
+            self.hero.alt_on,
+        )
     }
 
     pub(super) fn set_inv(&mut self, inv: &Inventory) {
@@ -121,11 +154,19 @@ impl Player {
     }
 
     fn train(&mut self, id: u32) {
-        let Some((mut level, skill, rank)) = self.known(id) else { return };
-        if rank.need_exp == 0 || self.hero.level < rank.need_level || level + 1 >= skill.ranks.len() {
+        let Some((mut level, skill, rank)) = self.known(id) else {
+            return;
+        };
+        if rank.need_exp == 0 || self.hero.level < rank.need_level || level + 1 >= skill.ranks.len()
+        {
             return;
         }
-        let mut exp = self.hero.practice.iter().find(|p| p.0 == id).map_or(0, |p| p.1);
+        let mut exp = self
+            .hero
+            .practice
+            .iter()
+            .find(|p| p.0 == id)
+            .map_or(0, |p| p.1);
         exp = exp.saturating_add(self.hero.level.max(1));
         self.hero.practice.retain(|p| p.0 != id);
         if exp >= rank.need_exp {
@@ -136,11 +177,18 @@ impl Player {
             self.hero.practice.push((id, exp));
         }
         self.dirty = true;
-        self.tell(Down::Practice { skill: id, level, exp });
+        self.tell(Down::Practice {
+            skill: id,
+            level,
+            exp,
+        });
     }
 
     /// A skill it knows: its level and its numbers there.
-    pub(super) fn known(&self, id: u32) -> Option<(usize, &'static data::Skill, &'static data::Rank)> {
+    pub(super) fn known(
+        &self,
+        id: u32,
+    ) -> Option<(usize, &'static data::Skill, &'static data::Rank)> {
         let &(_, level) = self.hero.skills.iter().find(|&&(kind, _)| kind == id)?;
         let s = skill(id)?;
         Some((level, s, s.ranks.get(level)?))
@@ -150,8 +198,19 @@ impl Player {
     pub(super) fn derived_look(&self, now: f64) -> Look {
         let inv = self.inv();
         let ghost = self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS;
-        let transform = self.fight.status.transform.and_then(|(body, until)| (now < until).then_some(body));
-        hero::effective_look(&inv, ghost, transform, self.fight.status.shadow, self.fight.status.mounted, self.power())
+        let transform = self
+            .fight
+            .status
+            .transform
+            .and_then(|(body, until)| (now < until).then_some(body));
+        hero::effective_look(
+            &inv,
+            ghost,
+            transform,
+            self.fight.status.shadow,
+            self.fight.status.mounted,
+            self.power(),
+        )
     }
 
     /// Whether it may cast a skill it knows: passives fire by themselves, and the hands and
@@ -161,14 +220,21 @@ impl Player {
             return false;
         }
         let inv = self.inv();
-        let arrows = if s.weapon == 500 { arrows_per_cast(s.represent, level) } else { 0 };
+        let arrows = if s.weapon == 500 {
+            arrows_per_cast(s.represent, level)
+        } else {
+            0
+        };
         let shadow = self.fight.status.shadow;
         let form = match s.needs_status {
             SHADOW => shadow,
             _ => !(shadow && s.weapon == 500),
         };
         form && held(s.weapon, inv.hands())
-            && (arrows == 0 || inv.available_arrows(self.profession(), self.hero.level).is_some_and(|stack| stack.amount >= arrows))
+            && (arrows == 0
+                || inv
+                    .available_arrows(self.profession(), self.hero.level)
+                    .is_some_and(|stack| stack.amount >= arrows))
     }
 
     fn xp_castable(&self, id: u32, s: &data::Skill, now: f64) -> bool {
@@ -203,27 +269,55 @@ impl World {
     /// Whether hero `by` may hurt `t`: it sees it, it lives, and heroes only where they fight
     /// and its PK mode lets it.
     fn hostile(&self, by: u32, t: Target, now: f64) -> bool {
-        let Some(p) = self.players.get(&by) else { return false };
+        let Some(p) = self.players.get(&by) else {
+            return false;
+        };
         match t {
-            Target::Monster(m) => p.monsters.contains(&m) && self.monsters.get(&m).is_some_and(|m| m.hp > 0 && m.map == p.hero.map),
-            Target::Hero(q) => q != by && p.heroes.contains(&q) && !p.hero.map.get().peaceful
-                && self.players.get(&q).is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map)
-                && self.pk_allows(by, q, now),
+            Target::Monster(m) => {
+                p.monsters.contains(&m)
+                    && self
+                        .monsters
+                        .get(&m)
+                        .is_some_and(|m| m.hp > 0 && m.map == p.hero.map)
+            }
+            Target::Hero(q) => {
+                q != by
+                    && p.heroes.contains(&q)
+                    && !p.hero.map.get().peaceful
+                    && self
+                        .players
+                        .get(&q)
+                        .is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map)
+                    && self.pk_allows(by, q, now)
+            }
         }
     }
 
     /// Whether hero `by`'s PK mode lets it attack hero `q`.
     fn pk_allows(&self, by: u32, q: u32, now: f64) -> bool {
-        let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&q)) else { return false };
-        rules::pk::may_attack(p.hero.pk_mode, p.team.is_some() && p.team == q.team, q.infamy(now))
+        let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&q)) else {
+            return false;
+        };
+        rules::pk::may_attack(
+            p.hero.pk_mode,
+            p.team.is_some() && p.team == q.team,
+            q.infamy(now),
+        )
     }
 
     /// Hero `by` attacked hero `id`: an innocent's attacker's name turns blue, or stays so longer.
     fn pk_attack(&mut self, by: u32, id: u32, now: f64) {
-        if by == id || !self.players.get(&id).is_some_and(|q| q.infamy(now).innocent() && !q.jailed()) {
+        if by == id
+            || !self
+                .players
+                .get(&id)
+                .is_some_and(|q| q.infamy(now).innocent() && !q.jailed())
+        {
             return;
         }
-        let Some(p) = self.players.get_mut(&by) else { return };
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
         let was = p.infamy(now);
         p.crime_until = now + rules::pk::CRIME_MS;
         if !was.crime {
@@ -235,7 +329,9 @@ impl World {
     /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points, and a black name
     /// is jailed there and then. Nobody cares what happens in jail.
     fn pk_kill(&mut self, by: u32, id: u32, innocent: bool, now: f64) {
-        let Some(q) = self.players.get(&id) else { return };
+        let Some(q) = self.players.get(&id) else {
+            return;
+        };
         if by == id || q.jailed() {
             return;
         }
@@ -278,7 +374,9 @@ impl World {
     /// The roles hero `by` may hurt, with their cells.
     fn hostiles(&self, by: u32, now: f64) -> Vec<(Target, IVec2)> {
         let p = &self.players[&by];
-        p.monsters.iter().map(|&m| Target::Monster(m))
+        p.monsters
+            .iter()
+            .map(|&m| Target::Monster(m))
             .chain(p.heroes.iter().map(|&q| Target::Hero(q)))
             .filter(|&t| self.hostile(by, t, now))
             .filter_map(|t| Some((t, self.target_cell(t)?)))
@@ -288,30 +386,53 @@ impl World {
     /// Those `by` may hit as the ways they are drawn walking: a monster from the cell it
     /// left to where it is until its step is done.
     fn spans(&self, by: u32, now: f64) -> Vec<(Target, Vec2, Vec2)> {
-        self.hostiles(by, now).into_iter().map(|(t, cell)| {
-            let left = match t {
-                Target::Monster(id) => self.monsters.get(&id)
-                    .filter(|m| now - m.stepped < super::STEP_MS)
-                    .map_or(cell, |m| m.left),
-                Target::Hero(_) => cell,
-            };
-            (t, left.as_vec2(), cell.as_vec2())
-        }).collect()
+        self.hostiles(by, now)
+            .into_iter()
+            .map(|(t, cell)| {
+                let left = match t {
+                    Target::Monster(id) => self
+                        .monsters
+                        .get(&id)
+                        .filter(|m| now - m.stepped < super::STEP_MS)
+                        .map_or(cell, |m| m.left),
+                    Target::Hero(_) => cell,
+                };
+                (t, left.as_vec2(), cell.as_vec2())
+            })
+            .collect()
     }
 
     /// Those `by` may hit along the line from `from` toward `at`, nearest first, with how far along.
-    fn in_line(&self, by: u32, from: IVec2, at: IVec2, reach: f32, width: f32, now: f64) -> Vec<(Target, f32)> {
+    fn in_line(
+        &self,
+        by: u32,
+        from: IVec2,
+        at: IVec2,
+        reach: f32,
+        width: f32,
+        now: f64,
+    ) -> Vec<(Target, f32)> {
         let dir = (at - from).as_vec2().normalize_or_zero();
         geo::in_line(self.spans(by, now), from.as_vec2(), dir, reach, width)
     }
 
-    fn around(&self, by: u32, centre: IVec2, reach: i32, limit: usize, except: Option<Target>, now: f64) -> Vec<Target> {
+    fn around(
+        &self,
+        by: u32,
+        centre: IVec2,
+        reach: i32,
+        limit: usize,
+        except: Option<Target>,
+        now: f64,
+    ) -> Vec<Target> {
         geo::around(self.hostiles(by, now), centre, reach, limit, except)
     }
 
     fn walkable_line(&mut self, map: data::MapId, from: IVec2, dir: Vec2, steps: i32) -> IVec2 {
         self.map(map);
-        let Some(m) = self.maps.get(&map).and_then(Option::as_ref) else { return from };
+        let Some(m) = self.maps.get(&map).and_then(Option::as_ref) else {
+            return from;
+        };
         geo::walkable_line(from, dir, steps, |cell| m.walkable(cell))
     }
 
@@ -321,18 +442,32 @@ impl World {
 
     fn aura_power(&self, id: u32, aura: u32, now: f64) -> u32 {
         let p = &self.players[&id];
-        std::iter::once(p).chain(p.heroes.iter().filter_map(|q| self.players.get(q))
-            .filter(|q| p.team.is_some() && p.team == q.team && q.hero.map == p.hero.map))
-            .filter(|q| !q.dead() && if aura == MAGIC_DEFENDER {
-                now < q.fight.status.defender_until && q.holds(SHIELDS)
-            } else {
-                q.fight.status.aura == Some(aura)
+        std::iter::once(p)
+            .chain(
+                p.heroes
+                    .iter()
+                    .filter_map(|q| self.players.get(q))
+                    .filter(|q| p.team.is_some() && p.team == q.team && q.hero.map == p.hero.map),
+            )
+            .filter(|q| {
+                !q.dead()
+                    && if aura == MAGIC_DEFENDER {
+                        now < q.fight.status.defender_until && q.holds(SHIELDS)
+                    } else {
+                        q.fight.status.aura == Some(aura)
+                    }
             })
             .filter_map(|q| {
                 let (_, _, rank) = q.known(aura)?;
-                let power = if aura == MAGIC_DEFENDER { q.power().saturating_add(20) } else { rank.power };
+                let power = if aura == MAGIC_DEFENDER {
+                    q.power().saturating_add(20)
+                } else {
+                    rank.power
+                };
                 (paces(q.cell(), p.cell()) <= rank.range).then_some(power)
-            }).max().unwrap_or(0)
+            })
+            .max()
+            .unwrap_or(0)
     }
 
     fn blow(&mut self, by: u32, mut share: u32, target: Target, now: f64) -> u32 {
@@ -367,15 +502,29 @@ impl World {
     }
 
     fn magic_blow(&self, by: u32, power: u32) -> u32 {
-        self.players[&by].stats().magic_attack.saturating_add(power).max(1)
+        self.players[&by]
+            .stats()
+            .magic_attack
+            .saturating_add(power)
+            .max(1)
     }
 
     // ---- What happens to monsters ----
 
     /// Hero `by` hurts monster `id` for `damage`; the kill is credited and looted.
-    pub(super) fn hurt_monster(&mut self, by: u32, id: u32, damage: u32, from: Option<IVec2>, poison: bool, fatal: bool) {
+    pub(super) fn hurt_monster(
+        &mut self,
+        by: u32,
+        id: u32,
+        damage: u32,
+        from: Option<IVec2>,
+        poison: bool,
+        fatal: bool,
+    ) {
         let now = self.now();
-        let Some(m) = self.monsters.get(&id) else { return };
+        let Some(m) = self.monsters.get(&id) else {
+            return;
+        };
         let passive = self.kinds[&self.spawns[m.spawn].kind].passive;
         let m = self.monsters.get_mut(&id).unwrap();
         if damage == 0 || m.hp == 0 {
@@ -395,9 +544,25 @@ impl World {
         }
         let hp = m.hp;
         let killed = (hp == 0).then_some(m.life);
-        let width = self.maps.get(&m.map).and_then(Option::as_ref).map_or(0, |map| map.width);
+        let width = self
+            .maps
+            .get(&m.map)
+            .and_then(Option::as_ref)
+            .map_or(0, |map| map.width);
         let from = from.map(|c| cell_point(width, c));
-        self.tell_monster_watchers(id, Down::MonsterHurt { id, by, damage, dealt, hp, from, poison, fatal });
+        self.tell_monster_watchers(
+            id,
+            Down::MonsterHurt {
+                id,
+                by,
+                damage,
+                dealt,
+                hp,
+                from,
+                poison,
+                fatal,
+            },
+        );
         // A practice target gives no experience, loot, or KO extension.
         if !poison && !passive && self.players.contains_key(&by) {
             self.credit(by, dealt, killed.is_some(), now);
@@ -412,7 +577,11 @@ impl World {
     fn credit(&mut self, by: u32, dealt: u32, killed: bool, now: f64) {
         let p = self.players.get_mut(&by).unwrap();
         let st = &mut p.fight.status;
-        let exp = if killed && now < st.oblivion_until { u64::from(dealt) * 3 / 2 } else { u64::from(dealt) };
+        let exp = if killed && now < st.oblivion_until {
+            u64::from(dealt) * 3 / 2
+        } else {
+            u64::from(dealt)
+        };
         let mut bonus = 0;
         if killed
             && let Some(xp) = &mut st.active_xp
@@ -429,14 +598,19 @@ impl World {
                 BLADE_FLURRY => st.flurry_until = st.flurry_until.max(until),
                 FLY => st.fly_until = st.fly_until.max(until),
                 ACCURACY => st.accuracy_until = st.accuracy_until.max(until),
-                SHIELD | IRON_SHIRT => if let Some((_, ends)) = &mut st.xp_defense { *ends = until; },
+                SHIELD | IRON_SHIRT => {
+                    if let Some((_, ends)) = &mut st.xp_defense {
+                        *ends = until;
+                    }
+                }
                 OBLIVION_ID => {
                     st.haste_until = st.haste_until.max(until);
                     st.oblivion_until = st.oblivion_until.max(until);
                     st.oblivion_beads = (st.oblivion_beads + 1).min(OBLIVION_BEADS);
                     if st.oblivion_beads >= OBLIVION_BEADS {
                         bonus = u64::from(dealt) * 10;
-                        (st.oblivion_until, st.haste_until, st.xp_buff, st.active_xp) = (0.0, 0.0, None, None);
+                        (st.oblivion_until, st.haste_until, st.xp_buff, st.active_xp) =
+                            (0.0, 0.0, None, None);
                     }
                 }
                 _ => {}
@@ -459,9 +633,27 @@ impl World {
         }
     }
 
-    fn displace_monster(&mut self, by: u32, id: u32, to: IVec2, motion: Displacement, spell: Option<(u32, usize)>, now: f64) {
-        let Some(m) = self.monsters.get_mut(&id) else { return };
-        let told = Down::MonsterImpact { id, by, spell, impact: SkillImpact::Displace { cell: to.to_array(), motion } };
+    fn displace_monster(
+        &mut self,
+        by: u32,
+        id: u32,
+        to: IVec2,
+        motion: Displacement,
+        spell: Option<(u32, usize)>,
+        now: f64,
+    ) {
+        let Some(m) = self.monsters.get_mut(&id) else {
+            return;
+        };
+        let told = Down::MonsterImpact {
+            id,
+            by,
+            spell,
+            impact: SkillImpact::Displace {
+                cell: to.to_array(),
+                motion,
+            },
+        };
         // Its numbers still follow the killing kick's blows.
         if m.hp == 0 {
             if matches!(motion, Displacement::Knockup) {
@@ -476,20 +668,47 @@ impl World {
         self.tell_monster_watchers(id, told);
     }
 
-    fn mark_monster(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
-        let Some(m) = self.monsters.get_mut(&id) else { return };
+    fn mark_monster(
+        &mut self,
+        by: u32,
+        id: u32,
+        spell: Option<(u32, usize)>,
+        impact: SkillImpact,
+        now: f64,
+    ) {
+        let Some(m) = self.monsters.get_mut(&id) else {
+            return;
+        };
         if m.hp == 0 {
             return;
         }
         match impact {
             SkillImpact::Mark(secs) => m.marks.black_spot_until = now + f64::from(secs) * 1000.0,
-            SkillImpact::Poison { share, step, times, .. } => {
+            SkillImpact::Poison {
+                share, step, times, ..
+            } => {
                 let every = f64::from(step.max(1)) * 1000.0;
-                m.marks.poison = Some((Poison { share, every, next: now + every, left: times }, by));
+                m.marks.poison = Some((
+                    Poison {
+                        share,
+                        every,
+                        next: now + every,
+                        left: times,
+                    },
+                    by,
+                ));
             }
             _ => {}
         }
-        self.tell_monster_watchers(id, Down::MonsterImpact { id, by, spell, impact });
+        self.tell_monster_watchers(
+            id,
+            Down::MonsterImpact {
+                id,
+                by,
+                spell,
+                impact,
+            },
+        );
     }
 
     // ---- What happens to heroes ----
@@ -497,21 +716,33 @@ impl World {
     /// A blow of `damage` lands on hero `id`: Shuriken Vortex takes all but a point, and a
     /// pirate may get its Eagle Eye back.
     fn take_blow(&mut self, id: u32, by: Target, damage: u32, now: f64) {
-        let Some(p) = self.players.get_mut(&id) else { return };
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
         if p.dead() || p.hero.hp == 0 {
             return;
         }
-        let damage = if p.fight.status.vortex(now) { damage.min(1) } else { damage };
+        let damage = if p.fight.status.vortex(now) {
+            damage.min(1)
+        } else {
+            damage
+        };
         let innocent = p.infamy(now).innocent();
         p.hero.hp = p.hero.hp.saturating_sub(damage);
         p.dirty = true;
         let hp = p.hero.hp;
-        if hp > 0 && damage > 0
+        if hp > 0
+            && damage > 0
             && now < p.fight.status.cooldown(EAGLE_EYE)
             && let Some(chance) = p.known(ADRENALINE_ID).map(|(_, _, r)| r.percent)
             && self.below(100) < chance
         {
-            self.players.get_mut(&id).unwrap().fight.status.cool(EAGLE_EYE, 0.0);
+            self.players
+                .get_mut(&id)
+                .unwrap()
+                .fight
+                .status
+                .cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
         if let Target::Hero(by) = by {
@@ -541,11 +772,14 @@ impl World {
     /// Hero `by` hurts hero `id` for `damage`: its defense buffs count, and a weapon's blow
     /// may be blocked.
     fn hurt_hero(&mut self, by: u32, id: u32, damage: u32, physical: bool, now: f64) {
-        let Some(p) = self.players.get(&id) else { return };
+        let Some(p) = self.players.get(&id) else {
+            return;
+        };
         if p.dead() || damage == 0 {
             return;
         }
-        if !physical && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1) {
+        if !physical && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1)
+        {
             return;
         }
         let base = p.stats().defense;
@@ -565,7 +799,12 @@ impl World {
         if p.dead() {
             return;
         }
-        (p.hero.died_at, p.hero.shackled_until, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0, 0);
+        (
+            p.hero.died_at,
+            p.hero.shackled_until,
+            p.hero.protected_until,
+            p.hero.hp,
+        ) = (now as u64, 0, 0, 0);
         p.asked = None;
         p.gesture = 0;
         p.fight.status.reset();
@@ -585,9 +824,18 @@ impl World {
     }
 
     /// What hero `by`'s spell does to hero `id`; it's shown to all who see it.
-    fn impact_hero(&mut self, by: u32, id: u32, spell: Option<(u32, usize)>, impact: SkillImpact, now: f64) {
+    fn impact_hero(
+        &mut self,
+        by: u32,
+        id: u32,
+        spell: Option<(u32, usize)>,
+        impact: SkillImpact,
+        now: f64,
+    ) {
         use SkillImpact::*;
-        let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&id)) else { return };
+        let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&id)) else {
+            return;
+        };
         let map = p.hero.map;
         if (id != by && !p.heroes.contains(&id)) || q.hero.map != map {
             return;
@@ -596,7 +844,10 @@ impl World {
         if friendly && q.dead() && !matches!(impact, Cleanse { .. }) {
             return;
         }
-        if !friendly && (!q.hurtable(now) || map.get().peaceful) && !matches!(impact, Displace { .. }) {
+        if !friendly
+            && (!q.hurtable(now) || map.get().peaceful)
+            && !matches!(impact, Displace { .. })
+        {
             return;
         }
         if !friendly && id != by && !matches!(impact, Displace { .. }) {
@@ -614,27 +865,54 @@ impl World {
             Damage(damage) => {
                 let source = spell.and_then(|(kind, level)| Some((skill(kind)?, level)));
                 let physical = source.is_none_or(|(s, level)| {
-                    s.sort == DANCE || s.ranks.get(level).is_some_and(|r| r.weapon_share().is_some())
+                    s.sort == DANCE
+                        || s.ranks
+                            .get(level)
+                            .is_some_and(|r| r.weapon_share().is_some())
                 });
-                let resistance = source.and_then(|(s, _)| s.resisted_by.as_ref()).map_or(0, |key| {
-                    self.aura_power(id, data::get().skills[key].kind, now).min(100)
-                });
+                let resistance =
+                    source
+                        .and_then(|(s, _)| s.resisted_by.as_ref())
+                        .map_or(0, |key| {
+                            self.aura_power(id, data::get().skills[key].kind, now)
+                                .min(100)
+                        });
                 let damage = (u64::from(damage) * u64::from(100 - resistance) / 100).max(1) as u32;
-                self.tell_near(id, Down::SkillImpact { id, by, spell, impact: Damage(damage) });
+                self.tell_near(
+                    id,
+                    Down::SkillImpact {
+                        id,
+                        by,
+                        spell,
+                        impact: Damage(damage),
+                    },
+                );
                 self.hurt_hero(by, id, damage, physical, now);
                 return;
             }
             LifeShare(share) => {
                 let hp = self.players[&id].hero.hp;
                 let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
-                self.tell_near(id, Down::SkillImpact { id, by, spell, impact });
+                self.tell_near(
+                    id,
+                    Down::SkillImpact {
+                        id,
+                        by,
+                        spell,
+                        impact,
+                    },
+                );
                 self.take_blow(id, Target::Hero(by), damage, now);
                 return;
             }
             DispelFly { share, chance } => {
-                let took = q.fight.status.flying(now) && self.below(100) < chance.min(100).saturating_sub(penalty);
+                let took = q.fight.status.flying(now)
+                    && self.below(100) < chance.min(100).saturating_sub(penalty);
                 let q = self.players.get_mut(&id).unwrap();
-                shown = DispelFly { share, chance: if took { 100 } else { 0 } };
+                shown = DispelFly {
+                    share,
+                    chance: if took { 100 } else { 0 },
+                };
                 if took {
                     q.fight.status.fly_until = 0.0;
                     if q.fight.status.active_xp.is_some_and(|x| x.id == FLY) {
@@ -642,7 +920,15 @@ impl World {
                     }
                     let hp = q.hero.hp;
                     let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
-                    self.tell_near(id, Down::SkillImpact { id, by, spell, impact: shown });
+                    self.tell_near(
+                        id,
+                        Down::SkillImpact {
+                            id,
+                            by,
+                            spell,
+                            impact: shown,
+                        },
+                    );
                     self.take_blow(id, Target::Hero(by), damage, now);
                     return;
                 }
@@ -655,24 +941,55 @@ impl World {
                 shown = Heal(q.hero.hp.saturating_sub(before));
                 q.dirty = true;
             }
-            Poison { share, step, times, chance } => {
+            Poison {
+                share,
+                step,
+                times,
+                chance,
+            } => {
                 if self.below(100) >= chance.min(100).saturating_sub(penalty) {
                     return;
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
                 let q = self.players.get_mut(&id).unwrap();
-                q.fight.status.poison = Some(rules::status::Poison { share: share.min(100), every, next: now + every, left: times.min(60) });
+                q.fight.status.poison = Some(rules::status::Poison {
+                    share: share.min(100),
+                    every,
+                    next: now + every,
+                    left: times.min(60),
+                });
                 q.fight.poisoner = Some(by);
-                shown = Poison { share, step, times, chance: 100 };
+                shown = Poison {
+                    share,
+                    step,
+                    times,
+                    chance: 100,
+                };
             }
             PoisonStar { secs, chance } => {
-                let secs = if self.below(100) < chance.min(100).saturating_sub(penalty) { secs.min(60) } else { 0 };
+                let secs = if self.below(100) < chance.min(100).saturating_sub(penalty) {
+                    secs.min(60)
+                } else {
+                    0
+                };
                 if secs > 0 {
-                    self.players.get_mut(&id).unwrap().fight.status.no_potion_until = until(secs);
+                    self.players
+                        .get_mut(&id)
+                        .unwrap()
+                        .fight
+                        .status
+                        .no_potion_until = until(secs);
                 }
                 shown = PoisonStar { secs, chance: 0 };
             }
-            Mark(secs) => self.players.get_mut(&id).unwrap().fight.status.black_spot_until = until(secs.min(60)),
+            Mark(secs) => {
+                self.players
+                    .get_mut(&id)
+                    .unwrap()
+                    .fight
+                    .status
+                    .black_spot_until = until(secs.min(60))
+            }
             Buff { share, secs } => {
                 let st = &mut self.players.get_mut(&id).unwrap().fight.status;
                 let value = Some((share.min(300), until(secs.min(300))));
@@ -683,7 +1000,13 @@ impl World {
                     _ => return,
                 }
             }
-            Roar => self.players.get_mut(&id).unwrap().fight.status.add_xp(100, now),
+            Roar => self
+                .players
+                .get_mut(&id)
+                .unwrap()
+                .fight
+                .status
+                .add_xp(100, now),
             Cleanse { shackle } => {
                 let q = self.players.get_mut(&id).unwrap();
                 q.fight.status.cleanse();
@@ -701,20 +1024,32 @@ impl World {
                 self.cancel_trade_if_far(id, to);
             }
         }
-        if matches!(shown, PoisonStar { secs: 0, .. } | DispelFly { chance: 0, .. })
-            && let Some((skill, level)) = spell
+        if matches!(
+            shown,
+            PoisonStar { secs: 0, .. } | DispelFly { chance: 0, .. }
+        ) && let Some((skill, level)) = spell
         {
             self.missed(by, skill, level, Aim::Role(Target::Hero(id)));
             return;
         }
-        self.tell_near(id, Down::SkillImpact { id, by, spell, impact: shown });
+        self.tell_near(
+            id,
+            Down::SkillImpact {
+                id,
+                by,
+                spell,
+                impact: shown,
+            },
+        );
         if matches!(impact, Displace { .. }) {
             self.refresh(id);
         }
     }
 
     fn dismount(&mut self, id: u32) -> bool {
-        let Some(p) = self.players.get_mut(&id) else { return false };
+        let Some(p) = self.players.get_mut(&id) else {
+            return false;
+        };
         if !p.fight.status.mounted {
             return false;
         }
@@ -724,7 +1059,17 @@ impl World {
         true
     }
 
-    fn schedule_hit(&mut self, at: f64, by: u32, skill: u32, level: usize, aim: Aim, from: IVec2, target: Target, settled: Option<u32>) {
+    fn schedule_hit(
+        &mut self,
+        at: f64,
+        by: u32,
+        skill: u32,
+        level: usize,
+        aim: Aim,
+        from: IVec2,
+        target: Target,
+        settled: Option<u32>,
+    ) {
         let mut spell = Spell::new(by, skill, level, aim, from);
         (spell.targets, spell.settled) = (Some(vec![Some(target)]), settled);
         self.schedule(at, Pending::Spell(Box::new(spell)));
@@ -745,23 +1090,60 @@ impl World {
     ) {
         let mut at = now;
         for target in targets {
-            let Some(to) = self.target_cell(target) else { continue };
-            self.tell_watchers(by, Down::Flight {
-                by, skill, level, from: source.to_array(), target, delay: at - now, gear: None,
-            });
+            let Some(to) = self.target_cell(target) else {
+                continue;
+            };
+            self.tell_watchers(
+                by,
+                Down::Flight {
+                    by,
+                    skill,
+                    level,
+                    from: source.to_array(),
+                    target,
+                    delay: at - now,
+                    gear: None,
+                },
+            );
             at += flight_ms(represent, trace, delay, geo::pixels(source, to));
             let dmg = damage(self, target);
-            self.schedule_hit(at, by, skill, level, Aim::Role(target), source, target, Some(dmg));
+            self.schedule_hit(
+                at,
+                by,
+                skill,
+                level,
+                Aim::Role(target),
+                source,
+                target,
+                Some(dmg),
+            );
             source = to;
         }
     }
 
-    fn displace(&mut self, by: u32, target: Target, to: IVec2, motion: Displacement, spell: Option<(u32, usize)>, now: f64) {
+    fn displace(
+        &mut self,
+        by: u32,
+        target: Target,
+        to: IVec2,
+        motion: Displacement,
+        spell: Option<(u32, usize)>,
+        now: f64,
+    ) {
         match target {
             Target::Monster(m) => self.displace_monster(by, m, to, motion, spell, now),
             Target::Hero(q) => {
                 self.dismount(q);
-                self.impact_hero(by, q, spell, SkillImpact::Displace { cell: to.to_array(), motion }, now);
+                self.impact_hero(
+                    by,
+                    q,
+                    spell,
+                    SkillImpact::Displace {
+                        cell: to.to_array(),
+                        motion,
+                    },
+                    now,
+                );
             }
         }
     }
@@ -774,7 +1156,9 @@ impl World {
             return;
         }
         let p = &self.players[&by];
-        let Some((_, s, rank)) = p.known(BLACK_SPOT_ID) else { return };
+        let Some((_, s, rank)) = p.known(BLACK_SPOT_ID) else {
+            return;
+        };
         if !guaranteed && !held(s.weapon, p.inv().hands()) {
             return;
         }
@@ -792,14 +1176,26 @@ impl World {
             return;
         }
         let p = &self.players[&by];
-        let Some((level, s, rank)) = p.known(GAPING_WOUNDS) else { return };
+        let Some((level, s, rank)) = p.known(GAPING_WOUNDS) else {
+            return;
+        };
         if !held(s.weapon, p.inv().hands()) {
             return;
         }
-        let chance = if double { (rank.percent * 2).min(100) } else { rank.percent };
+        let chance = if double {
+            (rank.percent * 2).min(100)
+        } else {
+            rank.percent
+        };
         if self.below(100) < chance {
             self.players.get_mut(&by).unwrap().train(GAPING_WOUNDS);
-            let spell = Spell::new(by, GAPING_WOUNDS, level, Aim::Role(target), self.players[&by].cell());
+            let spell = Spell::new(
+                by,
+                GAPING_WOUNDS,
+                level,
+                Aim::Role(target),
+                self.players[&by].cell(),
+            );
             self.schedule(now + rank.wound_delay, Pending::Spell(Box::new(spell)));
         }
     }
@@ -809,10 +1205,17 @@ impl World {
     fn try_counter_kill(&mut self, id: u32, by: u32, now: f64) -> bool {
         let p = &self.players[&id];
         let st = &p.fight.status;
-        if !st.counter_kill || p.dead() || st.flying(now) || now < st.counter_at || !self.hostile(id, Target::Hero(by), now) {
+        if !st.counter_kill
+            || p.dead()
+            || st.flying(now)
+            || now < st.counter_at
+            || !self.hostile(id, Target::Hero(by), now)
+        {
             return false;
         }
-        let Some((level, _, rank)) = p.known(COUNTER_KILL_ID) else { return false };
+        let Some((level, _, rank)) = p.known(COUNTER_KILL_ID) else {
+            return false;
+        };
         let (chance, share) = (rank.percent, rank.weapon_share().unwrap_or(20));
         if self.below(100) >= chance {
             return false;
@@ -821,26 +1224,59 @@ impl World {
         let damage = self.blow(id, share, Target::Hero(by), now);
         self.tell_near(id, Down::Countered { by: id, target: by });
         let target = Target::Hero(by);
-        self.schedule_hit(now + COUNTER_HIT_MS, id, COUNTER_KILL_ID, level, Aim::Role(target), self.players[&id].cell(), target, Some(damage));
+        self.schedule_hit(
+            now + COUNTER_HIT_MS,
+            id,
+            COUNTER_KILL_ID,
+            level,
+            Aim::Role(target),
+            self.players[&id].cell(),
+            target,
+            Some(damage),
+        );
         true
     }
 
     /// Kinetic Spark: a knife that struck may spark on to the monsters near, each 80% of the last.
     fn spark(&mut self, by: u32, hit: Target, damage: u32, now: f64) {
         let p = &self.players[&by];
-        let Some(id) = p.fight.status.spark else { return };
-        let Some((level, s, rank)) = p.known(id) else { return };
-        let (chance, reach, count, represent, trace, delay) = (rank.percent, rank.range, rank.times as usize, s.represent, rank.trace, rank.trace_delay);
-        let Some(centre) = self.target_cell(hit) else { return };
+        let Some(id) = p.fight.status.spark else {
+            return;
+        };
+        let Some((level, s, rank)) = p.known(id) else {
+            return;
+        };
+        let (chance, reach, count, represent, trace, delay) = (
+            rank.percent,
+            rank.range,
+            rank.times as usize,
+            s.represent,
+            rank.trace,
+            rank.trace_delay,
+        );
+        let Some(centre) = self.target_cell(hit) else {
+            return;
+        };
         let near = self.around(by, centre, reach, count, Some(hit), now);
         if self.below(100) >= chance {
             return;
         }
         let mut dmg = u64::from(damage);
-        self.schedule_chain(by, id, level, represent, trace, delay, centre, near, now, |_, _| {
-            dmg = (dmg * 80 / 100).max(1);
-            dmg as u32
-        });
+        self.schedule_chain(
+            by,
+            id,
+            level,
+            represent,
+            trace,
+            delay,
+            centre,
+            near,
+            now,
+            |_, _| {
+                dmg = (dmg * 80 / 100).max(1);
+                dmg as u32
+            },
+        );
     }
 
     // ---- Normal blows ----
@@ -849,7 +1285,10 @@ impl World {
     fn fatal_strike(&self, id: u32, now: f64) -> Option<(i32, u32)> {
         let p = &self.players[&id];
         let inv = p.inv();
-        if now >= p.fight.status.fatal_strike_until || p.fight.status.flying(now) || inv.bow().or(inv.knife()).is_some() {
+        if now >= p.fight.status.fatal_strike_until
+            || p.fight.status.flying(now)
+            || inv.bow().or(inv.knife()).is_some()
+        {
             return None;
         }
         let (_, s, rank) = p.known(FATAL_STRIKE)?;
@@ -862,10 +1301,16 @@ impl World {
         // Its client foresaw the blow; whatever comes of it, it's told again how it stands.
         self.players.get_mut(&id).unwrap().fight.sent = None;
         let p = &self.players[&id];
-        if p.dead() || p.fight.status.vortex(now) || !self.hostile(id, target, now) || now + SLACK_MS < p.fight.next_swing {
+        if p.dead()
+            || p.fight.status.vortex(now)
+            || !self.hostile(id, target, now)
+            || now + SLACK_MS < p.fight.next_swing
+        {
             return;
         }
-        let (Some(at), cell) = (self.target_cell(target), p.cell()) else { return };
+        let (Some(at), cell) = (self.target_cell(target), p.cell()) else {
+            return;
+        };
         let gap = paces(at, cell);
         if let Target::Monster(m) = target
             && let Some((reach, share)) = self.fatal_strike(id, now)
@@ -874,8 +1319,14 @@ impl World {
             let stays = kind.boss || kind.key.starts_with("guard");
             let map = p.hero.map;
             let Some(grid) = self.map(map) else { return };
-            let landing = if stays { Some(cell) } else { geo::strike_landing(cell, at, |c| grid.walkable(c)) };
-            let Some(landing) = landing.filter(|_| gap <= reach + SLACK_CELLS) else { return };
+            let landing = if stays {
+                Some(cell)
+            } else {
+                geo::strike_landing(cell, at, |c| grid.walkable(c))
+            };
+            let Some(landing) = landing.filter(|_| gap <= reach + SLACK_CELLS) else {
+                return;
+            };
             if self.players[&id].inv().crop().is_none() {
                 self.dismount(id);
             }
@@ -883,7 +1334,14 @@ impl World {
                 self.place_player(id, map, landing.to_array());
                 self.refresh(id);
             }
-            self.tell_near(id, Down::FatalStrike { id, cell: self.players[&id].cell().to_array(), facing: geo::facing(cell, at) });
+            self.tell_near(
+                id,
+                Down::FatalStrike {
+                    id,
+                    cell: self.players[&id].cell().to_array(),
+                    facing: geo::facing(cell, at),
+                },
+            );
             self.players.get_mut(&id).unwrap().fight.next_swing = now + FATAL_STRIKE_GAP_MS;
             let damage = self.blow(id, share, target, now);
             self.hurt_monster(id, m, damage, Some(cell), false, true);
@@ -894,13 +1352,19 @@ impl World {
         let bow = inv.bow();
         let knife = bow.is_none().then(|| inv.knife()).flatten();
         let range = if let Some(bow) = bow {
-            let Some(ammo) = inv.ready_arrows(profession, level) else { return };
+            let Some(ammo) = inv.ready_arrows(profession, level) else {
+                return;
+            };
             rules::gear::attack_range(Some(bow), Some(ammo.id))
         } else if let Some(knife) = knife {
             rules::gear::attack_range(Some(knife), Some(knife))
         } else {
             let range = rules::gear::attack_range(inv.worn(Gear::Right), None);
-            if matches!(target, Target::Hero(_)) { range.min(hero::MELEE_RANGE) } else { range }
+            if matches!(target, Target::Hero(_)) {
+                range.min(hero::MELEE_RANGE)
+            } else {
+                range
+            }
         };
         if gap > range + SLACK_CELLS {
             return;
@@ -911,23 +1375,62 @@ impl World {
             inv.spend_arrow();
             self.players.get_mut(&id).unwrap().apply_inv(&inv);
         }
-        self.players.get_mut(&id).unwrap().fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS };
+        self.players.get_mut(&id).unwrap().fight.next_swing =
+            now + if hasted { HASTE_SWING_MS } else { SWING_MS };
         if no_crop {
             self.dismount(id);
         }
-        self.tell_watchers(id, Down::Acted { id, action, facing: geo::facing(cell, at) });
+        self.tell_watchers(
+            id,
+            Down::Acted {
+                id,
+                action,
+                facing: geo::facing(cell, at),
+            },
+        );
         if bow.is_some() || knife.is_some() {
             let damage = self.blow(id, 100, target, now);
             let draw = if knife.is_some() { THROW_MS } else { DRAW_MS };
             let lands = now + draw + ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
-            self.schedule(lands, Pending::Blow { by: id, target, damage: Some(damage), from: cell, reach: i32::MAX, knife: knife.is_some() });
+            self.schedule(
+                lands,
+                Pending::Blow {
+                    by: id,
+                    target,
+                    damage: Some(damage),
+                    from: cell,
+                    reach: i32::MAX,
+                    knife: knife.is_some(),
+                },
+            );
             return;
         }
-        let blow = |at| (at, Pending::Blow { by: id, target, damage: None, from: cell, reach: range + SLACK_CELLS, knife: false });
+        let blow = |at| {
+            (
+                at,
+                Pending::Blow {
+                    by: id,
+                    target,
+                    damage: None,
+                    from: cell,
+                    reach: range + SLACK_CELLS,
+                    knife: false,
+                },
+            )
+        };
         let p = &self.players[&id];
         if let Some((level, s, _)) = p.known(SHADOW_CLONE) {
             for i in 0..p.fight.status.clones {
-                self.schedule_hit(now + BLOW_MS + f64::from(i + 1) * 150.0, id, s.kind, level, Aim::Role(target), cell, target, None);
+                self.schedule_hit(
+                    now + BLOW_MS + f64::from(i + 1) * 150.0,
+                    id,
+                    s.kind,
+                    level,
+                    Aim::Role(target),
+                    cell,
+                    target,
+                    None,
+                );
             }
         }
         // Monk Triple Attack (10490) and Pirate Windstorm (11140): two more blows, now and then.
@@ -935,7 +1438,9 @@ impl World {
         let hands = p.inv();
         let combo = p.hero.skills.iter().find_map(|&(kind, level)| {
             let s = skill(kind)?;
-            (s.sort == TRIPLE_HIT && held(s.weapon, hands.hands())).then(|| s.ranks.get(level).map(|r| (kind, level, r.percent))).flatten()
+            (s.sort == TRIPLE_HIT && held(s.weapon, hands.hands()))
+                .then(|| s.ranks.get(level).map(|r| (kind, level, r.percent)))
+                .flatten()
         });
         let passive = p.hero.skills.iter().find_map(|&(kind, level)| {
             let s = skill(kind)?;
@@ -948,9 +1453,16 @@ impl World {
         if let Some((kind, level, sort, rank)) = passive
             && self.below(100) < rank.percent
         {
-            let radius = if sort == SPIN { rank.distance } else { rank.range };
+            let radius = if sort == SPIN {
+                rank.distance
+            } else {
+                rank.range
+            };
             let mut targets = Vec::new();
-            if self.target_cell(target).is_some_and(|at| paces(at, cell) <= radius) {
+            if self
+                .target_cell(target)
+                .is_some_and(|at| paces(at, cell) <= radius)
+            {
                 targets.push(Some(target));
             }
             for (t, at) in self.hostiles(id, now) {
@@ -966,8 +1478,20 @@ impl World {
                 let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
                 spell.targets = Some(targets);
                 self.players.get_mut(&id).unwrap().train(kind);
-                let cast_aim = if sort == MORTAL_STRIKE { Aim::Role(target) } else { Aim::Me };
-                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: cast_aim });
+                let cast_aim = if sort == MORTAL_STRIKE {
+                    Aim::Role(target)
+                } else {
+                    Aim::Me
+                };
+                self.tell_near(
+                    id,
+                    Down::Cast {
+                        by: id,
+                        skill: kind,
+                        level,
+                        aim: cast_aim,
+                    },
+                );
                 self.schedule(now + BLOW_MS, Pending::Spell(Box::new(spell)));
             }
         }
@@ -978,24 +1502,54 @@ impl World {
             && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
         {
             self.players.get_mut(&id).unwrap().train(kind);
-            self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: Aim::Role(target) });
+            self.tell_near(
+                id,
+                Down::Cast {
+                    by: id,
+                    skill: kind,
+                    level,
+                    aim: Aim::Role(target),
+                },
+            );
             self.pending.push(blow(now + BLOW_MS + 150.0));
             self.pending.push(blow(now + BLOW_MS + 300.0));
         }
     }
 
-    fn land_blow(&mut self, by: u32, target: Target, damage: Option<u32>, from: IVec2, reach: i32, knife: bool, now: f64) {
-        if self.players.get(&by).is_none_or(Player::dead) || !self.hostile(by, target, now)
-            || self.target_cell(target).is_none_or(|at| paces(at, from) > reach)
+    fn land_blow(
+        &mut self,
+        by: u32,
+        target: Target,
+        damage: Option<u32>,
+        from: IVec2,
+        reach: i32,
+        knife: bool,
+        now: f64,
+    ) {
+        if self.players.get(&by).is_none_or(Player::dead)
+            || !self.hostile(by, target, now)
+            || self
+                .target_cell(target)
+                .is_none_or(|at| paces(at, from) > reach)
         {
             return;
         }
         if let Target::Hero(q) = target {
             let st = &self.players[&by].fight.status;
-            let accuracy = if now < st.accuracy_until { 300 } else { st.accuracy_buff(now).unwrap_or(100) };
+            let accuracy = if now < st.accuracy_until {
+                300
+            } else {
+                st.accuracy_buff(now).unwrap_or(100)
+            };
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
             if dodge > 0 && self.below(100) < dodge {
-                self.tell_near(q, Down::Dodged { id: q, facing: geo::facing(self.players[&q].cell(), from) });
+                self.tell_near(
+                    q,
+                    Down::Dodged {
+                        id: q,
+                        facing: geo::facing(self.players[&q].cell(), from),
+                    },
+                );
                 return;
             }
         }
@@ -1021,10 +1575,16 @@ impl World {
 
     /// A monster's blow lands on the hero it swung at, unless it flew or got away.
     fn land_monster_blow(&mut self, monster: u32, id: u32, now: f64) {
-        let (Some(m), Some(p)) = (self.monsters.get(&monster), self.players.get(&id)) else { return };
+        let (Some(m), Some(p)) = (self.monsters.get(&monster), self.players.get(&id)) else {
+            return;
+        };
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
-        if m.hp == 0 || !p.hurtable(now) || p.hero.map != m.map || paces(m.cell, p.cell()) > kind.reach + 1
-            || p.fight.status.flying(now) || now < p.fight.status.invisible_until
+        if m.hp == 0
+            || !p.hurtable(now)
+            || p.hero.map != m.map
+            || paces(m.cell, p.cell()) > kind.reach + 1
+            || p.fight.status.flying(now)
+            || now < p.fight.status.invisible_until
         {
             return;
         }
@@ -1048,7 +1608,10 @@ impl World {
         self.players.get_mut(&id).unwrap().fight.sent = None;
         let p = &self.players[&id];
         let st = &p.fight.status;
-        if p.dead() || st.vortex(now) || (matches!(skill_id, FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now)) {
+        if p.dead()
+            || st.vortex(now)
+            || (matches!(skill_id, FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
+        {
             return;
         }
         if RAISING.contains(&skill_id) || skill_id == SOUL_SHACKLE {
@@ -1057,7 +1620,9 @@ impl World {
             }
             return;
         }
-        let Some((level, s, rank)) = p.known(skill_id) else { return };
+        let Some((level, s, rank)) = p.known(skill_id) else {
+            return;
+        };
         if s.sort == RIDING_SORT {
             if st.mounted {
                 self.players.get_mut(&id).unwrap().fight.status.mounted = false;
@@ -1066,14 +1631,25 @@ impl World {
                     p.notice("need_steed");
                     return;
                 }
-                if st.flying(now) || st.transform.is_some() || now + SLACK_MS < st.cooldown(skill_id) {
+                if st.flying(now)
+                    || st.transform.is_some()
+                    || now + SLACK_MS < st.cooldown(skill_id)
+                {
                     return;
                 }
                 let p = self.players.get_mut(&id).unwrap();
                 p.gesture = 0;
                 p.fight.status.mounted = true;
             }
-            self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Me });
+            self.tell_watchers(
+                id,
+                Down::Cast {
+                    by: id,
+                    skill: skill_id,
+                    level,
+                    aim: Aim::Me,
+                },
+            );
             self.refresh_look(id);
             self.send_me(id);
             return;
@@ -1086,9 +1662,13 @@ impl World {
             if now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing {
                 return;
             }
-            let Some(aim) = self.valid_aim(id, s, aim, now) else { return };
+            let Some(aim) = self.valid_aim(id, s, aim, now) else {
+                return;
+            };
             let cell = p.cell();
-            let Some(at) = self.aim_cell(id, aim) else { return };
+            let Some(at) = self.aim_cell(id, aim) else {
+                return;
+            };
             if paces(at, cell) > rank.distance + SLACK_CELLS {
                 return;
             }
@@ -1096,41 +1676,83 @@ impl World {
             let caster_name = p.hero.name.clone();
             let candidates: Vec<u32> = match (s.sort, aim) {
                 (SPOOK_SORT, Aim::Role(Target::Hero(q))) => vec![q],
-                (WARCRY_SORT, _) => p.heroes.iter().copied()
-                    .filter(|&q| self.players.get(&q).is_some_and(|t| !t.dead() && t.fight.status.mounted && paces(t.cell(), cell) <= rank.range))
+                (WARCRY_SORT, _) => p
+                    .heroes
+                    .iter()
+                    .copied()
+                    .filter(|&q| {
+                        self.players.get(&q).is_some_and(|t| {
+                            !t.dead()
+                                && t.fight.status.mounted
+                                && paces(t.cell(), cell) <= rank.range
+                        })
+                    })
                     .collect(),
                 _ => Vec::new(),
             };
             let p = self.players.get_mut(&id).unwrap();
             p.fight.status.cool(skill_id, now + rank.cooldown);
             p.fight.next_swing = now + SWING_MS;
-            self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim });
+            self.tell_watchers(
+                id,
+                Down::Cast {
+                    by: id,
+                    skill: skill_id,
+                    level,
+                    aim,
+                },
+            );
             for q in candidates {
-                let Some(target) = self.players.get(&q) else { continue };
+                let Some(target) = self.players.get(&q) else {
+                    continue;
+                };
                 let target_mounted = target.fight.status.mounted;
                 let target_lineage = target.inv().steed().map_or(0, rules::gear::steed_lineage)
-                    + target.inv().crop().map_or(0, rules::gear::crop_lineage_bonus);
+                    + target
+                        .inv()
+                        .crop()
+                        .map_or(0, rules::gear::crop_lineage_bonus);
                 let target_name = target.hero.name.clone();
                 if target_mounted && caster_lineage > target_lineage {
                     self.dismount(q);
-                    self.tell_near(q, Down::SpellEffect { id: q, skill: skill_id, level });
-                    self.players[&q].tell(Down::Notice { text: "dismounted_by".into(), name: caster_name.clone() });
+                    self.tell_near(
+                        q,
+                        Down::SpellEffect {
+                            id: q,
+                            skill: skill_id,
+                            level,
+                        },
+                    );
+                    self.players[&q].tell(Down::Notice {
+                        text: "dismounted_by".into(),
+                        name: caster_name.clone(),
+                    });
                 } else if s.sort == SPOOK_SORT {
                     self.missed(id, skill_id, level, aim);
-                    self.players[&id].tell(Down::Notice { text: "spook_resisted".into(), name: target_name });
+                    self.players[&id].tell(Down::Notice {
+                        text: "spook_resisted".into(),
+                        name: target_name,
+                    });
                 }
             }
             self.send_me(id);
             return;
         }
-        if !p.can_cast(level, s) || !p.xp_castable(skill_id, s, now) || p.hero.mp < rank.mana
-            || now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing
+        if !p.can_cast(level, s)
+            || !p.xp_castable(skill_id, s, now)
+            || p.hero.mp < rank.mana
+            || now + SLACK_MS < st.cooldown(skill_id)
+            || now + SLACK_MS < p.fight.next_swing
         {
             return;
         }
-        let Some(aim) = self.valid_aim(id, s, aim, now) else { return };
+        let Some(aim) = self.valid_aim(id, s, aim, now) else {
+            return;
+        };
         let cell = p.cell();
-        let Some(at) = self.aim_cell(id, aim) else { return };
+        let Some(at) = self.aim_cell(id, aim) else {
+            return;
+        };
         let direction_only = directional(s.sort);
         if !direction_only && paces(at, cell) > rank.distance + SLACK_CELLS {
             return;
@@ -1145,12 +1767,16 @@ impl World {
         let ranged = matches!(s.represent, VOLLEY | FAN_ARROWS);
         let mut shots = match (s.represent, aim) {
             (VOLLEY, Aim::Role(target)) => vec![target; volley_shots(level)],
-            (FAN_ARROWS, _) if s.sort == FAN => geo::in_fan(self.hostiles(id, now), cell, at, rank.distance, 120.0),
+            (FAN_ARROWS, _) if s.sort == FAN => {
+                geo::in_fan(self.hostiles(id, now), cell, at, rank.distance, 120.0)
+            }
             _ => Vec::new(),
         };
         let mut inv = p.inv();
         if ranged && s.weapon != rules::gear::KNIFE {
-            let Some(quiver) = inv.ready_arrows(profession, hero_level) else { return };
+            let Some(quiver) = inv.ready_arrows(profession, hero_level) else {
+                return;
+            };
             if s.represent == FAN_ARROWS {
                 shots.truncate(quiver.amount as usize);
             }
@@ -1179,24 +1805,42 @@ impl World {
         let mut pulse = 1000.0;
         let xp_total = match (skill_id, s.sort) {
             (_, CANNON_BARRAGE | BLACKBEARDS_RAGE) if !continued => Some(duration),
-            (_, FLURRY) => { st.flurry_until = now + duration; Some(duration) }
+            (_, FLURRY) => {
+                st.flurry_until = now + duration;
+                Some(duration)
+            }
             (_, OBLIVION) => {
                 (st.haste_until, st.haste_scale) = (now + duration, 1.5);
                 st.xp_buff = Some((200, now + duration));
                 (st.oblivion_until, st.oblivion_beads) = (now + duration, 0);
                 Some(duration)
             }
-            (CYCLONE | SUPER_CYCLONE, _) => { (st.haste_until, st.haste_scale) = (now + duration, 2.0); Some(duration) }
+            (CYCLONE | SUPER_CYCLONE, _) => {
+                (st.haste_until, st.haste_scale) = (now + duration, 2.0);
+                Some(duration)
+            }
             // Superman: 10x physical damage on monsters while XP status lasts.
-            (SUPERMAN, _) => { st.xp_buff = Some((1000, now + duration)); Some(duration) }
-            (FATAL_STRIKE, _) => { st.fatal_strike_until = now + duration; Some(duration) }
+            (SUPERMAN, _) => {
+                st.xp_buff = Some((1000, now + duration));
+                Some(duration)
+            }
+            (FATAL_STRIKE, _) => {
+                st.fatal_strike_until = now + duration;
+                Some(duration)
+            }
             (ELEMENTARY_FLY | FLY, _) => {
                 let fly = duration.max(40_000.0);
                 st.fly_until = now + fly;
                 is_xp.then_some(fly)
             }
-            (ACCURACY, _) => { st.accuracy_until = now + duration; Some(duration) }
-            (SHIELD | IRON_SHIRT, _) => { st.xp_defense = Some((share, now + duration)); Some(duration) }
+            (ACCURACY, _) => {
+                st.accuracy_until = now + duration;
+                Some(duration)
+            }
+            (SHIELD | IRON_SHIRT, _) => {
+                st.xp_defense = Some((share, now + duration));
+                Some(duration)
+            }
             (_, VORTEX) => {
                 pulse = f64::from(rank.step_secs.max(1)) * 1000.0;
                 let vortex = f64::from(rank.times.max(1)) * pulse;
@@ -1214,11 +1858,32 @@ impl World {
             st.active_xp = Some(ActiveXp::new(skill_id, now, total));
         }
         st.cool(skill_id, now + cooldown);
-        if skill_id == DEFENSIVE_STANCE && st.defensive_stance.take().is_some_and(|(_, until)| now < until) {
-            self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim });
+        if skill_id == DEFENSIVE_STANCE
+            && st
+                .defensive_stance
+                .take()
+                .is_some_and(|(_, until)| now < until)
+        {
+            self.tell_watchers(
+                id,
+                Down::Cast {
+                    by: id,
+                    skill: skill_id,
+                    level,
+                    aim,
+                },
+            );
             return;
         }
-        self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim });
+        self.tell_watchers(
+            id,
+            Down::Cast {
+                by: id,
+                skill: skill_id,
+                level,
+                aim,
+            },
+        );
         self.refresh_look(id);
 
         // Where the caster goes: Blade Tempest dashes ten paces through.
@@ -1232,7 +1897,14 @@ impl World {
             dest = Some(end);
             if end != cell {
                 self.place_player(id, map, end.to_array());
-                self.tell_watchers(id, Down::Moved { id, cell: end.to_array(), step: net::Step::Jump });
+                self.tell_watchers(
+                    id,
+                    Down::Moved {
+                        id,
+                        cell: end.to_array(),
+                        step: net::Step::Jump,
+                    },
+                );
                 self.refresh(id);
             }
         }
@@ -1241,10 +1913,22 @@ impl World {
         {
             // Swings its target up to six paces behind the Ninja.
             let behind = self.walkable_line(map, cell, (cell - at).as_vec2(), 6);
-            self.schedule(now + DRAG_HOOK_MS, Pending::Drag { by: id, target, to: behind });
+            self.schedule(
+                now + DRAG_HOOK_MS,
+                Pending::Drag {
+                    by: id,
+                    target,
+                    to: behind,
+                },
+            );
         }
 
-        let flight = flight_ms(s.represent, rank.trace, rank.trace_delay, geo::pixels(cell, at));
+        let flight = flight_ms(
+            s.represent,
+            rank.trace,
+            rank.trace_delay,
+            geo::pixels(cell, at),
+        );
         let (land, wound) = impact(skill_id, s.sort, rank, flight);
 
         // Arrows and knives fly one by one; a volley shares one blow.
@@ -1255,24 +1939,60 @@ impl World {
                 _ => 0,
             };
             let count = shots.len() as u32;
-            let draw = if skill_id == MORTAL_WOUND { THROW_MS } else { DRAW_MS };
+            let draw = if skill_id == MORTAL_WOUND {
+                THROW_MS
+            } else {
+                DRAW_MS
+            };
             for (k, &target) in shots.iter().enumerate() {
                 let damage = match volley {
                     true => whole / count + if k == 0 { whole % count } else { 0 },
                     false => self.blow(id, share, target, now),
                 };
-                let Some(to) = self.target_cell(target) else { continue };
-                let release = now + draw + if volley { k as f64 * VOLLEY_GAP_MS } else { 0.0 };
-                let gear = inv.knife().map(|knife| [knife, knife])
+                let Some(to) = self.target_cell(target) else {
+                    continue;
+                };
+                let release = now
+                    + draw
+                    + if volley {
+                        k as f64 * VOLLEY_GAP_MS
+                    } else {
+                        0.0
+                    };
+                let gear = inv
+                    .knife()
+                    .map(|knife| [knife, knife])
                     .or_else(|| Some([inv.bow()?, inv.worn(Gear::Left)?]));
-                self.tell_watchers(id, Down::Flight {
-                    by: id, skill: skill_id, level, from: cell.to_array(), target, delay: release - now, gear,
-                });
+                self.tell_watchers(
+                    id,
+                    Down::Flight {
+                        by: id,
+                        skill: skill_id,
+                        level,
+                        from: cell.to_array(),
+                        target,
+                        delay: release - now,
+                        gear,
+                    },
+                );
                 let lands = release + ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
-                self.schedule_hit(lands, id, skill_id, level, Aim::Role(target), cell, target, Some(damage.max(1)));
+                self.schedule_hit(
+                    lands,
+                    id,
+                    skill_id,
+                    level,
+                    Aim::Role(target),
+                    cell,
+                    target,
+                    Some(damage.max(1)),
+                );
             }
             if s.weapon != rules::gear::KNIFE {
-                let spent = if s.represent == FAN_ARROWS { shots.len() as u32 } else { arrows_per_cast(s.represent, level) };
+                let spent = if s.represent == FAN_ARROWS {
+                    shots.len() as u32
+                } else {
+                    arrows_per_cast(s.represent, level)
+                };
                 for _ in 0..spent {
                     inv.spend_arrow();
                 }
@@ -1291,10 +2011,25 @@ impl World {
             let hero_share = [20, 22, 24, 27, 30][rank_at];
             let mut chain = vec![first];
             chain.extend(self.around(id, at, rank.range, count - 1, Some(first), now));
-            self.schedule_chain(id, skill_id, level, LIGHT_CHAIN, rank.trace, rank.trace_delay, cell, chain, now, |w, target| {
-                let share = if matches!(target, Target::Hero(_)) { hero_share } else { monster_share };
-                w.blow(id, share, target, now)
-            });
+            self.schedule_chain(
+                id,
+                skill_id,
+                level,
+                LIGHT_CHAIN,
+                rank.trace,
+                rank.trace_delay,
+                cell,
+                chain,
+                now,
+                |w, target| {
+                    let share = if matches!(target, Target::Hero(_)) {
+                        hero_share
+                    } else {
+                        monster_share
+                    };
+                    w.blow(id, share, target, now)
+                },
+            );
             return;
         }
 
@@ -1303,18 +2038,38 @@ impl World {
             let wave = s.sort == WAVE;
             let reach = if wave { rank.distance + 2 } else { rank.range };
             let forward = geo::direction(cell, at);
-            let mut hits: Vec<_> = self.hostiles(id, now).into_iter().filter_map(|(t, to)| {
-                let delta = geo::offset(cell, to) * Vec2::new(1.0, 2.0);
-                let distance = delta.length();
-                (paces(to, cell) <= reach && (!wave || forward.dot(delta) >= distance * 0.5)).then_some((t, distance))
-            }).collect();
+            let mut hits: Vec<_> = self
+                .hostiles(id, now)
+                .into_iter()
+                .filter_map(|(t, to)| {
+                    let delta = geo::offset(cell, to) * Vec2::new(1.0, 2.0);
+                    let distance = delta.length();
+                    (paces(to, cell) <= reach && (!wave || forward.dot(delta) >= distance * 0.5))
+                        .then_some((t, distance))
+                })
+                .collect();
             hits.sort_by(|a, b| a.1.total_cmp(&b.1));
             for (target, distance) in hits.into_iter().take(geo::MOST) {
                 let mut age = 0.0;
-                while age < 3000.0 && (if wave { wave_front(age) } else { flurry_front(age) }) < distance {
+                while age < 3000.0
+                    && (if wave {
+                        wave_front(age)
+                    } else {
+                        flurry_front(age)
+                    }) < distance
+                {
                     age += 33.0;
                 }
-                self.schedule_hit(now + rank.target_delay + age, id, skill_id, level, aim, cell, target, None);
+                self.schedule_hit(
+                    now + rank.target_delay + age,
+                    id,
+                    skill_id,
+                    level,
+                    aim,
+                    cell,
+                    target,
+                    None,
+                );
             }
             return;
         }
@@ -1322,19 +2077,45 @@ impl World {
         // Fast Blade and Scent Sword strike each in their line as their art gets there.
         if matches!(s.sort, LINE | CROSS) {
             let cross = s.sort == CROSS;
-            let reach = if cross { cross_reach(rank) } else { rank.range.max(4) } as f32;
-            let impact = if cross { rank.trace_delay } else { LINE_IMPACT_MS };
-            let targets = self.in_line(id, cell, at, reach, if cross { rank.range as f32 } else { LINE_WIDTH }, now);
+            let reach = if cross {
+                cross_reach(rank)
+            } else {
+                rank.range.max(4)
+            } as f32;
+            let impact = if cross {
+                rank.trace_delay
+            } else {
+                LINE_IMPACT_MS
+            };
+            let targets = self.in_line(
+                id,
+                cell,
+                at,
+                reach,
+                if cross { rank.range as f32 } else { LINE_WIDTH },
+                now,
+            );
             if targets.is_empty() {
                 self.missed(id, skill_id, level, aim);
             }
             for (target, along) in targets {
                 let front = if cross {
-                    f64::from(geo::screen((at - cell).as_vec2().normalize_or_zero() * along).length()) / CROSS_PIXELS_PER_MS
+                    f64::from(
+                        geo::screen((at - cell).as_vec2().normalize_or_zero() * along).length(),
+                    ) / CROSS_PIXELS_PER_MS
                 } else {
                     line_front_ms(along, reach)
                 };
-                self.schedule_hit(now + impact + front, id, skill_id, level, aim, cell, target, None);
+                self.schedule_hit(
+                    now + impact + front,
+                    id,
+                    skill_id,
+                    level,
+                    aim,
+                    cell,
+                    target,
+                    None,
+                );
             }
             return;
         }
@@ -1355,8 +2136,13 @@ impl World {
     fn valid_aim(&self, id: u32, s: &data::Skill, aim: Aim, now: f64) -> Option<Aim> {
         let p = &self.players[&id];
         let friend = |aim: Aim, dead_too: bool| match aim {
-            Aim::Role(Target::Hero(q)) if q != id && p.heroes.contains(&q)
-                && self.players.get(&q).is_some_and(|q| dead_too || !q.dead()) => aim,
+            Aim::Role(Target::Hero(q))
+                if q != id
+                    && p.heroes.contains(&q)
+                    && self.players.get(&q).is_some_and(|q| dead_too || !q.dead()) =>
+            {
+                aim
+            }
             _ => Aim::Me,
         };
         let hostile = |aim: Aim| match aim {
@@ -1373,11 +2159,17 @@ impl World {
             HEAL if s.target & 2 != 0 => Aim::Me,
             HEAL => friend(aim, false),
             TRANQUILITY => friend(aim, true),
-            SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | TRANSFORM | MEDITATE | VORTEX | SERENITY | COMPASSION | AURA
-            | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | DEFENDER | CLONE | WARCRY_SORT => Aim::Me,
+            SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | TRANSFORM | MEDITATE | VORTEX
+            | SERENITY | COMPASSION | AURA | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK
+            | DEFENDER | CLONE | WARCRY_SORT => Aim::Me,
             SPOOK_SORT => match aim {
-                Aim::Role(Target::Hero(q)) if q != id && p.heroes.contains(&q)
-                    && self.players.get(&q).is_some_and(|q| !q.dead()) => aim,
+                Aim::Role(Target::Hero(q))
+                    if q != id
+                        && p.heroes.contains(&q)
+                        && self.players.get(&q).is_some_and(|q| !q.dead()) =>
+                {
+                    aim
+                }
                 _ => return None,
             },
             STATUS if matches!(kind, STIGMA | MAGIC_SHIELD | STAR_ACCURACY) => friend(aim, false),
@@ -1387,11 +2179,16 @@ impl World {
             },
             STATUS if s.target == 0 => hostile(aim)?,
             STATUS => Aim::Me,
-            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => hostile(aim).or_else(|| cell(aim))?,
-            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE => cell(aim)?,
+            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | KRAKENS_REVENGE => {
+                hostile(aim).or_else(|| cell(aim))?
+            }
+            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
+            | CANNON_BARRAGE => cell(aim)?,
             AREA if s.target & AT_CELL != 0 => cell(aim)?,
             AREA => Aim::Me,
-            ATTACK | SHADE | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => hostile(aim)?,
+            ATTACK | SHADE | DISPEL_FLY | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE => {
+                hostile(aim)?
+            }
             _ => return None,
         })
     }
@@ -1407,21 +2204,34 @@ impl World {
     /// Revive, Pray or Soul Shackle on dead hero `q` within the spell's reach; the shackle
     /// only where heroes may fight.
     fn on_the_dead(&mut self, id: u32, skill_id: u32, q: u32, now: f64) {
-        let (p, Some(target)) = (&self.players[&id], self.players.get(&q)) else { return };
-        let Some((level, s, rank)) = p.known(skill_id) else { return };
+        let (p, Some(target)) = (&self.players[&id], self.players.get(&q)) else {
+            return;
+        };
+        let Some((level, s, rank)) = p.known(skill_id) else {
+            return;
+        };
         let shackle = skill_id == SOUL_SHACKLE;
         let map = p.hero.map;
-        if !target.dead() || target.hero.map != map || !p.heroes.contains(&q) || (shackle && (map.get().peaceful || !self.pk_allows(id, q, now)))
-            || !p.can_cast(level, s) || (s.tab == data::Tab::Xp && !p.fight.status.xp_ready(now)) || p.hero.mp < rank.mana
+        if !target.dead()
+            || target.hero.map != map
+            || !p.heroes.contains(&q)
+            || (shackle && (map.get().peaceful || !self.pk_allows(id, q, now)))
+            || !p.can_cast(level, s)
+            || (s.tab == data::Tab::Xp && !p.fight.status.xp_ready(now))
+            || p.hero.mp < rank.mana
             || now + SLACK_MS < p.fight.next_swing
             || paces(target.cell(), p.cell()) > rank.distance + SLACK_CELLS
         {
             return;
         }
-        if now + SLACK_MS < p.fight.status.cooldown(skill_id) || (!shackle && target.shackled(now)) {
+        if now + SLACK_MS < p.fight.status.cooldown(skill_id) || (!shackle && target.shackled(now))
+        {
             return;
         }
-        let (secs, above) = (rank.step_secs, target.power().saturating_sub(p.power()).min(20));
+        let (secs, above) = (
+            rank.step_secs,
+            target.power().saturating_sub(p.power()).min(20),
+        );
         let p = self.players.get_mut(&id).unwrap();
         p.train(skill_id);
         p.hero.mp -= rank.mana;
@@ -1432,45 +2242,94 @@ impl World {
         if s.tab == data::Tab::Xp {
             p.fight.status.consume_xp();
         }
-        self.tell_watchers(id, Down::Cast { by: id, skill: skill_id, level, aim: Aim::Role(Target::Hero(q)) });
+        self.tell_watchers(
+            id,
+            Down::Cast {
+                by: id,
+                skill: skill_id,
+                level,
+                aim: Aim::Role(Target::Hero(q)),
+            },
+        );
         if !shackle {
             self.rise(q, now);
-            self.tell_near(q, Down::SpellEffect { id: q, skill: skill_id, level });
+            self.tell_near(
+                q,
+                Down::SpellEffect {
+                    id: q,
+                    skill: skill_id,
+                    level,
+                },
+            );
             return;
         }
         // Sure against a lower battle power, 5 in 100 less for each point above.
         let took = !self.players[&q].shackled(now) && self.below(100) < 100 - 5 * above;
-        let secs = if took { secs.min(super::SHACKLE_SECS) } else { 0 };
+        let secs = if took {
+            secs.min(super::SHACKLE_SECS)
+        } else {
+            0
+        };
         if secs > 0 {
             let target = self.players.get_mut(&q).unwrap();
             target.hero.shackled_until = now as u64 + u64::from(secs) * 1000;
             target.fight.status.shackled_until = target.hero.shackled_until as f64;
             super::World::save_player(&mut self.db, target);
         }
-        let msg = Down::Shackled { id: q, by: id, secs };
+        let msg = Down::Shackled {
+            id: q,
+            by: id,
+            secs,
+        };
         let (p, target) = (&self.players[&id], &self.players[&q]);
         p.tell(msg.clone());
         target.tell(msg.clone());
-        for &other in p.heroes.union(&target.heroes).filter(|&&other| other != id && other != q) {
+        for &other in p
+            .heroes
+            .union(&target.heroes)
+            .filter(|&&other| other != id && other != q)
+        {
             self.players[&other].tell(msg.clone());
         }
     }
 
     /// Who a spell lands on where it lands, if it wasn't decided when cast.
-    fn spell_targets(&mut self, sp: &Spell, s: &data::Skill, rank: &data::Rank, now: f64) -> Vec<Option<Target>> {
+    fn spell_targets(
+        &mut self,
+        sp: &Spell,
+        s: &data::Skill,
+        rank: &data::Rank,
+        now: f64,
+    ) -> Vec<Option<Target>> {
         let (id, by, level, aim, from) = (sp.id, sp.by, sp.level, sp.aim, sp.from);
         let reach = rank.range;
         let centre = self.aim_cell(by, aim);
-        let around = |w: &World, centre, limit| w.around(by, centre, reach, limit, None, now).into_iter().map(Some).collect();
+        let around = |w: &World, centre, limit| {
+            w.around(by, centre, reach, limit, None, now)
+                .into_iter()
+                .map(Some)
+                .collect()
+        };
         match (s.sort, centre) {
-            (HEAL, _) if matches!(id, HEALING_RAIN | NECTAR) => self.team_spell_targets(by, aim, rank.distance),
+            (HEAL, _) if matches!(id, HEALING_RAIN | NECTAR) => {
+                self.team_spell_targets(by, aim, rank.distance)
+            }
             (COMPASSION, _) => self.team_spell_targets(by, Aim::Me, reach),
-            (ROAR_SORT, _) => self.team_spell_targets(by, Aim::Me, i32::MAX).into_iter().flatten().map(Some).collect(),
+            (ROAR_SORT, _) => self
+                .team_spell_targets(by, Aim::Me, i32::MAX)
+                .into_iter()
+                .flatten()
+                .map(Some)
+                .collect(),
             (HEAL | SERENITY | TRANQUILITY | STATUS, _) => match aim {
                 Aim::Role(t) => vec![Some(t)],
                 _ => vec![None],
             },
-            (SPARK | MEDITATE | AURA | DEFENDER | CLONE | SHIELD_BLOCK | OBLIVION | COUNTER_KILL | TRANSFORM, _) => vec![None],
+            (
+                SPARK | MEDITATE | AURA | DEFENDER | CLONE | SHIELD_BLOCK | OBLIVION | COUNTER_KILL
+                | TRANSFORM,
+                _,
+            ) => vec![None],
             (VORTEX, _) => {
                 let at = self.players[&by].cell();
                 self.around(by, at, reach, geo::MOST, None, now).into_iter()
@@ -1483,15 +2342,22 @@ impl World {
             }
             (DANCE, None) => around(self, from, geo::MOST),
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(self, from, geo::MOST),
-            (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => around(self, centre, geo::MOST),
+            (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => {
+                around(self, centre, geo::MOST)
+            }
             (GALE_BOMB, Some(centre)) => around(self, centre, 3),
             (KRAKENS_REVENGE, Some(centre)) => around(self, centre, [3, 3, 4, 4, 5][level.min(4)]),
-            (RADIANT_PALM, Some(at)) => self.in_line(by, from, at, rank.distance.max(4) as f32, LINE_WIDTH, now)
-                .into_iter().map(|(t, _)| Some(t)).collect(),
+            (RADIANT_PALM, Some(at)) => self
+                .in_line(by, from, at, rank.distance.max(4) as f32, LINE_WIDTH, now)
+                .into_iter()
+                .map(|(t, _)| Some(t))
+                .collect(),
             (BLADE_TEMPEST, Some(at)) => {
                 let dashed = sp.dest.map_or(0.0, |end| (end - from).as_vec2().length());
                 self.in_line(by, from, at, dashed + TEMPEST_REACH, TEMPEST_WIDTH, now)
-                    .into_iter().map(|(t, _)| Some(t)).collect()
+                    .into_iter()
+                    .map(|(t, _)| Some(t))
+                    .collect()
             }
             (FOG, Some(centre)) => {
                 let near = self.around(by, centre, reach, geo::MOST, None, now);
@@ -1524,7 +2390,12 @@ impl World {
             for q in self.team_members(leader) {
                 let other = &self.players[&q];
                 let t = Target::Hero(q);
-                if q != by && Some(t) != primary && !other.dead() && p.heroes.contains(&q) && paces(other.cell(), p.cell()) <= reach {
+                if q != by
+                    && Some(t) != primary
+                    && !other.dead()
+                    && p.heroes.contains(&q)
+                    && paces(other.cell(), p.cell()) <= reach
+                {
                     targets.push(Some(t));
                 }
             }
@@ -1534,24 +2405,39 @@ impl World {
 
     /// A spell lands: what it does to each it reaches, and its next pulse.
     fn missed(&mut self, by: u32, skill: u32, level: usize, aim: Aim) {
-        self.tell_near(by, Down::Miss { by, skill, level, aim });
+        self.tell_near(
+            by,
+            Down::Miss {
+                by,
+                skill,
+                level,
+                aim,
+            },
+        );
     }
 
     fn land_spell(&mut self, mut sp: Spell, now: f64) {
         let Some(s) = skill(sp.id) else { return };
-        let Some(rank) = s.ranks.get(sp.level) else { return };
+        let Some(rank) = s.ranks.get(sp.level) else {
+            return;
+        };
         if self.players.get(&sp.by).is_none_or(Player::dead) {
             return;
         }
         if let Some(targets) = &mut sp.targets {
             targets.retain(|t| t.is_none_or(|t| self.hostile(sp.by, t, now)));
-            if targets.is_empty() { return; }
+            if targets.is_empty() {
+                return;
+            }
         }
         if s.sort == CLONE && sp.targets.is_some() {
             let p = &self.players[&sp.by];
             let Aim::Role(target) = sp.aim else { return };
             if p.fight.status.clones == 0
-                || self.target_cell(target).is_none_or(|at| paces(at, p.cell()) > rank.distance) {
+                || self
+                    .target_cell(target)
+                    .is_none_or(|at| paces(at, p.cell()) > rank.distance)
+            {
                 return;
             }
         }
@@ -1562,13 +2448,24 @@ impl World {
             }
             sp.from = self.players[&sp.by].cell();
             for target in self.spell_targets(&sp, s, rank, now).into_iter().flatten() {
-                let Some(to) = self.target_cell(target) else { continue };
+                let Some(to) = self.target_cell(target) else {
+                    continue;
+                };
                 let distance = (geo::offset(sp.from, to) * Vec2::new(1.0, 2.0)).length();
                 let mut age = 0.0;
                 while age < VORTEX_MS && vortex_front(age) < distance {
                     age += 33.0;
                 }
-                self.schedule_hit(now + age, sp.by, sp.id, sp.level, sp.aim, sp.from, target, None);
+                self.schedule_hit(
+                    now + age,
+                    sp.by,
+                    sp.id,
+                    sp.level,
+                    sp.aim,
+                    sp.from,
+                    target,
+                    None,
+                );
             }
             if sp.pulses > 1 && now + sp.gap < vortex_until {
                 sp.pulses -= 1;
@@ -1582,14 +2479,24 @@ impl World {
             Some(targets) => targets,
             None => self.spell_targets(&sp, s, rank, now),
         };
-        if targets.is_empty() && sp.pulses == 1 && matches!(s.sort, AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | SCURVY_BOMB | GALE_BOMB) {
+        if targets.is_empty()
+            && sp.pulses == 1
+            && matches!(
+                s.sort,
+                AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | SCURVY_BOMB | GALE_BOMB
+            )
+        {
             self.missed(by, sp.id, sp.level, sp.aim);
         }
         let mut share = rank.weapon_share();
         if s.sort == DANCE {
             share = Some(dance_share(sp.level, sp.pulses));
         }
-        if sp.id == SUPER_TWOFOLD && self.aim_cell(by, sp.aim).is_some_and(|cell| paces(cell, sp.from) <= 3) {
+        if sp.id == SUPER_TWOFOLD
+            && self
+                .aim_cell(by, sp.aim)
+                .is_some_and(|cell| paces(cell, sp.from) <= 3)
+        {
             share = Some(rank.close_share);
         }
         let step = f64::from(rank.step_secs) * 1000.0;
@@ -1605,11 +2512,24 @@ impl World {
         for target in targets {
             if target.is_none_or(|t| t == Target::Hero(by)) {
                 if s.sort == HEAL {
-                    self.impact_hero(by, by, Some((sp.id, sp.level)), SkillImpact::Heal(rank.power), now);
+                    self.impact_hero(
+                        by,
+                        by,
+                        Some((sp.id, sp.level)),
+                        SkillImpact::Heal(rank.power),
+                        now,
+                    );
                 } else {
                     self.on_caster(by, sp.id, s, rank, share, step, now);
                     if !matches!(s.sort, AURA | DEFENDER | COUNTER_KILL) {
-                        self.tell_watchers(by, Down::SpellEffect { id: by, skill: sp.id, level: sp.level });
+                        self.tell_watchers(
+                            by,
+                            Down::SpellEffect {
+                                id: by,
+                                skill: sp.id,
+                                level: sp.level,
+                            },
+                        );
                     }
                 }
                 continue;
@@ -1623,27 +2543,63 @@ impl World {
                     let poison = Some((sp.id, sp.level));
                     match s.sort {
                         STATUS => {}
-                        FOG => self.mark_monster(by, m, poison, SkillImpact::Poison { share: share.unwrap_or(0), step: rank.step_secs, times: rank.times, chance: 100 }, now),
-                        KRAKENS_REVENGE => self.mark_monster(by, m, poison, SkillImpact::Mark((rank.step_secs).max(8)), now),
+                        FOG => self.mark_monster(
+                            by,
+                            m,
+                            poison,
+                            SkillImpact::Poison {
+                                share: share.unwrap_or(0),
+                                step: rank.step_secs,
+                                times: rank.times,
+                                chance: 100,
+                            },
+                            now,
+                        ),
+                        KRAKENS_REVENGE => self.mark_monster(
+                            by,
+                            m,
+                            poison,
+                            SkillImpact::Mark((rank.step_secs).max(8)),
+                            now,
+                        ),
                         _ => {
                             let marked = now < self.monsters[&m].marks.black_spot_until;
                             let damage = match (sp.settled, s.sort, share) {
                                 (Some(damage), _, _) => damage,
                                 (_, SPIN | MORTAL_STRIKE, _) => {
-                                    let percent = [200, 210, 220, 230, 240, 250, 260, 270, 280, 300][sp.level.min(9)];
+                                    let percent =
+                                        [200, 210, 220, 230, 240, 250, 260, 270, 280, 300]
+                                            [sp.level.min(9)];
                                     self.blow(by, percent, Target::Monster(m), now)
                                 }
                                 (_, CANNON_BARRAGE, Some(share)) => {
-                                    let boss = self.kinds[&self.spawns[self.monsters[&m].spawn].kind].boss;
-                                    self.blow(by, if boss { 100 } else { share }, Target::Monster(m), now)
+                                    let boss =
+                                        self.kinds[&self.spawns[self.monsters[&m].spawn].kind].boss;
+                                    self.blow(
+                                        by,
+                                        if boss { 100 } else { share },
+                                        Target::Monster(m),
+                                        now,
+                                    )
                                 }
-                                (_, DISPEL_FLY | SHADE | GAPING, Some(share)) => (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32,
-                                (_, _, Some(share)) => self.blow(by, share, Target::Monster(m), now),
+                                (_, DISPEL_FLY | SHADE | GAPING, Some(share)) => {
+                                    (u64::from(self.monsters[&m].hp) * u64::from(share) / 100)
+                                        .max(1) as u32
+                                }
+                                (_, _, Some(share)) => {
+                                    self.blow(by, share, Target::Monster(m), now)
+                                }
                                 _ => self.magic_blow(by, rank.power),
                             };
-                            self.tell_monster_watchers(m, Down::MonsterImpact {
-                                id: m, by, spell: Some((sp.id, sp.level)), impact: SkillImpact::Damage(damage),
-                            });
+                            self.tell_monster_watchers(
+                                m,
+                                Down::MonsterImpact {
+                                    id: m,
+                                    by,
+                                    spell: Some((sp.id, sp.level)),
+                                    impact: SkillImpact::Damage(damage),
+                                },
+                            );
                             let turn = share.is_some() || rank.trace.is_some();
                             self.hurt_monster(by, m, damage, turn.then_some(sp.from), false, false);
                             self.post_hit(by, Target::Monster(m), &sp, s, marked, true, now);
@@ -1664,7 +2620,16 @@ impl World {
 
     /// What a spell aimed at none or the caster does to the caster.
     #[allow(clippy::too_many_arguments)]
-    fn on_caster(&mut self, by: u32, id: u32, s: &data::Skill, rank: &data::Rank, share: Option<u32>, step: f64, now: f64) {
+    fn on_caster(
+        &mut self,
+        by: u32,
+        id: u32,
+        s: &data::Skill,
+        rank: &data::Rank,
+        share: Option<u32>,
+        step: f64,
+        now: f64,
+    ) {
         let shield = self.players[&by].holds(SHIELDS);
         let p = self.players.get_mut(&by).unwrap();
         let stats = p.stats();
@@ -1676,8 +2641,12 @@ impl World {
                 }
             }
             STATUS if id == STIGMA => st.stigma = share.map(|share| (share, now + step)),
-            STATUS if id == MAGIC_SHIELD => st.defense_buff = share.map(|share| (share, now + step)),
-            STATUS if id == STAR_ACCURACY => st.accuracy_buff = share.map(|share| (share, now + step)),
+            STATUS if id == MAGIC_SHIELD => {
+                st.defense_buff = share.map(|share| (share, now + step))
+            }
+            STATUS if id == STAR_ACCURACY => {
+                st.accuracy_buff = share.map(|share| (share, now + step))
+            }
             STATUS if id == INVISIBILITY => st.invisible_until = now + step.max(20_000.0),
             STATUS if id == DEFENSIVE_STANCE => {
                 if shield {
@@ -1688,7 +2657,13 @@ impl World {
             STATUS | TRANSFORM | OBLIVION | ROAR_SORT => {}
             DEFENDER if shield => st.defender_until = now + step,
             DEFENDER => {}
-            CLONE => st.clones = if st.clones > 0 { 0 } else { 1 + u8::from(rank.weapon_share().unwrap_or(0) >= 75) },
+            CLONE => {
+                st.clones = if st.clones > 0 {
+                    0
+                } else {
+                    1 + u8::from(rank.weapon_share().unwrap_or(0) >= 75)
+                }
+            }
             AURA => st.aura = if st.aura == Some(id) { None } else { Some(id) },
             SERENITY | TRANQUILITY | COMPASSION => {
                 st.cleanse();
@@ -1703,8 +2678,19 @@ impl World {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn land_on_hero(&mut self, by: u32, q: u32, sp: &Spell, s: &data::Skill, rank: &data::Rank, share: Option<u32>, now: f64) {
-        let Some(target) = self.players.get(&q) else { return };
+    fn land_on_hero(
+        &mut self,
+        by: u32,
+        q: u32,
+        sp: &Spell,
+        s: &data::Skill,
+        rank: &data::Rank,
+        share: Option<u32>,
+        now: f64,
+    ) {
+        let Some(target) = self.players.get(&q) else {
+            return;
+        };
         let marked = now < target.fight.status.black_spot_until;
         if target.dead() && s.sort != TRANQUILITY {
             return;
@@ -1713,15 +2699,28 @@ impl World {
         let id = sp.id;
         let impact = match s.sort {
             HEAL => SkillImpact::Heal(power),
-            TRANQUILITY | COMPASSION => SkillImpact::Cleanse { shackle: s.sort == TRANQUILITY },
-            STATUS if matches!(id, STIGMA | MAGIC_SHIELD | STAR_ACCURACY) => SkillImpact::Buff { share: share.unwrap_or(100), secs },
+            TRANQUILITY | COMPASSION => SkillImpact::Cleanse {
+                shackle: s.sort == TRANQUILITY,
+            },
+            STATUS if matches!(id, STIGMA | MAGIC_SHIELD | STAR_ACCURACY) => SkillImpact::Buff {
+                share: share.unwrap_or(100),
+                secs,
+            },
             ROAR_SORT => SkillImpact::Roar,
             STATUS if id == POISON_STAR => SkillImpact::PoisonStar { secs, chance },
             STATUS => return,
-            FOG => SkillImpact::Poison { share: share.unwrap_or(0), step: secs, times, chance },
+            FOG => SkillImpact::Poison {
+                share: share.unwrap_or(0),
+                step: secs,
+                times,
+                chance,
+            },
             KRAKENS_REVENGE => SkillImpact::Mark(secs.max(8)),
             GAPING | SHADE => SkillImpact::LifeShare(share.unwrap_or(0)),
-            DISPEL_FLY => SkillImpact::DispelFly { share: share.unwrap_or(0), chance },
+            DISPEL_FLY => SkillImpact::DispelFly {
+                share: share.unwrap_or(0),
+                chance,
+            },
             CANNON_BARRAGE => SkillImpact::Damage(self.blow(by, 20, Target::Hero(q), now)),
             _ => SkillImpact::Damage(sp.settled.unwrap_or_else(|| match share {
                 Some(share) => self.blow(by, share, Target::Hero(q), now),
@@ -1735,29 +2734,68 @@ impl World {
 
     /// What follows a spell's blow: knock-ups and knock-backs, marks.
     #[allow(clippy::too_many_arguments)]
-    fn post_hit(&mut self, by: u32, target: Target, sp: &Spell, s: &data::Skill, marked: bool, dealt: bool, now: f64) {
+    fn post_hit(
+        &mut self,
+        by: u32,
+        target: Target,
+        sp: &Spell,
+        s: &data::Skill,
+        marked: bool,
+        dealt: bool,
+        now: f64,
+    ) {
         let (id, level, from) = (sp.id, sp.level, sp.from);
         let spell = Some((id, level));
         if s.sort == ATTACK && dealt && s.represent != VOLLEY {
-            let close = id == SUPER_TWOFOLD && self.target_cell(target).is_some_and(|at| paces(from, at) <= 3);
+            let close = id == SUPER_TWOFOLD
+                && self
+                    .target_cell(target)
+                    .is_some_and(|at| paces(from, at) <= 3);
             self.try_gaping_wounds(by, target, close, now);
         }
-        let (Some(cell), Some(p)) = (self.target_cell(target), self.players.get(&by)) else { return };
+        let (Some(cell), Some(p)) = (self.target_cell(target), self.players.get(&by)) else {
+            return;
+        };
         let (here, map) = (p.cell(), p.hero.map);
         match s.sort {
-            WHIRLWIND_KICK | DANCE => self.displace(by, target, cell, Displacement::Knockup, spell, now),
+            WHIRLWIND_KICK | DANCE => {
+                self.displace(by, target, cell, Displacement::Knockup, spell, now)
+            }
             GALE_BOMB | DASH_HIT => {
-                let origin = if s.sort == GALE_BOMB { self.aim_cell(by, sp.aim).unwrap_or(from) } else { here };
-                let away = if cell == origin { cell - here } else { cell - origin };
-                let (steps, motion) = if s.sort == GALE_BOMB { (6, Displacement::Blast) } else { (2, Displacement::Knockback) };
+                let origin = if s.sort == GALE_BOMB {
+                    self.aim_cell(by, sp.aim).unwrap_or(from)
+                } else {
+                    here
+                };
+                let away = if cell == origin {
+                    cell - here
+                } else {
+                    cell - origin
+                };
+                let (steps, motion) = if s.sort == GALE_BOMB {
+                    (6, Displacement::Blast)
+                } else {
+                    (2, Displacement::Knockback)
+                };
                 let to = self.walkable_line(map, cell, away.as_vec2(), steps);
                 self.displace(by, target, to, motion, spell, now);
             }
             BLADE_TEMPEST => {
                 self.try_black_spot(by, target, true, now);
-                self.players.get_mut(&by).unwrap().fight.status.cool(EAGLE_EYE, 0.0);
+                self.players
+                    .get_mut(&by)
+                    .unwrap()
+                    .fight
+                    .status
+                    .cool(EAGLE_EYE, 0.0);
             }
-            _ if id == EAGLE_EYE && marked => self.players.get_mut(&by).unwrap().fight.status.cool(EAGLE_EYE, 0.0),
+            _ if id == EAGLE_EYE && marked => self
+                .players
+                .get_mut(&by)
+                .unwrap()
+                .fight
+                .status
+                .cool(EAGLE_EYE, 0.0),
             _ if dealt => self.try_black_spot(by, target, false, now),
             _ => {}
         }
@@ -1766,7 +2804,12 @@ impl World {
     /// Mortal Drag's hook takes hold.
     fn land_drag(&mut self, by: u32, target: Target, to: IVec2, now: f64) {
         if self.players.get(&by).is_some_and(|p| !p.dead()) && self.alive(target) {
-            let level = self.players[&by].hero.skills.iter().find(|s| skill(s.0).is_some_and(|s| s.sort == MORTAL_DRAG)).map(|s| (s.0, s.1));
+            let level = self.players[&by]
+                .hero
+                .skills
+                .iter()
+                .find(|s| skill(s.0).is_some_and(|s| s.sort == MORTAL_DRAG))
+                .map(|s| (s.0, s.1));
             self.displace(by, target, to, Displacement::Drag, level, now);
         }
     }
@@ -1789,8 +2832,17 @@ impl World {
                 due.sort_by(|a, b| a.0.total_cmp(&b.0));
                 for (_, what) in due {
                     match what {
-                        Pending::Blow { by, target, damage, from, reach, knife } => self.land_blow(by, target, damage, from, reach, knife, now),
-                        Pending::MonsterBlow { monster, hero } => self.land_monster_blow(monster, hero, now),
+                        Pending::Blow {
+                            by,
+                            target,
+                            damage,
+                            from,
+                            reach,
+                            knife,
+                        } => self.land_blow(by, target, damage, from, reach, knife, now),
+                        Pending::MonsterBlow { monster, hero } => {
+                            self.land_monster_blow(monster, hero, now)
+                        }
                         Pending::Spell(spell) => self.land_spell(*spell, now),
                         Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
                     }
@@ -1801,10 +2853,16 @@ impl World {
         for id in ids {
             self.hero_tick(id, now);
         }
-        let poisoned: Vec<u32> = self.monsters.iter().filter_map(|(&id, m)| m.marks.poison.is_some().then_some(id)).collect();
+        let poisoned: Vec<u32> = self
+            .monsters
+            .iter()
+            .filter_map(|(&id, m)| m.marks.poison.is_some().then_some(id))
+            .collect();
         for id in poisoned {
             let m = self.monsters.get_mut(&id).unwrap();
-            let Some((poison, by)) = m.marks.poison else { continue };
+            let Some((poison, by)) = m.marks.poison else {
+                continue;
+            };
             let mut slot = Some(poison);
             let bite = Poison::tick(&mut slot, m.hp, now);
             m.marks.poison = slot.map(|p| (p, by));
@@ -1834,7 +2892,11 @@ impl World {
         // A second of rest at a time, counted from when it began, as the client's bar fills;
         // an unridden steed rests whatever its hero does.
         let mounted = f.status.mounted;
-        let rest = if mounted { f.vigor_at.max(f.busy_at + rules::gear::REST_MS) } else { f.vigor_at };
+        let rest = if mounted {
+            f.vigor_at.max(f.busy_at + rules::gear::REST_MS)
+        } else {
+            f.vigor_at
+        };
         let ticks = ((now - rest) / 1000.0).max(0.0) as u32;
         if steed.is_some() && ticks > 0 {
             let gain = rules::gear::vigor_regen(!mounted || gesture == hero::SIT);
@@ -1875,8 +2937,13 @@ impl World {
             st.transform = None;
             look = true;
         }
-        if !shield { st.defender_until = 0.0; }
-        if st.defensive_stance.is_some_and(|(_, until)| now >= until || !shield) {
+        if !shield {
+            st.defender_until = 0.0;
+        }
+        if st
+            .defensive_stance
+            .is_some_and(|(_, until)| now >= until || !shield)
+        {
             st.defensive_stance = None;
         }
         if st.shadow && !knife {
@@ -1889,7 +2956,9 @@ impl World {
         p.hero.mp = p.hero.mp.min(max.max_mp);
         let poisoner = p.fight.poisoner;
         if let Some(bite) = bite {
-            let by = poisoner.filter(|by| self.players.contains_key(by)).map_or(Target::Hero(id), Target::Hero);
+            let by = poisoner
+                .filter(|by| self.players.contains_key(by))
+                .map_or(Target::Hero(id), Target::Hero);
             self.take_blow(id, by, bite, now);
         }
         if look {
@@ -1901,14 +2970,28 @@ impl World {
     /// Tells hero `id`'s client what changed of its numbers and status.
     pub(super) fn send_me(&mut self, id: u32) {
         let now = self.now();
-        let Some(p) = self.players.get_mut(&id) else { return };
-        let vitals = [u64::from(p.hero.hp), u64::from(p.hero.mp), u64::from(p.hero.level), p.hero.exp];
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        let vitals = [
+            u64::from(p.hero.hp),
+            u64::from(p.hero.mp),
+            u64::from(p.hero.level),
+            p.hero.exp,
+        ];
         let (vitals_changed, status_changed) = match &p.fight.sent {
-            Some((sent_status, sent_vitals)) => (*sent_vitals != vitals, *sent_status != p.fight.status),
+            Some((sent_status, sent_vitals)) => {
+                (*sent_vitals != vitals, *sent_status != p.fight.status)
+            }
             None => (true, true),
         };
         if vitals_changed {
-            p.tell(Down::Vitals { hp: p.hero.hp, mp: p.hero.mp, level: p.hero.level, exp: p.hero.exp });
+            p.tell(Down::Vitals {
+                hp: p.hero.hp,
+                mp: p.hero.mp,
+                level: p.hero.level,
+                exp: p.hero.exp,
+            });
         }
         if status_changed {
             p.tell(Down::Status(Box::new(p.fight.status.shifted(-now))));
@@ -1939,5 +3022,8 @@ impl World {
 
 /// A cell's middle in world pixels on a map `width` cells wide, as the client places roles.
 fn cell_point(width: i32, c: IVec2) -> [f32; 2] {
-    [(32 * (c.x - c.y) + 32 * width) as f32, (16 * (c.x + c.y) + 16) as f32]
+    [
+        (32 * (c.x - c.y) + 32 * width) as f32,
+        (16 * (c.x + c.y) + 16) as f32,
+    ]
 }

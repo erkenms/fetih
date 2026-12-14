@@ -23,7 +23,9 @@ pub struct MapInfo {
 /// The `ini/GameMap.dat` entry of the client map whose file is named `art`.
 pub fn find_art(vfs: &Vfs, art: &str) -> Result<MapInfo> {
     let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
-    maps.into_iter().find(|m| art_name(&m.file) == art).with_context(|| format!("no client map {art}"))
+    maps.into_iter()
+        .find(|m| art_name(&m.file) == art)
+        .with_context(|| format!("no client map {art}"))
 }
 
 /// A map file's name without folder or extension: `map/map/desert.7z` is `desert`.
@@ -105,7 +107,10 @@ impl DMap {
     /// DMap; the first `ini/GameMap.dat` entry, where several maps share a file.
     pub fn find(vfs: &Vfs, art: &str) -> Result<(MapInfo, Self)> {
         let info = find_art(vfs, art)?;
-        let dmap = Self::load(&vfs.read(&info.file).with_context(|| format!("no {}", info.file))?)?;
+        let dmap = Self::load(
+            &vfs.read(&info.file)
+                .with_context(|| format!("no {}", info.file))?,
+        )?;
         Ok((info, dmap))
     }
 
@@ -125,7 +130,11 @@ impl DMap {
     /// Every terrain's scene stamped, for walking the map without drawing it.
     pub fn stamp_scenes(&mut self, vfs: &Vfs) {
         for terrain in std::mem::take(&mut self.terrains) {
-            for part in vfs.read(&terrain.scene).and_then(|d| scene(&d).ok()).unwrap_or_default() {
+            for part in vfs
+                .read(&terrain.scene)
+                .and_then(|d| scene(&d).ok())
+                .unwrap_or_default()
+            {
                 self.stamp(terrain.x + part.cell.0, terrain.y + part.cell.1, &part);
             }
         }
@@ -249,7 +258,9 @@ impl Puzzle {
         let n = (width * height) as usize;
         let raw = d.get(272..272 + n * 2).context("puzzle tiles end early")?;
         let tiles = raw
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
         Ok(Self {
@@ -343,7 +354,14 @@ mod tests {
                 width: w,
                 height: h,
                 puzzle: String::new(),
-                cells: vec![Cell { access: 0, surface: 0, altitude: 0 }; (w * h) as usize],
+                cells: vec![
+                    Cell {
+                        access: 0,
+                        surface: 0,
+                        altitude: 0
+                    };
+                    (w * h) as usize
+                ],
                 portals: Vec::new(),
                 terrains: Vec::new(),
                 covers: Vec::new(),

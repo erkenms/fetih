@@ -70,7 +70,9 @@ impl Infamy {
 
     /// Loses a period's PK points.
     pub fn decay(&mut self, jailed: bool) {
-        self.points = self.points.saturating_sub(if jailed { JAIL_DECAY } else { DECAY });
+        self.points = self
+            .points
+            .saturating_sub(if jailed { JAIL_DECAY } else { DECAY });
     }
 }
 
@@ -87,9 +89,18 @@ pub fn may_attack(mode: Mode, ally: bool, target: Infamy) -> bool {
 #[test]
 fn names_follow_points_and_modes_pick_targets() {
     let white = Infamy::default();
-    let red = Infamy { points: RED, crime: false };
-    let black = Infamy { points: BLACK, crime: false };
-    let blue = Infamy { points: 0, crime: true };
+    let red = Infamy {
+        points: RED,
+        crime: false,
+    };
+    let black = Infamy {
+        points: BLACK,
+        crime: false,
+    };
+    let blue = Infamy {
+        points: 0,
+        crime: true,
+    };
     assert!(!white.red() && red.red() && !black.red() && black.black());
     assert!(white.innocent() && red.innocent() && !black.innocent() && !blue.innocent());
     for target in [white, red, black, blue] {
@@ -98,10 +109,17 @@ fn names_follow_points_and_modes_pick_targets() {
         assert!(!may_attack(Mode::Team, true, target) && may_attack(Mode::Team, false, target));
         assert_eq!(may_attack(Mode::Capture, false, target), target != white);
     }
-    let mut decaying = Infamy { points: 4, crime: false };
+    let mut decaying = Infamy {
+        points: 4,
+        crime: false,
+    };
     decaying.decay(true);
     assert_eq!(decaying.points, 1);
     decaying.decay(true);
     assert_eq!(decaying.points, 0);
-    assert!(Mode::ALL.iter().all(|&m| Mode::from_number(m.number()) == Some(m)));
+    assert!(
+        Mode::ALL
+            .iter()
+            .all(|&m| Mode::from_number(m.number()) == Some(m))
+    );
 }

@@ -64,7 +64,11 @@ impl Db {
             ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
             ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
         ] {
-            let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
+            let exists: bool = c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)",
+                [column],
+                |r| r.get(0),
+            )?;
             if !exists {
                 c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} {spec}"), [])?;
             }
@@ -79,23 +83,43 @@ impl Db {
     }
 
     /// `name`'s hero if `password` is theirs, or a new one with `profession` if there's none.
-    pub fn login(&self, name: &str, password: &str, profession: u8) -> Result<Result<String, String>> {
+    pub fn login(
+        &self,
+        name: &str,
+        password: &str,
+        profession: u8,
+    ) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err(data::text("name_rules").into()));
         }
         if password.is_empty() {
             return Ok(Err(data::text("no_password").into()));
         }
-        let found = self.0.query_row("SELECT name, password, role FROM hero WHERE name = ?1", [name], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, u8>(2)?))
-        }).optional()?;
+        let found = self
+            .0
+            .query_row(
+                "SELECT name, password, role FROM hero WHERE name = ?1",
+                [name],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, u8>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
         if let Some((name, hash, role)) = found {
             let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
-            return Ok(match Argon2::default().verify_password(password.as_bytes(), &hash) {
-                Ok(()) if role == net::Role::Banned.number() => Err(data::text("banned").into()),
-                Ok(()) => Ok(name),
-                Err(_) => Err(data::text("wrong_password").into()),
-            });
+            return Ok(
+                match Argon2::default().verify_password(password.as_bytes(), &hash) {
+                    Ok(()) if role == net::Role::Banned.number() => {
+                        Err(data::text("banned").into())
+                    }
+                    Ok(()) => Ok(name),
+                    Err(_) => Err(data::text("wrong_password").into()),
+                },
+            );
         }
         let hash = Argon2::default()
             .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
@@ -105,13 +129,22 @@ impl Db {
         let made = self.0.execute(
             "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp, skills)
              VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
-            params![name, hash, profession, start.map.key(), start.at[0], start.at[1],
-                skill_list(&rules::skill::starter(profession), &[])],
+            params![
+                name,
+                hash,
+                profession,
+                start.map.key(),
+                start.at[0],
+                start.at[1],
+                skill_list(&rules::skill::starter(profession), &[])
+            ],
         );
         Ok(match made {
             Ok(_) => Ok(name.into()),
             // Someone made it meanwhile.
-            Err(rusqlite::Error::SqliteFailure(e, _)) if e.code == rusqlite::ErrorCode::ConstraintViolation => {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
                 Err(data::text("name_taken").into())
             }
             Err(e) => return Err(e.into()),
@@ -120,7 +153,10 @@ impl Db {
 
     /// Sets `name`'s role; false if there's no such hero.
     pub fn set_role(&self, name: &str, role: net::Role) -> Result<bool> {
-        Ok(self.0.execute("UPDATE hero SET role = ?2 WHERE name = ?1", params![name, role.number()])? > 0)
+        Ok(self.0.execute(
+            "UPDATE hero SET role = ?2 WHERE name = ?1",
+            params![name, role.number()],
+        )? > 0)
     }
 
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
@@ -217,8 +253,14 @@ impl Db {
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
-            let mut add = tx.prepare("INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)")?;
-            for (worn, first, slots) in [(false, 0, &hero.bag), (true, 0, &hero.worn), (true, net::WORN_SLOTS, &hero.alt)] {
+            let mut add = tx.prepare(
+                "INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for (worn, first, slots) in [
+                (false, 0, &hero.bag),
+                (true, 0, &hero.worn),
+                (true, net::WORN_SLOTS, &hero.alt),
+            ] {
                 for (slot, stack) in slots.iter().enumerate() {
                     if let Some([id, amount]) = stack {
                         add.execute(params![hero.name, worn, first + slot, id, amount])?;
@@ -232,11 +274,15 @@ impl Db {
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.
 fn skill_list(skills: &[(u32, usize)], practice: &[(u32, u32)]) -> String {
-    skills.iter().map(|(kind, level)| {
-        let mut entry = format!("{kind}:{level}");
-        if let Some((_, exp)) = practice.iter().find(|(id, exp)| id == kind && *exp > 0) {
-            entry.push_str(&format!(":{exp}"));
-        }
-        entry
-    }).collect::<Vec<_>>().join(",")
+    skills
+        .iter()
+        .map(|(kind, level)| {
+            let mut entry = format!("{kind}:{level}");
+            if let Some((_, exp)) = practice.iter().find(|(id, exp)| id == kind && *exp > 0) {
+                entry.push_str(&format!(":{exp}"));
+            }
+            entry
+        })
+        .collect::<Vec<_>>()
+        .join(",")
 }

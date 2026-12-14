@@ -35,9 +35,21 @@ pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]
 /// A rectangle's 1 px outline.
 pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
     fill(gfx, f, at, Vec2::new(size.x, 1.0), color);
-    fill(gfx, f, at + Vec2::new(0.0, size.y - 1.0), Vec2::new(size.x, 1.0), color);
+    fill(
+        gfx,
+        f,
+        at + Vec2::new(0.0, size.y - 1.0),
+        Vec2::new(size.x, 1.0),
+        color,
+    );
     fill(gfx, f, at, Vec2::new(1.0, size.y), color);
-    fill(gfx, f, at + Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), color);
+    fill(
+        gfx,
+        f,
+        at + Vec2::new(size.x - 1.0, 0.0),
+        Vec2::new(1.0, size.y),
+        color,
+    );
 }
 
 /// A box set into a window: darker, in a brass line.
@@ -51,7 +63,12 @@ pub fn well(button: &Rgba, w: u32) -> Rgba {
     let h = 49u32;
     let px = |x: u32, y: u32| {
         let i = ((y * button.width + x) * 4) as usize;
-        [button.pixels[i], button.pixels[i + 1], button.pixels[i + 2], button.pixels[i + 3]]
+        [
+            button.pixels[i],
+            button.pixels[i + 1],
+            button.pixels[i + 2],
+            button.pixels[i + 3],
+        ]
     };
     let mut pixels = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
@@ -73,12 +90,20 @@ pub fn well(button: &Rgba, w: u32) -> Rgba {
                 navy
             };
             if (5..w - 5).contains(&x) && (5..h - 5).contains(&y) {
-                c = if x == 5 || y == 5 { [16, 29, 48, 255] } else { navy };
+                c = if x == 5 || y == 5 {
+                    [16, 29, 48, 255]
+                } else {
+                    navy
+                };
             }
             pixels.extend(c);
         }
     }
-    Rgba { width: w, height: h, pixels }
+    Rgba {
+        width: w,
+        height: h,
+        pixels,
+    }
 }
 
 /// A drag tab from a menu button's own frame, with a move icon.
@@ -92,7 +117,11 @@ impl Grip {
     pub const STEP: f32 = 26.0;
 
     pub fn new(button: &Rgba) -> Self {
-        let Rgba { width: w, height: h, mut pixels } = well(button, Self::WIDTH);
+        let Rgba {
+            width: w,
+            height: h,
+            mut pixels,
+        } = well(button, Self::WIDTH);
         // Centred in the 17 px well (x 5..=21), with a 1 px shadow.
         const ICON: [&[u8; 15]; 15] = [
             b".......X.......",
@@ -119,15 +148,22 @@ impl Grip {
         for (iy, row) in ICON.iter().enumerate() {
             for (ix, &ch) in row.iter().enumerate() {
                 if ch == b'X' {
-                    put(&mut pixels, ox + ix as u32 + 1, oy + iy as u32 + 1, [10, 16, 28, 255]);
+                    put(
+                        &mut pixels,
+                        ox + ix as u32 + 1,
+                        oy + iy as u32 + 1,
+                        [10, 16, 28, 255],
+                    );
                 }
             }
         }
         for (iy, row) in ICON.iter().enumerate() {
             for (ix, &ch) in row.iter().enumerate() {
                 if ch == b'X' {
-                    let top_left = (iy == 0 || ICON[iy - 1][ix] != b'X') || (ix == 0 || row[ix - 1] != b'X');
-                    let bot_right = (iy == 14 || ICON[iy + 1][ix] != b'X') && (ix == 14 || row[ix + 1] != b'X');
+                    let top_left =
+                        (iy == 0 || ICON[iy - 1][ix] != b'X') || (ix == 0 || row[ix - 1] != b'X');
+                    let bot_right =
+                        (iy == 14 || ICON[iy + 1][ix] != b'X') && (ix == 14 || row[ix + 1] != b'X');
                     let col = if top_left {
                         [224, 212, 168, 255]
                     } else if bot_right {
@@ -139,20 +175,41 @@ impl Grip {
                 }
             }
         }
-        Self { img: Rgba { width: w, height: h, pixels } }
+        Self {
+            img: Rgba {
+                width: w,
+                height: h,
+                pixels,
+            },
+        }
     }
 
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2) {
         if !gfx.has("menu grip") {
             gfx.upload("menu grip", &self.img);
         }
-        f.quad("menu grip", at, Vec2::new(self.img.width as f32, self.img.height as f32), [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+        f.quad(
+            "menu grip",
+            at,
+            Vec2::new(self.img.width as f32, self.img.height as f32),
+            [0.0, 0.0, 1.0, 1.0],
+            [1.0; 4],
+        );
     }
 }
 
 /// `label` left at `at` in brass, `value` in cream ending at `right`.
 #[allow(clippy::too_many_arguments)]
-pub fn line(gfx: &mut Gfx, f: &mut Frame, font: &Font, at: Vec2, right: f32, label: &str, value: &str, dpi: f32) {
+pub fn line(
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    font: &Font,
+    at: Vec2,
+    right: f32,
+    label: &str,
+    value: &str,
+    dpi: f32,
+) {
     font.draw(gfx, f, label, at, PX, BRASS, dpi);
     let x = (right - font.width(value, PX)).max(at.x + font.width(label, PX) + 4.0);
     font.draw(gfx, f, value, Vec2::new(x, at.y), PX, CREAM, dpi);
@@ -176,26 +233,52 @@ impl Plate {
                 .chain(x.1 - ends..x.1)
                 .map(|col| {
                     let i = ((row * picture.width + col) * 4) as usize;
-                    [picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2], picture.pixels[i + 3]]
+                    [
+                        picture.pixels[i],
+                        picture.pixels[i + 1],
+                        picture.pixels[i + 2],
+                        picture.pixels[i + 3],
+                    ]
                 })
                 .collect();
             pixels.extend(median(texels));
         }
-        let strip = Rgba { width: 1, height: y.1 - y.0, pixels };
+        let strip = Rgba {
+            width: 1,
+            height: y.1 - y.0,
+            pixels,
+        };
         let at = Vec2::new((x.0 + ends) as f32, y.0 as f32);
         let key = format!("plate {} {}", at.x, at.y);
-        Self { key, strip, at, size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32) }
+        Self {
+            key,
+            strip,
+            at,
+            size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32),
+        }
     }
 
     /// Covers the words of the picture drawn at `window` and writes `title` there.
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, font: &Font, window: Vec2, title: &str, dpi: f32) {
+    pub fn draw(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        font: &Font,
+        window: Vec2,
+        title: &str,
+        dpi: f32,
+    ) {
         if !gfx.has(&self.key) {
             gfx.upload(&self.key, &self.strip);
         }
         let at = window + self.at;
         f.quad(&self.key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
         let w = font.width(title, TITLE_PX);
-        let pos = at + Vec2::new(((self.size.x - w) / 2.0).round(), ((self.size.y - TITLE_PX) / 2.0).round() - 1.0);
+        let pos = at
+            + Vec2::new(
+                ((self.size.x - w) / 2.0).round(),
+                ((self.size.y - TITLE_PX) / 2.0).round() - 1.0,
+            );
         font.draw(gfx, f, title, pos, TITLE_PX, BRASS, dpi);
     }
 }
@@ -210,7 +293,9 @@ fn median(mut v: Vec<[u8; 4]>) -> [u8; 4] {
 }
 
 /// The chat channel buttons (46 × 22) share one frame and ground under different words.
-const PILLS: [&str; 7] = ["TalkBtnB", "TalkBtnD", "TalkBtnF", "TalkBtnG", "TalkBtnH", "TalkBtnM", "TalkBtnS"];
+const PILLS: [&str; 7] = [
+    "TalkBtnB", "TalkBtnD", "TalkBtnF", "TalkBtnG", "TalkBtnH", "TalkBtnM", "TalkBtnS",
+];
 const PILL: (u32, u32) = (46, 22);
 /// The ends kept whole; the words come up to them.
 const CAP: u32 = 6;
@@ -231,7 +316,10 @@ impl Pill {
             (t.width >= PILL.0 && t.height >= PILL.1).then_some(t)
         };
         let ups: Vec<Rgba> = PILLS.iter().filter_map(|n| read(n.to_string())).collect();
-        let downs: Vec<Rgba> = PILLS.iter().filter_map(|n| read(format!("{n}Click"))).collect();
+        let downs: Vec<Rgba> = PILLS
+            .iter()
+            .filter_map(|n| read(format!("{n}Click")))
+            .collect();
         if ups.is_empty() || downs.is_empty() {
             return None;
         }
@@ -247,7 +335,17 @@ impl Pill {
 
     /// Draws the button at `at`, at least `min` wide, and gives its size.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, font: &Font, at: Vec2, min: f32, label: &str, down: bool, dpi: f32) -> Vec2 {
+    pub fn draw(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        font: &Font,
+        at: Vec2,
+        min: f32,
+        label: &str,
+        down: bool,
+        dpi: f32,
+    ) -> Vec2 {
         let key = if down { "pill down" } else { "pill up" };
         if !gfx.has(key) {
             gfx.upload(key, if down { &self.down } else { &self.up });
@@ -256,11 +354,41 @@ impl Pill {
         let size = Vec2::new((text + 2.0 * CAP as f32).ceil().max(min), PILL.1 as f32);
         let (cap, w) = (CAP as f32, (2 * CAP + 1) as f32);
         let mid = (cap + 0.5) / w;
-        f.quad(key, at, Vec2::new(cap, size.y), [0.0, 0.0, cap / w, 1.0], [1.0; 4]);
-        f.quad(key, at + Vec2::new(cap, 0.0), Vec2::new(size.x - 2.0 * cap, size.y), [mid, 0.0, mid, 1.0], [1.0; 4]);
-        f.quad(key, at + Vec2::new(size.x - cap, 0.0), Vec2::new(cap, size.y), [(cap + 1.0) / w, 0.0, 1.0, 1.0], [1.0; 4]);
-        let pos = at + Vec2::new(((size.x - text) / 2.0).round(), ((size.y - TITLE_PX) / 2.0).round() - 1.0);
-        font.draw(gfx, f, label, pos, TITLE_PX, if down { LABEL_DOWN } else { BRASS }, dpi);
+        f.quad(
+            key,
+            at,
+            Vec2::new(cap, size.y),
+            [0.0, 0.0, cap / w, 1.0],
+            [1.0; 4],
+        );
+        f.quad(
+            key,
+            at + Vec2::new(cap, 0.0),
+            Vec2::new(size.x - 2.0 * cap, size.y),
+            [mid, 0.0, mid, 1.0],
+            [1.0; 4],
+        );
+        f.quad(
+            key,
+            at + Vec2::new(size.x - cap, 0.0),
+            Vec2::new(cap, size.y),
+            [(cap + 1.0) / w, 0.0, 1.0, 1.0],
+            [1.0; 4],
+        );
+        let pos = at
+            + Vec2::new(
+                ((size.x - text) / 2.0).round(),
+                ((size.y - TITLE_PX) / 2.0).round() - 1.0,
+            );
+        font.draw(
+            gfx,
+            f,
+            label,
+            pos,
+            TITLE_PX,
+            if down { LABEL_DOWN } else { BRASS },
+            dpi,
+        );
         size
     }
 }
@@ -271,7 +399,12 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
     let (w, h) = PILL;
     let px = |p: &Rgba, x: u32, y: u32| {
         let i = ((y * p.width + x) * 4) as usize;
-        [p.pixels[i], p.pixels[i + 1], p.pixels[i + 2], p.pixels[i + 3]]
+        [
+            p.pixels[i],
+            p.pixels[i + 1],
+            p.pixels[i + 2],
+            p.pixels[i + 3],
+        ]
     };
     let inside = |x: u32, y: u32| (4..w - 4).contains(&x) && (4..h - 4).contains(&y);
     let covered = |p: &Rgba, x: u32, y: u32| {
@@ -288,9 +421,17 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
     for y in 0..h {
         let row: Vec<[u8; 4]> = pills
             .iter()
-            .flat_map(|p| (CAP..w - CAP).filter(|&x| !covered(p, x, y)).map(move |x| px(p, x, y)))
+            .flat_map(|p| {
+                (CAP..w - CAP)
+                    .filter(|&x| !covered(p, x, y))
+                    .map(move |x| px(p, x, y))
+            })
             .collect();
-        let middle = if row.is_empty() { median(pills.iter().map(|p| px(p, CAP, y)).collect()) } else { median(row) };
+        let middle = if row.is_empty() {
+            median(pills.iter().map(|p| px(p, CAP, y)).collect())
+        } else {
+            median(row)
+        };
         for x in 0..out_w {
             let texel = match x {
                 x if x < CAP => median(pills.iter().map(|p| px(p, x, y)).collect()),
@@ -300,7 +441,11 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
             pixels.extend(texel);
         }
     }
-    Rgba { width: out_w, height: h, pixels }
+    Rgba {
+        width: out_w,
+        height: h,
+        pixels,
+    }
 }
 
 /// Our own ring (`art/orb_frame.png`), its side on the interface: at the 1.5 scale the window
@@ -310,7 +455,10 @@ pub const ORB_SIDE: f32 = 256.0 / 1.5;
 /// dragons' tails and the foot's flourishes, so the ring sits tight in its corner.
 pub const ORB_CUT: Vec2 = Vec2::new(200.0 / 2000.0, 1870.0 / 2000.0);
 /// What shows of the ring: from the cuts to the brass's far side (x 1866) and top (y 53).
-pub const ORB_SHOWN: Vec2 = Vec2::new((1866.0 / 2000.0 - ORB_CUT.x) * ORB_SIDE, (ORB_CUT.y - 53.0 / 2000.0) * ORB_SIDE);
+pub const ORB_SHOWN: Vec2 = Vec2::new(
+    (1866.0 / 2000.0 - ORB_CUT.x) * ORB_SIDE,
+    (ORB_CUT.y - 53.0 / 2000.0) * ORB_SIDE,
+);
 /// The ring's hole, as shares of its side.
 const HOLE_CENTRE: Vec2 = Vec2::new(995.5 / 2000.0, 1122.5 / 2000.0);
 const HOLE_R: f32 = 695.5 / 2000.0;
@@ -330,7 +478,15 @@ struct OrbFluid {
 
 impl OrbFluid {
     const fn new() -> Self {
-        Self { level: 1.0, trail: 1.0, trail_hold: 0.0, slosh: 0.0, slosh_vel: 0.0, last_target: 1.0, ready: false }
+        Self {
+            level: 1.0,
+            trail: 1.0,
+            trail_hold: 0.0,
+            slosh: 0.0,
+            slosh_vel: 0.0,
+            last_target: 1.0,
+            ready: false,
+        }
     }
 
     fn update(&mut self, target: f32, dt: f32) {
@@ -388,12 +544,20 @@ pub struct Orbs {
 impl Orbs {
     /// From the ring's picture.
     pub fn new(ring: &Rgba) -> Self {
-        Self { ring: light_brass(ring), shadow: brass_shadow(ring), life: OrbFluid::new(), mana: OrbFluid::new(), last_ms: None }
+        Self {
+            ring: light_brass(ring),
+            shadow: brass_shadow(ring),
+            life: OrbFluid::new(),
+            mana: OrbFluid::new(),
+            last_ms: None,
+        }
     }
 
     /// Moves both liquids on to `now` (ms).
     pub fn update(&mut self, hp_ratio: f32, mp_ratio: f32, now: f64) {
-        let dt = self.last_ms.map_or(0.0, |prev| ((now - prev) / 1000.0) as f32);
+        let dt = self
+            .last_ms
+            .map_or(0.0, |prev| ((now - prev) / 1000.0) as f32);
         self.last_ms = Some(now);
         self.life.update(hp_ratio, dt);
         self.mana.update(mp_ratio, dt);
@@ -409,7 +573,11 @@ impl Orbs {
         let fluid = if mana { &self.mana } else { &self.life };
         let t = ((now / 1000.0) % 3600.0) as f32;
         let signed_t = if mana { -(t + 1.0) } else { t };
-        f.orb(at + HOLE_CENTRE * ORB_SIDE - Vec2::splat(r), Vec2::splat(2.0 * r), [fluid.level, fluid.trail, fluid.slosh, signed_t]);
+        f.orb(
+            at + HOLE_CENTRE * ORB_SIDE - Vec2::splat(r),
+            Vec2::splat(2.0 * r),
+            [fluid.level, fluid.trail, fluid.slosh, signed_t],
+        );
         let size = Vec2::splat(ORB_SIDE);
         f.quad("orb shadow", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
         f.quad("orb ring", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
@@ -427,10 +595,18 @@ fn light_brass(src: &Rgba) -> Rgba {
     let (w, h) = (src.width as usize, src.height as usize);
     let px = src.pixels.as_chunks::<4>().0;
     let alpha: Vec<f32> = px.iter().map(|p| p[3] as f32 / 255.0).collect();
-    let bright: Vec<f32> = px.iter().zip(&alpha).map(|(p, a)| (0.3 * p[0] as f32 + 0.59 * p[1] as f32 + 0.11 * p[2] as f32) / 255.0 * a).collect();
+    let bright: Vec<f32> = px
+        .iter()
+        .zip(&alpha)
+        .map(|(p, a)| (0.3 * p[0] as f32 + 0.59 * p[1] as f32 + 0.11 * p[2] as f32) / 255.0 * a)
+        .collect();
     let body = blur(&alpha, w, texels(3.0, w));
     let fine = blur(&bright, w, texels(1.0, w));
-    let height: Vec<f32> = body.iter().zip(&fine).map(|(b, f)| 0.6 * b + 0.4 * f).collect();
+    let height: Vec<f32> = body
+        .iter()
+        .zip(&fine)
+        .map(|(b, f)| 0.6 * b + 0.4 * f)
+        .collect();
     let around = blur(&height, w, texels(8.0, w));
     let edge = blur(&alpha, w, texels(3.5, w));
     let light = Vec3::new(-0.5, -0.7, 0.55).normalize();
@@ -459,29 +635,51 @@ fn light_brass(src: &Rgba) -> Rgba {
             out.push((total * 255.0).round() as u8);
         }
     }
-    Rgba { width: src.width, height: src.height, pixels: out }
+    Rgba {
+        width: src.width,
+        height: src.height,
+        pixels: out,
+    }
 }
 
 /// What the ring casts, down and right of it, on the ground and on the globe; and the globe
 /// sunk into it, darker at its rim.
 fn brass_shadow(src: &Rgba) -> Rgba {
     let (w, h) = (src.width as usize, src.height as usize);
-    let alpha: Vec<f32> = src.pixels.as_chunks::<4>().0.iter().map(|p| p[3] as f32 / 255.0).collect();
+    let alpha: Vec<f32> = src
+        .pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| p[3] as f32 / 255.0)
+        .collect();
     let soft = blur(&alpha, w, texels(12.0, w));
     let (ox, oy) = (texels(10.0, w), texels(18.0, w));
     let mut out = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         for x in 0..w {
-            let cast = if x >= ox && y >= oy { soft[(y - oy) * w + x - ox] * 0.85 } else { 0.0 };
+            let cast = if x >= ox && y >= oy {
+                soft[(y - oy) * w + x - ox] * 0.85
+            } else {
+                0.0
+            };
             let off = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / w as f32 - HOLE_CENTRE;
             let depth = (HOLE_R - off.length()) / HOLE_R;
             // Deeper under the upper left lip, which the light comes over.
             let facing = 0.5 - 0.5 * off.normalize_or_zero().dot(Vec2::new(0.58, 0.81));
-            let sunk = if depth > 0.0 { (0.45 + 0.4 * facing) * (-depth / (0.05 + 0.1 * facing)).exp() } else { 0.0 };
+            let sunk = if depth > 0.0 {
+                (0.45 + 0.4 * facing) * (-depth / (0.05 + 0.1 * facing)).exp()
+            } else {
+                0.0
+            };
             out.extend([0, 0, 0, (cast.max(sunk) * 255.0).round() as u8]);
         }
     }
-    Rgba { width: src.width, height: src.height, pixels: out }
+    Rgba {
+        width: src.width,
+        height: src.height,
+        pixels: out,
+    }
 }
 
 /// A `w`-wide plane blurred `r` texels each way, three box passes each way (near a Gaussian),
@@ -497,7 +695,13 @@ fn blur(src: &[f32], w: usize, r: usize) -> Vec<f32> {
 }
 
 /// Each line's running mean: `(len, step)` along it, `(lines, stride)` across.
-fn box_pass(src: &[f32], dst: &mut [f32], (len, step): (usize, usize), (lines, stride): (usize, usize), r: usize) {
+fn box_pass(
+    src: &[f32],
+    dst: &mut [f32],
+    (len, step): (usize, usize),
+    (lines, stride): (usize, usize),
+    r: usize,
+) {
     let n = (2 * r + 1) as f32;
     for l in 0..lines {
         let at = |i: usize| l * stride + i * step;

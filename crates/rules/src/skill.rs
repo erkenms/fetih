@@ -173,14 +173,23 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (_, DASH_HIT) => 220.0,
         _ => rank.intone + flight + rank.target_delay,
     };
-    let wound = if id == SHADOW_SKILL { SHADOW_CHANGE_MS } else { rank.wound_delay.max(rank.lead) };
+    let wound = if id == SHADOW_SKILL {
+        SHADOW_CHANGE_MS
+    } else {
+        rank.wound_delay.max(rank.lead)
+    };
     (land, wound)
 }
 
 pub fn dance_share(level: usize, remaining: u32) -> u32 {
     let waves = [
-        [92, 102, 120], [96, 106, 125], [100, 110, 130], [104, 114, 135],
-        [108, 120, 140], [112, 124, 145], [122, 134, 155],
+        [92, 102, 120],
+        [96, 106, 125],
+        [100, 110, 130],
+        [104, 114, 135],
+        [108, 120, 140],
+        [112, 124, 145],
+        [122, 134, 155],
     ];
     waves[level.min(6)][3 - remaining.clamp(1, 3) as usize]
 }
@@ -191,26 +200,41 @@ pub fn dance_wave_cell(from: glam::IVec2, aim: glam::IVec2, wave: u32, range: i3
     if dir == glam::Vec2::ZERO {
         return from;
     }
-    from + (dir * (range.max(1) as f32 * (2 * wave + 1) as f32)).round().as_ivec2()
+    from + (dir * (range.max(1) as f32 * (2 * wave + 1) as f32))
+        .round()
+        .as_ivec2()
 }
 
 /// Outward throw distance of Fatal Cross in cells (`close` is one leg, `distance` is out and back).
 pub fn cross_reach(rank: &data::Rank) -> i32 {
-    if rank.close_share > 0 { rank.close_share as i32 } else { (rank.distance / 2).max(1) }
+    if rank.close_share > 0 {
+        rank.close_share as i32
+    } else {
+        (rank.distance / 2).max(1)
+    }
 }
 
 pub fn passive(sort: u32) -> bool {
-    matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE)
+    matches!(
+        sort,
+        GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE
+    )
 }
 
 pub fn directional(sort: u32) -> bool {
-    matches!(sort, FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE)
+    matches!(
+        sort,
+        FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE
+    )
 }
 
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
-        || matches!(sort, TRANSFORM | VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG)
+        || matches!(
+            sort,
+            TRANSFORM | VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG
+        )
 }
 
 pub fn combo_chance(chance: u32, player: bool) -> u32 {
@@ -242,8 +266,8 @@ pub const VORTEX_MS: f64 = 19.0 * 33.0;
 
 /// Vertical lift of Monk action 921 (frames 4..=28, 792 ms) as a share of its 236 px peak.
 const KNOCKUP_ARC: [f32; 25] = [
-    0.000, 0.057, 0.215, 0.324, 0.409, 0.489, 0.573, 0.675, 0.778, 0.894, 0.967, 0.997,
-    1.000, 1.000, 1.000, 0.996, 0.934, 0.868, 0.786, 0.645, 0.501, 0.364, 0.232, 0.115, 0.000,
+    0.000, 0.057, 0.215, 0.324, 0.409, 0.489, 0.573, 0.675, 0.778, 0.894, 0.967, 0.997, 1.000,
+    1.000, 1.000, 0.996, 0.934, 0.868, 0.786, 0.645, 0.501, 0.364, 0.232, 0.115, 0.000,
 ];
 
 /// Normalized height (`0.0..=1.0`) of a Whirlwind Kick target at progress `t` in `0.0..=1.0`.
@@ -272,8 +296,13 @@ pub fn wave_front(age: f64) -> f32 {
         return -1.0;
     }
     const FRONT: [(f32, f32); 7] = [
-        (1.0, 83.0), (5.0, 146.0), (10.0, 327.0), (15.0, 597.0),
-        (17.0, 725.0), (20.0, 933.0), (22.0, 1080.0),
+        (1.0, 83.0),
+        (5.0, 146.0),
+        (10.0, 327.0),
+        (15.0, 597.0),
+        (17.0, 725.0),
+        (20.0, 933.0),
+        (22.0, 1080.0),
     ];
     for [(start, near), (end, far)] in FRONT.array_windows() {
         if frame <= *end {
@@ -286,7 +315,11 @@ pub fn wave_front(age: f64) -> f32 {
 pub fn flurry_front(age: f64) -> f32 {
     // Bf_attack releases the first blades on frame 5, then covers about 67 px per frame.
     let frame = (age / 33.0) as f32 - 5.0;
-    if frame < 0.0 { -1.0 } else { (frame * 67.0).min(FLURRY_RADIUS) }
+    if frame < 0.0 {
+        -1.0
+    } else {
+        (frame * 67.0).min(FLURRY_RADIUS)
+    }
 }
 
 pub fn vortex_front(age: f64) -> f32 {
@@ -366,7 +399,11 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
     }
     for _ in 0..24 {
         let mid = 0.5 * (lo + hi);
-        if eval(mid) < target { lo = mid; } else { hi = mid; }
+        if eval(mid) < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
     (0.5 * (lo + hi)) * 1000.0
 }
@@ -374,7 +411,11 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
 /// The skills a new hero of `profession` knows, at their first level.
 pub fn starter(profession: u8) -> Vec<(u32, usize)> {
     let data = data::get();
-    data.class(profession).starts.iter().map(|key| (data.skills[key].kind, 0)).collect()
+    data.class(profession)
+        .starts
+        .iter()
+        .map(|key| (data.skills[key].kind, 0))
+        .collect()
 }
 
 /// Blade Flurry, the ninja XP skill.
@@ -387,9 +428,15 @@ mod tests {
     #[test]
     fn independent_skills_do_not_inherit_unrelated_behaviour() {
         for (key, sort) in [
-            ("cruel_shade", SHADE), ("gaping_wounds", GAPING), ("twilight_dance", DANCE),
-            ("dagger_storm", STORM), ("mortal_strike", MORTAL_STRIKE), ("blistering_wave", WAVE),
-            ("magic_defender", DEFENDER), ("shadow_clone", CLONE), ("fatal_cross", CROSS),
+            ("cruel_shade", SHADE),
+            ("gaping_wounds", GAPING),
+            ("twilight_dance", DANCE),
+            ("dagger_storm", STORM),
+            ("mortal_strike", MORTAL_STRIKE),
+            ("blistering_wave", WAVE),
+            ("magic_defender", DEFENDER),
+            ("shadow_clone", CLONE),
+            ("fatal_cross", CROSS),
         ] {
             assert_eq!(data::get().skills[key].sort, sort, "{key}");
         }

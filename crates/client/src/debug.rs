@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use anyhow::{Context, Result, bail, ensure};
-use glam::{IVec2, Vec2};
 use data::Item;
+use glam::{IVec2, Vec2};
 use rules::gear::is_arrow;
 use winit::keyboard::KeyCode;
 
@@ -53,30 +53,131 @@ struct Class {
     bag: &'static [u32],
 }
 
-const JEWELS: [(Gear, &[u32]); 5] = [(Gear::Neck, &[120]), (Gear::Ring, &[150, 151]), (Gear::Boots, &[160]), (Gear::Steed, &[300]), (Gear::Crop, &[203])];
+const JEWELS: [(Gear, &[u32]); 5] = [
+    (Gear::Neck, &[120]),
+    (Gear::Ring, &[150, 151]),
+    (Gear::Boots, &[160]),
+    (Gear::Steed, &[300]),
+    (Gear::Crop, &[203]),
+];
 
 const CLASSES: [Class; 7] = [
-    Class { name: "Trojan", first: 10, top: 15, bag: &[614, 614], gear: &[
-        (Gear::Head, &[118]), (Gear::Body, &[130]), (Gear::Right, &[420]), (Gear::Left, &[410]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Warrior", first: 20, top: 25, bag: &[], gear: &[
-        (Gear::Head, &[111]), (Gear::Body, &[131]), (Gear::Right, &[410]), (Gear::Left, &[900]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Archer", first: 40, top: 45, bag: &[613], gear: &[
-        (Gear::Head, &[113]), (Gear::Body, &[133]), (Gear::Right, &[500]), (Gear::Left, &[1050]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Ninja", first: 50, top: 55, bag: &[511, 616, 616], gear: &[
-        (Gear::Head, &[112, 123]), (Gear::Body, &[135]), (Gear::Right, &[601]), (Gear::Left, &[601]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Monk", first: 60, top: 65, bag: &[], gear: &[
-        (Gear::Body, &[136]), (Gear::Right, &[610]), (Gear::Left, &[610]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Pirate", first: 70, top: 75, bag: &[], gear: &[
-        (Gear::Body, &[139]), (Gear::Right, &[611]), (Gear::Left, &[612]), JEWELS[0], JEWELS[1], JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
-    Class { name: "Taoist", first: 100, top: 145, bag: &[], gear: &[
-        (Gear::Head, &[114]), (Gear::Body, &[134]), (Gear::Right, &[421]), (Gear::Neck, &[121]), (Gear::Ring, &[152]), JEWELS[2], JEWELS[3], JEWELS[4],
-    ] },
+    Class {
+        name: "Trojan",
+        first: 10,
+        top: 15,
+        bag: &[614, 614],
+        gear: &[
+            (Gear::Head, &[118]),
+            (Gear::Body, &[130]),
+            (Gear::Right, &[420]),
+            (Gear::Left, &[410]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Warrior",
+        first: 20,
+        top: 25,
+        bag: &[],
+        gear: &[
+            (Gear::Head, &[111]),
+            (Gear::Body, &[131]),
+            (Gear::Right, &[410]),
+            (Gear::Left, &[900]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Archer",
+        first: 40,
+        top: 45,
+        bag: &[613],
+        gear: &[
+            (Gear::Head, &[113]),
+            (Gear::Body, &[133]),
+            (Gear::Right, &[500]),
+            (Gear::Left, &[1050]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Ninja",
+        first: 50,
+        top: 55,
+        bag: &[511, 616, 616],
+        gear: &[
+            (Gear::Head, &[112, 123]),
+            (Gear::Body, &[135]),
+            (Gear::Right, &[601]),
+            (Gear::Left, &[601]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Monk",
+        first: 60,
+        top: 65,
+        bag: &[],
+        gear: &[
+            (Gear::Body, &[136]),
+            (Gear::Right, &[610]),
+            (Gear::Left, &[610]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Pirate",
+        first: 70,
+        top: 75,
+        bag: &[],
+        gear: &[
+            (Gear::Body, &[139]),
+            (Gear::Right, &[611]),
+            (Gear::Left, &[612]),
+            JEWELS[0],
+            JEWELS[1],
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
+    Class {
+        name: "Taoist",
+        first: 100,
+        top: 145,
+        bag: &[],
+        gear: &[
+            (Gear::Head, &[114]),
+            (Gear::Body, &[134]),
+            (Gear::Right, &[421]),
+            (Gear::Neck, &[121]),
+            (Gear::Ring, &[152]),
+            JEWELS[2],
+            JEWELS[3],
+            JEWELS[4],
+        ],
+    },
 ];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -244,7 +345,8 @@ struct Search {
 
 impl Search {
     fn contains(&self, at: Vec2) -> bool {
-        self.bounds.is_some_and(|(min, max)| at.cmpge(min).all() && at.cmplt(max).all())
+        self.bounds
+            .is_some_and(|(min, max)| at.cmpge(min).all() && at.cmplt(max).all())
     }
 
     /// The rows matching `query`, best first, the rest in `choices`' order.
@@ -253,7 +355,10 @@ impl Search {
         if self.field == Some(field) && self.query.as_deref() == Some(query.as_str()) {
             return;
         }
-        let mut matches: Vec<_> = choices().into_iter().filter_map(|row| Some((search_rank(&row, &query)?, row))).collect();
+        let mut matches: Vec<_> = choices()
+            .into_iter()
+            .filter_map(|row| Some((search_rank(&row, &query)?, row)))
+            .collect();
         matches.sort_by_key(|(rank, _)| *rank);
         self.rows = matches.into_iter().map(|(_, row)| row).collect();
         self.offset = 0;
@@ -310,10 +415,20 @@ fn search_rank(row: &Row, query: &str) -> Option<u8> {
 
 /// What search field `field` picks from, in the order it lists them.
 fn search_choices(field: Field, ui: &Ui, db: &crate::role::RoleDb, faces: &[i32]) -> Vec<Row> {
-    let row = |value: String, name: String, note: String, icon| Row { value, name, note, icon };
+    let row = |value: String, name: String, note: String, icon| Row {
+        value,
+        name,
+        note,
+        icon,
+    };
     // Looks and faces have no names; the NPCs that have them name them.
     let named_by = |pick: &dyn Fn(&data::Npc) -> bool| {
-        let mut names: Vec<&str> = data::get().npcs.iter().filter(|n| pick(n)).map(|n| n.name.as_str()).collect();
+        let mut names: Vec<&str> = data::get()
+            .npcs
+            .iter()
+            .filter(|n| pick(n))
+            .map(|n| n.name.as_str())
+            .collect();
         names.sort_unstable();
         names.dedup();
         names.join(", ")
@@ -322,21 +437,55 @@ fn search_choices(field: Field, ui: &Ui, db: &crate::role::RoleDb, faces: &[i32]
         Field::Item => {
             let mut items: Vec<_> = ui.items.values().collect();
             items.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
-            items.into_iter().map(|i| row(i.id.to_string(), i.name.clone(), i.id.to_string(), Icon::Item(i.id))).collect()
+            items
+                .into_iter()
+                .map(|i| {
+                    row(
+                        i.id.to_string(),
+                        i.name.clone(),
+                        i.id.to_string(),
+                        Icon::Item(i.id),
+                    )
+                })
+                .collect()
         }
-        Field::Map => data::get().maps().map(|(id, m)| row(id.to_string(), m.name.clone(), id.to_string(), Icon::None)).collect(),
+        Field::Map => data::get()
+            .maps()
+            .map(|(id, m)| row(id.to_string(), m.name.clone(), id.to_string(), Icon::None))
+            .collect(),
         Field::Monster | Field::Catalog => monster_kinds()
             .into_iter()
-            .map(|m| row(m.key.clone(), m.name.clone(), format!("Level {}", m.level), Icon::None))
+            .map(|m| {
+                row(
+                    m.key.clone(),
+                    m.name.clone(),
+                    format!("Level {}", m.level),
+                    Icon::None,
+                )
+            })
             .collect(),
         Field::Look => db
             .npc_looks()
             .into_iter()
-            .map(|look| row(look.to_string(), named_by(&|n| n.look == look), look.to_string(), Icon::None))
+            .map(|look| {
+                row(
+                    look.to_string(),
+                    named_by(&|n| n.look == look),
+                    look.to_string(),
+                    Icon::None,
+                )
+            })
             .collect(),
         Field::Face => faces
             .iter()
-            .map(|&face| row(face.to_string(), named_by(&|n| n.face.map(i32::from) == Some(face)), face.to_string(), Icon::Face(face)))
+            .map(|&face| {
+                row(
+                    face.to_string(),
+                    named_by(&|n| n.face.map(i32::from) == Some(face)),
+                    face.to_string(),
+                    Icon::Face(face),
+                )
+            })
             .collect(),
         _ => Vec::new(),
     }
@@ -344,7 +493,10 @@ fn search_choices(field: Field, ui: &Ui, db: &crate::role::RoleDb, faces: &[i32]
 
 /// Fields that pick a thing by searching for it.
 fn searched(field: Field) -> bool {
-    matches!(field, Field::Map | Field::Item | Field::Look | Field::Face | Field::Monster | Field::Catalog)
+    matches!(
+        field,
+        Field::Map | Field::Item | Field::Look | Field::Face | Field::Monster | Field::Catalog
+    )
 }
 
 fn find_item<'a>(ui: &'a Ui, query: &str) -> Result<&'a Item> {
@@ -379,10 +531,24 @@ fn monster_kinds() -> Vec<&'static data::Monster> {
 }
 
 /// A small label centred on `at`, on a dark backing.
-fn tag(gfx: &mut Gfx, f: &mut Frame, font: &crate::text::Font, s: &str, at: Vec2, color: [f32; 4], dpi: f32) {
+fn tag(
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    font: &crate::text::Font,
+    s: &str,
+    at: Vec2,
+    color: [f32; 4],
+    dpi: f32,
+) {
     let w = font.width(s, 10.0);
     let at = (at - Vec2::new(w / 2.0, 6.0)).round();
-    crate::kit::fill(gfx, f, at - Vec2::X * 2.0, Vec2::new(w + 4.0, 13.0), [0.008, 0.018, 0.024, 0.78]);
+    crate::kit::fill(
+        gfx,
+        f,
+        at - Vec2::X * 2.0,
+        Vec2::new(w + 4.0, 13.0),
+        [0.008, 0.018, 0.024, 0.78],
+    );
     font.draw(gfx, f, s, at, 10.0, color, dpi);
 }
 
@@ -392,7 +558,12 @@ fn outline(f: &mut Frame, center: Vec2, half: Vec2, width: f32, color: [f32; 4])
     let corners = [Vec2::NEG_Y, Vec2::X, Vec2::Y, Vec2::NEG_X].map(|p| half * p);
     for i in 0..4 {
         let (a, b) = (corners[i], corners[(i + 1) % 4]);
-        f.quad_points("white", [center + a, center + b, center + b * k, center + a * k], [0.0, 0.0, 1.0, 1.0], color);
+        f.quad_points(
+            "white",
+            [center + a, center + b, center + b * k, center + a * k],
+            [0.0, 0.0, 1.0, 1.0],
+            color,
+        );
     }
 }
 
@@ -522,7 +693,11 @@ impl Debug {
     }
 
     pub fn width(&self, window: u32, dpi: f32) -> u32 {
-        if self.open { ((340.0 * dpi).round() as u32).min(window / 2) } else { 0 }
+        if self.open {
+            ((340.0 * dpi).round() as u32).min(window / 2)
+        } else {
+            0
+        }
     }
 
     fn set(&mut self, field: Field, value: impl ToString) {
@@ -552,14 +727,27 @@ impl Debug {
         self.controls.iter().rev().find_map(|c| {
             let header = matches!(c.action, Action::Toggle | Action::Page(_));
             let result = matches!(c.action, Action::Result(_));
-            let visible = if header { at.y < HEADER_HEIGHT } else if result { in_search } else { (HEADER_HEIGHT..self.body_bottom).contains(&at.y) };
-            (visible && result == in_search && at.cmpge(c.at).all() && at.cmplt(c.at + c.size).all())
-                .then_some(c.action)
+            let visible = if header {
+                at.y < HEADER_HEIGHT
+            } else if result {
+                in_search
+            } else {
+                (HEADER_HEIGHT..self.body_bottom).contains(&at.y)
+            };
+            (visible
+                && result == in_search
+                && at.cmpge(c.at).all()
+                && at.cmplt(c.at + c.size).all())
+            .then_some(c.action)
         })
     }
 
     pub fn scroll(&mut self, at: Vec2, lines: i32) {
-        if self.list_bounds.is_some_and(|(min, max)| at.cmpge(min).all() && at.cmplt(max).all()) && !self.search.contains(at) {
+        if self
+            .list_bounds
+            .is_some_and(|(min, max)| at.cmpge(min).all() && at.cmplt(max).all())
+            && !self.search.contains(at)
+        {
             self.list_offset = self.list_offset.saturating_add_signed(-lines as isize);
         } else if self.focus.is_some() && self.search.contains(at) {
             self.search.offset = self
@@ -591,7 +779,9 @@ impl Debug {
         select: bool,
         shift: bool,
     ) -> bool {
-        if code == Some(KeyCode::Escape) && (self.dragged.take().is_some() || self.moving.take().is_some()) {
+        if code == Some(KeyCode::Escape)
+            && (self.dragged.take().is_some() || self.moving.take().is_some())
+        {
             self.sticky = false;
             self.blur();
             return true;
@@ -614,7 +804,11 @@ impl Debug {
             if let Some(i) = fields.iter().position(|&(f, _)| f == field) {
                 let (next, y) = fields[(i + 1) % fields.len()];
                 field = next;
-                let delta = if y < HEADER_HEIGHT { y - HEADER_HEIGHT } else { (y + ROW - self.body_bottom).max(0.0) };
+                let delta = if y < HEADER_HEIGHT {
+                    y - HEADER_HEIGHT
+                } else {
+                    (y + ROW - self.body_bottom).max(0.0)
+                };
                 self.scroll_y = (self.scroll_y + delta).clamp(0.0, self.scroll_max);
             }
             self.focus = Some(field);
@@ -679,7 +873,10 @@ impl Game {
 
     fn read_debug_hero(&mut self) {
         let p = self.hero.profession.0;
-        self.debug.class = CLASSES.iter().position(|c| (c.first..=c.top).contains(&p)).unwrap_or(self.debug.class);
+        self.debug.class = CLASSES
+            .iter()
+            .position(|c| (c.first..=c.top).contains(&p))
+            .unwrap_or(self.debug.class);
         self.debug.set(Field::Level, self.hero.level);
     }
 
@@ -746,7 +943,8 @@ impl Game {
                 }
                 // A cell left from the old map lands on the new one's entry if it's not on it.
                 let cell = pair(cell).ok();
-                self.change_map(map, cell, now).or_else(|_| self.change_map(map, None, now))?;
+                self.change_map(map, cell, now)
+                    .or_else(|_| self.change_map(map, None, now))?;
                 self.send_teleport();
                 return Ok(Some(format!("Went to {map}")));
             }
@@ -768,7 +966,9 @@ impl Game {
             Action::SetLevel => return self.debug_level(),
             Action::Preset(preset) => self.debug.preset = preset,
             Action::Class(n) => self.debug.class = n,
-            Action::ApplyPreset => return Ok(Some(self.become_class(self.debug.class, self.debug.preset))),
+            Action::ApplyPreset => {
+                return Ok(Some(self.become_class(self.debug.class, self.debug.preset)));
+            }
             Action::Result(row) => return self.pick_result(row, now),
             Action::GrabItem => {
                 let id = find_item(&self.ui, self.debug.value(Field::Item))?.id;
@@ -818,8 +1018,15 @@ impl Game {
             Action::SaveSpawn => return self.save_spawn(),
             Action::AddSpawn | Action::PlaceMonster => {
                 let monster = self.debug.value(Field::Catalog);
-                ensure!(data::get().monsters.contains_key(monster), "Choose a monster");
-                self.arm(if matches!(action, Action::AddSpawn) { Moving::NewSpawn } else { Moving::NewMonster });
+                ensure!(
+                    data::get().monsters.contains_key(monster),
+                    "Choose a monster"
+                );
+                self.arm(if matches!(action, Action::AddSpawn) {
+                    Moving::NewSpawn
+                } else {
+                    Moving::NewMonster
+                });
             }
             Action::RemoveSpawn => {
                 let id = self.debug.spawn.context("Pick a spawn")?;
@@ -833,8 +1040,16 @@ impl Game {
             }
             Action::PickSpawn(id) => {
                 self.select_spawn(id);
-                let at = self.online.spawns.iter().find(|(s, _)| *s == id).context("No such spawn")?.1.at;
-                return self.debug_teleport(self.world.nearest_walkable(IVec2::from_array(at)), now);
+                let at = self
+                    .online
+                    .spawns
+                    .iter()
+                    .find(|(s, _)| *s == id)
+                    .context("No such spawn")?
+                    .1
+                    .at;
+                return self
+                    .debug_teleport(self.world.nearest_walkable(IVec2::from_array(at)), now);
             }
         }
         Ok(None)
@@ -851,18 +1066,34 @@ impl Game {
         };
         let items = &self.ui.items;
         let pick = |families: &[u32]| {
-            let kin = items.values().filter(|i| families.contains(&(i.id / 1000)) && profession.meets(i.profession));
+            let kin = items
+                .values()
+                .filter(|i| families.contains(&(i.id / 1000)) && profession.meets(i.profession));
             match preset {
                 Preset::Maxed => kin
                     .filter(|i| i.level <= level)
                     .max_by_key(|i| (i.id % 10 == 9, i.level, i.id))
                     .map(|i| i.id),
-                _ => kin.filter(|i| i.id % 10 <= 5).min_by_key(|i| (i.level, i.id)).map(|i| i.id),
+                _ => kin
+                    .filter(|i| i.id % 10 <= 5)
+                    .min_by_key(|i| (i.level, i.id))
+                    .map(|i| i.id),
             }
         };
-        let stack = |id: u32| Stack { id, amount: if is_arrow(id) { 500 } else { 1 } };
-        let worn = class.gear.iter().map(|&(gear, families)| (gear, pick(families))).collect::<Vec<_>>();
-        let bag: Vec<_> = class.bag.iter().filter_map(|&family| pick(&[family])).collect();
+        let stack = |id: u32| Stack {
+            id,
+            amount: if is_arrow(id) { 500 } else { 1 },
+        };
+        let worn = class
+            .gear
+            .iter()
+            .map(|&(gear, families)| (gear, pick(families)))
+            .collect::<Vec<_>>();
+        let bag: Vec<_> = class
+            .bag
+            .iter()
+            .filter_map(|&family| pick(&[family]))
+            .collect();
         self.ui.inv.worn.fill(None);
         self.ui.inv.alt.fill(None);
         for (gear, id) in worn {
@@ -881,7 +1112,10 @@ impl Game {
                 .iter()
                 .filter_map(|&id| {
                     let top = self.ui.magics.get(&id)?.ranks.len().checked_sub(1)?;
-                    Some(Skill { id, level: if preset == Preset::Maxed { top } else { 0 } })
+                    Some(Skill {
+                        id,
+                        level: if preset == Preset::Maxed { top } else { 0 },
+                    })
                 })
                 .collect()
         };
@@ -934,7 +1168,9 @@ impl Game {
                 Field::Map | Field::Cell => Action::Teleport,
                 Field::Level => Action::SetLevel,
                 Field::Item | Field::Amount => Action::Give,
-                Field::NpcKey | Field::NpcName | Field::Look | Field::Face | Field::Dir => Action::SaveNpc,
+                Field::NpcKey | Field::NpcName | Field::Look | Field::Face | Field::Dir => {
+                    Action::SaveNpc
+                }
                 Field::Monster | Field::Spread | Field::Count | Field::Respawn => Action::SaveSpawn,
                 Field::Catalog => return true,
             };
@@ -955,7 +1191,8 @@ impl Game {
         ensure!(self.world.walkable(cell), "Choose a walkable cell");
         self.debug_reposition(cell, now);
         self.send_teleport();
-        self.debug.set(Field::Cell, format!("{},{}", cell.x, cell.y));
+        self.debug
+            .set(Field::Cell, format!("{},{}", cell.x, cell.y));
         (self.debug.cell, self.debug.tile) = (cell, self.world.tile(cell));
         Ok(Some(format!("Teleported to {},{}", cell.x, cell.y)))
     }
@@ -968,7 +1205,10 @@ impl Game {
             return true;
         }
         let in_game = world_mouse.filter(|_| !self.ui.over_ui());
-        if in_game.is_none() && self.debug.sticky && (self.debug.moving.is_some() || self.debug.dragged.is_some()) {
+        if in_game.is_none()
+            && self.debug.sticky
+            && (self.debug.moving.is_some() || self.debug.dragged.is_some())
+        {
             return true;
         }
         self.debug.sticky = false;
@@ -1007,8 +1247,14 @@ impl Game {
             ensure!(!self.ui.over_ui(), "Drop on the ground or into the bag");
             let cell = self.world.world_to_cell(pos);
             ensure!(self.world.walkable(cell), "Choose a walkable drop cell");
-            ensure!(!self.ground.iter().any(|item| item.cell == cell), "A ground item already occupies this cell");
-            self.send_command(net::Command::SpawnItem { stack: [stack.id, stack.amount], cell: cell.to_array() });
+            ensure!(
+                !self.ground.iter().any(|item| item.cell == cell),
+                "A ground item already occupies this cell"
+            );
+            self.send_command(net::Command::SpawnItem {
+                stack: [stack.id, stack.amount],
+                cell: cell.to_array(),
+            });
             return Ok(None);
         }
         Ok(Some(format!("Spawned {}", self.ui.items[&id].name)))
@@ -1028,12 +1274,22 @@ impl Game {
     fn send_outfit(&mut self) {
         let (bag, worn, alt) = self.ui.inv.stacks();
         let skills = self.hero.skills.iter().map(|s| (s.id, s.level)).collect();
-        self.send_command(net::Command::Outfit { bag, worn, alt, alt_on: self.ui.inv.alt_on, skills });
+        self.send_command(net::Command::Outfit {
+            bag,
+            worn,
+            alt,
+            alt_on: self.ui.inv.alt_on,
+            skills,
+        });
     }
 
     fn debug_level(&mut self) -> Result<Option<String>> {
         let level: u32 = self.debug.parse(Field::Level, "level")?;
-        ensure!((1..=rules::hero::MAX_LEVEL).contains(&level), "Level must be 1–{}", rules::hero::MAX_LEVEL);
+        ensure!(
+            (1..=rules::hero::MAX_LEVEL).contains(&level),
+            "Level must be 1–{}",
+            rules::hero::MAX_LEVEL
+        );
         let (profession, _, _, hp, mp, xp) = self.become_as_is();
         self.send_become(profession, level, 0, hp, mp, xp);
         self.hero.level = level;
@@ -1047,8 +1303,15 @@ impl Game {
         let amount: u32 = self.debug.parse(Field::Amount, "quantity")?;
         ensure!(amount > 0, "Quantity must be positive");
         // Arrows come in one stack; anything else one to a slot.
-        let (count, each) = if is_arrow(id) { (1, amount) } else { (amount as usize, 1) };
-        let room = self.ui.inv.room_for(&[], &vec![Stack { id, amount: each }; count]);
+        let (count, each) = if is_arrow(id) {
+            (1, amount)
+        } else {
+            (amount as usize, 1)
+        };
+        let room = self
+            .ui
+            .inv
+            .room_for(&[], &vec![Stack { id, amount: each }; count]);
         ensure!(room.is_some(), "Not enough room in the bag");
         for _ in 0..count {
             self.send_command(net::Command::Give([id, each]));
@@ -1084,19 +1347,32 @@ impl Game {
         let Some(field) = self.debug.focus.filter(|&f| searched(f)) else {
             return false;
         };
-        let query = if self.debug.select_all { String::new() } else { self.debug.value(field).to_owned() };
+        let query = if self.debug.select_all {
+            String::new()
+        } else {
+            self.debug.value(field).to_owned()
+        };
         if field == Field::Face && self.debug.faces.is_none() {
-            self.debug.faces = Some((1..MAX_FACE).filter(|&n| self.vfs.exists(&face_path(n))).collect());
+            self.debug.faces = Some(
+                (1..MAX_FACE)
+                    .filter(|&n| self.vfs.exists(&face_path(n)))
+                    .collect(),
+            );
         }
         let (ui, db, debug) = (&self.ui, &self.db, &mut self.debug);
         let faces = debug.faces.as_deref().unwrap_or_default();
-        debug.search.update(field, &query, || search_choices(field, ui, db, faces));
+        debug
+            .search
+            .update(field, &query, || search_choices(field, ui, db, faces));
         true
     }
 
     /// Puts search result `row` in its field, and saves what it changes.
     fn pick_result(&mut self, row: usize, now: f64) -> Result<Option<String>> {
-        let (Some(field), Some(row)) = (self.debug.search.field, self.debug.search.rows.get(row).cloned()) else {
+        let (Some(field), Some(row)) = (
+            self.debug.search.field,
+            self.debug.search.rows.get(row).cloned(),
+        ) else {
             return Ok(None);
         };
         self.debug.set(field, &row.value);
@@ -1116,22 +1392,33 @@ impl Game {
     }
 
     fn edit_spawn(&self, id: u32) -> Option<&net::SpawnArea> {
-        self.online.spawns.iter().find(|(s, _)| *s == id).map(|(_, s)| s)
+        self.online
+            .spawns
+            .iter()
+            .find(|(s, _)| *s == id)
+            .map(|(_, s)| s)
     }
 
     fn select_npc(&mut self, id: u32) {
-        let Some((_, npc, _)) = self.edit_npc(id).cloned() else { return };
+        let Some((_, npc, _)) = self.edit_npc(id).cloned() else {
+            return;
+        };
         let d = &mut self.debug;
         (d.npc, d.confirm_remove, d.reveal) = (Some(id), false, true);
         d.set(Field::NpcKey, &npc.key);
         d.set(Field::NpcName, &npc.name);
         d.set(Field::Look, npc.look);
-        d.set(Field::Face, npc.face.map_or(String::new(), |f| f.to_string()));
+        d.set(
+            Field::Face,
+            npc.face.map_or(String::new(), |f| f.to_string()),
+        );
         d.set(Field::Dir, npc.dir);
     }
 
     fn select_spawn(&mut self, id: u32) {
-        let Some(s) = self.edit_spawn(id).cloned() else { return };
+        let Some(s) = self.edit_spawn(id).cloned() else {
+            return;
+        };
         let d = &mut self.debug;
         (d.spawn, d.confirm_remove, d.reveal) = (Some(id), false, true);
         d.set(Field::Monster, &s.monster);
@@ -1145,12 +1432,30 @@ impl Game {
         if self.debug.npc.is_some_and(|id| self.edit_npc(id).is_none()) {
             self.debug.npc = None;
         }
-        if self.debug.spawn.is_some_and(|id| self.edit_spawn(id).is_none()) {
+        if self
+            .debug
+            .spawn
+            .is_some_and(|id| self.edit_spawn(id).is_none())
+        {
             self.debug.spawn = None;
         }
-        let Some(cell) = self.debug.awaiting else { return };
-        let npc = self.online.edit_npcs.iter().filter(|(_, _, c)| *c == cell).map(|(id, ..)| *id).max();
-        let spawn = self.online.spawns.iter().filter(|(_, s)| IVec2::from_array(s.at) == cell).map(|(id, _)| *id).max();
+        let Some(cell) = self.debug.awaiting else {
+            return;
+        };
+        let npc = self
+            .online
+            .edit_npcs
+            .iter()
+            .filter(|(_, _, c)| *c == cell)
+            .map(|(id, ..)| *id)
+            .max();
+        let spawn = self
+            .online
+            .spawns
+            .iter()
+            .filter(|(_, s)| IVec2::from_array(s.at) == cell)
+            .map(|(id, _)| *id)
+            .max();
         match (self.debug.tab, npc, spawn) {
             (Tab::Npcs, Some(id), _) => self.select_npc(id),
             (Tab::Spawns, _, Some(id)) => self.select_spawn(id),
@@ -1166,7 +1471,11 @@ impl Game {
             Field::Look => {
                 let looks = self.db.npc_looks();
                 let now: u32 = value.parse().unwrap_or(0);
-                let next = if step > 0 { looks.iter().find(|&&l| l > now) } else { looks.iter().rev().find(|&&l| l < now) };
+                let next = if step > 0 {
+                    looks.iter().find(|&&l| l > now)
+                } else {
+                    looks.iter().rev().find(|&&l| l < now)
+                };
                 next.context("No more looks")?.to_string()
             }
             Field::Face => {
@@ -1180,10 +1489,14 @@ impl Game {
                     n => n.to_string(),
                 }
             }
-            Field::Dir => (value.parse::<i32>().unwrap_or(0) + step).rem_euclid(8).to_string(),
+            Field::Dir => (value.parse::<i32>().unwrap_or(0) + step)
+                .rem_euclid(8)
+                .to_string(),
             Field::Monster => {
                 let kinds = monster_kinds();
-                let next = kinds.iter().position(|m| m.key == value).map_or(0, |i| (i as i32 + step).rem_euclid(kinds.len() as i32) as usize);
+                let next = kinds.iter().position(|m| m.key == value).map_or(0, |i| {
+                    (i as i32 + step).rem_euclid(kinds.len() as i32) as usize
+                });
                 kinds[next].key.clone()
             }
             _ => unreachable!(),
@@ -1201,8 +1514,20 @@ impl Game {
         let (_, old, cell) = self.edit_npc(id).cloned().context("No such NPC")?;
         let d = &self.debug;
         let key = d.value(Field::NpcKey).to_owned();
-        ensure!(!key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'), "A key has only a–z, 0–9 and _");
-        ensure!(self.online.edit_npcs.iter().all(|(n, o, _)| *n == id || o.key != key), "Another NPC is {key}");
+        ensure!(
+            !key.is_empty()
+                && key
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
+            "A key has only a–z, 0–9 and _"
+        );
+        ensure!(
+            self.online
+                .edit_npcs
+                .iter()
+                .all(|(n, o, _)| *n == id || o.key != key),
+            "Another NPC is {key}"
+        );
         let name = d.value(Field::NpcName).to_owned();
         ensure!(!name.is_empty(), "Enter a name");
         let look: u32 = d.parse(Field::Look, "look")?;
@@ -1210,30 +1535,55 @@ impl Game {
         let face = match d.value(Field::Face) {
             _ if old.shop => None,
             "" => None,
-            face => Some(face.parse::<u16>().ok().filter(|&f| self.vfs.exists(&face_path(f.into()))).with_context(|| format!("No face {face}"))?),
+            face => Some(
+                face.parse::<u16>()
+                    .ok()
+                    .filter(|&f| self.vfs.exists(&face_path(f.into())))
+                    .with_context(|| format!("No face {face}"))?,
+            ),
         };
         let dir: u8 = d.parse(Field::Dir, "direction")?;
         ensure!(dir < 8, "Direction is 0–7");
-        let npc = net::NpcEdit { key, name, look, dir, face, shop: old.shop };
+        let npc = net::NpcEdit {
+            key,
+            name,
+            look,
+            dir,
+            face,
+            shop: old.shop,
+        };
         if npc == old {
             return Ok(None);
         }
         let saved = format!("Saved {}", npc.key);
-        self.send_command(net::Command::PlaceNpc { id, npc, cell: cell.to_array() });
+        self.send_command(net::Command::PlaceNpc {
+            id,
+            npc,
+            cell: cell.to_array(),
+        });
         Ok(Some(saved))
     }
 
     fn spawn_fields(&self, at: IVec2) -> Result<net::SpawnArea> {
         let d = &self.debug;
         let monster = d.value(Field::Monster).to_owned();
-        ensure!(data::get().monsters.contains_key(&monster), "No monster {monster}");
+        ensure!(
+            data::get().monsters.contains_key(&monster),
+            "No monster {monster}"
+        );
         let spread: i32 = d.parse(Field::Spread, "spread")?;
         ensure!((0..=60).contains(&spread), "Spread is 0–60");
         let amount: u32 = d.parse(Field::Count, "amount")?;
         ensure!(amount <= 100, "Amount is 0–100");
         let respawn_secs: u32 = d.parse(Field::Respawn, "respawn")?;
         ensure!(respawn_secs > 0, "Respawn is at least 1 s");
-        Ok(net::SpawnArea { monster, at: at.to_array(), spread, amount, respawn_secs })
+        Ok(net::SpawnArea {
+            monster,
+            at: at.to_array(),
+            spread,
+            amount,
+            respawn_secs,
+        })
     }
 
     fn save_spawn(&mut self) -> Result<Option<String>> {
@@ -1243,7 +1593,10 @@ impl Game {
         if spawn == old {
             return Ok(None);
         }
-        self.send_command(net::Command::PlaceSpawn { id: Some(id), spawn });
+        self.send_command(net::Command::PlaceSpawn {
+            id: Some(id),
+            spawn,
+        });
         Ok(Some("Saved".into()))
     }
 
@@ -1253,15 +1606,32 @@ impl Game {
         let cell = self.world.world_to_cell(p);
         match self.debug.tab {
             Tab::Npcs => {
-                let id = self.online.npc_at(p).map(|i| self.online.npcs[i].id)
-                    .or_else(|| self.online.edit_npcs.iter().find(|(_, _, c)| *c == cell).map(|(id, ..)| *id));
-                let Some(&(id, _, at)) = id.and_then(|id| self.edit_npc(id)) else { return false };
+                let id = self
+                    .online
+                    .npc_at(p)
+                    .map(|i| self.online.npcs[i].id)
+                    .or_else(|| {
+                        self.online
+                            .edit_npcs
+                            .iter()
+                            .find(|(_, _, c)| *c == cell)
+                            .map(|(id, ..)| *id)
+                    });
+                let Some(&(id, _, at)) = id.and_then(|id| self.edit_npc(id)) else {
+                    return false;
+                };
                 self.select_npc(id);
                 self.debug.moving = Some(Moving::Npc(id, at - cell));
             }
             Tab::Spawns => {
                 let off = |s: &net::SpawnArea| (IVec2::from_array(s.at) - cell).abs().max_element();
-                let Some((id, s)) = self.online.spawns.iter().filter(|(_, s)| off(s) <= 1).min_by_key(|(_, s)| off(s)) else {
+                let Some((id, s)) = self
+                    .online
+                    .spawns
+                    .iter()
+                    .filter(|(_, s)| off(s) <= 1)
+                    .min_by_key(|(_, s)| off(s))
+                else {
                     return false;
                 };
                 let (id, at) = (*id, IVec2::from_array(s.at));
@@ -1276,13 +1646,20 @@ impl Game {
 
     fn drop_moving(&mut self, moving: Moving, cell: IVec2) -> Result<Option<String>> {
         let cell = cell + moving.offset();
-        ensure!(self.world.tile(cell).is_some(), "Choose a cell inside the map");
+        ensure!(
+            self.world.tile(cell).is_some(),
+            "Choose a cell inside the map"
+        );
         match moving {
             Moving::Npc(id, _) => {
                 let (_, npc, at) = self.edit_npc(id).cloned().context("No such NPC")?;
                 if at != cell {
                     ensure!(self.world.walkable(cell), "Choose a walkable cell");
-                    self.send_command(net::Command::PlaceNpc { id, npc, cell: cell.to_array() });
+                    self.send_command(net::Command::PlaceNpc {
+                        id,
+                        npc,
+                        cell: cell.to_array(),
+                    });
                 }
             }
             Moving::NewNpc => {
@@ -1294,19 +1671,31 @@ impl Game {
                 let mut spawn = self.edit_spawn(id).cloned().context("No such spawn")?;
                 if spawn.at != cell.to_array() {
                     spawn.at = cell.to_array();
-                    self.send_command(net::Command::PlaceSpawn { id: Some(id), spawn });
+                    self.send_command(net::Command::PlaceSpawn {
+                        id: Some(id),
+                        spawn,
+                    });
                 }
             }
             Moving::NewSpawn => {
                 let monster = self.debug.value(Field::Catalog).to_owned();
-                let spawn = net::SpawnArea { monster, at: cell.to_array(), spread: 10, amount: 5, respawn_secs: 10 };
+                let spawn = net::SpawnArea {
+                    monster,
+                    at: cell.to_array(),
+                    spread: 10,
+                    amount: 5,
+                    respawn_secs: 10,
+                };
                 self.debug.awaiting = Some(cell);
                 self.send_command(net::Command::PlaceSpawn { id: None, spawn });
             }
             Moving::NewMonster => {
                 ensure!(self.world.walkable(cell), "Choose a walkable cell");
                 let monster = self.debug.value(Field::Catalog).to_owned();
-                self.send_command(net::Command::SpawnMonster { monster, cell: cell.to_array() });
+                self.send_command(net::Command::SpawnMonster {
+                    monster,
+                    cell: cell.to_array(),
+                });
             }
         }
         Ok(None)
@@ -1370,8 +1759,11 @@ impl Game {
                 }
             }
         }
-        let on_screen = |at: Vec2, half: Vec2| at.cmpge(-half).all() && at.cmple(screen + half).all();
-        let mouse_cell = world_mouse.map(|p| self.world.world_to_cell(p) + self.debug.moving.map_or(IVec2::ZERO, Moving::offset));
+        let on_screen =
+            |at: Vec2, half: Vec2| at.cmpge(-half).all() && at.cmple(screen + half).all();
+        let mouse_cell = world_mouse.map(|p| {
+            self.world.world_to_cell(p) + self.debug.moving.map_or(IVec2::ZERO, Moving::offset)
+        });
         let font = &self.ui.font;
         match self.debug.tab {
             Tab::Npcs => {
@@ -1381,20 +1773,39 @@ impl Game {
                         continue;
                     }
                     let picked = self.debug.npc == Some(*id);
-                    f.diamond(at, half * 0.86, if picked { [0.11, 0.45, 1.0, 0.6] } else { [1.0, 0.85, 0.2, 0.4] });
-                    tag(gfx, f, font, &npc.key, at + Vec2::Y * (half.y + 8.0), if picked { WHITE } else { TEXT }, dpi);
+                    f.diamond(
+                        at,
+                        half * 0.86,
+                        if picked {
+                            [0.11, 0.45, 1.0, 0.6]
+                        } else {
+                            [1.0, 0.85, 0.2, 0.4]
+                        },
+                    );
+                    tag(
+                        gfx,
+                        f,
+                        font,
+                        &npc.key,
+                        at + Vec2::Y * (half.y + 8.0),
+                        if picked { WHITE } else { TEXT },
+                        dpi,
+                    );
                 }
-                if let (Some(Moving::Npc(..) | Moving::NewNpc), Some(cell)) = (self.debug.moving, mouse_cell) {
+                if let (Some(Moving::Npc(..) | Moving::NewNpc), Some(cell)) =
+                    (self.debug.moving, mouse_cell)
+                {
                     f.diamond(center(cell), half * 0.86, [0.11, 0.45, 1.0, 0.8]);
                 }
             }
             Tab::Spawns => {
-                let area = |f: &mut Frame, at: Vec2, spread: i32, fill: [f32; 4], edge: [f32; 4]| {
-                    let size = half * (2 * spread + 1) as f32;
-                    f.diamond(at, size, fill);
-                    outline(f, at, size, 2.0, edge);
-                    f.diamond(at, half * 1.5, edge);
-                };
+                let area =
+                    |f: &mut Frame, at: Vec2, spread: i32, fill: [f32; 4], edge: [f32; 4]| {
+                        let size = half * (2 * spread + 1) as f32;
+                        f.diamond(at, size, fill);
+                        outline(f, at, size, 2.0, edge);
+                        f.diamond(at, half * 1.5, edge);
+                    };
                 for (id, s) in &self.online.spawns {
                     let at = center(IVec2::from_array(s.at));
                     if !on_screen(at, half * (2 * s.spread + 2) as f32) {
@@ -1402,21 +1813,55 @@ impl Game {
                     }
                     let picked = self.debug.spawn == Some(*id);
                     if picked {
-                        area(f, at, s.spread, [0.11, 0.45, 1.0, 0.18], [0.11, 0.45, 1.0, 0.9]);
+                        area(
+                            f,
+                            at,
+                            s.spread,
+                            [0.11, 0.45, 1.0, 0.18],
+                            [0.11, 0.45, 1.0, 0.9],
+                        );
                     } else {
-                        area(f, at, s.spread, [1.0, 0.55, 0.15, 0.07], [1.0, 0.55, 0.15, 0.6]);
+                        area(
+                            f,
+                            at,
+                            s.spread,
+                            [1.0, 0.55, 0.15, 0.07],
+                            [1.0, 0.55, 0.15, 0.6],
+                        );
                     }
-                    let name = data::get().monsters.get(&s.monster).map_or(s.monster.as_str(), |m| m.name.as_str());
-                    tag(gfx, f, font, &format!("{name} ×{}", s.amount), at + Vec2::Y * (half.y * 1.5 + 8.0), if picked { WHITE } else { TEXT }, dpi);
+                    let name = data::get()
+                        .monsters
+                        .get(&s.monster)
+                        .map_or(s.monster.as_str(), |m| m.name.as_str());
+                    tag(
+                        gfx,
+                        f,
+                        font,
+                        &format!("{name} ×{}", s.amount),
+                        at + Vec2::Y * (half.y * 1.5 + 8.0),
+                        if picked { WHITE } else { TEXT },
+                        dpi,
+                    );
                 }
                 let spread = match self.debug.moving {
-                    Some(Moving::Spawn(id, _)) => self.online.spawns.iter().find(|(s, _)| *s == id).map(|(_, s)| s.spread),
+                    Some(Moving::Spawn(id, _)) => self
+                        .online
+                        .spawns
+                        .iter()
+                        .find(|(s, _)| *s == id)
+                        .map(|(_, s)| s.spread),
                     Some(Moving::NewSpawn) => Some(10),
                     Some(Moving::NewMonster) => Some(0),
                     _ => None,
                 };
                 if let (Some(spread), Some(cell)) = (spread, mouse_cell) {
-                    area(f, center(cell), spread, [0.11, 0.45, 1.0, 0.12], [0.11, 0.45, 1.0, 0.9]);
+                    area(
+                        f,
+                        center(cell),
+                        spread,
+                        [0.11, 0.45, 1.0, 0.12],
+                        [0.11, 0.45, 1.0, 0.9],
+                    );
                 }
             }
             _ => {}
@@ -1454,16 +1899,12 @@ impl Game {
             && self.ui.mouse.x >= 0.0
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
-            self.ui.icon_at(gfx, &mut self.hud_frame, id, at, Vec2::splat(29.0), 29.0);
+            self.ui
+                .icon_at(gfx, &mut self.hud_frame, id, at, Vec2::splat(29.0), 29.0);
         }
     }
 
-    pub(crate) fn build_debug(
-        &mut self,
-        gfx: &mut Gfx,
-        size: Vec2,
-        dpi: f32,
-    ) {
+    pub(crate) fn build_debug(&mut self, gfx: &mut Gfx, size: Vec2, dpi: f32) {
         self.update_search();
         let d = &mut self.debug;
         d.frame.clear();
@@ -1492,11 +1933,15 @@ impl Game {
         }
 
         let status = p.debug.status.as_ref().map(|(message, error)| {
-            (p.ui.font.wrap(message, p.inner() - 22.0, 12.0), if *error { ERROR } else { OK })
+            (
+                p.ui.font.wrap(message, p.inner() - 22.0, 12.0),
+                if *error { ERROR } else { OK },
+            )
         });
-        p.debug.body_bottom = size.y - status.as_ref().map_or(0.0, |(lines, _)| {
-            (17.0 * lines.len() as f32 + 18.0 + 2.0 * PAD).min(size.y / 3.0)
-        });
+        p.debug.body_bottom = size.y
+            - status.as_ref().map_or(0.0, |(lines, _)| {
+                (17.0 * lines.len() as f32 + 18.0 + 2.0 * PAD).min(size.y / 3.0)
+            });
         match tab {
             Tab::Hero => {
                 let hero = &self.hero;
@@ -1506,44 +1951,109 @@ impl Game {
                     ("Restore HP & MP", Action::Refill, Style::Normal),
                     ("Fill XP", Action::FillXp, Style::Normal),
                 ]);
-                p.field("Level", Field::Level, "", Some(("Set", Action::SetLevel, Style::Normal)));
+                p.field(
+                    "Level",
+                    Field::Level,
+                    "",
+                    Some(("Set", Action::SetLevel, Style::Normal)),
+                );
 
                 p.section("Class", "");
                 let class = p.debug.class;
-                let option = |n: usize| (CLASSES[n].name, Action::Class(n), Style::Selected(class == n));
+                let option = |n: usize| {
+                    (
+                        CLASSES[n].name,
+                        Action::Class(n),
+                        Style::Selected(class == n),
+                    )
+                };
                 p.buttons(std::array::from_fn::<_, 4, _>(option));
                 p.buttons(std::array::from_fn::<_, 3, _>(|n| option(n + 4)));
                 p.y += 6.0;
-                p.preset("Starter", "Level 1 · Basic gear · No skills", Preset::Starter);
-                p.preset("Skill testing", "Level 139 · Basic gear · All skills at rank 1", Preset::Skilled);
-                p.preset("Fully geared", "Level 139 · Super gear · Max-rank skills", Preset::Maxed);
-                p.buttons([(&format!("Become {}", CLASSES[class].name), Action::ApplyPreset, Style::Primary)]);
+                p.preset(
+                    "Starter",
+                    "Level 1 · Basic gear · No skills",
+                    Preset::Starter,
+                );
+                p.preset(
+                    "Skill testing",
+                    "Level 139 · Basic gear · All skills at rank 1",
+                    Preset::Skilled,
+                );
+                p.preset(
+                    "Fully geared",
+                    "Level 139 · Super gear · Max-rank skills",
+                    Preset::Maxed,
+                );
+                p.buttons([(
+                    &format!("Become {}", CLASSES[class].name),
+                    Action::ApplyPreset,
+                    Style::Primary,
+                )]);
             }
             Tab::World => {
                 p.section("Travel", "");
                 p.field("Map", Field::Map, "Search", None);
-                p.field("Cell", Field::Cell, "X, Y", Some(("Teleport", Action::Teleport, Style::Primary)));
-                p.buttons([("Minimap teleport", Action::MinimapTeleport, Style::Toggle(p.debug.minimap_teleport))]);
+                p.field(
+                    "Cell",
+                    Field::Cell,
+                    "X, Y",
+                    Some(("Teleport", Action::Teleport, Style::Primary)),
+                );
+                p.buttons([(
+                    "Minimap teleport",
+                    Action::MinimapTeleport,
+                    Style::Toggle(p.debug.minimap_teleport),
+                )]);
 
                 let [blocked, height, depth] = p.debug.overlays;
                 p.section("Overlays", "");
                 p.buttons([
-                    ("Blocked", Action::Overlay(Overlay::Blocked), Style::Toggle(blocked)),
-                    ("Height", Action::Overlay(Overlay::Height), Style::Toggle(height)),
-                    ("Depth", Action::Overlay(Overlay::Depth), Style::Toggle(depth)),
+                    (
+                        "Blocked",
+                        Action::Overlay(Overlay::Blocked),
+                        Style::Toggle(blocked),
+                    ),
+                    (
+                        "Height",
+                        Action::Overlay(Overlay::Height),
+                        Style::Toggle(height),
+                    ),
+                    (
+                        "Depth",
+                        Action::Overlay(Overlay::Depth),
+                        Style::Toggle(depth),
+                    ),
                 ]);
 
                 let c = p.debug.cell;
                 if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
                     p.section(&m.kind.name, &format!("{}, {}", m.cell.x, m.cell.y));
-                    let life = if m.alive() { format!("HP {} / {}", m.hp, m.kind.life) } else { "Defeated".into() };
+                    let life = if m.alive() {
+                        format!("HP {} / {}", m.hp, m.kind.life)
+                    } else {
+                        "Defeated".into()
+                    };
                     p.note(&format!("Level {} · {life}", m.kind.level), TEXT);
                 } else if let Some(tile) = p.debug.tile {
                     p.section("Tile", &format!("{}, {}", c.x, c.y));
                     let access = if tile.access == 0 { "Open" } else { "Blocked" };
-                    p.note(&format!("{access} · Surface {} · Elevation {}", tile.surface, tile.altitude), TEXT);
-                    if let Some(portal) = self.world.portals.iter().find(|portal| portal.cell == c) {
-                        p.note(&format!("Portal to map {} · {}, {}", portal.dest_map, portal.dest_cell.x, portal.dest_cell.y), ACCENT);
+                    p.note(
+                        &format!(
+                            "{access} · Surface {} · Elevation {}",
+                            tile.surface, tile.altitude
+                        ),
+                        TEXT,
+                    );
+                    if let Some(portal) = self.world.portals.iter().find(|portal| portal.cell == c)
+                    {
+                        p.note(
+                            &format!(
+                                "Portal to map {} · {}, {}",
+                                portal.dest_map, portal.dest_cell.x, portal.dest_cell.y
+                            ),
+                            ACCENT,
+                        );
                     }
                 }
             }
@@ -1551,8 +2061,20 @@ impl Game {
                 let npcs = &self.online.edit_npcs;
                 p.section("NPCs", &format!("{} on this map", npcs.len()));
                 let placing = p.debug.moving == Some(Moving::NewNpc);
-                p.buttons([("Add NPC", Action::AddNpc, if placing { Style::Selected(true) } else { Style::Primary })]);
-                if let Some((_, npc, cell)) = p.debug.npc.and_then(|id| npcs.iter().find(|(n, ..)| *n == id)) {
+                p.buttons([(
+                    "Add NPC",
+                    Action::AddNpc,
+                    if placing {
+                        Style::Selected(true)
+                    } else {
+                        Style::Primary
+                    },
+                )]);
+                if let Some((_, npc, cell)) = p
+                    .debug
+                    .npc
+                    .and_then(|id| npcs.iter().find(|(n, ..)| *n == id))
+                {
                     p.section(&npc.name, &format!("{}, {}", cell.x, cell.y));
                     p.field("Key", Field::NpcKey, "", None);
                     p.field("Name", Field::NpcName, "", None);
@@ -1566,26 +2088,59 @@ impl Game {
                     let confirm = p.debug.confirm_remove;
                     p.buttons([
                         ("Save", Action::SaveNpc, Style::Primary),
-                        (if confirm { "Confirm remove" } else { "Remove" }, Action::RemoveNpc, Style::Danger(confirm)),
+                        (
+                            if confirm { "Confirm remove" } else { "Remove" },
+                            Action::RemoveNpc,
+                            Style::Danger(confirm),
+                        ),
                     ]);
                 }
                 p.section("On this map", "");
                 let picked = p.debug.npc;
-                let rows: Vec<_> = npcs.iter().map(|(id, npc, _)| (Action::PickNpc(*id), npc.name.clone(), npc.key.clone(), picked == Some(*id))).collect();
+                let rows: Vec<_> = npcs
+                    .iter()
+                    .map(|(id, npc, _)| {
+                        (
+                            Action::PickNpc(*id),
+                            npc.name.clone(),
+                            npc.key.clone(),
+                            picked == Some(*id),
+                        )
+                    })
+                    .collect();
                 p.list(&rows);
             }
             Tab::Spawns => {
                 let spawns = &self.online.spawns;
-                let name = |key: &str| data::get().monsters.get(key).map_or(key.to_owned(), |m| m.name.clone());
+                let name = |key: &str| {
+                    data::get()
+                        .monsters
+                        .get(key)
+                        .map_or(key.to_owned(), |m| m.name.clone())
+                };
                 p.section("Spawns", &format!("{} on this map", spawns.len()));
                 p.field("Monster", Field::Catalog, "Search", None);
                 let moving = p.debug.moving;
-                let style = |m| if moving == Some(m) { Style::Selected(true) } else { Style::Primary };
+                let style = |m| {
+                    if moving == Some(m) {
+                        Style::Selected(true)
+                    } else {
+                        Style::Primary
+                    }
+                };
                 p.buttons([
-                    ("Place monster", Action::PlaceMonster, style(Moving::NewMonster)),
+                    (
+                        "Place monster",
+                        Action::PlaceMonster,
+                        style(Moving::NewMonster),
+                    ),
                     ("Add spawn", Action::AddSpawn, style(Moving::NewSpawn)),
                 ]);
-                if let Some((_, s)) = p.debug.spawn.and_then(|id| spawns.iter().find(|(n, _)| *n == id)) {
+                if let Some((_, s)) = p
+                    .debug
+                    .spawn
+                    .and_then(|id| spawns.iter().find(|(n, _)| *n == id))
+                {
                     p.section(&name(&s.monster), &format!("{}, {}", s.at[0], s.at[1]));
                     p.stepper("Monster", Field::Monster, "Search");
                     p.field("Spread", Field::Spread, "", None);
@@ -1594,28 +2149,50 @@ impl Game {
                     let confirm = p.debug.confirm_remove;
                     p.buttons([
                         ("Save", Action::SaveSpawn, Style::Primary),
-                        (if confirm { "Confirm remove" } else { "Remove" }, Action::RemoveSpawn, Style::Danger(confirm)),
+                        (
+                            if confirm { "Confirm remove" } else { "Remove" },
+                            Action::RemoveSpawn,
+                            Style::Danger(confirm),
+                        ),
                     ]);
                 }
                 p.section("On this map", "");
                 let picked = p.debug.spawn;
                 let rows: Vec<_> = spawns
                     .iter()
-                    .map(|(id, s)| (Action::PickSpawn(*id), format!("{} ×{}", name(&s.monster), s.amount), format!("{}, {}", s.at[0], s.at[1]), picked == Some(*id)))
+                    .map(|(id, s)| {
+                        (
+                            Action::PickSpawn(*id),
+                            format!("{} ×{}", name(&s.monster), s.amount),
+                            format!("{}, {}", s.at[0], s.at[1]),
+                            picked == Some(*id),
+                        )
+                    })
                     .collect();
                 p.list(&rows);
             }
             Tab::Items => {
-                let free = (0..crate::ui::BAG).filter(|&cell| self.ui.inv.at_cell(cell).is_none()).count();
+                let free = (0..crate::ui::BAG)
+                    .filter(|&cell| self.ui.inv.at_cell(cell).is_none())
+                    .count();
                 p.section("Items", &format!("{free} free bag cells"));
                 p.field("Item", Field::Item, "Search", None);
                 if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
                     p.card(Action::GrabItem, item.id, &item.name);
                 }
-                p.field("Quantity", Field::Amount, "", Some(("Add to bag", Action::Give, Style::Primary)));
+                p.field(
+                    "Quantity",
+                    Field::Amount,
+                    "",
+                    Some(("Add to bag", Action::Give, Style::Primary)),
+                );
                 let confirm = p.debug.confirm_clear_bag;
                 p.buttons([(
-                    if confirm { "Confirm empty bag" } else { "Empty bag" },
+                    if confirm {
+                        "Confirm empty bag"
+                    } else {
+                        "Empty bag"
+                    },
                     Action::ClearBag,
                     Style::Danger(confirm),
                 )]);
@@ -1636,12 +2213,30 @@ impl Game {
                     0 => String::new(),
                     n => format!(" · {n} loading"),
                 };
-                p.note(&format!("{draws} draws · {triangles} triangles · {} textures{loading}", p.gfx.textures()), TEXT);
-                p.buttons([("VSync", Action::Graphics(Setting::Vsync), Style::Toggle(g.vsync))]);
+                p.note(
+                    &format!(
+                        "{draws} draws · {triangles} triangles · {} textures{loading}",
+                        p.gfx.textures()
+                    ),
+                    TEXT,
+                );
+                p.buttons([(
+                    "VSync",
+                    Action::Graphics(Setting::Vsync),
+                    Style::Toggle(g.vsync),
+                )]);
                 p.section("Textures", "");
                 p.buttons([
-                    ("Upscaled textures", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
-                    ("Edge filtering", Action::Graphics(Setting::Filter), Style::Toggle(g.filter)),
+                    (
+                        "Upscaled textures",
+                        Action::Graphics(Setting::Hd),
+                        Style::Toggle(g.hd),
+                    ),
+                    (
+                        "Edge filtering",
+                        Action::Graphics(Setting::Filter),
+                        Style::Toggle(g.filter),
+                    ),
                 ]);
                 p.slider("Sharpen", Slider::Sharpen);
                 p.section("Environment", "");
@@ -1649,15 +2244,30 @@ impl Game {
                 p.slider("Clouds", Slider::Clouds);
                 p.slider("Color grade", Slider::Grade);
                 p.section("Characters", "");
-                p.choice("Smoothing", [("Off", 0), ("Low", 1), ("High", 2)].map(|(label, n)| {
-                    (label, Action::Graphics(Setting::Smoothing(n)), g.smoothing == n)
-                }));
+                p.choice(
+                    "Smoothing",
+                    [("Off", 0), ("Low", 1), ("High", 2)].map(|(label, n)| {
+                        (
+                            label,
+                            Action::Graphics(Setting::Smoothing(n)),
+                            g.smoothing == n,
+                        )
+                    }),
+                );
                 p.slider("Light", Slider::Light);
                 p.slider("Rim light", Slider::Rim);
                 p.slider("Soft shadows", Slider::Shadows);
-                p.buttons([("Smooth edges", Action::Graphics(Setting::Edges), Style::Toggle(g.smooth_edges))]);
+                p.buttons([(
+                    "Smooth edges",
+                    Action::Graphics(Setting::Edges),
+                    Style::Toggle(g.smooth_edges),
+                )]);
                 p.y += GAP;
-                p.buttons([("Restore defaults", Action::Graphics(Setting::Reset), Style::Normal)]);
+                p.buttons([(
+                    "Restore defaults",
+                    Action::Graphics(Setting::Reset),
+                    Style::Normal,
+                )]);
             }
         }
         p.debug.scroll_max = (p.y + PAD + p.debug.scroll_y - p.debug.body_bottom).max(0.0);
@@ -1669,7 +2279,11 @@ impl Game {
             let view = p.debug.body_bottom - HEADER_HEIGHT;
             let content = view + p.debug.scroll_max;
             let at = HEADER_HEIGHT + view * p.debug.scroll_y / content;
-            p.block(Vec2::new(size.x - 5.0, at), Vec2::new(2.0, view * view / content), MUTED);
+            p.block(
+                Vec2::new(size.x - 5.0, at),
+                Vec2::new(2.0, view * view / content),
+                MUTED,
+            );
         }
         p.block(Vec2::new(size.x - 1.0, 0.0), Vec2::new(1.0, size.y), LINE);
         p.header(tab);
@@ -1740,7 +2354,11 @@ impl Panel<'_> {
     }
 
     fn header(&mut self, tab: Tab) {
-        self.block(Vec2::ZERO, Vec2::new(self.size.x - 1.0, HEADER_HEIGHT), HEADER);
+        self.block(
+            Vec2::ZERO,
+            Vec2::new(self.size.x - 1.0, HEADER_HEIGHT),
+            HEADER,
+        );
         self.label("Game master", Vec2::new(PAD, 15.0), 15.0, TEXT);
         let close = Vec2::new(self.size.x - PAD - 26.0, 11.0);
         self.button("×", Action::Toggle, close, 26.0, Style::Normal);
@@ -1761,12 +2379,21 @@ impl Panel<'_> {
             let px = 13.0 * ((width - 4.0) / self.ui.font.width(name, 13.0)).min(1.0);
             let w = self.ui.font.width(name, px);
             let color = if active || hover { TEXT } else { MUTED };
-            self.label(name, at + Vec2::new((width - w) / 2.0, 10.0 + (13.0 - px) / 2.0), px, color);
+            self.label(
+                name,
+                at + Vec2::new((width - w) / 2.0, 10.0 + (13.0 - px) / 2.0),
+                px,
+                color,
+            );
             if active {
                 self.block(at + Vec2::new(0.0, 34.0), Vec2::new(width, 2.0), ACCENT);
             }
         }
-        self.block(Vec2::new(0.0, HEADER_HEIGHT), Vec2::new(self.size.x - 1.0, 1.0), LINE);
+        self.block(
+            Vec2::new(0.0, HEADER_HEIGHT),
+            Vec2::new(self.size.x - 1.0, 1.0),
+            LINE,
+        );
     }
 
     /// A group heading, with an optional note on the right.
@@ -1775,7 +2402,12 @@ impl Panel<'_> {
         self.label(title, Vec2::new(PAD, self.y - 2.0), 14.0, TEXT);
         if !note.is_empty() {
             let w = self.ui.font.width(note, 11.0);
-            self.label(note, Vec2::new(self.size.x - PAD - w, self.y + 1.0), 11.0, MUTED);
+            self.label(
+                note,
+                Vec2::new(self.size.x - PAD - w, self.y + 1.0),
+                11.0,
+                MUTED,
+            );
         }
         self.y += 24.0;
     }
@@ -1794,7 +2426,11 @@ impl Panel<'_> {
             _ => (BUTTON, if hover { HOVER } else { BUTTON }, TEXT),
         };
         self.frame(at, size, border, fill);
-        let extra = if matches!(style, Style::Toggle(_)) { 16.0 } else { 0.0 };
+        let extra = if matches!(style, Style::Toggle(_)) {
+            16.0
+        } else {
+            0.0
+        };
         let natural = self.ui.font.width(label, 12.0);
         let px = 12.0 * ((width - extra - 7.0) / natural.max(1.0)).clamp(0.75, 1.0);
         let w = self.ui.font.width(label, px);
@@ -1817,16 +2453,32 @@ impl Panel<'_> {
         let size = Vec2::new(self.inner(), 30.0 + 14.0 * lines.len() as f32);
         let hover = self.control(Action::Preset(preset), at, size);
         let selected = self.debug.preset == preset;
-        let fill = if selected { SELECT } else if hover { HOVER } else { HEADER };
+        let fill = if selected {
+            SELECT
+        } else if hover {
+            HOVER
+        } else {
+            HEADER
+        };
         let border = if selected { ACCENT } else { LINE };
         self.frame(at, size, border, fill);
-        self.frame(at + Vec2::new(12.0, 17.0), Vec2::splat(12.0), if selected { ACCENT } else { MUTED }, INPUT);
+        self.frame(
+            at + Vec2::new(12.0, 17.0),
+            Vec2::splat(12.0),
+            if selected { ACCENT } else { MUTED },
+            INPUT,
+        );
         if selected {
             self.block(at + Vec2::new(15.0, 20.0), Vec2::splat(6.0), ACCENT);
         }
         self.label(name, at + Vec2::new(34.0, 6.0), 13.0, TEXT);
         for (i, line) in lines.iter().enumerate() {
-            self.label(line, at + Vec2::new(34.0, 24.0 + 14.0 * i as f32), 11.0, if selected { TEXT } else { MUTED });
+            self.label(
+                line,
+                at + Vec2::new(34.0, 24.0 + 14.0 * i as f32),
+                11.0,
+                if selected { TEXT } else { MUTED },
+            );
         }
         self.y += size.y + GAP;
     }
@@ -1836,8 +2488,20 @@ impl Panel<'_> {
         let at = Vec2::new(PAD + LABEL, self.y - GAP + 2.0);
         let size = Vec2::new(self.inner() - LABEL, 32.0);
         let hover = self.control(action, at, size);
-        self.frame(at, size, if hover { ACCENT } else { LINE }, if hover { HOVER } else { HEADER });
-        self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 2.0), Vec2::splat(28.0), 26.0);
+        self.frame(
+            at,
+            size,
+            if hover { ACCENT } else { LINE },
+            if hover { HOVER } else { HEADER },
+        );
+        self.ui.icon_at(
+            self.gfx,
+            &mut self.debug.frame,
+            id,
+            at + Vec2::new(4.0, 2.0),
+            Vec2::splat(28.0),
+            26.0,
+        );
         let name = self.ui.font.wrap(name, size.x - 38.0 - 16.0, 12.0);
         self.label(&name[0], at + Vec2::new(38.0, 9.0), 12.0, TEXT);
         self.y = at.y + size.y + GAP;
@@ -1848,7 +2512,11 @@ impl Panel<'_> {
         self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
         let at = Vec2::new(PAD + LABEL, self.y);
         let width = self.inner() - LABEL - 44.0;
-        let hover = self.control(Action::Graphics(Setting::Slide(slider)), at, Vec2::new(width, ROW));
+        let hover = self.control(
+            Action::Graphics(Setting::Slide(slider)),
+            at,
+            Vec2::new(width, ROW),
+        );
         let value = slider.value(&mut self.debug.graphics);
         if self.debug.sliding == Some(slider) {
             *value = ((self.mouse.x - at.x) / width).clamp(0.0, 1.0);
@@ -1859,17 +2527,38 @@ impl Panel<'_> {
         self.block(track, Vec2::new((width * value).round(), 4.0), ACCENT);
         let active = hover || self.debug.sliding == Some(slider);
         let knob = Vec2::new(at.x + (width * value).round() - 5.0, at.y + 6.0);
-        self.frame(knob, Vec2::new(10.0, 14.0), if active { ACCENT } else { INPUT_LINE }, if active { TEXT } else { MUTED });
+        self.frame(
+            knob,
+            Vec2::new(10.0, 14.0),
+            if active { ACCENT } else { INPUT_LINE },
+            if active { TEXT } else { MUTED },
+        );
         let text = format!("{:.0}%", value * 100.0);
         let w = self.ui.font.width(&text, 12.0);
-        self.label(&text, Vec2::new(self.size.x - PAD - w, self.y + 6.0), 12.0, TEXT);
+        self.label(
+            &text,
+            Vec2::new(self.size.x - PAD - w, self.y + 6.0),
+            12.0,
+            TEXT,
+        );
         self.y += ROW + GAP;
     }
 
-    fn button_row<const N: usize>(&mut self, x0: f32, avail: f32, buttons: [(&str, Action, Style); N]) {
+    fn button_row<const N: usize>(
+        &mut self,
+        x0: f32,
+        avail: f32,
+        buttons: [(&str, Action, Style); N],
+    ) {
         let width = (avail - GAP * (N - 1) as f32) / N as f32;
         for (i, (label, action, style)) in buttons.into_iter().enumerate() {
-            self.button(label, action, Vec2::new(x0 + (width + GAP) * i as f32, self.y), width, style);
+            self.button(
+                label,
+                action,
+                Vec2::new(x0 + (width + GAP) * i as f32, self.y),
+                width,
+                style,
+            );
         }
         self.y += ROW + GAP;
     }
@@ -1877,7 +2566,11 @@ impl Panel<'_> {
     /// A labelled row of options, one of them on.
     fn choice<const N: usize>(&mut self, label: &str, options: [(&str, Action, bool); N]) {
         self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
-        self.button_row(PAD + LABEL, self.inner() - LABEL, options.map(|(t, a, on)| (t, a, Style::Selected(on))));
+        self.button_row(
+            PAD + LABEL,
+            self.inner() - LABEL,
+            options.map(|(t, a, on)| (t, a, Style::Selected(on))),
+        );
     }
 
     /// Buttons sharing one row.
@@ -1886,7 +2579,13 @@ impl Panel<'_> {
     }
 
     /// A labelled input, with the button that acts on it (Enter does the same).
-    fn field(&mut self, label: &str, field: Field, placeholder: &str, button: Option<(&str, Action, Style)>) {
+    fn field(
+        &mut self,
+        label: &str,
+        field: Field,
+        placeholder: &str,
+        button: Option<(&str, Action, Style)>,
+    ) {
         self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
         let mut width = self.inner() - LABEL;
         if let Some((label, action, style)) = button {
@@ -1903,9 +2602,26 @@ impl Panel<'_> {
     fn stepper(&mut self, label: &str, field: Field, placeholder: &str) {
         self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
         let (x, width) = (PAD + LABEL, self.inner() - LABEL);
-        self.button("<", Action::Step(field, -1), Vec2::new(x, self.y), ROW, Style::Normal);
-        self.input(field, Vec2::new(x + ROW + 4.0, self.y), width - 2.0 * (ROW + 4.0), placeholder);
-        self.button(">", Action::Step(field, 1), Vec2::new(x + width - ROW, self.y), ROW, Style::Normal);
+        self.button(
+            "<",
+            Action::Step(field, -1),
+            Vec2::new(x, self.y),
+            ROW,
+            Style::Normal,
+        );
+        self.input(
+            field,
+            Vec2::new(x + ROW + 4.0, self.y),
+            width - 2.0 * (ROW + 4.0),
+            placeholder,
+        );
+        self.button(
+            ">",
+            Action::Step(field, 1),
+            Vec2::new(x + width - ROW, self.y),
+            ROW,
+            Style::Normal,
+        );
         self.y += ROW + GAP;
     }
 
@@ -1917,7 +2633,9 @@ impl Panel<'_> {
         }
         let at = Vec2::new(PAD + LABEL + ROW + 4.0, self.y - GAP + 2.0);
         self.frame(at, Vec2::splat(66.0), LINE, INPUT);
-        self.debug.frame.sprite(&path, at + Vec2::ONE, Vec2::splat(64.0));
+        self.debug
+            .frame
+            .sprite(&path, at + Vec2::ONE, Vec2::splat(64.0));
         self.y = at.y + 66.0 + GAP;
     }
 
@@ -1943,19 +2661,28 @@ impl Panel<'_> {
         let (top, width) = (self.y, self.inner());
         let room = (((self.debug.body_bottom - PAD - top) / LIST_ROW).floor() as usize).max(4);
         let d = &mut *self.debug;
-        if std::mem::take(&mut d.reveal) && let Some(i) = rows.iter().position(|r| r.3) {
+        if std::mem::take(&mut d.reveal)
+            && let Some(i) = rows.iter().position(|r| r.3)
+        {
             d.list_offset = d.list_offset.clamp((i + 1).saturating_sub(room), i);
         }
         d.list_offset = d.list_offset.min(rows.len().saturating_sub(room));
         let offset = d.list_offset;
-        d.list_bounds = Some((Vec2::new(PAD, top), Vec2::new(PAD + width, top + room as f32 * LIST_ROW)));
+        d.list_bounds = Some((
+            Vec2::new(PAD, top),
+            Vec2::new(PAD + width, top + room as f32 * LIST_ROW),
+        ));
         for (action, name, note, selected) in rows.iter().skip(offset).take(room) {
             self.row(*action, name, note, *selected);
         }
         if rows.len() > room {
             let view = room as f32 * LIST_ROW;
             let at = top + view * offset as f32 / rows.len() as f32;
-            self.block(Vec2::new(self.size.x - PAD + 4.0, at), Vec2::new(2.0, view * room as f32 / rows.len() as f32), MUTED);
+            self.block(
+                Vec2::new(self.size.x - PAD + 4.0, at),
+                Vec2::new(2.0, view * room as f32 / rows.len() as f32),
+                MUTED,
+            );
         }
         self.y = top + room as f32 * LIST_ROW;
     }
@@ -1964,7 +2691,13 @@ impl Panel<'_> {
         let size = Vec2::new(width, ROW);
         let hover = self.control(Action::Edit(field), at, size);
         let focused = self.debug.focus == Some(field);
-        let border = if focused { ACCENT } else if hover { MUTED } else { INPUT_LINE };
+        let border = if focused {
+            ACCENT
+        } else if hover {
+            MUTED
+        } else {
+            INPUT_LINE
+        };
         self.frame(at, size, border, INPUT);
         let input = &self.debug.fields[field as usize];
         let limit = width - 16.0;
@@ -1985,9 +2718,17 @@ impl Panel<'_> {
         let visible = if empty { placeholder } else { &value[..end] }.to_owned();
         if focused && self.debug.select_all && !empty {
             let value_width = self.ui.font.width(&visible, 12.0);
-            self.block(value_at - Vec2::new(1.0, 2.0), Vec2::new(value_width + 2.0, 17.0), SELECT);
+            self.block(
+                value_at - Vec2::new(1.0, 2.0),
+                Vec2::new(value_width + 2.0, 17.0),
+                SELECT,
+            );
         } else if focused {
-            let x = if self.debug.select_all { 0.0 } else { self.ui.font.width(&input.text[start..cursor], 12.0) };
+            let x = if self.debug.select_all {
+                0.0
+            } else {
+                self.ui.font.width(&input.text[start..cursor], 12.0)
+            };
             self.block(value_at + Vec2::new(x, -2.0), Vec2::new(1.0, 17.0), ACCENT);
         }
         self.label(&visible, value_at, 12.0, if empty { FAINT } else { TEXT });
@@ -2002,8 +2743,18 @@ impl Panel<'_> {
         let times: Vec<f32> = self.debug.frame_times.iter().copied().collect();
         for (i, ms) in times.into_iter().enumerate() {
             let h = (ms / (4.0 * steady) * (size.y - 2.0)).clamp(1.0, size.y - 2.0);
-            let color = if ms > 2.0 * steady { ERROR } else if ms > 1.2 * steady { TEXT } else { ACCENT };
-            self.block(at + Vec2::new(1.0 + i as f32 * bar, size.y - 1.0 - h), Vec2::new(bar, h), color);
+            let color = if ms > 2.0 * steady {
+                ERROR
+            } else if ms > 1.2 * steady {
+                TEXT
+            } else {
+                ACCENT
+            };
+            self.block(
+                at + Vec2::new(1.0 + i as f32 * bar, size.y - 1.0 - h),
+                Vec2::new(bar, h),
+                color,
+            );
         }
         self.y += size.y + GAP;
     }
@@ -2018,13 +2769,22 @@ impl Panel<'_> {
 
     fn status(&mut self, lines: &[String], color: [f32; 4]) {
         let y = self.debug.body_bottom;
-        self.block(Vec2::new(0.0, y), Vec2::new(self.size.x, self.size.y - y), BG);
+        self.block(
+            Vec2::new(0.0, y),
+            Vec2::new(self.size.x, self.size.y - y),
+            BG,
+        );
         let height = (17.0 * lines.len() as f32 + 18.0).min(self.size.y - y);
         let at = Vec2::new(PAD, y + ((self.size.y - y - height) / 2.0).max(0.0));
         self.frame(at, Vec2::new(self.inner(), height), LINE, HEADER);
         self.block(at, Vec2::new(3.0, height), color);
         for (i, line) in lines.iter().enumerate() {
-            self.label(line, at + Vec2::new(14.0, 9.0 + 17.0 * i as f32), 12.0, TEXT);
+            self.label(
+                line,
+                at + Vec2::new(14.0, 9.0 + 17.0 * i as f32),
+                12.0,
+                TEXT,
+            );
         }
     }
 
@@ -2032,12 +2792,9 @@ impl Panel<'_> {
         let Some(field) = self.debug.focus.filter(|&f| searched(f)) else {
             return;
         };
-        let Some((field_at, field_size)) = self
-            .debug
-            .controls
-            .iter()
-            .find_map(|c| matches!(c.action, Action::Edit(f) if f == field).then_some((c.at, c.size)))
-        else {
+        let Some((field_at, field_size)) = self.debug.controls.iter().find_map(|c| {
+            matches!(c.action, Action::Edit(f) if f == field).then_some((c.at, c.size))
+        }) else {
             return;
         };
         let count = self.debug.search.rows.len();
@@ -2078,13 +2835,22 @@ impl Panel<'_> {
             let text_x = match row.icon {
                 Icon::None => 8.0,
                 Icon::Item(id) => {
-                    self.ui.icon_at(self.gfx, &mut self.debug.frame, id, at + Vec2::new(4.0, 2.0), Vec2::splat(24.0), 22.0);
+                    self.ui.icon_at(
+                        self.gfx,
+                        &mut self.debug.frame,
+                        id,
+                        at + Vec2::new(4.0, 2.0),
+                        Vec2::splat(24.0),
+                        22.0,
+                    );
                     34.0
                 }
                 Icon::Face(face) => {
                     let path = face_path(face);
                     if self.gfx.texture_size(&path).is_some() {
-                        self.debug.frame.sprite(&path, at + Vec2::new(4.0, 2.0), Vec2::splat(24.0));
+                        self.debug
+                            .frame
+                            .sprite(&path, at + Vec2::new(4.0, 2.0), Vec2::splat(24.0));
                     }
                     34.0
                 }
@@ -2117,7 +2883,13 @@ mod tests {
         game.debug_action(Action::Edit(Field::Item), 0.0);
         game.debug_key(None, Some("108800"), false, false, false, 0.0);
         assert!(game.update_search());
-        let row = game.debug.search.rows.iter().position(|r| r.value == "1088001").unwrap();
+        let row = game
+            .debug
+            .search
+            .rows
+            .iter()
+            .position(|r| r.value == "1088001")
+            .unwrap();
 
         let cell = game.hero.cell;
         let pos = game.world.cell_to_world(cell);
@@ -2162,7 +2934,10 @@ mod tests {
         game.debug.set(Field::Level, 0);
         assert!(game.run_debug_action(Action::SetLevel, 0.0).is_err());
 
-        let stack = Stack { id: 410009, amount: 1 };
+        let stack = Stack {
+            id: 410009,
+            amount: 1,
+        };
         game.ui.inv.bag[0] = Some(stack);
         game.debug.set(Field::Item, stack.id);
         game.run_debug_action(Action::ClearBag, 0.0).unwrap();
@@ -2175,7 +2950,8 @@ mod tests {
 
         game.debug.picked_monster = Some(0);
         game.target = Some(0);
-        game.debug.set(Field::Cell, format!("{},{}", cell.x, cell.y));
+        game.debug
+            .set(Field::Cell, format!("{},{}", cell.x, cell.y));
         game.run_debug_action(Action::Teleport, 10.0).unwrap();
         assert!(game.target.is_none());
 
@@ -2183,26 +2959,48 @@ mod tests {
         game.debug.set(Field::Map, "phoenix_castle");
         game.debug.set(Field::Cell, "193,266");
         game.run_debug_action(Action::Teleport, 10.0).unwrap();
-        assert_eq!((game.world.id.to_string(), game.hero.cell), ("phoenix_castle".into(), IVec2::new(193, 266)));
+        assert_eq!(
+            (game.world.id.to_string(), game.hero.cell),
+            ("phoenix_castle".into(), IVec2::new(193, 266))
+        );
         assert!(game.debug.picked_monster.is_none());
         assert!(game.ground.is_empty());
     }
 
     #[test]
     fn applying_a_preset_dresses_levels_and_teaches_the_selected_class() {
-        let Some(mut game) = crate::test_game() else { return };
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
         let archer = CLASSES.iter().position(|c| c.name == "Archer").unwrap();
-        assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
+        assert!(
+            game.ui
+                .inv
+                .bag
+                .iter()
+                .chain(&game.ui.inv.worn)
+                .all(Option::is_none)
+        );
 
         let previous = (game.hero.profession.0, game.hero.level);
         game.debug_action(Action::Class(archer), 0.0);
         game.debug_action(Action::Preset(Preset::Starter), 0.0);
         assert_eq!((game.hero.profession.0, game.hero.level), previous);
-        assert!(game.ui.inv.bag.iter().chain(&game.ui.inv.worn).all(Option::is_none));
+        assert!(
+            game.ui
+                .inv
+                .bag
+                .iter()
+                .chain(&game.ui.inv.worn)
+                .all(Option::is_none)
+        );
         game.debug_action(Action::ApplyPreset, 0.0);
         assert_eq!((game.hero.level, game.hero.profession.0), (1, 40));
         game.toggle_debug();
-        assert_eq!(game.debug.class, archer, "the panel opens on the hero's class");
+        assert_eq!(
+            game.debug.class, archer,
+            "the panel opens on the hero's class"
+        );
         assert!(game.hero.skills.is_empty());
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
         assert_eq!(game.ui.items[&bow].level, 1);
@@ -2212,8 +3010,14 @@ mod tests {
         game.debug_action(Action::Preset(Preset::Skilled), 0.0);
         assert_eq!(game.hero.level, 1);
         game.debug_action(Action::ApplyPreset, 0.0);
-        assert_eq!((game.hero.level, game.ui.inv.worn(Gear::Right)), (139, Some(bow)));
-        assert!(game.hero.skills.iter().any(|s| s.id == 11620) && game.hero.skills.iter().all(|s| s.level == 0));
+        assert_eq!(
+            (game.hero.level, game.ui.inv.worn(Gear::Right)),
+            (139, Some(bow))
+        );
+        assert!(
+            game.hero.skills.iter().any(|s| s.id == 11620)
+                && game.hero.skills.iter().all(|s| s.level == 0)
+        );
         // The skill row skips the XP skills (Arrow Rain, Fly).
         assert_eq!(game.ui.quick, [8001, 8000, 9000, 11620, 11660].map(Some));
 

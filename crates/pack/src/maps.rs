@@ -25,23 +25,42 @@ pub fn art(vfs: &Vfs, info: &MapInfo) -> Result<Art> {
         let parsed = anis
             .entry(file.to_ascii_lowercase())
             .or_insert_with(|| vfs.read(file).map(|d| ani(&d)).unwrap_or_default());
-        parsed.get(&section.to_ascii_lowercase()).filter(|f| !f.is_empty()).cloned()
+        parsed
+            .get(&section.to_ascii_lowercase())
+            .filter(|f| !f.is_empty())
+            .cloned()
     };
     let tiles = puzzle
         .tiles
         .iter()
-        .map(|&t| (t != u16::MAX).then(|| frames(&puzzle.ani, &format!("puzzle{t}"))?.first().cloned()).flatten())
+        .map(|&t| {
+            (t != u16::MAX)
+                .then(|| frames(&puzzle.ani, &format!("puzzle{t}"))?.first().cloned())
+                .flatten()
+        })
         .collect();
 
     // Placed as the client's `World::load` does.
     let tile = info.puzzle_size;
     let (w, h) = (dmap.width as i32, dmap.height as i32);
     let (bg_w, bg_h) = ((puzzle.width * tile) as i32, (puzzle.height * tile) as i32);
-    let origin = (32 * w - bg_w / 2, 16 * h - bg_h / 2 + if h % 2 == 1 { 16 } else { 0 });
-    let world = |x: i32, y: i32| (32 * (x - y) + 32 * w - origin.0, 16 * (x + y) + 16 - origin.1);
+    let origin = (
+        32 * w - bg_w / 2,
+        16 * h - bg_h / 2 + if h % 2 == 1 { 16 } else { 0 },
+    );
+    let world = |x: i32, y: i32| {
+        (
+            32 * (x - y) + 32 * w - origin.0,
+            16 * (x + y) + 16 - origin.1,
+        )
+    };
     let mut objects = Vec::new();
     for terrain in &dmap.terrains {
-        for part in vfs.read(&terrain.scene).and_then(|d| scene(&d).ok()).unwrap_or_default() {
+        for part in vfs
+            .read(&terrain.scene)
+            .and_then(|d| scene(&d).ok())
+            .unwrap_or_default()
+        {
             let (cx, cy) = (terrain.x + part.cell.0, terrain.y + part.cell.1);
             let (x, y) = world(cx, cy);
             if let Some(f) = frames(&part.ani, &part.section) {

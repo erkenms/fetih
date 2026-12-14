@@ -48,36 +48,58 @@ impl RoleDb {
             objects: dbc::paths(&read("ini/3DObj.dbc")?, false)?,
             textures: dbc::paths(&read("ini/3DTexture.dbc")?, false)?,
             motions: dbc::paths(&read("ini/3dmotion.dbc")?, true)?,
-            mount_motions: vfs.read("ini/mountmotion.dbc")
+            mount_motions: vfs
+                .read("ini/mountmotion.dbc")
                 .map(|data| dbc::paths(&data, true))
                 .transpose()?
                 .unwrap_or_default(),
-            weapon_motions: vfs.read("ini/weaponmotion.dbc")
+            weapon_motions: vfs
+                .read("ini/weaponmotion.dbc")
                 .map(|data| dbc::paths(&data, true))
                 .transpose()?
                 .unwrap_or_default(),
             armor: dbc::parts(&read("ini/armor.dbc")?)?,
             armet: dbc::parts(&read("ini/armet.dbc")?)?,
             weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
-            mount: vfs.read("ini/mount.dbc")
+            mount: vfs
+                .read("ini/mount.dbc")
                 .map(|data| dbc::parts(&data))
                 .transpose()?
                 .unwrap_or_default(),
-            motion_looks: vfs.read("ini/BodyMotionTrans.ini").map(|d| motion_looks(&d)).unwrap_or_default(),
-            npcs: vfs.read("ini/npc.ini").map(|d| parse_npcs(&d)).unwrap_or_default(),
-            simple_objs: vfs.read("ini/3DSimpleObj.ini").map(|d| parse_simple_objs(&d)).unwrap_or_default(),
+            motion_looks: vfs
+                .read("ini/BodyMotionTrans.ini")
+                .map(|d| motion_looks(&d))
+                .unwrap_or_default(),
+            npcs: vfs
+                .read("ini/npc.ini")
+                .map(|d| parse_npcs(&d))
+                .unwrap_or_default(),
+            simple_objs: vfs
+                .read("ini/3DSimpleObj.ini")
+                .map(|d| parse_simple_objs(&d))
+                .unwrap_or_default(),
         })
     }
 
     /// `C3DRoleDataX::GetBodyMotion` + `C3DRole::GetActionData`: mounted rider motions add
     /// `((mount_id / 10000) % 100) * 10_000_000_000`.
-    fn motion_path(&self, look: u32, stance: u32, action: u32, mount: Option<u32>) -> Option<&String> {
+    fn motion_path(
+        &self,
+        look: u32,
+        stance: u32,
+        action: u32,
+        mount: Option<u32>,
+    ) -> Option<&String> {
         let mount_prefix = mount.map_or(0u64, |id| ((id / 10_000) % 100) as u64 * 10_000_000_000);
         let get = |look: u32| {
             let (l, s, a) = (look as u64, stance as u64, action as u64);
             self.motions
                 .get(&(mount_prefix + l * 10_000_000 + s * 10_000 + a))
-                .or_else(|| (mount_prefix == 0).then(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a))).flatten())
+                .or_else(|| {
+                    (mount_prefix == 0)
+                        .then(|| self.motions.get(&(l * 1_000_000 + s * 1_000 + a)))
+                        .flatten()
+                })
         };
         get(look).or_else(|| get(*self.motion_looks.get(&look)?))
     }
@@ -85,7 +107,11 @@ impl RoleDb {
     /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
     fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&String> {
         let base = ((mount_id / 10_000) % 1000) as u64;
-        let head = if action == 713 { (mount_id % 100) as u64 * 1000 + base } else { base };
+        let head = if action == 713 {
+            (mount_id % 100) as u64 * 1000 + base
+        } else {
+            base
+        };
         self.mount_motions
             .get(&(head * 10_000_000 + action as u64))
             .or_else(|| self.mount_motions.get(&(base * 10_000_000 + action as u64)))
@@ -148,8 +174,12 @@ fn load_submeshes(
 ) -> Result<Vec<SubMesh>> {
     let mut out = Vec::new();
     for (mesh_id, tex_id) in parts {
-        let Some(path) = db.objects.get(&mesh_id) else { continue };
-        let Some(bytes) = vfs.read(path) else { continue };
+        let Some(path) = db.objects.get(&mesh_id) else {
+            continue;
+        };
+        let Some(bytes) = vfs.read(path) else {
+            continue;
+        };
         let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
         let texture = db.textures.get(&tex_id).cloned();
         let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
@@ -187,7 +217,13 @@ impl Shape {
             .vertices
             .iter()
             .map(|v| {
-                let key = [v.pos.x.to_bits(), v.pos.y.to_bits(), v.pos.z.to_bits(), v.bones[0], v.bones[1]];
+                let key = [
+                    v.pos.x.to_bits(),
+                    v.pos.y.to_bits(),
+                    v.pos.z.to_bits(),
+                    v.bones[0],
+                    v.bones[1],
+                ];
                 let next = ids.len() as u32;
                 *ids.entry(key).or_insert(next)
             })
@@ -207,7 +243,11 @@ impl Shape {
                 open[b as usize] = true;
             }
         }
-        Self { place, places, open }
+        Self {
+            place,
+            places,
+            open,
+        }
     }
 }
 
@@ -248,21 +288,33 @@ impl Model {
             let list = table
                 .get(&key)
                 .with_context(|| format!("no parts for {key}"))?;
-            load_submeshes(vfs, db, list.iter().map(|p| (p.mesh as u64, p.texture as u64)))
+            load_submeshes(
+                vfs,
+                db,
+                list.iter().map(|p| (p.mesh as u64, p.texture as u64)),
+            )
         };
         let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
             .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
         let head = parts(&db.armet, look.body * 1_000_000 + look.head).unwrap_or_default();
         let held = |id: Option<u32>| {
-            id.and_then(|w| parts(&db.weapon, w).or_else(|_| parts(&db.weapon, w / 10 * 10)).ok())
-                .unwrap_or_default()
+            id.and_then(|w| {
+                parts(&db.weapon, w)
+                    .or_else(|_| parts(&db.weapon, w / 10 * 10))
+                    .ok()
+            })
+            .unwrap_or_default()
         };
         let mut mount = Vec::new();
         if let Some(m_id) = look.mount
-            && let Some(list) = db.mount.get(&m_id).or_else(|| db.mount.get(&(m_id / 100 * 100)))
+            && let Some(list) = db
+                .mount
+                .get(&m_id)
+                .or_else(|| db.mount.get(&(m_id / 100 * 100)))
         {
             for p in list {
-                if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)]) {
+                if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)])
+                {
                     for (local_i, sm) in submeshes.into_iter().enumerate() {
                         mount.push((local_i, sm));
                     }
@@ -289,7 +341,10 @@ impl Model {
 
     /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`.
     pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
-        let &(simple_id, standby) = db.npcs.get(&look).with_context(|| format!("no NpcType{look}"))?;
+        let &(simple_id, standby) = db
+            .npcs
+            .get(&look)
+            .with_context(|| format!("no NpcType{look}"))?;
         Self::simple(vfs, db, look, simple_id, Some(standby))
     }
 
@@ -297,8 +352,17 @@ impl Model {
         Self::simple(vfs, db, look, look, None)
     }
 
-    fn simple(vfs: &Vfs, db: &RoleDb, look: u32, simple_id: u32, standby: Option<u64>) -> Result<Self> {
-        let parts = db.simple_objs.get(&simple_id).with_context(|| format!("no ObjIDType{simple_id}"))?;
+    fn simple(
+        vfs: &Vfs,
+        db: &RoleDb,
+        look: u32,
+        simple_id: u32,
+        standby: Option<u64>,
+    ) -> Result<Self> {
+        let parts = db
+            .simple_objs
+            .get(&simple_id)
+            .with_context(|| format!("no ObjIDType{simple_id}"))?;
         let body = load_submeshes(vfs, db, parts.iter().copied())?;
         let mut clips = HashMap::new();
         if let Some(path) = standby.and_then(|key| db.motions.get(&key))
@@ -306,13 +370,16 @@ impl Model {
             && let Ok(c3) = C3::parse(&bytes)
             && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
         {
-            clips.insert(100, Some(Clip {
-                frames: frames.max(1),
-                tracks: c3.motions,
-                mount: Vec::new(),
-                right: Vec::new(),
-                left: Vec::new(),
-            }));
+            clips.insert(
+                100,
+                Some(Clip {
+                    frames: frames.max(1),
+                    tracks: c3.motions,
+                    mount: Vec::new(),
+                    right: Vec::new(),
+                    left: Vec::new(),
+                }),
+            );
         }
         Ok(Self {
             look,
@@ -354,15 +421,34 @@ impl Model {
 
     pub fn part_matrix(&self, part: &str, dummy: Option<&str>) -> Mat4 {
         if let Some(d) = dummy
-            && let Some(&m) = self.dummies.get(&format!("{part}:{d}")).or_else(|| self.dummies.get(d))
+            && let Some(&m) = self
+                .dummies
+                .get(&format!("{part}:{d}"))
+                .or_else(|| self.dummies.get(d))
         {
             return m;
         }
         match part {
-            "r_weapon" if self.stance == 500 => self.dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY),
-            "r_weapon" => self.dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY),
-            "l_weapon" => self.dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY),
-            "armet" => self.dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY),
+            "r_weapon" if self.stance == 500 => self
+                .dummies
+                .get("v_l_weapon")
+                .copied()
+                .unwrap_or(Mat4::IDENTITY),
+            "r_weapon" => self
+                .dummies
+                .get("v_r_weapon")
+                .copied()
+                .unwrap_or(Mat4::IDENTITY),
+            "l_weapon" => self
+                .dummies
+                .get("v_l_weapon")
+                .copied()
+                .unwrap_or(Mat4::IDENTITY),
+            "armet" => self
+                .dummies
+                .get("v_armet")
+                .copied()
+                .unwrap_or(Mat4::IDENTITY),
             _ => Mat4::IDENTITY,
         }
     }
@@ -397,9 +483,17 @@ impl Model {
                 };
                 let find_body = |mount: Option<u32>| {
                     let attacks = matches!(action, 401..=409);
-                    let extra = if mount.is_some() && matches!(stance, 400..=499) { 422 } else { stance };
+                    let extra = if mount.is_some() && matches!(stance, 400..=499) {
+                        422
+                    } else {
+                        stance
+                    };
                     [stance, fallback, extra, 0].into_iter().find_map(|s| {
-                        let acts = if mount.is_some() && attacks { [action, partner, 401] } else { [action, partner, action] };
+                        let acts = if mount.is_some() && attacks {
+                            [action, partner, 401]
+                        } else {
+                            [action, partner, action]
+                        };
                         acts.into_iter().find_map(|a| {
                             let path = db.motion_path(look, s, a, mount)?;
                             C3::parse(&vfs.read(path)?).ok()
@@ -412,12 +506,18 @@ impl Model {
                     Some(m) => find_body(Some(m))?,
                     None => find_body(None)?,
                 };
-                let mut mount = self.mount_id.and_then(|m_id| {
-                    [action, partner, 100].into_iter().find_map(|a| {
-                        let path = db.mount_motion_path(m_id, a)?;
-                        C3::parse(&vfs.read(path)?).ok().filter(|c| !c.motions.is_empty()).map(|c| c.motions)
+                let mut mount = self
+                    .mount_id
+                    .and_then(|m_id| {
+                        [action, partner, 100].into_iter().find_map(|a| {
+                            let path = db.mount_motion_path(m_id, a)?;
+                            C3::parse(&vfs.read(path)?)
+                                .ok()
+                                .filter(|c| !c.motions.is_empty())
+                                .map(|c| c.motions)
+                        })
                     })
-                }).unwrap_or_default();
+                    .unwrap_or_default();
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
                 // A strong steed's charge (713) has fewer frames than its rider's; the two end together.
                 mount.iter_mut().for_each(|m| m.stretch(frames));
@@ -439,22 +539,34 @@ impl Model {
 
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
         let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
-        let i = self.body.iter().position(|sm| sm.mesh.name.eq_ignore_ascii_case(hand))?;
+        let i = self
+            .body
+            .iter()
+            .position(|sm| sm.mesh.name.eq_ignore_ascii_case(hand))?;
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let mut scratch = Vec::new();
         let mount_root = self.mount_root(clip, stand, pose.frame, &mut scratch);
-        let grip = mount_root * dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut scratch);
+        let grip =
+            mount_root * dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut scratch);
         // Throw clips can hide the held weapon with a degenerate grip matrix.
         let q = pose.view().transform_point3(grip.w_axis.truncate());
-        q.is_finite().then(|| pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
+        q.is_finite()
+            .then(|| pose.feet - Vec2::new(0.0, pose.lift) + Vec2::new(q.x, q.z) * pose.scale)
     }
 
-    fn mount_root(&self, clip: Option<&Clip>, stand: Option<&Clip>, frame: f32, scratch: &mut Vec<Mat4>) -> Mat4 {
+    fn mount_root(
+        &self,
+        clip: Option<&Clip>,
+        stand: Option<&Clip>,
+        frame: f32,
+        scratch: &mut Vec<Mat4>,
+    ) -> Mat4 {
         let Some((local_i, sm)) = self.mount.iter().find(|(_, sm)| sm.lower == "v_mount") else {
             return Mat4::IDENTITY;
         };
-        let motion = clip.and_then(|c| c.mount.get(*local_i))
+        let motion = clip
+            .and_then(|c| c.mount.get(*local_i))
             .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
             .or(sm.own_motion.as_ref());
         sample(motion, frame, scratch);
@@ -485,7 +597,8 @@ impl Model {
         } else {
             let root = self.mount_root(clip, stand, pose.frame, &mut scratch);
             for (local_i, sm) in &self.mount {
-                let motion = clip.and_then(|c| c.mount.get(*local_i))
+                let motion = clip
+                    .and_then(|c| c.mount.get(*local_i))
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
@@ -496,7 +609,10 @@ impl Model {
         };
         for (i, sm) in self.body.iter().enumerate() {
             if sm.dummy {
-                dummies.insert(sm.lower.clone(), body_root * dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch));
+                dummies.insert(
+                    sm.lower.clone(),
+                    body_root * dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch),
+                );
             } else {
                 groups.push((
                     sm,
@@ -530,7 +646,9 @@ impl Model {
         ];
         for (part, list, root, tracks) in weapons {
             for (i, sm) in list.iter().enumerate() {
-                let motion = tracks.and_then(|tracks| tracks.get(i)).or(sm.own_motion.as_ref());
+                let motion = tracks
+                    .and_then(|tracks| tracks.get(i))
+                    .or(sm.own_motion.as_ref());
                 if !sm.dummy {
                     groups.push((sm, motion, root, 0.0));
                 }
@@ -548,7 +666,11 @@ impl Model {
             for (sm, motion, parent, _) in &groups {
                 sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
                 for v in &sm.mesh.vertices {
-                    low = low.max(parent.transform_point3(skin(&scratch, sm.mesh.initial, v)).z);
+                    low = low.max(
+                        parent
+                            .transform_point3(skin(&scratch, sm.mesh.initial, v))
+                            .z,
+                    );
                 }
             }
             if low > f32::MIN {
@@ -584,7 +706,11 @@ impl Model {
             let lift = if shadow { pose.ground } else { pose.lift };
             let bias = if shadow { 0.0 } else { *depth_bias };
             let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
-                pos: [pose.feet.x + q.x * pose.scale, pose.feet.y - lift + q.z * pose.scale, q.y * pose.scale - bias],
+                pos: [
+                    pose.feet.x + q.x * pose.scale,
+                    pose.feet.y - lift + q.z * pose.scale,
+                    q.y * pose.scale - bias,
+                ],
                 uv: [uv.x, uv.y],
                 color: [shade, shade, shade, 1.0],
             };
@@ -593,15 +719,27 @@ impl Model {
             let (opaque, count) = if shadow {
                 let base = out.len() as u32;
                 out.extend(
-                    sm.mesh.vertices.iter().zip(&view_pos).zip(&heights).map(|((v, &q), &h)| screen(q, v.uv, h)),
+                    sm.mesh
+                        .vertices
+                        .iter()
+                        .zip(&view_pos)
+                        .zip(&heights)
+                        .map(|((v, &q), &h)| screen(q, v.uv, h)),
                 );
                 indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
                 (sm.mesh.indices.len(), sm.mesh.indices.len())
             } else {
-                let per = smooth(sm, &view_pos, look, tris, |q, uv, shade| {
-                    out.push(screen(q, uv, shade));
-                    out.len() as u32 - 1
-                }, indices);
+                let per = smooth(
+                    sm,
+                    &view_pos,
+                    look,
+                    tris,
+                    |q, uv, shade| {
+                        out.push(screen(q, uv, shade));
+                        out.len() as u32 - 1
+                    },
+                    indices,
+                );
                 (sm.mesh.opaque_indices * per, sm.mesh.indices.len() * per)
             };
             batches.push(Batch {
@@ -639,15 +777,27 @@ impl ItemMesh {
         if !matches!(Gear::of(id)?, Gear::Right | Gear::Left) {
             return None;
         }
-        let list = db.weapon.get(&id).or_else(|| db.weapon.get(&(id / 10 * 10)))?;
-        let mut parts = load_submeshes(vfs, db, list.iter().map(|p| (p.mesh as u64, p.texture as u64))).ok()?;
+        let list = db
+            .weapon
+            .get(&id)
+            .or_else(|| db.weapon.get(&(id / 10 * 10)))?;
+        let mut parts = load_submeshes(
+            vfs,
+            db,
+            list.iter().map(|p| (p.mesh as u64, p.texture as u64)),
+        )
+        .ok()?;
         parts.retain(|sm| !sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty());
         let mut scratch = Vec::new();
         let rest: Vec<Vec<Vec3>> = parts
             .iter()
             .map(|sm| {
                 sample_skin(sm.own_motion.as_ref(), 0.0, sm.mesh.initial, &mut scratch);
-                sm.mesh.vertices.iter().map(|v| skin(&scratch, sm.mesh.initial, v)).collect()
+                sm.mesh
+                    .vertices
+                    .iter()
+                    .map(|v| skin(&scratch, sm.mesh.initial, v))
+                    .collect()
             })
             .collect();
         let all = || rest.iter().flatten().copied();
@@ -662,36 +812,75 @@ impl ItemMesh {
         let unit = |i: usize| Vec3::AXES[i];
         // The tip is the end farther from the grip, the model's origin.
         let long = axes[0];
-        let up = if hi[long].abs() > lo[long].abs() { -1.0 } else { 1.0 };
+        let up = if hi[long].abs() > lo[long].abs() {
+            -1.0
+        } else {
+            1.0
+        };
         let (z, x, y) = (unit(long) * up, unit(axes[1]), unit(axes[2]));
         let x = if x.cross(y).dot(z) < 0.0 { -x } else { x };
-        let stand = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), glam::Vec4::W).transpose();
-        let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians()) * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians()) * stand;
-        let places: Vec<Vec<Vec3>> = rest.iter().map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect()).collect();
+        let stand =
+            Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), glam::Vec4::W).transpose();
+        let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians())
+            * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians())
+            * stand;
+        let places: Vec<Vec<Vec3>> = rest
+            .iter()
+            .map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect())
+            .collect();
         Some(Self { parts, places })
     }
 
     /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
-    pub fn build(&self, at: Vec2, size: Vec2, look: &Graphics, out: &mut Vec<Vertex>, indices: &mut Vec<u32>, batches: &mut Vec<Batch>) {
+    pub fn build(
+        &self,
+        at: Vec2,
+        size: Vec2,
+        look: &Graphics,
+        out: &mut Vec<Vertex>,
+        indices: &mut Vec<u32>,
+        batches: &mut Vec<Batch>,
+    ) {
         let fit = |tilt: f32| {
             let (sin, cos) = tilt.sin_cos();
             let lean = move |p: Vec3| Vec3::new(p.x * cos + p.z * sin, p.y, p.z * cos - p.x * sin);
-            let (min, max) = self.places.iter().flatten().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| (lo.min(lean(p)), hi.max(lean(p))));
+            let (min, max) = self
+                .places
+                .iter()
+                .flatten()
+                .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| {
+                    (lo.min(lean(p)), hi.max(lean(p)))
+                });
             let span = Vec2::new(max.x - min.x, max.z - min.z).max(Vec2::splat(1e-3));
             ((size / span).min_element(), (min + max) / 2.0, lean)
         };
         let (upright, leant) = (fit(0.0), fit((size.x / size.y).atan()));
-        let (scale, mid, lean) = if leant.0 > upright.0 * ITEM_LEAN_GAIN { leant } else { upright };
+        let (scale, mid, lean) = if leant.0 > upright.0 * ITEM_LEAN_GAIN {
+            leant
+        } else {
+            upright
+        };
         let centre = at + size / 2.0;
         for (sm, q) in self.parts.iter().zip(&self.places) {
             let Some(texture) = &sm.texture else { continue };
             let first = indices.len() as u32;
             let tris = sm.mesh.indices.as_chunks::<3>().0;
-            let per = smooth(sm, q, look, tris, |p, uv, shade| {
-                let p = (lean(p) - mid) * scale;
-                out.push(Vertex { pos: [centre.x + p.x, centre.y + p.z, p.y], uv: [uv.x, uv.y], color: [shade, shade, shade, 1.0] });
-                out.len() as u32 - 1
-            }, indices);
+            let per = smooth(
+                sm,
+                q,
+                look,
+                tris,
+                |p, uv, shade| {
+                    let p = (lean(p) - mid) * scale;
+                    out.push(Vertex {
+                        pos: [centre.x + p.x, centre.y + p.z, p.y],
+                        uv: [uv.x, uv.y],
+                        color: [shade, shade, shade, 1.0],
+                    });
+                    out.len() as u32 - 1
+                },
+                indices,
+            );
             batches.push(Batch {
                 texture: texture.clone(),
                 first,
@@ -773,10 +962,14 @@ fn smooth(
                 let (b, c) = (col as f32 / cuts as f32, row as f32 / cuts as f32);
                 let w = [1.0 - b - c, b, c];
                 let flat = p[0] * w[0] + p[1] * w[1] + p[2] * w[2];
-                let curved: Vec3 = (0..3).map(|j| (flat - (flat - p[j]).dot(n[j]) * n[j]) * w[j]).sum();
+                let curved: Vec3 = (0..3)
+                    .map(|j| (flat - (flat - p[j]).dot(n[j]) * n[j]) * w[j])
+                    .sum();
                 let round = k[0] * w[0] + k[1] * w[1] + k[2] * w[2];
                 let pos = flat + (curved - flat) * 0.75 * round;
-                let normal = face.lerp(n[0] * w[0] + n[1] * w[1] + n[2] * w[2], round).normalize_or_zero();
+                let normal = face
+                    .lerp(n[0] * w[0] + n[1] * w[1] + n[2] * w[2], round)
+                    .normalize_or_zero();
                 let uv = uv[0] * w[0] + uv[1] * w[1] + uv[2] * w[2];
                 grid.push(emit(pos, uv, shade(normal)));
             }
@@ -811,9 +1004,16 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, (u32, u64)> {
     tq::ini(data)
         .into_iter()
         .filter_map(|(sec, f)| {
-            let id = sec.to_ascii_lowercase().strip_prefix("npctype")?.parse().ok()?;
+            let id = sec
+                .to_ascii_lowercase()
+                .strip_prefix("npctype")?
+                .parse()
+                .ok()?;
             let simple_id = f.get("simpleobjid")?.trim().parse().ok()?;
-            let standby = f.get("standbymotion").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            let standby = f
+                .get("standbymotion")
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(0);
             Some((id, (simple_id, standby)))
         })
         .collect()
@@ -823,12 +1023,19 @@ fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
     tq::ini(data)
         .into_iter()
         .filter_map(|(sec, f)| {
-            let id = sec.to_ascii_lowercase().strip_prefix("objidtype")?.parse().ok()?;
+            let id = sec
+                .to_ascii_lowercase()
+                .strip_prefix("objidtype")?
+                .parse()
+                .ok()?;
             let count: usize = f.get("partamount")?.trim().parse().ok()?;
             let mut parts = Vec::with_capacity(count);
             for i in 0..count {
                 let mesh = f.get(&format!("part{i}"))?.trim().parse().ok()?;
-                let tex = f.get(&format!("texture{i}")).and_then(|s| s.trim().parse().ok()).unwrap_or(mesh);
+                let tex = f
+                    .get(&format!("texture{i}"))
+                    .and_then(|s| s.trim().parse().ok())
+                    .unwrap_or(mesh);
                 parts.push((mesh, tex));
             }
             Some((id, parts))
@@ -871,7 +1078,9 @@ fn dummy_matrix(
     frame: f32,
     scratch: &mut Vec<Mat4>,
 ) -> Mat4 {
-    let track = clip.and_then(|c| c.tracks.get(index)).or(mesh.own_motion.as_ref());
+    let track = clip
+        .and_then(|c| c.tracks.get(index))
+        .or(mesh.own_motion.as_ref());
     sample(track, frame, scratch);
     let mut matrix = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
     // A skewed hand keeps its place and holds the stand's turn.
@@ -880,7 +1089,10 @@ fn dummy_matrix(
     {
         still.pose(0.0, scratch);
         let turn = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-        matrix = Mat4 { w_axis: matrix.w_axis, ..turn };
+        matrix = Mat4 {
+            w_axis: matrix.w_axis,
+            ..turn
+        };
     }
     matrix * mesh.mesh.initial
 }
@@ -899,7 +1111,8 @@ pub struct Pose {
 
 impl Pose {
     fn view(&self) -> Mat4 {
-        Mat4::from_rotation_x(TILT_DEG.to_radians()) * Mat4::from_rotation_z(self.facing_deg.to_radians())
+        Mat4::from_rotation_x(TILT_DEG.to_radians())
+            * Mat4::from_rotation_z(self.facing_deg.to_radians())
     }
 }
 
@@ -934,7 +1147,12 @@ impl Hull {
 
     /// Whether a world point falls on a figure drawn as `self`'s triangles.
     pub fn covers(&self, p: Vec2) -> bool {
-        if self.tris.is_empty() || p.x < self.min.x || p.x > self.max.x || p.y < self.min.y || p.y > self.max.y {
+        if self.tris.is_empty()
+            || p.x < self.min.x
+            || p.x > self.max.x
+            || p.y < self.min.y
+            || p.y > self.max.y
+        {
             return false;
         }
         self.tris.iter().any(|&[a, b, c]| {
@@ -972,72 +1190,133 @@ fn melee_clips_stay_in_the_equipped_stance() {
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    for (id, actions) in [(614303, [950, 951]), (616303, [953, 954]), (601303, [953, 904])] {
+    for (id, actions) in [
+        (614303, [950, 951]),
+        (616303, [953, 954]),
+        (601303, [953, 904]),
+    ] {
         let stance = rules::gear::Gear::dual_stance(id, id).unwrap();
-        let mut model = Model::load(&vfs, &db, &Look {
-            body: 3, armor: 130250, head: 0, stance, right: Some(id), left: Some(id), mount: None,
-        }).unwrap();
+        let mut model = Model::load(
+            &vfs,
+            &db,
+            &Look {
+                body: 3,
+                armor: 130250,
+                head: 0,
+                stance,
+                right: Some(id),
+                left: Some(id),
+                mount: None,
+            },
+        )
+        .unwrap();
         for action in actions {
-            assert!(model.frames(&vfs, &db, action) > 1, "{id} lacks action {action}");
+            assert!(
+                model.frames(&vfs, &db, action) > 1,
+                "{id} lacks action {action}"
+            );
         }
     }
     for id in [530309, 560309, 561309, 580309] {
-        let mut model = Model::load(&vfs, &db, &Look {
-            body: 3,
-            armor: 130250,
-            head: 0,
-            stance: id / 1000,
-            right: Some(id),
-            left: None,
-            mount: None,
-        }).unwrap();
+        let mut model = Model::load(
+            &vfs,
+            &db,
+            &Look {
+                body: 3,
+                armor: 130250,
+                head: 0,
+                stance: id / 1000,
+                right: Some(id),
+                left: None,
+                mount: None,
+            },
+        )
+        .unwrap();
         assert_eq!(
             [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
             [31, 41, 36, 31],
             "{id}",
         );
-        assert!(!model.clip(&vfs, &db, 401).unwrap().right.is_empty(), "{id}");
+        assert!(
+            !model.clip(&vfs, &db, 401).unwrap().right.is_empty(),
+            "{id}"
+        );
     }
-    let mut model = Model::load(&vfs, &db, &Look {
-        body: 3,
-        armor: 130250,
-        head: 0,
-        stance: 673,
-        right: Some(610309),
-        left: Some(610309),
-        mount: None,
-    }).unwrap();
-    assert_eq!([401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)), [15; 4]);
+    let mut model = Model::load(
+        &vfs,
+        &db,
+        &Look {
+            body: 3,
+            armor: 130250,
+            head: 0,
+            stance: 673,
+            right: Some(610309),
+            left: Some(610309),
+            mount: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
+        [15; 4]
+    );
     // Ninja Scythe loads weapon motions on idle, walk, run, and sit as well as attacks.
-    let mut scythe = Model::load(&vfs, &db, &Look {
-        body: 3,
-        armor: 135300,
-        head: 0,
-        stance: 511,
-        right: Some(511309),
-        left: None,
-        mount: None,
-    }).unwrap();
+    let mut scythe = Model::load(
+        &vfs,
+        &db,
+        &Look {
+            body: 3,
+            armor: 135300,
+            head: 0,
+            stance: 511,
+            right: Some(511309),
+            left: None,
+            mount: None,
+        },
+    )
+    .unwrap();
     for action in [100, 110, 120, 250, 300, 401] {
-        assert!(!scythe.clip(&vfs, &db, action).unwrap().right.is_empty(), "511 missing weapon motion for action {action}");
+        assert!(
+            !scythe.clip(&vfs, &db, action).unwrap().right.is_empty(),
+            "511 missing weapon motion for action {action}"
+        );
     }
     // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
-    let mut trojan = Model::load(&vfs, &db, &Look {
-        body: 3,
-        armor: 130300,
-        head: 118260,
-        stance: 410,
-        right: Some(410439),
-        left: Some(410439),
-        mount: None,
-    }).unwrap();
-    assert!(trojan.head.iter().any(|sm| is_dummy(&sm.mesh.name.to_ascii_lowercase())));
+    let mut trojan = Model::load(
+        &vfs,
+        &db,
+        &Look {
+            body: 3,
+            armor: 130300,
+            head: 118260,
+            stance: 410,
+            right: Some(410439),
+            left: Some(410439),
+            mount: None,
+        },
+    )
+    .unwrap();
+    assert!(
+        trojan
+            .head
+            .iter()
+            .any(|sm| is_dummy(&sm.mesh.name.to_ascii_lowercase()))
+    );
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
     trojan.clip(&vfs, &db, 100);
     trojan.build(
-        &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: 0.75, r_weapon_scale: 1.0 },
+        &Pose {
+            action: 100,
+            frame: 0.0,
+            facing_deg: 0.0,
+            feet: Vec2::ZERO,
+            lift: 0.0,
+            ground: 0.0,
+            scale: 0.75,
+            r_weapon_scale: 1.0,
+        },
         &Graphics::default(),
         &mut verts,
         &mut inds,
@@ -1062,7 +1341,16 @@ fn npc_models_load_and_build() {
         let mut inds = Vec::new();
         let mut batches = Vec::new();
         npc.build(
-            &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: ROLE_SCALE, r_weapon_scale: 1.0 },
+            &Pose {
+                action: 100,
+                frame: 0.0,
+                facing_deg: 0.0,
+                feet: Vec2::ZERO,
+                lift: 0.0,
+                ground: 0.0,
+                scale: ROLE_SCALE,
+                r_weapon_scale: 1.0,
+            },
             &Graphics::default(),
             &mut verts,
             &mut inds,
@@ -1081,27 +1369,49 @@ fn mounted_model_loads_and_builds() {
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    let mut model = Model::load(&vfs, &db, &Look {
-        body: 3,
-        armor: 130300,
-        head: 118260,
-        stance: 410,
-        right: Some(410439),
-        left: None,
-        mount: Some(rules::gear::steed_mount_id(300089)),
-    }).unwrap();
+    let mut model = Model::load(
+        &vfs,
+        &db,
+        &Look {
+            body: 3,
+            armor: 130300,
+            head: 118260,
+            stance: 410,
+            right: Some(410439),
+            left: None,
+            mount: Some(rules::gear::steed_mount_id(300089)),
+        },
+    )
+    .unwrap();
     assert!(!model.mount.is_empty(), "steed mount meshes should load");
     for action in [100, 110, 120, 130, 250, 401, 701, 702] {
-        let clip = model.clip(&vfs, &db, action).unwrap_or_else(|| panic!("missing mounted clip {action}"));
-        assert!(!clip.mount.is_empty(), "missing mount motion for action {action}");
+        let clip = model
+            .clip(&vfs, &db, action)
+            .unwrap_or_else(|| panic!("missing mounted clip {action}"));
+        assert!(
+            !clip.mount.is_empty(),
+            "missing mount motion for action {action}"
+        );
     }
     // Battle-stand (300) has no mounted clip and must not fall back to an unmounted standing pose.
-    assert!(model.clip(&vfs, &db, 300).is_none(), "mounted model must not fall back to unmounted 300");
+    assert!(
+        model.clip(&vfs, &db, 300).is_none(),
+        "mounted model must not fall back to unmounted 300"
+    );
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
     model.build(
-        &Pose { action: 100, frame: 0.0, facing_deg: 0.0, feet: Vec2::ZERO, lift: 0.0, ground: 0.0, scale: ROLE_SCALE, r_weapon_scale: 1.0 },
+        &Pose {
+            action: 100,
+            frame: 0.0,
+            facing_deg: 0.0,
+            feet: Vec2::ZERO,
+            lift: 0.0,
+            ground: 0.0,
+            scale: ROLE_SCALE,
+            r_weapon_scale: 1.0,
+        },
         &Graphics::default(),
         &mut verts,
         &mut inds,
@@ -1110,7 +1420,6 @@ fn mounted_model_loads_and_builds() {
     // Horse (1) + saddle (1) + body (1) + head (1) + right weapon (1) = 5 meshes × 2 (shadow + lit) = 10 batches.
     assert_eq!(batches.len(), 10);
 }
-
 
 #[cfg(test)]
 #[test]
@@ -1121,12 +1430,25 @@ fn item_meshes_fill_their_box() {
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    assert!(ItemMesh::load(&vfs, &db, 610003).is_none(), "prayer beads show their icon");
-    assert!(ItemMesh::load(&vfs, &db, 111069).is_none(), "a helmet shows its icon");
+    assert!(
+        ItemMesh::load(&vfs, &db, 610003).is_none(),
+        "prayer beads show their icon"
+    );
+    assert!(
+        ItemMesh::load(&vfs, &db, 111069).is_none(),
+        "a helmet shows its icon"
+    );
     for id in [410003, 500003, 900003, 1050000] {
         let mesh = ItemMesh::load(&vfs, &db, id).unwrap_or_else(|| panic!("no model for {id}"));
         let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
-        mesh.build(Vec2::ZERO, Vec2::new(40.0, 120.0), &Graphics::default(), &mut verts, &mut inds, &mut batches);
+        mesh.build(
+            Vec2::ZERO,
+            Vec2::new(40.0, 120.0),
+            &Graphics::default(),
+            &mut verts,
+            &mut inds,
+            &mut batches,
+        );
         assert!(batches.iter().any(|b| b.count > 0), "{id} drew nothing");
     }
 }

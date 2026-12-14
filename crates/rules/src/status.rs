@@ -30,7 +30,8 @@ impl Poison {
         if p.left == 0 {
             *poison = None;
         }
-        (hp > 1).then(|| (u64::from(hp) * u64::from(share) / 100).clamp(1, u64::from(hp - 1)) as u32)
+        (hp > 1)
+            .then(|| (u64::from(hp) * u64::from(share) / 100).clamp(1, u64::from(hp - 1)) as u32)
     }
 }
 
@@ -46,7 +47,13 @@ pub struct ActiveXp {
 
 impl ActiveXp {
     pub fn new(id: u32, start: f64, total_ms: f64) -> Self {
-        Self { id, start, until: start + total_ms, total_ms, kills: 0 }
+        Self {
+            id,
+            start,
+            until: start + total_ms,
+            total_ms,
+            kills: 0,
+        }
     }
 
     /// Stretches `until` by a decaying KO bonus, capped at `XP_KO_CAP_MS` over `total_ms`.
@@ -170,11 +177,18 @@ impl Status {
             charged: timed(self.charged),
             stigma: timed(self.stigma),
             xp_buff: timed(self.xp_buff),
-            active_xp: self.active_xp.map(|x| ActiveXp { start: t(x.start), until: t(x.until), ..x }),
+            active_xp: self.active_xp.map(|x| ActiveXp {
+                start: t(x.start),
+                until: t(x.until),
+                ..x
+            }),
             accuracy_until: t(self.accuracy_until),
             xp_defense: timed(self.xp_defense),
             shield_block: timed(self.shield_block),
-            poison: self.poison.map(|p| Poison { next: t(p.next), ..p }),
+            poison: self.poison.map(|p| Poison {
+                next: t(p.next),
+                ..p
+            }),
             no_potion_until: t(self.no_potion_until),
             black_spot_until: t(self.black_spot_until),
             counter_kill: self.counter_kill,
@@ -200,7 +214,11 @@ impl Status {
             shackled_until: t(self.shackled_until),
             mounted: self.mounted,
             vigor: self.vigor,
-            cooldowns: self.cooldowns.iter().map(|&(id, until)| (id, t(until))).collect(),
+            cooldowns: self
+                .cooldowns
+                .iter()
+                .map(|&(id, until)| (id, t(until)))
+                .collect(),
         }
     }
 
@@ -241,7 +259,10 @@ impl Status {
     }
 
     pub fn cooldown(&self, id: u32) -> f64 {
-        self.cooldowns.iter().find(|&&(skill, _)| skill == id).map_or(0.0, |&(_, until)| until)
+        self.cooldowns
+            .iter()
+            .find(|&&(skill, _)| skill == id)
+            .map_or(0.0, |&(_, until)| until)
     }
 
     pub fn cool(&mut self, id: u32, until: f64) {
@@ -259,7 +280,10 @@ impl Status {
     /// The active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
     pub fn continued_xp(&self, now: f64) -> Option<u32> {
         self.active_xp
-            .filter(|xp| now < xp.until && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID))
+            .filter(|xp| {
+                now < xp.until
+                    && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID)
+            })
             .map(|xp| xp.id)
     }
 
@@ -304,7 +328,10 @@ impl Status {
 
     /// What a death or a new profession leaves: all but vigor gone.
     pub fn reset(&mut self) {
-        *self = Self { vigor: self.vigor, ..Self::default() };
+        *self = Self {
+            vigor: self.vigor,
+            ..Self::default()
+        };
     }
 }
 
@@ -321,7 +348,12 @@ mod tests {
             let left = rng.range(0, 20) as u32;
             let initial_hp = rng.range(0, 10_000) as u32;
             let mut hp = initial_hp;
-            let mut slot = Some(Poison { share, every, next: 1000.0, left });
+            let mut slot = Some(Poison {
+                share,
+                every,
+                next: 1000.0,
+                left,
+            });
             let mut now = 1000.0;
             let mut ticks = 0;
             while slot.is_some() {
@@ -344,13 +376,25 @@ mod tests {
     #[test]
     fn status_shift_is_clock_equivariant_and_reversible() {
         let mut rng = crate::Rng::new(0x3002);
-        let t = |r: &mut crate::Rng| if r.usize(3) == 0 { 0.0 } else { r.range(10_000, 50_000) as f64 };
+        let t = |r: &mut crate::Rng| {
+            if r.usize(3) == 0 {
+                0.0
+            } else {
+                r.range(10_000, 50_000) as f64
+            }
+        };
         for _ in 0..300 {
             let st = Status {
                 vigor: rng.range(0, 3000) as u32,
                 xp: rng.range(0, 100) as u32,
                 xp_ready_until: t(&mut rng),
-                active_xp: (rng.usize(2) == 0).then(|| ActiveXp { id: crate::skill::CANNON_BARRAGE_ID, start: 0.0, until: t(&mut rng).max(1.0), total_ms: 1000.0, kills: 0 }),
+                active_xp: (rng.usize(2) == 0).then(|| ActiveXp {
+                    id: crate::skill::CANNON_BARRAGE_ID,
+                    start: 0.0,
+                    until: t(&mut rng).max(1.0),
+                    total_ms: 1000.0,
+                    kills: 0,
+                }),
                 fly_until: t(&mut rng),
                 vortex_until: t(&mut rng),
                 haste_until: t(&mut rng),
@@ -358,18 +402,29 @@ mod tests {
                 fatal_strike_until: t(&mut rng),
                 oblivion_until: t(&mut rng),
                 shackled_until: t(&mut rng),
-                stigma: (rng.usize(2) == 0).then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
-                defense_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
-                xp_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
-                shield_block: (rng.usize(2) == 0).then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
-                accuracy_buff: (rng.usize(2) == 0).then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
+                stigma: (rng.usize(2) == 0)
+                    .then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
+                defense_buff: (rng.usize(2) == 0)
+                    .then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
+                xp_buff: (rng.usize(2) == 0)
+                    .then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
+                shield_block: (rng.usize(2) == 0)
+                    .then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
+                accuracy_buff: (rng.usize(2) == 0)
+                    .then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
                 defender_until: t(&mut rng),
-                defensive_stance: (rng.usize(2) == 0).then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
+                defensive_stance: (rng.usize(2) == 0)
+                    .then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
                 no_potion_until: t(&mut rng),
                 black_spot_until: t(&mut rng),
                 shadow: rng.usize(2) == 0,
                 mounted: rng.usize(2) == 0,
-                poison: (rng.usize(2) == 0).then(|| Poison { share: 10, every: 1000.0, next: t(&mut rng).max(1.0), left: 3 }),
+                poison: (rng.usize(2) == 0).then(|| Poison {
+                    share: 10,
+                    every: 1000.0,
+                    next: t(&mut rng).max(1.0),
+                    left: 3,
+                }),
                 transform: (rng.usize(2) == 0).then(|| (100, t(&mut rng).max(1.0))),
                 cooldowns: vec![(1000, t(&mut rng).max(1.0)), (1002, t(&mut rng).max(1.0))],
                 ..Status::default()
@@ -424,7 +479,12 @@ mod tests {
             let _ = st.defense(u32::MAX, now);
         }
         st.stigma = Some((20, 999_999.0));
-        st.poison = Some(Poison { share: 10, every: 1000.0, next: 1000.0, left: 2 });
+        st.poison = Some(Poison {
+            share: 10,
+            every: 1000.0,
+            next: 1000.0,
+            left: 2,
+        });
         st.no_potion_until = 999_999.0;
         st.black_spot_until = 999_999.0;
         st.cleanse();

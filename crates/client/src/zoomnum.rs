@@ -69,11 +69,27 @@ impl ZoomNum {
             let s = BIG - (BIG - SMALL) * t;
             let alpha = 32 + (t * 223.0) as u32;
             let color = [r, g, b, alpha as f32 / 255.0];
-            string(effects, gfx, f, text, Vec2::new(x(s), anchor.y.trunc()), s, color);
+            string(
+                effects,
+                gfx,
+                f,
+                text,
+                Vec2::new(x(s), anchor.y.trunc()),
+                s,
+                color,
+            );
             // An echo 1.3 times the size, 6.4 px up, at 30 % of the alpha.
             let s = s * 1.3;
             let color = [r, g, b, (alpha as f32 * 0.3).trunc() / 255.0];
-            string(effects, gfx, f, text, Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()), s, color);
+            string(
+                effects,
+                gfx,
+                f,
+                text,
+                Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()),
+                s,
+                color,
+            );
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
             let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
@@ -122,7 +138,13 @@ const TURN_MS: f64 = 100.0;
 
 impl KillCount {
     pub fn new() -> Self {
-        Self { shown: "0".into(), next: "0".into(), since: None, queue: VecDeque::new(), flash: None }
+        Self {
+            shown: "0".into(),
+            next: "0".into(),
+            since: None,
+            queue: VecDeque::new(),
+            flash: None,
+        }
     }
 
     /// True when the count starts a flash, which `CKillImgString::SetString` sounds.
@@ -138,7 +160,12 @@ impl KillCount {
         // 20, 50 and every hundred zoom in across the screen.
         let flash = n > 0 && (n == 20 || n == 50 || n.is_multiple_of(100));
         if flash {
-            self.flash = Some(Flash { text: self.next.clone(), state: 1, since: now, alpha: 0.0 });
+            self.flash = Some(Flash {
+                text: self.next.clone(),
+                state: 1,
+                since: now,
+                alpha: 0.0,
+            });
         }
         flash
     }
@@ -155,7 +182,14 @@ impl KillCount {
         }
     }
 
-    pub fn draw(&mut self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, now: f64) {
+    pub fn draw(
+        &mut self,
+        effects: &EffectDb,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        screen: Vec2,
+        now: f64,
+    ) {
         let right = (screen.x - KILL_RIGHT).trunc();
         let y = (screen.y - KILL_BOTTOM - KILL_STEP).trunc();
         let x0 = (right - KILL_STEP * self.shown.len() as f32 - KILL_GAP).trunc();
@@ -166,18 +200,57 @@ impl KillCount {
                 Some(t) if self.next.chars().nth(i) != Some(c) => {
                     let angle = std::f32::consts::FRAC_PI_2 * t as f32 / 100.0;
                     let alpha = (255 - (t as u32 * 255 / 100).min(255)) as f32 / 255.0;
-                    glyph(effects, gfx, f, digit_name(c), at, Vec2::splat(KILL_DIGIT), angle, [1.0, 1.0, 1.0, alpha]);
+                    glyph(
+                        effects,
+                        gfx,
+                        f,
+                        digit_name(c),
+                        at,
+                        Vec2::splat(KILL_DIGIT),
+                        angle,
+                        [1.0, 1.0, 1.0, alpha],
+                    );
                 }
-                _ => glyph(effects, gfx, f, digit_name(c), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0; 4]),
+                _ => glyph(
+                    effects,
+                    gfx,
+                    f,
+                    digit_name(c),
+                    at,
+                    Vec2::splat(KILL_DIGIT),
+                    0.0,
+                    [1.0; 4],
+                ),
             }
         }
-        glyph(effects, gfx, f, "CountBZ", Vec2::new(right, y), Vec2::splat(KILL_MARK), 0.0, [1.0; 4]);
+        glyph(
+            effects,
+            gfx,
+            f,
+            "CountBZ",
+            Vec2::new(right, y),
+            Vec2::splat(KILL_MARK),
+            0.0,
+            [1.0; 4],
+        );
         if let (Some(t), Some(last)) = (t, self.next.chars().last()) {
             let u = (t / TURN_MS).min(1.0) as f32;
             let alpha = (t as u32 * 136 / 100) as f32 / 255.0;
             let to = right - KILL_STEP - KILL_GAP;
-            let at = Vec2::new((screen.x + (to - screen.x) * u).trunc(), (y - 60.0 + 60.0 * u).trunc());
-            glyph(effects, gfx, f, digit_name(last), at, Vec2::splat(KILL_DIGIT), 0.0, [1.0, 1.0, 1.0, alpha]);
+            let at = Vec2::new(
+                (screen.x + (to - screen.x) * u).trunc(),
+                (y - 60.0 + 60.0 * u).trunc(),
+            );
+            glyph(
+                effects,
+                gfx,
+                f,
+                digit_name(last),
+                at,
+                Vec2::splat(KILL_DIGIT),
+                0.0,
+                [1.0, 1.0, 1.0, alpha],
+            );
         }
         if let Some(flash) = &mut self.flash
             && !flash.draw(effects, gfx, f, screen, now)
@@ -198,7 +271,14 @@ struct Flash {
 }
 
 impl Flash {
-    fn draw(&mut self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, now: f64) -> bool {
+    fn draw(
+        &mut self,
+        effects: &EffectDb,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        screen: Vec2,
+        now: f64,
+    ) -> bool {
         const STEP: f32 = 58.0;
         let t = now - self.since;
         let len = self.text.len() as f32;
@@ -224,7 +304,16 @@ impl Flash {
         let y = ((screen.y - STEP * sy - 100.0) * 0.5).trunc();
         for (i, c) in self.text.chars().enumerate() {
             let at = Vec2::new(x + STEP * sx * i as f32, y);
-            glyph(effects, gfx, f, digit_name(c), at, Vec2::new(sx, sy), 0.0, [1.0, 1.0, 1.0, self.alpha / 255.0]);
+            glyph(
+                effects,
+                gfx,
+                f,
+                digit_name(c),
+                at,
+                Vec2::new(sx, sy),
+                0.0,
+                [1.0, 1.0, 1.0, self.alpha / 255.0],
+            );
         }
         if t < end {
             return true;
@@ -241,8 +330,8 @@ impl Flash {
 
 fn digit_name(c: char) -> &'static str {
     const DIGITS: [&str; 10] = [
-        "CountB0", "CountB1", "CountB2", "CountB3", "CountB4",
-        "CountB5", "CountB6", "CountB7", "CountB8", "CountB9",
+        "CountB0", "CountB1", "CountB2", "CountB3", "CountB4", "CountB5", "CountB6", "CountB7",
+        "CountB8", "CountB9",
     ];
     match c {
         '0'..='9' => DIGITS[(c as u8 - b'0') as usize],
@@ -253,8 +342,19 @@ fn digit_name(c: char) -> &'static str {
 
 /// One `Count.c3` quad: 64 px scaled, turned in the screen plane, centred on `at`.
 #[allow(clippy::too_many_arguments)]
-fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, scale: Vec2, angle: f32, color: [f32; 4]) {
-    let Some(path) = effects.texture(name) else { return };
+fn glyph(
+    effects: &EffectDb,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    name: &str,
+    at: Vec2,
+    scale: Vec2,
+    angle: f32,
+    color: [f32; 4],
+) {
+    let Some(path) = effects.texture(name) else {
+        return;
+    };
     if gfx.texture_size(path).is_none() {
         return;
     }
@@ -265,19 +365,38 @@ fn glyph(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2,
     }
     let (sin, cos) = angle.sin_cos();
     let turn = |v: Vec2| at + Vec2::new(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
-    let corners = [Vec2::new(-half.x, -half.y), Vec2::new(half.x, -half.y), Vec2::new(half.x, half.y), Vec2::new(-half.x, half.y)];
+    let corners = [
+        Vec2::new(-half.x, -half.y),
+        Vec2::new(half.x, -half.y),
+        Vec2::new(half.x, half.y),
+        Vec2::new(-half.x, half.y),
+    ];
     let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
     let verts = std::array::from_fn::<_, 4, _>(|i| {
         let p = turn(corners[i]);
-        Vertex { pos: [p.x, p.y, 0.0], uv: uvs[i], color }
+        Vertex {
+            pos: [p.x, p.y, 0.0],
+            uv: uvs[i],
+            color,
+        }
     });
     f.effect(path, false, false, None, &verts, &[0, 1, 2, 0, 2, 3]);
 }
 
-fn string(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, text: &str, at: Vec2, scale: f32, color: [f32; 4]) {
+fn string(
+    effects: &EffectDb,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    text: &str,
+    at: Vec2,
+    scale: f32,
+    color: [f32; 4],
+) {
     let size = Vec2::splat(CHAR_PX * scale);
     for (i, c) in text.chars().enumerate() {
-        let Some(path) = effects.texture(digit_name(c)) else { continue };
+        let Some(path) = effects.texture(digit_name(c)) else {
+            continue;
+        };
         if gfx.texture_size(path).is_some() {
             let centre = at + Vec2::new(i as f32 * CHAR_PX * scale, 0.0);
             f.quad(path, centre - size / 2.0, size, [0.0, 0.0, 1.0, 1.0], color);

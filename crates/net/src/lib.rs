@@ -49,7 +49,14 @@ pub enum Role {
 }
 
 impl Role {
-    pub const ALL: [Role; 6] = [Role::Banned, Role::Player, Role::Verified, Role::Moderator, Role::GameMaster, Role::Admin];
+    pub const ALL: [Role; 6] = [
+        Role::Banned,
+        Role::Player,
+        Role::Verified,
+        Role::Moderator,
+        Role::GameMaster,
+        Role::Admin,
+    ];
 
     /// The developer panel's teleports, items and the like.
     pub fn commands(self) -> bool {
@@ -67,7 +74,14 @@ impl Role {
 
     /// As it is typed: `banned`, `player`, `verified`, `moderator`, `game_master`, `admin`.
     pub fn key(self) -> &'static str {
-        ["banned", "player", "verified", "moderator", "game_master", "admin"][self as usize]
+        [
+            "banned",
+            "player",
+            "verified",
+            "moderator",
+            "game_master",
+            "admin",
+        ][self as usize]
     }
 
     pub fn by_key(key: &str) -> Option<Self> {
@@ -141,7 +155,11 @@ pub struct TeamRules {
 
 impl Default for TeamRules {
     fn default() -> Self {
-        Self { recruiting: true, silver: true, items: false }
+        Self {
+            recruiting: true,
+            silver: true,
+            items: false,
+        }
     }
 }
 
@@ -180,15 +198,34 @@ pub struct NpcDialog {
 pub enum SkillImpact {
     Damage(u32),
     LifeShare(u32),
-    DispelFly { share: u32, chance: u32 },
-    Poison { share: u32, step: u32, times: u32, chance: u32 },
-    PoisonStar { secs: u32, chance: u32 },
+    DispelFly {
+        share: u32,
+        chance: u32,
+    },
+    Poison {
+        share: u32,
+        step: u32,
+        times: u32,
+        chance: u32,
+    },
+    PoisonStar {
+        secs: u32,
+        chance: u32,
+    },
     Mark(u32),
-    Displace { cell: Cell, motion: Displacement },
+    Displace {
+        cell: Cell,
+        motion: Displacement,
+    },
     Heal(u32),
-    Buff { share: u32, secs: u32 },
+    Buff {
+        share: u32,
+        secs: u32,
+    },
     Roar,
-    Cleanse { shackle: bool },
+    Cleanse {
+        shackle: bool,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -240,28 +277,57 @@ pub enum Aim {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Command {
     /// Puts the hero there.
-    Teleport { map: MapId, cell: Cell },
+    Teleport {
+        map: MapId,
+        cell: Cell,
+    },
     /// Drops a stack there.
-    SpawnItem { stack: Stack, cell: Cell },
+    SpawnItem {
+        stack: Stack,
+        cell: Cell,
+    },
     /// Puts a stack in the bag.
     Give(Stack),
     /// Makes the hero this; its life and mana no more than it can have. A hero of another
     /// class knows that class's first skills.
-    Become { profession: u8, level: u32, exp: u64, hp: u32, mp: u32, xp: u32 },
+    Become {
+        profession: u8,
+        level: u32,
+        exp: u64,
+        hp: u32,
+        mp: u32,
+        xp: u32,
+    },
     /// Fills the hero's life and mana.
     Refill,
     /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
-    Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, alt: Vec<Option<Stack>>, alt_on: bool, skills: Vec<(u32, usize)> },
+    Outfit {
+        bag: Vec<Option<Stack>>,
+        worn: Vec<Option<Stack>>,
+        alt: Vec<Option<Stack>>,
+        alt_on: bool,
+        skills: Vec<(u32, usize)>,
+    },
     /// Makes NPC `id` on the hero's map so, here and in `data/npcs.toml`; a new key renames it.
-    PlaceNpc { id: u32, npc: NpcEdit, cell: Cell },
+    PlaceNpc {
+        id: u32,
+        npc: NpcEdit,
+        cell: Cell,
+    },
     /// Puts a new NPC there, with nothing to do yet.
     AddNpc(Cell),
     RemoveNpc(u32),
     /// Makes spawn `id` so, or adds one to the hero's map; here and in `data/spawns.toml`.
-    PlaceSpawn { id: Option<u32>, spawn: SpawnArea },
+    PlaceSpawn {
+        id: Option<u32>,
+        spawn: SpawnArea,
+    },
     RemoveSpawn(u32),
     /// Puts one monster there that doesn't come back once dead.
-    SpawnMonster { monster: String, cell: Cell },
+    SpawnMonster {
+        monster: String,
+        cell: Cell,
+    },
 }
 
 /// An NPC as `data/npcs.toml` has it, for a game master to change.
@@ -290,45 +356,86 @@ pub struct SpawnArea {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
     /// The first message: plays `name`, made with `profession` if it's new.
-    Login { name: String, password: String, profession: u8 },
+    Login {
+        name: String,
+        password: String,
+        profession: u8,
+    },
     /// The hero set off for `cell`: a step, or a jump's landing.
-    Move { cell: Cell, step: Step },
+    Move {
+        cell: Cell,
+        step: Step,
+    },
     /// Went through a portal.
-    Portal { map: MapId, cell: Cell },
+    Portal {
+        map: MapId,
+        cell: Cell,
+    },
     /// A normal blow or shot at `target`, swung as `action`.
-    Swing { target: Target, action: u32 },
+    Swing {
+        target: Target,
+        action: u32,
+    },
     /// Casts skill `skill` (a magic type) at `aim`.
-    Cast { skill: u32, aim: Aim },
+    Cast {
+        skill: u32,
+        aim: Aim,
+    },
     /// A gesture begun (sit, bow, …), or 0 for none.
     Gesture(u32),
     /// `channel` indexes the client's chat channels; `to` names a whisper's reader.
-    Say { channel: u8, to: String, body: String },
+    Say {
+        channel: u8,
+        to: String,
+        body: String,
+    },
     /// The revive buttons: where the map's dead rise, or `here`.
-    Revive { here: bool },
+    Revive {
+        here: bool,
+    },
     /// Asks hero `hero` to trade, or agrees to its asking.
-    TradeAsk { hero: u32 },
+    TradeAsk {
+        hero: u32,
+    },
     /// Puts the bag slot's stack in the trade.
-    TradeOffer { slot: usize },
+    TradeOffer {
+        slot: usize,
+    },
     TradeAgree(u64),
     TradeCancel,
     /// Moves what is in one place to another, swapping.
-    Swap { from: Spot, to: Spot },
+    Swap {
+        from: Spot,
+        to: Spot,
+    },
     /// A right click on a place: drinks a potion, wears what's bagged, bags what's worn.
     Use(Spot),
     /// Puts on the alternate set, or the main.
     WearAlt(bool),
-    Drop { slot: usize, near: Cell },
+    Drop {
+        slot: usize,
+        near: Cell,
+    },
     PickUp(u32),
     Team(TeamAction),
     TradeSilver(u32),
     /// Clicked NPC `id` to start talking.
     NpcTalk(u32),
     /// Chose an option (and optional text input) in the open NPC dialog.
-    NpcReply { option: u8, input: String },
+    NpcReply {
+        option: u8,
+        input: String,
+    },
     /// Buy one stack of `item` from shop NPC `npc`.
-    ShopBuy { npc: u32, item: u32 },
+    ShopBuy {
+        npc: u32,
+        item: u32,
+    },
     /// Sell bag slot `slot` to shop NPC `npc`.
-    ShopSell { npc: u32, slot: usize },
+    ShopSell {
+        npc: u32,
+        slot: usize,
+    },
     /// What the hero's attacks may hit.
     PkMode(PkMode),
     /// Only game masters and admins are heard.
@@ -376,111 +483,305 @@ impl Effects {
 #[test]
 fn visible_status_follows_timers_and_cleanses() {
     let mut st = Status {
-        stigma: Some((120, 500.)), defense_buff: Some((110, 500.)), accuracy_buff: Some((115, 500.)),
+        stigma: Some((120, 500.)),
+        defense_buff: Some((110, 500.)),
+        accuracy_buff: Some((115, 500.)),
         black_spot_until: 450.,
-        poison: Some(rules::status::Poison { share: 10, every: 3000., next: 3000., left: 2 }),
+        poison: Some(rules::status::Poison {
+            share: 10,
+            every: 3000.,
+            next: 3000.,
+            left: 2,
+        }),
         ..Default::default()
     };
     let visible = Effects::at(&st, 200.);
     assert!(visible.stigma && visible.shield && visible.accuracy);
     assert!(visible.marked && visible.poisoned);
     st.cleanse();
-    assert_eq!(Effects::at(&st, 200.), Effects { stigma: true, shield: true, accuracy: true, ..Default::default() });
+    assert_eq!(
+        Effects::at(&st, 200.),
+        Effects {
+            stigma: true,
+            shield: true,
+            accuracy: true,
+            ..Default::default()
+        }
+    );
     assert_eq!(Effects::at(&st, 500.), Effects::default());
 }
 
 /// Server to client.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Down {
-    Welcome { id: u32, hero: Hero, now_ms: u64 },
+    Welcome {
+        id: u32,
+        hero: Hero,
+        now_ms: u64,
+    },
     Refused(String),
     /// Answers `Up::Ping`.
     Pong,
     /// The server put the hero here.
-    Place { map: MapId, cell: Cell },
+    Place {
+        map: MapId,
+        cell: Cell,
+    },
     /// From now on what's said of roles is of `map`'s.
     Entered(MapId),
-    Appear { id: u32, name: String, role: Role, profession: u8, level: u32, look: Look, cell: Cell, gesture: u32, dead: bool, shackle_ms: u32, effects: Effects, infamy: Infamy },
+    Appear {
+        id: u32,
+        name: String,
+        role: Role,
+        profession: u8,
+        level: u32,
+        look: Look,
+        cell: Cell,
+        gesture: u32,
+        dead: bool,
+        shackle_ms: u32,
+        effects: Effects,
+        infamy: Infamy,
+    },
     /// Hero `id`'s PK points or blue name changed; the hero's own too.
-    Infamy { id: u32, infamy: Infamy },
-    Effects { id: u32, effects: Effects },
-    Moved { id: u32, cell: Cell, step: Step },
-    Looked { id: u32, look: Look },
-    Acted { id: u32, action: u32, facing: f32 },
-    Gestured { id: u32, action: u32 },
+    Infamy {
+        id: u32,
+        infamy: Infamy,
+    },
+    Effects {
+        id: u32,
+        effects: Effects,
+    },
+    Moved {
+        id: u32,
+        cell: Cell,
+        step: Step,
+    },
+    Looked {
+        id: u32,
+        look: Look,
+    },
+    Acted {
+        id: u32,
+        action: u32,
+        facing: f32,
+    },
+    Gestured {
+        id: u32,
+        action: u32,
+    },
     Gone(u32),
-    Said { channel: u8, from: String, to: String, body: String },
-    MonsterAppear { id: u32, kind: String, cell: Cell, hp: u32 },
-    MonsterWalk { id: u32, cell: Cell },
+    Said {
+        channel: u8,
+        from: String,
+        to: String,
+        body: String,
+    },
+    MonsterAppear {
+        id: u32,
+        kind: String,
+        cell: Cell,
+        hp: u32,
+    },
+    MonsterWalk {
+        id: u32,
+        cell: Cell,
+    },
     /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
-    MonsterHurt { id: u32, by: u32, damage: u32, dealt: u32, hp: u32, from: Option<[f32; 2]>, poison: bool, fatal: bool },
-    MonsterBorn { id: u32, cell: Cell },
+    MonsterHurt {
+        id: u32,
+        by: u32,
+        damage: u32,
+        dealt: u32,
+        hp: u32,
+        from: Option<[f32; 2]>,
+        poison: bool,
+        fatal: bool,
+    },
+    MonsterBorn {
+        id: u32,
+        cell: Cell,
+    },
     MonsterGone(u32),
     /// Monster `id` swings at hero `hero`.
-    MonsterAttack { id: u32, hero: u32 },
+    MonsterAttack {
+        id: u32,
+        hero: u32,
+    },
     /// `by` hit hero `id` for `damage`, leaving it `hp`.
-    FatalStrike { id: u32, cell: [i32; 2], facing: f32 },
-    Dodged { id: u32, facing: f32 },
-    Blocked { id: u32 },
-    Countered { by: u32, target: u32 },
-    Struck { id: u32, by: Target, damage: u32, hp: u32 },
+    FatalStrike {
+        id: u32,
+        cell: [i32; 2],
+        facing: f32,
+    },
+    Dodged {
+        id: u32,
+        facing: f32,
+    },
+    Blocked {
+        id: u32,
+    },
+    Countered {
+        by: u32,
+        target: u32,
+    },
+    Struck {
+        id: u32,
+        by: Target,
+        damage: u32,
+        hp: u32,
+    },
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
     /// Hero `by` shackled hero `id`, who can't revive for `secs`; 0 when it didn't take.
-    Shackled { id: u32, by: u32, secs: u32 },
+    Shackled {
+        id: u32,
+        by: u32,
+        secs: u32,
+    },
     /// A line of `data/text.toml`, by its key, `%s` filled with `name`.
-    Notice { text: String, name: String },
+    Notice {
+        text: String,
+        name: String,
+    },
     /// Hero `id` asks to trade.
     TradeAsked(u32),
     /// A trade with another hero begins.
-    TradeOpen { name: String, level: u32, revision: u64 },
+    TradeOpen {
+        name: String,
+        level: u32,
+        revision: u64,
+    },
     /// A stack went into the trade, the hero's own if `mine`.
-    TradeOffered { slot: Option<usize>, stack: Stack, revision: u64 },
-    TradeAgreed { mine: bool },
+    TradeOffered {
+        slot: Option<usize>,
+        stack: Stack,
+        revision: u64,
+    },
+    TradeAgreed {
+        mine: bool,
+    },
     TradeClosed,
     TradeDone,
     /// Another connection logged in as this hero.
     Replaced,
-    GroundItem { id: u32, type_id: u32, cell: Cell },
+    GroundItem {
+        id: u32,
+        type_id: u32,
+        cell: Cell,
+    },
     GroundGone(u32),
     Dropped(u32),
     PickedUp,
-    Inventory { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, alt: Vec<Option<Stack>>, alt_on: bool, silver: u32 },
-    TeamRoster { members: Vec<TeamMember>, rules: TeamRules },
-    TeamRequest { from: u32, name: String, invite: bool },
+    Inventory {
+        bag: Vec<Option<Stack>>,
+        worn: Vec<Option<Stack>>,
+        alt: Vec<Option<Stack>>,
+        alt_on: bool,
+        silver: u32,
+    },
+    TeamRoster {
+        members: Vec<TeamMember>,
+        rules: TeamRules,
+    },
+    TeamRequest {
+        from: u32,
+        name: String,
+        invite: bool,
+    },
     TeamExperience(u32),
     TeamRequestGone(u32),
-    TradeSilver { mine: bool, amount: u32, revision: u64 },
+    TradeSilver {
+        mine: bool,
+        amount: u32,
+        revision: u64,
+    },
     /// What hero `by`'s spell did to hero `id`, to show.
-    SpellEffect { id: u32, skill: u32, level: usize },
-    SkillImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    SpellEffect {
+        id: u32,
+        skill: u32,
+        level: usize,
+    },
+    SkillImpact {
+        id: u32,
+        by: u32,
+        spell: Option<(u32, usize)>,
+        impact: SkillImpact,
+    },
     /// What hero `by`'s spell did to monster `id`, to show.
-    MonsterImpact { id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact },
+    MonsterImpact {
+        id: u32,
+        by: u32,
+        spell: Option<(u32, usize)>,
+        impact: SkillImpact,
+    },
     /// Hero `by` cast skill `skill` at `level` at `aim`.
-    Cast { by: u32, skill: u32, level: usize, aim: Aim },
-    Miss { by: u32, skill: u32, level: usize, aim: Aim },
-    Flight { by: u32, skill: u32, level: usize, from: Cell, target: Target, delay: f64, gear: Option<[u32; 2]> },
+    Cast {
+        by: u32,
+        skill: u32,
+        level: usize,
+        aim: Aim,
+    },
+    Miss {
+        by: u32,
+        skill: u32,
+        level: usize,
+        aim: Aim,
+    },
+    Flight {
+        by: u32,
+        skill: u32,
+        level: usize,
+        from: Cell,
+        target: Target,
+        delay: f64,
+        gear: Option<[u32; 2]>,
+    },
     /// The hero's life, mana, level and experience.
-    Vitals { hp: u32, mp: u32, level: u32, exp: u64 },
+    Vitals {
+        hp: u32,
+        mp: u32,
+        level: u32,
+        exp: u64,
+    },
     /// A hero seen reached a new level.
-    Leveled { id: u32, level: u32 },
+    Leveled {
+        id: u32,
+        level: u32,
+    },
     /// The hero's XP, buffs and ailments, its times in milliseconds from now.
     Status(Box<Status>),
     /// The skills the hero knows, by magic type, at their levels.
     Skills(Vec<(u32, usize)>),
-    Practice { skill: u32, level: usize, exp: u32 },
+    Practice {
+        skill: u32,
+        level: usize,
+        exp: u32,
+    },
     /// What the hero is now, as a game master made it.
     Profession(u8),
-    NpcAppear { id: u32, name: String, look: u32, dir: u8, cell: Cell },
+    NpcAppear {
+        id: u32,
+        name: String,
+        look: u32,
+        dir: u8,
+        cell: Cell,
+    },
     NpcGone(u32),
     NpcDialog(NpcDialog),
     NpcDialogClose,
     /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.
-    ShopOpen { npc: u32, items: Vec<u32> },
+    ShopOpen {
+        npc: u32,
+        items: Vec<u32>,
+    },
     ShopClose,
     /// For game masters: the NPCs and spawns of the map entered, by id; again when one changes.
-    Editable { npcs: Vec<(u32, NpcEdit, Cell)>, spawns: Vec<(u32, SpawnArea)> },
+    Editable {
+        npcs: Vec<(u32, NpcEdit, Cell)>,
+        spawns: Vec<(u32, SpawnArea)>,
+    },
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

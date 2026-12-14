@@ -39,7 +39,9 @@ fn main() -> Result<()> {
             "--data" => data = value()?.into(),
             // `--role NAME=ROLE` sets a hero's role and stops.
             "--role" => grant = Some(value()?),
-            other => bail!("unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role NAME=ROLE"),
+            other => bail!(
+                "unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role NAME=ROLE"
+            ),
         }
     }
     if let Some(dir) = db.parent() {
@@ -48,8 +50,13 @@ fn main() -> Result<()> {
     if let Some(grant) = grant {
         let (name, role) = grant.split_once('=').context("--role takes NAME=ROLE")?;
         let keys = net::Role::ALL.map(net::Role::key).join(", ");
-        let role = net::Role::by_key(role).with_context(|| format!("no role {role}; roles: {keys}"))?;
-        ensure!(Db::open(&db)?.set_role(name, role)?, "no hero {name} in {}", db.display());
+        let role =
+            net::Role::by_key(role).with_context(|| format!("no role {role}; roles: {keys}"))?;
+        ensure!(
+            Db::open(&db)?.set_role(name, role)?,
+            "no hero {name} in {}",
+            db.display()
+        );
         eprintln!("{name} is now {}", role.key());
         return Ok(());
     }
@@ -80,7 +87,12 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     stream.set_read_timeout(Some(LOGIN_WAIT))?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
-    let Up::Login { name, password, profession } = net::recv(&mut reader)? else {
+    let Up::Login {
+        name,
+        password,
+        profession,
+    } = net::recv(&mut reader)?
+    else {
         bail!("spoke before logging in");
     };
     let name = match Db::connect(db)?.login(name.trim(), &password, profession)? {
@@ -108,7 +120,12 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
         }
         let _ = w.get_ref().shutdown(Shutdown::Both);
     });
-    world.send(Event::Joined { conn, name, out, stream })?;
+    world.send(Event::Joined {
+        conn,
+        name,
+        out,
+        stream,
+    })?;
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
     }

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
@@ -110,7 +110,10 @@ impl Frame {
     /// A tinted rectangle showing the texture between `uv` (u0, v0, u1, v1).
     pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
         let (pos, size) = if self.snap > 0.0 {
-            let (from, to) = ((pos * self.snap).round(), ((pos + size) * self.snap).round());
+            let (from, to) = (
+                (pos * self.snap).round(),
+                ((pos + size) * self.snap).round(),
+            );
             (from / self.snap, (to - from) / self.snap)
         } else {
             (pos, size)
@@ -134,12 +137,23 @@ impl Frame {
         let end = size.x * ratio;
         let size = Vec2::new((end + 16.0).min(size.x), size.y);
         let timer = if countdown { ratio } else { -1.0 };
-        self.shaded_quad(Kind::XpLiquid, pos, size, [0.0, -1.0, size.x, 1.0], [end, timer, time, 0.0]);
+        self.shaded_quad(
+            Kind::XpLiquid,
+            pos,
+            size,
+            [0.0, -1.0, size.x, 1.0],
+            [end, timer, time, 0.0],
+        );
     }
 
     fn shaded_quad(&mut self, kind: Kind, pos: Vec2, size: Vec2, uv: [f32; 4], params: [f32; 4]) {
         let base = self.vertices.len() as u32;
-        let corners = [(0.0, 0.0, uv[0], uv[1]), (1.0, 0.0, uv[2], uv[1]), (1.0, 1.0, uv[2], uv[3]), (0.0, 1.0, uv[0], uv[3])];
+        let corners = [
+            (0.0, 0.0, uv[0], uv[1]),
+            (1.0, 0.0, uv[2], uv[1]),
+            (1.0, 1.0, uv[2], uv[3]),
+            (0.0, 1.0, uv[0], uv[3]),
+        ];
         for (x, y, u, v) in corners {
             self.vertices.push(Vertex {
                 pos: [pos.x + size.x * x, pos.y + size.y * y, 0.0],
@@ -163,15 +177,21 @@ impl Frame {
         self.quad_points("white", points, [0.0, 0.0, 1.0, 1.0], color);
     }
 
-    pub(crate) fn quad_points(&mut self, texture: &str, points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) {
+    pub(crate) fn quad_points(
+        &mut self,
+        texture: &str,
+        points: [Vec2; 4],
+        uv: [f32; 4],
+        color: [f32; 4],
+    ) {
         let base = self.vertices.len() as u32;
-        for (p, (x, y)) in points.into_iter().zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]) {
+        for (p, (x, y)) in points
+            .into_iter()
+            .zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        {
             self.vertices.push(Vertex {
                 pos: [p.x, p.y, 0.0],
-                uv: [
-                    uv[0] + (uv[2] - uv[0]) * x,
-                    uv[1] + (uv[3] - uv[1]) * y,
-                ],
+                uv: [uv[0] + (uv[2] - uv[0]) * x, uv[1] + (uv[3] - uv[1]) * y],
                 color,
             });
         }
@@ -233,10 +253,11 @@ impl Frame {
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
         let origin = self.depth_origin;
-        self.vertices.extend(self.role_vertices.drain(..).map(|mut v| {
-            v.pos[2] = depth_at(origin, depth + v.pos[2]);
-            v
-        }));
+        self.vertices
+            .extend(self.role_vertices.drain(..).map(|mut v| {
+                v.pos[2] = depth_at(origin, depth + v.pos[2]);
+                v
+            }));
         self.indices
             .extend(self.role_indices.drain(..).map(|i| i + base));
         let batches = std::mem::take(&mut self.role_batches);
@@ -403,7 +424,13 @@ impl Levels {
     fn rgba(img: &tq::tex::Rgba) -> Self {
         let mips = tq::tex::mips(img);
         let data = mips.iter().flat_map(|l| l.pixels.iter().copied()).collect();
-        Self { format: wgpu::TextureFormat::Rgba8UnormSrgb, width: img.width, height: img.height, count: mips.len() as u32, data }
+        Self {
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            width: img.width,
+            height: img.height,
+            count: mips.len() as u32,
+            data,
+        }
     }
 }
 
@@ -420,7 +447,11 @@ impl Gfx {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
-        let hd = Arc::new(AtomicBool::new(device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC)));
+        let hd = Arc::new(AtomicBool::new(
+            device
+                .features()
+                .contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+        ));
         for _ in 0..4 {
             let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
             std::thread::spawn(move || {
@@ -431,11 +462,16 @@ impl Gfx {
                         .filter(|img| img.width > 0 && img.height > 0);
                     let img = original.map(|img| {
                         let size = Vec2::new(img.width as f32, img.height as f32);
-                        let Some(copy) = hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten() else {
+                        let Some(copy) =
+                            hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten()
+                        else {
                             return (Levels::rgba(&img), size, [0.0, 0.0, 1.0, 1.0]);
                         };
                         // A copy is bigger, with its border on each side.
-                        let (u, v) = (copy.border as f32 / copy.width as f32, copy.border as f32 / copy.height as f32);
+                        let (u, v) = (
+                            copy.border as f32 / copy.width as f32,
+                            copy.border as f32 / copy.height as f32,
+                        );
                         let levels = Levels {
                             format: wgpu::TextureFormat::Bc7RgbaUnormSrgb,
                             width: copy.width,
@@ -535,18 +571,83 @@ impl Gfx {
         let mut opaque_cut = None;
         let mut shadows = Vec::new();
         let list = [
-            (Kind::Sprite, "fs_sprite", blend, false, wgpu::CompareFunction::Always),
-            (Kind::Orb, "fs_orb", blend, false, wgpu::CompareFunction::Always),
-            (Kind::XpLiquid, "fs_xp_liquid", blend, false, wgpu::CompareFunction::Always),
-            (Kind::Opaque, "fs_opaque", None, true, wgpu::CompareFunction::Less),
-            (Kind::Opaque, "fs_opaque_cut", None, true, wgpu::CompareFunction::Less),
-            (Kind::Alpha, "fs_alpha", blend, false, wgpu::CompareFunction::Less),
-            (Kind::AlphaDepth, "fs_alpha_depth", None, true, wgpu::CompareFunction::Less),
-            (Kind::EffectAlpha, "fs_sprite", blend, false, wgpu::CompareFunction::LessEqual),
-            (Kind::EffectAdd, "fs_sprite", additive, false, wgpu::CompareFunction::LessEqual),
+            (
+                Kind::Sprite,
+                "fs_sprite",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::Orb,
+                "fs_orb",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::XpLiquid,
+                "fs_xp_liquid",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::Opaque,
+                "fs_opaque",
+                None,
+                true,
+                wgpu::CompareFunction::Less,
+            ),
+            (
+                Kind::Opaque,
+                "fs_opaque_cut",
+                None,
+                true,
+                wgpu::CompareFunction::Less,
+            ),
+            (
+                Kind::Alpha,
+                "fs_alpha",
+                blend,
+                false,
+                wgpu::CompareFunction::Less,
+            ),
+            (
+                Kind::AlphaDepth,
+                "fs_alpha_depth",
+                None,
+                true,
+                wgpu::CompareFunction::Less,
+            ),
+            (
+                Kind::EffectAlpha,
+                "fs_sprite",
+                blend,
+                false,
+                wgpu::CompareFunction::LessEqual,
+            ),
+            (
+                Kind::EffectAdd,
+                "fs_sprite",
+                additive,
+                false,
+                wgpu::CompareFunction::LessEqual,
+            ),
         ]
-        .map(|(kind, fs, blend, depth_write, depth_cmp)| (kind, fs, blend, depth_write, depth_cmp, None));
-        let soft = (0..SHADOW_TAPS).map(|bit| (Kind::Shadow, "fs_shadow", blend, false, wgpu::CompareFunction::Always, Some(bit)));
+        .map(|(kind, fs, blend, depth_write, depth_cmp)| {
+            (kind, fs, blend, depth_write, depth_cmp, None)
+        });
+        let soft = (0..SHADOW_TAPS).map(|bit| {
+            (
+                Kind::Shadow,
+                "fs_shadow",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+                Some(bit),
+            )
+        });
         for (kind, fs, blend, depth_write, depth_cmp, stencil) in list.into_iter().chain(soft) {
             // A tap draws where its bit is still clear and sets it, so shadows that overlap
             // darken once per tap, not once per role.
@@ -689,11 +790,21 @@ impl Gfx {
         });
         let finish = fullscreen(
             &format!("{COMMON}{FINISH}"),
-            &[&texture_layout, &camera_layout, &texture_layout, &sampler_layout],
+            &[
+                &texture_layout,
+                &camera_layout,
+                &texture_layout,
+                &sampler_layout,
+            ],
         );
         let water = fullscreen(
             &format!("{COMMON}{WATER}"),
-            &[&texture_layout, &camera_layout, &water_layout, &sampler_layout],
+            &[
+                &texture_layout,
+                &camera_layout,
+                &water_layout,
+                &sampler_layout,
+            ],
         );
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -711,7 +822,11 @@ impl Gfx {
         });
         let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some(GLYPH_ATLAS),
-            size: wgpu::Extent3d { width: ATLAS_SIZE, height: ATLAS_SIZE, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width: ATLAS_SIZE,
+                height: ATLAS_SIZE,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -755,11 +870,24 @@ impl Gfx {
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
             files: Default::default(),
-            glyphs: GlyphAtlas { tex: atlas_tex, rects: HashMap::new(), x: 1, y: 1, row_h: 0 },
+            glyphs: GlyphAtlas {
+                tex: atlas_tex,
+                rects: HashMap::new(),
+                x: 1,
+                y: 1,
+                row_h: 0,
+            },
             hd,
             tick: 0,
         };
-        gfx.upload("white", &tq::tex::Rgba { width: 1, height: 1, pixels: vec![255; 4] });
+        gfx.upload(
+            "white",
+            &tq::tex::Rgba {
+                width: 1,
+                height: 1,
+                pixels: vec![255; 4],
+            },
+        );
         gfx.textures.insert(
             GLYPH_ATLAS.to_string(),
             Slot::Ready {
@@ -774,7 +902,11 @@ impl Gfx {
 
     /// The textures read from the client's files, by path.
     pub fn loaded(&self) -> impl Iterator<Item = &String> {
-        self.textures.iter().filter(|(_, slot)| matches!(slot, Slot::Ready { .. })).map(|(path, _)| path).filter(|p| p.contains('/'))
+        self.textures
+            .iter()
+            .filter(|(_, slot)| matches!(slot, Slot::Ready { .. }))
+            .map(|(path, _)| path)
+            .filter(|p| p.contains('/'))
     }
 
     /// The texture's size once loaded; asks for it otherwise.
@@ -784,7 +916,11 @@ impl Gfx {
 
     /// Makes a texture from pixels made here.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let slot = self.slot(&Levels::rgba(img), Vec2::new(img.width as f32, img.height as f32), [0.0, 0.0, 1.0, 1.0]);
+        let slot = self.slot(
+            &Levels::rgba(img),
+            Vec2::new(img.width as f32, img.height as f32),
+            [0.0, 0.0, 1.0, 1.0],
+        );
         self.textures.insert(key.to_string(), slot);
     }
 
@@ -829,10 +965,19 @@ impl Gfx {
                 bytes_per_row: Some(w * 4),
                 rows_per_image: Some(h),
             },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
         );
         let inv = 1.0 / ATLAS_SIZE as f32;
-        let uv = [gx as f32 * inv, gy as f32 * inv, (gx + w) as f32 * inv, (gy + h) as f32 * inv];
+        let uv = [
+            gx as f32 * inv,
+            gy as f32 * inv,
+            (gx + w) as f32 * inv,
+            (gy + h) as f32 * inv,
+        ];
         a.rects.insert(key, uv);
         uv
     }
@@ -846,7 +991,10 @@ impl Gfx {
     }
 
     pub fn textures(&self) -> usize {
-        self.textures.values().filter(|s| matches!(s, Slot::Ready { .. })).count()
+        self.textures
+            .values()
+            .filter(|s| matches!(s, Slot::Ready { .. }))
+            .count()
     }
 
     pub fn loading(&self) -> usize {
@@ -869,7 +1017,8 @@ impl Gfx {
             let tick = self.tick;
             let files = &mut self.files;
             self.textures.retain(|k, s| {
-                let evict = files.contains(k) && matches!(s, Slot::Ready { used, .. } if tick - *used > 600);
+                let evict = files.contains(k)
+                    && matches!(s, Slot::Ready { used, .. } if tick - *used > 600);
                 if evict {
                     files.remove(k);
                 }
@@ -904,7 +1053,10 @@ impl Gfx {
         let hd = look.hd != self.look.hd;
         self.look = look;
         if hd {
-            let bc = self.device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+            let bc = self
+                .device
+                .features()
+                .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
             self.hd.store(look.hd && bc, Ordering::Relaxed);
             for path in &self.files {
                 if matches!(self.textures.get(path), Some(Slot::Ready { .. })) {
@@ -959,7 +1111,10 @@ impl Gfx {
 
     fn finish_on(&self, camera: &Camera) -> bool {
         let g = &self.look;
-        (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0 || self.blur > 0.0
+        (camera.scale > 1.0 && g.sharpen > 0.0)
+            || g.clouds > 0.0
+            || g.grade > 0.0
+            || self.blur > 0.0
     }
 
     fn slot(&self, levels: &Levels, size: Vec2, uv: [f32; 4]) -> Slot {
@@ -1099,7 +1254,8 @@ impl Gfx {
                 0.0,
                 0.0,
             ];
-            self.queue.write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
+            self.queue
+                .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (n, (camera, frame)) in layers.iter().enumerate() {
@@ -1152,7 +1308,11 @@ impl Gfx {
             let world = n == 0 && !panel;
             let water = world && self.look.water > 0.0 && self.water_mask.is_some();
             let finish = world && self.finish_on(camera);
-            let ground = frame.ground.filter(|_| water).unwrap_or(0).min(frame.draws.len());
+            let ground = frame
+                .ground
+                .filter(|_| water)
+                .unwrap_or(0)
+                .min(frame.draws.len());
             let parts = [
                 (0..if water { ground } else { frame.draws.len() }, water),
                 (ground..frame.draws.len(), false),
@@ -1209,7 +1369,11 @@ impl Gfx {
                         let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
                             continue;
                         };
-                        let sampler = if d.clamp_uv { &self.clamp } else { &self.repeat };
+                        let sampler = if d.clamp_uv {
+                            &self.clamp
+                        } else {
+                            &self.repeat
+                        };
                         if d.kind == Kind::Shadow {
                             pass.set_bind_group(1, group, &[]);
                             pass.set_bind_group(2, sampler, &[]);
@@ -1223,11 +1387,13 @@ impl Gfx {
                         }
                         let state = (d.kind, d.clamp_uv);
                         if current != Some(state) {
-                            pass.set_pipeline(if d.kind == Kind::Opaque && !self.look.smooth_edges {
-                                &self.opaque_cut
-                            } else {
-                                &self.pipelines[&(d.kind as u8)]
-                            });
+                            pass.set_pipeline(
+                                if d.kind == Kind::Opaque && !self.look.smooth_edges {
+                                    &self.opaque_cut
+                                } else {
+                                    &self.pipelines[&(d.kind as u8)]
+                                },
+                            );
                             pass.set_bind_group(2, sampler, &[]);
                             current = Some(state);
                         }
@@ -1334,7 +1500,10 @@ impl Gfx {
 /// The device, with BC textures where the GPU has them, for the pack's upscaled copies.
 pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
     let features = adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
-    let desc = wgpu::DeviceDescriptor { required_features: features, ..Default::default() };
+    let desc = wgpu::DeviceDescriptor {
+        required_features: features,
+        ..Default::default()
+    };
     Ok(pollster::block_on(adapter.request_device(&desc, None))?)
 }
 

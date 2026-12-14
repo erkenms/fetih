@@ -14,7 +14,10 @@ use std::path::PathBuf;
 /// `~/Developer/co-clients/win/5939`.
 pub fn client_dir() -> PathBuf {
     std::env::var_os("FETIH_CLIENT").map_or_else(
-        || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Developer/co-clients/win/5939"),
+        || {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join("Developer/co-clients/win/5939")
+        },
         PathBuf::from,
     )
 }

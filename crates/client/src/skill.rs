@@ -10,12 +10,27 @@ use tq::Vfs;
 pub use rules::skill::*;
 
 pub const FATAL_GLYPHS: [&str; 9] = [
-    "endurexpwordlin", "endurexpwordb", "endurexpwordd", "endurexpwordzhe", "endurexpwordj",
-    "endurexpwordzhen", "endurexpwordl", "endurexpwordzai", "endurexpwordq",
+    "endurexpwordlin",
+    "endurexpwordb",
+    "endurexpwordd",
+    "endurexpwordzhe",
+    "endurexpwordj",
+    "endurexpwordzhen",
+    "endurexpwordl",
+    "endurexpwordzai",
+    "endurexpwordq",
 ];
 pub const FATAL_DIGITS: [&str; 10] = [
-    "a-endurexpnum0", "a-endurexpnum1", "a-endurexpnum2", "a-endurexpnum3", "a-endurexpnum4",
-    "a-endurexpnum5", "a-endurexpnum6", "a-endurexpnum7", "a-endurexpnum8", "a-endurexpnum9",
+    "a-endurexpnum0",
+    "a-endurexpnum1",
+    "a-endurexpnum2",
+    "a-endurexpnum3",
+    "a-endurexpnum4",
+    "a-endurexpnum5",
+    "a-endurexpnum6",
+    "a-endurexpnum7",
+    "a-endurexpnum8",
+    "a-endurexpnum9",
 ];
 
 /// Looping `statuseffect.ini` 3D effect for an active Monk aura.
@@ -91,7 +106,9 @@ pub struct TerrainUnit {
 impl TerrainUnit {
     /// ScentSword's petals, strewn about its line, not a blade of it.
     pub fn flower(&self) -> bool {
-        self.name.get(..9).is_some_and(|p| p.eq_ignore_ascii_case("flyflower"))
+        self.name
+            .get(..9)
+            .is_some_and(|p| p.eq_ignore_ascii_case("flyflower"))
     }
 }
 
@@ -150,7 +167,6 @@ impl Magic {
     pub fn held(&self, hands: impl IntoIterator<Item = u32>) -> bool {
         held(self.weapon, hands)
     }
-
 }
 
 impl Art {
@@ -166,7 +182,10 @@ impl Art {
         if matches!(represent, THROWN | LIGHT_CHAIN | QUICK_HAND) {
             return u as f32;
         }
-        let (v, a) = (self.trace_speed.0.max(1.0) as f64, self.trace_speed.1.max(0.0) as f64);
+        let (v, a) = (
+            self.trace_speed.0.max(1.0) as f64,
+            self.trace_speed.1.max(0.0) as f64,
+        );
         let dur_s = (duration / 1000.0).max(1e-4);
         let t = u * dur_s;
         let s = |x: f64| 0.5 * v * x * x + (a / 3.0) * x * x * x;
@@ -184,23 +203,32 @@ fn parse_tme(data: &[u8]) -> Vec<TerrainUnit> {
     let count = u32::from_le_bytes(data[0..4].try_into().unwrap()) as usize;
     let mut out = Vec::with_capacity(count.min((data.len() - 4) / REC));
     for i in 0..count {
-        let Some(rec) = data.get(4 + i * REC..4 + (i + 1) * REC) else { break };
-        let name = String::from_utf8_lossy(rec[..128].split(|&b| b == 0).next().unwrap_or_default())
-            .trim()
-            .to_string();
+        let Some(rec) = data.get(4 + i * REC..4 + (i + 1) * REC) else {
+            break;
+        };
+        let name =
+            String::from_utf8_lossy(rec[..128].split(|&b| b == 0).next().unwrap_or_default())
+                .trim()
+                .to_string();
         if name.is_empty() {
             continue;
         }
         let delay_ms = u32::from_le_bytes(rec[128..132].try_into().unwrap()) as f64;
         let ox = i32::from_le_bytes(rec[136..140].try_into().unwrap()) as f32;
         let oy = i32::from_le_bytes(rec[140..144].try_into().unwrap()) as f32;
-        out.push(TerrainUnit { name, delay_ms, offset: Vec2::new(ox, oy) });
+        out.push(TerrainUnit {
+            name,
+            delay_ms,
+            offset: Vec2::new(ox, oy),
+        });
     }
     out
 }
 
 pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
-    let bytes = vfs.read("ini/MagicEffect.ini").context("no ini/MagicEffect.ini")?;
+    let bytes = vfs
+        .read("ini/MagicEffect.ini")
+        .context("no ini/MagicEffect.ini")?;
     let effects = match String::from_utf8(bytes) {
         Ok(text) => tq::ini_text(&text),
         Err(e) => tq::ini(e.as_bytes()),
@@ -209,10 +237,16 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     for skill in data::get().skills.values() {
         let id = skill.kind;
         let ranks = skill.ranks.iter().enumerate().map(|(level, numbers)| {
-            let (own, first) = (effects.get(&format!("{id}{level}")), effects.get(&format!("{id}0")));
-            let get = |k: &str| own.and_then(|s| s.get(k))
-                .or_else(|| first.and_then(|s| s.get(k)))
-                .map(String::as_str).unwrap_or_default();
+            let (own, first) = (
+                effects.get(&format!("{id}{level}")),
+                effects.get(&format!("{id}0")),
+            );
+            let get = |k: &str| {
+                own.and_then(|s| s.get(k))
+                    .or_else(|| first.and_then(|s| s.get(k)))
+                    .map(String::as_str)
+                    .unwrap_or_default()
+            };
             let num = |k: &str, default: f32| get(k).parse().unwrap_or(default);
             let terrain = match (skill.sort, get("terraineffect")) {
                 // Dagger Storm's lasting map effect is in MapMagicItem.ini, not MagicEffect.ini.
@@ -220,13 +254,19 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
                 (_, terrain) => terrain,
             };
-            let units = |terrain: &str| if terrain.is_empty() {
-                Vec::new()
-            } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
-                parse_tme(&d)
-            } else {
-                // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
-                vec![TerrainUnit { name: terrain.to_string(), delay_ms: 0.0, offset: Vec2::ZERO }]
+            let units = |terrain: &str| {
+                if terrain.is_empty() {
+                    Vec::new()
+                } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
+                    parse_tme(&d)
+                } else {
+                    // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
+                    vec![TerrainUnit {
+                        name: terrain.to_string(),
+                        delay_ms: 0.0,
+                        offset: Vec2::ZERO,
+                    }]
+                }
             };
             let terrain_units = units(terrain);
             let art = Art {
@@ -241,15 +281,21 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 caster_effect: get("role3deffectofattaker").into(),
                 caster_special: get("role3deffectofattakerspecial").into(),
                 // Gaping Wounds spells the sound directory "soud".
-                caster_sound: get("soundofattacker").replace('\\', "/").replacen("soud/", "sound/", 1),
+                caster_sound: get("soundofattacker")
+                    .replace('\\', "/")
+                    .replacen("soud/", "sound/", 1),
                 trace_effect: get("traceeffect").into(),
-                trace_heights: (num("traceeffectoriginyoffset", 0.0), num("traceeffecttargetyoffset", 0.0)),
+                trace_heights: (
+                    num("traceeffectoriginyoffset", 0.0),
+                    num("traceeffecttargetyoffset", 0.0),
+                ),
                 trace_speed: numbers.trace.unwrap_or((100.0, 300.0)),
                 trace_delay: numbers.trace_delay,
                 trace_parabola: get("traceeffecttype") == "1",
                 terrain_units,
                 // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE, MortalStrike) or ini flag.
-                dir_terrain: get("isdirterrianeffect") == "1" || matches!(skill.sort, 3 | FAN | LINE | MORTAL_STRIKE),
+                dir_terrain: get("isdirterrianeffect") == "1"
+                    || matches!(skill.sort, 3 | FAN | LINE | MORTAL_STRIKE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
                 cooldown: numbers.cooldown,
@@ -261,12 +307,20 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             } else {
                 data::text("skill_needs_level").replace("%s", &numbers.need_level.to_string())
             };
-            Rank { numbers, art, desc_ex: about(&skill.about, numbers), desc }
+            Rank {
+                numbers,
+                art,
+                desc_ex: about(&skill.about, numbers),
+                desc,
+            }
         });
-        out.insert(id, Magic {
-            data: skill,
-            ranks: ranks.collect(),
-        });
+        out.insert(
+            id,
+            Magic {
+                data: skill,
+                ranks: ranks.collect(),
+            },
+        );
     }
     Ok(out)
 }
@@ -285,7 +339,9 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
     let mut rest = template;
     while let Some(open) = rest.find('{') {
         out.push_str(&rest[..open]);
-        let (field, after) = rest[open + 1..].split_once('}').unwrap_or((&rest[open + 1..], ""));
+        let (field, after) = rest[open + 1..]
+            .split_once('}')
+            .unwrap_or((&rest[open + 1..], ""));
         let n = match field {
             "mana" => rank.mana as i64,
             "power" => rank.power as i64,
@@ -315,7 +371,11 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
 /// The skills of the class presets, by magic type.
 pub fn class_skills(profession: u8) -> Vec<u32> {
     let data = data::get();
-    data.class(profession).learns.iter().map(|key| data.skills[key].kind).collect()
+    data.class(profession)
+        .learns
+        .iter()
+        .map(|key| data.skills[key].kind)
+        .collect()
 }
 
 #[test]
@@ -327,83 +387,236 @@ fn spells_load_what_they_cast_with() {
     for magic in magics.values() {
         for rank in &magic.ranks {
             for path in [&rank.art.caster_sound, &rank.art.sound] {
-                assert!(path.is_empty() || vfs.read(path).is_some(), "{}: {path}", magic.name);
+                assert!(
+                    path.is_empty() || vfs.read(path).is_some(),
+                    "{}: {path}",
+                    magic.name
+                );
             }
         }
     }
     let thunder = &magics[&1000];
     assert_eq!(thunder.name, "Şimşek");
-    assert_eq!(thunder.ranks[1].desc_ex, "Tek hedefe büyü saldırısı, büyü gücüne +16. Bedel: 6 mana.");
-    assert_eq!((thunder.ranks[0].mana, thunder.ranks[0].power, thunder.ranks[0].distance), (1, 7, 9));
-    assert_eq!((thunder.ranks[0].art.action, thunder.ranks[0].art.intone_ms, thunder.sort), (903, 500.0, ATTACK));
-    assert!(thunder.tab == Tab::Magic && magics[&1010].tab == Tab::Xp && magics[&1045].tab == Tab::KungFu);
+    assert_eq!(
+        thunder.ranks[1].desc_ex,
+        "Tek hedefe büyü saldırısı, büyü gücüne +16. Bedel: 6 mana."
+    );
+    assert_eq!(
+        (
+            thunder.ranks[0].mana,
+            thunder.ranks[0].power,
+            thunder.ranks[0].distance
+        ),
+        (1, 7, 9)
+    );
+    assert_eq!(
+        (
+            thunder.ranks[0].art.action,
+            thunder.ranks[0].art.intone_ms,
+            thunder.sort
+        ),
+        (903, 500.0, ATTACK)
+    );
+    assert!(
+        thunder.tab == Tab::Magic
+            && magics[&1010].tab == Tab::Xp
+            && magics[&1045].tab == Tab::KungFu
+    );
     assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
-    assert_eq!((magics[&1120].sort, magics[&1120].target & AT_CELL, magics[&1120].ranks[0].range), (AREA, AT_CELL, 8));
-    assert_eq!((magics[&1180].ranks[0].target_delay, magics[&1180].ranks[0].wound_delay), (500.0, 500.0));
-    assert!([10, 40, 50].iter().flat_map(|&p| starter(p)).all(|(id, _)| magics.contains_key(&id)));
+    assert_eq!(
+        (
+            magics[&1120].sort,
+            magics[&1120].target & AT_CELL,
+            magics[&1120].ranks[0].range
+        ),
+        (AREA, AT_CELL, 8)
+    );
+    assert_eq!(
+        (
+            magics[&1180].ranks[0].target_delay,
+            magics[&1180].ranks[0].wound_delay
+        ),
+        (500.0, 500.0)
+    );
+    assert!(
+        [10, 40, 50]
+            .iter()
+            .flat_map(|&p| starter(p))
+            .all(|(id, _)| magics.contains_key(&id))
+    );
     let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
-    assert_eq!((rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()), (VOLLEY, 500, Some(150)));
-    assert_eq!((scatter.sort, scatter.represent, scatter.ranks[0].distance), (FAN, FAN_ARROWS, 15));
-    assert!(magics[&6000].held([601309, 601309]) && !magics[&6000].held([410309]) && magics[&1000].held([]));
-    assert!(magics[&SUPER_TWOFOLD].held([601309, 601309]) && !magics[&SUPER_TWOFOLD].held([601309, 616309]));
+    assert_eq!(
+        (rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()),
+        (VOLLEY, 500, Some(150))
+    );
+    assert_eq!(
+        (scatter.sort, scatter.represent, scatter.ranks[0].distance),
+        (FAN, FAN_ARROWS, 15)
+    );
+    assert!(
+        magics[&6000].held([601309, 601309])
+            && !magics[&6000].held([410309])
+            && magics[&1000].held([])
+    );
+    assert!(
+        magics[&SUPER_TWOFOLD].held([601309, 601309])
+            && !magics[&SUPER_TWOFOLD].held([601309, 616309])
+    );
     assert!(!magics[&SUPER_TWOFOLD].held([601309]));
     let super_twofold = &magics[&SUPER_TWOFOLD].ranks[0];
-    assert_eq!((super_twofold.close_share, super_twofold.weapon_share()), (112, Some(85)));
-    assert_eq!((fog.sort, fog.represent, fog.ranks[0].art.terrain_effect(), fog.ranks[0].art.trace_delay), (FOG, THROWN, "poisonblast", 300.0));
-    assert_eq!((fog.ranks[0].weapon_share(), fog.ranks[0].percent, fog.ranks[0].step_secs, fog.ranks[0].times), (Some(10), 80, 3, 20));
+    assert_eq!(
+        (super_twofold.close_share, super_twofold.weapon_share()),
+        (112, Some(85))
+    );
+    assert_eq!(
+        (
+            fog.sort,
+            fog.represent,
+            fog.ranks[0].art.terrain_effect(),
+            fog.ranks[0].art.trace_delay
+        ),
+        (FOG, THROWN, "poisonblast", 300.0)
+    );
+    assert_eq!(
+        (
+            fog.ranks[0].weapon_share(),
+            fog.ranks[0].percent,
+            fog.ranks[0].step_secs,
+            fog.ranks[0].times
+        ),
+        (Some(10), 80, 3, 20)
+    );
     assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
     let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
-    assert_eq!((storm.sort, storm.ranks[0].art.cooldown, storm.ranks[0].weapon_share()), (STORM, 20_000.0, Some(140)));
-    assert_eq!(storm.ranks[0].art.terrain_effect().to_ascii_lowercase(), "ia_cir");
-    let rain = tq::c3::C3::parse(&vfs.read("c3/effect/skill/icearray/ia_cir/2.c3").unwrap()).unwrap();
-    assert!(rain.ptcls.iter().any(|p| p.frames.len() == 31
-        && p.frames.iter().any(|frame| !frame.ids.is_empty())));
-    assert_eq!((wave.sort, wave.represent, wave.ranks[0].art.flight_ms(wave.represent, 300.0), wave.ranks[0].art.terrain_effect()), (WAVE, THROWN, 0.0, "dispersionb"));
-    assert_eq!((shadow.weapon, magics[&11660].needs_status, magics[&11660].represent), (613, SHADOW, VOLLEY));
+    assert_eq!(
+        (
+            storm.sort,
+            storm.ranks[0].art.cooldown,
+            storm.ranks[0].weapon_share()
+        ),
+        (STORM, 20_000.0, Some(140))
+    );
+    assert_eq!(
+        storm.ranks[0].art.terrain_effect().to_ascii_lowercase(),
+        "ia_cir"
+    );
+    let rain =
+        tq::c3::C3::parse(&vfs.read("c3/effect/skill/icearray/ia_cir/2.c3").unwrap()).unwrap();
+    assert!(
+        rain.ptcls
+            .iter()
+            .any(|p| p.frames.len() == 31 && p.frames.iter().any(|frame| !frame.ids.is_empty()))
+    );
+    assert_eq!(
+        (
+            wave.sort,
+            wave.represent,
+            wave.ranks[0].art.flight_ms(wave.represent, 300.0),
+            wave.ranks[0].art.terrain_effect()
+        ),
+        (WAVE, THROWN, 0.0, "dispersionb")
+    );
+    assert_eq!(
+        (
+            shadow.weapon,
+            magics[&11660].needs_status,
+            magics[&11660].represent
+        ),
+        (613, SHADOW, VOLLEY)
+    );
     assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
     assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
-    assert_eq!((spark.percent, spark.range, spark.need_level, spark.need_exp), (22, 5, 50, 37056));
-    assert!(magics[&8000].ranks[0].desc_ex.contains("%150") && magics[&8000].ranks.last().unwrap().need_exp == 0);
-    assert!([10, 20, 40, 50, 60, 70, 100].iter().flat_map(|&p| class_skills(p)).all(|id| magics.contains_key(&id)));
+    assert_eq!(
+        (spark.percent, spark.range, spark.need_level, spark.need_exp),
+        (22, 5, 50, 37056)
+    );
+    assert!(
+        magics[&8000].ranks[0].desc_ex.contains("%150")
+            && magics[&8000].ranks.last().unwrap().need_exp == 0
+    );
+    assert!(
+        [10, 20, 40, 50, 60, 70, 100]
+            .iter()
+            .flat_map(|&p| class_skills(p))
+            .all(|id| magics.contains_key(&id))
+    );
     // Duplicate INI keys keep the first entry (GetPrivateProfileString), matching the client.
     assert_eq!(magics[&STIGMA].status, 7);
     assert_eq!(magics[&11610].ranks[0].art.action, 949);
     // Scythe skills belong to Ninja (50), not Warrior (20).
     assert!(!class_skills(20).contains(&11170) && !class_skills(20).contains(&11180));
     assert!(class_skills(50).contains(&11170) && class_skills(50).contains(&11180));
-    assert_eq!((magics[&11170].weapon, magics[&11180].weapon, magics[&11180].sort), (511616, 511616, MORTAL_DRAG));
-    assert!(magics[&11170].held([511309]) && magics[&11180].held([511309]) && !magics[&11180].held([601309]));
+    assert_eq!(
+        (
+            magics[&11170].weapon,
+            magics[&11180].weapon,
+            magics[&11180].sort
+        ),
+        (511616, 511616, MORTAL_DRAG)
+    );
+    assert!(
+        magics[&11170].held([511309])
+            && magics[&11180].held([511309])
+            && !magics[&11180].held([601309])
+    );
     // Pirate direct terrain effects and Blade Tempest's directional caster effect.
     assert_eq!(magics[&11050].ranks[0].art.terrain_effect(), "nag_bom_ass");
     for i in 1..=9 {
         let p = format!("c3/effect/skill/nag_bom_ass/{i}.c3");
-        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(), "{p} empty");
+        let parsed =
+            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(
+            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(),
+            "{p} empty"
+        );
     }
     for i in 1..=3 {
         let p = format!("c3/effect/skill/int_fir_ass/{i}.c3");
-        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(), "{p} empty");
+        let parsed =
+            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(
+            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(),
+            "{p} empty"
+        );
     }
-    assert_eq!(magics[&11040].ranks[0].art.terrain_effect(), "pro_gre_assflo");
-    assert_eq!(magics[&11070].ranks[0].art.terrain_effect(), "pro_tir_assflo");
-    assert!(magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola);
+    assert_eq!(
+        magics[&11040].ranks[0].art.terrain_effect(),
+        "pro_gre_assflo"
+    );
+    assert_eq!(
+        magics[&11070].ranks[0].art.terrain_effect(),
+        "pro_tir_assflo"
+    );
+    assert!(
+        magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola
+    );
     assert_eq!(magics[&11110].ranks[0].art.caster_special, "Rab_Est_att");
     // FastBlade and ScentSword parse multi-unit directional .tme line waves anchored on the caster.
-    assert!(magics[&1045].ranks[0].art.dir_terrain && magics[&1045].ranks[0].art.terrain_units.len() == 6);
+    assert!(
+        magics[&1045].ranks[0].art.dir_terrain
+            && magics[&1045].ranks[0].art.terrain_units.len() == 6
+    );
     assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
-    assert!(magics[&1046].ranks[0].art.dir_terrain && magics[&1046].ranks[4].art.terrain_units.len() == 20);
+    assert!(
+        magics[&1046].ranks[0].art.dir_terrain
+            && magics[&1046].ranks[4].art.terrain_units.len() == 20
+    );
     assert_eq!(magics[&11990].ranks[0].art.terrain_effect(), "HitOne");
     assert!(magics[&11990].ranks[0].art.dir_terrain);
     for i in 1..=4 {
         let p = format!("c3/effect/skill/hitone/{i}.c3");
-        let parsed = tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(!parsed.meshes.is_empty() || !parsed.ptcls.is_empty(), "{p} empty");
+        let parsed =
+            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
+        assert!(
+            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty(),
+            "{p} empty"
+        );
         if i != 3 {
-            assert!(parsed.meshes.iter().all(|m| m.two_sided), "{p} must parse 2SID");
+            assert!(
+                parsed.meshes.iter().all(|m| m.two_sided),
+                "{p} must parse 2SID"
+            );
         }
     }
 }
-
-

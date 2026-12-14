@@ -47,7 +47,9 @@ impl EffectDb {
         let mut defs = if let Some(d) = vfs.read("ini/3DEffect.dbc") {
             dbc::effects(&d)?
         } else {
-            let d = vfs.read("ini/3DEffect.ini").context("no 3DEffect.dbc or .ini")?;
+            let d = vfs
+                .read("ini/3DEffect.ini")
+                .context("no 3DEffect.dbc or .ini")?;
             dbc::effects_ini(&d)
         };
         let mut objects = if let Some(d) = vfs.read("ini/3DEffectobj.dbc") {
@@ -67,73 +69,128 @@ impl EffectDb {
             "ini/Action3DEffect1.ini",
             "ini/Action3DEffect2.ini",
         ]
-        .map(|p| vfs.read(p).map(|d| parse_role_effects(&d)).unwrap_or_default());
+        .map(|p| {
+            vfs.read(p)
+                .map(|d| parse_role_effects(&d))
+                .unwrap_or_default()
+        });
         let part_phy = vfs
             .read("ini/EffectPartPhy.ini")
             .map(|d| parse_part_phy(&d))
             .unwrap_or_default();
-        let flying = vfs.read("ini/3DFlyingObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
-        let flying_ex = vfs.read("ini/3DFlyingObjEx.ini").map(|d| tq::ini(&d)).unwrap_or_default();
-        let simple = vfs.read("ini/3DSimpleObj.dbc").map(|d| dbc::simple_parts(&d)).transpose()?;
-        let simple_ini = vfs.read("ini/3DSimpleObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
-        let meshes = vfs.read("ini/3DObj.dbc")
+        let flying = vfs
+            .read("ini/3DFlyingObj.ini")
+            .map(|d| tq::ini(&d))
+            .unwrap_or_default();
+        let flying_ex = vfs
+            .read("ini/3DFlyingObjEx.ini")
+            .map(|d| tq::ini(&d))
+            .unwrap_or_default();
+        let simple = vfs
+            .read("ini/3DSimpleObj.dbc")
+            .map(|d| dbc::simple_parts(&d))
+            .transpose()?;
+        let simple_ini = vfs
+            .read("ini/3DSimpleObj.ini")
+            .map(|d| tq::ini(&d))
+            .unwrap_or_default();
+        let meshes = vfs
+            .read("ini/3DObj.dbc")
             .and_then(|d| dbc::paths(&d, false).ok())
             .unwrap_or_default();
         let mut simple_model = |raw_id: u64| -> Option<String> {
             let id = raw_id as u32;
             let model = format!("simpleobj{id}");
             if !defs.contains_key(&model) {
-                let entries = simple.as_ref().and_then(|table| table.get(&id)).cloned().or_else(|| {
-                    let section = simple_ini.get(&format!("ObjIDType{id}"))?;
-                    let amount = section.get("partamount")?.parse::<usize>().ok()?;
-                    Some((0..amount).filter_map(|i| Some(dbc::Part {
-                        mesh: section.get(&format!("part{i}"))?.parse().ok()?,
-                        texture: section.get(&format!("texture{i}"))?.parse().ok()?,
-                    })).collect())
-                })?;
-                let parts: Vec<_> = entries.into_iter().filter_map(|part| {
-                    let (effect, texture) = (part.mesh, part.texture);
-                    let path = meshes.get(&u64::from(effect)).cloned().or_else(|| {
-                        let fallback = format!("c3/mesh/{raw_id}.c3");
-                        vfs.read(&fallback).map(|_| fallback)
+                let entries = simple
+                    .as_ref()
+                    .and_then(|table| table.get(&id))
+                    .cloned()
+                    .or_else(|| {
+                        let section = simple_ini.get(&format!("ObjIDType{id}"))?;
+                        let amount = section.get("partamount")?.parse::<usize>().ok()?;
+                        Some(
+                            (0..amount)
+                                .filter_map(|i| {
+                                    Some(dbc::Part {
+                                        mesh: section.get(&format!("part{i}"))?.parse().ok()?,
+                                        texture: section
+                                            .get(&format!("texture{i}"))?
+                                            .parse()
+                                            .ok()?,
+                                    })
+                                })
+                                .collect(),
+                        )
                     })?;
-                    objects.insert(u64::from(effect), path);
-                    Some(EffectPart { effect, texture, scale: 1.0, adb: 6 })
-                }).collect();
+                let parts: Vec<_> = entries
+                    .into_iter()
+                    .filter_map(|part| {
+                        let (effect, texture) = (part.mesh, part.texture);
+                        let path = meshes.get(&u64::from(effect)).cloned().or_else(|| {
+                            let fallback = format!("c3/mesh/{raw_id}.c3");
+                            vfs.read(&fallback).map(|_| fallback)
+                        })?;
+                        objects.insert(u64::from(effect), path);
+                        Some(EffectPart {
+                            effect,
+                            texture,
+                            scale: 1.0,
+                            adb: 6,
+                        })
+                    })
+                    .collect();
                 if parts.is_empty() {
                     return None;
                 }
-                defs.insert(model.clone(), EffectDef {
-                    frame_interval: 33,
-                    loop_interval: 0,
-                    offset: [0.0; 3],
-                    parts,
-                });
+                defs.insert(
+                    model.clone(),
+                    EffectDef {
+                        frame_interval: 33,
+                        loop_interval: 0,
+                        offset: [0.0; 3],
+                        parts,
+                    },
+                );
             }
             Some(model)
         };
-        let cross_swords: HashMap<u32, Vec<String>> = flying_ex.into_iter().filter_map(|(key, fields)| {
-            let weapon = key.split_once('.')?.0.parse::<u32>().ok()?;
-            let amount = fields.get("amount")?.parse::<usize>().ok()?;
-            let models: Vec<_> = (0..amount)
-                .filter_map(|i| fields.get(&format!("simpleobjid{i}"))?.parse::<u64>().ok())
-                .filter_map(&mut simple_model)
-                .collect();
-            (!models.is_empty()).then_some((weapon, models))
-        }).collect();
-        let arrows = flying.into_iter().filter_map(|(key, fields)| {
-            let (bow, ammo) = key.split_once('.')?;
-            let key = (bow.parse().ok()?, ammo.parse().ok()?);
-            let id = fields.get("simpleobjid")?.parse::<u64>().ok()?;
-            let model = simple_model(id)?;
-            let value = |key| fields.get(key).filter(|v| !v.eq_ignore_ascii_case("NULL")).cloned();
-            Some((key, ArrowArt {
-                model,
-                trail: value("effectindex"),
-                sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
-                target_effect: value("targeteffect"),
-            }))
-        }).collect();
+        let cross_swords: HashMap<u32, Vec<String>> = flying_ex
+            .into_iter()
+            .filter_map(|(key, fields)| {
+                let weapon = key.split_once('.')?.0.parse::<u32>().ok()?;
+                let amount = fields.get("amount")?.parse::<usize>().ok()?;
+                let models: Vec<_> = (0..amount)
+                    .filter_map(|i| fields.get(&format!("simpleobjid{i}"))?.parse::<u64>().ok())
+                    .filter_map(&mut simple_model)
+                    .collect();
+                (!models.is_empty()).then_some((weapon, models))
+            })
+            .collect();
+        let arrows = flying
+            .into_iter()
+            .filter_map(|(key, fields)| {
+                let (bow, ammo) = key.split_once('.')?;
+                let key = (bow.parse().ok()?, ammo.parse().ok()?);
+                let id = fields.get("simpleobjid")?.parse::<u64>().ok()?;
+                let model = simple_model(id)?;
+                let value = |key| {
+                    fields
+                        .get(key)
+                        .filter(|v| !v.eq_ignore_ascii_case("NULL"))
+                        .cloned()
+                };
+                Some((
+                    key,
+                    ArrowArt {
+                        model,
+                        trail: value("effectindex"),
+                        sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
+                        target_effect: value("targeteffect"),
+                    },
+                ))
+            })
+            .collect();
         for (name, dust) in [("ia_cast", 18257), ("ia_cir", 18245)] {
             if let Some(effect) = defs.get_mut(name) {
                 effect.parts.retain(|part| part.effect != dust);
@@ -156,10 +213,15 @@ impl EffectDb {
 
     /// What `bow` shoots of `ammo`, or throws of itself (`[613999.999999]`, any knife).
     pub fn arrow(&self, bow: u32, ammo: u32) -> ArrowArt {
-        let mut art = [(bow, ammo), (bow / 1000 * 1000 + 999, 999999), (999999, ammo), (999999, 1050000)]
-            .into_iter()
-            .find_map(|key| self.arrows.get(&key).cloned())
-            .unwrap_or_default();
+        let mut art = [
+            (bow, ammo),
+            (bow / 1000 * 1000 + 999, 999999),
+            (999999, ammo),
+            (999999, 1050000),
+        ]
+        .into_iter()
+        .find_map(|key| self.arrows.get(&key).cloned())
+        .unwrap_or_default();
         if art.target_effect.is_none()
             && let Some(fallback) = self.arrows.get(&(bow / 1000 * 1000 + 999, 999999))
         {
@@ -225,31 +287,122 @@ impl EffectDb {
         }
     }
 
-    pub fn draw(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, depth: Option<f32>, now: f64) {
-        self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, depth, now);
+    pub fn draw(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        pos: Vec2,
+        depth: Option<f32>,
+        now: f64,
+    ) {
+        self.draw_attached(
+            vfs,
+            gfx,
+            f,
+            name,
+            Vec3::ONE,
+            Mat4::IDENTITY,
+            0.0,
+            pos,
+            1.0,
+            depth,
+            now,
+        );
     }
 
     /// A looping effect at `alpha` opacity.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_faded(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, depth: Option<f32>, now: f64, alpha: f32) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, depth, now, true, 0.0, alpha);
+    pub fn draw_faded(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        pos: Vec2,
+        depth: Option<f32>,
+        now: f64,
+        alpha: f32,
+    ) {
+        self.draw_parts(
+            vfs,
+            gfx,
+            f,
+            name,
+            Vec3::ONE,
+            Mat4::IDENTITY,
+            0.0,
+            pos,
+            1.0,
+            depth,
+            now,
+            true,
+            0.0,
+            alpha,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn draw_screen(
-        &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, center: Vec2,
-        scale: f32, age: f64, repeat: bool,
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        center: Vec2,
+        scale: f32,
+        age: f64,
+        repeat: bool,
     ) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, center, scale, None, age, repeat, 0.0, 1.0);
+        self.draw_parts(
+            vfs,
+            gfx,
+            f,
+            name,
+            Vec3::ONE,
+            Mat4::IDENTITY,
+            0.0,
+            center,
+            scale,
+            None,
+            age,
+            repeat,
+            0.0,
+            1.0,
+        );
     }
 
     /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_once(
-        &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2,
-        facing_deg: f32, depth: Option<f32>, age: f64, fade_ms: f64,
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        pos: Vec2,
+        facing_deg: f32,
+        depth: Option<f32>,
+        age: f64,
+        fade_ms: f64,
     ) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, depth, age, false, fade_ms, 1.0);
+        self.draw_parts(
+            vfs,
+            gfx,
+            f,
+            name,
+            Vec3::ONE,
+            Mat4::IDENTITY,
+            facing_deg,
+            pos,
+            1.0,
+            depth,
+            age,
+            false,
+            fade_ms,
+            1.0,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -267,7 +420,10 @@ impl EffectDb {
         depth: Option<f32>,
         now: f64,
     ) {
-        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now, true, 0.0, 1.0);
+        self.draw_parts(
+            vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now,
+            true, 0.0, 1.0,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -324,7 +480,11 @@ impl EffectDb {
                 .unwrap_or(1)
                 .max(1);
             let active_ms = frames as f64 * interval;
-            let t = if repeat { now % (active_ms + loop_gap) } else { now };
+            let t = if repeat {
+                now % (active_ms + loop_gap)
+            } else {
+                now
+            };
             if t < 0.0 || t >= active_ms {
                 continue;
             }
@@ -387,7 +547,8 @@ impl EffectDb {
                     let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
                     let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
                     // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
-                    let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+                    let area =
+                        (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
                     if two_sided || mesh.two_sided || area < 0.0 {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
@@ -434,10 +595,26 @@ impl EffectDb {
                     let (u1, v1) = (u0 + step, v0 + step);
                     let base = self.verts.len() as u32;
                     self.verts.extend([
-                        Vertex { pos: [cx - half, cy - half, z], uv: [u0, v0], color },
-                        Vertex { pos: [cx + half, cy - half, z], uv: [u1, v0], color },
-                        Vertex { pos: [cx + half, cy + half, z], uv: [u1, v1], color },
-                        Vertex { pos: [cx - half, cy + half, z], uv: [u0, v1], color },
+                        Vertex {
+                            pos: [cx - half, cy - half, z],
+                            uv: [u0, v0],
+                            color,
+                        },
+                        Vertex {
+                            pos: [cx + half, cy - half, z],
+                            uv: [u1, v0],
+                            color,
+                        },
+                        Vertex {
+                            pos: [cx + half, cy + half, z],
+                            uv: [u1, v1],
+                            color,
+                        },
+                        Vertex {
+                            pos: [cx - half, cy + half, z],
+                            uv: [u0, v1],
+                            color,
+                        },
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
@@ -503,7 +680,9 @@ fn parse_role_effects(data: &[u8]) -> HashMap<u64, (String, Vec3)> {
     let mut out = HashMap::new();
     let text = String::from_utf8_lossy(data);
     for line in text.lines() {
-        let Some((lhs, rhs)) = line.trim().split_once('=') else { continue };
+        let Some((lhs, rhs)) = line.trim().split_once('=') else {
+            continue;
+        };
         let mut nums = lhs.trim().split('.').filter_map(|s| s.parse::<u32>().ok());
         let (Some(look), Some(action), Some(hi), Some(lo)) =
             (nums.next(), nums.next(), nums.next(), nums.next())
@@ -515,7 +694,10 @@ fn parse_role_effects(data: &[u8]) -> HashMap<u64, (String, Vec3)> {
         if name.is_empty() || name == "none" {
             continue;
         }
-        let s = |p: Option<&str>| p.and_then(|v| v.parse::<f32>().ok()).map_or(1.0, |v| v / 100.0);
+        let s = |p: Option<&str>| {
+            p.and_then(|v| v.parse::<f32>().ok())
+                .map_or(1.0, |v| v / 100.0)
+        };
         let scale = Vec3::new(s(parts.next()), s(parts.next()), s(parts.next()));
         out.insert(role_key(look, action, hi, lo), (name, scale));
     }

@@ -38,7 +38,9 @@ pub fn grids(maps: &[(&[Option<String>], u32)]) -> HashMap<String, Grid> {
         let h = tiles.len() as i32 / w as i32;
         let w = w as i32;
         let at = |x: i32, y: i32| {
-            ((0..w).contains(&x) && (0..h).contains(&y)).then(|| tiles[(y * w + x) as usize].as_deref()).flatten()
+            ((0..w).contains(&x) && (0..h).contains(&y))
+                .then(|| tiles[(y * w + x) as usize].as_deref())
+                .flatten()
         };
         for y in 0..h {
             for x in 0..w {
@@ -57,7 +59,9 @@ pub fn grids(maps: &[(&[Option<String>], u32)]) -> HashMap<String, Grid> {
         .iter()
         .map(|(path, (uses, neighbours))| {
             let grid: Grid = std::array::from_fn(|i| {
-                let (n, _) = neighbours[i].iter().max_by_key(|(n, count)| (**count, *n))?;
+                let (n, _) = neighbours[i]
+                    .iter()
+                    .max_by_key(|(n, count)| (**count, *n))?;
                 let share = match (*uses, sides[n].0) {
                     (1, 1) => 0.5,
                     (1, _) => 1.0,
@@ -86,17 +90,29 @@ struct Job {
 
 /// Upscales the textures (each with its ground grid, if it's a ground tile) that have no copy
 /// yet, to `times` their size (2 or 4), and returns every copy there is, by path.
-pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &Path, cache: &Path) -> Result<HashMap<String, Baked>> {
+pub fn bake(
+    vfs: &Vfs,
+    textures: &[(String, Option<Grid>)],
+    times: u32,
+    tool: &Path,
+    cache: &Path,
+) -> Result<HashMap<String, Baked>> {
     let (input, output, done) = (cache.join("in"), cache.join("out"), cache.join("done"));
     for d in [&input, &output, &done] {
         std::fs::create_dir_all(d)?;
     }
     // Maps' copies are named as before copies came in other sizes.
-    let salt = if times == 2 { MODEL.to_string() } else { format!("{MODEL} {times}") };
+    let salt = if times == 2 {
+        MODEL.to_string()
+    } else {
+        format!("{MODEL} {times}")
+    };
     let mut decoded: HashMap<String, Option<Rgba>> = HashMap::new();
     let mut jobs = Vec::new();
     for (path, grid) in textures {
-        let Some(img) = decode_cached(vfs, &mut decoded, path).cloned() else { continue };
+        let Some(img) = decode_cached(vfs, &mut decoded, path).cloned() else {
+            continue;
+        };
         // Below 8 texels the model has nothing to work with and pads it into a smear.
         if img.width < 8 || img.height < 8 {
             continue;
@@ -108,14 +124,24 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &P
         let img = bleed(&img);
         let name = format!("{:016x}.png", fnv(salt.as_bytes(), &img));
         if !done.join(&name).exists() && !input.join(&name).exists() {
-            RgbaImage::from_raw(img.width, img.height, img.pixels).unwrap().save(input.join(&name))?;
+            RgbaImage::from_raw(img.width, img.height, img.pixels)
+                .unwrap()
+                .save(input.join(&name))?;
         }
-        jobs.push(Job { path: path.clone(), margin, times, name });
+        jobs.push(Job {
+            path: path.clone(),
+            margin,
+            times,
+            name,
+        });
     }
 
     // Textures with the same pixels share a copy.
     let mut seen = std::collections::HashSet::new();
-    let todo: Vec<&Job> = jobs.iter().filter(|j| !done.join(&j.name).exists() && seen.insert(&j.name)).collect();
+    let todo: Vec<&Job> = jobs
+        .iter()
+        .filter(|j| !done.join(&j.name).exists() && seen.insert(&j.name))
+        .collect();
     if !todo.is_empty() {
         println!("{} of {} textures to upscale", todo.len(), jobs.len());
     }
@@ -128,7 +154,12 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &P
         std::fs::write(cache.join("queue.txt"), queue)?;
         let mut model = Command::new(tool.join("venv/bin/python"))
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("upscale.py"))
-            .args([cache.join("queue.txt"), input.clone(), output.clone(), tool.join("models").join(MODEL)])
+            .args([
+                cache.join("queue.txt"),
+                input.clone(),
+                output.clone(),
+                tool.join("models").join(MODEL),
+            ])
             .spawn()
             .with_context(|| format!("no Python in {}", tool.join("venv").display()))?;
         finish_all(last, &input, &output, &done);
@@ -139,7 +170,11 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &P
         let made = (i * BATCH).min(todo.len());
         if made > 0 {
             let left = started.elapsed().as_secs_f64() / made as f64 * (todo.len() - made) as f64;
-            println!("{made} of {} upscaled, about {} min left", todo.len(), (left / 60.0).round());
+            println!(
+                "{made} of {} upscaled, about {} min left",
+                todo.len(),
+                (left / 60.0).round()
+            );
         }
     }
     finish_all(last, &input, &output, &done);
@@ -148,7 +183,13 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, tool: &P
         .filter(|j| done.join(&j.name).exists())
         .map(|j| {
             let border = if j.margin > 0 { BORDER } else { 0 };
-            (j.path, Baked { file: done.join(&j.name), border })
+            (
+                j.path,
+                Baked {
+                    file: done.join(&j.name),
+                    border,
+                },
+            )
         })
         .collect())
 }
@@ -162,19 +203,31 @@ fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
     std::thread::scope(|s| {
         for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
             s.spawn(|| {
-                while let Some(job) = jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let (Ok(img), Ok(big)) = (image::open(input.join(&job.name)), image::open(output.join(&job.name))) else {
+                while let Some(job) =
+                    jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let (Ok(img), Ok(big)) = (
+                        image::open(input.join(&job.name)),
+                        image::open(output.join(&job.name)),
+                    ) else {
                         eprintln!("{}: no picture from the model", job.path);
                         continue;
                     };
                     let img = img.to_rgba8();
-                    let img = Rgba { width: img.width(), height: img.height(), pixels: img.into_raw() };
+                    let img = Rgba {
+                        width: img.width(),
+                        height: img.height(),
+                        pixels: img.into_raw(),
+                    };
                     match finish(&img, job.margin, job.times, &big.to_rgb8()) {
                         Some(copy) if copy.save(done.join(&job.name)).is_ok() => {
                             let _ = std::fs::remove_file(output.join(&job.name));
                         }
                         Some(_) => eprintln!("{}: can't save its copy", job.path),
-                        None => eprintln!("{} came back as another picture; it stays as it was", job.path),
+                        None => eprintln!(
+                            "{} came back as another picture; it stays as it was",
+                            job.path
+                        ),
                     }
                 }
             });
@@ -195,7 +248,11 @@ fn finish(img: &Rgba, margin: u32, times: u32, big: &image::RgbImage) -> Option<
         &resized
     };
     let rgb = keep_tone(rgb_in, img, times);
-    let alpha = image::GrayImage::from_raw(img.width, img.height, img.pixels.as_chunks::<4>().0.iter().map(|p| p[3]).collect())?;
+    let alpha = image::GrayImage::from_raw(
+        img.width,
+        img.height,
+        img.pixels.as_chunks::<4>().0.iter().map(|p| p[3]).collect(),
+    )?;
     let alpha = imageops::resize(&alpha, w2, h2, imageops::FilterType::CatmullRom);
     let whole = RgbaImage::from_fn(w2, h2, |x, y| {
         let [r, g, b] = rgb.get_pixel(x, y).0;
@@ -204,7 +261,14 @@ fn finish(img: &Rgba, margin: u32, times: u32, big: &image::RgbImage) -> Option<
     let (w, h) = (img.width - 2 * margin, img.height - 2 * margin);
     let border = if margin > 0 { BORDER } else { 0 };
     let (m, t) = (margin * times, times);
-    let copy = imageops::crop_imm(&whole, m - border, m - border, w * t + 2 * border, h * t + 2 * border).to_image();
+    let copy = imageops::crop_imm(
+        &whole,
+        m - border,
+        m - border,
+        w * t + 2 * border,
+        h * t + 2 * border,
+    )
+    .to_image();
     let inner = imageops::crop_imm(&copy, border, border, w * t, h * t).to_image();
     matches(&inner, img, margin).then_some(copy)
 }
@@ -217,21 +281,47 @@ const TONE: f32 = 8.0;
 /// copy beside it. What's broader than `TONE` comes from the original, finer from the copy.
 fn keep_tone(copy: &image::RgbImage, img: &Rgba, times: u32) -> image::RgbImage {
     let (w, h) = copy.dimensions();
-    let rgb: Vec<u8> = img.pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let rgb: Vec<u8> = img
+        .pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect();
     let original = image::RgbImage::from_raw(img.width, img.height, rgb).unwrap();
-    let original = image::DynamicImage::ImageRgb8(imageops::resize(&original, w, h, imageops::FilterType::CatmullRom)).to_rgb32f();
+    let original = image::DynamicImage::ImageRgb8(imageops::resize(
+        &original,
+        w,
+        h,
+        imageops::FilterType::CatmullRom,
+    ))
+    .to_rgb32f();
     let copy_f = image::DynamicImage::ImageRgb8(copy.clone()).to_rgb32f();
     let tone = TONE * times as f32 / 2.0;
-    let (want, have) = (imageops::blur(&original, tone), imageops::blur(&copy_f, tone));
+    let (want, have) = (
+        imageops::blur(&original, tone),
+        imageops::blur(&copy_f, tone),
+    );
     image::RgbImage::from_fn(w, h, |x, y| {
-        let (c, a, b) = (copy_f.get_pixel(x, y).0, want.get_pixel(x, y).0, have.get_pixel(x, y).0);
-        image::Rgb([0, 1, 2].map(|i| ((c[i] + a[i] - b[i]) * 255.0).round().clamp(0.0, 255.0) as u8))
+        let (c, a, b) = (
+            copy_f.get_pixel(x, y).0,
+            want.get_pixel(x, y).0,
+            have.get_pixel(x, y).0,
+        );
+        image::Rgb(
+            [0, 1, 2].map(|i| ((c[i] + a[i] - b[i]) * 255.0).round().clamp(0.0, 255.0) as u8),
+        )
     })
 }
 
 fn fnv(salt: &[u8], img: &Rgba) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
-    for &b in salt.iter().chain(&img.width.to_le_bytes()).chain(&img.height.to_le_bytes()).chain(&img.pixels) {
+    for &b in salt
+        .iter()
+        .chain(&img.width.to_le_bytes())
+        .chain(&img.height.to_le_bytes())
+        .chain(&img.pixels)
+    {
         h = (h ^ b as u64).wrapping_mul(0x100000001b3);
     }
     h
@@ -244,20 +334,31 @@ fn matches(copy: &RgbaImage, img: &Rgba, margin: u32) -> bool {
     let (w, h) = (img.width - 2 * margin, img.height - 2 * margin);
     let original = RgbaImage::from_raw(img.width, img.height, img.pixels.clone())
         .map(|o| imageops::crop_imm(&o, margin, margin, w, h).to_image());
-    let Some(original) = original else { return false };
+    let Some(original) = original else {
+        return false;
+    };
     // Compared at a quarter size: a wrong picture still stands out, thin lines blurred
     // by the round trip don't.
     let (cw, ch) = ((w / 4).max(2), (h / 4).max(2));
     let coarse = |i: &RgbaImage| imageops::resize(i, cw, ch, imageops::FilterType::Triangle);
     let (a, b) = (coarse(copy), coarse(&original));
-    let luma = |p: &image::Rgba<u8>| 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64;
-    let pairs: Vec<(f64, f64)> = a.pixels().zip(b.pixels()).filter(|(_, o)| o[3] >= 128).map(|(p, o)| (luma(p), luma(o))).collect();
+    let luma =
+        |p: &image::Rgba<u8>| 0.299 * p[0] as f64 + 0.587 * p[1] as f64 + 0.114 * p[2] as f64;
+    let pairs: Vec<(f64, f64)> = a
+        .pixels()
+        .zip(b.pixels())
+        .filter(|(_, o)| o[3] >= 128)
+        .map(|(p, o)| (luma(p), luma(o)))
+        .collect();
     if pairs.is_empty() {
         return true;
     }
     let n = pairs.len() as f64;
     let diff = pairs.iter().map(|(p, o)| (p - o).abs()).sum::<f64>() / n;
-    let (mp, mo) = (pairs.iter().map(|x| x.0).sum::<f64>() / n, pairs.iter().map(|x| x.1).sum::<f64>() / n);
+    let (mp, mo) = (
+        pairs.iter().map(|x| x.0).sum::<f64>() / n,
+        pairs.iter().map(|x| x.1).sum::<f64>() / n,
+    );
     let cov = pairs.iter().map(|(p, o)| (p - mp) * (o - mo)).sum::<f64>();
     let vp = pairs.iter().map(|(p, _)| (p - mp).powi(2)).sum::<f64>();
     let vo = pairs.iter().map(|(_, o)| (o - mo).powi(2)).sum::<f64>();
@@ -268,7 +369,11 @@ fn matches(copy: &RgbaImage, img: &Rgba, margin: u32) -> bool {
     if flat { diff < 10.0 } else { corr > 0.6 }
 }
 
-fn decode_cached<'a>(vfs: &Vfs, cache: &'a mut HashMap<String, Option<Rgba>>, path: &str) -> Option<&'a Rgba> {
+fn decode_cached<'a>(
+    vfs: &Vfs,
+    cache: &'a mut HashMap<String, Option<Rgba>>,
+    path: &str,
+) -> Option<&'a Rgba> {
     cache
         .entry(path.to_string())
         .or_insert_with(|| vfs.read(path).and_then(|d| tq::tex::decode(&d).ok()))
@@ -310,7 +415,11 @@ fn bordered(vfs: &Vfs, cache: &mut HashMap<String, Option<Rgba>>, img: &Rgba, gr
             }
         }
     }
-    Rgba { width: bw as u32, height: bh as u32, pixels }
+    Rgba {
+        width: bw as u32,
+        height: bh as u32,
+        pixels,
+    }
 }
 
 /// Texels over which a seam's tone step is spread, each side.
@@ -328,7 +437,11 @@ fn level(img: &Rgba, tiles: &[Option<(Rgba, f32)>]) -> impl Fn(i32, i32) -> [f32
     let (w, h) = (img.width as i32, img.height as i32);
     fn px_at(t: &Rgba, x: i32, y: i32, w: i32, h: i32) -> [f32; 3] {
         let i = ((y.clamp(0, h - 1) * w + x.clamp(0, w - 1)) * 4) as usize;
-        [t.pixels[i] as f32, t.pixels[i + 1] as f32, t.pixels[i + 2] as f32]
+        [
+            t.pixels[i] as f32,
+            t.pixels[i + 1] as f32,
+            t.pixels[i + 2] as f32,
+        ]
     }
     let smooth = |d: Vec<[f32; 3]>| {
         let mut d = d;
@@ -346,20 +459,35 @@ fn level(img: &Rgba, tiles: &[Option<(Rgba, f32)>]) -> impl Fn(i32, i32) -> [f32
     type EdgeFn = fn(&Rgba, &Rgba, i32, i32, i32) -> ([f32; 3], [f32; 3]);
     // The step at each edge (left, right, top, bottom) along it, and this side's share.
     let step = |n: usize, edge: EdgeFn| {
-        tiles[n].as_ref().filter(|(_, share)| *share > 0.0).map(|(t, share)| {
-            let len = if n == 3 || n == 5 { h } else { w };
-            // A painted tone step is a few levels; more is the picture changing there.
-            let d = smooth((0..len).map(|i| {
-                let (mine, theirs) = edge(img, t, i, w, h);
-                [0, 1, 2].map(|c| (theirs[c] - mine[c]).clamp(-STEP, STEP))
-            }).collect());
-            (d, *share)
-        })
+        tiles[n]
+            .as_ref()
+            .filter(|(_, share)| *share > 0.0)
+            .map(|(t, share)| {
+                let len = if n == 3 || n == 5 { h } else { w };
+                // A painted tone step is a few levels; more is the picture changing there.
+                let d = smooth(
+                    (0..len)
+                        .map(|i| {
+                            let (mine, theirs) = edge(img, t, i, w, h);
+                            [0, 1, 2].map(|c| (theirs[c] - mine[c]).clamp(-STEP, STEP))
+                        })
+                        .collect(),
+                );
+                (d, *share)
+            })
     };
-    let left = step(3, |a, b, y, w, h| (px_at(a, 0, y, w, h), px_at(b, w - 1, y, w, h)));
-    let right = step(5, |a, b, y, w, h| (px_at(a, w - 1, y, w, h), px_at(b, 0, y, w, h)));
-    let top = step(1, |a, b, x, w, h| (px_at(a, x, 0, w, h), px_at(b, x, h - 1, w, h)));
-    let bottom = step(7, |a, b, x, w, h| (px_at(a, x, h - 1, w, h), px_at(b, x, 0, w, h)));
+    let left = step(3, |a, b, y, w, h| {
+        (px_at(a, 0, y, w, h), px_at(b, w - 1, y, w, h))
+    });
+    let right = step(5, |a, b, y, w, h| {
+        (px_at(a, w - 1, y, w, h), px_at(b, 0, y, w, h))
+    });
+    let top = step(1, |a, b, x, w, h| {
+        (px_at(a, x, 0, w, h), px_at(b, x, h - 1, w, h))
+    });
+    let bottom = step(7, |a, b, x, w, h| {
+        (px_at(a, x, h - 1, w, h), px_at(b, x, 0, w, h))
+    });
     move |x: i32, y: i32| {
         let fade = |d: f32| (1.0 - d / LEVEL).clamp(0.0, 1.0).powi(2);
         let mut out = [0.0f32; 3];
@@ -390,7 +518,11 @@ fn bleed(img: &Rgba) -> Rgba {
     let mut px = img.pixels.clone();
     let mut known: Vec<bool> = px.as_chunks::<4>().0.iter().map(|p| p[3] > 0).collect();
     if known.iter().all(|&k| k) {
-        return Rgba { width: img.width, height: img.height, pixels: px };
+        return Rgba {
+            width: img.width,
+            height: img.height,
+            pixels: px,
+        };
     }
     for _ in 0..8 {
         let mut next = known.clone();
@@ -404,7 +536,16 @@ fn bleed(img: &Rgba) -> Rgba {
                 }
                 let mut sum = [0u32; 3];
                 let mut n = 0u32;
-                for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                for (dx, dy) in [
+                    (-1, 0),
+                    (1, 0),
+                    (0, -1),
+                    (0, 1),
+                    (-1, -1),
+                    (1, -1),
+                    (-1, 1),
+                    (1, 1),
+                ] {
                     let (nx, ny) = (x + dx, y + dy);
                     if nx < 0 || ny < 0 || nx >= w || ny >= h {
                         continue;
@@ -432,5 +573,9 @@ fn bleed(img: &Rgba) -> Rgba {
             break;
         }
     }
-    Rgba { width: img.width, height: img.height, pixels: px }
+    Rgba {
+        width: img.width,
+        height: img.height,
+        pixels: px,
+    }
 }

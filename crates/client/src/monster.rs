@@ -3,9 +3,9 @@
 use std::collections::VecDeque;
 
 use anyhow::{Context, Result};
+pub use data::Monster as Kind;
 use glam::{IVec2, Vec2};
 use tq::Vfs;
-pub use data::Monster as Kind;
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
 use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
@@ -55,10 +55,18 @@ impl Rng {
 }
 
 enum Act {
-    Stand { since: f64 },
+    Stand {
+        since: f64,
+    },
     /// Walking along `route` since `since`.
-    Move { since: f64 },
-    Once { action: u32, start: f64, ms: f32 },
+    Move {
+        since: f64,
+    },
+    Once {
+        action: u32,
+        start: f64,
+        ms: f32,
+    },
     /// Forced drag, knockback, or vertical knock-up (Mortal Drag, Gale Bomb, Whirlwind Kick).
     Displace {
         origin: Vec2,
@@ -74,11 +82,12 @@ enum Act {
         /// When it bounces no more: the end of the bounce it died in.
         still: f64,
     },
-    Dead { since: f64 },
+    Dead {
+        since: f64,
+    },
 }
 
 pub use rules::status::Poison;
-
 
 pub struct Monster {
     /// The server's id for it.
@@ -112,9 +121,23 @@ pub struct Monster {
 
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
-        let look = Look { body: kind.look, armor: 0, head: 0, stance: 0, right: None, left: None, mount: None };
-        let mut model = if kind.npc { Model::npc(vfs, db, kind.look)? } else { Model::load(vfs, db, &look)? };
-        model.clip(vfs, db, STAND).with_context(|| format!("{} has no stand", kind.name))?;
+        let look = Look {
+            body: kind.look,
+            armor: 0,
+            head: 0,
+            stance: 0,
+            right: None,
+            left: None,
+            mount: None,
+        };
+        let mut model = if kind.npc {
+            Model::npc(vfs, db, kind.look)?
+        } else {
+            Model::load(vfs, db, &look)?
+        };
+        model
+            .clip(vfs, db, STAND)
+            .with_context(|| format!("{} has no stand", kind.name))?;
         let (height, bottom) = cached_height(kind.npc, kind.look, kind.size, &mut model, vfs, db)
             .unwrap_or((kind.size as f32, 0.0));
         Ok(Self {
@@ -175,7 +198,11 @@ impl Monster {
         self.hp = self.kind.life;
         self.place(world, cell);
         let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
-        self.act = Act::Once { action: BORN, start: now, ms };
+        self.act = Act::Once {
+            action: BORN,
+            start: now,
+            ms,
+        };
     }
 
     /// Swings at what stands at `at`.
@@ -189,7 +216,11 @@ impl Monster {
         }
         let ms = self.model.frames(vfs, db, ATTACK) as f32 * FRAME_MS;
         if ms > 0.0 {
-            self.act = Act::Once { action: ATTACK, start: now, ms };
+            self.act = Act::Once {
+                action: ATTACK,
+                start: now,
+                ms,
+            };
         }
     }
 
@@ -261,7 +292,9 @@ impl Monster {
     ) {
         let knockup = matches!(motion, net::Displacement::Knockup);
         // The server's knock-up of one the hero's cast already kicked.
-        if knockup && matches!(self.act, Act::Displace { knockup: true, start, .. } if now - start < 250.0) {
+        if knockup
+            && matches!(self.act, Act::Displace { knockup: true, start, .. } if now - start < 250.0)
+        {
             return;
         }
         if let Some(from) = face_from.filter(|&from| self.pos != from) {
@@ -278,7 +311,11 @@ impl Monster {
                 (HURT, None)
             } else {
                 // Non-humanoid ground monsters lack 923/924; DIE (330) flips them onto their backs in mid-air.
-                let act = if self.model.clip(vfs, db, DIE).is_some() { DIE } else { HURT };
+                let act = if self.model.clip(vfs, db, DIE).is_some() {
+                    DIE
+                } else {
+                    HURT
+                };
                 (act, None)
             }
         } else if self.model.clip(vfs, db, HIT_FLY).is_some() {
@@ -304,7 +341,9 @@ impl Monster {
     /// When the blows of a Whirlwind Kick that began at `start` land: at each bounce.
     pub fn kick_times(start: f64) -> Vec<f64> {
         let ms = net::Displacement::Knockup.duration() as f32;
-        (0..KICK_HITS).map(|k| start + f64::from(ms * (BLOW_START + BLOW_SPAN * k as f32 / KICK_HITS as f32))).collect()
+        (0..KICK_HITS)
+            .map(|k| start + f64::from(ms * (BLOW_START + BLOW_SPAN * k as f32 / KICK_HITS as f32)))
+            .collect()
     }
 
     pub fn kicked(&self) -> bool {
@@ -313,25 +352,53 @@ impl Monster {
 
     /// When a blow landing now shows: at each bounce still to come, else now.
     pub fn blow_times(&self, now: f64) -> Vec<f64> {
-        let Act::Displace { start, hits: 1.., .. } = self.act else { return vec![now] };
-        let times: Vec<f64> = Self::kick_times(start).into_iter().filter(|&at| at >= now).collect();
+        let Act::Displace {
+            start, hits: 1.., ..
+        } = self.act
+        else {
+            return vec![now];
+        };
+        let times: Vec<f64> = Self::kick_times(start)
+            .into_iter()
+            .filter(|&at| at >= now)
+            .collect();
         if times.is_empty() { vec![now] } else { times }
     }
 
     /// When the latest bounce came, and when it ends, if it is bouncing.
     fn bounce(&self, now: f64) -> Option<(f64, f64)> {
-        let Act::Displace { start, ms, hits, still, .. } = self.act else { return None };
+        let Act::Displace {
+            start,
+            ms,
+            hits,
+            still,
+            ..
+        } = self.act
+        else {
+            return None;
+        };
         let t = ((now - start) as f32 / ms - BLOW_START) / BLOW_SPAN;
         let at = |k: f32| start + f64::from(ms * (BLOW_START + BLOW_SPAN * k / hits as f32));
         let k = (t * hits as f32).floor();
         (hits > 0 && (0.0..1.0).contains(&t) && at(k) < still).then(|| (at(k), at(k + 1.0)))
     }
 
-    pub fn confirm_hurt(&mut self, now: f64, hp: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
+    pub fn confirm_hurt(
+        &mut self,
+        now: f64,
+        hp: u32,
+        from: Option<Vec2>,
+        world: &World,
+        vfs: &Vfs,
+        db: &RoleDb,
+    ) {
         if matches!(self.act, Act::Displace { .. }) {
             // Killed in the air: it finishes this bounce, then only falls.
             let end = self.bounce(now).map_or(now, |(_, end)| end);
-            if let Act::Displace { still, .. } = &mut self.act && hp == 0 && *still == f64::INFINITY {
+            if let Act::Displace { still, .. } = &mut self.act
+                && hp == 0
+                && *still == f64::INFINITY
+            {
                 *still = end;
             }
             self.hp = hp;
@@ -342,7 +409,15 @@ impl Monster {
     }
 
     /// Takes a blow, turning toward its source when given.
-    pub fn hurt(&mut self, now: f64, damage: u32, from: Option<Vec2>, world: &World, vfs: &Vfs, db: &RoleDb) {
+    pub fn hurt(
+        &mut self,
+        now: f64,
+        damage: u32,
+        from: Option<Vec2>,
+        world: &World,
+        vfs: &Vfs,
+        db: &RoleDb,
+    ) {
         if !self.alive() {
             return;
         }
@@ -356,7 +431,11 @@ impl Monster {
         self.lift = self.ground;
         if self.alive() {
             let ms = self.model.frames(vfs, db, HURT) as f32 * FRAME_MS;
-            self.act = Act::Once { action: HURT, start: now, ms };
+            self.act = Act::Once {
+                action: HURT,
+                start: now,
+                ms,
+            };
         } else {
             self.model.clip(vfs, db, DIE);
             self.act = Act::Dead { since: now };
@@ -371,7 +450,18 @@ impl Monster {
         match self.act {
             // Born again when the server says.
             Act::Dead { .. } => return,
-            Act::Displace { origin, to, start, ms, peak_lift, action, land_action, knockup, hits, still } => {
+            Act::Displace {
+                origin,
+                to,
+                start,
+                ms,
+                peak_lift,
+                action,
+                land_action,
+                knockup,
+                hits,
+                still,
+            } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
@@ -383,7 +473,12 @@ impl Monster {
                     let caster_h = peak_lift * rules::skill::knockup_arc(t);
                     let hover = self.hover();
                     let extra = (caster_h - hover).max(0.0);
-                    if extra > 0.0 && hits > 0 && now < still && t >= BLOW_START && t < BLOW_START + BLOW_SPAN {
+                    if extra > 0.0
+                        && hits > 0
+                        && now < still
+                        && t >= BLOW_START
+                        && t < BLOW_START + BLOW_SPAN
+                    {
                         let bounce = ((t - BLOW_START) / BLOW_SPAN * hits as f32).fract();
                         (extra - peak_lift * DIP * (std::f32::consts::PI * bounce).sin()).max(0.0)
                     } else {
@@ -408,7 +503,11 @@ impl Monster {
                         self.act = Act::Dead { since };
                     } else if let Some(land) = land_action {
                         let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
-                        self.act = Act::Once { action: land, start: now, ms: land_ms };
+                        self.act = Act::Once {
+                            action: land,
+                            start: now,
+                            ms: land_ms,
+                        };
                     } else {
                         self.act = Act::Stand { since: now };
                     }
@@ -424,7 +523,8 @@ impl Monster {
             }
             let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
             let cells = dt * CELLS_PER_CLIP / clip_ms;
-            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells) {
+            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells)
+            {
                 self.aim = facing(dir);
             }
             self.cell = world.world_to_cell(self.pos);
@@ -452,9 +552,19 @@ impl Monster {
                 (WALK, ((now - since) as f32 / FRAME_MS) % frames)
             }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
-            Act::Displace { start, ms, peak_lift, action, knockup, .. } => {
+            Act::Displace {
+                start,
+                ms,
+                peak_lift,
+                action,
+                knockup,
+                ..
+            } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                let waiting_for_caster = knockup && self.hover() > HOVER_MIN && t < 0.5 && peak_lift * rules::skill::knockup_arc(t) <= self.hover();
+                let waiting_for_caster = knockup
+                    && self.hover() > HOVER_MIN
+                    && t < 0.5
+                    && peak_lift * rules::skill::knockup_arc(t) <= self.hover();
                 if waiting_for_caster {
                     let frames = self.model.frames(vfs, db, STAND) as f32;
                     (STAND, ((now - start) as f32 / STAND_MS) % frames.max(1.0))
@@ -492,7 +602,14 @@ impl Monster {
     }
 }
 
-fn cached_height(npc: bool, look: u32, size: u32, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Option<(f32, f32)> {
+fn cached_height(
+    npc: bool,
+    look: u32,
+    size: u32,
+    model: &mut Model,
+    vfs: &Vfs,
+    db: &RoleDb,
+) -> Option<(f32, f32)> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<(bool, u32, u32), Option<(f32, f32)>>>> = OnceLock::new();
@@ -526,7 +643,16 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
             verts.clear();
             indices.clear();
             batches.clear();
-            model.build(&pose, &crate::gfx::Graphics { smoothing: 0, ..Default::default() }, &mut verts, &mut indices, &mut batches);
+            model.build(
+                &pose,
+                &crate::gfx::Graphics {
+                    smoothing: 0,
+                    ..Default::default()
+                },
+                &mut verts,
+                &mut indices,
+                &mut batches,
+            );
             let ys = batches
                 .iter()
                 .filter(|b: &&crate::gfx::Batch| !b.shadow)

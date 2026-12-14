@@ -141,7 +141,11 @@ impl World {
             .get()
             .exits
             .iter()
-            .map(|e| Portal { cell: IVec2::from_array(e.at), dest_map: e.to, dest_cell: IVec2::from_array(e.land) })
+            .map(|e| Portal {
+                cell: IVec2::from_array(e.at),
+                dest_map: e.to,
+                dest_cell: IVec2::from_array(e.land),
+            })
             .collect();
 
         let region = rules::geo::regions(width, height, |c| {
@@ -170,7 +174,10 @@ impl World {
 
     /// 255 for each water cell (surface 1), row by row.
     pub fn water_mask(&self) -> Vec<u8> {
-        self.surface.iter().map(|&s| if s == 1 { 255 } else { 0 }).collect()
+        self.surface
+            .iter()
+            .map(|&s| if s == 1 { 255 } else { 0 })
+            .collect()
     }
 
     pub fn cell_to_world(&self, c: IVec2) -> Vec2 {
@@ -219,8 +226,9 @@ impl World {
 
     /// Height of a bridge or stair above the map's own ground, in pixels.
     pub fn stacked(&self, c: IVec2) -> i32 {
-        self.at(c)
-            .map_or(0, |i| i32::from(self.altitude[i]) - i32::from(self.ground[i]))
+        self.at(c).map_or(0, |i| {
+            i32::from(self.altitude[i]) - i32::from(self.ground[i])
+        })
     }
 
     pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
@@ -230,11 +238,19 @@ impl World {
     /// Where Blade Tempest's dash from `from` toward `aim` lands, and the cells it leaps from and onto.
     pub fn dash(&self, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
         use rules::geo::Ground;
-        rules::geo::dash(from, (aim - from).as_vec2(), rules::skill::DASH_PACES, |c| match self.at(c) {
-            Some(i) if !self.blocked[i] => Ground::Open { height: self.altitude(c), region: self.region[i] },
-            Some(i) if self.surface[i] == 1 => Ground::Water,
-            _ => Ground::Obstacle,
-        })
+        rules::geo::dash(
+            from,
+            (aim - from).as_vec2(),
+            rules::skill::DASH_PACES,
+            |c| match self.at(c) {
+                Some(i) if !self.blocked[i] => Ground::Open {
+                    height: self.altitude(c),
+                    region: self.region[i],
+                },
+                Some(i) if self.surface[i] == 1 => Ground::Water,
+                _ => Ground::Obstacle,
+            },
+        )
     }
 
     /// `CHero::ProcessChgMap` checks the 3×3 square around the hero for a DMap portal.
@@ -323,12 +339,21 @@ impl World {
             if cell == end {
                 break;
             }
-            let x = if cell.x == end.x { f32::INFINITY } else { edge.x };
-            let y = if cell.y == end.y { f32::INFINITY } else { edge.y };
+            let x = if cell.x == end.x {
+                f32::INFINITY
+            } else {
+                edge.x
+            };
+            let y = if cell.y == end.y {
+                f32::INFINITY
+            } else {
+                edge.y
+            };
             // Through a corner, a walker rounds into either cell beside it.
             let corner = (x - y).abs() * delta.abs().max_element() < 0.02;
             if corner
-                && !(self.can_step(cell, cell + IVec2::new(step.x, 0)) && self.can_step(cell, cell + IVec2::new(0, step.y)))
+                && !(self.can_step(cell, cell + IVec2::new(step.x, 0))
+                    && self.can_step(cell, cell + IVec2::new(0, step.y)))
             {
                 return x.min(y).clamp(0.0, 1.0);
             }
@@ -361,7 +386,11 @@ impl World {
         if range == 0 && !self.walkable(goal) {
             return self.toward(from, to).into_iter().collect();
         }
-        let max_cost = if range == 0 { (MAX_DETOUR * 10.0) as i32 } else { i32::MAX };
+        let max_cost = if range == 0 {
+            (MAX_DETOUR * 10.0) as i32
+        } else {
+            i32::MAX
+        };
         let mut points: Vec<Vec2> = self
             .search(start, goal, range, max_cost, BUDGET)
             .into_iter()
@@ -409,7 +438,13 @@ impl World {
 
     /// The cells of the whole way to `to`, however far round.
     pub fn hops(&self, from: Vec2, to: Vec2) -> Vec<IVec2> {
-        self.search(self.world_to_cell(from), self.world_to_cell(to), 0, i32::MAX, usize::MAX)
+        self.search(
+            self.world_to_cell(from),
+            self.world_to_cell(to),
+            0,
+            i32::MAX,
+            usize::MAX,
+        )
     }
 
     /// `points` from `from` with each corner the straight walk can skip left out.
@@ -417,7 +452,10 @@ impl World {
         let mut out = Vec::new();
         let mut at = from;
         // Off its cell's centre, the walk to the first cell may clip a corner beside it.
-        if points.first().is_some_and(|&first| !self.clear_walk(from, first)) {
+        if points
+            .first()
+            .is_some_and(|&first| !self.clear_walk(from, first))
+        {
             at = self.cell_to_world(self.world_to_cell(from));
             out.push(at);
         }
@@ -471,7 +509,14 @@ impl World {
 
     /// A* that gives up on ways costing more than `max_cost` (10 a straight step), or after
     /// looking at `budget` cells.
-    fn search(&self, from: IVec2, to: IVec2, range: i32, max_cost: i32, budget: usize) -> Vec<IVec2> {
+    fn search(
+        &self,
+        from: IVec2,
+        to: IVec2,
+        range: i32,
+        max_cost: i32,
+        budget: usize,
+    ) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
             IVec2::new(-1, 0),
@@ -514,7 +559,9 @@ impl World {
                 let nb = c + *d;
                 let ng = g + if i < 4 { 10 } else { 14 };
                 // A diagonal rounds a corner only past open cells either side, as a straight walk does.
-                let corner = i >= 4 && !(self.can_step(c, c + IVec2::new(d.x, 0)) && self.can_step(c, c + IVec2::new(0, d.y)));
+                let corner = i >= 4
+                    && !(self.can_step(c, c + IVec2::new(d.x, 0))
+                        && self.can_step(c, c + IVec2::new(0, d.y)));
                 if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || corner || !self.can_step(c, nb) {
                     continue;
                 }
@@ -544,7 +591,12 @@ impl World {
 /// returns the direction it last moved in. `leg` is where the walk toward the next point
 /// began, and that point: each step is put back on the line between them, as small steps far
 /// from the origin round the same way each time and drift into the cells beside it.
-pub fn advance(pos: &mut Vec2, leg: &mut (Vec2, Vec2), route: &mut VecDeque<Vec2>, mut cells: f32) -> Option<Vec2> {
+pub fn advance(
+    pos: &mut Vec2,
+    leg: &mut (Vec2, Vec2),
+    route: &mut VecDeque<Vec2>,
+    mut cells: f32,
+) -> Option<Vec2> {
     let mut dir = None;
     while cells > 0.0
         && let Some(&next) = route.front()
@@ -554,7 +606,11 @@ pub fn advance(pos: &mut Vec2, leg: &mut (Vec2, Vec2), route: &mut VecDeque<Vec2
         }
         let (from, d) = (leg.0, next - leg.0);
         let len = cell_delta(d).length();
-        let done = if len > 0.0 { cell_delta(*pos - from).dot(cell_delta(d)) / (len * len) } else { 1.0 };
+        let done = if len > 0.0 {
+            cell_delta(*pos - from).dot(cell_delta(d)) / (len * len)
+        } else {
+            1.0
+        };
         if d != Vec2::ZERO {
             dir = Some(d);
         }
@@ -581,7 +637,12 @@ pub fn cells_between(a: Vec2, b: Vec2) -> f32 {
 }
 
 /// Box-filters the map's ground tiles into one whole-map image for the minimap.
-pub fn bake_minimap(vfs: &Vfs, tiles_w: i32, tiles_h: i32, tiles: &[Option<String>]) -> tq::tex::Rgba {
+pub fn bake_minimap(
+    vfs: &Vfs,
+    tiles_w: i32,
+    tiles_h: i32,
+    tiles: &[Option<String>],
+) -> tq::tex::Rgba {
     let (tw, th) = (tiles_w.max(1) as u32, tiles_h.max(1) as u32);
     let s = (1024 / tw.max(th)).clamp(4, 32);
     let mut unique: Vec<&str> = tiles.iter().filter_map(|t| t.as_deref()).collect();
@@ -598,7 +659,10 @@ pub fn bake_minimap(vfs: &Vfs, tiles_w: i32, tiles_h: i32, tiles: &[Option<Strin
                         && img.width > 0
                         && img.height > 0
                     {
-                        decoded.lock().unwrap().insert(path, downsample_tile(&img, s));
+                        decoded
+                            .lock()
+                            .unwrap()
+                            .insert(path, downsample_tile(&img, s));
                     }
                 }
             });
@@ -619,11 +683,16 @@ pub fn bake_minimap(vfs: &Vfs, tiles_w: i32, tiles_h: i32, tiles: &[Option<Strin
             for y in 0..s {
                 let dst = (((ty * s + y) * w + tx * s) * 4) as usize;
                 let src = (y * s * 4) as usize;
-                pixels[dst..dst + (s * 4) as usize].copy_from_slice(&block[src..src + (s * 4) as usize]);
+                pixels[dst..dst + (s * 4) as usize]
+                    .copy_from_slice(&block[src..src + (s * 4) as usize]);
             }
         }
     }
-    tq::tex::Rgba { width: w, height: h, pixels }
+    tq::tex::Rgba {
+        width: w,
+        height: h,
+        pixels,
+    }
 }
 
 fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
@@ -645,7 +714,12 @@ fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
                 }
             }
             let o = ((oy * s + ox) * 4) as usize;
-            out[o..o + 4].copy_from_slice(&[(r / n) as u8, (g / n) as u8, (b / n) as u8, (a / n) as u8]);
+            out[o..o + 4].copy_from_slice(&[
+                (r / n) as u8,
+                (g / n) as u8,
+                (b / n) as u8,
+                (a / n) as u8,
+            ]);
         }
     }
     out
@@ -672,7 +746,9 @@ fn cell_delta(p: Vec2) -> Vec2 {
 }
 
 fn world_to_cell(width: i32, p: Vec2) -> IVec2 {
-    cell_delta(p - cell_to_world(width, IVec2::ZERO)).round().as_ivec2()
+    cell_delta(p - cell_to_world(width, IVec2::ZERO))
+        .round()
+        .as_ivec2()
 }
 
 /// A map object's base: cells x in (x − w, x], y in (y − h, y].
@@ -790,7 +866,10 @@ mod tests {
         let blocked = world.at(adjacent).unwrap();
         world.blocked[blocked] = true;
         // Not diagonally past the blocked cell's corner, but round it.
-        assert_eq!(world.path_within(start, mob, 1), [IVec2::new(1, 1), IVec2::new(2, 1)]);
+        assert_eq!(
+            world.path_within(start, mob, 1),
+            [IVec2::new(1, 1), IVec2::new(2, 1)]
+        );
     }
 
     #[test]
@@ -799,9 +878,18 @@ mod tests {
         let rail = world.at(IVec2::new(3, 1)).unwrap();
         world.blocked[rail] = true;
         let from = IVec2::new(1, 1);
-        assert_eq!(world.dash(from, IVec2::new(11, 1)), (IVec2::new(11, 1), Some((IVec2::new(2, 1), IVec2::new(4, 1)))));
+        assert_eq!(
+            world.dash(from, IVec2::new(11, 1)),
+            (
+                IVec2::new(11, 1),
+                Some((IVec2::new(2, 1), IVec2::new(4, 1)))
+            )
+        );
         world.surface[rail] = 1;
-        assert_eq!(world.dash(from, IVec2::new(11, 1)), (IVec2::new(2, 1), None));
+        assert_eq!(
+            world.dash(from, IVec2::new(11, 1)),
+            (IVec2::new(2, 1), None)
+        );
     }
 
     #[test]
@@ -853,7 +941,10 @@ mod tests {
         // A blocked goal is walked toward, up to the wall.
         let goal = world.cell_to_world(IVec2::new(4, 2));
         let near = world.route(world.cell_to_world(IVec2::new(1, 2)), goal, 0);
-        assert_eq!(near.last().map(|&p| world.world_to_cell(p)), Some(IVec2::new(3, 2)));
+        assert_eq!(
+            near.last().map(|&p| world.world_to_cell(p)),
+            Some(IVec2::new(3, 2))
+        );
 
         // At the wall, a cursor beyond it slides the hero along it.
         let at_wall = near[0];
@@ -875,7 +966,15 @@ mod tests {
         }
         let vfs = Vfs::open(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
-        let look = Look { body: 3, armor: 130250, head: 0, stance: 420, right: Some(420309), left: None, mount: None };
+        let look = Look {
+            body: 3,
+            armor: 130250,
+            head: 0,
+            stance: 420,
+            right: Some(420309),
+            left: None,
+            mount: None,
+        };
         let mut model = Model::load(&vfs, &db, &look).unwrap();
         let world = flat_world(9);
         let mut hero = Hero::new(&world, IVec2::splat(4), Profession(10), 1);
@@ -935,8 +1034,14 @@ mod tests {
 
         // Landing cell 68,351 is adjacent to Desert portal 67,350: leaving it does not bounce,
         // stepping onto the portal cell itself still enters.
-        assert!(tc.portal(IVec2::new(68, 351), IVec2::new(69, 351)).is_none());
-        assert!(tc.portal(IVec2::new(68, 351), IVec2::new(67, 351)).is_none());
+        assert!(
+            tc.portal(IVec2::new(68, 351), IVec2::new(69, 351))
+                .is_none()
+        );
+        assert!(
+            tc.portal(IVec2::new(68, 351), IVec2::new(67, 351))
+                .is_none()
+        );
         let desert = tc
             .portal(IVec2::new(68, 351), IVec2::new(67, 350))
             .expect("Twin City -> Desert portal");
