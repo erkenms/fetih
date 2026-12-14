@@ -86,6 +86,8 @@ def prepare(rev):
     with main.open('a') as f:
         shake = "camera.origin.y = mid.y - 288./scale - g.shake;" if 'shake: f32' in main.read_text() else ''
         f.write((HERE/'record.rs').read_text().replace('/*SHAKE*/',shake))
+    patch(client/'sound.rs','let Some(sink) = &self.sink else { return };\n        let key = path.to_ascii_lowercase();',
+          'crate::SOUNDS.with(|q| q.borrow_mut().push(path.to_string()));\n        let Some(sink) = &self.sink else { return };\n        let key = path.to_ascii_lowercase();')
     path = client/'online.rs'
     patch(path,'        for p in &mut self.online.peers {\n            p.numbers.retain',
           '    }\n    pub(crate) fn advance_peers(&mut self, now: f64) {\n        for p in &mut self.online.peers {\n            p.numbers.retain')

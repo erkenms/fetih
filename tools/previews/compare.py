@@ -86,7 +86,7 @@ def compare(root, key, left, right):
            '-f','rawvideo','-pix_fmt','rgb24','-s','1536x110','-r','30','-i','-',
            '-filter_complex','[0:v][1:v]hstack,drawbox=x=767:y=0:w=2:h=ih:c=0x455167:t=fill[p];'
                              '[2:v]format=yuv420p[h];[h][p]vstack[v]',
-           '-map','[v]','-r','30','-c:v','libx264','-threads','4','-preset','veryfast',
+           '-map','[v]','-map','1:a?','-c:a','copy','-r','30','-c:v','libx264','-threads','4','-preset','veryfast',
            '-crf','16','-pix_fmt','yuv420p','-movflags','+faststart',dest/f'{key}.mp4']
     with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
         for frame in range(total):
@@ -121,7 +121,7 @@ def compare(root, key, left, right):
     slow = root/'slow'
     slow.mkdir(exist_ok=True)
     subprocess.run(['ffmpeg','-loglevel','error','-y','-itsscale','4','-i',dest/f'{key}.mp4',
-                    '-c','copy','-movflags','+faststart',slow/f'{key}.mp4'],check=True)
+                    '-an','-c','copy','-movflags','+faststart',slow/f'{key}.mp4'],check=True)
     print('Compared',key,flush=True)
 
 def descriptions(folder, key):
@@ -149,6 +149,7 @@ def gallery(root):
                           oldLevels=descriptions(root/'before',key) if paired else [],
                           impacts=impacts,oldHits=old_hits,oldImpacts=old_impacts,
                           key=key,title=title(key),name=meta.get('name',''),group=label,hits=hits,
+                          shake=meta.get('shake'),
                           compare=paired,normal=(root/'slow'/path.name).exists()))
     page = (HERE/'index.html').read_text().replace('/*CATALOG*/',json.dumps(items,ensure_ascii=False))
     (root/'index.html').write_text(page)

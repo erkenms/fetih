@@ -24,6 +24,9 @@ video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12
 #ticks{position:absolute;inset:0 8px;pointer-events:none}
 #ticks span{position:absolute;top:2px;height:9px;width:3px;background:#72dbca;transform:translateX(-50%);border-radius:2px}
 #ticks .old{top:auto;bottom:2px;background:#efbc7f}
+#ticks .shake{top:-4px;height:30px;width:2px;background:#f0e68c}
+#ticks .pick{background:#ff8fb3}
+#shake output{font:14px ui-monospace,monospace;color:#f0e68c}
 #marks{display:flex;gap:14px;flex-wrap:wrap}
 #marks button{font-size:13px;padding:3px 7px;margin:2px;color:#72dbca}
 #marks .old button{color:#efbc7f}
@@ -51,7 +54,8 @@ video{width:100%;height:clamp(290px,54vh,850px);display:block;background:#080c12
 <div id="timeline"><div id="ticks"></div><input id="scrub" type="range" min="0" value="0" step="1" aria-label="Frame"></div>
 <div class="row"><button id="play">Play</button><button id="prev">−1 frame</button><button id="next">+1 frame</button>
 <select id="speed" aria-label="Playback speed"><option>0.125</option><option>0.25</option><option>0.5</option><option>1</option></select>×
-<button id="full">Full screen</button><span id="time"></span></div>
+<button id="full">Full screen</button><button id="sound" aria-pressed="false">Sound</button><span id="time"></span></div>
+<div class="row" id="shake" hidden><button id="mark">Mark shake drop (M)</button><output id="picked"></output><button id="copy" hidden>Copy</button></div>
 <div id="marks"></div>
 <div id="tip" hidden><div class="row"><label for="level">Skill level</label><select id="level"></select><small id="recorded"></small></div>
 <p id="about" lang="tr"></p><small id="raise"></small>
@@ -87,6 +91,25 @@ function descriptions(){
  rank()
 }
 $('level').onchange=rank
+// Frame 12 is the cast; a shake time counts from it.
+const msAt=f=>Math.round((f-12)*1000/30), frameAt=ms=>12+ms*30/1000
+let picked=null
+function shakeTicks(){
+ for(const t of $('ticks').querySelectorAll('.shake'))t.remove()
+ for(const [ms,cls] of [[selected.shake,'shake'],[picked,'shake pick']]){
+  if(ms==null||mode==='before')continue
+  const tick=document.createElement('span')
+  tick.className=cls;tick.style.left=100*frameAt(ms)/Number(range.max)+'%'
+  tick.title=(cls==='shake'?'skills.toml':'Marked')+' · '+ms+' ms'
+  $('ticks').append(tick)
+ }
+ $('picked').textContent=picked==null?(selected.shake!=null?'shake = '+selected.shake:''):'['+selected.key+']  shake = '+picked
+ $('copy').hidden=picked==null
+}
+function mark(){
+ if(selected.shake==null||mode==='before')return
+ picked=Math.max(0,msAt(v.currentTime*fps));shakeTicks()
+}
 function timeline(){
  $('ticks').replaceChildren();$('marks').replaceChildren()
  const draw=(label,hits,old,effect=false)=>{
@@ -112,6 +135,7 @@ function timeline(){
  }
  if(mode!=='before')track('Current',selected.hits,selected.impacts,false)
  if(mode!=='current')track('Before',selected.oldHits,selected.oldImpacts,true)
+ shakeTicks()
 }
 function list(){
  const q=$('find').value.toLowerCase(), category=$('filter').value
@@ -128,7 +152,7 @@ function list(){
  }
 }
 function choose(r){
- selected=r;location.hash=r.key;$('title').textContent=r.title
+ selected=r;picked=null;$('shake').hidden=r.shake==null;location.hash=r.key;$('title').textContent=r.title
  $('desc').textContent=[r.group,r.classes.join(' · '),r.name].filter(Boolean).join('   /   ')
  $('pair').disabled=$('old').disabled=!r.compare
  $('note').textContent=({charging_vortex:'Art preview only. The stage waives the riding equipment requirement. Mounted combat is unavailable.',
@@ -188,10 +212,14 @@ function update(){
 $('pair').onclick=()=>load('compare');$('solo').onclick=()=>load('current');$('old').onclick=()=>load('before')
 $('speed').onchange=()=>{rate=$('speed').value;speed()};$('play').onclick=v.onclick=toggle
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
-$('full').onclick=()=>v.requestFullscreen();range.oninput=()=>seek(Number(range.value))
+$('full').onclick=()=>v.requestFullscreen();
+$('sound').onclick=()=>{v.muted=!v.muted;$('sound').setAttribute('aria-pressed',!v.muted)}
+$('mark').onclick=mark;$('copy').onclick=()=>navigator.clipboard.writeText('shake = '+picked)
+range.oninput=()=>seek(Number(range.value))
 $('profession').onchange=$('filter').onchange=$('find').oninput=list
 document.onkeydown=e=>{
  if(['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='m'||e.key==='M'){e.preventDefault();mark();return}
  if(['ArrowLeft','ArrowRight',' '].includes(e.key)){e.preventDefault();e.key===' '?toggle():step(e.key==='ArrowLeft'?-1:1)}
 }
 $('count').textContent=rows.length+' scenes    /    '+rows.filter(r=>r.compare).length+' comparisons'

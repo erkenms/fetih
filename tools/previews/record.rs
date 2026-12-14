@@ -1,5 +1,37 @@
 
-thread_local! { static INPUT: std::cell::RefCell<Vec<net::Up>> = Default::default(); }
+thread_local! {
+    static INPUT: std::cell::RefCell<Vec<net::Up>> = Default::default();
+    /// The sounds the client asked for since the last frame.
+    static SOUNDS: std::cell::RefCell<Vec<String>> = Default::default();
+}
+
+/// Lays each sound heard over the clip at the frame it was asked for.
+fn add_sounds(g: &Game, out: &std::path::Path, key: &str, heard: &[(usize, String)]) -> Result<()> {
+    if heard.is_empty() { return Ok(()); }
+    let dir = out.join("sounds");
+    std::fs::create_dir_all(&dir)?;
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.args(["-loglevel","error","-y","-i"]).arg(out.join(format!("{key}.mp4")));
+    let mut mix = String::new();
+    let mut n = 0;
+    for (frame, path) in heard {
+        let Some(bytes) = g.vfs.read(path) else { continue };
+        let file = dir.join(path.replace(['/','\\'], "_"));
+        std::fs::write(&file, bytes)?;
+        n += 1;
+        cmd.arg("-i").arg(&file);
+        let ms = frame * 1000 / 30;
+        mix += &format!("[{n}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms}[s{n}];");
+    }
+    if n == 0 { return Ok(()); }
+    mix += &(1..=n).map(|i| format!("[s{i}]")).collect::<String>();
+    mix += &format!("amix=inputs={n}:normalize=0:duration=longest[a]");
+    let mixed = out.join(format!("{key}.sound.mp4"));
+    cmd.args(["-filter_complex",&mix,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart"]).arg(&mixed);
+    anyhow::ensure!(cmd.status()?.success(),"sound mix failed for {key}");
+    std::fs::rename(mixed, out.join(format!("{key}.mp4")))?;
+    Ok(())
+}
 
 #[test]
 fn record_previews() -> Result<()> {
@@ -126,6 +158,8 @@ fn record_previews() -> Result<()> {
         let mut encoder=Command::new("ffmpeg").args(["-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgba","-s","768x576","-r","30","-i","-","-an","-c:v","libx264","-threads","3","-preset","veryfast","-crf","16","-pix_fmt","yuv420p","-movflags","+faststart"])
             .arg(out.join(format!("{key}.mp4"))).stdin(Stdio::piped()).spawn()?;
         let focus=matches!(key,"intensify"|"spirit_focus");
+        SOUNDS.with(|q|q.borrow_mut().clear());
+        let mut heard=vec![];
         for frame in 0..if key=="toxic_fog" {285} else if vortex {225} else if haste || blink {180} else if focus {240} else if matches!(key,"death"|"counter_kill") {180} else if follow || matches!(key,"twilight_dance"|"shuriken_vortex"|"dagger_storm") {150} else {105} {
             let now=frame as f64*1000./30.;
             if frame==12 {
@@ -176,6 +210,10 @@ fn record_previews() -> Result<()> {
             g.update(now);
             let input=INPUT.with(|q|std::mem::take(&mut *q.borrow_mut()));
             for msg in &input {writeln!(log,"{frame} > {msg:?}")?;}
+            for path in SOUNDS.with(|q|std::mem::take(&mut *q.borrow_mut())) {
+                writeln!(log,"{frame} sound {path}")?;
+                heard.push((frame,path));
+            }
             let response = (incoming && (frame==42 || (key=="adrenaline_rush" && frame==12))).then_some(key);
             for msg in stage.tick(now,input,response) {
                 writeln!(log,"{frame} < {msg:?}")?;
@@ -198,6 +236,7 @@ fn record_previews() -> Result<()> {
         }
         drop(encoder.stdin.take());
         anyhow::ensure!(encoder.wait()?.success(),"encoder failed for {key}");
+        add_sounds(&g,&out,key,&heard)?;
         println!("Rendered {key}");
     }
     Ok(())
