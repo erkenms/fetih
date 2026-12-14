@@ -3512,7 +3512,7 @@ mod tests {
 
         // Twilight Dance (12070): 3 waves advance along the aimed direction.
         world.relocate(2, map, (from + IVec2::new(3, 0)).to_array());
-        world.relocate(3, map, (from + IVec2::new(9, 0)).to_array());
+        world.relocate(3, map, (from + IVec2::new(15, 0)).to_array());
         for id in [2, 3] {
             world.players.get_mut(&id).unwrap().hero.hp = 50_000;
         }
@@ -3524,6 +3524,7 @@ mod tests {
         world.fight_tick(t0 + 550.0);
         assert!(two.try_iter().any(|m| matches!(m, Down::Struck { id: 2, .. })), "wave 1 hits near target");
         assert!(!three.try_iter().any(|m| matches!(m, Down::Struck { id: 3, .. })), "wave 1 must not hit wave 3 target");
+        world.fight_tick(t0 + 1100.0);
         world.fight_tick(t0 + 1600.0);
         assert!(three.try_iter().any(|m| matches!(m, Down::Struck { id: 3, .. })), "wave 3 hits far target");
 
