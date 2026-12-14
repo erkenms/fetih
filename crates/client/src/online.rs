@@ -650,7 +650,8 @@ impl Game {
                     }
                     (from, 0.0, role::facing(to - from))
                 } else if by == o.id {
-                    (self.hero.pos, self.hero.lift(), self.hero.facing())
+                    let facing = if to == self.hero.pos { self.hero.facing() } else { role::facing(to - self.hero.pos) };
+                    (self.hero.pos, self.hero.lift(), facing)
                 } else {
                     let Some(p) = o.peer_mut(by) else { return };
                     let facing = if to == p.hero.pos { p.hero.facing() } else { role::facing(to - p.hero.pos) };

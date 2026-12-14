@@ -356,7 +356,7 @@ impl EffectDb {
                     let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
                     // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
                     let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
-                    if two_sided || area < 0.0 {
+                    if two_sided || mesh.two_sided || area < 0.0 {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }

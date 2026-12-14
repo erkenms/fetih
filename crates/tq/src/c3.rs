@@ -46,6 +46,7 @@ pub struct Mesh {
     draw_keys: Vec<(f32, bool)>,
     tex_keys: Vec<(f32, u32)>,
     uv_step: Vec2,
+    pub two_sided: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -189,8 +190,8 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
     r.string()?;
     r.skip(24)?;
     let initial = r.mat4()?;
-    let (mut tex_row, mut alpha_keys, mut draw_keys, mut tex_keys, mut uv_step) =
-        (1, Vec::new(), Vec::new(), Vec::new(), Vec2::ZERO);
+    let (mut tex_row, mut alpha_keys, mut draw_keys, mut tex_keys, mut uv_step, mut two_sided) =
+        (1, Vec::new(), Vec::new(), Vec::new(), Vec2::ZERO, false);
     // Optional keyframe tail: u32 tex_row, three counted arrays of 16-byte C3Frame
     // (u32 frame, f32 fParam, i32 bParam, i32 nParam), then optional "STEP" + Vec2 uv_step.
     if r.rem() >= 16 {
@@ -220,6 +221,10 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
             r.skip(4)?;
             uv_step = Vec2::new(r.f32()?, r.f32()?);
         }
+        if r.rem() >= 4 && &r.peek4() == b"2SID" {
+            r.skip(4)?;
+            two_sided = true;
+        }
     }
     Ok(Mesh {
         name,
@@ -232,6 +237,7 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
         draw_keys,
         tex_keys,
         uv_step,
+        two_sided,
     })
 }
 

@@ -923,7 +923,6 @@ impl World {
             return;
         }
         let blow = |at| (at, Pending::Blow { by: id, target, damage: None, from: cell, reach: range + SLACK_CELLS, knife: false });
-        self.pending.push(blow(now + BLOW_MS));
         let p = &self.players[&id];
         if let Some((level, s, _)) = p.known(SHADOW_CLONE) {
             for i in 0..p.fight.status.clones {
@@ -944,20 +943,35 @@ impl World {
             }
             Some((kind, level, s.sort, s.ranks.get(level)?))
         });
+        let mut replaced_blow = false;
         if let Some((kind, level, sort, rank)) = passive
             && self.below(100) < rank.percent
         {
             let radius = if sort == SPIN { rank.distance } else { rank.range };
-            let targets: Vec<_> = self.hostiles(id, now).into_iter()
-                .filter(|(_, at)| paces(*at, cell) <= radius)
-                .take(geo::MOST).map(|(t, _)| Some(t)).collect();
+            let mut targets = Vec::new();
+            if self.target_cell(target).is_some_and(|at| paces(at, cell) <= radius) {
+                targets.push(Some(target));
+            }
+            for (t, at) in self.hostiles(id, now) {
+                if t != target && paces(at, cell) <= radius {
+                    if targets.len() >= geo::MOST {
+                        break;
+                    }
+                    targets.push(Some(t));
+                }
+            }
             if !targets.is_empty() {
+                replaced_blow = true;
                 let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
                 spell.targets = Some(targets);
                 self.players.get_mut(&id).unwrap().train(kind);
-                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: Aim::Me });
+                let cast_aim = if sort == MORTAL_STRIKE { Aim::Role(target) } else { Aim::Me };
+                self.tell_near(id, Down::Cast { by: id, skill: kind, level, aim: cast_aim });
                 self.schedule(now + BLOW_MS, Pending::Spell(Box::new(spell)));
             }
+        }
+        if !replaced_blow {
+            self.pending.push(blow(now + BLOW_MS));
         }
         if let Some((kind, level, chance)) = combo
             && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
