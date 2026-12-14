@@ -1321,7 +1321,7 @@ impl World {
         // Fast Blade and Scent Sword strike each in their line as their art gets there.
         if matches!(s.sort, LINE | CROSS) {
             let cross = s.sort == CROSS;
-            let reach = if cross { rank.distance } else { rank.range.max(4) } as f32;
+            let reach = if cross { cross_reach(rank) } else { rank.range.max(4) } as f32;
             let impact = if cross { rank.trace_delay } else { LINE_IMPACT_MS };
             let targets = self.in_line(id, cell, at, reach, if cross { rank.range as f32 } else { LINE_WIDTH }, now);
             if targets.is_empty() {

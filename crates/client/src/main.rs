@@ -1863,7 +1863,7 @@ impl Game {
                 continue;
             }
             if matches!(sort, skill::LINE | skill::CROSS) {
-                self.line_hits(c, now, if sort == skill::CROSS { rank.distance } else { reach.max(4) }, share.unwrap_or(100));
+                self.line_hits(c, now, if sort == skill::CROSS { skill::cross_reach(rank.numbers) } else { reach.max(4) }, share.unwrap_or(100));
                 continue;
             }
             // Mortal Drag (11180): elongate scythe during thrust/swing, hook target at frame 17, drag behind caster by frame 26.
@@ -2827,18 +2827,41 @@ impl Game {
             }
             let lead = if magic.represent == skill::THROWN { art.trace_delay } else { 0.0 };
             if magic.sort == skill::CROSS {
-                let model = "simpleobj614";
+                let weapon = match caster {
+                    None => self.model.right_id,
+                    Some(Target::Peer(id)) => self.online.peers.iter().find(|p| p.id == id).and_then(|p| p.model.right_id),
+                    _ => None,
+                }.unwrap_or(614010);
+                let models = self.effects.cross_swords(weapon);
                 let elapsed = age - intone_ms - art.trace_delay;
                 let start = w.world_to_cell(cast.from);
                 let dir = (w.world_to_cell(target) - start).as_vec2().normalize_or_zero();
-                let reach = magic.ranks[cast.level].distance as f32;
-                let delta = w.cell_to_world(start + (dir * reach).round().as_ivec2()) - cast.from;
+                let reach = skill::cross_reach(magic.ranks[cast.level].numbers) as f32;
+                let end = w.cell_to_world(start + (dir * reach).round().as_ivec2());
+                let delta = end - cast.from;
+                let leg_len = delta.length().max(1.0);
                 let distance = (elapsed * skill::CROSS_PIXELS_PER_MS) as f32;
-                if distance < delta.length() {
-                    self.effects.prepare(gfx, model);
+                if distance < leg_len * 2.0 {
+                    for model in models {
+                        self.effects.prepare(gfx, model);
+                    }
                     if elapsed >= 0.0 {
-                        let at = cast.from + delta.normalize_or_zero() * distance;
-                        traces.push((model, at, role::facing(delta), elapsed));
+                        let (caster_pos, caster_lift) = match caster {
+                            None => (self.hero.pos, self.hero.lift()),
+                            Some(Target::Peer(id)) => self.online.peers.iter().find(|p| p.id == id)
+                                .map_or((cast.from, cast.lift), |p| (p.hero.pos, p.hero.lift())),
+                            _ => (cast.from, cast.lift),
+                        };
+                        let (at, facing) = if distance <= leg_len {
+                            let u = (distance / leg_len).clamp(0.0, 1.0);
+                            (cast.from.lerp(end, u) - Vec2::Y * (cast.lift + 60.0), role::facing(delta))
+                        } else {
+                            let u = ((distance - leg_len) / leg_len).clamp(0.0, 1.0);
+                            (end.lerp(caster_pos, u) - Vec2::Y * (caster_lift + 60.0), role::facing(caster_pos - end))
+                        };
+                        for model in models {
+                            traces.push((std::borrow::Cow::Owned(model.clone()), at, facing, elapsed));
+                        }
                     }
                 }
             }
@@ -2856,7 +2879,7 @@ impl Game {
                     let peak = (from.distance(to) * 0.35).clamp(45.0, 140.0);
                     at.y -= peak * (std::f32::consts::PI * progress.clamp(0.0, 1.0)).sin();
                 }
-                traces.push((art.trace_effect.as_str(), at, role::facing(target - cast.from), flown));
+                traces.push((std::borrow::Cow::Borrowed(art.trace_effect.as_str()), at, role::facing(target - cast.from), flown));
             }
             let landed = now - cast.start - intone_ms - cast.flight;
             let terrain = if cast.missed && !art.miss.is_empty() && !matches!(magic.sort, skill::STATUS | skill::DISPEL_FLY) {
@@ -3113,7 +3136,7 @@ impl Game {
             }
         }
         for (name, pos, angle, age) in &traces {
-            self.effects.draw_attached(&self.vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, *angle, *pos, 1.0, None, *age);
+            self.effects.draw_attached(&self.vfs, gfx, f, name.as_ref(), Vec3::ONE, Mat4::IDENTITY, *angle, *pos, 1.0, None, *age);
         }
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
@@ -5129,7 +5152,8 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
 #[test]
 fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
     let Some(mut game) = test_game() else { return };
-    assert!(game.effects.texture("simpleobj614").is_some());
+    let cross = game.effects.cross_swords(614010);
+    assert!(!cross.is_empty() && cross.iter().all(|m| game.effects.texture(m).is_some()));
     // Zero-scale frames on throwing knife release clips must produce finite bone matrices (no NaN).
     for clip in ["c3/0003/676/401.c3", "c3/0003/676/402.c3"] {
         let c3 = tq::c3::C3::parse(&game.vfs.read(clip).unwrap()).unwrap();

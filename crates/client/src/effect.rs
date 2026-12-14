@@ -30,6 +30,8 @@ pub struct EffectDb {
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
     arrows: HashMap<(u32, u32), ArrowArt>,
+    /// `3DFlyingObjEx.ini`: Cross Saber weapon look -> spinning simple object models.
+    cross_swords: HashMap<u32, Vec<String>>,
     /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`.
     role_tables: [HashMap<u64, (String, Vec3)>; 3],
     /// `EffectPartPhy.ini`: `_p_<id>_*` -> `(part, dummy)`.
@@ -71,12 +73,14 @@ impl EffectDb {
             .map(|d| parse_part_phy(&d))
             .unwrap_or_default();
         let flying = vfs.read("ini/3DFlyingObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
+        let flying_ex = vfs.read("ini/3DFlyingObjEx.ini").map(|d| tq::ini(&d)).unwrap_or_default();
         let simple = vfs.read("ini/3DSimpleObj.dbc").map(|d| dbc::simple_parts(&d)).transpose()?;
         let simple_ini = vfs.read("ini/3DSimpleObj.ini").map(|d| tq::ini(&d)).unwrap_or_default();
         let meshes = vfs.read("ini/3DObj.dbc")
             .and_then(|d| dbc::paths(&d, false).ok())
             .unwrap_or_default();
-        let mut simple_model = |id: u32| -> Option<String> {
+        let mut simple_model = |raw_id: u64| -> Option<String> {
+            let id = raw_id as u32;
             let model = format!("simpleobj{id}");
             if !defs.contains_key(&model) {
                 let entries = simple.as_ref().and_then(|table| table.get(&id)).cloned().or_else(|| {
@@ -89,7 +93,11 @@ impl EffectDb {
                 })?;
                 let parts: Vec<_> = entries.into_iter().filter_map(|part| {
                     let (effect, texture) = (part.mesh, part.texture);
-                    objects.insert(u64::from(effect), meshes.get(&u64::from(effect))?.clone());
+                    let path = meshes.get(&u64::from(effect)).cloned().or_else(|| {
+                        let fallback = format!("c3/mesh/{raw_id}.c3");
+                        vfs.read(&fallback).map(|_| fallback)
+                    })?;
+                    objects.insert(u64::from(effect), path);
                     Some(EffectPart { effect, texture, scale: 1.0, adb: 6 })
                 }).collect();
                 if parts.is_empty() {
@@ -104,11 +112,19 @@ impl EffectDb {
             }
             Some(model)
         };
-        let _ = simple_model(614);
+        let cross_swords: HashMap<u32, Vec<String>> = flying_ex.into_iter().filter_map(|(key, fields)| {
+            let weapon = key.split_once('.')?.0.parse::<u32>().ok()?;
+            let amount = fields.get("amount")?.parse::<usize>().ok()?;
+            let models: Vec<_> = (0..amount)
+                .filter_map(|i| fields.get(&format!("simpleobjid{i}"))?.parse::<u64>().ok())
+                .filter_map(&mut simple_model)
+                .collect();
+            (!models.is_empty()).then_some((weapon, models))
+        }).collect();
         let arrows = flying.into_iter().filter_map(|(key, fields)| {
             let (bow, ammo) = key.split_once('.')?;
             let key = (bow.parse().ok()?, ammo.parse().ok()?);
-            let id = fields.get("simpleobjid")?.parse::<u32>().ok()?;
+            let id = fields.get("simpleobjid")?.parse::<u64>().ok()?;
             let model = simple_model(id)?;
             let value = |key| fields.get(key).filter(|v| !v.eq_ignore_ascii_case("NULL")).cloned();
             Some((key, ArrowArt {
@@ -128,6 +144,7 @@ impl EffectDb {
             objects,
             textures,
             arrows,
+            cross_swords,
             role_tables,
             part_phy,
             cache: HashMap::new(),
@@ -149,6 +166,14 @@ impl EffectDb {
             art.target_effect = fallback.target_effect.clone();
         }
         art
+    }
+
+    /// Spinning Cross Saber models thrown by Fatal Cross (`3DFlyingObjEx.ini`).
+    pub fn cross_swords(&self, weapon: u32) -> &[String] {
+        [weapon, weapon / 10 * 10, 614010]
+            .into_iter()
+            .find_map(|id| self.cross_swords.get(&id).map(Vec::as_slice))
+            .unwrap_or(&[])
     }
 
     /// Effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).

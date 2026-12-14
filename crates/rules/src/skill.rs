@@ -185,6 +185,11 @@ pub fn dance_share(level: usize, remaining: u32) -> u32 {
     waves[level.min(6)][3 - remaining.clamp(1, 3) as usize]
 }
 
+/// Outward throw distance of Fatal Cross in cells (`close` is one leg, `distance` is out and back).
+pub fn cross_reach(rank: &data::Rank) -> i32 {
+    if rank.close_share > 0 { rank.close_share as i32 } else { (rank.distance / 2).max(1) }
+}
+
 pub fn passive(sort: u32) -> bool {
     matches!(sort, GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE)
 }
