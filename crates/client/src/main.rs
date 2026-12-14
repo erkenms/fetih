@@ -2946,7 +2946,7 @@ impl Game {
                     let mut lay = |name, pos: Vec2, age: f64| {
                         if age >= 0.0 {
                             let cell = w.world_to_cell(pos);
-                            grounds.push((bases.len(), name, pos, facing, age));
+                            grounds.push((bases.len(), name, pos, facing, age, gfx::ground_depth(pos, 0.0)));
                             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                         }
                     };
