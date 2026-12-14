@@ -31,7 +31,7 @@ impl Stage {
         w.monster_blocks = Blocks::default();
         w.next_monster = 1;
         w.spawns = cells.iter().map(|&at| Spawn { map, at, spread: 0, amount: 1,
-            respawn_ms: 60000., kind: "dummy".into() }).collect();
+            respawn_ms: 60000., kind: "dummy".into(), toml: None, once: false }).collect();
         w.map(map);
         if !partner { w.populate(map); }
         if key=="toxic_fog" {

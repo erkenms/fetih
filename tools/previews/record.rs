@@ -63,8 +63,8 @@ fn record_previews() -> Result<()> {
         let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
         let team = matches!(key,"roar"|"compassion"|"healing_rain"|"nectar");
         let partner = incoming || dead || team || matches!(key,"tranquility"|"magic_shield"|"stigma"|"star_of_accuracy"|"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
-        let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.need_status==skill::SHADOW);
-        g.shadow=shadow;
+        let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.needs_status==skill::SHADOW);
+        g.status.shadow=shadow;
         let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
         let action = if key=="adrenaline_rush" {data::get().skills["eagle_eye"].kind} else if key == "miss" { data::get().skills["fast_blade"].kind } else {id};
         let mut known = vec![];

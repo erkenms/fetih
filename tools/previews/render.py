@@ -57,6 +57,7 @@ def prepare(rev):
     patch(world,'for npc in npc::from_data() {','for npc in [] as [Npc; 0] {')
     patch(world,'if !self.maps.contains_key(&id) {','''self.maps.entry(id).or_insert_with(|| Some(Map {
             width: 1024, height: 1024, blocked: vec![false; 1024*1024], exits: &[],
+            altitude: vec![0; 1024*1024], water: vec![false; 1024*1024], region: vec![0; 1024*1024],
         }));
         if !self.maps.contains_key(&id) {''')
     fight = server/'world/fight.rs'
@@ -72,7 +73,7 @@ def prepare(rev):
     pub fn stage() -> Self {
         Self { id: MapId::by_key("phoenix_castle").unwrap(), width:128, height:128,
             blocked:vec![false;16384], surface:vec![0;16384], altitude:vec![0;16384],
-            ground:vec![0;16384], tile_px:256., tile_origin:Vec2::ZERO, tiles_w:0,
+            ground:vec![0;16384], region:vec![1;16384], tile_px:256., tile_origin:Vec2::ZERO, tiles_w:0,
             tiles_h:0, tiles:vec![], sprites:vec![], effects:vec![], portals:vec![] }
     }
     ''')
