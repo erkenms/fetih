@@ -616,6 +616,87 @@ impl Model {
     }
 }
 
+/// A held item's own model, for its picture in the bag: a weapon, shield or arrow stood up
+/// along its longest side, tip up and its flat side to the viewer, turned a little to show it
+/// in the round. Headgear has its icon: its models carry the hair and face under it.
+pub struct ItemMesh {
+    parts: Vec<SubMesh>,
+    /// Each part's vertices, turned, in view space (x right, y away, z down).
+    places: Vec<Vec<Vec3>>,
+    min: Vec3,
+    max: Vec3,
+}
+
+/// The turn that shows a weapon in the round: about its length, then its top away.
+const ITEM_SPIN_DEG: f32 = 28.0;
+const ITEM_LEAN_DEG: f32 = -12.0;
+const ITEM_MIN_SIZE: f32 = 8.0;
+
+impl ItemMesh {
+    pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
+        use rules::gear::Gear;
+        if !matches!(Gear::of(id)?, Gear::Right | Gear::Left) {
+            return None;
+        }
+        let list = db.weapon.get(&id).or_else(|| db.weapon.get(&(id / 10 * 10)))?;
+        let mut parts = load_submeshes(vfs, db, list.iter().map(|p| (p.mesh as u64, p.texture as u64))).ok()?;
+        parts.retain(|sm| !sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty());
+        let mut scratch = Vec::new();
+        let rest: Vec<Vec<Vec3>> = parts
+            .iter()
+            .map(|sm| {
+                sample_skin(sm.own_motion.as_ref(), 0.0, sm.mesh.initial, &mut scratch);
+                sm.mesh.vertices.iter().map(|v| skin(&scratch, sm.mesh.initial, v)).collect()
+            })
+            .collect();
+        let all = || rest.iter().flatten().copied();
+        let (lo, hi) = all().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p)));
+        // Prayer beads' model is a stand-in a few units across; their icon shows them.
+        if (hi - lo).max_element() < ITEM_MIN_SIZE {
+            return None;
+        }
+        let extent = hi - lo;
+        let mut axes = [0, 1, 2];
+        axes.sort_by(|&a, &b| extent[b].total_cmp(&extent[a]));
+        let unit = |i: usize| Vec3::AXES[i];
+        // The tip is the end farther from the grip, the model's origin.
+        let long = axes[0];
+        let up = if hi[long].abs() > lo[long].abs() { -1.0 } else { 1.0 };
+        let (z, x, y) = (unit(long) * up, unit(axes[1]), unit(axes[2]));
+        let x = if x.cross(y).dot(z) < 0.0 { -x } else { x };
+        let stand = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), glam::Vec4::W).transpose();
+        let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians()) * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians()) * stand;
+        let places: Vec<Vec<Vec3>> = rest.iter().map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect()).collect();
+        let (min, max) = places.iter().flatten().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| (lo.min(p), hi.max(p)));
+        Some(Self { parts, places, min, max })
+    }
+
+    /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
+    pub fn build(&self, at: Vec2, size: Vec2, look: &Graphics, out: &mut Vec<Vertex>, indices: &mut Vec<u32>, batches: &mut Vec<Batch>) {
+        let span = Vec2::new(self.max.x - self.min.x, self.max.z - self.min.z).max(Vec2::splat(1e-3));
+        let scale = (size / span).min_element();
+        let mid = (self.min + self.max) / 2.0;
+        let centre = at + size / 2.0;
+        for (sm, q) in self.parts.iter().zip(&self.places) {
+            let Some(texture) = &sm.texture else { continue };
+            let first = indices.len() as u32;
+            let tris = sm.mesh.indices.as_chunks::<3>().0;
+            let per = smooth(sm, q, look, tris, |p, uv, shade| {
+                let p = (p - mid) * scale;
+                out.push(Vertex { pos: [centre.x + p.x, centre.y + p.z, p.y], uv: [uv.x, uv.y], color: [shade, shade, shade, 1.0] });
+                out.len() as u32 - 1
+            }, indices);
+            batches.push(Batch {
+                texture: texture.clone(),
+                first,
+                opaque: (sm.mesh.opaque_indices * per) as u32,
+                count: (sm.mesh.indices.len() * per) as u32,
+                shadow: false,
+            });
+        }
+    }
+}
+
 /// Emits the submesh's triangles, each cut into `(look.smoothing + 1)²` and bent onto the
 /// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`. Returns how
 /// many triangles each one became.
@@ -1024,3 +1105,22 @@ fn mounted_model_loads_and_builds() {
     assert_eq!(batches.len(), 10);
 }
 
+
+#[cfg(test)]
+#[test]
+fn item_meshes_fill_their_box() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    assert!(ItemMesh::load(&vfs, &db, 610003).is_none(), "prayer beads show their icon");
+    assert!(ItemMesh::load(&vfs, &db, 111069).is_none(), "a helmet shows its icon");
+    for id in [410003, 500003, 900003, 1050000] {
+        let mesh = ItemMesh::load(&vfs, &db, id).unwrap_or_else(|| panic!("no model for {id}"));
+        let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
+        mesh.build(Vec2::ZERO, Vec2::new(40.0, 120.0), &Graphics::default(), &mut verts, &mut inds, &mut batches);
+        assert!(batches.iter().any(|b| b.count > 0), "{id} drew nothing");
+    }
+}

@@ -868,8 +868,10 @@ impl Game {
             self.ui.inv.worn[gear as usize] = id.map(stack);
         }
         self.ui.inv.bag.fill(None);
-        for (slot, id) in self.ui.inv.bag.iter_mut().zip(bag) {
-            *slot = Some(stack(id));
+        for id in bag {
+            if let Some(cell) = self.ui.inv.free_spot(id) {
+                self.ui.inv.bag[cell] = Some(stack(id));
+            }
         }
         let skills = if preset == Preset::Starter {
             Vec::new()
@@ -989,14 +991,15 @@ impl Game {
 
     fn drop_catalog_item(&mut self, id: u32, pos: Vec2) -> Result<Option<String>> {
         let stack = Stack { id, amount: 1 };
-        if let Some(i) = self.ui.bag_slot_under_cursor() {
-            let slot = &mut self.ui.inv.bag[i];
-            match slot {
-                None => *slot = Some(stack),
-                Some(other) if other.id == id && is_arrow(id) => {
+        if let Some(cell) = self.ui.bag_cell_under_cursor() {
+            let inv = &mut self.ui.inv;
+            match inv.at_cell(cell) {
+                Some(i) if inv.bag[i].is_some_and(|other| other.id == id && is_arrow(id)) => {
+                    let other = inv.bag[i].as_mut().unwrap();
                     other.amount = other.amount.checked_add(1).context("Arrow stack is full")?;
                 }
-                Some(_) => bail!("Choose an empty bag slot"),
+                _ if inv.fits(cell, id) => inv.bag[cell] = Some(stack),
+                _ => bail!("Choose an empty place in the bag"),
             }
             self.send_outfit();
         } else {
@@ -1044,8 +1047,8 @@ impl Game {
         ensure!(amount > 0, "Quantity must be positive");
         // Arrows come in one stack; anything else one to a slot.
         let (count, each) = if is_arrow(id) { (1, amount) } else { (amount as usize, 1) };
-        let free = self.ui.inv.bag.iter().filter(|slot| slot.is_none()).count();
-        ensure!(free >= count, "Not enough free slots in the bag");
+        let room = self.ui.inv.room_for(&[], &vec![Stack { id, amount: each }; count]);
+        ensure!(room.is_some(), "Not enough room in the bag");
         for _ in 0..count {
             self.send_command(net::Command::Give([id, each]));
         }
@@ -1602,8 +1605,8 @@ impl Game {
                 p.list(&rows);
             }
             Tab::Items => {
-                let free = self.ui.inv.bag.iter().filter(|s| s.is_none()).count();
-                p.section("Items", &format!("{free} free bag slots"));
+                let free = (0..crate::ui::BAG).filter(|&cell| self.ui.inv.at_cell(cell).is_none()).count();
+                p.section("Items", &format!("{free} free bag cells"));
                 p.field("Item", Field::Item, "Search", None);
                 if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
                     p.card(Action::GrabItem, item.id, &item.name);

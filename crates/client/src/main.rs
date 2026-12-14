@@ -97,7 +97,7 @@ fn args() -> Result<Args> {
             "--name" => a.name = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; power N; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; down; up; esc\""
             ),
         }
     }
@@ -3295,7 +3295,7 @@ impl Game {
         };
         self.ui.me.clone_from(&self.hero.name);
         let f = &mut self.hud_frame;
-        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero, active_xp, &xp_skills);
+        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero, active_xp, &xp_skills, (&self.vfs, &self.db));
         self.ui_frame.clear();
         if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
@@ -4054,6 +4054,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.trade_acts.push(ui::TradeAct::Silver(amount));
                 }
                 "drop" => game.drop_item(target.x as usize, game.hero.pos),
+                "give" => game.send_command(net::Command::Give([target.x as u32, target.y.max(1) as u32])),
                 "pickup" => {
                     anyhow::ensure!(game.click_ground(game.ground_pos(target)), "no ground item at {target}");
                 }

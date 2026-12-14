@@ -16,11 +16,14 @@ use winit::keyboard::KeyCode;
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats, Travel};
 use crate::kit::{self, Grip, Orbs, Pill, Plate};
+use crate::role::{ItemMesh, RoleDb};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
 pub const BAG: usize = net::BAG_SLOTS;
+const COLUMNS: usize = rules::gear::BAG_COLUMNS;
+const ROWS_BAG: usize = rules::gear::BAG_ROWS;
 pub const QUICK: usize = 5;
 /// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
 /// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
@@ -72,8 +75,48 @@ const MAGIC_TIP_LINE: f32 = 14.0;
 const MAGIC_TIP_WRAP: f32 = 180.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
+/// The bag window (ours, on `0-153`'s place, its right edge kept): the bag picture's own
+/// 40 px cells, `GRID` apart, from `GRID_AT` in, a column more and rows down; the silver
+/// under them.
+const GRID: f32 = 43.0;
+const GRID_AT: Vec2 = Vec2::new(26.0, 29.0);
+const BAG_FOOT: f32 = 44.0;
+/// `Dialog12`'s first cell frame, and its brass edge, kept whole when a frame is stretched.
+const CELL_FRAME: (Vec2, f32) = (Vec2::new(28.0, 28.0), 40.0);
+const CELL_EDGE: f32 = 4.0;
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
+/// The equipment page's slots round the figure, in `DOLL_CELL` px cells as the bag's take:
+/// left, top, columns and rows, from the page's corner.
+const DOLL_CELL: f32 = 30.0;
+const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
+    (Gear::Head, [0.0, 0.0, 2.0, 2.0]),
+    (Gear::Body, [0.0, 2.2, 2.0, 3.0]),
+    (Gear::Right, [0.0, 5.4, 2.0, 4.0]),
+    (Gear::Steed, [140.0 / DOLL_CELL, 0.0, 2.0, 2.0]),
+    (Gear::Left, [140.0 / DOLL_CELL, 2.2, 2.0, 4.0]),
+    (Gear::Boots, [140.0 / DOLL_CELL, 6.4, 2.0, 2.0]),
+    (Gear::RightAccessory, [13.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+    (Gear::Neck, [49.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+    (Gear::Ring, [85.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+    (Gear::Crop, [121.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+    (Gear::LeftAccessory, [157.0 / DOLL_CELL, 9.8, 1.0, 1.0]),
+];
+/// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
+/// blue between rows 130 and 350.
+const PANEL_CORNER: f32 = 24.0;
+const PANEL_EDGE: f32 = 10.0;
+const PANEL_FILL: (f32, f32) = (130.0, 350.0);
+/// Where an item dragged over the bag would go: free, onto one item it swaps with, or nowhere.
+const FITS: [f32; 4] = [0.2, 0.8, 0.3, 0.35];
+const SWAPS: [f32; 4] = [0.95, 0.8, 0.2, 0.35];
+const BLOCKED: [f32; 4] = [0.9, 0.15, 0.1, 0.35];
+/// Under an item in the bag, over the cells it takes.
+const ITEM_GROUND: [f32; 4] = [0.0, 0.02, 0.05, 0.45];
+/// How strong an item's quality's colour lines its place.
+const QUALITY_LINE: f32 = 0.8;
+/// A dragged item's model comes this far in front of those in the bag.
+const DRAGGED_NEARER: f32 = 10_000.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
 /// shows these bands of it, top to bottom: the header and first block, the first gold rule
 /// (row 122), the second block's top, the second rule (row 414), and the third block with the
@@ -224,21 +267,6 @@ fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
         _ => return None,
     })
 }
-
-/// Equipment slots on the character window's equipment page.
-pub(crate) const GEAR: [(Gear, &str); net::WORN_SLOTS] = [
-    (Gear::Head, "135-1672"),
-    (Gear::Neck, "135-1674"),
-    (Gear::Ring, "135-1673"),
-    (Gear::Right, "135-1677"),
-    (Gear::Left, "135-1675"),
-    (Gear::Body, "135-1678"),
-    (Gear::Boots, "135-1676"),
-    (Gear::RightAccessory, "135-1682"),
-    (Gear::LeftAccessory, "135-1681"),
-    (Gear::Steed, "135-2331"),
-    (Gear::Crop, "135-2996"),
-];
 
 #[cfg(test)]
 mod inventory_tests {
@@ -434,6 +462,32 @@ mod inventory_tests {
     }
 
     #[test]
+    fn a_dragged_item_lands_centred_on_the_mouse_in_the_bag() {
+        let Some(mut game) = crate::test_game() else { return };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        ui.inv = Inventory::default();
+        ui.grid_at = Vec2::ZERO;
+        ui.hot = (0..BAG).map(|cell| (format!("bag {cell}"), cell_pos(cell) * GRID, Vec2::splat(GRID), false)).collect();
+        let centre = |col: f32, row: f32| Vec2::new(col, row) * GRID;
+        ui.inv.bag[0] = stack(150009);
+        ui.inv.bag[2] = stack(130009);
+
+        ui.mouse = centre(0.5, 0.5);
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = centre(5.5, 11.5);
+        assert!(ui.release(hero) == Hit::Handled);
+        assert_eq!(ui.inv.bag[BAG - 1], stack(150009));
+
+        // The armour, taken by its bottom cell, goes where its middle is let go.
+        ui.mouse = centre(2.5, 2.5);
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = centre(1.0, 7.5);
+        ui.release(hero);
+        assert_eq!(ui.inv.bag[6 * COLUMNS], stack(130009));
+        assert_eq!(ui.spot_at(centre(1.5, 8.5)), Some(Spot::Bag(6 * COLUMNS)));
+    }
+
+    #[test]
     fn equipment_moves_require_the_class_rank_and_level() {
         let Some(mut game) = crate::test_game() else { return };
         let (ui, hero) = (&mut game.ui, &mut game.hero);
@@ -444,7 +498,7 @@ mod inventory_tests {
         ui.inv.set(bag, armor);
         ui.hot = vec![
             ("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false),
-            ("135-1678".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
+            ("gear 1".into(), Vec2::splat(50.0), Vec2::splat(40.0), false),
         ];
 
         hero.level = 125;
@@ -713,6 +767,36 @@ fn vigor_color(ratio: f32) -> [f32; 4] {
     [c(0), c(1), c(2), 1.0]
 }
 
+/// The texture coordinates round an icon's picture: where it isn't clear.
+fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
+    let (w, h) = (img.width as usize, img.height as usize);
+    let solid = |x: usize, y: usize| img.pixels[(y * w + x) * 4 + 3] > 24;
+    let (mut lo, mut hi) = ((w, h), (0, 0));
+    for y in 0..h {
+        for x in 0..w {
+            if solid(x, y) {
+                lo = (lo.0.min(x), lo.1.min(y));
+                hi = (hi.0.max(x + 1), hi.1.max(y + 1));
+            }
+        }
+    }
+    if hi.0 <= lo.0 {
+        return [0.0, 0.0, 1.0, 1.0];
+    }
+    [lo.0 as f32 / w as f32, lo.1 as f32 / h as f32, hi.0 as f32 / w as f32, hi.1 as f32 / h as f32]
+}
+
+/// A bag cell's column and row.
+fn cell_pos(cell: usize) -> Vec2 {
+    Vec2::new((cell % COLUMNS) as f32, (cell / COLUMNS) as f32)
+}
+
+/// The size an item takes in the bag.
+fn footprint(id: u32) -> Vec2 {
+    let (w, h) = rules::gear::size(id);
+    Vec2::new(w as f32, h as f32) * GRID - (GRID - CELL_FRAME.1)
+}
+
 fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
     if frames.is_empty() {
         return None;
@@ -822,6 +906,12 @@ pub struct Ui {
     pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub silver: u32,
+    /// Items' own models, for their pictures; none for an item drawn by its icon.
+    item_meshes: HashMap<u32, Option<ItemMesh>>,
+    /// The part of each icon its picture takes, as texture coordinates.
+    icon_crops: HashMap<String, [f32; 4]>,
+    /// The bag grid's top left, as last drawn.
+    grid_at: Vec2,
     pub(crate) font: Font,
     title: Font,
     pill: Pill,
@@ -973,9 +1063,11 @@ impl Ui {
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
         }
-        // Close takes Help's place on the left, clear of the boxes; we have no help.
-        if let Some(c) = controls.get("153-1667").map(|c| c.pos) {
-            controls.entry("153-1128".into()).and_modify(|close| close.pos = c);
+        if let Some(bag) = controls.get_mut("0-153") {
+            let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
+            let size = Vec2::new(bag.size.x + grid.x - 5.0 * GRID, GRID_AT.y + grid.y + BAG_FOOT);
+            bag.pos.x += bag.size.x - size.x;
+            bag.size = size;
         }
         if let Some((pos, size)) = controls.get("152-1667").map(|c| (c.pos, c.size)) {
             controls.entry("152-1104".into()).and_modify(|close| {
@@ -1062,10 +1154,10 @@ impl Ui {
             emotions,
             items,
             silver: 0,
-            inv: Inventory {
-                bag: [None; BAG],
-                worn: [None; GEAR.len()],
-            },
+            inv: Inventory::default(),
+            item_meshes: HashMap::new(),
+            icon_crops: HashMap::new(),
+            grid_at: Vec2::ZERO,
             font: Font::text(vfs)?,
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
@@ -1284,6 +1376,14 @@ impl Ui {
         data::get().profession(profession.0).map_or("", |p| p.name.as_str())
     }
 
+    /// Where the equipment page stands its figure, when it's open.
+    pub fn figure(&self) -> Option<Vec2> {
+        (self.sheet == Some(Page::Equipment))
+            .then(|| self.at("0-135"))
+            .flatten()
+            .map(|p| p + Vec2::new(FIGURE_X, 225.0))
+    }
+
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
         let swapped = self.inv.swap(hero.profession, hero.level, from, to);
@@ -1315,14 +1415,6 @@ impl Ui {
         self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
-    /// Where the equipment page stands its figure, when it's open.
-    pub fn figure(&self) -> Option<Vec2> {
-        (self.sheet == Some(Page::Equipment))
-            .then(|| self.at("0-135"))
-            .flatten()
-            .map(|p| p + Vec2::new(FIGURE_X, 225.0))
-    }
-
     /// The windows, under the figure and the tip.
     #[allow(clippy::too_many_arguments)]
     pub fn build(
@@ -1336,6 +1428,7 @@ impl Ui {
         hero: &Hero,
         active_xp: Option<(f64, f64)>,
         xp_skills: &[u32],
+        models: (&Vfs, &RoleDb),
     ) {
         self.screen = screen;
         self.scale = dpi;
@@ -1418,40 +1511,13 @@ impl Ui {
             self.attributes(gfx, f, &stats, dpi);
             match page {
                 Page::Role => self.role(gfx, f, hero, dpi),
-                Page::Equipment => {
-                    self.control(gfx, f, "0-135", false);
-                    // The empty left hand and its accessory, framed for the classes that use them.
-                    if hero.profession.offhand_open()
-                        && let (Some(at), Some(path)) = (self.at("135-1675"), self.picture("image160", 0).cloned())
-                    {
-                        self.pic(gfx, f, &path, at - 1.0);
-                    }
-                    for (g, key) in GEAR {
-                        self.slot(gfx, f, key, Spot::Worn(g), now);
-                    }
-                }
+                Page::Equipment => self.equipment(gfx, f, hero, models),
                 Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
             }
         }
 
         if self.bag {
-            self.control(gfx, f, "0-153", false);
-            // Silver in the first box; the CP boxes below it stay empty.
-            self.control_as(gfx, f, "153-1561", Some("button120"), false);
-            self.text(gfx, f, "153-1127", &self.silver.to_string(), dpi);
-            self.button(gfx, f, "153-1128", "public_closebtn");
-            let grid = self.at("153-1126").unwrap_or_default();
-            for i in 0..BAG {
-                let at = grid + CELL * Vec2::new((i % 5) as f32, (i / 5) as f32);
-                let key = format!("bag {i}");
-                self.hot.push((key, at, Vec2::splat(CELL), false));
-                if self.drag != Some(Spot::Bag(i))
-                    && !self.offered(i)
-                    && let Some(stack) = self.inv.bag[i]
-                {
-                    self.draw_item_slot(gfx, f, stack, at + FRAME, 40.0, ICON, now);
-                }
-            }
+            self.bag_window(gfx, f, models, dpi);
         }
 
         self.team_window(gfx, f, dpi);
@@ -3060,19 +3126,192 @@ impl Ui {
         }
     }
 
-    fn slot(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, spot: Spot, now: f64) {
-        let Some(at) = self.at(key) else { return };
-        let size = self.size(key);
-        self.hot.push((key.to_string(), at, size, false));
-        if self.drag == Some(spot) {
+    /// A window of ours: `Main3_RoleBG`'s frame round its plain blue, at any size.
+    fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        let Some(path) = self.picture("main3_rolebg", 0).cloned() else { return };
+        let Some(tex) = gfx.texture_size(&path) else { return };
+        let picture = Vec2::new(204.0, 507.0);
+        let (c, e) = (PANEL_CORNER, PANEL_EDGE);
+        let quad = |f: &mut Frame, pos: Vec2, size: Vec2, from: Vec2, to: Vec2| {
+            f.quad(&path, at + pos, size, [from.x / tex.x, from.y / tex.y, to.x / tex.x, to.y / tex.y], WHITE);
+        };
+        let (fill_top, fill_bottom) = PANEL_FILL;
+        quad(f, Vec2::splat(e), size - 2.0 * e, Vec2::new(c, fill_top), Vec2::new(picture.x - c, fill_bottom));
+        let middle = size - 2.0 * c;
+        let (right, bottom) = (size.x - c, size.y - c);
+        let (pr, pb) = (picture.x - c, picture.y - c);
+        // Corners, then the edges between them, each a band of the picture's own.
+        quad(f, Vec2::ZERO, Vec2::splat(c), Vec2::ZERO, Vec2::splat(c));
+        quad(f, Vec2::new(right, 0.0), Vec2::splat(c), Vec2::new(pr, 0.0), Vec2::new(picture.x, c));
+        quad(f, Vec2::new(0.0, bottom), Vec2::splat(c), Vec2::new(0.0, pb), Vec2::new(c, picture.y));
+        quad(f, Vec2::new(right, bottom), Vec2::splat(c), Vec2::new(pr, pb), picture);
+        quad(f, Vec2::new(c, 0.0), Vec2::new(middle.x, c), Vec2::new(c, 0.0), Vec2::new(pr, c));
+        quad(f, Vec2::new(c, bottom), Vec2::new(middle.x, c), Vec2::new(c, pb), Vec2::new(pr, picture.y));
+        quad(f, Vec2::new(0.0, c), Vec2::new(c, middle.y), Vec2::new(0.0, fill_top), Vec2::new(c, fill_bottom));
+        quad(f, Vec2::new(right, c), Vec2::new(c, middle.y), Vec2::new(pr, fill_top), Vec2::new(picture.x, fill_bottom));
+    }
+
+    /// Loads the models of what the hero carries, for their pictures, or finds the picture in
+    /// each icon of what has none.
+    fn load_meshes(&mut self, models: (&Vfs, &RoleDb)) {
+        let ids: Vec<u32> = self.inv.bag.iter().chain(&self.inv.worn).flatten().map(|s| s.id).collect();
+        for id in ids {
+            let mesh = self.item_meshes.entry(id).or_insert_with(|| ItemMesh::load(models.0, models.1, id));
+            if mesh.is_none()
+                && let Some(path) = self.icon(id).cloned()
+                && !self.icon_crops.contains_key(&path)
+            {
+                let crop = models.0.read(&path).and_then(|d| tq::tex::decode(&d).ok()).map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
+                self.icon_crops.insert(path, crop);
+            }
+        }
+    }
+
+    /// The bag picture's cell frame, its edges kept and its middle stretched to `size`.
+    fn cell_frame(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        let Some(path) = self.controls.get("0-153").and_then(|c| c.ani.as_deref()).and_then(|a| self.picture(a, 0)).cloned() else {
+            return;
+        };
+        let Some(tex) = gfx.texture_size(&path) else { return };
+        let (from, side, e) = (CELL_FRAME.0, CELL_FRAME.1, CELL_EDGE);
+        let cuts = |len: f32| [(0.0, 0.0, e), (e, len - 2.0 * e, side - 2.0 * e), (len - e, e, e)];
+        let (xs, ys) = (cuts(size.x), cuts(size.y));
+        for &(y, h, ty) in &ys {
+            let ty0 = if ty == e && y > 0.0 { side - e } else if y > 0.0 { e } else { 0.0 };
+            for &(x, w, tx) in &xs {
+                let tx0 = if tx == e && x > 0.0 { side - e } else if x > 0.0 { e } else { 0.0 };
+                let (t0, t1) = (from + Vec2::new(tx0, ty0), from + Vec2::new(tx0 + tx, ty0 + ty));
+                f.quad(&path, at + Vec2::new(x, y), Vec2::new(w, h), [t0.x / tex.x, t0.y / tex.y, t1.x / tex.x, t1.y / tex.y], WHITE);
+            }
+        }
+    }
+
+    /// The equipment page: a slot for each piece the hero wears, as big as it is in the bag.
+    fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, models: (&Vfs, &RoleDb)) {
+        self.load_meshes(models);
+        let Some(page) = self.at("0-135") else { return };
+        let dragged = self.drag.and_then(|spot| self.inv.get(spot));
+        for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
+            let (pos, size) = ((page + Vec2::new(x, y) * DOLL_CELL).round(), Vec2::new(w, h) * DOLL_CELL);
+            self.hot.push((format!("gear {i}"), pos, size, false));
+            self.cell_frame(gfx, f, pos, size);
+            if let Some(stack) = dragged
+                && self.wearable(hero, stack.id, gear)
+            {
+                kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, FITS);
+            }
+            if self.drag != Some(Spot::Worn(gear))
+                && let Some(stack) = self.inv.worn[gear as usize]
+            {
+                self.item_cell(gfx, f, stack, pos, size);
+            }
+        }
+    }
+
+    /// The bag: its grid, the items over it, and the silver.
+    fn bag_window(&mut self, gfx: &mut Gfx, f: &mut Frame, models: (&Vfs, &RoleDb), dpi: f32) {
+        self.load_meshes(models);
+        let Some(at) = self.at("0-153") else { return };
+        let size = self.size("0-153");
+        self.panel(gfx, f, at, size);
+        self.hot.push(("0-153".into(), at, size, false));
+        let close = self.size("131-1027");
+        let held = self.down.as_deref() == Some("153-close");
+        let close_at = at + Vec2::new(size.x - close.x - 10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
+        self.pic_button(gfx, f, "153-close", "public_closesignbtn", close_at, close, held);
+
+        let grid = at + GRID_AT;
+        self.grid_at = grid;
+        for cell in 0..BAG {
+            let pos = grid + cell_pos(cell) * GRID;
+            self.hot.push((format!("bag {cell}"), pos, Vec2::splat(GRID), false));
+            self.cell_frame(gfx, f, pos + FRAME, Vec2::splat(CELL_FRAME.1));
+        }
+        let hovered = self.spot_at(self.mouse);
+        for i in 0..BAG {
+            let Some(stack) = self.inv.bag[i] else { continue };
+            if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
+                continue;
+            }
+            let (pos, size) = (grid + cell_pos(i) * GRID + FRAME, footprint(stack.id));
+            kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, ITEM_GROUND);
+            if self.drag.is_none() && hovered == Some(Spot::Bag(i)) {
+                kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, [1.0, 1.0, 1.0, 0.08]);
+            }
+            self.item_cell(gfx, f, stack, pos, size);
+        }
+        if let Some(stack) = self.drag.and_then(|spot| self.inv.get(spot))
+            && self.hit(self.mouse).is_some_and(|k| k.starts_with("bag "))
+        {
+            let cell = self.drop_cell(stack.id);
+            let skip = match self.drag {
+                Some(Spot::Bag(i)) => Some(i),
+                _ => None,
+            };
+            let color = match self.inv.under(cell, stack.id, skip).as_deref() {
+                Some([]) => FITS,
+                Some([_]) => SWAPS,
+                _ => BLOCKED,
+            };
+            let pos = grid + cell_pos(cell) * GRID + FRAME;
+            kit::fill(gfx, f, pos + CELL_EDGE, footprint(stack.id) - 2.0 * CELL_EDGE, color);
+        }
+        if let Some(icon) = self.picture("button120", 0).cloned() {
+            let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
+            self.pic(gfx, f, &icon, line);
+            let amount = self.silver.to_string();
+            self.font.draw(gfx, f, &amount, line + Vec2::new(44.0, 3.0), PX, WHITE, dpi);
+        }
+    }
+
+    /// Whether a hero may put `id` on in `gear`.
+    fn wearable(&self, hero: &Hero, id: u32, gear: Gear) -> bool {
+        let fits = match gear {
+            Gear::Left => Gear::of(id) == Some(Gear::Left) || (Gear::of(id) == Some(Gear::Right) && id / 1000 != 500),
+            Gear::Right => Gear::of(id) == Some(Gear::Right) && id / 1000 != 612,
+            g => Gear::of(id) == Some(g),
+        };
+        fits && rules::gear::can_equip(hero.profession, hero.level, id, gear)
+    }
+
+    /// An item where it lies: in its quality's colour, its picture and count.
+    fn item_cell(&mut self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, size: Vec2) {
+        if let Some((_, [r, g, b, _], _)) = quality(stack.id) {
+            kit::outline(gfx, f, at + CELL_EDGE, size - 2.0 * CELL_EDGE, [r, g, b, QUALITY_LINE]);
+        }
+        self.item_picture(gfx, f, stack.id, at, size, 0.0);
+        self.stack_count(gfx, f, stack, at + size);
+    }
+
+    /// An item's own model as large as fits in the box, or its icon.
+    fn item_picture(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, depth: f32) {
+        if let Some(Some(mesh)) = self.item_meshes.get(&id) {
+            let pad = (size * 0.08).max(Vec2::splat(3.0));
+            let look = *gfx.look();
+            mesh.build(at + pad, size - 2.0 * pad, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
+            for b in &f.role_batches {
+                gfx.texture_size(&b.texture);
+            }
+            f.take_role(depth);
             return;
         }
-        // The equipment picture frames each slot round a 38 px hole 1 px below its control and
-        // centred 1 px right of it, whether GUI.ini makes the control 38 or 40 px.
-        let hole = Vec2::new(at.x + ((size.x - 38.0) / 2.0).floor() + 1.0, at.y + 1.0);
-        if let Some(stack) = self.inv.get(spot) {
-            self.draw_item_slot(gfx, f, stack, hole, 38.0, 38.0, now);
-        }
+        let Some(path) = self.icon(id) else { return };
+        let Some(tex) = gfx.texture_size(path) else { return };
+        let uv = self.icon_crops.get(path).copied().unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
+        let room = size - 2.0 * CELL_EDGE;
+        let shown = picture * (room / picture).min_element();
+        f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
+    }
+
+    /// The bag cell an item dragged at the mouse would take as its top left: the one that
+    /// centres it on the mouse, kept in the bag.
+    fn drop_cell(&self, id: u32) -> usize {
+        let (w, h) = rules::gear::size(id);
+        let p = (self.mouse - self.grid_at) / GRID - Vec2::new(w as f32, h as f32) / 2.0 + 0.5;
+        let col = (p.x.floor().max(0.0) as usize).min(COLUMNS - w);
+        let row = (p.y.floor().max(0.0) as usize).min(ROWS_BAG - h);
+        row * COLUMNS + col
     }
 
     fn stack_count(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, bottom_right: Vec2) {
@@ -3191,7 +3430,8 @@ impl Ui {
         }
         if let Some(spot) = self.drag {
             if let Some(stack) = self.inv.get(spot) {
-                self.icon_at(gfx, f, stack.id, self.mouse - ICON / 2.0, Vec2::splat(ICON), ICON);
+                let size = footprint(stack.id);
+                self.item_picture(gfx, f, stack.id, self.mouse - size / 2.0, size, -DRAGGED_NEARER);
             }
             return;
         }
@@ -3318,19 +3558,27 @@ impl Ui {
             .find(|(_, at, size, _)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
     }
 
+    /// The place under `p`: in the bag, the item over the cell, or the empty cell.
     fn spot_at(&self, p: Vec2) -> Option<Spot> {
         let key = self.hit(p)?;
-        if let Some(i) = key.strip_prefix("bag ") {
-            return i.parse().ok().map(Spot::Bag);
+        if let Some(cell) = key.strip_prefix("bag ").and_then(|c| c.parse::<usize>().ok()) {
+            return Some(Spot::Bag(self.inv.at_cell(cell).unwrap_or(cell)));
         }
-        GEAR.iter().find(|(_, k)| *k == key).map(|(g, _)| Spot::Worn(*g))
+        let i: usize = key.strip_prefix("gear ")?.parse().ok()?;
+        DOLL.get(i).map(|&(g, _)| Spot::Worn(g))
     }
 
-    pub(crate) fn bag_slot_under_cursor(&self) -> Option<usize> {
-        match self.spot_at(self.mouse)? {
-            Spot::Bag(slot) => Some(slot),
-            Spot::Worn(_) => None,
+    /// Where the item dragged from `from` would go if let go now.
+    fn drop_spot(&self, from: Spot) -> Option<Spot> {
+        if self.hit(self.mouse).is_some_and(|k| k.starts_with("bag ")) {
+            let stack = self.inv.get(from)?;
+            return Some(Spot::Bag(self.drop_cell(stack.id)));
         }
+        self.spot_at(self.mouse)
+    }
+
+    pub(crate) fn bag_cell_under_cursor(&self) -> Option<usize> {
+        self.hit(self.mouse)?.strip_prefix("bag ")?.parse().ok()
     }
 
     pub fn press(&mut self) -> Hit {
@@ -3470,7 +3718,7 @@ impl Ui {
             }
             return Hit::Handled;
         }
-        if let Some(to) = self.spot_at(self.mouse) {
+        if let Some(to) = self.drop_spot(from) {
             if self.swap(hero, from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
                 return Hit::Gear;
             }
@@ -3738,7 +3986,7 @@ impl Ui {
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1028" => self.sheet = Some(Page::Skill(SkillPage { tab: Tab::KungFu, top: 0, chosen: None })),
             "131-1027" | "451-1180" => self.sheet = None,
-            "153-1128" => self.bag = false,
+            "153-close" => self.bag = false,
             "454-1669" => return Hit::Quit,
             "454-1671" => self.exit = false,
             // Back to login and offline training wait for a login screen and a server.
