@@ -182,6 +182,8 @@ pub struct Hero {
     ground: f32,
     /// How strongly an aura shows, and the ground point it shows at.
     aura: (f32, Vec2),
+    /// The aura on, and when it came on.
+    aura_on: (Option<u32>, f64),
     last_update: f64,
     xp_tick: f64,
 }
@@ -243,6 +245,7 @@ impl Hero {
             lift: h,
             ground: h,
             aura: (0.0, Vec2::ZERO),
+            aura_on: (None, f64::NEG_INFINITY),
             last_update: 0.0,
             xp_tick: 0.0,
         };
@@ -627,24 +630,46 @@ impl Hero {
         };
     }
 
-    /// An aura shows now and then while the hero stands still: it swells in and out over
+    /// An aura shows in full as it comes on, holds for `AURA_HOLD_MS` and fades out. Later it
+    /// shows now and then while the hero stands still: it swells in and out over
     /// `AURA_SHOW_MS`, first `AURA_DELAY_MS` after the hero stops and again every
     /// `AURA_EVERY_MS`. Once the hero moves on it fades where the hero stood.
     fn show_aura(&mut self, now: f64, dt: f32) {
+        const AURA_IN_MS: f64 = 150.0;
+        const AURA_HOLD_MS: f64 = 1800.0;
+        const AURA_OUT_MS: f64 = 1500.0;
         const AURA_DELAY_MS: f64 = 1500.0;
         const AURA_SHOW_MS: f64 = 4000.0;
         const AURA_EVERY_MS: f64 = 12_000.0;
         const AURA_PEAK: f32 = 0.85;
         const AURA_FADE_MS: f32 = 400.0;
-        let target = match self.act {
-            Act::Stand { since } if !self.flying(now) && now - since >= AURA_DELAY_MS => {
-                self.aura.1 = self.pos - Vec2::new(0.0, self.ground);
-                let t = (now - since - AURA_DELAY_MS) % AURA_EVERY_MS;
-                if t < AURA_SHOW_MS { AURA_PEAK * (PI * (t / AURA_SHOW_MS) as f32).sin().powi(2) } else { 0.0 }
-            }
-            _ => 0.0,
+        let ease = |u: f64| (0.5 - 0.5 * (std::f64::consts::PI * u.clamp(0.0, 1.0)).cos()) as f32;
+        let settled = !matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. }) && !self.flying(now);
+        let target = if settled {
+            self.aura.1 = self.pos - Vec2::new(0.0, self.ground);
+            let on = now - self.aura_on.1;
+            let flash = if on < AURA_HOLD_MS { ease(on / AURA_IN_MS) } else { 1.0 - ease((on - AURA_HOLD_MS) / AURA_OUT_MS) };
+            let pulse = match self.act {
+                Act::Stand { since } if let still = since.max(self.aura_on.1 + AURA_HOLD_MS + AURA_OUT_MS)
+                    && now - still >= AURA_DELAY_MS =>
+                {
+                    let t = (now - still - AURA_DELAY_MS) % AURA_EVERY_MS;
+                    if t < AURA_SHOW_MS { AURA_PEAK * (PI * (t / AURA_SHOW_MS) as f32).sin().powi(2) } else { 0.0 }
+                }
+                _ => 0.0,
+            };
+            flash.max(pulse)
+        } else {
+            0.0
         };
         self.aura.0 = if target >= self.aura.0 { target } else { target.max(self.aura.0 - dt / AURA_FADE_MS) };
+    }
+
+    /// Takes the aura now on: one that just came on shows in full.
+    pub fn set_aura(&mut self, aura: Option<u32>, now: f64) {
+        if aura != self.aura_on.0 {
+            self.aura_on = (aura, if aura.is_some() { now } else { f64::NEG_INFINITY });
+        }
     }
 
     /// How strongly an aura shows, and where on the ground.
