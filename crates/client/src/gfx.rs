@@ -86,6 +86,11 @@ pub struct Frame {
 }
 
 impl Frame {
+    /// Its draw calls and triangles.
+    pub fn counts(&self) -> (usize, usize) {
+        (self.draws.len(), self.indices.len() / 3)
+    }
+
     pub fn clear(&mut self) {
         self.vertices.clear();
         self.indices.clear();
@@ -286,6 +291,8 @@ pub struct Graphics {
     pub clouds: f32,
     /// Colour grade: vibrance, contrast, warm light and vignette, 0 to 1.
     pub grade: f32,
+    /// Frames wait for the display's refresh.
+    pub vsync: bool,
 }
 
 impl Default for Graphics {
@@ -302,6 +309,7 @@ impl Default for Graphics {
             soft_shadows: 0.6,
             clouds: 0.8,
             grade: 0.5,
+            vsync: true,
         }
     }
 }
@@ -835,6 +843,10 @@ impl Gfx {
 
     pub fn remove(&mut self, key: &str) {
         self.textures.remove(key);
+    }
+
+    pub fn textures(&self) -> usize {
+        self.textures.values().filter(|s| matches!(s, Slot::Ready { .. })).count()
     }
 
     pub fn loading(&self) -> usize {

@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use anyhow::{Context, Result, bail, ensure};
 use glam::{IVec2, Vec2};
 use data::Item;
@@ -169,6 +171,7 @@ pub(crate) enum Setting {
     Hd,
     Filter,
     Edges,
+    Vsync,
     Smoothing(u32),
     /// Starts dragging a slider.
     Slide(Slider),
@@ -398,6 +401,12 @@ pub(crate) struct Debug {
     pub graphics: Graphics,
     /// Frames drawn in the last second, and the slowest of them in ms.
     pub frames: (u32, f64),
+    /// The last frames' times in ms, oldest first.
+    pub frame_times: VecDeque<f32>,
+    /// Frames so far this second, when the second began, its slowest frame, and the last frame.
+    counting: (u32, f64, f64, f64),
+    /// The GPU and its graphics API.
+    pub adapter: String,
     sliding: Option<Slider>,
     tab: Tab,
     fields: [TextInput; Field::Respawn as usize + 1],
@@ -449,6 +458,9 @@ impl Default for Debug {
             open: false,
             graphics: Graphics::default(),
             frames: (0, 0.0),
+            frame_times: VecDeque::with_capacity(FRAME_HISTORY),
+            counting: (0, 0.0, 0.0, 0.0),
+            adapter: String::new(),
             sliding: None,
             tab: Tab::default(),
             fields: std::array::from_fn(|_| TextInput::new(48)),
@@ -489,6 +501,26 @@ impl Default for Debug {
 }
 
 impl Debug {
+    pub fn set_adapter(&mut self, adapter: &wgpu::Adapter) {
+        let info = adapter.get_info();
+        self.adapter = format!("{} · {:?}", info.name, info.backend);
+    }
+
+    pub fn count_frame(&mut self, now: f64) {
+        let (frames, since, worst, last) = &mut self.counting;
+        *frames += 1;
+        *worst = worst.max(now - *last);
+        if self.frame_times.len() == FRAME_HISTORY {
+            self.frame_times.pop_front();
+        }
+        self.frame_times.push_back((now - *last) as f32);
+        *last = now;
+        if now - *since >= 1000.0 {
+            self.frames = (*frames, *worst);
+            (*frames, *since, *worst) = (0, now, 0.0);
+        }
+    }
+
     pub fn width(&self, window: u32, dpi: f32) -> u32 {
         if self.open { ((340.0 * dpi).round() as u32).min(window / 2) } else { 0 }
     }
@@ -759,6 +791,7 @@ impl Game {
                     Setting::Hd => g.hd = !g.hd,
                     Setting::Filter => g.filter = !g.filter,
                     Setting::Edges => g.smooth_edges = !g.smooth_edges,
+                    Setting::Vsync => g.vsync = !g.vsync,
                     Setting::Smoothing(n) => g.smoothing = n,
                     Setting::Slide(slider) => self.debug.sliding = Some(slider),
                     Setting::Reset => *g = Graphics::default(),
@@ -1586,8 +1619,21 @@ impl Game {
             Tab::Graphics => {
                 let g = p.debug.graphics;
                 let (fps, slowest) = p.debug.frames;
-                p.section("Performance", "");
+                let adapter = std::mem::take(&mut p.debug.adapter);
+                p.section("Performance", &adapter);
+                p.debug.adapter = adapter;
                 p.note(&format!("{fps} FPS · Slowest frame {slowest:.0} ms"), TEXT);
+                p.graph();
+                let (draws, triangles) = [&self.frame, &self.ui_frame, &self.hud_frame]
+                    .iter()
+                    .map(|f| f.counts())
+                    .fold((0, 0), |(d, t), (fd, ft)| (d + fd, t + ft));
+                let loading = match p.gfx.loading() {
+                    0 => String::new(),
+                    n => format!(" · {n} loading"),
+                };
+                p.note(&format!("{draws} draws · {triangles} triangles · {} textures{loading}", p.gfx.textures()), TEXT);
+                p.buttons([("VSync", Action::Graphics(Setting::Vsync), Style::Toggle(g.vsync))]);
                 p.section("Textures", "");
                 p.buttons([
                     ("Upscaled textures", Action::Graphics(Setting::Hd), Style::Toggle(g.hd)),
@@ -1634,6 +1680,7 @@ impl Game {
 }
 
 const PAD: f32 = 16.0;
+const FRAME_HISTORY: usize = 120;
 const HEADER_HEIGHT: f32 = 84.0;
 const ROW: f32 = 26.0;
 const GAP: f32 = 8.0;
@@ -1940,6 +1987,21 @@ impl Panel<'_> {
             self.block(value_at + Vec2::new(x, -2.0), Vec2::new(1.0, 17.0), ACCENT);
         }
         self.label(&visible, value_at, 12.0, if empty { FAINT } else { TEXT });
+    }
+
+    /// The last frames' times as bars, a frame at 60 FPS reaching a quarter up.
+    fn graph(&mut self) {
+        let (at, size) = (Vec2::new(PAD, self.y), Vec2::new(self.inner(), 48.0));
+        self.frame(at, size, LINE, INPUT);
+        let steady = 1000.0 / 60.0;
+        let bar = (size.x - 2.0) / FRAME_HISTORY as f32;
+        let times: Vec<f32> = self.debug.frame_times.iter().copied().collect();
+        for (i, ms) in times.into_iter().enumerate() {
+            let h = (ms / (4.0 * steady) * (size.y - 2.0)).clamp(1.0, size.y - 2.0);
+            let color = if ms > 2.0 * steady { ERROR } else if ms > 1.2 * steady { TEXT } else { ACCENT };
+            self.block(at + Vec2::new(1.0 + i as f32 * bar, size.y - 1.0 - h), Vec2::new(bar, h), color);
+        }
+        self.y += size.y + GAP;
     }
 
     fn note(&mut self, s: &str, color: [f32; 4]) {

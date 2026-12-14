@@ -3761,7 +3761,6 @@ fn main() -> Result<()> {
         mouse: Vec2::ZERO,
         held: false,
         mods: ModifiersState::empty(),
-        fps: (0, 0.0, 0.0, 0.0),
     };
     event_loop.run_app(&mut app)?;
     Ok(())
@@ -3803,6 +3802,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = gfx::device(&adapter)?;
+    game.debug.set_adapter(&adapter);
     let mut gfx = Gfx::new(device, queue, game.vfs.clone());
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
@@ -4087,6 +4087,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             game.hero.walk_to_point(pos);
         }
         game.update(now);
+        game.debug.count_frame(now);
         if let Some(dir) = &args.frames {
             let img = settle(&mut gfx, game, args.size, now, show_cursor)?;
             img.save(dir.join(format!("{index:05}.png")))?;
@@ -4174,7 +4175,6 @@ struct App {
     mouse: Vec2,
     held: bool,
     mods: ModifiersState,
-    fps: (u32, f64, f64, f64),
 }
 
 impl App {
@@ -4287,6 +4287,7 @@ impl ApplicationHandler for App {
         }))
         .expect("adapter");
         let (device, queue) = gfx::device(&adapter).expect("device");
+        self.game.debug.set_adapter(&adapter);
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
         let config = wgpu::SurfaceConfiguration {
@@ -4532,6 +4533,11 @@ impl ApplicationHandler for App {
 impl App {
     fn redraw(&mut self) {
         let Some(s) = &mut self.state else { return };
+        let mode = if self.game.debug.graphics.vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
+        if s.config.present_mode != mode {
+            s.config.present_mode = mode;
+            s.surface.configure(&s.gfx.device, &s.config);
+        }
         // Waiting for the drawable first keeps `now` in step with the display.
         let Ok(out) = s.surface.get_current_texture() else {
             s.surface.configure(&s.gfx.device, &s.config);
@@ -4562,16 +4568,7 @@ impl App {
         let view = out.texture.create_view(&Default::default());
         s.gfx.render(&view, size, &[(&camera, &self.game.frame), (&ui, &self.game.ui_frame), (&ui, &self.game.hud_frame), (&debug, &self.game.debug.frame)], dock);
         out.present();
-
-        // Frames and the slowest one, each second; the title stays put, as setting it costs a hitch.
-        let (frames, since, worst, last) = &mut self.fps;
-        *frames += 1;
-        *worst = worst.max(now - *last);
-        *last = now;
-        if now - *since >= 1000.0 {
-            self.game.debug.frames = (*frames, *worst);
-            (*frames, *since, *worst) = (0, now, 0.0);
-        }
+        self.game.debug.count_frame(now);
     }
 }
 
