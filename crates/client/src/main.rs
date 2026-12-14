@@ -3323,20 +3323,11 @@ impl Game {
         };
         self.ui.me.clone_from(&self.hero.name);
         let f = &mut self.hud_frame;
-        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero, active_xp, &xp_skills, (&self.vfs, &self.db));
-        self.ui_frame.clear();
-        if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
-            self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
-        }
-        let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
-        self.ui.speech_bubble(gfx, &mut self.ui_frame, self.ui.chat_bubble.as_ref(), hero_head, self.hero.dir(), screen, dpi, now);
-        for p in &self.online.peers {
-            let head = ((p.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
-            self.ui.speech_bubble(gfx, &mut self.ui_frame, p.bubble.as_ref(), head, p.hero.dir(), screen, dpi, now);
-        }
-        if let Some((feet, alt)) = self.ui.figure() {
-            let model = if alt { &mut self.alt_model } else { &mut self.model };
-            let frames = model.frames(&self.vfs, &self.db, 100) as f32;
+        let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
+        let (model, alt_model) = (&mut self.model, &mut self.alt_model);
+        let figure = |gfx: &mut Gfx, f: &mut Frame, feet: Vec2, alt: bool| {
+            let model = if alt { alt_model } else { model };
+            let frames = model.frames(vfs, db, 100) as f32;
             let pose = Pose {
                 action: 100,
                 frame: (now as f32 / 66.0) % frames,
@@ -3348,7 +3339,18 @@ impl Game {
                 r_weapon_scale: 1.0,
             };
             let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
-            draw_role_effects(model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+            draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
+        };
+        self.ui.build(gfx, f, screen, dpi, now, &self.world, &self.hero, active_xp, &xp_skills, (&self.vfs, &self.db), figure);
+        self.ui_frame.clear();
+        if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
+            self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
+        }
+        let hero_head = ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+        self.ui.speech_bubble(gfx, &mut self.ui_frame, self.ui.chat_bubble.as_ref(), hero_head, self.hero.dir(), screen, dpi, now);
+        for p in &self.online.peers {
+            let head = ((p.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+            self.ui.speech_bubble(gfx, &mut self.ui_frame, p.bubble.as_ref(), head, p.hero.dir(), screen, dpi, now);
         }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();

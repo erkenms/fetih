@@ -203,7 +203,7 @@ const ROW_SNAP: f32 = 32.0;
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
 const GROUPS: [(&str, &[&str]); 6] = [
-    ("131", &["131", "132", "135", "163", "451"]),
+    ("131", &["131", "132", "135", "163", "428", "451"]),
     ("153", &["153"]),
     ("137", &["137"]),
     ("2232", &["2232"]),
@@ -1620,6 +1620,7 @@ impl Ui {
         active_xp: Option<(f64, f64)>,
         xp_skills: &[u32],
         models: (&Vfs, &RoleDb),
+        figure: impl FnOnce(&mut Gfx, &mut Frame, Vec2, bool),
     ) {
         self.screen = screen;
         self.scale = dpi;
@@ -1702,13 +1703,18 @@ impl Ui {
             self.control_as(gfx, f, "131-1030", Some("swapuse_standbybtn"), page == Page::Alternate);
             self.control_as(gfx, f, "131-1028", Some("check65"), matches!(page, Page::Skill(_)));
             self.button(gfx, f, "131-1027", "public_closesignbtn");
-            self.attributes(gfx, f, &stats, dpi);
+            if matches!(page, Page::Equipment | Page::Alternate) {
+                self.attributes(gfx, f, &stats, dpi);
+            }
             match page {
                 Page::Role => self.role(gfx, f, hero, dpi),
                 Page::Equipment => self.equipment(gfx, f, hero, models, false),
                 Page::Alternate => self.equipment(gfx, f, hero, models, true),
                 Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
             }
+        }
+        if let Some((feet, alt)) = self.figure() {
+            figure(gfx, f, feet, alt);
         }
 
         if self.bag {
@@ -2114,7 +2120,7 @@ impl Ui {
     }
 
     pub fn toggle_status(&mut self) -> Hit {
-        self.sheet = if self.sheet == Some(Page::Role) { None } else { Some(Page::Role) };
+        self.sheet = if self.sheet.is_some() { None } else { Some(Page::Role) };
         Hit::Click
     }
 
