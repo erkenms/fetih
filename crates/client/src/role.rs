@@ -618,19 +618,20 @@ impl Model {
 
 /// A held item's own model, for its picture in the bag: a weapon, shield or arrow stood up
 /// along its longest side, tip up and its flat side to the viewer, turned a little to show it
-/// in the round. Headgear has its icon: its models carry the hair and face under it.
+/// in the round, and leant tip to the top left along its box's diagonal when that shows it
+/// clearly larger. Headgear has its icon: its models carry the hair and face under it.
 pub struct ItemMesh {
     parts: Vec<SubMesh>,
     /// Each part's vertices, turned, in view space (x right, y away, z down).
     places: Vec<Vec<Vec3>>,
-    min: Vec3,
-    max: Vec3,
 }
 
 /// The turn that shows a weapon in the round: about its length, then its top away.
 const ITEM_SPIN_DEG: f32 = 28.0;
 const ITEM_LEAN_DEG: f32 = -12.0;
 const ITEM_MIN_SIZE: f32 = 8.0;
+/// How much larger a leant model must show to lean.
+const ITEM_LEAN_GAIN: f32 = 1.15;
 
 impl ItemMesh {
     pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
@@ -667,22 +668,27 @@ impl ItemMesh {
         let stand = Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), glam::Vec4::W).transpose();
         let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians()) * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians()) * stand;
         let places: Vec<Vec<Vec3>> = rest.iter().map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect()).collect();
-        let (min, max) = places.iter().flatten().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| (lo.min(p), hi.max(p)));
-        Some(Self { parts, places, min, max })
+        Some(Self { parts, places })
     }
 
     /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
     pub fn build(&self, at: Vec2, size: Vec2, look: &Graphics, out: &mut Vec<Vertex>, indices: &mut Vec<u32>, batches: &mut Vec<Batch>) {
-        let span = Vec2::new(self.max.x - self.min.x, self.max.z - self.min.z).max(Vec2::splat(1e-3));
-        let scale = (size / span).min_element();
-        let mid = (self.min + self.max) / 2.0;
+        let fit = |tilt: f32| {
+            let (sin, cos) = tilt.sin_cos();
+            let lean = move |p: Vec3| Vec3::new(p.x * cos + p.z * sin, p.y, p.z * cos - p.x * sin);
+            let (min, max) = self.places.iter().flatten().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| (lo.min(lean(p)), hi.max(lean(p))));
+            let span = Vec2::new(max.x - min.x, max.z - min.z).max(Vec2::splat(1e-3));
+            ((size / span).min_element(), (min + max) / 2.0, lean)
+        };
+        let (upright, leant) = (fit(0.0), fit((size.x / size.y).atan()));
+        let (scale, mid, lean) = if leant.0 > upright.0 * ITEM_LEAN_GAIN { leant } else { upright };
         let centre = at + size / 2.0;
         for (sm, q) in self.parts.iter().zip(&self.places) {
             let Some(texture) = &sm.texture else { continue };
             let first = indices.len() as u32;
             let tris = sm.mesh.indices.as_chunks::<3>().0;
             let per = smooth(sm, q, look, tris, |p, uv, shade| {
-                let p = (p - mid) * scale;
+                let p = (lean(p) - mid) * scale;
                 out.push(Vertex { pos: [centre.x + p.x, centre.y + p.z, p.y], uv: [uv.x, uv.y], color: [shade, shade, shade, 1.0] });
                 out.len() as u32 - 1
             }, indices);

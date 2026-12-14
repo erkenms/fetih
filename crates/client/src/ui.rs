@@ -123,6 +123,44 @@ const GLOW_EDGE: f32 = 0.4;
 const QUALITY_GLOW: f32 = 0.7;
 /// An item's picture keeps this far in from the cells it takes.
 const ITEM_PAD: f32 = 4.0;
+/// Each slot's engraving in the equipment pages' pictures (`0-135`'s `OpenHole_EquipInBG`,
+/// `0-428`'s `Dialog16`), where GUI.ini puts the slot: left, top and side in px. Neither has
+/// a left hand or a hand accessory; they take the right hand's and its coat's. An engraving
+/// is drawn in an empty slot at most `ENGRAVING_MAX` cells wide, the slot frame's
+/// `ENGRAVING_FRAME` px left off, and the shape is what is darker than the slot by the first
+/// of `ENGRAVING_DEPTH`, full by the second more.
+const ENGRAVINGS: [(Gear, [f32; 3]); net::WORN_SLOTS] = [
+    (Gear::Head, [153.0, 8.0, 40.0]),
+    (Gear::Neck, [153.0, 57.0, 40.0]),
+    (Gear::Ring, [7.0, 55.0, 40.0]),
+    (Gear::Right, [154.0, 113.0, 38.0]),
+    (Gear::Left, [154.0, 113.0, 38.0]),
+    (Gear::Body, [153.0, 208.0, 40.0]),
+    (Gear::Boots, [7.0, 155.0, 40.0]),
+    (Gear::RightAccessory, [154.0, 154.0, 38.0]),
+    (Gear::LeftAccessory, [154.0, 154.0, 38.0]),
+    (Gear::Steed, [7.0, 205.0, 40.0]),
+    (Gear::Crop, [105.0, 308.0, 40.0]),
+];
+const ALT_ENGRAVINGS: [(Gear, [f32; 3]); 7] = [
+    (Gear::Head, [153.0, 14.0, 40.0]),
+    (Gear::Neck, [153.0, 67.0, 40.0]),
+    (Gear::Ring, [153.0, 116.0, 40.0]),
+    (Gear::Right, [129.0, 170.0, 65.0]),
+    (Gear::Left, [129.0, 170.0, 65.0]),
+    (Gear::Body, [129.0, 245.0, 65.0]),
+    (Gear::Boots, [7.0, 269.0, 40.0]),
+];
+const ENGRAVING_MAX: f32 = 1.6;
+const ENGRAVING_FRAME: usize = 4;
+const ENGRAVING_DEPTH: (f32, f32) = (6.0, 8.0);
+/// Engravings are cut deeper than the picture's: their colour darkened by this.
+const ENGRAVING_SHADE: f32 = 0.5;
+/// An icon whose shape is this many times off its long box's zooms in, losing at most
+/// `ICON_CUT` of its length, faded over `ICON_FADE` px where it is cut.
+const ICON_ZOOM_FROM: f32 = 1.5;
+const ICON_CUT: f32 = 0.35;
+const ICON_FADE: f32 = 5.0;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
@@ -809,6 +847,36 @@ fn cells(count: Vec2, pitch: f32) -> Vec2 {
     count * pitch - (GRID - CELL_FRAME.1)
 }
 
+fn engraving_key(alt: bool, gear: Gear) -> String {
+    format!("engraving/{alt}/{gear:?}")
+}
+
+/// The engraved shape in the slot frame `side` px wide at `x`, `y` of an equipment page's
+/// picture: what is darker than the slot's ground, on nothing.
+fn engraving(img: &tq::tex::Rgba, x: usize, y: usize, side: usize) -> tq::tex::Rgba {
+    let (inset, w) = (ENGRAVING_FRAME, img.width as usize);
+    let n = side - 2 * inset;
+    let px = |i: usize, j: usize| {
+        let at = ((y + inset + j).min(img.height as usize - 1) * w + (x + inset + i).min(w - 1)) * 4;
+        [img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]]
+    };
+    let lum = |p: [u8; 3]| (p[0] as f32 + p[1] as f32 + p[2] as f32) / 3.0;
+    let mut all: Vec<f32> = (0..n * n).map(|k| lum(px(k % n, k / n))).collect();
+    all.sort_by(f32::total_cmp);
+    // The ground is most of the slot; the engraving is under it.
+    let ground = all[all.len() * 3 / 4];
+    let mut pixels = Vec::with_capacity(n * n * 4);
+    for j in 0..n {
+        for i in 0..n {
+            let p = px(i, j);
+            let a = ((ground - lum(p) - ENGRAVING_DEPTH.0) / ENGRAVING_DEPTH.1).clamp(0.0, 1.0);
+            let dark = |c: u8| (c as f32 * ENGRAVING_SHADE) as u8;
+            pixels.extend([dark(p[0]), dark(p[1]), dark(p[2]), (a * 255.0) as u8]);
+        }
+    }
+    tq::tex::Rgba { width: n as u32, height: n as u32, pixels }
+}
+
 fn glow_key(ani: &str, (w, h): (usize, usize), frame: usize) -> String {
     format!("glow/{ani}/{w}x{h}/{frame}")
 }
@@ -991,6 +1059,7 @@ pub struct Ui {
     item_meshes: HashMap<u32, Option<ItemMesh>>,
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
+    engraved: bool,
     clock: f64,
     /// The part of each icon its picture takes, as texture coordinates.
     icon_crops: HashMap<String, [f32; 4]>,
@@ -1241,6 +1310,7 @@ impl Ui {
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
             glows: HashSet::new(),
+            engraved: false,
             clock: 0.0,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
@@ -3241,6 +3311,15 @@ impl Ui {
     /// Loads the models of what the hero carries, for their pictures, or finds the picture in
     /// each icon of what has none.
     fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
+        if !self.engraved {
+            self.engraved = true;
+            for (alt, picture, places) in [(false, "openhole_equipinbg", &ENGRAVINGS[..]), (true, "dialog16", &ALT_ENGRAVINGS[..])] {
+                let Some(img) = self.picture(picture, 0).and_then(|p| models.0.read(p)).and_then(|d| tq::tex::decode(&d).ok()) else { continue };
+                for &(gear, [x, y, side]) in places {
+                    gfx.upload(&engraving_key(alt, gear), &engraving(&img, x as usize, y as usize, side as usize));
+                }
+            }
+        }
         let ids: Vec<u32> = self.inv.bag.iter().chain(&self.inv.worn).flatten().map(|s| s.id).collect();
         for &id in &ids {
             let Some((_, _, ani)) = quality(id) else { continue };
@@ -3297,6 +3376,11 @@ impl Ui {
             kit::fill(gfx, f, pos - 1.0, size + 2.0, BLACK);
             for (col, row) in (0..w as usize).flat_map(|c| (0..h as usize).map(move |r| (c, r))) {
                 self.cell_frame(gfx, f, pos + Vec2::new(col as f32, row as f32) * DOLL_GRID, cell);
+            }
+            let key = engraving_key(false, gear);
+            if (self.drag == Some(Spot::Worn(gear)) || self.inv.worn[gear as usize].is_none()) && gfx.has(&key) {
+                let side = (size.min_element() - 2.0 * ITEM_PAD).min(ENGRAVING_MAX * DOLL_GRID);
+                f.quad(&key, (pos + (size - side) / 2.0).round(), Vec2::splat(side), [0.0, 0.0, 1.0, 1.0], WHITE);
             }
             if let Some(stack) = dragged
                 && self.wearable(hero, stack.id, gear)
@@ -3416,8 +3500,35 @@ impl Ui {
         let uv = self.icon_crops.get(path).copied().unwrap_or([0.0, 0.0, 1.0, 1.0]);
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
         let room = size - 2.0 * ITEM_PAD;
-        let shown = picture * (room / picture).min_element();
-        f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
+        let fit = room / picture;
+        // The axis the picture runs off when zoomed, and how far it zooms.
+        let (long, short) = if fit.x < fit.y { (0, 1) } else { (1, 0) };
+        let mismatch = fit[short] / fit[long];
+        let long_box = room.max_element() > room.min_element() * 1.2;
+        let zoom = if long_box && mismatch > ICON_ZOOM_FROM { mismatch.min(1.0 / (1.0 - ICON_CUT)) } else { 1.0 };
+        let shown = picture * fit[long] * zoom;
+        let mut seen = shown;
+        seen[long] = shown[long].min(room[long]);
+        let pos = (at + (size - seen) / 2.0).round();
+        let kept = seen[long] / shown[long];
+        let (u0, u1) = (uv[long] + (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0, uv[long + 2] - (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0);
+        // Where it runs off, it fades out over `ICON_FADE` px in 1 px steps.
+        let fade = if zoom > 1.0 { ICON_FADE } else { 0.0 };
+        let steps = fade as usize;
+        let mut band = |from: f32, to: f32, alpha: f32| {
+            let (mut p, mut s, mut t) = (pos, seen, uv);
+            p[long] += from;
+            s[long] = to - from;
+            t[long] = u0 + (u1 - u0) * from / seen[long];
+            t[long + 2] = u0 + (u1 - u0) * to / seen[long];
+            f.quad(path, p, s, t, [1.0, 1.0, 1.0, alpha]);
+        };
+        band(fade, seen[long] - fade, 1.0);
+        for k in 0..steps {
+            let (a, k) = ((k as f32 + 0.5) / fade, k as f32);
+            band(k, k + 1.0, a);
+            band(seen[long] - k - 1.0, seen[long] - k, a);
+        }
     }
 
     /// The bag cell an item dragged at the mouse would take as its top left: the one that
