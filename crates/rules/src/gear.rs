@@ -102,9 +102,10 @@ pub fn steed_speed_percent(id: u32) -> u32 {
 /// The cells an item takes in the bag, columns by rows.
 pub fn size(id: u32) -> (usize, usize) {
     match id / 1000 {
-        130..=139 | 500..=599 | 614 | 900 => (2, 3),
+        130..=139 | 500 | 614 | 616 | 900 => (2, 3),
         111..=116 | 118..=119 | 123 | 141..=145 | 160 => (2, 2),
-        400..=489 | 601 | 611 | 615..=699 | 1050..=1059 => (1, 3),
+        510..=599 => (1, 4),
+        400..=489 | 601 | 611 | 615 | 617..=699 | 1050..=1059 => (1, 3),
         490..=499 | 610 | 612 | 613 => (1, 2),
         _ => (1, 1),
     }
@@ -554,17 +555,17 @@ mod tests {
         let mut inv = Inventory { bag: [stack(1000000); BAG_SLOTS], worn: [None; WORN_SLOTS] };
         inv.set(right, stack(420309));
         inv.set(left, stack(900209));
-        for cell in [0, 1, 6, 7, 12, 13] {
+        for cell in [0, 6, 12, 18] {
             inv.bag[cell] = None;
         }
         inv.bag[0] = stack(560209);
-        // The sword takes the spear's left column; the shield finds no room after it.
+        // The sword takes the spear's column; the shield finds no room after it.
         let full = inv;
         assert!(!inv.swap_unchecked(Spot::Bag(0), right));
         assert_eq!(inv, full);
         assert!(!inv.swap_unchecked(Spot::Bag(2), left), "a potion is no offhand");
 
-        for cell in [2, 8, 14] {
+        for cell in [1, 7, 13, 2, 8, 14] {
             inv.bag[cell] = None;
         }
         assert!(inv.swap_unchecked(Spot::Bag(0), right));

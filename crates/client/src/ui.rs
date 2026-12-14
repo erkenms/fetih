@@ -95,14 +95,14 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Ring, [1.0, 43.0, 1.0, 1.0]),
     (Gear::Neck, [38.0, 43.0, 1.0, 1.0]),
     (Gear::Head, [135.0, 6.0, 2.0, 2.0]),
-    (Gear::Left, [1.0, 87.0, 2.0, 3.0]),
-    (Gear::Right, [135.0, 87.0, 2.0, 3.0]),
-    (Gear::LeftAccessory, [19.0, 205.0, 1.0, 1.0]),
-    (Gear::RightAccessory, [153.0, 205.0, 1.0, 1.0]),
-    (Gear::Boots, [1.0, 249.0, 2.0, 2.0]),
-    (Gear::Body, [135.0, 249.0, 2.0, 3.0]),
-    (Gear::Steed, [1.0, 330.0, 1.0, 1.0]),
-    (Gear::Crop, [38.0, 330.0, 1.0, 1.0]),
+    (Gear::Left, [1.0, 87.0, 2.0, 4.0]),
+    (Gear::Right, [135.0, 87.0, 2.0, 4.0]),
+    (Gear::LeftAccessory, [19.0, 242.0, 1.0, 1.0]),
+    (Gear::RightAccessory, [153.0, 242.0, 1.0, 1.0]),
+    (Gear::Boots, [1.0, 286.0, 2.0, 2.0]),
+    (Gear::Body, [135.0, 286.0, 2.0, 3.0]),
+    (Gear::Steed, [1.0, 367.0, 1.0, 1.0]),
+    (Gear::Crop, [38.0, 367.0, 1.0, 1.0]),
 ];
 /// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
 /// blue between rows 130 and 350.
