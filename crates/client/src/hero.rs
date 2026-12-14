@@ -180,6 +180,8 @@ pub struct Hero {
     foot: usize,
     lift: f32,
     ground: f32,
+    /// How strongly an aura shows, and the ground point it shows at.
+    aura: (f32, Vec2),
     last_update: f64,
     xp_tick: f64,
 }
@@ -240,6 +242,7 @@ impl Hero {
             foot: 0,
             lift: h,
             ground: h,
+            aura: (0.0, Vec2::ZERO),
             last_update: 0.0,
             xp_tick: 0.0,
         };
@@ -624,6 +627,31 @@ impl Hero {
         };
     }
 
+    /// An aura shows now and then while the hero stands still: it swells in and out over
+    /// `AURA_SHOW_MS`, first `AURA_DELAY_MS` after the hero stops and again every
+    /// `AURA_EVERY_MS`. Once the hero moves on it fades where the hero stood.
+    fn show_aura(&mut self, now: f64, dt: f32) {
+        const AURA_DELAY_MS: f64 = 1500.0;
+        const AURA_SHOW_MS: f64 = 4000.0;
+        const AURA_EVERY_MS: f64 = 12_000.0;
+        const AURA_PEAK: f32 = 0.85;
+        const AURA_FADE_MS: f32 = 400.0;
+        let target = match self.act {
+            Act::Stand { since } if !self.flying(now) && now - since >= AURA_DELAY_MS => {
+                self.aura.1 = self.pos - Vec2::new(0.0, self.ground);
+                let t = (now - since - AURA_DELAY_MS) % AURA_EVERY_MS;
+                if t < AURA_SHOW_MS { AURA_PEAK * (PI * (t / AURA_SHOW_MS) as f32).sin().powi(2) } else { 0.0 }
+            }
+            _ => 0.0,
+        };
+        self.aura.0 = if target >= self.aura.0 { target } else { target.max(self.aura.0 - dt / AURA_FADE_MS) };
+    }
+
+    /// How strongly an aura shows, and where on the ground.
+    pub fn aura(&self) -> (f32, Vec2) {
+        self.aura
+    }
+
     /// Advances to `now`; returns the action of a clip that just began, for its sound.
     pub fn update(
         &mut self,
@@ -638,6 +666,7 @@ impl Hero {
         if matches!(self.act, Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. } | Act::Attack { .. }) {
             self.busy_at = now;
         }
+        self.show_aura(now, dt);
         let vigor = self.vigor_now(now);
         self.vigor_shown += (vigor - self.vigor_shown) * (dt / 150.0).min(1.0);
         if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {

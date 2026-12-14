@@ -204,12 +204,18 @@ impl EffectDb {
         self.draw_attached(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, depth, now);
     }
 
+    /// A looping effect at `alpha` opacity.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_faded(&mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2, depth: Option<f32>, now: f64, alpha: f32) {
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, pos, 1.0, depth, now, true, 0.0, alpha);
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn draw_screen(
         &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, center: Vec2,
         scale: f32, age: f64, repeat: bool,
     ) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, center, scale, None, age, repeat, 0.0);
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, 0.0, center, scale, None, age, repeat, 0.0, 1.0);
     }
 
     /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
@@ -218,7 +224,7 @@ impl EffectDb {
         &mut self, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame, name: &str, pos: Vec2,
         facing_deg: f32, depth: Option<f32>, age: f64, fade_ms: f64,
     ) {
-        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, depth, age, false, fade_ms);
+        self.draw_parts(vfs, gfx, f, name, Vec3::ONE, Mat4::IDENTITY, facing_deg, pos, 1.0, depth, age, false, fade_ms, 1.0);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -236,7 +242,7 @@ impl EffectDb {
         depth: Option<f32>,
         now: f64,
     ) {
-        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now, true, 0.0);
+        self.draw_parts(vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now, true, 0.0, 1.0);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -255,6 +261,7 @@ impl EffectDb {
         now: f64,
         repeat: bool,
         fade_ms: f64,
+        alpha: f32,
     ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
             return;
@@ -302,7 +309,7 @@ impl EffectDb {
                 x * x * (3.0 - 2.0 * x)
             } else {
                 1.0
-            };
+            } * alpha;
             let color = [1.0, 1.0, 1.0, opacity];
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);

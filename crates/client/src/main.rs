@@ -3087,8 +3087,9 @@ impl Game {
                         if effects.defender {
                             self.effects.draw(&self.vfs, gfx, f, "mag_pro_rep", at, depth, now);
                         }
-                        if let Some(name) = effects.aura.and_then(skill::aura_effect) {
-                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
+                        let (shown, spot) = hero.aura();
+                        if shown > 0.0 && let Some(name) = effects.aura.and_then(skill::aura_effect) {
+                            self.effects.draw_faded(&self.vfs, gfx, f, name, spot, depth, now, shown);
                         }
                         if let Some(name) = effects.xp.and_then(skill::xp_status_effect) {
                             self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
