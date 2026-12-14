@@ -26,6 +26,7 @@ const WHISPER: u8 = 1;
 const LOST: i32 = 20;
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
+const PING_MS: f64 = 2000.0;
 
 pub struct Online {
     stream: TcpStream,
@@ -43,6 +44,12 @@ pub struct Online {
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
     sent: Sent,
+    /// When the unanswered ping went, or the last one did.
+    pinged: Option<f64>,
+    waiting: bool,
+    /// The last round trip in ms, and the server's clock less ours.
+    pub ping: Option<u32>,
+    pub clock: Option<f64>,
 }
 
 /// What the server last heard of the hero.
@@ -144,7 +151,7 @@ impl Online {
             }
         });
         let sent = Sent { cell: IVec2::from_array(hero.cell), ..Sent::default() };
-        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), edit_npcs: Vec::new(), spawns: Vec::new(), monsters: HashMap::new(), sent };
+        let online = Self { stream, inbox, id, role: hero.role, entered: None, peers: Vec::new(), npcs: Vec::new(), edit_npcs: Vec::new(), spawns: Vec::new(), monsters: HashMap::new(), sent, pinged: None, waiting: false, ping: None, clock: None };
         Ok((online, hero, now_ms))
     }
 
@@ -330,6 +337,11 @@ impl Game {
         for msg in said {
             self.apply(msg, now);
         }
+        let o = &mut self.online;
+        if !o.waiting && o.pinged.is_none_or(|at| now - at >= PING_MS) {
+            (o.pinged, o.waiting) = (Some(now), true);
+            o.send(Up::Ping);
+        }
         if self.quit {
             return;
         }
@@ -450,6 +462,12 @@ impl Game {
         let o = &mut self.online;
         match msg {
             Down::Welcome { .. } | Down::Refused(_) | Down::Place { .. } => {}
+            Down::Pong { now_ms } => {
+                let trip = now - o.pinged.unwrap_or(now);
+                o.ping = Some(trip.round() as u32);
+                o.clock = Some(now_ms as f64 + trip / 2.0 - now);
+                o.waiting = false;
+            }
             Down::Replaced => {
                 eprintln!("{} logged in elsewhere", self.hero.name);
                 self.quit = true;
