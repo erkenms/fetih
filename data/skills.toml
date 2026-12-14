@@ -9,7 +9,8 @@
 # What a skill does: `sort` (how it works), `target` (flags of what it may be aimed at), `tab`
 # (kung_fu, magic or xp), `weapon` (what it needs held, by item number / 1000, several packed
 # in one), `represent` (how it's thrown), `needs_status` and `status` (a form it needs, the
-# status it gives) and its `levels`. Then a number, or one for each level: mana,
+# status it gives), `shake` (for a skill that shakes the view, when it drops back: ms from
+# the cast) and its `levels`. Then a number, or one for each level: mana,
 # power (from 30000 on, 30000 + a share of a normal blow), close, distance, range, percent,
 # secs, times, exp (to the next level), hero_level (the level it takes to raise), and its
 # timing in milliseconds: cooldown, intone, trace (what flies: [speed, acceleration]),
@@ -938,6 +939,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [2, 4, 6, 8, 10]
@@ -957,6 +959,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [2, 4, 6, 8, 10]
@@ -1067,6 +1070,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [30, 35, 40, 45, 50]
@@ -1086,6 +1090,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [30, 35, 40, 45, 50]
@@ -1105,6 +1110,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [30, 35, 40, 45, 50]
@@ -1124,6 +1130,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [30, 35, 40, 45, 50]
@@ -1143,6 +1150,7 @@ sort = 51
 target = 0
 tab = "magic"
 represent = 1
+shake = 770
 levels = 5
 mana = [50, 100, 150, 200, 250]
 power = [30, 35, 40, 45, 50]

@@ -266,6 +266,8 @@ pub struct Skill {
     pub market: bool,
     pub needs_status: u32,
     pub status: u32,
+    /// When the view, pushed up by a skill that shakes it, drops back: ms from the cast.
+    pub shake: Option<f64>,
     pub ranks: Vec<Rank>,
 }
 
@@ -333,6 +335,7 @@ struct RawSkill {
     needs_status: u32,
     #[serde(default)]
     status: u32,
+    shake: Option<f64>,
     levels: usize,
     mana: Option<Graded<u32>>,
     power: Option<Graded<u32>>,
@@ -398,6 +401,7 @@ impl RawSkill {
             market: self.market,
             needs_status: self.needs_status,
             status: self.status,
+            shake: self.shake,
             ranks,
         })
     }

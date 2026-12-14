@@ -417,13 +417,17 @@ const AIM_CELLS: f32 = 64.0;
 /// The view's offset `age` ms after a skill with `EarthQuakeTimes` is cast: one soft push up
 /// and back down with a small settle, eased so it never jerks. The original's
 /// `EarthQuakeEffect.ini` steps (-10, 5, -5, 2 px every 200 ms, again each 500 ms) read as a
-/// bounce, so only its first push and direction are kept. A skill with an `intone` follows its
-/// cast sound: the auras' `forceaura_03.wav` brightens until 690 ms, stays bright to 770 ms,
-/// then turns deep at once, so the push rises with it, hangs, and drops fast at the turn.
-fn quake(age: f64, intone: f64) -> f32 {
+/// bounce, so only its first push and direction are kept. A skill that names when its view
+/// drops (`skills.toml`'s `shake`, set by ear against its cast sound) rises until shortly
+/// before then, hangs, and drops fast; others push up quickly and ease back.
+fn quake(age: f64, drop: Option<f64>) -> f32 {
     const PUSH: f32 = 6.0;
     const SETTLE: f32 = 0.15 * PUSH;
-    let (top, hold, fall) = if intone > 0.0 { (intone + 190.0, 80.0, 180.0) } else { (120.0, 0.0, 340.0) };
+    const HOLD: f64 = 80.0;
+    let (top, hold, fall) = match drop {
+        Some(drop) => ((drop - HOLD).max(120.0), HOLD, 180.0),
+        None => (120.0, 0.0, 340.0),
+    };
     let drop = top + hold;
     let down = drop + fall;
     let end = down + 220.0;
@@ -1828,7 +1832,7 @@ impl Game {
         let shake = |at: f64| -> f32 {
             self.casts.iter().filter(|c| c.replay.is_none_or(|by| by == me)).map(|c| {
                 let rank = &self.ui.magics[&c.id].ranks[c.level];
-                if rank.art.quake > 0 { quake(at - c.start - c.flight, rank.art.intone_ms) } else { 0.0 }
+                if rank.art.quake > 0 { quake(at - c.start - c.flight, rank.art.shake) } else { 0.0 }
             }).sum()
         };
         // The vertical blur is the view's travel over one 60 Hz frame.
@@ -5876,11 +5880,11 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
 
 #[test]
 fn quake_is_one_smooth_push() {
-    for (intone, top) in [(0.0, 120), (500.0, 690)] {
-        assert_eq!(quake(-1.0, intone), 0.0);
-        assert_eq!(quake(0.0, intone), 0.0);
-        assert_eq!(quake(3000.0, intone), 0.0);
-        let curve: Vec<f32> = (0..3000).map(|t| quake(f64::from(t), intone)).collect();
+    for (drop, top) in [(None, 120), (Some(770.0), 690)] {
+        assert_eq!(quake(-1.0, drop), 0.0);
+        assert_eq!(quake(0.0, drop), 0.0);
+        assert_eq!(quake(3000.0, drop), 0.0);
+        let curve: Vec<f32> = (0..3000).map(|t| quake(f64::from(t), drop)).collect();
         let low = curve.iter().copied().fold(0.0, f32::min);
         let at = curve.iter().position(|&y| y == low).unwrap();
         assert!(at.abs_diff(top) <= 20, "push tops out at {at} ms");
@@ -5888,7 +5892,7 @@ fn quake_is_one_smooth_push() {
         let steps: Vec<f32> = curve.windows(2).map(|w| w[1] - w[0]).filter(|d| *d != 0.0).collect();
         assert_eq!(steps.windows(2).filter(|d| d[0] * d[1] < 0.0).count(), 2);
     }
-    // The aura sound turns deep at 770 ms: the push hangs until then and is down 180 ms later.
-    assert_eq!(quake(760.0, 500.0), -6.0);
-    assert!(quake(950.0, 500.0) > 0.0);
+    // The push hangs until it drops and is down 180 ms later.
+    assert_eq!(quake(760.0, Some(770.0)), -6.0);
+    assert!(quake(950.0, Some(770.0)) > 0.0);
 }

@@ -119,6 +119,8 @@ pub struct Art {
     pub dir_terrain: bool,
     pub miss: Vec<TerrainUnit>,
     pub quake: u32,
+    /// When a shaken view drops back, from `skills.toml`'s `shake`.
+    pub shake: Option<f64>,
     pub trace_lifetime: f64,
     pub extra_command: f64,
     pub target_effect: String,
@@ -230,6 +232,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             let art = Art {
                 miss: units(get("role3deffectoftargetmiss")),
                 quake: num("earthquaketimes", 0.0) as u32,
+                shake: skill.shake,
                 trace_lifetime: f64::from(num("traceeffectalivetime", 0.0)),
                 extra_command: f64::from(num("extracmdtime", 0.0)),
                 action: num("actofattacker", 0.0) as u32,
