@@ -350,6 +350,8 @@ pub struct Gfx {
     scene_group: wgpu::BindGroup,
     /// Milliseconds, for what moves on its own (water, clouds).
     pub now: f64,
+    /// World pixels the view moves up or down over a frame, smeared over the world.
+    pub blur: f32,
     /// Role cut-outs without alpha to coverage.
     opaque_cut: wgpu::RenderPipeline,
     look: Graphics,
@@ -687,7 +689,7 @@ impl Gfx {
         );
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 48,
+            size: 64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -741,6 +743,7 @@ impl Gfx {
             scene,
             scene_group,
             now: 0.0,
+            blur: 0.0,
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
             files: Default::default(),
@@ -944,7 +947,7 @@ impl Gfx {
 
     fn finish_on(&self, camera: &Camera) -> bool {
         let g = &self.look;
-        (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0
+        (camera.scale > 1.0 && g.sharpen > 0.0) || g.clouds > 0.0 || g.grade > 0.0 || self.blur > 0.0
     }
 
     fn slot(&self, levels: &Levels, size: Vec2, uv: [f32; 4]) -> Slot {
@@ -1066,7 +1069,7 @@ impl Gfx {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.2);
             let g = &self.look;
             let sharpen = if camera.scale > 1.0 { g.sharpen } else { 0.0 };
-            let scene: [f32; 12] = [
+            let scene: [f32; 16] = [
                 camera.origin.x,
                 camera.origin.y,
                 camera.scale,
@@ -1079,6 +1082,10 @@ impl Gfx {
                 g.clouds,
                 g.grade,
                 sharpen,
+                self.blur * camera.scale,
+                0.0,
+                0.0,
+                0.0,
             ];
             self.queue.write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
         }
@@ -1379,6 +1386,8 @@ struct Scene {
     map: vec4<f32>,
     /// Water, clouds, grade, sharpening.
     look: vec4<f32>,
+    /// Vertical motion blur (screen px).
+    motion: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
 
@@ -1438,6 +1447,18 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let lobes = max(-hit_min, hit_max);
     let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
     var c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+
+    // A shaken view smears along its travel.
+    let blur = min(scene.motion.x, 12.0);
+    if blur > 0.25 {
+        var sum = c;
+        for (var i = 1; i <= 4; i++) {
+            let o = i32(round(blur * f32(i) / 8.0));
+            sum += textureLoad(world, clamp(p + vec2(0, o), vec2(0), hi), 0).rgb
+                + textureLoad(world, clamp(p - vec2(0, o), vec2(0), hi), 0).rgb;
+        }
+        c = sum / 9.0;
+    }
 
     // Clouds drift over the ground plane, which the view shows at half height.
     let w = world_at(pos.xy);

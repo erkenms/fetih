@@ -340,6 +340,7 @@ struct Game {
     spell: Option<(u32, Aim)>,
     casts: Vec<Cast>,
     shake: f32,
+    shake_blur: f32,
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
     /// When each spell may be cast again (`CoolDown`).
@@ -412,6 +413,29 @@ const KNIFE: u32 = 613;
 const MELEE_TARGET_RANGE: i32 = 6;
 /// How far off a line skill's aim is sent, so its way is exact to half a degree.
 const AIM_CELLS: f32 = 64.0;
+
+/// The view's offset `age` ms after a skill with `EarthQuakeTimes` is cast: one soft push up
+/// and back down with a small settle, eased so it never jerks. The original's
+/// `EarthQuakeEffect.ini` steps (-10, 5, -5, 2 px every 200 ms, again each 500 ms) read as a
+/// bounce, so only its first push and direction are kept. It swells with the cast sound over
+/// most of the `intone` (the auras' `forceaura_03.wav` peaks at 400 ms) and eases back as the
+/// sound dies.
+fn quake(age: f64, intone: f64) -> f32 {
+    const PUSH: f32 = 6.0;
+    const SETTLE: f32 = 0.15 * PUSH;
+    let up = (0.85 * intone).max(120.0);
+    let down = up + 340.0 + 0.8 * up;
+    let end = down + 260.0;
+    let ease = |u: f64| (0.5 - 0.5 * (std::f64::consts::PI * u.clamp(0.0, 1.0)).cos()) as f32;
+    match age {
+        a if a < 0.0 => 0.0,
+        a if a < up => -PUSH * ease(a / up),
+        a if a < down => -PUSH + (PUSH + SETTLE) * ease((a - up) / (down - up)),
+        a if a < end => SETTLE * (1.0 - ease((a - down) / (end - down))),
+        _ => 0.0,
+    }
+}
+
 const QUICK_KEYS: [KeyCode; ui::QUICK] = [KeyCode::KeyQ, KeyCode::KeyW, KeyCode::KeyE, KeyCode::KeyR, KeyCode::KeyT];
 
 /// Gives the hero `skills`, each but the XP skills put in the first free slot as
@@ -500,6 +524,7 @@ impl Game {
             spell: None,
             casts: Vec::new(),
             shake: 0.0,
+            shake_blur: 0.0,
             hit_fx: Vec::new(),
             cooldowns: HashMap::new(),
             status: rules::status::Status {
@@ -1796,19 +1821,20 @@ impl Game {
 
     fn spells_land(&mut self, now: f64) {
         self.hero.r_weapon_scale = 1.0;
-        self.shake = 0.0;
+        // `CMagicEffect::TryEarthQuake` shakes only the caster's own view.
+        let me = self.online.id;
+        let shake = |at: f64| -> f32 {
+            self.casts.iter().filter(|c| c.replay.is_none_or(|by| by == me)).map(|c| {
+                let rank = &self.ui.magics[&c.id].ranks[c.level];
+                if rank.art.quake > 0 { quake(at - c.start - c.flight, rank.art.intone_ms) } else { 0.0 }
+            }).sum()
+        };
+        // The vertical blur is the view's travel over one 60 Hz frame.
+        (self.shake, self.shake_blur) = (shake(now), (shake(now) - shake(now - 1000.0 / 60.0)).abs());
         for c in 0..self.casts.len() {
             let cast = &self.casts[c];
             let rank = &self.ui.magics[&cast.id].ranks[cast.level];
             let age = now - cast.start - rank.art.intone_ms - cast.flight;
-            if rank.art.quake > 0 && age >= 0.0 {
-                // EarthQuakeEffect.ini [Normal], 500 ms between successive starts.
-                let pulse = (age / 500.0).floor().min(f64::from(rank.art.quake - 1));
-                let phase = (age - pulse * 500.0) / 200.0;
-                if let Some(amplitude) = [-10.0, 5.0, -5.0, 2.0].get(phase as usize) {
-                    self.shake = amplitude * (1.0 - phase.fract() as f32);
-                }
-            }
             if let Some(by) = cast.replay {
                 if self.ui.magics[&cast.id].sort == skill::VORTEX {
                     let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
@@ -2581,7 +2607,7 @@ impl Game {
     fn camera(&self, size: (u32, u32)) -> Camera {
         let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
         let half = Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * scale);
-        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0 + self.shake) - half) * scale).round() / scale;
+        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - half) * scale).round() / scale;
         Camera { origin, scale }
     }
 
@@ -2635,6 +2661,7 @@ impl Game {
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), dock: u32, dpi: f32, now: f64) {
         gfx.set_look(self.debug.graphics);
         gfx.now = now;
+        gfx.blur = self.shake_blur;
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
         self.build(gfx, camera, size, now);
@@ -5840,5 +5867,20 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
                 assert!(g.world.walkable(g.hero.cell), "toward {k}/16 at {t} ms stood on {}", g.hero.cell);
             }
         }
+    }
+}
+
+#[test]
+fn quake_is_one_smooth_push() {
+    for (intone, top) in [(0.0, 120), (500.0, 425)] {
+        assert_eq!(quake(-1.0, intone), 0.0);
+        assert_eq!(quake(0.0, intone), 0.0);
+        assert_eq!(quake(3000.0, intone), 0.0);
+        let curve: Vec<f32> = (0..3000).map(|t| quake(f64::from(t), intone)).collect();
+        let low = curve.iter().copied().fold(0.0, f32::min);
+        assert_eq!(curve.iter().position(|&y| y == low), Some(top));
+        assert!(curve.windows(2).all(|w| (w[1] - w[0]).abs() < 0.08));
+        let turns = curve.windows(3).filter(|w| (w[1] - w[0]) * (w[2] - w[1]) < 0.0).count();
+        assert_eq!(turns, 2);
     }
 }
