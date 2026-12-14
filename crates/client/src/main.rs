@@ -418,21 +418,21 @@ const AIM_CELLS: f32 = 64.0;
 /// and back down with a small settle, eased so it never jerks. The original's
 /// `EarthQuakeEffect.ini` steps (-10, 5, -5, 2 px every 200 ms, again each 500 ms) read as a
 /// bounce, so only its first push and direction are kept. A skill with an `intone` follows its
-/// cast sound: the auras' `forceaura_03.wav` swells to 400 ms, holds loud to 800 ms and dies by
-/// 1050 ms, so the push builds fast, creeps on while the sound holds, then drops with it.
+/// cast sound: the auras' `forceaura_03.wav` brightens until 690 ms, stays bright to 770 ms,
+/// then turns deep at once, so the push rises with it, hangs, and drops fast at the turn.
 fn quake(age: f64, intone: f64) -> f32 {
     const PUSH: f32 = 6.0;
     const SETTLE: f32 = 0.15 * PUSH;
-    let (up, fall) = if intone > 0.0 { (intone + 275.0, 250.0) } else { (120.0, 340.0) };
-    let down = up + fall;
+    let (top, hold, fall) = if intone > 0.0 { (intone + 190.0, 80.0, 180.0) } else { (120.0, 0.0, 340.0) };
+    let drop = top + hold;
+    let down = drop + fall;
     let end = down + 220.0;
     let ease = |u: f64| (0.5 - 0.5 * (std::f64::consts::PI * u.clamp(0.0, 1.0)).cos()) as f32;
-    // With the sound: three quarters of the way up by half time.
-    let build = |u: f64| if intone > 0.0 { 1.0 - (1.0 - ease(u)).powi(2) } else { ease(u) };
     match age {
         a if a < 0.0 => 0.0,
-        a if a < up => -PUSH * build(a / up),
-        a if a < down => -PUSH + (PUSH + SETTLE) * ease((a - up) / fall),
+        a if a < top => -PUSH * ease(a / top),
+        a if a < drop => -PUSH,
+        a if a < down => -PUSH + (PUSH + SETTLE) * ease((a - drop) / fall),
         a if a < end => SETTLE * (1.0 - ease((a - down) / (end - down))),
         _ => 0.0,
     }
@@ -5876,7 +5876,7 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
 
 #[test]
 fn quake_is_one_smooth_push() {
-    for (intone, top) in [(0.0, 120), (500.0, 775)] {
+    for (intone, top) in [(0.0, 120), (500.0, 690)] {
         assert_eq!(quake(-1.0, intone), 0.0);
         assert_eq!(quake(0.0, intone), 0.0);
         assert_eq!(quake(3000.0, intone), 0.0);
@@ -5888,4 +5888,7 @@ fn quake_is_one_smooth_push() {
         let steps: Vec<f32> = curve.windows(2).map(|w| w[1] - w[0]).filter(|d| *d != 0.0).collect();
         assert_eq!(steps.windows(2).filter(|d| d[0] * d[1] < 0.0).count(), 2);
     }
+    // The aura sound turns deep at 770 ms: the push hangs until then and is down 180 ms later.
+    assert_eq!(quake(760.0, 500.0), -6.0);
+    assert!(quake(950.0, 500.0) > 0.0);
 }
