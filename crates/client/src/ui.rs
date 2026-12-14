@@ -86,24 +86,23 @@ const CELL_FRAME: (Vec2, f32) = (Vec2::new(28.0, 28.0), 40.0);
 const CELL_EDGE: f32 = 4.0;
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// The equipment page's slots, shaped as the bag's cells are taken in `DOLL_CELL` px
-/// cells: a column each side of the figure, out into the page's margins, rows level across,
-/// each piece on the side `0-135` has it (the left hand comes up beside the figure, the
-/// steed and crop under the boots). Left and top in px from the page's corner, then columns
-/// and rows.
-const DOLL_CELL: f32 = 34.0;
+/// The equipment page's slots, grids as the bag's of `DOLL_GRID` px cells, as many as the
+/// largest item worn there takes, a smaller item in the cells away from the figure: a column
+/// each side of the figure, the hands level, each piece on the side `0-135` has it (the left
+/// hand comes up beside the figure, the steed and crop under the boots). Left and top in px from the page's corner, then columns and rows.
+const DOLL_GRID: f32 = 37.0;
 const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
-    (Gear::Ring, [1.0, 25.0, 1.0, 1.0]),
-    (Gear::Neck, [35.0, 25.0, 1.0, 1.0]),
-    (Gear::Head, [140.0, 8.0, 2.0, 2.0]),
-    (Gear::Left, [1.0, 82.0, 2.0, 4.0]),
-    (Gear::Right, [140.0, 82.0, 2.0, 4.0]),
-    (Gear::LeftAccessory, [18.0, 224.0, 1.0, 1.0]),
-    (Gear::RightAccessory, [157.0, 224.0, 1.0, 1.0]),
-    (Gear::Boots, [1.0, 264.0, 2.0, 2.0]),
-    (Gear::Body, [140.0, 264.0, 2.0, 3.0]),
-    (Gear::Steed, [1.0, 338.0, 1.0, 1.0]),
-    (Gear::Crop, [35.0, 338.0, 1.0, 1.0]),
+    (Gear::Ring, [1.0, 43.0, 1.0, 1.0]),
+    (Gear::Neck, [38.0, 43.0, 1.0, 1.0]),
+    (Gear::Head, [135.0, 6.0, 2.0, 2.0]),
+    (Gear::Left, [1.0, 87.0, 2.0, 3.0]),
+    (Gear::Right, [135.0, 87.0, 2.0, 3.0]),
+    (Gear::LeftAccessory, [19.0, 205.0, 1.0, 1.0]),
+    (Gear::RightAccessory, [153.0, 205.0, 1.0, 1.0]),
+    (Gear::Boots, [1.0, 249.0, 2.0, 2.0]),
+    (Gear::Body, [135.0, 249.0, 2.0, 3.0]),
+    (Gear::Steed, [1.0, 330.0, 1.0, 1.0]),
+    (Gear::Crop, [38.0, 330.0, 1.0, 1.0]),
 ];
 /// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
 /// blue between rows 130 and 350.
@@ -118,8 +117,8 @@ const BLOCKED: [f32; 4] = [0.9, 0.15, 0.1, 0.35];
 const ITEM_GROUND: [f32; 4] = [0.0, 0.02, 0.05, 0.45];
 /// How strong an item's quality's colour lines its place.
 const QUALITY_LINE: f32 = 0.8;
-/// A model keeps this far in from its box's edges.
-const MODEL_PAD: f32 = 2.0;
+/// An item's picture keeps this far in from the cells it takes.
+const ITEM_PAD: f32 = 4.0;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
@@ -796,10 +795,14 @@ fn cell_pos(cell: usize) -> Vec2 {
     Vec2::new((cell % COLUMNS) as f32, (cell / COLUMNS) as f32)
 }
 
-/// The size an item takes in the bag.
-fn footprint(id: u32) -> Vec2 {
+/// The size an item takes in a grid of cells `pitch` apart.
+fn footprint(id: u32, pitch: f32) -> Vec2 {
     let (w, h) = rules::gear::size(id);
-    Vec2::new(w as f32, h as f32) * GRID - (GRID - CELL_FRAME.1)
+    cells(Vec2::new(w as f32, h as f32), pitch)
+}
+
+fn cells(count: Vec2, pitch: f32) -> Vec2 {
+    count * pitch - (GRID - CELL_FRAME.1)
 }
 
 fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
@@ -3196,19 +3199,28 @@ impl Ui {
         self.load_meshes(models);
         let Some(page) = self.at("0-135") else { return };
         let dragged = self.drag.and_then(|spot| self.inv.get(spot));
+        let cell = cells(Vec2::ONE, DOLL_GRID);
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
-            let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_CELL);
+            let (pos, size) = (page + Vec2::new(x, y), cells(Vec2::new(w, h), DOLL_GRID));
             self.hot.push((format!("gear {i}"), pos, size, false));
-            self.cell_frame(gfx, f, pos, size);
+            kit::fill(gfx, f, pos - 1.0, size + 2.0, BLACK);
+            for (col, row) in (0..w as usize).flat_map(|c| (0..h as usize).map(move |r| (c, r))) {
+                self.cell_frame(gfx, f, pos + Vec2::new(col as f32, row as f32) * DOLL_GRID, cell);
+            }
             if let Some(stack) = dragged
                 && self.wearable(hero, stack.id, gear)
             {
-                kit::fill(gfx, f, pos + CELL_EDGE, size - 2.0 * CELL_EDGE, FITS);
+                kit::fill(gfx, f, pos, size, FITS);
             }
             if self.drag != Some(Spot::Worn(gear))
                 && let Some(stack) = self.inv.worn[gear as usize]
             {
-                self.item_cell(gfx, f, stack, pos, size);
+                let item = footprint(stack.id, DOLL_GRID);
+                let spare = size - item;
+                let x = if x < FIGURE_X { 0.0 } else { spare.x };
+                let at = pos + Vec2::new(x, (spare.y / 2.0 / DOLL_GRID).floor() * DOLL_GRID);
+                kit::fill(gfx, f, at, item, ITEM_GROUND);
+                self.item_cell(gfx, f, stack, at, item);
             }
         }
     }
@@ -3240,7 +3252,7 @@ impl Ui {
             if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
                 continue;
             }
-            let (pos, size) = (grid + cell_pos(i) * GRID + FRAME, footprint(stack.id));
+            let (pos, size) = (grid + cell_pos(i) * GRID + FRAME, footprint(stack.id, GRID));
             kit::fill(gfx, f, pos, size, ITEM_GROUND);
             if self.drag.is_none() && hovered == Some(Spot::Bag(i)) {
                 kit::fill(gfx, f, pos, size, [1.0, 1.0, 1.0, 0.08]);
@@ -3261,7 +3273,7 @@ impl Ui {
                 _ => BLOCKED,
             };
             let pos = grid + cell_pos(cell) * GRID + FRAME;
-            kit::fill(gfx, f, pos, footprint(stack.id), color);
+            kit::fill(gfx, f, pos, footprint(stack.id, GRID), color);
         }
         if let Some(icon) = self.picture("button120", 0).cloned() {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
@@ -3274,6 +3286,7 @@ impl Ui {
     /// Whether a hero may put `id` on in `gear`.
     fn wearable(&self, hero: &Hero, id: u32, gear: Gear) -> bool {
         let fits = match gear {
+            Gear::Left if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_two_handed) => false,
             Gear::Left => Gear::of(id) == Some(Gear::Left) || (Gear::of(id) == Some(Gear::Right) && id / 1000 != 500),
             Gear::Right => Gear::of(id) == Some(Gear::Right) && id / 1000 != 612,
             g => Gear::of(id) == Some(g),
@@ -3293,7 +3306,7 @@ impl Ui {
     /// An item's own model as large as fits in the box, or its icon.
     fn item_picture(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, depth: f32) {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
-            let pad = Vec2::splat(MODEL_PAD);
+            let pad = Vec2::splat(ITEM_PAD);
             let look = *gfx.look();
             mesh.build(at + pad, size - 2.0 * pad, &look, &mut f.role_vertices, &mut f.role_indices, &mut f.role_batches);
             for b in &f.role_batches {
@@ -3306,7 +3319,8 @@ impl Ui {
         let Some(tex) = gfx.texture_size(path) else { return };
         let uv = self.icon_crops.get(path).copied().unwrap_or([0.0, 0.0, 1.0, 1.0]);
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
-        let shown = picture * (size / picture).min_element();
+        let room = size - 2.0 * ITEM_PAD;
+        let shown = picture * (room / picture).min_element();
         f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
     }
 
@@ -3436,7 +3450,7 @@ impl Ui {
         }
         if let Some(spot) = self.drag {
             if let Some(stack) = self.inv.get(spot) {
-                let size = footprint(stack.id);
+                let size = footprint(stack.id, GRID);
                 self.item_picture(gfx, f, stack.id, self.mouse - size / 2.0, size, -DRAGGED_NEARER);
             }
             return;
@@ -4054,5 +4068,6 @@ impl Ui {
         Hit::Click
     }
 }
+
 
 
