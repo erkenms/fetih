@@ -40,6 +40,8 @@ impl Db {
                 role INTEGER NOT NULL DEFAULT 1,
                 -- The skills it knows: magic type:level[:experience], comma separated.
                 skills TEXT NOT NULL DEFAULT '',
+                -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
+                alt_on INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -60,6 +62,7 @@ impl Db {
             ("skills", "TEXT NOT NULL DEFAULT ''"),
             ("pk_points", "INTEGER NOT NULL DEFAULT 0"),
             ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
+            ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
         ] {
             let exists: bool = c.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)", [column], |r| r.get(0))?;
             if !exists {
@@ -123,7 +126,7 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -151,6 +154,8 @@ impl Db {
                         pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
                         bag: Vec::new(),
                         worn: Vec::new(),
+                        alt: Vec::new(),
+                        alt_on: r.get(17)?,
                         practice: Vec::new(),
                         skills: Vec::new(),
                     };
@@ -172,7 +177,11 @@ impl Db {
                 let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
                 for row in rows {
                     let (worn, slot, stack) = row?;
-                    let slots = if worn { &mut hero.worn } else { &mut hero.bag };
+                    let (slots, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
+                        (false, _) => (&mut hero.bag, slot),
+                        (true, None) => (&mut hero.worn, slot),
+                        (true, Some(alt)) => (&mut hero.alt, alt),
+                    };
                     if slots.len() <= slot {
                         slots.resize(slot + 1, None);
                     }
@@ -200,19 +209,19 @@ impl Db {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
-                pk_points = ?15, pk_mode = ?16 WHERE name = ?1",
+                pk_points = ?15, pk_mode = ?16, alt_on = ?17 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
-                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number()],
+                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
             let mut add = tx.prepare("INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)")?;
-            for (worn, slots) in [(false, &hero.bag), (true, &hero.worn)] {
+            for (worn, first, slots) in [(false, 0, &hero.bag), (true, 0, &hero.worn), (true, net::WORN_SLOTS, &hero.alt)] {
                 for (slot, stack) in slots.iter().enumerate() {
                     if let Some([id, amount]) = stack {
-                        add.execute(params![hero.name, worn, slot, id, amount])?;
+                        add.execute(params![hero.name, worn, first + slot, id, amount])?;
                     }
                 }
             }

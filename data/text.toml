@@ -67,6 +67,7 @@ exit_question = "Şimdi ne yapmak istersin?"  # What would you like to do now?
 # The character window: its pages, the hero's lines and attributes.
 page_role = "Statü"
 page_equipment = "Ekipman"
+page_alternate = "Yedek"  # Alternate Equipment
 page_skill = "Yetenek"
 role_name = "İsim"
 role_level = "Seviye"

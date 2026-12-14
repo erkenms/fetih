@@ -104,6 +104,10 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Steed, [1.0, 367.0, 1.0, 1.0]),
     (Gear::Crop, [38.0, 367.0, 1.0, 1.0]),
 ];
+/// The window an equipment page lays its slots on: the main set's, or the alternate set's.
+fn gear_page(alt: bool) -> &'static str {
+    if alt { "0-428" } else { "0-135" }
+}
 /// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
 /// blue between rows 130 and 350.
 const PANEL_CORNER: f32 = 24.0;
@@ -570,6 +574,31 @@ mod inventory_tests {
     }
 
     #[test]
+    fn the_alternate_page_dresses_the_alternate_set_and_switches_sets() {
+        let Some(mut game) = crate::test_game() else { return };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        let helm = stack(118039);
+        let head = DOLL.iter().position(|&(g, _)| g == Gear::Head).unwrap();
+        ui.inv = rules::gear::Inventory::default();
+        ui.inv.set(Spot::Bag(0), helm);
+        hero.level = 130;
+        hero.profession = ui.profession("trojan").unwrap();
+        ui.sheet = Some(Page::Alternate);
+        ui.hot = vec![
+            ("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false),
+            (format!("gear {head}"), Vec2::splat(50.0), Vec2::splat(40.0), false),
+        ];
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = Vec2::splat(51.0);
+        assert!(ui.release(hero) == Hit::Gear);
+        assert_eq!((ui.inv.get(Spot::Alt(Gear::Head)), ui.inv.worn(Gear::Head)), (helm, None));
+        assert!(ui.activate("428-1681") == Hit::Gear);
+        assert_eq!(ui.inv.worn(Gear::Head), Some(118039));
+        assert!(ui.use_item(hero) == Hit::Gear);
+        assert_eq!((ui.inv.get(Spot::Alt(Gear::Head)), ui.inv.get(Spot::Bag(0))), (None, helm));
+    }
+
+    #[test]
     fn taoist_branches_share_general_gear_and_keep_branch_requirements() {
         // Gear for every taoist needs the class's first profession, `intern_taoist`.
         assert!(Profession(100).meets(100));
@@ -650,6 +679,7 @@ struct NpcDialogUi {
 pub enum ItemAct {
     Swap { from: Spot, to: Spot },
     Use(Spot),
+    WearAlt(bool),
 }
 
 pub enum ShopAct {
@@ -1002,6 +1032,8 @@ pub enum Hit {
 enum Page {
     Role,
     Equipment,
+    /// `CDlgSubWeapon` (window 428).
+    Alternate,
     Skill(SkillPage),
 }
 
@@ -1520,7 +1552,7 @@ impl Ui {
     }
 
     pub fn worn_items(&self) -> impl Iterator<Item = &Item> {
-        self.inv.worn.iter().flatten().filter_map(|stack| self.items.get(&stack.id))
+        self.inv.outfit().into_iter().flatten().filter_map(|stack| self.items.get(&stack.id))
     }
 
     /// A profession by its `classes.toml` key or name ("InternTrojan" works too).
@@ -1532,12 +1564,15 @@ impl Ui {
         data::get().profession(profession.0).map_or("", |p| p.name.as_str())
     }
 
-    /// Where the equipment page stands its figure, when it's open.
-    pub fn figure(&self) -> Option<Vec2> {
-        (self.sheet == Some(Page::Equipment))
-            .then(|| self.at("0-135"))
-            .flatten()
-            .map(|p| p + Vec2::new(FIGURE_X, 225.0))
+    /// Where an equipment page stands its figure, when one is open, and whether it is the
+    /// alternate set's.
+    pub fn figure(&self) -> Option<(Vec2, bool)> {
+        let alt = match self.sheet? {
+            Page::Equipment => false,
+            Page::Alternate => true,
+            _ => return None,
+        };
+        Some((self.at(gear_page(alt))? + Vec2::new(FIGURE_X, 225.0), alt))
     }
 
     /// Moves a thing between bag and body, and asks the server to.
@@ -1657,18 +1692,21 @@ impl Ui {
                 let title = match page {
                     Page::Role => data::text("page_role"),
                     Page::Equipment => data::text("page_equipment"),
+                    Page::Alternate => data::text("page_alternate"),
                     Page::Skill(_) => data::text("page_skill"),
                 };
                 self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
             }
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
+            self.control_as(gfx, f, "131-1030", Some("swapuse_standbybtn"), page == Page::Alternate);
             self.control_as(gfx, f, "131-1028", Some("check65"), matches!(page, Page::Skill(_)));
             self.button(gfx, f, "131-1027", "public_closesignbtn");
             self.attributes(gfx, f, &stats, dpi);
             match page {
                 Page::Role => self.role(gfx, f, hero, dpi),
-                Page::Equipment => self.equipment(gfx, f, hero, models),
+                Page::Equipment => self.equipment(gfx, f, hero, models, false),
+                Page::Alternate => self.equipment(gfx, f, hero, models, true),
                 Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
             }
         }
@@ -3320,7 +3358,7 @@ impl Ui {
                 }
             }
         }
-        let ids: Vec<u32> = self.inv.bag.iter().chain(&self.inv.worn).flatten().map(|s| s.id).collect();
+        let ids: Vec<u32> = self.inv.bag.iter().chain(&self.inv.worn).chain(&self.inv.alt).flatten().map(|s| s.id).collect();
         for &id in &ids {
             let Some((_, _, ani)) = quality(id) else { continue };
             let shape = rules::gear::size(id);
@@ -3364,31 +3402,36 @@ impl Ui {
         }
     }
 
-    /// The equipment page: a slot for each piece the hero wears, as big as it is in the bag.
-    fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, models: (&Vfs, &RoleDb)) {
+    /// An equipment page: a slot for each piece of the main set, or of the alternate set with
+    /// the button that switches sets, as big as it is in the bag.
+    fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, models: (&Vfs, &RoleDb), alt: bool) {
         self.load_meshes(gfx, models);
-        let Some(page) = self.at("0-135") else { return };
+        let Some(page) = self.at(gear_page(alt)) else { return };
         let dragged = self.drag.and_then(|spot| self.inv.get(spot));
         let cell = cells(Vec2::ONE, DOLL_GRID);
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
+            if alt && !rules::gear::ALT_GEAR.contains(&gear) {
+                continue;
+            }
+            let spot = if alt { Spot::Alt(gear) } else { Spot::Worn(gear) };
             let (pos, size) = (page + Vec2::new(x, y), cells(Vec2::new(w, h), DOLL_GRID));
             self.hot.push((format!("gear {i}"), pos, size, false));
             kit::fill(gfx, f, pos - 1.0, size + 2.0, BLACK);
             for (col, row) in (0..w as usize).flat_map(|c| (0..h as usize).map(move |r| (c, r))) {
                 self.cell_frame(gfx, f, pos + Vec2::new(col as f32, row as f32) * DOLL_GRID, cell);
             }
-            let key = engraving_key(false, gear);
-            if (self.drag == Some(Spot::Worn(gear)) || self.inv.worn[gear as usize].is_none()) && gfx.has(&key) {
+            let key = engraving_key(alt, gear);
+            if (self.drag == Some(spot) || self.inv.get(spot).is_none()) && gfx.has(&key) {
                 let side = (size.min_element() - 2.0 * ITEM_PAD).min(ENGRAVING_MAX * DOLL_GRID);
                 f.quad(&key, (pos + (size - side) / 2.0).round(), Vec2::splat(side), [0.0, 0.0, 1.0, 1.0], WHITE);
             }
             if let Some(stack) = dragged
-                && self.wearable(hero, stack.id, gear)
+                && self.wearable(hero, stack.id, spot)
             {
                 kit::fill(gfx, f, pos, size, FITS);
             }
-            if self.drag != Some(Spot::Worn(gear))
-                && let Some(stack) = self.inv.worn[gear as usize]
+            if self.drag != Some(spot)
+                && let Some(stack) = self.inv.get(spot)
             {
                 let item = footprint(stack.id, DOLL_GRID);
                 let spare = size - item;
@@ -3397,6 +3440,11 @@ impl Ui {
                 kit::fill(gfx, f, at, item, ITEM_GROUND);
                 self.item_cell(gfx, f, stack, at, item);
             }
+        }
+        if alt {
+            // `CDlgSubWeapon::OnRefreshWindow`: the picture by the set worn.
+            let section = if self.inv.alt_on { "swapuse_swapmainsbtn" } else { "swapuse_usemainsbtn" };
+            self.button(gfx, f, "428-1681", section);
         }
     }
 
@@ -3458,10 +3506,15 @@ impl Ui {
         }
     }
 
-    /// Whether a hero may put `id` on in `gear`.
-    fn wearable(&self, hero: &Hero, id: u32, gear: Gear) -> bool {
+    /// Whether a hero may put `id` on in `spot`.
+    fn wearable(&self, hero: &Hero, id: u32, spot: Spot) -> bool {
+        let (gear, right) = match spot {
+            Spot::Worn(g) => (g, Spot::Worn(Gear::Right)),
+            Spot::Alt(g) => (g, Spot::Alt(Gear::Right)),
+            Spot::Bag(_) => return false,
+        };
         let fits = match gear {
-            Gear::Left if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_two_handed) => false,
+            Gear::Left if self.inv.get(right).is_some_and(|s| rules::gear::is_two_handed(s.id)) => false,
             Gear::Left => Gear::of(id) == Some(Gear::Left) || (Gear::of(id) == Some(Gear::Right) && id / 1000 != 500),
             Gear::Right => Gear::of(id) == Some(Gear::Right) && id / 1000 != 612,
             g => Gear::of(id) == Some(g),
@@ -3792,7 +3845,8 @@ impl Ui {
             return Some(Spot::Bag(self.inv.at_cell(cell).unwrap_or(cell)));
         }
         let i: usize = key.strip_prefix("gear ")?.parse().ok()?;
-        DOLL.get(i).map(|&(g, _)| Spot::Worn(g))
+        let g = DOLL.get(i)?.0;
+        Some(if self.sheet == Some(Page::Alternate) { Spot::Alt(g) } else { Spot::Worn(g) })
     }
 
     /// Where the item dragged from `from` would go if let go now.
@@ -3946,7 +4000,7 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(to) = self.drop_spot(from) {
-            if self.swap(hero, from, to) && (matches!(from, Spot::Worn(_)) || matches!(to, Spot::Worn(_))) {
+            if self.swap(hero, from, to) && !matches!((from, to), (Spot::Bag(_), Spot::Bag(_))) {
                 return Hit::Gear;
             }
             return Hit::Handled;
@@ -4056,7 +4110,7 @@ impl Ui {
         {
             return Hit::Potion(slot);
         }
-        let to = self.inv.use_spot(hero.profession, spot);
+        let to = self.inv.use_spot(hero.profession, spot, self.sheet == Some(Page::Alternate));
         match to {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => Hit::Handled,
@@ -4211,6 +4265,13 @@ impl Ui {
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-1506" => self.sheet = Some(Page::Equipment),
+            "131-1030" => self.sheet = Some(Page::Alternate),
+            // `CDlgSubWeapon::OnBtnChgEquipMode`.
+            "428-1681" => {
+                self.inv.alt_on = !self.inv.alt_on;
+                self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));
+                return Hit::Gear;
+            }
             "131-1028" => self.sheet = Some(Page::Skill(SkillPage { tab: Tab::KungFu, top: 0, chosen: None })),
             "131-1027" | "451-1180" => self.sheet = None,
             "153-close" => self.bag = false,
@@ -4275,6 +4336,9 @@ impl Ui {
         Hit::Click
     }
 }
+
+
+
 
 
 

@@ -299,6 +299,7 @@ impl Game {
             self.online.send(match act {
                 ItemAct::Swap { from, to } => Up::Swap { from, to },
                 ItemAct::Use(spot) => Up::Use(spot),
+                ItemAct::WearAlt(on) => Up::WearAlt(on),
             });
         }
     }
@@ -540,15 +541,15 @@ impl Game {
             Down::TeamExperience(_) => {}
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed | Down::TradeDone => self.ui.close_trade(),
-            Down::Inventory { bag, worn, silver } => {
+            Down::Inventory { bag, worn, alt, alt_on, silver } => {
                 // What the hero did since is still on its way, and will be told of again.
                 if !self.ui.item_acts.is_empty() {
                     return;
                 }
-                let before = self.ui.inv.worn;
-                self.ui.inv.restore(&bag, &worn);
+                let before = (self.ui.inv.outfit(), self.ui.inv.alt);
+                self.ui.inv.restore(&bag, &worn, &alt, alt_on);
                 if let Some(held) = self.held_arrows {
-                    let quiver = &mut self.ui.inv.worn[rules::gear::Gear::Left as usize];
+                    let quiver = self.ui.inv.quiver();
                     match quiver {
                         Some(stack) if stack.id == held.id => stack.amount += held.amount,
                         None => *quiver = Some(held),
@@ -557,7 +558,7 @@ impl Game {
                 }
                 self.ui.silver = silver;
                 self.sync_steed();
-                if before != self.ui.inv.worn {
+                if before != (self.ui.inv.outfit(), self.ui.inv.alt) {
                     self.refresh_model();
                 }
             }

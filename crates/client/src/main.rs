@@ -320,6 +320,8 @@ struct Game {
     world: World,
     hero: Hero,
     model: Model,
+    /// The alternate equipment page's figure, in that set alone.
+    alt_model: Model,
     ui: Ui,
     debug: debug::Debug,
     sound: Sound,
@@ -462,7 +464,7 @@ impl Game {
         let profession = ui.profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
         let (online, saved, now_ms) = online::Online::connect(&args.server, &args.name, &args.password, profession.0)?;
-        ui.inv.restore(&saved.bag, &saved.worn);
+        ui.inv.restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
         let map = saved.map;
         let world = World::load(&vfs, map)?;
@@ -488,6 +490,7 @@ impl Game {
         teach(&mut hero, &mut ui, skills);
         let look = if hero.ghost { Look::ghost(look(&ui.inv).body) } else { look(&ui.inv) };
         let model = Model::load(&vfs, &db, &look)?;
+        let alt_model = Model::load(&vfs, &db, &rules::hero::look(&ui.inv.alternate()))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, map, headless);
         let map_icons = tq::map::ani(
@@ -505,6 +508,7 @@ impl Game {
             world,
             hero,
             model,
+            alt_model,
             ui,
             debug: debug::Debug::default(),
             sound,
@@ -943,6 +947,10 @@ impl Game {
         match Model::load(&self.vfs, &self.db, &self.hero_look()) {
             Ok(model) => self.model = model,
             Err(err) => eprintln!("hero appearance: {err:#}"),
+        }
+        match Model::load(&self.vfs, &self.db, &rules::hero::look(&self.ui.inv.alternate())) {
+            Ok(model) => self.alt_model = model,
+            Err(err) => eprintln!("alternate set appearance: {err:#}"),
         }
     }
 
@@ -3326,8 +3334,9 @@ impl Game {
             let head = ((p.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
             self.ui.speech_bubble(gfx, &mut self.ui_frame, p.bubble.as_ref(), head, p.hero.dir(), screen, dpi, now);
         }
-        if let Some(feet) = self.ui.figure() {
-            let frames = self.model.frames(&self.vfs, &self.db, 100) as f32;
+        if let Some((feet, alt)) = self.ui.figure() {
+            let model = if alt { &mut self.alt_model } else { &mut self.model };
+            let frames = model.frames(&self.vfs, &self.db, 100) as f32;
             let pose = Pose {
                 action: 100,
                 frame: (now as f32 / 66.0) % frames,
@@ -3338,8 +3347,8 @@ impl Game {
                 scale: 1.0,
                 r_weapon_scale: 1.0,
             };
-            let layer = draw_model_alpha(&mut self.model, &pose, gfx, f, 1.0, false);
-            draw_role_effects(&self.model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
+            let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
+            draw_role_effects(model, &pose, &mut self.effects, &self.vfs, gfx, f, layer, now);
         }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
@@ -4603,7 +4612,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             name: "Hero".into(), role: net::Role::GameMaster, profession: 10, level: 1, exp: 0, map: data::get().start.map, cell: data::get().start.at, hp: 0, mp: 0, silver: 0,
-            died_at: 0, shackled_until: 0, protected_until: 0, pk_points: 0, pk_mode: Default::default(), bag: Vec::new(), worn: Vec::new(), skills: rules::skill::starter(10), practice: Vec::new(),
+            died_at: 0, shackled_until: 0, protected_until: 0, pk_points: 0, pk_mode: Default::default(), bag: Vec::new(), worn: Vec::new(), alt: Vec::new(), alt_on: false, skills: rules::skill::starter(10), practice: Vec::new(),
         };
         for msg in [net::Down::Welcome { id: 1, hero, now_ms: 0 }, net::Down::Entered(data::get().start.map)].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();

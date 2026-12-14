@@ -99,9 +99,12 @@ pub struct Hero {
     pub protected_until: u64,
     pub pk_points: u32,
     pub pk_mode: PkMode,
-    /// Bag and worn slots, in the client's order; empty for a hero that has yet to play.
+    /// Bag, main and alternate sets, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
+    pub alt: Vec<Option<Stack>>,
+    /// Whether it wears the alternate set.
+    pub alt_on: bool,
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
     pub skills: Vec<(u32, usize)>,
     pub practice: Vec<(u32, u32)>,
@@ -248,7 +251,7 @@ pub enum Command {
     /// Fills the hero's life and mana.
     Refill,
     /// Dresses and fills the hero's bag, and teaches it these skills (magic type, level).
-    Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, skills: Vec<(u32, usize)> },
+    Outfit { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, alt: Vec<Option<Stack>>, alt_on: bool, skills: Vec<(u32, usize)> },
     /// Makes NPC `id` on the hero's map so, here and in `data/npcs.toml`; a new key renames it.
     PlaceNpc { id: u32, npc: NpcEdit, cell: Cell },
     /// Puts a new NPC there, with nothing to do yet.
@@ -312,6 +315,8 @@ pub enum Up {
     Swap { from: Spot, to: Spot },
     /// A right click on a place: drinks a potion, wears what's bagged, bags what's worn.
     Use(Spot),
+    /// Puts on the alternate set, or the main.
+    WearAlt(bool),
     Drop { slot: usize, near: Cell },
     PickUp(u32),
     Team(TeamAction),
@@ -441,7 +446,7 @@ pub enum Down {
     GroundGone(u32),
     Dropped(u32),
     PickedUp,
-    Inventory { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, silver: u32 },
+    Inventory { bag: Vec<Option<Stack>>, worn: Vec<Option<Stack>>, alt: Vec<Option<Stack>>, alt_on: bool, silver: u32 },
     TeamRoster { members: Vec<TeamMember>, rules: TeamRules },
     TeamRequest { from: u32, name: String, invite: bool },
     TeamExperience(u32),

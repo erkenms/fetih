@@ -432,6 +432,8 @@ impl Player {
         self.tell(Down::Inventory {
             bag: self.hero.bag.clone(),
             worn: self.hero.worn.clone(),
+            alt: self.hero.alt.clone(),
+            alt_on: self.hero.alt_on,
             silver: self.hero.silver,
         });
     }
@@ -802,6 +804,7 @@ impl World {
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
         player.hero.worn.resize(net::WORN_SLOTS, None);
+        player.hero.alt.resize(net::WORN_SLOTS, None);
         let inv = player.inv();
         player.hero.bag = inv.stacks().0;
         for skill in [rules::skill::RIDING_ID, rules::skill::SPOOK_ID, rules::skill::WARCRY_ID] {
@@ -1189,7 +1192,7 @@ impl World {
                 true
             }
             Loot::Item(stack) => {
-                let inv = rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn);
+                let inv = rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn, &hero.alt, hero.alt_on);
                 let Some(cell) = inv.free_spot(stack[0]) else { return false };
                 hero.bag[cell] = Some(stack);
                 true
@@ -1761,6 +1764,7 @@ impl World {
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::Use(spot) => self.use_item(conn, spot),
+            Up::WearAlt(on) => self.wear_alt(conn, on),
             Up::PkMode(mode) => {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.pk_mode = mode;
@@ -1959,6 +1963,17 @@ impl World {
         self.dressed(id, &inv);
     }
 
+    fn wear_alt(&mut self, id: u32, on: bool) {
+        let p = &self.players[&id];
+        let mut inv = p.inv();
+        if p.dead() {
+            p.inventory();
+            return;
+        }
+        inv.alt_on = on;
+        self.dressed(id, &inv);
+    }
+
     /// Drinks a potion, or puts on or takes off what is in `spot`.
     fn use_item(&mut self, id: u32, spot: net::Spot) {
         let now = self.now();
@@ -1984,7 +1999,7 @@ impl World {
             self.send_me(id);
             return;
         }
-        let Some(to) = inv.use_spot(p.profession(), spot) else {
+        let Some(to) = inv.use_spot(p.profession(), spot, false) else {
             p.inventory();
             return;
         };
@@ -2091,17 +2106,17 @@ impl World {
                 }
                 self.send_me(id);
             }
-            Outfit { bag, worn, skills } => {
+            Outfit { bag, worn, alt, alt_on, skills } => {
                 let fits = |slots: &[Option<net::Stack>], len| {
                     slots.len() <= len && slots.iter().flatten().all(|s| s[1] > 0 && known(s[0]))
                 };
                 let skills_known = skills.iter().all(|&(kind, level)| {
                     data::get().skill_of(kind).is_some_and(|s| level < s.ranks.len())
                 });
-                if !fits(&bag, net::BAG_SLOTS) || !fits(&worn, net::WORN_SLOTS) || !skills_known {
+                if !fits(&bag, net::BAG_SLOTS) || !fits(&worn, net::WORN_SLOTS) || !fits(&alt, net::WORN_SLOTS) || !skills_known {
                     return;
                 }
-                let inv = rules::gear::Inventory::from_stacks(&bag, &worn);
+                let inv = rules::gear::Inventory::from_stacks(&bag, &worn, &alt, alt_on);
                 self.players.get_mut(&id).unwrap().reset_skills(skills);
                 self.dressed(id, &inv);
             }
@@ -2739,6 +2754,30 @@ mod tests {
         world.handle(1, Up::Command(net::Command::Refill));
         let p = &world.players[&1];
         assert_eq!((p.hero.hp, p.hero.mp), (p.stats().max_hp, p.stats().max_mp));
+    }
+
+    #[test]
+    fn the_alternate_set_is_worn_over_the_main_one_and_kept() {
+        let Some(mut world) = test_world() else { return };
+        let _gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
+        let head = net::Spot::Worn(net::Gear::Head);
+        world.handle(1, Up::Command(net::Command::Become { profession: 25, level: 130, exp: 0, hp: 1, mp: 0, xp: 0 }));
+        for helm in [111009, 111019] {
+            world.handle(1, Up::Command(net::Command::Give([helm, 1])));
+        }
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        world.handle(1, Up::WearAlt(true));
+        assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
+        world.handle(1, Up::Swap { from: net::Spot::Bag(2), to: net::Spot::Alt(net::Gear::Head) });
+        let inv = world.players[&1].inv();
+        assert_eq!((inv.worn(net::Gear::Head), inv.get(head)), (Some(111019), Some(rules::gear::Stack { id: 111009, amount: 1 })));
+
+        world.db.save(&world.players[&1].hero).unwrap();
+        let kept = world.db.hero("Maker").unwrap().unwrap();
+        assert!(kept.alt_on);
+        assert_eq!((kept.worn[0], kept.alt[0]), (Some([111009, 1]), Some([111019, 1])));
+        world.handle(1, Up::WearAlt(false));
+        assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
     }
 
     #[test]

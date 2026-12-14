@@ -98,11 +98,12 @@ fn skill(id: u32) -> Option<&'static data::Skill> {
 
 impl Player {
     pub(super) fn inv(&self) -> Inventory {
-        Inventory::from_stacks(&self.hero.bag, &self.hero.worn)
+        Inventory::from_stacks(&self.hero.bag, &self.hero.worn, &self.hero.alt, self.hero.alt_on)
     }
 
     pub(super) fn set_inv(&mut self, inv: &Inventory) {
-        (self.hero.bag, self.hero.worn) = inv.stacks();
+        (self.hero.bag, self.hero.worn, self.hero.alt) = inv.stacks();
+        self.hero.alt_on = inv.alt_on;
         self.dirty = true;
     }
 

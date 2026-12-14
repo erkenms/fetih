@@ -864,6 +864,7 @@ impl Game {
         let worn = class.gear.iter().map(|&(gear, families)| (gear, pick(families))).collect::<Vec<_>>();
         let bag: Vec<_> = class.bag.iter().filter_map(|&family| pick(&[family])).collect();
         self.ui.inv.worn.fill(None);
+        self.ui.inv.alt.fill(None);
         for (gear, id) in worn {
             self.ui.inv.worn[gear as usize] = id.map(stack);
         }
@@ -1025,9 +1026,9 @@ impl Game {
 
     /// The hero's bag, gear and skills as they are now, for the server to take.
     fn send_outfit(&mut self) {
-        let (bag, worn) = self.ui.inv.stacks();
+        let (bag, worn, alt) = self.ui.inv.stacks();
         let skills = self.hero.skills.iter().map(|s| (s.id, s.level)).collect();
-        self.send_command(net::Command::Outfit { bag, worn, skills });
+        self.send_command(net::Command::Outfit { bag, worn, alt, alt_on: self.ui.inv.alt_on, skills });
     }
 
     fn debug_level(&mut self) -> Result<Option<String>> {
