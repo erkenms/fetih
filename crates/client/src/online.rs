@@ -701,7 +701,14 @@ impl Game {
                     && let Some(rank) = spell.and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                 {
                     if !rank.art.target_effect.is_empty() {
-                        self.hit_fx.push((Some(crate::Target::Monster(i)), rank.art.target_effect.clone(), now));
+                        let is_kick = spell.is_some_and(|(id, _)| id == crate::skill::WHIRLWIND_KICK_ID);
+                        if is_kick {
+                            for at in crate::monster::Monster::kick_times(now) {
+                                self.hit_fx.push((Some(crate::Target::Monster(i)), rank.art.target_effect.clone(), at));
+                            }
+                        } else {
+                            self.hit_fx.push((Some(crate::Target::Monster(i)), rank.art.target_effect.clone(), now));
+                        }
                     }
                     self.sound.impact(&self.vfs, &rank.art.sound, now);
                 }

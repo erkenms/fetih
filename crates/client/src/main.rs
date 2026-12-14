@@ -730,18 +730,16 @@ impl Game {
     }
 
     /// Whirlwind Kick: kicks it up for its blows; one that landed this instant shows with them.
-    /// `CMagicEffectMultiHit::ProcessTargetWound` leaves the dead where they fell.
+    /// Leaves old corpses where they fell, while lifting a target killed by this kick.
     fn knock_up(&mut self, i: usize, cell: IVec2, from: Option<Vec2>, now: f64) {
-        let dead = !self.monsters[i].alive();
-        let fallen = dead && !self.monsters[i].kicked();
-        if !dead {
+        if self.monsters[i].alive() || self.monsters[i].just_died(now) {
             self.monsters[i].displace(now, cell, Displacement::Knockup, from, &self.vfs, &self.db);
         }
         let numbers = &mut self.monsters[i].numbers;
         let landed: Vec<u32> = numbers.iter().filter(|n| n.start == now).map(|n| n.value).collect();
         numbers.retain(|n| n.start != now);
         for value in landed {
-            let times = if fallen { Monster::kick_times(now) } else { self.monsters[i].blow_times(now) };
+            let times = if self.monsters[i].kicked() { self.monsters[i].blow_times(now) } else { Monster::kick_times(now) };
             self.monster_numbers(i, value, times, now);
         }
     }
@@ -1981,7 +1979,14 @@ impl Game {
                 self.sound.impact(&self.vfs, &sound, now);
                 if !self.casts[c].missed && !matches!(sort, skill::AURA | skill::DEFENDER | skill::COUNTER_KILL)
                     && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
-                    self.casts[c].struck.extend(targets.iter().map(|&t| (t, land)));
+                    if sort == skill::WHIRLWIND_KICK {
+                        // CMagicEffectMultiHit::ProcessTarget replays target hit FX on each blow.
+                        for at in Monster::kick_times(land) {
+                            self.casts[c].struck.extend(targets.iter().map(|&t| (t, at)));
+                        }
+                    } else {
+                        self.casts[c].struck.extend(targets.iter().map(|&t| (t, land)));
+                    }
                 }
                 self.casts[c].targets = Some(targets);
             }
@@ -3063,7 +3068,7 @@ impl Game {
                         let pose = m.pose(now, &self.vfs, &self.db);
                         let (layer, h) = draw_model_hull(m.model(), &pose, gfx, f);
                         m.set_hull(h);
-                        let at = m.pos - Vec2::new(0.0, m.lift);
+                        let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
                         for (_, name, angle, age, _, fade) in cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i))) {
                             if skill::FATAL_GLYPHS.contains(name) {
                                 self.effects.draw_screen(&self.vfs, gfx, f, name, at, 1.0 / camera.scale, *age, false);
@@ -5798,4 +5803,59 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
             }
         }
     }
+}
+
+#[test]
+fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(4, debug::Preset::Skilled);
+    // Find one ground monster (pheasant) and one hovering monster (robin).
+    let pheasant = game.monsters.iter().position(|m| m.kind.look == 104).expect("pheasant");
+    let robin = game.monsters.iter().position(|m| m.kind.look == 132).expect("robin");
+    let cell_a = game.hero.cell + IVec2::new(2, 0);
+    let cell_b = game.hero.cell + IVec2::new(-2, 0);
+    for (i, cell) in [(pheasant, cell_a), (robin, cell_b)] {
+        game.monsters[i].appear(&game.world, cell, 10_000, 0.0);
+        game.monsters[i].hp = 10_000;
+    }
+    let hover = game.monsters[robin].hover();
+    assert!(hover > 50.0, "robin should hover well above ground, got {hover}");
+
+    // Cast Whirlwind Kick at t=0; liftoff begins at 132 ms (frame 4 of action 921).
+    game.spell = Some((10415, Aim::Hero));
+    game.update(0.0);
+    game.update(132.0);
+
+    // At 165 ms (33 ms after liftoff, caster ~13.5 px high): pheasant rises immediately,
+    // while robin stays at its hover height until the Monk reaches it.
+    game.update(165.0);
+    let g_p = game.world.stacked(cell_a) as f32;
+    let g_r = game.world.stacked(cell_b) as f32;
+    assert!(game.monsters[pheasant].lift > g_p + 5.0, "ground target must rise with caster");
+    assert_eq!(game.monsters[robin].lift, g_r, "hovering target must wait until caster reaches its height");
+    assert_eq!(game.monsters[robin].pose(165.0, &game.vfs, &game.db).action, 100);
+
+    // At 363 ms (mid-rise, caster ~159 px high): both rise together at the same visual height.
+    game.update(363.0);
+    let vis_p = game.monsters[pheasant].lift - g_p;
+    let vis_r = game.monsters[robin].lift - g_r + hover;
+    assert!((vis_p - vis_r).abs() < 2.0, "mid-rise visual heights must match: ground={vis_p} hover={vis_r}");
+    assert_eq!(game.monsters[robin].pose(363.0, &game.vfs, &game.db).action, 320);
+
+    // At 540 ms (peak, caster ~236 px high): both reach the same ~236 px peak as action 921.
+    game.update(540.0);
+    let peak_p = game.monsters[pheasant].lift - g_p;
+    let peak_r = game.monsters[robin].lift - g_r + hover;
+    assert!(peak_p > 210.0, "peak should match action 921 (~236 px), got {peak_p}");
+    assert!((peak_p - peak_r).abs() < 2.0, "peak visual heights must match: ground={peak_p} hover={peak_r}");
+
+    // At 924 ms (frame 28 of action 921): both land back down with the caster.
+    game.update(924.0);
+    assert_eq!(game.monsters[pheasant].lift, g_p);
+    assert_eq!(game.monsters[robin].lift, g_r);
+
+    // Target hit effect scheduled once per bounce (4 kicks) per target.
+    let kick = game.casts.iter().find(|c| c.id == 10415).expect("kick cast");
+    assert_eq!(kick.struck.iter().filter(|&&(t, _)| t == Some(Target::Monster(pheasant))).count(), 4);
+    assert_eq!(kick.struck.iter().filter(|&&(t, _)| t == Some(Target::Monster(robin))).count(), 4);
 }
