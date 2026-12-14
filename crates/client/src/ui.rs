@@ -3,7 +3,7 @@
 //! whole from the corner (textures are padded to powers of two, transparent past the picture).
 //! A window's `Base` keeps it to a side of a bigger screen.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
@@ -115,8 +115,12 @@ const SWAPS: [f32; 4] = [0.95, 0.8, 0.2, 0.35];
 const BLOCKED: [f32; 4] = [0.9, 0.15, 0.1, 0.35];
 /// Under an item in the bag, over the cells it takes.
 const ITEM_GROUND: [f32; 4] = [0.0, 0.02, 0.05, 0.45];
-/// How strong an item's quality's colour lines its place.
-const QUALITY_LINE: f32 = 0.8;
+/// An item's quality glow (`quality_glow`): texels a cell, how fast it fades in from the
+/// edges, in cells, how strong it is at the edge, and over the item's place.
+const GLOW_CELL: usize = 48;
+const GLOW_FADE: f32 = 0.08;
+const GLOW_EDGE: f32 = 0.4;
+const QUALITY_GLOW: f32 = 0.7;
 /// An item's picture keeps this far in from the cells it takes.
 const ITEM_PAD: f32 = 4.0;
 /// A dragged item's model comes this far in front of those in the bag.
@@ -260,7 +264,7 @@ const EXIT_BUTTONS: [(&str, &str); 4] = [
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
-    if id >= 1_000_000 || (700_000..=800_000).contains(&id) || (350..=389).contains(&(id / 1000)) {
+    if id >= 1_000_000 || (700_000..=800_000).contains(&id) || (350..=389).contains(&(id / 1000)) || rules::gear::is_steed(id) {
         return None;
     }
     Some(match id % 10 {
@@ -805,6 +809,75 @@ fn cells(count: Vec2, pitch: f32) -> Vec2 {
     count * pitch - (GRID - CELL_FRAME.1)
 }
 
+fn glow_key(ani: &str, (w, h): (usize, usize), frame: usize) -> String {
+    format!("glow/{ani}/{w}x{h}/{frame}")
+}
+
+/// A quality's light (`ani/effect.ani`, one 64 × 64 frame a slot) for an item `w` × `h`
+/// cells: the frame's lightning, softened and mirrored across the cells, and a wash of its
+/// colour, both strongest just in from the item's (rounded) edges and gone a few px in;
+/// dithered.
+fn quality_glow(frame: &tq::tex::Rgba, (w, h): (usize, usize)) -> tq::tex::Rgba {
+    let (fw, fh) = (frame.width as usize, frame.height as usize);
+    let texel = |x: usize, y: usize| {
+        let i = (y.min(fh - 1) * fw + x.min(fw - 1)) * 4;
+        let p = &frame.pixels[i..i + 4];
+        let a = p[3] as f32 / 255.0;
+        [p[0] as f32 / 255.0 * a, p[1] as f32 / 255.0 * a, p[2] as f32 / 255.0 * a, a]
+    };
+    // The frame's own lightning, inside its rounded ring, blurred a little.
+    let (from, side) = (fw / 6, fw - 2 * (fw / 6));
+    let mut light = vec![[0.0f32; 4]; side * side];
+    for y in 0..side {
+        for x in 0..side {
+            let mut sum = [0.0; 4];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (2, 1), (1, 2), (1, 1)] {
+                let p = texel(from + x + dx, from + y + dy);
+                for k in 0..4 {
+                    sum[k] += p[k] / 6.0;
+                }
+            }
+            light[y * side + x] = sum;
+        }
+    }
+    let total = light.iter().fold([0.0f32; 4], |s, p| [s[0] + p[0], s[1] + p[1], s[2] + p[2], s[3] + p[3]]);
+    let colour = [total[0] / total[3].max(1e-3), total[1] / total[3].max(1e-3), total[2] / total[3].max(1e-3)];
+    let mirror = |t: usize| {
+        let t = t % (2 * side);
+        if t < side { t } else { 2 * side - 1 - t }
+    };
+    let (width, height) = (w * GLOW_CELL, h * GLOW_CELL);
+    let cell = GLOW_CELL as f32;
+    let (fade, round) = (GLOW_FADE * cell, 0.18 * cell);
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    for y in 0..height {
+        for x in 0..width {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (ex, ey) = (px.min(width as f32 - px), py.min(height as f32 - py));
+            let edge = if ex < round && ey < round {
+                round - Vec2::new(round - ex, round - ey).length()
+            } else {
+                ex.min(ey)
+            }
+            .max(0.0);
+            let rise = (edge / (0.05 * cell)).min(1.0);
+            let near = (-edge / fade).exp() * rise * (2.0 - rise);
+            let l = light[mirror(y * side / GLOW_CELL) * side + mirror(x * side / GLOW_CELL)];
+            let wash = GLOW_EDGE * near;
+            let spark = (l[3] * near).min(1.0);
+            let alpha = 1.0 - (1.0 - wash) * (1.0 - spark);
+            let rgb: [f32; 3] = std::array::from_fn(|k| {
+                let lit = if l[3] > 0.0 { l[k] / l[3] } else { colour[k] };
+                (colour[k] * wash + lit * spark * (1.0 - wash)) / alpha.max(1e-3)
+            });
+            let dither = ((x * 7 + y * 13) % 16) as f32 / 16.0 - 0.5;
+            let byte = |v: f32| (v * 255.0 + dither).round().clamp(0.0, 255.0) as u8;
+            pixels.extend([byte(rgb[0]), byte(rgb[1]), byte(rgb[2]), byte(alpha)]);
+        }
+    }
+    tq::tex::Rgba { width: width as u32, height: height as u32, pixels }
+}
+
 fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
     if frames.is_empty() {
         return None;
@@ -916,6 +989,9 @@ pub struct Ui {
     pub silver: u32,
     /// Items' own models, for their pictures; none for an item drawn by its icon.
     item_meshes: HashMap<u32, Option<ItemMesh>>,
+    /// Quality glows made so far, by animation, item size and frame.
+    glows: HashSet<(&'static str, (usize, usize), usize)>,
+    clock: f64,
     /// The part of each icon its picture takes, as texture coordinates.
     icon_crops: HashMap<String, [f32; 4]>,
     /// The bag grid's top left, as last drawn.
@@ -1164,6 +1240,8 @@ impl Ui {
             silver: 0,
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
+            glows: HashSet::new(),
+            clock: 0.0,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
             font: Font::text(vfs)?,
@@ -1440,6 +1518,7 @@ impl Ui {
     ) {
         self.screen = screen;
         self.scale = dpi;
+        self.clock = now;
         self.hot.clear();
         f.clear();
         f.snap = dpi;
@@ -3161,8 +3240,20 @@ impl Ui {
 
     /// Loads the models of what the hero carries, for their pictures, or finds the picture in
     /// each icon of what has none.
-    fn load_meshes(&mut self, models: (&Vfs, &RoleDb)) {
+    fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
         let ids: Vec<u32> = self.inv.bag.iter().chain(&self.inv.worn).flatten().map(|s| s.id).collect();
+        for &id in &ids {
+            let Some((_, _, ani)) = quality(id) else { continue };
+            let shape = rules::gear::size(id);
+            let frames = self.slot_fx.get(ani).cloned().unwrap_or_default();
+            for (i, path) in frames.iter().enumerate() {
+                if self.glows.insert((ani, shape, i))
+                    && let Some(img) = models.0.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                {
+                    gfx.upload(&glow_key(ani, shape, i), &quality_glow(&img, shape));
+                }
+            }
+        }
         for id in ids {
             let mesh = self.item_meshes.entry(id).or_insert_with(|| ItemMesh::load(models.0, models.1, id));
             if mesh.is_none()
@@ -3196,7 +3287,7 @@ impl Ui {
 
     /// The equipment page: a slot for each piece the hero wears, as big as it is in the bag.
     fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, models: (&Vfs, &RoleDb)) {
-        self.load_meshes(models);
+        self.load_meshes(gfx, models);
         let Some(page) = self.at("0-135") else { return };
         let dragged = self.drag.and_then(|spot| self.inv.get(spot));
         let cell = cells(Vec2::ONE, DOLL_GRID);
@@ -3227,7 +3318,7 @@ impl Ui {
 
     /// The bag: its grid, the items over it, and the silver.
     fn bag_window(&mut self, gfx: &mut Gfx, f: &mut Frame, models: (&Vfs, &RoleDb), dpi: f32) {
-        self.load_meshes(models);
+        self.load_meshes(gfx, models);
         let Some(at) = self.at("0-153") else { return };
         let size = self.size("0-153");
         self.panel(gfx, f, at, size);
@@ -3296,8 +3387,13 @@ impl Ui {
 
     /// An item where it lies: in its quality's colour, its picture and count.
     fn item_cell(&mut self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, size: Vec2) {
-        if let Some((_, [r, g, b, _], _)) = quality(stack.id) {
-            kit::outline(gfx, f, at, size, [r, g, b, QUALITY_LINE]);
+        if let Some((_, _, ani)) = quality(stack.id)
+            && let Some(frames) = self.slot_fx.get(ani).filter(|f| !f.is_empty())
+        {
+            let key = glow_key(ani, rules::gear::size(stack.id), (self.clock / 100.0) as usize % frames.len());
+            if gfx.has(&key) {
+                f.quad(&key, at, size, [0.0, 0.0, 1.0, 1.0], [1.0, 1.0, 1.0, QUALITY_GLOW]);
+            }
         }
         self.item_picture(gfx, f, stack.id, at, size, 0.0);
         self.stack_count(gfx, f, stack, at + size);
@@ -4068,6 +4164,7 @@ impl Ui {
         Hit::Click
     }
 }
+
 
 
 
