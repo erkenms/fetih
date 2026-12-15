@@ -1258,8 +1258,14 @@ impl Gfx {
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        for (n, (camera, frame)) in layers.iter().enumerate() {
+        let active_layers = if dock == 0 && layers.len() > 1 {
+            layers.len() - 1
+        } else {
+            layers.len()
+        };
+        for (n, (camera, frame)) in layers.iter().take(active_layers).enumerate() {
             let panel = n + 1 == layers.len();
+            let last_layer = n + 1 == active_layers;
             let x = if panel { 0 } else { dock };
             let width = if panel { dock } else { size.0 - dock };
             let cam = [
@@ -1324,7 +1330,7 @@ impl Gfx {
                 let resolve = if water_next || (i == last_part && finish) {
                     Some(&targets.world)
                 } else {
-                    (i == last_part && panel).then_some(target)
+                    (i == last_part && last_layer).then_some(target)
                 };
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: None,
