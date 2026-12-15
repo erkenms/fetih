@@ -4332,6 +4332,7 @@ impl Ui {
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
+        let gift = |g| format!("{}.00%", self.subclasses.gift(g));
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
                 "451-3038",
@@ -4353,10 +4354,19 @@ impl Ui {
                     (data::text("stat_dodge"), n(stats.dodge)),
                     (data::text("stat_agility"), n(0)),
                     (data::text("stat_accuracy"), n(0)),
-                    (data::text("stat_critical"), "0.00%".into()),
-                    (data::text("stat_magic_critical"), "0.00%".into()),
-                    (data::text("stat_immunity"), "0.00%".into()),
-                    (data::text("stat_penetration"), "0.00%".into()),
+                    (
+                        data::text("stat_critical"),
+                        gift(data::Gift::CriticalStrike),
+                    ),
+                    (
+                        data::text("stat_magic_critical"),
+                        gift(data::Gift::SkillCriticalStrike),
+                    ),
+                    (data::text("stat_immunity"), gift(data::Gift::Immunity)),
+                    (
+                        data::text("stat_penetration"),
+                        gift(data::Gift::Penetration),
+                    ),
                     (data::text("stat_block"), "0.00%".into()),
                     (data::text("stat_breakthrough"), "0.0%".into()),
                     (data::text("stat_counteraction"), "0.0%".into()),
