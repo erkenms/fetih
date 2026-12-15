@@ -2324,8 +2324,8 @@ fn water_cells(w: vec2<f32>) -> vec2<f32> {
     return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).rg;
 }
 
-/// Water in this art is cyan to blue: hue 162° and up (the darkest pond water is 165°),
-/// where lily pads and bushes stop at 156°.
+/// Twin City’s cottage pond is greener than the lakes (roughly 153–157°),
+/// with lily pads around 140°.
 fn watery(c: vec3<f32>) -> f32 {
     let s = sqrt(max(c, vec3<f32>(0.0)));
     let hi = max(s.r, max(s.g, s.b));
@@ -2343,7 +2343,7 @@ fn watery(c: vec3<f32>) -> f32 {
     }
     hue = (hue + 360.0) % 360.0;
     let saturation = span / max(hi, 1e-3);
-    return smoothstep(155.0, 162.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
+    return smoothstep(143.0, 151.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
 }
 
 
