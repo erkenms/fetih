@@ -48,6 +48,8 @@ pub struct World {
     pub sprites: Vec<Sprite>,
     pub effects: Vec<MapEffect>,
     pub portals: Vec<Portal>,
+    dmap_effects: usize,
+    dmap_portals: Vec<IVec2>,
 }
 
 impl World {
@@ -131,11 +133,13 @@ impl World {
             })
             .collect();
         // `CTerrainLayer::LoadDataPassage` spawns the "Exit" 3D effect at every DMap portal.
-        effects.extend(dmap.portals.iter().map(|p| MapEffect {
+        let dmap_portals: Vec<IVec2> = dmap.portals.iter().map(|p| IVec2::new(p.x, p.y)).collect();
+        effects.extend(dmap_portals.iter().map(|&cell| MapEffect {
             name: "Exit".into(),
-            pos: to_world(p.x, p.y),
-            base: Base::new(p.x, p.y, (1, 1)),
+            pos: to_world(cell.x, cell.y),
+            base: Base::new(cell.x, cell.y, (1, 1)),
         }));
+        let dmap_effects = effects.len();
 
         let portals: Vec<Portal> = id
             .get()
@@ -147,23 +151,12 @@ impl World {
                 dest_cell: IVec2::from_array(e.land),
             })
             .collect();
-        // Our own exits, where the art has none, get the same effect.
-        effects.extend(
-            portals
-                .iter()
-                .filter(|p| !dmap.portals.iter().any(|d| IVec2::new(d.x, d.y) == p.cell))
-                .map(|p| MapEffect {
-                    name: "Exit".into(),
-                    pos: to_world(p.cell.x, p.cell.y),
-                    base: Base::new(p.cell.x, p.cell.y, (1, 1)),
-                }),
-        );
 
         let region = rules::geo::regions(width, height, |c| {
             let cell = dmap.cells[(c.y * width + c.x) as usize];
             (cell.access == 0).then_some(i32::from(cell.altitude))
         });
-        Ok(Self {
+        let mut world = Self {
             id,
             width,
             height,
@@ -179,8 +172,29 @@ impl World {
             tiles,
             sprites,
             effects,
-            portals,
-        })
+            portals: Vec::new(),
+            dmap_effects,
+            dmap_portals,
+        };
+        world.set_portals(portals);
+        Ok(world)
+    }
+
+    /// Replaces the map's exits and refreshes the "Exit" effect on data-only portals.
+    pub fn set_portals(&mut self, portals: Vec<Portal>) {
+        self.effects.truncate(self.dmap_effects);
+        let width = self.width;
+        self.effects.extend(
+            portals
+                .iter()
+                .filter(|p| !self.dmap_portals.contains(&p.cell))
+                .map(|p| MapEffect {
+                    name: "Exit".into(),
+                    pos: cell_to_world(width, p.cell),
+                    base: Base::new(p.cell.x, p.cell.y, (1, 1)),
+                }),
+        );
+        self.portals = portals;
     }
 
     /// 255 for each water cell (surface 1), row by row.
@@ -214,6 +228,12 @@ impl World {
     }
 
     pub fn entry_cell(&self) -> Option<IVec2> {
+        if let Some(r) = self.id.get().revive.filter(|r| r.map == self.id) {
+            let landing = self.nearest_walkable(IVec2::from_array(r.at));
+            if self.walkable(landing) {
+                return Some(landing);
+            }
+        }
         let center = self.nearest_walkable(IVec2::new(self.width / 2, self.height / 2));
         if self.walkable(center) {
             return Some(center);
@@ -858,6 +878,8 @@ mod tests {
             sprites: vec![],
             effects: vec![],
             portals: vec![],
+            dmap_effects: 0,
+            dmap_portals: vec![],
         }
     }
 

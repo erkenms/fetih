@@ -189,6 +189,7 @@ pub(crate) enum Tab {
     Hero,
     Npcs,
     Spawns,
+    Portals,
     Items,
     Graphics,
 }
@@ -211,6 +212,11 @@ pub(crate) enum Field {
     Spread,
     Count,
     Respawn,
+    PortalAt,
+    PortalTo,
+    PortalLand,
+    ReviveMap,
+    ReviveCell,
 }
 
 #[derive(Clone, Copy)]
@@ -247,6 +253,17 @@ pub(crate) enum Action {
     PlaceMonster,
     RemoveSpawn,
     PickSpawn(u32),
+    SavePortal,
+    AddPortal,
+    RemovePortal,
+    PickPortal(u32),
+    VisitPortal,
+    PlaceRevive,
+    SetReviveHere,
+    SaveRevive,
+    ClearRevive,
+    PlaceStart,
+    SetStartHere,
 }
 
 /// What is being dragged into the game, by the server's id, and how far its cell is from the
@@ -258,13 +275,17 @@ pub(crate) enum Moving {
     Spawn(u32, IVec2),
     NewSpawn,
     NewMonster,
+    Portal(u32, IVec2),
+    NewPortal,
+    Revive,
+    Start,
 }
 
 impl Moving {
     fn offset(self) -> IVec2 {
         match self {
-            Moving::Npc(_, off) | Moving::Spawn(_, off) => off,
-            Moving::NewNpc | Moving::NewSpawn | Moving::NewMonster => IVec2::ZERO,
+            Moving::Npc(_, off) | Moving::Spawn(_, off) | Moving::Portal(_, off) => off,
+            _ => IVec2::ZERO,
         }
     }
 }
@@ -451,7 +472,7 @@ fn search_choices(field: Field, db: &crate::role::RoleDb, faces: &[i32]) -> Vec<
                 })
                 .collect()
         }
-        Field::Map => data::get()
+        Field::Map | Field::PortalTo | Field::ReviveMap => data::get()
             .maps()
             .map(|(id, m)| row(id.to_string(), m.name.clone(), id.to_string(), Icon::None))
             .collect(),
@@ -497,7 +518,14 @@ fn search_choices(field: Field, db: &crate::role::RoleDb, faces: &[i32]) -> Vec<
 fn searched(field: Field) -> bool {
     matches!(
         field,
-        Field::Map | Field::Item | Field::Look | Field::Face | Field::Monster | Field::Catalog
+        Field::Map
+            | Field::PortalTo
+            | Field::ReviveMap
+            | Field::Item
+            | Field::Look
+            | Field::Face
+            | Field::Monster
+            | Field::Catalog
     )
 }
 
@@ -581,7 +609,7 @@ pub(crate) struct Debug {
     pub adapter: String,
     sliding: Option<Slider>,
     tab: Tab,
-    fields: [TextInput; Field::Respawn as usize + 1],
+    fields: [TextInput; Field::ReviveCell as usize + 1],
     focus: Option<Field>,
     select_all: bool,
     confirm_clear_bag: bool,
@@ -599,9 +627,10 @@ pub(crate) struct Debug {
     overlays: [bool; 3],
     minimap_teleport: bool,
     dragged: Option<u32>,
-    /// The NPC and spawn picked to change, by the server's id.
+    /// The NPC, spawn and portal picked to change, by the server's id.
     npc: Option<u32>,
     spawn: Option<u32>,
+    portal: Option<u32>,
     moving: Option<Moving>,
     confirm_remove: bool,
     /// Where a new NPC or spawn went, to pick it when the server has it.
@@ -654,6 +683,7 @@ impl Default for Debug {
             dragged: None,
             npc: None,
             spawn: None,
+            portal: None,
             moving: None,
             confirm_remove: false,
             awaiting: None,
@@ -851,7 +881,13 @@ impl Debug {
         (self.cell, self.tile) = (cell, tile);
         self.picked_monster = None;
         self.dragged = None;
-        (self.npc, self.spawn, self.moving, self.awaiting) = (None, None, None, None);
+        (
+            self.npc,
+            self.spawn,
+            self.portal,
+            self.moving,
+            self.awaiting,
+        ) = (None, None, None, None, None);
     }
 }
 
@@ -901,7 +937,10 @@ impl Game {
         if !matches!(action, Action::ClearBag) {
             self.debug.confirm_clear_bag = false;
         }
-        if !matches!(action, Action::RemoveNpc | Action::RemoveSpawn) {
+        if !matches!(
+            action,
+            Action::RemoveNpc | Action::RemoveSpawn | Action::RemovePortal
+        ) {
             self.debug.confirm_remove = false;
         }
         if let Action::Edit(field) = action {
@@ -1045,6 +1084,58 @@ impl Game {
                 return self
                     .debug_teleport(self.world.nearest_walkable(IVec2::from_array(at)), now);
             }
+            Action::SavePortal => return self.save_portal(),
+            Action::AddPortal => self.arm(Moving::NewPortal),
+            Action::RemovePortal => {
+                let id = self.debug.portal.context("Pick a portal")?;
+                if !std::mem::replace(&mut self.debug.confirm_remove, true) {
+                    return Ok(None);
+                }
+                self.debug.confirm_remove = false;
+                self.debug.portal = None;
+                self.send_command(net::Command::RemovePortal(id));
+                return Ok(Some("Removed".into()));
+            }
+            Action::PickPortal(id) => {
+                self.select_portal(id);
+                let at = self.edit_portal(id).context("No such portal")?.at;
+                return self
+                    .debug_teleport(self.world.nearest_walkable(IVec2::from_array(at)), now);
+            }
+            Action::VisitPortal => {
+                let to: net::MapId = self.debug.parse(Field::PortalTo, "destination map")?;
+                let land = pair(self.debug.value(Field::PortalLand))?;
+                if to == self.world.id {
+                    return self.debug_teleport(self.world.nearest_walkable(land), now);
+                }
+                self.change_map(to, Some(land), now)?;
+                self.send_teleport();
+                return Ok(Some(format!("Went to {to} ({},{})", land.x, land.y)));
+            }
+            Action::PlaceRevive => self.arm(Moving::Revive),
+            Action::SetReviveHere => {
+                let (map, cell) = (self.world.id, self.hero.cell);
+                self.send_command(net::Command::SetRevive(Some((map, cell.to_array()))));
+                return Ok(Some(format!("Spawn set to {map} {},{}", cell.x, cell.y)));
+            }
+            Action::SaveRevive => return self.save_revive(),
+            Action::ClearRevive => {
+                ensure!(
+                    self.world.id.key() != "twin_city",
+                    "Twin City keeps a default spawn point"
+                );
+                self.send_command(net::Command::SetRevive(None));
+                return Ok(Some("Spawn reset to Twin City".into()));
+            }
+            Action::PlaceStart => self.arm(Moving::Start),
+            Action::SetStartHere => {
+                let (map, cell) = (self.world.id, self.hero.cell);
+                self.send_command(net::Command::SetStart {
+                    map,
+                    cell: cell.to_array(),
+                });
+                return Ok(Some(format!("Start set to {map} {},{}", cell.x, cell.y)));
+            }
         }
         Ok(None)
     }
@@ -1186,6 +1277,8 @@ impl Game {
                     Action::SaveNpc
                 }
                 Field::Monster | Field::Spread | Field::Count | Field::Respawn => Action::SaveSpawn,
+                Field::PortalAt | Field::PortalTo | Field::PortalLand => Action::SavePortal,
+                Field::ReviveMap | Field::ReviveCell => Action::SaveRevive,
                 Field::Catalog => return true,
             };
             self.debug_action(action, now);
@@ -1399,7 +1492,22 @@ impl Game {
             Field::Item => self.debug.dragged = row.value.parse().ok(),
             Field::Look | Field::Face => return self.save_npc(),
             Field::Monster => return self.save_spawn(),
-            Field::Map => return self.run_debug_action(Action::Teleport, now),
+            Field::Map => {
+                self.debug.set(Field::Cell, "");
+                return self.run_debug_action(Action::Teleport, now);
+            }
+            Field::PortalTo | Field::ReviveMap => {
+                if let Ok(map) = row.value.parse::<net::MapId>()
+                    && let Some(r) = map.get().revive.filter(|r| r.map == map)
+                {
+                    let dst = if field == Field::PortalTo {
+                        Field::PortalLand
+                    } else {
+                        Field::ReviveCell
+                    };
+                    self.debug.set(dst, format!("{},{}", r.at[0], r.at[1]));
+                }
+            }
             _ => {}
         }
         Ok(None)
@@ -1415,6 +1523,25 @@ impl Game {
             .iter()
             .find(|(s, _)| *s == id)
             .map(|(_, s)| s)
+    }
+
+    fn edit_portal(&self, id: u32) -> Option<&net::PortalEdit> {
+        self.online
+            .edit_portals
+            .iter()
+            .find(|(p, _)| *p == id)
+            .map(|(_, p)| p)
+    }
+
+    fn select_portal(&mut self, id: u32) {
+        let Some(&p) = self.edit_portal(id) else {
+            return;
+        };
+        let d = &mut self.debug;
+        (d.portal, d.confirm_remove, d.reveal) = (Some(id), false, true);
+        d.set(Field::PortalAt, format!("{},{}", p.at[0], p.at[1]));
+        d.set(Field::PortalTo, p.to);
+        d.set(Field::PortalLand, format!("{},{}", p.land[0], p.land[1]));
     }
 
     fn select_npc(&mut self, id: u32) {
@@ -1457,6 +1584,42 @@ impl Game {
         {
             self.debug.spawn = None;
         }
+        if self
+            .debug
+            .portal
+            .is_some_and(|id| self.edit_portal(id).is_none())
+        {
+            self.debug.portal = None;
+        }
+        if let Some(id) = self.debug.portal
+            && !matches!(
+                self.debug.focus,
+                Some(Field::PortalAt | Field::PortalTo | Field::PortalLand)
+            )
+            && let Some(&p) = self.edit_portal(id)
+        {
+            self.debug
+                .set(Field::PortalAt, format!("{},{}", p.at[0], p.at[1]));
+            self.debug.set(Field::PortalTo, p.to);
+            self.debug
+                .set(Field::PortalLand, format!("{},{}", p.land[0], p.land[1]));
+        }
+        if !matches!(
+            self.debug.focus,
+            Some(Field::ReviveMap | Field::ReviveCell)
+        ) {
+            match self.online.revive {
+                Some((map, at)) => {
+                    self.debug.set(Field::ReviveMap, map);
+                    self.debug
+                        .set(Field::ReviveCell, format!("{},{}", at[0], at[1]));
+                }
+                None => {
+                    self.debug.set(Field::ReviveMap, "");
+                    self.debug.set(Field::ReviveCell, "");
+                }
+            }
+        }
         let Some(cell) = self.debug.awaiting else {
             return;
         };
@@ -1474,9 +1637,17 @@ impl Game {
             .filter(|(_, s)| IVec2::from_array(s.at) == cell)
             .map(|(id, _)| *id)
             .max();
-        match (self.debug.tab, npc, spawn) {
-            (Tab::Npcs, Some(id), _) => self.select_npc(id),
-            (Tab::Spawns, _, Some(id)) => self.select_spawn(id),
+        let portal = self
+            .online
+            .edit_portals
+            .iter()
+            .filter(|(_, p)| IVec2::from_array(p.at) == cell)
+            .map(|(id, _)| *id)
+            .max();
+        match (self.debug.tab, npc, spawn, portal) {
+            (Tab::Npcs, Some(id), _, _) => self.select_npc(id),
+            (Tab::Spawns, _, Some(id), _) => self.select_spawn(id),
+            (Tab::Portals, _, _, Some(id)) => self.select_portal(id),
             _ => return,
         }
         self.debug.awaiting = None;
@@ -1618,6 +1789,49 @@ impl Game {
         Ok(Some("Saved".into()))
     }
 
+    fn save_portal(&mut self) -> Result<Option<String>> {
+        let id = self.debug.portal.context("Pick a portal")?;
+        let old = *self.edit_portal(id).context("No such portal")?;
+        let at = pair(self.debug.value(Field::PortalAt))?;
+        ensure!(self.world.tile(at).is_some(), "Cell is outside this map");
+        let to: net::MapId = self.debug.parse(Field::PortalTo, "destination map")?;
+        let land = pair(self.debug.value(Field::PortalLand))?;
+        let portal = net::PortalEdit {
+            at: at.to_array(),
+            to,
+            land: land.to_array(),
+        };
+        if portal == old {
+            return Ok(None);
+        }
+        self.send_command(net::Command::PlacePortal {
+            id: Some(id),
+            portal,
+        });
+        Ok(Some("Saved".into()))
+    }
+
+    fn save_revive(&mut self) -> Result<Option<String>> {
+        let map_str = self.debug.value(Field::ReviveMap);
+        let cell_str = self.debug.value(Field::ReviveCell);
+        if map_str.is_empty() && cell_str.is_empty() {
+            ensure!(
+                self.world.id.key() != "twin_city",
+                "Twin City keeps a default spawn point"
+            );
+            self.send_command(net::Command::SetRevive(None));
+            return Ok(Some("Spawn reset to Twin City".into()));
+        }
+        let map = if map_str.is_empty() {
+            self.world.id
+        } else {
+            self.debug.parse(Field::ReviveMap, "spawn map")?
+        };
+        let cell = pair(cell_str)?;
+        self.send_command(net::Command::SetRevive(Some((map, cell.to_array()))));
+        Ok(Some(format!("Spawn set to {map} {},{}", cell.x, cell.y)))
+    }
+
     /// A press in the game on the NPCs or Spawns page: picks the NPC or spawn centre there and
     /// starts moving it.
     pub(crate) fn editor_press(&mut self, p: Vec2) -> bool {
@@ -1655,6 +1869,30 @@ impl Game {
                 let (id, at) = (*id, IVec2::from_array(s.at));
                 self.select_spawn(id);
                 self.debug.moving = Some(Moving::Spawn(id, at - cell));
+            }
+            Tab::Portals => {
+                let off = |at: net::Cell| (IVec2::from_array(at) - cell).abs().max_element();
+                if let Some((id, p)) = self
+                    .online
+                    .edit_portals
+                    .iter()
+                    .filter(|(_, p)| off(p.at) <= 1)
+                    .min_by_key(|(_, p)| off(p.at))
+                {
+                    let (id, at) = (*id, IVec2::from_array(p.at));
+                    self.select_portal(id);
+                    self.debug.moving = Some(Moving::Portal(id, at - cell));
+                } else if self
+                    .online
+                    .revive
+                    .is_some_and(|(m, at)| m == self.world.id && off(at) <= 1)
+                {
+                    self.debug.moving = Some(Moving::Revive);
+                } else if self.online.start.0 == self.world.id && off(self.online.start.1) <= 1 {
+                    self.debug.moving = Some(Moving::Start);
+                } else {
+                    return false;
+                }
             }
             _ => return false,
         }
@@ -1712,6 +1950,39 @@ impl Game {
                 let monster = self.debug.value(Field::Catalog).to_owned();
                 self.send_command(net::Command::SpawnMonster {
                     monster,
+                    cell: cell.to_array(),
+                });
+            }
+            Moving::Portal(id, _) => {
+                let mut portal = *self.edit_portal(id).context("No such portal")?;
+                if portal.at != cell.to_array() {
+                    portal.at = cell.to_array();
+                    self.send_command(net::Command::PlacePortal {
+                        id: Some(id),
+                        portal,
+                    });
+                }
+            }
+            Moving::NewPortal => {
+                let portal = net::PortalEdit {
+                    at: cell.to_array(),
+                    to: self.world.id,
+                    land: self.hero.cell.to_array(),
+                };
+                self.debug.awaiting = Some(cell);
+                self.send_command(net::Command::PlacePortal { id: None, portal });
+            }
+            Moving::Revive => {
+                ensure!(self.world.walkable(cell), "Choose a walkable cell");
+                self.send_command(net::Command::SetRevive(Some((
+                    self.world.id,
+                    cell.to_array(),
+                ))));
+            }
+            Moving::Start => {
+                ensure!(self.world.walkable(cell), "Choose a walkable cell");
+                self.send_command(net::Command::SetStart {
+                    map: self.world.id,
                     cell: cell.to_array(),
                 });
             }
@@ -1880,6 +2151,73 @@ impl Game {
                         [0.11, 0.45, 1.0, 0.12],
                         [0.11, 0.45, 1.0, 0.9],
                     );
+                }
+            }
+            Tab::Portals => {
+                let marker =
+                    |f: &mut Frame, at: Vec2, fill: [f32; 4], edge: [f32; 4]| {
+                        f.diamond(at, half * 1.15, fill);
+                        outline(f, at, half * 1.15, 2.0, edge);
+                    };
+                for (id, p) in &self.online.edit_portals {
+                    let at = center(IVec2::from_array(p.at));
+                    if !on_screen(at, half * 4.0) {
+                        continue;
+                    }
+                    let picked = self.debug.portal == Some(*id);
+                    if picked {
+                        marker(f, at, [0.11, 0.45, 1.0, 0.45], [0.11, 0.45, 1.0, 0.95]);
+                    } else {
+                        marker(f, at, [0.08, 0.72, 0.85, 0.30], [0.12, 0.82, 0.95, 0.85]);
+                    }
+                    let label = format!("→ {} ({},{})", p.to.get().name, p.land[0], p.land[1]);
+                    tag(
+                        gfx,
+                        f,
+                        font,
+                        &label,
+                        at + Vec2::Y * (half.y * 1.2 + 8.0),
+                        if picked { WHITE } else { TEXT },
+                        dpi,
+                    );
+                }
+                let mut draw_point =
+                    |cell: net::Cell, label: &str, fill: [f32; 4], edge: [f32; 4]| {
+                        let at = center(IVec2::from_array(cell));
+                        if on_screen(at, half * 4.0) {
+                            marker(f, at, fill, edge);
+                            tag(gfx, f, font, label, at + Vec2::Y * (half.y * 1.2 + 8.0), WHITE, dpi);
+                        }
+                    };
+                if let Some((m, c)) = self.online.revive
+                    && m == self.world.id
+                {
+                    draw_point(c, "Spawn", [0.95, 0.72, 0.14, 0.35], [1.0, 0.82, 0.22, 0.95]);
+                }
+                if self.online.start.0 == self.world.id {
+                    draw_point(
+                        self.online.start.1,
+                        "Start",
+                        [0.70, 0.30, 0.95, 0.35],
+                        [0.82, 0.45, 1.0, 0.95],
+                    );
+                }
+                if let Some(cell) = mouse_cell {
+                    let preview = match self.debug.moving {
+                        Some(Moving::Portal(..) | Moving::NewPortal) => {
+                            Some(([0.11, 0.45, 1.0, 0.45], [0.11, 0.45, 1.0, 0.95]))
+                        }
+                        Some(Moving::Revive) => {
+                            Some(([0.95, 0.72, 0.14, 0.45], [1.0, 0.82, 0.22, 0.95]))
+                        }
+                        Some(Moving::Start) => {
+                            Some(([0.70, 0.30, 0.95, 0.45], [0.82, 0.45, 1.0, 0.95]))
+                        }
+                        _ => None,
+                    };
+                    if let Some((fill, edge)) = preview {
+                        marker(f, center(cell), fill, edge);
+                    }
                 }
             }
             _ => {}
@@ -2189,6 +2527,101 @@ impl Game {
                     .collect();
                 p.list(&rows);
             }
+            Tab::Portals => {
+                let portals = &self.online.edit_portals;
+                let moving = p.debug.moving;
+                let place_style = |m| {
+                    if moving == Some(m) {
+                        Style::Selected(true)
+                    } else {
+                        Style::Normal
+                    }
+                };
+                p.section("Portals", &format!("{} on this map", portals.len()));
+                p.buttons([(
+                    "Add portal",
+                    Action::AddPortal,
+                    if moving == Some(Moving::NewPortal) {
+                        Style::Selected(true)
+                    } else {
+                        Style::Primary
+                    },
+                )]);
+                if let Some((_, portal)) = p
+                    .debug
+                    .portal
+                    .and_then(|id| portals.iter().find(|(n, _)| *n == id))
+                {
+                    p.section(
+                        &portal.to.get().name,
+                        &format!("{}, {}", portal.at[0], portal.at[1]),
+                    );
+                    p.field("At", Field::PortalAt, "X, Y", None);
+                    p.field("To", Field::PortalTo, "Search", None);
+                    p.field(
+                        "Land",
+                        Field::PortalLand,
+                        "X, Y",
+                        Some(("Visit", Action::VisitPortal, Style::Normal)),
+                    );
+                    let confirm = p.debug.confirm_remove;
+                    p.buttons([
+                        ("Save", Action::SavePortal, Style::Primary),
+                        (
+                            if confirm { "Confirm remove" } else { "Remove" },
+                            Action::RemovePortal,
+                            Style::Danger(confirm),
+                        ),
+                    ]);
+                }
+                let revive_note = self.online.revive.map_or_else(
+                    || "Twin City".into(),
+                    |(m, c)| format!("{} · {}, {}", m.get().name, c[0], c[1]),
+                );
+                p.section("Spawn point", &revive_note);
+                p.field("Map", Field::ReviveMap, "This map", None);
+                p.field(
+                    "Cell",
+                    Field::ReviveCell,
+                    "X, Y",
+                    Some(("Save", Action::SaveRevive, Style::Primary)),
+                );
+                if self.online.revive.is_some() && self.world.id.key() != "twin_city" {
+                    p.buttons([
+                        ("Place", Action::PlaceRevive, place_style(Moving::Revive)),
+                        ("Here", Action::SetReviveHere, Style::Normal),
+                        ("Clear", Action::ClearRevive, Style::Danger(false)),
+                    ]);
+                } else {
+                    p.buttons([
+                        ("Place", Action::PlaceRevive, place_style(Moving::Revive)),
+                        ("Here", Action::SetReviveHere, Style::Normal),
+                    ]);
+                }
+                let (smap, scell) = self.online.start;
+                p.section(
+                    "New hero start",
+                    &format!("{} · {}, {}", smap.get().name, scell[0], scell[1]),
+                );
+                p.buttons([
+                    ("Place", Action::PlaceStart, place_style(Moving::Start)),
+                    ("Here", Action::SetStartHere, Style::Normal),
+                ]);
+                p.section("On this map", "");
+                let picked = p.debug.portal;
+                let rows: Vec<_> = portals
+                    .iter()
+                    .map(|(id, portal)| {
+                        (
+                            Action::PickPortal(*id),
+                            format!("→ {}", portal.to.get().name),
+                            format!("{}, {}", portal.at[0], portal.at[1]),
+                            picked == Some(*id),
+                        )
+                    })
+                    .collect();
+                p.list(&rows);
+            }
             Tab::Items => {
                 let free = (0..crate::ui::BAG)
                     .filter(|&cell| self.ui.inv.at_cell(cell).is_none())
@@ -2385,6 +2818,7 @@ impl Panel<'_> {
             (Tab::World, "World"),
             (Tab::Npcs, "NPCs"),
             (Tab::Spawns, "Spawns"),
+            (Tab::Portals, "Portals"),
             (Tab::Items, "Items"),
             (Tab::Graphics, "Graphics"),
         ];

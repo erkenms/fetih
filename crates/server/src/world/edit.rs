@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use glam::IVec2;
-use net::{Cell, Down, MapId, NpcEdit, SpawnArea};
+use net::{Cell, Down, MapId, NpcEdit, PortalEdit, SpawnArea};
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
 use super::{Spawn, VIEW, World, far};
@@ -235,6 +235,95 @@ impl World {
         Ok(())
     }
 
+    pub(super) fn place_portal(
+        &mut self,
+        gm: u32,
+        id: Option<u32>,
+        edit: PortalEdit,
+    ) -> Result<()> {
+        let map = self.players[&gm].hero.map;
+        ensure!(
+            self.map(map)
+                .is_some_and(|m| m.at(IVec2::from_array(edit.at)).is_some()),
+            "outside map"
+        );
+        ensure!(
+            self.walkable(edit.to, IVec2::from_array(edit.land)),
+            "landing not walkable"
+        );
+        let len = self.exits.get(&map).map_or(0, Vec::len);
+        let index = match id {
+            Some(id) => {
+                let i = id as usize;
+                ensure!(i < len, "no such portal here");
+                i
+            }
+            None => len,
+        };
+        self.write("maps.toml", |doc| put_portal(doc, map.key(), index, &edit))?;
+        let exit = data::Exit {
+            at: edit.at,
+            to: edit.to,
+            land: edit.land,
+        };
+        let list = self.exits.entry(map).or_default();
+        if index == list.len() {
+            list.push(exit);
+        } else {
+            list[index] = exit;
+        }
+        self.tell_portals(map);
+        self.tell_editable(map);
+        Ok(())
+    }
+
+    pub(super) fn remove_portal(&mut self, gm: u32, id: u32) -> Result<()> {
+        let map = self.players[&gm].hero.map;
+        let index = id as usize;
+        let len = self.exits.get(&map).map_or(0, Vec::len);
+        ensure!(index < len, "no such portal here");
+        self.write("maps.toml", |doc| remove_portal(doc, map.key(), index))?;
+        self.exits.get_mut(&map).unwrap().remove(index);
+        self.tell_portals(map);
+        self.tell_editable(map);
+        Ok(())
+    }
+
+    pub(super) fn set_revive(&mut self, gm: u32, revive: Option<(MapId, Cell)>) -> Result<()> {
+        let map = self.players[&gm].hero.map;
+        ensure!(
+            revive.is_some() || map.key() != "twin_city",
+            "Twin City keeps a default spawn point"
+        );
+        if let Some((to, c)) = revive {
+            ensure!(self.walkable(to, IVec2::from_array(c)), "not walkable");
+        }
+        self.write("maps.toml", |doc| put_revive(doc, map.key(), revive))?;
+        self.map_revives
+            .insert(map, revive.map(|(map, at)| data::Place { map, at }));
+        self.tell_editable(map);
+        Ok(())
+    }
+
+    pub(super) fn set_start(&mut self, map: MapId, at: Cell) -> Result<()> {
+        ensure!(self.walkable(map, IVec2::from_array(at)), "not walkable");
+        self.write("maps.toml", |doc| {
+            set(doc.as_table_mut(), "start", place_inline(map, at));
+            Ok(())
+        })?;
+        self.world_start = data::Place { map, at };
+        let maps: std::collections::HashSet<MapId> = self
+            .players
+            .values()
+            .filter(|p| p.hero.role.commands())
+            .map(|p| p.hero.map)
+            .collect();
+        for m in maps {
+            self.tell_editable(m);
+        }
+        Ok(())
+    }
+
     pub(super) fn remove_monster(&mut self, id: u32) {
         let m = self.monsters.remove(&id).unwrap();
         self.monster_blocks.remove(id, m.map, m.cell);
@@ -277,7 +366,27 @@ impl World {
         }
     }
 
-    /// The map's NPCs and its spawns from `data/spawns.toml`, for a game master.
+    pub(super) fn portals(&self, map: MapId) -> Vec<PortalEdit> {
+        self.exits
+            .get(&map)
+            .into_iter()
+            .flatten()
+            .map(|e| PortalEdit {
+                at: e.at,
+                to: e.to,
+                land: e.land,
+            })
+            .collect()
+    }
+
+    fn tell_portals(&self, map: MapId) {
+        let msg = Down::Portals(self.portals(map));
+        for p in self.players.values().filter(|p| p.hero.map == map) {
+            p.tell(msg.clone());
+        }
+    }
+
+    /// The map's NPCs, spawns, portals and spawn points, for a game master.
     pub(super) fn editable(&self, map: MapId) -> Down {
         let mut npcs: Vec<_> = self
             .npcs
@@ -302,7 +411,26 @@ impl World {
                 (i as u32, area)
             })
             .collect();
-        Down::Editable { npcs, spawns }
+        let portals = self
+            .portals(map)
+            .into_iter()
+            .enumerate()
+            .map(|(i, p)| (i as u32, p))
+            .collect();
+        let revive = self
+            .map_revives
+            .get(&map)
+            .copied()
+            .flatten()
+            .map(|p| (p.map, p.at));
+        let start = (self.world_start.map, self.world_start.at);
+        Down::Editable {
+            npcs,
+            spawns,
+            portals,
+            revive,
+            start,
+        }
     }
 
     fn tell_editable(&self, map: MapId) {
@@ -438,6 +566,76 @@ fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -
     Ok(())
 }
 
+fn map_table<'a>(doc: &'a mut DocumentMut, map: &str) -> Result<&'a mut Table> {
+    doc.get_mut(map)
+        .and_then(Item::as_table_mut)
+        .with_context(|| format!("no [{map}]"))
+}
+
+fn place_inline(map: MapId, at: Cell) -> Value {
+    let mut row = InlineTable::new();
+    row.insert("map", map.key().into());
+    row.insert("at", cell(at));
+    Value::InlineTable(row)
+}
+
+/// Writes `[map]`'s `index`th portal as `portal`, or adds it if there are only `index`.
+fn put_portal(doc: &mut DocumentMut, map: &str, index: usize, portal: &PortalEdit) -> Result<()> {
+    let table = map_table(doc, map)?;
+    if !table.contains_key("exits") {
+        let mut list = Array::new();
+        list.set_trailing("\n");
+        list.set_trailing_comma(true);
+        table.insert("exits", toml_edit::value(list));
+    }
+    let list = table
+        .get_mut("exits")
+        .and_then(Item::as_array_mut)
+        .with_context(|| format!("[{map}].exits is not a list"))?;
+    if index == list.len() {
+        let mut row = InlineTable::new();
+        row.insert("at", cell(portal.at));
+        row.insert("to", portal.to.key().into());
+        row.insert("land", cell(portal.land));
+        row.decor_mut().set_prefix("\n    ");
+        list.push_formatted(Value::InlineTable(row));
+        list.set_trailing_comma(true);
+    }
+    let row = list
+        .get_mut(index)
+        .and_then(Value::as_inline_table_mut)
+        .with_context(|| format!("no portal {index} on {map}"))?;
+    set(row, "at", cell(portal.at));
+    set(row, "to", portal.to.key());
+    set(row, "land", cell(portal.land));
+    Ok(())
+}
+
+fn remove_portal(doc: &mut DocumentMut, map: &str, index: usize) -> Result<()> {
+    let table = map_table(doc, map)?;
+    let list = table
+        .get_mut("exits")
+        .and_then(Item::as_array_mut)
+        .with_context(|| format!("no exits on {map}"))?;
+    ensure!(index < list.len(), "no portal {index}");
+    list.remove(index);
+    if list.is_empty() {
+        table.remove("exits");
+    }
+    Ok(())
+}
+
+fn put_revive(doc: &mut DocumentMut, map: &str, revive: Option<(MapId, Cell)>) -> Result<()> {
+    let table = map_table(doc, map)?;
+    match revive {
+        Some((to, at)) => set(table, "revive", place_inline(to, at)),
+        None => {
+            table.remove("revive");
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -494,5 +692,46 @@ mod tests {
                 "start = []\n\ntwin_city = [\n    # Near.\n    {row},\n    {row},\n]\nmarket = [\n    {row},\n]\n"
             )
         );
+    }
+
+    #[test]
+    fn portal_and_map_point_edits_keep_maps_toml_tidy() {
+        let mut doc: DocumentMut = "\
+# Start.
+start = { map = \"twin_city\", at = [300, 278] }
+
+[twin_city]
+name = \"İkiz Şehir\" # Twin City
+art = \"n-newplain\"
+revive = { map = \"twin_city\", at = [430, 380] }
+exits = [
+    # Job center.
+    { at = [273, 287], to = \"job_center\", land = [51, 70] },
+]
+
+[market]
+name = \"Market\"
+art = \"street\"
+"
+        .parse()
+        .unwrap();
+        let market = MapId::by_key("market").unwrap();
+        let p0 = PortalEdit {
+            at: [10, 20],
+            to: market,
+            land: [30, 40],
+        };
+        put_portal(&mut doc, "twin_city", 0, &p0).unwrap();
+        put_portal(&mut doc, "twin_city", 1, &p0).unwrap();
+        put_portal(&mut doc, "market", 0, &p0).unwrap();
+        remove_portal(&mut doc, "market", 0).unwrap();
+        put_revive(&mut doc, "twin_city", None).unwrap();
+        set(doc.as_table_mut(), "start", place_inline(market, [50, 60]));
+
+        let out = doc.to_string();
+        assert!(out.contains("start = { map = \"market\", at = [50, 60] }"), "{out}");
+        assert!(out.contains("# Job center."), "{out}");
+        assert!(!out.contains("revive ="), "{out}");
+        assert!(!out.contains("art = \"street\"\nexits"), "{out}");
     }
 }

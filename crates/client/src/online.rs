@@ -36,9 +36,12 @@ pub struct Online {
     entered: Option<net::MapId>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
-    /// For a game master: the map's NPCs (out of sight too) and spawns, by the server's ids.
+    /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
+    pub edit_portals: Vec<(u32, net::PortalEdit)>,
+    pub revive: Option<(net::MapId, net::Cell)>,
+    pub start: (net::MapId, net::Cell),
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
     sent: Sent,
@@ -175,6 +178,9 @@ impl Online {
             npcs: Vec::new(),
             edit_npcs: Vec::new(),
             spawns: Vec::new(),
+            edit_portals: Vec::new(),
+            revive: None,
+            start: (data::get().start.map, data::get().start.at),
             monsters: HashMap::new(),
             sent,
             pinged: None,
@@ -279,6 +285,8 @@ impl Game {
         o.npcs.clear();
         o.edit_npcs.clear();
         o.spawns.clear();
+        o.edit_portals.clear();
+        o.revive = None;
         o.monsters.clear();
         self.ui.close_npc_dialog();
         self.ui.close_shop();
@@ -634,6 +642,8 @@ impl Game {
                 self.pickup = None;
                 o.edit_npcs.clear();
                 o.spawns.clear();
+                o.edit_portals.clear();
+                o.revive = None;
                 if reset {
                     o.peers.clear();
                     o.npcs.clear();
@@ -704,12 +714,32 @@ impl Game {
                 });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
-            Down::Editable { npcs, spawns } => {
+            Down::Portals(portals) => {
+                let portals = portals
+                    .into_iter()
+                    .map(|p| crate::world::Portal {
+                        cell: IVec2::from_array(p.at),
+                        dest_map: p.to,
+                        dest_cell: IVec2::from_array(p.land),
+                    })
+                    .collect();
+                self.world.set_portals(portals);
+            }
+            Down::Editable {
+                npcs,
+                spawns,
+                portals,
+                revive,
+                start,
+            } => {
                 o.edit_npcs = npcs
                     .into_iter()
                     .map(|(id, npc, cell)| (id, npc, IVec2::from_array(cell)))
                     .collect();
                 o.spawns = spawns;
+                o.edit_portals = portals;
+                o.revive = revive;
+                o.start = start;
                 self.edited();
             }
             Down::Notice { text, name } => self.ui.notice(&text, &name),

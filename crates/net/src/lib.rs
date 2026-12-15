@@ -342,6 +342,27 @@ pub enum Command {
         monster: String,
         cell: Cell,
     },
+    /// Makes portal `id` on the hero's map so, or adds one; here and in `data/maps.toml`.
+    PlacePortal {
+        id: Option<u32>,
+        portal: PortalEdit,
+    },
+    RemovePortal(u32),
+    /// Sets or clears the hero's map's spawn/revive point, here and in `data/maps.toml`.
+    SetRevive(Option<(MapId, Cell)>),
+    /// Sets where newly created heroes start, here and in `data/maps.toml`.
+    SetStart {
+        map: MapId,
+        cell: Cell,
+    },
+}
+
+/// A portal on a map, as `data/maps.toml` has it.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PortalEdit {
+    pub at: Cell,
+    pub to: MapId,
+    pub land: Cell,
 }
 
 /// An NPC as `data/npcs.toml` has it, for a game master to change.
@@ -802,10 +823,16 @@ pub enum Down {
         items: Vec<u32>,
     },
     ShopClose,
-    /// For game masters: the NPCs and spawns of the map entered, by id; again when one changes.
+    /// The portals on the map entered, and again whenever a game master changes them.
+    Portals(Vec<PortalEdit>),
+    /// For game masters: the NPCs, spawns, portals and spawn points of the map entered, by id;
+    /// again when one changes.
     Editable {
         npcs: Vec<(u32, NpcEdit, Cell)>,
         spawns: Vec<(u32, SpawnArea)>,
+        portals: Vec<(u32, PortalEdit)>,
+        revive: Option<(MapId, Cell)>,
+        start: (MapId, Cell),
     },
 }
 

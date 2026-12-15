@@ -114,7 +114,6 @@ struct Map {
     width: i32,
     height: i32,
     blocked: Vec<bool>,
-    exits: &'static [data::Exit],
     /// Per cell, for dashes: its height and water, and its `geo::regions` region.
     altitude: Vec<i16>,
     water: Vec<bool>,
@@ -122,7 +121,7 @@ struct Map {
 }
 
 impl Map {
-    fn new(dmap: &DMap, exits: &'static [data::Exit]) -> Self {
+    fn new(dmap: &DMap) -> Self {
         let (width, height) = (dmap.width as i32, dmap.height as i32);
         let open = |c: IVec2| {
             let cell = dmap.cells[(c.y * width + c.x) as usize];
@@ -132,7 +131,6 @@ impl Map {
             width,
             height,
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
-            exits,
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             water: dmap.cells.iter().map(|c| c.surface == 1).collect(),
             region: rules::geo::regions(width, height, open),
@@ -497,6 +495,9 @@ pub struct World {
     db: Db,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
+    exits: HashMap<MapId, Vec<data::Exit>>,
+    map_revives: HashMap<MapId, Option<data::Place>>,
+    world_start: data::Place,
     maps: HashMap<MapId, Option<Map>>,
     players: HashMap<u32, Player>,
     player_blocks: Blocks,
@@ -578,11 +579,19 @@ impl World {
                 once: false,
             }))
             .collect::<Vec<_>>();
+        let exits = data::get()
+            .maps()
+            .map(|(id, m)| (id, m.exits.clone()))
+            .collect();
+        let map_revives = data::get().maps().map(|(id, m)| (id, m.revive)).collect();
         let mut world = Self {
             vfs,
             db,
             kinds,
             spawns,
+            exits,
+            map_revives,
+            world_start: start,
             maps: HashMap::new(),
             players: HashMap::new(),
             player_blocks: Blocks::default(),
@@ -653,7 +662,7 @@ impl World {
             let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
-                    Some(Map::new(&dmap, &id.get().exits))
+                    Some(Map::new(&dmap))
                 }
                 Err(e) => {
                     eprintln!("map {id}: {e:#}");
@@ -841,7 +850,7 @@ impl World {
             }
         };
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
-            let start = data::get().start;
+            let start = self.world_start;
             (hero.map, hero.cell) = (start.map, start.at);
         }
         eprintln!(
@@ -905,6 +914,7 @@ impl World {
             now_ms: self.now() as u64,
         });
         player.tell(Down::Entered(map));
+        player.tell(Down::Portals(self.portals(map)));
         if player.hero.role.commands() {
             player.tell(self.editable(map));
         }
@@ -1486,6 +1496,7 @@ impl World {
             cell: p.hero.cell,
         });
         p.tell(Down::Entered(map));
+        p.tell(Down::Portals(self.portals(map)));
         if p.hero.role.commands() {
             p.tell(self.editable(map));
         }
@@ -1897,7 +1908,9 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         Self::close_npc(&self.npcs, p);
         p.tell(Down::Entered(map));
-        if p.hero.role.commands() {
+        let portals = Down::Portals(self.portals(map));
+        self.players[&id].tell(portals);
+        if self.players[&id].hero.role.commands() {
             let editable = self.editable(map);
             self.players[&id].tell(editable);
         }
@@ -2102,8 +2115,8 @@ impl World {
                 // last step, and lands on the nearest walkable cell to where it leads.
                 let (from, at) = (self.players[&conn].hero.map, self.players[&conn].cell());
                 let to = IVec2::from_array(cell);
-                let through = self.map(from).is_some_and(|m| {
-                    m.exits.iter().any(|e| {
+                let through = self.exits.get(&from).is_some_and(|exits| {
+                    exits.iter().any(|e| {
                         e.to == map
                             && far(at, IVec2::from_array(e.at)) <= LANDING
                             && far(to, IVec2::from_array(e.land)) <= LANDING
@@ -2248,12 +2261,19 @@ impl World {
                     p.notice(CANT_REVIVE_HERE);
                     return;
                 }
-                let start = data::get().start;
-                let rise = p.hero.map.get().revive.unwrap_or(start);
+                let fallback = MapId::by_key("twin_city")
+                    .and_then(|tc| self.map_revives.get(&tc).copied().flatten())
+                    .unwrap_or(self.world_start);
+                let rise = self
+                    .map_revives
+                    .get(&p.hero.map)
+                    .copied()
+                    .flatten()
+                    .unwrap_or(fallback);
                 let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) {
                     rise
                 } else {
-                    start
+                    self.world_start
                 };
                 let (map, to) = (rise.map, rise.at);
                 self.players[&conn].tell(Down::Place { map, cell: to });
@@ -2655,6 +2675,13 @@ impl World {
             SpawnMonster { monster, cell } => {
                 self.edited(id, |w| w.spawn_monster(id, monster, cell))
             }
+            PlacePortal {
+                id: portal,
+                portal: edit,
+            } => self.edited(id, |w| w.place_portal(id, portal, edit)),
+            RemovePortal(portal) => self.edited(id, |w| w.remove_portal(id, portal)),
+            SetRevive(place) => self.edited(id, |w| w.set_revive(id, place)),
+            SetStart { map, cell } => self.edited(id, |w| w.set_start(map, cell)),
         }
     }
 
@@ -2721,7 +2748,6 @@ mod tests {
             width: 9,
             height: 9,
             blocked: vec![false; 81],
-            exits: &[],
             altitude: Vec::new(),
             water: Vec::new(),
             region: Vec::new(),
@@ -2755,7 +2781,7 @@ mod tests {
             return;
         };
         let gm = join_as(&mut world, 1, "Placer", net::Role::GameMaster);
-        let Some(Down::Editable { npcs, spawns }) = gm
+        let Some(Down::Editable { npcs, spawns, .. }) = gm
             .try_iter()
             .filter(|m| matches!(m, Down::Editable { .. }))
             .last()
@@ -2825,6 +2851,65 @@ mod tests {
     }
 
     #[test]
+    fn game_masters_edit_portals_and_map_spawn_points() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let gm = join_as(&mut world, 1, "Portaler", net::Role::GameMaster);
+        let player = join_as(&mut world, 2, "Walker", net::Role::Player);
+        let _ = (gm.try_iter().count(), player.try_iter().count());
+
+        let from = world.players[&1].hero.cell;
+        let dest = MapId::by_key("job_center").unwrap();
+        let added = net::PortalEdit {
+            at: from,
+            to: dest,
+            land: [51, 70],
+        };
+        world.handle(
+            1,
+            Up::Command(net::Command::PlacePortal {
+                id: None,
+                portal: added,
+            }),
+        );
+        assert!(
+            player
+                .try_iter()
+                .any(|m| matches!(m, Down::Portals(ref l) if l.contains(&added)))
+        );
+        let Some(Down::Editable { portals, .. }) = gm
+            .try_iter()
+            .filter(|m| matches!(m, Down::Editable { .. }))
+            .last()
+        else {
+            panic!("expected Editable");
+        };
+        let (portal_id, _) = *portals.last().unwrap();
+
+        world.handle(2, Up::Portal { map: dest, cell: [51, 70] });
+        assert_eq!(world.players[&2].hero.map, dest);
+
+        world.handle(1, Up::Command(net::Command::SetRevive(Some((dest, [51, 70])))));
+        world.handle(1, Up::Command(net::Command::SetStart { map: dest, cell: [51, 70] }));
+        world.handle(1, Up::Command(net::Command::RemovePortal(portal_id)));
+        let Some(Down::Editable {
+            portals,
+            revive,
+            start,
+            ..
+        }) = gm
+            .try_iter()
+            .filter(|m| matches!(m, Down::Editable { .. }))
+            .last()
+        else {
+            panic!("expected Editable");
+        };
+        assert_eq!((revive, start), (Some((dest, [51, 70])), (dest, [51, 70])));
+        assert!(portals.iter().all(|(id, _)| *id != portal_id));
+    }
+
+    #[test]
     fn visibility_crosses_blocks_and_clears_when_roles_leave() {
         let Some(mut world) = test_world() else {
             return;
@@ -2839,7 +2924,6 @@ mod tests {
                 width: 100,
                 height: 100,
                 blocked: vec![false; 10_000],
-                exits: &[],
                 altitude: Vec::new(),
                 water: Vec::new(),
                 region: Vec::new(),
@@ -4735,7 +4819,6 @@ mod tests {
                 water: vec![false; (w * h) as usize],
                 altitude: vec![0; (w * h) as usize],
                 region: vec![1; (w * h) as usize],
-                exits: &[],
             };
             let home = IVec2::new(12, 12);
             let from = IVec2::new((next() % w as u64) as i32, (next() % h as u64) as i32);
@@ -4853,7 +4936,6 @@ mod tests {
             water: vec![false; (w * h) as usize],
             altitude,
             region,
-            exits: &[],
         };
 
         // Walking/running: <= 25 per step, including multi-cell stairs in one packet.
@@ -4878,7 +4960,6 @@ mod tests {
             water: vec![false; 100],
             altitude: (0..100).map(|i| if i % 10 >= 5 { 30 } else { 0 }).collect(),
             region: vec![1; 100],
-            exits: &[],
         };
         assert_eq!(
             cliff_wall.monster_step(IVec2::new(4, 5), IVec2::new(7, 5), 1, IVec2::new(4, 5)),
