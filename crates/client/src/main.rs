@@ -4349,9 +4349,22 @@ impl Game {
         let screen_center =
             camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
         let bead_scale = if size.0 <= 800 { 0.8 } else { 1.0 };
+        // `endurexpscreen/1.c3` is a 1024×768 quad (shown 1.21× by its motion) that the client
+        // drew 1:1 on a 1024×768 screen; cover any screen the same way, whatever the zoom.
+        let cover = (size.0 as f32 / 1024.0).max(size.1 as f32 / 768.0) / camera.scale;
         // CHero::ReplaceStatus uses screen-fixed Ninja effects, separate from the role aura.
         let overlay = if self.hero.vortex(now) {
-            Some(("cyclonehanddart", true, now))
+            self.effects.draw_screen(
+                &self.vfs,
+                gfx,
+                f,
+                "cyclonehanddart",
+                screen_center,
+                cover,
+                now,
+                true,
+            );
+            None
         } else if now < self.status.fatal_strike_until {
             self.effects.draw_screen(
                 &self.vfs,
@@ -4359,7 +4372,7 @@ impl Game {
                 f,
                 "endurexpscreen",
                 screen_center,
-                1.0 / camera.scale,
+                cover,
                 now,
                 true,
             );
