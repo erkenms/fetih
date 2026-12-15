@@ -234,6 +234,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
         Err(e) => tq::ini(e.as_bytes()),
     };
     let mut out = HashMap::new();
+    let mut tme_cache: HashMap<String, Vec<TerrainUnit>> = HashMap::new();
     for skill in data::get().skills.values() {
         let id = skill.kind;
         let ranks = skill.ranks.iter().enumerate().map(|(level, numbers)| {
@@ -254,10 +255,14 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 (_, terrain) if terrain.eq_ignore_ascii_case("poisonmiss") => "",
                 (_, terrain) => terrain,
             };
-            let units = |terrain: &str| {
+            let mut units = |terrain: &str| {
                 if terrain.is_empty() {
-                    Vec::new()
-                } else if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
+                    return Vec::new();
+                }
+                if let Some(cached) = tme_cache.get(terrain) {
+                    return cached.clone();
+                }
+                let parsed = if let Some(d) = vfs.read(&format!("ini/tme/{terrain}")) {
                     parse_tme(&d)
                 } else {
                     // Newer skills (Cannon Barrage, Gale Bomb, Scurvy Bomb) name a 3DEffect directly.
@@ -266,7 +271,9 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                         delay_ms: 0.0,
                         offset: Vec2::ZERO,
                     }]
-                }
+                };
+                tme_cache.insert(terrain.to_string(), parsed.clone());
+                parsed
             };
             let terrain_units = units(terrain);
             let art = Art {
