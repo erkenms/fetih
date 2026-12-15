@@ -1929,7 +1929,7 @@ impl Ui {
         now: f64,
         world: &World,
         hero: &Hero,
-        active_xp: Option<(f64, f64)>,
+        active_xp: Option<rules::status::ActiveXp>,
         xp_skills: &[u32],
         models: (&Vfs, &RoleDb),
         figure: impl FnOnce(&mut Gfx, &mut Frame, Vec2, bool),
@@ -2338,36 +2338,44 @@ impl Ui {
         }
     }
 
-    /// `CXpCounterDown::ShowBlock` (green -> yellow -> red countdown bar) and `CDlgXp` (`0-189`)
+    /// `CXpCounterDown::ShowBlock` and `CDlgXp` (`0-189`)
     /// floating 50 × 50 XP skill icons when `XPFULL` is active.
     fn xp_hud(
         &mut self,
         gfx: &mut Gfx,
         f: &mut Frame,
         hero: &Hero,
-        active_xp: Option<(f64, f64)>,
+        active_xp: Option<rules::status::ActiveXp>,
         xp_skills: &[u32],
         now: f64,
     ) {
         let ready = hero.xp_ready(now);
-        let countdown = if ready {
-            Some((
-                (hero.xp_ready_until - now).max(0.0),
-                crate::skill::XP_WINDOW_MS,
-            ))
-        } else {
-            active_xp
-        };
-        let ratio = countdown
-            .map_or(
-                hero.xp as f32 / crate::skill::XP_MAX as f32,
-                |(rem, total)| (rem / total.max(1.0)) as f32,
+        use crate::gfx::XpPhase;
+        let (phase, ratio, elapsed) = if ready {
+            let left = hero.xp_ready_until - now;
+            let window = (hero.xp_ready_until - hero.xp_ready_since).max(1.0);
+            (
+                XpPhase::Ready,
+                (left / window) as f32,
+                now - hero.xp_ready_since,
             )
-            .clamp(0.0, 1.0);
+        } else if let Some(xp) = active_xp {
+            let left = (xp.until - now) / xp.total_ms.max(1.0);
+            (XpPhase::Active, left as f32, now - xp.start)
+        } else {
+            (XpPhase::Charging, hero.xp_shown, now)
+        };
+        let time = ((elapsed.max(0.0) / 1000.0) % 3600.0) as f32;
+        let lift = match phase {
+            XpPhase::Charging => 0.0,
+            XpPhase::Ready => 3.0 * (1.0 - (-time * 10.0).exp()),
+            XpPhase::Active => 2.0 + (-time * 3.0).exp(),
+        } * (ratio * 20.0).clamp(0.0, 1.0);
+        let height = XP_BAR_HEIGHT + lift;
         // Tuck the ends under the scrollwork on both orbs.
         let x = (kit::ORB_SHOWN.x - 0.06 * kit::ORB_SIDE).round();
-        let at = Vec2::new(x, self.screen.y - XP_BAR_HEIGHT);
-        let size = Vec2::new(self.screen.x - 2.0 * x, XP_BAR_HEIGHT);
+        let at = Vec2::new(x, self.screen.y - height);
+        let size = Vec2::new(self.screen.x - 2.0 * x, height);
         let cap = 10.0;
         if size.x > 2.0 * cap {
             let texture = "xp well";
@@ -2398,12 +2406,11 @@ impl Ui {
                 [1.0; 4],
             );
             if ratio > 0.0 {
-                let time = ((now / 1000.0) % 3600.0) as f32;
                 f.xp_liquid(
                     at + Vec2::new(cap, 2.0),
                     Vec2::new(mid, size.y - 4.0),
-                    ratio,
-                    countdown.is_some(),
+                    ratio.min(1.0),
+                    phase,
                     time,
                 );
             }

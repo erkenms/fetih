@@ -910,7 +910,7 @@ impl Game {
             self.oblivion_fade = now;
         }
         let h = &mut self.hero;
-        (h.xp, h.xp_ready_until) = (st.xp, st.xp_ready_until);
+        h.sync_xp(st.xp, st.xp_ready_until, now);
         (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (
             st.fly_until,
             st.vortex_until,
@@ -4486,11 +4486,7 @@ impl Game {
                 gfx.remove("minimap");
             }
         }
-        let active_xp = self
-            .status
-            .active_xp
-            .filter(|xp| now < xp.until)
-            .map(|xp| (xp.until - now, xp.total_ms));
+        let active_xp = self.status.active_xp.filter(|xp| now < xp.until);
         let xp_skills: Vec<u32> = if self.hero.xp_ready(now) {
             self.hero
                 .skills
@@ -7567,6 +7563,17 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     assert!(!game.hero.xp_ready(0.0));
     assert!(!game.aim_spell(skill::SUPERMAN, game.hero.pos, 0.0));
     // Passive XP ticks +1 every 3 s.
+    game.update(1500.0);
+    assert_eq!(game.hero.xp, 0);
+    assert_eq!(game.hero.xp_shown, 0.005);
+    game.update(3000.0);
+    assert_eq!(game.hero.xp_shown, 0.01);
+    game.update(5900.0);
+    let before = game.hero.xp_shown;
+    game.hero.sync_xp(2, 0.0, 5950.0);
+    game.update(6000.0);
+    assert_eq!(game.hero.xp, 2);
+    assert!((before..before + 0.001).contains(&game.hero.xp_shown));
     game.update(9000.0);
     assert_eq!(game.hero.xp, 3);
     game.hero.add_xp(97, 9000.0);
@@ -7608,8 +7615,11 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     game.become_class(0, debug::Preset::Skilled);
     game.hero.add_xp(100, 40_000.0);
     assert!(game.hero.xp_ready(40_000.0));
-    game.update(60_000.0);
-    assert!(!game.hero.xp_ready(60_000.0) && game.hero.xp == 0);
+    game.hero.sync_xp(100, 60_133.0, 40_133.0);
+    assert_eq!(game.hero.xp_ready_since, 40_000.0);
+    assert!(game.hero.xp_ready(60_000.0));
+    game.update(60_133.0);
+    assert!(!game.hero.xp_ready(60_133.0) && game.hero.xp == 0);
 }
 
 #[test]

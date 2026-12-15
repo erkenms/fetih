@@ -122,6 +122,7 @@ pub struct Hero {
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
     pub xp: u32,
     pub xp_ready_until: f64,
+    pub xp_ready_since: f64,
     pub effects: net::Effects,
     pub infamy: net::Infamy,
     pub pk_mode: net::PkMode,
@@ -186,6 +187,7 @@ pub struct Hero {
     aura_on: (Option<u32>, f64),
     last_update: f64,
     xp_tick: f64,
+    pub xp_shown: f32,
 }
 
 impl Hero {
@@ -199,6 +201,7 @@ impl Hero {
             mp: 0,
             xp: 0,
             xp_ready_until: 0.0,
+            xp_ready_since: 0.0,
             effects: net::Effects::default(),
             infamy: net::Infamy::default(),
             pk_mode: net::PkMode::default(),
@@ -249,11 +252,30 @@ impl Hero {
             aura_on: (None, f64::NEG_INFINITY),
             last_update: 0.0,
             xp_tick: 0.0,
+            xp_shown: 0.0,
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
+    }
+
+    pub fn sync_xp(&mut self, xp: u32, ready_until: f64, now: f64) {
+        // An early server tick already paid for the interval we're predicting.
+        if xp > self.xp || xp == 0 && self.xp > 0 {
+            self.xp_tick = now;
+        }
+        // Confirmation may adjust the deadline, but must not replay the ready flash.
+        if ready_until > now && !self.xp_ready(now) {
+            self.xp_ready_since = ready_until - crate::skill::XP_WINDOW_MS;
+        }
+        self.xp = xp;
+        self.xp_ready_until = ready_until;
+    }
+
+    fn xp_progress(&self, now: f64) -> f32 {
+        let fraction = ((now - self.xp_tick) / crate::skill::XP_TICK_MS).clamp(0.0, 1.0);
+        (self.xp as f32 + fraction as f32) / crate::skill::XP_MAX as f32
     }
 
     pub fn xp_ready(&self, now: f64) -> bool {
@@ -267,6 +289,7 @@ impl Hero {
         }
         self.xp = (self.xp + amount).min(crate::skill::XP_MAX);
         if self.xp >= crate::skill::XP_MAX {
+            self.xp_ready_since = now;
             self.xp_ready_until = now + crate::skill::XP_WINDOW_MS;
         }
     }
@@ -275,6 +298,7 @@ impl Hero {
         self.xp = 0;
         self.xp_ready_until = 0.0;
         self.xp_tick = now;
+        self.xp_shown = 0.0;
     }
 
     pub fn flying(&self, now: f64) -> bool {
@@ -791,7 +815,8 @@ impl Hero {
         db: &RoleDb,
         model: &mut Model,
     ) -> Option<u32> {
-        let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
+        let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
+        let dt = elapsed.min(50.0);
         if self.defensive_stance.is_some_and(|(_, until)| now >= until) {
             self.defensive_stance = None;
         }
@@ -804,9 +829,10 @@ impl Hero {
         self.show_aura(now, dt);
         let vigor = self.vigor_now(now);
         self.vigor_shown += (vigor - self.vigor_shown) * (dt / 150.0).min(1.0);
+        let paused = self.dead() || world.id.key() == "market";
         if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {
             self.consume_xp(now);
-        } else if self.dead() || world.id.key() == "market" {
+        } else if paused {
             self.xp_tick = now;
         } else if !self.xp_ready(now) {
             let xp_ticks = ((now - self.xp_tick) / crate::skill::XP_TICK_MS) as u32;
@@ -815,6 +841,16 @@ impl Hero {
                 self.add_xp(xp_ticks, now);
             }
         }
+        // A server tick can arrive on either side of our predicted tick.
+        let target = self.xp_progress(now);
+        let point = 1.0 / crate::skill::XP_MAX as f32;
+        let step = elapsed / crate::skill::XP_TICK_MS as f32 * point;
+        self.xp_shown = if paused || (target - self.xp_shown).abs() > 2.0 * point {
+            target
+        } else {
+            let predicted = self.xp_shown + step;
+            predicted + (target - predicted) * (elapsed / 600.0).min(1.0)
+        };
         if let Act::Dead { .. } = self.act {
             self.follow(now, world);
             return None;
