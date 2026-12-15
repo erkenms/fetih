@@ -937,23 +937,10 @@ mod tests {
             items
         };
         let initial = multiset(&inv);
-        let all_gear = [
-            Gear::Head,
-            Gear::Neck,
-            Gear::Ring,
-            Gear::Right,
-            Gear::Left,
-            Gear::Body,
-            Gear::Boots,
-            Gear::RightAccessory,
-            Gear::LeftAccessory,
-            Gear::Steed,
-            Gear::Crop,
-        ];
         let spots: Vec<Spot> = (0..BAG_SLOTS)
             .map(Spot::Bag)
-            .chain(all_gear.into_iter().map(Spot::Worn))
-            .chain(all_gear.into_iter().map(Spot::Alt))
+            .chain(Gear::ALL.into_iter().map(Spot::Worn))
+            .chain(Gear::ALL.into_iter().map(Spot::Alt))
             .collect();
 
         for _ in 0..2000 {
@@ -962,13 +949,13 @@ mod tests {
             }
             let from = spots[rng.usize(spots.len())];
             let to = spots[rng.usize(spots.len())];
-            let before = inv.clone();
+            let before = inv;
             let ok = inv.swap_unchecked(from, to);
             if !ok {
                 assert_eq!(inv, before, "failed swap mutated inventory");
             }
             assert_eq!(multiset(&inv), initial, "swap did not conserve items");
-            for g in all_gear.into_iter().filter(|g| !ALT_GEAR.contains(g)) {
+            for g in Gear::ALL.into_iter().filter(|g| !ALT_GEAR.contains(g)) {
                 assert_eq!(
                     inv.alt[g as usize], None,
                     "{g:?} has no place in the alternate set"
@@ -978,7 +965,7 @@ mod tests {
             if let Some(r) = inv.worn(Gear::Right) {
                 assert_ne!(r / 1000, 612, "612xxx must never sit in right hand");
             }
-            for slot in all_gear {
+            for slot in Gear::ALL {
                 if slot == Gear::Left {
                     continue;
                 }

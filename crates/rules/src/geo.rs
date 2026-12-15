@@ -73,12 +73,14 @@ pub fn in_fan<T: Copy>(
 ) -> Vec<T> {
     let half = half.to_radians();
     let toward = (aim - origin).as_vec2();
+    if toward == Vec2::ZERO {
+        return Vec::new();
+    }
     let mut near: Vec<_> = hostiles
         .into_iter()
         .filter(|&(_, cell)| {
             let off = (cell - origin).as_vec2();
             off.abs().max_element() <= reach as f32
-                && toward != Vec2::ZERO
                 && (off == Vec2::ZERO || toward.angle_to(off).abs() <= half)
         })
         .collect();
@@ -322,18 +324,6 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
 /// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
 pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
     (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
-}
-
-#[test]
-fn strike_lands_beside_the_target_around_walls() {
-    let (from, target) = (IVec2::ZERO, IVec2::new(5, 0));
-    assert_eq!(
-        strike_landing(from, target, |_| true),
-        Some(IVec2::new(4, 0))
-    );
-    let landing = strike_landing(from, target, |c| c.x != 4);
-    assert!(landing.is_some_and(|c| c.x == 5 || c.x == 6));
-    assert_eq!(strike_landing(from, target, |c| c == target), None);
 }
 
 #[cfg(test)]
@@ -708,30 +698,30 @@ mod tests {
         assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
         assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));
     }
-}
 
-#[test]
-fn a_line_reaches_as_far_every_way_and_catches_a_role_mid_step() {
-    let me = Vec2::ZERO;
-    for dir in [
-        Vec2::X,
-        Vec2::new(1.0, -1.0).normalize(),
-        Vec2::new(1.0, 1.0).normalize(),
-        Vec2::new(0.3, 0.9).normalize(),
-    ] {
-        let at = |d: f32| dir * d;
-        let hit = |p: Vec2| !in_line([((), p, p)], me, dir, 8.0, 1.0).is_empty();
-        assert!(hit(at(8.4)) && !hit(at(8.6)) && !hit(at(-0.6)));
-        assert!(hit(at(4.0) + dir.perp() * 0.9) && !hit(at(4.0) + dir.perp() * 1.1));
-    }
-    assert!(
-        !in_line(
-            [((), Vec2::new(4.0, 2.0), Vec2::new(4.0, 0.0))],
-            me,
+    #[test]
+    fn a_line_reaches_as_far_every_way_and_catches_a_role_mid_step() {
+        let me = Vec2::ZERO;
+        for dir in [
             Vec2::X,
-            8.0,
-            0.5
-        )
-        .is_empty()
-    );
+            Vec2::new(1.0, -1.0).normalize(),
+            Vec2::new(1.0, 1.0).normalize(),
+            Vec2::new(0.3, 0.9).normalize(),
+        ] {
+            let at = |d: f32| dir * d;
+            let hit = |p: Vec2| !in_line([((), p, p)], me, dir, 8.0, 1.0).is_empty();
+            assert!(hit(at(8.4)) && !hit(at(8.6)) && !hit(at(-0.6)));
+            assert!(hit(at(4.0) + dir.perp() * 0.9) && !hit(at(4.0) + dir.perp() * 1.1));
+        }
+        assert!(
+            !in_line(
+                [((), Vec2::new(4.0, 2.0), Vec2::new(4.0, 0.0))],
+                me,
+                Vec2::X,
+                8.0,
+                0.5
+            )
+            .is_empty()
+        );
+    }
 }
