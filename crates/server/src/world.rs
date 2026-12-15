@@ -2415,7 +2415,7 @@ impl World {
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         let p = self.players.get_mut(&id).unwrap();
-        let prev_steed = p.inv().steed();
+        let prev_steed = p.worn_inv().steed();
         p.set_inv(inv);
         let steed = inv.steed();
         if steed.is_none() {
@@ -2520,7 +2520,7 @@ impl World {
                 let p = self.players.get_mut(&id).unwrap();
                 if !p.dead() {
                     let max = p.stats();
-                    let max_vigor = p.inv().max_vigor().max(1000);
+                    let max_vigor = p.worn_inv().max_vigor().max(rules::gear::BASE_VIGOR);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
                     p.fight.status.vigor = max_vigor;
                     p.dirty = true;

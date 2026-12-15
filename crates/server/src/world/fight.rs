@@ -129,6 +129,11 @@ impl Player {
         )
     }
 
+    /// Equipped slots only (no bag scan), for read-only combat/tick checks.
+    pub(super) fn worn_inv(&self) -> Inventory {
+        Inventory::from_stacks(&[], &self.hero.worn, &self.hero.alt, self.hero.alt_on)
+    }
+
     pub(super) fn set_inv(&mut self, inv: &Inventory) {
         (self.hero.bag, self.hero.worn, self.hero.alt) = inv.stacks();
         self.hero.alt_on = inv.alt_on;
@@ -140,12 +145,12 @@ impl Player {
     }
 
     pub(super) fn stats(&self) -> Stats {
-        let inv = self.inv();
+        let inv = self.worn_inv();
         hero::stats(self.profession(), self.hero.level, inv.worn_items())
     }
 
     pub(super) fn power(&self) -> u32 {
-        hero::battle_power(self.hero.level, &self.inv())
+        hero::battle_power(self.hero.level, &self.worn_inv())
     }
 
     fn train(&mut self, id: u32) {
@@ -191,7 +196,7 @@ impl Player {
 
     /// How it looks: a ghost, a monster it became, Path of Shadow's suit, or its clothes.
     pub(super) fn derived_look(&self, now: f64) -> Look {
-        let inv = self.inv();
+        let inv = self.worn_inv();
         let ghost = self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS;
         let transform = self
             .fight
@@ -204,7 +209,7 @@ impl Player {
             transform,
             self.fight.status.shadow,
             self.fight.status.mounted,
-            self.power(),
+            hero::battle_power(self.hero.level, &inv),
         )
     }
 
@@ -214,11 +219,15 @@ impl Player {
         if passive(s.sort) || (self.hero.map.key() == "market" && !s.market) {
             return false;
         }
-        let inv = self.inv();
         let arrows = if s.weapon == 500 {
             arrows_per_cast(s.represent, level)
         } else {
             0
+        };
+        let inv = if arrows > 0 {
+            self.inv()
+        } else {
+            self.worn_inv()
         };
         let shadow = self.fight.status.shadow;
         let form = match s.needs_status {
@@ -238,7 +247,7 @@ impl Player {
     }
 
     fn holds(&self, family: u32) -> bool {
-        self.inv().hands().any(|id| id / 1000 == family)
+        self.worn_inv().hands().any(|id| id / 1000 == family)
     }
 }
 
@@ -1154,7 +1163,7 @@ impl World {
         let Some((_, s, rank)) = p.known(BLACK_SPOT_ID) else {
             return;
         };
-        if !guaranteed && !held(s.weapon, p.inv().hands()) {
+        if !guaranteed && !held(s.weapon, p.worn_inv().hands()) {
             return;
         }
         let (chance, secs) = (rank.percent, rank.step_secs);
@@ -2876,8 +2885,8 @@ impl World {
             self.send_me(id);
             return;
         }
-        let inv = p.inv();
-        let shield = held(SHIELDS, inv.hands());
+        let inv = p.worn_inv();
+        let shield = inv.shield().is_some();
         let knife = inv.knife().is_some();
         let steed = inv.steed();
         let max_vigor = inv.max_vigor();
