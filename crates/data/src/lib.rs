@@ -756,9 +756,16 @@ struct RawMap {
     art: String,
     #[serde(default)]
     peaceful: bool,
-    revive: Option<RawPlace>,
+    revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRevive {
+    map: Option<String>,
+    at: Cell,
 }
 
 #[derive(Deserialize)]
@@ -887,7 +894,12 @@ fn load() -> Result<Data, String> {
             revive: m
                 .revive
                 .as_ref()
-                .map(|p| place("maps.toml", p))
+                .map(|p| {
+                    Ok::<_, String>(Place {
+                        map: map("maps.toml", p.map.as_deref().unwrap_or(key))?,
+                        at: p.at,
+                    })
+                })
                 .transpose()?,
             exits: m
                 .exits
