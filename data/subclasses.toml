@@ -67,7 +67,7 @@ study = [100, 200, 300, 400, 500, 1000, 4000, 9000]
 key = "performer"
 name = "Sanatçı"  # Performer
 gift = "attack"
-about = "Fiziksel Saldırı +{gift}; Büyü Saldırısı +{gift}"  # Physical Attack +100; Magic Attack +100
+about = "Fiziksel Saldırı +{gift}\nBüyü Saldırısı +{gift}"  # Physical Attack +100; Magic Attack +100
 picture = "FitWork_DadivisionPic"
 master = "performer_master"
 gifts = [100, 200, 300, 400, 500, 600, 700, 800, 1000]
@@ -81,6 +81,9 @@ dances = [
     { name = "Dans 6", action = 6, level = 1 },  # Dance6
     { name = "Dans 7", action = 7, level = 1 },  # Dance7
     { name = "Dans 8", action = 8, level = 1 },  # Dance8
+    { name = "Dans 9", action = 10, level = 1 },  # Dance9
+    { name = "Dans 10", action = 11, level = 1 },  # Dance10
+    { name = "Dans 11", action = 12, level = 1 },  # Dance11
     { name = "Savaş Dansı", action = 13, level = 1 },  # BattleDance
     { name = "Zafer", action = 14, level = 3 },  # Triumph
     { name = "Tepiniş", action = 15, level = 5 },  # StepStomp

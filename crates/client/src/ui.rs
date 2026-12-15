@@ -291,7 +291,9 @@ const ACTIONS: [(&str, u32); 10] = [
 ];
 /// `CDlgDanceAct`'s 16 buttons, `421-2719` on, hold the hero's dances in order.
 const DANCE_KEY: usize = 2719;
-const DANCE_BUTTONS: usize = 16;
+const DANCE_GUI: usize = 16;
+const DANCE_BUTTONS: usize = 20;
+const DANCE_STEP: f32 = 45.0;
 const CHAT_MAX_MESSAGES: usize = 200;
 /// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
 const EMOTE: u32 = 0xE000;
@@ -1215,6 +1217,7 @@ enum ActionPanel {
     Dances,
 }
 
+#[derive(Clone)]
 struct Control {
     pos: Vec2,
     size: Vec2,
@@ -1373,6 +1376,15 @@ impl Ui {
                     ani,
                     stacked: false,
                 });
+            }
+        }
+        // GUI.ini's dance buttons stop at 16, one in the last row; the row is filled on their grid.
+        let dance = |i: usize| format!("421-{}", DANCE_KEY + i);
+        if let Some(last) = controls.get(&dance(DANCE_GUI - 1)).cloned() {
+            for i in DANCE_GUI..DANCE_BUTTONS {
+                let step = Vec2::new(DANCE_STEP * (i - DANCE_GUI + 1) as f32, 0.0);
+                let pos = last.pos + step;
+                controls.insert(dance(i), Control { pos, ..last.clone() });
             }
         }
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
