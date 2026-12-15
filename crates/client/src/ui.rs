@@ -2345,8 +2345,12 @@ impl Ui {
         use crate::gfx::XpPhase;
         let (phase, ratio, elapsed) = if ready {
             let left = hero.xp_ready_until - now;
-            let window = crate::skill::XP_WINDOW_MS;
-            (XpPhase::Ready, (left / window) as f32, window - left)
+            let window = (hero.xp_ready_until - hero.xp_ready_since).max(1.0);
+            (
+                XpPhase::Ready,
+                (left / window) as f32,
+                now - hero.xp_ready_since,
+            )
         } else if let Some(xp) = active_xp {
             let left = (xp.until - now) / xp.total_ms.max(1.0);
             (XpPhase::Active, left as f32, now - xp.start)

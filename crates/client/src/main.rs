@@ -7568,8 +7568,11 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     game.become_class(0, debug::Preset::Skilled);
     game.hero.add_xp(100, 40_000.0);
     assert!(game.hero.xp_ready(40_000.0));
-    game.update(60_000.0);
-    assert!(!game.hero.xp_ready(60_000.0) && game.hero.xp == 0);
+    game.hero.sync_xp(100, 60_133.0, 40_133.0);
+    assert_eq!(game.hero.xp_ready_since, 40_000.0);
+    assert!(game.hero.xp_ready(60_000.0));
+    game.update(60_133.0);
+    assert!(!game.hero.xp_ready(60_133.0) && game.hero.xp == 0);
 }
 
 #[test]

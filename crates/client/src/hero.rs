@@ -122,6 +122,7 @@ pub struct Hero {
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
     pub xp: u32,
     pub xp_ready_until: f64,
+    pub xp_ready_since: f64,
     pub effects: net::Effects,
     pub infamy: net::Infamy,
     pub pk_mode: net::PkMode,
@@ -200,6 +201,7 @@ impl Hero {
             mp: 0,
             xp: 0,
             xp_ready_until: 0.0,
+            xp_ready_since: 0.0,
             effects: net::Effects::default(),
             infamy: net::Infamy::default(),
             pk_mode: net::PkMode::default(),
@@ -263,6 +265,10 @@ impl Hero {
         if xp > self.xp || xp == 0 && self.xp > 0 {
             self.xp_tick = now;
         }
+        // Confirmation may adjust the deadline, but must not replay the ready flash.
+        if ready_until > now && !self.xp_ready(now) {
+            self.xp_ready_since = ready_until - crate::skill::XP_WINDOW_MS;
+        }
         self.xp = xp;
         self.xp_ready_until = ready_until;
     }
@@ -283,6 +289,7 @@ impl Hero {
         }
         self.xp = (self.xp + amount).min(crate::skill::XP_MAX);
         if self.xp >= crate::skill::XP_MAX {
+            self.xp_ready_since = now;
             self.xp_ready_until = now + crate::skill::XP_WINDOW_MS;
         }
     }
