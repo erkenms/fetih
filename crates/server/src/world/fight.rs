@@ -2920,7 +2920,9 @@ impl World {
             f.vigor_at
         };
         let ticks = ((now - rest) / 1000.0).max(0.0) as u32;
-        if steed.is_some() && ticks > 0 {
+        if steed.is_none() {
+            f.vigor_at = now;
+        } else if ticks > 0 {
             let gain = rules::gear::vigor_regen(!mounted || gesture == hero::SIT);
             f.status.vigor = (f.status.vigor + ticks.saturating_mul(gain)).min(max_vigor);
             f.vigor_at = rest + f64::from(ticks) * 1000.0;
