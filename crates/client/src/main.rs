@@ -1,3 +1,4 @@
+mod air;
 mod debug;
 mod effect;
 mod gfx;
@@ -3508,6 +3509,20 @@ impl Game {
                 }
             }
         }
+        let sky = w.id.get().air.as_ref().map(|air| air::Sky {
+            air,
+            glades: air
+                .glades
+                .iter()
+                .map(|&c| w.cell_to_world(IVec2::from_array(c)))
+                .collect(),
+            min: view_min,
+            max: view_max,
+            t: (now / 1000.0 % 100_000.0) as f32,
+        });
+        if let Some(sky) = &sky {
+            air::behind(gfx, f, sky);
+        }
         let t0 = ((view_min - w.tile_origin) / tile)
             .floor()
             .as_ivec2()
@@ -3516,18 +3531,28 @@ impl Game {
             .ceil()
             .as_ivec2()
             .min(IVec2::new(w.tiles_w, w.tiles_h));
+        let mut ground = Vec::new();
         for ty in t0.y..t1.y {
             for tx in t0.x..t1.x {
                 if let Some(path) = &w.tiles[(ty * w.tiles_w + tx) as usize]
                     && let Some((_, uv)) = gfx.ground_tile(path)
                 {
                     let at = w.tile_origin + tile * Vec2::new(tx as f32, ty as f32);
-                    f.quad(path, at, tile + 0.5 / camera.scale, uv, [1.0; 4]);
+                    ground.push((path.as_str(), at, tile, uv));
                 }
             }
         }
+        if let Some(sky) = &sky {
+            air::shade(f, sky.air, &ground);
+        }
+        for &(path, at, size, uv) in &ground {
+            f.quad(path, at, size + 0.5 / camera.scale, uv, [1.0; 4]);
+        }
 
         f.end_ground();
+        if let Some(sky) = &sky {
+            air::on_ground(f, sky);
+        }
 
         let margin = Vec2::splat(800.0);
         let visible: Vec<&world::Sprite> = w
@@ -4388,6 +4413,9 @@ impl Game {
                 None,
                 *age,
             );
+        }
+        if let Some(sky) = &sky {
+            air::before(gfx, f, sky);
         }
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center =

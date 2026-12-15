@@ -1,7 +1,9 @@
 # Every place a hero can be, by our own name. `art` is the client map it is drawn with (one of
 # assets/maps.txt, or the original art where a map isn't upscaled). `peaceful`: heroes can't
 # hurt each other there. `revive`: where its dead rise, else where they fell. `exits`: a
-# portal's cell, the map it leads to, and the cell it lands on.
+# portal's cell, the map it leads to, and the cell it lands on. `air`: the haze (rgba) over its
+# back layers, how dark the ground's shadow falls on them, the sun's direction on screen, and
+# the cells where sunbeams break through.
 # A name's comment is the map's English name.
 
 # Where a new hero starts: Twin City, by the start's monsters.
@@ -95,6 +97,7 @@ art = "newbie"
 name = "Anka Kalesi"  # Phoenix Castle
 art = "woods"
 revive = { map = "phoenix_castle", at = [193, 266] }
+air = { haze = [0.78, 0.9, 0.6, 0.22], shade = 0.8, sun = [-0.35, 1.0], glades = [[155, 247]] }
 exits = [
     { at = [5, 376], to = "twin_city", land = [807, 523] },
 ]

@@ -40,6 +40,21 @@ pub struct Map {
     pub peaceful: bool,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
+    pub air: Option<Air>,
+}
+
+/// The light and air drawn over a map's back layers and ground.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Air {
+    /// Colour and strength of the haze over the back layers.
+    pub haze: [f32; 4],
+    /// How dark the ground's shadow falls on the back layers.
+    pub shade: f32,
+    /// Which way sunlight falls, in screen axes.
+    pub sun: [f32; 2],
+    /// Cells where sunbeams break through, with pollen drifting in them.
+    pub glades: Vec<Cell>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -854,6 +869,7 @@ struct RawMap {
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
+    air: Option<Air>,
 }
 
 #[derive(Deserialize)]
@@ -979,6 +995,7 @@ fn load() -> Result<Data, String> {
             name: m.name.clone(),
             art: m.art.clone(),
             peaceful: m.peaceful,
+            air: m.air.clone(),
             revive: m
                 .revive
                 .as_ref()
