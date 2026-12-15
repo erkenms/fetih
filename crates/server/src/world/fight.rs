@@ -218,7 +218,6 @@ impl Player {
             self.fight.status.shadow,
             self.fight.status.mounted,
             hero::battle_power(self.hero.level, &inv),
-            &self.hero.subclasses,
         )
     }
 

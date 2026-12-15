@@ -1216,7 +1216,6 @@ impl Game {
                     level: tier,
                 })
                 .collect(),
-            suit: false,
             study: if preset == Preset::Skilled { 10_000 } else { 0 },
         };
         self.send_command(net::Command::Subclasses(subclasses.clone()));
@@ -1616,10 +1615,7 @@ impl Game {
             self.debug
                 .set(Field::PortalLand, format!("{},{}", p.land[0], p.land[1]));
         }
-        if !matches!(
-            self.debug.focus,
-            Some(Field::ReviveMap | Field::ReviveCell)
-        ) {
+        if !matches!(self.debug.focus, Some(Field::ReviveMap | Field::ReviveCell)) {
             match self.online.revive {
                 Some((map, at)) => {
                     self.debug.set(Field::ReviveMap, map);
@@ -2166,11 +2162,10 @@ impl Game {
                 }
             }
             Tab::Portals => {
-                let marker =
-                    |f: &mut Frame, at: Vec2, fill: [f32; 4], edge: [f32; 4]| {
-                        f.diamond(at, half * 1.15, fill);
-                        outline(f, at, half * 1.15, 2.0, edge);
-                    };
+                let marker = |f: &mut Frame, at: Vec2, fill: [f32; 4], edge: [f32; 4]| {
+                    f.diamond(at, half * 1.15, fill);
+                    outline(f, at, half * 1.15, 2.0, edge);
+                };
                 for (id, p) in &self.online.edit_portals {
                     let at = center(IVec2::from_array(p.at));
                     if !on_screen(at, half * 4.0) {
@@ -2198,13 +2193,26 @@ impl Game {
                         let at = center(IVec2::from_array(cell));
                         if on_screen(at, half * 4.0) {
                             marker(f, at, fill, edge);
-                            tag(gfx, f, font, label, at + Vec2::Y * (half.y * 1.2 + 8.0), WHITE, dpi);
+                            tag(
+                                gfx,
+                                f,
+                                font,
+                                label,
+                                at + Vec2::Y * (half.y * 1.2 + 8.0),
+                                WHITE,
+                                dpi,
+                            );
                         }
                     };
                 if let Some((m, c)) = self.online.revive
                     && m == self.world.id
                 {
-                    draw_point(c, "Spawn", [0.95, 0.72, 0.14, 0.35], [1.0, 0.82, 0.22, 0.95]);
+                    draw_point(
+                        c,
+                        "Spawn",
+                        [0.95, 0.72, 0.14, 0.35],
+                        [1.0, 0.82, 0.22, 0.95],
+                    );
                 }
                 if self.online.start.0 == self.world.id {
                     draw_point(

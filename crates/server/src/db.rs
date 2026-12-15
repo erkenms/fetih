@@ -42,9 +42,8 @@ impl Db {
                 skills TEXT NOT NULL DEFAULT '',
                 -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
                 alt_on INTEGER NOT NULL DEFAULT 0,
-                -- Its subclasses: key:level, comma separated; whether it wears their suit.
+                -- Its subclasses: key:level, comma separated.
                 subclasses TEXT NOT NULL DEFAULT '',
-                suit INTEGER NOT NULL DEFAULT 0,
                 study INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
@@ -68,7 +67,6 @@ impl Db {
             ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
             ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
             ("subclasses", "TEXT NOT NULL DEFAULT ''"),
-            ("suit", "INTEGER NOT NULL DEFAULT 0"),
             ("study", "INTEGER NOT NULL DEFAULT 0"),
         ] {
             let exists: bool = c.query_row(
@@ -188,7 +186,7 @@ impl Db {
         self.0
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on,
-                    subclasses, suit, study
+                    subclasses, study
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -222,8 +220,7 @@ impl Db {
                         skills: Vec::new(),
                         subclasses: subclasses(
                             &r.get::<_, String>(18)?,
-                            r.get(19)?,
-                            r.get::<_, i64>(20)? as u64,
+                            r.get::<_, i64>(19)? as u64,
                         ),
                     };
                     for entry in r.get::<_, String>(14)?.split(',') {
@@ -276,12 +273,12 @@ impl Db {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
-                pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18, suit = ?19,
-                study = ?20 WHERE name = ?1",
+                pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
+                study = ?19 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
-                subclass_list(&hero.subclasses), hero.subclasses.suit,
+                subclass_list(&hero.subclasses),
                 hero.subclasses.study as i64],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
@@ -316,7 +313,7 @@ fn subclass_list(s: &net::Subclasses) -> String {
 }
 
 /// A subclass no longer in the data is gone.
-fn subclasses(list: &str, suit: bool, study: u64) -> net::Subclasses {
+fn subclasses(list: &str, study: u64) -> net::Subclasses {
     let joined: Vec<net::Subclass> = list
         .split(',')
         .filter_map(|entry| {
@@ -329,11 +326,7 @@ fn subclasses(list: &str, suit: bool, study: u64) -> net::Subclasses {
             })
         })
         .collect();
-    net::Subclasses {
-        joined,
-        suit,
-        study,
-    }
+    net::Subclasses { joined, study }
 }
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.

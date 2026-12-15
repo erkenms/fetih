@@ -37,12 +37,10 @@ pub struct Subclass {
     pub level: u8,
 }
 
-/// A hero's subclasses. Each gives its gift by its level; `suit` is whether the hero wears
-/// the suit one of them has.
+/// A hero's subclasses. Each gives its gift by its level.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Subclasses {
     pub joined: Vec<Subclass>,
-    pub suit: bool,
     pub study: u64,
 }
 
@@ -64,13 +62,6 @@ impl Subclasses {
             .filter(|(s, _)| s.gift == gift)
             .map(|(s, level)| s.gift_at(level))
             .sum()
-    }
-
-    /// The suit the hero wears, if it wears one.
-    pub fn worn_suit(&self) -> Option<data::Suit> {
-        self.suit
-            .then(|| self.levels().find_map(|(s, _)| s.suit))
-            .flatten()
     }
 
     /// The study points for `key`'s next level, if the hero has them.
@@ -283,8 +274,7 @@ fn shadow_look(mut look: Look, power: u32) -> Look {
     look
 }
 
-/// How a hero looks after ghost, transformation, Path of Shadow, its subclass's suit (the
-/// Performer's), and mount overrides.
+/// How a hero looks after ghost, transformation, Path of Shadow, and mount overrides.
 pub fn effective_look(
     inv: &Inventory,
     ghost: bool,
@@ -292,13 +282,8 @@ pub fn effective_look(
     shadow: bool,
     mounted: bool,
     power: u32,
-    subclasses: &Subclasses,
 ) -> Look {
-    let mut dressed = look(inv);
-    if let Some(suit) = subclasses.worn_suit() {
-        dressed.armor = suit.armor;
-        dressed.head = 119_000 + suit.hair;
-    }
+    let dressed = look(inv);
     if ghost {
         return Look::ghost(dressed.body);
     }
@@ -388,33 +373,12 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(
-                effective_look(
-                    &inv,
-                    true,
-                    Some(200),
-                    true,
-                    true,
-                    400,
-                    &Subclasses::default()
-                )
-                .is_ghost()
-            );
+            assert!(effective_look(&inv, true, Some(200), true, true, 400,).is_ghost());
             assert_eq!(
-                effective_look(
-                    &inv,
-                    false,
-                    Some(200),
-                    true,
-                    true,
-                    400,
-                    &Subclasses::default()
-                )
-                .body,
+                effective_look(&inv, false, Some(200), true, true, 400,).body,
                 200
             );
-            let mounted_shadow =
-                effective_look(&inv, false, None, true, true, 400, &Subclasses::default());
+            let mounted_shadow = effective_look(&inv, false, None, true, true, 400);
             assert!(mounted_shadow.mount.is_some());
             assert!(mounted_shadow.armor >= 899_050);
         }

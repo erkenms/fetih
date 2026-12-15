@@ -485,8 +485,6 @@ pub enum Up {
 pub enum SubclassAct {
     /// Pays study points for its next level.
     Raise(String),
-    /// Puts on or takes off the suit of a subclass that has one.
-    Suit(bool),
 }
 
 /// Only status visible to the other players.

@@ -95,9 +95,7 @@ impl Ui {
         }
     }
 
-    /// A button of ours from `x` (its left, or its right if `right`) along the card's bottom;
-    /// pressed while held or `on`.
-    #[allow(clippy::too_many_arguments)]
+    /// A button of ours in the card's bottom right; pressed while held.
     fn card_button(
         &mut self,
         gfx: &mut Gfx,
@@ -105,18 +103,11 @@ impl Ui {
         key: String,
         label: &str,
         card: Vec2,
-        right: bool,
-        on: bool,
         dpi: f32,
     ) {
-        let down = on || self.down.as_deref() == Some(key.as_str());
+        let down = self.down.as_deref() == Some(key.as_str());
         let width = Pill::width(&self.title, label);
-        let x = if right {
-            CARD.x - MARGIN - width
-        } else {
-            MARGIN
-        };
-        let at = card + Vec2::new(x, CARD.y - MARGIN - PILL.1 as f32);
+        let at = card + CARD - Vec2::new(MARGIN + width, MARGIN + PILL.1 as f32);
         let size = self
             .pill
             .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
@@ -213,11 +204,7 @@ impl Ui {
                 }
             } else {
                 let (key, label) = (format!("594-up {i}"), data::text("subclass_raise"));
-                self.card_button(gfx, f, key, label, card, true, false, dpi);
-            }
-            if sub.suit.is_some() {
-                let (label, on) = (data::text("subclass_suit"), self.subclasses.suit);
-                self.card_button(gfx, f, "594-suit".into(), label, card, false, on, dpi);
+                self.card_button(gfx, f, key, label, card, dpi);
             }
         }
 
@@ -318,10 +305,6 @@ impl Ui {
                 }
             }
             "452-cancel" => self.subclass_ask = None,
-            "594-suit" => {
-                let act = SubclassAct::Suit(!self.subclasses.suit);
-                self.subclass_acts.push(act);
-            }
             _ => {
                 let Some(sub) = key
                     .strip_prefix("594-up ")

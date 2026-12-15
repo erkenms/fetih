@@ -2507,12 +2507,6 @@ impl World {
                     joined.level += 1;
                 }
             }
-            net::SubclassAct::Suit(on) => {
-                s.suit = on;
-                if on && s.worn_suit().is_none() {
-                    return;
-                }
-            }
         }
         self.set_subclasses(id, s);
     }
@@ -2522,13 +2516,46 @@ impl World {
         if p.hero.subclasses == s {
             return;
         }
+        let joined: Vec<String> = s
+            .joined
+            .iter()
+            .filter(|j| p.hero.subclasses.get(&j.key).is_none())
+            .map(|j| j.key.clone())
+            .collect();
         p.hero.subclasses = s.clone();
         p.dirty = true;
         let max = p.stats();
         p.hero.hp = p.hero.hp.min(max.max_hp);
         p.tell(Down::Subclasses(s));
+        for key in joined {
+            self.joining_gift(id, &key);
+        }
         self.refresh_look(id);
         self.send_me(id);
+    }
+
+    /// What joining subclass `key` gives, put in the bag unless the hero has one.
+    fn joining_gift(&mut self, id: u32, key: &str) {
+        let data = data::get();
+        let Some(&item) = data
+            .subclass(key)
+            .and_then(|s| data.items.get(s.gives.as_ref()?))
+        else {
+            return;
+        };
+        self.edit_items(id, |hero| {
+            let held = [&hero.bag, &hero.worn, &hero.alt]
+                .into_iter()
+                .flatten()
+                .any(|s| s.is_some_and(|[i, _]| i == item));
+            let inv =
+                rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn, &hero.alt, hero.alt_on);
+            let Some(cell) = inv.free_spot(item).filter(|_| !held) else {
+                return false;
+            };
+            hero.bag[cell] = Some([item, 1]);
+            true
+        });
     }
 
     fn command(&mut self, id: u32, command: net::Command) {
@@ -2887,11 +2914,26 @@ mod tests {
         };
         let (portal_id, _) = *portals.last().unwrap();
 
-        world.handle(2, Up::Portal { map: dest, cell: [51, 70] });
+        world.handle(
+            2,
+            Up::Portal {
+                map: dest,
+                cell: [51, 70],
+            },
+        );
         assert_eq!(world.players[&2].hero.map, dest);
 
-        world.handle(1, Up::Command(net::Command::SetRevive(Some((dest, [51, 70])))));
-        world.handle(1, Up::Command(net::Command::SetStart { map: dest, cell: [51, 70] }));
+        world.handle(
+            1,
+            Up::Command(net::Command::SetRevive(Some((dest, [51, 70])))),
+        );
+        world.handle(
+            1,
+            Up::Command(net::Command::SetStart {
+                map: dest,
+                cell: [51, 70],
+            }),
+        );
         world.handle(1, Up::Command(net::Command::RemovePortal(portal_id)));
         let Some(Down::Editable {
             portals,

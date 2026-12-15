@@ -522,7 +522,8 @@ pub struct Subclass {
     pub gifts: Vec<u32>,
     /// The study points each level takes to the next.
     pub study: Vec<u64>,
-    pub suit: Option<Suit>,
+    /// The `items.toml` key of what the hero gets on joining it.
+    pub gives: Option<String>,
     #[serde(default)]
     pub dances: Vec<Dance>,
 }
@@ -537,13 +538,6 @@ pub enum Gift {
     Detoxication,
     Attack,
     MaxLife,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Suit {
-    pub armor: u32,
-    pub hair: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1117,6 +1111,9 @@ fn load() -> Result<Data, String> {
         }
         if !npcs.iter().any(|n| n.key == s.master) {
             return Err(format!("{file}: no NPC {}", s.master));
+        }
+        if let Some(gives) = s.gives.as_ref().filter(|g| !items.contains_key(*g)) {
+            return Err(format!("{file}: no item {gives}"));
         }
         if s.dances
             .iter()

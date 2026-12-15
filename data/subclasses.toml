@@ -8,7 +8,7 @@
 # physical and magic attack), max_life. `about` says it, `{gift}` where the number goes.
 # `picture` is its picture in the window. `gifts`: per level 1-9. `study`: the study points
 # from each level to the next.
-# `suit`: what the hero may wear while it has the subclass (its armor and hair).
+# `gives`: what the hero gets on joining it (an `items.toml` key).
 # `dances`: in the dance window's order, a dance the hero may do from its level on, and the
 # action it plays.
 # A comment is the client's English.
@@ -72,7 +72,7 @@ picture = "FitWork_DadivisionPic"
 master = "performer_master"
 gifts = [100, 200, 300, 400, 500, 600, 700, 800, 1000]
 study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
-suit = { armor = 899040, hair = 356 }
+gives = "performer_suit"
 dances = [
     { name = "Dans 2", action = 2, level = 1 },  # Dance2
     { name = "Dans 3", action = 3, level = 1 },  # Dance3

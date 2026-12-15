@@ -258,7 +258,6 @@ subclass_too_low = "Alt sınıfa katılmak için en az %s. seviye olmalısın." 
 subclass_lev = "Sv.%s"  # Lv.%d
 subclass_study = "Çalışma Puanı:"  # Study Points:
 subclass_raise = "Yükselt"  # Upgrade
-subclass_suit = "Kostüm"  # Switch / Restore
 subclass_raise_needs = "Sv.%s için %s Çalışma Puanı gerekir."  # Lv.%d requires: Study Points: %I64d
 subclass_raise_ask = "Çalışma Puanı: %s. Alt sınıfını yükseltmek için %s Çalışma Puanı harcansın mı?"  # Current Study Pts: %I64d. Pay %I64d Study Points to upgrade your sub-class?
 subclass_yes = "Evet"  # Yes

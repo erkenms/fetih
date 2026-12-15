@@ -1074,7 +1074,6 @@ impl Game {
             self.status.shadow,
             self.hero.mounted,
             self.battle_power(),
-            &self.hero.subclasses,
         )
     }
 
