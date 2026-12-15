@@ -1234,8 +1234,6 @@ pub struct Ui {
     arrow_icon: Option<String>,
     arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
-    /// `StrRes.ini`'s lines by number, in the pack's Turkish where it has them.
-    pub items: HashMap<u32, Item>,
     pub inv: Inventory,
     pub silver: u32,
     /// Items' own models, for their pictures; none for an item drawn by its icon.
@@ -1449,7 +1447,6 @@ impl Ui {
                 close.size = size;
             });
         }
-        let items = data::get().all_items().map(|i| (i.id, i.clone())).collect();
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
         // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
@@ -1553,7 +1550,6 @@ impl Ui {
             arrow_icon,
             arrow_offset,
             emotions,
-            items,
             silver: 0,
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
@@ -1815,12 +1811,8 @@ impl Ui {
         }
     }
 
-    pub fn worn_items(&self) -> impl Iterator<Item = &Item> {
-        self.inv
-            .outfit()
-            .into_iter()
-            .flatten()
-            .filter_map(|stack| self.items.get(&stack.id))
+    pub fn worn_items(&self) -> impl Iterator<Item = &'static Item> + use<> {
+        self.inv.worn_items()
     }
 
     /// A profession by its `classes.toml` key or name ("InternTrojan" works too).
@@ -4860,7 +4852,7 @@ impl Ui {
 
     /// `C2DMapItem::Show` for the item under the mouse: its name in `0xffff00`, centred on `top`.
     pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
-        let Some(item) = self.items.get(&id) else {
+        let Some(item) = data::get().item(id) else {
             return;
         };
         let at = Vec2::new(
@@ -4988,7 +4980,7 @@ impl Ui {
             .and_then(|k| k.strip_prefix("shop "))
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
-            .and_then(|id| self.items.get(&id));
+            .and_then(|id| data::get().item(id));
         let (item, price_line) = if let Some(item) = shop_item {
             (
                 item,
@@ -5002,7 +4994,7 @@ impl Ui {
             let Some(item) = self
                 .inv
                 .get(spot)
-                .and_then(|stack| self.items.get(&stack.id))
+                .and_then(|stack| data::get().item(stack.id))
             else {
                 return;
             };
@@ -5433,7 +5425,7 @@ impl Ui {
         }
         let stack = self.inv.bag.get_mut(slot)?;
         let dose = stack.as_mut()?;
-        let item = self.items.get(&dose.id)?;
+        let item = data::get().item(dose.id)?;
         dose.amount = dose.amount.saturating_sub(1);
         if dose.amount == 0 {
             *stack = None;

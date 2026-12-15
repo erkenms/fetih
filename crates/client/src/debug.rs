@@ -414,7 +414,7 @@ fn search_rank(row: &Row, query: &str) -> Option<u8> {
 }
 
 /// What search field `field` picks from, in the order it lists them.
-fn search_choices(field: Field, ui: &Ui, db: &crate::role::RoleDb, faces: &[i32]) -> Vec<Row> {
+fn search_choices(field: Field, db: &crate::role::RoleDb, faces: &[i32]) -> Vec<Row> {
     let row = |value: String, name: String, note: String, icon| Row {
         value,
         name,
@@ -435,7 +435,7 @@ fn search_choices(field: Field, ui: &Ui, db: &crate::role::RoleDb, faces: &[i32]
     };
     match field {
         Field::Item => {
-            let mut items: Vec<_> = ui.items.values().collect();
+            let mut items: Vec<_> = data::get().all_items().collect();
             items.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
             items
                 .into_iter()
@@ -499,14 +499,13 @@ fn searched(field: Field) -> bool {
     )
 }
 
-fn find_item<'a>(ui: &'a Ui, query: &str) -> Result<&'a Item> {
+fn find_item(query: &str) -> Result<&'static Item> {
     ensure!(!query.is_empty(), "Enter an item ID or name");
     if let Ok(id) = query.parse::<u32>() {
-        return ui.items.get(&id).context("Unknown item ID");
+        return data::get().item(id).context("Unknown item ID");
     }
-    let mut matches = ui
-        .items
-        .values()
+    let mut matches = data::get()
+        .all_items()
         .filter(|i| i.name.eq_ignore_ascii_case(query));
     let item = matches.next().context("Unknown item name")?;
     ensure!(
@@ -971,7 +970,7 @@ impl Game {
             }
             Action::Result(row) => return self.pick_result(row, now),
             Action::GrabItem => {
-                let id = find_item(&self.ui, self.debug.value(Field::Item))?.id;
+                let id = find_item(self.debug.value(Field::Item))?.id;
                 (self.debug.dragged, self.debug.sticky) = (Some(id), true);
             }
             Action::Give => return self.debug_give(),
@@ -1064,10 +1063,9 @@ impl Game {
             Preset::Starter => (1, Profession(class.first)),
             _ => (139, Profession(class.top)),
         };
-        let items = &self.ui.items;
         let pick = |families: &[u32]| {
-            let kin = items
-                .values()
+            let kin = data::get()
+                .all_items()
                 .filter(|i| families.contains(&(i.id / 1000)) && profession.meets(i.profession));
             match preset {
                 Preset::Maxed => kin
@@ -1257,7 +1255,10 @@ impl Game {
             });
             return Ok(None);
         }
-        Ok(Some(format!("Spawned {}", self.ui.items[&id].name)))
+        Ok(Some(format!(
+            "Spawned {}",
+            data::get().item(id).map_or("", |i| i.name.as_str())
+        )))
     }
 
     fn debug_reposition(&mut self, cell: IVec2, now: f64) {
@@ -1298,7 +1299,7 @@ impl Game {
     }
 
     fn debug_give(&mut self) -> Result<Option<String>> {
-        let item = find_item(&self.ui, self.debug.value(Field::Item))?;
+        let item = find_item(self.debug.value(Field::Item))?;
         let (id, name) = (item.id, item.name.clone());
         let amount: u32 = self.debug.parse(Field::Amount, "quantity")?;
         ensure!(amount > 0, "Quantity must be positive");
@@ -1359,11 +1360,11 @@ impl Game {
                     .collect(),
             );
         }
-        let (ui, db, debug) = (&self.ui, &self.db, &mut self.debug);
+        let (db, debug) = (&self.db, &mut self.debug);
         let faces = debug.faces.as_deref().unwrap_or_default();
         debug
             .search
-            .update(field, &query, || search_choices(field, ui, db, faces));
+            .update(field, &query, || search_choices(field, db, faces));
         true
     }
 
@@ -2177,7 +2178,7 @@ impl Game {
                     .count();
                 p.section("Items", &format!("{free} free bag cells"));
                 p.field("Item", Field::Item, "Search", None);
-                if let Ok(item) = find_item(p.ui, p.debug.value(Field::Item)) {
+                if let Ok(item) = find_item(p.debug.value(Field::Item)) {
                     p.card(Action::GrabItem, item.id, &item.name);
                 }
                 p.field(
@@ -3003,7 +3004,7 @@ mod tests {
         );
         assert!(game.hero.skills.is_empty());
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
-        assert_eq!(game.ui.items[&bow].level, 1);
+        assert_eq!(data::get().item(bow).unwrap().level, 1);
         assert!(game.ui.inv.arrows().is_some_and(|s| s.amount == 500));
         assert!(game.ui.inv.bag[0].is_some_and(|s| s.id / 1000 == 613));
 
@@ -3025,7 +3026,10 @@ mod tests {
         assert_eq!(game.ui.inv.worn(Gear::Right), Some(bow));
         game.debug_action(Action::ApplyPreset, 0.0);
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
-        assert_eq!((bow % 10, game.ui.items[&bow].level <= 139), (9, true));
+        assert_eq!(
+            (bow % 10, data::get().item(bow).unwrap().level <= 139),
+            (9, true)
+        );
         let rapid = game.hero.skills.iter().find(|s| s.id == 8000).unwrap();
         assert_eq!(rapid.level, game.ui.magics[&8000].ranks.len() - 1);
         assert_eq!(game.hero.hp, game.hero.stats(game.ui.worn_items()).max_hp);
