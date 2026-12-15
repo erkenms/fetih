@@ -29,7 +29,6 @@ twin_city = [
     { monster = "robin", at = [570, 753], spread = 15, amount = 10, respawn = 10 },
     { monster = "robin", at = [574, 729], spread = 15, amount = 10, respawn = 10 },
     { monster = "robin", at = [557, 693], spread = 15, amount = 10, respawn = 10 },
-    { monster = "game_bird", at = [530, 658], spread = 15, amount = 10, respawn = 10 },
     { monster = "turtledove", at = [631, 525], spread = 15, amount = 10, respawn = 10 },
     { monster = "turtledove", at = [603, 517], spread = 15, amount = 10, respawn = 10 },
     { monster = "turtledove", at = [600, 488], spread = 15, amount = 10, respawn = 10 },
@@ -63,9 +62,6 @@ twin_city = [
     { monster = "apparition", at = [290, 570], spread = 15, amount = 10, respawn = 10 },
     { monster = "apparition", at = [338, 588], spread = 15, amount = 10, respawn = 10 },
     { monster = "apparition", at = [318, 595], spread = 15, amount = 10, respawn = 18 },
-    { monster = "flying_rooster", at = [438, 485], spread = 40, amount = 1, respawn = 240 },
-    { monster = "blue_cooer", at = [668, 526], spread = 40, amount = 1, respawn = 240 },
-    { monster = "game_bird", at = [503, 713], spread = 40, amount = 1, respawn = 240 },
 ]
 
 bird_island = [
