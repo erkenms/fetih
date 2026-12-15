@@ -4523,7 +4523,7 @@ level = 47
 price = 3500
 defense = [52, 55, 62]
 magic_defense = [46, 47, 48]
-about = "Işıyan Cübbe. Keşişlerin ve ermişlerin geleneksel giysisi."  # Radiant Frock. A traditional habit worn by Monks and Saints.
+about = "Keşişlerin ve ermişlerin geleneksel giysisi."  # A traditional habit worn by Monks and Saints.
 
 [radiant_frock_47_monk_frock_3]
 name = "Işıyan Cübbe"  # RadiantFrock
@@ -5907,6 +5907,7 @@ level = 47
 price = 1300
 defense = [28, 29, 30, 31, 33, 37, 42]
 magic_defense = [4, 4, 5, 6, 7, 8, 9]
+about = "Keşişlerin ve ermişlerin geleneksel alın bandı."  # A traditional Headband worn by Monks and Saints.
 
 [pure_headband]
 name = "Saf Alınlık"  # PureHeadband
@@ -18219,7 +18220,7 @@ needs = "intern_monk"
 level = 50
 price = 5920
 attack = [[81, 122], [85, 128], [97, 145]]
-about = "Mücevherli Dua Tespihi. Keşişlerin ve ermişlerin geleneksel silahı."  # Jeweled Prayer Beads. A traditional weapon used by Monks and Saints.
+about = "Keşişlerin ve ermişlerin geleneksel silahı."  # A traditional weapon used by Monks and Saints.
 
 [jeweled_prayer_beads_50_prayer_beads_3]
 name = "Mücevherli Dua Tespihi"  # JeweledPrayerBeads
@@ -21516,2151 +21517,2133 @@ price = 20000
 
 # Garments and weapon accessories change only how the hero looks. Where the client gives
 # several garments one name, a color set is named by its color and the rest numbered.
+about = "Takınca at üstünde dövüşebilir, atından daha az düşersin."  # Equip it to enable fighting on horseback and reduce the rate of being knocked off your steed.
 
 [performer_suit]
 name = "Sanatçı Kostümü"
 type = 899040
 kind = "garment"
 hair = 356
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_phoenix]
 name = "Beyaz Anka"  # WhitePhoenix
 type = 181305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_elegance]
 name = "Beyaz Zerafet"  # WhiteElegance
 type = 181315
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_celestial]
 name = "Beyaz Gökçe"  # WhiteCelestial
 type = 181325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_white]
 name = "Düğün Elbisesi (Beyaz)"  # WeddingGown
 type = 181335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_white]
 name = "Düğün Elbisesi (Beyaz)"  # ColorfulDress
 type = 181345
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_white]
 name = "Kara Büyücü (Beyaz)"  # DarkWizard
 type = 181355
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_white]
 name = "Bozkır Rüzgarı (Beyaz)"  # PrairieWind
 type = 181365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_white]
 name = "Tienşen Şarkısı (Beyaz)"  # SongofTianshan
 type = 181375
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_white]
 name = "Asil Rütbe (Beyaz)"  # RoyalDignity
 type = 181385
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [ugly_duck]
 name = "Çirkin Ördek"  # UglyDuck
 type = 181395
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Mavi ya da sarı bir papatya kadar narin ve dokunaklı."  # Delicate and touching like blue or yellow daisy.
 
 [brown_phoenix]
 name = "Kahverengi Anka"  # BrownPhoenix
 type = 181405
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_elegance]
 name = "Kahverengi Gökçe"  # BrownElegance
 type = 181415
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_celestial]
 name = "Siyah Anka"  # BrownCelestial
 type = 181425
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_brown]
 name = "Düğün Elbisesi (Kahverengi)"  # WeddingGown
 type = 181435
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_brown]
 name = "Düğün Elbisesi (Kahverengi)"  # ColorfulDress
 type = 181445
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_brown]
 name = "Kara Büyücü (Kahverengi)"  # DarkWizard
 type = 181455
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_brown]
 name = "Bozkır Rüzgarı (Kahverengi)"  # PrairieWind
 type = 181465
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_brown]
 name = "Tienşen Şarkısı (Kahverengi)"  # SongofTianshan
 type = 181475
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_brown]
 name = "Asil Rütbe (Kahverengi)"  # RoyalDignity
 type = 181485
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [black_phoenix]
 name = "Siyah Anka"  # BlackPhoenix
 type = 181505
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [black_elegance]
 name = "Siyah Zerafet"  # BlackElegance
 type = 181515
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [black_celestial]
 name = "Siyah Gökçe"  # BlackCelestial
 type = 181525
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_black]
 name = "Düğün Elbisesi (Siyah)"  # WeddingGown
 type = 181535
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_black]
 name = "Düğün Elbisesi (Siyah)"  # ColorfulDress
 type = 181545
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_black]
 name = "Kara Büyücü (Siyah)"  # DarkWizard
 type = 181555
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_black]
 name = "Bozkır Rüzgarı (Siyah)"  # PrairieWind
 type = 181565
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_black]
 name = "Tienşen Şarkısı (Siyah)"  # SongofTianshan
 type = 181575
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_black]
 name = "Asil Rütbe (Siyah)"  # RoyalDignity
 type = 181585
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [red_phoenix]
 name = "Kırmızı Anka"  # RedPhoenix
 type = 181605
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_elegance]
 name = "Kırmızı Zerafet"  # RedElegance
 type = 181615
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_celestial]
 name = "Kırmızı Gökçe"  # RedCelestial
 type = 181625
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_red]
 name = "Düğün Elbisesi (Kırmızı)"  # WeddingGown
 type = 181635
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_red]
 name = "Düğün Elbisesi (Kırmızı)"  # ColorfulDress
 type = 181645
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_red]
 name = "Kara Büyücü (Kırmızı)"  # DarkWizard
 type = 181655
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_red]
 name = "Bozkır Rüzgarı (Kırmızı)"  # PrairieWind
 type = 181665
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_red]
 name = "Tienşen Şarkısı (Kırmızı)"  # SongofTianshan
 type = 181675
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_red]
 name = "Asil Rütbe (Kırmızı)"  # RoyalDignity
 type = 181685
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [green_phoenix]
 name = "Yeşil Anka"  # GreenPhoenix
 type = 181705
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_elegance]
 name = "Yeşil Zerafet"  # GreenElegance
 type = 181715
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cyan_celestial]
 name = "Siyan Gökçe"  # CyanCelestial
 type = 181725
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_green]
 name = "Düğün Elbisesi (Yeşil)"  # WeddingGown
 type = 181735
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_green]
 name = "Düğün Elbisesi (Yeşil)"  # ColorfulDress
 type = 181745
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_green]
 name = "Kara Büyücü (Yeşil)"  # DarkWizard
 type = 181755
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_green]
 name = "Bozkır Rüzgarı (Yeşil)"  # PrairieWind
 type = 181765
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_green]
 name = "Tienşen Şarkısı (Yeşil)"  # SongofTianshan
 type = 181775
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_green]
 name = "Asil Rütbe (Yeşil)"  # RoyalDignity
 type = 181785
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [blue_phoenix]
 name = "Mavi Anka"  # BluePhoenix
 type = 181805
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_elegance]
 name = "Mavi Zerafet"  # BlueElegance
 type = 181815
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_celestial]
 name = "Mavi Gökçe"  # BlueCelestial
 type = 181825
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_blue]
 name = "Düğün Elbisesi (Mavi)"  # WeddingGown
 type = 181835
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_blue]
 name = "Düğün Elbisesi (Mavi)"  # ColorfulDress
 type = 181845
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_blue]
 name = "Kara Büyücü (Mavi)"  # DarkWizard
 type = 181855
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_blue]
 name = "Bozkır Rüzgarı (Mavi)"  # PrairieWind
 type = 181865
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_blue]
 name = "Tienşen Şarkısı (Mavi)"  # SongofTianshan
 type = 181875
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_blue]
 name = "Asil Rütbe (Mavi)"  # RoyalDignity
 type = 181885
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [purple_phoenix]
 name = "Mor Anka"  # PurplePhoenix
 type = 181905
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_elegance]
 name = "Mor Zerafet"  # PurpleElegance
 type = 181915
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_celestial]
 name = "Mor Gökçe"  # PurpleCelestial
 type = 181925
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_purple]
 name = "Düğün Elbisesi (Mor)"  # WeddingGown
 type = 181935
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [colorful_dress_purple]
 name = "Düğün Elbisesi (Mor)"  # ColorfulDress
 type = 181945
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_purple]
 name = "Kara Büyücü (Mor)"  # DarkWizard
 type = 181955
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_purple]
 name = "Bozkır Rüzgarı (Mor)"  # PrairieWind
 type = 181965
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bozkır göçebelerinin parıltılı giysisi."  # Resplendent dress of the nomadic people in prairie grassland.
 
 [songof_tianshan_purple]
 name = "Tienşen Şarkısı (Mor)"  # SongofTianshan
 type = 181975
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tanrı Dağları'nın eteğinde yaşayan Uygurların geleneksel giysisi."  # Traditional dress of Uigur Nationality living at the foot of Tianshan mountain.
 
 [royal_dignity_purple]
 name = "Asil Rütbe (Mor)"  # RoyalDignity
 type = 181985
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çing Hanedanı soylularının resmî giysisi."  # Official dress of the royals of the Ch'ing Dynasty.
 
 [southof_cloud_white]
 name = "Güney Bulut (Beyaz)"  # SouthofCloud
 type = 182305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_white]
 name = "Şenlik Ateşi (Beyaz)"  # BonfireNight
 type = 182315
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_white]
 name = "Melekotu Elbise (Beyaz)"  # AngelicalDress
 type = 182325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_white]
 name = "Mavi Rüya (Beyaz)"  # BlueDream
 type = 182335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_white]
 name = "Ay Orkidesi (Beyaz)"  # MoonOrchid
 type = 182345
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [feather_dress]
 name = "Deri Elbise"  # FeatherDress
 type = 182355
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tüylerden yapıldı. Giyince uçuşan tüyler gibi ince ve zarif hissedersin."  # Made of feathers. You will feel slim and graceful like flying feathers wearing it.
 
 [heaven_scent_white]
 name = "Cennet Kokusu (Beyaz)"  # HeavenScent
 type = 182365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [cherry_blossom]
 name = "Kiraz Çiçeği"  # CherryBlossom
 type = 182375
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yağmurda ve karda dans eden kiraz çiçekleri kadar zarif."  # Exquisite like the dance of cherry blossoms in the rain and snow.
 
 [dreamin_flowers_white]
 name = "Düş Çiçekleri (Beyaz)"  # DreaminFlowers
 type = 182385
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_brown]
 name = "Güney Bulut (Kahverengi)"  # SouthofCloud
 type = 182405
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_brown]
 name = "Şenlik Ateşi (Kahverengi)"  # BonfireNight
 type = 182415
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_brown]
 name = "Melekotu Elbise (Kahverengi)"  # AngelicalDress
 type = 182425
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_brown]
 name = "Mavi Rüya (Kahverengi)"  # BlueDream
 type = 182435
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_brown]
 name = "Ay Orkidesi (Kahverengi)"  # MoonOrchid
 type = 182445
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_brown]
 name = "Cennet Kokusu (Kahverengi)"  # HeavenScent
 type = 182465
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_brown]
 name = "Düş Çiçekleri (Kahverengi)"  # DreaminFlowers
 type = 182485
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_black]
 name = "Güney Bulut (Siyah)"  # SouthofCloud
 type = 182505
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_black]
 name = "Şenlik Ateşi (Siyah)"  # BonfireNight
 type = 182515
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_black]
 name = "Melekotu Elbise (Siyah)"  # AngelicalDress
 type = 182525
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_black]
 name = "Mavi Rüya (Siyah)"  # BlueDream
 type = 182535
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_black]
 name = "Ay Orkidesi (Siyah)"  # MoonOrchid
 type = 182545
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_black]
 name = "Cennet Kokusu (Siyah)"  # HeavenScent
 type = 182565
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_black]
 name = "Düş Çiçekleri (Siyah)"  # DreaminFlowers
 type = 182585
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_red]
 name = "Güney Bulut (Kırmızı)"  # SouthofCloud
 type = 182605
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_red]
 name = "Şenlik Ateşi (Kırmızı)"  # BonfireNight
 type = 182615
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_red]
 name = "Melekotu Elbise (Kırmızı)"  # AngelicalDress
 type = 182625
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_red]
 name = "Mavi Rüya (Kırmızı)"  # BlueDream
 type = 182635
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_red]
 name = "Ay Orkidesi (Kırmızı)"  # MoonOrchid
 type = 182645
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_red]
 name = "Cennet Kokusu (Kırmızı)"  # HeavenScent
 type = 182665
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_red]
 name = "Düş Çiçekleri (Kırmızı)"  # DreaminFlowers
 type = 182685
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_green]
 name = "Güney Bulut (Yeşil)"  # SouthofCloud
 type = 182705
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_green]
 name = "Şenlik Ateşi (Yeşil)"  # BonfireNight
 type = 182715
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_green]
 name = "Melekotu Elbise (Yeşil)"  # AngelicalDress
 type = 182725
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_green]
 name = "Mavi Rüya (Yeşil)"  # BlueDream
 type = 182735
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_green]
 name = "Ay Orkidesi (Yeşil)"  # MoonOrchid
 type = 182745
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_green]
 name = "Cennet Kokusu (Yeşil)"  # HeavenScent
 type = 182765
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_green]
 name = "Düş Çiçekleri (Yeşil)"  # DreaminFlowers
 type = 182785
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_blue]
 name = "Güney Bulut (Mavi)"  # SouthofCloud
 type = 182805
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_blue]
 name = "Şenlik Ateşi (Mavi)"  # BonfireNight
 type = 182815
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_blue]
 name = "Melekotu Elbise (Mavi)"  # AngelicalDress
 type = 182825
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_blue]
 name = "Mavi Rüya (Mavi)"  # BlueDream
 type = 182835
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_blue]
 name = "Ay Orkidesi (Mavi)"  # MoonOrchid
 type = 182845
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_blue]
 name = "Cennet Kokusu (Mavi)"  # HeavenScent
 type = 182865
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_blue]
 name = "Düş Çiçekleri (Mavi)"  # DreaminFlowers
 type = 182885
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [southof_cloud_purple]
 name = "Güney Bulut (Mor)"  # SouthofCloud
 type = 182905
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_purple]
 name = "Şenlik Ateşi (Mor)"  # BonfireNight
 type = 182915
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_purple]
 name = "Melekotu Elbise (Mor)"  # AngelicalDress
 type = 182925
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_purple]
 name = "Mavi Rüya (Mor)"  # BlueDream
 type = 182935
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_purple]
 name = "Ay Orkidesi (Mor)"  # MoonOrchid
 type = 182945
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [heaven_scent_purple]
 name = "Cennet Kokusu (Mor)"  # HeavenScent
 type = 182965
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [dreamin_flowers_purple]
 name = "Düş Çiçekleri (Mor)"  # DreaminFlowers
 type = 182985
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [sand_raider]
 name = "Kum Akıncısı"  # SandRaider
 type = 183305
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [samurai_legacy]
 name = "Samuray Mirası"  # SamuraiLegacy
 type = 183315
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Soylu Samurayların mirası sana hem güç HEM de yakışıklılık verir!"  # The legacy of the noble Samurai will endow you with both physical prowess AND good looks!
 
 [dusk_romance]
 name = "Gölgeli Aşk"  # DuskRomance
 type = 183325
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güneş ışınları kadar parlak! Tasarımı henüz yazılmamış romantik bir öyküyü ima eder..."  # It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold...
 
 [right_star_suit]
 name = "Parlak Yıldız Takımı"  # RightStarSuit
 type = 183335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi adalet ruhunu kusursuz temsil eder."  # This garment perfectly represents the spirit of justice.
 
 [taekwondo_uniform]
 name = "Tekvando Üniforması"  # TaekwondoUniform
 type = 183345
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi tekvandonun felsefesini yansıtır: adaletin, özgürlüğün ve aydınlığın şampiyonu ol."  # This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness.
 
 [party_dress_lady]
 name = "Parti Elbisesi(Bayan)"  # PartyDress(Lady)
 type = 183365
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel göz alıcı bir gece elbisesi. Seni kesinlikle partinin yıldızı yapar!"  # For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!
 
 [caribbean_pirate]
 name = "Karayip Korsanı"  # CaribbeanPirate
 type = 183375
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [doctors_jacket]
 name = "Doktor Ceketi"  # Doctor'sJacket
 type = 183385
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu ceketi giy, hemen lupus teşhisi koymaya hazırsın!"  # Put this jacket on and you'll be ready to start diagnosing Lupus in no time!
 
 [delight_of_speed]
 name = "Hız Keyfi"  # Delight of Speed
 type = 183395
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini çıkar!"  # The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!
 
 [nobody_suit]
 name = "Kimsesiz Takımı"  # NobodySuit
 type = 183405
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu özenle dikilmiş giysi öyle göz alıcı ki kimse bu yeni tarza hayır diyemez."  # This well tailored garment is so gorgeous that nobody will decline this style makeover.
 
 [fancy_azure]
 name = "Süslü Mavi"  # FancyAzure
 type = 183425
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Geleneksel Çin desenleriyle işlenmiş bu mavi giysi saray üslubunu yansıtır."  # Embroidered with chinese traditional design, this blue garment shows the royal style.
 
 [christmas_suit]
 name = "Yılbaşı Takımı"  # ChristmasSuit
 type = 183465
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Erkeklere mavi bir Noel Baba kıyafeti, kadınlara yeşil, sıcak bir ceket takımı."  # A blue Santa Claus suit for male players, or a green warm jacket suit for female players.
 
 [flame_robe]
 name = "Alev Kaftanı"  # FlameRobe
 type = 183475
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu kırmızı cübbe gizemli bir havayla kaplı. Giyince gizemli bir güç seni korur."  # This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power.
 
 [charming_suit]
 name = "Büyüleyici Takım"  # CharmingSuit
 type = 183485
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu takımı giy, çekiciliğini göster, sevdiğinin gözünü üstüne çek."  # Wear this suit to show your charm and attract your lover's eyes.
 
 [caribbean_pirate_2]
 name = "Karayip Korsanı 2"  # CaribbeanPirate
 type = 183495
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fatal_allure]
 name = "Ölümcül Cazibe"  # FatalAllure
 type = 184305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_costume]
 name = "Yılbaşı Kostümü"  # ChristmasCostume
 type = 184315
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Erkeklere klasik bir Noel Baba kıyafeti, kadınlara mor, sıcak bir ceket takımı."  # A classic Santa Claus suit for male players, or a purple warm jacket suit for female players.
 
 [evernight]
 name = "Sonsuz Gece"  # Evernight
 type = 184325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Cadılar Bayramı'na özel tasarlandı! Eşsiz tasarımıyla bayramın en gözde kostümü!"  # A garment specially designed for Halloween! Its unique design makes it the most trendy costume for Halloween!
 
 [punk_rocker]
 name = "Punk Rockçı"  # PunkRocker
 type = 184335
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu el yapımı giysi seni kesinlikle özel ve eşsiz kılar."  # This handmade clothing absolutely makes you special and unique.
 
 [beach_suit]
 name = "Plaj Kıyafeti"  # BeachSuit
 type = 184345
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı. Giyince güzel bir denizin önünde tatlı güneşin keyfini sürüyormuş gibi hissedersin."  # Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine.
 
 [evening_wear]
 name = "Gece Giysisi"  # EveningWear
 type = 184355
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadın ve erkek için. Romantik akşam maceraların için şık bir takım. Gittiğin her yerde başları çevirirsin!"  # For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!
 
 [white_collar_suit]
 name = "Beyaz Yaka Takımı"  # WhiteCollarSuit
 type = 184365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Beyaz yakalı seçkinlere özel; zarafetini ve bilgeliğini gösterir."  # It's specially designed for white-collar elites, and it shows your grace and wisdom.
 
 [spartans_pride]
 name = "Sparta Gururu"  # Spartan'sPride
 type = 184375
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim savaşçıların en iyisi, Sparta'nın savunucularının tunç zırhı!"  # The bronze armor of the ultimate ancient warriors, the defenders of Sparta!
 
 [shanghai_blood_oath]
 name = "Şanghay Kan Yemini"  # ShanghaiBloodOath
 type = 184385
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Şanghay'ın en iyi zamanı. Şanghay'ın en kötü zamanı."  # It's the best time of Shanghai. It's the worst time of Shanghai.
 
 [spartans_pride_2]
 name = "Sparta Gururu 2"  # Spartan'sPride
 type = 184395
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim savaşçıların en iyisi, Sparta'nın savunucularının tunç zırhı!"  # The bronze armor of the ultimate ancient warriors, the defenders of Sparta!
 
 [family_business]
 name = "Shanghai Çetesi Giysisi"  # FamilyBusiness
 type = 184405
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ailelerin yeraltına hükmetmek için yarıştığı yılları hatırlatır."  # It reminds people of the years when the many families competed for control of the underground.
 
 [phoenix_gown]
 name = "Anka Kaftan"  # PhoenixGown
 type = 185305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Dağın kaliteli ipeğinden dokunmuş, güzel taşlar ve yeşimle süslenmiş bir Anka Elbisesi."  # A Phoenix Gown produced by high quality silk from the mountain and decorated with beautiful gems and jade.
 
 [swallowtail_gown]
 name = "Kırlangıç Kaftan"  # SwallowtailGown
 type = 185315
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sarayın soylu dans elbisesi. Özel tasarımı kırlangıçkuyruk kelebeğinden doğdu."  # A noble dancing dress of the palace. It's special design is sprung from the swallowtail butterfly.
 
 [white_celestial_2]
 name = "Beyaz Gökçe 2"  # WhiteCelestial
 type = 185325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_2]
 name = "Düğün Elbisesi 2"  # WeddingGown
 type = 185335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hayatının en mutlu gününde, evliliğini kutlarken giy."  # Wear it on the most joyous occasion in your life for celebrating your marriage.
 
 [miao_dress]
 name = "Miao Kıyafeti"  # MiaoDress
 type = 185345
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güzel, Miao usulü bir giysi."  # A beautiful Miao style garment.
 
 [warlock_robe]
 name = "Büyücü Kaftanı"  # WarlockRobe
 type = 185355
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Batılı bir büyücünün gizemli cübbesi. Giyince gizemli bir güç seni korur."  # A robe of the western warlock with an aura of mystery. Put it on, and you will be protected by a mystic power.
 
 [mongolian_dress]
 name = "Moğol Kıyafeti"  # MongolianDress
 type = 185365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güzel, Moğol usulü bir giysi."  # A beautiful Mongolian style garment.
 
 [uyghur_dress]
 name = "Uygur Elbisesi"  # UyghurDress
 type = 185375
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güzel, Uygur usulü bir giysi."  # A beautiful Uyghur style garment.
 
 [manchu_dress_garment]
 name = "Mancu Kıyafeti"  # ManchuDress
 type = 185385
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güzel, Mançu usulü bir giysi."  # A beautiful Manchu style garment.
 
 [korean_dress]
 name = "Korece Elibise"  # KoreanDress
 type = 185395
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güzel, Kore usulü bir giysi."  # A beautiful Korean style garment.
 
 [brown_celestial_2]
 name = "Siyah Anka 2"  # BrownCelestial
 type = 185425
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [celetial_robe]
 name = "Gökçe Kaftan"  # CeletialRobe
 type = 185525
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir ölümsüzün insanlar dünyasında bıraktığı Göksel Cübbe! Giyince sıradanlığın ve bayağılığın üstüne çıkarsın."  # A Celestial Robe left in the human world by an immortal! You will get above the common and free from vulgarity with it on.
 
 [red_phoenix_2]
 name = "Kırmızı Anka 2"  # RedPhoenix
 type = 185605
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_elegance_2]
 name = "Kırmızı Zerafet 2"  # RedElegance
 type = 185615
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_celestial_2]
 name = "Kırmızı Gökçe 2"  # RedCelestial
 type = 185625
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_phoenix_2]
 name = "Yeşil Anka 2"  # GreenPhoenix
 type = 185705
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_elegance_2]
 name = "Yeşil Zerafet 2"  # GreenElegance
 type = 185715
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cyan_celestial_2]
 name = "Siyan Gökçe 2"  # CyanCelestial
 type = 185725
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_celestial_2]
 name = "Mavi Gökçe 2"  # BlueCelestial
 type = 185825
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [phoenix_gown_2]
 name = "Anka Kaftan 2"  # PhoenixGown
 type = 185905
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu mor elbiseye pek çok güzel yeşim işlenmiş!"  # Many beautiful pieces of jade are embroidered on this purple dress!
 
 [swallow_robe]
 name = "Kırlangıç Cüppesi"  # SwallowRobe
 type = 185915
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim saray dans giysilerinden esinlenen görkemli bir kıyafet!"  # A splendid outfit that follows the design of the ancient royal dance garments!
 
 [purple_celestial_2]
 name = "Mor Gökçe 2"  # PurpleCelestial
 type = 185925
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_2]
 name = "Güney Bulut 2"  # SouthofCloud
 type = 186305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."  # Traditional dress of Jing-po Nationality living in the South of Cloud.
 
 [bonfire_night_2]
 name = "Şenlik Ateşi 2"  # BonfireNight
 type = 186315
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tacikler bunu genelde şenlik ateşli tören gecesinde giyer."  # The Tajik people usually wear it in the ceremony night with Bonfire.
 
 [angelical_dress_2]
 name = "Melekotu Elbise 2"  # AngelicalDress
 type = 186325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu elbise tatlı kızlara ve sevimli oğlanlara yakışır."  # This dress suits those sweet girl and lovely boy.
 
 [blue_dream_2]
 name = "Mavi Rüya 2"  # BlueDream
 type = 186335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca güzel kadınlar için; lüks mavi ipekten."  # For pretty woman only, made of luxurious blue silk.
 
 [moon_orchid_2]
 name = "Ay Orkidesi 2"  # MoonOrchid
 type = 186345
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ay ışığında açan orkide kadar gizemli ve zarif."  # Mystic and elegant like the orchid blooming in the moonlight.
 
 [feather_dress_2]
 name = "Deri Elbise 2"  # FeatherDress
 type = 186355
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tüylerden yapıldı. Giyince uçuşan tüyler gibi ince ve zarif hissedersin."  # Made of feathers. You will feel slim and graceful like flying feathers wearing it.
 
 [heaven_scent_2]
 name = "Cennet Kokusu 2"  # HeavenScent
 type = 186365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde hava taze çiçek kokusuyla dolar."  # The air is filled with fresh floral fragrance when you are wearing it.
 
 [cherry_blossom_2]
 name = "Kiraz Çiçeği 2"  # CherryBlossom
 type = 186375
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yağmurda ve karda dans eden kiraz çiçekleri kadar zarif."  # Exquisite like the dance of cherry blossoms in the rain and snow.
 
 [dreamin_flowers_2]
 name = "Düş Çiçekleri 2"  # DreaminFlowers
 type = 186385
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bir kadın için en romantik şey, sevdiğiyle çiçekler içinde düş kurmaktır."  # It's the most romantic thing for a woman to dream in flowers with her beloved.
 
 [peking_general]
 name = "Pekin Generalı"  # PekingGeneral
 type = 187305
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca Pekin operasının en saygın generallerine yakışan görkemli bir kıyafet."  # A magnificent outfit for only the most reputable generals of Beijing opera.
 
 [monkey_king_gown]
 name = "Maymun Kral Entarisi"  # MonkeyKingGown
 type = 187315
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göksel İmparator'un Maymun Kral'a verdiği cübbe örnek alınarak yapıldı."  # It is patterned on Monkey King's gown which was awarded by Heavenly Emperor.
 
 [golden_storm]
 name = "Altın Fırtına"  # GoldenStorm
 type = 187335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. Yakışıklı Maymun Kral'ın okyanus sarayını birbirine katarken aldığı giysi."  # Limited edition. This is the garment that the Handsome Monkey King got while making havoc in the ocean palace.
 
 [featered_robe]
 name = "Tüylü Cüppe"  # FeateredRobe
 type = 187345
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. Tavus kuşu tüylerinden dokunan bu giysi cesaretin ve gururun simgesidir."  # Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride.
 
 [beach_suit_2]
 name = "Plaj Kıyafeti 2"  # BeachSuit
 type = 187355
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Plajda giy, güneşin ve güzel denizin tadını çıkar."  # Wear it on the beach and enjoy the sunshine and beautiful sea.
 
 [pure_punk]
 name = "Saf Punk"  # PurePunk
 type = 187365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. HAYIR deme cesareti olanlar için."  # Limited edition. This garment is made for those who have the courage to say NO.
 
 [armorof_holy_light]
 name = "Kutsal Zırh"  # ArmorofHolyLight
 type = 187405
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'yı kazanan loncanın liderine verilir."  # Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest.
 
 [warrior_armor]
 name = "Savaşçı Zırhı"  # WarriorArmor
 type = 187415
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da ikinci olan loncanın liderine verilir."  # Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest.
 
 [fighter_armor]
 name = "Dövüşçü Zırhı"  # FighterArmor
 type = 187425
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da üçüncü olan loncanın liderine verilir."  # Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest.
 
 [ancient_beauty]
 name = "Kadim Güzellik"  # AncientBeauty
 type = 187455
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Çekici hanımlar için güzel bir giysi."  # A beautiful garment for charming ladies.
 
 [ancient_general]
 name = "Kadim General"  # AncientGeneral
 type = 187465
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yenilmez güce sahip adama özel bir giysi."  # A special garment for the man with invincible power.
 
 [blood_thirst]
 name = "Kana-susan"  # BloodThirst
 type = 187475
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde zarafet, çekicilik ve gizem hissedersin."  # When wearing it, you'll feel a sense of elegance, charm and mystery.
 
 [christmas_garment]
 name = "Noel Giysisi"  # ChristmasGarment
 type = 187515
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Noel'in olmazsa olmazı, sevimli bir giysi."  # Cute garment which is a necessity for Christmas.
 
 [anniversary_suit_female]
 name = "Yıldönümü Takımı(Kadın)"  # AnniversarySuit(Female)
 type = 187575
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. 9. yıl dönümüne özel."  # Limited edition. Specially made for 9th anniversary.
 
 [graceful_beauty]
 name = "Nazlı Güzel"  # GracefulBeauty
 type = 187605
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi bir hanımın zarafetini tümüyle gösterir."  # This garment can fully show a lady's grace.
 
 [anniversary_suit_female_2]
 name = "Yıldönümü Takımı(Kadın) 2"  # AnniversarySuit(Female)
 type = 187635
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. 9. yıl dönümüne özel."  # Limited edition. Specially made for 9th anniversary.
 
 [sober_dark]
 name = "Ayık Karanlık"  # SoberDark
 type = 187665
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Geleneksel Çin desenleriyle işlenmiş bu siyah giysi saray üslubunu kusursuz yansıtır."  # Embroidered with chinese traditional design, this black garment perfectly shows the royal style.
 
 [cherry_rose]
 name = "Kiraz Gülü"  # CherryRose
 type = 187675
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Akşam davetleri için şık bir takım. Nereye gidersen git, kıskanç bakışları üstüne çekersin."  # An elegant suit for evening parties. You will attract enviable eyes, no matter where you go with it.
 
 [beach_suit_3]
 name = "Plaj Kıyafeti 3"  # BeachSuit
 type = 187685
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Plajda giy, güneşin ve güzel denizin tadını çıkar."  # Wear it on the beach and enjoy the sunshine and beautiful sea.
 
 [fairy_garment]
 name = "Peri Giysisi"  # FairyGarment
 type = 187735
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göz alıcı bir peri elbisesi."  # A gorgeous looking fairy dress.
 
 [beach_suit_4]
 name = "Plaj Kıyafeti 4"  # BeachSuit
 type = 187765
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı. Giyince güzel denizin ve tatlı güneşin tadını çıkarıyormuş gibi hissedersin."  # Limited. Once wearing it, you will feel like enjoying the beautiful sea and the pleasant sunshine.
 
 [fairy_tale]
 name = "Masal"  # FairyTale
 type = 187775
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "En çekici hanımlar için bir masal giysisi."  # A Fairy Tale garment for the most charming ladies.
 
 [unique_fairy_tale]
 name = "Eşsiz Masal"  # UniqueFairyTale
 type = 187785
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "VIP5 kahramanlara verilir. Giyince gökte uçuyormuş gibi hissedersin."  # Presented to VIP5 heroes. Wear it, and you'll feel like flying on the sky.
 
 [splendid_fairy_tale]
 name = "Görkemli Masal"  # SplendidFairyTale
 type = 187795
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "VIP6 kahramanlara verilir. Görkemli tüylerden yapılan bu giysi, üstün kahramanların zarafetini kusursuz gösterir."  # Presented to VIP6 heroes. Made of splendid feathers, this garment perfectly reveals the elegance of super heroes.
 
 [right_star_suit_2]
 name = "Parlak Yıldız Takımı 2"  # RightStarSuit
 type = 187805
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi adalet ruhunu kusursuz temsil eder."  # This garment perfectly represents the spirit of justice.
 
 [blood_thirst_2]
 name = "Kana-susan 2"  # BloodThirst
 type = 187855
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde zarafet, çekicilik ve gizem hissedersin."  # When wearing it, you'll feel a sense of elegance, charm and mystery.
 
 [blood_thirst_3]
 name = "Kana-susan 3"  # BloodThirst
 type = 187865
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde zarafet, çekicilik ve gizem hissedersin."  # When wearing it, you'll feel a sense of elegance, charm and mystery.
 
 [blood_thirst_4]
 name = "Kana-susan 4"  # BloodThirst
 type = 187875
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde zarafet, çekicilik ve gizem hissedersin."  # When wearing it, you'll feel a sense of elegance, charm and mystery.
 
 [blood_thirst_5]
 name = "Kana-susan 5"  # BloodThirst
 type = 187885
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Giydiğinde zarafet, çekicilik ve gizem hissedersin."  # When wearing it, you'll feel a sense of elegance, charm and mystery.
 
 [delightof_speed]
 name = "Hız Tutkusu"  # DelightofSpeed
 type = 187905
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini çıkar!"  # The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!
 
 [doctors_jacket_2]
 name = "Doktor Ceketi 2"  # Doctor'sJacket
 type = 187915
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu ceketi giy, hemen lupus teşhisi koymaya hazırsın!"  # Put this jacket on and you'll be ready to start diagnosing Lupus in no time!
 
 [evening_wear_2]
 name = "Gece Giysisi 2"  # EveningWear
 type = 187925
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadın ve erkek için. Romantik akşam maceraların için şık bir takım. Gittiğin her yerde başları çevirirsin!"  # For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!
 
 [party_dress_lady_2]
 name = "Parti Elbisesi(Bayan) 2"  # PartyDress(Lady)
 type = 187935
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel göz alıcı bir gece elbisesi. Seni partinin yıldızı yapar!"  # For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!
 
 [taekwondo_uniform_2]
 name = "Tekvando Üniforması 2"  # TaekwondoUniform
 type = 187945
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi tekvandonun felsefesini yansıtır: adaletin, özgürlüğün ve aydınlığın şampiyonu ol."  # This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness.
 
 [beach_suit_5]
 name = "Plaj Kıyafeti 5"  # BeachSuit
 type = 187955
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı. Giyince güzel bir denizin önünde tatlı güneşin keyfini sürüyormuş gibi hissedersin."  # Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine.
 
 [delightof_speed_2]
 name = "Hız Tutkusu 2"  # DelightofSpeed
 type = 187965
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini çıkar!"  # The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!
 
 [doctors_jacket_3]
 name = "Doktor Ceketi 3"  # Doctor'sJacket
 type = 187975
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu ceketi giy, hemen lupus teşhisi koymaya hazırsın!"  # Put this jacket on and you'll be ready to start diagnosing Lupus in no time!
 
 [evening_wear_3]
 name = "Gece Giysisi 3"  # EveningWear
 type = 187985
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadın ve erkek için. Romantik akşam maceraların için şık bir takım. Gittiğin her yerde başları çevirirsin!"  # For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!
 
 [feather_dress_3]
 name = "Deri Elbise 3"  # FeatherDress
 type = 187995
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tüylerden yapıldı. Giyince uçuşan tüyler gibi ince ve zarif hissedersin."  # Made of feathers. You will feel slim and graceful like flying feathers wearing it.
 
 [monkey_king_gown_2]
 name = "Maymun Kral Entarisi 2"  # MonkeyKingGown
 type = 188005
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göksel İmparator'un Maymun Kral'a verdiği cübbe örnek alınarak yapıldı."  # It is patterned on Monkey King's gown which was awarded by Heavenly Emperor.
 
 [party_dress_lady_3]
 name = "Parti Elbisesi(Bayan) 3"  # PartyDress(Lady)
 type = 188015
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel göz alıcı bir gece elbisesi. Seni partinin yıldızı yapar!"  # For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!
 
 [punk_rocker_2]
 name = "Punk Rockçı 2"  # PunkRocker
 type = 188025
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu el yapımı giysi seni kesinlikle özel ve eşsiz kılar."  # This handmade clothing absolutely makes you special and unique.
 
 [taekwondo_uniform_3]
 name = "Tekvando Üniforması 3"  # TaekwondoUniform
 type = 188035
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu giysi tekvandonun felsefesini yansıtır: adaletin, özgürlüğün ve aydınlığın şampiyonu ol."  # This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness.
 
 [peking_general_2]
 name = "Pekin Generalı 2"  # PekingGeneral
 type = 188045
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca Pekin operasının en saygın generallerine yakışan görkemli bir kıyafet."  # A magnificent outfit for only the most reputable generals of Beijing opera.
 
 [spartans_pride_3]
 name = "Sparta Gururu 3"  # Spartan'sPride
 type = 188055
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim savaşçıların en iyisi, Sparta'nın savunucularının tunç zırhı!"  # The bronze armor of the ultimate ancient warriors, the defenders of Sparta!
 
 [beach_suit_6]
 name = "Plaj Kıyafeti 6"  # BeachSuit
 type = 188065
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı. Giyince güzel bir denizin önünde tatlı güneşin keyfini sürüyormuş gibi hissedersin."  # Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine.
 
 [holy_armor]
 name = "Kutsal Zırh"  # HolyArmor
 type = 188085
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'yı kazanan loncanın liderine verilir."  # Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest.
 
 [warrior_armor_2]
 name = "Savaşçı Zırhı 2"  # WarriorArmor
 type = 188095
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da ikinci olan loncanın liderine verilir."  # Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest.
 
 [fighter_armor_2]
 name = "Dövüşçü Zırhı 2"  # FighterArmor
 type = 188105
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da üçüncü olan loncanın liderine verilir."  # Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest.
 
 [beach_suit_7]
 name = "Plaj Kıyafeti 7"  # BeachSuit
 type = 188115
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Plajda giy, güneşin ve güzel denizin tadını çıkar."  # Wear it on the beach and enjoy the sunshine and beautiful sea.
 
 [chinese_wedding_gown]
 name = "Çin Gelinliği"  # ChineseWeddingGown
 type = 188125
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Düğün töreni için."  # For wedding ceremony.
 
 [errantry_robe]
 name = "Gezgin Şövalye Cübbesi"  # ErrantryRobe
 type = 188155
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Adaletin simgesi gezgin şövalyeler için yapıldı."  # Made for knights-errant, which stands for justice.
 
 [matador_suit]
 name = "Matador Kıyafeti"  # MatadorSuit
 type = 188165
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Matadorların gözdesi, kotdan yapılmış."  # Matador's favorite, which is made of denim.
 
 [ivory_robe]
 name = "Fildişi Cüppe"  # IvoryRobe
 type = 188175
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "İnce desenli, bembeyaz bu cübbe sahibinin zarafetini ve vakarını gösterecek biçimde dikildi."  # With delicate pattern, this robe in pure white is well tailored to show off the wearer's grace and dignity.
 
 [christmas_carnival]
 name = "Noel Karnavalı"  # ChristmasCarnival
 type = 188205
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_garment_2]
 name = "Noel Giysisi 2"  # ChristmasGarment
 type = 188225
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Noel'in olmazsa olmazı, sevimli bir giysi."  # Cute garment which is a necessity for Christmas.
 
 [western_wedding_gown]
 name = "Batı Gelinliği"  # WesternWeddingGown
 type = 188245
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Düğün töreni için."  # For wedding ceremony.
 
 [police_uniform]
 name = "Polis Üniforması"  # PoliceUniform
 type = 188255
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Koyu renkli, düzgün bir üniforma."  # A dark and neat uniform.
 
 [dream_garment]
 name = "Düş Giysisi"  # DreamGarment
 type = 188265
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sana özel tasarlandı. Oyunu arkadaşlarınla paylaştığın için teşekkürler."  # Specially designed for you. Thank you for sharing CO with your friends.
 
 [dancing_dress]
 name = "Dans Elbisesi"  # DancingDress
 type = 188285
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Genç ve dinç, gündelik bir elbise."  # A casual dress with youthful vigor.
 
 [classy_suit]
 name = "Şık Takım"  # ClassySuit
 type = 188295
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kusursuz dikilmiş bu resmî takım, klasik siyahıyla sahibinin zarafetini gösterir."  # Perfectly tailored, this formal suit uses classical black to show off the wearer's grace.
 
 [featered_robe_2]
 name = "Tüylü Cüppe 2"  # FeateredRobe
 type = 188335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. Tavus kuşu tüylerinden dokunan bu giysi cesaretin ve gururun simgesidir."  # Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride.
 
 [nobody_suit_2]
 name = "Kimsesiz Takımı 2"  # NobodySuit
 type = 188345
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu özenle dikilmiş giysi öyle göz alıcı ki kimse bu yeni tarza hayır diyemez."  # This well tailored garment is so gorgeous that nobody will decline this style makeover.
 
 [family_business_2]
 name = "Shanghai Çetesi Giysisi 2"  # FamilyBusiness
 type = 188355
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ailelerin yeraltına hükmetmek için yarıştığı yılları hatırlatır."  # It reminds people of the years when the many families competed for control of the underground.
 
 [pure_punk_2]
 name = "Saf Punk 2"  # PurePunk
 type = 188365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. HAYIR deme cesareti olanlar için."  # Limited edition. This garment is made for those who have the courage to say NO.
 
 [fairy_tale_2]
 name = "Masal 2"  # FairyTale
 type = 188395
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "En çekici hanımlar için bir masal giysisi."  # A Fairy Tale garment for the most charming ladies.
 
 [christmas_suit_2]
 name = "Yılbaşı Takımı 2"  # ChristmasSuit
 type = 188405
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Noel'in olmazsa olmazı, sevimli bir giysi."  # Cute garment which is a necessity for Christmas.
 
 [dark_wizard_2]
 name = "Kara Büyücü 2"  # DarkWizard
 type = 188435
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_2]
 name = "İyi Şans 2"  # GoodLuck
 type = 188445
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [peking_general_3]
 name = "Pekin Generalı 3"  # PekingGeneral
 type = 188455
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yalnızca Pekin operasının en saygın generallerine yakışan görkemli bir kıyafet."  # A magnificent outfit for only the most reputable generals of Beijing opera.
 
 [sand_raider_2]
 name = "Kum Akıncısı 2"  # SandRaider
 type = 188465
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dusk_romance_2]
 name = "Gölgeli Aşk 2"  # DuskRomance
 type = 188475
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Güneş ışınları kadar parlak! Tasarımı henüz yazılmamış romantik bir öyküyü ima eder..."  # It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold...
 
 [punk_rocker_3]
 name = "Punk Rockçı 3"  # PunkRocker
 type = 188485
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu el yapımı giysi seni kesinlikle özel ve eşsiz kılar."  # This handmade clothing absolutely makes you special and unique.
 
 [supreme_fairy_tale]
 name = "Yüce Masal"  # SupremeFairyTale
 type = 188515
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "VIP7 kahramanlara verilir. Bu göksel giysi olağan dışı bir vakar taşır."  # Presented to VIP7 heroes. This celestial garment delivers a sense of usual dignity.
 
 [indian_legend]
 name = "Kızılderili Efsanesi"  # IndianLegend
 type = 188545
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Hint usulü özel bir giysi."  # A special Indian-style garment.
 
 [wizard_robe]
 name = "Büyücü Cüppesi"  # WizardRobe
 type = 188625
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim büyücü büyüleriyle işlenmiş bir cübbe."  # A robe embroidered with ancient wizard spells.
 
 [golden_dream]
 name = "Altın Düş"  # GoldenDream
 type = 188655
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Ender malzemelerden yapılan bu altın renkli giysi, sahibinin zarafetini kusursuz gösterir."  # Made of rare materials, this garment in golden perfectly show the owner's elegance.
 
 [sober_dark_2]
 name = "Ayık Karanlık 2"  # SoberDark
 type = 188665
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Geleneksel Çin desenleriyle işlenmiş bu siyah giysi saray üslubunu kusursuz yansıtır."  # Embroidered with chinese traditional design, this black garment perfectly shows the royal style.
 
 [holy_armor_2]
 name = "Kutsal Zırh 2"  # HolyArmor
 type = 188705
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'yı kazanan loncanın liderine verilir."  # Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest.
 
 [warrior_armor_3]
 name = "Savaşçı Zırhı 3"  # WarriorArmor
 type = 188715
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da ikinci olan loncanın liderine verilir."  # Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest.
 
 [fighter_armor_3]
 name = "Dövüşçü Zırhı 3"  # FighterArmor
 type = 188725
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sunucular Arası Bayrak Kapmaca'da üçüncü olan loncanın liderine verilir."  # Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest.
 
 [good_luck_white]
 name = "İyi Şans (Beyaz)"  # GoodLuck
 type = 191305
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [divine_robe]
 name = "Kutsal Kaftan"  # DivineRobe
 type = 191405
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_black]
 name = "İyi Şans (Siyah)"  # GoodLuck
 type = 191505
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_red]
 name = "İyi Şans (Kırmızı)"  # GoodLuck
 type = 191605
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_green]
 name = "İyi Şans (Yeşil)"  # GoodLuck
 type = 191705
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_blue]
 name = "İyi Şans (Mavi)"  # GoodLuck
 type = 191805
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_purple]
 name = "İyi Şans (Mor)"  # GoodLuck
 type = 191905
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamy_fairy_suit]
 name = "Hayalci Peri"  # DreamyFairySuit
 type = 192125
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu ender giysi kadim masallardan ve en yumuşak kumaştan yapıldı. Giy ve kendi düşünü başlat!"  # This rare garment was made from ancient fairy tales and the softest fabric. Wear it to start your own dream!
 
 [dreamy_fairy_suit_2]
 name = "Hayalci Peri 2"  # DreamyFairySuit
 type = 192135
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Bu ender giysi kadim masallardan ve en yumuşak kumaştan yapıldı. Giy ve kendi düşünü başlat!"  # This rare garment was made from ancient fairy tales and the softest fabric. Wear it to start your own dream!
 
 [anniversary_suit_male]
 name = "Yıldönümü Takımı(Erkek)"  # AnniversarySuit(Male)
 type = 192165
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. 9. yıl dönümüne özel."  # Limited edition. Specially made for 9th anniversary.
 
 [assassin_suit]
 name = "Suikast Forması"  # AssassinSuit
 type = 192185
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Acımasız bir katile yakışan havalı bir giysi."  # A cool garment that suits a merciless killer.
 
 [anniversary_suit_male_2]
 name = "Yıldönümü Takımı(Erkek) 2"  # AnniversarySuit(Male)
 type = 192195
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Sınırlı sayıda. 9. yıl dönümüne özel."  # Limited edition. Specially made for 9th anniversary.
 
 [beggars_rags]
 name = "Dilenci Paçavrası"  # Beggar'sRags
 type = 192230
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Dilenci olmak bazen şık bir moda olabilir; kokusu biraz tuhaf olsa da..."  # Sometimes being a beggar can become a stylish fashion, though it does smell a little funny...
 
 [school_uniform]
 name = "Okul Üniforması"  # SchoolUniform
 type = 192240
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Artık okulda olmasan da bu taze kampüs görünümü seni her gün modada tutar!"  # Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!
 
 [fairy_garment_2]
 name = "Peri Giysisi 2"  # FairyGarment
 type = 192250
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göz alıcı bir peri elbisesi."  # A gorgeous looking fairy dress.
 
 [beggars_rags_2]
 name = "Dilenci Paçavrası 2"  # Beggar'sRags
 type = 192260
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Dilenci olmak bazen şık bir moda olabilir; kokusu biraz tuhaf olsa da..."  # Sometimes being a beggar can become a stylish fashion, though it does smell a little funny...
 
 [school_uniform_2]
 name = "Okul Üniforması 2"  # SchoolUniform
 type = 192270
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Artık okulda olmasan da bu taze kampüs görünümü seni her gün modada tutar!"  # Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!
 
 [fairy_garment_3]
 name = "Peri Giysisi 3"  # FairyGarment
 type = 192280
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göz alıcı bir peri elbisesi."  # A gorgeous looking fairy dress.
 
 [fairy_garment_4]
 name = "Peri Giysisi 4"  # FairyGarment
 type = 192300
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Göz alıcı bir peri elbisesi."  # A gorgeous looking fairy dress.
 
 [college_suit]
 name = "Okul Takımı"  # CollegeSuit
 type = 192310
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Okul günlerini hatırlatan, ekoseli, düzgün bir takım."  # A neat suit with plaid pattern, which reminds you of the school days.
 
 [wizard_robe_2]
 name = "Büyücü Cüppesi 2"  # WizardRobe
 type = 192311
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim büyücü büyüleriyle işlenmiş bir cübbe."  # A robe embroidered with ancient wizard spells.
 
 [frost_wizard]
 name = "Ayaz Büyücüsü"  # FrostWizard
 type = 192325
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wizard_robe_3]
 name = "Büyücü Cüppesi 3"  # WizardRobe
 type = 192335
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim büyücü büyüleriyle işlenmiş bir cübbe."  # A robe embroidered with ancient wizard spells.
 
 [fox_spirit]
 name = "Tilki Ruhu"  # FoxSpirit
 type = 192345
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [foxy_goblin]
 name = "Tilki Cin"  # FoxyGoblin
 type = 192355
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Tasarımcı, düşünde gördüğü büyüleyici tilki hanımın güzelliğini yaşatmak için bu giysiye ömrünü verdi."  # To memorialize the beauty of a charming fox lady in the designer's dream, he spent a life time designing this garment.
 
 [frost_wizard_2]
 name = "Ayaz Büyücüsü 2"  # FrostWizard
 type = 192365
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [college_suit_2]
 name = "Okul Takımı 2"  # CollegeSuit
 type = 192375
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Okul günlerini hatırlatan, ekoseli, düzgün bir takım."  # A neat suit with plaid pattern, which reminds you of the school days.
 
 [college_suit_3]
 name = "Okul Takımı 3"  # CollegeSuit
 type = 192395
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Okul günlerini hatırlatan, ekoseli, düzgün bir takım."  # A neat suit with plaid pattern, which reminds you of the school days.
 
 [color_of_wind]
 name = "Rüzgârın Rengi"  # ColorOfWind
 type = 192425
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Yıl dönümüne özel bir giysi. Her şey için teşekkürler."  # It's a special grament made for the anniversary. Thank you for everything.
 
 [cogsofthe_heart]
 name = "Yüreğin Çarkları"  # CogsoftheHeart
 type = 192565
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Siyahın içinde onurlu bir aşk; sevdiğini asla ağlatmama sözü."  # It presents dignified love in black, speaking out the promise of never making the lover cry.
 
 [twin_bliss]
 name = "İkiz Mutluluk"  # TwinBliss
 type = 192575
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Klasik asla eskimez."  # The classic will never fade away.
 
 [winner_take_all]
 name = "Kazanan Hepsini Alır"  # Winner-take-all
 type = 192635
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Onurlu kazananlar için özenle yapılmış bir giysi. Evet, kazanan hep hepsini alır."  # It's a well-made garment for the honorable winners. Yes, winner takes all, always.
 
 [wizard_robe_4]
 name = "Büyücü Cüppesi 4"  # WizardRobe
 type = 192645
 kind = "garment"
 price = 100
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Kadim büyücü büyüleriyle işlenmiş bir cübbe."  # A robe embroidered with ancient wizard spells.
 
 [beggars_rags_3]
 name = "Dilenci Paçavrası 3"  # Beggar'sRags
 type = 193300
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Dilenci olmak bazen şık bir moda olabilir; kokusu biraz tuhaf olsa da..."  # Sometimes being a beggar can become a stylish fashion, though it does smell a little funny...
 
 [school_uniform_3]
 name = "Okul Üniforması 3"  # SchoolUniform
 type = 194300
 kind = "garment"
-about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
+about = "Artık okulda olmasan da bu taze kampüs görünümü seni her gün modada tutar!"  # Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!
 
 [broom]
 name = "Süpürge"  # Broom
 type = 350001
 kind = "two_handed_accessory"
+about = "Uzun saplı sıradan bir süpürge."  # It's a common broom with a long handle.
 
 [blue_guitar]
 name = "Mavi Gitar"  # BlueGuitar
 type = 350002
 kind = "two_handed_accessory"
+about = "Şarkıcıların vazgeçilmezi mavi bir gitar."  # It's a blue guitar, a must for singers.
 
 [iron_will_flag]
 name = "Demir İrade Sancağı"  # IronWillFlag
 type = 350003
 kind = "two_handed_accessory"
+about = "Demir iradeliler için."  # For people with an iron will.
 
 [dragon_bone]
 name = "Ejder Kemiği"  # DragonBone
 type = 350004
 kind = "two_handed_accessory"
+about = "Demir kadar sert bir ejderha kemiği."  # It's a dragon bone that is as hard as iron.
 
 [oar]
 name = "Kürek"  # Oar
 type = 350005
 kind = "two_handed_accessory"
+about = "Birinci sınıf maundan bir kürek."  # It's an Oar made of first-class mahogony.
 
 [pipa]
 name = "Berbap"  # Pipa
 type = 350006
 kind = "two_handed_accessory"
+about = "İkiz Şehir'in geleneksel bir çalgısı."  # A traditional music instrument of Twin City.
 
 [palm_leaf_fan]
 name = "Pal Yap Yelpaze"  # PalmLeafFan
 type = 350007
 kind = "two_handed_accessory"
+about = "Palmiye yapraklarından, zarif ve güzel bir yelpaze."  # A delicate and beautiful fan made of palm leaves.
 
 [iron_shovel]
 name = "Demir Kürek"  # IronShovel
 type = 350008
 kind = "two_handed_accessory"
+about = "Kışın karda yol açarken bir demir kürek işe yarayabilir."  # An iron shovel may come in handy in winter, when you need to shovel paths through snow.
 
 [frozen_tuna]
 name = "Donmuş Ton Balığı"  # FrozenTuna
 type = 350009
 kind = "two_handed_accessory"
+about = "Kuş Adası'ndan tuhaf biçimli bir ton balığı."  # It's a strangely-shaped tuna from Bird Island.
 
 [ice_stick]
 name = "Buz Sopası"  # IceStick
 type = 350010
 kind = "two_handed_accessory"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."  # A strange stick. Maybe you can play ice hockey with it.
 
 [broom_2]
 name = "Süpürge 2"  # Broom
 type = 350011
 kind = "two_handed_accessory"
+about = "Uzun saplı sıradan bir süpürge."  # It's a common broom with a long handle.
 
 [blue_guitar_2]
 name = "Mavi Gitar 2"  # BlueGuitar
 type = 350012
 kind = "two_handed_accessory"
+about = "Şarkıcıların vazgeçilmezi mavi bir gitar."  # It's a blue guitar, a must for singers.
 
 [iron_will_flag_2]
 name = "Demir İrade Sancağı 2"  # IronWillFlag
 type = 350013
 kind = "two_handed_accessory"
+about = "Demir iradeliler için."  # For people with an iron will.
 
 [dragon_bone_2]
 name = "Ejder Kemiği 2"  # DragonBone
 type = 350014
 kind = "two_handed_accessory"
+about = "Demir kadar sert bir ejderha kemiği."  # It's a dragon bone that is as hard as iron.
 
 [oar_2]
 name = "Kürek 2"  # Oar
 type = 350015
 kind = "two_handed_accessory"
+about = "Birinci sınıf maundan bir kürek."  # It's an Oar made of first-class mahogony.
 
 [pipa_2]
 name = "Berbap 2"  # Pipa
 type = 350016
 kind = "two_handed_accessory"
+about = "İkiz Şehir'in geleneksel bir çalgısı."  # A traditional music instrument of Twin City.
 
 [palm_leaf_fan_2]
 name = "Pal Yap Yelpaze 2"  # PalmLeafFan
 type = 350017
 kind = "two_handed_accessory"
+about = "Palmiye yapraklarından, zarif ve güzel bir yelpaze."  # A delicate and beautiful fan made of palm leaves.
 
 [iron_shovel_2]
 name = "Demir Kürek 2"  # IronShovel
 type = 350018
 kind = "two_handed_accessory"
+about = "Kışın karda yol açarken bir demir kürek işe yarayabilir."  # An iron shovel may come in handy in winter, when you need to shovel paths through snow.
 
 [frozen_tuna_2]
 name = "Donmuş Ton Balığı 2"  # FrozenTuna
 type = 350019
 kind = "two_handed_accessory"
+about = "Kuş Adası'ndan tuhaf biçimli bir ton balığı."  # It's a strangely-shaped tuna from Bird Island.
 
 [ice_stick_2]
 name = "Buz Sopası 2"  # IceStick
 type = 350020
 kind = "two_handed_accessory"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."  # A strange stick. Maybe you can play ice hockey with it.
 
 [broom_3]
 name = "Süpürge 3"  # Broom
 type = 350031
 kind = "two_handed_accessory"
+about = "Uzun saplı sıradan bir süpürge."  # It's a common broom with a long handle.
 
 [blue_guitar_3]
 name = "Mavi Gitar 3"  # BlueGuitar
 type = 350032
 kind = "two_handed_accessory"
+about = "Şarkıcıların vazgeçilmezi mavi bir gitar."  # It's a blue guitar, a must for singers.
 
 [iron_will_flag_3]
 name = "Demir İrade Sancağı 3"  # IronWillFlag
 type = 350033
 kind = "two_handed_accessory"
+about = "Demir iradeliler için."  # For people with an iron will.
 
 [dragon_bone_3]
 name = "Ejder Kemiği 3"  # DragonBone
 type = 350034
 kind = "two_handed_accessory"
+about = "Demir kadar sert bir ejderha kemiği."  # It's a dragon bone that is as hard as iron.
 
 [oar_3]
 name = "Kürek 3"  # Oar
 type = 350035
 kind = "two_handed_accessory"
+about = "Birinci sınıf maundan bir kürek."  # It's an Oar made of first-class mahogony.
 
 [pipa_3]
 name = "Berbap 3"  # Pipa
 type = 350036
 kind = "two_handed_accessory"
+about = "İkiz Şehir'in geleneksel bir çalgısı."  # A traditional music instrument of Twin City.
 
 [palm_leaf_fan_3]
 name = "Pal Yap Yelpaze 3"  # PalmLeafFan
 type = 350037
 kind = "two_handed_accessory"
+about = "Palmiye yapraklarından, zarif ve güzel bir yelpaze."  # A delicate and beautiful fan made of palm leaves.
 
 [iron_shovel_3]
 name = "Demir Kürek 3"  # IronShovel
 type = 350038
 kind = "two_handed_accessory"
+about = "Kışın karda yol açarken bir demir kürek işe yarayabilir."  # An iron shovel may come in handy in winter, when you need to shovel paths through snow.
 
 [frozen_tuna_3]
 name = "Donmuş Ton Balığı 3"  # FrozenTuna
 type = 350039
 kind = "two_handed_accessory"
+about = "Kuş Adası'ndan tuhaf biçimli bir ton balığı."  # It's a strangely-shaped tuna from Bird Island.
 
 [ice_stick_3]
 name = "Buz Sopası 3"  # IceStick
 type = 350040
 kind = "two_handed_accessory"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."  # A strange stick. Maybe you can play ice hockey with it.
 
 [vikings_flag]
 name = "Viking Bayrağı"  # Viking'sFlag
 type = 350041
 kind = "two_handed_accessory"
+about = "Bir zamanlar Vikinglerindi."  # It used to belong to the Vikings.
 
 [black_pearl_flag]
 name = "Kara İnci Bayrağı"  # BlackPearlFlag
 type = 350042
 kind = "two_handed_accessory"
+about = "Kara İnci'nin sancağıydı."  # It was the flag of the Black Pearl.
 
 [crazy_jacks_flag]
 name = "Deli Jack'in Bayrağı"  # CrazyJack'sFlag
 type = 350043
 kind = "two_handed_accessory"
+about = "Gücünü yalnızca gerçek bir korsan bilir."  # Only a real pirate knows the power of it.
 
 [captain_kidds_flag]
 name = "Kaptan Kidd'in Bayrağı"  # CaptainKidd'sFlag
 type = 350044
 kind = "two_handed_accessory"
+about = "Ünlü Kaptan Kidd bir zamanlar bu sancağı gemisinde taşıdı."  # The famous Captain Kidd once used this flag on his boat.
 
 [drakes_flag]
 name = "Drake'in Bayrağı"  # Drake'sFlag
 type = 350045
 kind = "two_handed_accessory"
+about = "Drake bu sancakla denizleri fethetti."  # Drake used to own this flag and conquered the sea.
 
 [vikings_flag_2]
 name = "Viking Bayrağı 2"  # Viking'sFlag
 type = 350046
 kind = "two_handed_accessory"
+about = "Bir zamanlar Vikinglerindi."  # It used to belong to the Vikings.
 
 [black_pearl_flag_2]
 name = "Kara İnci Bayrağı 2"  # BlackPearlFlag
 type = 350047
 kind = "two_handed_accessory"
+about = "Kara İnci'nin sancağıydı."  # It was the flag of the Black Pearl.
 
 [crazy_jacks_flag_2]
 name = "Deli Jack'in Bayrağı 2"  # CrazyJack'sFlag
 type = 350048
 kind = "two_handed_accessory"
+about = "Gücünü yalnızca gerçek bir korsan bilir."  # Only a real pirate knows the power of it.
 
 [captain_kidds_flag_2]
 name = "Kaptan Kidd'in Bayrağı 2"  # CaptainKidd'sFlag
 type = 350049
 kind = "two_handed_accessory"
+about = "Ünlü Kaptan Kidd bir zamanlar bu sancağı gemisinde taşıdı."  # The famous Captain Kidd once used this flag on his boat.
 
 [drakes_flag_2]
 name = "Drake'in Bayrağı 2"  # Drake'sFlag
 type = 350050
 kind = "two_handed_accessory"
+about = "Drake bu sancakla denizleri fethetti."  # Drake used to own this flag and conquered the sea.
 
 [broom_4]
 name = "Süpürge 4"  # Broom
 type = 350051
 kind = "two_handed_accessory"
+about = "Uzun saplı sıradan bir süpürge."  # It's a common broom with a long handle.
 
 [palm_leaf_fan_4]
 name = "Pal Yap Yelpaze 4"  # PalmLeafFan
 type = 350052
 kind = "two_handed_accessory"
+about = "Palmiye yapraklarından, zarif ve güzel bir yelpaze."  # A delicate and beautiful fan made of palm leaves.
 
 [divine_gun]
 name = "İlahi Tüfek"  # DivineGun
 type = 350054
 kind = "two_handed_accessory"
+about = "Bu güçlü tüfek kadim bir saray muhafız birliği için tasarlandı."  # This powerful gun was designed for a team of ancient royal guards.
 
 [rodof_roses]
 name = "Güller Asası"  # RodofRoses
 type = 350079
 kind = "two_handed_accessory"
+about = "Romantik ve gizemli; sert kokusuyla düşmanları ölümcül vurabilir."  # Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent.
 
 [floral_heart]
 name = "Çiçekli Yürek"  # FloralHeart
 type = 350080
 kind = "two_handed_accessory"
+about = "Kalp biçimli bu yaban gülleri güzel bir aşkın kutsaması sayılır; ama en tehlikeli tehdit de olabilir."  # These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat.
 
 [carp_fish_pole]
 name = "Sazan Oltası"  # CarpFishPole
@@ -23676,21 +23659,25 @@ kind = "two_handed_accessory"
 name = "İngiliz Anahtarı"  # Wrench
 type = 360001
 kind = "one_handed_accessory"
+about = "Ağır bir İngiliz anahtarı."  # It's a heavy wrench.
 
 [wooden_club]
 name = "Tahta Gürz"  # WoodenClub
 type = 360002
 kind = "one_handed_accessory"
+about = "Bu tahta topuz sık sık tatlı bir koku yayar."  # This wooden club often gives off a sweet odor.
 
 [umbrella]
 name = "Şemsiye"  # Umbrella
 type = 360003
 kind = "one_handed_accessory"
+about = "Kırılmaz bir şemsiye; hem sinsi bir silah hem seni kuru tutar."  # An unbreakable umbrella is a stealth weapon that also keeps you dry.
 
 [blowfish]
 name = "Kirpi Balığı"  # Blowfish
 type = 360004
 kind = "one_handed_accessory"
+about = "Çölün parlak güneşinde kurutulan bu balon balığı, demir gibi sert olduğundan iyi bir silahtır."  # Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron.
 
 [feather_duster]
 name = "Deri Bez"  # FeatherDuster
@@ -23761,6 +23748,7 @@ kind = "one_handed_accessory"
 name = "İnce Kılıç"  # LightSaber
 type = 360018
 kind = "one_handed_accessory"
+about = "Bu parlak kılıç çevrendekilerin gözünü üstüne çekmene yardım eder."  # This shiny saber will help you catch people's eyes around you.
 
 [tennis_racket]
 name = "Tenis Raketi"  # TennisRacket
@@ -23776,21 +23764,25 @@ kind = "one_handed_accessory"
 name = "İngiliz Anahtarı 2"  # Wrench
 type = 360021
 kind = "one_handed_accessory"
+about = "Ağır bir İngiliz anahtarı."  # It's a heavy wrench.
 
 [wooden_club_2]
 name = "Tahta Gürz 2"  # WoodenClub
 type = 360022
 kind = "one_handed_accessory"
+about = "Bu tahta topuz sık sık tatlı bir koku yayar."  # This wooden club often gives off a sweet odor.
 
 [umbrella_2]
 name = "Şemsiye 2"  # Umbrella
 type = 360023
 kind = "one_handed_accessory"
+about = "Kırılmaz bir şemsiye; hem sinsi bir silah hem seni kuru tutar."  # An unbreakable umbrella is a stealth weapon that also keeps you dry.
 
 [blowfish_2]
 name = "Kirpi Balığı 2"  # Blowfish
 type = 360024
 kind = "one_handed_accessory"
+about = "Çölün parlak güneşinde kurutulan bu uskumru, demir gibi sert olduğundan iyi bir silahtır."  # Dried in the bright sunlight over the Desert, the Mackerel makes a good weapon for it's as hard as iron.
 
 [feather_duster_2]
 name = "Deri Bez 2"  # FeatherDuster
@@ -23891,46 +23883,55 @@ kind = "one_handed_accessory"
 name = "Karayip Bayrağı"  # CaribbeanFlag
 type = 360045
 kind = "one_handed_accessory"
+about = "En ünlü korsan sancaklarından biri."  # One of the most famous pirate flag.
 
 [blackbeards_flag]
 name = "Karasakal'ın Bayrağı"  # Blackbeard'sFlag
 type = 360046
 kind = "one_handed_accessory"
+about = "Bir zamanlar kötü Karasakal'ındı."  # It used to belong to the evil Blackbeard.
 
 [pirate_kings_flag]
 name = "Korsan Kral'ın Bayrağı"  # PirateKing'sFlag
 type = 360047
 kind = "one_handed_accessory"
+about = "Gücünü yalnızca gerçek bir korsan bilir."  # Only a real pirate knows the power of it.
 
 [captain_morgans_flag]
 name = "Kaptan Morgan'ın Bayrağı"  # CaptainMorgan'sFlag
 type = 360048
 kind = "one_handed_accessory"
+about = "Ünlü Kaptan Morgan bir zamanlar bu sancağı gemisinde taşıdı."  # The famous Captain Morgan once used this flag on his boat.
 
 [eriks_flag]
 name = "Erik'in Bayrağı"  # Erik'sFlag
 type = 360049
 kind = "one_handed_accessory"
+about = "Kızıl Erik bu sancakla denizleri fethetti."  # Eric the Red used to own this flag and conquered the sea.
 
 [wrench_3]
 name = "İngiliz Anahtarı 3"  # Wrench
 type = 360051
 kind = "one_handed_accessory"
+about = "Ağır bir İngiliz anahtarı."  # It's a heavy wrench.
 
 [wooden_club_3]
 name = "Tahta Gürz 3"  # WoodenClub
 type = 360052
 kind = "one_handed_accessory"
+about = "Bu tahta topuz sık sık tatlı bir koku yayar."  # This wooden club often gives off a sweet odor.
 
 [umbrella_3]
 name = "Şemsiye 3"  # Umbrella
 type = 360053
 kind = "one_handed_accessory"
+about = "Kırılmaz bir şemsiye; hem sinsi bir silah hem seni kuru tutar."  # An unbreakable umbrella is a stealth weapon that also keeps you dry.
 
 [blowfish_3]
 name = "Kirpi Balığı 3"  # Blowfish
 type = 360054
 kind = "one_handed_accessory"
+about = "Çölün parlak güneşinde kurutulan bu balon balığı, demir gibi sert olduğundan iyi bir silahtır."  # Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron.
 
 [feather_duster_3]
 name = "Deri Bez 3"  # FeatherDuster
@@ -24001,6 +24002,7 @@ kind = "one_handed_accessory"
 name = "İnce Kılıç 3"  # LightSaber
 type = 360068
 kind = "one_handed_accessory"
+about = "Bu parlak kılıç çevrendekilerin gözünü üstüne çekmene yardım eder."  # This shiny saber will help you catch people's eyes around you.
 
 [tennis_racket_4]
 name = "Tenis Raketi 4"  # TennisRacket
@@ -24016,56 +24018,67 @@ kind = "one_handed_accessory"
 name = "Karayip Bayrağı 2"  # CaribbeanFlag
 type = 360071
 kind = "one_handed_accessory"
+about = "En ünlü korsan sancaklarından biri."  # One of the most famous pirate flag.
 
 [blackbeards_flag_2]
 name = "Karasakal'ın Bayrağı 2"  # Blackbeard'sFlag
 type = 360072
 kind = "one_handed_accessory"
+about = "Bir zamanlar kötü Karasakal'ındı."  # It used to belong to the evil Blackbeard.
 
 [pirate_kings_flag_2]
 name = "Korsan Kral'ın Bayrağı 2"  # PirateKing'sFlag
 type = 360073
 kind = "one_handed_accessory"
+about = "Gücünü yalnızca gerçek bir korsan bilir."  # Only a real pirate knows the power of it.
 
 [captain_morgans_flag_2]
 name = "Kaptan Morgan'ın Bayrağı 2"  # CaptainMorgan'sFlag
 type = 360074
 kind = "one_handed_accessory"
+about = "Ünlü Kaptan Morgan bir zamanlar bu sancağı gemisinde taşıdı."  # The famous Captain Morgan once used this flag on his boat.
 
 [eriks_flag_2]
 name = "Erik'in Bayrağı 2"  # Erik'sFlag
 type = 360075
 kind = "one_handed_accessory"
+about = "Kızıl Erik bu sancakla denizleri fethetti."  # Eric the Red used to own this flag and conquered the sea.
 
 [sports_bag_4]
 name = "Spor Çanta 4"  # SportsBag
 type = 360076
 kind = "one_handed_accessory"
+about = "Dışarıda avlanırken işe yarayan rengârenk bir çanta."  # A colorful bag that is useful while hunting outside.
 
 [light_saber_4]
 name = "İnce Kılıç 4"  # LightSaber
 type = 360077
 kind = "one_handed_accessory"
+about = "Bu parlak kılıç çevrendekilerin gözünü üstüne çekmene yardım eder."  # This shiny saber will help you catch people's eyes around you.
 
 [cunning_spirit]
 name = "Kurnaz Ruh"  # CunningSpirit
 type = 360091
 kind = "one_handed_accessory"
+about = "Bir zamanlar gökteki bir öküz ruhunundu."  # It belonged to a cattle spirit in the heaven before.
 
 [cloud_dragon]
 name = "Bulut Ejderi"  # CloudDragon
 type = 360092
 kind = "one_handed_accessory"
+about = "Ejderha ruhunun gözdesiydi."  # It was the dragon spirit's favorite.
 
 [love_confession]
 name = "Aşk İtirafı"  # LoveConfession
 type = 360101
 kind = "one_handed_accessory"
+about = "Aşkını itiraf etmeye cesaret et!"  # Be brave to confess your love!
 
 [love_blossom]
 name = "Aşk Çiçeği"  # LoveBlossom
 type = 360102
 kind = "one_handed_accessory"
+about = "Tutkun hiç sönmesin, aşkın çiçeği hiç solmasın."  # Hope your passion never fade and the blossom of love never wither.
 
 [cloudy_dragon]
 name = "Bulutlu Ejder"  # CloudyDragon
@@ -24076,16 +24089,19 @@ kind = "one_handed_accessory"
 name = "Altın Ejder Çekici"  # GoldenDragonHammer
 type = 360144
 kind = "one_handed_accessory"
+about = "İçinde Kutsal Ejderhaların ruhlarını toplayan bu çekiç her engeli paramparça eder."  # By gathering the spirits of the Divine Dragons inside, this hammer can break any blocks into scrap.
 
 [rodof_roses_2]
 name = "Güller Asası 2"  # RodofRoses
 type = 360149
 kind = "one_handed_accessory"
+about = "Romantik ve gizemli; sert kokusuyla düşmanları ölümcül vurabilir."  # Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent.
 
 [floral_heart_2]
 name = "Çiçekli Yürek 2"  # FloralHeart
 type = 360150
 kind = "one_handed_accessory"
+about = "Kalp biçimli bu yaban gülleri güzel bir aşkın kutsaması sayılır; ama en tehlikeli tehdit de olabilir."  # These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat.
 
 [cucumber_hammer]
 name = "Salatalık Çekici"  # CucumberHammer
@@ -24126,6 +24142,7 @@ kind = "bow_accessory"
 name = "Arp"  # Harp
 type = 370004
 kind = "bow_accessory"
+about = "Zarif bir arp, aynı zamanda keskin bir silah."  # This is a delicate harp and also a sharp weapon.
 
 [force_bow]
 name = "Güç Yayı"  # ForceBow
@@ -24136,6 +24153,7 @@ kind = "bow_accessory"
 name = "Fatih Yayı"  # ConquerorBow
 type = 370007
 kind = "bow_accessory"
+about = "Giy ve içindeki fetih arzusunu uyandır."  # Wear it to stimulate the desire of conquest deeply in your mind.
 
 [wooden_bow_2]
 name = "Sapan 2"  # WoodenBow
@@ -24181,6 +24199,7 @@ kind = "bow_accessory"
 name = "Arp 3"  # Harp
 type = 370024
 kind = "bow_accessory"
+about = "Zarif bir arp, aynı zamanda keskin bir silah."  # This is a delicate harp and also a sharp weapon.
 
 [force_bow_3]
 name = "Güç Yayı 3"  # ForceBow
@@ -24191,6 +24210,7 @@ kind = "bow_accessory"
 name = "Arp 4"  # Harp
 type = 370026
 kind = "bow_accessory"
+about = "Zarif bir arp, aynı zamanda keskin bir silah."  # This is a delicate harp and also a sharp weapon.
 
 [sea_horse_4]
 name = "Deniz Atı 4"  # SeaHorse
@@ -24226,11 +24246,13 @@ kind = "shield_accessory"
 name = "Yapboz Kalkanı"  # PuzzleShield
 type = 380006
 kind = "shield_accessory"
+about = "Bu tahta kalkana şaşkın bir yüz çizilmiş."  # There is a confused face drawn on this wooden shield.
 
 [beard_mask]
 name = "Sakal Maskesi"  # BeardMask
 type = 380009
 kind = "shield_accessory"
+about = "Bu maske doğruluk duygusu verir ve kötü ruhları kovar."  # This mask gives a sense of righteousness, holding the function of exorcism.
 
 [wok_2]
 name = "Derin Tava 2"  # Wok
@@ -24261,6 +24283,7 @@ kind = "shield_accessory"
 name = "Gizemli Kalkan"  # ArcaneShield
 type = 380016
 kind = "shield_accessory"
+about = "Üstünde tuhaf bir sözcük olan kaba bir kalkan."  # A rough shield with a weird word on it.
 
 [turtle_shell_3]
 name = "Kaplumbağa Kabuğu 3"  # TurtleShell
@@ -24291,21 +24314,25 @@ kind = "shield_accessory"
 name = "Donmuş Ton Balığı 4"  # FrozenTuna
 type = 380022
 kind = "shield_accessory"
+about = "Kuş Adası'ndan tuhaf biçimli bir ton balığı."  # It's a strangely-shaped tuna from Bird Island.
 
 [ice_stick_4]
 name = "Buz Sopası 4"  # IceStick
 type = 380023
 kind = "shield_accessory"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."  # A strange stick. Maybe you can play ice hockey with it.
 
 [wrench_4]
 name = "İngiliz Anahtarı 4"  # Wrench
 type = 380024
 kind = "shield_accessory"
+about = "Ağır bir İngiliz anahtarı."  # It's a heavy wrench.
 
 [wooden_club_4]
 name = "Tahta Gürz 4"  # WoodenClub
 type = 380025
 kind = "shield_accessory"
+about = "Bu tahta topuz sık sık tatlı bir koku yayar."  # This wooden club often gives off a sweet odor.
 
 [harp_5]
 name = "Arp 5"  # Harp
@@ -24321,6 +24348,7 @@ kind = "shield_accessory"
 name = "Kapı Paneli"  # DoorPanel
 type = 380028
 kind = "shield_accessory"
+about = "Üstünde tuhaf bir harf olan kaba bir kapı kanadı."  # A rough door panel with a strange character on it.
 
 [wok_3]
 name = "Derin Tava 3"  # Wok
