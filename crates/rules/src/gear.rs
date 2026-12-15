@@ -274,7 +274,7 @@ impl Inventory {
 
     /// Takes the slots the server kept, if it kept any.
     pub fn restore(&mut self, bag: &[Slot], main: &[Slot], alt: &[Slot], alt_on: bool) {
-        if !bag.is_empty() || !main.is_empty() {
+        if !bag.is_empty() || !main.is_empty() || !alt.is_empty() {
             *self = Self::from_stacks(bag, main, alt, alt_on);
         }
     }

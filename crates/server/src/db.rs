@@ -261,9 +261,9 @@ impl Db {
                 skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
-        if !hero.bag.is_empty() || !hero.worn.is_empty() {
+        if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
-            let mut add = tx.prepare(
+            let mut add = tx.prepare_cached(
                 "INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)",
             )?;
             for (worn, first, slots) in [
@@ -284,12 +284,13 @@ impl Db {
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.
 fn skill_list(skills: &[(u32, usize)], practice: &[(u32, u32)]) -> String {
+    use std::fmt::Write;
     skills
         .iter()
         .map(|(kind, level)| {
             let mut entry = format!("{kind}:{level}");
             if let Some((_, exp)) = practice.iter().find(|(id, exp)| id == kind && *exp > 0) {
-                entry.push_str(&format!(":{exp}"));
+                let _ = write!(entry, ":{exp}");
             }
             entry
         })
