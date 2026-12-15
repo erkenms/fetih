@@ -242,7 +242,11 @@ impl Db {
                 let mut items = self.0.prepare("SELECT worn, slot, type, amount FROM item WHERE hero = ?1")?;
                 let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
                 for row in rows {
-                    let (worn, slot, stack) = row?;
+                    let (worn, slot, [id, amount]) = row?;
+                    // Normal gear once came in three numbers, ending in 3, 4 and 5.
+                    let normal = id / 10 * 10 + 3;
+                    let id = if matches!(id % 10, 4 | 5) && data::get().item(id).is_none() && data::get().item(normal).is_some() { normal } else { id };
+                    let stack = [id, amount];
                     let (slots, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
                         (false, _) => (&mut hero.bag, slot),
                         (true, None) => (&mut hero.worn, slot),

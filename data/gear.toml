@@ -5,8 +5,8 @@
 
 growth = 20
 spread = 15
-# By the number's last digit, 3 to 9: normal, `_v2`, `_v3`, refined, unique, elite, super.
-quality = [100, 101, 102, 105, 110, 115, 120]
+# Normal, refined, unique, elite, super.
+quality = [100, 105, 110, 115, 120]
 
 # One-handed weapons.
 [kinds.blade]

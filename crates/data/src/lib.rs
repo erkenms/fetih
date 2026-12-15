@@ -229,8 +229,7 @@ struct RawItem {
     mp: Option<Graded<u32>>,
     magic_attack: Option<Graded<u32>>,
     magic_defense: Option<Graded<u32>>,
-    #[serde(default = "one")]
-    range: u32,
+    range: Option<Graded<u32>>,
     about: Option<String>,
     hair: Option<u32>,
 }
@@ -244,7 +243,7 @@ fn one() -> u32 {
 struct RawGear {
     growth: u32,
     spread: u32,
-    quality: [u32; 7],
+    quality: [u32; 5],
     kinds: HashMap<String, GearKind>,
 }
 
@@ -264,17 +263,21 @@ impl RawGear {
     /// `base` at `level` and quality, by the last digit of the item's number.
     fn stat(&self, base: u32, level: u32, id: u32) -> u32 {
         let quality = match id % 10 {
-            digit @ 3..=9 => self.quality[digit as usize - 3],
-            _ => 100,
+            digit @ 6..=9 => self.quality[digit as usize - 5],
+            _ => self.quality[0],
         };
         let scale = (self.growth + level.saturating_sub(1)) * quality;
         (base * scale + self.growth * 50) / (self.growth * 100)
     }
 }
 
-/// The key suffix of a grade, by the last digit of its number.
-const GRADE_KEYS: [&str; 10] = [
-    "", "", "", "", "_v2", "_v3", "_refined", "_unique", "_elite", "_super",
+/// A grade's key suffix and how far its number is past the normal one.
+const GRADES: [(&str, u32); 5] = [
+    ("", 0),
+    ("_refined", 3),
+    ("_unique", 4),
+    ("_elite", 5),
+    ("_super", 6),
 ];
 
 fn load_items(
@@ -306,7 +309,13 @@ fn load_items(
             }
         };
         let grades = r.grades as usize;
+        if !matches!(grades, 1 | 5) || grades == 5 && r.first % 10 != 3 {
+            return Err(format!(
+                "items.toml: {key} has {grades} grades, not 1 or 5 from a number ending in 3"
+            ));
+        }
         let fit = Graded::fits(&r.attack, grades)
+            && Graded::fits(&r.range, grades)
             && [
                 &r.defense,
                 &r.dodge,
@@ -335,13 +344,9 @@ fn load_items(
             ));
         }
         let description = r.about.unwrap_or_default();
-        for grade in 0..grades {
-            let id = r.first + grade as u32;
-            let grade_key = if grade == 0 {
-                key.clone()
-            } else {
-                format!("{key}{}", GRADE_KEYS[id as usize % 10])
-            };
+        for (grade, (suffix, past)) in GRADES.into_iter().take(grades).enumerate() {
+            let id = r.first + past;
+            let grade_key = format!("{key}{suffix}");
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
             let mut item = Item {
                 id,
@@ -359,7 +364,7 @@ fn load_items(
                 mp: Graded::at(&r.mp, grade),
                 magic_attack: Graded::at(&r.magic_attack, grade),
                 magic_defense: Graded::at(&r.magic_defense, grade),
-                attack_range: r.range,
+                attack_range: r.range.as_ref().map_or(1, |_| Graded::at(&r.range, grade)),
                 hair: r.hair,
             };
             if let Some(k) = formula {

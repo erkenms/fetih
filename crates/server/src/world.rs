@@ -538,7 +538,7 @@ impl World {
         let mut loot_gear: Vec<(u32, u32)> = data::get()
             .all_items()
             .filter(|item| {
-                (3..=5).contains(&(item.id % 10))
+                item.id % 10 == 3
                     && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=614 | 900)
             })
             .map(|item| (item.id, item.level))
