@@ -639,7 +639,7 @@ impl Inventory {
     }
 
     /// The bag slot of the best arrows a hero may nock, when no arrows are worn.
-    pub fn arrow_slot(&self, profession: Profession, level: u32) -> Option<usize> {
+    fn arrow_slot(&self, profession: Profession, level: u32) -> Option<usize> {
         if self.worn(Gear::Left).is_some() {
             return None;
         }

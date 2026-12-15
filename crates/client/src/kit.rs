@@ -20,8 +20,8 @@ pub const WELL: [f32; 4] = [0.0103, 0.0242, 0.0595, 1.0];
 /// Behind a key's letter on a slot, (10, 18, 28) on screen.
 pub const KEY_CAP: [f32; 4] = [0.003, 0.006, 0.0116, 0.9];
 /// The windows' blue, darkened, under a box set into a window.
-pub const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
-pub const TITLE_PX: f32 = 13.0;
+const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
+const TITLE_PX: f32 = 13.0;
 
 const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
@@ -113,7 +113,7 @@ pub struct Grip {
 
 impl Grip {
     /// Overlaps the first button's 1 px outer edge.
-    pub const WIDTH: u32 = 27;
+    const WIDTH: u32 = 27;
     pub const STEP: f32 = 26.0;
 
     pub fn new(button: &Rgba) -> Self {

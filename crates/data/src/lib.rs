@@ -499,7 +499,7 @@ impl Class {
 }
 
 /// The numbers a skill's `about` may name.
-pub const SKILL_FIELDS: [&str; 11] = [
+const SKILL_FIELDS: [&str; 11] = [
     "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times",
     "cool",
 ];

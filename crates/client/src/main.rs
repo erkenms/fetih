@@ -435,7 +435,6 @@ fn hit_fx_ms(name: &str) -> f64 {
         _ => 2500.0,
     }
 }
-/// Who lives around the hero until a server says otherwise.
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
 /// whatever its pixels or inches; the system's scale factor only sizes the debug panel.

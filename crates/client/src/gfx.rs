@@ -9,7 +9,7 @@ use glam::Vec2;
 use tq::Vfs;
 use wgpu::util::DeviceExt;
 
-pub const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
+const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
@@ -351,7 +351,7 @@ type LoadedTexture = (String, Option<(Levels, Vec2, [f32; 4])>);
 
 pub struct Gfx {
     pub device: wgpu::Device,
-    pub queue: wgpu::Queue,
+    queue: wgpu::Queue,
     texture_layout: wgpu::BindGroupLayout,
     clamp: wgpu::BindGroup,
     repeat: wgpu::BindGroup,

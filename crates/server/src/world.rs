@@ -30,7 +30,6 @@ const STRIDE: i32 = 20;
 const RUN_CELL_MS: f64 = 100.0;
 const JUMP_MS: f64 = 400.0;
 const MOVE_SAVINGS_MS: f64 = 2000.0;
-/// `CHero::Charge`: the farthest a steed charges.
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 const TICK: Duration = Duration::from_millis(100);
@@ -3199,7 +3198,6 @@ mod tests {
             if hero.silver == 5 && hero.bag.iter().all(Option::is_none)));
     }
 
-    /// A spot on Phoenix Castle where heroes may fight, and a walkable cell `gap` paces off.
     /// A fighting map's cell, and one `gap` from it; the heroes there attack anyone.
     fn arena(world: &mut World, gap: i32) -> (MapId, IVec2, IVec2) {
         for p in world.players.values_mut() {

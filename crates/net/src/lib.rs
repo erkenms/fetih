@@ -22,7 +22,7 @@ pub use rules::hero::MELEE_RANGE;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::Look;
 pub use rules::pk::{Infamy, Mode as PkMode};
-pub use rules::status::Status;
+use rules::status::Status;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -33,7 +33,6 @@ pub enum Step {
     Charge,
 }
 
-/// A hero as the server keeps it.
 /// What an account may do, kept by the server. The developer panel is for game masters and
 /// admins: the client shows it to them, and the server does what it asks only for them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -94,6 +93,7 @@ impl Role {
     }
 }
 
+/// A hero as the server keeps it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
     pub name: String,
@@ -619,10 +619,9 @@ pub enum Down {
         id: u32,
         hero: u32,
     },
-    /// `by` hit hero `id` for `damage`, leaving it `hp`.
     FatalStrike {
         id: u32,
-        cell: [i32; 2],
+        cell: Cell,
         facing: f32,
     },
     Dodged {
@@ -636,6 +635,7 @@ pub enum Down {
         by: u32,
         target: u32,
     },
+    /// `by` hit hero `id` for `damage`, leaving it `hp`.
     Struck {
         id: u32,
         by: Target,
@@ -664,7 +664,7 @@ pub enum Down {
         level: u32,
         revision: u64,
     },
-    /// A stack went into the trade, the hero's own if `mine`.
+    /// A stack went into the trade; `slot` is `Some` for the hero's own bag slot.
     TradeOffered {
         slot: Option<usize>,
         stack: Stack,

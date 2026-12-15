@@ -178,7 +178,6 @@ const ATTR_BANDS: [(f32, f32); 5] = [
     (410.0, 418.0),
     (418.0, 507.0),
 ];
-/// Windows that move together; the rest stay put.
 /// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`). The buttons
 /// are 50 px apart as on the bar; their pictures are 51 × 49 whatever their controls' sizes.
 const MENU: [&str; 7] = [
@@ -4157,7 +4156,6 @@ impl Ui {
         }
     }
 
-    /// The attribute panel that opens beside the character window.
     /// The character page: `Dialog7`'s lines, 26 px apart, and its box of attributes, as text.
     fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         let Some(at) = self.at("0-132") else { return };
@@ -4851,7 +4849,6 @@ impl Ui {
         self.drag.is_some() || self.held.is_some()
     }
 
-    /// What's dragged, and the tip of the item under the mouse.
     /// The spell under the mouse: on the skill row, the skill page or a slot's chooser.
     fn spell_under_mouse(&self, hero: &Hero) -> Option<Skill> {
         let key = self.hit(self.mouse)?;

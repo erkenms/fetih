@@ -220,7 +220,7 @@ impl World {
         })
     }
 
-    pub fn altitude(&self, c: IVec2) -> i32 {
+    fn altitude(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| self.altitude[i] as i32)
     }
 
@@ -231,7 +231,7 @@ impl World {
         })
     }
 
-    pub fn can_step(&self, from: IVec2, to: IVec2) -> bool {
+    fn can_step(&self, from: IVec2, to: IVec2) -> bool {
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
@@ -503,7 +503,7 @@ impl World {
     }
 
     #[cfg(test)]
-    pub fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
+    fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
         self.search(from, to, range, i32::MAX, BUDGET)
     }
 

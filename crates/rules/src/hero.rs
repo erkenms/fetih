@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize};
 use crate::gear::{Gear, Inventory, is_arrow};
 
 pub const MELEE_RANGE: i32 = 1;
-/// The hair every hero has until heroes choose theirs.
 /// A ghost shows this long after its hero fell.
 pub const GHOST_MS: f64 = 3000.0;
 /// The gesture of a hero sitting.
 pub const SIT: u32 = 250;
+/// The hair every hero has until heroes choose theirs.
 pub const HAIR: u32 = 321;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
@@ -20,12 +20,12 @@ impl Profession {
         data::get().meets(self.0, required)
     }
 
-    pub fn offhand_open(self) -> bool {
+    pub(crate) fn offhand_open(self) -> bool {
         // CPlayer::IsItemPositionWeaponLOpen.
         matches!(self.0, 12..=15 | 21..=25 | 40..=45 | 50..=55 | 62..=65 | 72..=75)
     }
 
-    pub fn dual_wields(self) -> bool {
+    pub(crate) fn dual_wields(self) -> bool {
         self.offhand_open() && matches!(self.0 / 10, 1 | 4..=7)
     }
 }
@@ -199,13 +199,13 @@ pub fn look(inv: &Inventory) -> Look {
 }
 
 /// Puts `look` on mount `mount_id` (`mount.dbc` key).
-pub fn mounted_look(mut look: Look, mount_id: u32) -> Look {
+fn mounted_look(mut look: Look, mount_id: u32) -> Look {
     look.mount = Some(mount_id);
     look
 }
 
 /// Path of Shadow's suit (SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit) over `look`.
-pub fn shadow_look(mut look: Look, power: u32) -> Look {
+fn shadow_look(mut look: Look, power: u32) -> Look {
     let tier = [200, 300, 370]
         .into_iter()
         .filter(|&threshold| power >= threshold)

@@ -285,7 +285,7 @@ impl Hero {
 
     /// Jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry, 1.5x
     /// for Oblivion); a steed jumps no faster than its rider.
-    pub fn haste(&self, now: f64) -> f32 {
+    fn haste(&self, now: f64) -> f32 {
         if now < self.flurry_until {
             2.0
         } else if now < self.haste_until {

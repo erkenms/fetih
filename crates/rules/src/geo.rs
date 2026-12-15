@@ -31,7 +31,7 @@ pub fn around<T: Copy + PartialEq>(
 }
 
 /// How far past a cell's middle a role's body reaches, in cells.
-pub const BODY: f32 = 0.5;
+const BODY: f32 = 0.5;
 
 /// Those of `hostiles` within `width` cells of the line `reach` cells long from `from` along
 /// unit `dir`, nearest first, each with how far along it stands. Each hostile is the way it
@@ -120,13 +120,13 @@ pub fn walkable_line(
 /// The most height a walker climbs or drops in one step (`CMapSeeker::FindPath`).
 pub const STEP: i32 = 25;
 /// The most height a jump climbs over the highest ground it crosses (`CHero::CHero` / `CanJump`).
-pub const JUMP_CLIMB: i32 = 200;
+const JUMP_CLIMB: i32 = 200;
 /// The farthest a jump reaches, in cells (`CHero::Jump`).
 pub const JUMP_RANGE: f32 = 16.0;
 /// The most cells of obstacle a dash leaps: rails, fences, rims and trees, not houses or walls.
-pub const LEAP: i32 = 4;
+const LEAP: i32 = 4;
 /// The most a dash climbs from where it stands to where it lands.
-pub const DASH_CLIMB: i32 = 60;
+const DASH_CLIMB: i32 = 60;
 
 /// The client's DDA line of cells from `from` (left out) to `to` (`CGameMap::DDALine`).
 pub fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
