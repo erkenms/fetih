@@ -227,7 +227,7 @@ const REVIVE: [(&str, &str, f32); 2] = [
 const REVIVE_AT: Vec2 = Vec2::new(118.0, 223.0);
 /// `CDlgTrade`'s grids: 4 × 5 cells.
 const TRADE_COLUMNS: usize = 4;
-pub const TRADE_SLOTS: usize = 20;
+const TRADE_SLOTS: usize = net::TRADE_SLOTS;
 /// A new whisper window opens this far down and right of the last.
 const WHISPER_STEP: Vec2 = Vec2::new(24.0, 24.0);
 const WHISPER_LINES: usize = 100;
@@ -291,7 +291,7 @@ const CHAT_MAX_MESSAGES: usize = 200;
 /// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
 const EMOTE: u32 = 0xE000;
 /// `CDlgTalk::OnInitDialog`'s limit for `145-1542`: `0x58`.
-const CHAT_MSG_LIMIT: usize = 88;
+const CHAT_MSG_LIMIT: usize = net::SAY_LIMIT;
 /// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
 /// 100 px over the zoomed head, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
 /// in and 8 px down, one font size apart.
@@ -5539,7 +5539,7 @@ impl Ui {
             }
             "173-1180" => {
                 self.close_npc_dialog();
-                self.npc_replies.push((255, String::new()));
+                self.npc_replies.push((net::CLOSE_OPTION, String::new()));
             }
             "173-1549" => self.submit_npc_input(),
             "130-1503" => {

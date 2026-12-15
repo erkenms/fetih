@@ -20,8 +20,6 @@ use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::World;
 use crate::zoomnum::{self, ZoomNum};
 
-/// The chat channel whispers go by, as the server numbers them.
-const WHISPER: u8 = 1;
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
@@ -67,7 +65,6 @@ pub struct Peer {
     /// Its triangles as last drawn, in world pixels, for the mouse.
     pub hull: role::Hull,
     pub bubble: Option<(String, f64)>,
-    pub level: u32,
     /// What it took, over its head.
     pub numbers: Vec<ZoomNum>,
     /// One-shot effects on it, from when.
@@ -822,7 +819,7 @@ impl Game {
             }
             Down::Leveled { id, level } => {
                 if let Some(p) = o.peer_mut(id) {
-                    (p.level, p.hero.level) = (level, level);
+                    p.hero.level = level;
                 }
             }
             Down::Miss {
@@ -1115,8 +1112,8 @@ impl Game {
                 if let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
                     if talk {
                         p.bubble = Some((body, now));
-                    } else if channel == WHISPER {
-                        self.ui.open_whisper(&from, Some(p.level));
+                    } else if channel == net::WHISPER_CHAT {
+                        self.ui.open_whisper(&from, Some(p.hero.level));
                     }
                 }
             }
@@ -1230,7 +1227,6 @@ impl Game {
                     model,
                     hull: role::Hull::default(),
                     bubble: None,
-                    level,
                     numbers: Vec::new(),
                     fx: Vec::new(),
                     shackled: now + f64::from(shackle_ms),

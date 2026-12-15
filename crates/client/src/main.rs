@@ -5541,7 +5541,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.send_synced(net::Up::NpcTalk(id));
                 }
                 "npc" => {
-                    let opt = n.first().copied().unwrap_or(255) as u8;
+                    let opt = n.first().copied().unwrap_or(net::CLOSE_OPTION as i32) as u8;
                     game.ui.activate(&format!("npc option {opt}"));
                 }
                 // As clicking another hero: to fight it, or after the Trade button.
