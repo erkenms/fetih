@@ -188,6 +188,9 @@ impl Monster {
     pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, now: f64) {
         self.away = hp == 0;
         self.hp = hp;
+        self.numbers.clear();
+        self.poison = None;
+        self.black_spot_until = 0.0;
         self.place(world, cell);
         self.act = Act::Stand { since: now };
     }
@@ -196,6 +199,9 @@ impl Monster {
     pub fn born(&mut self, world: &World, cell: IVec2, now: f64, vfs: &Vfs, db: &RoleDb) {
         self.away = false;
         self.hp = self.kind.life;
+        self.numbers.clear();
+        self.poison = None;
+        self.black_spot_until = 0.0;
         self.place(world, cell);
         let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
         self.act = Act::Once {
@@ -231,6 +237,7 @@ impl Monster {
         self.route.clear();
         self.numbers.clear();
         self.poison = None;
+        self.black_spot_until = 0.0;
     }
 
     fn place(&mut self, world: &World, cell: IVec2) {
@@ -401,6 +408,10 @@ impl Monster {
             {
                 *still = end;
             }
+            if hp == 0 {
+                self.poison = None;
+                self.black_spot_until = 0.0;
+            }
             self.hp = hp;
             return;
         }
@@ -501,6 +512,8 @@ impl Monster {
                             now
                         };
                         self.act = Act::Dead { since };
+                        self.poison = None;
+                        self.black_spot_until = 0.0;
                     } else if let Some(land) = land_action {
                         let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
                         self.act = Act::Once {

@@ -639,6 +639,7 @@ impl Game {
         self.foe = None;
         self.strikes.clear();
         self.arrow = None;
+        self.held_arrows = None;
         self.spell = None;
         self.landing_action = None;
         self.casts.clear();
@@ -678,6 +679,7 @@ impl Game {
         self.landing_action = None;
         self.strikes.clear();
         self.arrow = None;
+        self.held_arrows = None;
         self.spell = None;
         self.casts
             .retain(|cast| cast.id == skill::SHURIKEN_VORTEX && !cast.wounded);
@@ -687,6 +689,7 @@ impl Game {
         }
         self.hit_fx.clear();
         self.counters.clear();
+        self.combo_images.clear();
     }
 
     /// The live monster drawn under a world point, nearest its feet.
