@@ -20,8 +20,6 @@ const SLACK_CELLS: i32 = 2;
 /// An arrow's flight, a world pixel.
 const ARROW_MS_PER_PIXEL: f64 = 0.7;
 
-/// Shields are of this family.
-const SHIELDS: u32 = 900;
 const COUNTER_KILL_MS: f64 = 15_000.0;
 
 /// Something on its way that lands later.
@@ -2517,8 +2515,7 @@ impl World {
         {
             share = Some(rank.close_share);
         }
-        let step = f64::from(rank.step_secs) * 1000.0;
-        if sp.id == SHADOW_SKILL && self.players[&by].inv().knife().is_some() {
+        if sp.id == SHADOW_SKILL && self.players[&by].worn_inv().knife().is_some() {
             let st = &mut self.players.get_mut(&by).unwrap().fight.status;
             if st.shadow {
                 st.leave_shadow();
@@ -2538,7 +2535,7 @@ impl World {
                         now,
                     );
                 } else {
-                    self.on_caster(by, sp.id, s, rank, share, step, now);
+                    self.on_caster(&sp, s, rank, now);
                     if !matches!(s.sort, AURA | DEFENDER | COUNTER_KILL) {
                         self.tell_watchers(
                             by,
@@ -2553,7 +2550,7 @@ impl World {
                 continue;
             }
             match target.unwrap() {
-                Target::Hero(q) => self.land_on_hero(by, q, &sp, s, rank, share, now),
+                Target::Hero(q) => self.land_on_hero(q, &sp, s, rank, share, now),
                 Target::Monster(m) => {
                     if self.monsters.get(&m).is_none_or(|m| m.hp == 0) {
                         continue;
@@ -2620,7 +2617,7 @@ impl World {
                             );
                             let turn = share.is_some() || rank.trace.is_some();
                             self.hurt_monster(by, m, damage, turn.then_some(sp.from), false, false);
-                            self.post_hit(by, Target::Monster(m), &sp, s, marked, true, now);
+                            self.post_hit(Target::Monster(m), &sp, s, marked, true, now);
                         }
                     }
                 }
@@ -2628,27 +2625,17 @@ impl World {
         }
         if sp.pulses > 1 {
             sp.pulses -= 1;
-            if sp.id != TWOFOLD {
-                sp.targets = None;
-            }
             let gap = sp.gap;
             self.schedule(now + gap, Pending::Spell(Box::new(sp)));
         }
     }
 
     /// What a spell aimed at none or the caster does to the caster.
-    #[allow(clippy::too_many_arguments)]
-    fn on_caster(
-        &mut self,
-        by: u32,
-        id: u32,
-        s: &data::Skill,
-        rank: &data::Rank,
-        share: Option<u32>,
-        step: f64,
-        now: f64,
-    ) {
-        let shield = self.players[&by].holds(SHIELDS);
+    fn on_caster(&mut self, sp: &Spell, s: &data::Skill, rank: &data::Rank, now: f64) {
+        let (by, id) = (sp.by, sp.id);
+        let share = rank.weapon_share();
+        let step = f64::from(rank.step_secs) * 1000.0;
+        let shield = self.players[&by].holds(rules::gear::SHIELD);
         let p = self.players.get_mut(&by).unwrap();
         let stats = p.stats();
         let st = &mut p.fight.status;
@@ -2672,9 +2659,7 @@ impl World {
                 }
             }
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
-            STATUS | TRANSFORM | OBLIVION | ROAR_SORT => {}
             DEFENDER if shield => st.defender_until = now + step,
-            DEFENDER => {}
             CLONE => {
                 st.clones = if st.clones > 0 {
                     0
@@ -2690,15 +2675,13 @@ impl World {
             COUNTER_KILL => st.counter_kill = !st.counter_kill,
             SPARK => st.spark = if st.spark.is_some() { None } else { Some(id) },
             MEDITATE => p.hero.mp = (p.hero.mp + rank.power).min(stats.max_mp),
-            _ => p.hero.hp = p.hero.hp.saturating_add(rank.power).min(stats.max_hp),
+            _ => {}
         }
         p.dirty = true;
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn land_on_hero(
         &mut self,
-        by: u32,
         q: u32,
         sp: &Spell,
         s: &data::Skill,
@@ -2706,6 +2689,7 @@ impl World {
         share: Option<u32>,
         now: f64,
     ) {
+        let by = sp.by;
         let Some(target) = self.players.get(&q) else {
             return;
         };
@@ -2746,15 +2730,14 @@ impl World {
             })),
         };
         let dealt = matches!(impact, SkillImpact::Damage(_));
-        self.impact_hero(by, q, Some((id, sp.level)), impact, now);
-        self.post_hit(by, Target::Hero(q), sp, s, marked, dealt, now);
+        if self.impact_hero(by, q, Some((id, sp.level)), impact, now) {
+            self.post_hit(Target::Hero(q), sp, s, marked, dealt, now);
+        }
     }
 
     /// What follows a spell's blow: knock-ups and knock-backs, marks.
-    #[allow(clippy::too_many_arguments)]
     fn post_hit(
         &mut self,
-        by: u32,
         target: Target,
         sp: &Spell,
         s: &data::Skill,
@@ -2762,7 +2745,7 @@ impl World {
         dealt: bool,
         now: f64,
     ) {
-        let (id, level, from) = (sp.id, sp.level, sp.from);
+        let (by, id, level, from) = (sp.by, sp.id, sp.level, sp.from);
         let spell = Some((id, level));
         if s.sort == ATTACK && dealt && s.represent != VOLLEY {
             let close = id == SUPER_TWOFOLD
