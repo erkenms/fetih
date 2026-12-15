@@ -3473,6 +3473,10 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
+        // Keep only passive practice targets so nearby roaming monsters do not flake the test.
+        world
+            .monsters
+            .retain(|_, m| world.kinds[&world.spawns[m.spawn].kind].passive);
         let _hero = join(&mut world, 1, "Trainee");
         for key in ["stake", "dummy"] {
             let id = *world
@@ -3596,12 +3600,7 @@ mod tests {
         };
         let gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
         let _player = join(&mut world, 2, "Plain");
-        let potion = *data::get()
-            .items
-            .iter()
-            .find(|(key, _)| key.contains("healing"))
-            .map(|(_, id)| id)
-            .unwrap_or(&1000000);
+        let potion = data::get().items["stancher"];
         world.handle(2, Up::Command(net::Command::Give([potion, 1])));
         assert!(
             world.players[&2].hero.bag.iter().all(Option::is_none),
@@ -3612,10 +3611,8 @@ mod tests {
         let max = world.players[&1].stats().max_hp;
         world.players.get_mut(&1).unwrap().hero.hp = 1;
         world.handle(1, Up::Use(net::Spot::Bag(0)));
-        if rules::gear::potion(potion).is_some() {
-            assert!(world.players[&1].hero.hp > 1 && world.players[&1].hero.hp <= max);
-            assert_eq!(world.players[&1].hero.bag[0], None);
-        }
+        assert!(world.players[&1].hero.hp > 1 && world.players[&1].hero.hp <= max);
+        assert_eq!(world.players[&1].hero.bag[0], None);
         drop(gm);
 
         world.handle(
@@ -4444,7 +4441,12 @@ mod tests {
         let _peer = join_as(&mut world, 2, "Rival", net::Role::GameMaster);
         let map = start().map;
         let at = start().at;
-        let next = [at[0] + 1, at[1]];
+        let next = NEIGHBORS
+            .into_iter()
+            .map(|d| IVec2::from_array(at) + d)
+            .find(|&c| world.walkable(map, c))
+            .expect("start must have a walkable neighbor")
+            .to_array();
 
         // Casting Riding without a steed fails.
         world.handle(
@@ -4488,30 +4490,28 @@ mod tests {
         assert_eq!(world.players[&2].look.mount, Some(801_0000));
 
         // Galloping spends vigor.
-        if world.walkable(map, IVec2::from_array(next)) {
-            world.handle(
-                1,
-                Up::Move {
-                    cell: next,
-                    step: net::Step::Run,
-                },
+        world.handle(
+            1,
+            Up::Move {
+                cell: next,
+                step: net::Step::Run,
+            },
+        );
+        assert!(world.players[&1].fight.status.vigor < 3000);
+        // A spent steed neither charges nor jumps, once the client has had time to hear so.
+        let rider = world.players.get_mut(&1).unwrap();
+        (
+            rider.fight.status.vigor,
+            rider.fight.vigor_out,
+            rider.move_savings,
+        ) = (0, f64::NEG_INFINITY, MOVE_SAVINGS_MS);
+        for step in [net::Step::Charge, net::Step::Jump] {
+            world.handle(1, Up::Move { cell: at, step });
+            assert_eq!(
+                world.players[&1].cell(),
+                IVec2::from_array(next),
+                "{step:?} without vigor"
             );
-            assert!(world.players[&1].fight.status.vigor < 3000);
-            // A spent steed neither charges nor jumps, once the client has had time to hear so.
-            let rider = world.players.get_mut(&1).unwrap();
-            (
-                rider.fight.status.vigor,
-                rider.fight.vigor_out,
-                rider.move_savings,
-            ) = (0, f64::NEG_INFINITY, MOVE_SAVINGS_MS);
-            for step in [net::Step::Charge, net::Step::Jump] {
-                world.handle(1, Up::Move { cell: at, step });
-                assert_eq!(
-                    world.players[&1].cell(),
-                    IVec2::from_array(next),
-                    "{step:?} without vigor"
-                );
-            }
         }
 
         // Vigor comes back a second after the rider last did anything, four a second.
@@ -4851,6 +4851,7 @@ mod tests {
         }
 
         // Mortal Strike (11990): when it triggers on a swing, the primary target takes 1 hit, not 2.
+        world.rng = 0;
         let mut triggered = false;
         for _ in 0..40 {
             let _ = one.try_iter().count();
