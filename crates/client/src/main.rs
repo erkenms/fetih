@@ -4046,22 +4046,6 @@ impl Game {
                                     for g in &hero_items {
                                         Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
                                     }
-                                    // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
-                                    for (pose, at_t) in &self.ghosts {
-                                        let alpha = (0.42 * (1.0 - (now - *at_t) / 650.0))
-                                            .clamp(0.0, 0.42)
-                                            as f32;
-                                        if alpha > 0.01 {
-                                            draw_model_alpha(
-                                                &mut self.model,
-                                                pose,
-                                                gfx,
-                                                f,
-                                                alpha,
-                                                false,
-                                            );
-                                        }
-                                    }
                                     let mut eff = net::Effects::at(&self.status, now);
                                     eff.xp = self.status.active_xp.map(|xp| xp.id);
                                     (
@@ -4091,9 +4075,9 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
-                        draw_combo(&self.combo_images, id, model, gfx, f, now);
                         let mut pose = hero.pose(now, model, &self.vfs, &self.db);
                         if !hero.busy() && Counter::substitute(&self.counters, id, &mut pose, now) {
+                            draw_combo(&self.combo_images, id, model, gfx, f, now);
                             continue;
                         }
                         draw_clones(w, hero, model, &pose, gfx, f);
@@ -4119,6 +4103,17 @@ impl Game {
                             layer,
                             now,
                         );
+                        draw_combo(&self.combo_images, id, model, gfx, f, now);
+                        if matches!(role, Role::Hero) {
+                            // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
+                            for (pose, at_t) in &self.ghosts {
+                                let alpha =
+                                    (0.42 * (1.0 - (now - *at_t) / 650.0)).clamp(0.0, 0.42) as f32;
+                                if alpha > 0.01 {
+                                    draw_model_alpha(model, pose, gfx, f, alpha, false);
+                                }
+                            }
+                        }
                         let at = hero.pos - Vec2::new(0.0, hero.lift());
                         let depth = Some(layer);
                         if effects.defender {

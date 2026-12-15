@@ -54,7 +54,7 @@ enum Kind {
     Shadow,
     Opaque,
     Alpha,
-    /// Depth of a role's alpha triangles where they are mostly solid, so effects meet them.
+    /// Depth prepass for translucent roles so only their nearest surface blends.
     AlphaDepth,
     EffectAlpha,
     EffectAdd,
@@ -272,7 +272,7 @@ impl Frame {
         self.indices
             .extend(self.role_indices.drain(..).map(|i| i + base));
         let batches = std::mem::take(&mut self.role_batches);
-        for pass in [Kind::Shadow, Kind::Opaque, Kind::Alpha, Kind::AlphaDepth] {
+        for pass in [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha] {
             for b in &batches {
                 let (start, count) = match pass {
                     Kind::Shadow if b.shadow => (0, b.count),
@@ -622,7 +622,7 @@ impl Gfx {
                 "fs_alpha",
                 blend,
                 false,
-                wgpu::CompareFunction::Less,
+                wgpu::CompareFunction::LessEqual,
             ),
             (
                 Kind::AlphaDepth,
@@ -1963,15 +1963,16 @@ fn fs_opaque_cut(i: Out) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_alpha_depth(i: Out) -> @location(0) vec4<f32> {
-    if (sample(i.uv).a * i.color.a < 0.5) { discard; }
+    if (sample(i.uv).a < 0.1 || i.color.a < 0.02) { discard; }
     return vec4<f32>(0.0);
 }
 
 @fragment
 fn fs_alpha(i: Out) -> @location(0) vec4<f32> {
     let c = sample(i.uv);
-    if (c.a < 0.02) { discard; }
-    return vec4<f32>(c.rgb * i.color.rgb, c.a);
+    let a = c.a * i.color.a;
+    if (c.a < 0.1 || a < 0.02) { discard; }
+    return vec4<f32>(c.rgb * i.color.rgb, a);
 }
 
 fn orb_hash(p: vec2<f32>) -> f32 {
