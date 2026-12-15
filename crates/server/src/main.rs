@@ -44,7 +44,7 @@ fn main() -> Result<()> {
             ),
         }
     }
-    if let Some(dir) = db.parent() {
+    if let Some(dir) = db.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
     if let Some(grant) = grant {
