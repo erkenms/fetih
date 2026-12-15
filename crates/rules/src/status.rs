@@ -170,7 +170,7 @@ impl Status {
     /// The same, its times moved by `by` ms: what's left of each, from another clock's now.
     pub fn shifted(&self, by: f64) -> Self {
         let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
-        let timed = |x: Timed| x.map(|(share, until)| (share, t(until)));
+        let timed = |x: Timed| x.map(|(share, until)| (share, until + by));
         Self {
             xp: self.xp,
             xp_ready_until: t(self.xp_ready_until),
@@ -178,15 +178,15 @@ impl Status {
             stigma: timed(self.stigma),
             xp_buff: timed(self.xp_buff),
             active_xp: self.active_xp.map(|x| ActiveXp {
-                start: t(x.start),
-                until: t(x.until),
+                start: x.start + by,
+                until: x.until + by,
                 ..x
             }),
             accuracy_until: t(self.accuracy_until),
             xp_defense: timed(self.xp_defense),
             shield_block: timed(self.shield_block),
             poison: self.poison.map(|p| Poison {
-                next: t(p.next),
+                next: p.next + by,
                 ..p
             }),
             no_potion_until: t(self.no_potion_until),
@@ -196,7 +196,7 @@ impl Status {
             defense_buff: timed(self.defense_buff),
             accuracy_buff: timed(self.accuracy_buff),
             invisible_until: t(self.invisible_until),
-            transform: timed(self.transform),
+            transform: self.transform.map(|(id, until)| (id, until + by)),
             fatal_strike_until: t(self.fatal_strike_until),
             oblivion_until: t(self.oblivion_until),
             oblivion_beads: self.oblivion_beads,
@@ -217,7 +217,7 @@ impl Status {
             cooldowns: self
                 .cooldowns
                 .iter()
-                .map(|&(id, until)| (id, t(until)))
+                .map(|&(id, until)| (id, until + by))
                 .collect(),
         }
     }
@@ -450,6 +450,24 @@ mod tests {
             assert_eq!(back.fly_until == 0.0, st.fly_until == 0.0);
             assert!((back.fly_until - st.fly_until).abs() < 1e-6);
         }
+
+        // An ActiveXp shifted by -server_now has start == 0.0 on the activation tick and must
+        // still land on client_now when shifted onto the client clock.
+        let server_now = 12_345.0;
+        let client_now = 67_890.0;
+        let st = Status {
+            active_xp: Some(ActiveXp::new(
+                crate::skill::CANNON_BARRAGE_ID,
+                server_now,
+                60_000.0,
+            )),
+            ..Status::default()
+        };
+        let wire = st.shifted(-server_now);
+        let on_client = wire.shifted(client_now);
+        let ax = on_client.active_xp.unwrap();
+        assert!((ax.start - client_now).abs() < 1e-6);
+        assert!((ax.until - (client_now + 60_000.0)).abs() < 1e-6);
     }
 
     #[test]
