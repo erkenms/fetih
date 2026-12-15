@@ -539,7 +539,14 @@ pub fn ani(d: &[u8]) -> HashMap<String, Vec<String>> {
                 && k[..5].eq_ignore_ascii_case("frame")
                 && k[5..].bytes().all(|b| b.is_ascii_digit())
             {
-                out.get_mut(s).unwrap().push(v.trim().to_string());
+                // MapScene sometimes names the mask instead of its matching texture.
+                let mut frame = v.trim().to_string();
+                if let Some((stem, ext)) = frame.rsplit_once('.')
+                    && ext.eq_ignore_ascii_case("msk")
+                {
+                    frame = format!("{stem}.dds");
+                }
+                out.get_mut(s).unwrap().push(frame);
             }
         }
     }
@@ -549,6 +556,17 @@ pub fn ani(d: &[u8]) -> HashMap<String, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn map_scene_uses_the_texture_beside_the_mask() {
+        let frames = ani(
+            b"[bridge06.tga]\nFrame0=data/bridge06.msk\nFrame1=data/end.MSK\nFrame2=data/post.tga",
+        );
+        assert_eq!(
+            frames["bridge06.tga"],
+            ["data/bridge06.dds", "data/end.dds", "data/post.tga"]
+        );
+    }
 
     #[test]
     fn dmap_stamp_bounds_and_coordinates() {
