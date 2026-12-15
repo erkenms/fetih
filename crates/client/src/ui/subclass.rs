@@ -29,6 +29,13 @@ const COLUMNS: usize = 4;
 const CARD: Vec2 = Vec2::new(158.0, 149.0);
 const MARGIN: f32 = 8.0;
 const TEXT_X: f32 = MARGIN + PICTURE + 2.0 * SLOT_EDGE + 8.0;
+/// `msgbox.ini`'s `Default452`: its box size, text rect (from, width), 14 px text, and the
+/// middles of its OK and Cancel rects.
+const ASK: (Vec2, Vec2) = (Vec2::ZERO, Vec2::new(290.0, 108.0));
+const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
+const ASK_PX: f32 = 14.0;
+const ASK_OK: Vec2 = Vec2::new(133.5, 89.5);
+const ASK_CANCEL: Vec2 = Vec2::new(233.5, 89.5);
 const GREY: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
 
 fn subclasses() -> &'static [data::Subclass] {
@@ -193,21 +200,18 @@ impl Ui {
                 continue;
             };
             self.font.draw(gfx, f, &sub.name, text, PX, MSG_BODY, dpi);
-            let mut level = line("subclass_lev", &[&j.level.to_string()]);
-            if j.phase < j.level {
-                level += &line("subclass_phase", &[&j.phase.to_string()]);
-            }
+            let level = line("subclass_lev", &[&j.level.to_string()]);
             let level_at = text + Vec2::new(0.0, LINE + 2.0);
             self.font.draw(gfx, f, &level, level_at, PX, WHITE, dpi);
-            self.wrapped(gfx, f, &sub.about_at(j.phase), effect_at, WHITE, dpi);
+            self.wrapped(gfx, f, &sub.about_at(j.level), effect_at, WHITE, dpi);
             let corner = card + CARD - Vec2::new(MARGIN, MARGIN);
-            if j.phase >= data::SUBCLASS_TOP {
+            if j.level >= data::SUBCLASS_TOP {
                 if let Some(path) = self.picture("fitwork_fulllevelpic", 0).cloned()
                     && let Some(size) = gfx.texture_size(&path)
                 {
                     f.sprite(&path, corner - size, size);
                 }
-            } else if j.phase == j.level {
+            } else {
                 let (key, label) = (format!("594-up {i}"), data::text("subclass_raise"));
                 self.card_button(gfx, f, key, label, card, true, false, dpi);
             }
@@ -219,6 +223,49 @@ impl Ui {
 
         let card = self.card_at(subclasses().len()).unwrap_or_default();
         self.slot(gfx, f, &bg, card + MARGIN, PICTURE);
+        self.raise_ask(gfx, f, dpi);
+    }
+
+    /// `msgbox.ini`'s `Default452` box, centred on the window, asking to spend the points.
+    fn raise_ask(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        let Some(sub) = self.subclass_ask.and_then(|i| subclasses().get(i)) else {
+            return;
+        };
+        let (Some(window), Some(cost)) = (self.at("0-594"), self.raise_cost(sub)) else {
+            return;
+        };
+        let Some(bg) = self.picture("dialog15", 0).cloned() else {
+            return;
+        };
+        let at = (window + (self.size("0-594") - ASK.1) / 2.0).round();
+        self.part(gfx, f, &bg, (Vec2::ZERO, ASK.1), at, ASK.1, WHITE);
+        self.hot.push(("0-452".into(), at, ASK.1, false));
+        let ask = line(
+            "subclass_raise_ask",
+            &[&self.subclasses.study.to_string(), &cost.to_string()],
+        );
+        for (i, row) in self.font.wrap(&ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
+            let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
+            self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
+        }
+        for (key, label, centre) in [
+            ("452-ok", "subclass_yes", ASK_OK),
+            ("452-cancel", "subclass_no", ASK_CANCEL),
+        ] {
+            let label = data::text(label);
+            let down = self.down.as_deref() == Some(key);
+            let width = Pill::width(&self.title, label);
+            let at = at + centre - Vec2::new(width, PILL.1 as f32) / 2.0;
+            let size = self
+                .pill
+                .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
+            self.hot.push((key.into(), at, size, true));
+        }
+    }
+
+    /// The study points `sub`'s next level takes; none at the top.
+    fn raise_cost(&self, sub: &data::Subclass) -> Option<u64> {
+        sub.study_from(self.subclasses.get(&sub.key)?.level)
     }
 
     fn wrapped(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, at: Vec2, color: [f32; 4], dpi: f32) {
@@ -241,13 +288,10 @@ impl Ui {
 
     fn raise_needs(&self, sub: &data::Subclass) -> Option<String> {
         let level = self.subclasses.get(&sub.key)?.level;
+        let cost = self.raise_cost(sub)?;
         Some(line(
             "subclass_raise_needs",
-            &[
-                &(level + 1).to_string(),
-                &sub.level_for(level + 1).to_string(),
-                &sub.study_from(level)?.to_string(),
-            ],
+            &[&(level + 1).to_string(), &cost.to_string()],
         ))
     }
 
@@ -262,7 +306,17 @@ impl Ui {
             return false;
         }
         match key {
-            "594-5087" => self.subclass = false,
+            "594-5087" => {
+                self.subclass = false;
+                self.subclass_ask = None;
+            }
+            "452-ok" => {
+                let key = self.subclass_ask.take().and_then(|i| subclasses().get(i));
+                if let Some(sub) = key {
+                    self.subclass_acts.push(SubclassAct::Raise(sub.key.clone()));
+                }
+            }
+            "452-cancel" => self.subclass_ask = None,
             "594-suit" => {
                 let act = SubclassAct::Suit(!self.subclasses.suit);
                 self.subclass_acts.push(act);
@@ -276,8 +330,8 @@ impl Ui {
                 };
                 if self.dead {
                     self.notice("subclass_dead", "");
-                } else if self.subclasses.raise_cost(&sub.key, self.level).is_some() {
-                    self.subclass_acts.push(SubclassAct::Raise(sub.key.clone()));
+                } else if self.subclasses.raise_cost(&sub.key).is_some() {
+                    self.subclass_ask = subclasses().iter().position(|s| s.key == sub.key);
                 } else if let Some(needs) = self.raise_needs(sub) {
                     self.notice(&needs, "");
                 }

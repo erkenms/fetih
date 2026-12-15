@@ -1333,6 +1333,8 @@ pub struct Ui {
     pub shop_acts: Vec<ShopAct>,
     pub item_acts: Vec<ItemAct>,
     subclass: bool,
+    /// The subclass whose upgrade `CDlgMsgBox` asks about.
+    subclass_ask: Option<usize>,
     /// `CDlgSubProfession`'s title plate.
     subclass_plate: Option<Plate>,
     pub subclass_acts: Vec<net::SubclassAct>,
@@ -1644,6 +1646,7 @@ impl Ui {
             shop_acts: Vec::new(),
             item_acts: Vec::new(),
             subclass: false,
+            subclass_ask: None,
             subclass_acts: Vec::new(),
             subclasses: Default::default(),
             level: 0,
