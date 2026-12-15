@@ -4693,8 +4693,7 @@ impl Game {
             Pointer::Button
         } else if self.ui.over_ui() {
             Pointer::Normal
-        } else if let Some(i) = self.online.npc_at(world_mouse) {
-            self.online.npcs[i].hover(now, self.hero.pos);
+        } else if self.online.npc_at(world_mouse).is_some() {
             Pointer::Button
         } else if self.hostile_at(world_mouse).is_some() {
             Pointer::Attack

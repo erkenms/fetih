@@ -813,6 +813,11 @@ pub enum Down {
         cell: Cell,
     },
     NpcGone(u32),
+    /// An NPC greeted a player at `toward`.
+    NpcGreet {
+        id: u32,
+        toward: Cell,
+    },
     NpcDialog(NpcDialog),
     NpcDialogClose,
     /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.

@@ -2205,6 +2205,12 @@ impl World {
                 if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     return;
                 }
+                let toward = p.cell().to_array();
+                for viewer in self.players.values_mut() {
+                    if viewer.npcs.contains(&npc_id) {
+                        viewer.tell(Down::NpcGreet { id: npc_id, toward });
+                    }
+                }
                 self.players.get_mut(&conn).unwrap().talking_npc = Some(npc_id);
                 self.run_npc(conn, npc_id, 0, "");
             }

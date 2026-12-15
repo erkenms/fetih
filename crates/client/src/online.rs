@@ -82,9 +82,9 @@ impl Peer {
     }
 }
 
-/// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame, 20 s (`0x4e20`) hover-greet cooldown.
+/// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
-const NPC_BLAZE_COOLDOWN_MS: f64 = 20_000.0;
+const NPC_GREET_HOLD_MS: f64 = 1000.0;
 
 /// An NPC standing on the map.
 pub struct Npc {
@@ -99,9 +99,9 @@ pub struct Npc {
     pub height: f32,
     action: u32,
     action_start: f64,
-    last_blaze: f64,
     fix_dir: bool,
     greet_facing: Option<f32>,
+    greet_hold_until: f64,
     rng: u64,
 }
 
@@ -110,17 +110,10 @@ impl Npc {
         self.hull.covers(p)
     }
 
-    pub fn hover(&mut self, now: f64, toward: Vec2) {
-        if now - self.last_blaze >= NPC_BLAZE_COOLDOWN_MS {
-            self.greet(now, toward);
-        }
-    }
-
     pub fn greet(&mut self, now: f64, toward: Vec2) {
         if self.action != role::NPC_BLAZE && self.model.has_clip(role::NPC_BLAZE) {
             self.action = role::NPC_BLAZE;
             self.action_start = now;
-            self.last_blaze = now;
             let delta = toward - self.pos;
             self.greet_facing = (!self.fix_dir && delta.length_squared() > 1e-4)
                 .then(|| role::facing(delta));
@@ -149,18 +142,19 @@ impl Npc {
                     self.action = role::NPC_REST;
                 }
             } else {
+                if self.action == role::NPC_BLAZE {
+                    self.greet_hold_until = now + NPC_GREET_HOLD_MS;
+                }
                 self.action = role::NPC_STANDBY;
-                self.greet_facing = None;
             }
             0.0
         } else {
             ((elapsed / NPC_FRAME_MS) as u32).min(frames - 1) as f32
         };
-        let facing_deg = if self.action == role::NPC_BLAZE {
-            self.greet_facing.unwrap_or(f32::from(self.dir) * 45.0)
-        } else {
-            f32::from(self.dir) * 45.0
-        };
+        if self.action != role::NPC_BLAZE && now >= self.greet_hold_until {
+            self.greet_facing = None;
+        }
+        let facing_deg = self.greet_facing.unwrap_or(f32::from(self.dir) * 45.0);
         role::Pose {
             feet: self.pos,
             lift: 0.0,
@@ -771,13 +765,19 @@ impl Game {
                     height,
                     action: role::NPC_STANDBY,
                     action_start: -1.0,
-                    last_blaze: -NPC_BLAZE_COOLDOWN_MS,
                     fix_dir: self.db.npc_fix_dir(look),
                     greet_facing: None,
+                    greet_hold_until: 0.0,
                     rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
                 });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
+            Down::NpcGreet { id, toward } => {
+                let pos = self.world.cell_to_world(IVec2::from_array(toward));
+                if let Some(npc) = o.npcs.iter_mut().find(|n| n.id == id) {
+                    npc.greet(now, pos);
+                }
+            }
             Down::Portals(portals) => {
                 let portals = portals
                     .into_iter()
