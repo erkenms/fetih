@@ -4530,7 +4530,6 @@ impl Ui {
         let Some(page) = self.at(gear_page(alt)) else {
             return;
         };
-        let dragged = self.drag.and_then(|spot| self.inv.get(spot));
         let cell = cells(Vec2::ONE, DOLL_GRID);
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
             if alt && !rules::gear::ALT_GEAR.contains(&gear) {
@@ -4563,8 +4562,12 @@ impl Ui {
                     WHITE,
                 );
             }
-            if let Some(stack) = dragged
-                && self.wearable(hero, stack.id, spot)
+            if let Some(from) = self.drag
+                && from != spot
+                && {
+                    let mut next = self.inv;
+                    next.swap(hero.profession, hero.level, from, spot)
+                }
             {
                 kit::fill(gfx, f, pos, size, FITS);
             }
@@ -4658,32 +4661,6 @@ impl Ui {
             self.font
                 .draw(gfx, f, &amount, line + Vec2::new(44.0, 3.0), PX, WHITE, dpi);
         }
-    }
-
-    /// Whether a hero may put `id` on in `spot`.
-    fn wearable(&self, hero: &Hero, id: u32, spot: Spot) -> bool {
-        let (gear, right) = match spot {
-            Spot::Worn(g) => (g, Spot::Worn(Gear::Right)),
-            Spot::Alt(g) => (g, Spot::Alt(Gear::Right)),
-            Spot::Bag(_) => return false,
-        };
-        let fits = match gear {
-            Gear::Left
-                if self
-                    .inv
-                    .get(right)
-                    .is_some_and(|s| rules::gear::is_two_handed(s.id)) =>
-            {
-                false
-            }
-            Gear::Left => {
-                Gear::of(id) == Some(Gear::Left)
-                    || (Gear::of(id) == Some(Gear::Right) && id / 1000 != 500)
-            }
-            Gear::Right => Gear::of(id) == Some(Gear::Right) && id / 1000 != 612,
-            g => Gear::of(id) == Some(g),
-        };
-        fits && rules::gear::can_equip(hero.profession, hero.level, id, gear)
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
