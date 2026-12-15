@@ -1860,6 +1860,7 @@ impl World {
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.cancel_trade(id);
         self.clear_team_requests(id);
+        self.cancel_pending(id);
         if map == jail().map {
             self.leave_team(id, false);
         }

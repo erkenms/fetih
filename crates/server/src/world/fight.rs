@@ -798,6 +798,15 @@ impl World {
         self.take_blow(id, Target::Hero(by), damage, now);
     }
 
+    /// Drops every in-flight blow, spell, or drag cast by hero `id`.
+    pub(super) fn cancel_pending(&mut self, id: u32) {
+        self.pending.retain(|(_, what)| match what {
+            Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
+            Pending::Spell(s) => s.by != id,
+            Pending::MonsterBlow { .. } => true,
+        });
+    }
+
     /// Hero `id`'s life ran out: all it was doing stops.
     pub(super) fn kill_hero(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
