@@ -40,7 +40,8 @@ art = "n-newplain"
 peaceful = true
 revive = { map = "twin_city", at = [430, 380] }
 exits = [
-    { at = [273, 287], to = "job_center", land = [51, 70] },
+    { at = [273, 286], to = "job_center", land = [51, 70] },
+    { at = [274, 183], to = "subclass_center", land = [51, 70] },
     { at = [254, 287], to = "stable", land = [37, 31] },
     { at = [528, 328], to = "bird_island", land = [1013, 708] },
     { at = [523, 811], to = "ape_city", land = [381, 11] },
@@ -53,9 +54,7 @@ name = "Meslek Merkezi"  # Job Center
 art = "forum"
 peaceful = true
 exits = [
-    { at = [51, 73], to = "twin_city", land = [276, 294] },
-    # Between the two tables, down to the subclass hall.
-    { at = [74, 53], to = "subclass_center", land = [51, 69] },
+    { at = [51, 72], to = "twin_city", land = [274, 288] },
 ]
 
 # The client's subclass hall (map 6072) isn't in this client: it is the Job Center's art again.
@@ -64,7 +63,7 @@ name = "Alt Sınıf Merkezi"
 art = "forum"
 peaceful = true
 exits = [
-    { at = [51, 73], to = "job_center", land = [71, 53] },
+    { at = [51, 73], to = "job_center", land = [274, 184] },
 ]
 
 [arena]
