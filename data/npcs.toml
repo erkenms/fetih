@@ -277,7 +277,7 @@ name = "Eczacı"
 look = 3
 map = "twin_city"
 at = [338, 229]
-dir = 0
+dir = 7
 sells = "pharmacy"
 
 [twin_city_blacksmith]
@@ -285,7 +285,7 @@ name = "Demirci"
 look = 5
 map = "twin_city"
 at = [319, 232]
-dir = 0
+dir = 7
 sells = "twin_city_weapons"
 
 [twin_city_armorer]
@@ -293,7 +293,7 @@ name = "Zırhçı"
 look = 4
 map = "twin_city"
 at = [284, 266]
-dir = 0
+dir = 1
 sells = "twin_city_armor"
 
 [twin_city_warehouse]
@@ -309,7 +309,7 @@ name = "SeyyarSatıcı"
 look = 270
 map = "twin_city"
 at = [284, 262]
-dir = 0
+dir = 1
 sells = "twin_city_peddler"
 
 [phoenix_castle_pharmacist]
