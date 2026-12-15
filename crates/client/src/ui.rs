@@ -1837,8 +1837,15 @@ impl Ui {
         Some((self.at(gear_page(alt))? + Vec2::new(FIGURE_X, 225.0), alt))
     }
 
+    fn spot_offered(&self, spot: Spot) -> bool {
+        matches!(spot, Spot::Bag(i) if self.offered(i))
+    }
+
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
+        if self.spot_offered(from) || self.spot_offered(to) {
+            return false;
+        }
         let swapped = self.inv.swap(hero.profession, hero.level, from, to);
         if swapped {
             self.item_acts.push(ItemAct::Swap { from, to });
@@ -4988,7 +4995,7 @@ impl Ui {
                     .then(|| data::text("tip_price").replace("%s", &item.price.to_string())),
             )
         } else {
-            let Some(spot) = self.spot_at(self.mouse) else {
+            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
                 return;
             };
             let Some(item) = self
@@ -5466,6 +5473,9 @@ impl Ui {
                 Hit::Missed
             };
         };
+        if self.spot_offered(spot) {
+            return Hit::Handled;
+        }
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
             return Hit::Handled;
         };
