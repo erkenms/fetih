@@ -6,7 +6,7 @@ use data::Air;
 use glam::Vec2;
 use tq::tex::Rgba;
 
-use crate::gfx::{Frame, Gfx, Vertex};
+use crate::gfx::{Frame, Gfx, Soft, Vertex};
 
 const HAZE: &str = "air haze";
 const BEAM: &str = "air beam";
@@ -117,17 +117,16 @@ impl Sky<'_> {
 pub fn behind(gfx: &mut Gfx, f: &mut Frame, sky: &Sky) {
     make(gfx);
     let h = sky.air.haze;
-    let corners = rect(sky.min, sky.max - sky.min);
-    f.quad_points(HAZE, corners, [0.0, 0.0, 1.0, 1.0], h);
+    f.soft(HAZE, Soft::Over, &quad(rect(sky.min, sky.max - sky.min), h));
     let beams = sky.beams();
     for &glade in &sky.glades {
         let at = sky.place(glade, FAR);
         let down = Vec2::from_array(sky.air.sun).normalize_or(Vec2::Y);
         let source = at - down * 900.0 * FAR.scale;
-        let glow = Vec2::new(1800.0, 1300.0) * FAR.scale;
+        let glow = Vec2::new(1300.0, 950.0) * FAR.scale;
         let warm = sky.sunshine() * 0.38;
         add(f, GLOW, rect(source - glow / 2.0, glow), tint(SUN, warm));
-        draw_beams(f, &beams, at, FAR.scale, 2.2);
+        draw_beams(f, sky, &beams[..6], at, FAR.scale, 2.2);
         motes(f, sky, &beams, glade, FAR, 110, (5.0, 9.0), 1.1, MOTE);
     }
 }
@@ -139,15 +138,27 @@ pub fn shade(f: &mut Frame, air: &Air, tiles: &[(&str, Vec2, Vec2, [f32; 4])]) {
         return;
     }
     let cast = Vec2::from_array(air.sun).normalize_or(Vec2::Y) * 40.0;
-    // A sunflower spiral, so the taps blur into one soft edge.
-    let taps: Vec<Vec2> = (0..32)
-        .map(|i| Vec2::from_angle(i as f32 * 2.4) * 170.0 * ((i as f32 + 0.5) / 32.0).sqrt())
-        .collect();
-    let a = 1.0 - (1.0 - air.shade).powf(1.0 / taps.len() as f32);
+    // A sunflower spiral of slightly blurred copies blends into one soft edge. More blur would
+    // step where tiles meet, as each tile's mips end at its edge.
+    const TAPS: usize = 12;
+    let a = 1.0 - (1.0 - air.shade).powf(1.0 / TAPS as f32);
+    let mut verts = Vec::with_capacity(TAPS * 4);
     for &(path, at, size, uv) in tiles {
-        for tap in &taps {
-            f.quad(path, at + cast + *tap, size, uv, [0.0, 0.0, 0.0, a]);
+        verts.clear();
+        for i in 0..TAPS {
+            let tap =
+                Vec2::from_angle(i as f32 * 2.4) * 150.0 * ((i as f32 + 0.5) / TAPS as f32).sqrt();
+            let corners = rect(at + cast + tap, size);
+            verts.extend((0..4).map(|k| {
+                let (x, y) = [(0, 1), (2, 1), (2, 3), (0, 3)][k];
+                Vertex {
+                    pos: [corners[k].x, corners[k].y, 0.0],
+                    uv: [uv[x], uv[y]],
+                    color: [1.5, 0.0, 0.0, a],
+                }
+            }));
         }
+        f.soft(path, Soft::Shadow, &verts);
     }
 }
 
@@ -177,41 +188,39 @@ pub fn before(gfx: &mut Gfx, f: &mut Frame, sky: &Sky) {
     let beams = sky.beams();
     let mut near = 0.0f32;
     for &glade in &sky.glades {
-        draw_beams(f, &beams[..5], glade, GROUND.scale, 1.5);
+        draw_beams(f, sky, &beams[..3], glade, GROUND.scale, 1.5);
         motes(f, sky, &beams, glade, GROUND, 140, (6.0, 13.0), 1.4, MOTE);
         motes(f, sky, &beams, glade, NEAR, 12, (36.0, 96.0), 0.2, BOKEH);
         near = near.max(1.0 - smooth(900.0, 2400.0, glade.distance(sky.mid())));
     }
     if near > 0.0 {
         let corners = rect(sky.min, sky.max - sky.min);
-        f.quad_points(
+        f.soft(
             DUSK,
-            corners,
-            [0.0, 0.0, 1.0, 1.0],
-            [0.0, 0.0, 0.0, 0.5 * near],
+            Soft::Over,
+            &quad(corners, [0.0, 0.0, 0.0, 0.5 * near]),
         );
     }
 }
 
-fn draw_beams(f: &mut Frame, beams: &[Beam], at: Vec2, scale: f32, power: f32) {
+fn draw_beams(f: &mut Frame, sky: &Sky, beams: &[Beam], at: Vec2, scale: f32, power: f32) {
     let mut verts = Vec::new();
     for b in beams {
         let top = at + b.top * scale;
         let bottom = top + b.dir * b.length * scale;
         let side = b.dir.perp() * b.width * scale / 2.0;
-        let color = tint(SUN, b.power * power);
-        for (p, uv) in [
-            (top - side * 0.7, [0.0, 0.0]),
-            (top + side * 0.7, [1.0, 0.0]),
-            (bottom + side * 1.3, [1.0, 1.0]),
-            (bottom - side * 1.3, [0.0, 1.0]),
-        ] {
-            verts.push(Vertex {
-                pos: [p.x, p.y, 0.0],
-                uv,
-                color,
-            });
+        let corners = [
+            top - side * 0.7,
+            top + side * 0.7,
+            bottom + side * 1.3,
+            bottom - side * 1.3,
+        ];
+        let lo = corners.into_iter().reduce(Vec2::min).unwrap();
+        let hi = corners.into_iter().reduce(Vec2::max).unwrap();
+        if lo.cmpgt(sky.max).any() || hi.cmplt(sky.min).any() {
+            continue;
         }
+        verts.extend(quad(corners, tint(SUN, b.power * power)));
     }
     batch(f, BEAM, &verts);
 }
@@ -279,20 +288,21 @@ fn motes(
 
 /// Additive quads, four corners each.
 fn batch(f: &mut Frame, texture: &str, verts: &[Vertex]) {
-    let tris: Vec<u32> = (0..verts.len() as u32 / 4)
-        .flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| q * 4 + i))
-        .collect();
-    f.effect(texture, true, true, None, verts, &tris);
+    f.soft(texture, Soft::Light, verts);
 }
 
 fn add(f: &mut Frame, texture: &str, corners: [Vec2; 4], color: [f32; 4]) {
+    batch(f, texture, &quad(corners, color));
+}
+
+/// A quad's corners showing the whole texture.
+fn quad(corners: [Vec2; 4], color: [f32; 4]) -> [Vertex; 4] {
     let uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let verts = corners.iter().zip(uvs).map(|(p, uv)| Vertex {
-        pos: [p.x, p.y, 0.0],
-        uv,
+    std::array::from_fn(|i| Vertex {
+        pos: [corners[i].x, corners[i].y, 0.0],
+        uv: uvs[i],
         color,
-    });
-    batch(f, texture, &verts.collect::<Vec<_>>());
+    })
 }
 
 fn rect(at: Vec2, size: Vec2) -> [Vec2; 4] {

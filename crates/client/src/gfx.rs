@@ -58,6 +58,20 @@ enum Kind {
     AlphaDepth,
     EffectAlpha,
     EffectAdd,
+    Soft,
+    SoftAdd,
+    Umbra,
+}
+
+/// How a soft quad (see [`Frame::soft`]) meets what's under it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Soft {
+    /// Blended over, the texture sampled plainly.
+    Over,
+    /// Added on, as light.
+    Light,
+    /// Black where the texture is solid, blurred by `color.r` mip levels.
+    Shadow,
 }
 
 struct Draw {
@@ -283,6 +297,44 @@ impl Frame {
             tex_len,
             first,
             count: 6,
+        });
+    }
+
+    /// Quads of a smooth texture, four corners a quad, sampled without sharpening: cheap to
+    /// cover the view with.
+    pub fn soft(&mut self, texture: &str, soft: Soft, verts: &[Vertex]) {
+        if verts.is_empty() {
+            return;
+        }
+        let kind = match soft {
+            Soft::Over => Kind::Soft,
+            Soft::Light => Kind::SoftAdd,
+            Soft::Shadow => Kind::Umbra,
+        };
+        let base = self.vertices.len() as u32;
+        let first = self.indices.len() as u32;
+        self.vertices.extend_from_slice(verts);
+        self.indices.extend(
+            (0..verts.len() as u32 / 4).flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| base + q * 4 + i)),
+        );
+        let count = self.indices.len() as u32 - first;
+        if let Some(last) = self.draws.last()
+            && last.kind == kind
+            && self.draw_tex(last) == texture
+            && last.first + last.count == first
+        {
+            self.draws.last_mut().unwrap().count += count;
+            return;
+        }
+        let (tex_start, tex_len) = self.push_tex(texture);
+        self.draws.push(Draw {
+            monster_base: None,
+            kind,
+            clamp_uv: true,
+            tex_start,
+            tex_len,
+            first,
+            count,
         });
     }
 
@@ -806,6 +858,27 @@ impl Gfx {
                 false,
                 wgpu::CompareFunction::LessEqual,
             ),
+            (
+                Kind::Soft,
+                "fs_soft",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::SoftAdd,
+                "fs_soft",
+                additive,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::Umbra,
+                "fs_umbra",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
         ]
         .map(|(kind, fs, blend, depth_write, depth_cmp)| {
             (kind, fs, blend, depth_write, depth_cmp, None)
@@ -893,10 +966,13 @@ impl Gfx {
             }
         }
         let mut pipelines_1x = HashMap::new();
-        for (kind, fs) in [
-            (Kind::Sprite, "fs_sprite"),
-            (Kind::Orb, "fs_orb"),
-            (Kind::XpLiquid, "fs_xp_liquid"),
+        for (kind, fs, blend) in [
+            (Kind::Sprite, "fs_sprite", blend),
+            (Kind::Orb, "fs_orb", blend),
+            (Kind::XpLiquid, "fs_xp_liquid", blend),
+            (Kind::Soft, "fs_soft", blend),
+            (Kind::SoftAdd, "fs_soft", additive),
+            (Kind::Umbra, "fs_umbra", blend),
         ] {
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -1551,9 +1627,17 @@ impl Gfx {
                 .unwrap_or(0)
                 .min(frame.draws.len());
             let ground_2d = water
-                && frame.draws[..ground]
-                    .iter()
-                    .all(|d| matches!(d.kind, Kind::Sprite | Kind::Orb | Kind::XpLiquid));
+                && frame.draws[..ground].iter().all(|d| {
+                    matches!(
+                        d.kind,
+                        Kind::Sprite
+                            | Kind::Orb
+                            | Kind::XpLiquid
+                            | Kind::Soft
+                            | Kind::SoftAdd
+                            | Kind::Umbra
+                    )
+                });
             if ground_2d {
                 let targets = self.targets.as_ref().unwrap();
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2323,6 +2407,16 @@ fn sample(uv: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
     return sample(i.uv) * i.color;
+}
+
+@fragment
+fn fs_soft(i: Out) -> @location(0) vec4<f32> {
+    return textureSample(tex, smp, i.uv) * i.color;
+}
+
+@fragment
+fn fs_umbra(i: Out) -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, textureSampleBias(tex, smp, i.uv, i.color.r).a * i.color.a);
 }
 
 @fragment
