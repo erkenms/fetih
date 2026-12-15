@@ -12,6 +12,8 @@ pub struct Art {
     pub tiles_h: u32,
     /// Ground tiles, row by row.
     pub tiles: Vec<Option<String>>,
+    /// Each back puzzle's tiles, row by row, and its width.
+    pub backs: Vec<(Vec<Option<String>>, u32)>,
     /// Scenery, back to front, each with its frames and its top-left in ground pixels.
     pub objects: Vec<(Vec<String>, (i32, i32))>,
     pub cells: (u32, u32),
@@ -30,14 +32,24 @@ pub fn art(vfs: &Vfs, info: &MapInfo) -> Result<Art> {
             .filter(|f| !f.is_empty())
             .cloned()
     };
-    let tiles = puzzle
-        .tiles
+    let mut tiles_of = |puzzle: &Puzzle| -> Vec<Option<String>> {
+        puzzle
+            .tiles
+            .iter()
+            .map(|&t| {
+                (t != u16::MAX)
+                    .then(|| frames(&puzzle.ani, &format!("puzzle{t}"))?.first().cloned())
+                    .flatten()
+            })
+            .collect()
+    };
+    let tiles = tiles_of(&puzzle);
+    let backs = dmap
+        .layers
         .iter()
-        .map(|&t| {
-            (t != u16::MAX)
-                .then(|| frames(&puzzle.ani, &format!("puzzle{t}"))?.first().cloned())
-                .flatten()
-        })
+        .flat_map(|l| &l.puzzles)
+        .filter_map(|path| Puzzle::parse(&vfs.read(path)?).ok())
+        .map(|back| (tiles_of(&back), back.width))
         .collect();
 
     // Placed as the client's `World::load` does.
@@ -80,6 +92,7 @@ pub fn art(vfs: &Vfs, info: &MapInfo) -> Result<Art> {
         tiles_w: puzzle.width,
         tiles_h: puzzle.height,
         tiles,
+        backs,
         objects: objects.into_iter().map(|(_, f, at)| (f, at)).collect(),
         cells: (dmap.width, dmap.height),
     })

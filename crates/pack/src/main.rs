@@ -92,7 +92,10 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     let grids = bake::grids(
         &arts
             .iter()
-            .map(|a| (a.tiles.as_slice(), a.tiles_w))
+            .flat_map(|a| {
+                let backs = a.backs.iter().map(|(t, w)| (t.as_slice(), *w));
+                std::iter::once((a.tiles.as_slice(), a.tiles_w)).chain(backs)
+            })
             .collect::<Vec<_>>(),
     );
 
@@ -100,7 +103,8 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     let mut seen = HashSet::new();
     for art in &arts {
         let frames = art.objects.iter().flat_map(|(f, _)| f);
-        for path in art.tiles.iter().flatten().chain(frames) {
+        let backs = art.backs.iter().flat_map(|(t, _)| t.iter().flatten());
+        for path in art.tiles.iter().flatten().chain(backs).chain(frames) {
             if seen.insert(path.to_ascii_lowercase()) {
                 textures.push((path.clone(), grids.get(path).cloned()));
             }

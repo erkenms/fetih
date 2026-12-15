@@ -5,7 +5,9 @@
 //! (u16 access, u16 surface, i16 altitude) and a u32 checksum; u32 portals × (x, y, index);
 //! u32 objects × (u32 type, body): 1 terrain char[260] scene, i32 x, y; 4 cover char[260] ani,
 //! char[128] section, i32 x, y, base w, h, offset x, y, interval; 10 effect char[64], i32 x, y;
-//! 15 sound char[260], i32 x, y, range, volume.
+//! 15 sound char[260], i32 x, y, range, volume; then u32 layers × (u32 index, u32 type):
+//! 4 scene layer i32 move rate x, y (percent), u32 objects × (u32 type, body): 8 puzzle
+//! char[260] path, 3 scene char[260] ani, char[128] section, i32 × 6.
 
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -91,6 +93,13 @@ pub struct MapEffect {
     pub y: i32,
 }
 
+/// A layer drawn behind the ground that follows the view at `move_rate` percent, around
+/// the map centre.
+pub struct BackLayer {
+    pub move_rate: (i32, i32),
+    pub puzzles: Vec<String>,
+}
+
 pub struct DMap {
     pub puzzle: String,
     pub width: u32,
@@ -100,6 +109,7 @@ pub struct DMap {
     pub terrains: Vec<Terrain>,
     pub covers: Vec<Cover>,
     pub effects: Vec<MapEffect>,
+    pub layers: Vec<BackLayer>,
 }
 
 impl DMap {
@@ -227,6 +237,33 @@ impl DMap {
                 other => bail!("unknown DMap object type {other}"),
             }
         }
+        let mut layers = Vec::new();
+        for _ in 0..u32_at(d, at).unwrap_or(0) {
+            let kind = u32_at(d, at + 8)?;
+            at += 12;
+            if kind != 4 {
+                continue;
+            }
+            let mut layer = BackLayer {
+                move_rate: (i32_at(d, at)?, i32_at(d, at + 4)?),
+                puzzles: Vec::new(),
+            };
+            let objects = u32_at(d, at + 8)?;
+            at += 12;
+            for _ in 0..objects {
+                match u32_at(d, at)? {
+                    8 => {
+                        layer
+                            .puzzles
+                            .push(cstr(d.get(at + 4..at + 264).context("short DMap layer")?));
+                        at += 264;
+                    }
+                    3 => at += 4 + 412,
+                    other => bail!("unknown DMap layer object type {other}"),
+                }
+            }
+            layers.push(layer);
+        }
         Ok(Self {
             puzzle,
             width,
@@ -236,6 +273,7 @@ impl DMap {
             terrains,
             covers,
             effects,
+            layers,
         })
     }
 }
@@ -246,6 +284,8 @@ pub struct Puzzle {
     pub height: u32,
     /// Section `Puzzle<n>` of the ani per tile, `u16::MAX` for none.
     pub tiles: Vec<u16>,
+    /// `PUZZLE2` only: how fast it scrolls by itself, wrapping around.
+    pub roll: (i32, i32),
 }
 
 impl Puzzle {
@@ -263,11 +303,18 @@ impl Puzzle {
             .iter()
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
+        let end = 272 + n * 2;
+        let roll = if d.starts_with(b"PUZZLE2") {
+            (i32_at(d, end)?, i32_at(d, end + 4)?)
+        } else {
+            (0, 0)
+        };
         Ok(Self {
             ani,
             width,
             height,
             tiles,
+            roll,
         })
     }
 }
@@ -366,6 +413,7 @@ mod tests {
                 terrains: Vec::new(),
                 covers: Vec::new(),
                 effects: Vec::new(),
+                layers: Vec::new(),
             };
             let (pw, ph) = (1 + (next() % 5) as i32, 1 + (next() % 5) as i32);
             let cells: Vec<(i32, i32, i32)> = (0..(pw * ph))

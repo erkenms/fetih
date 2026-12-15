@@ -29,6 +29,19 @@ pub struct MapEffect {
     pub base: Base,
 }
 
+/// A puzzle drawn behind the ground, through its gaps (`CSceneLayer`).
+pub struct Back {
+    /// Its top-left while the view is on the map's middle.
+    pub origin: Vec2,
+    /// How far it follows the view.
+    pub follow: Vec2,
+    /// World pixels a millisecond it scrolls by itself, wrapping around.
+    pub roll: Vec2,
+    pub tiles_w: i32,
+    pub tiles_h: i32,
+    pub tiles: Vec<Option<String>>,
+}
+
 pub struct World {
     pub id: MapId,
     pub width: i32,
@@ -43,6 +56,7 @@ pub struct World {
     pub tiles_w: i32,
     pub tiles_h: i32,
     pub tiles: Vec<Option<String>>,
+    pub backs: Vec<Back>,
     pub sprites: Vec<Sprite>,
     pub effects: Vec<MapEffect>,
     pub portals: Vec<Portal>,
@@ -83,6 +97,37 @@ impl World {
                 })?
             })
             .collect();
+
+        let middle = Vec2::new(32.0 * width as f32, 16.0 * height as f32);
+        let mut backs = Vec::new();
+        for layer in std::mem::take(&mut dmap.layers) {
+            let follow = Vec2::new(layer.move_rate.0 as f32, layer.move_rate.1 as f32) / 100.0;
+            for path in layer.puzzles {
+                let Some(back) = vfs.read(&path).and_then(|d| Puzzle::parse(&d).ok()) else {
+                    continue;
+                };
+                let (w, h) = (back.width as i32, back.height as i32);
+                let tiles = back
+                    .tiles
+                    .iter()
+                    .map(|&t| {
+                        (t != u16::MAX).then(|| {
+                            anis.frames(&back.ani, &format!("puzzle{t}"))?
+                                .first()
+                                .cloned()
+                        })?
+                    })
+                    .collect();
+                backs.push(Back {
+                    origin: middle - Vec2::new(w as f32, h as f32) * tile_px / 2.0,
+                    follow,
+                    roll: Vec2::new(back.roll.0 as f32, back.roll.1 as f32) * follow / 1000.0,
+                    tiles_w: w,
+                    tiles_h: h,
+                    tiles,
+                });
+            }
+        }
 
         let to_world = |x: i32, y: i32| cell_to_world(width, IVec2::new(x, y));
         let mut sprites = Vec::new();
@@ -155,6 +200,7 @@ impl World {
             tiles_w,
             tiles_h,
             tiles,
+            backs,
             sprites,
             effects,
             portals: Vec::new(),
@@ -852,6 +898,7 @@ mod tests {
             tiles_w: 0,
             tiles_h: 0,
             tiles: vec![],
+            backs: vec![],
             sprites: vec![],
             effects: vec![],
             portals: vec![],
