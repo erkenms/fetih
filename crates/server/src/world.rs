@@ -1923,8 +1923,7 @@ impl World {
             Reply::Show(dialog) => self.players[&conn].tell(Down::NpcDialog(dialog)),
             Reply::Close => {
                 let p = self.players.get_mut(&conn).unwrap();
-                p.talking_npc = None;
-                p.tell(Down::NpcDialogClose);
+                Self::close_npc(&self.npcs, p);
             }
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();

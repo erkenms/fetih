@@ -9,7 +9,7 @@ use net::{Cell, Down, MapId, NpcEdit, SpawnArea};
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
 use super::{Spawn, VIEW, World, far};
-use crate::npc::{Npc, Reply};
+use crate::npc::{Npc, Reply, TALK_REACH};
 
 impl World {
     pub(super) fn place_npc(&mut self, gm: u32, id: u32, edit: NpcEdit, cell: Cell) -> Result<()> {
@@ -35,9 +35,20 @@ impl World {
         ensure!(to == from || self.walkable(map, to), "not walkable");
         self.write("npcs.toml", |doc| put_npc(doc, &old_key, &edit, map, cell))?;
         let npc = self.npcs.get_mut(&id).unwrap();
-        (npc.key, npc.name, npc.look, npc.dir, npc.face, npc.cell) =
-            (edit.key, edit.name, edit.look, edit.dir % 8, edit.face, to);
+        (npc.key, npc.name, npc.look, npc.dir, npc.face, npc.cell) = (
+            edit.key,
+            edit.name.trim().to_string(),
+            edit.look,
+            edit.dir % 8,
+            edit.face,
+            to,
+        );
         self.npc_blocks.move_role(id, (map, from), (map, to));
+        for p in self.players.values_mut() {
+            if p.talking_npc == Some(id) && (p.hero.map != map || far(p.cell(), to) > TALK_REACH) {
+                Self::close_npc(&self.npcs, p);
+            }
+        }
         self.show_npc(id, from);
         self.tell_editable(map);
         Ok(())
@@ -108,7 +119,7 @@ impl World {
     /// hides it from those who no longer do.
     fn show_npc(&mut self, id: u32, from: IVec2) {
         let npc = &self.npcs[&id];
-        let near: Vec<u32> = self
+        let near: std::collections::HashSet<u32> = self
             .player_blocks
             .near(npc.map, from, VIEW)
             .chain(self.player_blocks.near(npc.map, npc.cell, VIEW))
