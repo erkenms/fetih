@@ -74,10 +74,26 @@ impl RoleDb {
                 .read("ini/npc.ini")
                 .map(|d| parse_npcs(&d))
                 .unwrap_or_default(),
-            simple_objs: vfs
-                .read("ini/3DSimpleObj.ini")
-                .map(|d| parse_simple_objs(&d))
-                .unwrap_or_default(),
+            simple_objs: {
+                let mut objs = vfs
+                    .read("ini/3DSimpleObj.ini")
+                    .map(|d| parse_simple_objs(&d))
+                    .unwrap_or_default();
+                // The subclass masters' bodies are only in the binary table.
+                let newer = vfs.read("ini/3DSimpleObj.dbc");
+                for (id, parts) in newer
+                    .and_then(|d| dbc::simple_parts(&d).ok())
+                    .unwrap_or_default()
+                {
+                    objs.entry(id).or_insert_with(|| {
+                        parts
+                            .iter()
+                            .map(|p| (p.mesh as u64, p.texture as u64))
+                            .collect()
+                    });
+                }
+                objs
+            },
         })
     }
 
