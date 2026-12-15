@@ -2516,7 +2516,7 @@ impl World {
                 mp,
                 xp,
             } => {
-                if !data::get().professions().any(|c| c.id == profession) {
+                if data::get().profession(profession).is_none() {
                     return;
                 }
                 let changed = profession != p.hero.profession;
@@ -2542,6 +2542,7 @@ impl World {
                 }
                 let level = p.hero.level;
                 self.tell_watchers(id, Down::Leveled { id, level });
+                self.refresh_look(id);
                 self.send_me(id);
             }
             Refill => {
