@@ -522,8 +522,6 @@ pub struct Subclass {
     pub gifts: Vec<u32>,
     /// The study points each level takes to the next.
     pub study: Vec<u64>,
-    /// The `items.toml` key of what the hero gets on joining it.
-    pub gives: Option<String>,
     #[serde(default)]
     pub dances: Vec<Dance>,
 }
@@ -1111,9 +1109,6 @@ fn load() -> Result<Data, String> {
         }
         if !npcs.iter().any(|n| n.key == s.master) {
             return Err(format!("{file}: no NPC {}", s.master));
-        }
-        if let Some(gives) = s.gives.as_ref().filter(|g| !items.contains_key(*g)) {
-            return Err(format!("{file}: no item {gives}"));
         }
         if s.dances
             .iter()
