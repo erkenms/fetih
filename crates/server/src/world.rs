@@ -637,7 +637,7 @@ impl World {
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
             if Instant::now() >= next_tick {
-                next_tick += TICK;
+                next_tick = (next_tick + TICK).max(Instant::now());
                 let now = self.now();
                 self.tick(now);
                 if now >= next_save {
