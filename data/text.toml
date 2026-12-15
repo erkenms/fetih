@@ -252,5 +252,7 @@ subclass_too_low = "Alt sınıfa katılmak için en az %s. seviye olmalısın." 
 subclass_lev = "Sv.%s"  # Lv.%d
 subclass_phase = " (Aşama %s)"  # Phase %d
 subclass_study = "Çalışma Puanı:"  # Study Points:
+subclass_raise = "Yükselt"  # Upgrade
+subclass_suit = "Kostüm"  # Switch / Restore
 subclass_raise_needs = "Sv.%s için karakter seviyesi %s ve %s çalışma puanı gerekir."  # Lv.%d requires: Character Level: %d, Study Points: %I64d
 subclass_dead = "Seviye yükseltmeden önce dirilmelisin."  # You must Revive before upgrading the level.

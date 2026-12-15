@@ -296,7 +296,7 @@ fn median(mut v: Vec<[u8; 4]>) -> [u8; 4] {
 const PILLS: [&str; 7] = [
     "TalkBtnB", "TalkBtnD", "TalkBtnF", "TalkBtnG", "TalkBtnH", "TalkBtnM", "TalkBtnS",
 ];
-const PILL: (u32, u32) = (46, 22);
+pub const PILL: (u32, u32) = (46, 22);
 /// The ends kept whole; the words come up to them.
 const CAP: u32 = 6;
 /// The near black of a pressed button's words.

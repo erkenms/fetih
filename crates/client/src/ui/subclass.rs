@@ -6,6 +6,7 @@ use net::{SubclassAct, Subclasses};
 
 use super::{LINE, MSG_BODY, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
+use crate::kit::{PILL, Pill};
 
 const PX: f32 = 13.0;
 /// `CDlgQuery::OnBtnSubProfession`: below this the window doesn't open.
@@ -87,16 +88,31 @@ impl Ui {
         }
     }
 
-    /// A button in its own picture, frame 1 while held.
-    fn art_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: String, section: &str, at: Vec2) {
-        let held = self.down.as_deref() == Some(key.as_str());
-        let Some(path) = self.picture(section, held as usize).cloned() else {
-            return;
+    /// A button of ours from `x` (its left, or its right if `right`) along the card's bottom;
+    /// pressed while held or `on`.
+    #[allow(clippy::too_many_arguments)]
+    fn card_button(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        key: String,
+        label: &str,
+        card: Vec2,
+        right: bool,
+        on: bool,
+        dpi: f32,
+    ) {
+        let down = on || self.down.as_deref() == Some(key.as_str());
+        let width = Pill::width(&self.title, label);
+        let x = if right {
+            CARD.x - MARGIN - width
+        } else {
+            MARGIN
         };
-        let Some(size) = gfx.texture_size(&path) else {
-            return;
-        };
-        f.sprite(&path, at, size);
+        let at = card + Vec2::new(x, CARD.y - MARGIN - PILL.1 as f32);
+        let size = self
+            .pill
+            .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
         self.hot.push((key, at, size, true));
     }
 
@@ -127,9 +143,15 @@ impl Ui {
             let card = self.card_at(i).unwrap_or_default();
             self.part(gfx, f, &bg, PLAIN, card, CARD, WHITE);
         }
+        // A line at least a pixel wide, wherever it falls.
+        let thin = if f.snap > 0.0 {
+            1.0 / f.snap.min(1.0)
+        } else {
+            1.0
+        };
         for col in 1..COLUMNS {
             let x = PANEL.0.x + col as f32 * (CARD.x + 1.0) - 1.0;
-            let size = Vec2::new(1.0, PANEL.1.y);
+            let size = Vec2::new(thin, PANEL.1.y);
             self.part(
                 gfx,
                 f,
@@ -141,7 +163,7 @@ impl Ui {
             );
         }
         let y = PANEL.0.y + CARD.y;
-        let size = Vec2::new(PANEL.1.x, 1.0);
+        let size = Vec2::new(PANEL.1.x, thin);
         self.part(
             gfx,
             f,
@@ -186,17 +208,12 @@ impl Ui {
                     f.sprite(&path, corner - size, size);
                 }
             } else if j.phase == j.level {
-                let at = corner - Vec2::new(64.0, 32.0);
-                self.art_button(gfx, f, format!("594-up {i}"), "fitwork_upgradebtn", at);
+                let (key, label) = (format!("594-up {i}"), data::text("subclass_raise"));
+                self.card_button(gfx, f, key, label, card, true, false, dpi);
             }
             if sub.suit.is_some() {
-                let section = if self.subclasses.suit {
-                    "fitwork_recoverbtn"
-                } else {
-                    "fitwork_switchbtn"
-                };
-                let at = card + Vec2::new(MARGIN, CARD.y - MARGIN - 32.0);
-                self.art_button(gfx, f, "594-suit".into(), section, at);
+                let (label, on) = (data::text("subclass_suit"), self.subclasses.suit);
+                self.card_button(gfx, f, "594-suit".into(), label, card, false, on, dpi);
             }
         }
 
