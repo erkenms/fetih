@@ -3487,6 +3487,9 @@ impl Game {
         let middle = Vec2::new(32.0 * w.width as f32, 16.0 * w.height as f32);
         let enlarge = (view / Vec2::new(1024.0, 768.0)).max_element().max(1.0);
         let seen = view / enlarge;
+        let air = w.id.get().air.as_ref();
+        let mut back_tiles = Vec::new();
+        let mut sun = None;
         for back in &w.backs {
             let count = IVec2::new(back.tiles_w, back.tiles_h);
             let size = count.as_vec2() * tile;
@@ -3507,20 +3510,38 @@ impl Game {
                 t0 = t0.max(IVec2::ZERO);
                 t1 = t1.min(count);
             }
-            for ty in t0.y..t1.y {
-                for tx in t0.x..t1.x {
+            // Far up the light from the puzzle's middle, so its light holds still on the art.
+            if let Some(air) = air {
+                let down = Vec2::from_array(air.sun).normalize_or(Vec2::Y);
+                let source = origin + size / 2.0 - down * size.y * 0.9;
+                sun.get_or_insert(view_mid + (source - look) * enlarge);
+            }
+            // Light streams in from just past the view, so the air looks a tile further.
+            let (mut r0, mut r1) = (t0 - 1, t1 + 1);
+            if !rolls {
+                r0 = r0.max(IVec2::ZERO);
+                r1 = r1.min(count);
+            }
+            for ty in r0.y..r1.y {
+                for tx in r0.x..r1.x {
                     let i = IVec2::new(tx, ty).rem_euclid(count);
                     if let Some(path) = &back.tiles[(i.y * count.x + i.x) as usize]
                         && let Some((_, uv)) = gfx.ground_tile(path)
                     {
                         let at = origin + tile * Vec2::new(tx as f32, ty as f32);
                         let pos = view_mid + (at - look) * enlarge;
-                        f.quad(path, pos, tile * enlarge + 0.5 / camera.scale, uv, [1.0; 4]);
+                        let seen = (t0.x..t1.x).contains(&tx) && (t0.y..t1.y).contains(&ty);
+                        if seen {
+                            f.quad(path, pos, tile * enlarge + 0.5 / camera.scale, uv, [1.0; 4]);
+                        }
+                        if air.is_some() {
+                            back_tiles.push((path.as_str(), pos, tile * enlarge, uv));
+                        }
                     }
                 }
             }
         }
-        let sky = w.id.get().air.as_ref().map(|air| air::Sky {
+        let sky = air.map(|air| air::Sky {
             air,
             glades: air
                 .glades
@@ -3532,7 +3553,7 @@ impl Game {
             t: (now / 1000.0 % 100_000.0) as f32,
         });
         if let Some(sky) = &sky {
-            air::behind(gfx, f, sky);
+            air::behind(gfx, f, sky, &back_tiles, sun.unwrap_or(view_mid));
         }
         let t0 = ((view_min - w.tile_origin) / tile)
             .floor()
@@ -3561,8 +3582,23 @@ impl Game {
         }
 
         f.end_ground();
-        if let Some(sky) = &sky {
-            air::on_ground(f, sky);
+        // Roles' shadows fall on the ground only, not on far back layers seen through it.
+        if w.backs.is_empty() {
+            let corners = [
+                view_min,
+                Vec2::new(view_max.x, view_min.y),
+                view_max,
+                Vec2::new(view_min.x, view_max.y),
+            ];
+            f.soft("white", gfx::Soft::Ground, &air::quad(corners, [1.0; 4]));
+        } else {
+            for &(path, at, size, uv) in &ground {
+                f.soft(
+                    path,
+                    gfx::Soft::Ground,
+                    &air::tile_quad(air::rect(at, size), uv, [1.0; 4]),
+                );
+            }
         }
 
         let margin = Vec2::splat(800.0);
@@ -4459,7 +4495,7 @@ impl Game {
             );
         }
         if let Some(sky) = &sky {
-            air::before(gfx, f, sky);
+            air::before(f, sky);
         }
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center =

@@ -61,7 +61,13 @@ enum Kind {
     Soft,
     SoftAdd,
     Umbra,
+    Rays,
+    /// Marks the stencil where the ground is solid; roles' shadows fall only there.
+    Ground,
 }
+
+/// The stencil bit [`Kind::Ground`] sets; the lower bits are shadow taps'.
+const GROUND_BIT: u32 = 0x80;
 
 /// How a soft quad (see [`Frame::soft`]) meets what's under it.
 #[derive(Clone, Copy, PartialEq)]
@@ -72,6 +78,10 @@ pub enum Soft {
     Light,
     /// Black where the texture is solid, blurred by `color.r` mip levels.
     Shadow,
+    /// Light streaming from the texture's bright parts, `color.rgb` times, screened on.
+    Rays,
+    /// Not drawn: where the texture is solid is ground, for roles' shadows to fall on.
+    Ground,
 }
 
 struct Draw {
@@ -310,6 +320,8 @@ impl Frame {
             Soft::Over => Kind::Soft,
             Soft::Light => Kind::SoftAdd,
             Soft::Shadow => Kind::Umbra,
+            Soft::Rays => Kind::Rays,
+            Soft::Ground => Kind::Ground,
         };
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
@@ -791,6 +803,15 @@ impl Gfx {
                 operation: wgpu::BlendOperation::Add,
             },
         });
+        // Light that brightens the dark more than the bright, so it never clips.
+        let screen = Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::OneMinusDst,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        });
         let mut pipelines = HashMap::new();
         let mut opaque_cut = None;
         let mut shadows = Vec::new();
@@ -879,6 +900,20 @@ impl Gfx {
                 false,
                 wgpu::CompareFunction::Always,
             ),
+            (
+                Kind::Rays,
+                "fs_rays",
+                screen,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::Ground,
+                "fs_ground",
+                None,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
         ]
         .map(|(kind, fs, blend, depth_write, depth_cmp)| {
             (kind, fs, blend, depth_write, depth_cmp, None)
@@ -894,19 +929,30 @@ impl Gfx {
             )
         });
         for (kind, fs, blend, depth_write, depth_cmp, stencil) in list.into_iter().chain(soft) {
-            // A tap draws where its bit is still clear and sets it, so shadows that overlap
-            // darken once per tap, not once per role.
-            let (face, mask) = match stencil {
+            // A tap draws on the ground where its bit is still clear and sets it, so shadows
+            // that overlap darken once per tap, not once per role.
+            let (face, read_mask, write_mask) = match stencil {
                 Some(bit) => (
                     wgpu::StencilFaceState {
-                        compare: wgpu::CompareFunction::NotEqual,
+                        compare: wgpu::CompareFunction::Equal,
+                        fail_op: wgpu::StencilOperation::Keep,
+                        depth_fail_op: wgpu::StencilOperation::Keep,
+                        pass_op: wgpu::StencilOperation::Invert,
+                    },
+                    GROUND_BIT | 1u32 << bit,
+                    1u32 << bit,
+                ),
+                None if kind == Kind::Ground => (
+                    wgpu::StencilFaceState {
+                        compare: wgpu::CompareFunction::Always,
                         fail_op: wgpu::StencilOperation::Keep,
                         depth_fail_op: wgpu::StencilOperation::Keep,
                         pass_op: wgpu::StencilOperation::Replace,
                     },
-                    1u32 << bit,
+                    0,
+                    GROUND_BIT,
                 ),
-                None => (wgpu::StencilFaceState::IGNORE, 0xFF),
+                None => (wgpu::StencilFaceState::IGNORE, 0xFF, 0xFF),
             };
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -928,7 +974,7 @@ impl Gfx {
                     targets: &[Some(wgpu::ColorTargetState {
                         format: COLOR,
                         blend,
-                        write_mask: if kind == Kind::AlphaDepth {
+                        write_mask: if matches!(kind, Kind::AlphaDepth | Kind::Ground) {
                             wgpu::ColorWrites::empty()
                         } else {
                             wgpu::ColorWrites::ALL
@@ -943,8 +989,8 @@ impl Gfx {
                     stencil: wgpu::StencilState {
                         front: face,
                         back: face,
-                        read_mask: mask,
-                        write_mask: mask,
+                        read_mask,
+                        write_mask,
                     },
                     bias: Default::default(),
                 }),
@@ -973,6 +1019,7 @@ impl Gfx {
             (Kind::Soft, "fs_soft", blend),
             (Kind::SoftAdd, "fs_soft", additive),
             (Kind::Umbra, "fs_umbra", blend),
+            (Kind::Rays, "fs_rays", screen),
         ] {
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -1636,6 +1683,7 @@ impl Gfx {
                             | Kind::Soft
                             | Kind::SoftAdd
                             | Kind::Umbra
+                            | Kind::Rays
                     )
                 });
             if ground_2d {
@@ -1759,7 +1807,7 @@ impl Gfx {
                     pass.set_vertex_buffer(0, layer.vertices.slice(..));
                     pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
                     pass.set_bind_group(0, &layer.group, &[]);
-                    pass.set_stencil_reference(0xFF);
+                    pass.set_stencil_reference(GROUND_BIT);
                     let mut current = None;
                     let draws = &frame.draws[range];
                     let mut idx = 0;
@@ -2412,6 +2460,19 @@ fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
 @fragment
 fn fs_soft(i: Out) -> @location(0) vec4<f32> {
     return textureSample(tex, smp, i.uv) * i.color;
+}
+
+@fragment
+fn fs_rays(i: Out) -> @location(0) vec4<f32> {
+    let c = textureSample(tex, smp, i.uv);
+    let bright = smoothstep(0.45, 0.95, dot(c.rgb, vec3<f32>(0.3, 0.59, 0.11)));
+    return vec4<f32>(c.rgb * i.color.rgb * (bright * c.a * i.color.a), 0.0);
+}
+
+@fragment
+fn fs_ground(i: Out) -> @location(0) vec4<f32> {
+    if (textureSample(tex, smp, i.uv).a < 0.5) { discard; }
+    return vec4<f32>(0.0);
 }
 
 @fragment

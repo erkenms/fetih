@@ -97,7 +97,7 @@ art = "newbie"
 name = "Anka Kalesi"  # Phoenix Castle
 art = "woods"
 revive = { map = "phoenix_castle", at = [193, 266] }
-air = { haze = [0.78, 0.9, 0.6, 0.22], shade = 0.8, sun = [-0.35, 1.0], glades = [[155, 247]] }
+air = { haze = [0.8, 0.9, 0.7, 0.12], shade = 0.8, sun = [-0.35, 1.0], glades = [[155, 247]] }
 exits = [
     { at = [5, 376], to = "twin_city", land = [807, 523] },
 ]
