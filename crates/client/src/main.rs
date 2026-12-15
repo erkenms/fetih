@@ -3361,9 +3361,16 @@ impl Game {
 
     fn camera(&self, size: (u32, u32)) -> Camera {
         let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
-        let half = Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * scale);
-        let origin =
-            ((self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - half) * scale).round() / scale;
+        let view = Vec2::new(size.0 as f32, size.1 as f32) / scale;
+        // `CGameMap::SetViewPos` keeps the view on the ground puzzle, its top-left first.
+        let w = &self.world;
+        let ground_min = w.tile_origin;
+        let ground_max = ground_min + Vec2::new(w.tiles_w as f32, w.tiles_h as f32) * w.tile_px;
+        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0) * scale)
+            .round()
+            .min(((ground_max - view) * scale).floor())
+            .max((ground_min * scale).ceil())
+            / scale;
         Camera { origin, scale }
     }
 
