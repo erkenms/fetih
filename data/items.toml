@@ -4,9 +4,9 @@
 # of their own; for gear it is the first of its `grades`, the next numbers the rest: a last
 # digit of 3, 4 and 5 is normal (a key with `_v2`, `_v3`), 6 refined, 7 unique, 8 elite and
 # 9 super (`_refined`, `_unique`, `_elite`, `_super`). A stat that differs by grade is a list,
-# one a grade. `kind` and `about` name `text.toml`'s `kind_…` and `item_…` lines; `needs`, the
-# profession (`classes.toml`) that may use it, or a higher rank of its class; `hair`, the hair
-# it puts on the hero while worn. A name's comment is the client's English name.
+# one a grade. `kind` names a `text.toml` `kind_…` line; `about`, what the item says about
+# itself; `needs`, the profession (`classes.toml`) that may use it, or a higher rank of its
+# class; `hair`, the hair it puts on the hero while worn. A comment is the client's English.
 
 [iron_helmet]
 name = "Demir Miğfer"  # IronHelmet
@@ -1346,21 +1346,21 @@ name = "Noel Başlık"  # ChristmasCap
 type = 115003
 kind = "cap"
 defense = 3
-about = "christmas_quest"
+about = "[Noel Görevi] Sabit."  # [Christmas Quest] Fixed
 
 [gift_hat]
 name = "Hediye Şapkası"  # GiftHat
 type = 115013
 kind = "hat"
 defense = 3
-about = "christmas_quest"
+about = "[Noel Görevi] Sabit."  # [Christmas Quest] Fixed
 
 [new_year_cap]
 name = "Yılbaşı Başlık"  # NewYearCap
 type = 116023
 kind = "cap"
 price = 888
-about = "spring_festival"
+about = "[Bahar Bayramı] Sabit."  # [Spring Festival] Fixed
 
 [green_earring]
 name = "Yeşil Küpe"  # GreenEarring
@@ -3391,7 +3391,7 @@ kind = "coat"
 level = 1
 price = 10
 defense = [11, 12, 12]
-about = "no_compose"
+about = "Bu ceket birleştirilemez."  # This coat can't be composed.
 
 [intern_pirate_coat]
 name = "Çırak Korsan Ceketi"  # InternPirateCoat
@@ -3402,7 +3402,7 @@ needs = "intern_pirate"
 level = 1
 price = 10
 defense = 11
-about = "no_compose"
+about = "Bu ceket birleştirilemez."  # This coat can't be composed.
 
 [deerskin_coat]
 name = "Güderi Ceket"  # DeerskinCoat
@@ -4523,7 +4523,7 @@ level = 47
 price = 3500
 defense = [52, 55, 62]
 magic_defense = [46, 47, 48]
-about = "radiant_frock"
+about = "Işıyan Cübbe. Keşişlerin ve ermişlerin geleneksel giysisi."  # Radiant Frock. A traditional habit worn by Monks and Saints.
 
 [radiant_frock_47_monk_frock_3]
 name = "Işıyan Cübbe"  # RadiantFrock
@@ -4826,14 +4826,14 @@ name = "Yılbaşı Ceket"  # NewYearCoat
 type = 137003
 kind = "coat"
 price = 888
-about = "spring_festival"
+about = "[Bahar Bayramı] Sabit."  # [Spring Festival] Fixed
 
 [new_year_coat_0_clothes_2]
 name = "Yılbaşı Ceket"  # NewYearCoat
 type = 137013
 kind = "clothes"
 price = 888
-about = "new_year_quest"
+about = "[Yılbaşı Görevi] Yükseltilemeyen özel giysi."  # [New Year Quest] Special clothes, which cannot be upgraded.
 
 [phoenix_dress]
 name = "Anka Elbisesi"  # PhoenixDress
@@ -4845,7 +4845,7 @@ defense = 812
 hp = 255
 magic_attack = 100
 magic_defense = 34
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [elegant_dress]
 name = "Zarif Elbise"  # ElegantDress
@@ -4857,7 +4857,7 @@ defense = 812
 hp = 255
 magic_attack = 100
 magic_defense = 34
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [celestial_dress]
 name = "Göksel Elbise"  # CelestialDress
@@ -4869,28 +4869,28 @@ defense = 812
 hp = 255
 magic_attack = 100
 magic_defense = 34
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [wedding_dress]
 name = "Düğün Elbisesi"  # WeddingDress
 type = 137053
 kind = "clothes"
 price = 888
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [manchu_dress]
 name = "Mançu Elbisesi"  # ManchuDress
 type = 137063
 kind = "clothes"
 price = 888
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [dark_robe]
 name = "Karanlık Cüppe"  # DarkRobe
 type = 137073
 kind = "clothes"
 price = 999
-about = "special_clothes"
+about = "Yükseltilemeyen özel giysi."  # Special clothes, which cannot be upgraded.
 
 [recruit_coat]
 name = "Acemi Ceket"  # RecruitCoat
@@ -7746,7 +7746,7 @@ kind = "blade"
 level = 1
 price = 100
 attack = [2, 4]
-about = "starter_weapon"
+about = "Yeni oyunculara özel. 5. seviyede daha güçlü bir silahla değiştir."  # Specially for new players. Replace it with more powerful weapons when reaching level 5.
 
 [burning_blade_127]
 name = "Yanan Pala"  # BurningBlade
@@ -8565,7 +8565,7 @@ level = 1
 price = 100
 attack = [3, 5]
 magic_attack = 1
-about = "starter_backsword"
+about = "Yeni oyunculara özel. 5. seviyede Şeftali Kılıcı ile değiştir."  # Specially for new players. Replace it with PeachBacksword when reaching level 5.
 
 [godly_backsword_127]
 name = "Tanrısal Kılıç"  # GodlyBacksword
@@ -13602,7 +13602,7 @@ level = 1
 price = 100
 attack = [3, 5]
 range = 8
-about = "starter_bow"
+about = "Yeni oyunculara özel. 8. seviyede Bambu Yay ile değiştir."  # Specially for new players. Replace it with BambooBow when reaching level 8.
 
 [phoenix_bow_128_bow]
 name = "Anka Yayı"  # PhoenixBow
@@ -18219,7 +18219,7 @@ needs = "intern_monk"
 level = 50
 price = 5920
 attack = [[81, 122], [85, 128], [97, 145]]
-about = "jeweled_beads"
+about = "Mücevherli Dua Tespihi. Keşişlerin ve ermişlerin geleneksel silahı."  # Jeweled Prayer Beads. A traditional weapon used by Monks and Saints.
 
 [jeweled_prayer_beads_50_prayer_beads_3]
 name = "Mücevherli Dua Tespihi"  # JeweledPrayerBeads
@@ -20465,7 +20465,7 @@ name = "Pirinç Kâğıtı"  # RicePaper
 type = 711444
 kind = "quest"
 price = 10
-about = "paper"
+about = "Her işe yarar, kaliteli kâğıt."  # High quality paper, which can be widely used.
 
 [endless_love]
 name = "Sonsuz Aşk"  # EndlessLove
@@ -20473,7 +20473,7 @@ type = 720031
 kind = "leisure"
 price = 20000
 range = 0
-about = "firework"
+about = "Havai fişek."  # Firework
 
 [my_wish]
 name = "Benim Dilek"  # MyWish
@@ -20481,154 +20481,154 @@ type = 720032
 kind = "leisure"
 price = 20000
 range = 0
-about = "firework"
+about = "Havai fişek."  # Firework
 
 [dragon_tail_unique]
 name = "Ejder Kuyruğu"  # DragonTail
 type = 721157
 kind = "skill_book"
 price = 5000
-about = "wand_book"
+about = "Değnek yeteneği. Bir hattaki birçok hedefe saldırır."  # Wand skill. Attack multiple targets in a straight line.
 
 [viper_fang_elite]
 name = "Engerek Dişi"  # ViperFang
 type = 721158
 kind = "skill_book"
 price = 5000
-about = "spear_book"
+about = "Mızrak yeteneği. Bir hattaki birçok hedefe saldırır."  # Spear skill. Attack multiple targets in a straight line.
 
 [thunder]
 name = "Gök Gürültüsü"  # Thunder
 type = 725000
 kind = "skill_book"
 price = 1000
-about = "thunder_book"
+about = "20 Maneviyat'tan sonra öğrenilen temel büyü; hedefe şimşek çaktırır."  # Elementary magic learned after Spirit 20, calling a lighting to hit the target.
 
 [fire]
 name = "Ateş"  # Fire
 type = 725001
 kind = "skill_book"
 price = 10000
-about = "fire_book"
+about = "80 Maneviyat'tan sonra öğrenilen büyü; hedefe yıldırım indirir."  # Junior magic learned after Spirit 80, calling a thunderbolt to hit the target.
 
 [tornado]
 name = "Hortum"  # Tornado
 type = 725002
 kind = "skill_book"
 price = 50000
-about = "tornado_book"
+about = "Ateş Taocusu 160 Maneviyat ve 3. ateş seviyesinden sonra öğrenir; hedefe yıldırım ve bora çağırır."  # For FireTaoist to learn after Spirit 160 and Fire level 3, calling thunderbolt and gale to hit the target.
 
 [cure]
 name = "Şifa"  # Cure
 type = 725003
 kind = "skill_book"
 price = 1500
-about = "cure_book"
+about = "30 Maneviyat'tan sonra öğrenilen temel büyü; can yeniler."  # Elementary magic learned after Spirit 30, healing hit points.
 
 [scent_sword]
 name = "Koku Kılıcı"  # ScentSword
 type = 725010
 kind = "skill_book"
 price = 5000
-about = "sword_book"
+about = "Kılıç yeteneği. Bir hattaki birçok hedefe saldırır."  # Sword skill. Attack multiple targets in a straight line.
 
 [wide_strike]
 name = "Geniş Darbe"  # WideStrike
 type = 725011
 kind = "skill_book"
 price = 5000
-about = "glaive_book"
+about = "Glaive yeteneği. Edilgen; tetiklenince önüne yayılan bir saldırı yapar."  # Glaive skill. A passive skill, once activated, will cause a spread attack in frount of you.
 
 [speed_gun]
 name = "Hız Tüfeği"  # SpeedGun
 type = 725012
 kind = "skill_book"
 price = 5000
-about = "spear_passive_book"
+about = "Mızrak yeteneği. Edilgen; tetiklenince bir hattaki düşmanları vurur."  # Spear skill. A passive skill, once activated, will damage your enemies in a straight line.
 
 [penetration]
 name = "Delici"  # Penetration
 type = 725013
 kind = "skill_book"
 price = 5000
-about = "dagger_book"
+about = "Hançer yeteneği. Edilgen; tetiklenince saldırını çok artırır."  # Dagger skill. A passive skill, once activated, will enhance your attack greatly.
 
 [flying_moon_v3]
 name = "Uçan Ay"  # FlyingMoon
 type = 725025
 kind = "skill_book"
 price = 100000
-about = "warrior_xp_book"
+about = "40. seviye üstü Savaşçılar için XP yeteneği. Uzaktaki tek hedefe ağır hasar verir."  # An XP skill for level 40+ Warrior. Deals a high damage on a single target from a distance.
 
 [snow_refined]
 name = "Kar"  # Snow
 type = 725026
 kind = "skill_book"
 price = 5000
-about = "wand_ranged_book"
+about = "Değnek yeteneği. Uzaktan saldırı."  # Wand skill. Ranged attack.
 
 [stranded_monster_unique]
 name = "Örgü Canavar"  # StrandedMonster
 type = 725027
 kind = "skill_book"
 price = 5000
-about = "halbert_book"
+about = "Teber yeteneği. Uzaktan saldırı."  # Halbert skill. Ranged attack.
 
 [speed_lightning_elite]
 name = "Hız Yıldırımı"  # SpeedLightning
 type = 725028
 kind = "skill_book"
 price = 100000
-about = "taoist_xp_book"
+about = "70. seviye üstü Taocular için XP yeteneği."  # XP skill for Level 70 above Taoists.
 
 [phoenix_super]
 name = "Anka"  # Phoenix
 type = 725029
 kind = "skill_book"
 price = 5000
-about = "sword_passive_book"
+about = "Kılıç yeteneği. Edilgen; tetiklenince saldırını çok artırır."  # Sword skill. A passive skill, once activated, will enhance your attack greatly.
 
 [boom]
 name = "Gümbür"  # Boom
 type = 725030
 kind = "skill_book"
 price = 5000
-about = "hammer_book"
+about = "Çekiç yeteneği. Hedefin saldırısını durdurur."  # Hammer skill. Render the target to stop attacking
 
 [boreas]
 name = "Poyraz"  # Boreas
 type = 725031
 kind = "skill_book"
 price = 5000
-about = "poleaxe_book"
+about = "Teber yeteneği. Uzaktan yetenek."  # Poleaxe skill. Ranged skill
 
 [seizer]
 name = "Yakalayıcı"  # Seizer
 type = 725040
 kind = "skill_book"
 price = 5000
-about = "hook_book"
+about = "Kanca yeteneği. Saldırıyı güçlendirir."  # Hook skill. Enhance attack
 
 [earthquake]
 name = "Deprem"  # Earthquake
 type = 725041
 kind = "skill_book"
 price = 5000
-about = "axe_book"
+about = "Balta yeteneği. Hedefi etkisiz kılar."  # Axe skill. Disable the target
 
 [rage]
 name = "Hiddet"  # Rage
 type = 725042
 kind = "skill_book"
 price = 5000
-about = "club_book"
+about = "Topuz yeteneği. Uzaktan saldırı."  # Club skill Ranged attack
 
 [celestial]
 name = "Göksel"  # Celestial
 type = 725043
 kind = "skill_book"
 price = 5000
-about = "scepter_book"
+about = "Asa yeteneği. Saldırıyı artırır."  # Scepter skill. Increase attack.
 
 [soft_shield]
 name = "Yumuşak Kalkan"  # SoftShield
@@ -21173,7 +21173,7 @@ level = 44
 price = 100000
 attack = [50, 50]
 range = 25
-about = "pierce_heart"
+about = "Yüreği deler."  # Penetrate heart
 
 [thunder_arrow]
 name = "Gök Gürültüsü Oku"  # ThunderArrow
@@ -21184,7 +21184,7 @@ level = 63
 price = 100000
 attack = [50, 50]
 range = 25
-about = "pierce_heart"
+about = "Yüreği deler."  # Penetrate heart
 
 [bomb_arrow]
 name = "Bomba Oku"  # BombArrow
@@ -21195,7 +21195,7 @@ level = 84
 price = 100000
 attack = [100, 100]
 range = 25
-about = "pierce_heart"
+about = "Yüreği deler."  # Penetrate heart
 
 [mine_arrow]
 name = "Mayın Oku"  # MineArrow
@@ -21206,7 +21206,7 @@ level = 106
 price = 100000
 attack = [100, 100]
 range = 25
-about = "pierce_heart"
+about = "Yüreği deler."  # Penetrate heart
 
 [fire_arrow]
 name = "Ateş Oku"  # FireArrow
@@ -21217,7 +21217,7 @@ level = 58
 price = 100000
 attack = [50, 50]
 range = 25
-about = "thunderbolt"
+about = "Yıldırım çağırır."  # Call thunderbolt
 
 [blaze_arrow]
 name = "Alev Oku"  # BlazeArrow
@@ -21228,7 +21228,7 @@ level = 76
 price = 100000
 attack = [100, 100]
 range = 25
-about = "firebolt"
+about = "Ateş oku çağırır."  # Call firebolt
 
 [rocket_arrow]
 name = "Roket Oku"  # RocketArrow
@@ -21239,7 +21239,7 @@ level = 91
 price = 100000
 attack = [100, 100]
 range = 25
-about = "firebolt"
+about = "Ateş oku çağırır."  # Call firebolt
 
 [powder_arrow]
 name = "Barut Oku"  # PowderArrow
@@ -21250,7 +21250,7 @@ level = 111
 price = 100000
 attack = [100, 100]
 range = 25
-about = "firebolt"
+about = "Ateş oku çağırır."  # Call firebolt
 
 [poisonous_arrow]
 name = "Zehirli Ok"  # PoisonousArrow
@@ -21261,7 +21261,7 @@ level = 81
 price = 100000
 attack = [100, 100]
 range = 25
-about = "poison"
+about = "Düşmanı zehirler."  # Poison enemy
 
 [cruel_arrow]
 name = "Zalim Ok"  # CruelArrow
@@ -21272,7 +21272,7 @@ level = 94
 price = 100000
 attack = [100, 100]
 range = 25
-about = "poison"
+about = "Düşmanı zehirler."  # Poison enemy
 
 [tracing_arrow]
 name = "İz Süren Ok"  # TracingArrow
@@ -21283,7 +21283,7 @@ level = 102
 price = 100000
 attack = [100, 100]
 range = 25
-about = "poison"
+about = "Düşmanı zehirler."  # Poison enemy
 
 [fatal_arrow]
 name = "Ölümcül Ok"  # FatalArrow
@@ -21294,7 +21294,7 @@ level = 114
 price = 100000
 attack = [100, 100]
 range = 25
-about = "poison"
+about = "Düşmanı zehirler."  # Poison enemy
 
 [icy_arrow]
 name = "Buzlu Ok"  # IcyArrow
@@ -21305,7 +21305,7 @@ level = 74
 price = 100000
 attack = [100, 100]
 range = 25
-about = "freeze"
+about = "Düşmanı dondurur."  # Freeze enemy stiff
 
 [freezing_arrow]
 name = "Dondurucu Ok"  # FreezingArrow
@@ -21316,7 +21316,7 @@ level = 86
 price = 100000
 attack = [100, 100]
 range = 25
-about = "freeze"
+about = "Düşmanı dondurur."  # Freeze enemy stiff
 
 [magic_arrow]
 name = "Büyülü Ok"  # MagicArrow
@@ -21327,7 +21327,7 @@ level = 96
 price = 100000
 attack = [100, 100]
 range = 25
-about = "freeze"
+about = "Düşmanı dondurur."  # Freeze enemy stiff
 
 [twin_city_gate]
 name = "İkiz Şehir Kapısı"  # TwinCityGate
@@ -21335,7 +21335,7 @@ type = 1060020
 kind = "common"
 price = 200
 range = 0
-about = "scroll_twin_city"
+about = "Sağ tıklayınca seni İkiz Şehir'e ışınlar."  # Right click on it to teleport yourself to Twin City
 
 [desert_city_gate]
 name = "Çöl Şehir Kapısı"  # DesertCityGate
@@ -21343,7 +21343,7 @@ type = 1060021
 kind = "common"
 price = 200
 range = 0
-about = "scroll_desert_city"
+about = "Sağ tıklayınca seni Çöl Şehri'ne ışınlar."  # Right click on it to teleport yourself to Desert City
 
 [ape_city_gate]
 name = "Maymun Şehir Kapısı"  # ApeCityGate
@@ -21351,7 +21351,7 @@ type = 1060022
 kind = "common"
 price = 200
 range = 0
-about = "scroll_ape_city"
+about = "Sağ tıklayınca seni Maymun Dağı'na ışınlar."  # Right click on it to teleport yourself to Ape Mountain
 
 [castle_gate]
 name = "Kale Kapısı"  # CastleGate
@@ -21359,56 +21359,56 @@ type = 1060023
 kind = "common"
 price = 200
 range = 0
-about = "scroll_phoenix_castle"
+about = "Sağ tıklayınca seni Anka Kalesi'ne ışınlar."  # Right click on it to teleport yourself to Phoenix Castle
 
 [black_dye]
 name = "Kara Boya"  # BlackDye
 type = 1060030
 kind = "common"
 price = 200
-about = "dye_black"
+about = "Saçını siyaha boyar."  # Use it to dye your hair black
 
 [violet_dye]
 name = "Menekşe Boya"  # VioletDye
 type = 1060040
 kind = "common"
 price = 200
-about = "dye_violet"
+about = "Saçını mora boyar."  # Use it to dye your hair violet
 
 [blue_dye]
 name = "Mavi Boya"  # BlueDye
 type = 1060050
 kind = "common"
 price = 200
-about = "dye_blue"
+about = "Saçını maviye boyar."  # Use it to dye your hair blue
 
 [green_dye]
 name = "Yeşil Boya"  # GreenDye
 type = 1060060
 kind = "common"
 price = 200
-about = "dye_green"
+about = "Saçını yeşile boyar."  # Use it to dye your hair green
 
 [brown_dye]
 name = "Kahverengi Boya"  # BrownDye
 type = 1060070
 kind = "common"
 price = 200
-about = "dye_brown"
+about = "Saçını kahverengiye boyar."  # Use it to dye your hair brown
 
 [red_dye]
 name = "Kızıl Boya"  # RedDye
 type = 1060080
 kind = "common"
 price = 200
-about = "dye_red"
+about = "Saçını kırmızıya boyar."  # Use it to dye your hair red
 
 [white_dye]
 name = "Ak Boya"  # WhiteDye
 type = 1060090
 kind = "common"
 price = 200
-about = "dye_white"
+about = "Saçını beyaza boyar."  # Use it to dye your hair white
 
 [dragon_ball]
 name = "Ejder Topu"  # DragonBall
@@ -21416,7 +21416,7 @@ type = 1088000
 kind = "rare"
 price = 10000
 range = 0
-about = "dragon_ball"
+about = "Demirhanede eşyaların kalitesini yükseltir."  # Used to upgrade quality of items on the Forging interface.
 
 [meteor]
 name = "Meteor"  # Meteor
@@ -21424,7 +21424,7 @@ type = 1088001
 kind = "rare"
 price = 10000
 range = 0
-about = "meteor"
+about = "Demirhanede eşyaların seviyesini yükseltir."  # Used to upgrade level of items on the Forging interface.
 
 [silver_coins]
 name = "Gümüş"  # Silver
@@ -21522,1920 +21522,1920 @@ name = "Sanatçı Kostümü"
 type = 899040
 kind = "garment"
 hair = 356
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_phoenix]
 name = "Beyaz Anka"  # WhitePhoenix
 type = 181305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_elegance]
 name = "Beyaz Zerafet"  # WhiteElegance
 type = 181315
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_celestial]
 name = "Beyaz Gökçe"  # WhiteCelestial
 type = 181325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_white]
 name = "Düğün Elbisesi (Beyaz)"  # WeddingGown
 type = 181335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_white]
 name = "Düğün Elbisesi (Beyaz)"  # ColorfulDress
 type = 181345
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_white]
 name = "Kara Büyücü (Beyaz)"  # DarkWizard
 type = 181355
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_white]
 name = "Bozkır Rüzgarı (Beyaz)"  # PrairieWind
 type = 181365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_white]
 name = "Tienşen Şarkısı (Beyaz)"  # SongofTianshan
 type = 181375
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_white]
 name = "Asil Rütbe (Beyaz)"  # RoyalDignity
 type = 181385
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [ugly_duck]
 name = "Çirkin Ördek"  # UglyDuck
 type = 181395
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_phoenix]
 name = "Kahverengi Anka"  # BrownPhoenix
 type = 181405
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_elegance]
 name = "Kahverengi Gökçe"  # BrownElegance
 type = 181415
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_celestial]
 name = "Siyah Anka"  # BrownCelestial
 type = 181425
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_brown]
 name = "Düğün Elbisesi (Kahverengi)"  # WeddingGown
 type = 181435
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_brown]
 name = "Düğün Elbisesi (Kahverengi)"  # ColorfulDress
 type = 181445
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_brown]
 name = "Kara Büyücü (Kahverengi)"  # DarkWizard
 type = 181455
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_brown]
 name = "Bozkır Rüzgarı (Kahverengi)"  # PrairieWind
 type = 181465
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_brown]
 name = "Tienşen Şarkısı (Kahverengi)"  # SongofTianshan
 type = 181475
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_brown]
 name = "Asil Rütbe (Kahverengi)"  # RoyalDignity
 type = 181485
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [black_phoenix]
 name = "Siyah Anka"  # BlackPhoenix
 type = 181505
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [black_elegance]
 name = "Siyah Zerafet"  # BlackElegance
 type = 181515
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [black_celestial]
 name = "Siyah Gökçe"  # BlackCelestial
 type = 181525
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_black]
 name = "Düğün Elbisesi (Siyah)"  # WeddingGown
 type = 181535
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_black]
 name = "Düğün Elbisesi (Siyah)"  # ColorfulDress
 type = 181545
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_black]
 name = "Kara Büyücü (Siyah)"  # DarkWizard
 type = 181555
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_black]
 name = "Bozkır Rüzgarı (Siyah)"  # PrairieWind
 type = 181565
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_black]
 name = "Tienşen Şarkısı (Siyah)"  # SongofTianshan
 type = 181575
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_black]
 name = "Asil Rütbe (Siyah)"  # RoyalDignity
 type = 181585
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_phoenix]
 name = "Kırmızı Anka"  # RedPhoenix
 type = 181605
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_elegance]
 name = "Kırmızı Zerafet"  # RedElegance
 type = 181615
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_celestial]
 name = "Kırmızı Gökçe"  # RedCelestial
 type = 181625
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_red]
 name = "Düğün Elbisesi (Kırmızı)"  # WeddingGown
 type = 181635
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_red]
 name = "Düğün Elbisesi (Kırmızı)"  # ColorfulDress
 type = 181645
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_red]
 name = "Kara Büyücü (Kırmızı)"  # DarkWizard
 type = 181655
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_red]
 name = "Bozkır Rüzgarı (Kırmızı)"  # PrairieWind
 type = 181665
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_red]
 name = "Tienşen Şarkısı (Kırmızı)"  # SongofTianshan
 type = 181675
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_red]
 name = "Asil Rütbe (Kırmızı)"  # RoyalDignity
 type = 181685
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_phoenix]
 name = "Yeşil Anka"  # GreenPhoenix
 type = 181705
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_elegance]
 name = "Yeşil Zerafet"  # GreenElegance
 type = 181715
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cyan_celestial]
 name = "Siyan Gökçe"  # CyanCelestial
 type = 181725
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_green]
 name = "Düğün Elbisesi (Yeşil)"  # WeddingGown
 type = 181735
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_green]
 name = "Düğün Elbisesi (Yeşil)"  # ColorfulDress
 type = 181745
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_green]
 name = "Kara Büyücü (Yeşil)"  # DarkWizard
 type = 181755
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_green]
 name = "Bozkır Rüzgarı (Yeşil)"  # PrairieWind
 type = 181765
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_green]
 name = "Tienşen Şarkısı (Yeşil)"  # SongofTianshan
 type = 181775
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_green]
 name = "Asil Rütbe (Yeşil)"  # RoyalDignity
 type = 181785
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_phoenix]
 name = "Mavi Anka"  # BluePhoenix
 type = 181805
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_elegance]
 name = "Mavi Zerafet"  # BlueElegance
 type = 181815
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_celestial]
 name = "Mavi Gökçe"  # BlueCelestial
 type = 181825
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_blue]
 name = "Düğün Elbisesi (Mavi)"  # WeddingGown
 type = 181835
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_blue]
 name = "Düğün Elbisesi (Mavi)"  # ColorfulDress
 type = 181845
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_blue]
 name = "Kara Büyücü (Mavi)"  # DarkWizard
 type = 181855
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_blue]
 name = "Bozkır Rüzgarı (Mavi)"  # PrairieWind
 type = 181865
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_blue]
 name = "Tienşen Şarkısı (Mavi)"  # SongofTianshan
 type = 181875
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_blue]
 name = "Asil Rütbe (Mavi)"  # RoyalDignity
 type = 181885
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_phoenix]
 name = "Mor Anka"  # PurplePhoenix
 type = 181905
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_elegance]
 name = "Mor Zerafet"  # PurpleElegance
 type = 181915
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_celestial]
 name = "Mor Gökçe"  # PurpleCelestial
 type = 181925
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_purple]
 name = "Düğün Elbisesi (Mor)"  # WeddingGown
 type = 181935
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [colorful_dress_purple]
 name = "Düğün Elbisesi (Mor)"  # ColorfulDress
 type = 181945
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_purple]
 name = "Kara Büyücü (Mor)"  # DarkWizard
 type = 181955
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [prairie_wind_purple]
 name = "Bozkır Rüzgarı (Mor)"  # PrairieWind
 type = 181965
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [songof_tianshan_purple]
 name = "Tienşen Şarkısı (Mor)"  # SongofTianshan
 type = 181975
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [royal_dignity_purple]
 name = "Asil Rütbe (Mor)"  # RoyalDignity
 type = 181985
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_white]
 name = "Güney Bulut (Beyaz)"  # SouthofCloud
 type = 182305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_white]
 name = "Şenlik Ateşi (Beyaz)"  # BonfireNight
 type = 182315
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_white]
 name = "Melekotu Elbise (Beyaz)"  # AngelicalDress
 type = 182325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_white]
 name = "Mavi Rüya (Beyaz)"  # BlueDream
 type = 182335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_white]
 name = "Ay Orkidesi (Beyaz)"  # MoonOrchid
 type = 182345
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [feather_dress]
 name = "Deri Elbise"  # FeatherDress
 type = 182355
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_white]
 name = "Cennet Kokusu (Beyaz)"  # HeavenScent
 type = 182365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cherry_blossom]
 name = "Kiraz Çiçeği"  # CherryBlossom
 type = 182375
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_white]
 name = "Düş Çiçekleri (Beyaz)"  # DreaminFlowers
 type = 182385
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_brown]
 name = "Güney Bulut (Kahverengi)"  # SouthofCloud
 type = 182405
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_brown]
 name = "Şenlik Ateşi (Kahverengi)"  # BonfireNight
 type = 182415
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_brown]
 name = "Melekotu Elbise (Kahverengi)"  # AngelicalDress
 type = 182425
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_brown]
 name = "Mavi Rüya (Kahverengi)"  # BlueDream
 type = 182435
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_brown]
 name = "Ay Orkidesi (Kahverengi)"  # MoonOrchid
 type = 182445
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_brown]
 name = "Cennet Kokusu (Kahverengi)"  # HeavenScent
 type = 182465
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_brown]
 name = "Düş Çiçekleri (Kahverengi)"  # DreaminFlowers
 type = 182485
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_black]
 name = "Güney Bulut (Siyah)"  # SouthofCloud
 type = 182505
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_black]
 name = "Şenlik Ateşi (Siyah)"  # BonfireNight
 type = 182515
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_black]
 name = "Melekotu Elbise (Siyah)"  # AngelicalDress
 type = 182525
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_black]
 name = "Mavi Rüya (Siyah)"  # BlueDream
 type = 182535
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_black]
 name = "Ay Orkidesi (Siyah)"  # MoonOrchid
 type = 182545
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_black]
 name = "Cennet Kokusu (Siyah)"  # HeavenScent
 type = 182565
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_black]
 name = "Düş Çiçekleri (Siyah)"  # DreaminFlowers
 type = 182585
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_red]
 name = "Güney Bulut (Kırmızı)"  # SouthofCloud
 type = 182605
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_red]
 name = "Şenlik Ateşi (Kırmızı)"  # BonfireNight
 type = 182615
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_red]
 name = "Melekotu Elbise (Kırmızı)"  # AngelicalDress
 type = 182625
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_red]
 name = "Mavi Rüya (Kırmızı)"  # BlueDream
 type = 182635
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_red]
 name = "Ay Orkidesi (Kırmızı)"  # MoonOrchid
 type = 182645
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_red]
 name = "Cennet Kokusu (Kırmızı)"  # HeavenScent
 type = 182665
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_red]
 name = "Düş Çiçekleri (Kırmızı)"  # DreaminFlowers
 type = 182685
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_green]
 name = "Güney Bulut (Yeşil)"  # SouthofCloud
 type = 182705
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_green]
 name = "Şenlik Ateşi (Yeşil)"  # BonfireNight
 type = 182715
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_green]
 name = "Melekotu Elbise (Yeşil)"  # AngelicalDress
 type = 182725
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_green]
 name = "Mavi Rüya (Yeşil)"  # BlueDream
 type = 182735
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_green]
 name = "Ay Orkidesi (Yeşil)"  # MoonOrchid
 type = 182745
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_green]
 name = "Cennet Kokusu (Yeşil)"  # HeavenScent
 type = 182765
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_green]
 name = "Düş Çiçekleri (Yeşil)"  # DreaminFlowers
 type = 182785
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_blue]
 name = "Güney Bulut (Mavi)"  # SouthofCloud
 type = 182805
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_blue]
 name = "Şenlik Ateşi (Mavi)"  # BonfireNight
 type = 182815
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_blue]
 name = "Melekotu Elbise (Mavi)"  # AngelicalDress
 type = 182825
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_blue]
 name = "Mavi Rüya (Mavi)"  # BlueDream
 type = 182835
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_blue]
 name = "Ay Orkidesi (Mavi)"  # MoonOrchid
 type = 182845
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_blue]
 name = "Cennet Kokusu (Mavi)"  # HeavenScent
 type = 182865
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_blue]
 name = "Düş Çiçekleri (Mavi)"  # DreaminFlowers
 type = 182885
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_purple]
 name = "Güney Bulut (Mor)"  # SouthofCloud
 type = 182905
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_purple]
 name = "Şenlik Ateşi (Mor)"  # BonfireNight
 type = 182915
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_purple]
 name = "Melekotu Elbise (Mor)"  # AngelicalDress
 type = 182925
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_purple]
 name = "Mavi Rüya (Mor)"  # BlueDream
 type = 182935
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_purple]
 name = "Ay Orkidesi (Mor)"  # MoonOrchid
 type = 182945
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_purple]
 name = "Cennet Kokusu (Mor)"  # HeavenScent
 type = 182965
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_purple]
 name = "Düş Çiçekleri (Mor)"  # DreaminFlowers
 type = 182985
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [sand_raider]
 name = "Kum Akıncısı"  # SandRaider
 type = 183305
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [samurai_legacy]
 name = "Samuray Mirası"  # SamuraiLegacy
 type = 183315
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dusk_romance]
 name = "Gölgeli Aşk"  # DuskRomance
 type = 183325
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [right_star_suit]
 name = "Parlak Yıldız Takımı"  # RightStarSuit
 type = 183335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [taekwondo_uniform]
 name = "Tekvando Üniforması"  # TaekwondoUniform
 type = 183345
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [party_dress_lady]
 name = "Parti Elbisesi(Bayan)"  # PartyDress(Lady)
 type = 183365
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [caribbean_pirate]
 name = "Karayip Korsanı"  # CaribbeanPirate
 type = 183375
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [doctors_jacket]
 name = "Doktor Ceketi"  # Doctor'sJacket
 type = 183385
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [delight_of_speed]
 name = "Hız Keyfi"  # Delight of Speed
 type = 183395
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [nobody_suit]
 name = "Kimsesiz Takımı"  # NobodySuit
 type = 183405
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fancy_azure]
 name = "Süslü Mavi"  # FancyAzure
 type = 183425
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_suit]
 name = "Yılbaşı Takımı"  # ChristmasSuit
 type = 183465
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [flame_robe]
 name = "Alev Kaftanı"  # FlameRobe
 type = 183475
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [charming_suit]
 name = "Büyüleyici Takım"  # CharmingSuit
 type = 183485
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [caribbean_pirate_2]
 name = "Karayip Korsanı 2"  # CaribbeanPirate
 type = 183495
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fatal_allure]
 name = "Ölümcül Cazibe"  # FatalAllure
 type = 184305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_costume]
 name = "Yılbaşı Kostümü"  # ChristmasCostume
 type = 184315
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [evernight]
 name = "Sonsuz Gece"  # Evernight
 type = 184325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [punk_rocker]
 name = "Punk Rockçı"  # PunkRocker
 type = 184335
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit]
 name = "Plaj Kıyafeti"  # BeachSuit
 type = 184345
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [evening_wear]
 name = "Gece Giysisi"  # EveningWear
 type = 184355
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_collar_suit]
 name = "Beyaz Yaka Takımı"  # WhiteCollarSuit
 type = 184365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [spartans_pride]
 name = "Sparta Gururu"  # Spartan'sPride
 type = 184375
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [shanghai_blood_oath]
 name = "Şanghay Kan Yemini"  # ShanghaiBloodOath
 type = 184385
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [spartans_pride_2]
 name = "Sparta Gururu 2"  # Spartan'sPride
 type = 184395
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [family_business]
 name = "Shanghai Çetesi Giysisi"  # FamilyBusiness
 type = 184405
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [phoenix_gown]
 name = "Anka Kaftan"  # PhoenixGown
 type = 185305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [swallowtail_gown]
 name = "Kırlangıç Kaftan"  # SwallowtailGown
 type = 185315
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [white_celestial_2]
 name = "Beyaz Gökçe 2"  # WhiteCelestial
 type = 185325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wedding_gown_2]
 name = "Düğün Elbisesi 2"  # WeddingGown
 type = 185335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [miao_dress]
 name = "Miao Kıyafeti"  # MiaoDress
 type = 185345
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [warlock_robe]
 name = "Büyücü Kaftanı"  # WarlockRobe
 type = 185355
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [mongolian_dress]
 name = "Moğol Kıyafeti"  # MongolianDress
 type = 185365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [uyghur_dress]
 name = "Uygur Elbisesi"  # UyghurDress
 type = 185375
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [manchu_dress_garment]
 name = "Mancu Kıyafeti"  # ManchuDress
 type = 185385
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [korean_dress]
 name = "Korece Elibise"  # KoreanDress
 type = 185395
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [brown_celestial_2]
 name = "Siyah Anka 2"  # BrownCelestial
 type = 185425
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [celetial_robe]
 name = "Gökçe Kaftan"  # CeletialRobe
 type = 185525
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_phoenix_2]
 name = "Kırmızı Anka 2"  # RedPhoenix
 type = 185605
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_elegance_2]
 name = "Kırmızı Zerafet 2"  # RedElegance
 type = 185615
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [red_celestial_2]
 name = "Kırmızı Gökçe 2"  # RedCelestial
 type = 185625
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_phoenix_2]
 name = "Yeşil Anka 2"  # GreenPhoenix
 type = 185705
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [green_elegance_2]
 name = "Yeşil Zerafet 2"  # GreenElegance
 type = 185715
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cyan_celestial_2]
 name = "Siyan Gökçe 2"  # CyanCelestial
 type = 185725
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_celestial_2]
 name = "Mavi Gökçe 2"  # BlueCelestial
 type = 185825
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [phoenix_gown_2]
 name = "Anka Kaftan 2"  # PhoenixGown
 type = 185905
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [swallow_robe]
 name = "Kırlangıç Cüppesi"  # SwallowRobe
 type = 185915
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [purple_celestial_2]
 name = "Mor Gökçe 2"  # PurpleCelestial
 type = 185925
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [southof_cloud_2]
 name = "Güney Bulut 2"  # SouthofCloud
 type = 186305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [bonfire_night_2]
 name = "Şenlik Ateşi 2"  # BonfireNight
 type = 186315
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [angelical_dress_2]
 name = "Melekotu Elbise 2"  # AngelicalDress
 type = 186325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blue_dream_2]
 name = "Mavi Rüya 2"  # BlueDream
 type = 186335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [moon_orchid_2]
 name = "Ay Orkidesi 2"  # MoonOrchid
 type = 186345
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [feather_dress_2]
 name = "Deri Elbise 2"  # FeatherDress
 type = 186355
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [heaven_scent_2]
 name = "Cennet Kokusu 2"  # HeavenScent
 type = 186365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cherry_blossom_2]
 name = "Kiraz Çiçeği 2"  # CherryBlossom
 type = 186375
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamin_flowers_2]
 name = "Düş Çiçekleri 2"  # DreaminFlowers
 type = 186385
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [peking_general]
 name = "Pekin Generalı"  # PekingGeneral
 type = 187305
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [monkey_king_gown]
 name = "Maymun Kral Entarisi"  # MonkeyKingGown
 type = 187315
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [golden_storm]
 name = "Altın Fırtına"  # GoldenStorm
 type = 187335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [featered_robe]
 name = "Tüylü Cüppe"  # FeateredRobe
 type = 187345
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_2]
 name = "Plaj Kıyafeti 2"  # BeachSuit
 type = 187355
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [pure_punk]
 name = "Saf Punk"  # PurePunk
 type = 187365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [armorof_holy_light]
 name = "Kutsal Zırh"  # ArmorofHolyLight
 type = 187405
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [warrior_armor]
 name = "Savaşçı Zırhı"  # WarriorArmor
 type = 187415
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fighter_armor]
 name = "Dövüşçü Zırhı"  # FighterArmor
 type = 187425
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [ancient_beauty]
 name = "Kadim Güzellik"  # AncientBeauty
 type = 187455
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [ancient_general]
 name = "Kadim General"  # AncientGeneral
 type = 187465
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blood_thirst]
 name = "Kana-susan"  # BloodThirst
 type = 187475
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_garment]
 name = "Noel Giysisi"  # ChristmasGarment
 type = 187515
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [anniversary_suit_female]
 name = "Yıldönümü Takımı(Kadın)"  # AnniversarySuit(Female)
 type = 187575
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [graceful_beauty]
 name = "Nazlı Güzel"  # GracefulBeauty
 type = 187605
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [anniversary_suit_female_2]
 name = "Yıldönümü Takımı(Kadın) 2"  # AnniversarySuit(Female)
 type = 187635
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [sober_dark]
 name = "Ayık Karanlık"  # SoberDark
 type = 187665
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cherry_rose]
 name = "Kiraz Gülü"  # CherryRose
 type = 187675
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_3]
 name = "Plaj Kıyafeti 3"  # BeachSuit
 type = 187685
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_garment]
 name = "Peri Giysisi"  # FairyGarment
 type = 187735
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_4]
 name = "Plaj Kıyafeti 4"  # BeachSuit
 type = 187765
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_tale]
 name = "Masal"  # FairyTale
 type = 187775
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [unique_fairy_tale]
 name = "Eşsiz Masal"  # UniqueFairyTale
 type = 187785
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [splendid_fairy_tale]
 name = "Görkemli Masal"  # SplendidFairyTale
 type = 187795
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [right_star_suit_2]
 name = "Parlak Yıldız Takımı 2"  # RightStarSuit
 type = 187805
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blood_thirst_2]
 name = "Kana-susan 2"  # BloodThirst
 type = 187855
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blood_thirst_3]
 name = "Kana-susan 3"  # BloodThirst
 type = 187865
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blood_thirst_4]
 name = "Kana-susan 4"  # BloodThirst
 type = 187875
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [blood_thirst_5]
 name = "Kana-susan 5"  # BloodThirst
 type = 187885
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [delightof_speed]
 name = "Hız Tutkusu"  # DelightofSpeed
 type = 187905
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [doctors_jacket_2]
 name = "Doktor Ceketi 2"  # Doctor'sJacket
 type = 187915
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [evening_wear_2]
 name = "Gece Giysisi 2"  # EveningWear
 type = 187925
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [party_dress_lady_2]
 name = "Parti Elbisesi(Bayan) 2"  # PartyDress(Lady)
 type = 187935
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [taekwondo_uniform_2]
 name = "Tekvando Üniforması 2"  # TaekwondoUniform
 type = 187945
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_5]
 name = "Plaj Kıyafeti 5"  # BeachSuit
 type = 187955
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [delightof_speed_2]
 name = "Hız Tutkusu 2"  # DelightofSpeed
 type = 187965
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [doctors_jacket_3]
 name = "Doktor Ceketi 3"  # Doctor'sJacket
 type = 187975
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [evening_wear_3]
 name = "Gece Giysisi 3"  # EveningWear
 type = 187985
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [feather_dress_3]
 name = "Deri Elbise 3"  # FeatherDress
 type = 187995
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [monkey_king_gown_2]
 name = "Maymun Kral Entarisi 2"  # MonkeyKingGown
 type = 188005
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [party_dress_lady_3]
 name = "Parti Elbisesi(Bayan) 3"  # PartyDress(Lady)
 type = 188015
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [punk_rocker_2]
 name = "Punk Rockçı 2"  # PunkRocker
 type = 188025
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [taekwondo_uniform_3]
 name = "Tekvando Üniforması 3"  # TaekwondoUniform
 type = 188035
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [peking_general_2]
 name = "Pekin Generalı 2"  # PekingGeneral
 type = 188045
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [spartans_pride_3]
 name = "Sparta Gururu 3"  # Spartan'sPride
 type = 188055
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_6]
 name = "Plaj Kıyafeti 6"  # BeachSuit
 type = 188065
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [holy_armor]
 name = "Kutsal Zırh"  # HolyArmor
 type = 188085
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [warrior_armor_2]
 name = "Savaşçı Zırhı 2"  # WarriorArmor
 type = 188095
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fighter_armor_2]
 name = "Dövüşçü Zırhı 2"  # FighterArmor
 type = 188105
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beach_suit_7]
 name = "Plaj Kıyafeti 7"  # BeachSuit
 type = 188115
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [chinese_wedding_gown]
 name = "Çin Gelinliği"  # ChineseWeddingGown
 type = 188125
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [errantry_robe]
 name = "Gezgin Şövalye Cübbesi"  # ErrantryRobe
 type = 188155
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [matador_suit]
 name = "Matador Kıyafeti"  # MatadorSuit
 type = 188165
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [ivory_robe]
 name = "Fildişi Cüppe"  # IvoryRobe
 type = 188175
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_carnival]
 name = "Noel Karnavalı"  # ChristmasCarnival
 type = 188205
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_garment_2]
 name = "Noel Giysisi 2"  # ChristmasGarment
 type = 188225
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [western_wedding_gown]
 name = "Batı Gelinliği"  # WesternWeddingGown
 type = 188245
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [police_uniform]
 name = "Polis Üniforması"  # PoliceUniform
 type = 188255
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dream_garment]
 name = "Düş Giysisi"  # DreamGarment
 type = 188265
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dancing_dress]
 name = "Dans Elbisesi"  # DancingDress
 type = 188285
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [classy_suit]
 name = "Şık Takım"  # ClassySuit
 type = 188295
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [featered_robe_2]
 name = "Tüylü Cüppe 2"  # FeateredRobe
 type = 188335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [nobody_suit_2]
 name = "Kimsesiz Takımı 2"  # NobodySuit
 type = 188345
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [family_business_2]
 name = "Shanghai Çetesi Giysisi 2"  # FamilyBusiness
 type = 188355
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [pure_punk_2]
 name = "Saf Punk 2"  # PurePunk
 type = 188365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_tale_2]
 name = "Masal 2"  # FairyTale
 type = 188395
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [christmas_suit_2]
 name = "Yılbaşı Takımı 2"  # ChristmasSuit
 type = 188405
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dark_wizard_2]
 name = "Kara Büyücü 2"  # DarkWizard
 type = 188435
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_2]
 name = "İyi Şans 2"  # GoodLuck
 type = 188445
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [peking_general_3]
 name = "Pekin Generalı 3"  # PekingGeneral
 type = 188455
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [sand_raider_2]
 name = "Kum Akıncısı 2"  # SandRaider
 type = 188465
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dusk_romance_2]
 name = "Gölgeli Aşk 2"  # DuskRomance
 type = 188475
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [punk_rocker_3]
 name = "Punk Rockçı 3"  # PunkRocker
 type = 188485
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [supreme_fairy_tale]
 name = "Yüce Masal"  # SupremeFairyTale
 type = 188515
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [indian_legend]
 name = "Kızılderili Efsanesi"  # IndianLegend
 type = 188545
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wizard_robe]
 name = "Büyücü Cüppesi"  # WizardRobe
 type = 188625
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [golden_dream]
 name = "Altın Düş"  # GoldenDream
 type = 188655
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [sober_dark_2]
 name = "Ayık Karanlık 2"  # SoberDark
 type = 188665
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [holy_armor_2]
 name = "Kutsal Zırh 2"  # HolyArmor
 type = 188705
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [warrior_armor_3]
 name = "Savaşçı Zırhı 3"  # WarriorArmor
 type = 188715
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fighter_armor_3]
 name = "Dövüşçü Zırhı 3"  # FighterArmor
 type = 188725
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_white]
 name = "İyi Şans (Beyaz)"  # GoodLuck
 type = 191305
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [divine_robe]
 name = "Kutsal Kaftan"  # DivineRobe
 type = 191405
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_black]
 name = "İyi Şans (Siyah)"  # GoodLuck
 type = 191505
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_red]
 name = "İyi Şans (Kırmızı)"  # GoodLuck
 type = 191605
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_green]
 name = "İyi Şans (Yeşil)"  # GoodLuck
 type = 191705
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_blue]
 name = "İyi Şans (Mavi)"  # GoodLuck
 type = 191805
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [good_luck_purple]
 name = "İyi Şans (Mor)"  # GoodLuck
 type = 191905
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamy_fairy_suit]
 name = "Hayalci Peri"  # DreamyFairySuit
 type = 192125
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [dreamy_fairy_suit_2]
 name = "Hayalci Peri 2"  # DreamyFairySuit
 type = 192135
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [anniversary_suit_male]
 name = "Yıldönümü Takımı(Erkek)"  # AnniversarySuit(Male)
 type = 192165
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [assassin_suit]
 name = "Suikast Forması"  # AssassinSuit
 type = 192185
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [anniversary_suit_male_2]
 name = "Yıldönümü Takımı(Erkek) 2"  # AnniversarySuit(Male)
 type = 192195
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beggars_rags]
 name = "Dilenci Paçavrası"  # Beggar'sRags
 type = 192230
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [school_uniform]
 name = "Okul Üniforması"  # SchoolUniform
 type = 192240
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_garment_2]
 name = "Peri Giysisi 2"  # FairyGarment
 type = 192250
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beggars_rags_2]
 name = "Dilenci Paçavrası 2"  # Beggar'sRags
 type = 192260
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [school_uniform_2]
 name = "Okul Üniforması 2"  # SchoolUniform
 type = 192270
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_garment_3]
 name = "Peri Giysisi 3"  # FairyGarment
 type = 192280
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fairy_garment_4]
 name = "Peri Giysisi 4"  # FairyGarment
 type = 192300
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [college_suit]
 name = "Okul Takımı"  # CollegeSuit
 type = 192310
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wizard_robe_2]
 name = "Büyücü Cüppesi 2"  # WizardRobe
 type = 192311
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [frost_wizard]
 name = "Ayaz Büyücüsü"  # FrostWizard
 type = 192325
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wizard_robe_3]
 name = "Büyücü Cüppesi 3"  # WizardRobe
 type = 192335
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [fox_spirit]
 name = "Tilki Ruhu"  # FoxSpirit
 type = 192345
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [foxy_goblin]
 name = "Tilki Cin"  # FoxyGoblin
 type = 192355
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [frost_wizard_2]
 name = "Ayaz Büyücüsü 2"  # FrostWizard
 type = 192365
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [college_suit_2]
 name = "Okul Takımı 2"  # CollegeSuit
 type = 192375
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [college_suit_3]
 name = "Okul Takımı 3"  # CollegeSuit
 type = 192395
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [color_of_wind]
 name = "Rüzgârın Rengi"  # ColorOfWind
 type = 192425
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [cogsofthe_heart]
 name = "Yüreğin Çarkları"  # CogsoftheHeart
 type = 192565
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [twin_bliss]
 name = "İkiz Mutluluk"  # TwinBliss
 type = 192575
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [winner_take_all]
 name = "Kazanan Hepsini Alır"  # Winner-take-all
 type = 192635
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [wizard_robe_4]
 name = "Büyücü Cüppesi 4"  # WizardRobe
 type = 192645
 kind = "garment"
 price = 100
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [beggars_rags_3]
 name = "Dilenci Paçavrası 3"  # Beggar'sRags
 type = 193300
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [school_uniform_3]
 name = "Okul Üniforması 3"  # SchoolUniform
 type = 194300
 kind = "garment"
-about = "garment"
+about = "Bunu zırhının üzerine giyebilirsin."  # You can wear it over your armor.
 
 [broom]
 name = "Süpürge"  # Broom

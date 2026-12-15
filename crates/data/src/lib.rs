@@ -247,12 +247,7 @@ fn load_items(
             ));
         }
         let kind = line(format!("kind_{}", r.kind), &key)?;
-        let description = r
-            .about
-            .as_ref()
-            .map(|a| line(format!("item_{a}"), &key))
-            .transpose()?
-            .unwrap_or_default();
+        let description = r.about.unwrap_or_default();
         for grade in 0..grades {
             let id = r.first + grade as u32;
             let grade_key = if grade == 0 {
