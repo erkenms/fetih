@@ -2195,6 +2195,10 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     // Keep a dim amber reservoir behind the ready window's retreating highlight.
     let reserve = select(0.0, (wall - body - spill) * 0.85, ready);
     let alpha = body + spill + reserve;
-    return vec4<f32>((lit * body + hue * spill + gold * reserve * (0.32 + 0.24 * reflection)) / max(alpha, 0.001), alpha);
+    // The brass casts a shadow at the fixed ends, independent of the moving fill.
+    let rim = min(p.x, i.color.g - p.x);
+    let shadow = 0.82 * exp(-rim / 9.0);
+    let light_sum = lit * body + hue * spill + gold * reserve * (0.32 + 0.24 * reflection);
+    return vec4<f32>(light_sum * (1.0 - shadow) / max(alpha, 0.001), alpha);
 }
 "#;
