@@ -79,10 +79,16 @@ pub const ADRENALINE_RUSH: u32 = 59;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
 /// How far past where Blade Tempest lands its slash hits, and either side, in cells.
-pub const TEMPEST_REACH: f32 = 1.5;
+pub const TEMPEST_REACH: f32 = 3.0;
 pub const TEMPEST_WIDTH: f32 = 1.8;
-/// How far Blade Tempest dashes.
-pub const DASH_PACES: i32 = 10;
+/// Minimum and maximum paces Blade Tempest dashes toward the aimed cell.
+pub const DASH_MIN_PACES: i32 = 6;
+pub const DASH_MAX_PACES: i32 = 14;
+
+/// How many paces Blade Tempest dashes from `from` toward `aim`.
+pub fn dash_paces(from: glam::IVec2, aim: glam::IVec2) -> i32 {
+    ((aim - from).as_vec2().length().round() as i32).clamp(DASH_MIN_PACES, DASH_MAX_PACES)
+}
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
@@ -458,6 +464,9 @@ mod tests {
         assert_eq!(timing("radiant_palm"), (500.0, 0.0));
         assert_eq!(timing("fire_meteor"), (500.0, 500.0));
         assert_eq!(timing("twilight_dance"), (500.0, 0.0));
+        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(2, 0)), DASH_MIN_PACES);
+        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(9, 0)), 9);
+        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(25, 0)), DASH_MAX_PACES);
     }
 
     #[test]

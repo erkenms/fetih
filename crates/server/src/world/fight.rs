@@ -1944,12 +1944,17 @@ impl World {
         );
         self.refresh_look(id);
 
-        // Where the caster goes: Blade Tempest dashes ten paces through.
+        // Where the caster goes: Blade Tempest dashes toward the aimed cell.
         let mut dest = None;
         if s.sort == BLADE_TEMPEST {
             self.map(map);
             let end = match self.maps.get(&map).and_then(Option::as_ref) {
-                Some(m) => geo::dash(cell, (at - cell).as_vec2(), DASH_PACES, |c| m.ground(c)).0,
+                Some(m) => {
+                    geo::dash(cell, (at - cell).as_vec2(), dash_paces(cell, at), |c| {
+                        m.ground(c)
+                    })
+                    .0
+                }
                 None => cell,
             };
             dest = Some(end);

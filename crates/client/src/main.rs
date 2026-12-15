@@ -464,7 +464,7 @@ const AIM_CELLS: f32 = 64.0;
 fn is_line(sort: u32) -> bool {
     matches!(
         sort,
-        skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM | skill::BLADE_TEMPEST
+        skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM
     )
 }
 
@@ -1296,7 +1296,7 @@ impl Game {
                     },
                 }
             }
-            skill::WAVE | skill::KRAKENS_REVENGE => {
+            skill::WAVE | skill::KRAKENS_REVENGE | skill::BLADE_TEMPEST => {
                 if let Some(target) = self.hostile_at(p) {
                     Aim::Role(target)
                 } else {
@@ -3665,10 +3665,6 @@ impl Game {
                     (skill::TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
                         Some((art.caster_effect.as_str(), cast.forward_angle()))
                     }
-                    // Rab_Est_att faces along -Y like a role (ProcessAttacker uses (dir + 6) % 8).
-                    (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
-                        Some((art.caster_special.as_str(), cast.facing))
-                    }
                     _ => None,
                 };
                 if let Some((effect, angle)) = reach {
@@ -3686,12 +3682,15 @@ impl Game {
                     ));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 } else {
-                    let (effect, fade) = if cast.id == skill::SHADOW_SKILL {
-                        ("assassin", skill::SHADOW_FADE_MS)
-                    } else {
-                        (art.caster_effect.as_str(), 0.0)
+                    let (effect, angle, fade) = match (cast.id, magic.sort) {
+                        (skill::SHADOW_SKILL, _) => ("assassin", 0.0, skill::SHADOW_FADE_MS),
+                        // Rab_Est_att is attached to the dashing role (`CRole::AddBodyEffect` with `(dir + 6) % 8`).
+                        (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
+                            (art.caster_special.as_str(), cast.facing, 0.0)
+                        }
+                        _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
-                    cast_fx.push((caster, effect, 0.0, age, false, fade));
+                    cast_fx.push((caster, effect, angle, age, false, fade));
                 }
             }
             let lead = if magic.represent == skill::THROWN {

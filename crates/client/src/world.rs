@@ -265,7 +265,7 @@ impl World {
         rules::geo::dash(
             from,
             (aim - from).as_vec2(),
-            rules::skill::DASH_PACES,
+            rules::skill::dash_paces(from, aim),
             |c| match self.at(c) {
                 Some(i) if !self.blocked[i] => Ground::Open {
                     height: self.altitude(c),

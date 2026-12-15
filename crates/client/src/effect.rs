@@ -191,7 +191,12 @@ impl EffectDb {
                 ))
             })
             .collect();
-        for (name, dust) in [("ia_cast", 18257), ("ia_cir", 18245)] {
+        for (name, dust) in [
+            ("ia_cast", 18257),
+            ("ia_cir", 18245),
+            ("rab_est_att", 15990),
+            ("rab_est_att", 15991),
+        ] {
             if let Some(effect) = defs.get_mut(name) {
                 effect.parts.retain(|part| part.effect != dust);
             }
@@ -452,6 +457,13 @@ impl EffectDb {
         let off = Vec2::new(def.offset[0], def.offset[1]);
         let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
             * Mat4::from_rotation_z(facing_deg.to_radians());
+        // Blade Tempest's slash (`Rab_Est_att`) extends along -Y from the origin; shift it back by
+        // half its length (~3.4 cells) so it centers on the hero instead of protruding fully ahead.
+        let parent = if name.eq_ignore_ascii_case("rab_est_att") {
+            Mat4::from_translation(Vec3::new(0.0, 155.0, 0.0)) * parent
+        } else {
+            parent
+        };
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
 

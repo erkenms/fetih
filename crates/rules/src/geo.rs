@@ -124,7 +124,7 @@ const JUMP_CLIMB: i32 = 200;
 /// The farthest a jump reaches, in cells (`CHero::Jump`).
 pub const JUMP_RANGE: f32 = 16.0;
 /// The most cells of obstacle a dash leaps: rails, fences, rims and trees, not houses or walls.
-const LEAP: i32 = 4;
+const LEAP: i32 = 5;
 /// The most a dash climbs from where it stands to where it lands.
 const DASH_CLIMB: i32 = 60;
 
@@ -349,8 +349,8 @@ mod tests {
     fn dash_leaps_thin_obstacles_and_stops_at_thick_ones() {
         assert_eq!(dash_row("............"), (10, None));
         assert_eq!(dash_row("..#........."), (10, Some((1, 3))));
-        assert_eq!(dash_row("..####......"), (10, Some((1, 6))));
-        assert_eq!(dash_row("..#####....."), (1, None));
+        assert_eq!(dash_row("..#####....."), (10, Some((1, 7))));
+        assert_eq!(dash_row("..######...."), (1, None));
         assert_eq!(dash_row("..#..##....."), (10, Some((1, 7))));
         assert_eq!(dash_row(".........###"), (8, None));
     }
