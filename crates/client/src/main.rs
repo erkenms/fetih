@@ -808,8 +808,6 @@ impl Game {
         #[cfg(test)]
         if !self.online.knows_monster(self.monsters[i].id) {
             let hp = self.monsters[i].hp.saturating_sub(damage);
-            let dealt = self.monsters[i].hp - hp;
-            let _ = dealt;
             self.monster_hurt(i, hp, from, _now);
             self.monster_credit(i, damage, hp == 0, fatal, _now);
         }
@@ -2719,7 +2717,7 @@ impl Game {
                                     .max(1),
                             };
                             self.hit_monster(i, damage, turn_target.then_some(from), now);
-                            self.apply_post_hit(i, id, sort, from, aim, had_black_spot, now);
+                            self.apply_post_hit(i, (id, sort), (from, aim), had_black_spot, now);
                         }
                     },
                     (Some(_), _) => {}
@@ -2780,14 +2778,11 @@ impl Game {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn apply_post_hit(
         &mut self,
         monster: usize,
-        id: u32,
-        sort: u32,
-        from: Vec2,
-        aim: Aim,
+        (id, sort): (u32, u32),
+        (from, aim): (Vec2, Aim),
         had_black_spot: bool,
         now: f64,
     ) {
@@ -3301,8 +3296,7 @@ impl Game {
     }
 
     fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
-        if let Some(Some(item)) = self.ui.inv.bag.get(slot) {
-            let _ = item;
+        if self.ui.inv.bag.get(slot).and_then(|s| *s).is_some() {
             self.send_synced(net::Up::Drop {
                 slot,
                 near: self.world.world_to_cell(world_pos).to_array(),

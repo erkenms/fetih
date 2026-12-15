@@ -1153,7 +1153,7 @@ impl Game {
                     }
                     p.fx.push((effect, now));
                 }
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == by) {
+                if let Some(p) = o.peer_mut(by) {
                     p.fx.push((crate::SHACKLE_CAST, now));
                 }
             }
@@ -1275,7 +1275,7 @@ impl Game {
                 }
             }
             Down::Looked { id, look } => {
-                if let Some(p) = o.peers.iter_mut().find(|p| p.id == id)
+                if let Some(p) = o.peer_mut(id)
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
                     p.model = model;

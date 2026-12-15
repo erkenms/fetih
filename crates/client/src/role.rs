@@ -502,10 +502,7 @@ impl Model {
                 };
                 // Never fall back to unmounted clips when mounted: an unmounted standing pose on
                 // top of v_mount makes the rider stand upright on the saddle.
-                let c3 = match self.mount_id {
-                    Some(m) => find_body(Some(m))?,
-                    None => find_body(None)?,
-                };
+                let c3 = find_body(self.mount_id)?;
                 let mut mount = self
                     .mount_id
                     .and_then(|m_id| {
@@ -539,10 +536,7 @@ impl Model {
 
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
         let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
-        let i = self
-            .body
-            .iter()
-            .position(|sm| sm.mesh.name.eq_ignore_ascii_case(hand))?;
+        let i = self.body.iter().position(|sm| sm.lower == hand)?;
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let mut scratch = Vec::new();

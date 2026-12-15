@@ -1406,7 +1406,7 @@ impl Ui {
             bar + Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP),
             None,
         );
-        for (i, (_, key, ..)) in CHANNELS.iter().enumerate() {
+        for (i, (_, key)) in CHANNELS.iter().enumerate() {
             place(
                 key,
                 Vec2::new(0.0, (CHANNELS.len() - 1 - i) as f32 * CHANNEL_STEP),
@@ -1733,20 +1733,10 @@ impl Ui {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn draw_item_slot(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        stack: Stack,
-        at: Vec2,
-        box_size: f32,
-        icon_size: f32,
-        now: f64,
-    ) {
-        let size = Vec2::splat(box_size);
+    fn draw_item_slot(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, now: f64) {
+        let size = Vec2::splat(40.0);
         self.slot_light(gfx, f, stack.id, at, size, now);
-        self.icon_at(gfx, f, stack.id, at, size, icon_size);
+        self.icon_at(gfx, f, stack.id, at, size, ICON);
         self.stack_count(gfx, f, stack, at + size);
     }
 
@@ -2938,7 +2928,7 @@ impl Ui {
                         // Whispers go by `@name`, not by the channel.
                         let at = CHANNELS
                             .iter()
-                            .position(|(c, ..)| *c == self.chat_channel)
+                            .position(|(c, _)| *c == self.chat_channel)
                             .unwrap_or(0);
                         let next = (1..CHANNELS.len())
                             .map(|i| CHANNELS[(at + i) % CHANNELS.len()].0)
@@ -2992,7 +2982,7 @@ impl Ui {
         }
         let index = CHANNELS
             .iter()
-            .position(|(c, ..)| *c == channel)
+            .position(|(c, _)| *c == channel)
             .unwrap_or(0) as u8;
         self.said.push((index, target.clone(), body.clone()));
         self.log(ChatMessage {
@@ -3007,7 +2997,7 @@ impl Ui {
 
     /// What someone else said; false for a channel there's no such of.
     pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
-        let Some(&(channel, ..)) = CHANNELS.get(channel as usize) else {
+        let Some(&(channel, _)) = CHANNELS.get(channel as usize) else {
             return false;
         };
         self.log(ChatMessage {
@@ -3076,7 +3066,7 @@ impl Ui {
         w.lines.push((me.clone(), body.clone()));
         let index = CHANNELS
             .iter()
-            .position(|(c, ..)| *c == Channel::Whisper)
+            .position(|(c, _)| *c == Channel::Whisper)
             .unwrap_or(1) as u8;
         self.said.push((index, name.clone(), body.clone()));
         self.remember_whisper(&name);
@@ -3280,7 +3270,7 @@ impl Ui {
                 let at = grid
                     + CELL * Vec2::new((i % TRADE_COLUMNS) as f32, (i / TRADE_COLUMNS) as f32)
                     + FRAME;
-                self.draw_item_slot(gfx, f, stack, at, 40.0, ICON, now);
+                self.draw_item_slot(gfx, f, stack, at, now);
             }
         }
         self.text(gfx, f, "137-1142", &their_silver, dpi);
@@ -3350,15 +3340,7 @@ impl Ui {
                     grid + CELL * Vec2::new((slot % SHOP_COLS) as f32, (slot / SHOP_COLS) as f32);
                 self.hot
                     .push((format!("shop {idx}"), at, Vec2::splat(CELL), false));
-                self.draw_item_slot(
-                    gfx,
-                    f,
-                    Stack { id, amount: 500 },
-                    at + FRAME,
-                    40.0,
-                    ICON,
-                    now,
-                );
+                self.draw_item_slot(gfx, f, Stack { id, amount: 500 }, at + FRAME, now);
             }
         }
         if has_prev {
@@ -5737,7 +5719,7 @@ impl Ui {
                 if let Some(&(_, action)) = ACTIONS.iter().find(|&&(key, _)| key == other) {
                     return Hit::Gesture(action);
                 }
-                if let Some((ch, ..)) = CHANNELS.iter().find(|(_, k, ..)| *k == other) {
+                if let Some((ch, _)) = CHANNELS.iter().find(|(_, k)| *k == other) {
                     match ch {
                         Channel::Whisper if !self.chat_input.text.starts_with('@') => {
                             self.chat_input.home();

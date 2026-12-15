@@ -36,8 +36,8 @@ pub const FATAL_DIGITS: [&str; 10] = [
 /// Looping `statuseffect.ini` 3D effect for an active Monk aura.
 pub fn aura_effect(id: u32) -> Option<&'static str> {
     match id {
-        10395 => Some("forceaura_01"),
-        10410 => Some("wbonze_state"),
+        TYRANT_AURA => Some("forceaura_01"),
+        FEND_AURA => Some("wbonze_state"),
         10420 => Some("halo_jin_cyc"),
         10421 => Some("halo_mu_cyc"),
         10422 => Some("halo_shui_cyc"),
@@ -58,7 +58,7 @@ pub fn xp_status_effect(id: u32) -> Option<&'static str> {
         ACCURACY => Some("attackup40"),
         SHURIKEN_VORTEX => Some("cyclonehandcycle"),
         FATAL_STRIKE => Some("endurexpstate"),
-        11610 => Some("moveadding"),
+        BLADE_FLURRY => Some("moveadding"),
         _ => None,
     }
 }
