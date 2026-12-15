@@ -2265,6 +2265,7 @@ impl World {
             rank.step_secs,
             target.power().saturating_sub(p.power()).min(20),
         );
+        let no_crop = p.worn_inv().crop().is_none();
         let p = self.players.get_mut(&id).unwrap();
         p.train(skill_id);
         p.hero.mp -= rank.mana;
@@ -2274,6 +2275,9 @@ impl World {
         p.fight.status.cool(skill_id, now + rank.cooldown);
         if s.tab == data::Tab::Xp {
             p.fight.status.consume_xp();
+        }
+        if no_crop {
+            self.dismount(id);
         }
         self.tell_watchers(
             id,
