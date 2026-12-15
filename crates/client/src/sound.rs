@@ -136,12 +136,7 @@ impl Sound {
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
-        let path = self
-            .actions
-            .get(&(body, stance, action))
-            .or_else(|| self.actions.get(&(body, 999, action)))
-            .cloned();
-        if let Some(path) = path {
+        if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
             self.play(vfs, &path);
         }
     }
@@ -233,6 +228,34 @@ impl Sound {
             index,
         });
     }
+}
+
+fn action_sound<'a>(
+    actions: &'a HashMap<(u32, u32, u32), String>,
+    body: u32,
+    stance: u32,
+    action: u32,
+) -> Option<&'a str> {
+    // ActionSound.ini omits Ninja Scythe (511) and solo Katana (601), and most
+    // stances only list 401..=403 even though attacks cycle through 404.
+    let fallback_stance = match stance {
+        511 => 510,
+        601 => 410,
+        _ => stance,
+    };
+    let fallback_action = match action {
+        404..=409 => 401 + (action - 401) % 3,
+        _ => action,
+    };
+    [
+        (stance, action),
+        (stance, fallback_action),
+        (fallback_stance, action),
+        (fallback_stance, fallback_action),
+        (999, action),
+    ]
+    .into_iter()
+    .find_map(|(s, a)| actions.get(&(body, s, a)).map(String::as_str))
 }
 
 fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
@@ -366,6 +389,75 @@ mod tests {
             let mut dec =
                 Decoder::new(Cursor::new(bytes)).unwrap_or_else(|e| panic!("decode {path}: {e}"));
             assert!(dec.next().is_some(), "empty decode for {path}");
+        }
+    }
+
+    #[test]
+    fn every_weapon_stance_has_decodable_attack_sounds() {
+        let root = tq::client_dir();
+        if !root.join("c3.wdf").exists() {
+            return;
+        }
+        let vfs = Vfs::open(&root).unwrap();
+        let actions = parse_actions(&vfs.read("ini/ActionSound.ini").unwrap());
+
+        let mut kinds: Vec<u32> = data::get()
+            .all_items()
+            .filter_map(|item| {
+                let k = item.id / 1000;
+                (400..=699).contains(&k).then_some(k)
+            })
+            .collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+
+        let mut stances = std::collections::BTreeSet::new();
+        let look_stance = |right: Option<u32>, left: Option<u32>| {
+            let mut inv = rules::gear::Inventory::default();
+            inv.worn[rules::gear::Gear::Right as usize] =
+                right.map(|id| rules::gear::Stack { id, amount: 1 });
+            inv.worn[rules::gear::Gear::Left as usize] =
+                left.map(|id| rules::gear::Stack { id, amount: 1 });
+            rules::hero::look(&inv).stance
+        };
+        stances.insert(look_stance(None, None));
+        stances.insert(look_stance(None, Some(900_000)));
+        for &k in &kinds {
+            let id = k * 1000;
+            stances.insert(look_stance(Some(id), None));
+            if !rules::gear::is_two_handed(id) && !rules::gear::is_bow(id) {
+                stances.insert(look_stance(Some(id), Some(900_000)));
+            }
+            for &l in &kinds {
+                if rules::gear::Gear::dual_stance(id, l * 1000).is_some() {
+                    stances.insert(look_stance(Some(id), Some(l * 1000)));
+                }
+            }
+        }
+
+        assert_eq!(action_sound(&actions, 3, 511, 401), Some("sound/lgun_m01.wav"));
+        assert_eq!(action_sound(&actions, 3, 601, 401), Some("sound/falchion_m01.wav"));
+        assert_eq!(action_sound(&actions, 3, 420, 404), Some("sound/sword_m01.wav"));
+
+        let mut decoded = std::collections::HashSet::new();
+        for stance in stances {
+            let range = if matches!(stance, 610 | 673) {
+                401..=409
+            } else {
+                401..=404
+            };
+            for act in range {
+                let path = action_sound(&actions, 3, stance, act)
+                    .unwrap_or_else(|| panic!("missing attack sound for stance {stance} action {act}"));
+                if decoded.insert(path.to_owned()) {
+                    let bytes = vfs
+                        .read(path)
+                        .unwrap_or_else(|| panic!("missing file {path} for stance {stance} action {act}"));
+                    let mut dec = Decoder::new(Cursor::new(bytes))
+                        .unwrap_or_else(|e| panic!("decode {path}: {e}"));
+                    assert!(dec.next().is_some(), "empty decode for {path}");
+                }
+            }
         }
     }
 }
