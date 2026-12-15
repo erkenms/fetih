@@ -141,7 +141,9 @@ impl Motion {
         }
     }
 
-    /// Bone matrices at any point between frames: rotations slerp, the rest lerps.
+    /// Bone matrices at any point between frames: element-wise linear interpolation, matching
+    /// `Motion_GetMatrix` (C3 stores skinning matrices `M_world * M_bind^-1`, so slerping
+    /// rotation independently of translation flings vertices away from the joint pivot).
     pub fn pose(&self, frame: f32, out: &mut Vec<Mat4>) {
         out.clear();
         let Some(last) = self.keys.last() else {
@@ -161,37 +163,14 @@ impl Motion {
                 ((frame - a.frame) / (b.frame - a.frame).max(1e-3)).clamp(0.0, 1.0),
             )
         };
-        out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| match (*a, *b) {
-            (
-                Bone::Trs {
-                    scale: sa,
-                    rotation: ra,
-                    translation: ta,
-                },
-                Bone::Trs {
-                    scale: sb,
-                    rotation: rb,
-                    translation: tb,
-                },
-            ) => {
-                let rotation = if sa == Vec3::ZERO {
-                    rb
-                } else if sb == Vec3::ZERO {
-                    ra
-                } else {
-                    ra.slerp(rb, t)
-                };
-                Mat4::from_scale_rotation_translation(sa.lerp(sb, t), rotation, ta.lerp(tb, t))
-            }
-            (a, b) => {
-                let (ma, mb) = (a.to_mat4(), b.to_mat4());
-                Mat4::from_cols(
-                    ma.x_axis.lerp(mb.x_axis, t),
-                    ma.y_axis.lerp(mb.y_axis, t),
-                    ma.z_axis.lerp(mb.z_axis, t),
-                    ma.w_axis.lerp(mb.w_axis, t),
-                )
-            }
+        out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| {
+            let (ma, mb) = (a.to_mat4(), b.to_mat4());
+            Mat4::from_cols(
+                ma.x_axis.lerp(mb.x_axis, t),
+                ma.y_axis.lerp(mb.y_axis, t),
+                ma.z_axis.lerp(mb.z_axis, t),
+                ma.w_axis.lerp(mb.w_axis, t),
+            )
         }));
     }
 }

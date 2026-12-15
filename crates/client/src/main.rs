@@ -751,7 +751,7 @@ impl Game {
         }
         if let Some(i) = self.online.npc_at(p) {
             let id = self.online.npcs[i].id;
-            self.online.npcs[i].greet(now);
+            self.online.npcs[i].greet(now, self.hero.pos);
             self.target = None;
             self.pickup = None;
             self.send_synced(net::Up::NpcTalk(id));
@@ -4694,7 +4694,7 @@ impl Game {
         } else if self.ui.over_ui() {
             Pointer::Normal
         } else if let Some(i) = self.online.npc_at(world_mouse) {
-            self.online.npcs[i].hover(now);
+            self.online.npcs[i].hover(now, self.hero.pos);
             Pointer::Button
         } else if self.hostile_at(world_mouse).is_some() {
             Pointer::Attack
@@ -5551,7 +5551,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         .position(|n| n.name == who || n.id.to_string() == who)
                         .with_context(|| format!("no NPC {who} in sight"))?;
                     let id = game.online.npcs[i].id;
-                    game.online.npcs[i].greet(now);
+                    game.online.npcs[i].greet(now, game.hero.pos);
                     game.send_synced(net::Up::NpcTalk(id));
                 }
                 "npc" => {

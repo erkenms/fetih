@@ -27,6 +27,7 @@ struct NpcSpec {
     standby: u64,
     rest: u64,
     blaze: u64,
+    fix_dir: bool,
 }
 
 pub struct RoleDb {
@@ -53,6 +54,10 @@ impl RoleDb {
         let mut looks: Vec<u32> = self.npcs.keys().copied().collect();
         looks.sort_unstable();
         looks
+    }
+
+    pub fn npc_fix_dir(&self, look: u32) -> bool {
+        self.npcs.get(&look).is_some_and(|s| s.fix_dir)
     }
 
     pub fn load(vfs: &Vfs) -> Result<Self> {
@@ -1142,6 +1147,11 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
                 .ok()?;
             let simple_id = f.get("simpleobjid")?.trim().parse().ok()?;
             let motion = |key| f.get(key).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            let fix_dir = f
+                .get("fixdir")
+                .and_then(|s| s.trim().parse::<u32>().ok())
+                .unwrap_or(0)
+                != 0;
             Some((
                 id,
                 NpcSpec {
@@ -1149,6 +1159,7 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
                     standby: motion("standbymotion"),
                     rest: motion("restmotion"),
                     blaze: motion("blazemotion"),
+                    fix_dir,
                 },
             ))
         })

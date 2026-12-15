@@ -100,6 +100,8 @@ pub struct Npc {
     action: u32,
     action_start: f64,
     last_blaze: f64,
+    fix_dir: bool,
+    greet_facing: Option<f32>,
     rng: u64,
 }
 
@@ -108,17 +110,20 @@ impl Npc {
         self.hull.covers(p)
     }
 
-    pub fn hover(&mut self, now: f64) {
+    pub fn hover(&mut self, now: f64, toward: Vec2) {
         if now - self.last_blaze >= NPC_BLAZE_COOLDOWN_MS {
-            self.greet(now);
+            self.greet(now, toward);
         }
     }
 
-    pub fn greet(&mut self, now: f64) {
+    pub fn greet(&mut self, now: f64, toward: Vec2) {
         if self.action != role::NPC_BLAZE && self.model.has_clip(role::NPC_BLAZE) {
             self.action = role::NPC_BLAZE;
             self.action_start = now;
             self.last_blaze = now;
+            let delta = toward - self.pos;
+            self.greet_facing = (!self.fix_dir && delta.length_squared() > 1e-4)
+                .then(|| role::facing(delta));
         }
     }
 
@@ -145,16 +150,22 @@ impl Npc {
                 }
             } else {
                 self.action = role::NPC_STANDBY;
+                self.greet_facing = None;
             }
             0.0
         } else {
             ((elapsed / NPC_FRAME_MS) as u32).min(frames - 1) as f32
         };
+        let facing_deg = if self.action == role::NPC_BLAZE {
+            self.greet_facing.unwrap_or(f32::from(self.dir) * 45.0)
+        } else {
+            f32::from(self.dir) * 45.0
+        };
         role::Pose {
             feet: self.pos,
             lift: 0.0,
             ground: self.ground,
-            facing_deg: f32::from(self.dir) * 45.0,
+            facing_deg,
             action: self.action,
             frame,
             scale: role::ROLE_SCALE,
@@ -761,6 +772,8 @@ impl Game {
                     action: role::NPC_STANDBY,
                     action_start: -1.0,
                     last_blaze: -NPC_BLAZE_COOLDOWN_MS,
+                    fix_dir: self.db.npc_fix_dir(look),
+                    greet_facing: None,
                     rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
                 });
             }
