@@ -31,11 +31,11 @@ struct NpcSpec {
 }
 
 pub struct RoleDb {
-    objects: HashMap<u64, String>,
-    textures: HashMap<u64, String>,
-    motions: HashMap<u64, String>,
-    mount_motions: HashMap<u64, String>,
-    weapon_motions: HashMap<u64, String>,
+    objects: dbc::PathTable,
+    textures: dbc::PathTable,
+    motions: dbc::PathTable,
+    mount_motions: dbc::PathTable,
+    weapon_motions: dbc::PathTable,
     armor: HashMap<u32, Vec<Part>>,
     armet: HashMap<u32, Vec<Part>>,
     weapon: HashMap<u32, Vec<Part>>,
@@ -63,17 +63,17 @@ impl RoleDb {
     pub fn load(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
         Ok(Self {
-            objects: dbc::paths(&read("ini/3DObj.dbc")?, false)?,
-            textures: dbc::paths(&read("ini/3DTexture.dbc")?, false)?,
-            motions: dbc::paths(&read("ini/3dmotion.dbc")?, true)?,
+            objects: dbc::PathTable::parse(read("ini/3DObj.dbc")?, false)?,
+            textures: dbc::PathTable::parse(read("ini/3DTexture.dbc")?, false)?,
+            motions: dbc::PathTable::parse(read("ini/3dmotion.dbc")?, true)?,
             mount_motions: vfs
                 .read("ini/mountmotion.dbc")
-                .map(|data| dbc::paths(&data, true))
+                .map(|data| dbc::PathTable::parse(data, true))
                 .transpose()?
                 .unwrap_or_default(),
             weapon_motions: vfs
                 .read("ini/weaponmotion.dbc")
-                .map(|data| dbc::paths(&data, true))
+                .map(|data| dbc::PathTable::parse(data, true))
                 .transpose()?
                 .unwrap_or_default(),
             armor: dbc::parts(&read("ini/armor.dbc")?)?,
@@ -123,7 +123,7 @@ impl RoleDb {
         stance: u32,
         action: u32,
         mount: Option<u32>,
-    ) -> Option<&String> {
+    ) -> Option<&str> {
         let mount_prefix = mount.map_or(0u64, |id| ((id / 10_000) % 100) as u64 * 10_000_000_000);
         let get = |look: u32| {
             let (l, s, a) = (look as u64, stance as u64, action as u64);
@@ -139,7 +139,7 @@ impl RoleDb {
     }
 
     /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
-    fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&String> {
+    fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&str> {
         let base = ((mount_id / 10_000) % 1000) as u64;
         let head = if action == 713 {
             (mount_id % 100) as u64 * 1000 + base
@@ -215,7 +215,7 @@ fn load_submeshes(
             continue;
         };
         let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
-        let texture = db.textures.get(&tex_id).cloned();
+        let texture = db.textures.get(&tex_id).map(str::to_owned);
         let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
         for (i, mesh) in c3.meshes.into_iter().enumerate() {
             let own_motion = motions.get_mut(i).and_then(Option::take);
@@ -297,6 +297,14 @@ pub struct Clip {
     left: Vec<Motion>,
 }
 
+#[derive(Default)]
+struct SmoothScratch {
+    faces: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    round: Vec<f32>,
+    grid: Vec<u32>,
+}
+
 pub struct Model {
     look: u32,
     stance: u32,
@@ -314,6 +322,9 @@ pub struct Model {
     clips: HashMap<u32, Option<Clip>>,
     dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
+    smooth_scratch: SmoothScratch,
+    view_pos: Vec<Vec3>,
+    heights: Vec<f32>,
 }
 
 impl Model {
@@ -370,6 +381,9 @@ impl Model {
             clips: HashMap::new(),
             dummies: HashMap::new(),
             scratch: Vec::new(),
+            smooth_scratch: SmoothScratch::default(),
+            view_pos: Vec::new(),
+            heights: Vec::new(),
         })
     }
 
@@ -444,6 +458,9 @@ impl Model {
             clips,
             dummies: HashMap::new(),
             scratch: Vec::new(),
+            smooth_scratch: SmoothScratch::default(),
+            view_pos: Vec::new(),
+            heights: Vec::new(),
         })
     }
 
@@ -734,8 +751,9 @@ impl Model {
 
         let jump = (pose.lift - pose.ground) / pose.scale;
         let slide = Vec2::new(light.x, light.y) * (jump / light.z);
-        let mut view_pos = Vec::new();
-        let mut heights = Vec::new();
+        let mut view_pos = std::mem::take(&mut self.view_pos);
+        let mut heights = std::mem::take(&mut self.heights);
+        let mut smooth_scratch = std::mem::take(&mut self.smooth_scratch);
         for shadow in [true, false] {
             for (sm, texture, depth_bias, world_verts) in &skinned {
                 view_pos.clear();
@@ -780,18 +798,19 @@ impl Model {
                     indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
                     sm.mesh.indices.len()
                 } else {
-                    let per = smooth(
+                    smooth(
                         sm,
                         &view_pos,
+                        pose.scale,
                         look,
                         tris,
+                        &mut smooth_scratch,
                         |q, uv, shade| {
                             out.push(screen(q, uv, shade));
                             out.len() as u32 - 1
                         },
                         indices,
-                    );
-                    sm.mesh.indices.len() * per
+                    )
                 };
                 batches.push(Batch {
                     texture: (*texture).to_owned(),
@@ -802,6 +821,9 @@ impl Model {
                 });
             }
         }
+        self.view_pos = view_pos;
+        self.heights = heights;
+        self.smooth_scratch = smooth_scratch;
         self.scratch = scratch;
     }
 }
@@ -979,14 +1001,17 @@ impl ItemMesh {
             upright
         };
         let centre = at + size / 2.0;
+        let mut smooth_scratch = SmoothScratch::default();
         for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
             let Some(texture) = &sm.texture else { continue };
             let first = indices.len() as u32;
-            let per = smooth(
+            let count = smooth(
                 sm,
                 q,
+                scale,
                 look,
                 tris,
+                &mut smooth_scratch,
                 |p, uv, shade| {
                     let p = (lean(p) - mid) * scale;
                     out.push(Vertex {
@@ -997,8 +1022,7 @@ impl ItemMesh {
                     out.len() as u32 - 1
                 },
                 indices,
-            );
-            let count = (tris.len() * 3 * per) as u32;
+            ) as u32;
             batches.push(Batch {
                 texture: texture.clone(),
                 first,
@@ -1012,56 +1036,64 @@ impl ItemMesh {
 
 /// Emits the submesh's triangles, each cut into `(look.smoothing + 1)²` and bent onto the
 /// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`. Returns how
-/// many triangles each one became.
+/// many indices were appended.
 fn smooth(
     sm: &SubMesh,
     q: &[Vec3],
+    scale: f32,
     look: &Graphics,
     tris: &[[u16; 3]],
+    scratch: &mut SmoothScratch,
     mut emit: impl FnMut(Vec3, Vec2, f32) -> u32,
     indices: &mut Vec<u32>,
 ) -> usize {
+    let start_indices = indices.len();
     if look.smoothing == 0 && look.light == 0.0 && look.rim == 0.0 {
         for t in tris {
             let tri = t.map(|i| emit(q[i as usize], sm.mesh.vertices[i as usize].uv, 1.0));
             indices.extend(tri);
         }
-        return 1;
+        return indices.len() - start_indices;
     }
     let shape = &sm.shape;
     let place = |i: u16| shape.place[i as usize] as usize;
-    let faces: Vec<Vec3> = tris
-        .iter()
-        .map(|t| (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize]))
-        .collect();
+    scratch.faces.clear();
+    scratch.faces.extend(
+        tris.iter()
+            .map(|t| (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize])),
+    );
     // The files don't agree on winding; outward is away from the middle.
     let centre = q.iter().copied().sum::<Vec3>() / q.len().max(1) as f32;
     let outward: f32 = tris
         .iter()
-        .zip(&faces)
+        .zip(&scratch.faces)
         .map(|(t, n)| n.dot(q[t[0] as usize] - centre))
         .sum();
     let flip = if outward < 0.0 { -1.0 } else { 1.0 };
-    let mut normals = vec![Vec3::ZERO; shape.places];
-    for (t, n) in tris.iter().zip(&faces) {
+    scratch.normals.clear();
+    scratch.normals.resize(shape.places, Vec3::ZERO);
+    for (t, n) in tris.iter().zip(&mut scratch.faces) {
+        let nf = *n * flip;
         for &i in t {
-            normals[place(i)] += *n * flip;
+            scratch.normals[place(i)] += nf;
         }
+        *n = nf.normalize_or_zero();
     }
-    for n in &mut normals {
+    for n in &mut scratch.normals {
         *n = n.normalize_or_zero();
     }
     // How round each place is: 1 where all its faces lean the same way, 0 on a crease, so a
     // blade's edge stays sharp and an arm doesn't.
-    let mut round = vec![1.0f32; shape.places];
-    for (t, n) in tris.iter().zip(&faces) {
-        let n = (*n * flip).normalize_or_zero();
+    scratch.round.clear();
+    scratch.round.resize(shape.places, 1.0);
+    for (t, &face) in tris.iter().zip(&scratch.faces) {
         for &i in t {
-            let k = &mut round[place(i)];
-            *k = k.min(((n.dot(normals[place(i)]) - 0.15) / 0.35).clamp(0.0, 1.0));
+            let p = place(i);
+            let k = &mut scratch.round[p];
+            *k = k.min(((face.dot(scratch.normals[p]) - 0.15) / 0.35).clamp(0.0, 1.0));
         }
     }
-    for (k, &open) in round.iter_mut().zip(&shape.open) {
+    for (k, &open) in scratch.round.iter_mut().zip(&shape.open) {
         if open {
             *k = 0.0;
         }
@@ -1073,30 +1105,93 @@ fn smooth(
         1.0 + look.light * (0.45 * wrap - 0.28) + look.rim * 0.6 * rim
     };
 
-    let cuts = look.smoothing as usize + 1;
-    let mut grid = Vec::with_capacity((cuts + 1) * (cuts + 2) / 2);
-    for (t, face) in tris.iter().zip(&faces) {
-        let face = (*face * flip).normalize_or_zero();
-        let p = t.map(|i| q[i as usize]);
-        let n = t.map(|i| normals[place(i)]);
-        let k = t.map(|i| round[place(i)]);
-        let uv = t.map(|i| sm.mesh.vertices[i as usize].uv);
+    // Pick subdivision per submesh from its screen-space triangle size: low-poly meshes with
+    // large triangles keep full Phong tessellation, while high-poly submeshes with sub-5 px
+    // triangles use smooth per-vertex normals without generating micro-triangles.
+    let mut cuts = look.smoothing as usize + 1;
+    if cuts > 1 && !tris.is_empty() {
+        let step = (tris.len() / 16).max(1);
+        let mut sum_e2 = 0.0f32;
+        let mut n = 0u32;
+        for t in tris.iter().step_by(step) {
+            let (a, b, c) = (q[t[0] as usize], q[t[1] as usize], q[t[2] as usize]);
+            let e2 = (b - a)
+                .length_squared()
+                .max((c - b).length_squared())
+                .max((a - c).length_squared());
+            sum_e2 += e2;
+            n += 1;
+        }
+        let avg_e2 = (sum_e2 / n as f32) * scale * scale;
+        if avg_e2 < 36.0 {
+            cuts = 1;
+        } else if avg_e2 < 120.0 {
+            cuts = cuts.min(2);
+        }
+    }
+    if cuts == 1 {
+        if sm.mesh.vertices.is_empty() {
+            return 0;
+        }
+        let base = emit(q[0], sm.mesh.vertices[0].uv, shade(scratch.normals[place(0)]));
+        for i in 1..sm.mesh.vertices.len() {
+            let n = scratch.normals[shape.place[i] as usize];
+            emit(q[i], sm.mesh.vertices[i].uv, shade(n));
+        }
+        indices.extend(tris.iter().flatten().map(|&i| base + i as u32));
+        return indices.len() - start_indices;
+    }
+    let inv_cuts = 1.0 / cuts as f32;
+    let grid = &mut scratch.grid;
+    for (t, &face) in tris.iter().zip(&scratch.faces) {
+        let p = [q[t[0] as usize], q[t[1] as usize], q[t[2] as usize]];
+        let k = [
+            scratch.round[place(t[0])],
+            scratch.round[place(t[1])],
+            scratch.round[place(t[2])],
+        ];
+        let uv = [
+            sm.mesh.vertices[t[0] as usize].uv,
+            sm.mesh.vertices[t[1] as usize].uv,
+            sm.mesh.vertices[t[2] as usize].uv,
+        ];
+        // A completely flat/crease triangle has zero curvature and uniform face shading.
+        if k[0] == 0.0 && k[1] == 0.0 && k[2] == 0.0 {
+            let s = shade(face);
+            let tri = [
+                emit(p[0], uv[0], s),
+                emit(p[1], uv[1], s),
+                emit(p[2], uv[2], s),
+            ];
+            indices.extend(tri);
+            continue;
+        }
+        let n = [
+            scratch.normals[place(t[0])],
+            scratch.normals[place(t[1])],
+            scratch.normals[place(t[2])],
+        ];
         grid.clear();
         for row in 0..=cuts {
+            let c = row as f32 * inv_cuts;
             for col in 0..=cuts - row {
-                let (b, c) = (col as f32 / cuts as f32, row as f32 / cuts as f32);
-                let w = [1.0 - b - c, b, c];
-                let flat = p[0] * w[0] + p[1] * w[1] + p[2] * w[2];
-                let curved: Vec3 = (0..3)
-                    .map(|j| (flat - (flat - p[j]).dot(n[j]) * n[j]) * w[j])
-                    .sum();
-                let round = k[0] * w[0] + k[1] * w[1] + k[2] * w[2];
-                let pos = flat + (curved - flat) * 0.75 * round;
+                let b = col as f32 * inv_cuts;
+                let a = 1.0 - b - c;
+                let flat = p[0] * a + p[1] * b + p[2] * c;
+                let round = k[0] * a + k[1] * b + k[2] * c;
+                let pos = if round > 0.0 {
+                    let d0 = (flat - p[0]).dot(n[0]) * a;
+                    let d1 = (flat - p[1]).dot(n[1]) * b;
+                    let d2 = (flat - p[2]).dot(n[2]) * c;
+                    flat - (n[0] * d0 + n[1] * d1 + n[2] * d2) * (0.75 * round)
+                } else {
+                    flat
+                };
                 let normal = face
-                    .lerp(n[0] * w[0] + n[1] * w[1] + n[2] * w[2], round)
+                    .lerp(n[0] * a + n[1] * b + n[2] * c, round)
                     .normalize_or_zero();
-                let uv = uv[0] * w[0] + uv[1] * w[1] + uv[2] * w[2];
-                grid.push(emit(pos, uv, shade(normal)));
+                let u = uv[0] * a + uv[1] * b + uv[2] * c;
+                grid.push(emit(pos, u, shade(normal)));
             }
         }
         let at = |row: usize, col: usize| grid[row * (2 * cuts + 3 - row) / 2 + col];
@@ -1109,7 +1204,7 @@ fn smooth(
             }
         }
     }
-    cuts * cuts
+    indices.len() - start_indices
 }
 
 fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
@@ -1126,28 +1221,33 @@ fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
 }
 
 fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
-    tq::ini(data)
-        .into_iter()
-        .filter_map(|(sec, f)| {
-            let id = sec
-                .to_ascii_lowercase()
-                .strip_prefix("npctype")?
-                .parse()
-                .ok()?;
-            let simple_id = f.get("simpleobjid")?.trim().parse().ok()?;
-            let motion = |key| f.get(key).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
-            let fix_dir = f
-                .get("fixdir")
-                .and_then(|s| s.trim().parse::<u32>().ok())
-                .unwrap_or(0)
-                != 0;
+    let mut out: HashMap<u32, (Option<u32>, u64, u64, u64, bool)> = HashMap::new();
+    tq::ini_visit(data, |sec, key, val| {
+        if sec.len() < 7 || !sec[..7].eq_ignore_ascii_case("npctype") {
+            return;
+        }
+        let Ok(id) = sec[7..].parse::<u32>() else {
+            return;
+        };
+        let entry = out.entry(id).or_default();
+        match key {
+            "simpleobjid" if entry.0.is_none() => entry.0 = val.parse().ok(),
+            "standbymotion" if entry.1 == 0 => entry.1 = val.parse().unwrap_or(0),
+            "restmotion" if entry.2 == 0 => entry.2 = val.parse().unwrap_or(0),
+            "blazemotion" if entry.3 == 0 => entry.3 = val.parse().unwrap_or(0),
+            "fixdir" => entry.4 = val.parse::<u32>().unwrap_or(0) != 0,
+            _ => {}
+        }
+    });
+    out.into_iter()
+        .filter_map(|(id, (simple_id, standby, rest, blaze, fix_dir))| {
             Some((
                 id,
                 NpcSpec {
-                    simple_id,
-                    standby: motion("standbymotion"),
-                    rest: motion("restmotion"),
-                    blaze: motion("blazemotion"),
+                    simple_id: simple_id?,
+                    standby,
+                    rest,
+                    blaze,
                     fix_dir,
                 },
             ))

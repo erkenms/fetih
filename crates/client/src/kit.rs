@@ -534,8 +534,8 @@ impl OrbFluid {
 /// Life and mana globes, shaded on the GPU (`fs_orb`), each in our own ring, lit and casting
 /// its shadow.
 pub struct Orbs {
-    ring: Rgba,
-    shadow: Rgba,
+    ring: Option<Rgba>,
+    shadow: Option<Rgba>,
     life: OrbFluid,
     mana: OrbFluid,
     last_ms: Option<f64>,
@@ -544,9 +544,15 @@ pub struct Orbs {
 impl Orbs {
     /// From the ring's picture.
     pub fn new(ring: &Rgba) -> Self {
+        let down = if ring.width > 512 && ring.height > 512 {
+            Some(half_rgba(ring))
+        } else {
+            None
+        };
+        let src = down.as_ref().unwrap_or(ring);
         Self {
-            ring: light_brass(ring),
-            shadow: brass_shadow(ring),
+            ring: Some(light_brass(src)),
+            shadow: Some(brass_shadow(src)),
             life: OrbFluid::new(),
             mana: OrbFluid::new(),
             last_ms: None,
@@ -564,10 +570,14 @@ impl Orbs {
     }
 
     /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
+    pub fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
         if !gfx.has("orb ring") {
-            gfx.upload("orb ring", &self.ring);
-            gfx.upload("orb shadow", &self.shadow);
+            if let Some(ring) = self.ring.take() {
+                gfx.upload("orb ring", &ring);
+            }
+            if let Some(shadow) = self.shadow.take() {
+                gfx.upload("orb shadow", &shadow);
+            }
         }
         let r = GLOBE_R * ORB_SIDE;
         let fluid = if mana { &self.mana } else { &self.life };
@@ -581,6 +591,33 @@ impl Orbs {
         let size = Vec2::splat(ORB_SIDE);
         f.quad("orb shadow", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
         f.quad("orb ring", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+    }
+}
+
+fn half_rgba(src: &Rgba) -> Rgba {
+    let (sw, sh) = (src.width as usize, src.height as usize);
+    let (w, h) = ((sw / 2).max(1), (sh / 2).max(1));
+    let px = src.pixels.as_chunks::<4>().0;
+    let mut pixels = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let mut sum = [0u32; 4];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let p = px[(y * 2 + dy).min(sh - 1) * sw + (x * 2 + dx).min(sw - 1)];
+                for c in 0..4 {
+                    sum[c] += p[c] as u32;
+                }
+            }
+            let at = (y * w + x) * 4;
+            for c in 0..4 {
+                pixels[at + c] = ((sum[c] + 2) / 4) as u8;
+            }
+        }
+    }
+    Rgba {
+        width: w as u32,
+        height: h as u32,
+        pixels,
     }
 }
 

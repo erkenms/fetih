@@ -26,8 +26,11 @@ impl Font {
         let bytes = vfs
             .read(path)
             .with_context(|| format!("no {path}; run `cargo run -p pack files`"))?;
-        let font =
-            fontdue::Font::from_bytes(bytes, Default::default()).map_err(anyhow::Error::msg)?;
+        let settings = fontdue::FontSettings {
+            scale: 16.0,
+            ..Default::default()
+        };
+        let font = fontdue::Font::from_bytes(bytes, settings).map_err(anyhow::Error::msg)?;
         Ok(Self(font, name, zero))
     }
 

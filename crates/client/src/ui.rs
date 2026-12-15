@@ -1238,8 +1238,8 @@ pub struct Ui {
     /// A spell under the mouse button, and the slot it was taken from.
     held: Option<(u32, Option<usize>)>,
     controls: HashMap<String, Control>,
-    pictures: HashMap<String, Vec<String>>,
-    icons: HashMap<String, Vec<String>>,
+    pictures: tq::map::AniTable,
+    icons: tq::map::AniTable,
     slot_fx: HashMap<String, Vec<String>>,
     hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
@@ -1352,33 +1352,82 @@ pub struct Ui {
 impl Ui {
     pub fn new(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
-        let mut controls: HashMap<String, Control> = tq::ini(&read("ini/GUI.ini")?)
-            .into_iter()
-            .map(|(name, kv)| {
-                let n = |k: &str| kv.get(k).and_then(|v| v.parse().ok()).unwrap_or(0.0);
-                let control = Control {
-                    pos: Vec2::new(n("x"), n("y")),
-                    size: Vec2::new(n("w"), n("h")),
-                    base: n("base") as u32,
-                    ani: kv.get("anisection").map(|s| s.to_ascii_lowercase()),
-                    stacked: kv.get("bgshowtype").is_some_and(|v| v == "2"),
+        let mut controls: HashMap<String, Control> = HashMap::new();
+        {
+            let mut seen: HashMap<String, u8> = HashMap::new();
+            tq::ini_visit(&read("ini/GUI.ini")?, |sec, k, v| {
+                let bit = match k {
+                    "x" => 1,
+                    "y" => 2,
+                    "w" => 4,
+                    "h" => 8,
+                    "base" => 16,
+                    "anisection" => 32,
+                    "bgshowtype" => 64,
+                    _ => return,
                 };
-                (name, control)
-            })
-            .collect();
-        // `Chat.dll`'s windows: its own GUI file, whose window numbers GUI.ini doesn't use.
-        if let Some(data) = vfs.read("ini/CHATGUI.ini") {
-            for (name, kv) in tq::ini(&data) {
-                let n = |k: &str| kv.get(k).and_then(|v| v.parse().ok()).unwrap_or(0.0);
-                let ani = kv.get("anisection").map(|s| s.to_ascii_lowercase());
-                controls.entry(name).or_insert(Control {
-                    pos: Vec2::new(n("x"), n("y")),
-                    size: Vec2::new(n("w"), n("h")),
+                let flags = seen.entry(sec.to_string()).or_insert(0);
+                if *flags & bit != 0 {
+                    return;
+                }
+                *flags |= bit;
+                let c = controls.entry(sec.to_string()).or_insert_with(|| Control {
+                    pos: Vec2::ZERO,
+                    size: Vec2::ZERO,
                     base: 0,
-                    ani,
+                    ani: None,
                     stacked: false,
                 });
-            }
+                match k {
+                    "x" => c.pos.x = v.parse().unwrap_or(0.0),
+                    "y" => c.pos.y = v.parse().unwrap_or(0.0),
+                    "w" => c.size.x = v.parse().unwrap_or(0.0),
+                    "h" => c.size.y = v.parse().unwrap_or(0.0),
+                    "base" => c.base = v.parse::<f32>().unwrap_or(0.0) as u32,
+                    "anisection" => c.ani = Some(v.to_ascii_lowercase()),
+                    "bgshowtype" => c.stacked = v == "2",
+                    _ => {}
+                }
+            });
+        }
+        // `Chat.dll`'s windows: its own GUI file, whose window numbers GUI.ini doesn't use.
+        if let Some(data) = vfs.read("ini/CHATGUI.ini") {
+            let mut chat: HashMap<String, Control> = HashMap::new();
+            let mut seen: HashMap<String, u8> = HashMap::new();
+            tq::ini_visit(&data, |sec, k, v| {
+                if controls.contains_key(sec) {
+                    return;
+                }
+                let bit = match k {
+                    "x" => 1,
+                    "y" => 2,
+                    "w" => 4,
+                    "h" => 8,
+                    "anisection" => 16,
+                    _ => return,
+                };
+                let flags = seen.entry(sec.to_string()).or_insert(0);
+                if *flags & bit != 0 {
+                    return;
+                }
+                *flags |= bit;
+                let c = chat.entry(sec.to_string()).or_insert_with(|| Control {
+                    pos: Vec2::ZERO,
+                    size: Vec2::ZERO,
+                    base: 0,
+                    ani: None,
+                    stacked: false,
+                });
+                match k {
+                    "x" => c.pos.x = v.parse().unwrap_or(0.0),
+                    "y" => c.pos.y = v.parse().unwrap_or(0.0),
+                    "w" => c.size.x = v.parse().unwrap_or(0.0),
+                    "h" => c.size.y = v.parse().unwrap_or(0.0),
+                    "anisection" => c.ani = Some(v.to_ascii_lowercase()),
+                    _ => {}
+                }
+            });
+            controls.extend(chat);
         }
         // GUI.ini's dance buttons stop at 16, one in the last row; the row is filled on their grid.
         let dance = |i: usize| format!("421-{}", DANCE_KEY + i);
@@ -1490,22 +1539,25 @@ impl Ui {
                 .entry("131-3009".into())
                 .and_modify(|sub| sub.pos = pos);
         }
-        let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
-        pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
-        // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
-        for extra in ["ani/Control1.Ani", "ani/chat.ANI"] {
-            for (section, frames) in vfs
-                .read(extra)
-                .map(|d| tq::map::ani(&d))
-                .unwrap_or_default()
-            {
-                pictures.entry(section).or_insert(frames);
-            }
+        // Precedence (lowest to highest): chat.ANI, Control1.Ani, Control.Ani, Magic.Ani.
+        let chat_ani = vfs.read("ani/chat.ANI");
+        let control1_ani = vfs.read("ani/Control1.Ani");
+        let control_ani = read("ani/Control.Ani")?;
+        let magic_ani = read("ani/Magic.Ani")?;
+        let mut pic_files: Vec<&[u8]> = Vec::with_capacity(4);
+        if let Some(d) = &chat_ani {
+            pic_files.push(d);
         }
+        if let Some(d) = &control1_ani {
+            pic_files.push(d);
+        }
+        pic_files.push(&control_ani);
+        pic_files.push(&magic_ani);
+        let pictures = tq::map::AniTable::parse_many(&pic_files);
+        drop((chat_ani, control1_ani, control_ani, magic_ani));
         let decode_pic = |section: &str| {
             pictures
-                .get(section)?
-                .first()
+                .first(section)
                 .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
         };
         // The plate's inside is 57..112 × 27..41, its words in the middle.
@@ -1589,7 +1641,7 @@ impl Ui {
             held: None,
             controls,
             pictures,
-            icons: tq::map::ani(&read("ani/ItemMinIcon.Ani")?),
+            icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
             slot_fx,
             hero_icon,
             dialog_bubble,
@@ -1728,26 +1780,25 @@ impl Ui {
         self.controls.get(key).map_or(Vec2::ZERO, |c| c.size)
     }
 
-    fn picture(&self, section: &str, frame: usize) -> Option<&String> {
-        let frames = self.pictures.get(&section.to_ascii_lowercase())?;
-        frames.get(frame).or(frames.first())
+    fn picture(&self, section: &str, frame: usize) -> Option<&str> {
+        self.pictures
+            .get(section, frame)
+            .or_else(|| self.pictures.first(section))
     }
 
     /// Worn items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
-    fn icon(&self, id: u32) -> Option<&String> {
+    fn icon(&self, id: u32) -> Option<&str> {
         if rules::gear::is_steed(id) {
             return self
                 .icons
-                .get(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
-                .or_else(|| self.icons.get("item300000"))
-                .or_else(|| self.icons.get("itemdefault"))?
-                .first();
+                .first(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
+                .or_else(|| self.icons.first("item300000"))
+                .or_else(|| self.icons.first("itemdefault"));
         }
         self.icons
-            .get(&format!("item{id}"))
-            .or_else(|| self.icons.get(&format!("item{}", 3_000_000 + id)))
-            .or_else(|| self.icons.get("itemdefault"))?
-            .first()
+            .first(&format!("item{id}"))
+            .or_else(|| self.icons.first(&format!("item{}", 3_000_000 + id)))
+            .or_else(|| self.icons.first("itemdefault"))
     }
 
     /// Draws a picture; nothing while it loads.
@@ -1813,15 +1864,17 @@ impl Ui {
         let size = self.size(key);
         if self.controls.get(key).is_some_and(|c| c.stacked) {
             let frames = section
-                .and_then(|a| self.pictures.get(a))
-                .cloned()
+                .and_then(|a| self.pictures.frames_vec(a))
                 .unwrap_or_default();
             let mut y = 0.0;
             for path in frames {
                 self.pic(gfx, f, &path, at + Vec2::new(0.0, y));
                 y += gfx.texture_size(&path).map_or(0.0, |s| s.y);
             }
-        } else if let Some(path) = section.and_then(|a| self.picture(a, on as usize)).cloned() {
+        } else if let Some(path) = section
+            .and_then(|a| self.picture(a, on as usize))
+            .map(str::to_owned)
+        {
             self.pic(gfx, f, &path, at);
         }
         self.hot
@@ -1999,7 +2052,7 @@ impl Ui {
                     button.y - PK_GAP - PK_BUTTON.y,
                 );
                 let held = self.down.as_deref() == Some(key.as_str());
-                if let Some(path) = self.picture(section, held as usize).cloned() {
+                if let Some(path) = self.picture(section, held as usize).map(str::to_owned) {
                     self.pic(gfx, f, &path, at);
                 }
                 self.hot.push((key, at, PK_BUTTON, true));
@@ -2760,7 +2813,7 @@ impl Ui {
 
         if let Some(at) = self.at("357-1198") {
             let at = at + Vec2::new(0.0, self.chat_slider);
-            if let Some(path) = self.picture("slider0", 0).cloned() {
+            if let Some(path) = self.picture("slider0", 0).map(str::to_owned) {
                 self.pic(gfx, f, &path, at);
             }
             self.hot
@@ -3214,7 +3267,7 @@ impl Ui {
         }
         let at = self.screen - REVIVE_AT;
         for (section, key, x) in REVIVE {
-            let Some(path) = self.picture(section, 0).cloned() else {
+            let Some(path) = self.picture(section, 0).map(str::to_owned) else {
                 continue;
             };
             let at = at + Vec2::X * x;
@@ -3534,7 +3587,7 @@ impl Ui {
         let h = (y + 22.0).max(140.0);
         let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
 
-        if let Some(path) = self.picture("dialog23", 0).cloned()
+        if let Some(path) = self.picture("dialog23", 0).map(str::to_owned)
             && let Some(tex) = gfx.texture_size(&path)
         {
             // `CDlgTask::ShowBg` blits the 544×200 source rect from the power-of-two `DialogTask.dds`.
@@ -3882,7 +3935,7 @@ impl Ui {
     fn action_panel(&mut self, gfx: &mut Gfx, f: &mut Frame, panel: ActionPanel, now: f64) {
         if let (Some(at), Some(path)) = (
             self.at("0-367"),
-            self.picture("action_dialogactbg", 0).cloned(),
+            self.picture("action_dialogactbg", 0).map(str::to_owned),
         ) && let Some(tex) = gfx.texture_size(&path)
         {
             let at = at + Vec2::new(0.0, 20.0);
@@ -3922,7 +3975,7 @@ impl Ui {
                 };
                 let held = self.down.as_deref() == Some(key.as_str());
                 let section = format!("action_dance{}btn", dance.action);
-                if let Some(path) = self.picture(&section, held as usize).cloned() {
+                if let Some(path) = self.picture(&section, held as usize).map(str::to_owned) {
                     self.pic(gfx, f, &path, at);
                 }
                 self.hot.push((key, at, size, true));
@@ -3999,7 +4052,7 @@ impl Ui {
         size: Vec2,
         on: bool,
     ) {
-        if let Some(path) = self.picture(section, on as usize).cloned() {
+        if let Some(path) = self.picture(section, on as usize).map(str::to_owned) {
             self.pic(gfx, f, &path, at);
         }
         self.hot.push((key.to_string(), at, size, true));
@@ -4151,7 +4204,7 @@ impl Ui {
             );
         }
 
-        if let Some(path) = self.picture("smallwindow_smallwindowbg", 0).cloned()
+        if let Some(path) = self.picture("smallwindow_smallwindowbg", 0).map(str::to_owned)
             && let Some(tex) = gfx.texture_size(&path)
         {
             let (cw, ch) = (FRAME_CONTENT.x, FRAME_CONTENT.y);
@@ -4320,7 +4373,7 @@ impl Ui {
     }
 
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
-        if let (Some(at), Some(path)) = (self.at("0-451"), self.picture("main3_rolebg", 0).cloned())
+        if let (Some(at), Some(path)) = (self.at("0-451"), self.picture("main3_rolebg", 0).map(str::to_owned))
             && let Some(tex) = gfx.texture_size(&path)
         {
             let mut y = 0.0;
@@ -4415,7 +4468,7 @@ impl Ui {
 
     /// A window of ours: `Main3_RoleBG`'s frame round its plain blue, at any size.
     fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture("main3_rolebg", 0).cloned() else {
+        let Some(path) = self.picture("main3_rolebg", 0).map(str::to_owned) else {
             return;
         };
         let Some(tex) = gfx.texture_size(&path) else {
@@ -4546,14 +4599,14 @@ impl Ui {
         for id in ids {
             // A garment shows its own icon; only one the client has none for, its model.
             let iconed = Gear::of(id) == Some(Gear::Garment)
-                && self.icons.contains_key(&format!("item{id}"));
+                && self.icons.len_of(&format!("item{id}")) > 0;
             let mesh = self.item_meshes.entry(id).or_insert_with(|| {
                 (!iconed)
                     .then(|| ItemMesh::load(models.0, models.1, id))
                     .flatten()
             });
             if mesh.is_none()
-                && let Some(path) = self.icon(id).cloned()
+                && let Some(path) = self.icon(id).map(str::to_owned)
                 && !self.icon_crops.contains_key(&path)
             {
                 let crop = models
@@ -4573,7 +4626,7 @@ impl Ui {
             .get("0-153")
             .and_then(|c| c.ani.as_deref())
             .and_then(|a| self.picture(a, 0))
-            .cloned()
+            .map(str::to_owned)
         else {
             return;
         };
@@ -4758,7 +4811,7 @@ impl Ui {
             let pos = grid + cell_pos(cell) * GRID + FRAME;
             kit::fill(gfx, f, pos, footprint(stack.id, GRID), color);
         }
-        if let Some(icon) = self.picture("button120", 0).cloned() {
+        if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
             self.pic(gfx, f, &icon, line);
             let amount = self.silver.to_string();

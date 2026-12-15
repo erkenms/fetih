@@ -48,6 +48,8 @@ pub struct World {
     pub height: i32,
     blocked: Vec<bool>,
     surface: Vec<u16>,
+    /// Coarse 16×16-cell water presence grid to skip the full-screen water pass off water.
+    water_blocks: Vec<bool>,
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
@@ -187,13 +189,25 @@ impl World {
             })
             .collect();
 
+        let surface: Vec<u16> = dmap.cells.iter().map(|c| c.surface).collect();
+        let bw = (width + 15) / 16;
+        let bh = (height + 15) / 16;
+        let mut water_blocks = vec![false; (bw * bh) as usize];
+        for (i, &s) in surface.iter().enumerate() {
+            if s == 1 {
+                let x = (i as i32 % width) / 16;
+                let y = (i as i32 / width) / 16;
+                water_blocks[(y * bw + x) as usize] = true;
+            }
+        }
         let mut world = Self {
             id,
             width,
             height,
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
-            surface: dmap.cells.iter().map(|c| c.surface).collect(),
+            surface,
+            water_blocks,
             ground,
             tile_px,
             tile_origin,
@@ -228,6 +242,63 @@ impl World {
             .iter()
             .map(|&s| if s == 1 { 255 } else { 0 })
             .collect()
+    }
+
+    /// Whether any water cell can fall inside the world-pixel rectangle `[min, max]`.
+    pub fn has_water_in(&self, min: Vec2, max: Vec2) -> bool {
+        let corners = [
+            self.cell_at(min),
+            self.cell_at(Vec2::new(max.x, min.y)),
+            self.cell_at(Vec2::new(min.x, max.y)),
+            self.cell_at(max),
+        ];
+        let mut lo = Vec2::splat(f32::INFINITY);
+        let mut hi = Vec2::splat(f32::NEG_INFINITY);
+        for c in corners {
+            lo = lo.min(c);
+            hi = hi.max(c);
+        }
+        let bw = (self.width + 15) / 16;
+        let bh = (self.height + 15) / 16;
+        let x0 = ((lo.x.floor() as i32 - 2).max(0) / 16).min(bw - 1);
+        let x1 = ((hi.x.ceil() as i32 + 2).min(self.width - 1).max(0) / 16).min(bw - 1);
+        let y0 = ((lo.y.floor() as i32 - 2).max(0) / 16).min(bh - 1);
+        let y1 = ((hi.y.ceil() as i32 + 2).min(self.height - 1).max(0) / 16).min(bh - 1);
+        if lo.x > self.width as f32 + 2.0
+            || hi.x < -2.0
+            || lo.y > self.height as f32 + 2.0
+            || hi.y < -2.0
+        {
+            return false;
+        }
+        for y in y0..=y1 {
+            let row = (y * bw) as usize;
+            for x in x0..=x1 {
+                if !self.water_blocks[row + x as usize] {
+                    continue;
+                }
+                let cy0 = y * 16;
+                let cy1 = (cy0 + 16).min(self.height);
+                let cx0 = x * 16;
+                let cx1 = (cx0 + 16).min(self.width);
+                for cy in cy0..cy1 {
+                    let srow = (cy * self.width) as usize;
+                    for cx in cx0..cx1 {
+                        if self.surface[srow + cx as usize] == 1 {
+                            let p = self.cell_to_world(IVec2::new(cx, cy));
+                            if p.x >= min.x - 64.0
+                                && p.x <= max.x + 64.0
+                                && p.y >= min.y - 32.0
+                                && p.y <= max.y + 32.0
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        false
     }
 
     pub fn cell_to_world(&self, c: IVec2) -> Vec2 {
@@ -891,6 +962,7 @@ mod tests {
             height: n,
             blocked: vec![false; cells],
             surface: vec![0; cells],
+            water_blocks: vec![false; (((n + 15) / 16) * ((n + 15) / 16)) as usize],
             altitude: vec![0; cells],
             ground: vec![0; cells],
             tile_px: 0.0,

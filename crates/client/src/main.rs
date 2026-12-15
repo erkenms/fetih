@@ -377,7 +377,7 @@ struct Game {
     ui: Ui,
     debug: debug::Debug,
     sound: Sound,
-    map_icons: HashMap<String, Vec<String>>,
+    map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
     kinds: &'static HashMap<String, Kind>,
@@ -571,7 +571,7 @@ impl Game {
         let alt_model = Model::load(&vfs, &db, &rules::hero::look(&ui.inv.alternate()))?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, map, headless);
-        let map_icons = tq::map::ani(
+        let map_icons = tq::map::AniTable::parse(
             &vfs.read("ani/MapItemIcon.Ani")
                 .context("no ani/MapItemIcon.Ani")?,
         );
@@ -3332,31 +3332,39 @@ impl Game {
     }
 
     fn draw_ground_item(
-        map_icons: &HashMap<String, Vec<String>>,
+        map_icons: &tq::map::AniTable,
         world: &World,
         gfx: &mut Gfx,
         f: &mut Frame,
         g: &GroundItem,
         now: f64,
     ) {
-        let Some(frames) = map_icons
-            .get(&g.type_id.to_string())
-            .or_else(|| map_icons.get(&(3_000_000 + g.type_id).to_string()))
-            .or_else(|| map_icons.get("default"))
-            .filter(|fs| !fs.is_empty())
-        else {
+        let key1 = g.type_id.to_string();
+        let key2 = (3_000_000 + g.type_id).to_string();
+        let section = if map_icons.len_of(&key1) > 0 {
+            key1.as_str()
+        } else if map_icons.len_of(&key2) > 0 {
+            key2.as_str()
+        } else if map_icons.len_of("default") > 0 {
+            "default"
+        } else {
             return;
         };
-        let path = &frames[(now as u64 / 100) as usize % frames.len()];
-        if let Some(size) = gfx.texture_size(path) {
+        let len = map_icons.len_of(section);
+        let idx = (now as u64 / 100) as usize % len;
+        if let Some(path) = map_icons.get(section, idx)
+            && let Some(size) = gfx.texture_size(path)
+        {
             let pos = (world.cell_to_world(g.cell)
                 - Vec2::new(0.0, world.stacked(g.cell) as f32)
                 - size / 2.0)
                 .round();
             f.sprite(path, pos, size);
         }
-        for other in frames {
-            gfx.texture_size(other);
+        for i in 0..len {
+            if let Some(other) = map_icons.get(section, i) {
+                gfx.texture_size(other);
+            }
         }
     }
 
@@ -3448,6 +3456,9 @@ impl Game {
         gfx.blur = self.shake_blur;
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
+        let view_min = camera.origin;
+        let view_max = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / camera.scale;
+        gfx.water_in_view = w.has_water_in(view_min, view_max);
         self.build(gfx, camera, size, now);
         let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         let ui = ui_scale(size.1);

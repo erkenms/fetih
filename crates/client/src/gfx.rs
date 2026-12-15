@@ -63,7 +63,8 @@ enum Kind {
 struct Draw {
     kind: Kind,
     clamp_uv: bool,
-    texture: String,
+    tex_start: u32,
+    tex_len: u32,
     first: u32,
     count: u32,
 }
@@ -74,6 +75,9 @@ pub struct Frame {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     draws: Vec<Draw>,
+    tex_buf: String,
+    /// True if the frame contains 3D/depth-tested draws (roles, effects).
+    has_3d: bool,
     /// View depth at the middle of the depth range; the world's camera sets it.
     pub depth_origin: f32,
     /// Draws before this are the ground, which water is drawn into.
@@ -102,7 +106,22 @@ impl Frame {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
+        self.tex_buf.clear();
+        self.has_3d = false;
         self.ground = None;
+    }
+
+    #[inline]
+    fn push_tex(&mut self, texture: &str) -> (u32, u32) {
+        let start = self.tex_buf.len() as u32;
+        self.tex_buf.push_str(texture);
+        (start, texture.len() as u32)
+    }
+
+    #[inline]
+    fn draw_tex(&self, d: &Draw) -> &str {
+        let start = d.tex_start as usize;
+        &self.tex_buf[start..start + d.tex_len as usize]
     }
 
     /// Marks the ground as drawn: what follows stands on it.
@@ -174,10 +193,12 @@ impl Frame {
         }
         let first = self.indices.len() as u32;
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+        let (tex_start, tex_len) = self.push_tex("white");
         self.draws.push(Draw {
             kind,
             clamp_uv: false,
-            texture: "white".to_string(),
+            tex_start,
+            tex_len,
             first,
             count: 6,
         });
@@ -208,18 +229,20 @@ impl Frame {
         }
         let first = self.indices.len() as u32;
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
-        if let Some(last) = self.draws.last_mut()
+        if let Some(last) = self.draws.last()
             && last.kind == Kind::Sprite
-            && last.texture == texture
+            && self.draw_tex(last) == texture
             && last.first + last.count == first
         {
-            last.count += 6;
+            self.draws.last_mut().unwrap().count += 6;
             return;
         }
+        let (tex_start, tex_len) = self.push_tex(texture);
         self.draws.push(Draw {
             kind: Kind::Sprite,
             clamp_uv: true,
-            texture: texture.to_string(),
+            tex_start,
+            tex_len,
             first,
             count: 6,
         });
@@ -246,6 +269,8 @@ impl Frame {
             v
         }));
         self.indices.extend(tris.iter().map(|&i| base + i));
+        self.has_3d = true;
+        let (tex_start, tex_len) = self.push_tex(texture);
         self.draws.push(Draw {
             kind: if additive {
                 Kind::EffectAdd
@@ -253,7 +278,8 @@ impl Frame {
                 Kind::EffectAlpha
             },
             clamp_uv,
-            texture: texture.to_string(),
+            tex_start,
+            tex_len,
             first,
             count: tris.len() as u32,
         });
@@ -272,6 +298,9 @@ impl Frame {
         self.indices
             .extend(self.role_indices.drain(..).map(|i| i + base));
         let batches = std::mem::take(&mut self.role_batches);
+        if !batches.is_empty() {
+            self.has_3d = true;
+        }
         for pass in [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha] {
             for b in &batches {
                 let (start, count) = match pass {
@@ -281,10 +310,12 @@ impl Frame {
                     _ => continue,
                 };
                 if count > 0 {
+                    let (tex_start, tex_len) = self.push_tex(&b.texture);
                     self.draws.push(Draw {
                         kind: pass,
                         clamp_uv: false,
-                        texture: b.texture.clone(),
+                        tex_start,
+                        tex_len,
                         first: first + b.first + start,
                         count,
                     });
@@ -369,6 +400,8 @@ pub struct Gfx {
     camera_layout: wgpu::BindGroupLayout,
     layers: Vec<Layer>,
     pipelines: HashMap<u8, wgpu::RenderPipeline>,
+    /// 1x non-MSAA pipelines (no depth/stencil) for 2D UI/HUD/debug overlays drawn directly onto `target`.
+    pipelines_1x: HashMap<u8, wgpu::RenderPipeline>,
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
@@ -377,7 +410,10 @@ pub struct Gfx {
     hd: Arc<AtomicBool>,
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
+    finish_1x: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
+    /// Whether the current viewport overlaps any water cell.
+    pub water_in_view: bool,
     /// The map whose water mask is up, and the mask.
     water_mask: Option<(net::MapId, wgpu::BindGroup, (u32, u32))>,
     /// Water's group: the mask and the noise.
@@ -467,18 +503,17 @@ impl Gfx {
             let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
             std::thread::spawn(move || {
                 while let Ok(path) = jobs.lock().unwrap().recv() {
-                    let original = vfs
-                        .read(&path)
-                        .and_then(|d| tq::tex::decode(&d).ok())
-                        .filter(|img| img.width > 0 && img.height > 0);
-                    let img = original.map(|img| {
-                        let size = Vec2::new(img.width as f32, img.height as f32);
-                        let Some(copy) =
-                            hd.load(Ordering::Relaxed).then(|| vfs.hd(&path)).flatten()
-                        else {
-                            return (Levels::rgba(&img), size, [0.0, 0.0, 1.0, 1.0]);
-                        };
-                        // A copy is bigger, with its border on each side.
+                    let img = if hd.load(Ordering::Relaxed)
+                        && let Some(copy) = vfs.hd(&path)
+                        && let Some((w, h)) = vfs
+                            .read_head(&path, 256)
+                            .and_then(|d| tq::tex::dimensions(&d))
+                            .or_else(|| {
+                                vfs.read(&path)
+                                    .and_then(|d| tq::tex::dimensions(&d))
+                            })
+                    {
+                        let size = Vec2::new(w as f32, h as f32);
                         let (u, v) = (
                             copy.border as f32 / copy.width as f32,
                             copy.border as f32 / copy.height as f32,
@@ -490,8 +525,16 @@ impl Gfx {
                             count: copy.width.max(copy.height).ilog2() + 1,
                             data: copy.data,
                         };
-                        (levels, size, [u, v, 1.0 - u, 1.0 - v])
-                    });
+                        Some((levels, size, [u, v, 1.0 - u, 1.0 - v]))
+                    } else {
+                        vfs.read(&path)
+                            .and_then(|d| tq::tex::decode(&d).ok())
+                            .filter(|img| img.width > 0 && img.height > 0)
+                            .map(|img| {
+                                let size = Vec2::new(img.width as f32, img.height as f32);
+                                (Levels::rgba(&img), size, [0.0, 0.0, 1.0, 1.0])
+                            })
+                    };
                     if done.send((path, img)).is_err() {
                         break;
                     }
@@ -731,7 +774,44 @@ impl Gfx {
                 pipelines.insert(kind as u8, pipeline);
             }
         }
-        let fullscreen = |source: &str, layouts: &[&wgpu::BindGroupLayout]| {
+        let mut pipelines_1x = HashMap::new();
+        for (kind, fs) in [
+            (Kind::Sprite, "fs_sprite"),
+            (Kind::Orb, "fs_orb"),
+            (Kind::XpLiquid, "fs_xp_liquid"),
+        ] {
+            let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: None,
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x4],
+                    }],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: COLOR,
+                        blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview: None,
+                cache: None,
+            });
+            pipelines_1x.insert(kind as u8, pipeline);
+        }
+        let fullscreen = |source: &str, layouts: &[&wgpu::BindGroupLayout], samples: u32| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: None,
                 source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -759,7 +839,7 @@ impl Gfx {
                 primitive: Default::default(),
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState {
-                    count: SAMPLES,
+                    count: samples,
                     ..Default::default()
                 },
                 multiview: None,
@@ -799,15 +879,15 @@ impl Gfx {
                 resource: wgpu::BindingResource::TextureView(&noise),
             }],
         });
-        let finish = fullscreen(
-            &format!("{COMMON}{FINISH}"),
-            &[
-                &texture_layout,
-                &camera_layout,
-                &texture_layout,
-                &sampler_layout,
-            ],
-        );
+        let finish_src = format!("{COMMON}{FINISH}");
+        let finish_layouts = [
+            &texture_layout,
+            &camera_layout,
+            &texture_layout,
+            &sampler_layout,
+        ];
+        let finish = fullscreen(&finish_src, &finish_layouts, SAMPLES);
+        let finish_1x = fullscreen(&finish_src, &finish_layouts, 1);
         let water = fullscreen(
             &format!("{COMMON}{WATER}"),
             &[
@@ -816,6 +896,7 @@ impl Gfx {
                 &water_layout,
                 &sampler_layout,
             ],
+            SAMPLES,
         );
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -863,12 +944,15 @@ impl Gfx {
             camera_layout,
             layers: Vec::new(),
             pipelines,
+            pipelines_1x,
             textures: HashMap::new(),
             requests,
             loaded,
             targets: None,
             finish,
+            finish_1x,
             water,
+            water_in_view: true,
             water_mask: None,
             water_layout,
             noise,
@@ -1235,11 +1319,11 @@ impl Gfx {
                 group,
                 vertices: buffer(
                     wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                    1 << 20,
+                    16 << 10,
                 ),
                 indices: buffer(
                     wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-                    1 << 20,
+                    8 << 10,
                 ),
             });
         }
@@ -1276,9 +1360,7 @@ impl Gfx {
         };
         for (n, (camera, frame)) in layers.iter().take(active_layers).enumerate() {
             let panel = n + 1 == layers.len();
-            let last_layer = n + 1 == active_layers;
             let x = if panel { 0 } else { dock };
-            let width = if panel { dock } else { size.0 - dock };
             let cam = [
                 camera.origin.x - x as f32 / camera.scale,
                 camera.origin.y,
@@ -1319,29 +1401,113 @@ impl Gfx {
                 self.queue.write_buffer(&layer.vertices, 0, vbytes);
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
+        }
+        // When overlay layers (UI, HUD, debug) are 2D-only, run `finish` and all overlays in one
+        // 1x pass directly on `target` so the 4x MSAA world buffer stays tile-only (`Discard`).
+        let overlay_1x = active_layers > 0
+            && (layers.len() > 1 || self.finish_on(layers[0].0))
+            && layers[1..active_layers].iter().all(|(_, f)| !f.has_3d);
+        let msaa_layers = if overlay_1x { 1 } else { active_layers };
+        for (n, (camera, frame)) in layers.iter().take(msaa_layers).enumerate() {
+            let panel = n + 1 == layers.len();
+            let last_layer = n + 1 == active_layers;
+            let x = if panel { 0 } else { dock };
+            let width = if panel { dock } else { size.0 - dock };
 
             // The world's ground is drawn first when there's water to put on it; the finish
             // (sharpening, clouds, grade) goes over the whole world before the interface.
             let world = n == 0 && !panel;
-            let water = world && self.look.water > 0.0 && self.water_mask.is_some();
+            let water =
+                world && self.look.water > 0.0 && self.water_mask.is_some() && self.water_in_view;
             let finish = world && self.finish_on(camera);
             let ground = frame
                 .ground
                 .filter(|_| water)
                 .unwrap_or(0)
                 .min(frame.draws.len());
-            let parts = [
-                (0..if water { ground } else { frame.draws.len() }, water),
-                (ground..frame.draws.len(), false),
-            ];
-            let part_count = if water { 2 } else { 1 };
+            let ground_2d = water
+                && frame.draws[..ground]
+                    .iter()
+                    .all(|d| matches!(d.kind, Kind::Sprite | Kind::Orb | Kind::XpLiquid));
+            if ground_2d {
+                let targets = self.targets.as_ref().unwrap();
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.world,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                if ground > 0 && width > 0 {
+                    pass.set_scissor_rect(x, 0, width, size.1);
+                    let layer = &self.layers[n];
+                    pass.set_vertex_buffer(0, layer.vertices.slice(..));
+                    pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.set_bind_group(0, &layer.group, &[]);
+                    let mut current = None;
+                    for d in &frame.draws[..ground] {
+                        let Some(Slot::Ready { group, .. }) =
+                            self.textures.get(frame.draw_tex(d))
+                        else {
+                            continue;
+                        };
+                        let state = (d.kind, d.clamp_uv);
+                        if current != Some(state) {
+                            pass.set_pipeline(&self.pipelines_1x[&(d.kind as u8)]);
+                            pass.set_bind_group(
+                                2,
+                                if d.clamp_uv { &self.clamp } else { &self.repeat },
+                                &[],
+                            );
+                            current = Some(state);
+                        }
+                        pass.set_bind_group(1, group, &[]);
+                        pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+                    }
+                }
+                drop(pass);
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.color,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, &targets.world_group, &[]);
+                pass.set_bind_group(1, &self.scene_group, &[]);
+                pass.set_pipeline(&self.water);
+                pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
+                pass.set_bind_group(3, &self.repeat, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            let parts = if ground_2d {
+                [(ground..frame.draws.len(), false), (0..0, false)]
+            } else {
+                [
+                    (0..if water { ground } else { frame.draws.len() }, water),
+                    (ground..frame.draws.len(), false),
+                ]
+            };
+            let part_count = if water && !ground_2d { 2 } else { 1 };
             let last_part = part_count - 1;
             for (i, (range, water_next)) in parts.into_iter().take(part_count).enumerate() {
                 let targets = self.targets.as_ref().unwrap();
                 let resolve = if water_next || (i == last_part && finish) {
                     Some(&targets.world)
+                } else if i == last_part && (last_layer || overlay_1x) {
+                    Some(target)
                 } else {
-                    (i == last_part && last_layer).then_some(target)
+                    None
                 };
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: None,
@@ -1349,7 +1515,7 @@ impl Gfx {
                         view: &targets.color,
                         resolve_target: resolve,
                         ops: wgpu::Operations {
-                            load: if n == 0 && i == 0 {
+                            load: if n == 0 && i == 0 && !ground_2d {
                                 wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                             } else {
                                 wgpu::LoadOp::Load
@@ -1382,8 +1548,41 @@ impl Gfx {
                     pass.set_bind_group(0, &layer.group, &[]);
                     pass.set_stencil_reference(0xFF);
                     let mut current = None;
-                    for d in &frame.draws[range] {
-                        let Some(Slot::Ready { group, .. }) = self.textures.get(&d.texture) else {
+                    let draws = &frame.draws[range];
+                    let mut idx = 0;
+                    while idx < draws.len() {
+                        let d = &draws[idx];
+                        if d.kind == Kind::Shadow {
+                            let end = draws[idx..]
+                                .iter()
+                                .position(|x| x.kind != Kind::Shadow)
+                                .map_or(draws.len(), |p| idx + p);
+                            pass.set_bind_group(2, &self.repeat, &[]);
+                            for (tap, pipeline) in self.shadows.iter().enumerate() {
+                                pass.set_pipeline(pipeline);
+                                let tap = tap as u32 + 1;
+                                for sd in &draws[idx..end] {
+                                    let Some(Slot::Ready { group, .. }) =
+                                        self.textures.get(frame.draw_tex(sd))
+                                    else {
+                                        continue;
+                                    };
+                                    pass.set_bind_group(1, group, &[]);
+                                    pass.draw_indexed(
+                                        sd.first..sd.first + sd.count,
+                                        0,
+                                        tap..tap + 1,
+                                    );
+                                }
+                            }
+                            current = None;
+                            idx = end;
+                            continue;
+                        }
+                        idx += 1;
+                        let Some(Slot::Ready { group, .. }) =
+                            self.textures.get(frame.draw_tex(d))
+                        else {
                             continue;
                         };
                         let sampler = if d.clamp_uv {
@@ -1391,17 +1590,6 @@ impl Gfx {
                         } else {
                             &self.repeat
                         };
-                        if d.kind == Kind::Shadow {
-                            pass.set_bind_group(1, group, &[]);
-                            pass.set_bind_group(2, sampler, &[]);
-                            for (tap, pipeline) in self.shadows.iter().enumerate() {
-                                pass.set_pipeline(pipeline);
-                                let tap = tap as u32 + 1;
-                                pass.draw_indexed(d.first..d.first + d.count, 0, tap..tap + 1);
-                            }
-                            current = None;
-                            continue;
-                        }
                         let state = (d.kind, d.clamp_uv);
                         if current != Some(state) {
                             pass.set_pipeline(
@@ -1419,7 +1607,7 @@ impl Gfx {
                     }
                 }
                 drop(pass);
-                if water_next || (i == last_part && finish) {
+                if water_next || (i == last_part && finish && !overlay_1x) {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: None,
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1444,6 +1632,66 @@ impl Gfx {
                         pass.set_bind_group(3, &self.repeat, &[]);
                     }
                     pass.draw(0..3, 0..1);
+                }
+            }
+        }
+        if overlay_1x {
+            let finish = self.finish_on(layers[0].0);
+            let targets = self.targets.as_ref().unwrap();
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: if finish {
+                            wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            if finish {
+                pass.set_pipeline(&self.finish_1x);
+                pass.set_bind_group(0, &targets.world_group, &[]);
+                pass.set_bind_group(1, &self.scene_group, &[]);
+                pass.set_bind_group(2, &self.noise_group, &[]);
+                pass.set_bind_group(3, &self.repeat, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            for (n, (_, frame)) in layers.iter().take(active_layers).enumerate().skip(1) {
+                let panel = n + 1 == layers.len();
+                let x = if panel { 0 } else { dock };
+                let width = if panel { dock } else { size.0 - dock };
+                if frame.draws.is_empty() || width == 0 {
+                    continue;
+                }
+                pass.set_scissor_rect(x, 0, width, size.1);
+                let layer = &self.layers[n];
+                pass.set_vertex_buffer(0, layer.vertices.slice(..));
+                pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.set_bind_group(0, &layer.group, &[]);
+                let mut current = None;
+                for d in &frame.draws {
+                    let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d))
+                    else {
+                        continue;
+                    };
+                    let state = (d.kind, d.clamp_uv);
+                    if current != Some(state) {
+                        pass.set_pipeline(&self.pipelines_1x[&(d.kind as u8)]);
+                        pass.set_bind_group(
+                            2,
+                            if d.clamp_uv { &self.clamp } else { &self.repeat },
+                            &[],
+                        );
+                        current = Some(state);
+                    }
+                    pass.set_bind_group(1, group, &[]);
+                    pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
                 }
             }
         }

@@ -28,7 +28,7 @@ pub struct ArrowArt {
 pub struct EffectDb {
     defs: HashMap<String, EffectDef>,
     objects: HashMap<u64, String>,
-    textures: HashMap<u64, String>,
+    textures: dbc::PathTable,
     arrows: HashMap<(u32, u32), ArrowArt>,
     /// `3DFlyingObjEx.ini`: Cross Saber weapon look -> spinning simple object models.
     cross_swords: HashMap<u32, Vec<String>>,
@@ -60,8 +60,8 @@ impl EffectDb {
                 .context("no 3DEffectobj.dbc or .ini")?;
             ini_paths(&d)
         };
-        let textures = dbc::paths(
-            &vfs.read("ini/3DTexture.dbc").context("no 3DTexture.dbc")?,
+        let textures = dbc::PathTable::parse(
+            vfs.read("ini/3DTexture.dbc").context("no 3DTexture.dbc")?,
             false,
         )?;
         let role_tables = [
@@ -96,7 +96,7 @@ impl EffectDb {
             .unwrap_or_default();
         let meshes = vfs
             .read("ini/3DObj.dbc")
-            .and_then(|d| dbc::paths(&d, false).ok())
+            .and_then(|d| dbc::PathTable::parse(d, false).ok())
             .unwrap_or_default();
         let mut simple_model = |raw_id: u64| -> Option<String> {
             let id = raw_id as u32;
@@ -127,7 +127,7 @@ impl EffectDb {
                     .into_iter()
                     .filter_map(|part| {
                         let (effect, texture) = (part.mesh, part.texture);
-                        let path = meshes.get(&u64::from(effect)).cloned().or_else(|| {
+                        let path = meshes.get(&u64::from(effect)).map(str::to_owned).or_else(|| {
                             let fallback = format!("c3/mesh/{raw_id}.c3");
                             vfs.read(&fallback).map(|_| fallback)
                         })?;
@@ -277,7 +277,7 @@ impl EffectDb {
     }
 
     /// The texture of an effect's first part.
-    pub fn texture(&self, name: &str) -> Option<&String> {
+    pub fn texture(&self, name: &str) -> Option<&str> {
         let part = self.defs.get(&name.to_ascii_lowercase())?.parts.first()?;
         self.textures.get(&(part.texture as u64))
     }

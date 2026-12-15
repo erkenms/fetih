@@ -120,8 +120,8 @@ impl Ui {
         }
         let Some(at) = self.at("0-594") else { return };
         let (Some(bg), Some(bg2)) = (
-            self.picture("fitwork_fitworkbg", 0).cloned(),
-            self.picture("fitwork_fitworkbg", 1).cloned(),
+            self.picture("fitwork_fitworkbg", 0).map(str::to_owned),
+            self.picture("fitwork_fitworkbg", 1).map(str::to_owned),
         ) else {
             return;
         };
@@ -178,7 +178,7 @@ impl Ui {
             self.slot(gfx, f, &bg, card + MARGIN, PICTURE);
             let joined = self.subclasses.get(&sub.key).cloned();
             let tint = if joined.is_some() { WHITE } else { GREY };
-            if let Some(path) = self.picture(&sub.picture, 0).cloned() {
+            if let Some(path) = self.picture(&sub.picture, 0).map(str::to_owned) {
                 let picture = (Vec2::ZERO, Vec2::splat(PICTURE));
                 let to = card + MARGIN + SLOT_EDGE;
                 self.part(gfx, f, &path, picture, to, picture.1, tint);
@@ -197,7 +197,7 @@ impl Ui {
             self.wrapped(gfx, f, &sub.about_at(j.level), effect_at, WHITE, dpi);
             let corner = card + CARD - Vec2::new(MARGIN, MARGIN);
             if j.level >= data::SUBCLASS_TOP {
-                if let Some(path) = self.picture("fitwork_fulllevelpic", 0).cloned()
+                if let Some(path) = self.picture("fitwork_fulllevelpic", 0).map(str::to_owned)
                     && let Some(size) = gfx.texture_size(&path)
                 {
                     f.sprite(&path, corner - size, size);
@@ -221,7 +221,7 @@ impl Ui {
         let (Some(window), Some(cost)) = (self.at("0-594"), self.raise_cost(sub)) else {
             return;
         };
-        let Some(bg) = self.picture("dialog15", 0).cloned() else {
+        let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
             return;
         };
         let at = (window + (self.size("0-594") - ASK.1) / 2.0).round();
