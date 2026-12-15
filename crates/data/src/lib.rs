@@ -161,6 +161,8 @@ pub struct Item {
     pub attack_range: u32,
     /// The hair it puts on the hero while worn.
     pub hair: Option<u32>,
+    /// The city whose revive point this scroll uses.
+    pub teleport: Option<MapId>,
 }
 
 /// A number the same for every grade or level, one for each, or `base` growing by `step` a
@@ -247,6 +249,7 @@ struct RawItem {
     range: Option<Graded<u32>>,
     about: Option<String>,
     hair: Option<u32>,
+    teleport: Option<String>,
 }
 
 fn one() -> u32 {
@@ -298,6 +301,7 @@ const GRADES: [(&str, u32); 5] = [
 ];
 
 fn load_items(
+    map: impl Fn(&str, &str) -> Result<MapId, String>,
     classes: &[Class],
     text: &HashMap<String, String>,
 ) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
@@ -360,6 +364,11 @@ fn load_items(
                 r.kind
             ));
         }
+        let teleport = r
+            .teleport
+            .as_deref()
+            .map(|key| map("items.toml", key))
+            .transpose()?;
         let description = r.about.unwrap_or_default();
         for (grade, (suffix, past)) in GRADES.into_iter().take(grades).enumerate() {
             let id = r.first + past;
@@ -383,6 +392,7 @@ fn load_items(
                 magic_defense: Graded::at(&r.magic_defense, grade),
                 attack_range: r.range.as_ref().map_or(1, |_| Graded::at(&r.range, grade)),
                 hair: r.hair,
+                teleport,
             };
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);
@@ -1079,7 +1089,7 @@ fn load() -> Result<Data, String> {
 
     let text: HashMap<String, String> = parse("text.toml")?;
 
-    let (items, item_types) = load_items(&classes, &text)?;
+    let (items, item_types) = load_items(map, &classes, &text)?;
     let item = |file: &str, key: &str| {
         items
             .get(key)

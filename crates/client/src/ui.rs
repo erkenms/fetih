@@ -627,6 +627,23 @@ mod inventory_tests {
     }
 
     #[test]
+    fn right_click_sends_city_scroll_use() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        ui.inv
+            .set(Spot::Bag(0), stack(data::get().items["castle_gate"]));
+        ui.hot = vec![("bag 0".into(), Vec2::ZERO, Vec2::splat(40.0), false)];
+        ui.mouse = Vec2::splat(10.0);
+        assert!(ui.use_item(&game.hero) == Hit::Click);
+        assert!(matches!(
+            ui.item_acts.pop(),
+            Some(ItemAct::Use(Spot::Bag(0)))
+        ));
+    }
+
+    #[test]
     fn equipment_moves_require_the_class_rank_and_level() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -5613,7 +5630,7 @@ impl Ui {
         true
     }
 
-    /// A right click wears a bagged item or puts a worn one back in the bag.
+    /// A right click uses a bagged item or puts a worn one back in the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
         if let Some(key) = self.hit(self.mouse).map(str::to_owned)
             && self.try_buy_shop(&key)
@@ -5633,10 +5650,18 @@ impl Ui {
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
             return Hit::Handled;
         };
-        if let Spot::Bag(slot) = spot
-            && rules::gear::potion(id).is_some()
-        {
-            return Hit::Potion(slot);
+        if let Spot::Bag(slot) = spot {
+            if data::get()
+                .item(id)
+                .and_then(|item| item.teleport)
+                .is_some()
+            {
+                self.item_acts.push(ItemAct::Use(spot));
+                return Hit::Click;
+            }
+            if rules::gear::potion(id).is_some() {
+                return Hit::Potion(slot);
+            }
         }
         let to = self
             .inv

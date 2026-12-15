@@ -2438,6 +2438,25 @@ impl World {
             p.inventory();
             return;
         }
+        if let net::Spot::Bag(slot) = spot
+            && let Some(city) = data::get().item(stack.id).and_then(|item| item.teleport)
+        {
+            if p.jailed() || p.shackled(now) {
+                return;
+            }
+            let Some(data::Place { map, at }) = self.map_revives[&city] else {
+                return;
+            };
+            if !self.walkable(map, IVec2::from_array(at)) {
+                return;
+            }
+            inv.spend(slot);
+            let p = self.players.get_mut(&id).unwrap();
+            p.apply_inv(&inv);
+            p.tell(Down::Place { map, cell: at });
+            self.relocate(id, map, at);
+            return;
+        }
         if let (Some((hp, mp)), net::Spot::Bag(slot)) = (rules::gear::potion(stack.id), spot) {
             // Poison Star keeps potions from working.
             if now < p.fight.status.no_potion_until {
@@ -3739,6 +3758,46 @@ mod tests {
         assert_eq!(world.players[&1].fight.status.xp, 0);
         assert_eq!(world.players[&1].fight.status.xp_ready_until, 0.0);
         assert!(world.db.hero("Hunter").unwrap().unwrap().died_at > 0);
+    }
+
+    #[test]
+    fn city_scrolls_follow_live_revive_points() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Traveler");
+        let pharmacist = npc(&world, "twin_city_pharmacist");
+        for (key, city) in [
+            ("twin_city_gate", "twin_city"),
+            ("castle_gate", "phoenix_castle"),
+            ("ape_city_gate", "ape_city"),
+            ("bird_island_gate", "bird_island"),
+            ("desert_city_gate", "desert_city"),
+        ] {
+            let dest = map(city).get().revive.unwrap();
+            let scroll = data::get().items[key];
+            assert!(world.npcs[&pharmacist].shop.contains(&scroll), "{key}");
+            world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 1]);
+            world.handle(1, Up::Use(net::Spot::Bag(0)));
+            let hero = &world.players[&1].hero;
+            assert_eq!((hero.map, hero.cell), (dest.map, dest.at), "{key}");
+            assert_eq!(hero.bag[0], None);
+            assert!(inbox.try_iter().any(|msg| matches!(msg,
+                Down::Place { map, cell } if (map, cell) == (dest.map, dest.at))));
+        }
+        let city = map("ape_city");
+        let scroll = data::get().items["ape_city_gate"];
+        world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 2]);
+        world.map_revives.insert(city, None);
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(world.players[&1].hero.bag[0], Some([scroll, 2]));
+        assert_eq!(world.players[&1].hero.map, map("desert_city"));
+
+        world.map_revives.insert(city, Some(start()));
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        let hero = &world.players[&1].hero;
+        assert_eq!((hero.map, hero.cell), (start().map, start().at));
+        assert_eq!(hero.bag[0], Some([scroll, 1]));
     }
 
     #[test]

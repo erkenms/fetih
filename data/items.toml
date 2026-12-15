@@ -16201,6 +16201,7 @@ type = 1060020
 kind = "common"
 price = 200
 range = 0
+teleport = "twin_city"
 about = "Sağ tıklayınca seni İkiz Şehir'e ışınlar."  # Right click on it to teleport yourself to Twin City
 
 [desert_city_gate]
@@ -16209,6 +16210,7 @@ type = 1060021
 kind = "common"
 price = 200
 range = 0
+teleport = "desert_city"
 about = "Sağ tıklayınca seni Çöl Şehri'ne ışınlar."  # Right click on it to teleport yourself to Desert City
 
 [ape_city_gate]
@@ -16217,6 +16219,7 @@ type = 1060022
 kind = "common"
 price = 200
 range = 0
+teleport = "ape_city"
 about = "Sağ tıklayınca seni Maymun Dağı'na ışınlar."  # Right click on it to teleport yourself to Ape Mountain
 
 [castle_gate]
@@ -16225,7 +16228,17 @@ type = 1060023
 kind = "common"
 price = 200
 range = 0
+teleport = "phoenix_castle"
 about = "Sağ tıklayınca seni Anka Kalesi'ne ışınlar."  # Right click on it to teleport yourself to Phoenix Castle
+
+[bird_island_gate]
+name = "Kuş Adası Kapısı"
+type = 1060024
+kind = "common"
+price = 200
+range = 0
+teleport = "bird_island"
+about = "Sağ tıklayınca seni Kuş Adası'na ışınlar."
 
 [black_dye]
 name = "Kara Boya"  # BlackDye
