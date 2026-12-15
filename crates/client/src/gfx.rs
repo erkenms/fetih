@@ -2324,9 +2324,7 @@ fn water_cells(w: vec2<f32>) -> vec2<f32> {
     return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).rg;
 }
 
-/// Twin City’s cottage pond is greener than the lakes (roughly 153–157°),
-/// with lily pads around 140°.
-fn watery(c: vec3<f32>) -> f32 {
+fn watery(c: vec3<f32>, pond: f32) -> f32 {
     let s = sqrt(max(c, vec3<f32>(0.0)));
     let hi = max(s.r, max(s.g, s.b));
     let span = hi - min(s.r, min(s.g, s.b));
@@ -2343,7 +2341,8 @@ fn watery(c: vec3<f32>) -> f32 {
     }
     hue = (hue + 360.0) % 360.0;
     let saturation = span / max(hi, 1e-3);
-    return smoothstep(143.0, 151.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
+    let start = mix(172.0, 143.0, pond);
+    return smoothstep(start, start + 8.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
 }
 
 
@@ -2362,12 +2361,25 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if amount <= 0.002 {
         return base;
     }
-    let wet = amount * watery(base.rgb);
+    let t = scene.view.w;
+    let s = scene.view.z;
+    // Lily pads have teal highlights. Admit green water only where the surrounding
+    // bed shares the cottage pond's green hue in several directions.
+    var pond = 0.0;
+    if base.g > base.b && watery(base.rgb, 1.0) > 0.0 {
+        var green = 0.0;
+        for (var i = 0; i < 8; i++) {
+            let angle = f32(i) * 0.785398;
+            let c = sqrt(at(pos.xy + vec2<f32>(cos(angle), sin(angle)) * 24.0 * s).rgb);
+            let ratio = (c.b - c.r) / max(c.g - c.r, 0.025);
+            green += smoothstep(0.40, 0.52, ratio) * (1.0 - smoothstep(0.68, 0.82, ratio));
+        }
+        pond = smoothstep(3.0, 6.0, green);
+    }
+    let wet = amount * watery(base.rgb, pond);
     if wet <= 0.002 {
         return base;
     }
-    let t = scene.view.w;
-    let s = scene.view.z;
     let g = vec2<f32>(w.x, w.y * 2.0);
     // Broad wind fronts bend the shorter wave trains. Keep the bed fixed as they pass.
     let basin = swell(g / 6300.0 + vec2<f32>(0.31, 0.62));
@@ -2389,7 +2401,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let n = normalize(vec3<f32>(-slope, 1.0));
 
     let bent = at(pos.xy + n.xy * vec2<f32>(9.0, 4.5) * s);
-    let bed = mix(base.rgb, bent.rgb, watery(bent.rgb));
+    let bed = mix(base.rgb, bent.rgb, watery(bent.rgb, pond));
     let shallows = bed * vec3<f32>(0.8, 1.26, 1.12) + vec3<f32>(0.004, 0.055, 0.026);
     let depths = mix(vec3<f32>(0.004, 0.046, 0.115), vec3<f32>(0.006, 0.23, 0.275),
         smoothstep(0.19, 0.84, basin.z + wind.z * 0.35 - 0.18));
@@ -2420,7 +2432,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
             let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
             let bank = at(source).rgb;
             let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
-            col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank)) * 0.40);
+            col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank, pond)) * 0.40);
             break;
         }
         previous = sample_mask;
@@ -2440,8 +2452,8 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
     // Foam where the water meets something painted on it.
     let r = 4.0 * s;
-    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb)),
-        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb)));
+    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb, pond), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb, pond)),
+        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb, pond), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb, pond)));
     if edge > 0.01 {
         let froth = smoothstep(0.45, 0.9, swell(g / 30.0 + t * vec2<f32>(0.06, -0.04)).z * swell(g / 70.0 - t * 0.03).z * 1.6);
         col += vec3<f32>(0.85, 0.92, 0.95) * edge * froth * 0.22;
