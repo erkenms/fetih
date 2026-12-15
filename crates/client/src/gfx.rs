@@ -2170,23 +2170,24 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     let aa = max(fwidth(p.x) * 0.6, 0.5);
     let wall = 1.0 - smoothstep(0.63, 1.0, abs(p.y));
     let body = smoothstep(-aa, aa, edge) * wall;
-    let drift = select(-0.9, 1.55, casting);
-    let flow = orb_noise(vec2<f32>(p.x * 0.043 + t * drift, p.y * 0.45 - t * 0.21));
-    let pools = orb_noise(vec2<f32>(p.x * 0.019 - t * 0.36, p.y * 0.9 + flow));
-    let glints = smoothstep(0.47, 0.83, flow * 0.63 + pools * 0.37);
-    let reflection_y = (p.y + 0.40) / 0.34;
+    let drift = select(-0.065, 0.10, casting);
+    let q = vec2<f32>(p.x * 0.006, p.y * 0.14);
+    let current = orb_fbm(q * 0.72 + vec2<f32>(3.7 - t * 0.035, t * 0.055));
+    let flow = orb_fbm(q + vec2<f32>(t * drift, current * 0.85 - t * 0.045));
+    let glints = smoothstep(0.23, 0.78, mix(flow, current, 0.32));
+    let reflection_y = (p.y + 0.40 + (current - 0.5) * 0.24) / 0.34;
     let reflection = exp(-reflection_y * reflection_y);
     let meniscus = exp(-abs(edge) * 0.37);
     let glow = select(0.14 + 0.025 * sin(t * 1.4), 0.0, ready || casting)
         * smoothstep(0.0, 12.0, end) * exp(-abs(edge) * 0.075);
-    let light = 0.26 + 0.39 * lens + 0.50 * glints + glow;
+    let light = 0.22 + 0.39 * lens + 0.42 * glints + glow;
     var lit = hue * (light + 0.27 * reflection) + vec3<f32>(1.0, 0.92, 0.73)
         * (reflection * (0.10 + 0.22 * glints) + meniscus * 0.44 + glow * lens);
     if ready {
         let sweep = exp(-abs(x - (t * 1.25 - 0.12)) * 13.0);
         lit += vec3<f32>(1.0, 0.87, 0.46) * lens * (0.10 + 0.14 * breath + 0.76 * sweep);
     } else if casting {
-        let embers = pow(glints, 3.0) * (0.18 + 0.24 * lens);
+        let embers = glints * glints * (0.11 + 0.22 * lens);
         let flare = exp(-abs(front) * 8.0) + exp(-abs(edge) * 0.085) * lens;
         lit += vec3<f32>(1.0, 0.34, 0.035) * (embers + flare * 0.82);
     }
