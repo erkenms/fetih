@@ -148,20 +148,58 @@ pub struct Item {
     pub hair: Option<u32>,
 }
 
-/// A stat the same for every grade, or one a grade.
+/// A number the same for every grade or level, one for each, or `base` growing by `step` a
+/// level.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Graded<T> {
     One(T),
     Each(Vec<T>),
+    Grows { base: T, step: T },
 }
 
-impl<T: Copy + Default> Graded<T> {
+/// What `step` makes of `base` after `levels`.
+trait Grow: Copy {
+    fn grow(self, step: Self, levels: usize) -> Self;
+}
+
+impl Grow for u32 {
+    fn grow(self, step: Self, levels: usize) -> Self {
+        self + step * levels as u32
+    }
+}
+
+impl Grow for i32 {
+    fn grow(self, step: Self, levels: usize) -> Self {
+        self + step * levels as i32
+    }
+}
+
+impl Grow for f64 {
+    fn grow(self, step: Self, levels: usize) -> Self {
+        self + step * levels as f64
+    }
+}
+
+impl Grow for [f32; 2] {
+    fn grow(self, step: Self, levels: usize) -> Self {
+        [0, 1].map(|i| self[i] + step[i] * levels as f32)
+    }
+}
+
+impl Grow for [u32; 2] {
+    fn grow(self, step: Self, levels: usize) -> Self {
+        [0, 1].map(|i| self[i] + step[i] * levels as u32)
+    }
+}
+
+impl<T: Grow + Default> Graded<T> {
     fn at(o: &Option<Self>, grade: usize) -> T {
         match o {
             None => T::default(),
             Some(Graded::One(v)) => *v,
             Some(Graded::Each(v)) => v[grade],
+            Some(Graded::Grows { base, step }) => base.grow(*step, grade),
         }
     }
 

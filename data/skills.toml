@@ -14,7 +14,8 @@
 # power (from 30000 on, 30000 + a share of a normal blow), close, distance, range, percent,
 # secs, times, exp (to the next level), hero_level (the level it takes to raise), and its
 # timing in milliseconds: cooldown, intone, trace (what flies: [speed, acceleration]),
-# trace_delay, target_delay, wound_delay, lead. A number left out is 0.
+# trace_delay, target_delay, wound_delay, lead. A number left out is 0; `{ base = B, step = S }`
+# is B at the first level and S more at each next.
 
 # Trojan.
 # Cyclone: +Attack frequency
@@ -79,7 +80,7 @@ tab = "kung_fu"
 represent = 1
 status = 145
 levels = 3
-power = [343, 488, 775]
+power = { base = 320, step = 215 }
 distance = 5
 percent = 100
 exp = [560000, 4000000, 0]
@@ -286,7 +287,7 @@ target = 0
 tab = "xp"
 represent = 2
 levels = 3
-power = [134, 164, 192]
+power = { base = 135, step = 30 }
 distance = [13, 14, 15]
 percent = 100
 exp = [500, 1000, 0]
@@ -1385,7 +1386,7 @@ represent = 1
 status = 145
 levels = 5
 mana = [1, 6, 10, 11, 17]
-power = [15, 21, 27, 34, 40]
+power = { base = 15, step = 5 }
 distance = [9, 9, 10, 10, 11]
 percent = 100
 exp = [2000, 113060, 326107, 777950, 0]
@@ -1406,7 +1407,7 @@ represent = 1
 status = 145
 levels = 5
 mana = [10, 30, 60, 100, 130]
-power = [50, 78, 127, 208, 274]
+power = { base = 30, step = 60 }
 distance = [10, 10, 12, 12, 12]
 percent = 100
 exp = [2000, 12000, 30000, 64000, 0]
@@ -1423,7 +1424,7 @@ target = 0
 tab = "xp"
 represent = 1
 levels = 1
-power = 83
+power = 85
 distance = 9
 range = 9
 percent = 100
@@ -1442,7 +1443,7 @@ represent = 1
 status = 145
 levels = 4
 mana = [21, 21, 28, 32]
-power = [65, 77, 91, 106]
+power = { base = 65, step = 15 }
 distance = [12, 13, 14, 14]
 percent = 100
 exp = [4859520, 11231517, 26497813, 0]
@@ -1460,7 +1461,7 @@ target = 0
 tab = "xp"
 represent = 3
 levels = 1
-power = 114
+power = 115
 distance = 12
 range = 12
 percent = 100
@@ -1493,7 +1494,7 @@ tab = "magic"
 represent = 1
 levels = 5
 mana = [150, 270, 375, 440, 500]
-power = [69, 130, 188, 244, 298]
+power = { base = 70, step = 55 }
 distance = 10
 percent = 100
 exp = [27300, 121300, 283900, 595600, 0]
@@ -1607,7 +1608,7 @@ tab = "magic"
 represent = 1
 levels = 5
 mana = [160, 190, 215, 235, 255]
-power = [298, 351, 404, 456, 508]
+power = { base = 300, step = 50 }
 distance = [10, 10, 12, 12, 12]
 percent = 100
 exp = [500000, 720000, 980000, 1280000, 0]
@@ -1626,7 +1627,7 @@ tab = "magic"
 represent = 1
 levels = 5
 mana = [600, 660, 720, 770, 820]
-power = [349, 402, 455, 510, 561]
+power = { base = 350, step = 55 }
 distance = 10
 percent = 100
 exp = [163600, 303700, 727200, 1075800, 0]
@@ -1697,7 +1698,7 @@ tab = "magic"
 represent = 1
 levels = 8
 mana = [62, 74, 115, 130, 150, 215, 285, 300]
-power = [306, 355, 386, 418, 458, 503, 552, 602]
+power = { base = 305, step = 40 }
 distance = [10, 11, 12, 13, 14, 15, 15, 15]
 percent = [40, 43, 50, 55, 60, 65, 70, 75]
 exp = [8631000, 13981500, 24242000, 38661200, 67900000, 269625000, 815850000, 0]
@@ -1718,7 +1719,7 @@ tab = "magic"
 represent = 2
 levels = 8
 mana = [32, 42, 48, 48, 54, 75, 96, 120]
-power = [144, 162, 180, 197, 215, 235, 257, 272]
+power = { base = 145, step = 20 }
 distance = [9, 9, 10, 10, 11, 12, 13, 14]
 percent = 80
 exp = [195000, 339600, 576800, 912000, 1362600, 1998000, 3307500, 0]
@@ -1738,7 +1739,7 @@ tab = "magic"
 represent = 3
 levels = 4
 mana = [150, 170, 190, 210]
-power = [172, 201, 218, 231]
+power = { base = 175, step = 20 }
 distance = [7, 8, 9, 10]
 range = [8, 9, 10, 12]
 percent = 100
@@ -1757,7 +1758,7 @@ tab = "magic"
 represent = 2
 levels = 4
 mana = [53, 60, 82, 105]
-power = [210, 247, 267, 289]
+power = { base = 215, step = 25 }
 distance = [11, 12, 13, 14]
 percent = 80
 exp = [1282500, 2696400, 3970000, 0]
@@ -1777,7 +1778,7 @@ tab = "magic"
 represent = 1
 levels = 4
 mana = [120, 150, 180, 210]
-power = [43, 48, 53, 58]
+power = { base = 45, step = 5 }
 distance = [6, 7, 8, 9]
 range = [3, 4, 5, 6]
 percent = 100
@@ -1796,7 +1797,7 @@ tab = "magic"
 represent = 1
 levels = 4
 mana = [32, 36, 50, 64]
-power = [110, 118, 128, 139]
+power = { base = 110, step = 10 }
 distance = [15, 17, 19, 21]
 percent = 100
 exp = [118246825, 277035437, 920692259, 0]

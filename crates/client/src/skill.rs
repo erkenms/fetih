@@ -406,7 +406,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(thunder.name, "Şimşek");
     assert_eq!(
         thunder.ranks[1].desc_ex,
-        "Tek hedefe büyü saldırısı, büyü gücüne +21. Bedel: 6 mana."
+        "Tek hedefe büyü saldırısı, büyü gücüne +20. Bedel: 6 mana."
     );
     assert_eq!(
         (
