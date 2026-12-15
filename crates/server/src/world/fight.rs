@@ -1360,6 +1360,7 @@ impl World {
             }
             if landing != cell {
                 self.place_player(id, map, landing.to_array());
+                self.cancel_trade_if_far(id, landing);
                 self.refresh(id);
             }
             self.tell_near(
@@ -1370,7 +1371,9 @@ impl World {
                     facing: geo::facing(cell, at),
                 },
             );
-            self.players.get_mut(&id).unwrap().fight.next_swing = now + FATAL_STRIKE_GAP_MS;
+            let p = self.players.get_mut(&id).unwrap();
+            p.gesture = 0;
+            p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
             let damage = self.blow(id, share, target, now);
             self.hurt_monster(id, m, damage, Some(cell), false, true);
             return;
@@ -1403,8 +1406,9 @@ impl World {
             inv.spend_arrow();
             self.players.get_mut(&id).unwrap().apply_inv(&inv);
         }
-        self.players.get_mut(&id).unwrap().fight.next_swing =
-            now + if hasted { HASTE_SWING_MS } else { SWING_MS };
+        let p = self.players.get_mut(&id).unwrap();
+        p.gesture = 0;
+        p.fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS };
         if no_crop {
             self.dismount(id);
         }
@@ -1925,6 +1929,7 @@ impl World {
             dest = Some(end);
             if end != cell {
                 self.place_player(id, map, end.to_array());
+                self.cancel_trade_if_far(id, end);
                 self.tell_watchers(
                     id,
                     Down::Moved {
