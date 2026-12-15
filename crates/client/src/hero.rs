@@ -341,12 +341,8 @@ impl Hero {
         rules::hero::stats(self.profession, self.level, worn)
     }
 
-    pub fn next_exp(&self) -> u64 {
-        Self::level_exp(self.level)
-    }
-
-    pub(crate) fn level_exp(level: u32) -> u64 {
-        rules::hero::level_exp(level)
+    fn next_exp(&self) -> u64 {
+        rules::hero::level_exp(self.level)
     }
 
     pub fn exp_ratio(&self) -> f32 {
@@ -895,7 +891,7 @@ impl Hero {
                 if (c - self.cell).as_vec2().length().round() > JUMP_RANGE {
                     break;
                 }
-                if world.jump_target(self.cell, c) == Some(c) && self.affords_jump(c) {
+                if world.can_jump(self.cell, c) && self.affords_jump(c) {
                     pick = i;
                 }
             }

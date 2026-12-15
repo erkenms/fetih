@@ -1041,14 +1041,7 @@ impl Game {
             }
             Action::PickSpawn(id) => {
                 self.select_spawn(id);
-                let at = self
-                    .online
-                    .spawns
-                    .iter()
-                    .find(|(s, _)| *s == id)
-                    .context("No such spawn")?
-                    .1
-                    .at;
+                let at = self.edit_spawn(id).context("No such spawn")?.at;
                 return self
                     .debug_teleport(self.world.nearest_walkable(IVec2::from_array(at)), now);
             }

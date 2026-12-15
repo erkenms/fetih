@@ -36,7 +36,7 @@ use monster::{Kind, Monster, Poison, Rng};
 use net::Displacement;
 use role::{Look, Model, Pose, RoleDb};
 use sound::Sound;
-use ui::{Gear, Hit, Inventory, Stack, Ui};
+use ui::{Gear, Hit, Stack, Ui};
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
@@ -419,7 +419,6 @@ struct Game {
     foe: Option<u32>,
 }
 
-use rules::hero::HAIR;
 use skill::RAISING;
 /// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
 const SHACKLE_CAST: &str = "wssfs_fire";
@@ -498,10 +497,6 @@ fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     }
 }
 
-fn look(inv: &Inventory) -> Look {
-    rules::hero::look(inv).into()
-}
-
 impl Game {
     fn new(args: &Args) -> Result<Self> {
         // Upscaled copies from `pack`, until the game ships with its pack.
@@ -556,9 +551,9 @@ impl Game {
             .collect();
         teach(&mut hero, &mut ui, skills);
         let look = if hero.ghost {
-            Look::ghost(look(&ui.inv).body)
+            Look::ghost(rules::hero::look(&ui.inv).body)
         } else {
-            look(&ui.inv)
+            rules::hero::look(&ui.inv)
         };
         let model = Model::load(&vfs, &db, &look)?;
         let alt_model = Model::load(&vfs, &db, &rules::hero::look(&ui.inv.alternate()))?;
@@ -1469,10 +1464,6 @@ impl Game {
             Aim::Role(target) => self.target_alive(target),
             Aim::Cell(_) | Aim::Hero => true,
         }
-    }
-
-    fn cleanse(&mut self) {
-        self.status.cleanse();
     }
 
     fn blow(&mut self, mut share: u32, target: Target, now: f64) -> u32 {
@@ -2662,7 +2653,7 @@ impl Game {
                         };
                     }
                     (None, skill::SERENITY | skill::TRANQUILITY | skill::COMPASSION) => {
-                        self.cleanse()
+                        self.status.cleanse()
                     }
                     (None, skill::COUNTER_KILL) => {
                         self.status.counter_kill = !self.status.counter_kill
@@ -2771,7 +2762,7 @@ impl Game {
                 .iter()
                 .filter(|p| {
                     !p.hero.dead()
-                        && self.ui.on_team(p.id)
+                        && self.ui.teammate(p.id)
                         && (p.hero.cell - self.hero.cell).abs().max_element() <= reach
                 })
                 .map(|p| Target::Peer(p.id))
@@ -6542,7 +6533,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
-    game.model = Model::load(&game.vfs, &game.db, &look(&game.ui.inv)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv)).unwrap();
 
     let origin = game.hero.cell;
     let target = 0;
@@ -6627,7 +6618,7 @@ fn archer(game: &mut Game, arrows: u32) {
         id: 1050000,
         amount: arrows,
     });
-    game.model = Model::load(&game.vfs, &game.db, &look(&game.ui.inv)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv)).unwrap();
 }
 
 #[cfg(test)]

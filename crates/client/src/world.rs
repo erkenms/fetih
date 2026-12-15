@@ -270,7 +270,7 @@ impl World {
     }
 
     /// A jump may climb at most 200 over the highest ground it crosses, up to 16 cells.
-    fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
+    pub(crate) fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
         rules::geo::can_jump(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 

@@ -335,7 +335,6 @@ fn digit_name(c: char) -> &'static str {
     ];
     match c {
         '0'..='9' => DIGITS[(c as u8 - b'0') as usize],
-        'Z' => "CountBZ",
         _ => "",
     }
 }
@@ -392,15 +391,10 @@ fn string(
     scale: f32,
     color: [f32; 4],
 ) {
-    let size = Vec2::splat(CHAR_PX * scale);
+    let scale = Vec2::splat(scale);
     for (i, c) in text.chars().enumerate() {
-        let Some(path) = effects.texture(digit_name(c)) else {
-            continue;
-        };
-        if gfx.texture_size(path).is_some() {
-            let centre = at + Vec2::new(i as f32 * CHAR_PX * scale, 0.0);
-            f.quad(path, centre - size / 2.0, size, [0.0, 0.0, 1.0, 1.0], color);
-        }
+        let centre = at + Vec2::new(i as f32 * CHAR_PX * scale.x, 0.0);
+        glyph(effects, gfx, f, digit_name(c), centre, scale, 0.0, color);
     }
 }
 

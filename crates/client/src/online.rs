@@ -15,7 +15,7 @@ use crate::GroundItem;
 use crate::hero::GHOST_MS;
 use crate::hero::{Hero, Profession};
 use crate::monster::Monster;
-use crate::role::{self, Look, Model, RoleDb};
+use crate::role::{self, Model, RoleDb};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::World;
 use crate::zoomnum::{self, ZoomNum};
@@ -115,16 +115,8 @@ impl Npc {
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
 fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
-    let naked = Look {
-        body: 3,
-        armor: 0,
-        head: 119_000 + crate::HAIR,
-        stance: 0,
-        right: None,
-        left: None,
-        mount: None,
-    };
-    Model::load(vfs, db, &look.into())
+    let naked = rules::hero::look(&rules::gear::Inventory::default());
+    Model::load(vfs, db, &look)
         .or_else(|_| Model::load(vfs, db, &naked))
         .ok()
 }
@@ -1475,7 +1467,7 @@ mod tests {
                 role: net::Role::Player,
                 profession: 10,
                 level: 1,
-                look: g.hero_look().into(),
+                look: g.hero_look(),
                 cell: (origin + step).to_array(),
                 gesture: 0,
                 dead: false,
@@ -1622,7 +1614,7 @@ mod tests {
                 role: net::Role::Player,
                 profession: 10,
                 level: 1,
-                look: game.hero_look().into(),
+                look: game.hero_look(),
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,

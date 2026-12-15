@@ -3616,10 +3616,6 @@ impl Ui {
         self.team_requests.retain(|request| request.id != id);
     }
 
-    pub(crate) fn on_team(&self, id: u32) -> bool {
-        self.team.iter().any(|member| member.id == id)
-    }
-
     fn team_is_leader(&self) -> bool {
         self.team.first().is_some_and(|p| p.id == self.team_self)
     }

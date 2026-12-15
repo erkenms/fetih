@@ -121,15 +121,7 @@ pub struct Monster {
 
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
-        let look = Look {
-            body: kind.look,
-            armor: 0,
-            head: 0,
-            stance: 0,
-            right: None,
-            left: None,
-            mount: None,
-        };
+        let look = Look::monster(kind.look);
         let mut model = if kind.npc {
             Model::npc(vfs, db, kind.look)?
         } else {
