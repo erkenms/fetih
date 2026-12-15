@@ -4531,10 +4531,14 @@ impl Ui {
             }
         }
         for id in ids {
-            let mesh = self
-                .item_meshes
-                .entry(id)
-                .or_insert_with(|| ItemMesh::load(models.0, models.1, id));
+            // A garment shows its own icon; only one the client has none for, its model.
+            let iconed = Gear::of(id) == Some(Gear::Garment)
+                && self.icons.contains_key(&format!("item{id}"));
+            let mesh = self.item_meshes.entry(id).or_insert_with(|| {
+                (!iconed)
+                    .then(|| ItemMesh::load(models.0, models.1, id))
+                    .flatten()
+            });
             if mesh.is_none()
                 && let Some(path) = self.icon(id).cloned()
                 && !self.icon_crops.contains_key(&path)

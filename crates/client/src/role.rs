@@ -782,6 +782,11 @@ pub struct ItemMesh {
     parts: Vec<SubMesh>,
     /// Each part's vertices, turned, in view space (x right, y away, z down).
     places: Vec<Vec<Vec3>>,
+    /// Each part's triangles shown, the first `opaque` indices of them opaque.
+    tris: Vec<Vec<[u16; 3]>>,
+    opaque: Vec<usize>,
+    /// Whether it may lean along its box's diagonal; a garment stands.
+    leans: bool,
 }
 
 /// The turn that shows a weapon in the round: about its length, then its top away.
@@ -790,17 +795,29 @@ const ITEM_LEAN_DEG: f32 = -12.0;
 const ITEM_MIN_SIZE: f32 = 8.0;
 /// How much larger a leant model must show to lean.
 const ITEM_LEAN_GAIN: f32 = 1.15;
+/// The body a garment's picture shows it on.
+const GARMENT_BODY: u32 = 3;
+/// The part of a garment its picture shows, as shares of its height from the top of the head
+/// and of its reach from the middle: the torso, from the neck to the hips, to the elbows.
+const GARMENT_TOP: f32 = 0.16;
+const GARMENT_BOTTOM: f32 = 0.6;
+const GARMENT_REACH: f32 = 0.4;
 
 impl ItemMesh {
     pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
         use rules::gear::Gear;
-        if !matches!(Gear::of(id)?, Gear::Right | Gear::Left) {
-            return None;
-        }
-        let list = db
-            .weapon
-            .get(&id)
-            .or_else(|| db.weapon.get(&(id / 10 * 10)))?;
+        let garment = match Gear::of(id)? {
+            Gear::Right | Gear::Left => false,
+            Gear::Garment => true,
+            _ => return None,
+        };
+        let list = if garment {
+            db.armor.get(&(GARMENT_BODY * 1_000_000 + id / 10 * 10))?
+        } else {
+            db.weapon
+                .get(&id)
+                .or_else(|| db.weapon.get(&(id / 10 * 10)))?
+        };
         let mut parts = load_submeshes(
             vfs,
             db,
@@ -826,6 +843,14 @@ impl ItemMesh {
         if (hi - lo).max_element() < ITEM_MIN_SIZE {
             return None;
         }
+        if garment {
+            return Some(Self::garment(
+                parts,
+                rest,
+                (lo.z + (hi.z - lo.z) * GARMENT_TOP)..=(lo.z + (hi.z - lo.z) * GARMENT_BOTTOM),
+                lo.x.abs().max(hi.x) * GARMENT_REACH,
+            ));
+        }
         let extent = hi - lo;
         let mut axes = [0, 1, 2];
         axes.sort_by(|&a, &b| extent[b].total_cmp(&extent[a]));
@@ -848,7 +873,53 @@ impl ItemMesh {
             .iter()
             .map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect())
             .collect();
-        Some(Self { parts, places })
+        let tris = parts
+            .iter()
+            .map(|sm| sm.mesh.indices.as_chunks::<3>().0.to_vec())
+            .collect();
+        let opaque = parts.iter().map(|sm| sm.mesh.opaque_indices).collect();
+        Some(Self {
+            parts,
+            places,
+            tris,
+            opaque,
+            leans: true,
+        })
+    }
+
+    /// A garment as its icons show one: from the front in its T-pose, only its triangles within
+    /// `height` (its model's z runs from the head down to the feet at 0) and `reach` of the middle.
+    fn garment(
+        parts: Vec<SubMesh>,
+        rest: Vec<Vec<Vec3>>,
+        height: std::ops::RangeInclusive<f32>,
+        reach: f32,
+    ) -> Self {
+        let (tris, opaque) = parts
+            .iter()
+            .zip(&rest)
+            .map(|(sm, q)| {
+                let all = sm.mesh.indices.as_chunks::<3>().0;
+                let shown = |t: &&[u16; 3]| {
+                    t.iter().all(|&i| {
+                        let p = q[i as usize];
+                        height.contains(&p.z) && p.x.abs() <= reach
+                    })
+                };
+                let opaque = all[..sm.mesh.opaque_indices / 3]
+                    .iter()
+                    .filter(shown)
+                    .count();
+                (all.iter().filter(shown).copied().collect(), opaque * 3)
+            })
+            .unzip();
+        Self {
+            parts,
+            places: rest,
+            tris,
+            opaque,
+            leans: false,
+        }
     }
 
     /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
@@ -867,24 +938,30 @@ impl ItemMesh {
             let (min, max) = self
                 .places
                 .iter()
-                .flatten()
-                .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &p| {
+                .zip(&self.tris)
+                .flat_map(|(q, tris)| tris.iter().flatten().map(|&i| q[i as usize]))
+                .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
                     (lo.min(lean(p)), hi.max(lean(p)))
                 });
             let span = Vec2::new(max.x - min.x, max.z - min.z).max(Vec2::splat(1e-3));
             ((size / span).min_element(), (min + max) / 2.0, lean)
         };
         let (upright, leant) = (fit(0.0), fit((size.x / size.y).atan()));
-        let (scale, mid, lean) = if leant.0 > upright.0 * ITEM_LEAN_GAIN {
+        let (scale, mid, lean) = if self.leans && leant.0 > upright.0 * ITEM_LEAN_GAIN {
             leant
         } else {
             upright
         };
         let centre = at + size / 2.0;
-        for (sm, q) in self.parts.iter().zip(&self.places) {
+        for (((sm, q), tris), &opaque) in self
+            .parts
+            .iter()
+            .zip(&self.places)
+            .zip(&self.tris)
+            .zip(&self.opaque)
+        {
             let Some(texture) = &sm.texture else { continue };
             let first = indices.len() as u32;
-            let tris = sm.mesh.indices.as_chunks::<3>().0;
             let per = smooth(
                 sm,
                 q,
@@ -904,8 +981,8 @@ impl ItemMesh {
             batches.push(Batch {
                 texture: texture.clone(),
                 first,
-                opaque: (sm.mesh.opaque_indices * per) as u32,
-                count: (sm.mesh.indices.len() * per) as u32,
+                opaque: (opaque * per) as u32,
+                count: (tris.len() * 3 * per) as u32,
                 shadow: false,
             });
         }
