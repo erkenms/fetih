@@ -1672,7 +1672,8 @@ impl Ui {
         let extra = self.screen - Vec2::new(1024.0, 768.0);
         // The bar's left end is cut for small screens, so it sits bottom left, not centred.
         let x = match c.base {
-            2 | 5 => (extra.x / 2.0).floor(),
+            // Centred, but never past the left edge when the screen is narrower than 1024.
+            2 | 5 => (extra.x / 2.0).floor().max(-c.pos.x),
             3 | 6 | 9 => extra.x,
             _ => 0.0,
         };
