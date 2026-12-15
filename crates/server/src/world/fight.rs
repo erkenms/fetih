@@ -784,13 +784,16 @@ impl World {
         {
             return;
         }
-        let base = p.stats().defense;
-        let extra = p.fight.status.defense(base, now).saturating_sub(base);
-        let damage = damage.saturating_sub(extra).max(1);
+        let stats = p.stats();
         let damage = if physical {
-            self.block(id, damage, now)
+            let extra = p
+                .fight
+                .status
+                .defense(stats.defense, now)
+                .saturating_sub(stats.defense);
+            self.block(id, damage.saturating_sub(extra).max(1), now)
         } else {
-            damage.saturating_sub(p.stats().magic_defense).max(1)
+            damage.saturating_sub(stats.magic_defense).max(1)
         };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
