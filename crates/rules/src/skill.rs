@@ -196,15 +196,13 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
 
 pub fn dance_share(level: usize, remaining: u32) -> u32 {
     let waves = [
-        [92, 102, 120],
-        [96, 106, 125],
+        [90, 100, 120],
+        [95, 105, 125],
         [100, 110, 130],
-        [104, 114, 135],
-        [108, 120, 140],
-        [112, 124, 145],
-        [122, 134, 155],
+        [110, 120, 140],
+        [120, 130, 155],
     ];
-    waves[level.min(6)][3 - remaining.clamp(1, 3) as usize]
+    waves[level.min(4)][3 - remaining.clamp(1, 3) as usize]
 }
 
 /// Center cell of Twilight Dance's `wave` (0-based); waves of radius `range` sit edge to edge along the aim.

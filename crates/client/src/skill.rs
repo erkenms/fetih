@@ -237,9 +237,16 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     let mut tme_cache: HashMap<String, Vec<TerrainUnit>> = HashMap::new();
     for skill in data::get().skills.values() {
         let id = skill.kind;
+        // The client's art levels, spread over ours: our first and last get its first and last.
+        let art_levels = (0..10)
+            .take_while(|l| effects.contains_key(&format!("{id}{l}")))
+            .count()
+            .max(1);
+        let last = skill.ranks.len().saturating_sub(1).max(1);
         let ranks = skill.ranks.iter().enumerate().map(|(level, numbers)| {
+            let art_level = (level * (art_levels - 1) + last / 2) / last;
             let (own, first) = (
-                effects.get(&format!("{id}{level}")),
+                effects.get(&format!("{id}{art_level}")),
                 effects.get(&format!("{id}0")),
             );
             let get = |k: &str| {
@@ -406,7 +413,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(thunder.name, "Şimşek");
     assert_eq!(
         thunder.ranks[1].desc_ex,
-        "Tek hedefe büyü saldırısı, büyü gücüne +20. Bedel: 6 mana."
+        "Tek hedefe büyü saldırısı, büyü gücüne +20. Bedel: 10 mana."
     );
     assert_eq!(
         (
@@ -414,7 +421,7 @@ fn spells_load_what_they_cast_with() {
             thunder.ranks[0].power,
             thunder.ranks[0].distance
         ),
-        (1, 15, 9)
+        (5, 15, 9)
     );
     assert_eq!(
         (
@@ -473,7 +480,7 @@ fn spells_load_what_they_cast_with() {
     let super_twofold = &magics[&SUPER_TWOFOLD].ranks[0];
     assert_eq!(
         (super_twofold.close_share, super_twofold.weapon_share()),
-        (112, Some(85))
+        (110, Some(85))
     );
     assert_eq!(
         (
@@ -491,7 +498,7 @@ fn spells_load_what_they_cast_with() {
             fog.ranks[0].step_secs,
             fog.ranks[0].times
         ),
-        (Some(10), 80, 3, 20)
+        (Some(2), 80, 3, 10)
     );
     assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
     let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
@@ -532,11 +539,11 @@ fn spells_load_what_they_cast_with() {
         (613, SHADOW, VOLLEY)
     );
     assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
-    assert_eq!(magics[&1002].ranks[3].art.target_effect, "zf2-e236");
+    assert_eq!(magics[&1002].ranks[4].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
     assert_eq!(
         (spark.percent, spark.range, spark.need_level, spark.need_exp),
-        (22, 5, 50, 37056)
+        (15, 5, 50, 37056)
     );
     assert!(
         magics[&8000].ranks[0].desc_ex.contains("%150")

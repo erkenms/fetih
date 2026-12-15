@@ -226,7 +226,9 @@ impl Db {
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
                         if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {
-                            hero.skills.push((kind, level));
+                            // A level past the skill's last, from when it had more.
+                            let top = data::get().skill_of(kind).map_or(0, |s| s.ranks.len().saturating_sub(1));
+                            hero.skills.push((kind, usize::min(level, top)));
                             if let Some(Ok(exp)) = parts.next().map(str::parse) {
                                 hero.practice.push((kind, exp));
                             }

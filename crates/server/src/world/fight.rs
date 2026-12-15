@@ -2633,12 +2633,6 @@ impl World {
                             let marked = now < self.monsters[&m].marks.black_spot_until;
                             let damage = match (sp.settled, s.sort, share) {
                                 (Some(damage), _, _) => damage,
-                                (_, SPIN | MORTAL_STRIKE, _) => {
-                                    let percent =
-                                        [200, 210, 220, 230, 240, 250, 260, 270, 280, 300]
-                                            [sp.level.min(9)];
-                                    self.blow(by, percent, Target::Monster(m), now)
-                                }
                                 (_, CANNON_BARRAGE, Some(share)) => {
                                     let boss =
                                         self.kinds[&self.spawns[self.monsters[&m].spawn].kind].boss;
