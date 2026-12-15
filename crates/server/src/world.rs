@@ -507,7 +507,6 @@ pub struct World {
     npc_blocks: Blocks,
     ground: HashMap<u32, GroundItem>,
     ground_blocks: Blocks,
-    item_prices: HashMap<u32, u32>,
     loot_gear: Vec<(u32, u32)>,
     next_ground: u32,
     trade_revision: u64,
@@ -540,12 +539,14 @@ fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
 impl World {
     pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
         let kinds = &data::get().monsters;
-        let items: Vec<&data::Item> = data::get().all_items().collect();
-        let item_prices = items.iter().map(|item| (item.id, item.price)).collect();
-        let mut loot_gear: Vec<(u32, u32)> = items.iter().filter(|item| {
-            (3..=5).contains(&(item.id % 10))
-                && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=614 | 900)
-        }).map(|item| (item.id, item.level)).collect();
+        let mut loot_gear: Vec<(u32, u32)> = data::get()
+            .all_items()
+            .filter(|item| {
+                (3..=5).contains(&(item.id % 10))
+                    && matches!(item.id / 1000, 111..=118 | 120..=121 | 123 | 130..=139 | 141..=145 | 150..=152 | 160 | 410..=599 | 601..=614 | 900)
+            })
+            .map(|item| (item.id, item.level))
+            .collect();
         loot_gear.sort_unstable_by_key(|&(_, level)| level);
         let start = data::get().start;
         let spawns = data::get()
@@ -592,7 +593,6 @@ impl World {
             npc_blocks: Blocks::default(),
             ground: HashMap::new(),
             ground_blocks: Blocks::default(),
-            item_prices,
             loot_gear,
             next_ground: 1,
             trade_revision: 0,
@@ -1409,9 +1409,11 @@ impl World {
             return false;
         }
         let rules = self.players[&leader].team_rules;
+        let items = &data::get().items;
+        let (dragon_ball, meteor) = (items["dragon_ball"], items["meteor"]);
         match loot {
             Loot::Silver(_) => rules.silver,
-            Loot::Item([id, _]) => rules.items && !matches!(id, 1088000 | 1088001),
+            Loot::Item([id, _]) => rules.items && id != dragon_ball && id != meteor,
         }
     }
 
@@ -1433,14 +1435,15 @@ impl World {
         } else {
             0
         };
+        let items = &data::get().items;
         for (item, chance) in [
             (hp, 500),
             (mp, 500),
             (gear, 10_000),
-            (1088001, 80),
-            (1088000, 9),
+            (items["meteor"], 80),
+            (items["dragon_ball"], 9),
         ] {
-            if self.item_prices.contains_key(&item)
+            if data::get().item(item).is_some()
                 && self.below(10_000) < chance
                 && let Some(at) = self.ground_cell(map, cell)
             {
@@ -1468,7 +1471,7 @@ impl World {
             _ => return Some(item),
         };
         let better = item / 10 * 10 + quality;
-        Some(if self.item_prices.contains_key(&better) {
+        Some(if data::get().item(better).is_some() {
             better
         } else {
             item
@@ -1946,7 +1949,11 @@ impl World {
         if p.dead() || !npc.in_reach(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
             return;
         }
-        let Some(&price) = self.item_prices.get(&type_id).filter(|&&pr| pr > 0) else {
+        let Some(price) = data::get()
+            .item(type_id)
+            .map(|i| i.price)
+            .filter(|&pr| pr > 0)
+        else {
             return;
         };
         if p.hero.silver < price {
@@ -1984,7 +1991,7 @@ impl World {
         let Some([type_id, _]) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
-        let price = self.item_prices.get(&type_id).copied().unwrap_or(0) / 3;
+        let price = data::get().item(type_id).map_or(0, |i| i.price) / 3;
         self.edit_items(conn, |hero| {
             hero.bag[slot] = None;
             hero.silver = hero.silver.saturating_add(price);
@@ -2454,7 +2461,7 @@ impl World {
             return;
         }
         let now = self.now();
-        let known = |kind: u32| self.item_prices.contains_key(&kind);
+        let known = |kind: u32| data::get().item(kind).is_some();
         match command {
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
@@ -3021,9 +3028,9 @@ mod tests {
         };
         let one = join_as(&mut world, 1, "First", net::Role::GameMaster);
         let two = join(&mut world, 2, "Second");
-        let stack = [1088001, 1];
+        let stack = [data::get().items["meteor"], 1];
         let cell = start().at;
-        assert!(world.item_prices.contains_key(&stack[0]));
+        assert!(data::get().item(stack[0]).is_some());
         // Only a game master's panel makes items.
         world.handle(2, Up::Command(net::Command::SpawnItem { stack, cell }));
         assert!(world.ground.is_empty());
@@ -4331,8 +4338,8 @@ mod tests {
         );
 
         // Give silver and buy arrows (pack of 500) and a ShadowCrossSaber (614003).
-        let arrow_price = world.item_prices[&1050000];
-        let saber_price = world.item_prices[&614003];
+        let arrow_price = data::get().item(1050000).unwrap().price;
+        let saber_price = data::get().item(614003).unwrap().price;
         world.players.get_mut(&1).unwrap().hero.silver = arrow_price + saber_price;
         world.handle(
             1,
