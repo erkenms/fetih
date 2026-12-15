@@ -2975,9 +2975,9 @@ impl World {
             look = true;
         }
         st.forget_cool(now);
-        let bite = Poison::tick(&mut st.poison, p.hero.hp, now);
         p.hero.hp = p.hero.hp.min(max.max_hp);
         p.hero.mp = p.hero.mp.min(max.max_mp);
+        let bite = Poison::tick(&mut st.poison, p.hero.hp, now);
         let poisoner = p.fight.poisoner;
         if let Some(bite) = bite {
             let by = poisoner
