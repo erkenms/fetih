@@ -61,6 +61,8 @@ const JEWELS: [(Gear, &[u32]); 5] = [
     (Gear::Crop, &[203]),
 ];
 
+pub(crate) const CLASS_COUNT: usize = CLASSES.len();
+
 const CLASSES: [Class; 7] = [
     Class {
         name: "Trojan",
