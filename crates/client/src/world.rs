@@ -780,7 +780,10 @@ pub fn bake_minimap(
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
-                while let Some(path) = jobs.lock().unwrap().next() {
+                loop {
+                    let Some(path) = jobs.lock().unwrap().next() else {
+                        break;
+                    };
                     if let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
                         && img.width > 0
                         && img.height > 0

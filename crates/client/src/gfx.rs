@@ -502,7 +502,10 @@ impl Gfx {
         for _ in 0..4 {
             let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
             std::thread::spawn(move || {
-                while let Ok(path) = jobs.lock().unwrap().recv() {
+                loop {
+                    let Ok(path) = jobs.lock().unwrap().recv() else {
+                        break;
+                    };
                     let img = if hd.load(Ordering::Relaxed)
                         && let Some(copy) = vfs.hd(&path)
                         && let Some((w, h)) = vfs
@@ -1108,16 +1111,11 @@ impl Gfx {
             self.files.insert(path.clone());
             self.textures.insert(path, slot);
         }
-        if self.textures.len() > 3000 {
+        if self.tick > 180 && self.tick.is_multiple_of(60) {
             let tick = self.tick;
             let files = &mut self.files;
             self.textures.retain(|k, s| {
-                let evict = files.contains(k)
-                    && matches!(s, Slot::Ready { used, .. } if tick - *used > 600);
-                if evict {
-                    files.remove(k);
-                }
-                !evict
+                !matches!(s, Slot::Ready { used, .. } if tick - *used > 180 && files.remove(k))
             });
         }
     }
