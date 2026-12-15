@@ -4130,7 +4130,20 @@ impl Game {
                 };
                 if let Some(size) = gfx.texture_size(&s.frames[at]) {
                     if (s.pos + size).cmpgt(view_min).all() {
-                        f.sprite(&s.frames[at], s.pos, size);
+                        let texture = &s.frames[at];
+                        if texture == "data/map/mapobj/1-plain/plain/tomb02.dds" {
+                            // The stray first row bleeds into the transparent gap when upscaled.
+                            let trim = Vec2::Y * 4.0;
+                            f.quad(
+                                texture,
+                                s.pos + trim,
+                                size - trim,
+                                [0.0, trim.y / size.y, 1.0, 1.0],
+                                [1.0; 4],
+                            );
+                        } else {
+                            f.sprite(texture, s.pos, size);
+                        }
                         if reflect
                             && w.has_water_in(
                                 s.pos + Vec2::Y * size.y,
