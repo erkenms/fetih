@@ -47,7 +47,6 @@ pub struct World {
     pub effects: Vec<MapEffect>,
     pub portals: Vec<Portal>,
     dmap_effects: usize,
-    dmap_portals: Vec<IVec2>,
 }
 
 impl World {
@@ -118,7 +117,7 @@ impl World {
             }
         }
 
-        let mut effects: Vec<MapEffect> = std::mem::take(&mut dmap.effects)
+        let effects: Vec<MapEffect> = std::mem::take(&mut dmap.effects)
             .into_iter()
             .map(|e| {
                 let pos = Vec2::new(e.x as f32, e.y as f32);
@@ -130,13 +129,6 @@ impl World {
                 }
             })
             .collect();
-        // `CTerrainLayer::LoadDataPassage` spawns the "Exit" 3D effect at every DMap portal.
-        let dmap_portals: Vec<IVec2> = dmap.portals.iter().map(|p| IVec2::new(p.x, p.y)).collect();
-        effects.extend(dmap_portals.iter().map(|&cell| MapEffect {
-            name: "Exit".into(),
-            pos: to_world(cell.x, cell.y),
-            base: Base::new(cell.x, cell.y, (1, 1)),
-        }));
         let dmap_effects = effects.len();
 
         let portals: Vec<Portal> = id
@@ -167,26 +159,20 @@ impl World {
             effects,
             portals: Vec::new(),
             dmap_effects,
-            dmap_portals,
         };
         world.set_portals(portals);
         Ok(world)
     }
 
-    /// Replaces the map's exits and refreshes the "Exit" effect on data-only portals.
+    /// Replaces the map's exits and refreshes their "Exit" 3D effects.
     pub fn set_portals(&mut self, portals: Vec<Portal>) {
         self.effects.truncate(self.dmap_effects);
         let width = self.width;
-        self.effects.extend(
-            portals
-                .iter()
-                .filter(|p| !self.dmap_portals.contains(&p.cell))
-                .map(|p| MapEffect {
-                    name: "Exit".into(),
-                    pos: cell_to_world(width, p.cell),
-                    base: Base::new(p.cell.x, p.cell.y, (1, 1)),
-                }),
-        );
+        self.effects.extend(portals.iter().map(|p| MapEffect {
+            name: "Exit".into(),
+            pos: cell_to_world(width, p.cell),
+            base: Base::new(p.cell.x, p.cell.y, (1, 1)),
+        }));
         self.portals = portals;
     }
 
@@ -870,7 +856,6 @@ mod tests {
             effects: vec![],
             portals: vec![],
             dmap_effects: 0,
-            dmap_portals: vec![],
         }
     }
 
@@ -1120,5 +1105,11 @@ mod tests {
             .expect("Stable -> Twin City portal");
         assert_eq!(back_st.dest_map.key(), "twin_city");
         assert_eq!(back_st.dest_cell, IVec2::new(258, 290));
+
+        // Removing or moving a portal must also remove its "Exit" effect.
+        let mut tc = tc;
+        assert!(tc.effects.iter().any(|e| e.name == "Exit"));
+        tc.set_portals(Vec::new());
+        assert!(tc.effects.iter().all(|e| e.name != "Exit"));
     }
 }
