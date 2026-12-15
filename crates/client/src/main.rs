@@ -233,6 +233,17 @@ impl Cast {
         self.facing - 90.0
     }
 
+    /// Rotation for a flying `TraceEffect` (`C3DMapEffect` / `C3DTraceEffect`).
+    /// The original client sets `dir.fHorizontal + 1.57f` (+90°): trace meshes point along -X.
+    fn trace_angle(&self, delta: Vec2) -> f32 {
+        let facing = if delta.length_squared() > 1e-4 {
+            role::facing(delta)
+        } else {
+            self.facing
+        };
+        facing + 90.0
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn bolt(
         id: u32,
@@ -3767,7 +3778,7 @@ impl Game {
                 traces.push((
                     std::borrow::Cow::Borrowed(art.trace_effect.as_str()),
                     at,
-                    role::facing(target - cast.from),
+                    cast.trace_angle(to - from),
                     flown,
                 ));
             }
@@ -8201,4 +8212,41 @@ fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
             .count(),
         4
     );
+}
+
+#[cfg(test)]
+#[test]
+fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
+    let cast = Cast::bolt(
+        skill::EAGLE_EYE,
+        0,
+        Target::Monster(0),
+        Vec2::ZERO,
+        0.0,
+        Vec2::X,
+        0.0,
+        100.0,
+        10,
+    );
+    let tilt = Mat4::from_rotation_x((-30.0f32).to_radians());
+    for delta in [
+        Vec2::new(1.0, 0.0),
+        Vec2::new(1.0, 1.0),
+        Vec2::new(0.0, 1.0),
+        Vec2::new(-1.0, 1.0),
+        Vec2::new(-1.0, 0.0),
+        Vec2::new(-1.0, -1.0),
+        Vec2::new(0.0, -1.0),
+        Vec2::new(1.0, -1.0),
+    ] {
+        let angle = cast.trace_angle(delta);
+        let q = (tilt * Mat4::from_rotation_z(angle.to_radians())).transform_point3(Vec3::NEG_X);
+        let projected = Vec2::new(q.x, q.z).normalize();
+        let want = delta.normalize();
+        assert!(
+            projected.dot(want) > 0.999,
+            "delta={delta:?} angle={angle} projected={projected:?} want={want:?}"
+        );
+    }
+    assert_eq!(cast.trace_angle(Vec2::ZERO), cast.facing + 90.0);
 }
