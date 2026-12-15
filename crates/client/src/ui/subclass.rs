@@ -6,6 +6,7 @@ use net::{SubclassAct, Subclasses};
 
 use super::{LINE, MSG_BODY, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
+use crate::kit::BRASS;
 use crate::kit::{PILL, Pill};
 
 const PX: f32 = 13.0;
@@ -202,11 +203,10 @@ impl Ui {
             self.wrapped(gfx, f, &sub.about_at(j.phase), effect_at, WHITE, dpi);
             let corner = card + CARD - Vec2::new(MARGIN, MARGIN);
             if j.phase >= data::SUBCLASS_TOP {
-                if let Some(path) = self.picture("fitwork_fulllevelpic", 0).cloned()
-                    && let Some(size) = gfx.texture_size(&path)
-                {
-                    f.sprite(&path, corner - size, size);
-                }
+                let top = data::text("subclass_top");
+                let width = self.font.width(top, PX);
+                let at = corner - Vec2::new(width, PILL.1 as f32 / 2.0 + PX / 2.0);
+                self.font.draw(gfx, f, top, at, PX, BRASS, dpi);
             } else if j.phase == j.level {
                 let (key, label) = (format!("594-up {i}"), data::text("subclass_raise"));
                 self.card_button(gfx, f, key, label, card, true, false, dpi);
