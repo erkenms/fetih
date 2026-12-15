@@ -38,8 +38,6 @@ pub struct World {
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
-    /// Each cell's `geo::regions` region.
-    region: Vec<u32>,
     pub tile_px: f32,
     pub tile_origin: Vec2,
     pub tiles_w: i32,
@@ -152,15 +150,10 @@ impl World {
             })
             .collect();
 
-        let region = rules::geo::regions(width, height, |c| {
-            let cell = dmap.cells[(c.y * width + c.x) as usize];
-            (cell.access == 0).then_some(i32::from(cell.altitude))
-        });
         let mut world = Self {
             id,
             width,
             height,
-            region,
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface: dmap.cells.iter().map(|c| c.surface).collect(),
@@ -276,7 +269,6 @@ impl World {
             |c| match self.at(c) {
                 Some(i) if !self.blocked[i] => Ground::Open {
                     height: self.altitude(c),
-                    region: self.region[i],
                 },
                 Some(i) if self.surface[i] == 1 => Ground::Water,
                 _ => Ground::Obstacle,
@@ -869,7 +861,6 @@ mod tests {
             surface: vec![0; cells],
             altitude: vec![0; cells],
             ground: vec![0; cells],
-            region: vec![1; cells],
             tile_px: 0.0,
             tile_origin: Vec2::ZERO,
             tiles_w: 0,
@@ -919,6 +910,45 @@ mod tests {
         assert_eq!(
             world.dash(from, IVec2::new(11, 1)),
             (IVec2::new(2, 1), None)
+        );
+    }
+
+    #[test]
+    fn blade_tempest_leaps_out_of_enclosed_platform() {
+        let mut world = flat_world(20);
+        let center = IVec2::new(5, 5);
+        // Enclose `center` completely with a 1-cell ring of obstacles.
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if dx != 0 || dy != 0 {
+                    let i = world.at(center + IVec2::new(dx, dy)).unwrap();
+                    world.blocked[i] = true;
+                }
+            }
+        }
+        assert_eq!(
+            world.dash(center, IVec2::new(15, 5)),
+            (
+                IVec2::new(15, 5),
+                Some((IVec2::new(5, 5), IVec2::new(7, 5)))
+            )
+        );
+        // Elevate the enclosed platform like a roof: dashing off works, dashing up does not.
+        let ci = world.at(center).unwrap();
+        world.altitude[ci] = 100;
+        assert_eq!(
+            world.dash(center, IVec2::new(15, 5)),
+            (
+                IVec2::new(15, 5),
+                Some((IVec2::new(5, 5), IVec2::new(7, 5)))
+            )
+        );
+        assert_eq!(
+            world.dash(IVec2::new(3, 5), IVec2::new(15, 5)),
+            (
+                IVec2::new(13, 5),
+                Some((IVec2::new(3, 5), IVec2::new(7, 5)))
+            )
         );
     }
 

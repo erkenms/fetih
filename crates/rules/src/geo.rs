@@ -183,11 +183,8 @@ pub fn can_jump(
 /// What a cell is to a dash.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ground {
-    /// Standing room at `height`, in the `region` every cell walkable from it shares.
-    Open {
-        height: i32,
-        region: u32,
-    },
+    /// Standing room at `height`.
+    Open { height: i32 },
     Obstacle,
     Water,
 }
@@ -233,19 +230,15 @@ pub fn regions(width: i32, height: i32, open: impl Fn(IVec2) -> Option<i32>) -> 
 }
 
 /// Where a dash of `steps` cells along `dir` lands, and the cells it leaps from and onto.
-/// It lands only where its caster could have walked, at most `DASH_CLIMB` up, and leaps up to
-/// `LEAP` cells of anything else but water.
+/// It lands on walkable ground at most `DASH_CLIMB` above its current standing height, and leaps
+/// up to `LEAP` cells of anything else but water.
 pub fn dash(
     from: IVec2,
     dir: Vec2,
     steps: i32,
     ground: impl Fn(IVec2) -> Ground,
 ) -> (IVec2, Option<(IVec2, IVec2)>) {
-    let Ground::Open {
-        height: mut stand,
-        region,
-    } = ground(from)
-    else {
+    let Ground::Open { height: mut stand } = ground(from) else {
         return (from, None);
     };
     let len = dir.length();
@@ -262,7 +255,7 @@ pub fn dash(
         }
         seen = cell;
         match ground(cell) {
-            Ground::Open { height, region: r } if r == region && height - stand <= DASH_CLIMB => {
+            Ground::Open { height } if height - stand <= DASH_CLIMB => {
                 if over > 0 {
                     let start = leap.map_or(last, |(start, _)| start);
                     leap = Some((start, cell));
@@ -330,25 +323,17 @@ pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
 mod tests {
     use super::*;
 
-    /// A row of cells from `x = 0`: `.` ground, a digit ground that many 10s up, `p` ground no walk
-    /// reaches, `#` obstacle, `~` water.
+    /// A row of cells from `x = 0`: `.` ground, a digit ground that many 10s up, `#` obstacle,
+    /// `~` water.
     fn row(cells: &'static str) -> impl Fn(IVec2) -> Ground {
         move |c: IVec2| match cells
             .as_bytes()
             .get(c.x as usize)
             .filter(|_| c.y == 0 && c.x >= 0)
         {
-            Some(b'.') => Ground::Open {
-                height: 0,
-                region: 1,
-            },
+            Some(b'.') => Ground::Open { height: 0 },
             Some(&d @ b'0'..=b'9') => Ground::Open {
                 height: i32::from(d - b'0') * 10,
-                region: 1,
-            },
-            Some(b'p') => Ground::Open {
-                height: 0,
-                region: 2,
             },
             Some(b'~') => Ground::Water,
             _ => Ground::Obstacle,
@@ -371,10 +356,8 @@ mod tests {
     }
 
     #[test]
-    fn dash_stops_at_water_and_lands_only_where_walkable() {
+    fn dash_stops_at_water() {
         assert_eq!(dash_row("...~........"), (2, None));
-        assert_eq!(dash_row("..#p#......."), (10, Some((1, 5))));
-        assert_eq!(dash_row("..#ppppp...."), (1, None));
     }
 
     #[test]
@@ -506,7 +489,6 @@ mod tests {
                     heights.push(Some(rng.range(0, 120)));
                 }
             }
-            let regs = regions(w, h, |c| heights[(c.y * w + c.x) as usize]);
             let ground = |c: IVec2| {
                 if !(0..w).contains(&c.x) || !(0..h).contains(&c.y) {
                     return Ground::Obstacle;
@@ -517,7 +499,6 @@ mod tests {
                     1 => Ground::Obstacle,
                     _ => Ground::Open {
                         height: heights[i].unwrap(),
-                        region: regs[i],
                     },
                 }
             };
@@ -525,10 +506,7 @@ mod tests {
             let dir = Vec2::new(rng.range(-5, 5) as f32, rng.range(-5, 5) as f32);
             let steps = rng.range(-2, 18);
             let (end, leap) = dash(from, dir, steps, ground);
-            let Ground::Open {
-                region: from_reg, ..
-            } = ground(from)
-            else {
+            let Ground::Open { .. } = ground(from) else {
                 assert_eq!((end, leap), (from, None));
                 continue;
             };
@@ -536,11 +514,11 @@ mod tests {
                 assert_eq!((end, leap), (from, None));
                 continue;
             }
-            assert!(matches!(ground(end), Ground::Open { region, .. } if region == from_reg));
+            assert!(matches!(ground(end), Ground::Open { .. }));
             if let Some((start, land)) = leap {
                 assert_ne!(start, land);
-                assert!(matches!(ground(start), Ground::Open { region, .. } if region == from_reg));
-                assert!(matches!(ground(land), Ground::Open { region, .. } if region == from_reg));
+                assert!(matches!(ground(start), Ground::Open { .. }));
+                assert!(matches!(ground(land), Ground::Open { .. }));
             }
         }
     }

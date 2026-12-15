@@ -215,13 +215,14 @@ impl Map {
             return Ground::Obstacle;
         }
         let i = (c.y * self.width + c.x) as usize;
-        match self.region.get(i) {
-            Some(&region) if !self.blocked[i] => Ground::Open {
-                height: i32::from(self.altitude[i]),
-                region,
-            },
-            _ if self.water.get(i) == Some(&true) => Ground::Water,
-            _ => Ground::Obstacle,
+        if !self.blocked[i] {
+            Ground::Open {
+                height: self.altitude.get(i).copied().map_or(0, i32::from),
+            }
+        } else if self.water.get(i) == Some(&true) {
+            Ground::Water
+        } else {
+            Ground::Obstacle
         }
     }
 
