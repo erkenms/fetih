@@ -47,11 +47,6 @@ const NEIGHBORS: [IVec2; 8] = [
     IVec2::new(-1, 1),
     IVec2::NEG_X,
 ];
-/// Around where heroes start, `data/spawns.toml`'s `start` monsters: six of each within 12
-/// cells, back 8 s after they die.
-const START_SPREAD: i32 = 12;
-const START_AMOUNT: u32 = 6;
-const START_RESPAWN_MS: f64 = 8000.0;
 /// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
 /// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up
 /// 20 cells from home or when its hero is out of sight.
@@ -569,16 +564,6 @@ impl World {
                 ),
                 once: false,
             })
-            .chain(data::get().start_monsters.iter().map(|kind| Spawn {
-                map: start.map,
-                at: IVec2::from_array(start.at),
-                spread: START_SPREAD,
-                amount: START_AMOUNT,
-                respawn_ms: START_RESPAWN_MS,
-                kind: kind.clone(),
-                toml: None,
-                once: false,
-            }))
             .collect::<Vec<_>>();
         let exits = data::get()
             .maps()
@@ -3115,14 +3100,16 @@ mod tests {
                 .try_iter()
                 .any(|msg| matches!(msg, Down::Said { .. }))
         );
-        let monster = *world.players[&1]
+        let monster = *world
             .monsters
             .iter()
-            .find(|id| {
-                let m = &world.monsters[id];
-                m.hp > 0 && !world.kinds[&world.spawns[m.spawn].kind].passive
+            .find(|(_, m)| {
+                m.map == start().map
+                    && m.hp > 0
+                    && !world.kinds[&world.spawns[m.spawn].kind].passive
             })
-            .unwrap();
+            .unwrap()
+            .0;
         let exp = world.players[&2].hero.exp;
         let bystander_exp = world.players[&3].hero.exp;
         world.hurt_monster(1, monster, u32::MAX, None, false, false);
@@ -3299,14 +3286,19 @@ mod tests {
         world.tick(world.now() + GROUND_MS);
         assert!(world.ground.is_empty());
 
-        let monster = *world.players[&1]
+        let (&monster, m) = world
             .monsters
             .iter()
-            .find(|id| {
-                let kind = &world.kinds[&world.spawns[world.monsters[id].spawn].kind];
-                !kind.passive && kind.silver > 0
+            .find(|(_, m)| {
+                let kind = &world.kinds[&world.spawns[m.spawn].kind];
+                m.map == start().map && !kind.passive && kind.silver > 0
             })
             .unwrap();
+        let (m_map, m_cell) = (m.map, m.cell.to_array());
+        world.relocate(1, m_map, m_cell);
+        world.relocate(2, m_map, m_cell);
+        let _ = one.try_iter().count();
+        let _ = two.try_iter().count();
         world.rng = 3;
         let life = world.monsters[&monster].hp;
         world.hurt_monster(2, monster, u32::MAX, None, true, false);
@@ -3664,9 +3656,9 @@ mod tests {
         let passive = |world: &World, id: &u32| {
             world.kinds[&world.spawns[world.monsters[id].spawn].kind].passive
         };
-        let monster = *world.players[&1]
+        let monster = *world
             .monsters
-            .iter()
+            .keys()
             .find(|&id| world.monsters[id].hp > 0 && !passive(&world, id))
             .unwrap();
         let at = world.monsters[&monster].cell;

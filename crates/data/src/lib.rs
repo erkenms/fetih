@@ -676,8 +676,6 @@ pub struct Data {
     by_key: HashMap<String, MapId>,
     pub monsters: HashMap<String, Monster>,
     pub spawns: Vec<Spawn>,
-    /// Around where heroes start, the weakest monsters.
-    pub start_monsters: Vec<String>,
     pub npcs: Vec<Npc>,
     /// Every item key, a grade's (`_v2`, `_refined`, …) too, to its number.
     pub items: HashMap<String, u32>,
@@ -901,13 +899,6 @@ struct RawLoot {
 }
 
 #[derive(Deserialize)]
-struct RawSpawns {
-    start: Vec<String>,
-    #[serde(flatten)]
-    maps: BTreeMap<String, Vec<RawSpawn>>,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawSpawn {
     monster: String,
@@ -1111,14 +1102,9 @@ fn load() -> Result<Data, String> {
             .ok_or_else(|| format!("{file}: no monster {key}"))
     };
 
-    let raw: RawSpawns = parse("spawns.toml")?;
-    let start_monsters = raw
-        .start
-        .iter()
-        .map(|k| monster("spawns.toml", k))
-        .collect::<Result<_, _>>()?;
+    let raw: BTreeMap<String, Vec<RawSpawn>> = parse("spawns.toml")?;
     let mut spawns = Vec::new();
-    for (m, list) in &raw.maps {
+    for (m, list) in &raw {
         for s in list {
             spawns.push(Spawn {
                 monster: monster("spawns.toml", &s.monster)?,
@@ -1217,7 +1203,6 @@ fn load() -> Result<Data, String> {
         by_key,
         monsters,
         spawns,
-        start_monsters,
         npcs,
         items,
         item_types,
