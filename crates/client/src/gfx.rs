@@ -1886,17 +1886,20 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(pos.xy);
     let hi = vec2<i32>(textureDimensions(world)) - 1;
     let e = textureLoad(world, p, 0).rgb;
-    let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
-    let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
-    let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
-    let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
-    let mn = min(min(b, d), min(f, h));
-    let mx = max(max(b, d), max(f, h));
-    let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
-    let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
-    let lobes = max(-hit_min, hit_max);
-    let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
-    var c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+    var c = e;
+    if scene.look.w > 0.0 {
+        let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
+        let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
+        let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
+        let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
+        let mn = min(min(b, d), min(f, h));
+        let mx = max(max(b, d), max(f, h));
+        let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
+        let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
+        let lobes = max(-hit_min, hit_max);
+        let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
+        c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+    }
 
     // A shaken view smears along its travel.
     let blur = min(scene.motion.x, 12.0);
@@ -1988,6 +1991,9 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let base = at(pos.xy);
     let w = world_at(pos.xy);
     let amount = scene.look.x * water_cells(w);
+    if amount <= 0.002 {
+        return base;
+    }
     let wet = amount * watery(base.rgb);
     if wet <= 0.002 {
         return base;
