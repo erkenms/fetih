@@ -827,7 +827,7 @@ impl World {
         });
     }
 
-    /// What hero `by`'s spell does to hero `id`; it's shown to all who see it.
+    /// What hero `by`'s spell does to hero `id`; returns whether it took effect.
     fn impact_hero(
         &mut self,
         by: u32,
@@ -835,30 +835,36 @@ impl World {
         spell: Option<(u32, usize)>,
         impact: SkillImpact,
         now: f64,
-    ) {
+    ) -> bool {
         use SkillImpact::*;
         let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&id)) else {
-            return;
+            return false;
         };
         let map = p.hero.map;
         if (id != by && !p.heroes.contains(&id)) || q.hero.map != map {
-            return;
+            return false;
         }
         let friendly = matches!(impact, Heal(_) | Buff { .. } | Roar | Cleanse { .. });
         if friendly && q.dead() && !matches!(impact, Cleanse { .. }) {
-            return;
+            return false;
         }
-        if !friendly
-            && (!q.hurtable(now) || map.get().peaceful)
-            && !matches!(impact, Displace { .. })
-        {
-            return;
+        // The blow that kills a hero still throws its body.
+        let open = if matches!(impact, Displace { .. }) {
+            now >= q.hero.protected_until as f64
+        } else {
+            q.hurtable(now)
+        };
+        if !friendly && (!open || map.get().peaceful) {
+            return false;
         }
-        if !friendly && id != by && !matches!(impact, Displace { .. }) {
+
+        if !friendly && id != by {
             if !self.pk_allows(by, id, now) {
-                return;
+                return false;
             }
-            self.pk_attack(by, id, now);
+            if !matches!(impact, Displace { .. }) {
+                self.pk_attack(by, id, now);
+            }
         }
         let (p, q) = (&self.players[&by], &self.players[&id]);
         // Sure against a lower battle power, 5 in 100 less for each point above.
@@ -874,6 +880,11 @@ impl World {
                             .get(level)
                             .is_some_and(|r| r.weapon_share().is_some())
                 });
+                if !physical
+                    && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1)
+                {
+                    return false;
+                }
                 let resistance =
                     source
                         .and_then(|(s, _)| s.resisted_by.as_ref())
@@ -892,7 +903,7 @@ impl World {
                     },
                 );
                 self.hurt_hero(by, id, damage, physical, now);
-                return;
+                return true;
             }
             LifeShare(share) => {
                 let hp = self.players[&id].hero.hp;
@@ -907,7 +918,7 @@ impl World {
                     },
                 );
                 self.take_blow(id, Target::Hero(by), damage, now);
-                return;
+                return true;
             }
             DispelFly { share, chance } => {
                 let took = q.fight.status.flying(now)
@@ -934,7 +945,7 @@ impl World {
                         },
                     );
                     self.take_blow(id, Target::Hero(by), damage, now);
-                    return;
+                    return true;
                 }
             }
             Heal(amount) => {
@@ -952,7 +963,7 @@ impl World {
                 chance,
             } => {
                 if self.below(100) >= chance.min(100).saturating_sub(penalty) {
-                    return;
+                    return false;
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
                 let q = self.players.get_mut(&id).unwrap();
@@ -1001,7 +1012,7 @@ impl World {
                     Some(STIGMA) => st.stigma = value,
                     Some(MAGIC_SHIELD) => st.defense_buff = value,
                     Some(STAR_ACCURACY) => st.accuracy_buff = value,
-                    _ => return,
+                    _ => return false,
                 }
             }
             Roar => self
@@ -1022,6 +1033,7 @@ impl World {
                 }
             }
             Displace { cell, motion } => {
+                self.dismount(id);
                 let to = IVec2::from_array(cell);
                 let q = self.place_player(id, map, cell);
                 q.displaced_until = now + f64::from(motion.duration());
@@ -1034,7 +1046,7 @@ impl World {
         ) && let Some((skill, level)) = spell
         {
             self.missed(by, skill, level, Aim::Role(Target::Hero(id)));
-            return;
+            return false;
         }
         self.tell_near(
             id,
@@ -1048,6 +1060,7 @@ impl World {
         if matches!(impact, Displace { .. }) {
             self.refresh(id);
         }
+        true
     }
 
     fn dismount(&mut self, id: u32) -> bool {
@@ -1137,7 +1150,6 @@ impl World {
         match target {
             Target::Monster(m) => self.displace_monster(by, m, to, motion, spell, now),
             Target::Hero(q) => {
-                self.dismount(q);
                 self.impact_hero(
                     by,
                     q,
@@ -1170,7 +1182,9 @@ impl World {
         if guaranteed || self.below(100) < chance {
             match target {
                 Target::Monster(m) => self.mark_monster(by, m, None, SkillImpact::Mark(secs), now),
-                Target::Hero(q) => self.impact_hero(by, q, None, SkillImpact::Mark(secs), now),
+                Target::Hero(q) => {
+                    self.impact_hero(by, q, None, SkillImpact::Mark(secs), now);
+                }
             }
         }
     }
@@ -2374,7 +2388,7 @@ impl World {
                 out
             }
             (_, Some(_)) => match aim {
-                Aim::Role(t) if self.alive(t) => vec![Some(t)],
+                Aim::Role(t) if self.hostile(by, t, now) => vec![Some(t)],
                 _ => Vec::new(),
             },
             _ => Vec::new(),
@@ -2807,7 +2821,7 @@ impl World {
 
     /// Mortal Drag's hook takes hold.
     fn land_drag(&mut self, by: u32, target: Target, to: IVec2, now: f64) {
-        if self.players.get(&by).is_some_and(|p| !p.dead()) && self.alive(target) {
+        if self.players.get(&by).is_some_and(|p| !p.dead()) && self.hostile(by, target, now) {
             let level = self.players[&by]
                 .hero
                 .skills
