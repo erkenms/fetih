@@ -1116,6 +1116,27 @@ impl Game {
         self.send_become(profession.0, level, 0, u32::MAX, u32::MAX, 0);
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.send_outfit();
+        let tier = match preset {
+            Preset::Starter => 0,
+            Preset::Skilled => 3,
+            Preset::Maxed => data::SUBCLASS_TOP,
+        };
+        let subclasses = net::Subclasses {
+            joined: (tier > 0)
+                .then(|| data::get().subclasses.iter())
+                .into_iter()
+                .flatten()
+                .map(|s| net::Subclass {
+                    key: s.key.clone(),
+                    level: tier,
+                    phase: tier,
+                })
+                .collect(),
+            suit: false,
+            study: if preset == Preset::Skilled { 10_000 } else { 0 },
+        };
+        self.send_command(net::Command::Subclasses(subclasses.clone()));
+        self.hero.subclasses = subclasses;
         self.hero.profession = profession;
         self.hero.level = level;
         self.hero.exp = 0;
