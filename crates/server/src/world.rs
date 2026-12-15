@@ -2153,6 +2153,7 @@ impl World {
                 if body.trim().is_empty() {
                     return;
                 }
+                let to: String = to.chars().filter(|c| !c.is_control()).take(32).collect();
                 let p = &self.players[&conn];
                 let said = Down::Said {
                     channel,
