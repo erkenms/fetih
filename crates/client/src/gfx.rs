@@ -1485,8 +1485,14 @@ impl Gfx {
             },
         );
         self.queue.submit([encoder.finish()]);
-        buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        let (tx, rx) = channel();
+        buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
         self.device.poll(wgpu::Maintain::Wait);
+        rx.recv()
+            .context("screenshot readback channel closed")?
+            .context("map screenshot buffer")?;
         let data = buf.slice(..).get_mapped_range();
         let mut img = image::RgbaImage::new(size.0, size.1);
         for y in 0..size.1 {
