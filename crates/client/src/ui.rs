@@ -3554,9 +3554,25 @@ impl Ui {
             self.hot
                 .push(("173-1093".into(), field_at, field_size, false));
             let text_at = field_at + Vec2::new(4.0, 3.0);
-            self.font.draw(gfx, f, &input.text, text_at, PX, WHITE, dpi);
+            let inner_w = (field_size.x - 8.0).max(1.0);
+            let text = input.text.as_str();
+            let mut start = 0;
+            while start < input.cursor && self.font.width(&text[start..input.cursor], PX) > inner_w
+            {
+                start = TextInput::next(text, start);
+            }
+            let mut end = start;
+            while end < text.len() {
+                let next = TextInput::next(text, end);
+                if self.font.width(&text[start..next], PX) > inner_w {
+                    break;
+                }
+                end = next;
+            }
+            self.font
+                .draw(gfx, f, &text[start..end], text_at, PX, WHITE, dpi);
             if self.chat_focus == ChatFocus::NpcInput && ((now / 500.0) as u64).is_multiple_of(2) {
-                let cx = self.font.width(&input.text[..input.cursor], PX);
+                let cx = self.font.width(&text[start..input.cursor], PX);
                 kit::fill(
                     gfx,
                     f,
