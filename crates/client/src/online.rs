@@ -809,6 +809,10 @@ impl Game {
                 self.hero.profession = Profession(profession);
                 self.refresh_model();
             }
+            Down::Subclasses(s) => {
+                self.hero.subclasses = s;
+                self.refresh_model();
+            }
             Down::Leveled { id, level } => {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.level = level;
@@ -1400,6 +1404,9 @@ impl Game {
         }
         for action in self.ui.team_acts.drain(..) {
             o.send(Up::Team(action));
+        }
+        for act in self.ui.subclass_acts.drain(..) {
+            o.send(Up::Subclass(act));
         }
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });

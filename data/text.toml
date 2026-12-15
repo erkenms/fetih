@@ -245,3 +245,12 @@ item_tornado_book = "Ateş Taocusu 160 Maneviyat ve 3. ateş seviyesinden sonra 
 item_wand_book = "Değnek yeteneği. Bir hattaki birçok hedefe saldırır."  # Wand skill. Attack multiple targets in a straight line.
 item_wand_ranged_book = "Değnek yeteneği. Uzaktan saldırı."  # Wand skill. Ranged attack.
 item_warrior_xp_book = "40. seviye üstü Savaşçılar için XP yeteneği. Uzaktaki tek hedefe ağır hasar verir."  # An XP skill for level 40+ Warrior. Deals a high damage on a single target from a distance.
+
+# The subclass window.
+subclass_title = "Alt Sınıflar"  # Sub-classes
+subclass_too_low = "Alt sınıfa katılmak için en az %s. seviye olmalısın."  # You must be at least Level %d to join that Sub-class.
+subclass_lev = "Sv.%s"  # Lv.%d
+subclass_phase = " (Aşama %s)"  # Phase %d
+subclass_study = "Çalışma Puanı:"  # Study Points:
+subclass_raise_needs = "Sv.%s için karakter seviyesi %s ve %s çalışma puanı gerekir."  # Lv.%d requires: Character Level: %d, Study Points: %I64d
+subclass_dead = "Seviye yükseltmeden önce dirilmelisin."  # You must Revive before upgrading the level.

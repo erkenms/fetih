@@ -21,6 +21,8 @@ use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
+mod subclass;
+
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
 const ROWS_BAG: usize = rules::gear::BAG_ROWS;
@@ -209,11 +211,12 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 6] = [
+const GROUPS: [(&str, &[&str]); 7] = [
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("153", &["153"]),
     ("137", &["137"]),
     ("2232", &["2232"]),
+    ("594", &["594"]),
     ("menu", &["menu"]),
     ("skills", &["skills"]),
 ];
@@ -286,6 +289,9 @@ const ACTIONS: [(&str, u32); 10] = [
     ("140-1090", 200),
     ("140-1091", crate::hero::SIT),
 ];
+/// `CDlgDanceAct`'s 16 buttons, `421-2719` on, hold the hero's dances in order.
+const DANCE_KEY: usize = 2719;
+const DANCE_BUTTONS: usize = 16;
 const CHAT_MAX_MESSAGES: usize = 200;
 /// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
 const EMOTE: u32 = 0xE000;
@@ -1205,6 +1211,8 @@ const SKILL_ROWS: usize = 6;
 enum ActionPanel {
     Actions,
     Emoticons(usize),
+    /// `CDlgDance` (window 421).
+    Dances,
 }
 
 struct Control {
@@ -1324,6 +1332,14 @@ pub struct Ui {
     shop: Option<ShopUi>,
     pub shop_acts: Vec<ShopAct>,
     pub item_acts: Vec<ItemAct>,
+    subclass: bool,
+    /// `CDlgSubProfession`'s title plate.
+    subclass_plate: Option<Plate>,
+    pub subclass_acts: Vec<net::SubclassAct>,
+    /// The hero as the subclass window reads it.
+    subclasses: net::Subclasses,
+    level: u32,
+    dead: bool,
 }
 
 impl Ui {
@@ -1416,14 +1432,14 @@ impl Ui {
         // bar's: tabs (`367`) at 574, 520, the panel 30 px under them, 152 px tall.
         let shift = bar + Vec2::new(CHAT_BAR.x - 4.0, -4.0)
             - Vec2::new(574.0 + EMOTION_W, 550.0 + EMOTION_BG.y);
-        for key in ["0-367", "0-274", "0-140"] {
+        for key in ["0-367", "0-274", "0-140", "0-421"] {
             controls.entry(key.into()).and_modify(|c| c.pos += shift);
         }
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
         // The pager centred on the widened emotion panel, as it is on the window.
-        for key in ["274-1721", "274-1722"] {
+        for key in ["274-1721", "274-1722", "0-421"] {
             controls
                 .entry(key.into())
                 .and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
@@ -1468,6 +1484,9 @@ impl Ui {
         let sheet_plate = decode_pic("openhole_equipoutbg")
             .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
             .context("no character window picture")?;
+        // The title band's words are 268..400 × 8..24.
+        let subclass_plate =
+            decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
         let bar = controls
             .get("0-130")
             .and_then(|c| c.ani.as_deref())
@@ -1561,6 +1580,7 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             sheet_plate,
+            subclass_plate,
             orbs,
             xp_well,
             menu_grip,
@@ -1623,6 +1643,11 @@ impl Ui {
             shop: None,
             shop_acts: Vec::new(),
             item_acts: Vec::new(),
+            subclass: false,
+            subclass_acts: Vec::new(),
+            subclasses: Default::default(),
+            level: 0,
+            dead: false,
         })
     }
 
@@ -1902,6 +1927,7 @@ impl Ui {
         }
 
         let stats = hero.stats(self.worn_items());
+        self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
         self.chat(gfx, f, dpi, now);
         if let Some(at) = self.at("0-menu") {
@@ -2003,6 +2029,13 @@ impl Ui {
                 Some("check65"),
                 matches!(page, Page::Skill(_)),
             );
+            self.control_as(
+                gfx,
+                f,
+                "131-3009",
+                Some("fitwork_queryfitworkbtn"),
+                self.subclass,
+            );
             self.button(gfx, f, "131-1027", "public_closesignbtn");
             if matches!(page, Page::Equipment | Page::Alternate) {
                 self.attributes(gfx, f, &stats, dpi);
@@ -2026,6 +2059,7 @@ impl Ui {
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, now);
         self.npc_dialog_window(gfx, f, dpi, now);
+        self.subclass_window(gfx, f, dpi);
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
@@ -3828,11 +3862,35 @@ impl Ui {
         let actions = matches!(panel, ActionPanel::Actions);
         for (key, section, selected) in [
             ("367-2475", "action_actbtn", actions),
-            ("367-2476", "action_phizbtn", !actions),
+            (
+                "367-2476",
+                "action_phizbtn",
+                matches!(panel, ActionPanel::Emoticons(_)),
+            ),
             ("367-2477", "action_mutbtn", false),
-            ("367-2718", "action_dancebtn", false),
+            (
+                "367-2718",
+                "action_dancebtn",
+                matches!(panel, ActionPanel::Dances),
+            ),
         ] {
             self.control_as(gfx, f, key, Some(section), selected);
+        }
+        if matches!(panel, ActionPanel::Dances) {
+            let dances: Vec<_> = self.subclasses.dances().take(DANCE_BUTTONS).collect();
+            for (i, dance) in dances.into_iter().enumerate() {
+                let key = format!("421-{}", DANCE_KEY + i);
+                let (Some(at), size) = (self.at(&key), self.size(&key)) else {
+                    continue;
+                };
+                let held = self.down.as_deref() == Some(key.as_str());
+                let section = format!("action_dance{}btn", dance.action);
+                if let Some(path) = self.picture(&section, held as usize).cloned() {
+                    self.pic(gfx, f, &path, at);
+                }
+                self.hot.push((key, at, size, true));
+            }
+            return;
         }
         let ActionPanel::Emoticons(page) = panel else {
             for (i, (key, _)) in ACTIONS.iter().enumerate() {
@@ -4943,6 +5001,22 @@ impl Ui {
             self.magic_tip(gfx, f, skill, hero, dpi);
             return;
         }
+        let dance = self
+            .hit(self.mouse)
+            .and_then(|k| {
+                k.strip_prefix("421-")?
+                    .parse::<usize>()
+                    .ok()?
+                    .checked_sub(DANCE_KEY)
+            })
+            .and_then(|i| self.subclasses.dances().nth(i));
+        if let Some(tip) = dance
+            .map(|d| d.name.clone())
+            .or_else(|| self.subclass_tip())
+        {
+            self.text_tip(gfx, f, &[tip], dpi);
+            return;
+        }
         if self.hit(self.mouse) == Some("vigor") {
             let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
             self.text_tip(
@@ -5490,7 +5564,7 @@ impl Ui {
             self.npc_replies.push((id, String::new()));
             return Hit::Click;
         }
-        if self.try_buy_shop(key) {
+        if self.try_buy_shop(key) || self.subclass_click(key) {
             return Hit::Click;
         }
         if key.starts_with("0-") {
@@ -5630,6 +5704,16 @@ impl Ui {
                     .then_some(ActionPanel::Emoticons(0));
             }
             "367-2475" => self.action_panel = Some(ActionPanel::Actions),
+            "367-2718" => self.action_panel = Some(ActionPanel::Dances),
+            other
+                if let Some(n) = other
+                    .strip_prefix("421-")
+                    .and_then(|n| n.parse::<usize>().ok()?.checked_sub(DANCE_KEY))
+                    .and_then(|i| self.subclasses.dances().nth(i))
+                    .map(|d| d.action) =>
+            {
+                return Hit::Gesture(n);
+            }
             "367-2476" if !matches!(self.action_panel, Some(ActionPanel::Emoticons(_))) => {
                 self.action_panel = Some(ActionPanel::Emoticons(0));
             }
@@ -5645,6 +5729,7 @@ impl Ui {
                 self.action_panel = Some(ActionPanel::Emoticons(page));
             }
             "131-1504" => self.sheet = Some(Page::Role),
+            "131-3009" => self.toggle_subclass(),
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1030" => self.sheet = Some(Page::Alternate),
             // `CDlgSubWeapon::OnBtnChgEquipMode`.

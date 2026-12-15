@@ -521,6 +521,7 @@ impl Game {
             hero::Profession(saved.profession),
             saved.level,
         );
+        hero.subclasses = saved.subclasses.clone();
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -1073,6 +1074,7 @@ impl Game {
             self.status.shadow,
             self.hero.mounted,
             self.battle_power(),
+            &self.hero.subclasses,
         )
     }
 
@@ -6200,6 +6202,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             alt_on: false,
             skills: rules::skill::starter(10),
             practice: Vec::new(),
+            subclasses: Default::default(),
         };
         for msg in [
             net::Down::Welcome {
