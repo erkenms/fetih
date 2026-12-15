@@ -276,7 +276,7 @@ leave = "Hazır değilim!"
 name = "Eczacı"
 look = 3
 map = "twin_city"
-at = [292, 272]
+at = [338, 229]
 dir = 0
 sells = "pharmacy"
 
@@ -284,7 +284,7 @@ sells = "pharmacy"
 name = "Demirci"
 look = 5
 map = "twin_city"
-at = [295, 267]
+at = [319, 232]
 dir = 0
 sells = "twin_city_weapons"
 
@@ -292,7 +292,7 @@ sells = "twin_city_weapons"
 name = "Zırhçı"
 look = 4
 map = "twin_city"
-at = [300, 264]
+at = [284, 266]
 dir = 0
 sells = "twin_city_armor"
 
@@ -300,7 +300,7 @@ sells = "twin_city_armor"
 name = "Ambarcı"
 look = 1
 map = "twin_city"
-at = [304, 264]
+at = [296, 251]
 dir = 0
 sells = "twin_city_warehouse"
 
@@ -308,7 +308,7 @@ sells = "twin_city_warehouse"
 name = "SeyyarSatıcı"
 look = 270
 map = "twin_city"
-at = [308, 268]
+at = [284, 262]
 dir = 0
 sells = "twin_city_peddler"
 
