@@ -63,7 +63,7 @@ name = "Alt Sınıf Merkezi"
 art = "forum"
 peaceful = true
 exits = [
-    { at = [51, 73], to = "job_center", land = [274, 184] },
+    { at = [51, 73], to = "twin_city", land = [274, 184] },
 ]
 
 [arena]
