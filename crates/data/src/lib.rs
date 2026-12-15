@@ -143,6 +143,8 @@ pub struct Item {
     pub magic_attack: u32,
     pub magic_defense: u32,
     pub attack_range: u32,
+    /// The hair it puts on the hero while worn.
+    pub hair: Option<u32>,
 }
 
 /// A stat the same for every grade, or one a grade.
@@ -191,6 +193,7 @@ struct RawItem {
     #[serde(default = "one")]
     range: u32,
     about: Option<String>,
+    hair: Option<u32>,
 }
 
 fn one() -> u32 {
@@ -275,6 +278,7 @@ fn load_items(
                 magic_attack: Graded::at(&r.magic_attack, grade),
                 magic_defense: Graded::at(&r.magic_defense, grade),
                 attack_range: r.range,
+                hair: r.hair,
             };
             if types.insert(id, item).is_some() {
                 return Err(format!("items.toml: two items are number {id}"));

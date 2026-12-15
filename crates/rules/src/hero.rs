@@ -249,10 +249,15 @@ pub fn look(inv: &Inventory) -> Look {
         (None, Some(_)) => 700,
         _ => 0,
     };
+    let garment = inv.worn(Gear::Garment);
+    let hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
         body: 3,
-        armor: inv.worn(Gear::Body).map_or(0, round),
-        head: inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
+        armor: garment.or(inv.worn(Gear::Body)).map_or(0, round),
+        head: match hair {
+            Some(hair) => 119_000 + hair,
+            None => inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
+        },
         stance,
         // An accessory shows instead of what it dresses.
         right: right.map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),

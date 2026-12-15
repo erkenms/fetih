@@ -5,8 +5,8 @@
 # digit of 3, 4 and 5 is normal (a key with `_v2`, `_v3`), 6 refined, 7 unique, 8 elite and
 # 9 super (`_refined`, `_unique`, `_elite`, `_super`). A stat that differs by grade is a list,
 # one a grade. `kind` and `about` name `text.toml`'s `kind_…` and `item_…` lines; `needs`, the
-# profession (`classes.toml`) that may use it, or a higher rank of its class. A name's comment
-# is the client's English name.
+# profession (`classes.toml`) that may use it, or a higher rank of its class; `hair`, the hair
+# it puts on the hero while worn. A name's comment is the client's English name.
 
 [iron_helmet]
 name = "Demir Miğfer"  # IronHelmet
@@ -21514,3 +21514,2820 @@ kind = "crop"
 level = 30
 price = 20000
 
+# Garments and weapon accessories change only how the hero looks. Where the client gives
+# several garments one name, a color set is named by its color and the rest numbered.
+
+[performer_suit]
+name = "Sanatçı Kostümü"
+type = 899040
+kind = "garment"
+hair = 356
+about = "garment"
+
+[white_phoenix]
+name = "Beyaz Anka"  # WhitePhoenix
+type = 181305
+kind = "garment"
+price = 100
+about = "garment"
+
+[white_elegance]
+name = "Beyaz Zerafet"  # WhiteElegance
+type = 181315
+kind = "garment"
+price = 100
+about = "garment"
+
+[white_celestial]
+name = "Beyaz Gökçe"  # WhiteCelestial
+type = 181325
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_white]
+name = "Düğün Elbisesi (Beyaz)"  # WeddingGown
+type = 181335
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_white]
+name = "Düğün Elbisesi (Beyaz)"  # ColorfulDress
+type = 181345
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_white]
+name = "Kara Büyücü (Beyaz)"  # DarkWizard
+type = 181355
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_white]
+name = "Bozkır Rüzgarı (Beyaz)"  # PrairieWind
+type = 181365
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_white]
+name = "Tienşen Şarkısı (Beyaz)"  # SongofTianshan
+type = 181375
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_white]
+name = "Asil Rütbe (Beyaz)"  # RoyalDignity
+type = 181385
+kind = "garment"
+price = 100
+about = "garment"
+
+[ugly_duck]
+name = "Çirkin Ördek"  # UglyDuck
+type = 181395
+kind = "garment"
+about = "garment"
+
+[brown_phoenix]
+name = "Kahverengi Anka"  # BrownPhoenix
+type = 181405
+kind = "garment"
+price = 100
+about = "garment"
+
+[brown_elegance]
+name = "Kahverengi Gökçe"  # BrownElegance
+type = 181415
+kind = "garment"
+price = 100
+about = "garment"
+
+[brown_celestial]
+name = "Siyah Anka"  # BrownCelestial
+type = 181425
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_brown]
+name = "Düğün Elbisesi (Kahverengi)"  # WeddingGown
+type = 181435
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_brown]
+name = "Düğün Elbisesi (Kahverengi)"  # ColorfulDress
+type = 181445
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_brown]
+name = "Kara Büyücü (Kahverengi)"  # DarkWizard
+type = 181455
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_brown]
+name = "Bozkır Rüzgarı (Kahverengi)"  # PrairieWind
+type = 181465
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_brown]
+name = "Tienşen Şarkısı (Kahverengi)"  # SongofTianshan
+type = 181475
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_brown]
+name = "Asil Rütbe (Kahverengi)"  # RoyalDignity
+type = 181485
+kind = "garment"
+price = 100
+about = "garment"
+
+[black_phoenix]
+name = "Siyah Anka"  # BlackPhoenix
+type = 181505
+kind = "garment"
+price = 100
+about = "garment"
+
+[black_elegance]
+name = "Siyah Zerafet"  # BlackElegance
+type = 181515
+kind = "garment"
+price = 100
+about = "garment"
+
+[black_celestial]
+name = "Siyah Gökçe"  # BlackCelestial
+type = 181525
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_black]
+name = "Düğün Elbisesi (Siyah)"  # WeddingGown
+type = 181535
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_black]
+name = "Düğün Elbisesi (Siyah)"  # ColorfulDress
+type = 181545
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_black]
+name = "Kara Büyücü (Siyah)"  # DarkWizard
+type = 181555
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_black]
+name = "Bozkır Rüzgarı (Siyah)"  # PrairieWind
+type = 181565
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_black]
+name = "Tienşen Şarkısı (Siyah)"  # SongofTianshan
+type = 181575
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_black]
+name = "Asil Rütbe (Siyah)"  # RoyalDignity
+type = 181585
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_phoenix]
+name = "Kırmızı Anka"  # RedPhoenix
+type = 181605
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_elegance]
+name = "Kırmızı Zerafet"  # RedElegance
+type = 181615
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_celestial]
+name = "Kırmızı Gökçe"  # RedCelestial
+type = 181625
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_red]
+name = "Düğün Elbisesi (Kırmızı)"  # WeddingGown
+type = 181635
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_red]
+name = "Düğün Elbisesi (Kırmızı)"  # ColorfulDress
+type = 181645
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_red]
+name = "Kara Büyücü (Kırmızı)"  # DarkWizard
+type = 181655
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_red]
+name = "Bozkır Rüzgarı (Kırmızı)"  # PrairieWind
+type = 181665
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_red]
+name = "Tienşen Şarkısı (Kırmızı)"  # SongofTianshan
+type = 181675
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_red]
+name = "Asil Rütbe (Kırmızı)"  # RoyalDignity
+type = 181685
+kind = "garment"
+price = 100
+about = "garment"
+
+[green_phoenix]
+name = "Yeşil Anka"  # GreenPhoenix
+type = 181705
+kind = "garment"
+price = 100
+about = "garment"
+
+[green_elegance]
+name = "Yeşil Zerafet"  # GreenElegance
+type = 181715
+kind = "garment"
+price = 100
+about = "garment"
+
+[cyan_celestial]
+name = "Siyan Gökçe"  # CyanCelestial
+type = 181725
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_green]
+name = "Düğün Elbisesi (Yeşil)"  # WeddingGown
+type = 181735
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_green]
+name = "Düğün Elbisesi (Yeşil)"  # ColorfulDress
+type = 181745
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_green]
+name = "Kara Büyücü (Yeşil)"  # DarkWizard
+type = 181755
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_green]
+name = "Bozkır Rüzgarı (Yeşil)"  # PrairieWind
+type = 181765
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_green]
+name = "Tienşen Şarkısı (Yeşil)"  # SongofTianshan
+type = 181775
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_green]
+name = "Asil Rütbe (Yeşil)"  # RoyalDignity
+type = 181785
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_phoenix]
+name = "Mavi Anka"  # BluePhoenix
+type = 181805
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_elegance]
+name = "Mavi Zerafet"  # BlueElegance
+type = 181815
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_celestial]
+name = "Mavi Gökçe"  # BlueCelestial
+type = 181825
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_blue]
+name = "Düğün Elbisesi (Mavi)"  # WeddingGown
+type = 181835
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_blue]
+name = "Düğün Elbisesi (Mavi)"  # ColorfulDress
+type = 181845
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_blue]
+name = "Kara Büyücü (Mavi)"  # DarkWizard
+type = 181855
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_blue]
+name = "Bozkır Rüzgarı (Mavi)"  # PrairieWind
+type = 181865
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_blue]
+name = "Tienşen Şarkısı (Mavi)"  # SongofTianshan
+type = 181875
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_blue]
+name = "Asil Rütbe (Mavi)"  # RoyalDignity
+type = 181885
+kind = "garment"
+price = 100
+about = "garment"
+
+[purple_phoenix]
+name = "Mor Anka"  # PurplePhoenix
+type = 181905
+kind = "garment"
+price = 100
+about = "garment"
+
+[purple_elegance]
+name = "Mor Zerafet"  # PurpleElegance
+type = 181915
+kind = "garment"
+price = 100
+about = "garment"
+
+[purple_celestial]
+name = "Mor Gökçe"  # PurpleCelestial
+type = 181925
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_purple]
+name = "Düğün Elbisesi (Mor)"  # WeddingGown
+type = 181935
+kind = "garment"
+price = 100
+about = "garment"
+
+[colorful_dress_purple]
+name = "Düğün Elbisesi (Mor)"  # ColorfulDress
+type = 181945
+kind = "garment"
+price = 100
+about = "garment"
+
+[dark_wizard_purple]
+name = "Kara Büyücü (Mor)"  # DarkWizard
+type = 181955
+kind = "garment"
+price = 100
+about = "garment"
+
+[prairie_wind_purple]
+name = "Bozkır Rüzgarı (Mor)"  # PrairieWind
+type = 181965
+kind = "garment"
+price = 100
+about = "garment"
+
+[songof_tianshan_purple]
+name = "Tienşen Şarkısı (Mor)"  # SongofTianshan
+type = 181975
+kind = "garment"
+price = 100
+about = "garment"
+
+[royal_dignity_purple]
+name = "Asil Rütbe (Mor)"  # RoyalDignity
+type = 181985
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_white]
+name = "Güney Bulut (Beyaz)"  # SouthofCloud
+type = 182305
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_white]
+name = "Şenlik Ateşi (Beyaz)"  # BonfireNight
+type = 182315
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_white]
+name = "Melekotu Elbise (Beyaz)"  # AngelicalDress
+type = 182325
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_white]
+name = "Mavi Rüya (Beyaz)"  # BlueDream
+type = 182335
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_white]
+name = "Ay Orkidesi (Beyaz)"  # MoonOrchid
+type = 182345
+kind = "garment"
+price = 100
+about = "garment"
+
+[feather_dress]
+name = "Deri Elbise"  # FeatherDress
+type = 182355
+kind = "garment"
+about = "garment"
+
+[heaven_scent_white]
+name = "Cennet Kokusu (Beyaz)"  # HeavenScent
+type = 182365
+kind = "garment"
+price = 100
+about = "garment"
+
+[cherry_blossom]
+name = "Kiraz Çiçeği"  # CherryBlossom
+type = 182375
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_white]
+name = "Düş Çiçekleri (Beyaz)"  # DreaminFlowers
+type = 182385
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_brown]
+name = "Güney Bulut (Kahverengi)"  # SouthofCloud
+type = 182405
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_brown]
+name = "Şenlik Ateşi (Kahverengi)"  # BonfireNight
+type = 182415
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_brown]
+name = "Melekotu Elbise (Kahverengi)"  # AngelicalDress
+type = 182425
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_brown]
+name = "Mavi Rüya (Kahverengi)"  # BlueDream
+type = 182435
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_brown]
+name = "Ay Orkidesi (Kahverengi)"  # MoonOrchid
+type = 182445
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_brown]
+name = "Cennet Kokusu (Kahverengi)"  # HeavenScent
+type = 182465
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_brown]
+name = "Düş Çiçekleri (Kahverengi)"  # DreaminFlowers
+type = 182485
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_black]
+name = "Güney Bulut (Siyah)"  # SouthofCloud
+type = 182505
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_black]
+name = "Şenlik Ateşi (Siyah)"  # BonfireNight
+type = 182515
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_black]
+name = "Melekotu Elbise (Siyah)"  # AngelicalDress
+type = 182525
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_black]
+name = "Mavi Rüya (Siyah)"  # BlueDream
+type = 182535
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_black]
+name = "Ay Orkidesi (Siyah)"  # MoonOrchid
+type = 182545
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_black]
+name = "Cennet Kokusu (Siyah)"  # HeavenScent
+type = 182565
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_black]
+name = "Düş Çiçekleri (Siyah)"  # DreaminFlowers
+type = 182585
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_red]
+name = "Güney Bulut (Kırmızı)"  # SouthofCloud
+type = 182605
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_red]
+name = "Şenlik Ateşi (Kırmızı)"  # BonfireNight
+type = 182615
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_red]
+name = "Melekotu Elbise (Kırmızı)"  # AngelicalDress
+type = 182625
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_red]
+name = "Mavi Rüya (Kırmızı)"  # BlueDream
+type = 182635
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_red]
+name = "Ay Orkidesi (Kırmızı)"  # MoonOrchid
+type = 182645
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_red]
+name = "Cennet Kokusu (Kırmızı)"  # HeavenScent
+type = 182665
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_red]
+name = "Düş Çiçekleri (Kırmızı)"  # DreaminFlowers
+type = 182685
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_green]
+name = "Güney Bulut (Yeşil)"  # SouthofCloud
+type = 182705
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_green]
+name = "Şenlik Ateşi (Yeşil)"  # BonfireNight
+type = 182715
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_green]
+name = "Melekotu Elbise (Yeşil)"  # AngelicalDress
+type = 182725
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_green]
+name = "Mavi Rüya (Yeşil)"  # BlueDream
+type = 182735
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_green]
+name = "Ay Orkidesi (Yeşil)"  # MoonOrchid
+type = 182745
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_green]
+name = "Cennet Kokusu (Yeşil)"  # HeavenScent
+type = 182765
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_green]
+name = "Düş Çiçekleri (Yeşil)"  # DreaminFlowers
+type = 182785
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_blue]
+name = "Güney Bulut (Mavi)"  # SouthofCloud
+type = 182805
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_blue]
+name = "Şenlik Ateşi (Mavi)"  # BonfireNight
+type = 182815
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_blue]
+name = "Melekotu Elbise (Mavi)"  # AngelicalDress
+type = 182825
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_blue]
+name = "Mavi Rüya (Mavi)"  # BlueDream
+type = 182835
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_blue]
+name = "Ay Orkidesi (Mavi)"  # MoonOrchid
+type = 182845
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_blue]
+name = "Cennet Kokusu (Mavi)"  # HeavenScent
+type = 182865
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_blue]
+name = "Düş Çiçekleri (Mavi)"  # DreaminFlowers
+type = 182885
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_purple]
+name = "Güney Bulut (Mor)"  # SouthofCloud
+type = 182905
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_purple]
+name = "Şenlik Ateşi (Mor)"  # BonfireNight
+type = 182915
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_purple]
+name = "Melekotu Elbise (Mor)"  # AngelicalDress
+type = 182925
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_purple]
+name = "Mavi Rüya (Mor)"  # BlueDream
+type = 182935
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_purple]
+name = "Ay Orkidesi (Mor)"  # MoonOrchid
+type = 182945
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_purple]
+name = "Cennet Kokusu (Mor)"  # HeavenScent
+type = 182965
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_purple]
+name = "Düş Çiçekleri (Mor)"  # DreaminFlowers
+type = 182985
+kind = "garment"
+price = 100
+about = "garment"
+
+[sand_raider]
+name = "Kum Akıncısı"  # SandRaider
+type = 183305
+kind = "garment"
+about = "garment"
+
+[samurai_legacy]
+name = "Samuray Mirası"  # SamuraiLegacy
+type = 183315
+kind = "garment"
+about = "garment"
+
+[dusk_romance]
+name = "Gölgeli Aşk"  # DuskRomance
+type = 183325
+kind = "garment"
+about = "garment"
+
+[right_star_suit]
+name = "Parlak Yıldız Takımı"  # RightStarSuit
+type = 183335
+kind = "garment"
+price = 100
+about = "garment"
+
+[taekwondo_uniform]
+name = "Tekvando Üniforması"  # TaekwondoUniform
+type = 183345
+kind = "garment"
+about = "garment"
+
+[party_dress_lady]
+name = "Parti Elbisesi(Bayan)"  # PartyDress(Lady)
+type = 183365
+kind = "garment"
+about = "garment"
+
+[caribbean_pirate]
+name = "Karayip Korsanı"  # CaribbeanPirate
+type = 183375
+kind = "garment"
+about = "garment"
+
+[doctors_jacket]
+name = "Doktor Ceketi"  # Doctor'sJacket
+type = 183385
+kind = "garment"
+about = "garment"
+
+[delight_of_speed]
+name = "Hız Keyfi"  # Delight of Speed
+type = 183395
+kind = "garment"
+about = "garment"
+
+[nobody_suit]
+name = "Kimsesiz Takımı"  # NobodySuit
+type = 183405
+kind = "garment"
+about = "garment"
+
+[fancy_azure]
+name = "Süslü Mavi"  # FancyAzure
+type = 183425
+kind = "garment"
+about = "garment"
+
+[christmas_suit]
+name = "Yılbaşı Takımı"  # ChristmasSuit
+type = 183465
+kind = "garment"
+about = "garment"
+
+[flame_robe]
+name = "Alev Kaftanı"  # FlameRobe
+type = 183475
+kind = "garment"
+about = "garment"
+
+[charming_suit]
+name = "Büyüleyici Takım"  # CharmingSuit
+type = 183485
+kind = "garment"
+about = "garment"
+
+[caribbean_pirate_2]
+name = "Karayip Korsanı 2"  # CaribbeanPirate
+type = 183495
+kind = "garment"
+about = "garment"
+
+[fatal_allure]
+name = "Ölümcül Cazibe"  # FatalAllure
+type = 184305
+kind = "garment"
+price = 100
+about = "garment"
+
+[christmas_costume]
+name = "Yılbaşı Kostümü"  # ChristmasCostume
+type = 184315
+kind = "garment"
+price = 100
+about = "garment"
+
+[evernight]
+name = "Sonsuz Gece"  # Evernight
+type = 184325
+kind = "garment"
+price = 100
+about = "garment"
+
+[punk_rocker]
+name = "Punk Rockçı"  # PunkRocker
+type = 184335
+kind = "garment"
+about = "garment"
+
+[beach_suit]
+name = "Plaj Kıyafeti"  # BeachSuit
+type = 184345
+kind = "garment"
+about = "garment"
+
+[evening_wear]
+name = "Gece Giysisi"  # EveningWear
+type = 184355
+kind = "garment"
+about = "garment"
+
+[white_collar_suit]
+name = "Beyaz Yaka Takımı"  # WhiteCollarSuit
+type = 184365
+kind = "garment"
+price = 100
+about = "garment"
+
+[spartans_pride]
+name = "Sparta Gururu"  # Spartan'sPride
+type = 184375
+kind = "garment"
+about = "garment"
+
+[shanghai_blood_oath]
+name = "Şanghay Kan Yemini"  # ShanghaiBloodOath
+type = 184385
+kind = "garment"
+price = 100
+about = "garment"
+
+[spartans_pride_2]
+name = "Sparta Gururu 2"  # Spartan'sPride
+type = 184395
+kind = "garment"
+about = "garment"
+
+[family_business]
+name = "Shanghai Çetesi Giysisi"  # FamilyBusiness
+type = 184405
+kind = "garment"
+about = "garment"
+
+[phoenix_gown]
+name = "Anka Kaftan"  # PhoenixGown
+type = 185305
+kind = "garment"
+price = 100
+about = "garment"
+
+[swallowtail_gown]
+name = "Kırlangıç Kaftan"  # SwallowtailGown
+type = 185315
+kind = "garment"
+price = 100
+about = "garment"
+
+[white_celestial_2]
+name = "Beyaz Gökçe 2"  # WhiteCelestial
+type = 185325
+kind = "garment"
+price = 100
+about = "garment"
+
+[wedding_gown_2]
+name = "Düğün Elbisesi 2"  # WeddingGown
+type = 185335
+kind = "garment"
+price = 100
+about = "garment"
+
+[miao_dress]
+name = "Miao Kıyafeti"  # MiaoDress
+type = 185345
+kind = "garment"
+price = 100
+about = "garment"
+
+[warlock_robe]
+name = "Büyücü Kaftanı"  # WarlockRobe
+type = 185355
+kind = "garment"
+price = 100
+about = "garment"
+
+[mongolian_dress]
+name = "Moğol Kıyafeti"  # MongolianDress
+type = 185365
+kind = "garment"
+price = 100
+about = "garment"
+
+[uyghur_dress]
+name = "Uygur Elbisesi"  # UyghurDress
+type = 185375
+kind = "garment"
+price = 100
+about = "garment"
+
+[manchu_dress_garment]
+name = "Mancu Kıyafeti"  # ManchuDress
+type = 185385
+kind = "garment"
+price = 100
+about = "garment"
+
+[korean_dress]
+name = "Korece Elibise"  # KoreanDress
+type = 185395
+kind = "garment"
+price = 100
+about = "garment"
+
+[brown_celestial_2]
+name = "Siyah Anka 2"  # BrownCelestial
+type = 185425
+kind = "garment"
+price = 100
+about = "garment"
+
+[celetial_robe]
+name = "Gökçe Kaftan"  # CeletialRobe
+type = 185525
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_phoenix_2]
+name = "Kırmızı Anka 2"  # RedPhoenix
+type = 185605
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_elegance_2]
+name = "Kırmızı Zerafet 2"  # RedElegance
+type = 185615
+kind = "garment"
+price = 100
+about = "garment"
+
+[red_celestial_2]
+name = "Kırmızı Gökçe 2"  # RedCelestial
+type = 185625
+kind = "garment"
+price = 100
+about = "garment"
+
+[green_phoenix_2]
+name = "Yeşil Anka 2"  # GreenPhoenix
+type = 185705
+kind = "garment"
+price = 100
+about = "garment"
+
+[green_elegance_2]
+name = "Yeşil Zerafet 2"  # GreenElegance
+type = 185715
+kind = "garment"
+price = 100
+about = "garment"
+
+[cyan_celestial_2]
+name = "Siyan Gökçe 2"  # CyanCelestial
+type = 185725
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_celestial_2]
+name = "Mavi Gökçe 2"  # BlueCelestial
+type = 185825
+kind = "garment"
+price = 100
+about = "garment"
+
+[phoenix_gown_2]
+name = "Anka Kaftan 2"  # PhoenixGown
+type = 185905
+kind = "garment"
+price = 100
+about = "garment"
+
+[swallow_robe]
+name = "Kırlangıç Cüppesi"  # SwallowRobe
+type = 185915
+kind = "garment"
+price = 100
+about = "garment"
+
+[purple_celestial_2]
+name = "Mor Gökçe 2"  # PurpleCelestial
+type = 185925
+kind = "garment"
+price = 100
+about = "garment"
+
+[southof_cloud_2]
+name = "Güney Bulut 2"  # SouthofCloud
+type = 186305
+kind = "garment"
+price = 100
+about = "garment"
+
+[bonfire_night_2]
+name = "Şenlik Ateşi 2"  # BonfireNight
+type = 186315
+kind = "garment"
+price = 100
+about = "garment"
+
+[angelical_dress_2]
+name = "Melekotu Elbise 2"  # AngelicalDress
+type = 186325
+kind = "garment"
+price = 100
+about = "garment"
+
+[blue_dream_2]
+name = "Mavi Rüya 2"  # BlueDream
+type = 186335
+kind = "garment"
+price = 100
+about = "garment"
+
+[moon_orchid_2]
+name = "Ay Orkidesi 2"  # MoonOrchid
+type = 186345
+kind = "garment"
+price = 100
+about = "garment"
+
+[feather_dress_2]
+name = "Deri Elbise 2"  # FeatherDress
+type = 186355
+kind = "garment"
+price = 100
+about = "garment"
+
+[heaven_scent_2]
+name = "Cennet Kokusu 2"  # HeavenScent
+type = 186365
+kind = "garment"
+price = 100
+about = "garment"
+
+[cherry_blossom_2]
+name = "Kiraz Çiçeği 2"  # CherryBlossom
+type = 186375
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamin_flowers_2]
+name = "Düş Çiçekleri 2"  # DreaminFlowers
+type = 186385
+kind = "garment"
+price = 100
+about = "garment"
+
+[peking_general]
+name = "Pekin Generalı"  # PekingGeneral
+type = 187305
+kind = "garment"
+about = "garment"
+
+[monkey_king_gown]
+name = "Maymun Kral Entarisi"  # MonkeyKingGown
+type = 187315
+kind = "garment"
+about = "garment"
+
+[golden_storm]
+name = "Altın Fırtına"  # GoldenStorm
+type = 187335
+kind = "garment"
+price = 100
+about = "garment"
+
+[featered_robe]
+name = "Tüylü Cüppe"  # FeateredRobe
+type = 187345
+kind = "garment"
+price = 100
+about = "garment"
+
+[beach_suit_2]
+name = "Plaj Kıyafeti 2"  # BeachSuit
+type = 187355
+kind = "garment"
+about = "garment"
+
+[pure_punk]
+name = "Saf Punk"  # PurePunk
+type = 187365
+kind = "garment"
+price = 100
+about = "garment"
+
+[armorof_holy_light]
+name = "Kutsal Zırh"  # ArmorofHolyLight
+type = 187405
+kind = "garment"
+about = "garment"
+
+[warrior_armor]
+name = "Savaşçı Zırhı"  # WarriorArmor
+type = 187415
+kind = "garment"
+about = "garment"
+
+[fighter_armor]
+name = "Dövüşçü Zırhı"  # FighterArmor
+type = 187425
+kind = "garment"
+about = "garment"
+
+[ancient_beauty]
+name = "Kadim Güzellik"  # AncientBeauty
+type = 187455
+kind = "garment"
+about = "garment"
+
+[ancient_general]
+name = "Kadim General"  # AncientGeneral
+type = 187465
+kind = "garment"
+about = "garment"
+
+[blood_thirst]
+name = "Kana-susan"  # BloodThirst
+type = 187475
+kind = "garment"
+about = "garment"
+
+[christmas_garment]
+name = "Noel Giysisi"  # ChristmasGarment
+type = 187515
+kind = "garment"
+about = "garment"
+
+[anniversary_suit_female]
+name = "Yıldönümü Takımı(Kadın)"  # AnniversarySuit(Female)
+type = 187575
+kind = "garment"
+price = 100
+about = "garment"
+
+[graceful_beauty]
+name = "Nazlı Güzel"  # GracefulBeauty
+type = 187605
+kind = "garment"
+about = "garment"
+
+[anniversary_suit_female_2]
+name = "Yıldönümü Takımı(Kadın) 2"  # AnniversarySuit(Female)
+type = 187635
+kind = "garment"
+price = 100
+about = "garment"
+
+[sober_dark]
+name = "Ayık Karanlık"  # SoberDark
+type = 187665
+kind = "garment"
+about = "garment"
+
+[cherry_rose]
+name = "Kiraz Gülü"  # CherryRose
+type = 187675
+kind = "garment"
+about = "garment"
+
+[beach_suit_3]
+name = "Plaj Kıyafeti 3"  # BeachSuit
+type = 187685
+kind = "garment"
+about = "garment"
+
+[fairy_garment]
+name = "Peri Giysisi"  # FairyGarment
+type = 187735
+kind = "garment"
+about = "garment"
+
+[beach_suit_4]
+name = "Plaj Kıyafeti 4"  # BeachSuit
+type = 187765
+kind = "garment"
+price = 100
+about = "garment"
+
+[fairy_tale]
+name = "Masal"  # FairyTale
+type = 187775
+kind = "garment"
+about = "garment"
+
+[unique_fairy_tale]
+name = "Eşsiz Masal"  # UniqueFairyTale
+type = 187785
+kind = "garment"
+about = "garment"
+
+[splendid_fairy_tale]
+name = "Görkemli Masal"  # SplendidFairyTale
+type = 187795
+kind = "garment"
+about = "garment"
+
+[right_star_suit_2]
+name = "Parlak Yıldız Takımı 2"  # RightStarSuit
+type = 187805
+kind = "garment"
+price = 100
+about = "garment"
+
+[blood_thirst_2]
+name = "Kana-susan 2"  # BloodThirst
+type = 187855
+kind = "garment"
+about = "garment"
+
+[blood_thirst_3]
+name = "Kana-susan 3"  # BloodThirst
+type = 187865
+kind = "garment"
+about = "garment"
+
+[blood_thirst_4]
+name = "Kana-susan 4"  # BloodThirst
+type = 187875
+kind = "garment"
+about = "garment"
+
+[blood_thirst_5]
+name = "Kana-susan 5"  # BloodThirst
+type = 187885
+kind = "garment"
+about = "garment"
+
+[delightof_speed]
+name = "Hız Tutkusu"  # DelightofSpeed
+type = 187905
+kind = "garment"
+about = "garment"
+
+[doctors_jacket_2]
+name = "Doktor Ceketi 2"  # Doctor'sJacket
+type = 187915
+kind = "garment"
+about = "garment"
+
+[evening_wear_2]
+name = "Gece Giysisi 2"  # EveningWear
+type = 187925
+kind = "garment"
+about = "garment"
+
+[party_dress_lady_2]
+name = "Parti Elbisesi(Bayan) 2"  # PartyDress(Lady)
+type = 187935
+kind = "garment"
+about = "garment"
+
+[taekwondo_uniform_2]
+name = "Tekvando Üniforması 2"  # TaekwondoUniform
+type = 187945
+kind = "garment"
+about = "garment"
+
+[beach_suit_5]
+name = "Plaj Kıyafeti 5"  # BeachSuit
+type = 187955
+kind = "garment"
+about = "garment"
+
+[delightof_speed_2]
+name = "Hız Tutkusu 2"  # DelightofSpeed
+type = 187965
+kind = "garment"
+about = "garment"
+
+[doctors_jacket_3]
+name = "Doktor Ceketi 3"  # Doctor'sJacket
+type = 187975
+kind = "garment"
+about = "garment"
+
+[evening_wear_3]
+name = "Gece Giysisi 3"  # EveningWear
+type = 187985
+kind = "garment"
+about = "garment"
+
+[feather_dress_3]
+name = "Deri Elbise 3"  # FeatherDress
+type = 187995
+kind = "garment"
+price = 100
+about = "garment"
+
+[monkey_king_gown_2]
+name = "Maymun Kral Entarisi 2"  # MonkeyKingGown
+type = 188005
+kind = "garment"
+about = "garment"
+
+[party_dress_lady_3]
+name = "Parti Elbisesi(Bayan) 3"  # PartyDress(Lady)
+type = 188015
+kind = "garment"
+about = "garment"
+
+[punk_rocker_2]
+name = "Punk Rockçı 2"  # PunkRocker
+type = 188025
+kind = "garment"
+about = "garment"
+
+[taekwondo_uniform_3]
+name = "Tekvando Üniforması 3"  # TaekwondoUniform
+type = 188035
+kind = "garment"
+about = "garment"
+
+[peking_general_2]
+name = "Pekin Generalı 2"  # PekingGeneral
+type = 188045
+kind = "garment"
+about = "garment"
+
+[spartans_pride_3]
+name = "Sparta Gururu 3"  # Spartan'sPride
+type = 188055
+kind = "garment"
+about = "garment"
+
+[beach_suit_6]
+name = "Plaj Kıyafeti 6"  # BeachSuit
+type = 188065
+kind = "garment"
+about = "garment"
+
+[holy_armor]
+name = "Kutsal Zırh"  # HolyArmor
+type = 188085
+kind = "garment"
+about = "garment"
+
+[warrior_armor_2]
+name = "Savaşçı Zırhı 2"  # WarriorArmor
+type = 188095
+kind = "garment"
+about = "garment"
+
+[fighter_armor_2]
+name = "Dövüşçü Zırhı 2"  # FighterArmor
+type = 188105
+kind = "garment"
+about = "garment"
+
+[beach_suit_7]
+name = "Plaj Kıyafeti 7"  # BeachSuit
+type = 188115
+kind = "garment"
+about = "garment"
+
+[chinese_wedding_gown]
+name = "Çin Gelinliği"  # ChineseWeddingGown
+type = 188125
+kind = "garment"
+price = 100
+about = "garment"
+
+[errantry_robe]
+name = "Gezgin Şövalye Cübbesi"  # ErrantryRobe
+type = 188155
+kind = "garment"
+price = 100
+about = "garment"
+
+[matador_suit]
+name = "Matador Kıyafeti"  # MatadorSuit
+type = 188165
+kind = "garment"
+price = 100
+about = "garment"
+
+[ivory_robe]
+name = "Fildişi Cüppe"  # IvoryRobe
+type = 188175
+kind = "garment"
+price = 100
+about = "garment"
+
+[christmas_carnival]
+name = "Noel Karnavalı"  # ChristmasCarnival
+type = 188205
+kind = "garment"
+about = "garment"
+
+[christmas_garment_2]
+name = "Noel Giysisi 2"  # ChristmasGarment
+type = 188225
+kind = "garment"
+about = "garment"
+
+[western_wedding_gown]
+name = "Batı Gelinliği"  # WesternWeddingGown
+type = 188245
+kind = "garment"
+about = "garment"
+
+[police_uniform]
+name = "Polis Üniforması"  # PoliceUniform
+type = 188255
+kind = "garment"
+about = "garment"
+
+[dream_garment]
+name = "Düş Giysisi"  # DreamGarment
+type = 188265
+kind = "garment"
+price = 100
+about = "garment"
+
+[dancing_dress]
+name = "Dans Elbisesi"  # DancingDress
+type = 188285
+kind = "garment"
+about = "garment"
+
+[classy_suit]
+name = "Şık Takım"  # ClassySuit
+type = 188295
+kind = "garment"
+price = 100
+about = "garment"
+
+[featered_robe_2]
+name = "Tüylü Cüppe 2"  # FeateredRobe
+type = 188335
+kind = "garment"
+price = 100
+about = "garment"
+
+[nobody_suit_2]
+name = "Kimsesiz Takımı 2"  # NobodySuit
+type = 188345
+kind = "garment"
+about = "garment"
+
+[family_business_2]
+name = "Shanghai Çetesi Giysisi 2"  # FamilyBusiness
+type = 188355
+kind = "garment"
+about = "garment"
+
+[pure_punk_2]
+name = "Saf Punk 2"  # PurePunk
+type = 188365
+kind = "garment"
+price = 100
+about = "garment"
+
+[fairy_tale_2]
+name = "Masal 2"  # FairyTale
+type = 188395
+kind = "garment"
+about = "garment"
+
+[christmas_suit_2]
+name = "Yılbaşı Takımı 2"  # ChristmasSuit
+type = 188405
+kind = "garment"
+about = "garment"
+
+[dark_wizard_2]
+name = "Kara Büyücü 2"  # DarkWizard
+type = 188435
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_2]
+name = "İyi Şans 2"  # GoodLuck
+type = 188445
+kind = "garment"
+about = "garment"
+
+[peking_general_3]
+name = "Pekin Generalı 3"  # PekingGeneral
+type = 188455
+kind = "garment"
+about = "garment"
+
+[sand_raider_2]
+name = "Kum Akıncısı 2"  # SandRaider
+type = 188465
+kind = "garment"
+about = "garment"
+
+[dusk_romance_2]
+name = "Gölgeli Aşk 2"  # DuskRomance
+type = 188475
+kind = "garment"
+about = "garment"
+
+[punk_rocker_3]
+name = "Punk Rockçı 3"  # PunkRocker
+type = 188485
+kind = "garment"
+about = "garment"
+
+[supreme_fairy_tale]
+name = "Yüce Masal"  # SupremeFairyTale
+type = 188515
+kind = "garment"
+about = "garment"
+
+[indian_legend]
+name = "Kızılderili Efsanesi"  # IndianLegend
+type = 188545
+kind = "garment"
+about = "garment"
+
+[wizard_robe]
+name = "Büyücü Cüppesi"  # WizardRobe
+type = 188625
+kind = "garment"
+about = "garment"
+
+[golden_dream]
+name = "Altın Düş"  # GoldenDream
+type = 188655
+kind = "garment"
+price = 100
+about = "garment"
+
+[sober_dark_2]
+name = "Ayık Karanlık 2"  # SoberDark
+type = 188665
+kind = "garment"
+about = "garment"
+
+[holy_armor_2]
+name = "Kutsal Zırh 2"  # HolyArmor
+type = 188705
+kind = "garment"
+about = "garment"
+
+[warrior_armor_3]
+name = "Savaşçı Zırhı 3"  # WarriorArmor
+type = 188715
+kind = "garment"
+about = "garment"
+
+[fighter_armor_3]
+name = "Dövüşçü Zırhı 3"  # FighterArmor
+type = 188725
+kind = "garment"
+about = "garment"
+
+[good_luck_white]
+name = "İyi Şans (Beyaz)"  # GoodLuck
+type = 191305
+kind = "garment"
+price = 100
+about = "garment"
+
+[divine_robe]
+name = "Kutsal Kaftan"  # DivineRobe
+type = 191405
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_black]
+name = "İyi Şans (Siyah)"  # GoodLuck
+type = 191505
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_red]
+name = "İyi Şans (Kırmızı)"  # GoodLuck
+type = 191605
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_green]
+name = "İyi Şans (Yeşil)"  # GoodLuck
+type = 191705
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_blue]
+name = "İyi Şans (Mavi)"  # GoodLuck
+type = 191805
+kind = "garment"
+price = 100
+about = "garment"
+
+[good_luck_purple]
+name = "İyi Şans (Mor)"  # GoodLuck
+type = 191905
+kind = "garment"
+price = 100
+about = "garment"
+
+[dreamy_fairy_suit]
+name = "Hayalci Peri"  # DreamyFairySuit
+type = 192125
+kind = "garment"
+about = "garment"
+
+[dreamy_fairy_suit_2]
+name = "Hayalci Peri 2"  # DreamyFairySuit
+type = 192135
+kind = "garment"
+about = "garment"
+
+[anniversary_suit_male]
+name = "Yıldönümü Takımı(Erkek)"  # AnniversarySuit(Male)
+type = 192165
+kind = "garment"
+price = 100
+about = "garment"
+
+[assassin_suit]
+name = "Suikast Forması"  # AssassinSuit
+type = 192185
+kind = "garment"
+about = "garment"
+
+[anniversary_suit_male_2]
+name = "Yıldönümü Takımı(Erkek) 2"  # AnniversarySuit(Male)
+type = 192195
+kind = "garment"
+price = 100
+about = "garment"
+
+[beggars_rags]
+name = "Dilenci Paçavrası"  # Beggar'sRags
+type = 192230
+kind = "garment"
+about = "garment"
+
+[school_uniform]
+name = "Okul Üniforması"  # SchoolUniform
+type = 192240
+kind = "garment"
+about = "garment"
+
+[fairy_garment_2]
+name = "Peri Giysisi 2"  # FairyGarment
+type = 192250
+kind = "garment"
+about = "garment"
+
+[beggars_rags_2]
+name = "Dilenci Paçavrası 2"  # Beggar'sRags
+type = 192260
+kind = "garment"
+about = "garment"
+
+[school_uniform_2]
+name = "Okul Üniforması 2"  # SchoolUniform
+type = 192270
+kind = "garment"
+about = "garment"
+
+[fairy_garment_3]
+name = "Peri Giysisi 3"  # FairyGarment
+type = 192280
+kind = "garment"
+about = "garment"
+
+[fairy_garment_4]
+name = "Peri Giysisi 4"  # FairyGarment
+type = 192300
+kind = "garment"
+about = "garment"
+
+[college_suit]
+name = "Okul Takımı"  # CollegeSuit
+type = 192310
+kind = "garment"
+about = "garment"
+
+[wizard_robe_2]
+name = "Büyücü Cüppesi 2"  # WizardRobe
+type = 192311
+kind = "garment"
+price = 100
+about = "garment"
+
+[frost_wizard]
+name = "Ayaz Büyücüsü"  # FrostWizard
+type = 192325
+kind = "garment"
+price = 100
+about = "garment"
+
+[wizard_robe_3]
+name = "Büyücü Cüppesi 3"  # WizardRobe
+type = 192335
+kind = "garment"
+price = 100
+about = "garment"
+
+[fox_spirit]
+name = "Tilki Ruhu"  # FoxSpirit
+type = 192345
+kind = "garment"
+about = "garment"
+
+[foxy_goblin]
+name = "Tilki Cin"  # FoxyGoblin
+type = 192355
+kind = "garment"
+about = "garment"
+
+[frost_wizard_2]
+name = "Ayaz Büyücüsü 2"  # FrostWizard
+type = 192365
+kind = "garment"
+price = 100
+about = "garment"
+
+[college_suit_2]
+name = "Okul Takımı 2"  # CollegeSuit
+type = 192375
+kind = "garment"
+about = "garment"
+
+[college_suit_3]
+name = "Okul Takımı 3"  # CollegeSuit
+type = 192395
+kind = "garment"
+about = "garment"
+
+[color_of_wind]
+name = "Rüzgârın Rengi"  # ColorOfWind
+type = 192425
+kind = "garment"
+price = 100
+about = "garment"
+
+[cogsofthe_heart]
+name = "Yüreğin Çarkları"  # CogsoftheHeart
+type = 192565
+kind = "garment"
+about = "garment"
+
+[twin_bliss]
+name = "İkiz Mutluluk"  # TwinBliss
+type = 192575
+kind = "garment"
+price = 100
+about = "garment"
+
+[winner_take_all]
+name = "Kazanan Hepsini Alır"  # Winner-take-all
+type = 192635
+kind = "garment"
+price = 100
+about = "garment"
+
+[wizard_robe_4]
+name = "Büyücü Cüppesi 4"  # WizardRobe
+type = 192645
+kind = "garment"
+price = 100
+about = "garment"
+
+[beggars_rags_3]
+name = "Dilenci Paçavrası 3"  # Beggar'sRags
+type = 193300
+kind = "garment"
+about = "garment"
+
+[school_uniform_3]
+name = "Okul Üniforması 3"  # SchoolUniform
+type = 194300
+kind = "garment"
+about = "garment"
+
+[broom]
+name = "Süpürge"  # Broom
+type = 350001
+kind = "two_handed_accessory"
+
+[blue_guitar]
+name = "Mavi Gitar"  # BlueGuitar
+type = 350002
+kind = "two_handed_accessory"
+
+[iron_will_flag]
+name = "Demir İrade Sancağı"  # IronWillFlag
+type = 350003
+kind = "two_handed_accessory"
+
+[dragon_bone]
+name = "Ejder Kemiği"  # DragonBone
+type = 350004
+kind = "two_handed_accessory"
+
+[oar]
+name = "Kürek"  # Oar
+type = 350005
+kind = "two_handed_accessory"
+
+[pipa]
+name = "Berbap"  # Pipa
+type = 350006
+kind = "two_handed_accessory"
+
+[palm_leaf_fan]
+name = "Pal Yap Yelpaze"  # PalmLeafFan
+type = 350007
+kind = "two_handed_accessory"
+
+[iron_shovel]
+name = "Demir Kürek"  # IronShovel
+type = 350008
+kind = "two_handed_accessory"
+
+[frozen_tuna]
+name = "Donmuş Ton Balığı"  # FrozenTuna
+type = 350009
+kind = "two_handed_accessory"
+
+[ice_stick]
+name = "Buz Sopası"  # IceStick
+type = 350010
+kind = "two_handed_accessory"
+
+[broom_2]
+name = "Süpürge 2"  # Broom
+type = 350011
+kind = "two_handed_accessory"
+
+[blue_guitar_2]
+name = "Mavi Gitar 2"  # BlueGuitar
+type = 350012
+kind = "two_handed_accessory"
+
+[iron_will_flag_2]
+name = "Demir İrade Sancağı 2"  # IronWillFlag
+type = 350013
+kind = "two_handed_accessory"
+
+[dragon_bone_2]
+name = "Ejder Kemiği 2"  # DragonBone
+type = 350014
+kind = "two_handed_accessory"
+
+[oar_2]
+name = "Kürek 2"  # Oar
+type = 350015
+kind = "two_handed_accessory"
+
+[pipa_2]
+name = "Berbap 2"  # Pipa
+type = 350016
+kind = "two_handed_accessory"
+
+[palm_leaf_fan_2]
+name = "Pal Yap Yelpaze 2"  # PalmLeafFan
+type = 350017
+kind = "two_handed_accessory"
+
+[iron_shovel_2]
+name = "Demir Kürek 2"  # IronShovel
+type = 350018
+kind = "two_handed_accessory"
+
+[frozen_tuna_2]
+name = "Donmuş Ton Balığı 2"  # FrozenTuna
+type = 350019
+kind = "two_handed_accessory"
+
+[ice_stick_2]
+name = "Buz Sopası 2"  # IceStick
+type = 350020
+kind = "two_handed_accessory"
+
+[broom_3]
+name = "Süpürge 3"  # Broom
+type = 350031
+kind = "two_handed_accessory"
+
+[blue_guitar_3]
+name = "Mavi Gitar 3"  # BlueGuitar
+type = 350032
+kind = "two_handed_accessory"
+
+[iron_will_flag_3]
+name = "Demir İrade Sancağı 3"  # IronWillFlag
+type = 350033
+kind = "two_handed_accessory"
+
+[dragon_bone_3]
+name = "Ejder Kemiği 3"  # DragonBone
+type = 350034
+kind = "two_handed_accessory"
+
+[oar_3]
+name = "Kürek 3"  # Oar
+type = 350035
+kind = "two_handed_accessory"
+
+[pipa_3]
+name = "Berbap 3"  # Pipa
+type = 350036
+kind = "two_handed_accessory"
+
+[palm_leaf_fan_3]
+name = "Pal Yap Yelpaze 3"  # PalmLeafFan
+type = 350037
+kind = "two_handed_accessory"
+
+[iron_shovel_3]
+name = "Demir Kürek 3"  # IronShovel
+type = 350038
+kind = "two_handed_accessory"
+
+[frozen_tuna_3]
+name = "Donmuş Ton Balığı 3"  # FrozenTuna
+type = 350039
+kind = "two_handed_accessory"
+
+[ice_stick_3]
+name = "Buz Sopası 3"  # IceStick
+type = 350040
+kind = "two_handed_accessory"
+
+[vikings_flag]
+name = "Viking Bayrağı"  # Viking'sFlag
+type = 350041
+kind = "two_handed_accessory"
+
+[black_pearl_flag]
+name = "Kara İnci Bayrağı"  # BlackPearlFlag
+type = 350042
+kind = "two_handed_accessory"
+
+[crazy_jacks_flag]
+name = "Deli Jack'in Bayrağı"  # CrazyJack'sFlag
+type = 350043
+kind = "two_handed_accessory"
+
+[captain_kidds_flag]
+name = "Kaptan Kidd'in Bayrağı"  # CaptainKidd'sFlag
+type = 350044
+kind = "two_handed_accessory"
+
+[drakes_flag]
+name = "Drake'in Bayrağı"  # Drake'sFlag
+type = 350045
+kind = "two_handed_accessory"
+
+[vikings_flag_2]
+name = "Viking Bayrağı 2"  # Viking'sFlag
+type = 350046
+kind = "two_handed_accessory"
+
+[black_pearl_flag_2]
+name = "Kara İnci Bayrağı 2"  # BlackPearlFlag
+type = 350047
+kind = "two_handed_accessory"
+
+[crazy_jacks_flag_2]
+name = "Deli Jack'in Bayrağı 2"  # CrazyJack'sFlag
+type = 350048
+kind = "two_handed_accessory"
+
+[captain_kidds_flag_2]
+name = "Kaptan Kidd'in Bayrağı 2"  # CaptainKidd'sFlag
+type = 350049
+kind = "two_handed_accessory"
+
+[drakes_flag_2]
+name = "Drake'in Bayrağı 2"  # Drake'sFlag
+type = 350050
+kind = "two_handed_accessory"
+
+[broom_4]
+name = "Süpürge 4"  # Broom
+type = 350051
+kind = "two_handed_accessory"
+
+[palm_leaf_fan_4]
+name = "Pal Yap Yelpaze 4"  # PalmLeafFan
+type = 350052
+kind = "two_handed_accessory"
+
+[divine_gun]
+name = "İlahi Tüfek"  # DivineGun
+type = 350054
+kind = "two_handed_accessory"
+
+[rodof_roses]
+name = "Güller Asası"  # RodofRoses
+type = 350079
+kind = "two_handed_accessory"
+
+[floral_heart]
+name = "Çiçekli Yürek"  # FloralHeart
+type = 350080
+kind = "two_handed_accessory"
+
+[carp_fish_pole]
+name = "Sazan Oltası"  # CarpFishPole
+type = 350081
+kind = "two_handed_accessory"
+
+[special_oar]
+name = "Özel Kürek"  # SpecialOar
+type = 350082
+kind = "two_handed_accessory"
+
+[wrench]
+name = "İngiliz Anahtarı"  # Wrench
+type = 360001
+kind = "one_handed_accessory"
+
+[wooden_club]
+name = "Tahta Gürz"  # WoodenClub
+type = 360002
+kind = "one_handed_accessory"
+
+[umbrella]
+name = "Şemsiye"  # Umbrella
+type = 360003
+kind = "one_handed_accessory"
+
+[blowfish]
+name = "Kirpi Balığı"  # Blowfish
+type = 360004
+kind = "one_handed_accessory"
+
+[feather_duster]
+name = "Deri Bez"  # FeatherDuster
+type = 360005
+kind = "one_handed_accessory"
+
+[spatula]
+name = "Spatula"  # Spatula
+type = 360006
+kind = "one_handed_accessory"
+
+[invincible_fist]
+name = "Yenilmez Yumruk"  # InvincibleFist
+type = 360007
+kind = "one_handed_accessory"
+
+[fish_pole]
+name = "Olta"  # FishPole
+type = 360008
+kind = "one_handed_accessory"
+
+[pan]
+name = "Tava"  # Pan
+type = 360009
+kind = "one_handed_accessory"
+
+[handbag]
+name = "Elçantası"  # Handbag
+type = 360010
+kind = "one_handed_accessory"
+
+[backpack]
+name = "Sırt Çantası"  # Backpack
+type = 360011
+kind = "one_handed_accessory"
+
+[sports_bag]
+name = "Spor Çanta"  # SportsBag
+type = 360012
+kind = "one_handed_accessory"
+
+[bunny]
+name = "Tavşan"  # Bunny
+type = 360013
+kind = "one_handed_accessory"
+
+[good_evening_bear]
+name = "Ayıcık"  # GoodEveningBear
+type = 360014
+kind = "one_handed_accessory"
+
+[rod]
+name = "Dayakçı"  # Rod
+type = 360015
+kind = "one_handed_accessory"
+
+[clap]
+name = "Şaplak"  # Clap
+type = 360016
+kind = "one_handed_accessory"
+
+[heavy_hammer]
+name = "Ağır Tokmak"  # HeavyHammer
+type = 360017
+kind = "one_handed_accessory"
+
+[light_saber]
+name = "İnce Kılıç"  # LightSaber
+type = 360018
+kind = "one_handed_accessory"
+
+[tennis_racket]
+name = "Tenis Raketi"  # TennisRacket
+type = 360019
+kind = "one_handed_accessory"
+
+[ape_city_ham]
+name = "Maymun Şehir Butu"  # ApeCityHam
+type = 360020
+kind = "one_handed_accessory"
+
+[wrench_2]
+name = "İngiliz Anahtarı 2"  # Wrench
+type = 360021
+kind = "one_handed_accessory"
+
+[wooden_club_2]
+name = "Tahta Gürz 2"  # WoodenClub
+type = 360022
+kind = "one_handed_accessory"
+
+[umbrella_2]
+name = "Şemsiye 2"  # Umbrella
+type = 360023
+kind = "one_handed_accessory"
+
+[blowfish_2]
+name = "Kirpi Balığı 2"  # Blowfish
+type = 360024
+kind = "one_handed_accessory"
+
+[feather_duster_2]
+name = "Deri Bez 2"  # FeatherDuster
+type = 360025
+kind = "one_handed_accessory"
+
+[spatula_2]
+name = "Spatula 2"  # Spatula
+type = 360026
+kind = "one_handed_accessory"
+
+[invincible_fist_2]
+name = "Yenilmez Yumruk 2"  # InvincibleFist
+type = 360027
+kind = "one_handed_accessory"
+
+[fish_pole_2]
+name = "Olta 2"  # FishPole
+type = 360028
+kind = "one_handed_accessory"
+
+[pan_2]
+name = "Tava 2"  # Pan
+type = 360029
+kind = "one_handed_accessory"
+
+[handbag_2]
+name = "Elçantası 2"  # Handbag
+type = 360030
+kind = "one_handed_accessory"
+
+[backpack_2]
+name = "Sırt Çantası 2"  # Backpack
+type = 360031
+kind = "one_handed_accessory"
+
+[sports_bag_2]
+name = "Spor Çanta 2"  # SportsBag
+type = 360032
+kind = "one_handed_accessory"
+
+[bunny_2]
+name = "Tavşan 2"  # Bunny
+type = 360033
+kind = "one_handed_accessory"
+
+[good_evening_bear_2]
+name = "Ayıcık 2"  # GoodEveningBear
+type = 360034
+kind = "one_handed_accessory"
+
+[rod_2]
+name = "Dayakçı 2"  # Rod
+type = 360035
+kind = "one_handed_accessory"
+
+[clap_2]
+name = "Şaplak 2"  # Clap
+type = 360036
+kind = "one_handed_accessory"
+
+[heavy_hammer_2]
+name = "Ağır Tokmak 2"  # HeavyHammer
+type = 360037
+kind = "one_handed_accessory"
+
+[light_saber_2]
+name = "İnce Kılıç 2"  # LightSaber
+type = 360038
+kind = "one_handed_accessory"
+
+[tennis_racket_2]
+name = "Tenis Raketi 2"  # TennisRacket
+type = 360039
+kind = "one_handed_accessory"
+
+[ape_city_ham_2]
+name = "Maymun Şehir Butu 2"  # ApeCityHam
+type = 360040
+kind = "one_handed_accessory"
+
+[charming_rose]
+name = "Büyüleyici Gül"  # CharmingRose
+type = 360041
+kind = "one_handed_accessory"
+
+[fish_pole_3]
+name = "Olta 3"  # FishPole
+type = 360042
+kind = "one_handed_accessory"
+
+[tennis_racket_3]
+name = "Tenis Raketi 3"  # TennisRacket
+type = 360043
+kind = "one_handed_accessory"
+
+[caribbean_flag]
+name = "Karayip Bayrağı"  # CaribbeanFlag
+type = 360045
+kind = "one_handed_accessory"
+
+[blackbeards_flag]
+name = "Karasakal'ın Bayrağı"  # Blackbeard'sFlag
+type = 360046
+kind = "one_handed_accessory"
+
+[pirate_kings_flag]
+name = "Korsan Kral'ın Bayrağı"  # PirateKing'sFlag
+type = 360047
+kind = "one_handed_accessory"
+
+[captain_morgans_flag]
+name = "Kaptan Morgan'ın Bayrağı"  # CaptainMorgan'sFlag
+type = 360048
+kind = "one_handed_accessory"
+
+[eriks_flag]
+name = "Erik'in Bayrağı"  # Erik'sFlag
+type = 360049
+kind = "one_handed_accessory"
+
+[wrench_3]
+name = "İngiliz Anahtarı 3"  # Wrench
+type = 360051
+kind = "one_handed_accessory"
+
+[wooden_club_3]
+name = "Tahta Gürz 3"  # WoodenClub
+type = 360052
+kind = "one_handed_accessory"
+
+[umbrella_3]
+name = "Şemsiye 3"  # Umbrella
+type = 360053
+kind = "one_handed_accessory"
+
+[blowfish_3]
+name = "Kirpi Balığı 3"  # Blowfish
+type = 360054
+kind = "one_handed_accessory"
+
+[feather_duster_3]
+name = "Deri Bez 3"  # FeatherDuster
+type = 360055
+kind = "one_handed_accessory"
+
+[spatula_3]
+name = "Spatula 3"  # Spatula
+type = 360056
+kind = "one_handed_accessory"
+
+[invincible_fist_3]
+name = "Yenilmez Yumruk 3"  # InvincibleFist
+type = 360057
+kind = "one_handed_accessory"
+
+[fish_pole_4]
+name = "Olta 4"  # FishPole
+type = 360058
+kind = "one_handed_accessory"
+
+[pan_3]
+name = "Tava 3"  # Pan
+type = 360059
+kind = "one_handed_accessory"
+
+[handbag_3]
+name = "Elçantası 3"  # Handbag
+type = 360060
+kind = "one_handed_accessory"
+
+[backpack_3]
+name = "Sırt Çantası 3"  # Backpack
+type = 360061
+kind = "one_handed_accessory"
+
+[sports_bag_3]
+name = "Spor Çanta 3"  # SportsBag
+type = 360062
+kind = "one_handed_accessory"
+
+[bunny_3]
+name = "Tavşan 3"  # Bunny
+type = 360063
+kind = "one_handed_accessory"
+
+[good_evening_bear_3]
+name = "Ayıcık 3"  # GoodEveningBear
+type = 360064
+kind = "one_handed_accessory"
+
+[rod_3]
+name = "Dayakçı 3"  # Rod
+type = 360065
+kind = "one_handed_accessory"
+
+[clap_3]
+name = "Şaplak 3"  # Clap
+type = 360066
+kind = "one_handed_accessory"
+
+[heavy_hammer_3]
+name = "Ağır Tokmak 3"  # HeavyHammer
+type = 360067
+kind = "one_handed_accessory"
+
+[light_saber_3]
+name = "İnce Kılıç 3"  # LightSaber
+type = 360068
+kind = "one_handed_accessory"
+
+[tennis_racket_4]
+name = "Tenis Raketi 4"  # TennisRacket
+type = 360069
+kind = "one_handed_accessory"
+
+[ape_city_ham_3]
+name = "Maymun Şehir Butu 3"  # ApeCityHam
+type = 360070
+kind = "one_handed_accessory"
+
+[caribbean_flag_2]
+name = "Karayip Bayrağı 2"  # CaribbeanFlag
+type = 360071
+kind = "one_handed_accessory"
+
+[blackbeards_flag_2]
+name = "Karasakal'ın Bayrağı 2"  # Blackbeard'sFlag
+type = 360072
+kind = "one_handed_accessory"
+
+[pirate_kings_flag_2]
+name = "Korsan Kral'ın Bayrağı 2"  # PirateKing'sFlag
+type = 360073
+kind = "one_handed_accessory"
+
+[captain_morgans_flag_2]
+name = "Kaptan Morgan'ın Bayrağı 2"  # CaptainMorgan'sFlag
+type = 360074
+kind = "one_handed_accessory"
+
+[eriks_flag_2]
+name = "Erik'in Bayrağı 2"  # Erik'sFlag
+type = 360075
+kind = "one_handed_accessory"
+
+[sports_bag_4]
+name = "Spor Çanta 4"  # SportsBag
+type = 360076
+kind = "one_handed_accessory"
+
+[light_saber_4]
+name = "İnce Kılıç 4"  # LightSaber
+type = 360077
+kind = "one_handed_accessory"
+
+[cunning_spirit]
+name = "Kurnaz Ruh"  # CunningSpirit
+type = 360091
+kind = "one_handed_accessory"
+
+[cloud_dragon]
+name = "Bulut Ejderi"  # CloudDragon
+type = 360092
+kind = "one_handed_accessory"
+
+[love_confession]
+name = "Aşk İtirafı"  # LoveConfession
+type = 360101
+kind = "one_handed_accessory"
+
+[love_blossom]
+name = "Aşk Çiçeği"  # LoveBlossom
+type = 360102
+kind = "one_handed_accessory"
+
+[cloudy_dragon]
+name = "Bulutlu Ejder"  # CloudyDragon
+type = 360103
+kind = "one_handed_accessory"
+
+[golden_dragon_hammer]
+name = "Altın Ejder Çekici"  # GoldenDragonHammer
+type = 360144
+kind = "one_handed_accessory"
+
+[rodof_roses_2]
+name = "Güller Asası 2"  # RodofRoses
+type = 360149
+kind = "one_handed_accessory"
+
+[floral_heart_2]
+name = "Çiçekli Yürek 2"  # FloralHeart
+type = 360150
+kind = "one_handed_accessory"
+
+[cucumber_hammer]
+name = "Salatalık Çekici"  # CucumberHammer
+type = 360151
+kind = "one_handed_accessory"
+
+[cat_hammer]
+name = "Kedi Çekici"  # CatHammer
+type = 360152
+kind = "one_handed_accessory"
+
+[racoon_racket]
+name = "Rakun Raketi"  # RacoonRacket
+type = 360153
+kind = "one_handed_accessory"
+
+[ultra_racket]
+name = "Ultra Raket"  # UltraRacket
+type = 360154
+kind = "one_handed_accessory"
+
+[wooden_bow]
+name = "Sapan"  # WoodenBow
+type = 370001
+kind = "bow_accessory"
+
+[love_bow]
+name = "Aşk Yayı"  # LoveBow
+type = 370002
+kind = "bow_accessory"
+
+[sea_horse]
+name = "Deniz Atı"  # SeaHorse
+type = 370003
+kind = "bow_accessory"
+
+[harp]
+name = "Arp"  # Harp
+type = 370004
+kind = "bow_accessory"
+
+[force_bow]
+name = "Güç Yayı"  # ForceBow
+type = 370005
+kind = "bow_accessory"
+
+[conqueror_bow]
+name = "Fatih Yayı"  # ConquerorBow
+type = 370007
+kind = "bow_accessory"
+
+[wooden_bow_2]
+name = "Sapan 2"  # WoodenBow
+type = 370011
+kind = "bow_accessory"
+
+[love_bow_2]
+name = "Aşk Yayı 2"  # LoveBow
+type = 370012
+kind = "bow_accessory"
+
+[sea_horse_2]
+name = "Deniz Atı 2"  # SeaHorse
+type = 370013
+kind = "bow_accessory"
+
+[harp_2]
+name = "Arp 2"  # Harp
+type = 370014
+kind = "bow_accessory"
+
+[force_bow_2]
+name = "Güç Yayı 2"  # ForceBow
+type = 370015
+kind = "bow_accessory"
+
+[sea_horse_3]
+name = "Deniz Atı 3"  # SeaHorse
+type = 370016
+kind = "bow_accessory"
+
+[wooden_bow_3]
+name = "Sapan 3"  # WoodenBow
+type = 370021
+kind = "bow_accessory"
+
+[love_bow_3]
+name = "Aşk Yayı 3"  # LoveBow
+type = 370022
+kind = "bow_accessory"
+
+[harp_3]
+name = "Arp 3"  # Harp
+type = 370024
+kind = "bow_accessory"
+
+[force_bow_3]
+name = "Güç Yayı 3"  # ForceBow
+type = 370025
+kind = "bow_accessory"
+
+[harp_4]
+name = "Arp 4"  # Harp
+type = 370026
+kind = "bow_accessory"
+
+[sea_horse_4]
+name = "Deniz Atı 4"  # SeaHorse
+type = 370027
+kind = "bow_accessory"
+
+[wok]
+name = "Derin Tava"  # Wok
+type = 380001
+kind = "shield_accessory"
+
+[turtle_shell]
+name = "Kaplumbağa Kabuğu"  # TurtleShell
+type = 380002
+kind = "shield_accessory"
+
+[love_shield]
+name = "Aşk Kalkanı"  # LoveShield
+type = 380003
+kind = "shield_accessory"
+
+[sun_flower]
+name = "Ay Çiçeği"  # SunFlower
+type = 380004
+kind = "shield_accessory"
+
+[wheel]
+name = "Dümen"  # Wheel
+type = 380005
+kind = "shield_accessory"
+
+[puzzle_shield]
+name = "Yapboz Kalkanı"  # PuzzleShield
+type = 380006
+kind = "shield_accessory"
+
+[beard_mask]
+name = "Sakal Maskesi"  # BeardMask
+type = 380009
+kind = "shield_accessory"
+
+[wok_2]
+name = "Derin Tava 2"  # Wok
+type = 380011
+kind = "shield_accessory"
+
+[turtle_shell_2]
+name = "Kaplumbağa Kabuğu 2"  # TurtleShell
+type = 380012
+kind = "shield_accessory"
+
+[love_shield_2]
+name = "Aşk Kalkanı 2"  # LoveShield
+type = 380013
+kind = "shield_accessory"
+
+[sun_flower_2]
+name = "Ay Çiçeği 2"  # SunFlower
+type = 380014
+kind = "shield_accessory"
+
+[wheel_2]
+name = "Dümen 2"  # Wheel
+type = 380015
+kind = "shield_accessory"
+
+[arcane_shield]
+name = "Gizemli Kalkan"  # ArcaneShield
+type = 380016
+kind = "shield_accessory"
+
+[turtle_shell_3]
+name = "Kaplumbağa Kabuğu 3"  # TurtleShell
+type = 380017
+kind = "shield_accessory"
+
+[love_shield_3]
+name = "Aşk Kalkanı 3"  # LoveShield
+type = 380018
+kind = "shield_accessory"
+
+[sun_flower_3]
+name = "Ay Çiçeği 3"  # SunFlower
+type = 380019
+kind = "shield_accessory"
+
+[wheel_3]
+name = "Dümen 3"  # Wheel
+type = 380020
+kind = "shield_accessory"
+
+[puzzle_shield_2]
+name = "Yapboz Kalkanı 2"  # PuzzleShield
+type = 380021
+kind = "shield_accessory"
+
+[frozen_tuna_4]
+name = "Donmuş Ton Balığı 4"  # FrozenTuna
+type = 380022
+kind = "shield_accessory"
+
+[ice_stick_4]
+name = "Buz Sopası 4"  # IceStick
+type = 380023
+kind = "shield_accessory"
+
+[wrench_4]
+name = "İngiliz Anahtarı 4"  # Wrench
+type = 380024
+kind = "shield_accessory"
+
+[wooden_club_4]
+name = "Tahta Gürz 4"  # WoodenClub
+type = 380025
+kind = "shield_accessory"
+
+[harp_5]
+name = "Arp 5"  # Harp
+type = 380026
+kind = "shield_accessory"
+
+[turtle_shell_4]
+name = "Kaplumbağa Kabuğu 4"  # TurtleShell
+type = 380027
+kind = "shield_accessory"
+
+[door_panel]
+name = "Kapı Paneli"  # DoorPanel
+type = 380028
+kind = "shield_accessory"
+
+[wok_3]
+name = "Derin Tava 3"  # Wok
+type = 380029
+kind = "shield_accessory"
+
+[wheel_4]
+name = "Dümen 4"  # Wheel
+type = 380030
+kind = "shield_accessory"

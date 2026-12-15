@@ -80,6 +80,14 @@ impl Db {
                 c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} {spec}"), [])?;
             }
         }
+        // Version 1 put the garment at worn slot 11: the alternate set moved one slot on.
+        if c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? < 1 {
+            c.execute_batch(
+                "UPDATE item SET slot = slot + 1000 WHERE worn = 1 AND slot >= 11;
+                 UPDATE item SET slot = slot - 999 WHERE worn = 1 AND slot >= 1000;
+                 PRAGMA user_version = 1;",
+            )?;
+        }
         Ok(db)
     }
 

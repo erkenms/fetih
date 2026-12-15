@@ -9,7 +9,7 @@ use crate::hero::Profession;
 pub const BAG_COLUMNS: usize = 6;
 pub const BAG_ROWS: usize = 12;
 pub const BAG_SLOTS: usize = BAG_COLUMNS * BAG_ROWS;
-pub const WORN_SLOTS: usize = 11;
+pub const WORN_SLOTS: usize = 12;
 
 /// Arrows, by item number.
 pub fn is_arrow(id: u32) -> bool {
@@ -132,6 +132,8 @@ pub enum Gear {
     LeftAccessory,
     Steed,
     Crop,
+    /// Worn over the armor, for its look only.
+    Garment,
 }
 
 /// What the alternate set has places for (`CDlgSubWeapon`).
@@ -158,6 +160,7 @@ impl Gear {
         Gear::LeftAccessory,
         Gear::Steed,
         Gear::Crop,
+        Gear::Garment,
     ];
 
     /// Where an item goes, by the thousands of its id.
@@ -169,6 +172,8 @@ impl Gear {
             130..=139 => Gear::Body,
             160 => Gear::Boots,
             203 => Gear::Crop,
+            // 899 is our own: the Performer's suit.
+            181..=194 | 899 => Gear::Garment,
             300 => Gear::Steed,
             900 | 1050..=1059 => Gear::Left,
             350..=370 => Gear::RightAccessory,

@@ -105,6 +105,7 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Body, [135.0, 286.0, 2.0, 3.0]),
     (Gear::Steed, [1.0, 367.0, 1.0, 1.0]),
     (Gear::Crop, [38.0, 367.0, 1.0, 1.0]),
+    (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
 ];
 /// The window an equipment page lays its slots on: the main set's, or the alternate set's.
 fn gear_page(alt: bool) -> &'static str {
@@ -147,6 +148,7 @@ const ENGRAVINGS: [(Gear, [f32; 3]); net::WORN_SLOTS] = [
     (Gear::LeftAccessory, [154.0, 154.0, 38.0]),
     (Gear::Steed, [7.0, 205.0, 40.0]),
     (Gear::Crop, [105.0, 308.0, 40.0]),
+    (Gear::Garment, [153.0, 248.0, 40.0]),
 ];
 const ALT_ENGRAVINGS: [(Gear, [f32; 3]); 7] = [
     (Gear::Head, [153.0, 14.0, 40.0]),
@@ -1384,7 +1386,13 @@ impl Ui {
             for i in DANCE_GUI..DANCE_BUTTONS {
                 let step = Vec2::new(DANCE_STEP * (i - DANCE_GUI + 1) as f32, 0.0);
                 let pos = last.pos + step;
-                controls.insert(dance(i), Control { pos, ..last.clone() });
+                controls.insert(
+                    dance(i),
+                    Control {
+                        pos,
+                        ..last.clone()
+                    },
+                );
             }
         }
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
