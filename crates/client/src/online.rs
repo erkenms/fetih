@@ -82,6 +82,10 @@ impl Peer {
     }
 }
 
+/// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame, 20 s (`0x4e20`) hover-greet cooldown.
+const NPC_FRAME_MS: f64 = 33.0;
+const NPC_BLAZE_COOLDOWN_MS: f64 = 20_000.0;
+
 /// An NPC standing on the map.
 pub struct Npc {
     pub id: u32,
@@ -93,6 +97,10 @@ pub struct Npc {
     pub model: Model,
     pub hull: role::Hull,
     pub height: f32,
+    action: u32,
+    action_start: f64,
+    last_blaze: f64,
+    rng: u64,
 }
 
 impl Npc {
@@ -100,15 +108,54 @@ impl Npc {
         self.hull.covers(p)
     }
 
+    pub fn hover(&mut self, now: f64) {
+        if now - self.last_blaze >= NPC_BLAZE_COOLDOWN_MS {
+            self.greet(now);
+        }
+    }
+
+    pub fn greet(&mut self, now: f64) {
+        if self.action != role::NPC_BLAZE && self.model.has_clip(role::NPC_BLAZE) {
+            self.action = role::NPC_BLAZE;
+            self.action_start = now;
+            self.last_blaze = now;
+        }
+    }
+
+    fn next_rand(&mut self) -> u64 {
+        self.rng = self
+            .rng
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.rng >> 33
+    }
+
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> role::Pose {
-        let frames = self.model.frames(vfs, db, 100);
-        let frame = ((now / 66.0) as u32 % frames.max(1)) as f32;
+        if self.action_start < 0.0 {
+            self.action_start = now;
+        }
+        let frames = self.model.frames(vfs, db, self.action).max(1);
+        let elapsed = (now - self.action_start).max(0.0);
+        let frame = if elapsed >= f64::from(frames) * NPC_FRAME_MS {
+            self.action_start = now;
+            if self.action == role::NPC_STANDBY {
+                // `C3DTaskNpc::Draw`: 1-in-30 chance to play `RestMotion` after `StandByMotion`.
+                if self.next_rand() % 30 == 15 && self.model.has_clip(role::NPC_REST) {
+                    self.action = role::NPC_REST;
+                }
+            } else {
+                self.action = role::NPC_STANDBY;
+            }
+            0.0
+        } else {
+            ((elapsed / NPC_FRAME_MS) as u32).min(frames - 1) as f32
+        };
         role::Pose {
             feet: self.pos,
             lift: 0.0,
             ground: self.ground,
             facing_deg: f32::from(self.dir) * 45.0,
-            action: 100,
+            action: self.action,
             frame,
             scale: role::ROLE_SCALE,
             r_weapon_scale: 1.0,
@@ -711,6 +758,10 @@ impl Game {
                     model,
                     hull: role::Hull::default(),
                     height,
+                    action: role::NPC_STANDBY,
+                    action_start: -1.0,
+                    last_blaze: -NPC_BLAZE_COOLDOWN_MS,
+                    rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
                 });
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),

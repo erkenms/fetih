@@ -16,6 +16,19 @@ const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
 /// the low-poly back of the head on starter/naked bodies.
 const HEAD_DEPTH_BIAS: f32 = 1.2;
 
+/// NPC action IDs loaded from `npc.ini` (`StandByMotion`, `RestMotion`, `BlazeMotion`).
+pub const NPC_STANDBY: u32 = 100;
+pub const NPC_REST: u32 = 101;
+pub const NPC_BLAZE: u32 = 102;
+
+#[derive(Clone, Copy)]
+struct NpcSpec {
+    simple_id: u32,
+    standby: u64,
+    rest: u64,
+    blaze: u64,
+}
+
 pub struct RoleDb {
     objects: HashMap<u64, String>,
     textures: HashMap<u64, String>,
@@ -28,8 +41,8 @@ pub struct RoleDb {
     mount: HashMap<u32, Vec<Part>>,
     /// `BodyMotionTrans.ini *Look`: a body without motions of its own borrows another's.
     motion_looks: HashMap<u32, u32>,
-    /// `npc.ini` `[NpcType<look>]`: `(SimpleObjID, StandByMotion)`.
-    npcs: HashMap<u32, (u32, u64)>,
+    /// `npc.ini` `[NpcType<look>]`: `SimpleObjID` + standby/rest/blaze motions.
+    npcs: HashMap<u32, NpcSpec>,
     /// `3DSimpleObj.ini` `[ObjIDType<id>]`: list of `(Part, Texture)` keys.
     simple_objs: HashMap<u32, Vec<(u64, u64)>>,
 }
@@ -357,15 +370,24 @@ impl Model {
 
     /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`.
     pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
-        let &(simple_id, standby) = db
+        let &spec = db
             .npcs
             .get(&look)
             .with_context(|| format!("no NpcType{look}"))?;
-        Self::simple(vfs, db, look, simple_id, Some(standby))
+        let motions = [
+            (NPC_STANDBY, spec.standby),
+            (NPC_REST, spec.rest),
+            (NPC_BLAZE, spec.blaze),
+        ];
+        Self::simple(vfs, db, look, spec.simple_id, &motions)
     }
 
     pub fn decoy(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
-        Self::simple(vfs, db, look, look, None)
+        Self::simple(vfs, db, look, look, &[])
+    }
+
+    pub fn has_clip(&self, action: u32) -> bool {
+        self.clips.get(&action).is_some_and(Option::is_some)
     }
 
     fn simple(
@@ -373,7 +395,7 @@ impl Model {
         db: &RoleDb,
         look: u32,
         simple_id: u32,
-        standby: Option<u64>,
+        motions: &[(u32, u64)],
     ) -> Result<Self> {
         let parts = db
             .simple_objs
@@ -381,21 +403,26 @@ impl Model {
             .with_context(|| format!("no ObjIDType{simple_id}"))?;
         let body = load_submeshes(vfs, db, parts.iter().copied())?;
         let mut clips = HashMap::new();
-        if let Some(path) = standby.and_then(|key| db.motions.get(&key))
-            && let Some(bytes) = vfs.read(path)
-            && let Ok(c3) = C3::parse(&bytes)
-            && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
-        {
-            clips.insert(
-                100,
-                Some(Clip {
-                    frames: frames.max(1),
-                    tracks: c3.motions,
-                    mount: Vec::new(),
-                    right: Vec::new(),
-                    left: Vec::new(),
-                }),
-            );
+        for &(action, key) in motions {
+            if key == 0 {
+                continue;
+            }
+            if let Some(path) = db.motions.get(&key)
+                && let Some(bytes) = vfs.read(path)
+                && let Ok(c3) = C3::parse(&bytes)
+                && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
+            {
+                clips.insert(
+                    action,
+                    Some(Clip {
+                        frames: frames.max(1),
+                        tracks: c3.motions,
+                        mount: Vec::new(),
+                        right: Vec::new(),
+                        left: Vec::new(),
+                    }),
+                );
+            }
         }
         Ok(Self {
             look,
@@ -1104,7 +1131,7 @@ fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
         .collect()
 }
 
-fn parse_npcs(data: &[u8]) -> HashMap<u32, (u32, u64)> {
+fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
     tq::ini(data)
         .into_iter()
         .filter_map(|(sec, f)| {
@@ -1114,11 +1141,16 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, (u32, u64)> {
                 .parse()
                 .ok()?;
             let simple_id = f.get("simpleobjid")?.trim().parse().ok()?;
-            let standby = f
-                .get("standbymotion")
-                .and_then(|s| s.trim().parse().ok())
-                .unwrap_or(0);
-            Some((id, (simple_id, standby)))
+            let motion = |key| f.get(key).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            Some((
+                id,
+                NpcSpec {
+                    simple_id,
+                    standby: motion("standbymotion"),
+                    rest: motion("restmotion"),
+                    blaze: motion("blazemotion"),
+                },
+            ))
         })
         .collect()
 }
