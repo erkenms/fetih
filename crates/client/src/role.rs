@@ -302,7 +302,6 @@ struct SmoothScratch {
     faces: Vec<Vec3>,
     normals: Vec<Vec3>,
     round: Vec<f32>,
-    grid: Vec<u32>,
 }
 
 pub struct Model {
@@ -1108,7 +1107,7 @@ fn smooth(
     // Pick subdivision per submesh from its screen-space triangle size: low-poly meshes with
     // large triangles keep full Phong tessellation, while high-poly submeshes with sub-5 px
     // triangles use smooth per-vertex normals without generating micro-triangles.
-    let mut cuts = look.smoothing as usize + 1;
+    let mut cuts = look.smoothing.min(2) as usize + 1;
     if cuts > 1 && !tris.is_empty() {
         let step = (tris.len() / 16).max(1);
         let mut sum_e2 = 0.0f32;
@@ -1141,8 +1140,15 @@ fn smooth(
         indices.extend(tris.iter().flatten().map(|&i| base + i as u32));
         return indices.len() - start_indices;
     }
+    // Rows of 3,2,1 or 4,3,2,1 vertices, shared by all subdivided faces.
+    let pattern: &[u32] = match cuts {
+        2 => &[0, 1, 3, 1, 4, 3, 1, 2, 4, 3, 4, 5],
+        3 => &[
+            0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 4, 5, 7, 5, 8, 7, 5, 6, 8, 7, 8, 9,
+        ],
+        _ => unreachable!(),
+    };
     let inv_cuts = 1.0 / cuts as f32;
-    let grid = &mut scratch.grid;
     for (t, &face) in tris.iter().zip(&scratch.faces) {
         let p = [q[t[0] as usize], q[t[1] as usize], q[t[2] as usize]];
         let k = [
@@ -1171,10 +1177,16 @@ fn smooth(
             scratch.normals[place(t[1])],
             scratch.normals[place(t[2])],
         ];
-        grid.clear();
-        for row in 0..=cuts {
+        let corner = |i: usize| shade(face.lerp(n[i], k[i]).normalize_or_zero());
+        let base = emit(p[0], uv[0], corner(0));
+        for row in 0..cuts {
             let c = row as f32 * inv_cuts;
-            for col in 0..=cuts - row {
+            let cols = if row == 0 {
+                1..cuts
+            } else {
+                0..(cuts - row + 1)
+            };
+            for col in cols {
                 let b = col as f32 * inv_cuts;
                 let a = 1.0 - b - c;
                 let flat = p[0] * a + p[1] * b + p[2] * c;
@@ -1191,18 +1203,14 @@ fn smooth(
                     .lerp(n[0] * a + n[1] * b + n[2] * c, round)
                     .normalize_or_zero();
                 let u = uv[0] * a + uv[1] * b + uv[2] * c;
-                grid.push(emit(pos, u, shade(normal)));
+                emit(pos, u, shade(normal));
+            }
+            if row == 0 {
+                emit(p[1], uv[1], corner(1));
             }
         }
-        let at = |row: usize, col: usize| grid[row * (2 * cuts + 3 - row) / 2 + col];
-        for row in 0..cuts {
-            for col in 0..cuts - row {
-                indices.extend([at(row, col), at(row, col + 1), at(row + 1, col)]);
-                if col + 1 < cuts - row {
-                    indices.extend([at(row, col + 1), at(row + 1, col + 1), at(row + 1, col)]);
-                }
-            }
-        }
+        emit(p[2], uv[2], corner(2));
+        indices.extend(pattern.iter().map(|i| base + i));
     }
     indices.len() - start_indices
 }
