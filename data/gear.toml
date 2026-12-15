@@ -1,6 +1,7 @@
 # Gear stats, by item kind (`items.toml`'s `kind`). A kind's numbers are what its normal
 # item has at level 1; at level L it has them times 1 + (L - 1) / `growth`, times its grade's
-# `quality` percent. `attack` is the middle of a blow, `spread` percent either side of it.
+# `quality` percent. `attack` is the middle of a blow, `spread` percent either side of it (a kind's
+# own `spread` if it has one).
 # Items of a kind here take no stats in `items.toml`.
 
 growth = 20
@@ -10,60 +11,85 @@ quality = [100, 105, 110, 115, 120]
 
 # One-handed weapons.
 [kinds.blade]
-attack = 24
+attack = 27
+spread = 20
 [kinds.sword]
 attack = 24
+spread = 20
 [kinds.rapier]
-attack = 24
+attack = 27
+spread = 20
 [kinds.katana]
 attack = 25
+spread = 25
 [kinds.hook]
-attack = 24
+attack = 25
+spread = 25
 [kinds.whip]
-attack = 23
+attack = 24
+spread = 20
 [kinds.club]
-attack = 26
+attack = 28
+spread = 50
 [kinds.axe]
-attack = 26
+attack = 28
+spread = 50
 [kinds.hammer]
-attack = 26
+attack = 28
+spread = 50
 [kinds.scepter]
-attack = 26
+attack = 28
+spread = 50
 [kinds.dagger]
 attack = 18
+spread = 10
 [kinds.ninja_weapon]
 attack = 21
+spread = 50
 [kinds.prayer_beads]
 attack = 20
+spread = 20
 [kinds.epic_weapon]
-attack = 27
+attack = 29
+spread = 50
 [kinds.backsword]
 attack = 14
+spread = 15
 magic_attack = 20
 
 # Two-handed and ranged weapons.
 [kinds.glaive]
 attack = 38
+spread = 25
 [kinds.halbert]
 attack = 38
+spread = 25
 [kinds.poleaxe]
 attack = 40
+spread = 60
 [kinds.long_hammer]
 attack = 40
+spread = 60
 [kinds.spear]
 attack = 38
+spread = 25
 [kinds.wand]
 attack = 38
+spread = 25
 [kinds.scythe]
 attack = 38
+spread = 40
 hp = 15
 [kinds.bow]
 attack = 26
+spread = 10
 [kinds.pistol]
 attack = 22
+spread = 25
 hp = 15
 [kinds.throwing_knife]
 attack = 22
+spread = 10
 hp = 15
 
 # Body.
@@ -101,11 +127,11 @@ magic_defense = 1
 defense = 7
 magic_defense = 1
 [kinds.pirate_hood]
-defense = 7
-magic_defense = 1
+defense = 4
+magic_defense = 4
 [kinds.headband]
-defense = 7
-magic_defense = 1
+defense = 4
+magic_defense = 4
 [kinds.monk_headband]
 defense = 7
 magic_defense = 1
@@ -113,14 +139,14 @@ magic_defense = 1
 defense = 5
 magic_defense = 1
 [kinds.ninja_veil]
-defense = 5
-magic_defense = 1
+defense = 3
+magic_defense = 3
 [kinds.archer_hat]
 defense = 4
 magic_defense = 1
 [kinds.plume]
-defense = 4
-magic_defense = 1
+defense = 2
+magic_defense = 3
 [kinds.taoist_cap]
 defense = 4
 magic_attack = 8
@@ -140,8 +166,10 @@ defense = 2
 magic_defense = 1
 [kinds.ring]
 attack = 3
+spread = 35
 [kinds.heavy_ring]
 attack = 4
+spread = 45
 [kinds.bracelet]
 magic_attack = 4
 [kinds.taoist_bag]

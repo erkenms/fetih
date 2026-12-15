@@ -257,6 +257,8 @@ struct GearKind {
     hp: u32,
     magic_attack: u32,
     magic_defense: u32,
+    /// Percent a blow strays either side of `attack`, if not `gear.toml`'s.
+    spread: Option<u32>,
 }
 
 impl RawGear {
@@ -370,8 +372,9 @@ fn load_items(
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);
                 let attack = at(k.attack);
-                item.min_attack = attack * (100 - gear.spread) / 100;
-                item.max_attack = attack * (100 + gear.spread) / 100;
+                let spread = k.spread.unwrap_or(gear.spread);
+                item.min_attack = attack * (100 - spread) / 100;
+                item.max_attack = attack * (100 + spread) / 100;
                 item.defense = at(k.defense);
                 item.dodge = at(k.dodge);
                 item.hp = at(k.hp);
@@ -1282,10 +1285,11 @@ mod tests {
         let data = super::load().unwrap();
         let sword = |key: &str| &data.item_types[&data.items[key]];
         // Level 5: 24 * (20 + 4) / 20; level 45 super: 24 * (20 + 44) / 20 * 120%.
-        assert_eq!(sword("van_sword").min_attack, 29 * 85 / 100);
-        assert_eq!(sword("van_sword").max_attack, 29 * 115 / 100);
+        // A sword strays 20% either side of its middle.
+        assert_eq!(sword("van_sword").min_attack, 29 * 80 / 100);
+        assert_eq!(sword("van_sword").max_attack, 29 * 120 / 100);
         let peace = sword("peace_sword_super");
-        assert_eq!((peace.min_attack, peace.max_attack), (92 * 85 / 100, 92 * 115 / 100));
+        assert_eq!((peace.min_attack, peace.max_attack), (92 * 80 / 100, 92 * 120 / 100));
     }
 
     /// Every item key the code names is in `items.toml`.
