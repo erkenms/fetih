@@ -239,7 +239,7 @@ pub enum SkillImpact {
     },
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Displacement {
     Drag,
     Knockback,

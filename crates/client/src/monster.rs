@@ -76,7 +76,7 @@ enum Act {
         peak_lift: f32,
         action: u32,
         land_action: Option<u32>,
-        knockup: bool,
+        motion: net::Displacement,
         /// Blows that bounce it at the top of a knock-up.
         hits: u32,
         /// When it bounces no more: the end of the bounce it died in.
@@ -298,9 +298,9 @@ impl Monster {
         db: &RoleDb,
     ) {
         let knockup = matches!(motion, net::Displacement::Knockup);
-        // The server's knock-up of one the hero's cast already kicked.
-        if knockup
-            && matches!(self.act, Act::Displace { knockup: true, start, .. } if now - start < 250.0)
+        // Ignore the server's echo of a displacement the hero's own cast already played.
+        if matches!(self.act, Act::Displace { motion: active, to: at, start, .. }
+            if active == motion && at == to && now - start < 250.0)
         {
             return;
         }
@@ -339,7 +339,7 @@ impl Monster {
             peak_lift: motion.lift(),
             action,
             land_action,
-            knockup,
+            motion,
             hits: if knockup { KICK_HITS } else { 0 },
             still: f64::INFINITY,
         };
@@ -469,10 +469,11 @@ impl Monster {
                 peak_lift,
                 action,
                 land_action,
-                knockup,
+                motion,
                 hits,
                 still,
             } => {
+                let knockup = matches!(motion, net::Displacement::Knockup);
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
                 self.pos = origin.lerp(dest, t);
@@ -570,9 +571,10 @@ impl Monster {
                 ms,
                 peak_lift,
                 action,
-                knockup,
+                motion,
                 ..
             } => {
+                let knockup = matches!(motion, net::Displacement::Knockup);
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let waiting_for_caster = knockup
                     && self.hover() > HOVER_MIN
