@@ -232,6 +232,14 @@ impl Map {
         if far(from, to) <= reach || far(home, to) > LEASH + reach {
             return None;
         }
+        // A displaced monster outside its leash walks straight back toward home so it cannot lock.
+        if far(home, from) > LEASH {
+            return NEIGHBORS
+                .into_iter()
+                .map(|d| from + d)
+                .filter(|&next| far(home, next) < far(home, from) && self.can_step(from, next))
+                .min_by_key(|&next| (next - home).length_squared());
+        }
         let can_step = |from, next| far(home, next) <= LEASH && self.can_step(from, next);
         // A clear direct route takes the minimum number of steps without a search.
         let first = from + (to - from).signum();
