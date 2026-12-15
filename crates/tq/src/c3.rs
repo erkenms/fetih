@@ -50,10 +50,27 @@ pub struct Mesh {
 }
 
 #[derive(Clone, Copy)]
-struct Bone {
-    scale: Vec3,
-    rotation: Quat,
-    translation: Vec3,
+enum Bone {
+    Trs {
+        scale: Vec3,
+        rotation: Quat,
+        translation: Vec3,
+    },
+    /// Keyframe matrix with shear or non-orthogonal axes that TRS decomposition cannot represent.
+    Matrix(Mat4),
+}
+
+impl Bone {
+    fn to_mat4(self) -> Mat4 {
+        match self {
+            Bone::Trs {
+                scale,
+                rotation,
+                translation,
+            } => Mat4::from_scale_rotation_translation(scale, rotation, translation),
+            Bone::Matrix(m) => m,
+        }
+    }
 }
 
 struct Key {
@@ -144,19 +161,37 @@ impl Motion {
                 ((frame - a.frame) / (b.frame - a.frame).max(1e-3)).clamp(0.0, 1.0),
             )
         };
-        out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| {
-            let rotation = if a.scale == Vec3::ZERO {
-                b.rotation
-            } else if b.scale == Vec3::ZERO {
-                a.rotation
-            } else {
-                a.rotation.slerp(b.rotation, t)
-            };
-            Mat4::from_scale_rotation_translation(
-                a.scale.lerp(b.scale, t),
-                rotation,
-                a.translation.lerp(b.translation, t),
-            )
+        out.extend(a.bones.iter().zip(&b.bones).map(|(a, b)| match (*a, *b) {
+            (
+                Bone::Trs {
+                    scale: sa,
+                    rotation: ra,
+                    translation: ta,
+                },
+                Bone::Trs {
+                    scale: sb,
+                    rotation: rb,
+                    translation: tb,
+                },
+            ) => {
+                let rotation = if sa == Vec3::ZERO {
+                    rb
+                } else if sb == Vec3::ZERO {
+                    ra
+                } else {
+                    ra.slerp(rb, t)
+                };
+                Mat4::from_scale_rotation_translation(sa.lerp(sb, t), rotation, ta.lerp(tb, t))
+            }
+            (a, b) => {
+                let (ma, mb) = (a.to_mat4(), b.to_mat4());
+                Mat4::from_cols(
+                    ma.x_axis.lerp(mb.x_axis, t),
+                    ma.y_axis.lerp(mb.y_axis, t),
+                    ma.z_axis.lerp(mb.z_axis, t),
+                    ma.w_axis.lerp(mb.w_axis, t),
+                )
+            }
         }));
     }
 }
@@ -353,30 +388,43 @@ fn motion(r: &mut Reader) -> Result<Motion> {
     let bones = r.i32()?.max(0) as usize;
     let frames = r.i32()?.max(0) as u32;
     let from_mat = |m: Mat4| {
-        let zero = m.x_axis.truncate().length_squared() < 1e-8
-            || m.y_axis.truncate().length_squared() < 1e-8
-            || m.z_axis.truncate().length_squared() < 1e-8;
-        if zero {
-            return Bone {
+        if !m.is_finite() {
+            return Bone::Trs {
+                scale: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                translation: Vec3::ZERO,
+            };
+        }
+        let lx = m.x_axis.truncate().length_squared();
+        let ly = m.y_axis.truncate().length_squared();
+        let lz = m.z_axis.truncate().length_squared();
+        if lx < 1e-8 && ly < 1e-8 && lz < 1e-8 {
+            return Bone::Trs {
                 scale: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
                 translation: m.w_axis.truncate(),
             };
         }
-        let (scale, rotation, translation) = m.to_scale_rotation_translation();
-        Bone {
-            scale: if scale.is_finite() { scale } else { Vec3::ZERO },
-            rotation: if rotation.is_finite() {
-                rotation
-            } else {
-                Quat::IDENTITY
-            },
-            translation: if translation.is_finite() {
-                translation
-            } else {
-                m.w_axis.truncate()
-            },
+        if lx < 1e-8 || ly < 1e-8 || lz < 1e-8 || m.determinant().abs() <= 1e-12 {
+            return Bone::Matrix(m);
         }
+        let (scale, rotation, translation) = m.to_scale_rotation_translation();
+        if scale.is_finite() && rotation.is_finite() && translation.is_finite() {
+            let rebuilt = Mat4::from_scale_rotation_translation(scale, rotation, translation);
+            let close =
+                |a: Vec3, b: Vec3| (a - b).abs().max_element() <= 1e-5 * b.length().max(1e-6);
+            if close(rebuilt.x_axis.truncate(), m.x_axis.truncate())
+                && close(rebuilt.y_axis.truncate(), m.y_axis.truncate())
+                && close(rebuilt.z_axis.truncate(), m.z_axis.truncate())
+            {
+                return Bone::Trs {
+                    scale,
+                    rotation,
+                    translation,
+                };
+            }
+        }
+        Bone::Matrix(m)
     };
     let mut keys = Vec::new();
     let mut skewed = false;
@@ -409,7 +457,7 @@ fn motion(r: &mut Reader) -> Result<Motion> {
                             let q = Quat::from_xyzw(r.f32()?, r.f32()?, r.f32()?, r.f32()?);
                             skewed |= (q.length() - 1.0).abs() > 0.05;
                             let q = q.normalize();
-                            Bone {
+                            Bone::Trs {
                                 scale: Vec3::ONE,
                                 rotation: q,
                                 translation: r.vec3()?,
@@ -603,12 +651,12 @@ mod tests {
                 Key {
                     frame: 0.0,
                     bones: vec![
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::ZERO,
                             rotation: Quat::IDENTITY,
                             translation: Vec3::ZERO,
                         },
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::ONE,
                             rotation: Quat::from_rotation_y(0.5),
                             translation: Vec3::X,
@@ -618,12 +666,12 @@ mod tests {
                 Key {
                     frame: 5.0,
                     bones: vec![
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::ONE,
                             rotation: Quat::from_rotation_x(1.0),
                             translation: Vec3::Y,
                         },
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::ZERO,
                             rotation: Quat::IDENTITY,
                             translation: Vec3::Z,
@@ -633,12 +681,12 @@ mod tests {
                 Key {
                     frame: 9.0,
                     bones: vec![
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::ZERO,
                             rotation: Quat::IDENTITY,
                             translation: Vec3::ZERO,
                         },
-                        Bone {
+                        Bone::Trs {
                             scale: Vec3::splat(2.0),
                             rotation: Quat::from_rotation_z(-0.7),
                             translation: Vec3::NEG_X,
@@ -658,5 +706,38 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn sheared_kkey_motion_preserves_matrix() {
+        let sheared = Mat4::from_cols_array(&[
+            -0.045, 0.013, -3.0e-5, 0.0, -0.011, -0.072, 4.6e-6, 0.0, -0.0057, 0.0031, -4.1e-6,
+            0.0, -85.0, -15.0, -2.6, 1.0,
+        ]);
+        let mut body = Vec::new();
+        body.extend_from_slice(&1i32.to_le_bytes()); // bones
+        body.extend_from_slice(&10i32.to_le_bytes()); // frames
+        body.extend_from_slice(b"KKEY");
+        body.extend_from_slice(&2i32.to_le_bytes()); // key count
+        for (frame, mat) in [(0u32, sheared), (10u32, sheared)] {
+            body.extend_from_slice(&frame.to_le_bytes());
+            for c in mat.to_cols_array() {
+                body.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        let mut file = b"MAXFILE C3 00001".to_vec();
+        file.extend_from_slice(b"MOTI");
+        file.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        file.extend_from_slice(&body);
+
+        let parsed = C3::parse(&file).expect("valid C3");
+        assert_eq!(parsed.motions.len(), 1);
+        let mut out = Vec::new();
+        parsed.motions[0].pose(5.0, &mut out);
+        assert_eq!(out.len(), 1);
+        let p = Vec3::new(-571_256.0, 79_520.0, 4_328_524.0);
+        let got = out[0].transform_point3(p);
+        let want = sheared.transform_point3(p);
+        assert!((got - want).length() < 1e-2, "got {got:?}, want {want:?}");
     }
 }
