@@ -117,8 +117,8 @@ pub struct Item {
     pub id: u32,
     pub name: String,
     /// What kind of thing it is, as the tip says it.
-    pub kind: &'static str,
-    pub description: &'static str,
+    pub kind: String,
+    pub description: String,
     /// The profession that may use it, or a higher rank of its class; 0 for anyone.
     pub profession: u8,
     pub level: u32,
@@ -196,12 +196,10 @@ fn load_items(
     text: &HashMap<String, String>,
 ) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
-    let line = |key: String, item: &str| -> Result<&'static str, String> {
-        let line = text
-            .get(&key)
-            .ok_or_else(|| format!("items.toml: {item} has no text {key}"))?;
-        // The data lives as long as the program.
-        Ok(Box::leak(line.clone().into_boxed_str()))
+    let line = |key: String, item: &str| -> Result<String, String> {
+        text.get(&key)
+            .cloned()
+            .ok_or_else(|| format!("items.toml: {item} has no text {key}"))
     };
     let mut keys = HashMap::new();
     let mut types = HashMap::new();
@@ -240,7 +238,7 @@ fn load_items(
             .as_ref()
             .map(|a| line(format!("item_{a}"), &key))
             .transpose()?
-            .unwrap_or("");
+            .unwrap_or_default();
         for grade in 0..grades {
             let id = r.first + grade as u32;
             let grade_key = if grade == 0 {
@@ -252,8 +250,8 @@ fn load_items(
             let item = Item {
                 id,
                 name: r.name.clone(),
-                kind,
-                description,
+                kind: kind.clone(),
+                description: description.clone(),
                 profession,
                 level: r.level,
                 price: r.price,
@@ -551,11 +549,14 @@ impl Data {
     /// or higher of its branch (a taoist's element), or of its whole class when it needs the
     /// class's first profession.
     pub fn meets(&self, profession: u8, needs: u8) -> bool {
+        if needs == 0 {
+            return true;
+        }
         let class = self.class(needs);
         let first = class.professions().map(|p| p.id).min() == Some(needs);
         let branch =
             profession / 10 == needs / 10 || (first && self.class(profession).key == class.key);
-        needs == 0 || (branch && profession % 10 >= needs % 10)
+        branch && profession % 10 >= needs % 10
     }
 
     /// The skill that is the client's magic `kind`.
