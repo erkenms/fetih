@@ -5299,6 +5299,7 @@ fn main() -> Result<()> {
     let mut app = App {
         game,
         state: None,
+        occluded: false,
         start: Instant::now(),
         mouse: Vec2::ZERO,
         held: false,
@@ -5826,6 +5827,7 @@ struct WindowState {
 struct App {
     game: Game,
     state: Option<WindowState>,
+    occluded: bool,
     start: Instant,
     mouse: Vec2,
     held: bool,
@@ -6195,7 +6197,8 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::RedrawRequested => self.redraw(),
+            WindowEvent::Occluded(hidden) => self.occluded = hidden,
+            WindowEvent::RedrawRequested if !self.occluded => self.redraw(),
             _ => {}
         }
         if self.game.quit {
@@ -6203,8 +6206,18 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
-        if let Some(s) = &self.state {
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if self.occluded {
+            // Keep the simulation and connection live without acquiring a drawable.
+            self.game.update(self.now());
+            if self.game.quit {
+                el.exit();
+            }
+            el.set_control_flow(ControlFlow::wait_duration(
+                std::time::Duration::from_millis(16),
+            ));
+        } else if let Some(s) = &self.state {
+            el.set_control_flow(ControlFlow::Poll);
             s.window.request_redraw();
         }
     }
