@@ -121,6 +121,16 @@ impl Db {
                 },
             );
         }
+        let profession = data::get()
+            .profession(profession)
+            .and_then(|_| {
+                data::get()
+                    .class(profession)
+                    .professions()
+                    .map(|p| p.id)
+                    .min()
+            })
+            .unwrap_or(10);
         let hash = Argon2::default()
             .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
             .map_err(|e| anyhow::anyhow!("{e}"))?
