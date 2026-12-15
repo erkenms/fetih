@@ -48,6 +48,7 @@ pub struct Batch {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
+    Reflection,
     Sprite,
     Orb,
     XpLiquid,
@@ -124,6 +125,7 @@ pub struct Frame {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     draws: Vec<Draw>,
+    reflections: Vec<(usize, std::ops::Range<u32>, f32)>,
     tex_buf: String,
     /// True if the frame contains 3D/depth-tested draws (roles, effects).
     has_3d: bool,
@@ -160,6 +162,7 @@ impl Frame {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
+        self.reflections.clear();
         self.placements.clear();
         self.monster_vertices = 0;
         self.reused_indices = 0;
@@ -187,6 +190,21 @@ impl Frame {
     /// Marks the ground as drawn: what follows stands on it.
     pub fn end_ground(&mut self) {
         self.ground = Some(self.draws.len());
+    }
+
+    pub fn reflect_role(&mut self, start: usize, feet: f32) {
+        for (i, d) in self.draws.iter().enumerate().skip(start) {
+            if matches!(d.kind, Kind::Opaque | Kind::Alpha) {
+                self.reflections.push((i, d.first..d.first + d.count, feet));
+            }
+        }
+    }
+
+    pub fn reflect_sprite(&mut self, feet: f32) {
+        // Adjacent sprites sharing a texture can be batched into one draw.
+        let end = self.indices.len() as u32;
+        self.reflections
+            .push((self.draws.len() - 1, end - 6..end, feet));
     }
 
     pub fn sprite(&mut self, texture: &str, pos: Vec2, size: Vec2) {
@@ -504,6 +522,19 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
     }
 }
 
+#[test]
+fn batched_sprites_keep_separate_reflection_axes() {
+    let mut frame = Frame::default();
+    for y in [10.0, 20.0] {
+        frame.sprite("tree", Vec2::Y * y, Vec2::ONE);
+        frame.reflect_sprite(y + 1.0);
+    }
+    assert_eq!(frame.draws.len(), 1);
+    assert_eq!(frame.reflections, [(0, 0..6, 11.0), (0, 6..12, 21.0)]);
+    frame.clear();
+    assert!(frame.reflections.is_empty());
+}
+
 pub struct Camera {
     pub origin: Vec2,
     pub scale: f32,
@@ -635,6 +666,8 @@ struct Targets {
     /// The world resolved, to sharpen into `color`.
     world: wgpu::TextureView,
     world_group: wgpu::BindGroup,
+    reflection: wgpu::TextureView,
+    water_inputs: wgpu::BindGroup,
 }
 
 /// A texture's levels, full size first, back to back, in its GPU format.
@@ -1013,6 +1046,7 @@ impl Gfx {
         }
         let mut pipelines_1x = HashMap::new();
         for (kind, fs, blend) in [
+            (Kind::Reflection, "fs_soft", blend),
             (Kind::Sprite, "fs_sprite", blend),
             (Kind::Orb, "fs_orb", blend),
             (Kind::XpLiquid, "fs_xp_liquid", blend),
@@ -1026,7 +1060,7 @@ impl Gfx {
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some("vs"),
+                    entry_point: Some(if kind == Kind::Reflection { "vs_reflect" } else { "vs" }),
                     compilation_options: Default::default(),
                     buffers: &[wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
@@ -1132,7 +1166,7 @@ impl Gfx {
         let water = fullscreen(
             &format!("{COMMON}{WATER}"),
             &[
-                &texture_layout,
+                &water_layout,
                 &camera_layout,
                 &water_layout,
                 &sampler_layout,
@@ -1521,7 +1555,24 @@ impl Gfx {
                     resource: wgpu::BindingResource::TextureView(&world),
                 }],
             });
+            let reflection = target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+            let water_inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.water_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&world),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&reflection),
+                    },
+                ],
+            });
             self.targets = Some(Targets {
+                reflection,
+                water_inputs,
                 size,
                 color: target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
                 depth: target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
@@ -1686,6 +1737,46 @@ impl Gfx {
                             | Kind::Rays
                     )
                 });
+            if water {
+                let targets = self.targets.as_ref().unwrap();
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Reflections"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.reflection,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                let layer = &self.layers[n];
+                pass.set_pipeline(&self.pipelines_1x[&(Kind::Reflection as u8)]);
+                pass.set_vertex_buffer(0, layer.vertices.slice(..));
+                pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.set_bind_group(0, &layer.group, &[]);
+                for &(i, ref range, feet) in &frame.reflections {
+                    let d = &frame.draws[i];
+                    let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d))
+                    else {
+                        continue;
+                    };
+                    pass.set_bind_group(1, group, &[]);
+                    pass.set_bind_group(
+                        2,
+                        if d.clamp_uv {
+                            &self.clamp
+                        } else {
+                            &self.repeat
+                        },
+                        &[],
+                    );
+                    // The instance index carries the mirror axis in sixteenths of a pixel.
+                    let axis = (feet * 16.0).round() as u32;
+                    pass.draw_indexed(range.clone(), frame.base(d), axis..axis + 1);
+                }
+            }
             if ground_2d {
                 let targets = self.targets.as_ref().unwrap();
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1744,7 +1835,7 @@ impl Gfx {
                     })],
                     ..Default::default()
                 });
-                pass.set_bind_group(0, &targets.world_group, &[]);
+                pass.set_bind_group(0, &targets.water_inputs, &[]);
                 pass.set_bind_group(1, &self.scene_group, &[]);
                 pass.set_pipeline(&self.water);
                 pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
@@ -1881,7 +1972,15 @@ impl Gfx {
                         })],
                         ..Default::default()
                     });
-                    pass.set_bind_group(0, &targets.world_group, &[]);
+                    pass.set_bind_group(
+                        0,
+                        if water_next {
+                            &targets.water_inputs
+                        } else {
+                            &targets.world_group
+                        },
+                        &[],
+                    );
                     pass.set_bind_group(1, &self.scene_group, &[]);
                     if water_next {
                         pass.set_pipeline(&self.water);
@@ -2209,6 +2308,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 /// gets a ring of foam.
 const WATER: &str = r#"
 @group(0) @binding(0) var ground: texture_2d<f32>;
+@group(0) @binding(1) var reflection: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
@@ -2221,8 +2321,7 @@ fn swell(p: vec2<f32>) -> vec3<f32> {
 fn water_cells(w: vec2<f32>) -> f32 {
     let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
     let cell = vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
-    let m = textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).r;
-    return smoothstep(0.3, 0.7, m);
+    return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).r;
 }
 
 /// Water in this art is cyan to blue: hue 162° and up (the darkest pond water is 165°),
@@ -2257,7 +2356,8 @@ fn at(p: vec2<f32>) -> vec4<f32> {
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let base = at(pos.xy);
     let w = world_at(pos.xy);
-    let amount = scene.look.x * water_cells(w);
+    let coverage = water_cells(w);
+    let amount = scene.look.x * smoothstep(0.3, 0.7, coverage);
     if amount <= 0.002 {
         return base;
     }
@@ -2270,8 +2370,14 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let g = vec2<f32>(w.x, w.y * 2.0);
     let a = swell(g / 240.0 + t * vec2<f32>(0.040, 0.022));
     let b = swell(g / 150.0 - t * vec2<f32>(0.028, 0.046));
-    let height = a.z * 0.6 + b.z * 0.4;
-    let n = normalize(vec3<f32>(-(a.xy * 0.6 + b.xy * 0.4) * 1.6, 1.0));
+    // Crossing gravity waves: frequency grows with the square root of wave number.
+    let k = vec2<f32>(0.087, 0.19);
+    let phase = vec2<f32>(dot(g, vec2<f32>(0.36, 0.933)), dot(g, vec2<f32>(-0.6, 0.8))) * k
+        - t * sqrt(48.0 * k) + a.z * 2.0;
+    let slope = cos(phase) * vec2<f32>(0.105, 0.065);
+    let waves = vec2<f32>(0.36, 0.933) * slope.x + vec2<f32>(-0.6, 0.8) * slope.y;
+    let height = a.z * 0.6 + b.z * 0.4 + dot(sin(phase), vec2<f32>(0.09, 0.035));
+    let n = normalize(vec3<f32>(-waves - a.xy * 0.68 - b.xy * 0.46, 1.0));
 
     // Refraction: the bed seen through the surface, from water only.
     let bent = at(pos.xy + vec2<f32>(n.x, n.y * 0.5) * 3.5 * s);
@@ -2282,12 +2388,36 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     col *= 1.0 + pow(net, 6.0) * 0.35;
 
     // The sky in the slopes facing the viewer, the sun in a few.
-    let view = normalize(vec3<f32>(0.0, -0.5, 0.87));
-    let sun = normalize(vec3<f32>(-0.45, -0.55, 0.7));
-    let fresnel = pow(1.0 - max(dot(n, view), 0.0), 4.0);
-    col = mix(col, vec3<f32>(0.50, 0.66, 0.80), fresnel * 0.35);
+    let view = normalize(vec3<f32>(0.0, 0.866, 0.5));
+    let sun = normalize(vec3<f32>(-0.32, -0.78, 0.55));
+    let fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);
+    let dims = vec2<f32>(textureDimensions(reflection));
+    let distortion = n.xy * vec2<f32>(15.0, 24.0) * s;
+    let uv = clamp(pos.xy + distortion, vec2<f32>(0.5), dims - 0.5) / dims;
+    let mirror = textureSampleLevel(reflection, smp, uv, 0.0);
+    col = mix(col, vec3<f32>(0.50, 0.66, 0.80), fresnel * 0.45);
+    // Rocks and low banks are painted into the ground. Find their waterline above
+    // this pixel and mirror the strip beyond it, fading before the top of the view.
+    var previous = max(coverage, 0.5);
+    for (var i = 1; i <= 6; i++) {
+        let offset = f32(i) * 14.0;
+        let sample_mask = water_cells(w - vec2<f32>(0.0, offset));
+        if sample_mask < 0.5 {
+            let dist = offset - 14.0 * (0.5 - sample_mask) / (previous - sample_mask);
+            let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
+            let bank = at(source).rgb;
+            let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
+            col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank)) * 0.40);
+            let crest = sin(dist * 0.32 + t * 2.6 + a.z * 4.0);
+            col += vec3<f32>(0.14, 0.21, 0.22) * smoothstep(0.8, 1.0, crest) * fade * b.z;
+            break;
+        }
+        previous = sample_mask;
+    }
+    // Alpha blending into a transparent target leaves premultiplied colour.
+    col += (mirror.rgb * vec3<f32>(0.64, 0.84, 0.92) - col * mirror.a) * (0.38 + fresnel * 0.55);
     let half = max(dot(n, normalize(sun + view)), 0.0);
-    col += vec3<f32>(1.0, 0.95, 0.85) * (pow(half, 40.0) * 0.18 + pow(half, 400.0) * 2.0);
+    col += vec3<f32>(1.0, 0.95, 0.85) * (pow(half, 60.0) * 0.045 + pow(half, 650.0) * 0.9);
 
     // Foam where the water meets something painted on it.
     let r = 4.0 * s;
@@ -2336,6 +2466,17 @@ fn vs(
     o.uv = uv;
     o.color = color;
     return o;
+}
+
+@vertex
+fn vs_reflect(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>, @builtin(instance_index) axis: u32) -> Out {
+    let feet = f32(axis) / 16.0;
+    let height = feet - p.y;
+    let xy = vec2<f32>(p.x, feet + height);
+    let s = (xy - cam.origin) * cam.scale;
+    let fade = 1.0 - smoothstep(24.0, 235.0, abs(height));
+    return Out(vec4<f32>(s.x - 1.0, 1.0 - s.y, 0.0, 1.0), uv, vec4<f32>(color.rgb, color.a * fade));
 }
 
 // Magnified textures go through AMD FSR1's edge-adaptive upscaler (EASU) instead of bilinear:

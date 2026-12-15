@@ -4114,6 +4114,13 @@ impl Game {
             .map(|(&slot, &(c, _))| (slot, c))
             .collect();
         wrap_roles(&mut order, &wraps, &role_cells);
+        let reflect = gfx.water_in_view && look.water > 0.0;
+        let reflect_role = |f: &mut gfx::Frame, first, feet: Vec2| {
+            if reflect && w.has_water_in(feet - Vec2::X * 48.0, feet + Vec2::new(48.0, 250.0)) {
+                // Painted banks have no altitude. Allow one tile of drop to the surface.
+                f.reflect_role(first, feet.y + 32.0);
+            }
+        };
         for i in order {
             if let Some(s) = visible.get(i) {
                 let at = if s.frames.len() > 1 && s.interval > 0 {
@@ -4124,6 +4131,14 @@ impl Game {
                 if let Some(size) = gfx.texture_size(&s.frames[at]) {
                     if (s.pos + size).cmpgt(view_min).all() {
                         f.sprite(&s.frames[at], s.pos, size);
+                        if reflect
+                            && w.has_water_in(
+                                s.pos + Vec2::Y * size.y,
+                                s.pos + size + Vec2::Y * size.y.min(235.0),
+                            )
+                        {
+                            f.reflect_sprite(s.pos.y + size.y);
+                        }
                     }
                     for other in &s.frames {
                         gfx.texture_size(other);
@@ -4225,6 +4240,7 @@ impl Game {
                             continue;
                         }
                         draw_clones(w, hero, model, &pose, gfx, f);
+                        let first = f.counts().0;
                         let layer = if effects.invisible {
                             if let Some(h) = hull_out {
                                 h.clear();
@@ -4237,6 +4253,7 @@ impl Game {
                         } else {
                             draw_model(model, &pose, gfx, f)
                         };
+                        reflect_role(f, first, pose.feet);
                         draw_role_effects(
                             model,
                             &pose,
@@ -4346,7 +4363,9 @@ impl Game {
                             for b in &model.mesh.batches {
                                 gfx.texture_size(&b.texture);
                             }
+                            let first = f.counts().0;
                             f.monster(slot, m.pos, layer);
+                            reflect_role(f, first, m.pos);
                         }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
                         for (_, name, angle, age, _, fade) in
@@ -4473,7 +4492,9 @@ impl Game {
                     Role::Npc(i) => {
                         let n = &mut self.online.npcs[i];
                         let pose = n.pose(now, &self.vfs, &self.db);
+                        let first = f.counts().0;
                         let (_, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
+                        reflect_role(f, first, n.pos);
                         n.hull = h;
                     }
                 }
