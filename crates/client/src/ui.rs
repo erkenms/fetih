@@ -1484,6 +1484,12 @@ impl Ui {
                 close.size = size;
             });
         }
+        // Weapon proficiency (`131-1505`) is unused; pull the subclass tab up into its slot.
+        if let Some(pos) = controls.get("131-1505").map(|c| c.pos) {
+            controls
+                .entry("131-3009".into())
+                .and_modify(|sub| sub.pos = pos);
+        }
         let mut pictures = tq::map::ani(&read("ani/Control.Ani")?);
         pictures.extend(tq::map::ani(&read("ani/Magic.Ani")?));
         // The trade window's picture is only in `Control1.Ani`; the whisper window's in `chat.ANI`.
