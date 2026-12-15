@@ -2421,7 +2421,7 @@ impl World {
         if steed.is_none() {
             p.fight.status.mounted = false;
         }
-        let max_vigor = inv.max_vigor().max(1000);
+        let max_vigor = inv.max_vigor().max(rules::gear::BASE_VIGOR);
         if steed != prev_steed {
             p.fight.status.vigor = max_vigor;
         } else {

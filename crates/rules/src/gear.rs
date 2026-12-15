@@ -113,6 +113,10 @@ pub fn size(id: u32) -> (usize, usize) {
 
 /// Throwing knives, by item number / 1000.
 pub const KNIFE: u32 = 613;
+/// Shields, by item type / 1000.
+pub const SHIELD: u32 = 900;
+/// Base steed vigor before lineage and crop bonuses.
+pub const BASE_VIGOR: u32 = 1000;
 
 /// Where something is worn, in the order the server keeps the worn slots.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
@@ -384,6 +388,11 @@ impl Inventory {
     /// A throwing knife in either hand.
     pub fn knife(&self) -> Option<u32> {
         self.hands().find(|id| id / 1000 == KNIFE)
+    }
+
+    /// A shield in either hand.
+    pub fn shield(&self) -> Option<u32> {
+        self.hands().find(|id| id / 1000 == SHIELD)
     }
 
     pub fn spend_arrow(&mut self) {

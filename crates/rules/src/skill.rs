@@ -141,6 +141,13 @@ pub const XP_KO_CAP_MS: f64 = 30_000.0;
 pub fn xp_ko_extend_ms(kills: u32) -> f64 {
     XP_KO_BASE_MS * XP_KO_DECAY.powi(kills.min(i32::MAX as u32) as i32)
 }
+/// The least time between swings; Cyclone and its kin make it quicker.
+pub const SWING_MS: f64 = 800.0;
+pub const HASTE_SWING_SCALE: f64 = 0.65;
+/// A bow is drawn 800 ms before it looses (`CMagicEffect::ProcessArrow`), a knife 100.
+pub const DRAW_MS: f64 = 800.0;
+pub const THROW_MS: f64 = 100.0;
+/// Status id for Intensify's next-blow charge (`status`, not a `sort`).
 pub const CHARGE: u32 = 28;
 /// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;

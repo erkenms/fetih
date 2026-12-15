@@ -12,16 +12,11 @@ use rules::status::{ActiveXp, Poison, Status};
 
 use super::{Player, World};
 
-/// The least time between swings; Cyclone and its kin make it quicker.
-const SWING_MS: f64 = 800.0;
-const HASTE_SWING_MS: f64 = SWING_MS * 0.65;
+const HASTE_SWING_MS: f64 = SWING_MS * HASTE_SWING_SCALE;
 /// What a client's clock may run ahead of the server's.
 const SLACK_MS: f64 = 80.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;
-/// A bow is drawn 800 ms before it looses (`CMagicEffect::ProcessArrow`), a knife 100.
-const DRAW_MS: f64 = 800.0;
-const THROW_MS: f64 = 100.0;
 /// An arrow's flight, a world pixel.
 const ARROW_MS_PER_PIXEL: f64 = 0.7;
 
@@ -452,7 +447,7 @@ impl World {
             .filter(|q| {
                 !q.dead()
                     && if aura == MAGIC_DEFENDER {
-                        now < q.fight.status.defender_until && q.holds(SHIELDS)
+                        now < q.fight.status.defender_until && q.holds(rules::gear::SHIELD)
                     } else {
                         q.fight.status.aura == Some(aura)
                     }
@@ -549,7 +544,7 @@ impl World {
             .get(&m.map)
             .and_then(Option::as_ref)
             .map_or(0, |map| map.width);
-        let from = from.map(|c| cell_point(width, c));
+        let from = from.map(|c| geo::cell_to_world(width, c).to_array());
         self.tell_monster_watchers(
             id,
             Down::MonsterHurt {
@@ -760,7 +755,7 @@ impl World {
     fn block(&mut self, id: u32, damage: u32, now: f64) -> u32 {
         let p = &self.players[&id];
         if let Some(chance) = p.fight.status.shield_block(now)
-            && p.holds(SHIELDS)
+            && p.holds(rules::gear::SHIELD)
             && self.below(100) < chance
         {
             self.tell_near(id, Down::Blocked { id });
@@ -1316,7 +1311,7 @@ impl World {
             && let Some((reach, share)) = self.fatal_strike(id, now)
         {
             let kind = &self.kinds[&self.spawns[self.monsters[&m].spawn].kind];
-            let stays = kind.boss || kind.key.starts_with("guard");
+            let stays = kind.immovable();
             let map = p.hero.map;
             let Some(grid) = self.map(map) else { return };
             let landing = if stays {
@@ -3018,12 +3013,4 @@ impl World {
             self.tell_near(id, Down::Looked { id, look });
         }
     }
-}
-
-/// A cell's middle in world pixels on a map `width` cells wide, as the client places roles.
-fn cell_point(width: i32, c: IVec2) -> [f32; 2] {
-    [
-        (32 * (c.x - c.y) + 32 * width) as f32,
-        (16 * (c.x + c.y) + 16) as f32,
-    ]
 }

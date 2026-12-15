@@ -311,6 +311,14 @@ pub fn screen(cells: Vec2) -> Vec2 {
     Vec2::new(32.0 * (cells.x - cells.y), 16.0 * (cells.x + cells.y))
 }
 
+/// Cell `c`'s middle in world pixels on a map `width` cells wide.
+pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
+    Vec2::new(
+        (32 * (c.x - c.y) + 32 * width) as f32,
+        (16 * (c.x + c.y) + 16) as f32,
+    )
+}
+
 /// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
 pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
     (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()

@@ -447,10 +447,6 @@ const WORLD_HEIGHT: f32 = 900.0;
 fn ui_scale(height: u32) -> f32 {
     ((height as f32 / UI_HEIGHT) * 20.0).round().max(10.0) / 20.0
 }
-/// Shortest time between swings, however quick the motion.
-const SWING_MS: f32 = 800.0;
-/// Throwing knives, by item id / 1000.
-const KNIFE: u32 = 613;
 const MELEE_TARGET_RANGE: i32 = 6;
 /// How far off a line skill's aim is sent, so its way is exact to half a degree.
 const AIM_CELLS: f32 = 64.0;
@@ -1397,7 +1393,7 @@ impl Game {
         if shackle {
             self.hit_fx.push((None, SHACKLE_CAST.into(), now));
         }
-        self.next_swing = now + intone.max(f64::from(SWING_MS));
+        self.next_swing = now + intone.max(skill::SWING_MS);
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_swing.max(now + cooldown));
         self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
@@ -1625,7 +1621,7 @@ impl Game {
             let ms = self
                 .hero
                 .cast(now, to, 701, intone, &self.vfs, &self.db, &mut self.model);
-            self.next_swing = now + (ms as f64).max(SWING_MS as f64);
+            self.next_swing = now + f64::from(ms).max(skill::SWING_MS);
             let fx = if !attacker_fx.is_empty() {
                 attacker_fx
             } else {
@@ -1662,7 +1658,7 @@ impl Game {
         };
         let quiver = match weapon {
             _ if !ranged => None,
-            KNIFE => self.knife().map(|id| {
+            rules::gear::KNIFE => self.knife().map(|id| {
                 (
                     id,
                     Stack {
@@ -1801,7 +1797,7 @@ impl Game {
             dest = Some(self.walkable_line(self.hero.cell, back, 6));
         }
 
-        self.next_swing = now + (ms as f64).max(intone).max(SWING_MS as f64);
+        self.next_swing = now + f64::from(ms).max(intone).max(skill::SWING_MS);
         if action > 0 {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
@@ -1825,7 +1821,7 @@ impl Game {
                 .filter(|_| volley)
                 .map_or(0, |&target| self.blow(share, target, now));
             let count = shots.len();
-            let knife = weapon == KNIFE;
+            let knife = weapon == rules::gear::KNIFE;
             let art = self.effects.arrow(bow, quiver.id);
             for (k, &target) in shots.iter().enumerate() {
                 let damage = match volley {
@@ -2039,7 +2035,7 @@ impl Game {
                 .ui
                 .inv
                 .worn(Gear::Right)
-                .is_some_and(|id| id / 1000 == KNIFE);
+                .is_some_and(|id| id / 1000 == rules::gear::KNIFE);
         self.model
             .weapon_grip(&pose, left)
             .unwrap_or_else(|| pose.feet - Vec2::new(0.0, pose.lift + 60.0))
@@ -2638,7 +2634,7 @@ impl Game {
                         self.status.invisible_until = now + step.max(20_000.0);
                     }
                     (None, skill::STATUS) if id == skill::DEFENSIVE_STANCE => {
-                        if self.hands().any(|id| id / 1000 == 900) {
+                        if self.ui.inv.shield().is_some() {
                             self.hero.defensive_stance = share.map(|power| (power, now + step));
                         }
                     }
@@ -2941,7 +2937,7 @@ impl Game {
             }
             self.target = None;
             let (cell, kind) = (self.monsters[i].cell, &self.monsters[i].kind);
-            let landing = if kind.boss || kind.key.starts_with("guard") {
+            let landing = if kind.immovable() {
                 Some(self.hero.cell)
             } else {
                 rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c))
@@ -2997,9 +2993,10 @@ impl Game {
         );
         self.send_swing(target, action);
         let swing_ms = if now < self.hero.haste_until {
-            (ms * 0.65).max(SWING_MS * 0.65)
+            let scale = skill::HASTE_SWING_SCALE as f32;
+            (ms * scale).max(skill::SWING_MS as f32 * scale)
         } else {
-            ms.max(SWING_MS)
+            ms.max(skill::SWING_MS as f32)
         };
         self.next_swing = now + swing_ms as f64;
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
@@ -3010,7 +3007,12 @@ impl Game {
                 self.ui.inv.spend_arrow();
             }
             // CMagicEffect::ProcessArrow waits 100 ms for knives (0x64) and 800 ms for bows (0x320).
-            let release = now + if knife { 100.0 } else { 800.0 };
+            let release = now
+                + if knife {
+                    skill::THROW_MS
+                } else {
+                    skill::DRAW_MS
+                };
             let origin = self.projectile_origin(release.min(now + ms as f64), knife, action);
             self.arrow = Some(Arrow {
                 target,
@@ -3090,7 +3092,7 @@ impl Game {
         if self
             .hero
             .defensive_stance
-            .is_some_and(|(_, until)| now >= until || !self.hands().any(|id| id / 1000 == 900))
+            .is_some_and(|(_, until)| now >= until || self.ui.inv.shield().is_none())
         {
             self.hero.defensive_stance = None;
         }

@@ -74,6 +74,13 @@ pub struct Monster {
     pub potions: [u32; 2],
 }
 
+impl Monster {
+    /// Bosses and guards never get displaced or tele-landed behind.
+    pub fn immovable(&self) -> bool {
+        self.boss || self.key.starts_with("guard")
+    }
+}
+
 pub struct Spawn {
     pub monster: String,
     pub map: MapId,

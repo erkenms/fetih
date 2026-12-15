@@ -25,14 +25,13 @@ const HURT: u32 = 320;
 const DIE: u32 = 330;
 const LIE: u32 = 331;
 /// `CHero::ProcessReborn`: the body lies 3 s before it's a ghost.
-pub const GHOST_MS: f64 = 3000.0;
+pub use rules::hero::{GHOST_MS, SIT};
 const BATTLE_STAND: u32 = 300;
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
 const GESTURE_FRAME_MS: f32 = 33.0;
-pub const SIT: u32 = 250;
 // The standard sword's long swing is 36 frames.
 const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
 const BATTLE_MS: f64 = 10_000.0;

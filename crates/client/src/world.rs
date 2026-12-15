@@ -628,7 +628,7 @@ pub fn advance(
 
 /// The world offset of a step of `d` cells.
 fn world_delta(d: Vec2) -> Vec2 {
-    Vec2::new(32.0 * (d.x - d.y), 16.0 * (d.x + d.y))
+    rules::geo::screen(d)
 }
 
 /// Ground cells between two world points.
@@ -735,10 +735,7 @@ const MAX_DETOUR: f32 = 30.0;
 pub const STILL: f32 = 0.25;
 
 fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
-    Vec2::new(
-        (32 * (c.x - c.y) + 32 * width) as f32,
-        (16 * (c.x + c.y) + 16) as f32,
-    )
+    rules::geo::cell_to_world(width, c)
 }
 
 fn cell_delta(p: Vec2) -> Vec2 {

@@ -156,7 +156,7 @@ impl Default for Status {
             defensive_stance: None,
             shackled_until: 0.0,
             mounted: false,
-            vigor: 1000,
+            vigor: crate::gear::BASE_VIGOR,
             cooldowns: Vec::new(),
         }
     }
