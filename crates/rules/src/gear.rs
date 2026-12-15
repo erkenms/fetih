@@ -16,6 +16,19 @@ pub fn is_arrow(id: u32) -> bool {
     id / 10_000 == 105
 }
 
+/// What shows for weapon `weapon` under `accessory`: the accessory if it dresses that kind
+/// (two-handed, one-handed, bow, shield), else the weapon.
+pub fn dressed(accessory: Option<u32>, weapon: u32) -> u32 {
+    let fits = |a: u32| match a / 1000 {
+        350 => (510..=599).contains(&(weapon / 1000)),
+        360 => matches!(weapon / 1000, 400..=499 | 601..=699),
+        370 => is_bow(weapon),
+        380 => weapon / 1000 == SHIELD,
+        _ => false,
+    };
+    accessory.filter(|&a| fits(a)).unwrap_or(weapon)
+}
+
 pub fn is_bow(id: u32) -> bool {
     id / 1000 == 500
 }
@@ -720,6 +733,19 @@ mod tests {
 
     fn stack(id: u32) -> Option<Stack> {
         Some(Stack { id, amount: 1 })
+    }
+
+    #[test]
+    fn accessories_dress_only_their_kind_of_weapon() {
+        // Broom (two-handed), wrench (one-handed), slingshot (bow), deep pan (shield).
+        assert_eq!(dressed(Some(350001), 560000), 350001);
+        assert_eq!(dressed(Some(350001), 410000), 410000);
+        assert_eq!(dressed(Some(360001), 410000), 360001);
+        assert_eq!(dressed(Some(360001), 500000), 500000);
+        assert_eq!(dressed(Some(370001), 500000), 370001);
+        assert_eq!(dressed(Some(380001), 900000), 380001);
+        assert_eq!(dressed(Some(380001), 560000), 560000);
+        assert_eq!(dressed(None, 560000), 560000);
     }
 
     #[test]

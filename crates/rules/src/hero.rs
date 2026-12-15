@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::gear::{Gear, Inventory, is_arrow};
+use crate::gear::{Gear, Inventory, dressed, is_arrow};
 
 pub const MELEE_RANGE: i32 = 1;
 /// A ghost shows this long after its hero fell.
@@ -250,9 +250,9 @@ pub fn look(inv: &Inventory) -> Look {
             None => inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
         },
         stance,
-        // An accessory shows instead of what it dresses.
-        right: right.map(|w| inv.worn(Gear::RightAccessory).unwrap_or(w)),
-        left: left.map(|w| inv.worn(Gear::LeftAccessory).unwrap_or(w)),
+        // An accessory shows instead of the kind of weapon it dresses.
+        right: right.map(|w| dressed(inv.worn(Gear::RightAccessory), w)),
+        left: left.map(|w| dressed(inv.worn(Gear::LeftAccessory), w)),
         mount: None,
     }
 }
