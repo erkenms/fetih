@@ -748,8 +748,6 @@ impl Game {
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
             Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
-            // What it's worth comes with the hero's numbers.
-            Down::TeamExperience(_) => {}
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed | Down::TradeDone => self.ui.close_trade(),
             Down::Inventory {

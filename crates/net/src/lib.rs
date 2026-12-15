@@ -690,7 +690,6 @@ pub enum Down {
         name: String,
         invite: bool,
     },
-    TeamExperience(u32),
     TeamRequestGone(u32),
     TradeSilver {
         mine: bool,

@@ -1722,7 +1722,6 @@ impl World {
             .collect();
         for (id, amount) in mates {
             self.gain_exp(id, u64::from(amount));
-            self.players[&id].tell(Down::TeamExperience(amount));
         }
     }
 
@@ -2954,28 +2953,17 @@ mod tests {
             })
             .unwrap();
         let exp = world.players[&2].hero.exp;
+        let bystander_exp = world.players[&3].hero.exp;
         world.hurt_monster(1, monster, u32::MAX, None, false, false);
-        assert!(
-            member
-                .try_iter()
-                .any(|msg| matches!(msg, Down::TeamExperience(1..)))
-        );
         assert!(world.players[&2].hero.exp > exp || world.players[&2].hero.level > 1);
-        assert!(
-            !bystander
-                .try_iter()
-                .any(|msg| matches!(msg, Down::TeamExperience(_)))
-        );
+        assert_eq!(world.players[&3].hero.exp, bystander_exp);
 
         world.handle(2, Up::Team(TeamAction::Kick(1)));
         assert_eq!(world.team_members(1), [1, 2]);
         world.relocate(2, map("phoenix_castle"), [193, 266]);
+        let away_exp = world.players[&2].hero.exp;
         world.team_experience(1, 100);
-        assert!(
-            !member
-                .try_iter()
-                .any(|msg| matches!(msg, Down::TeamExperience(_)))
-        );
+        assert_eq!(world.players[&2].hero.exp, away_exp);
         world.handle(
             1,
             Up::Say {
