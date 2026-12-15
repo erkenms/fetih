@@ -359,6 +359,171 @@ pub fn scene(d: &[u8]) -> Result<Vec<ScenePart>> {
 }
 
 /// `.ani`: ini-like sections of `FrameN=picture`.
+#[derive(Clone, Copy)]
+struct AniSection {
+    name_start: u32,
+    name_len: u16,
+    frame_count: u16,
+    frame_start: u32,
+}
+
+/// Compact read-only `.Ani` table backed by a single string buffer and sorted section index,
+/// avoiding hundreds of thousands of `String`/`Vec` heap allocations for large icon tables.
+#[derive(Default)]
+pub struct AniTable {
+    buf: String,
+    frames: Vec<(u32, u32)>,
+    sections: Vec<AniSection>,
+}
+
+impl AniTable {
+    pub fn parse(d: &[u8]) -> Self {
+        Self::parse_many(&[d])
+    }
+
+    /// Parses multiple `.Ani` files in order; later files overwrite earlier sections unless
+    /// `keep_first` is handled by ordering (pass highest-priority files last, or use `parse_first_wins`).
+    pub fn parse_many(files: &[&[u8]]) -> Self {
+        let total_bytes: usize = files.iter().map(|f| f.len()).sum();
+        let mut buf = String::with_capacity(total_bytes / 2);
+        let mut frames = Vec::new();
+        let mut raw_sections: Vec<AniSection> = Vec::new();
+        let mut line_buf = String::new();
+
+        for &d in files {
+            let mut cur: Option<usize> = None;
+            for raw in d.split(|&b| b == b'\n') {
+                let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+                let line: &str = if raw.is_ascii() {
+                    // SAFETY: ASCII is valid UTF-8.
+                    unsafe { std::str::from_utf8_unchecked(raw) }
+                } else {
+                    line_buf.clear();
+                    line_buf.extend(raw.iter().map(|&b| b as char));
+                    &line_buf
+                };
+                let line = line.trim();
+                if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                    let name_start = buf.len() as u32;
+                    for b in name.bytes() {
+                        buf.push(b.to_ascii_lowercase() as char);
+                    }
+                    let name_len = (buf.len() as u32 - name_start) as u16;
+                    let frame_start = frames.len() as u32;
+                    cur = Some(raw_sections.len());
+                    raw_sections.push(AniSection {
+                        name_start,
+                        name_len,
+                        frame_count: 0,
+                        frame_start,
+                    });
+                } else if let (Some(idx), Some((k, v))) = (cur, line.split_once('=')) {
+                    let k = k.trim();
+                    if k.len() > 5
+                        && k[..5].eq_ignore_ascii_case("frame")
+                        && k[5..].bytes().all(|b| b.is_ascii_digit())
+                    {
+                        let v = v.trim();
+                        let start = buf.len() as u32;
+                        buf.push_str(v);
+                        let end = buf.len() as u32;
+                        frames.push((start, end));
+                        raw_sections[idx].frame_count =
+                            raw_sections[idx].frame_count.saturating_add(1);
+                    }
+                }
+            }
+        }
+        // Stable sort by section name; keep the last entry for duplicate section names
+        // (matching `HashMap::extend` / overwrite semantics).
+        raw_sections.sort_by(|a, b| {
+            let sa = &buf[a.name_start as usize..a.name_start as usize + a.name_len as usize];
+            let sb = &buf[b.name_start as usize..b.name_start as usize + b.name_len as usize];
+            sa.cmp(sb)
+        });
+        let mut write = 0;
+        for read in 0..raw_sections.len() {
+            let keep = if read + 1 == raw_sections.len() {
+                true
+            } else {
+                let a = raw_sections[read];
+                let b = raw_sections[read + 1];
+                let sa = &buf[a.name_start as usize..a.name_start as usize + a.name_len as usize];
+                let sb = &buf[b.name_start as usize..b.name_start as usize + b.name_len as usize];
+                sa != sb
+            };
+            if keep {
+                raw_sections[write] = raw_sections[read];
+                write += 1;
+            }
+        }
+        raw_sections.truncate(write);
+        raw_sections.shrink_to_fit();
+        frames.shrink_to_fit();
+        buf.shrink_to_fit();
+        Self {
+            buf,
+            frames,
+            sections: raw_sections,
+        }
+    }
+
+    fn find(&self, section: &str) -> Option<AniSection> {
+        let mut lower = [0u8; 128];
+        let key: &str = if section.bytes().all(|b| !b.is_ascii_uppercase()) {
+            section
+        } else if section.len() <= lower.len() {
+            for (d, s) in lower.iter_mut().zip(section.bytes()) {
+                *d = s.to_ascii_lowercase();
+            }
+            // SAFETY: lowercasing ASCII bytes in valid UTF-8 preserves UTF-8.
+            unsafe { std::str::from_utf8_unchecked(&lower[..section.len()]) }
+        } else {
+            return self.find(&section.to_ascii_lowercase());
+        };
+        let i = self
+            .sections
+            .binary_search_by(|s| {
+                let name =
+                    &self.buf[s.name_start as usize..s.name_start as usize + s.name_len as usize];
+                name.cmp(key)
+            })
+            .ok()?;
+        Some(self.sections[i])
+    }
+
+    pub fn first(&self, section: &str) -> Option<&str> {
+        let s = self.find(section)?;
+        let &(a, b) = self.frames.get(s.frame_start as usize)?;
+        (s.frame_count > 0).then_some(&self.buf[a as usize..b as usize])
+    }
+
+    pub fn get(&self, section: &str, index: usize) -> Option<&str> {
+        let s = self.find(section)?;
+        if index >= s.frame_count as usize {
+            return None;
+        }
+        let (a, b) = self.frames[s.frame_start as usize + index];
+        Some(&self.buf[a as usize..b as usize])
+    }
+
+    pub fn len_of(&self, section: &str) -> usize {
+        self.find(section).map_or(0, |s| s.frame_count as usize)
+    }
+
+    pub fn frames_vec(&self, section: &str) -> Option<Vec<String>> {
+        let s = self.find(section)?;
+        let start = s.frame_start as usize;
+        let end = start + s.frame_count as usize;
+        Some(
+            self.frames[start..end]
+                .iter()
+                .map(|&(a, b)| self.buf[a as usize..b as usize].to_string())
+                .collect(),
+        )
+    }
+}
+
 pub fn ani(d: &[u8]) -> HashMap<String, Vec<String>> {
     let text: String = d.iter().map(|&b| b as char).collect();
     let mut out: HashMap<String, Vec<String>> = HashMap::new();

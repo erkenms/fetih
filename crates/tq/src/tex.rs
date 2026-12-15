@@ -7,6 +7,25 @@ pub struct Rgba {
     pub pixels: Vec<u8>,
 }
 
+pub fn dimensions(data: &[u8]) -> Option<(u32, u32)> {
+    if data.starts_with(b"DDS ") && data.len() >= 20 {
+        let height = u32::from_le_bytes(data[12..16].try_into().ok()?);
+        let width = u32::from_le_bytes(data[16..20].try_into().ok()?);
+        return (width > 0 && height > 0).then_some((width, height));
+    }
+    let cursor = std::io::Cursor::new(data);
+    let dims = image::ImageReader::new(cursor)
+        .with_guessed_format()
+        .ok()
+        .and_then(|r| r.into_dimensions().ok())
+        .or_else(|| {
+            image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Tga)
+                .into_dimensions()
+                .ok()
+        })?;
+    (dims.0 > 0 && dims.1 > 0).then_some(dims)
+}
+
 pub fn decode(data: &[u8]) -> Result<Rgba> {
     if data.starts_with(b"DDS ") {
         return dds(data);

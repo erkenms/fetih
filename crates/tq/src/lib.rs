@@ -27,6 +27,37 @@ pub fn ini(data: &[u8]) -> HashMap<String, HashMap<String, String>> {
     ini_text(&data.iter().map(|&b| b as char).collect::<String>())
 }
 
+/// Streams `(section, lowercase_key, value)` pairs from an `.ini` byte slice without allocating
+/// an intermediate `HashMap<String, HashMap<String, String>>`.
+pub fn ini_visit(data: &[u8], mut f: impl FnMut(&str, &str, &str)) {
+    let mut section = String::new();
+    let mut line_buf = String::new();
+    let mut key_buf = String::new();
+    for raw in data.split(|&b| b == b'\n') {
+        let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+        let line: &str = if raw.is_ascii() {
+            // SAFETY: ASCII is valid UTF-8.
+            unsafe { std::str::from_utf8_unchecked(raw) }
+        } else {
+            line_buf.clear();
+            line_buf.extend(raw.iter().map(|&b| b as char));
+            &line_buf
+        };
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix('[') {
+            section.clear();
+            section.push_str(rest.split(']').next().unwrap_or_default());
+        } else if let Some((k, v)) = line.split_once('=') {
+            let v = v.split("//").next().unwrap_or_default().trim();
+            let k = k.trim();
+            key_buf.clear();
+            key_buf.push_str(k);
+            key_buf.make_ascii_lowercase();
+            f(&section, &key_buf, v);
+        }
+    }
+}
+
 /// [`ini`] of text already decoded.
 pub fn ini_text(text: &str) -> HashMap<String, HashMap<String, String>> {
     let mut out: HashMap<String, HashMap<String, String>> = HashMap::new();

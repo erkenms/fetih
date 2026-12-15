@@ -58,16 +58,25 @@ pub const BLOBS: [(&str, &str); 3] = [
 
 /// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages.
 pub struct Vfs {
+    /// Loose files from the pack (`build/pack/files`), and on case-sensitive filesystems also
+    /// the client folder's loose files.
     loose: HashMap<String, PathBuf>,
+    /// Set on case-insensitive filesystems so client loose files are opened on demand without
+    /// walking the entire folder at startup.
+    client_root: Option<PathBuf>,
     packages: Vec<Package>,
     /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
     /// it each texture's copy is.
     blobs: Vec<SyncFile>,
-    hd: HashMap<String, HdEntry>,
+    /// Compact sorted HD texture index backed by one flat path buffer.
+    hd_paths: String,
+    hd: Vec<HdEntry>,
 }
 
 struct HdEntry {
-    file: usize,
+    path_start: u32,
+    path_len: u16,
+    file: u16,
     at: u64,
     width: u32,
     height: u32,
@@ -85,7 +94,8 @@ pub struct Hd {
 
 struct Package {
     file: SyncFile,
-    entries: HashMap<u32, (u32, u32)>,
+    /// Sorted `(hash, offset, size)` table; binary-searched to avoid HashMap overhead.
+    entries: Vec<(u32, u32, u32)>,
 }
 
 impl Vfs {
@@ -94,16 +104,23 @@ impl Vfs {
             bail!("{} is not a client folder (no c3.wdf)", root.display());
         }
         let mut loose = HashMap::new();
-        index_dir(root, root, &mut loose)?;
+        let client_root = if root.join("C3.WDF").exists() {
+            Some(root.to_path_buf())
+        } else {
+            index_dir(root, root, &mut loose)?;
+            None
+        };
         let packages = ["c3.wdf", "data.wdf"]
             .iter()
             .map(|name| Package::open(&root.join(name)))
             .collect::<Result<_>>()?;
         Ok(Self {
             loose,
+            client_root,
             packages,
             blobs: Vec::new(),
-            hd: HashMap::new(),
+            hd_paths: String::new(),
+            hd: Vec::new(),
         })
     }
 
@@ -120,33 +137,73 @@ impl Vfs {
                 continue;
             };
             let index = std::fs::read_to_string(dir.join(index)).unwrap_or_default();
-            let file = self.blobs.len();
+            let file = self.blobs.len() as u16;
             self.blobs.push(SyncFile::new(f));
-            self.hd.extend(index.lines().filter_map(|l| {
+            for l in index.lines() {
                 let mut f = l.split('\t');
-                let path = normalize(f.next()?);
+                let Some(raw_path) = f.next() else { continue };
                 let mut n = || f.next()?.parse::<u64>().ok();
-                let (at, width, height, border) = (n()?, n()? as u32, n()? as u32, n()? as u32);
-                Some((
-                    path,
-                    HdEntry {
-                        file,
-                        at,
-                        width,
-                        height,
-                        border,
-                    },
-                ))
-            }));
+                let (Some(at), Some(width), Some(height), Some(border)) =
+                    (n(), n(), n(), n())
+                else {
+                    continue;
+                };
+                let path = normalize(raw_path);
+                let path_start = self.hd_paths.len() as u32;
+                self.hd_paths.push_str(&path);
+                self.hd.push(HdEntry {
+                    path_start,
+                    path_len: path.len() as u16,
+                    file,
+                    at,
+                    width: width as u32,
+                    height: height as u32,
+                    border: border as u32,
+                });
+            }
         }
+        let paths = &self.hd_paths;
+        self.hd.sort_by(|a, b| {
+            let sa = &paths[a.path_start as usize..a.path_start as usize + a.path_len as usize];
+            let sb = &paths[b.path_start as usize..b.path_start as usize + b.path_len as usize];
+            sa.cmp(sb)
+        });
+        let mut write = 0;
+        for read in 0..self.hd.len() {
+            let keep = if read + 1 == self.hd.len() {
+                true
+            } else {
+                let a = &self.hd[read];
+                let b = &self.hd[read + 1];
+                let sa = &paths[a.path_start as usize..a.path_start as usize + a.path_len as usize];
+                let sb = &paths[b.path_start as usize..b.path_start as usize + b.path_len as usize];
+                sa != sb
+            };
+            if keep {
+                self.hd.swap(write, read);
+                write += 1;
+            }
+        }
+        self.hd.truncate(write);
+        self.hd.shrink_to_fit();
+        self.hd_paths.shrink_to_fit();
         self
     }
 
     /// The texture's upscaled copy, if the pack has one.
     pub fn hd(&self, path: &str) -> Option<Hd> {
-        let e = self.hd.get(&normalize(path))?;
+        let key = normalize(path);
+        let paths = &self.hd_paths;
+        let i = self
+            .hd
+            .binary_search_by(|e| {
+                let s = &paths[e.path_start as usize..e.path_start as usize + e.path_len as usize];
+                s.cmp(key.as_str())
+            })
+            .ok()?;
+        let e = &self.hd[i];
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
-        self.blobs[e.file].read_exact_at(&mut data, e.at)?;
+        self.blobs[e.file as usize].read_exact_at(&mut data, e.at)?;
         Some(Hd {
             width: e.width,
             height: e.height,
@@ -160,8 +217,35 @@ impl Vfs {
         if let Some(p) = self.loose.get(&key) {
             return std::fs::read(p).ok();
         }
+        if let Some(root) = &self.client_root
+            && let Ok(bytes) = std::fs::read(root.join(&key))
+        {
+            return Some(bytes);
+        }
         let hash = hash(&key);
         self.packages.iter().find_map(|p| p.read(hash))
+    }
+
+    /// Reads at most `limit` leading bytes of a file (for probing headers such as texture dimensions).
+    pub fn read_head(&self, path: &str, limit: usize) -> Option<Vec<u8>> {
+        let key = normalize(path);
+        let read_file = |p: &Path| -> Option<Vec<u8>> {
+            let mut f = File::open(p).ok()?;
+            let mut buf = vec![0u8; limit];
+            let n = f.read(&mut buf).ok()?;
+            buf.truncate(n);
+            Some(buf)
+        };
+        if let Some(p) = self.loose.get(&key) {
+            return read_file(p);
+        }
+        if let Some(root) = &self.client_root
+            && let Some(bytes) = read_file(&root.join(&key))
+        {
+            return Some(bytes);
+        }
+        let hash = hash(&key);
+        self.packages.iter().find_map(|p| p.read_head(hash, limit))
     }
 
     pub fn exists(&self, path: &str) -> bool {
@@ -169,8 +253,13 @@ impl Vfs {
         if self.loose.contains_key(&key) {
             return true;
         }
+        if let Some(root) = &self.client_root
+            && root.join(&key).is_file()
+        {
+            return true;
+        }
         let h = hash(&key);
-        self.packages.iter().any(|p| p.entries.contains_key(&h))
+        self.packages.iter().any(|p| p.contains(h))
     }
 }
 
@@ -187,24 +276,43 @@ impl Package {
         file.seek(SeekFrom::Start(index_at))?;
         let mut index = vec![0u8; count * 16];
         file.read_exact(&mut index)?;
-        let entries = index
+        let mut entries: Vec<(u32, u32, u32)> = index
             .as_chunks::<16>()
             .0
             .iter()
             .map(|e| {
                 let n = |i: usize| u32::from_le_bytes(e[i..i + 4].try_into().unwrap());
-                (n(0), (n(4), n(8)))
+                (n(0), n(4), n(8))
             })
             .collect();
+        entries.sort_unstable_by_key(|&(h, _, _)| h);
         Ok(Self {
             file: SyncFile::new(file),
             entries,
         })
     }
 
+    fn find(&self, hash: u32) -> Option<(u32, u32)> {
+        let i = self.entries.binary_search_by_key(&hash, |&(h, _, _)| h).ok()?;
+        let (_, offset, size) = self.entries[i];
+        Some((offset, size))
+    }
+
+    fn contains(&self, hash: u32) -> bool {
+        self.entries.binary_search_by_key(&hash, |&(h, _, _)| h).is_ok()
+    }
+
     fn read(&self, hash: u32) -> Option<Vec<u8>> {
-        let &(offset, size) = self.entries.get(&hash)?;
+        let (offset, size) = self.find(hash)?;
         let mut buf = vec![0u8; size as usize];
+        self.file.read_exact_at(&mut buf, offset as u64)?;
+        Some(buf)
+    }
+
+    fn read_head(&self, hash: u32, limit: usize) -> Option<Vec<u8>> {
+        let (offset, size) = self.find(hash)?;
+        let n = (size as usize).min(limit);
+        let mut buf = vec![0u8; n];
         self.file.read_exact_at(&mut buf, offset as u64)?;
         Some(buf)
     }
