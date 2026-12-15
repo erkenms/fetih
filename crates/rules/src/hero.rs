@@ -30,6 +30,65 @@ impl Profession {
     }
 }
 
+/// A subclass a hero joined: its `subclasses.toml` key, level and phase.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Subclass {
+    pub key: String,
+    pub level: u8,
+    pub phase: u8,
+}
+
+/// A hero's subclasses. Each gives its gift by its phase; `suit` is whether the hero wears
+/// the suit one of them has.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Subclasses {
+    pub joined: Vec<Subclass>,
+    pub suit: bool,
+    pub study: u64,
+}
+
+impl Subclasses {
+    pub fn get(&self, key: &str) -> Option<&Subclass> {
+        self.joined.iter().find(|s| s.key == key)
+    }
+
+    /// The joined subclasses, as the data has them, and their phases.
+    fn phases(&self) -> impl Iterator<Item = (&'static data::Subclass, u8)> + use<'_> {
+        self.joined
+            .iter()
+            .filter_map(|j| Some((data::get().subclass(&j.key)?, j.phase)))
+    }
+
+    /// What the subclasses give of `gift`.
+    pub fn gift(&self, gift: data::Gift) -> u32 {
+        self.phases()
+            .filter(|(s, _)| s.gift == gift)
+            .map(|(s, phase)| s.gift_at(phase))
+            .sum()
+    }
+
+    /// The suit the hero wears, if it wears one.
+    pub fn worn_suit(&self) -> Option<data::Suit> {
+        self.suit
+            .then(|| self.phases().find_map(|(s, _)| s.suit))
+            .flatten()
+    }
+
+    /// `CHero::CanUpLevelSubPro`: the study points for `key`'s next level, if the hero has
+    /// them and the level the next phase takes.
+    pub fn raise_cost(&self, key: &str, hero_level: u32) -> Option<u64> {
+        let (data, joined) = (data::get().subclass(key)?, self.get(key)?);
+        let cost = data.study_from(joined.level)?;
+        (self.study >= cost && hero_level >= data.level_for(joined.level + 1)).then_some(cost)
+    }
+
+    /// The dances the hero may do, by the phases of its subclasses.
+    pub fn dances(&self) -> impl Iterator<Item = &'static data::Dance> + use<'_> {
+        self.phases()
+            .flat_map(|(s, phase)| s.dances.iter().filter(move |d| d.phase <= phase))
+    }
+}
+
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stats {
     pub max_hp: u32,
@@ -42,11 +101,12 @@ pub struct Stats {
     pub dodge: u32,
 }
 
-/// What a hero of `profession` at `level` wearing `worn` has.
+/// What a hero of `profession` at `level` wearing `worn` with `subclasses` has.
 pub fn stats<'a>(
     profession: Profession,
     level: u32,
     worn: impl IntoIterator<Item = &'a data::Item>,
+    subclasses: &Subclasses,
 ) -> Stats {
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
@@ -73,6 +133,11 @@ pub fn stats<'a>(
         s.magic_defense += item.magic_defense;
         s.dodge += item.dodge;
     }
+    let attack = subclasses.gift(data::Gift::Attack);
+    s.min_attack += attack;
+    s.max_attack += attack;
+    s.magic_attack += attack;
+    s.max_hp += subclasses.gift(data::Gift::MaxLife);
     s
 }
 
@@ -215,7 +280,8 @@ fn shadow_look(mut look: Look, power: u32) -> Look {
     look
 }
 
-/// How a hero looks after ghost, transformation, Path of Shadow, and mount overrides.
+/// How a hero looks after ghost, transformation, Path of Shadow, its subclass's suit (the
+/// Performer's), and mount overrides.
 pub fn effective_look(
     inv: &Inventory,
     ghost: bool,
@@ -223,8 +289,13 @@ pub fn effective_look(
     shadow: bool,
     mounted: bool,
     power: u32,
+    subclasses: &Subclasses,
 ) -> Look {
-    let dressed = look(inv);
+    let mut dressed = look(inv);
+    if let Some(suit) = subclasses.worn_suit() {
+        dressed.armor = suit.armor;
+        dressed.head = 119_000 + suit.hair;
+    }
     if ghost {
         return Look::ghost(dressed.body);
     }
@@ -278,8 +349,8 @@ mod tests {
             let p = Profession(profs[rng.usize(profs.len())]);
             let l1 = rng.range(1, 130) as u32;
             let l2 = l1 + rng.range(0, 10) as u32;
-            let s1 = stats(p, l1, std::iter::empty());
-            let s2 = stats(p, l2, std::iter::empty());
+            let s1 = stats(p, l1, std::iter::empty(), &Subclasses::default());
+            let s2 = stats(p, l2, std::iter::empty(), &Subclasses::default());
             assert!(
                 s2.max_hp >= s1.max_hp
                     && s2.max_mp >= s1.max_mp
@@ -314,12 +385,33 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(effective_look(&inv, true, Some(200), true, true, 400).is_ghost());
+            assert!(
+                effective_look(
+                    &inv,
+                    true,
+                    Some(200),
+                    true,
+                    true,
+                    400,
+                    &Subclasses::default()
+                )
+                .is_ghost()
+            );
             assert_eq!(
-                effective_look(&inv, false, Some(200), true, true, 400).body,
+                effective_look(
+                    &inv,
+                    false,
+                    Some(200),
+                    true,
+                    true,
+                    400,
+                    &Subclasses::default()
+                )
+                .body,
                 200
             );
-            let mounted_shadow = effective_look(&inv, false, None, true, true, 400);
+            let mounted_shadow =
+                effective_look(&inv, false, None, true, true, 400, &Subclasses::default());
             assert!(mounted_shadow.mount.is_some());
             assert!(mounted_shadow.armor >= 899_050);
         }

@@ -20,7 +20,7 @@ pub const REVIVE_MS: u32 = 23_000;
 pub use rules::hero::MELEE_RANGE;
 
 pub use rules::gear::{Gear, Spot};
-pub use rules::hero::Look;
+pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
 use rules::status::Status;
 
@@ -122,6 +122,7 @@ pub struct Hero {
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
     pub skills: Vec<(u32, usize)>,
     pub practice: Vec<(u32, u32)>,
+    pub subclasses: Subclasses,
 }
 
 /// The client's chat channels, by index.
@@ -319,6 +320,8 @@ pub enum Command {
         alt_on: bool,
         skills: Vec<(u32, usize)>,
     },
+    /// Gives the hero these subclasses.
+    Subclasses(Subclasses),
     /// Makes NPC `id` on the hero's map so, here and in `data/npcs.toml`; a new key renames it.
     PlaceNpc {
         id: u32,
@@ -449,10 +452,20 @@ pub enum Up {
     },
     /// What the hero's attacks may hit.
     PkMode(PkMode),
+    Subclass(SubclassAct),
     /// Only game masters and admins are heard.
     Command(Command),
     /// Times the round trip.
     Ping,
+}
+
+/// What the subclass window asks of a subclass, by its key.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum SubclassAct {
+    /// Pays study points for its next level.
+    Raise(String),
+    /// Puts on or takes off the suit of a subclass that has one.
+    Suit(bool),
 }
 
 /// Only status visible to the other players.
@@ -771,6 +784,8 @@ pub enum Down {
     },
     /// What the hero is now, as a game master made it.
     Profession(u8),
+    /// The hero's subclasses changed.
+    Subclasses(Subclasses),
     NpcAppear {
         id: u32,
         name: String,
