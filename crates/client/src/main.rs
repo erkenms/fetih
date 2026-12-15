@@ -896,13 +896,14 @@ impl Game {
     /// Takes on the hero's status as the server keeps it, times on this clock.
     pub(crate) fn apply_status(&mut self, st: &rules::status::Status, now: f64) {
         if st.oblivion_beads > self.status.oblivion_beads && st.oblivion_until > 0.0 {
+            self.oblivion_last_bead = now;
             self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
         }
         if self.status.oblivion_until > 0.0 && st.oblivion_until == 0.0 {
             if self.status.oblivion_beads + 1 >= skill::OBLIVION_BEADS {
                 self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
             }
-            self.oblivion_fade = self.oblivion_last_bead.max(self.oblivion_start);
+            self.oblivion_fade = now;
         }
         let h = &mut self.hero;
         (h.xp, h.xp_ready_until) = (st.xp, st.xp_ready_until);
