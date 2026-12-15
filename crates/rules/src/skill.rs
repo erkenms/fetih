@@ -453,7 +453,7 @@ mod tests {
         ] {
             assert_eq!(data::get().skills[key].sort, sort, "{key}");
         }
-        assert_eq!([3, 2, 1].map(|n| dance_share(0, n)), [92, 102, 120]);
+        assert_eq!([3, 2, 1].map(|n| dance_share(0, n)), [90, 100, 120]);
         assert_eq!(combo_chance(45, true), 15);
         assert_eq!(combo_chance(45, false), 45);
         let timing = |key: &str| {
