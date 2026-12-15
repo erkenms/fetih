@@ -429,11 +429,6 @@ impl Game {
         for msg in said {
             self.apply(msg, now);
         }
-        let o = &mut self.online;
-        if !o.waiting && o.pinged.is_none_or(|at| now - at >= PING_MS) {
-            (o.pinged, o.waiting) = (Some(now), true);
-            o.send(Up::Ping);
-        }
         if self.quit {
             return;
         }
@@ -441,6 +436,11 @@ impl Game {
             eprintln!("the server closed the connection");
             self.quit = true;
             return;
+        }
+        let o = &mut self.online;
+        if !o.waiting && o.pinged.is_none_or(|at| now - at >= PING_MS) {
+            (o.pinged, o.waiting) = (Some(now), true);
+            o.send(Up::Ping);
         }
         for p in &mut self.online.peers {
             p.numbers.retain(|n| !n.done(now));
