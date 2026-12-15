@@ -662,6 +662,8 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
                 &pose,
                 &crate::gfx::Graphics {
                     smoothing: 0,
+                    light: 0.0,
+                    rim: 0.0,
                     ..Default::default()
                 },
                 &mut verts,

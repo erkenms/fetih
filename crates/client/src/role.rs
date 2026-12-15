@@ -660,95 +660,105 @@ impl Model {
             }
         }
         self.dummies = dummies;
+        // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
+        let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
+            .iter()
+            .filter_map(|&(sm, motion, parent, depth_bias)| {
+                let texture = sm.texture.as_deref()?;
+                sample_skin(motion, pose.frame, sm.mesh.initial, &mut scratch);
+                let world: Vec<Vec3> = sm
+                    .mesh
+                    .vertices
+                    .iter()
+                    .map(|v| parent.transform_point3(skin(&scratch, sm.mesh.initial, v)))
+                    .collect();
+                Some((sm, texture, depth_bias, world))
+            })
+            .collect();
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
-            let mut low = f32::MIN;
-            for (sm, motion, parent, _) in &groups {
-                sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
-                for v in &sm.mesh.vertices {
-                    low = low.max(
-                        parent
-                            .transform_point3(skin(&scratch, sm.mesh.initial, v))
-                            .z,
-                    );
-                }
-            }
+            let low = skinned
+                .iter()
+                .flat_map(|(_, _, _, w)| w.iter().map(|v| v.z))
+                .fold(f32::MIN, f32::max);
             if low > f32::MIN {
-                let down = Mat4::from_translation(Vec3::new(0.0, 0.0, -low));
-                groups.iter_mut().for_each(|g| g.2 = down * g.2);
+                for (_, _, _, world) in &mut skinned {
+                    for v in world {
+                        v.z -= low;
+                    }
+                }
             }
         }
 
-        for (shadow, (sm, motion, parent, depth_bias)) in [true, false]
-            .into_iter()
-            .flat_map(|s| groups.iter().map(move |g| (s, g)))
-        {
-            let Some(texture) = &sm.texture else { continue };
-            sample_skin(*motion, pose.frame, sm.mesh.initial, &mut scratch);
-            let mut view_pos = Vec::with_capacity(sm.mesh.vertices.len());
-            // How high each shadow point's caster is, 0 at the feet to 1 a figure up.
-            let mut heights = Vec::with_capacity(if shadow { sm.mesh.vertices.len() } else { 0 });
-            for v in &sm.mesh.vertices {
-                let mut world = parent.transform_point3(skin(&scratch, sm.mesh.initial, v));
-                if shadow {
-                    // Standing, the shadow is cast from the client's light 1000 up; lifted off
-                    // the ground (a jump), it slides away as under the sun instead of swelling
-                    // as that near light would make it.
-                    let jump = (pose.lift - pose.ground) / pose.scale;
-                    heights.push(((-world.z + jump) / 220.0).clamp(0.0, 1.0));
-                    let s = -light.z / (world.z - light.z).max(1.0);
-                    let q = light + (world - light) * s;
-                    let slide = Vec2::new(light.x, light.y) * (jump / light.z);
-                    world = Vec3::new(q.x + slide.x, q.y + slide.y, 0.0);
+        let jump = (pose.lift - pose.ground) / pose.scale;
+        let slide = Vec2::new(light.x, light.y) * (jump / light.z);
+        let mut view_pos = Vec::new();
+        let mut heights = Vec::new();
+        for shadow in [true, false] {
+            for (sm, texture, depth_bias, world_verts) in &skinned {
+                view_pos.clear();
+                heights.clear();
+                for &world in world_verts {
+                    let w = if shadow {
+                        // Standing, the shadow is cast from the client's light 1000 up; lifted off
+                        // the ground (a jump), it slides away as under the sun instead of swelling
+                        // as that near light would make it.
+                        heights.push(((-world.z + jump) / 220.0).clamp(0.0, 1.0));
+                        let s = -light.z / (world.z - light.z).max(1.0);
+                        let q = light + (world - light) * s;
+                        Vec3::new(q.x + slide.x, q.y + slide.y, 0.0)
+                    } else {
+                        world
+                    };
+                    view_pos.push(view.transform_point3(w));
                 }
-                view_pos.push(view.transform_point3(world));
+                let lift = if shadow { pose.ground } else { pose.lift };
+                let bias = if shadow { 0.0 } else { *depth_bias };
+                let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
+                    pos: [
+                        pose.feet.x + q.x * pose.scale,
+                        pose.feet.y - lift + q.z * pose.scale,
+                        q.y * pose.scale - bias,
+                    ],
+                    uv: [uv.x, uv.y],
+                    color: [shade, shade, shade, 1.0],
+                };
+                let first = indices.len() as u32;
+                let tris = sm.mesh.indices.as_chunks::<3>().0;
+                let (opaque, count) = if shadow {
+                    let base = out.len() as u32;
+                    out.extend(
+                        sm.mesh
+                            .vertices
+                            .iter()
+                            .zip(&view_pos)
+                            .zip(&heights)
+                            .map(|((v, &q), &h)| screen(q, v.uv, h)),
+                    );
+                    indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
+                    (sm.mesh.indices.len(), sm.mesh.indices.len())
+                } else {
+                    let per = smooth(
+                        sm,
+                        &view_pos,
+                        look,
+                        tris,
+                        |q, uv, shade| {
+                            out.push(screen(q, uv, shade));
+                            out.len() as u32 - 1
+                        },
+                        indices,
+                    );
+                    (sm.mesh.opaque_indices * per, sm.mesh.indices.len() * per)
+                };
+                batches.push(Batch {
+                    texture: (*texture).to_owned(),
+                    first,
+                    opaque: opaque as u32,
+                    count: count as u32,
+                    shadow,
+                });
             }
-            let lift = if shadow { pose.ground } else { pose.lift };
-            let bias = if shadow { 0.0 } else { *depth_bias };
-            let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
-                pos: [
-                    pose.feet.x + q.x * pose.scale,
-                    pose.feet.y - lift + q.z * pose.scale,
-                    q.y * pose.scale - bias,
-                ],
-                uv: [uv.x, uv.y],
-                color: [shade, shade, shade, 1.0],
-            };
-            let first = indices.len() as u32;
-            let tris = sm.mesh.indices.as_chunks::<3>().0;
-            let (opaque, count) = if shadow {
-                let base = out.len() as u32;
-                out.extend(
-                    sm.mesh
-                        .vertices
-                        .iter()
-                        .zip(&view_pos)
-                        .zip(&heights)
-                        .map(|((v, &q), &h)| screen(q, v.uv, h)),
-                );
-                indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
-                (sm.mesh.indices.len(), sm.mesh.indices.len())
-            } else {
-                let per = smooth(
-                    sm,
-                    &view_pos,
-                    look,
-                    tris,
-                    |q, uv, shade| {
-                        out.push(screen(q, uv, shade));
-                        out.len() as u32 - 1
-                    },
-                    indices,
-                );
-                (sm.mesh.opaque_indices * per, sm.mesh.indices.len() * per)
-            };
-            batches.push(Batch {
-                texture: texture.clone(),
-                first,
-                opaque: opaque as u32,
-                count: count as u32,
-                shadow,
-            });
         }
         self.scratch = scratch;
     }
@@ -903,6 +913,13 @@ fn smooth(
     mut emit: impl FnMut(Vec3, Vec2, f32) -> u32,
     indices: &mut Vec<u32>,
 ) -> usize {
+    if look.smoothing == 0 && look.light == 0.0 && look.rim == 0.0 {
+        for t in tris {
+            let tri = t.map(|i| emit(q[i as usize], sm.mesh.vertices[i as usize].uv, 1.0));
+            indices.extend(tri);
+        }
+        return 1;
+    }
     let shape = &sm.shape;
     let place = |i: u16| shape.place[i as usize] as usize;
     let faces: Vec<Vec3> = tris
