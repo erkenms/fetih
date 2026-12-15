@@ -1096,6 +1096,7 @@ impl Game {
             .collect();
         self.ui.inv.worn.fill(None);
         self.ui.inv.alt.fill(None);
+        self.ui.inv.alt_on = false;
         for (gear, id) in worn {
             self.ui.inv.worn[gear as usize] = id.map(stack);
         }
@@ -1311,6 +1312,7 @@ impl Game {
         } else {
             (amount as usize, 1)
         };
+        ensure!(count <= crate::ui::BAG, "Not enough room in the bag");
         let room = self
             .ui
             .inv
