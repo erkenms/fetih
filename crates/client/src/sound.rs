@@ -50,7 +50,6 @@ pub struct Sound {
 
 impl Sound {
     pub fn load(vfs: &Vfs, map: net::MapId, headless: bool) -> Self {
-        let map_id = music_id(vfs, map);
         let sink = (!headless)
             .then(|| {
                 let mut s = DeviceSinkBuilder::open_default_sink().ok()?;
@@ -58,14 +57,15 @@ impl Sound {
                 Some(s)
             })
             .flatten();
-        let actions = vfs
-            .read("ini/ActionSound.ini")
-            .map(|d| parse_actions(&d))
-            .unwrap_or_default();
-        let regions = vfs
-            .read("ini/MusicRegion.ini")
-            .map(|d| parse_regions(&d, map_id))
-            .unwrap_or_default();
+        let (actions, regions) = if sink.is_some() {
+            let actions = vfs
+                .read("ini/ActionSound.ini")
+                .map(|d| parse_actions(&d))
+                .unwrap_or_default();
+            (actions, load_regions(vfs, map))
+        } else {
+            (HashMap::new(), Vec::new())
+        };
         Self {
             sink,
             actions,
@@ -79,11 +79,9 @@ impl Sound {
     }
 
     pub fn set_map(&mut self, vfs: &Vfs, map: net::MapId) {
-        let map_id = music_id(vfs, map);
-        self.regions = vfs
-            .read("ini/MusicRegion.ini")
-            .map(|d| parse_regions(&d, map_id))
-            .unwrap_or_default();
+        if self.sink.is_some() {
+            self.regions = load_regions(vfs, map);
+        }
         self.music = None;
         self.region = None;
         self.track = None;
@@ -107,10 +105,18 @@ impl Sound {
 
     // Area spells deliver one impact per recipient in the same update.
     pub fn impact(&mut self, vfs: &Vfs, path: &str, now: f64) {
-        if !path.is_empty() && self.impacts.get(path) != Some(&now) {
-            self.impacts.insert(path.to_owned(), now);
-            self.play(vfs, path);
+        if path.is_empty() || self.sink.is_none() {
+            return;
         }
+        if let Some(last) = self.impacts.get_mut(path) {
+            if *last == now {
+                return;
+            }
+            *last = now;
+        } else {
+            self.impacts.insert(path.to_owned(), now);
+        }
+        self.play(vfs, path);
     }
 
     pub fn click(&mut self, vfs: &Vfs) {
@@ -252,6 +258,13 @@ fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
 /// `ini/MusicRegion.ini` gives music by the client's map number: that of the map's art.
 fn music_id(vfs: &Vfs, map: net::MapId) -> u32 {
     tq::map::find_art(vfs, &map.get().art).map_or(0, |info| info.id)
+}
+
+fn load_regions(vfs: &Vfs, map: net::MapId) -> Vec<Region> {
+    let map_id = music_id(vfs, map);
+    vfs.read("ini/MusicRegion.ini")
+        .map(|d| parse_regions(&d, map_id))
+        .unwrap_or_default()
 }
 
 fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
