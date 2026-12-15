@@ -795,6 +795,9 @@ impl Hero {
         model: &mut Model,
     ) -> Option<u32> {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
+        if self.defensive_stance.is_some_and(|(_, until)| now >= until) {
+            self.defensive_stance = None;
+        }
         if matches!(
             self.act,
             Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. } | Act::Attack { .. }
