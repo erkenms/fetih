@@ -851,7 +851,7 @@ impl World {
         );
         let map = hero.map;
         let mut player = Player {
-            hero: hero.clone(),
+            hero,
             look: Look::default(),
             gesture: 0,
             out,
@@ -1018,10 +1018,11 @@ impl World {
                 keep
             });
             for k in blocks.near(map, cell, VIEW) {
-                if near(k)
+                if !seen.contains(&k)
+                    && near(k)
                     && let Some(msg) = appear(k)
-                    && seen.insert(k)
                 {
+                    seen.insert(k);
                     let _ = out.send(msg);
                 }
             }

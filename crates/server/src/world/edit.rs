@@ -295,12 +295,17 @@ impl World {
     }
 
     fn tell_editable(&self, map: MapId) {
-        for p in self
+        let mut gms = self
             .players
             .values()
             .filter(|p| p.hero.map == map && p.hero.role.commands())
-        {
-            p.tell(self.editable(map));
+            .peekable();
+        if gms.peek().is_none() {
+            return;
+        }
+        let msg = self.editable(map);
+        for p in gms {
+            p.tell(msg.clone());
         }
     }
 
