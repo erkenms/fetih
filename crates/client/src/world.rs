@@ -137,7 +137,7 @@ impl World {
             base: Base::new(p.x, p.y, (1, 1)),
         }));
 
-        let portals = id
+        let portals: Vec<Portal> = id
             .get()
             .exits
             .iter()
@@ -147,6 +147,17 @@ impl World {
                 dest_cell: IVec2::from_array(e.land),
             })
             .collect();
+        // Our own exits, where the art has none, get the same effect.
+        effects.extend(
+            portals
+                .iter()
+                .filter(|p| !dmap.portals.iter().any(|d| IVec2::new(d.x, d.y) == p.cell))
+                .map(|p| MapEffect {
+                    name: "Exit".into(),
+                    pos: to_world(p.cell.x, p.cell.y),
+                    base: Base::new(p.cell.x, p.cell.y, (1, 1)),
+                }),
+        );
 
         let region = rules::geo::regions(width, height, |c| {
             let cell = dmap.cells[(c.y * width + c.x) as usize];
