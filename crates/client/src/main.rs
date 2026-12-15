@@ -2802,7 +2802,7 @@ impl Game {
     ) {
         let cell = self.monsters[monster].cell;
         match sort {
-            skill::WHIRLWIND_KICK => self.knock_up(monster, cell, Some(from), now),
+            skill::WHIRLWIND_KICK | skill::DANCE => self.knock_up(monster, cell, Some(from), now),
             skill::GALE_BOMB | skill::DASH_HIT => {
                 let origin = if sort == skill::GALE_BOMB {
                     self.aim_cell(aim)
