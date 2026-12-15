@@ -1041,14 +1041,12 @@ impl Game {
             Action::SaveNpc => return self.save_npc(),
             Action::AddNpc => self.arm(Moving::NewNpc),
             Action::RemoveNpc => {
-                let id = self.debug.npc.context("Pick an NPC")?;
-                if !std::mem::replace(&mut self.debug.confirm_remove, true) {
-                    return Ok(None);
-                }
-                self.debug.confirm_remove = false;
-                self.debug.npc = None;
-                self.send_command(net::Command::RemoveNpc(id));
-                return Ok(Some("Removed".into()));
+                return self.confirm_remove(
+                    self.debug.npc,
+                    "Pick an NPC",
+                    |d| d.npc = None,
+                    net::Command::RemoveNpc,
+                );
             }
             Action::PickNpc(id) => {
                 self.select_npc(id);
@@ -1069,14 +1067,12 @@ impl Game {
                 });
             }
             Action::RemoveSpawn => {
-                let id = self.debug.spawn.context("Pick a spawn")?;
-                if !std::mem::replace(&mut self.debug.confirm_remove, true) {
-                    return Ok(None);
-                }
-                self.debug.confirm_remove = false;
-                self.debug.spawn = None;
-                self.send_command(net::Command::RemoveSpawn(id));
-                return Ok(Some("Removed".into()));
+                return self.confirm_remove(
+                    self.debug.spawn,
+                    "Pick a spawn",
+                    |d| d.spawn = None,
+                    net::Command::RemoveSpawn,
+                );
             }
             Action::PickSpawn(id) => {
                 self.select_spawn(id);
@@ -1087,14 +1083,12 @@ impl Game {
             Action::SavePortal => return self.save_portal(),
             Action::AddPortal => self.arm(Moving::NewPortal),
             Action::RemovePortal => {
-                let id = self.debug.portal.context("Pick a portal")?;
-                if !std::mem::replace(&mut self.debug.confirm_remove, true) {
-                    return Ok(None);
-                }
-                self.debug.confirm_remove = false;
-                self.debug.portal = None;
-                self.send_command(net::Command::RemovePortal(id));
-                return Ok(Some("Removed".into()));
+                return self.confirm_remove(
+                    self.debug.portal,
+                    "Pick a portal",
+                    |d| d.portal = None,
+                    net::Command::RemovePortal,
+                );
             }
             Action::PickPortal(id) => {
                 self.select_portal(id);
@@ -1433,6 +1427,24 @@ impl Game {
     /// Takes up something new to put in the game, by dragging or by the next click there.
     fn arm(&mut self, moving: Moving) {
         (self.debug.moving, self.debug.sticky) = (Some(moving), true);
+    }
+
+    /// Two-click removal shared by NPCs, spawns and portals.
+    fn confirm_remove(
+        &mut self,
+        picked: Option<u32>,
+        missing: &'static str,
+        clear: impl FnOnce(&mut Debug),
+        command: impl FnOnce(u32) -> net::Command,
+    ) -> Result<Option<String>> {
+        let id = picked.context(missing)?;
+        if !std::mem::replace(&mut self.debug.confirm_remove, true) {
+            return Ok(None);
+        }
+        self.debug.confirm_remove = false;
+        clear(&mut self.debug);
+        self.send_command(command(id));
+        Ok(Some("Removed".into()))
     }
 
     /// A press in the game while something is in hand: puts it down there.
@@ -2416,16 +2428,8 @@ impl Game {
             Tab::Npcs => {
                 let npcs = &self.online.edit_npcs;
                 p.section("NPCs", &format!("{} on this map", npcs.len()));
-                let placing = p.debug.moving == Some(Moving::NewNpc);
-                p.buttons([(
-                    "Add NPC",
-                    Action::AddNpc,
-                    if placing {
-                        Style::Selected(true)
-                    } else {
-                        Style::Primary
-                    },
-                )]);
+                let style = p.place_style(Moving::NewNpc, true);
+                p.buttons([("Add NPC", Action::AddNpc, style)]);
                 if let Some((_, npc, cell)) = p
                     .debug
                     .npc
@@ -2441,15 +2445,7 @@ impl Game {
                         p.face(&face);
                     }
                     p.stepper("Direction", Field::Dir, "");
-                    let confirm = p.debug.confirm_remove;
-                    p.buttons([
-                        ("Save", Action::SaveNpc, Style::Primary),
-                        (
-                            if confirm { "Confirm remove" } else { "Remove" },
-                            Action::RemoveNpc,
-                            Style::Danger(confirm),
-                        ),
-                    ]);
+                    p.save_remove(Action::SaveNpc, Action::RemoveNpc);
                 }
                 p.section("On this map", "");
                 let picked = p.debug.npc;
@@ -2476,21 +2472,13 @@ impl Game {
                 };
                 p.section("Spawns", &format!("{} on this map", spawns.len()));
                 p.field("Monster", Field::Catalog, "Search", None);
-                let moving = p.debug.moving;
-                let style = |m| {
-                    if moving == Some(m) {
-                        Style::Selected(true)
-                    } else {
-                        Style::Primary
-                    }
-                };
+                let (m_style, s_style) = (
+                    p.place_style(Moving::NewMonster, true),
+                    p.place_style(Moving::NewSpawn, true),
+                );
                 p.buttons([
-                    (
-                        "Place monster",
-                        Action::PlaceMonster,
-                        style(Moving::NewMonster),
-                    ),
-                    ("Add spawn", Action::AddSpawn, style(Moving::NewSpawn)),
+                    ("Place monster", Action::PlaceMonster, m_style),
+                    ("Add spawn", Action::AddSpawn, s_style),
                 ]);
                 if let Some((_, s)) = p
                     .debug
@@ -2502,15 +2490,7 @@ impl Game {
                     p.field("Spread", Field::Spread, "", None);
                     p.field("Amount", Field::Count, "", None);
                     p.field("Respawn (s)", Field::Respawn, "", None);
-                    let confirm = p.debug.confirm_remove;
-                    p.buttons([
-                        ("Save", Action::SaveSpawn, Style::Primary),
-                        (
-                            if confirm { "Confirm remove" } else { "Remove" },
-                            Action::RemoveSpawn,
-                            Style::Danger(confirm),
-                        ),
-                    ]);
+                    p.save_remove(Action::SaveSpawn, Action::RemoveSpawn);
                 }
                 p.section("On this map", "");
                 let picked = p.debug.spawn;
@@ -2529,24 +2509,9 @@ impl Game {
             }
             Tab::Portals => {
                 let portals = &self.online.edit_portals;
-                let moving = p.debug.moving;
-                let place_style = |m| {
-                    if moving == Some(m) {
-                        Style::Selected(true)
-                    } else {
-                        Style::Normal
-                    }
-                };
                 p.section("Portals", &format!("{} on this map", portals.len()));
-                p.buttons([(
-                    "Add portal",
-                    Action::AddPortal,
-                    if moving == Some(Moving::NewPortal) {
-                        Style::Selected(true)
-                    } else {
-                        Style::Primary
-                    },
-                )]);
+                let style = p.place_style(Moving::NewPortal, true);
+                p.buttons([("Add portal", Action::AddPortal, style)]);
                 if let Some((_, portal)) = p
                     .debug
                     .portal
@@ -2564,15 +2529,7 @@ impl Game {
                         "X, Y",
                         Some(("Visit", Action::VisitPortal, Style::Normal)),
                     );
-                    let confirm = p.debug.confirm_remove;
-                    p.buttons([
-                        ("Save", Action::SavePortal, Style::Primary),
-                        (
-                            if confirm { "Confirm remove" } else { "Remove" },
-                            Action::RemovePortal,
-                            Style::Danger(confirm),
-                        ),
-                    ]);
+                    p.save_remove(Action::SavePortal, Action::RemovePortal);
                 }
                 let revive_note = self.online.revive.map_or_else(
                     || "Twin City".into(),
@@ -2586,15 +2543,16 @@ impl Game {
                     "X, Y",
                     Some(("Save", Action::SaveRevive, Style::Primary)),
                 );
+                let r_style = p.place_style(Moving::Revive, false);
                 if self.online.revive.is_some() && self.world.id.key() != "twin_city" {
                     p.buttons([
-                        ("Place", Action::PlaceRevive, place_style(Moving::Revive)),
+                        ("Place", Action::PlaceRevive, r_style),
                         ("Here", Action::SetReviveHere, Style::Normal),
                         ("Clear", Action::ClearRevive, Style::Danger(false)),
                     ]);
                 } else {
                     p.buttons([
-                        ("Place", Action::PlaceRevive, place_style(Moving::Revive)),
+                        ("Place", Action::PlaceRevive, r_style),
                         ("Here", Action::SetReviveHere, Style::Normal),
                     ]);
                 }
@@ -2603,8 +2561,9 @@ impl Game {
                     "New hero start",
                     &format!("{} · {}, {}", smap.get().name, scell[0], scell[1]),
                 );
+                let st_style = p.place_style(Moving::Start, false);
                 p.buttons([
-                    ("Place", Action::PlaceStart, place_style(Moving::Start)),
+                    ("Place", Action::PlaceStart, st_style),
                     ("Here", Action::SetStartHere, Style::Normal),
                 ]);
                 p.section("On this map", "");
@@ -3028,6 +2987,28 @@ impl Panel<'_> {
     /// Buttons sharing one row.
     fn buttons<const N: usize>(&mut self, buttons: [(&str, Action, Style); N]) {
         self.button_row(PAD, self.inner(), buttons);
+    }
+
+    fn place_style(&self, moving: Moving, primary: bool) -> Style {
+        if self.debug.moving == Some(moving) {
+            Style::Selected(true)
+        } else if primary {
+            Style::Primary
+        } else {
+            Style::Normal
+        }
+    }
+
+    fn save_remove(&mut self, save: Action, remove: Action) {
+        let confirm = self.debug.confirm_remove;
+        self.buttons([
+            ("Save", save, Style::Primary),
+            (
+                if confirm { "Confirm remove" } else { "Remove" },
+                remove,
+                Style::Danger(confirm),
+            ),
+        ]);
     }
 
     /// A labelled input, with the button that acts on it (Enter does the same).

@@ -531,39 +531,48 @@ fn put_npc(
     Ok(())
 }
 
-/// Writes the map's `index`th spawn as `area`, or adds it if there are only `index`.
-fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -> Result<()> {
-    if !doc.contains_key(map) {
+/// Gets `table[key][index]` as an inline table, appending a new one when `index == len`.
+fn edit_row(
+    table: &mut Table,
+    key: &str,
+    index: usize,
+    fill: impl FnOnce(&mut InlineTable),
+) -> Result<()> {
+    if !table.contains_key(key) {
         let mut list = Array::new();
         list.set_trailing("\n");
         list.set_trailing_comma(true);
-        doc.insert(map, toml_edit::value(list));
+        table.insert(key, toml_edit::value(list));
     }
-    let list = doc
-        .get_mut(map)
+    let list = table
+        .get_mut(key)
         .and_then(Item::as_array_mut)
-        .with_context(|| format!("{map} is not a list"))?;
+        .with_context(|| format!("{key} is not a list"))?;
     if index == list.len() {
         let mut row = InlineTable::new();
-        row.insert("monster", "".into());
-        row.insert("at", cell(area.at));
-        row.insert("spread", 0.into());
-        row.insert("amount", 0.into());
-        row.insert("respawn", 0.into());
+        fill(&mut row);
         row.decor_mut().set_prefix("\n    ");
         list.push_formatted(Value::InlineTable(row));
         list.set_trailing_comma(true);
+        return Ok(());
     }
     let row = list
         .get_mut(index)
         .and_then(Value::as_inline_table_mut)
-        .with_context(|| format!("no spawn {index} on {map}"))?;
-    set(row, "monster", area.monster.as_str());
-    set(row, "at", cell(area.at));
-    set(row, "spread", i64::from(area.spread));
-    set(row, "amount", i64::from(area.amount));
-    set(row, "respawn", i64::from(area.respawn_secs));
+        .with_context(|| format!("no entry {index} in {key}"))?;
+    fill(row);
     Ok(())
+}
+
+/// Writes the map's `index`th spawn as `area`, or adds it if there are only `index`.
+fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -> Result<()> {
+    edit_row(doc.as_table_mut(), map, index, |row| {
+        set(row, "monster", area.monster.as_str());
+        set(row, "at", cell(area.at));
+        set(row, "spread", i64::from(area.spread));
+        set(row, "amount", i64::from(area.amount));
+        set(row, "respawn", i64::from(area.respawn_secs));
+    })
 }
 
 fn map_table<'a>(doc: &'a mut DocumentMut, map: &str) -> Result<&'a mut Table> {
@@ -581,34 +590,11 @@ fn place_inline(map: MapId, at: Cell) -> Value {
 
 /// Writes `[map]`'s `index`th portal as `portal`, or adds it if there are only `index`.
 fn put_portal(doc: &mut DocumentMut, map: &str, index: usize, portal: &PortalEdit) -> Result<()> {
-    let table = map_table(doc, map)?;
-    if !table.contains_key("exits") {
-        let mut list = Array::new();
-        list.set_trailing("\n");
-        list.set_trailing_comma(true);
-        table.insert("exits", toml_edit::value(list));
-    }
-    let list = table
-        .get_mut("exits")
-        .and_then(Item::as_array_mut)
-        .with_context(|| format!("[{map}].exits is not a list"))?;
-    if index == list.len() {
-        let mut row = InlineTable::new();
-        row.insert("at", cell(portal.at));
-        row.insert("to", portal.to.key().into());
-        row.insert("land", cell(portal.land));
-        row.decor_mut().set_prefix("\n    ");
-        list.push_formatted(Value::InlineTable(row));
-        list.set_trailing_comma(true);
-    }
-    let row = list
-        .get_mut(index)
-        .and_then(Value::as_inline_table_mut)
-        .with_context(|| format!("no portal {index} on {map}"))?;
-    set(row, "at", cell(portal.at));
-    set(row, "to", portal.to.key());
-    set(row, "land", cell(portal.land));
-    Ok(())
+    edit_row(map_table(doc, map)?, "exits", index, |row| {
+        set(row, "at", cell(portal.at));
+        set(row, "to", portal.to.key());
+        set(row, "land", cell(portal.land));
+    })
 }
 
 fn remove_portal(doc: &mut DocumentMut, map: &str, index: usize) -> Result<()> {
