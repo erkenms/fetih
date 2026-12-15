@@ -54,6 +54,17 @@ art = "forum"
 peaceful = true
 exits = [
     { at = [51, 73], to = "twin_city", land = [276, 294] },
+    # Between the two tables, down to the subclass hall.
+    { at = [74, 53], to = "subclass_center", land = [51, 69] },
+]
+
+# The client's subclass hall (map 6072) isn't in this client: it is the Job Center's art again.
+[subclass_center]
+name = "Alt Sınıf Merkezi"
+art = "forum"
+peaceful = true
+exits = [
+    { at = [51, 73], to = "job_center", land = [71, 53] },
 ]
 
 [arena]

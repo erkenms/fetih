@@ -471,3 +471,87 @@ map = "market"
 at = [198, 181]
 dir = 2
 sells = "market_pharmacy"
+
+[trojan_star]
+name = "Truva Yıldızı"  # TrojanStar
+look = 6
+map = "job_center"
+at = [44, 33]
+dir = 0
+
+[warrior_god]
+name = "Savaş Tanrısı"  # WarriorGod
+look = 16
+map = "job_center"
+at = [33, 65]
+dir = 6
+
+[archer_god]
+name = "Okçu Tanrısı"  # ArcherGod
+look = 165
+map = "job_center"
+at = [33, 53]
+dir = 7
+
+[wind_sage]
+name = "Rüzgâr Bilgesi"  # WindSage
+look = 833
+map = "job_center"
+at = [33, 41]
+dir = 7
+
+[taoist_moon]
+name = "Taoist Ay"  # TaoistMoon
+look = 12
+map = "job_center"
+at = [56, 33]
+dir = 0
+
+[martial_artist_master]
+name = "Baş Dövüş Ustası"  # LeadMartialArtist
+look = 894
+map = "subclass_center"
+at = [33, 65]
+dir = 6
+
+[warlock_master]
+name = "Baş Büyücü"  # LeadWarlock
+look = 895
+map = "subclass_center"
+at = [33, 53]
+dir = 7
+
+[chi_master_master]
+name = "Baş Chi Ustası"  # LeadChiMaster
+look = 897
+map = "subclass_center"
+at = [33, 41]
+dir = 7
+
+[sage_master]
+name = "Baş Bilge"  # LeadSage
+look = 896
+map = "subclass_center"
+at = [34, 33]
+dir = 7
+
+[apothecary_master]
+name = "Baş Simyacı"  # LeadApothecary
+look = 893
+map = "subclass_center"
+at = [44, 33]
+dir = 0
+
+[performer_master]
+name = "Baş Sanatçı"  # LeadPerformer
+look = 892
+map = "subclass_center"
+at = [56, 33]
+dir = 0
+
+[wrangler_master]
+name = "Terbiyeci"  # Wrangler
+look = 1128
+map = "subclass_center"
+at = [60, 33]
+dir = 0
