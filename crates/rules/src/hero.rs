@@ -103,11 +103,11 @@ pub fn stats<'a>(
         _ => 1,
     };
     let mut s = Stats {
-        max_hp: 120 + lvl * 30,
+        max_hp: 300 + lvl * 15,
         max_mp: (40 + lvl * 5) * mana_scale,
-        min_attack: 5 + lvl * 2,
-        max_attack: 10 + lvl * 3,
-        defense: 5 + lvl,
+        min_attack: 10 + lvl / 4,
+        max_attack: 14 + lvl / 4,
+        defense: 0,
         magic_attack: 0,
         magic_defense: 0,
         dodge: 0,
@@ -128,6 +128,11 @@ pub fn stats<'a>(
     s.magic_attack += attack;
     s.max_hp += subclasses.gift(data::Gift::MaxLife);
     s
+}
+
+/// What a blow of `damage` leaves through `defense`: 100 defense halves it, 300 quarters it.
+pub fn mitigate(damage: u32, defense: u32) -> u32 {
+    (u64::from(damage) * 100 / (100 + u64::from(defense))).max(1) as u32
 }
 
 /// The experience a level takes to the next.

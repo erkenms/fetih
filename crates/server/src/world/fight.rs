@@ -6,7 +6,7 @@ use glam::{IVec2, Vec2};
 use net::{Aim, Displacement, Down, SkillImpact, Target};
 use rules::gear::{Gear, Inventory};
 use rules::geo::{self, paces};
-use rules::hero::{self, Look, Profession, Stats};
+use rules::hero::{self, Look, Profession, Stats, mitigate};
 use rules::skill::*;
 use rules::status::{ActiveXp, Poison, Status};
 
@@ -815,17 +815,12 @@ impl World {
         }
         let stats = p.stats();
         let damage = if physical {
-            let extra = p
-                .fight
-                .status
-                .defense(stats.defense, now)
-                .saturating_sub(stats.defense);
-            self.block(id, damage.saturating_sub(extra).max(1), now)
+            let defense = p.fight.status.defense(stats.defense, now);
+            self.block(id, mitigate(damage, defense), now)
         } else {
             // A Sage's penetration goes through that much of it.
             let penetration = self.players[&by].gift(data::Gift::Penetration).min(100);
-            let defense = stats.magic_defense * (100 - penetration) / 100;
-            damage.saturating_sub(defense).max(1)
+            mitigate(damage, stats.magic_defense * (100 - penetration) / 100)
         };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
@@ -1652,10 +1647,9 @@ impl World {
         {
             return;
         }
-        // `Damage.MonsterMelee`: its attack less the hero's defense (with Shield / Magic Shield), at least 1.
         let (lo, hi) = kind.attack;
         let defense = p.fight.status.defense(p.stats().defense, now);
-        let damage = self.range(lo, hi).saturating_sub(defense).max(1);
+        let damage = mitigate(self.range(lo, hi), defense);
         let damage = self.block(id, damage, now);
         self.take_blow(id, Target::Monster(monster), damage, now);
     }
