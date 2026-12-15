@@ -270,9 +270,10 @@ impl Ui {
 
     fn wrapped(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, at: Vec2, color: [f32; 4], dpi: f32) {
         let width = CARD.x - 2.0 * MARGIN;
-        for (i, row) in self.font.wrap(s, width, PX).iter().enumerate() {
+        let rows = s.lines().flat_map(|l| self.font.wrap(l, width, PX));
+        for (i, row) in rows.enumerate() {
             let at = at + Vec2::new(0.0, i as f32 * LINE);
-            self.font.draw(gfx, f, row, at, PX, color, dpi);
+            self.font.draw(gfx, f, &row, at, PX, color, dpi);
         }
     }
 
