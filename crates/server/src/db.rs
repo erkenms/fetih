@@ -42,6 +42,10 @@ impl Db {
                 skills TEXT NOT NULL DEFAULT '',
                 -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
                 alt_on INTEGER NOT NULL DEFAULT 0,
+                -- Its subclasses: key:level:phase, comma separated; whether it wears their suit.
+                subclasses TEXT NOT NULL DEFAULT '',
+                suit INTEGER NOT NULL DEFAULT 0,
+                study INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL DEFAULT (unixepoch())
             );
             CREATE TABLE IF NOT EXISTS item (
@@ -63,6 +67,9 @@ impl Db {
             ("pk_points", "INTEGER NOT NULL DEFAULT 0"),
             ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
             ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
+            ("subclasses", "TEXT NOT NULL DEFAULT ''"),
+            ("suit", "INTEGER NOT NULL DEFAULT 0"),
+            ("study", "INTEGER NOT NULL DEFAULT 0"),
         ] {
             let exists: bool = c.query_row(
                 "SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)",
@@ -172,7 +179,8 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on,
+                    subclasses, suit, study
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -204,6 +212,11 @@ impl Db {
                         alt_on: r.get(17)?,
                         practice: Vec::new(),
                         skills: Vec::new(),
+                        subclasses: subclasses(
+                            &r.get::<_, String>(18)?,
+                            r.get(19)?,
+                            r.get::<_, i64>(20)? as u64,
+                        ),
                     };
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
@@ -255,10 +268,13 @@ impl Db {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
-                pk_points = ?15, pk_mode = ?16, alt_on = ?17 WHERE name = ?1",
+                pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18, suit = ?19,
+                study = ?20 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
-                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on],
+                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
+                subclass_list(&hero.subclasses), hero.subclasses.suit,
+                hero.subclasses.study as i64],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
@@ -279,6 +295,37 @@ impl Db {
             }
         }
         Ok(())
+    }
+}
+
+/// Subclasses as the hero table keeps them: `key:level:phase`, comma separated.
+fn subclass_list(s: &net::Subclasses) -> String {
+    s.joined
+        .iter()
+        .map(|j| format!("{}:{}:{}", j.key, j.level, j.phase))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// A subclass no longer in the data is gone.
+fn subclasses(list: &str, suit: bool, study: u64) -> net::Subclasses {
+    let joined: Vec<net::Subclass> = list
+        .split(',')
+        .filter_map(|entry| {
+            let mut parts = entry.split(':');
+            let key = parts.next()?;
+            data::get().subclass(key)?;
+            Some(net::Subclass {
+                key: key.into(),
+                level: parts.next()?.parse().ok()?,
+                phase: parts.next()?.parse().ok()?,
+            })
+        })
+        .collect();
+    net::Subclasses {
+        joined,
+        suit,
+        study,
     }
 }
 

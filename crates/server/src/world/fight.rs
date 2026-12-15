@@ -144,7 +144,17 @@ impl Player {
 
     pub(super) fn stats(&self) -> Stats {
         let inv = self.worn_inv();
-        hero::stats(self.profession(), self.hero.level, inv.worn_items())
+        hero::stats(
+            self.profession(),
+            self.hero.level,
+            inv.worn_items(),
+            &self.hero.subclasses,
+        )
+    }
+
+    /// What its active subclass gives of `gift`.
+    pub(super) fn gift(&self, gift: data::Gift) -> u32 {
+        self.hero.subclasses.gift(gift)
     }
 
     pub(super) fn power(&self) -> u32 {
@@ -208,6 +218,7 @@ impl Player {
             self.fight.status.shadow,
             self.fight.status.mounted,
             hero::battle_power(self.hero.level, &inv),
+            &self.hero.subclasses,
         )
     }
 
@@ -493,22 +504,41 @@ impl World {
             damage = damage * u64::from(xp) / 100;
         }
         let resist = match target {
-            Target::Hero(q) => self.aura_power(q, FEND_AURA, now),
+            Target::Hero(q) => self.aura_power(q, FEND_AURA, now) + self.immunity(target),
             Target::Monster(_) => 0,
         };
-        let crit = self.aura_power(by, TYRANT_AURA, now).saturating_sub(resist);
+        let crit = (self.aura_power(by, TYRANT_AURA, now)
+            + self.players[&by].gift(data::Gift::CriticalStrike))
+        .saturating_sub(resist);
         if crit > 0 && self.below(100) < crit {
             damage = damage * 3 / 2;
         }
         damage.clamp(1, u64::from(u32::MAX)) as u32
     }
 
-    fn magic_blow(&self, by: u32, power: u32) -> u32 {
-        self.players[&by]
-            .stats()
-            .magic_attack
-            .saturating_add(power)
-            .max(1)
+    /// A Chi Master's immunity, off the chance of a critical strike on it.
+    fn immunity(&self, target: Target) -> u32 {
+        match target {
+            Target::Hero(q) => self
+                .players
+                .get(&q)
+                .map_or(0, |q| q.gift(data::Gift::Immunity)),
+            Target::Monster(_) => 0,
+        }
+    }
+
+    /// A spell's damage; a Warlock's skill critical strike doubles it.
+    fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> u32 {
+        let p = &self.players[&by];
+        let damage = p.stats().magic_attack.saturating_add(power).max(1);
+        let crit = p
+            .gift(data::Gift::SkillCriticalStrike)
+            .saturating_sub(self.immunity(target));
+        if crit > 0 && self.below(100) < crit {
+            damage.saturating_mul(2)
+        } else {
+            damage
+        }
     }
 
     // ---- What happens to monsters ----
@@ -793,7 +823,10 @@ impl World {
                 .saturating_sub(stats.defense);
             self.block(id, damage.saturating_sub(extra).max(1), now)
         } else {
-            damage.saturating_sub(stats.magic_defense).max(1)
+            // A Sage's penetration goes through that much of it.
+            let penetration = self.players[&by].gift(data::Gift::Penetration).min(100);
+            let defense = stats.magic_defense * (100 - penetration) / 100;
+            damage.saturating_sub(defense).max(1)
         };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
@@ -2625,7 +2658,7 @@ impl World {
                                 (_, _, Some(share)) => {
                                     self.blow(by, share, Target::Monster(m), now)
                                 }
-                                _ => self.magic_blow(by, rank.power),
+                                _ => self.magic_blow(by, rank.power, Target::Monster(m)),
                             };
                             self.tell_monster_watchers(
                                 m,
@@ -2747,7 +2780,7 @@ impl World {
             CANNON_BARRAGE => SkillImpact::Damage(self.blow(by, 20, Target::Hero(q), now)),
             _ => SkillImpact::Damage(sp.settled.unwrap_or_else(|| match share {
                 Some(share) => self.blow(by, share, Target::Hero(q), now),
-                None => self.magic_blow(by, power),
+                None => self.magic_blow(by, power, Target::Hero(q)),
             })),
         };
         let dealt = matches!(impact, SkillImpact::Damage(_));
@@ -2909,7 +2942,8 @@ impl World {
         let steed = inv.steed();
         let max_vigor = inv.max_vigor();
         let gesture = p.gesture;
-        let max = hero::stats(p.profession(), p.hero.level, inv.worn_items());
+        let max = p.stats();
+        let detox = p.gift(data::Gift::Detoxication);
         let f = &mut p.fight;
         // A second of rest at a time, counted from when it began, as the client's bar fills;
         // an unridden steed rests whatever its hero does.
@@ -2977,7 +3011,8 @@ impl World {
         st.forget_cool(now);
         p.hero.hp = p.hero.hp.min(max.max_hp);
         p.hero.mp = p.hero.mp.min(max.max_mp);
-        let bite = Poison::tick(&mut st.poison, p.hero.hp, now);
+        let bite = Poison::tick(&mut st.poison, p.hero.hp, now)
+            .map(|bite| (u64::from(bite) * u64::from(100 - detox.min(100)) / 100).max(1) as u32);
         let poisoner = p.fight.poisoner;
         if let Some(bite) = bite {
             let by = poisoner

@@ -2132,11 +2132,19 @@ impl World {
                 p.hero.pk_mode = mode;
                 p.dirty = true;
             }
+            Up::Subclass(act) => self.subclass(conn, act),
             Up::Gesture(action) => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
+                // A subclass's dance is its own while it may do it.
+                let dance = data::get()
+                    .subclasses
+                    .iter()
+                    .flat_map(|s| &s.dances)
+                    .any(|d| d.action == action);
                 if (p.fight.status.mounted && action != 0 && action != rules::hero::SIT)
                     || (p.fight.status.vortex(now) && action != 0)
+                    || (dance && !p.hero.subclasses.dances().any(|d| d.action == action))
                 {
                     return;
                 }
@@ -2462,6 +2470,48 @@ impl World {
         self.send_me(id);
     }
 
+    /// `CMsgSubPro`: what the subclass window asks.
+    fn subclass(&mut self, id: u32, act: net::SubclassAct) {
+        let p = &self.players[&id];
+        if p.dead() {
+            return;
+        }
+        let (level, s) = (p.hero.level, &p.hero.subclasses);
+        let mut s = s.clone();
+        match act {
+            net::SubclassAct::Raise(key) => {
+                let Some(cost) = s.raise_cost(&key, level) else {
+                    return;
+                };
+                s.study -= cost;
+                if let Some(joined) = s.joined.iter_mut().find(|j| j.key == key) {
+                    joined.level += 1;
+                }
+            }
+            net::SubclassAct::Suit(on) => {
+                s.suit = on;
+                if on && s.worn_suit().is_none() {
+                    return;
+                }
+            }
+        }
+        self.set_subclasses(id, s);
+    }
+
+    fn set_subclasses(&mut self, id: u32, s: net::Subclasses) {
+        let p = self.players.get_mut(&id).unwrap();
+        if p.hero.subclasses == s {
+            return;
+        }
+        p.hero.subclasses = s.clone();
+        p.dirty = true;
+        let max = p.stats();
+        p.hero.hp = p.hero.hp.min(max.max_hp);
+        p.tell(Down::Subclasses(s));
+        self.refresh_look(id);
+        self.send_me(id);
+    }
+
     fn command(&mut self, id: u32, command: net::Command) {
         use net::Command::*;
         let p = &self.players[&id];
@@ -2581,6 +2631,17 @@ impl World {
                 let inv = rules::gear::Inventory::from_stacks(&bag, &worn, &alt, alt_on);
                 self.players.get_mut(&id).unwrap().reset_skills(skills);
                 self.dressed(id, &inv);
+            }
+            Subclasses(s) => {
+                let top = data::SUBCLASS_TOP;
+                let fits = s.joined.iter().all(|j| {
+                    data::get().subclass(&j.key).is_some()
+                        && (1..=top).contains(&j.level)
+                        && (1..=top).contains(&j.phase)
+                });
+                if fits {
+                    self.set_subclasses(id, s);
+                }
             }
             PlaceNpc {
                 id: npc,
