@@ -1590,9 +1590,21 @@ impl World {
 
     fn clear_team_requests(&mut self, id: u32) {
         self.clear_team_request(id);
-        for p in self.players.values_mut() {
-            if p.team_request.is_some_and(|(to, _)| to == id) {
-                p.team_request = None;
+        let senders: Vec<u32> = self
+            .players
+            .iter_mut()
+            .filter_map(|(&from, p)| {
+                if p.team_request.is_some_and(|(to, _)| to == id) {
+                    p.team_request = None;
+                    Some(from)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if let Some(p) = self.players.get(&id) {
+            for from in senders {
+                p.tell(Down::TeamRequestGone(from));
             }
         }
     }
