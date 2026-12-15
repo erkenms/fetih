@@ -1129,7 +1129,6 @@ impl Game {
                 .map(|s| net::Subclass {
                     key: s.key.clone(),
                     level: tier,
-                    phase: tier,
                 })
                 .collect(),
             suit: false,

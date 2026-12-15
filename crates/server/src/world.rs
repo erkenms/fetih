@@ -2476,11 +2476,10 @@ impl World {
         if p.dead() {
             return;
         }
-        let (level, s) = (p.hero.level, &p.hero.subclasses);
-        let mut s = s.clone();
+        let mut s = p.hero.subclasses.clone();
         match act {
             net::SubclassAct::Raise(key) => {
-                let Some(cost) = s.raise_cost(&key, level) else {
+                let Some(cost) = s.raise_cost(&key) else {
                     return;
                 };
                 s.study -= cost;
@@ -2635,9 +2634,7 @@ impl World {
             Subclasses(s) => {
                 let top = data::SUBCLASS_TOP;
                 let fits = s.joined.iter().all(|j| {
-                    data::get().subclass(&j.key).is_some()
-                        && (1..=top).contains(&j.level)
-                        && (1..=top).contains(&j.phase)
+                    data::get().subclass(&j.key).is_some() && (1..=top).contains(&j.level)
                 });
                 if fits {
                     self.set_subclasses(id, s);

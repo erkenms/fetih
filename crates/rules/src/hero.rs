@@ -30,15 +30,14 @@ impl Profession {
     }
 }
 
-/// A subclass a hero joined: its `subclasses.toml` key, level and phase.
+/// A subclass a hero joined: its `subclasses.toml` key and level.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Subclass {
     pub key: String,
     pub level: u8,
-    pub phase: u8,
 }
 
-/// A hero's subclasses. Each gives its gift by its phase; `suit` is whether the hero wears
+/// A hero's subclasses. Each gives its gift by its level; `suit` is whether the hero wears
 /// the suit one of them has.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Subclasses {
@@ -52,40 +51,39 @@ impl Subclasses {
         self.joined.iter().find(|s| s.key == key)
     }
 
-    /// The joined subclasses, as the data has them, and their phases.
-    fn phases(&self) -> impl Iterator<Item = (&'static data::Subclass, u8)> + use<'_> {
+    /// The joined subclasses, as the data has them, and their levels.
+    fn levels(&self) -> impl Iterator<Item = (&'static data::Subclass, u8)> + use<'_> {
         self.joined
             .iter()
-            .filter_map(|j| Some((data::get().subclass(&j.key)?, j.phase)))
+            .filter_map(|j| Some((data::get().subclass(&j.key)?, j.level)))
     }
 
     /// What the subclasses give of `gift`.
     pub fn gift(&self, gift: data::Gift) -> u32 {
-        self.phases()
+        self.levels()
             .filter(|(s, _)| s.gift == gift)
-            .map(|(s, phase)| s.gift_at(phase))
+            .map(|(s, level)| s.gift_at(level))
             .sum()
     }
 
     /// The suit the hero wears, if it wears one.
     pub fn worn_suit(&self) -> Option<data::Suit> {
         self.suit
-            .then(|| self.phases().find_map(|(s, _)| s.suit))
+            .then(|| self.levels().find_map(|(s, _)| s.suit))
             .flatten()
     }
 
-    /// `CHero::CanUpLevelSubPro`: the study points for `key`'s next level, if the hero has
-    /// them and the level the next phase takes.
-    pub fn raise_cost(&self, key: &str, hero_level: u32) -> Option<u64> {
+    /// The study points for `key`'s next level, if the hero has them.
+    pub fn raise_cost(&self, key: &str) -> Option<u64> {
         let (data, joined) = (data::get().subclass(key)?, self.get(key)?);
         let cost = data.study_from(joined.level)?;
-        (self.study >= cost && hero_level >= data.level_for(joined.level + 1)).then_some(cost)
+        (self.study >= cost).then_some(cost)
     }
 
-    /// The dances the hero may do, by the phases of its subclasses.
+    /// The dances the hero may do, by the levels of its subclasses.
     pub fn dances(&self) -> impl Iterator<Item = &'static data::Dance> + use<'_> {
-        self.phases()
-            .flat_map(|(s, phase)| s.dances.iter().filter(move |d| d.phase <= phase))
+        self.levels()
+            .flat_map(|(s, level)| s.dances.iter().filter(move |d| d.level <= level))
     }
 }
 

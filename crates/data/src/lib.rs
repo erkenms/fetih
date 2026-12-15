@@ -512,12 +512,10 @@ pub struct Subclass {
     /// With `{gift}` where the number goes.
     pub about: String,
     pub picture: String,
-    /// The NPC that takes it on and promotes it.
+    /// The NPC that takes it on.
     pub master: String,
-    /// Its gift at each phase, from 1.
+    /// Its gift at each level, from 1.
     pub gifts: Vec<u32>,
-    /// The hero level each phase takes.
-    pub levels: Vec<u32>,
     /// The study points each level takes to the next.
     pub study: Vec<u64>,
     pub suit: Option<Suit>,
@@ -549,35 +547,26 @@ pub struct Suit {
 pub struct Dance {
     pub name: String,
     pub action: u32,
-    pub phase: u8,
+    pub level: u8,
 }
 
-/// A subclass's levels and phases.
+/// A subclass's top level.
 pub const SUBCLASS_TOP: u8 = 9;
 
 impl Subclass {
-    /// Its gift at `phase`, from 1.
-    pub fn gift_at(&self, phase: u8) -> u32 {
-        phase
+    /// Its gift at `level`, from 1.
+    pub fn gift_at(&self, level: u8) -> u32 {
+        level
             .checked_sub(1)
             .and_then(|i| self.gifts.get(usize::from(i)))
             .copied()
             .unwrap_or(0)
     }
 
-    /// Its `about` at `phase`.
-    pub fn about_at(&self, phase: u8) -> String {
+    /// Its `about` at `level`.
+    pub fn about_at(&self, level: u8) -> String {
         self.about
-            .replace("{gift}", &self.gift_at(phase).to_string())
-    }
-
-    /// The hero level `phase` takes.
-    pub fn level_for(&self, phase: u8) -> u32 {
-        phase
-            .checked_sub(1)
-            .and_then(|i| self.levels.get(usize::from(i)))
-            .copied()
-            .unwrap_or(u32::MAX)
+            .replace("{gift}", &self.gift_at(level).to_string())
     }
 
     /// The study points from `level` to the next; none at the top.
@@ -1107,17 +1096,17 @@ fn load() -> Result<Data, String> {
     let top = usize::from(SUBCLASS_TOP);
     for s in &subclasses {
         let file = format!("subclasses.toml {}", s.key);
-        if s.gifts.len() != top || s.levels.len() != top || s.study.len() != top - 1 {
-            return Err(format!("{file}: {top} gifts and levels, {} study", top - 1));
+        if s.gifts.len() != top || s.study.len() != top - 1 {
+            return Err(format!("{file}: {top} gifts, {} study", top - 1));
         }
         if !npcs.iter().any(|n| n.key == s.master) {
             return Err(format!("{file}: no NPC {}", s.master));
         }
         if s.dances
             .iter()
-            .any(|d| !(1..=SUBCLASS_TOP).contains(&d.phase))
+            .any(|d| !(1..=SUBCLASS_TOP).contains(&d.level))
         {
-            return Err(format!("{file}: a dance's phase is 1 to {top}"));
+            return Err(format!("{file}: a dance's level is 1 to {top}"));
         }
     }
 

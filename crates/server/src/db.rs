@@ -42,7 +42,7 @@ impl Db {
                 skills TEXT NOT NULL DEFAULT '',
                 -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
                 alt_on INTEGER NOT NULL DEFAULT 0,
-                -- Its subclasses: key:level:phase, comma separated; whether it wears their suit.
+                -- Its subclasses: key:level, comma separated; whether it wears their suit.
                 subclasses TEXT NOT NULL DEFAULT '',
                 suit INTEGER NOT NULL DEFAULT 0,
                 study INTEGER NOT NULL DEFAULT 0,
@@ -298,11 +298,11 @@ impl Db {
     }
 }
 
-/// Subclasses as the hero table keeps them: `key:level:phase`, comma separated.
+/// Subclasses as the hero table keeps them: `key:level`, comma separated.
 fn subclass_list(s: &net::Subclasses) -> String {
     s.joined
         .iter()
-        .map(|j| format!("{}:{}:{}", j.key, j.level, j.phase))
+        .map(|j| format!("{}:{}", j.key, j.level))
         .collect::<Vec<_>>()
         .join(",")
 }
@@ -318,7 +318,6 @@ fn subclasses(list: &str, suit: bool, study: u64) -> net::Subclasses {
             Some(net::Subclass {
                 key: key.into(),
                 level: parts.next()?.parse().ok()?,
-                phase: parts.next()?.parse().ok()?,
             })
         })
         .collect();
