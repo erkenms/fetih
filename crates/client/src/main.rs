@@ -3468,23 +3468,29 @@ impl Game {
         let w = &self.world;
         let tile = Vec2::splat(w.tile_px);
         // `CSceneLayer::Show`: the view moves over each back puzzle by its share, around the
-        // map's middle.
-        let off_middle =
-            (view_min + view_max) / 2.0 - Vec2::new(32.0 * w.width as f32, 16.0 * w.height as f32);
+        // map's middle. Its puzzles only cover what a 1024×768 screen sees, so a bigger view
+        // sees that much of them, enlarged, as if they were far away.
+        let view_mid = (view_min + view_max) / 2.0;
+        let view = view_max - view_min;
+        let middle = Vec2::new(32.0 * w.width as f32, 16.0 * w.height as f32);
+        let enlarge = (view / Vec2::new(1024.0, 768.0)).max_element().max(1.0);
+        let seen = view / enlarge;
         for back in &w.backs {
             let count = IVec2::new(back.tiles_w, back.tiles_h);
+            let size = count.as_vec2() * tile;
             let rolls = back.roll != Vec2::ZERO;
             let shift = (back.roll.as_dvec2() * now)
-                .rem_euclid((count.as_vec2() * tile).as_dvec2())
+                .rem_euclid(size.as_dvec2())
                 .as_vec2();
-            let mut at = back.origin + off_middle * (1.0 - back.follow) + shift;
+            let origin = back.origin + shift;
+            let mut look = middle + (view_mid - middle) * back.follow;
             if !rolls {
-                // The client never shows more than a screen of world, which its back puzzles
-                // were made to cover; zoomed out, they stop at their edges instead.
-                at = at.max(view_max - count.as_vec2() * tile).min(view_min);
+                look = look
+                    .min(origin + size - seen / 2.0)
+                    .max(origin + seen / 2.0);
             }
-            let mut t0 = ((view_min - at) / tile).floor().as_ivec2();
-            let mut t1 = ((view_max - at) / tile).ceil().as_ivec2();
+            let mut t0 = ((look - seen / 2.0 - origin) / tile).floor().as_ivec2();
+            let mut t1 = ((look + seen / 2.0 - origin) / tile).ceil().as_ivec2();
             if !rolls {
                 t0 = t0.max(IVec2::ZERO);
                 t1 = t1.min(count);
@@ -3495,8 +3501,9 @@ impl Game {
                     if let Some(path) = &back.tiles[(i.y * count.x + i.x) as usize]
                         && let Some((_, uv)) = gfx.ground_tile(path)
                     {
-                        let pos = at + tile * Vec2::new(tx as f32, ty as f32);
-                        f.quad(path, pos, tile + 0.5 / camera.scale, uv, [1.0; 4]);
+                        let at = origin + tile * Vec2::new(tx as f32, ty as f32);
+                        let pos = view_mid + (at - look) * enlarge;
+                        f.quad(path, pos, tile * enlarge + 0.5 / camera.scale, uv, [1.0; 4]);
                     }
                 }
             }
