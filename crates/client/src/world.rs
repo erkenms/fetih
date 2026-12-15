@@ -236,12 +236,40 @@ impl World {
         self.portals = portals;
     }
 
-    /// 255 for each water cell (surface 1), row by row.
+    /// Red marks water. Green approximates distance to shore in sixteenths of a cell.
     pub fn water_mask(&self) -> Vec<u8> {
-        self.surface
+        let width = self.width as usize;
+        let mut mask: Vec<[u8; 2]> = self
+            .surface
             .iter()
-            .map(|&s| if s == 1 { 255 } else { 0 })
-            .collect()
+            .map(|&s| if s == 1 { [255; 2] } else { [0; 2] })
+            .collect();
+        // Two chamfer sweeps. Reversing the grid turns the second pass into the first.
+        for _ in 0..2 {
+            for i in 0..mask.len() {
+                if mask[i][0] == 0 {
+                    continue;
+                }
+                let x = i % width;
+                let mut d = mask[i][1];
+                if x > 0 {
+                    d = d.min(mask[i - 1][1].saturating_add(16));
+                }
+                if i >= width {
+                    let above = i - width;
+                    d = d.min(mask[above][1].saturating_add(16));
+                    if x > 0 {
+                        d = d.min(mask[above - 1][1].saturating_add(23));
+                    }
+                    if x + 1 < width {
+                        d = d.min(mask[above + 1][1].saturating_add(23));
+                    }
+                }
+                mask[i][1] = d;
+            }
+            mask.reverse();
+        }
+        mask.into_flattened()
     }
 
     /// Whether any water cell can fall inside the world-pixel rectangle `[min, max]`.
@@ -979,6 +1007,20 @@ mod tests {
             portals: vec![],
             dmap_effects: 0,
         }
+    }
+
+    #[test]
+    fn water_distance_reaches_both_sides_without_wrapping_rows() {
+        let mut world = flat_world(5);
+        world.surface.fill(1);
+        world.surface[10] = 0;
+        let mask = world.water_mask();
+        let cell = |i: usize| [mask[2 * i], mask[2 * i + 1]];
+        assert_eq!(cell(10), [0, 0]);
+        assert_eq!(cell(6), [255, 23]);
+        assert_eq!(cell(16), [255, 23]);
+        assert_eq!(cell(9), [255, 71]);
+        assert_eq!(cell(14), [255, 64]);
     }
 
     #[test]

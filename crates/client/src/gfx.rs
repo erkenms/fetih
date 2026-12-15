@@ -1431,7 +1431,7 @@ impl Gfx {
         }
     }
 
-    /// Puts up the map's water: one byte a cell, row by row, 255 for water. `mask` is only
+    /// Puts up the map's water: coverage and distance to shore. `mask` is only
     /// called for a map not already up.
     pub fn set_water(&mut self, map: net::MapId, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
         if self.water_mask.as_ref().is_some_and(|w| w.0 == map) {
@@ -1449,7 +1449,7 @@ impl Gfx {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::R8Unorm,
+                format: wgpu::TextureFormat::Rg8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
@@ -2318,10 +2318,10 @@ fn swell(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(s.rg - 0.5, s.b);
 }
 
-fn water_cells(w: vec2<f32>) -> f32 {
+fn water_cells(w: vec2<f32>) -> vec2<f32> {
     let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
     let cell = vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
-    return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).r;
+    return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).rg;
 }
 
 /// Water in this art is cyan to blue: hue 162° and up (the darkest pond water is 165°),
@@ -2356,7 +2356,8 @@ fn at(p: vec2<f32>) -> vec4<f32> {
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let base = at(pos.xy);
     let w = world_at(pos.xy);
-    let coverage = water_cells(w);
+    let cells = water_cells(w);
+    let coverage = cells.x;
     let amount = scene.look.x * smoothstep(0.3, 0.7, coverage);
     if amount <= 0.002 {
         return base;
@@ -2368,56 +2369,74 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let t = scene.view.w;
     let s = scene.view.z;
     let g = vec2<f32>(w.x, w.y * 2.0);
-    let a = swell(g / 240.0 + t * vec2<f32>(0.040, 0.022));
-    let b = swell(g / 150.0 - t * vec2<f32>(0.028, 0.046));
-    // Crossing gravity waves: frequency grows with the square root of wave number.
-    let k = vec2<f32>(0.087, 0.19);
-    let phase = vec2<f32>(dot(g, vec2<f32>(0.36, 0.933)), dot(g, vec2<f32>(-0.6, 0.8))) * k
-        - t * sqrt(48.0 * k) + a.z * 2.0;
-    let slope = cos(phase) * vec2<f32>(0.105, 0.065);
-    let waves = vec2<f32>(0.36, 0.933) * slope.x + vec2<f32>(-0.6, 0.8) * slope.y;
-    let height = a.z * 0.6 + b.z * 0.4 + dot(sin(phase), vec2<f32>(0.09, 0.035));
-    let n = normalize(vec3<f32>(-waves - a.xy * 0.68 - b.xy * 0.46, 1.0));
+    // Broad wind fronts bend the shorter wave trains. Keep the bed fixed as they pass.
+    let basin = swell(g / 6300.0 + vec2<f32>(0.31, 0.62));
+    let wind = swell((g - vec2<f32>(34.0, 16.0) * t) / 4200.0 + basin.xy * 0.18);
+    let gust = smoothstep(0.25, 0.72, wind.z);
+    let shore = max(0.0, cells.y * 15.9375 - 0.5);
+    let deep = smoothstep(0.0, 8.0, shore * (0.6 + basin.z));
+    let q = g + wind.xy * 110.0;
+    let roll = swell(vec2<f32>(q.x - q.y * 0.24, q.y + q.x * 0.24 - t * 54.0) / vec2<f32>(2650.0, 1080.0));
+    let p = q + roll.xy * 30.0;
+    let a = swell(vec2<f32>(p.x, p.y - p.x * 0.13 - t * 32.0) / vec2<f32>(1050.0, 390.0));
+    let b = swell(vec2<f32>(p.x + p.y * 0.54, p.y - p.x * 0.54 + t * 21.0) / vec2<f32>(490.0, 220.0));
+    let fine = swell((p + a.xy * 9.0 - t * vec2<f32>(6.0, 15.0)) / vec2<f32>(230.0, 86.0));
+    let detail = smoothstep(0.18, 0.88, s);
+    let chop = (0.35 + 0.85 * gust) * mix(0.55, 1.0, deep);
+    let slope = roll.xy * vec2<f32>(0.18, 0.44) + chop * (
+        a.xy * vec2<f32>(0.26, 0.64) + b.xy * vec2<f32>(0.22, 0.32)
+        + fine.xy * vec2<f32>(0.24, 0.48) * (0.35 + 0.65 * detail));
+    let n = normalize(vec3<f32>(-slope, 1.0));
 
-    // Refraction: the bed seen through the surface, from water only.
-    let bent = at(pos.xy + vec2<f32>(n.x, n.y * 0.5) * 3.5 * s);
-    var col = mix(base.rgb, bent.rgb, watery(bent.rgb));
-    col *= 1.0 + (height - 0.5) * 0.35;
-    // Light gathered by the swell into a moving net of lines on the bed.
-    let net = 1.0 - abs(swell(g / 210.0 + t * vec2<f32>(0.018, -0.026)).z * 2.0 - 1.0);
-    col *= 1.0 + pow(net, 6.0) * 0.35;
+    let bent = at(pos.xy + n.xy * vec2<f32>(9.0, 4.5) * s);
+    let bed = mix(base.rgb, bent.rgb, watery(bent.rgb));
+    let shallows = bed * vec3<f32>(0.8, 1.26, 1.12) + vec3<f32>(0.004, 0.055, 0.026);
+    let depths = mix(vec3<f32>(0.004, 0.046, 0.115), vec3<f32>(0.006, 0.23, 0.275),
+        smoothstep(0.19, 0.84, basin.z + wind.z * 0.35 - 0.18));
+    var col = mix(shallows, depths, deep * 0.94);
+    col *= 0.72 + 0.50 * roll.z + 0.35 * (a.z - 0.5);
+    let net = 1.0 - abs(swell((p + b.xy * 22.0) / 330.0 + t * vec2<f32>(0.018, -0.026)).z * 2.0 - 1.0);
+    col *= 1.0 + pow(net, 6.0) * (1.0 - deep) * 0.48;
 
-    // The sky in the slopes facing the viewer, the sun in a few.
     let view = normalize(vec3<f32>(0.0, 0.866, 0.5));
-    let sun = normalize(vec3<f32>(-0.32, -0.78, 0.55));
+    let sun = normalize(vec3<f32>(-0.13, -0.73, 0.65));
     let fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);
+    let clouds = swell(g / 5600.0 + n.xy * 0.32 - t * vec2<f32>(0.006, 0.002)).z;
+    let sky = mix(vec3<f32>(0.11, 0.39, 0.68), vec3<f32>(0.85, 0.94, 1.0), smoothstep(0.42, 0.71, clouds));
+    col = mix(col, sky, fresnel * 0.86);
     let dims = vec2<f32>(textureDimensions(reflection));
     let distortion = n.xy * vec2<f32>(15.0, 24.0) * s;
     let uv = clamp(pos.xy + distortion, vec2<f32>(0.5), dims - 0.5) / dims;
     let mirror = textureSampleLevel(reflection, smp, uv, 0.0);
-    col = mix(col, vec3<f32>(0.50, 0.66, 0.80), fresnel * 0.45);
+
     // Rocks and low banks are painted into the ground. Find their waterline above
     // this pixel and mirror the strip beyond it, fading before the top of the view.
     var previous = max(coverage, 0.5);
     for (var i = 1; i <= 6; i++) {
         let offset = f32(i) * 14.0;
-        let sample_mask = water_cells(w - vec2<f32>(0.0, offset));
+        let sample_mask = water_cells(w - vec2<f32>(0.0, offset)).x;
         if sample_mask < 0.5 {
             let dist = offset - 14.0 * (0.5 - sample_mask) / (previous - sample_mask);
             let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
             let bank = at(source).rgb;
             let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
             col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank)) * 0.40);
-            let crest = sin(dist * 0.32 + t * 2.6 + a.z * 4.0);
-            col += vec3<f32>(0.14, 0.21, 0.22) * smoothstep(0.8, 1.0, crest) * fade * b.z;
             break;
         }
         previous = sample_mask;
     }
     // Alpha blending into a transparent target leaves premultiplied colour.
     col += (mirror.rgb * vec3<f32>(0.64, 0.84, 0.92) - col * mirror.a) * (0.38 + fresnel * 0.55);
-    let half = max(dot(n, normalize(sun + view)), 0.0);
-    col += vec3<f32>(1.0, 0.95, 0.85) * (pow(half, 60.0) * 0.045 + pow(half, 650.0) * 0.9);
+    let spec = saturate(dot(n, normalize(sun + view)));
+    let focus = mix(850.0, 1850.0, detail);
+    let light = smoothstep(0.31, 0.72, wind.z + 0.3 * (roll.z - 0.5));
+    col += vec3<f32>(1.0, 0.93, 0.76) * (0.05 + light * light) *
+        (pow(spec, 105.0) * 0.15 + pow(spec, focus) * (focus * 0.0009));
+    // Compress and break the incoming crests as the water shoals.
+    let lace = swell((g + b.xy * 24.0) / 120.0 - vec2<f32>(0.03, 0.045) * t).z;
+    let crest = sin(shore * 3.6 + t * 2.1 + roll.z * 4.0 + a.z * 2.2 + lace * 1.6);
+    let wash = smoothstep(0.68, 1.0, crest) * (1.0 - smoothstep(0.1, 2.5, shore));
+    col += vec3<f32>(0.46, 0.76, 0.79) * wash * smoothstep(0.34, 0.73, b.z * 0.55 + lace * 0.45) * 0.56;
 
     // Foam where the water meets something painted on it.
     let r = 4.0 * s;
