@@ -38,8 +38,6 @@ pub struct Mesh {
     pub name: String,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u16>,
-    /// Indices before this one are opaque, the rest blended.
-    pub opaque_indices: usize,
     pub initial: Mat4,
     tex_row: u32,
     alpha_keys: Vec<(f32, f32)>,
@@ -196,6 +194,8 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
             weights,
         });
     }
+    // `Phy_Load` sums both counts into one triangle list; many solid meshes (e.g. Bandit 201)
+    // store most or all opaque triangles in the second count.
     let opaque = r.i32()?.max(0) as usize;
     let alpha = r.i32()?.max(0) as usize;
     let indices = (0..(opaque + alpha) * 3)
@@ -244,7 +244,6 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
         name,
         vertices,
         indices,
-        opaque_indices: opaque * 3,
         initial,
         tex_row,
         alpha_keys,

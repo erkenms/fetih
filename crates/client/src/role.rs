@@ -767,7 +767,7 @@ impl Model {
                 };
                 let first = indices.len() as u32;
                 let tris = sm.mesh.indices.as_chunks::<3>().0;
-                let (opaque, count) = if shadow {
+                let count = if shadow {
                     let base = out.len() as u32;
                     out.extend(
                         sm.mesh
@@ -778,7 +778,7 @@ impl Model {
                             .map(|((v, &q), &h)| screen(q, v.uv, h)),
                     );
                     indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
-                    (sm.mesh.indices.len(), sm.mesh.indices.len())
+                    sm.mesh.indices.len()
                 } else {
                     let per = smooth(
                         sm,
@@ -791,12 +791,12 @@ impl Model {
                         },
                         indices,
                     );
-                    (sm.mesh.opaque_indices * per, sm.mesh.indices.len() * per)
+                    sm.mesh.indices.len() * per
                 };
                 batches.push(Batch {
                     texture: (*texture).to_owned(),
                     first,
-                    opaque: opaque as u32,
+                    opaque: count as u32,
                     count: count as u32,
                     shadow,
                 });
@@ -814,9 +814,8 @@ pub struct ItemMesh {
     parts: Vec<SubMesh>,
     /// Each part's vertices, turned, in view space (x right, y away, z down).
     places: Vec<Vec<Vec3>>,
-    /// Each part's triangles shown, the first `opaque` indices of them opaque.
+    /// Each part's triangles shown.
     tris: Vec<Vec<[u16; 3]>>,
-    opaque: Vec<usize>,
     /// Whether it may lean along its box's diagonal; a garment stands.
     leans: bool,
 }
@@ -909,12 +908,10 @@ impl ItemMesh {
             .iter()
             .map(|sm| sm.mesh.indices.as_chunks::<3>().0.to_vec())
             .collect();
-        let opaque = parts.iter().map(|sm| sm.mesh.opaque_indices).collect();
         Some(Self {
             parts,
             places,
             tris,
-            opaque,
             leans: true,
         })
     }
@@ -927,29 +924,26 @@ impl ItemMesh {
         height: std::ops::RangeInclusive<f32>,
         reach: f32,
     ) -> Self {
-        let (tris, opaque) = parts
+        let tris = parts
             .iter()
             .zip(&rest)
             .map(|(sm, q)| {
                 let all = sm.mesh.indices.as_chunks::<3>().0;
-                let shown = |t: &&[u16; 3]| {
-                    t.iter().all(|&i| {
-                        let p = q[i as usize];
-                        height.contains(&p.z) && p.x.abs() <= reach
+                all.iter()
+                    .filter(|t| {
+                        t.iter().all(|&i| {
+                            let p = q[i as usize];
+                            height.contains(&p.z) && p.x.abs() <= reach
+                        })
                     })
-                };
-                let opaque = all[..sm.mesh.opaque_indices / 3]
-                    .iter()
-                    .filter(shown)
-                    .count();
-                (all.iter().filter(shown).copied().collect(), opaque * 3)
+                    .copied()
+                    .collect()
             })
-            .unzip();
+            .collect();
         Self {
             parts,
             places: rest,
             tris,
-            opaque,
             leans: false,
         }
     }
@@ -985,13 +979,7 @@ impl ItemMesh {
             upright
         };
         let centre = at + size / 2.0;
-        for (((sm, q), tris), &opaque) in self
-            .parts
-            .iter()
-            .zip(&self.places)
-            .zip(&self.tris)
-            .zip(&self.opaque)
-        {
+        for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
             let Some(texture) = &sm.texture else { continue };
             let first = indices.len() as u32;
             let per = smooth(
@@ -1010,11 +998,12 @@ impl ItemMesh {
                 },
                 indices,
             );
+            let count = (tris.len() * 3 * per) as u32;
             batches.push(Batch {
                 texture: texture.clone(),
                 first,
-                opaque: (opaque * per) as u32,
-                count: (tris.len() * 3 * per) as u32,
+                opaque: count,
+                count,
                 shadow: false,
             });
         }
