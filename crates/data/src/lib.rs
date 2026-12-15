@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 9] = [
+const FILES: [(&str, &str); 10] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
@@ -18,6 +18,10 @@ const FILES: [(&str, &str); 9] = [
     ("npcs.toml", include_str!("../../../data/npcs.toml")),
     ("skills.toml", include_str!("../../../data/skills.toml")),
     ("classes.toml", include_str!("../../../data/classes.toml")),
+    (
+        "subclasses.toml",
+        include_str!("../../../data/subclasses.toml"),
+    ),
     ("text.toml", include_str!("../../../data/text.toml")),
 ];
 
@@ -498,6 +502,90 @@ impl Class {
     }
 }
 
+/// A subclass; see `subclasses.toml`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Subclass {
+    pub key: String,
+    pub name: String,
+    pub gift: Gift,
+    /// With `{gift}` where the number goes.
+    pub about: String,
+    pub picture: String,
+    /// The NPC that takes it on and promotes it.
+    pub master: String,
+    /// Its gift at each phase, from 1.
+    pub gifts: Vec<u32>,
+    /// The hero level each phase takes.
+    pub levels: Vec<u32>,
+    /// The study points each level takes to the next.
+    pub study: Vec<u64>,
+    pub suit: Option<Suit>,
+    #[serde(default)]
+    pub dances: Vec<Dance>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Gift {
+    CriticalStrike,
+    SkillCriticalStrike,
+    Immunity,
+    Penetration,
+    Detoxication,
+    Attack,
+    MaxLife,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Suit {
+    pub armor: u32,
+    pub hair: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dance {
+    pub name: String,
+    pub action: u32,
+    pub phase: u8,
+}
+
+/// A subclass's levels and phases.
+pub const SUBCLASS_TOP: u8 = 9;
+
+impl Subclass {
+    /// Its gift at `phase`, from 1.
+    pub fn gift_at(&self, phase: u8) -> u32 {
+        phase
+            .checked_sub(1)
+            .and_then(|i| self.gifts.get(usize::from(i)))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Its `about` at `phase`.
+    pub fn about_at(&self, phase: u8) -> String {
+        self.about
+            .replace("{gift}", &self.gift_at(phase).to_string())
+    }
+
+    /// The hero level `phase` takes.
+    pub fn level_for(&self, phase: u8) -> u32 {
+        phase
+            .checked_sub(1)
+            .and_then(|i| self.levels.get(usize::from(i)))
+            .copied()
+            .unwrap_or(u32::MAX)
+    }
+
+    /// The study points from `level` to the next; none at the top.
+    pub fn study_from(&self, level: u8) -> Option<u64> {
+        self.study.get(usize::from(level.checked_sub(1)?)).copied()
+    }
+}
+
 /// The numbers a skill's `about` may name.
 const SKILL_FIELDS: [&str; 11] = [
     "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times",
@@ -519,6 +607,8 @@ pub struct Data {
     pub skills: HashMap<String, Skill>,
     skill_by_kind: HashMap<u32, String>,
     classes: Vec<Class>,
+    /// In the order the subclass window shows them.
+    pub subclasses: Vec<Subclass>,
     text: HashMap<String, String>,
 }
 
@@ -600,6 +690,10 @@ impl Data {
         let name = squash(name);
         self.professions()
             .find(|p| squash(&p.key) == name || squash(&p.name) == name)
+    }
+
+    pub fn subclass(&self, key: &str) -> Option<&Subclass> {
+        self.subclasses.iter().find(|s| s.key == key)
     }
 
     pub fn maps(&self) -> impl Iterator<Item = (MapId, &Map)> {
@@ -1004,6 +1098,29 @@ fn load() -> Result<Data, String> {
         });
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RawSubclasses {
+        subclass: Vec<Subclass>,
+    }
+    let subclasses = parse::<RawSubclasses>("subclasses.toml")?.subclass;
+    let top = usize::from(SUBCLASS_TOP);
+    for s in &subclasses {
+        let file = format!("subclasses.toml {}", s.key);
+        if s.gifts.len() != top || s.levels.len() != top || s.study.len() != top - 1 {
+            return Err(format!("{file}: {top} gifts and levels, {} study", top - 1));
+        }
+        if !npcs.iter().any(|n| n.key == s.master) {
+            return Err(format!("{file}: no NPC {}", s.master));
+        }
+        if s.dances
+            .iter()
+            .any(|d| !(1..=SUBCLASS_TOP).contains(&d.phase))
+        {
+            return Err(format!("{file}: a dance's phase is 1 to {top}"));
+        }
+    }
+
     Ok(Data {
         start,
         maps,
@@ -1017,6 +1134,7 @@ fn load() -> Result<Data, String> {
         skills,
         skill_by_kind,
         classes,
+        subclasses,
         text,
     })
 }

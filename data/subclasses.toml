@@ -1,0 +1,111 @@
+# The subclasses, in the order the subclass window shows them. A hero joins one at its
+# `master` (an NPC key), raises its level (1-9) with study points, and is promoted a phase
+# (1-9) once its level is the phase's number. Each gives its gift by its phase.
+#
+# `gift` is what it gives: critical_strike (% chance a blow does 1.5 times), skill_critical_strike
+# (% chance a spell does 2 times), immunity (% off a foe's chances of both), penetration (% of
+# the target's magic defense a spell goes through), detoxication (% off poison), attack (to
+# physical and magic attack), max_life. `about` says it, `{gift}` where the number goes.
+# `picture` is its picture in the window. Per phase 1-9: `gifts`, and `levels`, the hero level
+# it takes (the client's phases 5-9 take a rebirth too, which heroes don't have yet). `study`:
+# the study points from each level to the next.
+# `suit`: what the hero may wear while it has the subclass (its armor and hair).
+# `dances`: in the dance window's order, a dance the hero may do from its phase on, and the
+# action it plays.
+# A comment is the client's English.
+
+[[subclass]]
+key = "martial_artist"
+name = "Dövüş Ustası"  # Martial Artist
+gift = "critical_strike"
+about = "Kritik Vuruş +{gift}%"  # Critical Strike +1%
+picture = "FitWork_MartialartsPic"
+master = "martial_artist_master"
+gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
+
+[[subclass]]
+key = "warlock"
+name = "Büyücü"  # Warlock
+gift = "skill_critical_strike"
+about = "Beceri Kritik Vuruşu +{gift}%"  # Skill Critical Strike +1%
+picture = "FitWork_FimagePic"
+master = "warlock_master"
+gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
+
+[[subclass]]
+key = "chi_master"
+name = "Chi Ustası"  # Chi Master
+gift = "immunity"
+about = "Bağışıklık +{gift}%"  # Immunity +1%
+picture = "FitWork_HardgongPic"
+master = "chi_master_master"
+gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [600, 1800, 3600, 5400, 7200, 10200, 13800, 17400]
+
+[[subclass]]
+key = "sage"
+name = "Bilge"  # Sage
+gift = "penetration"
+about = "Delme +{gift}%"  # Penetration +1%
+picture = "FitWork_SkdivisionPic"
+master = "sage_master"
+gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
+
+[[subclass]]
+key = "apothecary"
+name = "Simyacı"  # Apothecary
+gift = "detoxication"
+about = "Zehir Direnci +{gift}%"  # Detoxication +8%
+picture = "FitWork_PoisonousPic"
+master = "apothecary_master"
+gifts = [8, 16, 24, 32, 40, 48, 56, 64, 72]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [100, 200, 300, 400, 500, 1000, 4000, 9000]
+
+[[subclass]]
+key = "performer"
+name = "Sanatçı"  # Performer
+gift = "attack"
+about = "Fiziksel Saldırı +{gift}; Büyü Saldırısı +{gift}"  # Physical Attack +100; Magic Attack +100
+picture = "FitWork_DadivisionPic"
+master = "performer_master"
+gifts = [100, 200, 300, 400, 500, 600, 700, 800, 1000]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
+suit = { armor = 899040, hair = 356 }
+dances = [
+    { name = "Dans 2", action = 2, phase = 1 },  # Dance2
+    { name = "Dans 3", action = 3, phase = 1 },  # Dance3
+    { name = "Dans 4", action = 4, phase = 1 },  # Dance4
+    { name = "Dans 5", action = 5, phase = 1 },  # Dance5
+    { name = "Dans 6", action = 6, phase = 1 },  # Dance6
+    { name = "Dans 7", action = 7, phase = 1 },  # Dance7
+    { name = "Dans 8", action = 8, phase = 1 },  # Dance8
+    { name = "Savaş Dansı", action = 13, phase = 1 },  # BattleDance
+    { name = "Zafer", action = 14, phase = 3 },  # Triumph
+    { name = "Tepiniş", action = 15, phase = 5 },  # StepStomp
+    { name = "Ay Işığı", action = 16, phase = 7 },  # Moonlight
+    { name = "Kar Rüzgârı", action = 17, phase = 9 },  # SnowWind
+    { name = "Anka", action = 18, phase = 1 },  # Phoenix
+    { name = "Ezgi", action = 19, phase = 1 },  # Melody
+    { name = "Çakırkeyf", action = 20, phase = 1 },  # Tipsy
+    { name = "Mutluluk", action = 21, phase = 1 },  # Felicity
+]
+
+[[subclass]]
+key = "wrangler"
+name = "Terbiyeci"  # Wrangler
+gift = "max_life"
+about = "Azami Can +{gift}"  # Max HP +100
+picture = "FitWork_FitrainerPic"
+master = "wrangler_master"
+gifts = [100, 200, 300, 400, 500, 600, 800, 1000, 1200]
+levels = [70, 90, 110, 120, 90, 110, 120, 120, 130]
+study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
