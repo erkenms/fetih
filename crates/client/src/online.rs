@@ -976,8 +976,8 @@ impl Game {
                         let dash = self.world.dash(p.hero.cell, self.world.world_to_cell(to));
                         p.hero.dash(
                             now,
+                            to,
                             dash,
-                            &self.world,
                             art.action,
                             &self.vfs,
                             &self.db,

@@ -1764,8 +1764,8 @@ impl Game {
             dest = Some(dash.0);
             self.hero.dash(
                 now,
+                to,
                 dash,
-                &self.world,
                 action,
                 &self.vfs,
                 &self.db,
@@ -7508,6 +7508,43 @@ fn failed_skill_cast_does_not_interrupt_walking() {
     assert!(
         game.hero.busy() && game.spell.is_none(),
         "cooldown must not stop walking"
+    );
+}
+
+#[test]
+fn blocked_blade_tempest_still_faces_cursor() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, debug::Preset::Skilled);
+    let east = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
+    let west = game.world.cell_to_world(game.hero.cell + IVec2::new(-6, 0));
+    game.hero.dash(
+        0.0,
+        east,
+        (game.hero.cell, None),
+        928,
+        &game.vfs,
+        &game.db,
+        &mut game.model,
+    );
+    let facing_east = game.hero.facing();
+    game.hero.dash(
+        500.0,
+        west,
+        (game.hero.cell, None),
+        928,
+        &game.vfs,
+        &game.db,
+        &mut game.model,
+    );
+    let facing_west = game.hero.facing();
+    let expected_west = role::facing(west - game.hero.pos);
+    assert!(
+        (facing_west - expected_west).abs() < 1e-3,
+        "hero must face cursor when dash is blocked: got {facing_west}, expected {expected_west}"
+    );
+    assert!(
+        (facing_west - facing_east).abs() > 1.0,
+        "hero facing must change toward new cursor direction"
     );
 }
 

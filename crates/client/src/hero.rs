@@ -668,22 +668,21 @@ impl Hero {
     }
 
     /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`),
-    /// leaping over what stands between the cells of `leap`.
+    /// facing `aim` and leaping over what stands between the cells of `leap`.
     #[allow(clippy::too_many_arguments)]
     pub fn dash(
         &mut self,
         now: f64,
+        aim: Vec2,
         (to, leap): (IVec2, Option<(IVec2, IVec2)>),
-        world: &World,
         action: u32,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> f32 {
         self.halt();
-        let target = world.cell_to_world(to);
-        if target != self.pos {
-            self.aim = facing(target - self.pos);
+        if aim != self.pos {
+            self.aim = facing(aim - self.pos);
             self.facing = self.aim;
         }
         self.last_battle = Some(now);
