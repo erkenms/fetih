@@ -1022,36 +1022,48 @@ mod tests {
         assert_eq!(data.start.map.key(), "twin_city");
     }
 
+    fn rs_sources() -> Vec<(String, String)> {
+        fn walk(dir: &std::path::Path, crate_name: &str, out: &mut Vec<(String, String)>) {
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(&path, crate_name, out);
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && let Ok(code) = std::fs::read_to_string(&path)
+                {
+                    out.push((crate_name.to_string(), code));
+                }
+            }
+        }
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut out = Vec::new();
+        for dir in std::fs::read_dir(crates).unwrap().flatten() {
+            let name = dir.file_name().to_string_lossy().into_owned();
+            walk(&dir.path().join("src"), &name, &mut out);
+        }
+        out
+    }
+
     /// Every line of text the code asks `data::text` for is there.
     #[test]
     fn every_text_the_code_says_is_there() {
         let data = super::load().unwrap();
-        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut missing = Vec::new();
-        for dir in std::fs::read_dir(crates).unwrap().flatten() {
-            for file in std::fs::read_dir(dir.path().join("src"))
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let code = std::fs::read_to_string(file.path()).unwrap_or_default();
-                // Said directly, as a notice, or as the server's constant for one.
-                let server = dir.file_name() == "server";
-                let said = ["data::text(\"", "notice(\"", ": &str = \""]
-                    .iter()
-                    .filter(|from| server || !from.starts_with(':'))
-                    .flat_map(|from| {
-                        code.split(from)
-                            .skip(1)
-                            .map(|part| part.split('"').next().unwrap())
-                    });
-                for key in said {
-                    if !data.text.contains_key(key)
-                        && !key.contains(['/', ' ', '.'])
-                        && !key.is_empty()
-                    {
-                        missing.push(key.to_string());
-                    }
+        for (crate_name, code) in rs_sources() {
+            // Said directly, as a notice, or as the server's constant for one.
+            let server = crate_name == "server";
+            let said = ["data::text(\"", "notice(\"", ": &str = \""]
+                .iter()
+                .filter(|from| server || !from.starts_with(':'))
+                .flat_map(|from| {
+                    code.split(from)
+                        .skip(1)
+                        .map(|part| part.split('"').next().unwrap())
+                });
+            for key in said {
+                if !data.text.contains_key(key) && !key.contains(['/', ' ', '.']) && !key.is_empty()
+                {
+                    missing.push(key.to_string());
                 }
             }
         }
@@ -1062,36 +1074,28 @@ mod tests {
     #[test]
     fn every_item_the_code_says_is_there() {
         let data = super::load().unwrap();
-        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut missing = Vec::new();
-        for dir in std::fs::read_dir(crates).unwrap().flatten() {
-            for file in std::fs::read_dir(dir.path().join("src"))
-                .into_iter()
-                .flatten()
-                .flatten()
-            {
-                let code = std::fs::read_to_string(file.path()).unwrap_or_default();
-                let mut named: Vec<&str> = code
-                    .split("items[\"")
-                    .skip(1)
-                    .map(|part| part.split('"').next().unwrap())
-                    .collect();
-                // A key picked by a match, as world.rs does for silver on the ground.
-                if let Some(at) = code.find("items[match") {
-                    let arms = code[at..].split("}]").next().unwrap();
-                    named.extend(
-                        arms.split("=> \"")
-                            .skip(1)
-                            .map(|part| part.split('"').next().unwrap()),
-                    );
-                }
-                missing.extend(
-                    named
-                        .into_iter()
-                        .filter(|key| !data.items.contains_key(*key))
-                        .map(String::from),
+        for (_, code) in rs_sources() {
+            let mut named: Vec<&str> = code
+                .split("items[\"")
+                .skip(1)
+                .map(|part| part.split('"').next().unwrap())
+                .collect();
+            // A key picked by a match, as world.rs does for silver on the ground.
+            if let Some(at) = code.find("items[match") {
+                let arms = code[at..].split("}]").next().unwrap();
+                named.extend(
+                    arms.split("=> \"")
+                        .skip(1)
+                        .map(|part| part.split('"').next().unwrap()),
                 );
             }
+            missing.extend(
+                named
+                    .into_iter()
+                    .filter(|key| !data.items.contains_key(*key))
+                    .map(String::from),
+            );
         }
         assert!(missing.is_empty(), "not in data/items.toml: {missing:?}");
     }
