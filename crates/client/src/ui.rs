@@ -2778,7 +2778,10 @@ impl Ui {
         let typed = typed.to_lowercase();
         self.whispered
             .iter()
-            .filter(|n| n.to_lowercase().starts_with(&typed) && n.len() > typed.len())
+            .filter(|n| {
+                let lower = n.to_lowercase();
+                lower.starts_with(&typed) && lower.len() > typed.len()
+            })
             .take(WHISPER_OFFERED)
             .cloned()
             .collect()
@@ -5171,13 +5174,16 @@ impl Ui {
             match control {
                 "2232-2007" => self.chat_focus = ChatFocus::Whisper(i),
                 "0-2232" => {
-                    let offset = self.whispers.get(i).map_or(Vec2::ZERO, |w| w.offset);
-                    (self.moving, self.whisper_moving) =
-                        (Some(("2232", self.mouse - offset)), Some(i));
-                    // The one moved comes to the front.
-                    let w = self.whispers.remove(i);
-                    self.whispers.push(w);
-                    self.whisper_moving = Some(self.whispers.len() - 1);
+                    if i < self.whispers.len() {
+                        let offset = self.whispers[i].offset;
+                        // The one moved comes to the front.
+                        let w = self.whispers.remove(i);
+                        self.whispers.push(w);
+                        (self.moving, self.whisper_moving) = (
+                            Some(("2232", self.mouse - offset)),
+                            Some(self.whispers.len() - 1),
+                        );
+                    }
                 }
                 _ => self.down = Some(key.clone()),
             }
@@ -5261,7 +5267,9 @@ impl Ui {
             match control {
                 "2232-2234" => self.send_whisper(i),
                 "2232-2336" | "2232-2334" => {
-                    self.whispers.remove(i);
+                    if i < self.whispers.len() {
+                        self.whispers.remove(i);
+                    }
                     self.chat_focus = ChatFocus::None;
                 }
                 _ => return Hit::Handled,
