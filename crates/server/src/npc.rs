@@ -5,7 +5,7 @@ use glam::IVec2;
 use net::{Cell, DialogInput, DialogOption, Down, Hero, NpcDialog, NpcEdit};
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
-pub const CLOSE_OPTION: u8 = 255;
+pub use net::CLOSE_OPTION;
 /// Maximum distance in cells from which a hero can talk to an NPC.
 pub const TALK_REACH: i32 = 18;
 

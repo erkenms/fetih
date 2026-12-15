@@ -124,7 +124,18 @@ pub struct Hero {
     pub practice: Vec<(u32, u32)>,
 }
 
+/// The client's chat channels, by index.
+pub const TALK_CHAT: u8 = 0;
+pub const WHISPER_CHAT: u8 = 1;
 pub const TEAM_CHAT: u8 = 2;
+pub const BROADCAST_CHAT: u8 = 5;
+pub const WORLD_CHAT: u8 = 6;
+/// `CDlgTalk`'s limit on a line.
+pub const SAY_LIMIT: usize = 88;
+/// `CDlgTrade`'s grid: 4 × 5.
+pub const TRADE_SLOTS: usize = 20;
+/// NPC dialog option id that closes the dialog.
+pub const CLOSE_OPTION: u8 = 255;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum TeamAction {

@@ -48,14 +48,6 @@ const NEIGHBORS: [IVec2; 8] = [
     IVec2::new(-1, 1),
     IVec2::NEG_X,
 ];
-/// `CDlgTalk`'s limit on a line.
-const SAY_LIMIT: usize = 88;
-/// The client's chat channels, by index.
-const TALK: u8 = 0;
-const WHISPER: u8 = 1;
-const BROADCAST: u8 = 5;
-const WORLD: u8 = 6;
-
 /// Around where heroes start, `data/spawns.toml`'s `start` monsters: six of each within 12
 /// cells, back 8 s after they die.
 const START_SPREAD: i32 = 12;
@@ -74,8 +66,6 @@ const LEASH: i32 = 20;
 const PROTECTION_MS: u64 = 5000;
 const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
-/// `CDlgTrade`'s grid: 4 × 5.
-const TRADE_SLOTS: usize = 20;
 const TEAM_SIZE: usize = 5;
 const TEAM_REQUEST_MS: f64 = 30_000.0;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
@@ -2130,7 +2120,7 @@ impl World {
                 let body: String = body
                     .chars()
                     .filter(|c| !c.is_control())
-                    .take(SAY_LIMIT)
+                    .take(net::SAY_LIMIT)
                     .collect();
                 if body.trim().is_empty() {
                     return;
@@ -2143,17 +2133,17 @@ impl World {
                     body,
                 };
                 match channel {
-                    TALK => self.tell_watchers(conn, said),
-                    WHISPER => {
-                        if let Some(q) = self
+                    net::TALK_CHAT => self.tell_watchers(conn, said),
+                    net::WHISPER_CHAT => {
+                        if let Some((_, q)) = self
                             .players
-                            .values()
-                            .find(|q| q.hero.name.eq_ignore_ascii_case(&to))
+                            .iter()
+                            .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&to))
                         {
                             q.tell(said);
                         }
                     }
-                    BROADCAST | WORLD => {
+                    net::BROADCAST_CHAT | net::WORLD_CHAT => {
                         for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
                             q.tell(said.clone());
                         }
@@ -2284,7 +2274,7 @@ impl World {
                 let Some(&Some(stack)) = p.hero.bag.get(slot) else {
                     return;
                 };
-                if trade.offered.len() >= TRADE_SLOTS || p.is_offered(slot) {
+                if trade.offered.len() >= net::TRADE_SLOTS || p.is_offered(slot) {
                     return;
                 }
                 let with = trade.with;
