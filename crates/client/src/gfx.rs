@@ -61,12 +61,37 @@ enum Kind {
 }
 
 struct Draw {
+    monster_base: Option<u32>,
     kind: Kind,
     clamp_uv: bool,
     tex_start: u32,
     tex_len: u32,
     first: u32,
     count: u32,
+}
+
+#[derive(Default)]
+pub struct RoleMesh {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub batches: Vec<Batch>,
+}
+
+impl RoleMesh {
+    pub fn clear(&mut self) {
+        self.vertices.clear();
+        self.indices.clear();
+        self.batches.clear();
+    }
+}
+
+#[derive(Default)]
+pub struct MonsterMesh {
+    pub mesh: RoleMesh,
+    pub hull: crate::role::Hull,
+    pub min: Vec2,
+    pub max: Vec2,
+    first: Option<u32>,
 }
 
 /// One frame's geometry, back to front.
@@ -80,11 +105,13 @@ pub struct Frame {
     has_3d: bool,
     /// View depth at the middle of the depth range; the world's camera sets it.
     pub depth_origin: f32,
+    pub monsters: Vec<MonsterMesh>,
+    placements: Vec<(usize, Vec2, f32)>,
+    monster_vertices: u32,
+    reused_indices: usize,
     /// Draws before this are the ground, which water is drawn into.
     ground: Option<usize>,
-    pub role_vertices: Vec<Vertex>,
-    pub role_indices: Vec<u32>,
-    pub role_batches: Vec<Batch>,
+    pub role: RoleMesh,
     /// Pixels to a unit, if quads are to start and end on whole pixels.
     pub snap: f32,
 }
@@ -99,13 +126,22 @@ pub enum XpPhase {
 impl Frame {
     /// Its draw calls and triangles.
     pub fn counts(&self) -> (usize, usize) {
-        (self.draws.len(), self.indices.len() / 3)
+        (
+            self.draws.len(),
+            (self.indices.len() + self.reused_indices) / 3,
+        )
     }
 
     pub fn clear(&mut self) {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
+        self.placements.clear();
+        self.monster_vertices = 0;
+        self.reused_indices = 0;
+        for m in &mut self.monsters {
+            m.first = None;
+        }
         self.tex_buf.clear();
         self.has_3d = false;
         self.ground = None;
@@ -195,6 +231,7 @@ impl Frame {
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
         let (tex_start, tex_len) = self.push_tex("white");
         self.draws.push(Draw {
+            monster_base: None,
             kind,
             clamp_uv: false,
             tex_start,
@@ -239,6 +276,7 @@ impl Frame {
         }
         let (tex_start, tex_len) = self.push_tex(texture);
         self.draws.push(Draw {
+            monster_base: None,
             kind: Kind::Sprite,
             clamp_uv: true,
             tex_start,
@@ -272,6 +310,7 @@ impl Frame {
         self.has_3d = true;
         let (tex_start, tex_len) = self.push_tex(texture);
         self.draws.push(Draw {
+            monster_base: None,
             kind: if additive {
                 Kind::EffectAdd
             } else {
@@ -285,24 +324,67 @@ impl Frame {
         });
     }
 
-    /// Moves the role geometry built into `role_*` into the frame at view depth `depth`.
     pub fn take_role(&mut self, depth: f32) {
+        let mut mesh = std::mem::take(&mut self.role);
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
         let origin = self.depth_origin;
-        self.vertices
-            .extend(self.role_vertices.drain(..).map(|mut v| {
-                v.pos[2] = depth_at(origin, depth + v.pos[2]);
-                v
-            }));
+        self.vertices.extend(mesh.vertices.drain(..).map(|mut v| {
+            v.pos[2] = depth_at(origin, depth + v.pos[2]);
+            v
+        }));
         self.indices
-            .extend(self.role_indices.drain(..).map(|i| i + base));
-        let batches = std::mem::take(&mut self.role_batches);
+            .extend(mesh.indices.drain(..).map(|i| i + base));
+        self.role_draws(&mesh.batches, first, None);
+        mesh.batches.clear();
+        self.role = mesh;
+    }
+
+    pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {
+        let m = &mut self.monsters[slot];
+        let first = if let Some(first) = m.first {
+            self.reused_indices += m.mesh.indices.len();
+            first
+        } else {
+            let first = self.indices.len() as u32;
+            self.indices.extend_from_slice(&m.mesh.indices);
+            m.first = Some(first);
+            first
+        };
+        let batches = std::mem::take(&mut m.mesh.batches);
+        let base = self.monster_vertices;
+        self.monster_vertices += m.mesh.vertices.len() as u32;
+        self.placements.push((slot, at, depth));
+        self.role_draws(&batches, first, Some(base));
+        self.monsters[slot].mesh.batches = batches;
+    }
+
+    fn write_monsters(&self, mut dst: &mut [Vertex]) {
+        for &(slot, at, depth) in &self.placements {
+            let src = &self.monsters[slot].mesh.vertices;
+            let (out, remaining) = dst.split_at_mut(src.len());
+            for (v, &source) in out.iter_mut().zip(src) {
+                let mut p = source;
+                p.pos[0] += at.x;
+                p.pos[1] += at.y;
+                p.pos[2] = depth_at(self.depth_origin, depth + p.pos[2]);
+                *v = p;
+            }
+            dst = remaining;
+        }
+    }
+
+    fn base(&self, draw: &Draw) -> i32 {
+        draw.monster_base
+            .map_or(0, |i| self.vertices.len() as i32 + i as i32)
+    }
+
+    fn role_draws(&mut self, batches: &[Batch], first: u32, monster_base: Option<u32>) {
         if !batches.is_empty() {
             self.has_3d = true;
         }
         for pass in [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha] {
-            for b in &batches {
+            for b in batches {
                 let (start, count) = match pass {
                     Kind::Shadow if b.shadow => (0, b.count),
                     Kind::Opaque if !b.shadow => (0, b.opaque),
@@ -312,6 +394,7 @@ impl Frame {
                 if count > 0 {
                     let (tex_start, tex_len) = self.push_tex(&b.texture);
                     self.draws.push(Draw {
+                        monster_base,
                         kind: pass,
                         clamp_uv: false,
                         tex_start,
@@ -322,6 +405,38 @@ impl Frame {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
+    let mut frame = Frame::default();
+    frame.monsters.push(MonsterMesh::default());
+    let mesh = &mut frame.monsters[0].mesh;
+    mesh.vertices = vec![Vertex::zeroed(); 3];
+    mesh.indices = vec![0, 1, 2];
+    mesh.batches.push(Batch {
+        texture: "test".into(),
+        first: 0,
+        count: 3,
+        opaque: 3,
+        shadow: false,
+    });
+    for _ in 0..2 {
+        frame.clear();
+        frame.monster(0, Vec2::X, 0.0);
+        frame.sprite("tile", Vec2::ZERO, Vec2::ONE);
+        frame.monster(0, Vec2::Y, 1.0);
+        assert_eq!(frame.counts(), (3, 4));
+        assert_eq!(frame.indices.len(), 9);
+        assert_eq!(frame.base(&frame.draws[0]), 4);
+        assert_eq!(frame.base(&frame.draws[1]), 0);
+        assert_eq!(frame.base(&frame.draws[2]), 7);
+        assert_eq!(frame.draws[0].first, frame.draws[2].first);
+        let mut vertices = [Vertex::zeroed(); 6];
+        frame.write_monsters(&mut vertices);
+        assert_eq!(vertices[0].pos, [1.0, 0.0, depth_at(0.0, 0.0)]);
+        assert_eq!(vertices[3].pos, [0.0, 1.0, depth_at(0.0, 1.0)]);
     }
 }
 
@@ -1374,6 +1489,7 @@ impl Gfx {
             self.queue
                 .write_buffer(&layer.camera, 0, bytemuck::cast_slice(&cam));
             let vbytes: &[u8] = bytemuck::cast_slice(&frame.vertices);
+            let vertex_bytes = vbytes.len() + frame.monster_vertices as usize * size_of::<Vertex>();
             let ibytes: &[u8] = bytemuck::cast_slice(&frame.indices);
             let grow = |buf: &mut wgpu::Buffer, len: usize, usage| {
                 if len as u64 > buf.size() {
@@ -1387,7 +1503,7 @@ impl Gfx {
             };
             grow(
                 &mut layer.vertices,
-                vbytes.len(),
+                vertex_bytes,
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             );
             grow(
@@ -1395,8 +1511,19 @@ impl Gfx {
                 ibytes.len(),
                 wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
             );
-            if !vbytes.is_empty() {
-                self.queue.write_buffer(&layer.vertices, 0, vbytes);
+            if let Some(size) = wgpu::BufferSize::new(vertex_bytes as u64) {
+                if frame.monster_vertices == 0 {
+                    self.queue.write_buffer(&layer.vertices, 0, vbytes);
+                } else {
+                    // Expand repeated poses straight into upload memory, following the ordinary vertices.
+                    let mut upload = self
+                        .queue
+                        .write_buffer_with(&layer.vertices, 0, size)
+                        .unwrap();
+                    let (ordinary, rest) = upload.split_at_mut(vbytes.len());
+                    ordinary.copy_from_slice(vbytes);
+                    frame.write_monsters(bytemuck::cast_slice_mut(rest));
+                }
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
         }
@@ -1459,13 +1586,17 @@ impl Gfx {
                             pass.set_pipeline(&self.pipelines_1x[&(d.kind as u8)]);
                             pass.set_bind_group(
                                 2,
-                                if d.clamp_uv { &self.clamp } else { &self.repeat },
+                                if d.clamp_uv {
+                                    &self.clamp
+                                } else {
+                                    &self.repeat
+                                },
                                 &[],
                             );
                             current = Some(state);
                         }
                         pass.set_bind_group(1, group, &[]);
-                        pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+                        pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
                     }
                 }
                 drop(pass);
@@ -1568,7 +1699,7 @@ impl Gfx {
                                     pass.set_bind_group(1, group, &[]);
                                     pass.draw_indexed(
                                         sd.first..sd.first + sd.count,
-                                        0,
+                                        frame.base(sd),
                                         tap..tap + 1,
                                     );
                                 }
@@ -1601,7 +1732,7 @@ impl Gfx {
                             current = Some(state);
                         }
                         pass.set_bind_group(1, group, &[]);
-                        pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+                        pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
                     }
                 }
                 drop(pass);
@@ -1683,13 +1814,17 @@ impl Gfx {
                         pass.set_pipeline(&self.pipelines_1x[&(d.kind as u8)]);
                         pass.set_bind_group(
                             2,
-                            if d.clamp_uv { &self.clamp } else { &self.repeat },
+                            if d.clamp_uv {
+                                &self.clamp
+                            } else {
+                                &self.repeat
+                            },
                             &[],
                         );
                         current = Some(state);
                     }
                     pass.set_bind_group(1, group, &[]);
-                    pass.draw_indexed(d.first..d.first + d.count, 0, 0..1);
+                    pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
                 }
             }
         }

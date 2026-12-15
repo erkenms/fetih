@@ -1361,11 +1361,12 @@ impl Pose {
 }
 
 /// A role's drawn triangles with their 2D bounding box for fast mouse picking.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Hull {
+    offset: Vec2,
     min: Vec2,
     max: Vec2,
-    tris: Vec<[Vec2; 3]>,
+    tris: std::sync::Arc<Vec<[Vec2; 3]>>,
 }
 
 impl From<Vec<[Vec2; 3]>> for Hull {
@@ -1382,15 +1383,28 @@ impl Hull {
             min = min.min(a).min(b).min(c);
             max = max.max(a).max(b).max(c);
         }
-        Self { min, max, tris }
+        Self {
+            min,
+            max,
+            tris: tris.into(),
+            offset: Vec2::ZERO,
+        }
     }
 
     pub fn clear(&mut self) {
-        self.tris.clear();
+        *self = Self::default();
+    }
+
+    pub fn at(&self, offset: Vec2) -> Self {
+        Self {
+            offset,
+            ..self.clone()
+        }
     }
 
     /// Whether a world point falls on a figure drawn as `self`'s triangles.
     pub fn covers(&self, p: Vec2) -> bool {
+        let p = p - self.offset;
         if self.tris.is_empty()
             || p.x < self.min.x
             || p.x > self.max.x
@@ -1405,6 +1419,18 @@ impl Hull {
             (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
         })
     }
+}
+
+#[test]
+fn shared_hulls_pick_independently() {
+    let mut hull = Hull::from_tris(vec![[Vec2::ZERO, Vec2::X, Vec2::Y]]);
+    let offset = Vec2::new(32.0, 16.0);
+    let other = hull.at(offset);
+    hull.clear();
+    assert!(!hull.covers(Vec2::ZERO));
+    assert!(!other.covers(Vec2::ZERO));
+    assert!(other.covers(offset + Vec2::splat(0.25)));
+    assert!(!other.covers(offset + Vec2::splat(0.75)));
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half

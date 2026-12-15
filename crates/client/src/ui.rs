@@ -4861,11 +4861,11 @@ impl Ui {
                 at + pad,
                 size - 2.0 * pad,
                 &look,
-                &mut f.role_vertices,
-                &mut f.role_indices,
-                &mut f.role_batches,
+                &mut f.role.vertices,
+                &mut f.role.indices,
+                &mut f.role.batches,
             );
-            for b in &f.role_batches {
+            for b in &f.role.batches {
                 gfx.texture_size(&b.texture);
             }
             f.take_role(depth);

@@ -309,7 +309,7 @@ impl Arrow {
 #[derive(Clone, Copy)]
 enum Role {
     Hero,
-    Monster(usize),
+    Monster(usize, usize),
     Peer(usize),
     Npc(usize),
     Decoy(usize),
@@ -3585,11 +3585,35 @@ impl Game {
             p.cmpge(view_min - margin / 4.0).all() && p.cmple(view_max + margin / 2.0).all()
         };
         let mut roles: Vec<(IVec2, Role)> = vec![(hero_cell, Role::Hero)];
-        for (i, m) in self.monsters.iter().enumerate() {
-            if m.shown(now) && in_view(m.pos) {
-                roles.push((w.world_to_cell(m.pos), Role::Monster(i)));
+        // Share only exact poses within this frame. Position is applied during upload.
+        let mut unique = HashMap::new();
+        let mut jobs = Vec::new();
+        for (i, m) in self.monsters.iter_mut().enumerate() {
+            if !m.shown(now) || !in_view(m.pos) {
+                continue;
             }
+            let mut pose = m.pose(now, &self.vfs, &self.db);
+            let at = w.world_to_cell(m.pos);
+            let key = (
+                m.kind.npc,
+                m.kind.look,
+                m.kind.size,
+                pose.action,
+                pose.frame.to_bits(),
+                pose.facing_deg.to_bits(),
+                pose.lift.to_bits(),
+                pose.ground.to_bits(),
+            );
+            let slot = *unique.entry(key).or_insert_with(|| {
+                let slot = jobs.len();
+                pose.feet = Vec2::ZERO;
+                jobs.push((m, pose));
+                slot
+            });
+            roles.push((at, Role::Monster(i, slot)));
         }
+        let look = *gfx.look();
+        prepare_monsters(f, &mut jobs, look);
         for (i, p) in self.online.peers.iter().enumerate() {
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
@@ -4274,11 +4298,20 @@ impl Game {
                             );
                         }
                     }
-                    Role::Monster(i) => {
+                    Role::Monster(i, slot) => {
                         let m = &mut self.monsters[i];
-                        let pose = m.pose(now, &self.vfs, &self.db);
-                        let (layer, h) = draw_model_hull(m.model(), &pose, gfx, f);
-                        m.set_hull(h);
+                        let layer = gfx::ground_depth(m.pos, m.lift);
+                        let model = &f.monsters[slot];
+                        m.set_hull(model.hull.at(m.pos));
+                        let pad = Vec2::splat(look.soft_shadows * 12.0);
+                        if (model.max + m.pos + pad).cmpge(view_min).all()
+                            && (model.min + m.pos - pad).cmple(view_max).all()
+                        {
+                            for b in &model.mesh.batches {
+                                gfx.texture_size(&b.texture);
+                            }
+                            f.monster(slot, m.pos, layer);
+                        }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
                         for (_, name, angle, age, _, fade) in
                             cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i)))
@@ -5013,16 +5046,56 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
     rx
 }
 
-/// The triangles of the role just built into `f`, in world pixels, for the mouse.
-fn hull(f: &Frame) -> role::Hull {
-    let v = &f.role_vertices;
+fn prepare_monsters(f: &mut Frame, jobs: &mut [(&mut Monster, Pose)], look: gfx::Graphics) {
+    let meshes = &mut f.monsters;
+    meshes.resize_with(jobs.len(), Default::default);
+
+    let prepare = |jobs: &mut [(&mut Monster, Pose)], outputs: &mut [gfx::MonsterMesh]| {
+        for ((m, pose), output) in jobs.iter_mut().zip(outputs) {
+            let mesh = &mut output.mesh;
+            mesh.clear();
+            m.model().build(
+                pose,
+                &look,
+                &mut mesh.vertices,
+                &mut mesh.indices,
+                &mut mesh.batches,
+            );
+            output.hull = hull(mesh);
+            output.min = Vec2::splat(f32::INFINITY);
+            output.max = Vec2::splat(f32::NEG_INFINITY);
+            for v in &mesh.vertices {
+                let p = Vec2::new(v.pos[0], v.pos[1]);
+                output.min = output.min.min(p);
+                output.max = output.max.max(p);
+            }
+        }
+    };
+    if jobs.len() < 6 {
+        prepare(jobs, meshes);
+    } else {
+        let chunk = jobs.len().div_ceil(4);
+        std::thread::scope(|scope| {
+            let mut groups = jobs.chunks_mut(chunk).zip(meshes.chunks_mut(chunk));
+            let (first, output) = groups.next().unwrap();
+            for (group, output) in groups {
+                scope.spawn(move || prepare(group, output));
+            }
+            prepare(first, output);
+        });
+    }
+}
+
+/// Picking triangles in the same space as the mesh.
+fn hull(f: &gfx::RoleMesh) -> role::Hull {
+    let v = &f.vertices;
     let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
     role::Hull::from_tris(
-        f.role_batches
+        f.batches
             .iter()
             .filter(|b| !b.shadow)
             .flat_map(|b| {
-                f.role_indices[b.first as usize..(b.first + b.count) as usize]
+                f.indices[b.first as usize..(b.first + b.count) as usize]
                     .as_chunks::<3>()
                     .0
             })
@@ -5171,35 +5244,35 @@ fn draw_model_with(
     need_hull: bool,
 ) -> (f32, role::Hull) {
     let look = *gfx.look();
-    let v0 = f.role_vertices.len();
+    let v0 = f.role.vertices.len();
     model.build(
         pose,
         &look,
-        &mut f.role_vertices,
-        &mut f.role_indices,
-        &mut f.role_batches,
+        &mut f.role.vertices,
+        &mut f.role.indices,
+        &mut f.role.batches,
     );
     if !keep_shadow {
-        f.role_batches.retain(|b| !b.shadow);
+        f.role.batches.retain(|b| !b.shadow);
     }
     if tint != [1.0; 4] {
-        for b in &mut f.role_batches {
+        for b in &mut f.role.batches {
             if !b.shadow {
                 b.opaque = 0;
             }
         }
-        for v in &mut f.role_vertices[v0..] {
+        for v in &mut f.role.vertices[v0..] {
             for (c, t) in v.color.iter_mut().zip(tint) {
                 *c *= t;
             }
         }
     }
     let h = if need_hull {
-        hull(f)
+        hull(&f.role)
     } else {
         role::Hull::default()
     };
-    for b in &f.role_batches {
+    for b in &f.role.batches {
         gfx.texture_size(&b.texture);
     }
     let depth = gfx::ground_depth(pose.feet, pose.lift);
