@@ -9,9 +9,10 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 10] = [
+const FILES: [(&str, &str); 11] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
+    ("gear.toml", include_str!("../../../data/gear.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
     ("spawns.toml", include_str!("../../../data/spawns.toml")),
     ("shops.toml", include_str!("../../../data/shops.toml")),
@@ -200,6 +201,39 @@ fn one() -> u32 {
     1
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawGear {
+    growth: u32,
+    spread: u32,
+    quality: [u32; 7],
+    kinds: HashMap<String, GearKind>,
+}
+
+/// What a kind's normal item has at level 1.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+struct GearKind {
+    attack: u32,
+    defense: u32,
+    dodge: u32,
+    hp: u32,
+    magic_attack: u32,
+    magic_defense: u32,
+}
+
+impl RawGear {
+    /// `base` at `level` and quality, by the last digit of the item's number.
+    fn stat(&self, base: u32, level: u32, id: u32) -> u32 {
+        let quality = match id % 10 {
+            digit @ 3..=9 => self.quality[digit as usize - 3],
+            _ => 100,
+        };
+        let scale = (self.growth + level.saturating_sub(1)) * quality;
+        (base * scale + self.growth * 50) / (self.growth * 100)
+    }
+}
+
 /// The key suffix of a grade, by the last digit of its number.
 const GRADE_KEYS: [&str; 10] = [
     "", "", "", "", "_v2", "_v3", "_refined", "_unique", "_elite", "_super",
@@ -210,6 +244,10 @@ fn load_items(
     text: &HashMap<String, String>,
 ) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
+    let gear: RawGear = parse("gear.toml")?;
+    if let Some(kind) = gear.kinds.keys().find(|k| !text.contains_key(&format!("kind_{k}"))) {
+        return Err(format!("gear.toml: no item kind {kind}"));
+    }
     let line = |key: String, item: &str| -> Result<String, String> {
         text.get(&key)
             .cloned()
@@ -247,6 +285,17 @@ fn load_items(
             ));
         }
         let kind = line(format!("kind_{}", r.kind), &key)?;
+        let formula = gear.kinds.get(&r.kind);
+        let stated = r.attack.is_some()
+            || [&r.defense, &r.dodge, &r.hp, &r.mp, &r.magic_attack, &r.magic_defense]
+                .iter()
+                .any(|g| g.is_some());
+        if formula.is_some() && stated {
+            return Err(format!(
+                "items.toml: {key} is a {}, whose stats gear.toml gives",
+                r.kind
+            ));
+        }
         let description = r.about.unwrap_or_default();
         for grade in 0..grades {
             let id = r.first + grade as u32;
@@ -256,7 +305,7 @@ fn load_items(
                 format!("{key}{}", GRADE_KEYS[id as usize % 10])
             };
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
-            let item = Item {
+            let mut item = Item {
                 id,
                 name: r.name.clone(),
                 kind: kind.clone(),
@@ -275,6 +324,17 @@ fn load_items(
                 attack_range: r.range,
                 hair: r.hair,
             };
+            if let Some(k) = formula {
+                let at = |base| gear.stat(base, r.level, id);
+                let attack = at(k.attack);
+                item.min_attack = attack * (100 - gear.spread) / 100;
+                item.max_attack = attack * (100 + gear.spread) / 100;
+                item.defense = at(k.defense);
+                item.dodge = at(k.dodge);
+                item.hp = at(k.hp);
+                item.magic_attack = at(k.magic_attack);
+                item.magic_defense = at(k.magic_defense);
+            }
             if types.insert(id, item).is_some() {
                 return Err(format!("items.toml: two items are number {id}"));
             }
@@ -1186,6 +1246,18 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "not in data/text.toml: {missing:?}");
+    }
+
+    /// Gear grows with its level and quality, by `gear.toml`.
+    #[test]
+    fn gear_stats_follow_the_formula() {
+        let data = super::load().unwrap();
+        let sword = |key: &str| &data.item_types[&data.items[key]];
+        // Level 5: 24 * (20 + 4) / 20; level 45 super: 24 * (20 + 44) / 20 * 120%.
+        assert_eq!(sword("van_sword").min_attack, 29 * 85 / 100);
+        assert_eq!(sword("van_sword").max_attack, 29 * 115 / 100);
+        let peace = sword("peace_sword_super");
+        assert_eq!((peace.min_attack, peace.max_attack), (92 * 85 / 100, 92 * 115 / 100));
     }
 
     /// Every item key the code names is in `items.toml`.
