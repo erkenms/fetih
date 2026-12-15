@@ -199,7 +199,7 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
         })
     });
     let to_linear = &*TO_LINEAR;
-    let to_srgb = |c: f32| {
+    fn encode(c: f32) -> u8 {
         let c = c.clamp(0.0, 1.0);
         let s = if c <= 0.0031308 {
             c * 12.92
@@ -207,23 +207,22 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
             1.055 * c.powf(1.0 / 2.4) - 0.055
         };
         (s * 255.0 + 0.5) as u8
+    }
+    // Only buckets crossing a rounding boundary need the power function.
+    static SRGB: std::sync::LazyLock<[u8; 8193]> =
+        std::sync::LazyLock::new(|| std::array::from_fn(|i| encode(i as f32 / 8192.0)));
+    let table = &*SRGB;
+    let to_srgb = |c: f32| {
+        let i = ((c * 8192.0) as usize).min(8191);
+        if table[i] == table[i + 1] {
+            table[i]
+        } else {
+            encode(c)
+        }
     };
     let mut levels = vec![img.clone()];
-    let mut linear: Vec<[f32; 4]> = img
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|p| {
-            let a = p[3] as f32 / 255.0;
-            [
-                to_linear[p[0] as usize] * a,
-                to_linear[p[1] as usize] * a,
-                to_linear[p[2] as usize] * a,
-                a,
-            ]
-        })
-        .collect();
+    let pixels = img.pixels.as_chunks::<4>().0;
+    let mut linear = Vec::new();
     let (mut w, mut h) = (img.width, img.height);
     while w > 1 || h > 1 {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
@@ -233,8 +232,19 @@ pub fn mips(img: &Rgba) -> Vec<Rgba> {
             for x in 0..nw {
                 let mut sum = [0.0f32; 4];
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    let p =
-                        linear[((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize];
+                    let src = ((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) as usize;
+                    let p = if linear.is_empty() {
+                        let [r, g, b, alpha] = pixels[src];
+                        let a = alpha as f32 / 255.0;
+                        [
+                            to_linear[r as usize] * a,
+                            to_linear[g as usize] * a,
+                            to_linear[b as usize] * a,
+                            a,
+                        ]
+                    } else {
+                        linear[src]
+                    };
                     for c in 0..4 {
                         sum[c] += p[c] * 0.25;
                     }
@@ -272,5 +282,31 @@ pub(crate) fn bc7_len(width: u32, height: u32) -> usize {
             return n;
         }
         (w, h) = ((w / 2).max(1), (h / 2).max(1));
+    }
+}
+
+#[test]
+fn mipmaps_average_linear_light_and_ignore_transparent_colors() {
+    let levels = mips(&Rgba {
+        width: 4,
+        height: 1,
+        pixels: vec![
+            0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 255, 255,
+        ],
+    });
+    assert_eq!(levels[1].pixels, [188, 188, 188, 255, 0, 0, 255, 128]);
+    assert_eq!(levels[2].pixels, [156, 156, 213, 191]);
+}
+
+#[test]
+fn mipmaps_preserve_every_srgb_gray() {
+    let img = Rgba {
+        width: 512,
+        height: 1,
+        pixels: (0..=255).flat_map(|v| [v, v, v, 255].repeat(2)).collect(),
+    };
+    let levels = mips(&img);
+    for (v, pixel) in levels[1].pixels.chunks_exact(4).enumerate() {
+        assert_eq!(pixel, [v as u8, v as u8, v as u8, 255]);
     }
 }
