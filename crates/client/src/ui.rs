@@ -1153,11 +1153,10 @@ fn engraving_key(gear: Gear) -> String {
 fn engraving(
     img: &tq::tex::Rgba,
     gear: Gear,
-    x: usize,
-    y: usize,
-    w: usize,
-    h: usize,
+    scale: usize,
+    [x, y, w, h]: [usize; 4],
 ) -> tq::tex::Rgba {
+    let [x, y, w, h] = [x, y, w, h].map(|v| v * scale);
     let px = |i: usize, j: usize| {
         let at = ((y + j).min(img.height as usize - 1) * img.width as usize
             + (x + i).min(img.width as usize - 1))
@@ -1173,6 +1172,7 @@ fn engraving(
     for j in 0..h {
         for i in 0..w {
             let p = px(i, j);
+            let (i, j) = (i / scale, j / scale);
             // The bevel and the engraved strokes share dark texels. Exclude the
             // frame corners before lifting the larger engravings out of their slots.
             let inside = match gear {
@@ -1452,7 +1452,7 @@ pub struct Ui {
     item_meshes: HashMap<u32, Option<ItemMesh>>,
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
-    engraved: bool,
+    engraved: Option<bool>,
     clock: f64,
     /// The part of each icon its picture takes, as texture coordinates.
     icon_crops: HashMap<String, [f32; 4]>,
@@ -1864,7 +1864,7 @@ impl Ui {
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
             glows: HashSet::new(),
-            engraved: false,
+            engraved: None,
             clock: 0.0,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
@@ -4838,37 +4838,44 @@ impl Ui {
 
     /// Items on display use their own models when available, otherwise their cropped icons.
     fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
-        if !self.engraved {
-            self.engraved = true;
+        let hd = gfx.look().hd;
+        if self.engraved != Some(hd) {
+            self.engraved = Some(hd);
             let picture = |name| {
-                self.picture(name, 0)
-                    .and_then(|p| models.0.read(p))
-                    .and_then(|d| tq::tex::decode(&d).ok())
+                let path = self.picture(name, 0)?;
+                let read = |p: &str| tq::tex::decode(&models.0.read(p)?).ok();
+                if hd
+                    && let Some(stem) = std::path::Path::new(path).file_stem()?.to_str()
+                    && let Some(img) = read(&format!("engravings/{stem}.png"))
+                {
+                    return Some((img, 4));
+                }
+                Some((read(path)?, 1))
             };
-            if let Some(img) = picture("openhole_equipinbg") {
+            if let Some((img, scale)) = picture("openhole_equipinbg") {
                 for (gear, [x, y, side]) in ENGRAVINGS {
                     gfx.upload(
                         &engraving_key(gear),
-                        &engraving(&img, gear, x, y, side, side),
+                        &engraving(&img, gear, scale, [x, y, side, side]),
                     );
                 }
             }
             // Dialog16 has the larger originals, with the entire hilt inside the frame.
-            if let Some(img) = picture("dialog16") {
+            if let Some((img, scale)) = picture("dialog16") {
                 gfx.upload(
                     &engraving_key(Gear::Right),
-                    &engraving(&img, Gear::Right, 137, 176, 52, 50),
+                    &engraving(&img, Gear::Right, scale, [137, 176, 52, 50]),
                 );
                 gfx.upload(
                     &engraving_key(Gear::Body),
-                    &engraving(&img, Gear::Body, 137, 251, 51, 50),
+                    &engraving(&img, Gear::Body, scale, [137, 251, 51, 50]),
                 );
             }
             // The left hand is a separate sword-and-shield overlay on Dialog16.
-            if let Some(img) = picture("dlgsubweapon_lweapon") {
+            if let Some((img, scale)) = picture("dlgsubweapon_lweapon") {
                 gfx.upload(
                     &engraving_key(Gear::Left),
-                    &engraving(&img, Gear::Left, 7, 6, 53, 54),
+                    &engraving(&img, Gear::Left, scale, [7, 6, 53, 54]),
                 );
             }
         }
@@ -5055,12 +5062,15 @@ impl Ui {
             } else {
                 let key = engraving_key(gear);
                 let uv = [0., 0., 1., 1.];
-                if gfx.has(&key) {
+                if let Some(source) = gfx.texture_size(&key) {
+                    let centre = pos + inner * 0.5;
+                    let margin = if w > 1.0 { 7.0 } else { ITEM_PAD };
+                    let scale = ((inner - 2.0 * margin) / source).min_element();
+                    let shown = source * scale;
                     if gear == Gear::Right {
-                        // Turn the diagonal sword into the tall hand slot without stretching it.
-                        let centre = pos + inner * 0.5 + Vec2::X * 3.;
-                        let axis = Vec2::from_angle(-0.44);
-                        let half = Vec2::new(52., 50.) * (inner.y - 12.) / 130.;
+                        // The diagonal blade has clear corners on either side of the hilt.
+                        let axis = Vec2::from_angle(-0.28);
+                        let half = shown * 0.67;
                         let corners = [
                             Vec2::NEG_ONE,
                             Vec2::new(1., -1.),
@@ -5074,12 +5084,7 @@ impl Ui {
                             WHITE,
                         );
                     } else {
-                        let pad = match gear {
-                            Gear::Left => Vec2::new(4., 12.),
-                            _ if w > 1. => Vec2::splat(5.),
-                            _ => Vec2::splat(ITEM_PAD),
-                        };
-                        f.quad(&key, pos + pad, inner - 2. * pad, uv, WHITE);
+                        f.quad(&key, centre - shown * 0.5, shown, uv, WHITE);
                     }
                 }
             }

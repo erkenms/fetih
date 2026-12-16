@@ -150,9 +150,26 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     paths.extend(keys.filter_map(|id| icons.get(&format!("item{id}"))?.first().cloned()));
     let mut seen = HashSet::new();
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
-    let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
+    let mut textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
+    // The engraving masks need CPU-readable pixels before BC7 compression.
+    let panels = ["DialogQuery1BG", "DialogQuery_Mission", "DialogQuery_Mission2"];
+    for name in panels {
+        let path = format!("data/main/{name}.dds");
+        if seen.insert(path.to_ascii_lowercase()) {
+            textures.push((path, None));
+        }
+    }
     println!("{} interface pictures", textures.len());
     let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
+    let out = local.join("pack/files/engravings");
+    std::fs::create_dir_all(&out)?;
+    for name in panels {
+        let path = format!("data/main/{name}.dds");
+        let panel = baked
+            .get(&path)
+            .with_context(|| format!("no baked {path}"))?;
+        std::fs::copy(&panel.file, out.join(format!("{name}.png")))?;
+    }
     write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
 }
 
