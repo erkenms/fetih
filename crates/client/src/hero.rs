@@ -116,6 +116,8 @@ pub enum Travel {
 pub struct Hero {
     pub name: String,
     pub profession: Profession,
+    /// `Look::body`.
+    pub body: u32,
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
@@ -201,6 +203,7 @@ impl Hero {
         let mut hero = Self {
             name: "Hero".into(),
             profession,
+            body: 3,
             level,
             hp: 0,
             mp: 0,

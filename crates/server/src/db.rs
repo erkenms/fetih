@@ -1,8 +1,11 @@
 //! Heroes in SQLite, one row each; each thread opens its own connection.
 
-use anyhow::Result;
+use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::path::Path;
+
+/// Heroes an account may have.
+const HEROES: usize = 3;
 
 pub struct Db(pub(crate) Connection);
 
@@ -19,13 +22,8 @@ impl Db {
         Ok(())
     }
 
-    /// `name`'s hero if `account` owns it, or a new one with `profession` if there's none.
-    pub fn login(
-        &self,
-        name: &str,
-        account: i64,
-        profession: u8,
-    ) -> Result<Result<String, String>> {
+    /// `name`'s hero if `account` owns it, `None` if the account may make it.
+    pub fn login(&self, name: &str, account: i64) -> Result<Result<Option<String>, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err(data::text("name_rules").into()));
         }
@@ -45,12 +43,37 @@ impl Db {
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
             )
             .optional()?;
-        if let Some((name, owner)) = found {
-            return Ok(if owner == account {
-                Ok(name)
-            } else {
-                Err(data::text("name_taken").into())
-            });
+        Ok(match found {
+            Some((name, owner)) if owner == account => Ok(Some(name)),
+            Some(_) => Err(data::text("name_taken").into()),
+            None if self.heroes(account)? >= HEROES => Err(data::text("hero_limit").into()),
+            None => Ok(None),
+        })
+    }
+
+    fn heroes(&self, account: i64) -> Result<usize> {
+        Ok(self.0.query_row(
+            "SELECT count(*) FROM hero WHERE account = ?",
+            [account],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Makes `name` for `account`, of `profession`'s class at its first rank, in `body`.
+    pub fn create(
+        &self,
+        name: &str,
+        account: i64,
+        profession: u8,
+        body: u32,
+    ) -> Result<Result<String, String>> {
+        match self.login(name, account)? {
+            Ok(None) => {}
+            Ok(Some(_)) => return Ok(Err(data::text("name_taken").into())),
+            Err(why) => return Ok(Err(why)),
+        }
+        if !(1..=4).contains(&body) {
+            bail!("no body {body}");
         }
         let profession = data::get()
             .profession(profession)
@@ -61,20 +84,20 @@ impl Db {
                     .map(|p| p.id)
                     .min()
             })
-            .unwrap_or(10);
+            .context("no such class")?;
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
         let count: usize = tx.query_row(
             "SELECT count(*) FROM hero WHERE account = ?",
             [account],
             |r| r.get(0),
         )?;
-        if count >= 3 {
+        if count >= HEROES {
             return Ok(Err(data::text("hero_limit").into()));
         }
         let start = data::get().start;
         let made = tx.execute(
-            "INSERT INTO hero (name, account, profession, level, exp, map, x, y, hp, mp, skills)
-             VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
+            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills)
+             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
             params![
                 name,
                 account,
@@ -82,7 +105,8 @@ impl Db {
                 start.map.key(),
                 start.at[0],
                 start.at[1],
-                skill_list(&rules::skill::starter(profession), &[])
+                skill_list(&rules::skill::starter(profession), &[]),
+                body,
             ],
         );
         Ok(match made {
@@ -105,7 +129,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank
+                    subclasses, study, bank, body
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -119,6 +143,7 @@ impl Db {
                         name: r.get(0)?,
                         role: net::Role::from_number(r.get(13)?).unwrap_or_default(),
                         profession: r.get(1)?,
+                        body: r.get(21)?,
                         level: r.get(2)?,
                         exp: r.get::<_, i64>(3)? as u64,
                         map,
@@ -272,14 +297,19 @@ mod account_tests {
             )?;
             accounts.push(db.0.last_insert_rowid());
         }
-        let login = |name| db.login(name, accounts[0], 10).unwrap();
+        let create = |name| db.create(name, accounts[0], 10, 4).unwrap();
+        let login = |name| db.login(name, accounts[0]).unwrap();
+        assert_eq!(login("Bir"), Ok(None));
         for name in ["Bir", "Iki", "Uc"] {
-            assert_eq!(login(name), Ok(name.to_string()));
+            assert_eq!(create(name), Ok(name.to_string()));
         }
+        assert_eq!(create("Dort"), Err(data::text("hero_limit").into()));
         assert_eq!(login("Dort"), Err(data::text("hero_limit").into()));
-        assert_eq!(login("bir"), Ok("Bir".to_string()));
+        assert_eq!(login("bir"), Ok(Some("Bir".to_string())));
+        assert_eq!(create("bir"), Err(data::text("name_taken").into()));
+        assert_eq!(db.hero("Bir")?.map(|h| h.body), Some(4));
         assert_eq!(
-            db.login("Bir", accounts[1], 10)?,
+            db.login("Bir", accounts[1])?,
             Err(data::text("name_taken").into())
         );
         store::set_role(&db.0, "one@example.org", net::Role::Banned)?;

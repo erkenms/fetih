@@ -1,4 +1,5 @@
 mod air;
+mod create;
 mod debug;
 mod effect;
 mod gfx;
@@ -56,8 +57,8 @@ struct Args {
     size: (u32, u32),
     script: String,
     zoom: f32,
-    /// A new hero's class.
-    profession: String,
+    /// A new hero's class; with none, a window shows the hero creation screens.
+    profession: Option<String>,
     /// The server played on (`host` or `host:port`).
     server: String,
     name: String,
@@ -75,7 +76,7 @@ fn args() -> Result<Args> {
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
-        profession: "InternTrojan".into(),
+        profession: None,
         server: "127.0.0.1".into(),
         name: "Hero".into(),
         ticket: String::new(),
@@ -98,7 +99,7 @@ fn args() -> Result<Args> {
             }
             "--script" => a.script = value()?,
             "--zoom" => a.zoom = value()?.parse()?,
-            "--class" => a.profession = value()?,
+            "--class" => a.profession = Some(value()?),
             "--server" => a.server = value()?,
             "--name" => a.name = value()?,
             "--web" => web = value()?,
@@ -516,19 +517,47 @@ fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     }
 }
 
+/// The client's files, read over by the pack's upscaled copies, until the game ships with its
+/// pack.
+fn open_vfs(args: &Args) -> Result<Arc<Vfs>> {
+    Ok(Arc::new(
+        Vfs::open(&args.client)?.with_pack(Path::new(PACK_DIR)),
+    ))
+}
+
+/// Makes the hero `--name` of `--class` (a trojan with none), a small man.
+fn make_hero(args: &Args, unborn: online::Unborn) -> Result<(online::Online, net::Hero, u64)> {
+    let class = args.profession.as_deref().unwrap_or("InternTrojan");
+    let profession = data::get()
+        .profession_named(class)
+        .with_context(|| format!("unknown class {class}"))?;
+    unborn
+        .create(&args.name, profession.id, 3)?
+        .map_err(|(_, why)| anyhow::anyhow!("could not make {}: {why}", args.name))
+}
+
 impl Game {
+    /// Logs in, making the hero of `--class` if it's new.
+    #[cfg(test)]
     fn new(args: &Args) -> Result<Self> {
-        // Upscaled copies from `pack`, until the game ships with its pack.
-        let vfs = Arc::new(Vfs::open(&args.client)?.with_pack(Path::new(PACK_DIR)));
+        let vfs = open_vfs(args)?;
+        let entered = match online::Online::login(&args.server, &args.ticket, &args.name)? {
+            online::Login::Welcome(online, hero, now_ms) => (online, hero, now_ms),
+            online::Login::Unborn(unborn) => make_hero(args, unborn)?,
+        };
+        Self::enter(args, vfs, entered)
+    }
+
+    /// Plays the hero the server welcomed.
+    fn enter(
+        args: &Args,
+        vfs: Arc<Vfs>,
+        (online, saved, now_ms): (online::Online, net::Hero, u64),
+    ) -> Result<Self> {
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
         let mut ui = Ui::new(&vfs)?;
         ui.scale = ui_scale(args.size.1);
-        let profession = ui
-            .profession(&args.profession)
-            .with_context(|| format!("unknown class {}", args.profession))?;
-        let (online, saved, now_ms) =
-            online::Online::connect(&args.server, &args.ticket, &args.name, profession.0)?;
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
@@ -542,6 +571,7 @@ impl Game {
             saved.level,
         );
         hero.subclasses = saved.subclasses.clone();
+        hero.body = saved.body;
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -571,12 +601,16 @@ impl Game {
             .collect();
         teach(&mut hero, &mut ui, skills);
         let look = if hero.ghost {
-            Look::ghost(rules::hero::look(&ui.inv).body)
+            Look::ghost(hero.body)
         } else {
-            rules::hero::look(&ui.inv)
+            rules::hero::look(&ui.inv, hero.body)
         };
         let model = Model::load(&vfs, &db, &look)?;
-        let alt_model = Model::load(&vfs, &db, &rules::hero::look(&ui.inv.alternate()))?;
+        let alt_model = Model::load(
+            &vfs,
+            &db,
+            &rules::hero::look(&ui.inv.alternate(), hero.body),
+        )?;
         let headless = args.shot.is_some() || args.frames.is_some();
         let sound = Sound::load(&vfs, map, headless);
         let map_icons = tq::map::AniTable::parse(
@@ -1090,6 +1124,7 @@ impl Game {
         let transform = self.status.transform.map(|(body, _)| body);
         rules::hero::effective_look(
             &self.ui.inv,
+            self.hero.body,
             self.hero.ghost,
             transform,
             self.status.shadow,
@@ -1107,7 +1142,7 @@ impl Game {
         match Model::load(
             &self.vfs,
             &self.db,
-            &rules::hero::look(&self.ui.inv.alternate()),
+            &rules::hero::look(&self.ui.inv.alternate(), self.hero.body),
         ) {
             Ok(model) => self.alt_model = model,
             Err(err) => eprintln!("alternate set appearance: {err:#}"),
@@ -5450,8 +5485,25 @@ pub fn run() -> Result<()> {
     if args.shot.is_none() && args.frames.is_none() {
         launch_macos_bundle()?;
     }
-    let mut game = Game::new(&args)?;
-    if args.shot.is_some() || args.frames.is_some() {
+    let mut args = args;
+    let headless_run = args.shot.is_some() || args.frames.is_some();
+    let vfs = open_vfs(&args)?;
+    let mut login = online::Online::login(&args.server, &args.ticket, &args.name)?;
+    if args.profession.is_some()
+        && let online::Login::Unborn(unborn) = login
+    {
+        let (online, hero, clock) = make_hero(&args, unborn)?;
+        login = online::Login::Welcome(online, hero, clock);
+    }
+    if headless_run {
+        let entered = match login {
+            online::Login::Welcome(online, hero, clock) => (online, hero, clock),
+            online::Login::Unborn(unborn) => match headless_create(&mut args, &vfs, unborn)? {
+                Some(entered) => entered,
+                None => return Ok(()),
+            },
+        };
+        let mut game = Game::enter(&args, vfs, entered)?;
         return headless(&args, &mut game);
     }
     #[cfg(target_os = "macos")]
@@ -5463,17 +5515,350 @@ pub fn run() -> Result<()> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App {
-        game,
-        state: None,
-        occluded: false,
-        start: Instant::now(),
-        mouse: Vec2::ZERO,
-        held: false,
-        mods: ModifiersState::empty(),
+    let mut launcher = match login {
+        online::Login::Welcome(online, hero, clock) => Launcher::Playing(Box::new(App::new(
+            Game::enter(&args, vfs, (online, hero, clock))?,
+            None,
+        ))),
+        online::Login::Unborn(unborn) => {
+            let start = Instant::now();
+            Launcher::Making(Box::new(Making {
+                screen: create::Creation::new(&vfs, &args.name, 0.0)?,
+                sound: Sound::title(&vfs, false),
+                cursors: cursor_art(&vfs),
+                args,
+                vfs,
+                unborn: Some(unborn),
+                state: None,
+                start,
+                frame: Frame::default(),
+                mouse: Vec2::ZERO,
+            }))
+        }
     };
-    event_loop.run_app(&mut app)?;
+    event_loop.run_app(&mut launcher)?;
     Ok(())
+}
+
+/// The hero creation screens' window, until the hero is made.
+struct Making {
+    args: Args,
+    vfs: Arc<Vfs>,
+    unborn: Option<online::Unborn>,
+    screen: create::Creation,
+    sound: Sound,
+    cursors: [Option<CursorArt>; 4],
+    state: Option<WindowState>,
+    start: Instant,
+    frame: Frame,
+    /// The pointer, in pixels.
+    mouse: Vec2,
+}
+
+enum Launcher {
+    Making(Box<Making>),
+    Playing(Box<App>),
+}
+
+impl Making {
+    fn now(&self) -> f64 {
+        self.start.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// Where the pointer is on the stage.
+    fn stage_mouse(&self) -> Vec2 {
+        let Some(s) = &self.state else {
+            return Vec2::splat(-1.0);
+        };
+        let (camera, _) = create::Creation::view((s.config.width, s.config.height));
+        camera.origin + self.mouse / camera.scale
+    }
+
+    /// Acts on what the player decided: makes the hero and gives back the game to play it.
+    fn decide(&mut self, outcome: Option<create::Outcome>, el: &ActiveEventLoop) -> Option<App> {
+        if std::mem::take(&mut self.screen.clicked) {
+            self.sound.click(&self.vfs);
+        }
+        match outcome? {
+            create::Outcome::Quit => el.exit(),
+            create::Outcome::Make {
+                name,
+                profession,
+                body,
+            } => {
+                let unborn = self.unborn.take()?;
+                match unborn.create(&name, profession, body) {
+                    Ok(Ok(entered)) => match Game::enter(&self.args, self.vfs.clone(), entered) {
+                        Ok(game) => return Some(App::new(game, self.state.take())),
+                        Err(e) => {
+                            eprintln!("{e:#}");
+                            el.exit();
+                        }
+                    },
+                    Ok(Err((unborn, why))) => {
+                        self.unborn = Some(unborn);
+                        self.screen.refused(&why);
+                    }
+                    Err(e) => {
+                        eprintln!("{e:#}");
+                        el.exit();
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn redraw(&mut self, el: &ActiveEventLoop) -> Option<App> {
+        let now = self.now();
+        let outcome = self.screen.update(now);
+        if let Some(app) = self.decide(outcome, el) {
+            return Some(app);
+        }
+        let s = self.state.as_mut()?;
+        let Ok(out) = s.surface.get_current_texture() else {
+            s.surface.configure(&s.gfx.device, &s.config);
+            return None;
+        };
+        s.gfx.receive();
+        let size = (s.config.width, s.config.height);
+        let (camera, span) = create::Creation::view(size);
+        self.screen
+            .draw(&mut s.gfx, &mut self.frame, span, camera.scale, now);
+        let view = out.texture.create_view(&Default::default());
+        let none = Frame::default();
+        s.gfx.render(
+            &view,
+            size,
+            &[(&camera, &none), (&camera, &self.frame), (&camera, &none)],
+            0,
+        );
+        out.present();
+        None
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) -> Option<App> {
+        let now = self.now();
+        match event {
+            WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::Resized(size) => {
+                if let Some(s) = &mut self.state {
+                    let max = s.gfx.device.limits().max_texture_dimension_2d;
+                    s.config.width = size.width.clamp(1, max);
+                    s.config.height = size.height.clamp(1, max);
+                    s.surface.configure(&s.gfx.device, &s.config);
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.mouse = Vec2::new(position.x as f32, position.y as f32);
+                let p = self.stage_mouse();
+                self.screen.mouse_move(p, now);
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                if state == ElementState::Pressed {
+                    self.screen.mouse_down();
+                } else {
+                    let outcome = self.screen.mouse_up(now);
+                    return self.decide(outcome, el);
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dx = match delta {
+                    MouseScrollDelta::LineDelta(x, y) => (x + y) * 40.0,
+                    MouseScrollDelta::PixelDelta(p) => {
+                        let scale = self.state.as_ref().map_or(1.0, |s| {
+                            create::Creation::view((s.config.width, s.config.height))
+                                .0
+                                .scale
+                        });
+                        (p.x + p.y) as f32 / scale
+                    }
+                };
+                self.screen.scroll(dx, now);
+            }
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                if let PhysicalKey::Code(code) = event.physical_key {
+                    if event.repeat
+                        && matches!(
+                            code,
+                            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape
+                        )
+                    {
+                        return None;
+                    }
+                    let outcome = self.screen.key(code, event.text.as_deref(), now);
+                    return self.decide(outcome, el);
+                }
+            }
+            WindowEvent::RedrawRequested => return self.redraw(el),
+            _ => {}
+        }
+        None
+    }
+}
+
+impl ApplicationHandler for Launcher {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        match self {
+            Launcher::Making(m) if m.state.is_none() => {
+                let s = open_window(el, m.vfs.clone(), &m.cursors);
+                if let Some(cursor) = s.cursors[0].first() {
+                    s.window.set_cursor(cursor.clone());
+                }
+                m.state = Some(s);
+                // The screens open as the window does.
+                m.start = Instant::now();
+            }
+            Launcher::Playing(app) => app.resumed(el),
+            Launcher::Making(_) => {}
+        }
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        match self {
+            Launcher::Making(m) => {
+                if let Some(mut app) = m.window_event(el, event) {
+                    if let Some(s) = &app.state {
+                        s.window.set_cursor(CursorIcon::Default);
+                        app.game.debug.set_adapter(&s.adapter);
+                    }
+                    *self = Launcher::Playing(Box::new(app));
+                }
+            }
+            Launcher::Playing(app) => app.window_event(el, id, event),
+        }
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        match self {
+            Launcher::Making(m) => {
+                if let Some(s) = &m.state {
+                    el.set_control_flow(ControlFlow::Poll);
+                    s.window.request_redraw();
+                }
+            }
+            Launcher::Playing(app) => app.about_to_wait(el),
+        }
+    }
+}
+
+/// Runs the hero creation screens without a window, by the script's first commands (`wait MS`,
+/// `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key enter|esc|back`);
+/// the rest is for the game. `None` if the script ends before the hero is made.
+fn headless_create(
+    args: &mut Args,
+    vfs: &Arc<Vfs>,
+    mut unborn: online::Unborn,
+) -> Result<Option<(online::Online, net::Hero, u64)>> {
+    let instance = wgpu::Instance::default();
+    let adapter =
+        pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
+    let (device, queue) = gfx::device(&adapter)?;
+    let mut gfx = Gfx::new(device, queue, vfs.clone());
+    let mut screen = create::Creation::new(vfs, &args.name, 0.0)?;
+    let mut frame = Frame::default();
+    let mut commands: Vec<String> = args
+        .script
+        .split(';')
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .collect();
+    commands.reverse();
+    let (camera, span) = create::Creation::view(args.size);
+    let dt = 1000.0 / 60.0;
+    let (mut now, mut wait_until, mut index) = (0.0f64, 0.0, 0);
+    let shoot =
+        |gfx: &mut Gfx, screen: &mut create::Creation, frame: &mut Frame, now, settle: bool| {
+            let start = Instant::now();
+            loop {
+                gfx.receive();
+                screen.draw(gfx, frame, span, camera.scale, now);
+                if !settle || gfx.loading() == 0 || start.elapsed().as_secs() > 5 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            // The screen is an interface layer over an empty world, under no developer panel.
+            let none = Frame::default();
+            gfx.screenshot(
+                args.size,
+                &[(&camera, &none), (&camera, &*frame), (&camera, &none)],
+                0,
+            )
+        };
+    loop {
+        let mut outcome = screen.update(now);
+        if now >= wait_until && outcome.is_none() {
+            let Some(command) = commands.pop() else {
+                if let Some(out) = &args.shot {
+                    shoot(&mut gfx, &mut screen, &mut frame, now, true)?.save(out)?;
+                    println!("{}", out.display());
+                }
+                return Ok(None);
+            };
+            let (name, rest) = command.split_once(' ').unwrap_or((&command, ""));
+            match name {
+                "wait" => wait_until = now + rest.parse::<u32>()? as f64,
+                "pointer" | "mouse" => screen.mouse_move(pair(rest)?.as_vec2(), now),
+                "scroll" => screen.scroll(rest.parse::<f32>()? * 40., now),
+                "esc" => outcome = screen.key(KeyCode::Escape, None, now),
+                "down" => screen.mouse_down(),
+                "up" => outcome = screen.mouse_up(now),
+                "click" => {
+                    screen.mouse_down();
+                    outcome = screen.mouse_up(now);
+                }
+                "type" => {
+                    screen.key(KeyCode::KeyA, Some(rest), now);
+                }
+                "key" => {
+                    let key = match rest {
+                        "enter" => KeyCode::Enter,
+                        "esc" => KeyCode::Escape,
+                        "back" => KeyCode::Backspace,
+                        other => bail!("unknown key {other}"),
+                    };
+                    outcome = screen.key(key, None, now);
+                }
+                other => {
+                    bail!("{other} before the hero is made");
+                }
+            }
+        }
+        match outcome {
+            Some(create::Outcome::Quit) => return Ok(None),
+            Some(create::Outcome::Make {
+                name,
+                profession,
+                body,
+            }) => match unborn.create(&name, profession, body)? {
+                Ok(entered) => {
+                    commands.reverse();
+                    args.script = commands.join(";");
+                    return Ok(Some(entered));
+                }
+                Err((again, why)) => {
+                    unborn = again;
+                    screen.refused(&why);
+                }
+            },
+            None => {}
+        }
+        if let Some(dir) = &args.frames {
+            std::fs::create_dir_all(dir)?;
+            let img = shoot(&mut gfx, &mut screen, &mut frame, now, index == 0)?;
+            img.save(dir.join(format!("create{index:05}.png")))?;
+            index += 1;
+        }
+        now += dt;
+        if now > 600_000.0 {
+            bail!("script did not make the hero");
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -5984,7 +6369,109 @@ fn settle(
     Ok(image)
 }
 
+/// The game's window, maximized, and what draws into it.
+fn open_window(
+    el: &ActiveEventLoop,
+    vfs: Arc<Vfs>,
+    cursor_art: &[Option<CursorArt>; 4],
+) -> WindowState {
+    let attributes = Window::default_attributes()
+        .with_title(APP_NAME)
+        .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
+        .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
+        .with_maximized(true);
+    let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
+    #[cfg(target_os = "macos")]
+    if let Some(icon) = icon {
+        use objc2_app_kit::{NSApplication, NSImage, NSImageNameApplicationIcon};
+        use objc2_foundation::{MainThreadMarker, NSData};
+
+        let main_thread = MainThreadMarker::new().expect("AppKit main thread");
+        let data = NSData::with_bytes(&icon);
+        if let Some(icon) = NSImage::initWithData(main_thread.alloc(), &data) {
+            // SAFETY: The application and image are accessed on the AppKit main thread.
+            unsafe {
+                icon.setName(Some(NSImageNameApplicationIcon));
+                NSApplication::sharedApplication(main_thread).setApplicationIconImage(Some(&icon));
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let attributes = if let Some(image) =
+        icon.and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())
+    {
+        let make_icon = |size| {
+            let pixels = image.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+            winit::window::Icon::from_rgba(pixels.into_rgba8().into_raw(), size, size)
+                .expect("window icon")
+        };
+        #[cfg(target_os = "windows")]
+        {
+            use winit::platform::windows::WindowAttributesExtWindows;
+
+            attributes
+                .with_window_icon(Some(make_icon(32)))
+                .with_taskbar_icon(Some(make_icon(256)))
+        }
+        #[cfg(not(target_os = "windows"))]
+        attributes.with_window_icon(Some(make_icon(128)))
+    } else {
+        attributes
+    };
+    let window = Arc::new(el.create_window(attributes).expect("window"));
+    let instance = wgpu::Instance::default();
+    let surface = instance.create_surface(window.clone()).expect("surface");
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: Some(&surface),
+        force_fallback_adapter: false,
+    }))
+    .expect("adapter");
+    let (device, queue) = gfx::device(&adapter).expect("device");
+    let size = window.inner_size();
+    let caps = surface.get_capabilities(&adapter);
+    let config = wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        format: gfx::surface_format(&caps).expect("format"),
+        width: size.width.max(1),
+        height: size.height.max(1),
+        present_mode: wgpu::PresentMode::AutoVsync,
+        alpha_mode: caps.alpha_modes[0],
+        view_formats: vec![],
+        desired_maximum_frame_latency: 2,
+    };
+    surface.configure(&device, &config);
+    let gfx = Gfx::new(device, queue, vfs);
+    let cursors = std::array::from_fn(|kind| {
+        cursor_art[kind]
+            .iter()
+            .flat_map(|art| &art.frames)
+            .map(|frame| {
+                let src = CustomCursor::from_rgba(
+                    frame.image.as_raw().clone(),
+                    frame.image.width() as u16,
+                    frame.image.height() as u16,
+                    frame.hotspot[0],
+                    frame.hotspot[1],
+                )
+                .expect("client cursor");
+                el.create_custom_cursor(src)
+            })
+            .collect()
+    });
+    WindowState {
+        cursors,
+        cursor: None,
+        window,
+        surface,
+        config,
+        gfx,
+        adapter,
+    }
+}
+
 struct WindowState {
+    adapter: wgpu::Adapter,
     cursors: [Vec<CustomCursor>; 4],
     cursor: Option<(usize, usize)>,
     window: Arc<Window>,
@@ -6004,6 +6491,18 @@ struct App {
 }
 
 impl App {
+    fn new(game: Game, state: Option<WindowState>) -> Self {
+        Self {
+            game,
+            state,
+            occluded: false,
+            start: Instant::now(),
+            mouse: Vec2::ZERO,
+            held: false,
+            mods: ModifiersState::empty(),
+        }
+    }
+
     fn now(&self) -> f64 {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
@@ -6060,100 +6559,9 @@ impl ApplicationHandler for App {
         if self.state.is_some() {
             return;
         }
-        let attributes = Window::default_attributes()
-            .with_title(APP_NAME)
-            .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
-            .with_maximized(true);
-        let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
-        #[cfg(target_os = "macos")]
-        if let Some(icon) = icon {
-            use objc2_app_kit::{NSApplication, NSImage, NSImageNameApplicationIcon};
-            use objc2_foundation::{MainThreadMarker, NSData};
-
-            let main_thread = MainThreadMarker::new().expect("AppKit main thread");
-            let data = NSData::with_bytes(&icon);
-            if let Some(icon) = NSImage::initWithData(main_thread.alloc(), &data) {
-                // SAFETY: The application and image are accessed on the AppKit main thread.
-                unsafe {
-                    icon.setName(Some(NSImageNameApplicationIcon));
-                    NSApplication::sharedApplication(main_thread)
-                        .setApplicationIconImage(Some(&icon));
-                }
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        let attributes = if let Some(image) = icon
-            .and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())
-        {
-            let make_icon = |size| {
-                let pixels = image.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
-                winit::window::Icon::from_rgba(pixels.into_rgba8().into_raw(), size, size)
-                    .expect("window icon")
-            };
-            #[cfg(target_os = "windows")]
-            {
-                use winit::platform::windows::WindowAttributesExtWindows;
-
-                attributes
-                    .with_window_icon(Some(make_icon(32)))
-                    .with_taskbar_icon(Some(make_icon(256)))
-            }
-            #[cfg(not(target_os = "windows"))]
-            attributes.with_window_icon(Some(make_icon(128)))
-        } else {
-            attributes
-        };
-        let window = Arc::new(el.create_window(attributes).expect("window"));
-        let instance = wgpu::Instance::default();
-        let surface = instance.create_surface(window.clone()).expect("surface");
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        }))
-        .expect("adapter");
-        let (device, queue) = gfx::device(&adapter).expect("device");
-        self.game.debug.set_adapter(&adapter);
-        let size = window.inner_size();
-        let caps = surface.get_capabilities(&adapter);
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format: gfx::surface_format(&caps).expect("format"),
-            width: size.width.max(1),
-            height: size.height.max(1),
-            present_mode: wgpu::PresentMode::AutoVsync,
-            alpha_mode: caps.alpha_modes[0],
-            view_formats: vec![],
-            desired_maximum_frame_latency: 2,
-        };
-        surface.configure(&device, &config);
-        let gfx = Gfx::new(device, queue, self.game.vfs.clone());
-        let cursors = std::array::from_fn(|kind| {
-            self.game.cursors[kind]
-                .iter()
-                .flat_map(|art| &art.frames)
-                .map(|frame| {
-                    let src = CustomCursor::from_rgba(
-                        frame.image.as_raw().clone(),
-                        frame.image.width() as u16,
-                        frame.image.height() as u16,
-                        frame.hotspot[0],
-                        frame.hotspot[1],
-                    )
-                    .expect("client cursor");
-                    el.create_custom_cursor(src)
-                })
-                .collect()
-        });
-        self.state = Some(WindowState {
-            cursors,
-            cursor: None,
-            window,
-            surface,
-            config,
-            gfx,
-        });
+        let state = open_window(el, self.game.vfs.clone(), &self.game.cursors);
+        self.game.debug.set_adapter(&state.adapter);
+        self.state = Some(state);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -6469,6 +6877,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             name: "Hero".into(),
             role: net::Role::GameMaster,
             profession: 10,
+            body: 3,
             level: 1,
             exp: 0,
             map: data::get().start.map,
@@ -6523,7 +6932,7 @@ fn test_game_on(server: String) -> Option<Game> {
             size: (960, 600),
             script: String::new(),
             zoom: 1.0,
-            profession: "InternTrojan".into(),
+            profession: None,
             server,
             name: "Hero".into(),
             ticket: String::new(),
@@ -6814,7 +7223,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
-    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
 
     let origin = game.hero.cell;
     let target = 0;
@@ -6899,7 +7308,7 @@ fn archer(game: &mut Game, arrows: u32) {
         id: 1050000,
         amount: arrows,
     });
-    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
 }
 
 #[cfg(test)]

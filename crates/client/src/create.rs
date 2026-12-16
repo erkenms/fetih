@@ -1,0 +1,842 @@
+//! The hero creation screens, as the Mac client 1383 draws them natively (`CDlgRoleChoose`,
+//! `CDlgRoleCreate` and their confirmation, `GUI.ini` dialogs 150, 151 and 801) with its
+//! `data/role` art: a 1024 × 768 stage, widened with its backgrounds on wider screens. The
+//! original steps its animations once a frame at 30 frames a second; here they run in time,
+//! between those steps.
+
+use std::collections::HashMap;
+
+use glam::Vec2;
+use tq::Vfs;
+use winit::keyboard::KeyCode;
+
+use crate::gfx::{Camera, Frame, Gfx};
+use crate::text::Font;
+
+/// The stage, in its own units.
+pub const STAGE: Vec2 = Vec2::new(1024.0, 768.0);
+/// One of the original's frames, in ms.
+const TICK: f64 = 1000.0 / 30.0;
+const GOLD: [f32; 4] = rgba(0xdba94c);
+const BLACK: [f32; 4] = rgba(0x000000);
+const NAME_LIMIT: usize = 15;
+const fn rgba(rgb: u32) -> [f32; 4] {
+    [
+        ((rgb >> 16) & 255) as f32 / 255.0,
+        ((rgb >> 8) & 255) as f32 / 255.0,
+        (rgb & 255) as f32 / 255.0,
+        1.0,
+    ]
+}
+
+/// A choice on the first screen: its art, its hit box (`150-1200`…`150-1213`), where its
+/// picture is from the box's left, where its silhouette stands on the second screen, its class
+/// (a first rank's profession) and whether it's a woman.
+struct Role {
+    key: &'static str,
+    name: &'static str,
+    picture: &'static str,
+    silhouette: &'static str,
+    face: &'static str,
+    rect: [f32; 4],
+    nudge: f32,
+    stand: [f32; 2],
+    profession: u8,
+    woman: bool,
+}
+
+#[rustfmt::skip]
+const ROLES: [Role; 14] = [
+    Role { key: "female_archer", name: "image87", picture: "image82", silhouette: "image156", face: "image34", rect: [150.0, 250.0, 120.0, 430.0], nudge: -80.0, stand: [10.0, 0.0], profession: 40, woman: true },
+    Role { key: "male_archer", name: "image103", picture: "image100", silhouette: "image154", face: "image32", rect: [330.0, 330.0, 170.0, 350.0], nudge: -150.0, stand: [-20.0, 0.0], profession: 40, woman: false },
+    Role { key: "female_taoist", name: "image114", picture: "image111", silhouette: "female_taoist_mask", face: "image26", rect: [540.0, 210.0, 160.0, 480.0], nudge: -70.0, stand: [50.0, 0.0], profession: 100, woman: true },
+    Role { key: "male_taoist", name: "image125", picture: "image122", silhouette: "image146", face: "image24", rect: [740.0, 210.0, 170.0, 480.0], nudge: -70.0, stand: [0.0, 0.0], profession: 100, woman: false },
+    Role { key: "female_warrior", name: "image136", picture: "image133", silhouette: "image160", face: "image38", rect: [1010.0, 210.0, 160.0, 500.0], nudge: -180.0, stand: [-10.0, 10.0], profession: 20, woman: true },
+    Role { key: "male_warrior", name: "image147", picture: "image144", silhouette: "male_warrior_mask", face: "image36", rect: [1210.0, 210.0, 230.0, 500.0], nudge: -230.0, stand: [10.0, 10.0], profession: 20, woman: false },
+    Role { key: "male_pirate", name: "male_pirate_name", picture: "male_piratec", silhouette: "male_pirate_mask", face: "male_pirate_face", rect: [1490.0, 210.0, 200.0, 500.0], nudge: -130.0, stand: [-100.0, 50.0], profession: 70, woman: false },
+    Role { key: "female_pirate", name: "female_pirate_name", picture: "female_piratec", silhouette: "female_pirate_mask", face: "female_pirate_face", rect: [1760.0, 210.0, 180.0, 500.0], nudge: -70.0, stand: [0.0, 50.0], profession: 70, woman: true },
+    Role { key: "monk", name: "image158", picture: "image155", silhouette: "monk_mask", face: "image44", rect: [1980.0, 190.0, 200.0, 500.0], nudge: -100.0, stand: [-40.0, 100.0], profession: 60, woman: false },
+    Role { key: "saint", name: "image180", picture: "image177", silhouette: "image168", face: "image46", rect: [2230.0, 190.0, 190.0, 500.0], nudge: -130.0, stand: [-40.0, 100.0], profession: 60, woman: true },
+    Role { key: "male_ninja", name: "image169", picture: "image166", silhouette: "image162", face: "image40", rect: [2470.0, 190.0, 200.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: false },
+    Role { key: "female_ninja", name: "image192", picture: "image188", silhouette: "image164", face: "image42", rect: [2700.0, 190.0, 160.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: true },
+    Role { key: "male_trojan", name: "image202", picture: "image199", silhouette: "image150", face: "image28", rect: [2930.0, 210.0, 200.0, 500.0], nudge: -150.0, stand: [-70.0, 0.0], profession: 10, woman: false },
+    Role { key: "female_trojan", name: "image213", picture: "image210", silhouette: "image152", face: "image30", rect: [3160.0, 290.0, 160.0, 400.0], nudge: -50.0, stand: [50.0, 0.0], profession: 10, woman: true },
+];
+
+/// `Role_EffectSelect`: light rising under the chosen one, a frame each 35 ms.
+const GLOW: [u32; 13] = [19, 23, 27, 35, 39, 43, 47, 55, 59, 63, 71, 75, 77];
+const GLOW_MS: f64 = 35.0;
+/// Initially selected role.
+const PIRATE: usize = 6;
+/// Where the backdrop and the roles start, and how far they go (`CDlgRoleChoose::MoveScroll`,
+/// `MoveRole`).
+const SCROLL: [f32; 2] = [-800.0, -90.0];
+const SHIFT: [f32; 2] = [-2330.0, -90.0];
+/// Roles slide 2.5 times as far as a drag moves the backdrop.
+const PARALLAX: f32 = 2.5;
+/// A press that moves less than this is a click.
+const CLICK_SLOP: f32 = 6.0;
+/// How quickly a fling's speed falls away, per ms.
+const FLING_FADE: f32 = 1.0 / 220.0;
+/// How long a picture takes to light up or dim when chosen.
+const FADE_MS: f64 = 180.0;
+
+/// A picture in `data/role`: a PNG unless its name says otherwise.
+fn art(name: &str) -> String {
+    if name.contains('.') {
+        format!("data/role/{name}")
+    } else {
+        format!("data/role/{name}.png")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Choose,
+    Make,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Button {
+    Back,
+    Next,
+    Big,
+    Small,
+    Create,
+    Ok,
+    Cancel,
+}
+
+/// What the player decided.
+pub enum Outcome {
+    Make {
+        name: String,
+        profession: u8,
+        body: u32,
+    },
+    Quit,
+}
+
+pub struct Creation {
+    page: Page,
+    /// When the page opened (ms).
+    opened: f64,
+    /// When the first page began to close, and whether to go on (else back out of the game).
+    closing: Option<(f64, bool)>,
+    /// The backdrop's and the roles' offsets once the opening slide is done; drags move them.
+    scroll: f32,
+    shift: f32,
+    chosen: usize,
+    /// The one chosen before, and when the choice changed, to fade between them.
+    was: usize,
+    chose_at: f64,
+    big: bool,
+    sized_at: f64,
+    name: String,
+    confirm: Option<f64>,
+    note: String,
+    /// A press: where, the button under it, and whether it has dragged.
+    press: Option<(Vec2, Option<Button>, bool)>,
+    fling: f32,
+    mouse: Vec2,
+    /// The pointer's last moves, to fling with on release.
+    trail: Vec<(f64, f32)>,
+    last: f64,
+    font: Font,
+    /// Pictures' sizes, once loaded.
+    sizes: HashMap<String, Vec2>,
+    /// Set when a button was clicked, for its sound.
+    pub clicked: bool,
+}
+
+impl Creation {
+    pub fn new(vfs: &Vfs, name: &str, now: f64) -> anyhow::Result<Self> {
+        Ok(Self {
+            page: Page::Choose,
+            opened: now,
+            closing: None,
+            scroll: -500.0,
+            shift: -1210.0,
+            chosen: PIRATE,
+            was: PIRATE,
+            chose_at: f64::MIN,
+            big: true,
+            sized_at: f64::MIN,
+            name: name
+                .chars()
+                .filter(|c| c.is_alphanumeric())
+                .take(NAME_LIMIT)
+                .collect(),
+            confirm: None,
+            note: String::new(),
+            press: None,
+            fling: 0.0,
+            mouse: Vec2::splat(-1.0),
+            trail: Vec::new(),
+            last: now,
+            font: Font::text(vfs)?,
+            sizes: HashMap::new(),
+            clicked: false,
+        })
+    }
+
+    /// The server would not make the hero: why, under the name.
+    pub fn refused(&mut self, why: &str) {
+        self.confirm = None;
+        self.note = why.to_string();
+    }
+
+    /// How the stage fits a screen `size` pixels big: a camera, and the stage's span it shows.
+    pub fn view(size: (u32, u32)) -> (Camera, [f32; 2]) {
+        let px = Vec2::new(size.0 as f32, size.1 as f32);
+        let scale = (px / STAGE).min_element();
+        let shown = px / scale;
+        let origin = (STAGE - shown) / 2.0;
+        (Camera { origin, scale }, [origin.x, origin.x + shown.x])
+    }
+
+    /// Steps the original's per-frame motion to `now`, and says what the player decided.
+    pub fn update(&mut self, now: f64) -> Option<Outcome> {
+        let dt = (now - self.last).max(0.0) as f32;
+        self.last = now;
+        if self.press.is_none() && self.fling != 0.0 {
+            let decay = (-dt * FLING_FADE).exp();
+            self.slide(self.fling * (1.0 - decay) / FLING_FADE);
+            self.fling *= decay;
+            if self.fling.abs() < 0.005 {
+                self.fling = 0.0;
+            }
+        }
+        // `CDlgRoleChoose::Show`'s state 3: the wipe draws back, 150 a frame, to -100.
+        let (_, next) = self.closing?;
+        if self.wipe(now) > -100.0 {
+            return None;
+        }
+        self.closing = None;
+        if !next {
+            return Some(Outcome::Quit);
+        }
+        self.page = Page::Make;
+        self.opened = now;
+        self.big = true;
+        self.note.clear();
+        None
+    }
+
+    /// Ticks since the page opened.
+    fn age(&self, now: f64) -> f32 {
+        ((now - self.opened) / TICK) as f32
+    }
+
+    /// Where the reveal ends, `x + 70` of `CDlgRoleChoose`'s 0x2270 (45 a frame from -90, back
+    /// 150 a frame) or `CDlgRoleCreate`'s 0x1cd8 (70 a frame from -90), as a share of the width.
+    fn wipe(&self, now: f64) -> f32 {
+        let x = match self.page {
+            Page::Choose => -90.0 + 45.0 * self.age(now).min(24.0),
+            Page::Make => -90.0 + 70.0 * self.age(now).min(16.0),
+        };
+        match self.closing {
+            Some((at, _)) => x - 150.0 * ((now - at) / TICK) as f32,
+            None => x,
+        }
+    }
+
+    fn revealed(&self, now: f64) -> f32 {
+        ((self.wipe(now) + 70.0) / STAGE.x).clamp(0.0, 1.0)
+    }
+
+    /// The opening slide (states 0 and 1): the backdrop rolls out 30 a frame for 24 frames and
+    /// back for 10, the roles 80 a frame; then where drags leave them.
+    fn offsets(&self, now: f64) -> (f32, f32) {
+        let t = self.age(now);
+        if self.page != Page::Choose || t >= 34.0 {
+            (self.scroll, self.shift)
+        } else if t < 24.0 {
+            ((-90.0 - 30.0 * t).max(SCROLL[0]), -90.0 - 80.0 * t)
+        } else {
+            (-800.0 + 30.0 * (t - 24.0), -2010.0 + 80.0 * (t - 24.0))
+        }
+    }
+
+    fn settled(&self, now: f64) -> bool {
+        self.closing.is_none() && self.age(now) >= 34.0
+    }
+
+    /// Drags the backdrop `dx`, and the roles 2.5 times that.
+    fn slide(&mut self, dx: f32) {
+        self.scroll = (self.scroll + dx).clamp(SCROLL[0], SCROLL[1]);
+        self.shift = (self.shift + dx * PARALLAX).clamp(SHIFT[0], SHIFT[1]);
+    }
+
+    fn choose(&mut self, i: usize, now: f64) {
+        if i != self.chosen {
+            self.was = self.chosen;
+            self.chosen = i;
+            self.chose_at = now;
+        }
+    }
+
+    fn size(&mut self, big: bool, now: f64) {
+        if big != self.big {
+            self.big = big;
+            self.sized_at = now;
+        }
+    }
+
+    fn buttons(&self) -> &'static [(Button, [f32; 4])] {
+        match (self.page, self.confirm.is_some()) {
+            (Page::Choose, _) => &[
+                (Button::Back, [50.0, 710.0, 130.0, 32.0]),
+                (Button::Next, [850.0, 710.0, 130.0, 32.0]),
+            ],
+            (Page::Make, false) => &[
+                (Button::Back, [50.0, 710.0, 130.0, 32.0]),
+                (Button::Create, [850.0, 710.0, 160.0, 32.0]),
+                (Button::Big, [780.0, 240.0, 70.0, 40.0]),
+                (Button::Small, [900.0, 240.0, 70.0, 40.0]),
+            ],
+            (Page::Make, true) => &[
+                (Button::Ok, [375.0, 520.0, 95.0, 32.0]),
+                (Button::Cancel, [550.0, 520.0, 95.0, 32.0]),
+            ],
+        }
+    }
+
+    fn button_at(&self, p: Vec2) -> Option<Button> {
+        self.buttons()
+            .iter()
+            .find(|(_, r)| inside(p, *r))
+            .map(|(b, _)| *b)
+    }
+
+    /// The pointer, in stage units.
+    pub fn mouse_move(&mut self, p: Vec2, now: f64) {
+        let dx = p.x - self.mouse.x;
+        self.mouse = p;
+        let settled = self.settled(now);
+        if let Some((from, None, dragged)) = &mut self.press
+            && self.page == Page::Choose
+            && settled
+        {
+            *dragged |= (p - *from).length() > CLICK_SLOP;
+            if *dragged {
+                self.slide(dx);
+                self.trail.push((now, dx));
+                self.trail.retain(|(at, _)| now - at < 80.0);
+            }
+        }
+    }
+
+    pub fn mouse_down(&mut self) {
+        self.fling = 0.0;
+        self.trail.clear();
+        self.press = Some((self.mouse, self.button_at(self.mouse), false));
+    }
+
+    pub fn mouse_up(&mut self, now: f64) -> Option<Outcome> {
+        let (_, pressed, dragged) = self.press.take()?;
+        if dragged {
+            self.trail.retain(|(at, _)| now - at < 80.0);
+            let (moved, since) = self
+                .trail
+                .iter()
+                .fold((0.0, now), |(sum, first), &(at, dx)| {
+                    (sum + dx, first.min(at))
+                });
+            if now > since {
+                self.fling = (moved / (now - since) as f32).clamp(-6.0, 6.0);
+            }
+            return None;
+        }
+        if let Some(button) = pressed {
+            if self.button_at(self.mouse) == Some(button) {
+                self.clicked = true;
+                return self.act(button, now);
+            }
+            return None;
+        }
+        let p = self.mouse;
+        match self.page {
+            Page::Choose if self.settled(now) => {
+                if let Some(i) = ROLES.iter().position(|r| inside(p, self.rect(r))) {
+                    self.choose(i, now);
+                }
+            }
+            Page::Make if self.confirm.is_none() => {
+                let [big, small] = self.figures();
+                if inside(p, big) {
+                    self.size(true, now);
+                } else if inside(p, small) {
+                    self.size(false, now);
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// The wheel or a trackpad slides the roles, as a drag does.
+    pub fn scroll(&mut self, dx: f32, now: f64) {
+        if self.page == Page::Choose && self.settled(now) {
+            self.fling = 0.0;
+            self.slide(dx);
+        }
+    }
+
+    fn act(&mut self, button: Button, now: f64) -> Option<Outcome> {
+        match button {
+            Button::Back if self.page == Page::Choose => {
+                self.fling = 0.0;
+                if self.closing.is_none() {
+                    self.closing = Some((now, false));
+                }
+            }
+            Button::Back => {
+                self.page = Page::Choose;
+                self.opened = now - 34.0 * TICK;
+            }
+            Button::Next if self.settled(now) => {
+                self.fling = 0.0;
+                self.closing = Some((now, true));
+            }
+            Button::Next => {}
+            Button::Big => self.size(true, now),
+            Button::Small => self.size(false, now),
+            Button::Create if self.name.chars().count() < 2 => {
+                self.note = data::text("name_rules").into();
+            }
+            Button::Create => {
+                self.note.clear();
+                self.confirm = Some(now);
+            }
+            Button::Cancel => self.confirm = None,
+            Button::Ok => {
+                self.confirm = None;
+                let role = &ROLES[self.chosen];
+                let body = match (role.woman, self.big) {
+                    (true, false) => 1,
+                    (true, true) => 2,
+                    (false, false) => 3,
+                    (false, true) => 4,
+                };
+                return Some(Outcome::Make {
+                    name: self.name.clone(),
+                    profession: role.profession,
+                    body,
+                });
+            }
+        }
+        None
+    }
+
+    /// A key: the name takes what's typed; Return goes on and Escape steps back.
+    pub fn key(&mut self, key: KeyCode, text: Option<&str>, now: f64) -> Option<Outcome> {
+        let typing = self.page == Page::Make && self.confirm.is_none();
+        match key {
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                let button = match (self.page, self.confirm.is_some()) {
+                    (Page::Choose, _) => Button::Next,
+                    (Page::Make, false) => Button::Create,
+                    (Page::Make, true) => Button::Ok,
+                };
+                self.clicked = true;
+                return self.act(button, now);
+            }
+            KeyCode::Escape if self.confirm.is_some() => self.confirm = None,
+            KeyCode::Escape if self.page == Page::Make => return self.act(Button::Back, now),
+            KeyCode::Backspace if typing => {
+                self.name.pop();
+            }
+            _ if typing => {
+                for c in text.unwrap_or_default().chars() {
+                    if c.is_alphanumeric() && self.name.chars().count() < NAME_LIMIT {
+                        self.name.push(c);
+                    }
+                }
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// A role's box where it is now.
+    fn rect(&self, r: &Role) -> [f32; 4] {
+        [r.rect[0] + self.shift, r.rect[1], r.rect[2], r.rect[3]]
+    }
+
+    /// The big and the small silhouette's boxes (`CDlgRoleCreate::Show`): the big one stands
+    /// 30 from the left, the small one, at 0.7 of its size, past it; both on the line at 680.
+    fn figures(&self) -> [[f32; 4]; 2] {
+        let r = &ROLES[self.chosen];
+        let size = self.sizes.get(&art(r.silhouette)).copied();
+        Self::stands(r, size.unwrap_or(Vec2::new(300.0, 500.0)))
+    }
+
+    fn stands(r: &Role, size: Vec2) -> [[f32; 4]; 2] {
+        let [dx, dy] = r.stand;
+        let big = [30.0 + dx, 680.0 - size.y + dy, size.x, size.y];
+        let small = [
+            30.0 + size.x + 2.0 * dx,
+            680.0 - 0.7 * size.y + dy,
+            0.7 * size.x,
+            0.7 * size.y,
+        ];
+        [big, small]
+    }
+
+    /// Fades from 0 to 1 over `FADE_MS` after `since`.
+    fn fade(since: f64, now: f64) -> f32 {
+        ((now - since) / FADE_MS).clamp(0.0, 1.0) as f32
+    }
+
+    /// Draws the screen: `span` is the stage's left and right edge on screen, `dpi` its
+    /// pixels to a unit.
+    pub fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, span: [f32; 2], dpi: f32, now: f64) {
+        f.clear();
+        let mut sizes = std::mem::take(&mut self.sizes);
+        let mut pen = Pen {
+            gfx,
+            f,
+            sizes: &mut sizes,
+            clip: f32::INFINITY,
+            dpi,
+        };
+        let [left, right] = span;
+        let width = right - left;
+        // `Login_Bg` behind it all, and the bars; wider screens stretch them.
+        pen.stretch("data/login/bg.jpg", [left, 90.0, width, 637.0], 1.0);
+        let reveal = left + width * self.revealed(now);
+        pen.clip = reveal;
+        match self.page {
+            Page::Choose => self.draw_choose(&mut pen, span, now),
+            Page::Make => self.draw_make(&mut pen, span, now),
+        }
+        pen.clip = f32::INFINITY;
+        if self.page == Page::Choose {
+            pen.image(&art("chooseyourclass"), Vec2::new(50., 110.), 1.);
+        }
+        pen.stretch(&art("bgtop.jpg"), [left, 0.0, width, 90.0], 1.0);
+        pen.stretch(&art("bgbottom.jpg"), [left, 678.0, width, 90.0], 1.0);
+        pen.image(&art("dtop"), Vec2::new(270.0, 40.0), 1.0);
+        pen.image(&art("dbottom"), Vec2::new(360.0, 630.0), 1.0);
+        if self.page == Page::Choose {
+            let (scroll, _) = self.offsets(now);
+            pen.image(&art("image1"), Vec2::new(scroll, 40.0), 1.0);
+            pen.image(&art("image1"), Vec2::new(scroll + 2980.0, 40.0), 1.0);
+            // `Role_Scrolling`: the rod the scroll unrolls from rides the reveal's edge.
+            if self.closing.is_some() || !self.settled(now) && reveal < right {
+                pen.image(&art("image92"), Vec2::new(reveal - 70.0, 40.0), 1.0);
+            }
+        }
+        if self.confirm.is_none() {
+            self.draw_buttons(&mut pen, 1.);
+        }
+        let text = |pen: &mut Pen, font: &Font, s: &str, pos: Vec2, size: f32, color: [f32; 4]| {
+            font.draw(pen.gfx, pen.f, s, pos, size, color, dpi);
+        };
+        let role = &ROLES[self.chosen];
+        if self.page == Page::Choose {
+            let info = data::text(&format!(
+                "class_info_{}",
+                data::get().class(role.profession).key
+            ));
+            let mut y = 690.0;
+            for line in self.font.wrap(info, 450.0, 14.0) {
+                text(&mut pen, &self.font, &line, Vec2::new(300.0, y), 14.0, GOLD);
+                y += 16.0;
+            }
+        } else if !self.note.is_empty() {
+            let w = self.font.width(&self.note, 16.0);
+            let at = Vec2::new(330.0 + (400.0 - w) / 2.0, 700.0);
+            text(&mut pen, &self.font, &self.note, at, 16.0, GOLD);
+        }
+        let Some(asked) = self.confirm else {
+            self.sizes = sizes;
+            return;
+        };
+        // The confirmation (`GUI.ini` 801) over the second page.
+        let shade = Self::fade(asked, now);
+        let corner = Vec2::new(300.0, 300.0);
+        pen.stretch("", [left, 0.0, width, STAGE.y], 0.6 * shade);
+        pen.image(&art("image3"), corner, shade);
+        pen.image(&art(role.face), corner + Vec2::new(10., 50.), shade);
+        let size = data::text(if self.big { "body_big" } else { "body_small" });
+        let vocation = data::text(&format!("role_{}", role.key));
+        for (value, y) in [(self.name.as_str(), 62.), (size, 99.), (vocation, 137.)] {
+            pen.fit(
+                &self.font,
+                value,
+                corner + Vec2::new(250., y + 6.),
+                164.,
+                18.,
+                [1., 0.96, 0.86, shade],
+            );
+        }
+        self.draw_buttons(&mut pen, shade);
+        self.sizes = sizes;
+    }
+
+    fn draw_buttons(&self, pen: &mut Pen, alpha: f32) {
+        for &(button, rect) in self.buttons() {
+            let picture = match button {
+                Button::Back => ["back", "backc"],
+                Button::Next => ["next", "nextc"],
+                Button::Create => ["image305", "image307"],
+                Button::Big => ["bigbtn", "bigbtnc"],
+                Button::Small => ["smallbtn", "smallbtnc"],
+                Button::Ok => ["image13", "image17"],
+                Button::Cancel => ["image6", "image10"],
+            };
+            let on = match button {
+                Button::Big => self.big,
+                Button::Small => !self.big,
+                _ => {
+                    inside(self.mouse, rect)
+                        || matches!(self.press, Some((_, Some(b), _)) if b == button)
+                }
+            };
+            pen.image(
+                &art(picture[usize::from(on)]),
+                Vec2::new(rect[0], rect[1]),
+                alpha,
+            );
+        }
+    }
+
+    fn draw_choose(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
+        let (scroll, shift) = self.offsets(now);
+        pen.image(&art("scrollbg.jpg"), Vec2::new(scroll, 105.0), 1.0);
+        let lit = Self::fade(self.chose_at, now);
+        for (i, r) in ROLES.iter().enumerate() {
+            let x = r.rect[0] + shift;
+            let alpha = if i == self.chosen {
+                0.5 + 0.5 * lit
+            } else if i == self.was {
+                1.0 - 0.5 * lit
+            } else {
+                0.5
+            };
+            let picture = Vec2::new(x + r.nudge, r.rect[1]);
+            if picture.x < right && picture.x + 700.0 > left {
+                pen.image(&art(r.picture), picture, alpha);
+            }
+            if i == self.chosen {
+                let dx = if i == PIRATE { -10.0 } else { -50.0 };
+                pen.image(&art(r.name), Vec2::new(x + dx, r.rect[1]), lit);
+            }
+        }
+        // `EffectSelect` around the chosen one, once still: 40 left of its box, at 180, its
+        // width and 90 more wide and 500 high.
+        if self.settled(now) {
+            let r = &ROLES[self.chosen];
+            let at = [r.rect[0] + shift - 40.0, 180.0, r.rect[2] + 90.0, 500.0];
+            pen.glow(at, now, lit);
+        }
+    }
+
+    fn draw_make(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
+        // `Role_CreateBg` at 100; mirrored past its edges on wider screens.
+        let bg = art("createbg.jpg");
+        pen.stretch(&bg, [0.0, 100.0, 1024.0, 572.0], 1.0);
+        if left < 0.0 {
+            pen.flipped(&bg, [-1024.0, 100.0, 1024.0, 572.0]);
+        }
+        if right > STAGE.x {
+            pen.flipped(&bg, [1024.0, 100.0, 1024.0, 572.0]);
+        }
+        let r = &ROLES[self.chosen];
+        let figure = art(r.silhouette);
+        if let Some(size) = pen.size(&figure) {
+            let turn = Self::fade(self.sized_at, now);
+            let (on, off) = (0.5 + 0.5 * turn, 1.0 - 0.5 * turn);
+            let [big, small] = Self::stands(r, size);
+            let (big_alpha, small_alpha) = if self.big { (on, off) } else { (off, on) };
+            pen.stretch(&figure, big, big_alpha);
+            pen.stretch(&figure, small, small_alpha);
+            pen.glow(if self.big { big } else { small }, now, 1.0);
+        }
+        pen.image(&art("image217"), Vec2::new(50.0, 110.0), 1.0);
+        pen.stretch(&art("editbg"), [680.0, 150.0, 300.0, 50.0], 1.0);
+        pen.image(&art("image191"), Vec2::new(680.0, 240.0), 1.0);
+        let clip = pen.clip;
+        let shown = |x: f32| ((clip - x) / 100.0).clamp(0.0, 1.0);
+        let mut ink = [1.0, 0.96, 0.86, shown(784.0)];
+        let caret = if self.confirm.is_none() && (now / 500.0) as i64 % 2 == 0 {
+            "|"
+        } else {
+            ""
+        };
+        let typed = format!("{}{caret}", self.name);
+        pen.fit(&self.font, &typed, Vec2::new(784., 161.), 188., 18., ink);
+        ink = BLACK;
+        ink[3] = shown(680.0);
+        let mut y = 400.0;
+        let about = data::text(&format!(
+            "class_about_{}",
+            data::get().class(r.profession).key
+        ));
+        for paragraph in about.lines() {
+            for line in self.font.wrap(paragraph, 300.0, 15.0) {
+                self.font.draw(
+                    pen.gfx,
+                    pen.f,
+                    &line,
+                    Vec2::new(680.0, y),
+                    15.0,
+                    ink,
+                    pen.dpi,
+                );
+                y += 17.0;
+            }
+            y += 6.0;
+        }
+    }
+}
+
+fn inside(p: Vec2, r: [f32; 4]) -> bool {
+    p.x >= r[0] && p.x < r[0] + r[2] && p.y >= r[1] && p.y < r[1] + r[3]
+}
+
+/// Draws pictures cut at the reveal's edge.
+struct Pen<'a> {
+    gfx: &'a mut Gfx,
+    f: &'a mut Frame,
+    sizes: &'a mut HashMap<String, Vec2>,
+    /// Nothing shows right of this.
+    clip: f32,
+    dpi: f32,
+}
+
+impl Pen<'_> {
+    fn fit(&mut self, font: &Font, text: &str, pos: Vec2, width: f32, size: f32, color: [f32; 4]) {
+        let px = size * (width / font.width(text, size)).min(1.);
+        font.draw(self.gfx, self.f, text, pos, px, color, self.dpi);
+    }
+
+    /// A picture's size once it's loaded.
+    fn size(&mut self, path: &str) -> Option<Vec2> {
+        let (size, _) = self.gfx.ground_tile(path)?;
+        self.sizes.insert(path.to_string(), size);
+        Some(size)
+    }
+
+    /// A picture at its own size.
+    fn image(&mut self, path: &str, at: Vec2, alpha: f32) {
+        if let Some(size) = self.size(path) {
+            self.stretch(path, [at.x, at.y, size.x, size.y], alpha);
+        }
+    }
+
+    /// A picture filling `r`; with no path, black.
+    fn stretch(&mut self, path: &str, r: [f32; 4], alpha: f32) {
+        self.quad(path, r, alpha, false);
+    }
+
+    fn flipped(&mut self, path: &str, r: [f32; 4]) {
+        self.quad(path, r, 1.0, true);
+    }
+
+    fn quad(&mut self, path: &str, [x, y, w, h]: [f32; 4], alpha: f32, flip: bool) {
+        if alpha <= 0.0 || x >= self.clip {
+            return;
+        }
+        let (texture, [u0, v0, u1, v1]) = if path.is_empty() {
+            ("white", [0.0, 0.0, 1.0, 1.0])
+        } else {
+            match self.gfx.ground_tile(path) {
+                Some((_, uv)) => (path, uv),
+                None => return,
+            }
+        };
+        let (u0, u1) = if flip { (u1, u0) } else { (u0, u1) };
+        let shown = ((self.clip - x) / w).min(1.0);
+        let u1 = u0 + (u1 - u0) * shown;
+        let color = if path.is_empty() {
+            [0.0, 0.0, 0.0, alpha]
+        } else {
+            [1.0, 1.0, 1.0, alpha]
+        };
+        self.f.quad(
+            texture,
+            Vec2::new(x, y),
+            Vec2::new(w * shown, h),
+            [u0, v0, u1, v1],
+            color,
+        );
+    }
+
+    /// `Role_EffectSelect` over `r`, each frame melting into the next.
+    fn glow(&mut self, r: [f32; 4], now: f64, alpha: f32) {
+        let at = now / GLOW_MS;
+        let frame = at.floor() as usize;
+        let blend = at.fract() as f32;
+        let path = |i: usize| format!("data/role/effect1/image{}.png", GLOW[i % GLOW.len()]);
+        self.stretch(&path(frame), r, alpha * (1.0 - blend));
+        self.stretch(&path(frame + 1), r, alpha * blend);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn screen() -> Option<Creation> {
+        if !tq::client_dir().join("c3.wdf").exists()
+            || !std::path::Path::new(crate::PACK_DIR)
+                .join("files/fonts/Alegreya.ttf")
+                .exists()
+        {
+            return None;
+        }
+        let vfs = Vfs::open(&tq::client_dir())
+            .unwrap()
+            .with_pack(std::path::Path::new(crate::PACK_DIR));
+        Some(Creation::new(&vfs, "Duru", 0.).unwrap())
+    }
+
+    #[test]
+    fn fling_distance_is_independent_of_refresh_rate() {
+        let Some(mut ui) = screen() else { return };
+        let mut travel = |hz| {
+            ui.last = 1500.;
+            ui.shift = -1210.;
+            ui.scroll = -500.;
+            ui.fling = 1.;
+            for i in 1..=hz {
+                ui.update(1500. + 1000. * i as f64 / hz as f64);
+            }
+            ui.shift
+        };
+        assert!((travel(30) - travel(144)).abs() < 0.01);
+    }
+
+    #[test]
+    fn every_role_and_body_requires_confirmation() {
+        let Some(mut ui) = screen() else { return };
+        for (index, role) in ROLES.iter().enumerate() {
+            let start = index as f64 * 4000.;
+            ui.choose(index, start + 1500.);
+            ui.key(KeyCode::Enter, None, start + 1600.);
+            ui.update(start + 2000.);
+            for big in [false, true] {
+                ui.size(big, start + 2700.);
+                assert!(ui.key(KeyCode::Enter, None, start + 2800.).is_none());
+                assert!(ui.key(KeyCode::Escape, None, start + 2900.).is_none());
+                assert!(ui.key(KeyCode::Enter, None, start + 3000.).is_none());
+                let Some(Outcome::Make {
+                    name,
+                    profession,
+                    body,
+                }) = ui.key(KeyCode::Enter, None, start + 3300.)
+                else {
+                    panic!("no confirmation for {}", role.key)
+                };
+                assert_eq!(name, "Duru");
+                assert_eq!(profession, role.profession);
+                assert_eq!(body, if role.woman { 1 } else { 3 } + u32::from(big));
+            }
+            ui.key(KeyCode::Escape, None, start + 3400.);
+            assert!(ui.settled(start + 3400.));
+        }
+    }
+}

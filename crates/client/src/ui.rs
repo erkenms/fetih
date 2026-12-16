@@ -2127,6 +2127,7 @@ impl Ui {
     }
 
     /// A profession by its `classes.toml` key or name ("InternTrojan" works too).
+    #[cfg(test)]
     pub fn profession(&self, name: &str) -> Option<Profession> {
         data::get().profession_named(name).map(|p| Profession(p.id))
     }

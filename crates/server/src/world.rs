@@ -2025,7 +2025,7 @@ impl World {
             return;
         }
         match msg {
-            Up::Login { .. } => {}
+            Up::Login { .. } | Up::Create { .. } => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();
@@ -2863,7 +2863,10 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        let name = world.db.login(name, account, 10).unwrap().unwrap();
+        let name = match world.db.login(name, account).unwrap().unwrap() {
+            Some(name) => name,
+            None => world.db.create(name, account, 10, 3).unwrap().unwrap(),
+        };
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
@@ -4833,7 +4836,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(
-            world.db.login("Walker", walker, 10).unwrap(),
+            world.db.login("Walker", walker).unwrap(),
             Err(data::text("banned").into())
         );
     }

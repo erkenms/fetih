@@ -1,8 +1,9 @@
 //! Builds what the game ships, into `build/pack`, from the Windows client:
 //! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
-//! writes only the files the client reads over its own (fonts, and our own art in `art/`); `pack ui` bakes only the
+//! writes only the files the client reads over its own (fonts, our own art in `art/`, and the
+//! Mac client's hero creation art); `pack ui` bakes only the
 //! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
-//! and item icon, emote and kill-count digit; `pack roles` bakes only the textures of every 3D model
+//! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack picker` draws every map to choose from.
 
@@ -63,14 +64,14 @@ fn main() -> Result<()> {
             println!("{}", out.join("index.html").display());
         }
         Some("files") => files(&root, &local)?,
-        Some("ui") => ui(&vfs, &root, &tool, &local)?,
+        Some("ui") => ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?,
         Some("roles") => roles(&vfs, &tool, &local)?,
         None => {
             icon(&vfs, &local, ICON_GAP)?;
             files(&root, &local)?;
             build(&vfs, &listed, &tool, &local)?;
-            ui(&vfs, &root, &tool, &local)?;
             roles(&vfs, &tool, &local)?;
+            ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -117,7 +118,8 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
 }
 
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
-/// `assets/ui.txt`, and every spell and item icon, emote and kill-count digit.
+/// `assets/ui.txt`, every spell and item icon, emote and kill-count digit, and the hero creation
+/// art `files` copied.
 fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list
@@ -129,6 +131,16 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         let ani = vfs.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
         paths.extend(ani.into_values().flatten());
     }
+    paths.extend(CREATION_ART.iter().flat_map(|dir| {
+        let files = std::fs::read_dir(local.join("pack/files").join(dir)).into_iter().flatten();
+        let mut names: Vec<_> = files
+            .flatten()
+            .filter(|f| f.path().is_file())
+            .map(|f| format!("{dir}/{}", f.file_name().to_string_lossy()))
+            .collect();
+        names.sort();
+        names
+    }));
     paths.extend(
         "0123456789z"
             .chars()
@@ -388,6 +400,10 @@ const FONT_FILES: [(&str, &str); 3] = [
 
 /// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`, and
 /// our own art, under `art/`.
+/// The Mac client's folders of hero creation art (`CDlgRoleChoose`, `CDlgRoleCreate`), which
+/// the Windows client has only in Flash.
+const CREATION_ART: [&str; 3] = ["data/role", "data/role/effect1", "data/login"];
+
 fn files(root: &Path, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let _ = std::fs::remove_dir_all(&out);
@@ -407,6 +423,18 @@ fn files(root: &Path, local: &Path) -> Result<()> {
         std::fs::copy(&kept, out.join("fonts").join(name))?;
     }
     println!("fonts in {}", out.join("fonts").display());
+    let mac = tq::mac_client_dir();
+    for dir in CREATION_ART {
+        let to = out.join(dir);
+        std::fs::create_dir_all(&to)?;
+        let from = std::fs::read_dir(mac.join(dir)).with_context(|| {
+            format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display())
+        })?;
+        for file in from.flatten().filter(|f| f.path().is_file()) {
+            std::fs::copy(file.path(), to.join(file.file_name()))?;
+        }
+    }
+    println!("hero creation art in {}", out.join("data").display());
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
     if let Ok(art) = std::fs::read_dir(root.join("art")) {
         std::fs::create_dir_all(out.join("art"))?;

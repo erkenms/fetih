@@ -170,10 +170,47 @@ impl Npc {
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
 fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
-    let naked = rules::hero::look(&rules::gear::Inventory::default());
+    let naked = rules::hero::look(&rules::gear::Inventory::default(), look.body);
     Model::load(vfs, db, &look)
         .or_else(|_| Model::load(vfs, db, &naked))
         .ok()
+}
+
+/// What the server says to a login.
+pub enum Login {
+    Welcome(Online, net::Hero, u64),
+    Unborn(Unborn),
+}
+
+/// A connection whose account has no hero by the name it logged in with, yet.
+pub struct Unborn {
+    stream: TcpStream,
+    reader: BufReader<TcpStream>,
+}
+
+impl Unborn {
+    /// Makes the hero and plays it, or gives back why the server would not.
+    pub fn create(
+        mut self,
+        name: &str,
+        profession: u8,
+        body: u32,
+    ) -> Result<std::result::Result<(Online, net::Hero, u64), (Self, String)>> {
+        let create = Up::Create {
+            name: name.into(),
+            profession,
+            body,
+        };
+        net::send(&mut self.stream, &create)?;
+        Ok(match net::recv(&mut self.reader)? {
+            Down::Welcome { id, hero, now_ms } => {
+                let online = Online::welcomed(self.stream, self.reader, id, &hero);
+                Ok((online, hero, now_ms))
+            }
+            Down::Refused(why) => Err((self, why)),
+            other => bail!("server said {other:?} to making {name}"),
+        })
+    }
 }
 
 /// A ticket for the game server from the website at `web`, which alone sees the password.
@@ -192,13 +229,8 @@ impl Online {
         self.monsters.contains_key(&id)
     }
 
-    /// Logs in as `name`, made `profession` if new, with a ticket from [`ticket`].
-    pub fn connect(
-        addr: &str,
-        ticket: &str,
-        name: &str,
-        profession: u8,
-    ) -> Result<(Self, net::Hero, u64)> {
+    /// Logs in as `name` with a ticket from [`ticket`].
+    pub fn login(addr: &str, ticket: &str, name: &str) -> Result<Login> {
         let addr = if addr.contains(':') {
             addr.to_string()
         } else {
@@ -209,15 +241,25 @@ impl Online {
         let login = Up::Login {
             ticket: ticket.into(),
             name: name.into(),
-            profession,
         };
         net::send(&mut stream, &login)?;
         let mut reader = BufReader::new(stream.try_clone()?);
-        let (id, hero, now_ms) = match net::recv(&mut reader)? {
-            Down::Welcome { id, hero, now_ms } => (id, hero, now_ms),
+        Ok(match net::recv(&mut reader)? {
+            Down::Welcome { id, hero, now_ms } => {
+                Login::Welcome(Self::welcomed(stream, reader, id, &hero), hero, now_ms)
+            }
+            Down::Unborn => Login::Unborn(Unborn { stream, reader }),
             Down::Refused(why) => bail!("{addr} refused {name}: {why}"),
             other => bail!("{addr} said {other:?} before welcoming"),
-        };
+        })
+    }
+
+    fn welcomed(
+        stream: TcpStream,
+        mut reader: BufReader<TcpStream>,
+        id: u32,
+        hero: &net::Hero,
+    ) -> Self {
         let (tx, inbox) = mpsc::channel();
         std::thread::spawn(move || {
             while let Ok(msg) = net::recv(&mut reader) {
@@ -230,7 +272,7 @@ impl Online {
             cell: IVec2::from_array(hero.cell),
             ..Sent::default()
         };
-        let online = Self {
+        Self {
             stream,
             inbox,
             id,
@@ -248,8 +290,7 @@ impl Online {
             pinged: None,
             waiting: false,
             ping: None,
-        };
-        Ok((online, hero, now_ms))
+        }
     }
 
     fn send(&mut self, msg: Up) {
@@ -688,7 +729,7 @@ impl Game {
         }
         let o = &mut self.online;
         match msg {
-            Down::Welcome { .. } | Down::Refused(_) | Down::Place { .. } => {}
+            Down::Welcome { .. } | Down::Refused(_) | Down::Unborn | Down::Place { .. } => {}
             Down::Pong => {
                 o.ping = Some((now - o.pinged.unwrap_or(now)).round() as u32);
                 o.waiting = false;

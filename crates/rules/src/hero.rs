@@ -225,8 +225,8 @@ impl Look {
     }
 }
 
-/// How a hero dressed in `inv` looks.
-pub fn look(inv: &Inventory) -> Look {
+/// How a hero of `body` (`Look::body`) dressed in `inv` looks.
+pub fn look(inv: &Inventory, body: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
     let right = inv.worn(Gear::Right);
     let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
@@ -248,7 +248,7 @@ pub fn look(inv: &Inventory) -> Look {
     let garment = inv.worn(Gear::Garment);
     let hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
-        body: 3,
+        body,
         armor: garment.or(inv.worn(Gear::Body)).map_or(0, round),
         head: match hair {
             Some(hair) => 119_000 + hair,
@@ -282,13 +282,14 @@ fn shadow_look(mut look: Look, power: u32) -> Look {
 /// How a hero looks after ghost, transformation, Path of Shadow, and mount overrides.
 pub fn effective_look(
     inv: &Inventory,
+    body: u32,
     ghost: bool,
     transform: Option<u32>,
     shadow: bool,
     mounted: bool,
     power: u32,
 ) -> Look {
-    let dressed = look(inv);
+    let dressed = look(inv, body);
     if ghost {
         return Look::ghost(dressed.body);
     }
@@ -378,12 +379,12 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(effective_look(&inv, true, Some(200), true, true, 400,).is_ghost());
+            assert!(effective_look(&inv, 3, true, Some(200), true, true, 400,).is_ghost());
             assert_eq!(
-                effective_look(&inv, false, Some(200), true, true, 400,).body,
+                effective_look(&inv, 3, false, Some(200), true, true, 400,).body,
                 200
             );
-            let mounted_shadow = effective_look(&inv, false, None, true, true, 400);
+            let mounted_shadow = effective_look(&inv, 3, false, None, true, true, 400);
             assert!(mounted_shadow.mount.is_some());
             assert!(mounted_shadow.armor >= 899_050);
         }

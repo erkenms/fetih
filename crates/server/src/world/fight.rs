@@ -213,6 +213,7 @@ impl Player {
             .and_then(|(body, until)| (now < until).then_some(body));
         hero::effective_look(
             &inv,
+            self.hero.body,
             ghost,
             transform,
             self.fight.status.shadow,

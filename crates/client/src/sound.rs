@@ -78,6 +78,30 @@ impl Sound {
         }
     }
 
+    /// The hero creation screens': `music.mp3` looped at `selectCharacter.ini`'s volume, 40.
+    pub fn title(vfs: &Vfs, headless: bool) -> Self {
+        let mut sound = Self::load(vfs, data::get().start.map, true);
+        if headless {
+            return sound;
+        }
+        sound.sink = DeviceSinkBuilder::open_default_sink().ok().map(|mut s| {
+            s.log_on_drop(false);
+            s
+        });
+        let Some(sink) = &sound.sink else {
+            return sound;
+        };
+        if let Some(bytes) = vfs.read("sound/music.mp3")
+            && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
+        {
+            let player = Player::connect_new(sink.mixer());
+            player.set_volume(0.4);
+            player.append(source);
+            sound.music = Some(player);
+        }
+        sound
+    }
+
     pub fn set_map(&mut self, vfs: &Vfs, map: net::MapId) {
         if self.sink.is_some() {
             self.regions = load_regions(vfs, map);
@@ -418,7 +442,7 @@ mod tests {
                 right.map(|id| rules::gear::Stack { id, amount: 1 });
             inv.worn[rules::gear::Gear::Left as usize] =
                 left.map(|id| rules::gear::Stack { id, amount: 1 });
-            rules::hero::look(&inv).stance
+            rules::hero::look(&inv, 3).stance
         };
         stances.insert(look_stance(None, None));
         stances.insert(look_stance(None, Some(900_000)));

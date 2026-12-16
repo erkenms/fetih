@@ -17,7 +17,7 @@ pub(super) fn face(body: u32) -> &'static str {
 
 pub fn portrait() -> Result<Vec<u8>> {
     let vfs = Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR));
-    let path = face(rules::hero::look(&Inventory::default()).body);
+    let path = face(3);
     let img = tq::tex::decode(&vfs.read(path).context(path)?)?;
     png(image::RgbaImage::from_raw(img.width, img.height, img.pixels).context("portrait size")?)
 }
@@ -31,6 +31,7 @@ fn png(img: image::RgbaImage) -> Result<Vec<u8>> {
 #[derive(PartialEq, Eq)]
 pub struct Character {
     pub profession: u8,
+    pub body: u32,
     pub level: u32,
     pub subclasses: net::Subclasses,
     pub worn: Vec<Option<[u32; 2]>>,
@@ -95,7 +96,7 @@ impl Renderer {
         ui.know_hero(hero.level, false, &hero.subclasses);
         ui.inv = Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on);
         let stats = hero.stats(ui.worn_items());
-        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv))?;
+        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv, ch.body))?;
         let origin = ui.at("0-131").context("equipment page")?;
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
         let size = ui.size("0-131").max(end - origin);

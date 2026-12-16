@@ -3,6 +3,7 @@
 - **`crates/tq`**: Reads Conquer client files.
 - **`crates/client`**: Game client (server-only, no offline mode).
   `cargo run --release -p client -- --email E --password P --name N` (or `FETIH_EMAIL` and `FETIH_PASSWORD`). It gets a one-time ticket from the website (`--web URL`), so the website must run too; only the website sees passwords.
+  A name the account has no hero by opens the hero creation screens (`create.rs`, after the Mac client's `CDlgRoleChoose`/`CDlgRoleCreate`); `--class C` makes it without them. Headless, the script's first commands drive the screens.
 - **`crates/web`**: Independent website on 127.0.0.1:8080 (`cargo run --release -p web`). Register accounts here. Templates and assets in `web/` reload on request. Generate local art and the heading font into `web/art/` with `build/tools/venv/bin/python web/art.py`.
 - **`crates/store`**: SQLite schema, accounts, sessions and game tickets, shared by web and game. Both accept `--db FILE`. No migrations: bump `SCHEMA` on a change and delete `state/fetih.db`.
 - **`crates/server`**: Single-process server on `net::PORT` (5816): `cargo run --release -p server`.
@@ -13,7 +14,7 @@
   - **World editing**: A GM's F12 NPCs/Spawns tabs change the live world and write `data/npcs.toml` / `data/spawns.toml` (`--data DIR`); commit those files.
 - **`crates/net`**: Wire protocol messages.
 - **`crates/rules`**: Shared client/server rules.
-- **`crates/pack`**: Builds `build/pack`.
+- **`crates/pack`**: Builds `build/pack`. `pack files` copies the hero creation art from the Mac client 1383 (`FETIH_MAC_CLIENT`); `pack ui` bakes it.
 
 ## Directories
 

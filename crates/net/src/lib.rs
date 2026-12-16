@@ -172,6 +172,8 @@ pub struct Hero {
     pub name: String,
     pub role: Role,
     pub profession: u8,
+    /// `Look::body`.
+    pub body: u32,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -465,12 +467,18 @@ pub struct SpawnArea {
 /// Client to server. It says what the player wants; the server says what came of it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
-    /// The first message: plays `name`, made with `profession` if it's new, on the account a
-    /// ticket from the website is for.
+    /// The first message: plays `name` on the account a ticket from the website is for. The
+    /// server answers `Down::Unborn` if the account has no hero by that name yet.
     Login {
         ticket: String,
         name: String,
+    },
+    /// After `Down::Unborn`: makes the hero, of a class's first rank and `Look::body`, and plays
+    /// it. A `Down::Refused` leaves the connection open for another try.
+    Create {
+        name: String,
         profession: u8,
+        body: u32,
     },
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move {
@@ -640,6 +648,8 @@ pub enum Down {
         now_ms: u64,
     },
     Refused(String),
+    /// The account may make a hero by the name it logged in with (`Up::Create`).
+    Unborn,
     /// Answers `Up::Ping`.
     Pong,
     /// The server put the hero here.

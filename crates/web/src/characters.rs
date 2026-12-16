@@ -125,7 +125,7 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         .query_row(
             &format!(
                 "{RANKED}
-        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on
+        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body
         FROM hero h LEFT JOIN ranked r ON r.name=h.name
         WHERE h.name=?3"
             ),
@@ -140,6 +140,7 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
                     row.get::<_, Option<usize>>(1)?,
                     Character {
                         profession: row.get(2)?,
+                        body: row.get(6)?,
                         level: row.get(3)?,
                         subclasses: store::subclasses(&row.get::<_, String>(4)?, 0),
                         alt_on: row.get(5)?,
@@ -196,6 +197,7 @@ mod tests {
         worn[0] = Some([151269, 1]);
         let ch = Character {
             profession: 15,
+            body: 3,
             level: 90,
             subclasses: Default::default(),
             worn,

@@ -24,6 +24,8 @@ use world::{Event, World};
 
 /// How long a connection has to log in.
 const LOGIN_WAIT: Duration = Duration::from_secs(10);
+/// How long the hero creation screens may sit idle.
+const CREATE_WAIT: Duration = Duration::from_secs(30 * 60);
 
 /// Connections one address may hold: a household's players.
 const PER_ADDRESS: usize = 8;
@@ -138,21 +140,37 @@ fn serve(
     stream.set_read_timeout(Some(LOGIN_WAIT))?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
-    let Up::Login {
-        ticket,
-        name,
-        profession,
-    } = net::recv(&mut reader)?
-    else {
+    let mut waiting = Some(waiting);
+    let Up::Login { ticket, name } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
     let db = Db(store::connect(db)?);
-    let login = match store::redeem(&db.0, &ticket)? {
-        Some(account) => db.login(name.trim(), account, profession)?,
-        None => Err(data::text("ticket_expired").into()),
+    let Some(account) = store::redeem(&db.0, &ticket)? else {
+        net::send(&mut writer, &Down::Refused(data::text("ticket_expired").into()))?;
+        return Ok(());
     };
-    let name = match login {
-        Ok(name) => name,
+    let name = match db.login(name.trim(), account)? {
+        Ok(Some(name)) => name,
+        Ok(None) => {
+            // Making a hero takes as long as the player likes; it holds no login slot.
+            waiting.take();
+            stream.set_read_timeout(Some(CREATE_WAIT))?;
+            net::send(&mut writer, &Down::Unborn)?;
+            loop {
+                let Up::Create {
+                    name,
+                    profession,
+                    body,
+                } = net::recv(&mut reader)?
+                else {
+                    bail!("spoke before making a hero");
+                };
+                match db.create(name.trim(), account, profession, body)? {
+                    Ok(name) => break name,
+                    Err(why) => net::send(&mut writer, &Down::Refused(why))?,
+                }
+            }
+        }
         Err(why) => {
             net::send(&mut writer, &Down::Refused(why))?;
             return Ok(());
