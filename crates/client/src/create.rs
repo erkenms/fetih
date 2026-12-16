@@ -18,7 +18,6 @@ pub const STAGE: Vec2 = Vec2::new(1024.0, 768.0);
 /// One of the original's frames, in ms.
 const TICK: f64 = 1000.0 / 30.0;
 const GOLD: [f32; 4] = rgba(0xdba94c);
-const BLACK: [f32; 4] = rgba(0x000000);
 const NAME_LIMIT: usize = 15;
 const fn rgba(rgb: u32) -> [f32; 4] {
     [
@@ -446,11 +445,13 @@ impl Creation {
             KeyCode::Escape if self.page == Page::Make => return self.act(Button::Back, now),
             KeyCode::Backspace if typing => {
                 self.name.pop();
+                self.note.clear();
             }
             _ if typing => {
                 for c in text.unwrap_or_default().chars() {
                     if c.is_alphanumeric() && self.name.chars().count() < NAME_LIMIT {
                         self.name.push(c);
+                        self.note.clear();
                     }
                 }
             }
@@ -521,7 +522,11 @@ impl Creation {
         pen.image(&art("dbottom"), Vec2::new(360.0, 630.0), 1.0);
         if self.page == Page::Choose {
             let (scroll, _) = self.offsets(now);
-            pen.image(&art("image1"), Vec2::new(scroll, 40.0), 1.0);
+            pen.image(
+                &art("image1"),
+                Vec2::new(scroll + (left - SCROLL[1]).min(0.), 40.0),
+                1.0,
+            );
             pen.image(&art("image1"), Vec2::new(scroll + 2980.0, 40.0), 1.0);
             // `Role_Scrolling`: the rod the scroll unrolls from rides the reveal's edge.
             if self.closing.is_some() || !self.settled(now) && reveal < right {
@@ -531,24 +536,15 @@ impl Creation {
         if self.confirm.is_none() {
             self.draw_buttons(&mut pen, 1.);
         }
-        let text = |pen: &mut Pen, font: &Font, s: &str, pos: Vec2, size: f32, color: [f32; 4]| {
-            font.draw(pen.gfx, pen.f, s, pos, size, color, dpi);
-        };
         let role = &ROLES[self.chosen];
         if self.page == Page::Choose {
             let info = data::text(&format!(
                 "class_info_{}",
                 data::get().class(role.profession).key
             ));
-            let mut y = 690.0;
-            for line in self.font.wrap(info, 450.0, 14.0) {
-                text(&mut pen, &self.font, &line, Vec2::new(300.0, y), 14.0, GOLD);
-                y += 16.0;
-            }
+            pen.paragraphs(&self.font, info, [192., 694., 640., 68.], 14., GOLD, true);
         } else if !self.note.is_empty() {
-            let w = self.font.width(&self.note, 16.0);
-            let at = Vec2::new(330.0 + (400.0 - w) / 2.0, 700.0);
-            text(&mut pen, &self.font, &self.note, at, 16.0, GOLD);
+            pen.center(&self.font, &self.note, 512., 708., 16., GOLD);
         }
         let Some(asked) = self.confirm else {
             self.sizes = sizes;
@@ -558,16 +554,46 @@ impl Creation {
         let shade = Self::fade(asked, now);
         let corner = Vec2::new(300.0, 300.0);
         pen.stretch("", [left, 0.0, width, STAGE.y], 0.6 * shade);
-        pen.image(&art("image3"), corner, shade);
+        // The right margin of the panel has the dividers without the raster lettering.
+        pen.f.quad(
+            "white",
+            corner,
+            Vec2::new(426., 274.),
+            [0., 0., 1., 1.],
+            [0.15, 0.11, 0.08, shade],
+        );
+        pen.quad(
+            &art("image3"),
+            [300., 300., 426., 274.],
+            shade,
+            [0.85, 0.96],
+        );
+        let gold = [1., 0.81, 0.42, shade];
+        pen.center(
+            &self.font,
+            data::text("create_confirm"),
+            513.,
+            305.,
+            21.,
+            gold,
+        );
         pen.image(&art(role.face), corner + Vec2::new(10., 50.), shade);
         let size = data::text(if self.big { "body_big" } else { "body_small" });
         let vocation = data::text(&format!("role_{}", role.key));
-        for (value, y) in [(self.name.as_str(), 62.), (size, 99.), (vocation, 137.)] {
+        for (label, value, y) in [
+            ("create_name", self.name.as_str(), 364.),
+            ("create_body", size, 409.),
+            ("create_class", vocation, 454.),
+        ] {
+            let label = data::text(label);
+            let x = 540. - self.font.width(label, 16.);
+            self.font
+                .draw(pen.gfx, pen.f, label, Vec2::new(x, y + 2.), 16., gold, dpi);
             pen.fit(
                 &self.font,
                 value,
-                corner + Vec2::new(250., y + 6.),
-                164.,
+                Vec2::new(554., y),
+                158.,
                 18.,
                 [1., 0.96, 0.86, shade],
             );
@@ -605,7 +631,7 @@ impl Creation {
 
     fn draw_choose(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
         let (scroll, shift) = self.offsets(now);
-        pen.image(&art("scrollbg.jpg"), Vec2::new(scroll, 105.0), 1.0);
+        pen.parchment(&art("scrollbg.jpg"), [left, right], scroll);
         let lit = Self::fade(self.chose_at, now);
         for (i, r) in ROLES.iter().enumerate() {
             let x = r.rect[0] + shift;
@@ -635,15 +661,7 @@ impl Creation {
     }
 
     fn draw_make(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
-        // `Role_CreateBg` at 100; mirrored past its edges on wider screens.
-        let bg = art("createbg.jpg");
-        pen.stretch(&bg, [0.0, 100.0, 1024.0, 572.0], 1.0);
-        if left < 0.0 {
-            pen.flipped(&bg, [-1024.0, 100.0, 1024.0, 572.0]);
-        }
-        if right > STAGE.x {
-            pen.flipped(&bg, [1024.0, 100.0, 1024.0, 572.0]);
-        }
+        pen.parchment(&art("createbg.jpg"), [left, right], 0.);
         let r = &ROLES[self.chosen];
         let figure = art(r.silhouette);
         if let Some(size) = pen.size(&figure) {
@@ -656,40 +674,48 @@ impl Creation {
             pen.glow(if self.big { big } else { small }, now, 1.0);
         }
         pen.image(&art("image217"), Vec2::new(50.0, 110.0), 1.0);
-        pen.stretch(&art("editbg"), [680.0, 150.0, 300.0, 50.0], 1.0);
-        pen.image(&art("image191"), Vec2::new(680.0, 240.0), 1.0);
-        let clip = pen.clip;
-        let shown = |x: f32| ((clip - x) / 100.0).clamp(0.0, 1.0);
-        let mut ink = [1.0, 0.96, 0.86, shown(784.0)];
-        let caret = if self.confirm.is_none() && (now / 500.0) as i64 % 2 == 0 {
-            "|"
-        } else {
-            ""
-        };
-        let typed = format!("{}{caret}", self.name);
-        pen.fit(&self.font, &typed, Vec2::new(784., 161.), 188., 18., ink);
-        ink = BLACK;
-        ink[3] = shown(680.0);
-        let mut y = 400.0;
+        // The first 93 pixels of editbg contain a label. Only draw the field.
+        pen.quad(
+            &art("editbg"),
+            [780., 155., 195., 40.],
+            1.,
+            [93. / 254., 1.],
+        );
+        let shown = |x: f32| ((pen.clip - x) / 100.0).clamp(0.0, 1.0);
+        let ink = [0., 0., 0., shown(680.)];
+        for (key, y) in [("create_name", 163.), ("create_body", 248.)] {
+            let text = data::text(key);
+            self.font.draw(
+                pen.gfx,
+                pen.f,
+                text,
+                Vec2::new(765. - self.font.width(text, 18.), y),
+                18.,
+                ink,
+                pen.dpi,
+            );
+        }
+        let alpha = shown(790.);
+        let size = 18.0 * 163. / self.font.width(&self.name, 18.).max(163.);
+        let pos = Vec2::new(794., 175. - size * 0.66);
+        let color = [1., 0.96, 0.86, alpha];
+        self.font
+            .draw(pen.gfx, pen.f, &self.name, pos, size, color, pen.dpi);
+        if self.confirm.is_none() && (now / 500.) as i64 % 2 == 0 {
+            let x = pos.x + self.font.width(&self.name, size) + 2.;
+            pen.f.quad(
+                "white",
+                Vec2::new(x, 165.),
+                Vec2::new(1., 20.),
+                [0., 0., 1., 1.],
+                color,
+            );
+        }
         let about = data::text(&format!(
             "class_about_{}",
             data::get().class(r.profession).key
         ));
-        for paragraph in about.lines() {
-            for line in self.font.wrap(paragraph, 300.0, 15.0) {
-                self.font.draw(
-                    pen.gfx,
-                    pen.f,
-                    &line,
-                    Vec2::new(680.0, y),
-                    15.0,
-                    ink,
-                    pen.dpi,
-                );
-                y += 17.0;
-            }
-            y += 6.0;
-        }
+        pen.paragraphs(&self.font, about, [680., 345., 300., 310.], 15., ink, false);
     }
 }
 
@@ -708,6 +734,48 @@ struct Pen<'a> {
 }
 
 impl Pen<'_> {
+    fn center(&mut self, font: &Font, text: &str, x: f32, y: f32, size: f32, color: [f32; 4]) {
+        let pos = Vec2::new(x - font.width(text, size) * 0.5, y);
+        font.draw(self.gfx, self.f, text, pos, size, color, self.dpi);
+    }
+
+    fn paragraphs(
+        &mut self,
+        font: &Font,
+        text: &str,
+        [x, y, w, h]: [f32; 4],
+        mut size: f32,
+        color: [f32; 4],
+        center: bool,
+    ) {
+        loop {
+            let lines: Vec<_> = text.lines().flat_map(|p| font.wrap(p, w, size)).collect();
+            let step = size + 2.;
+            let height = step * lines.len() as f32;
+            if height <= h || size <= 10. {
+                let mut top = if center { y + (h - height) * 0.5 } else { y };
+                for line in lines {
+                    if center {
+                        self.center(font, &line, x + w * 0.5, top, size, color);
+                    } else {
+                        font.draw(
+                            self.gfx,
+                            self.f,
+                            &line,
+                            Vec2::new(x, top),
+                            size,
+                            color,
+                            self.dpi,
+                        );
+                    }
+                    top += step;
+                }
+                return;
+            }
+            size -= 0.5;
+        }
+    }
+
     fn fit(&mut self, font: &Font, text: &str, pos: Vec2, width: f32, size: f32, color: [f32; 4]) {
         let px = size * (width / font.width(text, size)).min(1.);
         font.draw(self.gfx, self.f, text, pos, px, color, self.dpi);
@@ -729,14 +797,25 @@ impl Pen<'_> {
 
     /// A picture filling `r`; with no path, black.
     fn stretch(&mut self, path: &str, r: [f32; 4], alpha: f32) {
-        self.quad(path, r, alpha, false);
+        self.quad(path, r, alpha, [0., 1.]);
     }
 
-    fn flipped(&mut self, path: &str, r: [f32; 4]) {
-        self.quad(path, r, 1.0, true);
+    fn parchment(&mut self, path: &str, [left, right]: [f32; 2], origin: f32) {
+        let Some(size) = self.size(path) else { return };
+        let first = ((left - origin) / size.x).floor() as i32;
+        let end = ((right - origin) / size.x).ceil() as i32;
+        for i in first..end {
+            let uv = if i % 2 == 0 { [0., 1.] } else { [1., 0.] };
+            self.quad(
+                path,
+                [origin + i as f32 * size.x, 89., size.x, 590.],
+                1.,
+                uv,
+            );
+        }
     }
 
-    fn quad(&mut self, path: &str, [x, y, w, h]: [f32; 4], alpha: f32, flip: bool) {
+    fn quad(&mut self, path: &str, [x, y, w, h]: [f32; 4], alpha: f32, [a, b]: [f32; 2]) {
         if alpha <= 0.0 || x >= self.clip {
             return;
         }
@@ -748,7 +827,7 @@ impl Pen<'_> {
                 None => return,
             }
         };
-        let (u0, u1) = if flip { (u1, u0) } else { (u0, u1) };
+        let (u0, u1) = (u0 + (u1 - u0) * a, u0 + (u1 - u0) * b);
         let shown = ((self.clip - x) / w).min(1.0);
         let u1 = u0 + (u1 - u0) * shown;
         let color = if path.is_empty() {
@@ -808,6 +887,21 @@ mod tests {
             ui.shift
         };
         assert!((travel(30) - travel(144)).abs() < 0.01);
+    }
+
+    #[test]
+    fn an_empty_name_never_reaches_confirmation() {
+        let Some(mut ui) = screen() else { return };
+        ui.name.clear();
+        ui.key(KeyCode::Enter, None, 1500.);
+        ui.update(2000.);
+        ui.key(KeyCode::Enter, None, 2700.);
+        assert!(ui.confirm.is_none());
+        assert_eq!(ui.note, data::text("name_rules"));
+        ui.key(KeyCode::KeyA, Some("Salih"), 2800.);
+        assert!(ui.note.is_empty());
+        ui.key(KeyCode::Enter, None, 2900.);
+        assert!(ui.confirm.is_some());
     }
 
     #[test]

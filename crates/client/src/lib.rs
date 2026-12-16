@@ -78,7 +78,7 @@ fn args() -> Result<Args> {
         zoom: 1.0,
         profession: None,
         server: "127.0.0.1".into(),
-        name: "Hero".into(),
+        name: String::new(),
         ticket: String::new(),
     };
     let mut web = "http://127.0.0.1:8080".to_string();
@@ -109,6 +109,9 @@ fn args() -> Result<Args> {
                 "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
             ),
         }
+    }
+    if a.profession.is_some() && a.name.trim().is_empty() {
+        bail!("--class requires --name");
     }
     a.ticket = online::ticket(&web, &email, &password)?;
     Ok(a)

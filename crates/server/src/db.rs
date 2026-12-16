@@ -24,7 +24,9 @@ impl Db {
 
     /// `name`'s hero if `account` owns it, `None` if the account may make it.
     pub fn login(&self, name: &str, account: i64) -> Result<Result<Option<String>, String>> {
-        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
+        if !name.is_empty()
+            && (!(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric))
+        {
             return Ok(Err(data::text("name_rules").into()));
         }
         let role: u8 =
@@ -67,6 +69,9 @@ impl Db {
         profession: u8,
         body: u32,
     ) -> Result<Result<String, String>> {
+        if name.is_empty() {
+            return Ok(Err(data::text("name_rules").into()));
+        }
         match self.login(name, account)? {
             Ok(None) => {}
             Ok(Some(_)) => return Ok(Err(data::text("name_taken").into())),
@@ -299,11 +304,14 @@ mod account_tests {
         }
         let create = |name| db.create(name, accounts[0], 10, 4).unwrap();
         let login = |name| db.login(name, accounts[0]).unwrap();
+        assert_eq!(login(""), Ok(None));
+        assert_eq!(create(""), Err(data::text("name_rules").into()));
         assert_eq!(login("Bir"), Ok(None));
         for name in ["Bir", "Iki", "Uc"] {
             assert_eq!(create(name), Ok(name.to_string()));
         }
         assert_eq!(create("Dort"), Err(data::text("hero_limit").into()));
+        assert_eq!(login(""), Err(data::text("hero_limit").into()));
         assert_eq!(login("Dort"), Err(data::text("hero_limit").into()));
         assert_eq!(login("bir"), Ok(Some("Bir".to_string())));
         assert_eq!(create("bir"), Err(data::text("name_taken").into()));
