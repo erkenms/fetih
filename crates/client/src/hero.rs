@@ -192,7 +192,12 @@ pub struct Hero {
 
 impl Hero {
     pub fn new(world: &World, cell: IVec2, profession: Profession, level: u32) -> Self {
-        let h = world.stacked(cell) as f32;
+        let mut hero = Self::unplaced(profession, level);
+        hero.blink(world, cell, 0.0);
+        hero
+    }
+
+    pub fn unplaced(profession: Profession, level: u32) -> Self {
         let mut hero = Self {
             name: "Hero".into(),
             profession,
@@ -226,8 +231,8 @@ impl Hero {
             subclasses: Default::default(),
             died: None,
             ghost: false,
-            cell,
-            pos: world.cell_to_world(cell),
+            cell: IVec2::ZERO,
+            pos: Vec2::ZERO,
             run: true,
             facing: 0.0,
             aim: 0.0,
@@ -246,8 +251,8 @@ impl Hero {
             charge: false,
             queued_turn: None,
             foot: 0,
-            lift: h,
-            ground: h,
+            lift: 0.0,
+            ground: 0.0,
             aura: (0.0, Vec2::ZERO),
             aura_on: (None, f64::NEG_INFINITY),
             last_update: 0.0,

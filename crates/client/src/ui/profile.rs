@@ -1,0 +1,227 @@
+//! Offscreen equipment page with one transparent overlay per occupied slot.
+use super::*;
+use crate::{Camera, EffectDb, Model, PACK_DIR, gfx, sheet_figure};
+use std::{
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+pub(super) fn face(body: u32) -> &'static str {
+    if matches!(body, 1 | 2 | 99) {
+        "data/playerface/201.dds"
+    } else {
+        "data/playerface/1.dds"
+    }
+}
+
+pub fn portrait() -> Result<Vec<u8>> {
+    let vfs = Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR));
+    let path = face(rules::hero::look(&Inventory::default()).body);
+    let img = tq::tex::decode(&vfs.read(path).context(path)?)?;
+    png(image::RgbaImage::from_raw(img.width, img.height, img.pixels).context("portrait size")?)
+}
+
+fn png(img: image::RgbaImage) -> Result<Vec<u8>> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut buf, image::ImageFormat::Png)?;
+    Ok(buf.into_inner())
+}
+
+#[derive(PartialEq, Eq)]
+pub struct Character {
+    pub profession: u8,
+    pub level: u32,
+    pub subclasses: net::Subclasses,
+    pub worn: Vec<Option<[u32; 2]>>,
+    pub alt: Vec<Option<[u32; 2]>>,
+    pub alt_on: bool,
+}
+
+pub struct Sheet {
+    pub size: [u32; 2],
+    pub image: Vec<u8>,
+    pub tips: Vec<Tip>,
+}
+
+pub struct Tip {
+    pub name: &'static str,
+    pub rect: [f32; 4],
+    pub size: [u32; 2],
+    pub image: Vec<u8>,
+}
+
+pub struct Renderer {
+    vfs: Arc<Vfs>,
+    db: RoleDb,
+    effects: EffectDb,
+    gfx: Gfx,
+    ui: Ui,
+}
+
+const DPI: f32 = 1.0;
+
+impl Renderer {
+    pub fn new() -> Result<Self> {
+        let vfs = Arc::new(Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR)));
+        let adapter =
+            pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default()))
+                .context("no GPU")?;
+        let (device, queue) = gfx::device(&adapter)?;
+        let mut ui = Ui::new(&vfs)?;
+        ui.sheet = Some(Page::Equipment);
+        ui.screen = Vec2::new(1024., 768.);
+        ui.scale = DPI;
+        ui.mouse = Vec2::splat(-100.);
+        Ok(Self {
+            ui,
+            db: RoleDb::load(&vfs)?,
+            effects: EffectDb::load(&vfs)?,
+            gfx: Gfx::new(device, queue, vfs.clone()),
+            vfs,
+        })
+    }
+
+    pub fn render(&mut self, ch: &Character) -> Result<Sheet> {
+        let Self {
+            ui,
+            gfx,
+            db,
+            effects,
+            vfs,
+        } = self;
+        let mut hero = Hero::unplaced(Profession(ch.profession), ch.level);
+        hero.subclasses = ch.subclasses.clone();
+        ui.know_hero(hero.level, false, &hero.subclasses);
+        ui.inv = Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on);
+        let stats = hero.stats(ui.worn_items());
+        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv))?;
+        let origin = ui.at("0-131").context("equipment page")?;
+        let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
+        let size = ui.size("0-131").max(end - origin);
+        let frames = model.frames(vfs, db, crate::SHEET_ACTION).max(1);
+        let image = animation(frames, |now| {
+            ui.clock = now;
+            capture(gfx, |gfx, f| {
+                ui.hot.clear();
+                ui.load_meshes(gfx, (vfs, db));
+                ui.draw_sheet(gfx, f, &hero, &stats, DPI);
+                if let Some((feet, _)) = ui.figure() {
+                    sheet_figure(&mut model, vfs, db, effects, gfx, f, feet, now);
+                }
+                (origin, size)
+            })
+        })?;
+        let mut tips = Vec::new();
+        for (key, at, area, _) in &ui.hot {
+            if !key.starts_with("gear ") {
+                continue;
+            }
+            let Some(item) = ui
+                .spot_at(*at + *area / 2.)
+                .and_then(|s| ui.inv.get(s))
+                .and_then(|s| data::get().item(s.id))
+            else {
+                continue;
+            };
+            let tip = capture(gfx, |gfx, f| ui.item_tip(gfx, f, &hero, item, None, DPI))?;
+            let pos = *at - origin;
+            tips.push(Tip {
+                name: &item.name,
+                rect: [pos.x, pos.y, area.x, area.y],
+                size: [tip.width(), tip.height()],
+                image: png(tip)?,
+            });
+        }
+        Ok(Sheet {
+            size: size.as_uvec2().to_array(),
+            image,
+            tips,
+        })
+    }
+}
+
+fn capture(
+    gfx: &mut Gfx,
+    mut draw: impl FnMut(&mut Gfx, &mut Frame) -> (Vec2, Vec2),
+) -> Result<image::RgbaImage> {
+    let mut frame = Frame::default();
+    let start = Instant::now();
+    loop {
+        gfx.receive();
+        frame.clear();
+        frame.snap = DPI;
+        let (origin, size) = draw(gfx, &mut frame);
+        let camera = Camera { origin, scale: DPI };
+        let [w, h] = (size * DPI).as_uvec2().to_array();
+        let mut img = gfx.screenshot((w, h), &[(&camera, &frame)], w)?;
+        if gfx.loading() == 0 {
+            // The GPU blends in linear light. PNG expects straight alpha.
+            for p in img.pixels_mut() {
+                let a = p[3];
+                if a != 0 && a != 255 {
+                    for c in &mut p.0[..3] {
+                        let s = *c as f32 / 255.;
+                        let l = if s <= 0.04045 {
+                            s / 12.92
+                        } else {
+                            ((s + 0.055) / 1.055).powf(2.4)
+                        };
+                        let l = l * 255. / a as f32;
+                        *c = (255.
+                            * if l <= 0.0031308 {
+                                12.92 * l
+                            } else {
+                                1.055 * l.powf(1. / 2.4) - 0.055
+                            })
+                        .round() as u8;
+                    }
+                }
+            }
+            return Ok(img);
+        }
+        anyhow::ensure!(
+            start.elapsed() < Duration::from_secs(5),
+            "sheet textures timed out"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+// APNG replaces only the changing rectangle, keeping text and borders in the first frame.
+fn animation(
+    frames: u32,
+    mut draw: impl FnMut(f64) -> Result<image::RgbaImage>,
+) -> Result<Vec<u8>> {
+    let mut prev = draw(0.)?;
+    let (w, h) = prev.dimensions();
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, w, h);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_compression(png::Compression::Fast);
+    encoder.set_animated(frames, 0)?;
+    encoder.set_frame_delay(crate::SHEET_FRAME_MS, 1000)?;
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(&prev)?;
+    for i in 1..frames {
+        let next = draw(f64::from(i) * f64::from(crate::SHEET_FRAME_MS))?;
+        let (mut x, mut y, mut right, mut bottom) = (w - 1, h - 1, 0, 0);
+        for (a, b, p) in next.enumerate_pixels() {
+            if p != prev.get_pixel(a, b) {
+                x = x.min(a);
+                y = y.min(b);
+                right = right.max(a);
+                bottom = b;
+            }
+        }
+        let width = right.saturating_sub(x) + 1;
+        let height = bottom.saturating_sub(y) + 1;
+        writer.reset_frame_position()?;
+        writer.set_frame_dimension(width, height)?;
+        writer.set_frame_position(x, y)?;
+        writer.write_image_data(&image::imageops::crop_imm(&next, x, y, width, height).to_image())?;
+        prev = next;
+    }
+    writer.finish()?;
+    Ok(out)
+}

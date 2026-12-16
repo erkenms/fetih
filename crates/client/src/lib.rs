@@ -11,6 +11,7 @@ mod skill;
 mod sound;
 mod text;
 mod ui;
+pub use ui::profile;
 mod world;
 mod zoomnum;
 
@@ -4712,19 +4713,7 @@ impl Game {
         let (model, alt_model) = (&mut self.model, &mut self.alt_model);
         let figure = |gfx: &mut Gfx, f: &mut Frame, feet: Vec2, alt: bool| {
             let model = if alt { alt_model } else { model };
-            let frames = model.frames(vfs, db, 100) as f32;
-            let pose = Pose {
-                action: 100,
-                frame: (now as f32 / 66.0) % frames,
-                facing_deg: 0.0,
-                feet,
-                lift: 0.0,
-                ground: 0.0,
-                scale: 1.0,
-                r_weapon_scale: 1.0,
-            };
-            let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
-            draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
+            sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
         };
         self.ui.build(
             gfx,
@@ -5427,7 +5416,35 @@ fn draw_role_effects(
     }
 }
 
-fn main() -> Result<()> {
+const SHEET_ACTION: u32 = 100;
+const SHEET_FRAME_MS: u16 = 66;
+
+fn sheet_figure(
+    model: &mut Model,
+    vfs: &Vfs,
+    db: &RoleDb,
+    effects: &mut EffectDb,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    feet: Vec2,
+    now: f64,
+) {
+    let frames = model.frames(vfs, db, SHEET_ACTION) as f32;
+    let pose = Pose {
+        action: SHEET_ACTION,
+        frame: (now as f32 / f32::from(SHEET_FRAME_MS)) % frames,
+        facing_deg: 0.0,
+        feet,
+        lift: 0.0,
+        ground: 0.0,
+        scale: 1.0,
+        r_weapon_scale: 1.0,
+    };
+    let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
+    draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
+}
+
+pub fn run() -> Result<()> {
     let args = args()?;
     #[cfg(target_os = "macos")]
     if args.shot.is_none() && args.frames.is_none() {

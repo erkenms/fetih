@@ -1817,9 +1817,8 @@ impl Gfx {
         }
         // When overlay layers (UI, HUD, debug) are 2D-only, run `finish` and all overlays in one
         // 1x pass directly on `target` so the 4x MSAA world buffer stays tile-only (`Discard`).
-        let overlay_1x = active_layers > 0
-            && (layers.len() > 1 || self.finish_on(layers[0].0))
-            && layers[1..active_layers].iter().all(|(_, f)| !f.has_3d);
+        let overlay_1x =
+            layers.len() > 1 && layers[1..active_layers].iter().all(|(_, f)| !f.has_3d);
         let msaa_layers = if overlay_1x { 1 } else { active_layers };
         for (n, (camera, frame)) in layers.iter().take(msaa_layers).enumerate() {
             let panel = n + 1 == layers.len();
@@ -2033,7 +2032,9 @@ impl Gfx {
                         view: &targets.color,
                         resolve_target: resolve,
                         ops: wgpu::Operations {
-                            load: if n == 0 {
+                            load: if n == 0 && panel {
+                                wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                            } else if n == 0 {
                                 wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                             } else {
                                 wgpu::LoadOp::Load
@@ -2289,7 +2290,12 @@ impl Gfx {
                 img.put_pixel(
                     x,
                     y,
-                    image::Rgba([data[at + 2], data[at + 1], data[at], 255]),
+                    image::Rgba([
+                        data[at + 2],
+                        data[at + 1],
+                        data[at],
+                        if layers.len() == 1 { data[at + 3] } else { 255 },
+                    ]),
                 );
             }
         }

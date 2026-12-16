@@ -22,6 +22,7 @@ use crate::text::{Font, PX};
 use crate::world::World;
 
 mod bank;
+pub mod profile;
 mod subclass;
 
 pub const BAG: usize = net::BAG_SLOTS;
@@ -2283,51 +2284,7 @@ impl Ui {
         {
             self.load_meshes(gfx, models);
         }
-        if let Some(page) = self.sheet {
-            self.control(gfx, f, "0-131", false);
-            if let Some(at) = self.at("0-131") {
-                let title = match page {
-                    Page::Role => data::text("page_role"),
-                    Page::Equipment => data::text("page_equipment"),
-                    Page::Alternate => data::text("page_alternate"),
-                    Page::Skill(_) => data::text("page_skill"),
-                };
-                self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
-            }
-            self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
-            self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
-            self.control_as(
-                gfx,
-                f,
-                "131-1030",
-                Some("swapuse_standbybtn"),
-                page == Page::Alternate,
-            );
-            self.control_as(
-                gfx,
-                f,
-                "131-1028",
-                Some("check65"),
-                matches!(page, Page::Skill(_)),
-            );
-            self.control_as(
-                gfx,
-                f,
-                "131-3009",
-                Some("fitwork_queryfitworkbtn"),
-                self.subclass,
-            );
-            self.button(gfx, f, "131-1027", "public_closesignbtn");
-            if matches!(page, Page::Equipment | Page::Alternate) {
-                self.attributes(gfx, f, &stats, dpi);
-            }
-            match page {
-                Page::Role => self.role(gfx, f, hero, dpi),
-                Page::Equipment => self.equipment(gfx, f, hero, false),
-                Page::Alternate => self.equipment(gfx, f, hero, true),
-                Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
-            }
-        }
+        self.draw_sheet(gfx, f, hero, &stats, dpi);
         if let Some((feet, alt)) = self.figure() {
             figure(gfx, f, feet, alt);
         }
@@ -4046,11 +4003,7 @@ impl Ui {
                 let key = format!("141-{}", 1643 + i);
                 let Some(at) = self.at(&key) else { continue };
                 let size = self.size(&key);
-                let path = if matches!(member.body, 1 | 2 | 99) {
-                    "data/playerface/201.dds"
-                } else {
-                    "data/playerface/1.dds"
-                };
+                let path = profile::face(member.body);
                 if gfx.texture_size(path).is_some() {
                     f.sprite(path, at, size);
                 }
@@ -4994,6 +4947,54 @@ impl Ui {
         }
     }
 
+    fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
+        if let Some(page) = self.sheet {
+            self.control(gfx, f, "0-131", false);
+            if let Some(at) = self.at("0-131") {
+                let title = match page {
+                    Page::Role => data::text("page_role"),
+                    Page::Equipment => data::text("page_equipment"),
+                    Page::Alternate => data::text("page_alternate"),
+                    Page::Skill(_) => data::text("page_skill"),
+                };
+                self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
+            }
+            self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
+            self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
+            self.control_as(
+                gfx,
+                f,
+                "131-1030",
+                Some("swapuse_standbybtn"),
+                page == Page::Alternate,
+            );
+            self.control_as(
+                gfx,
+                f,
+                "131-1028",
+                Some("check65"),
+                matches!(page, Page::Skill(_)),
+            );
+            self.control_as(
+                gfx,
+                f,
+                "131-3009",
+                Some("fitwork_queryfitworkbtn"),
+                self.subclass,
+            );
+            self.button(gfx, f, "131-1027", "public_closesignbtn");
+            if matches!(page, Page::Equipment | Page::Alternate) {
+                self.attributes(gfx, f, stats, dpi);
+            }
+            match page {
+                Page::Role => self.role(gfx, f, hero, dpi),
+                Page::Equipment => self.equipment(gfx, f, hero, false),
+                Page::Alternate => self.equipment(gfx, f, hero, true),
+                Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
+            }
+        }
+    }
+
     /// An equipment page: a slot for each piece of the main set, or of the alternate set with
     /// the button that switches sets, as big as it is in the bag.
     fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, alt: bool) {
@@ -5515,6 +5516,18 @@ impl Ui {
                 .then(|| data::text("tip_sell").replace("%s", &(item.price / 3).to_string()));
             (item, sell)
         };
+        self.item_tip(gfx, f, hero, item, price_line, dpi);
+    }
+
+    fn item_tip(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        hero: &Hero,
+        item: &Item,
+        price_line: Option<String>,
+        dpi: f32,
+    ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let (title, title_color) = match quality(item.id) {
             Some((prefix, color, _)) => (format!("{prefix} {}", item.name), color),
@@ -5593,13 +5606,20 @@ impl Ui {
             lines.push((item.description.to_string(), WHITE));
         }
         let id = item.id;
-        self.tip(gfx, f, id, &lines, dpi);
+        self.tip(gfx, f, id, &lines, dpi)
     }
 
     /// `CDlgItemTip`, window 447: the icon at (10, 10), 14 px text from (75, 2) wrapped at 165;
     /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
     /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
-    fn tip(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, lines: &[(String, [f32; 4])], dpi: f32) {
+    fn tip(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        id: u32,
+        lines: &[(String, [f32; 4])],
+        dpi: f32,
+    ) -> (Vec2, Vec2) {
         let lines: Vec<_> = lines
             .iter()
             .flat_map(|(line, color)| {
@@ -5632,6 +5652,7 @@ impl Ui {
             let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);
             self.font.draw(gfx, f, line, p, TIP_PX, *color, dpi);
         }
+        (at, size)
     }
 
     fn hit(&self, p: Vec2) -> Option<&str> {
