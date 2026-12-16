@@ -315,13 +315,6 @@ const BUBBLE_TEXT_PAD: Vec2 = Vec2::new(12.0, 8.0);
 const MSG_TAG: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
-/// `msgbox.ini`'s `Default452`: its box size, text rect (from, width), 14 px text, and the
-/// middles of its OK and Cancel rects.
-const ASK: (Vec2, Vec2) = (Vec2::ZERO, Vec2::new(290.0, 108.0));
-const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
-const ASK_PX: f32 = 14.0;
-const ASK_OK: Vec2 = Vec2::new(133.5, 89.5);
-const ASK_CANCEL: Vec2 = Vec2::new(233.5, 89.5);
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
@@ -3640,30 +3633,47 @@ impl Ui {
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
-    fn confirm(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, window: &str, ask: &str, keys: [&str; 2]) {
+    /// `msgbox.ini` Default452, with the translated buttons centred as a pair.
+    fn confirm(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        dpi: f32,
+        window: &str,
+        ask: &str,
+        keys: [&str; 2],
+    ) {
+        const BOX: Vec2 = Vec2::new(290.0, 108.0);
+        const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
+        const ASK_PX: f32 = 14.0;
         let Some(origin) = self.at(window) else { return };
         let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
             return;
         };
-        let at = (origin + (self.size(window) - ASK.1) / 2.0).round();
-        self.part(gfx, f, &bg, (Vec2::ZERO, ASK.1), at, ASK.1, WHITE);
-        self.hot.push(("0-452".into(), at, ASK.1, false));
+        let at = (origin + (self.size(window) - BOX) / 2.0).round();
+        self.part(gfx, f, &bg, (Vec2::ZERO, BOX), at, BOX, WHITE);
+        self.hot.push(("0-452".into(), at, BOX, false));
         for (i, row) in self.font.wrap(ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
             let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
             self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
         }
-        for (key, label, centre) in [
-            (keys[0], "confirm_yes", ASK_OK),
-            (keys[1], "confirm_no", ASK_CANCEL),
-        ] {
-            let label = data::text(label);
+        let labels = [data::text("confirm_yes"), data::text("confirm_no")];
+        let width = labels
+            .iter()
+            .map(|label| Pill::width(&self.title, label))
+            .fold(60.0, f32::max);
+        let gap = 12.0;
+        let mut pos = at + Vec2::new(
+            (BOX.x - 2.0 * width - gap) / 2.0,
+            BOX.y - kit::PILL.1 as f32 - 10.0,
+        );
+        for (key, label) in keys.into_iter().zip(labels) {
             let down = self.down.as_deref() == Some(key);
-            let width = Pill::width(&self.title, label);
-            let at = at + centre - Vec2::new(width, kit::PILL.1 as f32) / 2.0;
             let size = self
                 .pill
-                .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
-            self.hot.push((key.into(), at, size, true));
+                .draw(gfx, f, &self.title, pos, width, label, down, dpi);
+            self.hot.push((key.into(), pos, size, true));
+            pos.x += width + gap;
         }
     }
 
