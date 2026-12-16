@@ -37,24 +37,24 @@ fn main() -> Result<()> {
             "--db" => db = value()?.into(),
             "--bind" => bind = value()?,
             "--data" => data = value()?.into(),
-            // `--role NAME=ROLE` sets a hero's role and stops.
+            // `--role EMAIL=ROLE` sets an account's role and stops.
             "--role" => grant = Some(value()?),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role NAME=ROLE"
+                "unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role EMAIL=ROLE"
             ),
         }
     }
     if let Some(grant) = grant {
-        let (name, role) = grant.split_once('=').context("--role takes NAME=ROLE")?;
+        let (email, role) = grant.split_once('=').context("--role takes EMAIL=ROLE")?;
         let keys = net::Role::ALL.map(net::Role::key).join(", ");
         let role =
             net::Role::by_key(role).with_context(|| format!("no role {role}; roles: {keys}"))?;
         ensure!(
-            Db::open(&db)?.set_role(name, role)?,
-            "no hero {name} in {}",
+            store::set_role(&store::open(&db)?, email, role)?,
+            "no account {email} in {}",
             db.display()
         );
-        eprintln!("{name} is now {}", role.key());
+        eprintln!("{email} is now {}", role.key());
         return Ok(());
     }
     let mut world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
@@ -85,22 +85,25 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
     let Up::Login {
+        ticket,
         name,
-        email,
-        password,
         profession,
     } = net::recv(&mut reader)?
     else {
         bail!("spoke before logging in");
     };
-    let name =
-        match Db(store::connect(db)?).login(name.trim(), email.trim(), &password, profession)? {
-            Ok(name) => name,
-            Err(why) => {
-                net::send(&mut writer, &Down::Refused(why))?;
-                return Ok(());
-            }
-        };
+    let db = Db(store::connect(db)?);
+    let login = match store::redeem(&db.0, &ticket)? {
+        Some(account) => db.login(name.trim(), account, profession)?,
+        None => Err(data::text("ticket_expired").into()),
+    };
+    let name = match login {
+        Ok(name) => name,
+        Err(why) => {
+            net::send(&mut writer, &Down::Refused(why))?;
+            return Ok(());
+        }
+    };
     stream.set_read_timeout(None)?;
     let (out, outbox) = mpsc::channel::<Down>();
     thread::spawn(move || {

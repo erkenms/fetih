@@ -2,12 +2,12 @@
 
 - **`crates/tq`**: Reads Conquer client files.
 - **`crates/client`**: Game client (server-only, no offline mode).
-  `cargo run --release -p client -- --email E --name N --password P` (or `FETIH_EMAIL` and `FETIH_PASSWORD`).
-- **`crates/web`**: Independent website on 127.0.0.1:8080 (`cargo run --release -p web`). Register accounts here. Templates and assets in `web/` reload on request. Generate local art with `build/tools/venv/bin/python web/art.py`.
-- **`crates/store`**: SQLite schema and account authentication shared by web and game. Both accept `--db FILE`.
+  `cargo run --release -p client -- --email E --password P --name N` (or `FETIH_EMAIL` and `FETIH_PASSWORD`). It gets a one-time ticket from the website (`--web URL`), so the website must run too; only the website sees passwords.
+- **`crates/web`**: Independent website on 127.0.0.1:8080 (`cargo run --release -p web`). Register accounts here. Templates and assets in `web/` reload on request. Generate local art and the heading font into `web/art/` with `build/tools/venv/bin/python web/art.py`.
+- **`crates/store`**: SQLite schema, accounts, sessions and game tickets, shared by web and game. Both accept `--db FILE`. No migrations: bump `SCHEMA` on a change and delete `state/fetih.db`.
 - **`crates/server`**: Single-process server on `net::PORT` (5816): `cargo run --release -p server`.
-  Reads map cells from client files, everything else from `data/`, heroes in SQLite (`state/fetih.db`). First message authenticates an existing account (auto-creating up to three named heroes per account) and plays on that connection.
-  - **Roles**: Set via `--role NAME=game_master` (`net::Role`: `banned`, `player`, `verified`, `moderator`, `game master`, `admin`). Only GMs/admins get the ` [GM]` tag, F12 dev panel, and `net::Command` (`teleport`, `items`, `level`, `refill`, `outfit`).
+  Reads map cells from client files, everything else from `data/`, heroes in SQLite (`state/fetih.db`). First message redeems a website ticket (auto-creating up to three named heroes per account) and plays on that connection.
+  - **Roles**: Kept per account; set via `--role EMAIL=game_master` (`net::Role`: `banned`, `player`, `verified` (confirmed e-mail), `moderator`, `game_master`). Only GMs get the ` [GM]` tag, F12 dev panel, and `net::Command` (`teleport`, `items`, `level`, `refill`, `outfit`).
   - **Authority & sync**: Server is authoritative for spawns (`data/spawns.toml`), visibility, combat (`crates/server/src/world/fight.rs`), and hero state. Client sends intents (`Up::*`), plays them locally immediately, applies server truth (`Down::*`), and never reports its predictions.
   - **Testing**: Headless `--script` keeps real time so two scripted clients can play together.
   - **World editing**: A GM's F12 NPCs/Spawns tabs change the live world and write `data/npcs.toml` / `data/spawns.toml` (`--data DIR`); commit those files.

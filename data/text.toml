@@ -1,13 +1,23 @@
 # What the game says, by our own key. `%s` is where a name goes. A comment is the English
 # the line was made from (the client's or the code's); a line with none was Turkish already.
 
-# Logging in.
+# Logging in, on the website and in the game.
 name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."  # A name is 2 to 15 letters or digits.
-no_password = "Şifre yok."  # No password.
-hero_limit = "Bu hesapta en fazla üç karakter oluşturabilirsin."
-wrong_password = "Yanlış şifre."  # Wrong password.
-name_taken = "Bu ad az önce alındı."  # That name was just taken.
+no_account = "Bu e-posta adresiyle kayıtlı bir hesap yok."
+wrong_password = "Parola yanlış."
 banned = "Bu hesap yasaklandı."
+too_many_tries = "Çok fazla deneme yaptın. Bir dakika sonra yeniden dene."
+ticket_expired = "Giriş biletinin süresi doldu. Yeniden giriş yap."
+hero_limit = "Bu hesapta en fazla üç karakter oluşturabilirsin."
+name_taken = "Bu ad alınmış."
+
+# The website's account forms.
+bad_email = "Geçerli bir e-posta adresi gir."
+short_password = "Parola en az 8 karakter olmalı."
+passwords_differ = "Parolalar eşleşmiyor."
+email_taken = "Bu e-posta adresiyle kayıtlı bir hesap zaten var."
+wrong_current_password = "Mevcut parola yanlış."
+password_changed = "Parolan değiştirildi."
 cant_load_hero = "Kahraman yüklenemedi."  # Could not load hero.
 
 # Told to one hero, in the system channel.

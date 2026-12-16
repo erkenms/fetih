@@ -1,20 +1,33 @@
+use std::collections::HashMap;
 use std::io::Read;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::net::IpAddr;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use minijinja::{Environment, context};
-use rand_core::{OsRng, RngCore};
-use rusqlite::{OptionalExtension, params};
+use net::Role;
+use rusqlite::{Connection, OptionalExtension, params};
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use store::hash_password;
-
-const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web");
 type Reply = Response<std::io::Cursor<Vec<u8>>>;
 
+/// Account form posts one address may send a minute.
+const TRIES: u32 = 10;
+
+struct Site {
+    root: PathBuf,
+    db: PathBuf,
+    tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+}
+
 fn main() -> Result<()> {
-    let mut path = PathBuf::from(store::DEFAULT_DB);
+    let mut site = Site {
+        root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
+        db: store::DEFAULT_DB.into(),
+        tries: Mutex::default(),
+    };
     let mut addr = "127.0.0.1:8080".to_string();
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
@@ -22,12 +35,13 @@ fn main() -> Result<()> {
             .next()
             .with_context(|| format!("{flag} needs a value"))?;
         match flag.as_str() {
-            "--db" => path = value.into(),
+            "--db" => site.db = value.into(),
+            "--root" => site.root = value.into(),
             "--bind" => addr = value,
-            _ => bail!("unknown flag {flag}\nflags: --db FILE --bind ADDR:PORT"),
+            _ => bail!("unknown flag {flag}\nflags: --db FILE --root DIR --bind ADDR:PORT"),
         }
     }
-    store::open(&path)?;
+    store::open(&site.db)?;
 
     let server = Server::http(addr).map_err(|e| anyhow::anyhow!("{e}"))?;
     eprintln!("web http://{}", server.server_addr());
@@ -35,7 +49,7 @@ fn main() -> Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for mut request in server.incoming_requests() {
-                    let response = handle(&mut request, &path).unwrap_or_else(|e| {
+                    let response = site.handle(&mut request).unwrap_or_else(|e| {
                         eprintln!("web: {e:#}");
                         Response::from_string("Sunucu hatası").with_status_code(500)
                     });
@@ -58,15 +72,33 @@ fn field<'a>(req: &'a Request, name: &'static str) -> &'a str {
         .map_or("", |h| h.value.as_str())
 }
 
-fn redirect(token: &str) -> Reply {
-    let age = if token.is_empty() { 0 } else { 604800 };
+fn text(status: u16, body: &str) -> Reply {
+    Response::from_string(body)
+        .with_status_code(status)
+        .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+}
+
+fn redirect(to: &str) -> Reply {
     Response::from_string("")
         .with_status_code(303)
-        .with_header(header("Location", "/"))
-        .with_header(header(
-            "Set-Cookie",
-            &format!("session={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={age}"),
-        ))
+        .with_header(header("Location", to))
+}
+
+fn cookie(req: &Request, token: &str) -> Header {
+    let age = if token.is_empty() {
+        0
+    } else {
+        store::SESSION_LIFE
+    };
+    let secure = if field(req, "X-Forwarded-Proto") == "https" {
+        "; Secure"
+    } else {
+        ""
+    };
+    header(
+        "Set-Cookie",
+        &format!("session={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={age}{secure}"),
+    )
 }
 
 fn valid_email(email: &str) -> bool {
@@ -81,198 +113,259 @@ fn valid_email(email: &str) -> bool {
         && domain.split('.').all(|part| !part.is_empty())
 }
 
-fn handle(req: &mut Request, db: &Path) -> Result<Reply> {
-    let path = req.url().split('?').next().unwrap().to_owned();
-    let root = Path::new(ROOT);
-    let mut error = "";
-    let token = field(req, "Cookie")
-        .split(';')
-        .find_map(|c| c.trim().strip_prefix("session="))
-        .unwrap_or("")
-        .to_owned();
-    if req.method() == &Method::Get {
-        let mime = match path.as_str() {
-            "/site.css" => "text/css",
-            "/clock.js" => "text/javascript",
-            "/assets/cinzel-900.woff2" => "font/woff2",
-            "/assets/dark.svg" | "/assets/parchment.svg" => "image/svg+xml",
-            "/art/hero.jpg" => "image/jpeg",
-            p if p.starts_with("/art/") && p.ends_with(".png") && !p[5..].contains('/') => {
-                "image/png"
-            }
-            _ => "",
-        };
-        if !mime.is_empty() {
-            return Ok(Response::from_data(std::fs::read(root.join(&path[1..]))?)
-                .with_header(header("Content-Type", mime)));
+/// What a page shows past its template: the form's error or notice, and what was typed.
+#[derive(Default)]
+struct Shown {
+    error: &'static str,
+    notice: &'static str,
+    typed: String,
+}
+
+impl Shown {
+    fn error(key: &str, typed: &str) -> Self {
+        Self {
+            error: data::text(key),
+            typed: typed.into(),
+            ..Self::default()
         }
-    } else if req.method() != &Method::Post {
-        return Ok(Response::from_string("").with_status_code(405));
     }
-    let c = &store::connect(db)?;
-    let account: Option<(i64, String)> = c
-        .query_row(
-            "SELECT a.id, a.email FROM session s JOIN account a ON s.account=a.id
-         WHERE token=? AND expires>unixepoch()",
-            [&token],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    if req.method() == &Method::Post {
+}
+
+impl Site {
+    /// False once `ip` has posted [`TRIES`] account forms within a minute.
+    fn may_try(&self, ip: Option<IpAddr>) -> bool {
+        let Some(ip) = ip else { return true };
+        let mut tries = self.tries.lock().unwrap();
+        let now = Instant::now();
+        tries.retain(|_, (since, _)| now.duration_since(*since).as_secs() < 60);
+        let (_, count) = tries.entry(ip).or_insert((now, 0));
+        *count += 1;
+        *count <= TRIES
+    }
+
+    fn handle(&self, req: &mut Request) -> Result<Reply> {
+        let path = req.url().split('?').next().unwrap().to_owned();
+        if matches!(req.method(), Method::Get | Method::Head)
+            && let Some(file) = self.file(&path)?
+        {
+            return Ok(file);
+        }
+        let c = &store::connect(&self.db)?;
+        let token = field(req, "Cookie")
+            .split(';')
+            .find_map(|c| c.trim().strip_prefix("session="))
+            .unwrap_or("")
+            .to_owned();
+        let account = store::session(c, &token)?;
+        match req.method() {
+            Method::Get | Method::Head => self.render(c, &path, account, Shown::default()),
+            Method::Post => self.post(req, c, &path, &token, account),
+            _ => Ok(text(405, "")),
+        }
+    }
+
+    /// The stylesheet, script or art at `path`, if it is one.
+    fn file(&self, path: &str) -> Result<Option<Reply>> {
+        let name = path
+            .strip_prefix("/art/")
+            .unwrap_or(path.trim_start_matches('/'));
+        let mime = match name.rsplit_once('.').map_or("", |(_, ext)| ext) {
+            "css" => "text/css",
+            "js" => "text/javascript",
+            "png" => "image/png",
+            "jpg" => "image/jpeg",
+            "ttf" => "font/ttf",
+            _ => return Ok(None),
+        };
+        if name.contains('/') || name.starts_with('.') {
+            return Ok(None);
+        }
+        let file = if path.starts_with("/art/") {
+            self.root.join("art").join(name)
+        } else if matches!(name, "site.css" | "clock.js") {
+            self.root.join(name)
+        } else {
+            return Ok(None);
+        };
+        Ok(Some(match std::fs::read(file) {
+            Ok(bytes) => Response::from_data(bytes).with_header(header("Content-Type", mime)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => text(404, ""),
+            Err(e) => return Err(e.into()),
+        }))
+    }
+
+    fn post(
+        &self,
+        req: &mut Request,
+        c: &Connection,
+        path: &str,
+        token: &str,
+        account: Option<(i64, String, Role)>,
+    ) -> Result<Reply> {
+        // The game client asks for its ticket without a cookie, so with no origin either.
+        let ticket = path == "/bilet";
         let host = field(req, "Host");
         let origin = field(req, "Origin");
-        if host.is_empty()
-            || !(origin == format!("http://{host}") || origin == format!("https://{host}"))
+        if !ticket
+            && (host.is_empty()
+                || !(origin == format!("http://{host}") || origin == format!("https://{host}")))
         {
-            return Ok(Response::from_string("").with_status_code(403));
+            return Ok(text(403, ""));
         }
         let mut body = String::new();
         req.as_reader().take(4097).read_to_string(&mut body)?;
         if body.len() > 4096 {
-            return Ok(Response::from_string("").with_status_code(413));
+            return Ok(text(413, ""));
         }
-        let form =
-            form_urlencoded::parse(body.as_bytes()).collect::<std::collections::HashMap<_, _>>();
+        let form = form_urlencoded::parse(body.as_bytes()).collect::<HashMap<_, _>>();
         let get = |key: &str| form.get(key).map_or("", |s| s.as_ref());
         let email = get("email").trim();
         let password = get("password");
-        let id = match path.as_str() {
-            "/cikis" => {
-                c.execute("DELETE FROM session WHERE token=?", [&token])?;
-                return Ok(redirect(""));
-            }
-            "/giris" => {
-                error = "E-posta veya parola yanlış.";
-                store::authenticate(c, email, password)?
-            }
-            "/kayit" => if !valid_email(email) {
-                error = "Geçerli bir e-posta adresi gir.";
-                None
-            } else if password.chars().count() < 8 {
-                error = "Parola en az 8 karakter olmalı.";
-                None
-            } else if password != get("confirm") {
-                error = "Parolalar eşleşmiyor.";
-                None
-            } else if c.execute(
-                "INSERT INTO account(email,password) VALUES (?,?) ON CONFLICT(email) DO NOTHING",
-                params![email, hash_password(password)?],
-            )? == 0
-            {
-                error = "Bu e-posta zaten kayıtlı.";
-                None
+        if path == "/cikis" {
+            store::end_session(c, token)?;
+            return Ok(redirect("/").with_header(cookie(req, "")));
+        }
+        if !matches!(path, "/giris" | "/kayit" | "/parola" | "/bilet") {
+            return Ok(text(404, ""));
+        }
+        if !self.may_try(req.remote_addr().map(|a| a.ip())) {
+            return if ticket {
+                Ok(text(429, data::text("too_many_tries")))
             } else {
-                Some(c.last_insert_rowid())
+                self.render(c, path, account, Shown::error("too_many_tries", email))
+            };
+        }
+        let shown = match path {
+            "/giris" | "/bilet" => match store::authenticate(c, email, password)? {
+                Ok(id) if ticket => return Ok(text(200, &store::new_ticket(c, id)?)),
+                Ok(id) => return self.logged_in(req, c, id),
+                Err(why) if ticket => return Ok(text(403, data::text(why))),
+                Err(why) => Shown::error(why, email),
             },
-            "/parola" if account.is_some() => {
-                let (id, email) = account.as_ref().unwrap();
-                if store::authenticate(c, email, get("current"))? != Some(*id) {
-                    error = "Mevcut parola yanlış.";
-                } else if password.chars().count() < 8 || password != get("confirm") {
-                    error = "Parolalar aynı ve en az 8 karakter olmalı.";
+            "/kayit" => {
+                if !valid_email(email) {
+                    Shown::error("bad_email", email)
+                } else if password.chars().count() < 8 {
+                    Shown::error("short_password", email)
+                } else if password != get("confirm") {
+                    Shown::error("passwords_differ", email)
+                } else if c.execute(
+                    "INSERT INTO account (email, password) VALUES (?, ?)
+                     ON CONFLICT (email) DO NOTHING",
+                    params![email, store::hash_password(password)?],
+                )? == 0
+                {
+                    Shown::error("email_taken", email)
                 } else {
-                    let tx = c.unchecked_transaction()?;
-                    if tx.execute(
-                        "UPDATE account SET password=? WHERE id=? AND EXISTS
-                         (SELECT 1 FROM session WHERE token=? AND expires>unixepoch())",
-                        params![hash_password(password)?, id, token],
-                    )? == 0
-                    {
-                        return Ok(redirect(""));
-                    }
-                    tx.execute("DELETE FROM session WHERE account=?", [id])?;
-                    tx.commit()?;
-                    return Ok(redirect(""));
+                    return self.logged_in(req, c, c.last_insert_rowid());
                 }
-                None
             }
-            _ => return Ok(Response::from_string("").with_status_code(404)),
+            _ => {
+                let Some((id, email, _)) = &account else {
+                    return Ok(redirect("/"));
+                };
+                if store::authenticate(c, email, get("current"))? != Ok(*id) {
+                    Shown::error("wrong_current_password", "")
+                } else if password.chars().count() < 8 {
+                    Shown::error("short_password", "")
+                } else if password != get("confirm") {
+                    Shown::error("passwords_differ", "")
+                } else {
+                    c.execute(
+                        "UPDATE account SET password = ? WHERE id = ?",
+                        params![store::hash_password(password)?, id],
+                    )?;
+                    store::end_other_sessions(c, *id, token)?;
+                    Shown {
+                        notice: data::text("password_changed"),
+                        ..Shown::default()
+                    }
+                }
+            }
         };
-        if let Some(id) = id {
-            let mut bytes = [0u8; 32];
-            OsRng.fill_bytes(&mut bytes);
-            let new_token = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
-            c.execute(
-                "DELETE FROM session WHERE expires<=unixepoch() OR token=?",
-                [&token],
-            )?;
-            c.execute(
-                "INSERT INTO session VALUES (?,?,unixepoch()+604800)",
-                params![new_token, id],
-            )?;
-            return Ok(redirect(&new_token));
-        }
+        self.render(c, path, account, shown)
     }
-    render(c, &path, account.map(|a| a.1), error)
-}
 
-fn render(
-    c: &rusqlite::Connection,
-    path: &str,
-    email: Option<String>,
-    mut error: &str,
-) -> Result<Reply> {
-    let root = Path::new(ROOT);
-    let login_error = if path == "/giris" {
-        std::mem::take(&mut error)
-    } else {
-        ""
-    };
-    let path = match path {
-        "/index.html" | "/giris" => "/",
-        p => p,
-    };
-    let page = match path {
-        "/" => "anasayfa",
-        "/kayit" => "hesap",
-        "/parola" if email.is_some() => "hesap",
-        "/parolami-unuttum"
-        | "/havadisler"
-        | "/siralamalar"
-        | "/indir"
-        | "/iletisim"
-        | "/oyun-kurallari"
-        | "/kullanim-kosullari"
-        | "/gizlilik" => &path[1..],
-        _ => return Ok(Response::from_string("Sayfa bulunamadı").with_status_code(404)),
-    };
-    let mut ranks = Vec::new();
-    if path == "/siralamalar" {
-        let mut query = c.prepare("SELECT name, profession, level FROM hero WHERE role BETWEEN 1 AND 3 ORDER BY level DESC, exp DESC, name LIMIT 100")?;
-        let mut rows = query.query([])?;
-        while let Some(row) = rows.next()? {
-            let class = data::get()
-                .profession(row.get(1)?)
-                .map_or("", |p| p.name.as_str());
-            ranks.push((row.get::<_, String>(0)?, class, row.get::<_, u32>(2)?));
-        }
+    fn logged_in(&self, req: &Request, c: &Connection, account: i64) -> Result<Reply> {
+        let token = store::new_session(c, account)?;
+        Ok(redirect("/").with_header(cookie(req, &token)))
     }
-    let mut env = Environment::new();
-    env.add_template_owned(
-        "index.html",
-        std::fs::read_to_string(root.join("index.html"))?,
-    )?;
-    env.add_template_owned(
-        "page.html",
-        std::fs::read_to_string(root.join(format!("pages/{page}.html")))?,
-    )?;
-    let online = c
-        .query_row(
-            "SELECT online FROM game_status WHERE id=1 AND updated >= unixepoch()-15",
-            [],
-            |row| row.get::<_, usize>(0),
-        )
-        .optional()?;
-    let html = env.get_template("page.html")?.render(context! {
-        path, error, login_error, ranks, email,
-        online,
-        now => SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64
-    })?;
-    Ok(Response::from_string(html)
-        .with_header(header("Content-Type", "text/html; charset=utf-8"))
-        .with_header(header("Cache-Control", "no-store"))
-        .with_header(header(
-            "Content-Security-Policy",
-            "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
-        )))
+
+    fn render(
+        &self,
+        c: &Connection,
+        path: &str,
+        account: Option<(i64, String, Role)>,
+        mut shown: Shown,
+    ) -> Result<Reply> {
+        let login_error = if path == "/giris" {
+            std::mem::take(&mut shown.error)
+        } else {
+            ""
+        };
+        let path = match path {
+            "/index.html" | "/giris" => "/",
+            p => p,
+        };
+        let page = match path {
+            "/" => "anasayfa",
+            "/kayit" => "hesap",
+            "/parola" if account.is_some() => "hesap",
+            "/parola" => return Ok(redirect("/")),
+            // A page has its own address only, and its address names its file.
+            p => p
+                .strip_prefix('/')
+                .filter(|slug| {
+                    !matches!(*slug, "" | "anasayfa" | "hesap")
+                        && slug.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+                })
+                .unwrap_or(""),
+        };
+        let file = self.root.join(format!("pages/{page}.html"));
+        if page.is_empty() || !file.is_file() {
+            return Ok(text(404, "Sayfa bulunamadı"));
+        }
+        let mut ranks = Vec::new();
+        if path == "/siralamalar" {
+            let mut query = c.prepare(
+                "SELECT h.name, h.profession, h.level FROM hero h JOIN account a ON h.account = a.id
+                 WHERE a.role BETWEEN ? AND ? ORDER BY h.level DESC, h.exp DESC, h.name LIMIT 100",
+            )?;
+            let mut rows = query.query(params![Role::Player.number(), Role::Moderator.number()])?;
+            while let Some(row) = rows.next()? {
+                let class = data::get()
+                    .profession(row.get(1)?)
+                    .map_or("", |p| p.name.as_str());
+                ranks.push((row.get::<_, String>(0)?, class, row.get::<_, u32>(2)?));
+            }
+        }
+        let mut env = Environment::new();
+        env.add_template_owned(
+            "index.html",
+            std::fs::read_to_string(self.root.join("index.html"))?,
+        )?;
+        env.add_template_owned("page.html", std::fs::read_to_string(file)?)?;
+        let online = c
+            .query_row(
+                "SELECT online FROM game_status WHERE id = 1 AND updated >= unixepoch() - 15",
+                [],
+                |row| row.get::<_, usize>(0),
+            )
+            .optional()?;
+        let html = env.get_template("page.html")?.render(context! {
+            path, login_error, ranks, online,
+            error => shown.error,
+            notice => shown.notice,
+            typed => shown.typed,
+            email => account.map(|a| a.1),
+            now => SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64
+        })?;
+        Ok(Response::from_string(html)
+            .with_header(header("Content-Type", "text/html; charset=utf-8"))
+            .with_header(header("Cache-Control", "no-store"))
+            .with_header(header(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'",
+            )))
+    }
 }

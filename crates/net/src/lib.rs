@@ -33,28 +33,28 @@ pub enum Step {
     Charge,
 }
 
-/// What an account may do, kept by the server. The developer panel is for game masters and
-/// admins: the client shows it to them, and the server does what it asks only for them.
+/// What an account may do, kept by the server. The developer panel is for game masters: the
+/// client shows it to them, and the server does what it asks only for them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Role {
     /// May not log in.
     Banned,
+    /// Registered.
     #[default]
     Player,
+    /// Confirmed its e-mail address.
     Verified,
     Moderator,
     GameMaster,
-    Admin,
 }
 
 impl Role {
-    pub const ALL: [Role; 6] = [
+    pub const ALL: [Role; 5] = [
         Role::Banned,
         Role::Player,
         Role::Verified,
         Role::Moderator,
         Role::GameMaster,
-        Role::Admin,
     ];
 
     /// The developer panel's teleports, items and the like.
@@ -62,7 +62,7 @@ impl Role {
         self >= Role::GameMaster
     }
 
-    /// Its number in the database, 0 (banned) to 5 (admin).
+    /// Its number in the database, 0 (banned) to 4 (game master).
     pub fn number(self) -> u8 {
         self as u8
     }
@@ -71,16 +71,9 @@ impl Role {
         Self::ALL.get(usize::from(n)).copied()
     }
 
-    /// As it is typed: `banned`, `player`, `verified`, `moderator`, `game_master`, `admin`.
+    /// As it is typed: `banned`, `player`, `verified`, `moderator`, `game_master`.
     pub fn key(self) -> &'static str {
-        [
-            "banned",
-            "player",
-            "verified",
-            "moderator",
-            "game_master",
-            "admin",
-        ][self as usize]
+        ["banned", "player", "verified", "moderator", "game_master"][self as usize]
     }
 
     pub fn by_key(key: &str) -> Option<Self> {
@@ -472,11 +465,11 @@ pub struct SpawnArea {
 /// Client to server. It says what the player wants; the server says what came of it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
-    /// The first message: plays `name`, made with `profession` if it's new.
+    /// The first message: plays `name`, made with `profession` if it's new, on the account a
+    /// ticket from the website is for.
     Login {
+        ticket: String,
         name: String,
-        email: String,
-        password: String,
         profession: u8,
     },
     /// The hero set off for `cell`: a step, or a jump's landing.
@@ -558,7 +551,7 @@ pub enum Up {
     /// What the hero's attacks may hit.
     PkMode(PkMode),
     Subclass(SubclassAct),
-    /// Only game masters and admins are heard.
+    /// Only game masters are heard.
     Command(Command),
     /// Times the round trip.
     Ping,

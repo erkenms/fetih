@@ -115,8 +115,8 @@ impl Npc {
             self.action = role::NPC_BLAZE;
             self.action_start = now;
             let delta = toward - self.pos;
-            self.greet_facing = (!self.fix_dir && delta.length_squared() > 1e-4)
-                .then(|| role::facing(delta));
+            self.greet_facing =
+                (!self.fix_dir && delta.length_squared() > 1e-4).then(|| role::facing(delta));
         }
     }
 
@@ -176,18 +176,27 @@ fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
         .ok()
 }
 
+/// A ticket for the game server from the website at `web`, which alone sees the password.
+pub fn ticket(web: &str, email: &str, password: &str) -> Result<String> {
+    match ureq::post(&format!("{web}/bilet")).send_form(&[("email", email), ("password", password)])
+    {
+        Ok(reply) => Ok(reply.into_string()?),
+        Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
+        Err(e) => Err(e).with_context(|| format!("log in at {web}")),
+    }
+}
+
 impl Online {
     #[cfg(test)]
     pub fn knows_monster(&self, id: u32) -> bool {
         self.monsters.contains_key(&id)
     }
 
-    /// Logs in as `name`, made `profession` if new.
+    /// Logs in as `name`, made `profession` if new, with a ticket from [`ticket`].
     pub fn connect(
         addr: &str,
+        ticket: &str,
         name: &str,
-        email: &str,
-        password: &str,
         profession: u8,
     ) -> Result<(Self, net::Hero, u64)> {
         let addr = if addr.contains(':') {
@@ -198,9 +207,8 @@ impl Online {
         let mut stream = TcpStream::connect(&addr).with_context(|| format!("connect to {addr}"))?;
         stream.set_nodelay(true)?;
         let login = Up::Login {
+            ticket: ticket.into(),
             name: name.into(),
-            email: email.into(),
-            password: password.into(),
             profession,
         };
         net::send(&mut stream, &login)?;
@@ -1042,15 +1050,8 @@ impl Game {
                     };
                     if magic.sort == crate::skill::BLADE_TEMPEST {
                         let dash = self.world.dash(p.hero.cell, self.world.world_to_cell(to));
-                        p.hero.dash(
-                            now,
-                            to,
-                            dash,
-                            art.action,
-                            &self.vfs,
-                            &self.db,
-                            &mut p.model,
-                        );
+                        p.hero
+                            .dash(now, to, dash, art.action, &self.vfs, &self.db, &mut p.model);
                     } else if art.action > 0 && !crate::skill::passive(magic.sort) {
                         p.hero.cast(
                             now,

@@ -19,38 +19,38 @@ impl Db {
         Ok(())
     }
 
+    /// `name`'s hero if `account` owns it, or a new one with `profession` if there's none.
     pub fn login(
         &self,
         name: &str,
-        email: &str,
-        password: &str,
+        account: i64,
         profession: u8,
     ) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err(data::text("name_rules").into()));
         }
-        if password.is_empty() {
-            return Ok(Err(data::text("no_password").into()));
+        let role: u8 =
+            self.0
+                .query_row("SELECT role FROM account WHERE id = ?", [account], |r| {
+                    r.get(0)
+                })?;
+        if role == net::Role::Banned.number() {
+            return Ok(Err(data::text("banned").into()));
         }
-        let Some(owner) = store::authenticate(&self.0, email, password)? else {
-            return Ok(Err(data::text("wrong_password").into()));
-        };
         let found = self
             .0
             .query_row(
-                "SELECT name, role, account FROM hero WHERE name = ?",
+                "SELECT name, account FROM hero WHERE name = ?",
                 [name],
-                |r| Ok((r.get(0)?, r.get::<_, u8>(1)?, r.get::<_, i64>(2)?)),
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
             )
             .optional()?;
-        if let Some((name, role, account)) = found {
-            if owner != account {
-                return Ok(Err(data::text("name_taken").into()));
-            }
-            if role == net::Role::Banned.number() {
-                return Ok(Err(data::text("banned").into()));
-            }
-            return Ok(Ok(name));
+        if let Some((name, owner)) = found {
+            return Ok(if owner == account {
+                Ok(name)
+            } else {
+                Err(data::text("name_taken").into())
+            });
         }
         let profession = data::get()
             .profession(profession)
@@ -65,7 +65,7 @@ impl Db {
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
         let count: usize = tx.query_row(
             "SELECT count(*) FROM hero WHERE account = ?",
-            [owner],
+            [account],
             |r| r.get(0),
         )?;
         if count >= 3 {
@@ -77,7 +77,7 @@ impl Db {
              VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
             params![
                 name,
-                owner,
+                account,
                 profession,
                 start.map.key(),
                 start.at[0],
@@ -100,18 +100,11 @@ impl Db {
         })
     }
 
-    /// Sets `name`'s role; false if there's no such hero.
-    pub fn set_role(&self, name: &str, role: net::Role) -> Result<bool> {
-        Ok(self.0.execute(
-            "UPDATE hero SET role = ?2 WHERE name = ?1",
-            params![name, role.number()],
-        )? > 0)
-    }
-
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on,
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
+                    (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, bank
                  FROM hero WHERE name = ?1",
                 [name],
@@ -290,22 +283,26 @@ mod account_tests {
     #[test]
     fn account_owns_up_to_three_heroes() -> Result<()> {
         let db = Db::open(Path::new(":memory:"))?;
-        assert!(db.login("NewHero", "", "password", 10)?.is_err());
+        let mut accounts = Vec::new();
         for email in ["one@example.org", "two@example.org"] {
             db.0.execute(
-                "INSERT INTO account(email,password) VALUES (?,?)",
-                params![email, store::hash_password("password")?],
+                "INSERT INTO account (email, password) VALUES (?, '')",
+                [email],
             )?;
+            accounts.push(db.0.last_insert_rowid());
         }
-        let login = |name| db.login(name, "ONE@example.org", "password", 10).unwrap();
+        let login = |name| db.login(name, accounts[0], 10).unwrap();
         for name in ["Bir", "Iki", "Uc"] {
             assert_eq!(login(name), Ok(name.to_string()));
         }
         assert_eq!(login("Dort"), Err(data::text("hero_limit").into()));
         assert_eq!(login("bir"), Ok("Bir".to_string()));
-        assert!(db.login("Bir", "", "password", 10)?.is_err());
-        assert!(db.login("Bir", "two@example.org", "password", 10)?.is_err());
-        assert!(db.login("Bir", "one@example.org", "wrong", 10)?.is_err());
+        assert_eq!(
+            db.login("Bir", accounts[1], 10)?,
+            Err(data::text("name_taken").into())
+        );
+        store::set_role(&db.0, "one@example.org", net::Role::Banned)?;
+        assert_eq!(login("Bir"), Err(data::text("banned").into()));
         Ok(())
     }
 }

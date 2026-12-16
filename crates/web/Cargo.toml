@@ -9,7 +9,7 @@ anyhow.workspace = true
 rusqlite.workspace = true
 store = { path = "../store" }
 data = { path = "../data" }
-rand_core = { version = "0.6", features = ["getrandom"] }
+net = { path = "../net" }
 tiny_http = "0.12"
 minijinja = "2"
 form_urlencoded = "1"

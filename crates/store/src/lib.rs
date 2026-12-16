@@ -1,27 +1,24 @@
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use argon2::Argon2;
-use argon2::password_hash::rand_core::OsRng;
+use argon2::password_hash::rand_core::{OsRng, RngCore};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
-use rusqlite::{Connection, OptionalExtension};
+use net::Role;
+use rusqlite::{Connection, OptionalExtension, params};
+use sha2::{Digest, Sha256};
 
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
-pub fn hash_password(password: &str) -> Result<String> {
-    Ok(Argon2::default()
-        .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
-        .map_err(|e| anyhow::anyhow!("{e}"))?
-        .to_string())
-}
+/// Bumped on each change to the tables below; an older file is refused, not migrated.
+const SCHEMA: i64 = 2;
 
-fn verifies(hash: &str, password: &str) -> Result<bool> {
-    let hash = PasswordHash::new(hash).map_err(|e| anyhow::anyhow!("{e}"))?;
-    Ok(Argon2::default()
-        .verify_password(password.as_bytes(), &hash)
-        .is_ok())
-}
+/// How long a website login lasts, in seconds.
+pub const SESSION_LIFE: i64 = 7 * 24 * 60 * 60;
+
+/// How long the game client has to use a ticket from the website, in seconds.
+const TICKET_LIFE: i64 = 60;
 
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -30,62 +27,77 @@ pub fn open(path: &Path) -> Result<Connection> {
     let c = connect(path)?;
     c.pragma_update(None, "journal_mode", "wal")?;
     c.pragma_update(None, "synchronous", "NORMAL")?;
-    c.execute_batch(
-            "CREATE TABLE IF NOT EXISTS account (
-                id INTEGER PRIMARY KEY,
-                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-                password TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS session (
-                token TEXT PRIMARY KEY,
-                account INTEGER NOT NULL REFERENCES account(id),
-                expires INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS hero (
-                name TEXT PRIMARY KEY COLLATE NOCASE,
-                account INTEGER NOT NULL REFERENCES account(id),
-                profession INTEGER NOT NULL,
-                level INTEGER NOT NULL,
-                exp INTEGER NOT NULL,
-                map TEXT NOT NULL,
-                x INTEGER NOT NULL,
-                y INTEGER NOT NULL,
-                hp INTEGER NOT NULL,
-                mp INTEGER NOT NULL,
-                silver INTEGER NOT NULL DEFAULT 0,
-                died_at INTEGER NOT NULL DEFAULT 0,
-                shackled_until INTEGER NOT NULL DEFAULT 0,
-                protected_until INTEGER NOT NULL DEFAULT 0,
-                pk_points INTEGER NOT NULL DEFAULT 0,
-                -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
-                pk_mode INTEGER NOT NULL DEFAULT 3,
-                -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
-                role INTEGER NOT NULL DEFAULT 1,
-                -- The skills it knows: magic type:level[:experience], comma separated.
-                skills TEXT NOT NULL DEFAULT '',
-                -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
-                alt_on INTEGER NOT NULL DEFAULT 0,
-                -- Its subclasses: key:level, comma separated.
-                subclasses TEXT NOT NULL DEFAULT '',
-                bank BLOB,
-                study INTEGER NOT NULL DEFAULT 0,
-                created INTEGER NOT NULL DEFAULT (unixepoch())
-            );
-            CREATE TABLE IF NOT EXISTS item (
-                hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-                worn INTEGER NOT NULL,
-                slot INTEGER NOT NULL,
-                type INTEGER NOT NULL,
-                amount INTEGER NOT NULL,
-                PRIMARY KEY (hero, worn, slot)
-            );
-            CREATE INDEX IF NOT EXISTS hero_account ON hero(account);
-            CREATE TABLE IF NOT EXISTS game_status (
-                id INTEGER PRIMARY KEY CHECK(id=1),
-                online INTEGER NOT NULL,
-                updated INTEGER NOT NULL
-            )",
-        )?;
+    let version: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let tables: i64 = c.query_row("SELECT count(*) FROM sqlite_schema", [], |r| r.get(0))?;
+    if version != SCHEMA && tables > 0 {
+        bail!(
+            "{} has schema {version}, not {SCHEMA}: delete it to start again",
+            path.display()
+        );
+    }
+    c.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS account (
+            id INTEGER PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password TEXT NOT NULL,
+            -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master.
+            role INTEGER NOT NULL DEFAULT 1
+        );
+        -- Website logins and game tickets, kept by their tokens' SHA-256.
+        CREATE TABLE IF NOT EXISTS session (
+            digest TEXT PRIMARY KEY,
+            account INTEGER NOT NULL REFERENCES account(id),
+            expires INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ticket (
+            digest TEXT PRIMARY KEY,
+            account INTEGER NOT NULL REFERENCES account(id),
+            expires INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS hero (
+            name TEXT PRIMARY KEY COLLATE NOCASE,
+            account INTEGER NOT NULL REFERENCES account(id),
+            profession INTEGER NOT NULL,
+            level INTEGER NOT NULL,
+            exp INTEGER NOT NULL,
+            map TEXT NOT NULL,
+            x INTEGER NOT NULL,
+            y INTEGER NOT NULL,
+            hp INTEGER NOT NULL,
+            mp INTEGER NOT NULL,
+            silver INTEGER NOT NULL DEFAULT 0,
+            died_at INTEGER NOT NULL DEFAULT 0,
+            shackled_until INTEGER NOT NULL DEFAULT 0,
+            protected_until INTEGER NOT NULL DEFAULT 0,
+            pk_points INTEGER NOT NULL DEFAULT 0,
+            -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
+            pk_mode INTEGER NOT NULL DEFAULT 3,
+            -- The skills it knows: magic type:level[:experience], comma separated.
+            skills TEXT NOT NULL DEFAULT '',
+            -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
+            alt_on INTEGER NOT NULL DEFAULT 0,
+            -- Its subclasses: key:level, comma separated.
+            subclasses TEXT NOT NULL DEFAULT '',
+            bank BLOB,
+            study INTEGER NOT NULL DEFAULT 0,
+            created INTEGER NOT NULL DEFAULT (unixepoch())
+        );
+        CREATE TABLE IF NOT EXISTS item (
+            hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            worn INTEGER NOT NULL,
+            slot INTEGER NOT NULL,
+            type INTEGER NOT NULL,
+            amount INTEGER NOT NULL,
+            PRIMARY KEY (hero, worn, slot)
+        );
+        CREATE INDEX IF NOT EXISTS hero_account ON hero(account);
+        CREATE TABLE IF NOT EXISTS game_status (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            online INTEGER NOT NULL,
+            updated INTEGER NOT NULL
+        );
+        PRAGMA user_version = {SCHEMA};"
+    ))?;
     Ok(c)
 }
 
@@ -96,18 +108,157 @@ pub fn connect(path: &Path) -> Result<Connection> {
     Ok(c)
 }
 
-pub fn authenticate(c: &Connection, email: &str, password: &str) -> Result<Option<i64>> {
-    let row = c
+pub fn hash_password(password: &str) -> Result<String> {
+    Ok(Argon2::default()
+        .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .to_string())
+}
+
+/// The account `email` and `password` open, or the `data::text` key of why not.
+pub fn authenticate(
+    c: &Connection,
+    email: &str,
+    password: &str,
+) -> Result<Result<i64, &'static str>> {
+    let Some((id, hash, role)) = c
         .query_row(
-            "SELECT id, password FROM account WHERE email = ?1",
+            "SELECT id, password, role FROM account WHERE email = ?",
             [email],
-            |r| Ok((r.get(0)?, r.get::<_, String>(1)?)),
+            |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get::<_, u8>(2)?)),
         )
-        .optional()?;
-    if let Some((id, hash)) = row
-        && verifies(&hash, password)?
+        .optional()?
+    else {
+        return Ok(Err("no_account"));
+    };
+    let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
+    if Argon2::default()
+        .verify_password(password.as_bytes(), &hash)
+        .is_err()
     {
-        return Ok(Some(id));
+        return Ok(Err("wrong_password"));
     }
-    Ok(None)
+    if role == Role::Banned.number() {
+        return Ok(Err("banned"));
+    }
+    Ok(Ok(id))
+}
+
+/// Sets the role of the account `email`; false if there's none.
+pub fn set_role(c: &Connection, email: &str, role: Role) -> Result<bool> {
+    Ok(c.execute(
+        "UPDATE account SET role = ? WHERE email = ?",
+        params![role.number(), email],
+    )? > 0)
+}
+
+fn digest(token: &str) -> String {
+    Sha256::digest(token.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// A new random token for `account` in `table` (`session` or `ticket`).
+fn issue(c: &Connection, table: &str, account: i64, life: i64) -> Result<String> {
+    let mut bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    c.execute(
+        &format!("DELETE FROM {table} WHERE expires <= unixepoch()"),
+        [],
+    )?;
+    c.execute(
+        &format!("INSERT INTO {table} VALUES (?, ?, unixepoch() + ?)"),
+        params![digest(&token), account, life],
+    )?;
+    Ok(token)
+}
+
+pub fn new_session(c: &Connection, account: i64) -> Result<String> {
+    issue(c, "session", account, SESSION_LIFE)
+}
+
+/// The account logged in with the website cookie `token`: its id, e-mail and role.
+pub fn session(c: &Connection, token: &str) -> Result<Option<(i64, String, Role)>> {
+    Ok(c.query_row(
+        "SELECT a.id, a.email, a.role FROM session s JOIN account a ON s.account = a.id
+         WHERE s.digest = ? AND s.expires > unixepoch()",
+        [digest(token)],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .optional()?
+    .map(|(id, email, role)| (id, email, Role::from_number(role).unwrap_or_default())))
+}
+
+pub fn end_session(c: &Connection, token: &str) -> Result<()> {
+    c.execute("DELETE FROM session WHERE digest = ?", [digest(token)])?;
+    Ok(())
+}
+
+/// Ends every session of `account` but the one `token` keeps.
+pub fn end_other_sessions(c: &Connection, account: i64, token: &str) -> Result<()> {
+    c.execute(
+        "DELETE FROM session WHERE account = ? AND digest != ?",
+        params![account, digest(token)],
+    )?;
+    Ok(())
+}
+
+/// A ticket the game client hands the game server instead of the password.
+pub fn new_ticket(c: &Connection, account: i64) -> Result<String> {
+    issue(c, "ticket", account, TICKET_LIFE)
+}
+
+/// The account a ticket is for, using it up.
+pub fn redeem(c: &Connection, ticket: &str) -> Result<Option<i64>> {
+    Ok(c.query_row(
+        "DELETE FROM ticket WHERE digest = ? AND expires > unixepoch() RETURNING account",
+        [digest(ticket)],
+        |r| r.get(0),
+    )
+    .optional()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tickets_and_sessions_open_only_their_account() -> Result<()> {
+        let c = open(Path::new(":memory:"))?;
+        c.execute(
+            "INSERT INTO account (email, password) VALUES ('a@b.co', ?)",
+            [hash_password("password")?],
+        )?;
+        assert_eq!(
+            authenticate(&c, "x@b.co", "password")?.err(),
+            Some("no_account")
+        );
+        assert_eq!(
+            authenticate(&c, "A@B.co", "wrong")?.err(),
+            Some("wrong_password")
+        );
+        let id = authenticate(&c, "A@B.co", "password")?.unwrap();
+
+        let ticket = new_ticket(&c, id)?;
+        assert_eq!(redeem(&c, "nonsense")?, None);
+        assert_eq!(redeem(&c, &ticket)?, Some(id));
+        assert_eq!(redeem(&c, &ticket)?, None);
+
+        let one = new_session(&c, id)?;
+        let two = new_session(&c, id)?;
+        let stored: String = c.query_row("SELECT digest FROM session LIMIT 1", [], |r| r.get(0))?;
+        assert!(stored != one && stored != two);
+        end_other_sessions(&c, id, &two)?;
+        assert!(session(&c, &one)?.is_none());
+        assert_eq!(session(&c, &two)?.unwrap().1, "a@b.co");
+
+        assert!(set_role(&c, "a@b.co", Role::Banned)?);
+        assert_eq!(
+            authenticate(&c, "a@b.co", "password")?.err(),
+            Some("banned")
+        );
+        Ok(())
+    }
 }

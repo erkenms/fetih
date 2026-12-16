@@ -16,6 +16,7 @@ pollster.workspace = true
 rodio.workspace = true
 net = { path = "../net" }
 tq = { path = "../tq" }
+ureq = "2"
 wgpu.workspace = true
 winit.workspace = true
 

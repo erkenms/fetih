@@ -2853,16 +2853,17 @@ mod tests {
 
     fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Receiver<Down> {
         let email = format!("{name}@example.org");
-        world
+        let account = world
             .db
             .0
-            .execute(
-                "INSERT OR IGNORE INTO account(email,password) VALUES (?,?)",
-                rusqlite::params![email, store::hash_password("test").unwrap()],
+            .query_row(
+                "INSERT INTO account (email, password, role) VALUES (?, '', ?)
+                 ON CONFLICT (email) DO UPDATE SET role = excluded.role RETURNING id",
+                rusqlite::params![email, role.number()],
+                |r| r.get(0),
             )
             .unwrap();
-        let name = world.db.login(name, &email, "test", 10).unwrap().unwrap();
-        world.db.set_role(&name, role).unwrap();
+        let name = world.db.login(name, account, 10).unwrap().unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (stream, _) = listener.accept().unwrap();
@@ -4823,12 +4824,16 @@ mod tests {
         assert_eq!(world.players[&1].hero.cell, elsewhere);
         assert_eq!(world.players[&2].hero.cell, from);
 
-        world.db.set_role("Walker", net::Role::Banned).unwrap();
+        store::set_role(&world.db.0, "Walker@example.org", net::Role::Banned).unwrap();
+        let walker = world
+            .db
+            .0
+            .query_row("SELECT account FROM hero WHERE name = 'Walker'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert_eq!(
-            world
-                .db
-                .login("Walker", "Walker@example.org", "test", 10)
-                .unwrap(),
+            world.db.login("Walker", walker, 10).unwrap(),
             Err(data::text("banned").into())
         );
     }
