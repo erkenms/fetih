@@ -121,37 +121,18 @@ const GLOW_EDGE: f32 = 0.4;
 const QUALITY_GLOW: f32 = 0.7;
 /// An item's picture keeps this far in from the cells it takes.
 const ITEM_PAD: f32 = 3.0;
-/// Each slot's engraving in the equipment pages' pictures (`0-135`'s `OpenHole_EquipInBG`,
-/// `0-428`'s `Dialog16`), where GUI.ini puts the slot: left, top and side in px. Neither has
-/// a left hand or a hand accessory; they take the right hand's and its coat's. An engraving
-/// is drawn in an empty slot at most `ENGRAVING_MAX` cells wide, the slot frame's
-/// `ENGRAVING_FRAME` px left off, and the shape is what is darker than the slot by the first
-/// of `ENGRAVING_DEPTH`, full by the second more.
-const ENGRAVINGS: [(Gear, [f32; 3]); net::WORN_SLOTS] = [
-    (Gear::Head, [153.0, 8.0, 40.0]),
-    (Gear::Neck, [153.0, 57.0, 40.0]),
-    (Gear::Ring, [7.0, 55.0, 40.0]),
-    (Gear::Right, [154.0, 113.0, 38.0]),
-    (Gear::Left, [154.0, 113.0, 38.0]),
-    (Gear::Body, [153.0, 208.0, 40.0]),
-    (Gear::Boots, [7.0, 155.0, 40.0]),
-    (Gear::RightAccessory, [154.0, 154.0, 38.0]),
-    (Gear::LeftAccessory, [154.0, 154.0, 38.0]),
-    (Gear::Steed, [7.0, 205.0, 40.0]),
-    (Gear::Crop, [105.0, 308.0, 40.0]),
-    (Gear::Garment, [153.0, 248.0, 40.0]),
+/// Inside the frames of OpenHole_EquipInBG, excluding their bevels (x, y, side).
+const ENGRAVINGS: [(Gear, [usize; 3]); 9] = [
+    (Gear::Head, [157, 12, 32]),
+    (Gear::Boots, [11, 159, 32]),
+    (Gear::Neck, [157, 61, 32]),
+    (Gear::Ring, [11, 59, 32]),
+    (Gear::RightAccessory, [158, 158, 30]),
+    (Gear::LeftAccessory, [158, 158, 30]),
+    (Gear::Steed, [11, 209, 32]),
+    (Gear::Crop, [109, 312, 32]),
+    (Gear::Garment, [157, 252, 32]),
 ];
-const ALT_ENGRAVINGS: [(Gear, [f32; 3]); 7] = [
-    (Gear::Head, [153.0, 14.0, 40.0]),
-    (Gear::Neck, [153.0, 67.0, 40.0]),
-    (Gear::Ring, [153.0, 116.0, 40.0]),
-    (Gear::Right, [129.0, 170.0, 65.0]),
-    (Gear::Left, [129.0, 170.0, 65.0]),
-    (Gear::Body, [129.0, 245.0, 65.0]),
-    (Gear::Boots, [7.0, 269.0, 40.0]),
-];
-const ENGRAVING_MAX: f32 = 1.6;
-const ENGRAVING_FRAME: usize = 4;
 const ENGRAVING_DEPTH: (f32, f32) = (6.0, 8.0);
 /// Engravings are cut deeper than the picture's: their colour darkened by this.
 const ENGRAVING_SHADE: f32 = 0.5;
@@ -1164,37 +1145,75 @@ fn seam(f: &Frame) -> f32 {
     1.0 / f.snap.clamp(0.5, 1.0)
 }
 
-fn engraving_key(alt: bool, gear: Gear) -> String {
-    format!("engraving/{alt}/{gear:?}")
+fn engraving_key(gear: Gear) -> String {
+    format!("engraving/{gear:?}")
 }
 
-/// The engraved shape in the slot frame `side` px wide at `x`, `y` of an equipment page's
-/// picture: what is darker than the slot's ground, on nothing.
-fn engraving(img: &tq::tex::Rgba, x: usize, y: usize, side: usize) -> tq::tex::Rgba {
-    let (inset, w) = (ENGRAVING_FRAME, img.width as usize);
-    let n = side - 2 * inset;
+/// Extract the darker engraving without the background of its slot.
+fn engraving(
+    img: &tq::tex::Rgba,
+    gear: Gear,
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+) -> tq::tex::Rgba {
     let px = |i: usize, j: usize| {
-        let at =
-            ((y + inset + j).min(img.height as usize - 1) * w + (x + inset + i).min(w - 1)) * 4;
+        let at = ((y + j).min(img.height as usize - 1) * img.width as usize
+            + (x + i).min(img.width as usize - 1))
+            * 4;
         [img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]]
     };
     let lum = |p: [u8; 3]| (p[0] as f32 + p[1] as f32 + p[2] as f32) / 3.0;
-    let mut all: Vec<f32> = (0..n * n).map(|k| lum(px(k % n, k / n))).collect();
+    let mut all: Vec<f32> = (0..w * h).map(|k| lum(px(k % w, k / w))).collect();
     all.sort_by(f32::total_cmp);
     // The ground is most of the slot; the engraving is under it.
     let ground = all[all.len() * 3 / 4];
-    let mut pixels = Vec::with_capacity(n * n * 4);
-    for j in 0..n {
-        for i in 0..n {
+    let mut pixels = Vec::with_capacity(w * h * 4);
+    for j in 0..h {
+        for i in 0..w {
             let p = px(i, j);
-            let a = ((ground - lum(p) - ENGRAVING_DEPTH.0) / ENGRAVING_DEPTH.1).clamp(0.0, 1.0);
+            // The bevel and the engraved strokes share dark texels. Exclude the
+            // frame corners before lifting the larger engravings out of their slots.
+            let inside = match gear {
+                Gear::Right => {
+                    (43..=56).contains(&(i + j))
+                        || ((29..=45).contains(&j) && (3..=20).contains(&i))
+                }
+                Gear::Body => match j {
+                    0..=5 => (10..40).contains(&i),
+                    6..=12 => (4..46).contains(&i),
+                    13..=20 => true,
+                    _ => (7..43).contains(&i),
+                },
+                Gear::Head => match j {
+                    0 => false,
+                    1..=7 => (14..29).contains(&i),
+                    8..=12 => (12..20).contains(&i),
+                    _ => (6..23).contains(&i),
+                },
+                Gear::Boots => match j {
+                    0..=1 => false,
+                    2..=10 => (7..27).contains(&i),
+                    11..=24 => (9..24).contains(&i),
+                    _ => (4..31).contains(&i),
+                },
+                _ => true,
+            };
+            let a = if !inside {
+                0.0
+            } else if matches!(gear, Gear::Right | Gear::Body | Gear::Head | Gear::Boots) {
+                ((65.0 - lum(p)) / 10.0).clamp(0.0, 1.0)
+            } else {
+                ((ground - lum(p) - ENGRAVING_DEPTH.0) / ENGRAVING_DEPTH.1).clamp(0.0, 1.0)
+            };
             let dark = |c: u8| (c as f32 * ENGRAVING_SHADE) as u8;
             pixels.extend([dark(p[0]), dark(p[1]), dark(p[2]), (a * 255.0) as u8]);
         }
     }
     tq::tex::Rgba {
-        width: n as u32,
-        height: n as u32,
+        width: w as u32,
+        height: h as u32,
         pixels,
     }
 }
@@ -4810,23 +4829,29 @@ impl Ui {
     fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
         if !self.engraved {
             self.engraved = true;
-            for (alt, picture, places) in [
-                (false, "openhole_equipinbg", &ENGRAVINGS[..]),
-                (true, "dialog16", &ALT_ENGRAVINGS[..]),
-            ] {
-                let Some(img) = self
-                    .picture(picture, 0)
+            let picture = |name| {
+                self.picture(name, 0)
                     .and_then(|p| models.0.read(p))
                     .and_then(|d| tq::tex::decode(&d).ok())
-                else {
-                    continue;
-                };
-                for &(gear, [x, y, side]) in places {
+            };
+            if let Some(img) = picture("openhole_equipinbg") {
+                for (gear, [x, y, side]) in ENGRAVINGS {
                     gfx.upload(
-                        &engraving_key(alt, gear),
-                        &engraving(&img, x as usize, y as usize, side as usize),
+                        &engraving_key(gear),
+                        &engraving(&img, gear, x, y, side, side),
                     );
                 }
+            }
+            // Dialog16 has the larger originals, with the entire hilt inside the frame.
+            if let Some(img) = picture("dialog16") {
+                let blade = engraving(&img, Gear::Right, 137, 176, 52, 50);
+                for hand in [Gear::Left, Gear::Right] {
+                    gfx.upload(&engraving_key(hand), &blade);
+                }
+                gfx.upload(
+                    &engraving_key(Gear::Body),
+                    &engraving(&img, Gear::Body, 137, 251, 51, 50),
+                );
             }
         }
         let ids: Vec<u32> = self
@@ -5010,16 +5035,30 @@ impl Ui {
                 let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
                 self.framed_item(gfx, f, stack, pos, inner, hovered);
             } else {
-                let key = engraving_key(alt, gear);
+                let key = engraving_key(gear);
+                let uv = [0., 0., 1., 1.];
                 if gfx.has(&key) {
-                    let side = (inner.min_element() - 2.0 * ITEM_PAD).min(ENGRAVING_MAX * DOLL_GRID);
-                    f.quad(
-                        &key,
-                        (pos + (inner - side) / 2.0).round(),
-                        Vec2::splat(side),
-                        [0.0, 0.0, 1.0, 1.0],
-                        WHITE,
-                    );
+                    if matches!(gear, Gear::Left | Gear::Right) {
+                        // Turn the diagonal sword into the tall hand slot without stretching it.
+                        let centre = pos + inner * 0.5 + Vec2::X * 3.;
+                        let axis = Vec2::from_angle(-0.44);
+                        let half = Vec2::new(52., 50.) * (inner.y - 12.) / 130.;
+                        let corners = [
+                            Vec2::NEG_ONE,
+                            Vec2::new(1., -1.),
+                            Vec2::ONE,
+                            Vec2::new(-1., 1.),
+                        ];
+                        f.quad_points(
+                            &key,
+                            corners.map(|p| centre + axis.rotate(p * half)),
+                            uv,
+                            WHITE,
+                        );
+                    } else {
+                        let pad = if w > 1. { 5. } else { ITEM_PAD };
+                        f.quad(&key, pos + pad, inner - 2. * pad, uv, WHITE);
+                    }
                 }
             }
             if let Some(from) = self.drag
