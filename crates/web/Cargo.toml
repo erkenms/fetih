@@ -13,3 +13,6 @@ net = { path = "../net" }
 tiny_http = "0.12"
 minijinja = "2"
 form_urlencoded = "1"
+client = { path = "../client" }
+base64 = "0.22"
+percent-encoding = "2"

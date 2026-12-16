@@ -1,0 +1,22 @@
+{% extends "index.html" %}
+{% set title = hero.name %}
+
+{% block content %}
+{% call box("Karakter", "rank") %}
+<div class="identity">
+  <img class="face" src="/portre.png" alt="">
+  <div><strong>{{ hero.name }}</strong>{{ hero.profession }} · Seviye {{ hero.level }}</div>
+  <a href="/siralamalar">Sıralamalar{% if hero.place %} · #{{ hero.place }}{% endif %}</a>
+</div>
+{% set sheet = hero.sheet %}
+<div class="sheet">
+  <img width="{{ sheet.size[0] }}" height="{{ sheet.size[1] }}" src="data:image/png;base64,{{ sheet.image|safe }}" alt="{{ hero.name }} · Ekipman ve özellikler">
+  {% for tip in sheet.tips %}
+  <button aria-label="{{ tip.name }}" data-rect="{{ tip.rect|join(',') }}">
+    <img hidden width="{{ tip.size[0] }}" height="{{ tip.size[1] }}" src="data:image/png;base64,{{ tip.image|safe }}" alt="{{ tip.name }}">
+  </button>
+  {% endfor %}
+</div>
+<script defer src="/profile.js"></script>
+{% endcall %}
+{% endblock %}

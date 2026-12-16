@@ -3324,10 +3324,13 @@ name = "web"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64",
+ "client",
  "data",
  "form_urlencoded",
  "minijinja",
  "net",
+ "percent-encoding",
  "rusqlite",
  "store",
  "tiny_http",

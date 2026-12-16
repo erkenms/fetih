@@ -1,3 +1,4 @@
+mod characters;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::IpAddr;
@@ -26,6 +27,7 @@ struct Site {
     root: PathBuf,
     db: PathBuf,
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    profiles: Mutex<characters::Profiles>,
     hashing: Mutex<()>,
     queued: AtomicUsize,
 }
@@ -47,6 +49,7 @@ fn main() -> Result<()> {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
         db: store::DEFAULT_DB.into(),
         tries: Mutex::default(),
+        profiles: Mutex::default(),
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
     };
@@ -211,6 +214,9 @@ impl Site {
 
     /// The stylesheet, script or art at `path`, if it is one.
     fn file(&self, path: &str) -> Result<Option<Reply>> {
+        if path == "/portre.png" {
+            return characters::portrait().map(Some);
+        }
         let name = path
             .strip_prefix("/art/")
             .unwrap_or(path.trim_start_matches('/'));
@@ -227,7 +233,7 @@ impl Site {
         }
         let file = if path.starts_with("/art/") {
             self.root.join("art").join(name)
-        } else if matches!(name, "site.css" | "clock.js") {
+        } else if matches!(name, "site.css" | "clock.js" | "profile.js") {
             self.root.join(name)
         } else {
             return Ok(None);
@@ -372,12 +378,21 @@ impl Site {
         account: Option<(i64, String, Role)>,
         shown: Shown,
     ) -> Result<Reply> {
+        let mut hero = None;
         let path = if path == "/index.html" { "/" } else { path };
         let page = match path {
             "/" => "anasayfa",
             "/kayit" => "hesap",
             "/parola" if account.is_some() => "hesap",
             "/parola" => return Ok(redirect("/")),
+            "/karakter" => return Ok(text(404, "Sayfa bulunamadı")),
+            p if p.starts_with("/karakter/") => {
+                hero = characters::profile(c, &p["/karakter/".len()..], &self.profiles)?;
+                if hero.is_none() {
+                    return Ok(text(404, "Karakter bulunamadı"));
+                }
+                "karakter"
+            }
             // A page has its own address only, and its address names its file.
             p => p
                 .strip_prefix('/')
@@ -419,7 +434,7 @@ impl Site {
             )
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
-            path, ranks, online,
+            path, ranks, hero, online,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,
