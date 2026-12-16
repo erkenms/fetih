@@ -367,40 +367,49 @@ mod inventory_tests {
     }
 
     #[test]
+    fn shop_opens_on_the_hero_class_and_fills_eight_columns() {
+        let data = data::get();
+        let archer = data.profession_named("intern_archer").unwrap().id;
+        let mut stock = vec![data.items["stancher"]; 49];
+        stock.push(data.items["lucky_bow"]);
+        let mut shop = ShopUi::new(1, stock, Profession(archer));
+        assert_eq!(shop.tab, ShopTab::Class(&data.class(archer).name));
+        assert_eq!(shop.pages[0], [(0, 49)]);
+        shop.filter(ShopTab::Kind("shop_hp"));
+        assert_eq!(shop.pages[0].len(), 48);
+        assert_eq!(shop.pages[1], [(0, 48)]);
+        assert_eq!(cell_pos(7, SHOP_COLS), Vec2::new(7.0, 0.0));
+    }
+
+    #[test]
     fn shop_pages_fit_and_keep_stock_indices() {
         for npc in &data::get().npcs {
             let Some(data::Job::Sells(items)) = &npc.job else {
                 continue;
             };
-            let mut shop = ShopUi::new(1, items.clone());
+            let mut shop = ShopUi::new(1, items.clone(), Profession(10));
             let mut filtered = Vec::new();
-            for tab in std::iter::once("shop_all").chain(shop.tabs.clone().into_iter().skip(1)) {
+            for tab in shop.tabs.clone() {
                 shop.filter(tab);
                 assert_eq!(shop.page, 0);
-                let mut shown = Vec::new();
                 for page in &shop.pages {
                     assert!(!page.is_empty());
-                    let mut used = [false; 36];
+                    let mut used = [false; SHOP_COLS * SHOP_ROWS];
                     for &(cell, idx) in page {
-                        for c in Inventory::footprint(cell, items[idx]).unwrap() {
+                        assert_eq!(shop_category(items[idx]), tab);
+                        for c in
+                            rules::gear::footprint(cell, items[idx], SHOP_COLS, SHOP_ROWS).unwrap()
+                        {
                             assert!(!used[c]);
                             used[c] = true;
                         }
-                        shown.push(idx);
+                        filtered.push(idx);
                     }
-                }
-                if tab == "shop_all" {
-                    assert_eq!(shown, (0..items.len()).collect::<Vec<_>>());
-                } else {
-                    assert!(shown.iter().all(|&i| shop_category(items[i]) == tab));
-                    filtered.extend(shown);
                 }
                 shop.page = shop.pages.len() - 1;
             }
-            if !shop.tabs.is_empty() {
-                filtered.sort_unstable();
-                assert_eq!(filtered, (0..items.len()).collect::<Vec<_>>());
-            }
+            filtered.sort_unstable();
+            assert_eq!(filtered, (0..items.len()).collect::<Vec<_>>());
         }
     }
 
@@ -639,7 +648,7 @@ mod inventory_tests {
             .map(|cell| {
                 (
                     format!("bag {cell}"),
-                    cell_pos(cell) * GRID,
+                    cell_pos(cell, COLUMNS) * GRID,
                     Vec2::splat(GRID),
                     false,
                 )
@@ -846,19 +855,36 @@ pub enum ShopAct {
     Sell { npc: u32, slot: usize },
 }
 
+const SHOP_COLS: usize = 8;
 const SHOP_ROWS: usize = 6;
-const SHOP_TOP: f32 = 40.0;
 
-fn shop_category(id: u32) -> &'static str {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ShopTab {
+    Class(&'static str),
+    Kind(&'static str),
+}
+
+impl ShopTab {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Class(name) => name,
+            Self::Kind(key) => data::text(key),
+        }
+    }
+}
+
+fn shop_category(id: u32) -> ShopTab {
     let item = data::get().item(id);
-    match Gear::of(id) {
-        _ if is_arrow(id) || rules::gear::is_bow(id) => "shop_archery",
+    if let Some(i) = item
+        && i.profession != 0
+    {
+        return ShopTab::Class(&data::get().class(i.profession).name);
+    }
+    ShopTab::Kind(match Gear::of(id) {
         Some(Gear::Right) if rules::gear::is_two_handed(id) => "shop_two",
         Some(Gear::Right) => "shop_one",
-        Some(Gear::Left) => "kind_shield",
         Some(Gear::Head) if item.is_some_and(|i| i.kind_key == "earring") => "shop_jewelry",
-        Some(Gear::Head) => "shop_head",
-        Some(Gear::Body) => "shop_body",
+        Some(Gear::Head | Gear::Body | Gear::Left) => "shop_shared",
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
@@ -869,65 +895,80 @@ fn shop_category(id: u32) -> &'static str {
             Some(i) if i.mp > 0 => "shop_mp",
             _ => "shop_other",
         },
-    }
+    })
 }
 
 struct ShopUi {
     npc: u32,
     items: Vec<u32>,
-    tabs: Vec<&'static str>,
-    tab: &'static str,
-    // (bag cell, original stock index) on each page.
+    tabs: Vec<ShopTab>,
+    tab: ShopTab,
+    // (grid cell, original stock index) on each page.
     pages: Vec<Vec<(usize, usize)>>,
     page: usize,
     selling: bool,
 }
 
 impl ShopUi {
-    fn new(npc: u32, items: Vec<u32>) -> Self {
-        let mut tabs = vec!["shop_all"];
+    fn top(&self) -> f32 {
+        match self.tabs.len() {
+            0 | 1 => GRID_AT.y,
+            2..=5 => 40.0,
+            _ => 66.0,
+        }
+    }
+
+    fn new(npc: u32, items: Vec<u32>, profession: Profession) -> Self {
+        let mut tabs = Vec::new();
         for &id in &items {
             let category = shop_category(id);
             if !tabs.contains(&category) {
                 tabs.push(category);
             }
         }
-        if tabs.len() <= 2 {
-            tabs.clear();
-        }
+        tabs.sort_by_key(|t| match t {
+            ShopTab::Class(name) => *name,
+            ShopTab::Kind(_) => "",
+        });
+        let class = ShopTab::Class(&data::get().class(profession.0).name);
+        let tab = if tabs.contains(&class) {
+            class
+        } else {
+            tabs.first().copied().unwrap_or(ShopTab::Kind("shop_other"))
+        };
         let mut shop = Self {
             npc,
             items,
             tabs,
-            tab: "shop_all",
+            tab,
             pages: Vec::new(),
             page: 0,
             selling: false,
         };
-        shop.filter("shop_all");
+        shop.filter(tab);
         shop
     }
 
-    fn filter(&mut self, tab: &'static str) {
+    fn filter(&mut self, tab: ShopTab) {
         self.tab = tab;
         self.page = 0;
         self.pages = vec![Vec::new()];
-        let mut used = [false; COLUMNS * SHOP_ROWS];
+        let mut used = [false; SHOP_COLS * SHOP_ROWS];
         for (idx, &id) in self.items.iter().enumerate() {
-            if tab != "shop_all" && shop_category(id) != tab {
+            if shop_category(id) != tab {
                 continue;
             }
             let cell = (0..used.len())
                 .find(|&cell| {
-                    Inventory::footprint(cell, id)
-                        .is_some_and(|mut cells| cells.all(|c| c < used.len() && !used[c]))
+                    rules::gear::footprint(cell, id, SHOP_COLS, SHOP_ROWS)
+                        .is_some_and(|mut cells| cells.all(|c| !used[c]))
                 })
                 .unwrap_or_else(|| {
                     self.pages.push(Vec::new());
                     used.fill(false);
                     0
                 });
-            for c in Inventory::footprint(cell, id).unwrap() {
+            for c in rules::gear::footprint(cell, id, SHOP_COLS, SHOP_ROWS).unwrap() {
                 used[c] = true;
             }
             self.pages.last_mut().unwrap().push((cell, idx));
@@ -1112,9 +1153,8 @@ fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
     ]
 }
 
-/// A bag cell's column and row.
-fn cell_pos(cell: usize) -> Vec2 {
-    Vec2::new((cell % COLUMNS) as f32, (cell / COLUMNS) as f32)
+fn cell_pos(cell: usize, columns: usize) -> Vec2 {
+    Vec2::new((cell % columns) as f32, (cell / columns) as f32)
 }
 
 /// The size an item takes in a grid of cells `pitch` apart.
@@ -1659,26 +1699,6 @@ impl Ui {
             );
             bag.pos.x += bag.size.x - size.x;
             bag.size = size;
-        }
-        let bottom = SHOP_TOP + SHOP_ROWS as f32 * GRID;
-        for (key, x, y) in [
-            ("152-1550", 28.0, bottom + 10.0),
-            ("152-1551", 106.0, bottom + 10.0),
-            ("152-1553", 144.0, bottom + 8.0),
-            ("152-1104", 212.0, bottom + 8.0),
-        ] {
-            if let Some(c) = controls.get_mut(key) {
-                c.pos = Vec2::new(x, y);
-                if key == "152-1104" {
-                    c.size = Vec2::new(62.0, 20.0);
-                }
-            }
-        }
-        if let Some(shop) = controls.get_mut("0-152") {
-            shop.size = Vec2::new(
-                2.0 * GRID_AT.x + COLUMNS as f32 * GRID + 3.0,
-                bottom + BAG_FOOT,
-            );
         }
         // Weapon proficiency (`131-1505`) is unused; pull the subclass tab up into its slot.
         if let Some(pos) = controls.get("131-1505").map(|c| c.pos) {
@@ -3573,8 +3593,29 @@ impl Ui {
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
-    pub fn open_shop(&mut self, npc: u32, items: Vec<u32>) {
-        self.shop = Some(ShopUi::new(npc, items));
+    pub fn open_shop(&mut self, npc: u32, items: Vec<u32>, profession: Profession) {
+        let shop = ShopUi::new(npc, items, profession);
+        let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
+        for (key, x, y) in [
+            ("152-1550", 28.0, bottom + 10.0),
+            ("152-1551", 106.0, bottom + 10.0),
+            ("152-1553", 226.0, bottom + 8.0),
+            ("152-1104", 294.0, bottom + 8.0),
+        ] {
+            if let Some(c) = self.controls.get_mut(key) {
+                c.pos = Vec2::new(x, y);
+                if key == "152-1104" {
+                    c.size = Vec2::new(62.0, 20.0);
+                }
+            }
+        }
+        if let Some(shop) = self.controls.get_mut("0-152") {
+            shop.size = Vec2::new(
+                2.0 * GRID_AT.x + SHOP_COLS as f32 * GRID + 3.0,
+                bottom + BAG_FOOT,
+            );
+        }
+        self.shop = Some(shop);
         self.bag = true;
     }
 
@@ -3595,36 +3636,47 @@ impl Ui {
         let (page, selling, count) = (shop.page, shop.selling, shop.pages.len());
         let has_prev = page > 0;
         let has_next = page + 1 < count;
-        let width = shop
-            .tabs
-            .iter()
-            .map(|key| Pill::width(&self.title, data::text(key)) + 2.0)
-            .sum::<f32>();
-        let mut pos = at + Vec2::new(((size.x - width) / 2.0).round(), 10.0);
-        for &key in &shop.tabs {
-            let down = key == shop.tab || self.down.as_deref() == Some(key);
-            let button = self.pill.draw_colored(
-                gfx,
-                f,
-                &self.title,
-                pos,
-                0.0,
-                data::text(key),
-                down,
-                if down { WHITE } else { kit::BRASS },
-                dpi,
-            );
-            self.hot.push((key.into(), pos, button, true));
-            pos.x += button.x + 2.0;
+        let top = shop.top();
+        if shop.tabs.len() > 1 {
+            let per_row = if shop.tabs.len() > 5 {
+                shop.tabs.len().div_ceil(2)
+            } else {
+                shop.tabs.len()
+            };
+            for (row, tabs) in shop.tabs.chunks(per_row).enumerate() {
+                let step = (SHOP_COLS as f32 * GRID / tabs.len() as f32).floor();
+                let mut pos = at
+                    + Vec2::new(
+                        ((size.x - step * tabs.len() as f32) / 2.0).round(),
+                        10.0 + row as f32 * 26.0,
+                    );
+                for (col, &tab) in tabs.iter().enumerate() {
+                    let key = format!("shop_tab {}", row * per_row + col);
+                    let down = tab == shop.tab || self.down.as_deref() == Some(&key);
+                    let button = self.pill.draw_colored(
+                        gfx,
+                        f,
+                        &self.title,
+                        pos,
+                        step - 2.0,
+                        tab.label(),
+                        down,
+                        if down { WHITE } else { kit::BRASS },
+                        dpi,
+                    );
+                    self.hot.push((key, pos, button, true));
+                    pos.x += step;
+                }
+            }
         }
         let items: Vec<_> = shop.pages[page]
             .iter()
             .map(|&(cell, idx)| (cell, idx, shop.items[idx]))
             .collect();
-        let grid = at + Vec2::new(GRID_AT.x, SHOP_TOP);
-        self.item_grid(gfx, f, grid, SHOP_ROWS);
+        let grid = at + Vec2::new(GRID_AT.x, top);
+        self.item_grid(gfx, f, grid, SHOP_COLS, SHOP_ROWS);
         for (cell, idx, id) in items {
-            let pos = grid + cell_pos(cell) * GRID + FRAME;
+            let pos = grid + cell_pos(cell, SHOP_COLS) * GRID + FRAME;
             let size = footprint(id, GRID);
             let key = format!("shop {idx}");
             self.hot.push((key.clone(), pos, size, false));
@@ -3636,7 +3688,7 @@ impl Ui {
             let pos = at
                 + Vec2::new(
                     75.0 - (self.font.width(&label, PX) / 2.0).round(),
-                    SHOP_TOP + SHOP_ROWS as f32 * GRID + 10.0,
+                    top + SHOP_ROWS as f32 * GRID + 10.0,
                 );
             self.font.draw(gfx, f, &label, pos, PX, WHITE, dpi);
         }
@@ -4920,14 +4972,14 @@ impl Ui {
         }
     }
 
-    fn item_grid(&self, gfx: &mut Gfx, f: &mut Frame, grid: Vec2, rows: usize) {
-        let lines = Vec2::new(COLUMNS as f32, rows as f32) * GRID + (GRID - CELL_FRAME.1);
+    fn item_grid(&self, gfx: &mut Gfx, f: &mut Frame, grid: Vec2, columns: usize, rows: usize) {
+        let lines = Vec2::new(columns as f32, rows as f32) * GRID + (GRID - CELL_FRAME.1);
         kit::fill(gfx, f, grid + FRAME - (GRID - CELL_FRAME.1), lines, BLACK);
-        for cell in 0..COLUMNS * rows {
+        for cell in 0..columns * rows {
             self.cell_frame(
                 gfx,
                 f,
-                grid + cell_pos(cell) * GRID + FRAME,
+                grid + cell_pos(cell, columns) * GRID + FRAME,
                 Vec2::splat(CELL_FRAME.1),
             );
         }
@@ -4970,9 +5022,9 @@ impl Ui {
 
         let grid = at + GRID_AT;
         self.grid_at = grid;
-        self.item_grid(gfx, f, grid, ROWS_BAG);
+        self.item_grid(gfx, f, grid, COLUMNS, ROWS_BAG);
         for cell in 0..BAG {
-            let pos = grid + cell_pos(cell) * GRID;
+            let pos = grid + cell_pos(cell, COLUMNS) * GRID;
             self.hot
                 .push((format!("bag {cell}"), pos, Vec2::splat(GRID), false));
         }
@@ -4984,7 +5036,10 @@ impl Ui {
             if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
                 continue;
             }
-            let (pos, size) = (grid + cell_pos(i) * GRID + FRAME, footprint(stack.id, GRID));
+            let (pos, size) = (
+                grid + cell_pos(i, COLUMNS) * GRID + FRAME,
+                footprint(stack.id, GRID),
+            );
             self.grid_item(
                 gfx,
                 f,
@@ -5007,7 +5062,7 @@ impl Ui {
                 Some([_]) => SWAPS,
                 _ => BLOCKED,
             };
-            let pos = grid + cell_pos(cell) * GRID + FRAME;
+            let pos = grid + cell_pos(cell, COLUMNS) * GRID + FRAME;
             kit::fill(gfx, f, pos, footprint(stack.id, GRID), color);
         }
         if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
@@ -5876,7 +5931,10 @@ impl Ui {
             return Hit::Click;
         }
         if let Some(shop) = &mut self.shop
-            && let Some(&tab) = shop.tabs.iter().find(|&&tab| tab == key)
+            && let Some(idx) = key
+                .strip_prefix("shop_tab ")
+                .and_then(|s| s.parse::<usize>().ok())
+            && let Some(&tab) = shop.tabs.get(idx)
         {
             if tab != shop.tab {
                 shop.filter(tab);

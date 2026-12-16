@@ -124,6 +124,19 @@ pub fn size(id: u32) -> (usize, usize) {
     }
 }
 
+/// The cells an item covers when its top left is at `cell`, if it fits the grid.
+pub fn footprint(
+    cell: usize,
+    id: u32,
+    columns: usize,
+    rows: usize,
+) -> Option<impl Iterator<Item = usize>> {
+    let (w, h) = size(id);
+    let (x, y) = (cell % columns, cell / columns);
+    (x + w <= columns && y + h <= rows)
+        .then(|| (0..h).flat_map(move |dy| (0..w).map(move |dx| cell + dy * columns + dx)))
+}
+
 /// Throwing knives, by item number / 1000.
 pub const KNIFE: u32 = 613;
 /// Shields, by item type / 1000.
@@ -435,19 +448,11 @@ impl Inventory {
         Some(id)
     }
 
-    /// The cells `id` would take with its top left at `cell`, if they are all in the bag.
-    pub fn footprint(cell: usize, id: u32) -> Option<impl Iterator<Item = usize>> {
-        let (w, h) = size(id);
-        let (x, y) = (cell % BAG_COLUMNS, cell / BAG_COLUMNS);
-        (x + w <= BAG_COLUMNS && y + h <= BAG_ROWS)
-            .then(|| (0..h).flat_map(move |dy| (0..w).map(move |dx| cell + dy * BAG_COLUMNS + dx)))
-    }
-
     /// The bag slot of the item that takes `cell`.
     pub fn at_cell(&self, cell: usize) -> Option<usize> {
         self.bag.iter().enumerate().find_map(|(i, s)| {
             let stack = (*s)?;
-            Self::footprint(i, stack.id)?
+            footprint(i, stack.id, BAG_COLUMNS, BAG_ROWS)?
                 .any(|c| c == cell)
                 .then_some(i)
         })
@@ -457,7 +462,7 @@ impl Inventory {
     /// none if it would stick out of the bag.
     pub fn under(&self, cell: usize, id: u32, skip: Option<usize>) -> Option<Vec<usize>> {
         let mut found = Vec::new();
-        for c in Self::footprint(cell, id)? {
+        for c in footprint(cell, id, BAG_COLUMNS, BAG_ROWS)? {
             if let Some(i) = self
                 .at_cell(c)
                 .filter(|&i| Some(i) != skip && !found.contains(&i))
