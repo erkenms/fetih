@@ -5,8 +5,11 @@ const istanbul = new Intl.DateTimeFormat("tr-TR", {
   minute: "2-digit",
 });
 
+const start = performance.now();
+const server = Number(clock.dataset.now);
+
 function showTime() {
-  clock.textContent = istanbul.format(new Date());
+  clock.textContent = istanbul.format(server + performance.now() - start);
 }
 
 showTime();

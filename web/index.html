@@ -1,56 +1,71 @@
+{% macro box(heading, icon) -%}
+<section class="box">
+  <h2><img src="/art/{{ icon }}.png" alt="">{{ heading }}</h2>
+  <div class="panel">{{ caller() }}</div>
+</section>
+{%- endmacro -%}
 <!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fetih Online · Ana Sayfa</title>
+  <title>Fetih Online · {{ title }}</title>
   <link rel="stylesheet" href="site.css">
   <script defer src="clock.js"></script>
 </head>
 <body>
   <div class="status">
-    <span><strong>Sunucu açık</strong> · <b>128</b> oyuncu çevrimiçi</span>
-    <span>Sunucu saati: <time></time></span>
+    {% if online is none %}
+    <span>Sunucu kapalı</span>
+    {% else %}
+    <span><strong>Sunucu açık</strong> · <b>{{ online }}</b> oyuncu çevrimiçi</span>
+    {% endif %}
+    <span>Sunucu saati: <time data-now="{{ now }}"></time></span>
   </div>
   <header>
     <h1>Fetih</h1>
   </header>
   <nav aria-label="Ana menü">
-    <a href="./index.html" aria-current="page">Ana Sayfa</a>
-    <a>Havadisler</a>
-    <a>Sıralamalar</a>
-    <a>İndir</a>
-    <a>Kayıt Ol</a>
+    {% for url, label in [("/", "Ana Sayfa"), ("/havadisler", "Havadisler"), ("/indir", "İndir"), ("/kayit", "Kayıt Ol")] %}
+    <a href="{{ url }}"{% if path == url %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb">Discord</a>
   </nav>
   <div class="columns">
     <aside>
-      <h2><img src="art/account.png" alt="">Hesap Girişi</h2>
-      <div class="panel">
-        <label>E-posta<input type="email" disabled></label>
-        <label>Parola<input type="password" disabled></label>
+      {% call box("Hesabım" if email else "Hesap Girişi", "account") %}
+      {% if email %}
+      <form method="post" action="/cikis">
+        <b>{{ email }}</b>
         <div class="login-actions">
-          <button disabled>Giriş</button>
-          <a>Parolamı unuttum</a>
+          <a href="/parola">Parola Değiştir</a>
+          <button>Çıkış</button>
         </div>
-      </div>
+      </form>
+      {% else %}
+      <form method="post" action="/giris">
+        {% if login_error %}<p role="alert">{{ login_error }}</p>{% endif %}
+        <label>E-posta<input type="email" name="email" autocomplete="username" required></label>
+        <label>Parola<input type="password" name="password" autocomplete="current-password" required></label>
+        <div class="login-actions">
+          <button>Giriş</button>
+          <a href="/parolami-unuttum">Parolamı unuttum</a>
+        </div>
+      </form>
+      {% endif %}
+      {% endcall %}
     </aside>
     <main>
-      <h2><img src="art/welcome.png" alt="">Fetih Online’a Hoş Geldin</h2>
-      <div class="panel">
-        <p>Fetih Online, Türkçe bir çevrimiçi rol yapma oyunudur.</p>
-        <p>Oyuna başlamak için bir <a>hesap oluştur</a> ve <a>istemciyi indir</a>.
-          Sorular ve duyurular için <a href="https://discord.gg/qbCBh45sBb">Discord</a>’dayız.</p>
-      </div>
+      {% block content %}{% endblock %}
     </main>
     <aside>
-      <h2><img src="art/guild.png" alt="">Lonca Savaşı</h2>
-      <div class="panel guild">Şu anda direği elinde tutan lonca yok.</div>
+      {% call box("Lonca Savaşı", "guild") %}
+      <p class="guild">Şu anda direği elinde tutan lonca yok.</p>
+      {% endcall %}
     </aside>
   </div>
   <footer>
-    <a>İletişim</a> | <a>Oyun Kuralları</a> | <a>Kullanım Koşulları</a> |
-    <a>Gizlilik ve KVKK</a> | <a href="https://github.com/erkenms/fetih">GitHub</a>
+<a href="https://github.com/erkenms/fetih">GitHub</a>
   </footer>
 </body>
 </html>

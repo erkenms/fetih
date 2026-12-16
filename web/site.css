@@ -108,7 +108,20 @@ nav a + a { box-shadow: -2px 0 var(--night); }
   gap: var(--gap);
 }
 
-main, aside {
+main, aside, .box-row {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap);
+  align-content: start;
+}
+
+.box-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.box {
+  min-width: 0;
   border: 1px solid var(--night);
   box-shadow: 0 0 0 1px var(--earth), 0 3px 8px #0009;
 }
@@ -193,6 +206,8 @@ footer {
 }
 
 @media (max-width: 480px) {
+  .box-row { grid-template-columns: 1fr; }
+
   nav {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -227,3 +242,11 @@ footer {
 
   button { padding: 7px 16px; }
 }
+
+button { cursor: pointer; }
+button:hover { filter: brightness(1.15); }
+.panel { overflow-wrap: anywhere; }
+[role="alert"] { color: var(--crimson); font-weight: bold; }
+.account { max-width: 320px; margin: 4px auto; }
+.account label { display: grid; grid-template-columns: 100px 1fr; align-items: center; max-width: none; }
+.account button { margin: 8px 0 0 100px; }
