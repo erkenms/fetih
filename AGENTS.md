@@ -2,9 +2,11 @@
 
 - **`crates/tq`**: Reads Conquer client files.
 - **`crates/client`**: Game client (server-only, no offline mode).
-  `cargo run --release -p client -- --name N --password P` (or `FETIH_PASSWORD`).
+  `cargo run --release -p client -- --email E --name N --password P` (or `FETIH_EMAIL` and `FETIH_PASSWORD`).
+- **`crates/web`**: Independent website on 127.0.0.1:8080 (`cargo run --release -p web`). Register accounts here. Templates and assets in `web/` reload on request. Generate local art with `build/tools/venv/bin/python web/art.py`.
+- **`crates/store`**: SQLite schema and account authentication shared by web and game. Both accept `--db FILE`.
 - **`crates/server`**: Single-process server on `net::PORT` (5816): `cargo run --release -p server`.
-  Reads map cells from client files, everything else from `data/`, heroes in SQLite (`state/fetih.db`). First message logs in (auto-creating new heroes) and plays on that connection.
+  Reads map cells from client files, everything else from `data/`, heroes in SQLite (`state/fetih.db`). First message authenticates an existing account (auto-creating up to three named heroes per account) and plays on that connection.
   - **Roles**: Set via `--role NAME=game_master` (`net::Role`: `banned`, `player`, `verified`, `moderator`, `game master`, `admin`). Only GMs/admins get the ` [GM]` tag, F12 dev panel, and `net::Command` (`teleport`, `items`, `level`, `refill`, `outfit`).
   - **Authority & sync**: Server is authoritative for spawns (`data/spawns.toml`), visibility, combat (`crates/server/src/world/fight.rs`), and hero state. Client sends intents (`Up::*`), plays them locally immediately, applies server truth (`Down::*`), and never reports its predictions.
   - **Testing**: Headless `--script` keeps real time so two scripted clients can play together.
