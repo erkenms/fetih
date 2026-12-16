@@ -621,6 +621,8 @@ pub struct Gfx {
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     finish_1x: wgpu::RenderPipeline,
+    prepare_water: wgpu::RenderPipeline,
+    cached_water: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
     /// Whether the current viewport overlaps any water cell.
     pub water_in_view: bool,
@@ -659,14 +661,77 @@ struct GlyphAtlas {
     row_h: u32,
 }
 
+#[derive(Default)]
+struct GroundCache {
+    view: Option<GroundView>,
+    tiles: Vec<(wgpu::BindGroup, u32)>,
+    vertices: Vec<u8>,
+}
+
+#[derive(PartialEq)]
+struct GroundView {
+    origin: Vec2,
+    scale: f32,
+    dock: u32,
+    filter: bool,
+    map: net::MapId,
+    water: f32,
+}
+
+impl GroundCache {
+    // Sprite quads all share the same index pattern. Compare actual bindings so
+    // streamed tiles and HD replacements invalidate even at a stationary camera.
+    fn update(
+        &mut self,
+        frame: &Frame,
+        draws: &[Draw],
+        textures: &HashMap<String, Slot>,
+        view: GroundView,
+    ) -> bool {
+        let mut same = self.view.take().as_ref() == Some(&view) && self.tiles.len() == draws.len();
+        let mut end = 0;
+        for (i, d) in draws.iter().enumerate() {
+            if d.kind != Kind::Sprite || !d.clamp_uv {
+                return false;
+            }
+            let Some(Slot::Ready { group, .. }) = textures.get(frame.draw_tex(d)) else {
+                return false;
+            };
+            end = (d.first + d.count) as usize;
+            if !self
+                .tiles
+                .get(i)
+                .is_some_and(|(g, count)| g == group && *count == d.count)
+            {
+                same = false;
+                self.tiles.truncate(i);
+                self.tiles.push((group.clone(), d.count));
+            }
+        }
+        self.tiles.truncate(draws.len());
+        self.view = Some(view);
+        let vertices = bytemuck::cast_slice(&frame.vertices[..end / 6 * 4]);
+        if self.vertices != vertices {
+            self.vertices.clear();
+            self.vertices.extend_from_slice(vertices);
+            return false;
+        }
+        same
+    }
+}
+
 struct Targets {
+    cache: GroundCache,
     size: (u32, u32),
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
     /// The world resolved, to sharpen into `color`.
     world: wgpu::TextureView,
     world_group: wgpu::BindGroup,
+    ground: wgpu::TextureView,
     reflection: wgpu::TextureView,
+    prepared: Option<(wgpu::TextureView, wgpu::BindGroup)>,
+    prepared_valid: bool,
     water_inputs: wgpu::BindGroup,
 }
 
@@ -723,10 +788,7 @@ impl Gfx {
                         && let Some((w, h)) = vfs
                             .read_head(&path, 256)
                             .and_then(|d| tq::tex::dimensions(&d))
-                            .or_else(|| {
-                                vfs.read(&path)
-                                    .and_then(|d| tq::tex::dimensions(&d))
-                            })
+                            .or_else(|| vfs.read(&path).and_then(|d| tq::tex::dimensions(&d)))
                     {
                         let size = Vec2::new(w as f32, h as f32);
                         let (u, v) = (
@@ -1086,7 +1148,12 @@ impl Gfx {
             });
             pipelines_1x.insert(kind as u8, pipeline);
         }
-        let fullscreen = |source: &str, layouts: &[&wgpu::BindGroupLayout], samples: u32| {
+        let fullscreen = |source: &str,
+                          layouts: &[&wgpu::BindGroupLayout],
+                          samples: u32,
+                          depth: bool,
+                          entry: &str,
+                          format: wgpu::TextureFormat| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: None,
                 source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -1107,12 +1174,18 @@ impl Gfx {
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
-                    entry_point: Some("fs"),
+                    entry_point: Some(entry),
                     compilation_options: Default::default(),
-                    targets: &[Some(COLOR.into())],
+                    targets: &[Some(format.into())],
                 }),
                 primitive: Default::default(),
-                depth_stencil: None,
+                depth_stencil: depth.then_some(wgpu::DepthStencilState {
+                    format: DEPTH,
+                    depth_write_enabled: false,
+                    depth_compare: wgpu::CompareFunction::Always,
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
                 multisample: wgpu::MultisampleState {
                     count: samples,
                     ..Default::default()
@@ -1161,17 +1234,51 @@ impl Gfx {
             &texture_layout,
             &sampler_layout,
         ];
-        let finish = fullscreen(&finish_src, &finish_layouts, SAMPLES);
-        let finish_1x = fullscreen(&finish_src, &finish_layouts, 1);
-        let water = fullscreen(
-            &format!("{COMMON}{WATER}"),
+        let finish = fullscreen(&finish_src, &finish_layouts, SAMPLES, false, "fs", COLOR);
+        let finish_1x = fullscreen(&finish_src, &finish_layouts, 1, false, "fs", COLOR);
+        let cached_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[
+                texture_entry(0),
+                texture_entry(1),
+                wgpu::BindGroupLayoutEntry {
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    ..texture_entry(2)
+                },
+            ],
+        });
+        let src = format!("{COMMON}{WATER}");
+        let layouts = [
+            &water_layout,
+            &camera_layout,
+            &water_layout,
+            &sampler_layout,
+        ];
+        let water = fullscreen(&src, &layouts, SAMPLES, true, "fs", COLOR);
+        let prepare_water = fullscreen(
+            &src,
+            &layouts,
+            1,
+            false,
+            "prepare",
+            wgpu::TextureFormat::Rgba32Float,
+        );
+        let cached_water = fullscreen(
+            &src,
             &[
-                &water_layout,
+                &cached_layout,
                 &camera_layout,
                 &water_layout,
                 &sampler_layout,
             ],
             SAMPLES,
+            true,
+            "cached",
+            COLOR,
         );
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -1226,6 +1333,8 @@ impl Gfx {
             targets: None,
             finish,
             finish_1x,
+            prepare_water,
+            cached_water,
             water,
             water_in_view: true,
             water_mask: None,
@@ -1527,26 +1636,26 @@ impl Gfx {
         dock: u32,
     ) {
         self.tick += 1;
+        let make_target = |format, samples, usage| {
+            self.device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: None,
+                    size: wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: samples,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            let target = |format, samples, usage| {
-                self.device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: None,
-                        size: wgpu::Extent3d {
-                            width: size.0,
-                            height: size.1,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: samples,
-                        dimension: wgpu::TextureDimension::D2,
-                        format,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
-                        view_formats: &[],
-                    })
-                    .create_view(&Default::default())
-            };
-            let world = target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+            let world = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
             let world_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
                 layout: &self.texture_layout,
@@ -1555,14 +1664,15 @@ impl Gfx {
                     resource: wgpu::BindingResource::TextureView(&world),
                 }],
             });
-            let reflection = target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+            let ground = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
+            let reflection = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
             let water_inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
                 layout: &self.water_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&world),
+                        resource: wgpu::BindingResource::TextureView(&ground),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -1571,11 +1681,15 @@ impl Gfx {
                 ],
             });
             self.targets = Some(Targets {
+                cache: GroundCache::default(),
+                ground,
                 reflection,
+                prepared: None,
+                prepared_valid: false,
                 water_inputs,
                 size,
-                color: target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
-                depth: target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
+                color: make_target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
+                depth: make_target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
                 world,
                 world_group,
             });
@@ -1777,12 +1891,29 @@ impl Gfx {
                     pass.draw_indexed(range.clone(), frame.base(d), axis..axis + 1);
                 }
             }
-            if ground_2d {
-                let targets = self.targets.as_ref().unwrap();
+            let targets = self.targets.as_mut().unwrap();
+            if water && !ground_2d {
+                targets.cache.view = None;
+            }
+            let reuse = ground_2d
+                && targets.cache.update(
+                    frame,
+                    &frame.draws[..ground],
+                    &self.textures,
+                    GroundView {
+                        origin: camera.origin,
+                        scale: camera.scale,
+                        dock,
+                        filter: self.look.filter,
+                        map: self.water_mask.as_ref().unwrap().0,
+                        water: self.look.water,
+                    },
+                );
+            if ground_2d && !reuse {
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: None,
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &targets.world,
+                        view: &targets.ground,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -1799,8 +1930,7 @@ impl Gfx {
                     pass.set_bind_group(0, &layer.group, &[]);
                     let mut current = None;
                     for d in &frame.draws[..ground] {
-                        let Some(Slot::Ready { group, .. }) =
-                            self.textures.get(frame.draw_tex(d))
+                        let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d))
                         else {
                             continue;
                         };
@@ -1822,25 +1952,58 @@ impl Gfx {
                         pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
                     }
                 }
-                drop(pass);
+            }
+            // Only allocate the full-precision classification texture once the
+            // camera settles. While moving, classify directly in the water pass.
+            if water && !reuse {
+                targets.prepared_valid = false;
+            }
+            if reuse && !targets.prepared_valid {
+                let (view, _) = targets.prepared.get_or_insert_with(|| {
+                    let view = make_target(
+                        wgpu::TextureFormat::Rgba32Float,
+                        1,
+                        wgpu::TextureUsages::TEXTURE_BINDING,
+                    );
+                    let inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: None,
+                        layout: &self.cached_water.get_bind_group_layout(0),
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: wgpu::BindingResource::TextureView(&targets.ground),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&targets.reflection),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(&view),
+                            },
+                        ],
+                    });
+                    (view, inputs)
+                });
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: None,
+                    label: Some("Water classification"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &targets.color,
+                        view,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
                             store: wgpu::StoreOp::Store,
                         },
                     })],
                     ..Default::default()
                 });
+                pass.set_pipeline(&self.prepare_water);
                 pass.set_bind_group(0, &targets.water_inputs, &[]);
                 pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_pipeline(&self.water);
                 pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
                 pass.set_bind_group(3, &self.repeat, &[]);
                 pass.draw(0..3, 0..1);
+                targets.prepared_valid = true;
             }
             let parts = if ground_2d {
                 [(ground..frame.draws.len(), false), (0..0, false)]
@@ -1854,7 +2017,10 @@ impl Gfx {
             let last_part = part_count - 1;
             for (i, (range, water_next)) in parts.into_iter().take(part_count).enumerate() {
                 let targets = self.targets.as_ref().unwrap();
-                let resolve = if water_next || (i == last_part && finish) {
+                let draw_water = water && i == last_part;
+                let resolve = if water_next {
+                    Some(&targets.ground)
+                } else if i == last_part && finish {
                     Some(&targets.world)
                 } else if i == last_part && (last_layer || overlay_1x) {
                     Some(target)
@@ -1867,7 +2033,7 @@ impl Gfx {
                         view: &targets.color,
                         resolve_target: resolve,
                         ops: wgpu::Operations {
-                            load: if n == 0 && i == 0 && !ground_2d {
+                            load: if n == 0 {
                                 wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                             } else {
                                 wgpu::LoadOp::Load
@@ -1892,6 +2058,20 @@ impl Gfx {
                     }),
                     ..Default::default()
                 });
+                // Keep the multisampled water on tile until the foreground resolves.
+                if draw_water {
+                    if let Some((_, inputs)) = targets.prepared.as_ref().filter(|_| reuse) {
+                        pass.set_pipeline(&self.cached_water);
+                        pass.set_bind_group(0, inputs, &[]);
+                    } else {
+                        pass.set_pipeline(&self.water);
+                        pass.set_bind_group(0, &targets.water_inputs, &[]);
+                    }
+                    pass.set_bind_group(1, &self.scene_group, &[]);
+                    pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
+                    pass.set_bind_group(3, &self.repeat, &[]);
+                    pass.draw(0..3, 0..1);
+                }
                 if !range.is_empty() && width > 0 {
                     pass.set_scissor_rect(x, 0, width, size.1);
                     let layer = &self.layers[n];
@@ -1932,8 +2112,7 @@ impl Gfx {
                             continue;
                         }
                         idx += 1;
-                        let Some(Slot::Ready { group, .. }) =
-                            self.textures.get(frame.draw_tex(d))
+                        let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d))
                         else {
                             continue;
                         };
@@ -1959,7 +2138,7 @@ impl Gfx {
                     }
                 }
                 drop(pass);
-                if water_next || (i == last_part && finish && !overlay_1x) {
+                if i == last_part && finish && !overlay_1x {
                     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                         label: None,
                         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1972,25 +2151,11 @@ impl Gfx {
                         })],
                         ..Default::default()
                     });
-                    pass.set_bind_group(
-                        0,
-                        if water_next {
-                            &targets.water_inputs
-                        } else {
-                            &targets.world_group
-                        },
-                        &[],
-                    );
+                    pass.set_pipeline(&self.finish);
+                    pass.set_bind_group(0, &targets.world_group, &[]);
                     pass.set_bind_group(1, &self.scene_group, &[]);
-                    if water_next {
-                        pass.set_pipeline(&self.water);
-                        pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
-                        pass.set_bind_group(3, &self.repeat, &[]);
-                    } else {
-                        pass.set_pipeline(&self.finish);
-                        pass.set_bind_group(2, &self.noise_group, &[]);
-                        pass.set_bind_group(3, &self.repeat, &[]);
-                    }
+                    pass.set_bind_group(2, &self.noise_group, &[]);
+                    pass.set_bind_group(3, &self.repeat, &[]);
                     pass.draw(0..3, 0..1);
                 }
             }
@@ -2351,17 +2516,12 @@ fn at(p: vec2<f32>) -> vec4<f32> {
     return textureLoad(ground, clamp(vec2<i32>(p), vec2<i32>(0), hi), 0);
 }
 
-@fragment
-fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let base = at(pos.xy);
-    let w = world_at(pos.xy);
-    let cells = water_cells(w);
+fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>) -> vec4<f32> {
     let coverage = cells.x;
     let amount = scene.look.x * smoothstep(0.3, 0.7, coverage);
     if amount <= 0.002 {
-        return base;
+        return vec4<f32>(0.0);
     }
-    let t = scene.view.w;
     let s = scene.view.z;
     // Lily pads have teal highlights. Admit green water only where the surrounding
     // bed shares the cottage pond's green hue in several directions.
@@ -2378,8 +2538,55 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     }
     let wet = amount * watery(base.rgb, pond);
     if wet <= 0.002 {
-        return base;
+        return vec4<f32>(0.0);
     }
+    // Foam where the water meets something painted on it.
+    let r = 4.0 * s;
+    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb, pond), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb, pond)),
+        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb, pond), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb, pond)));
+    // Rocks and low banks are painted into the ground. Find their waterline above
+    // this pixel and mirror the strip beyond it, fading before the top of the view.
+    var bank = 0.0;
+    for (var i = 1; i <= 6; i++) {
+        let offset = f32(i) * 14.0;
+        if water_cells(w - vec2<f32>(0.0, offset)).x < 0.5 {
+            bank = offset;
+            break;
+        }
+    }
+    return vec4<f32>(wet, pond, edge, bank);
+}
+
+@group(0) @binding(2) var prepared: texture_2d<f32>;
+
+@fragment
+fn prepare(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let w = world_at(pos.xy);
+    return classify(pos, at(pos.xy), w, water_cells(w));
+}
+
+@fragment
+fn cached(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let w = world_at(pos.xy);
+    return shade(pos, at(pos.xy), w, water_cells(w), textureLoad(prepared, vec2<i32>(pos.xy), 0));
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let base = at(pos.xy);
+    let w = world_at(pos.xy);
+    let cells = water_cells(w);
+    return shade(pos, base, w, cells, classify(pos, base, w, cells));
+}
+
+fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>, info: vec4<f32>) -> vec4<f32> {
+    let wet = info.x;
+    if wet <= 0.002 { return base; }
+    let pond = info.y;
+    let edge = info.z;
+    let offset = info.w;
+    let t = scene.view.w;
+    let s = scene.view.z;
     let g = vec2<f32>(w.x, w.y * 2.0);
     // Broad wind fronts bend the shorter wave trains. Keep the bed fixed as they pass.
     let basin = swell(g / 6300.0 + vec2<f32>(0.31, 0.62));
@@ -2421,21 +2628,19 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let uv = clamp(pos.xy + distortion, vec2<f32>(0.5), dims - 0.5) / dims;
     let mirror = textureSampleLevel(reflection, smp, uv, 0.0);
 
-    // Rocks and low banks are painted into the ground. Find their waterline above
-    // this pixel and mirror the strip beyond it, fading before the top of the view.
-    var previous = max(coverage, 0.5);
-    for (var i = 1; i <= 6; i++) {
-        let offset = f32(i) * 14.0;
-        let sample_mask = water_cells(w - vec2<f32>(0.0, offset)).x;
-        if sample_mask < 0.5 {
-            let dist = offset - 14.0 * (0.5 - sample_mask) / (previous - sample_mask);
-            let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
-            let bank = at(source).rgb;
-            let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
-            col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank, pond)) * 0.40);
-            break;
+    // Keep the bank interpolation next to the distorted lookup. Rounding
+    // the distance through a texture can shift a bank texel at the boundary.
+    if offset > 0.0 {
+        var previous = max(cells.x, 0.5);
+        if offset > 14.0 {
+            previous = water_cells(w - vec2<f32>(0.0, offset - 14.0)).x;
         }
-        previous = sample_mask;
+        let sample_mask = water_cells(w - vec2<f32>(0.0, offset)).x;
+        let dist = offset - 14.0 * (0.5 - sample_mask) / (previous - sample_mask);
+        let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
+        let bank = at(source).rgb;
+        let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
+        col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank, pond)) * 0.40);
     }
     // Alpha blending into a transparent target leaves premultiplied colour.
     col += (mirror.rgb * vec3<f32>(0.64, 0.84, 0.92) - col * mirror.a) * (0.38 + fresnel * 0.55);
@@ -2450,10 +2655,6 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let wash = smoothstep(0.68, 1.0, crest) * (1.0 - smoothstep(0.1, 2.5, shore));
     col += vec3<f32>(0.46, 0.76, 0.79) * wash * smoothstep(0.34, 0.73, b.z * 0.55 + lace * 0.45) * 0.56;
 
-    // Foam where the water meets something painted on it.
-    let r = 4.0 * s;
-    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb, pond), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb, pond)),
-        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb, pond), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb, pond)));
     if edge > 0.01 {
         let froth = smoothstep(0.45, 0.9, swell(g / 30.0 + t * vec2<f32>(0.06, -0.04)).z * swell(g / 70.0 - t * 0.03).z * 1.6);
         col += vec3<f32>(0.85, 0.92, 0.95) * edge * froth * 0.22;
