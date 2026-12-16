@@ -1176,6 +1176,14 @@ fn engraving(
             // The bevel and the engraved strokes share dark texels. Exclude the
             // frame corners before lifting the larger engravings out of their slots.
             let inside = match gear {
+                Gear::Left => match j {
+                    0..=5 => (14..42).contains(&i) || (47..=53).contains(&(i + j)),
+                    6..=13 => (12..46).contains(&i) || (47..=54).contains(&(i + j)),
+                    14..=30 => (12..46).contains(&i),
+                    31..=41 => (3..43).contains(&i),
+                    42..=50 => (49..=80).contains(&(i + j)),
+                    _ => (25..33).contains(&i),
+                },
                 Gear::Right => {
                     (43..=56).contains(&(i + j))
                         || ((29..=45).contains(&j) && (3..=20).contains(&i))
@@ -1202,7 +1210,10 @@ fn engraving(
             };
             let a = if !inside {
                 0.0
-            } else if matches!(gear, Gear::Right | Gear::Body | Gear::Head | Gear::Boots) {
+            } else if matches!(
+                gear,
+                Gear::Left | Gear::Right | Gear::Body | Gear::Head | Gear::Boots
+            ) {
                 ((65.0 - lum(p)) / 10.0).clamp(0.0, 1.0)
             } else {
                 ((ground - lum(p) - ENGRAVING_DEPTH.0) / ENGRAVING_DEPTH.1).clamp(0.0, 1.0)
@@ -4844,13 +4855,20 @@ impl Ui {
             }
             // Dialog16 has the larger originals, with the entire hilt inside the frame.
             if let Some(img) = picture("dialog16") {
-                let blade = engraving(&img, Gear::Right, 137, 176, 52, 50);
-                for hand in [Gear::Left, Gear::Right] {
-                    gfx.upload(&engraving_key(hand), &blade);
-                }
+                gfx.upload(
+                    &engraving_key(Gear::Right),
+                    &engraving(&img, Gear::Right, 137, 176, 52, 50),
+                );
                 gfx.upload(
                     &engraving_key(Gear::Body),
                     &engraving(&img, Gear::Body, 137, 251, 51, 50),
+                );
+            }
+            // The left hand is a separate sword-and-shield overlay on Dialog16.
+            if let Some(img) = picture("dlgsubweapon_lweapon") {
+                gfx.upload(
+                    &engraving_key(Gear::Left),
+                    &engraving(&img, Gear::Left, 7, 6, 53, 54),
                 );
             }
         }
@@ -5038,7 +5056,7 @@ impl Ui {
                 let key = engraving_key(gear);
                 let uv = [0., 0., 1., 1.];
                 if gfx.has(&key) {
-                    if matches!(gear, Gear::Left | Gear::Right) {
+                    if gear == Gear::Right {
                         // Turn the diagonal sword into the tall hand slot without stretching it.
                         let centre = pos + inner * 0.5 + Vec2::X * 3.;
                         let axis = Vec2::from_angle(-0.44);
@@ -5056,7 +5074,11 @@ impl Ui {
                             WHITE,
                         );
                     } else {
-                        let pad = if w > 1. { 5. } else { ITEM_PAD };
+                        let pad = match gear {
+                            Gear::Left => Vec2::new(4., 12.),
+                            _ if w > 1. => Vec2::splat(5.),
+                            _ => Vec2::splat(ITEM_PAD),
+                        };
                         f.quad(&key, pos + pad, inner - 2. * pad, uv, WHITE);
                     }
                 }
