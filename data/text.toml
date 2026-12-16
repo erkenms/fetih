@@ -211,3 +211,18 @@ subclass_raise_ask = "Çalışma Puanı: %s. Alt sınıfını yükseltmek için 
 subclass_yes = "Evet"  # Yes
 subclass_no = "Hayır"  # No
 subclass_dead = "Seviye yükseltmeden önce dirilmelisin."  # You must Revive before upgrading the level.
+
+# Shop filters
+shop_all = "Tümü"
+shop_one = "Tek El"
+shop_two = "Çift El"
+shop_archery = "Okçuluk"
+shop_head = "Başlık"
+shop_body = "Zırh"
+shop_jewelry = "Takı"
+shop_mount = "Binek"
+shop_scroll = "Parşömen"
+shop_hp = "Can"
+shop_mp = "Mana"
+shop_book = "Kitap"
+shop_other = "Diğer"

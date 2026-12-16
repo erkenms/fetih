@@ -436,7 +436,7 @@ impl Inventory {
     }
 
     /// The cells `id` would take with its top left at `cell`, if they are all in the bag.
-    fn footprint(cell: usize, id: u32) -> Option<impl Iterator<Item = usize>> {
+    pub fn footprint(cell: usize, id: u32) -> Option<impl Iterator<Item = usize>> {
         let (w, h) = size(id);
         let (x, y) = (cell % BAG_COLUMNS, cell / BAG_COLUMNS);
         (x + w <= BAG_COLUMNS && y + h <= BAG_ROWS)

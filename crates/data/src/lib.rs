@@ -143,6 +143,7 @@ pub struct Teleporter {
 pub struct Item {
     pub id: u32,
     pub name: String,
+    pub kind_key: String,
     /// What kind of thing it is, as the tip says it.
     pub kind: String,
     pub description: String,
@@ -377,6 +378,7 @@ fn load_items(
             let mut item = Item {
                 id,
                 name: r.name.clone(),
+                kind_key: r.kind.clone(),
                 kind: kind.clone(),
                 description: description.clone(),
                 profession,

@@ -346,6 +346,32 @@ impl Pill {
         down: bool,
         dpi: f32,
     ) -> Vec2 {
+        self.draw_colored(
+            gfx,
+            f,
+            font,
+            at,
+            min,
+            label,
+            down,
+            if down { LABEL_DOWN } else { BRASS },
+            dpi,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_colored(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        font: &Font,
+        at: Vec2,
+        min: f32,
+        label: &str,
+        down: bool,
+        color: [f32; 4],
+        dpi: f32,
+    ) -> Vec2 {
         let key = if down { "pill down" } else { "pill up" };
         if !gfx.has(key) {
             gfx.upload(key, if down { &self.down } else { &self.up });
@@ -380,15 +406,7 @@ impl Pill {
                 ((size.x - text) / 2.0).round(),
                 ((size.y - TITLE_PX) / 2.0).round() - 1.0,
             );
-        font.draw(
-            gfx,
-            f,
-            label,
-            pos,
-            TITLE_PX,
-            if down { LABEL_DOWN } else { BRASS },
-            dpi,
-        );
+        font.draw(gfx, f, label, pos, TITLE_PX, color, dpi);
         size
     }
 }
