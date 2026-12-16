@@ -91,7 +91,7 @@ nav {
 }
 
 nav a {
-  flex: auto;
+  flex: 1 1 0;
   padding: 11px 3px;
   text-align: center;
   font: bold 13px 'Trebuchet MS', Tahoma, sans-serif;
