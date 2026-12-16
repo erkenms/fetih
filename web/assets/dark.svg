@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg">
   <filter id="clouds" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency=".004" numOctaves="6" seed="33" stitchTiles="stitch"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".004" numOctaves="6" seed="33"/>
     <feColorMatrix values=".19 0 0 0 .005
                            .12 0 0 0 .003
                            .07 0 0 0 .002

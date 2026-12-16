@@ -6,6 +6,9 @@
 }
 
 :root {
+  min-height: 100%;
+  background: var(--night) url("assets/dark.svg") center / 100% 100% no-repeat;
+
   --night: #180901;
   --leather: #3c2613;
   --crimson: #892218;
@@ -14,14 +17,18 @@
   --gold: #dfbd5f;
   --parchment: #f5ebce;
 
+  --center-width: 562px;
+  --left-width: 200px;
+  --right-width: 210px;
+  --gap: 10px;
+
   --frame: 0 0 0 3px var(--leather), 0 0 0 4px var(--night);
 }
 
 body {
-  max-width: 992px;
+  max-width: calc(var(--left-width) + var(--center-width) + var(--right-width) + 2 * var(--gap));
   margin: auto;
   padding: 0 8px 30px;
-  background: var(--night) url("assets/dark.svg");
   color: var(--gold);
   font: 11px/1.55 Verdana, Tahoma, Geneva, sans-serif;
 }
@@ -42,7 +49,8 @@ a[href]:hover { text-decoration: underline; }
 }
 
 strong { color: var(--green); }
-time { font-weight: bold; }
+
+.status time { font-weight: bold; }
 
 header {
   height: clamp(145px, 25vw, 250px);
@@ -95,9 +103,9 @@ nav a + a { box-shadow: -2px 0 var(--night); }
 
 .columns {
   display: grid;
-  grid-template-columns: 200px 1fr 210px;
+  grid-template-columns: var(--left-width) 1fr var(--right-width);
   align-items: start;
-  gap: 10px;
+  gap: var(--gap);
 }
 
 main, aside {
@@ -155,8 +163,14 @@ input {
   box-shadow: inset 1px 1px 2px #0005;
 }
 
-button {
+.login-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: 8px;
+}
+
+button {
   padding: 2px 10px 3px;
   color: var(--parchment);
   font: bold 10px Verdana, sans-serif;
@@ -178,7 +192,38 @@ footer {
   line-height: 1.8;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 480px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  nav a:nth-child(n + 4) { border-top: 2px solid var(--night); }
+}
+
+/* Three columns plus the page gutters need 1008px. */
+@media (width < 1008px) {
+  body { max-width: var(--center-width); }
+  header { height: 145px; }
+  h1 { font-size: clamp(42px, 8vw, 48px); }
   .columns { grid-template-columns: 1fr; }
   main { grid-row: 1; }
+
+  label, .login-actions {
+    max-width: 280px;
+    margin-inline: auto;
+  }
+
+  label {
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    align-items: center;
+  }
+
+  input {
+    min-width: 0;
+    min-height: 30px;
+  }
+
+  button { padding: 7px 16px; }
 }
