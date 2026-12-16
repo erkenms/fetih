@@ -70,7 +70,7 @@ h1 {
 
 nav, h2 {
   display: flex;
-  background: var(--crimson) url("assets/leather.svg");
+  background: var(--crimson) url("art/leather.png");
   color: var(--parchment);
   text-shadow: 1px 1px 1px var(--night);
   border-bottom: 1px solid var(--night);
