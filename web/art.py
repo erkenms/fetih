@@ -1,7 +1,9 @@
 """Run with Python, Pillow and NumPy to prepare the website's local client art."""
 
 import os
+import shutil
 import struct
+import urllib.request
 from io import BytesIO
 from pathlib import Path
 
@@ -13,6 +15,17 @@ client = Path(os.environ.get("FETIH_CLIENT", "~/Developer/co-clients/win/5939"))
 out = Path(__file__).with_name("art")
 out.mkdir(exist_ok=True)
 leather().save(out / "leather.png")
+
+# The heading's font, from Google Fonts at the revision `pack` takes the game's fonts from.
+font = Path(__file__).parent.parent / "build/fonts/Cinzel.ttf"
+if not font.exists():
+    font.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(
+        "https://raw.githubusercontent.com/google/fonts/"
+        "1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel/Cinzel%5Bwght%5D.ttf",
+        font,
+    )
+shutil.copy(font, out / "cinzel.ttf")
 
 with Image.open(client / "AutoPatch/1.bmp") as banner:
     banner.crop((0, 172, 640, 334)).save(out / "hero.jpg", quality=96)
