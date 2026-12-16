@@ -29,7 +29,7 @@
     {% for url, label in [("/", "Ana Sayfa"), ("/havadisler", "Havadisler"), ("/siralamalar", "Sıralamalar"), ("/indir", "İndir"), ("/kayit", "Kayıt Ol")] %}
     <a href="{{ url }}"{% if path == url or (hero and url == "/siralamalar") %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
-    <a href="https://discord.gg/qbCBh45sBb">Discord</a>
+    <a href="https://discord.gg/qbCBh45sBb" target="_blank" rel="noopener">Discord</a>
   </nav>
   <div class="columns">
     <aside>
