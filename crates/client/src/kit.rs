@@ -34,20 +34,24 @@ pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]
 
 /// A rectangle's 1 px outline.
 pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    fill(gfx, f, at, Vec2::new(size.x, 1.0), color);
+    border(gfx, f, at, size, color, 1.0);
+}
+
+pub fn border(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4], width: f32) {
+    fill(gfx, f, at, Vec2::new(size.x, width), color);
     fill(
         gfx,
         f,
-        at + Vec2::new(0.0, size.y - 1.0),
-        Vec2::new(size.x, 1.0),
+        at + Vec2::new(0.0, size.y - width),
+        Vec2::new(size.x, width),
         color,
     );
-    fill(gfx, f, at, Vec2::new(1.0, size.y), color);
+    fill(gfx, f, at, Vec2::new(width, size.y), color);
     fill(
         gfx,
         f,
-        at + Vec2::new(size.x - 1.0, 0.0),
-        Vec2::new(1.0, size.y),
+        at + Vec2::new(size.x - width, 0.0),
+        Vec2::new(width, size.y),
         color,
     );
 }

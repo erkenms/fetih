@@ -79,21 +79,12 @@ const MAGIC_TIP_LINE: f32 = 14.0;
 const MAGIC_TIP_WRAP: f32 = 180.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
-/// The bag window (ours, on `0-153`'s place, its right edge kept): the bag picture's own
-/// 40 px cells, `GRID` apart on black (the picture's are 43), from `GRID_AT` in, a column
-/// more and rows down; the silver under them.
 const GRID: f32 = 41.0;
 const GRID_AT: Vec2 = Vec2::new(26.0, 29.0);
 const BAG_FOOT: f32 = 44.0;
-/// `Dialog12`'s first cell frame, and its brass edge, kept whole when a frame is stretched.
-const CELL_FRAME: (Vec2, f32) = (Vec2::new(28.0, 28.0), 40.0);
-const CELL_EDGE: f32 = 4.0;
 /// Figure's feet on the equipment page, between the slot columns.
 const FIGURE_X: f32 = 100.0;
-/// The equipment page's slots, grids as the bag's of `DOLL_GRID` px cells, as many as the
-/// largest item worn there takes, a smaller item in the cells away from the figure: a column
-/// each side of the figure, the hands level, each piece on the side `0-135` has it (the left
-/// hand comes up beside the figure, the steed and crop under the boots). Left and top in px from the page's corner, then columns and rows.
+/// Equipment slots in page pixels (left, top), then width and height in cells.
 const DOLL_GRID: f32 = 37.0;
 const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Ring, [1.0, 43.0, 1.0, 1.0]),
@@ -122,8 +113,6 @@ const PANEL_FILL: (f32, f32) = (130.0, 350.0);
 const FITS: [f32; 4] = [0.2, 0.8, 0.3, 0.35];
 const SWAPS: [f32; 4] = [0.95, 0.8, 0.2, 0.35];
 const BLOCKED: [f32; 4] = [0.9, 0.15, 0.1, 0.35];
-/// Under an item in the bag, over the cells it takes.
-const ITEM_GROUND: [f32; 4] = [0.0, 0.02, 0.05, 0.45];
 /// An item's quality glow (`quality_glow`): texels a cell, how fast it fades in from the
 /// edges, in cells, how strong it is at the edge, and over the item's place.
 const GLOW_CELL: usize = 48;
@@ -131,7 +120,7 @@ const GLOW_FADE: f32 = 0.08;
 const GLOW_EDGE: f32 = 0.4;
 const QUALITY_GLOW: f32 = 0.7;
 /// An item's picture keeps this far in from the cells it takes.
-const ITEM_PAD: f32 = 4.0;
+const ITEM_PAD: f32 = 3.0;
 /// Each slot's engraving in the equipment pages' pictures (`0-135`'s `OpenHole_EquipInBG`,
 /// `0-428`'s `Dialog16`), where GUI.ini puts the slot: left, top and side in px. Neither has
 /// a left hand or a hand accessory; they take the right hand's and its coat's. An engraving
@@ -1165,14 +1154,14 @@ fn cell_pos(cell: usize, columns: usize) -> Vec2 {
     Vec2::new((cell % columns) as f32, (cell / columns) as f32)
 }
 
-/// The size an item takes in a grid of cells `pitch` apart.
-fn footprint(id: u32, pitch: f32) -> Vec2 {
+fn footprint(id: u32) -> Vec2 {
     let (w, h) = rules::gear::size(id);
-    cells(Vec2::new(w as f32, h as f32), pitch)
+    Vec2::new(w as f32, h as f32) * GRID
 }
 
-fn cells(count: Vec2, pitch: f32) -> Vec2 {
-    count * pitch - (GRID - CELL_FRAME.1)
+// Below 100% UI scale a logical pixel can disappear when quad edges snap.
+fn seam(f: &Frame) -> f32 {
+    1.0 / f.snap.clamp(0.5, 1.0)
 }
 
 fn engraving_key(alt: bool, gear: Gear) -> String {
@@ -2293,7 +2282,7 @@ impl Ui {
         }
 
         if self.bag {
-            self.bag_window(gfx, f, dpi);
+            self.bag_window(gfx, f, hero, dpi);
         }
 
         self.team_window(gfx, f, dpi);
@@ -3722,8 +3711,8 @@ impl Ui {
         let grid = at + Vec2::new(GRID_AT.x, top);
         self.item_grid(gfx, f, grid, SHOP_COLS, SHOP_ROWS);
         for (cell, idx, id) in items {
-            let pos = grid + cell_pos(cell, SHOP_COLS) * GRID + FRAME;
-            let size = footprint(id, GRID);
+            let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
+            let size = footprint(id);
             let key = format!("shop {idx}");
             self.hot.push((key.clone(), pos, size, false));
             let hovered = self.drag.is_none() && self.hit(self.mouse) == Some(&key);
@@ -4896,58 +4885,46 @@ impl Ui {
         }
     }
 
-    /// The bag picture's cell frame, its edges kept and its middle stretched to `size`.
-    fn cell_frame(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    /// Dialog12's first slot is 40 × 40 at (28, 28). Compress the bevel to a
+    /// hairline and stretch only the blue interior across a multi-cell item.
+    fn item_well(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
         let Some(path) = self
             .controls
             .get("0-153")
             .and_then(|c| c.ani.as_deref())
             .and_then(|a| self.picture(a, 0))
-            .map(str::to_owned)
         else {
             return;
         };
-        let Some(tex) = gfx.texture_size(&path) else {
+        let Some(tex) = gfx.texture_size(path) else {
             return;
         };
-        let (from, side, e) = (CELL_FRAME.0, CELL_FRAME.1, CELL_EDGE);
+        let line = seam(f);
         let cuts = |len: f32| {
             [
-                (0.0, 0.0, e),
-                (e, len - 2.0 * e, side - 2.0 * e),
-                (len - e, e, e),
+                (0.0, line, 28.0, 32.0),
+                (line, len - 2.0 * line, 32.0, 64.0),
+                (len - line, line, 64.0, 68.0),
             ]
         };
-        let (xs, ys) = (cuts(size.x), cuts(size.y));
-        for &(y, h, ty) in &ys {
-            let ty0 = if ty == e && y > 0.0 {
-                side - e
-            } else if y > 0.0 {
-                e
-            } else {
-                0.0
-            };
-            for &(x, w, tx) in &xs {
-                let tx0 = if tx == e && x > 0.0 {
-                    side - e
-                } else if x > 0.0 {
-                    e
-                } else {
-                    0.0
-                };
-                let (t0, t1) = (
-                    from + Vec2::new(tx0, ty0),
-                    from + Vec2::new(tx0 + tx, ty0 + ty),
-                );
+        for (y, h, v0, v1) in cuts(size.y) {
+            for (x, w, u0, u1) in cuts(size.x) {
                 f.quad(
-                    &path,
+                    path,
                     at + Vec2::new(x, y),
                     Vec2::new(w, h),
-                    [t0.x / tex.x, t0.y / tex.y, t1.x / tex.x, t1.y / tex.y],
+                    [u0 / tex.x, v0 / tex.y, u1 / tex.x, v1 / tex.y],
                     WHITE,
                 );
             }
         }
+    }
+
+    fn drop_preview(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+        let size = size - seam(f);
+        kit::fill(gfx, f, at, size, color);
+        let [r, g, b, _] = color;
+        kit::border(gfx, f, at, size, [r, g, b, 1.0], seam(f));
     }
 
     fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
@@ -5004,7 +4981,6 @@ impl Ui {
         let Some(page) = self.at(gear_page(alt)) else {
             return;
         };
-        let cell = cells(Vec2::ONE, DOLL_GRID);
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
             if alt && !rules::gear::ALT_GEAR.contains(&gear) {
                 continue;
@@ -5014,27 +4990,37 @@ impl Ui {
             } else {
                 Spot::Worn(gear)
             };
-            let (pos, size) = (page + Vec2::new(x, y), cells(Vec2::new(w, h), DOLL_GRID));
+            let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
             self.hot.push((format!("gear {i}"), pos, size, false));
-            kit::fill(gfx, f, pos - 1.0, size + 2.0, BLACK);
-            for (col, row) in (0..w as usize).flat_map(|c| (0..h as usize).map(move |r| (c, r))) {
-                self.cell_frame(
-                    gfx,
-                    f,
-                    pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
-                    cell,
-                );
+            let line = seam(f);
+            let inner = size - line;
+            kit::fill(gfx, f, pos, size, BLACK);
+            self.item_well(gfx, f, pos, inner);
+            for col in 1..w as usize {
+                let at = pos + Vec2::X * (col as f32 * DOLL_GRID - line);
+                kit::fill(gfx, f, at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
             }
-            let key = engraving_key(alt, gear);
-            if (self.drag == Some(spot) || self.inv.get(spot).is_none()) && gfx.has(&key) {
-                let side = (size.min_element() - 2.0 * ITEM_PAD).min(ENGRAVING_MAX * DOLL_GRID);
-                f.quad(
-                    &key,
-                    (pos + (size - side) / 2.0).round(),
-                    Vec2::splat(side),
-                    [0.0, 0.0, 1.0, 1.0],
-                    WHITE,
-                );
+            for row in 1..h as usize {
+                let at = pos + Vec2::Y * (row as f32 * DOLL_GRID - line);
+                kit::fill(gfx, f, at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
+            }
+            if self.drag != Some(spot)
+                && let Some(stack) = self.inv.get(spot)
+            {
+                let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
+                self.framed_item(gfx, f, stack, pos, inner, hovered);
+            } else {
+                let key = engraving_key(alt, gear);
+                if gfx.has(&key) {
+                    let side = (inner.min_element() - 2.0 * ITEM_PAD).min(ENGRAVING_MAX * DOLL_GRID);
+                    f.quad(
+                        &key,
+                        (pos + (inner - side) / 2.0).round(),
+                        Vec2::splat(side),
+                        [0.0, 0.0, 1.0, 1.0],
+                        WHITE,
+                    );
+                }
             }
             if let Some(from) = self.drag
                 && from != spot
@@ -5043,17 +5029,7 @@ impl Ui {
                     next.swap(hero.profession, hero.level, from, spot)
                 }
             {
-                kit::fill(gfx, f, pos, size, FITS);
-            }
-            if self.drag != Some(spot)
-                && let Some(stack) = self.inv.get(spot)
-            {
-                let item = footprint(stack.id, DOLL_GRID);
-                let spare = size - item;
-                let x = if x < FIGURE_X { 0.0 } else { spare.x };
-                let at = pos + Vec2::new(x, (spare.y / 2.0 / DOLL_GRID).floor() * DOLL_GRID);
-                kit::fill(gfx, f, at, item, ITEM_GROUND);
-                self.item_cell(gfx, f, stack, at, item);
+                Self::drop_preview(gfx, f, pos, size, FITS);
             }
         }
         if alt {
@@ -5068,14 +5044,15 @@ impl Ui {
     }
 
     fn item_grid(&self, gfx: &mut Gfx, f: &mut Frame, grid: Vec2, columns: usize, rows: usize) {
-        let lines = Vec2::new(columns as f32, rows as f32) * GRID + (GRID - CELL_FRAME.1);
-        kit::fill(gfx, f, grid + FRAME - (GRID - CELL_FRAME.1), lines, BLACK);
+        let size = Vec2::new(columns as f32, rows as f32) * GRID;
+        let line = seam(f);
+        kit::fill(gfx, f, grid - line, size + line, BLACK);
         for cell in 0..columns * rows {
-            self.cell_frame(
+            self.item_well(
                 gfx,
                 f,
-                grid + cell_pos(cell, columns) * GRID + FRAME,
-                Vec2::splat(CELL_FRAME.1),
+                grid + cell_pos(cell, columns) * GRID,
+                Vec2::splat(GRID - line),
             );
         }
     }
@@ -5089,15 +5066,31 @@ impl Ui {
         size: Vec2,
         hovered: bool,
     ) {
-        kit::fill(gfx, f, pos, size, ITEM_GROUND);
+        let size = size - seam(f);
+        self.item_well(gfx, f, pos, size);
+        self.framed_item(gfx, f, stack, pos, size, hovered);
+    }
+
+    fn framed_item(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        stack: Stack,
+        pos: Vec2,
+        size: Vec2,
+        hovered: bool,
+    ) {
+        let mut rim = quality(stack.id).map_or([0.14, 0.23, 0.29, 1.0], |(_, color, _)| color);
         if hovered {
-            kit::fill(gfx, f, pos, size, [1.0, 1.0, 1.0, 0.08]);
+            rim = kit::BRASS;
+            kit::fill(gfx, f, pos, size, [1.0, 0.74, 0.32, 0.12]);
         }
         self.item_cell(gfx, f, stack, pos, size);
+        kit::border(gfx, f, pos, size, rim, seam(f));
     }
 
     /// The bag: its grid, the items over it, and the silver.
-    fn bag_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    fn bag_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         let Some(at) = self.at("0-153") else { return };
         let size = self.size("0-153");
         self.panel(gfx, f, at, size);
@@ -5131,17 +5124,14 @@ impl Ui {
             if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
                 continue;
             }
-            let (pos, size) = (
-                grid + cell_pos(i, COLUMNS) * GRID + FRAME,
-                footprint(stack.id, GRID),
-            );
+            let (pos, size) = (grid + cell_pos(i, COLUMNS) * GRID, footprint(stack.id));
             self.grid_item(
                 gfx,
                 f,
                 stack,
                 pos,
                 size,
-                self.drag.is_none() && hovered == Some(Spot::Bag(i)),
+                !self.dragging() && hovered == Some(Spot::Bag(i)),
             );
         }
         if let Some(stack) = self
@@ -5154,13 +5144,17 @@ impl Ui {
                 Some(Spot::Bag(i)) => Some(i),
                 _ => None,
             };
+            let can_swap = |from| {
+                let mut next = self.inv;
+                next.swap(hero.profession, hero.level, from, Spot::Bag(cell))
+            };
             let color = match self.inv.under(cell, stack.id, skip).as_deref() {
                 Some([]) => FITS,
-                Some([_]) if self.bank_drag().is_none() => SWAPS,
+                Some([_]) if self.drag.is_some_and(can_swap) => SWAPS,
                 _ => BLOCKED,
             };
-            let pos = grid + cell_pos(cell, COLUMNS) * GRID + FRAME;
-            kit::fill(gfx, f, pos, footprint(stack.id, GRID), color);
+            let pos = grid + cell_pos(cell, COLUMNS) * GRID;
+            Self::drop_preview(gfx, f, pos, footprint(stack.id), color);
         }
         if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
@@ -5451,7 +5445,7 @@ impl Ui {
             .bank_drag()
             .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
         {
-            let size = footprint(stack.id, GRID);
+            let size = footprint(stack.id);
             self.item_picture(
                 gfx,
                 f,

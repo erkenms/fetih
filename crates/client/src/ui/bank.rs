@@ -191,8 +191,8 @@ impl Ui {
             if drag.is_some_and(|(j, _)| i == j) {
                 continue;
             }
-            let pos = grid + cell_pos(i, SIDE) * GRID + FRAME;
-            let size = footprint(id, GRID);
+            let pos = grid + cell_pos(i, SIDE) * GRID;
+            let size = footprint(id);
             let key = format!("bank-item {i}");
             self.hot.push((key.clone(), pos, size, false));
             self.grid_item(
@@ -214,12 +214,12 @@ impl Ui {
             let cell = self.grid_drop(stack.id, grid, SIDE, SIDE);
             let fits =
                 self.bank.as_ref().unwrap().data.tabs[tab].fits(cell, stack.id, drag.map(|d| d.0));
-            let pos = grid + cell_pos(cell, SIDE) * GRID + FRAME;
-            kit::fill(
+            let pos = grid + cell_pos(cell, SIDE) * GRID;
+            Self::drop_preview(
                 gfx,
                 f,
                 pos,
-                footprint(stack.id, GRID),
+                footprint(stack.id),
                 if fits { FITS } else { BLOCKED },
             );
         }
