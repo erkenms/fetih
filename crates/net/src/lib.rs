@@ -475,6 +475,7 @@ pub enum Up {
     /// The first message: plays `name`, made with `profession` if it's new.
     Login {
         name: String,
+        email: String,
         password: String,
         profession: u8,
     },

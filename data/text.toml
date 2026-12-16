@@ -4,6 +4,7 @@
 # Logging in.
 name_rules = "Ad 2 ile 15 arası harf ya da rakamdan oluşur."  # A name is 2 to 15 letters or digits.
 no_password = "Şifre yok."  # No password.
+hero_limit = "Bu hesapta en fazla üç karakter oluşturabilirsin."
 wrong_password = "Yanlış şifre."  # Wrong password.
 name_taken = "Bu ad az önce alındı."  # That name was just taken.
 banned = "Bu hesap yasaklandı."

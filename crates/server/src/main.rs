@@ -24,7 +24,7 @@ const LOGIN_WAIT: Duration = Duration::from_secs(30);
 
 fn main() -> Result<()> {
     let mut client = tq::client_dir();
-    let mut db = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db"));
+    let mut db = PathBuf::from(store::DEFAULT_DB);
     let mut bind = format!("0.0.0.0:{}", net::PORT);
     // Where game masters' NPC and spawn edits go, to be committed; none when it isn't there.
     let mut data = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"));
@@ -43,9 +43,6 @@ fn main() -> Result<()> {
                 "unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role NAME=ROLE"
             ),
         }
-    }
-    if let Some(dir) = db.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
     }
     if let Some(grant) = grant {
         let (name, role) = grant.split_once('=').context("--role takes NAME=ROLE")?;
@@ -89,19 +86,21 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
     let mut writer = stream.try_clone()?;
     let Up::Login {
         name,
+        email,
         password,
         profession,
     } = net::recv(&mut reader)?
     else {
         bail!("spoke before logging in");
     };
-    let name = match Db::connect(db)?.login(name.trim(), &password, profession)? {
-        Ok(name) => name,
-        Err(why) => {
-            net::send(&mut writer, &Down::Refused(why))?;
-            return Ok(());
-        }
-    };
+    let name =
+        match Db(store::connect(db)?).login(name.trim(), email.trim(), &password, profession)? {
+            Ok(name) => name,
+            Err(why) => {
+                net::send(&mut writer, &Down::Refused(why))?;
+                return Ok(());
+            }
+        };
     stream.set_read_timeout(None)?;
     let (out, outbox) = mpsc::channel::<Down>();
     thread::spawn(move || {

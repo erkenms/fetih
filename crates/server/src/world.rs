@@ -2845,7 +2845,16 @@ mod tests {
     }
 
     fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Receiver<Down> {
-        let name = world.db.login(name, "test", 10).unwrap().unwrap();
+        let email = format!("{name}@example.org");
+        world
+            .db
+            .0
+            .execute(
+                "INSERT OR IGNORE INTO account(email,password) VALUES (?,?)",
+                rusqlite::params![email, store::hash_password("test").unwrap()],
+            )
+            .unwrap();
+        let name = world.db.login(name, &email, "test", 10).unwrap().unwrap();
         world.db.set_role(&name, role).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
@@ -4809,7 +4818,10 @@ mod tests {
 
         world.db.set_role("Walker", net::Role::Banned).unwrap();
         assert_eq!(
-            world.db.login("Walker", "test", 10).unwrap(),
+            world
+                .db
+                .login("Walker", "Walker@example.org", "test", 10)
+                .unwrap(),
             Err(data::text("banned").into())
         );
     }

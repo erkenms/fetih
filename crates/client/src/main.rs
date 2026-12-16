@@ -60,6 +60,7 @@ struct Args {
     /// The server played on (`host` or `host:port`).
     server: String,
     name: String,
+    email: String,
     password: String,
 }
 
@@ -76,6 +77,7 @@ fn args() -> Result<Args> {
         profession: "InternTrojan".into(),
         server: "127.0.0.1".into(),
         name: "Hero".into(),
+        email: std::env::var("FETIH_EMAIL").unwrap_or_default(),
         password: std::env::var("FETIH_PASSWORD").unwrap_or_default(),
     };
     let mut it = std::env::args().skip(1);
@@ -96,9 +98,10 @@ fn args() -> Result<Args> {
             "--class" => a.profession = value()?,
             "--server" => a.server = value()?,
             "--name" => a.name = value()?,
+            "--email" => a.email = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --name NAME --email EMAIL --password PW (or FETIH_PASSWORD) --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -519,8 +522,13 @@ impl Game {
         let profession = ui
             .profession(&args.profession)
             .with_context(|| format!("unknown class {}", args.profession))?;
-        let (online, saved, now_ms) =
-            online::Online::connect(&args.server, &args.name, &args.password, profession.0)?;
+        let (online, saved, now_ms) = online::Online::connect(
+            &args.server,
+            &args.name,
+            &args.email,
+            &args.password,
+            profession.0,
+        )?;
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
@@ -6502,6 +6510,7 @@ fn test_game_on(server: String) -> Option<Game> {
             profession: "InternTrojan".into(),
             server,
             name: "Hero".into(),
+            email: String::new(),
             password: "pw".into(),
         })
         .unwrap(),

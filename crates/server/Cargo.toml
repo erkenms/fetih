@@ -6,13 +6,12 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-argon2 = "0.5"
-password-hash = { version = "0.5", features = ["getrandom"] }
+rusqlite.workspace = true
+store = { path = "../store" }
 data = { path = "../data" }
 rules = { path = "../rules" }
 glam.workspace = true
 net = { path = "../net" }
-rusqlite = { version = "0.32", features = ["bundled"] }
 toml_edit = "0.25"
 tq = { path = "../tq" }
 postcard = { version = "1", features = ["use-std"] }

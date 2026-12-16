@@ -1,105 +1,20 @@
 //! Heroes in SQLite, one row each; each thread opens its own connection.
 
-use std::path::Path;
-use std::time::Duration;
-
 use anyhow::Result;
-use argon2::Argon2;
-use argon2::password_hash::rand_core::OsRng;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use std::path::Path;
 
-pub struct Db(Connection);
+pub struct Db(pub(crate) Connection);
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        let db = Self::connect(path)?;
-        let c = &db.0;
-        c.pragma_update(None, "journal_mode", "wal")?;
-        c.pragma_update(None, "synchronous", "NORMAL")?;
-        c.execute_batch(
-            "CREATE TABLE IF NOT EXISTS hero (
-                name TEXT PRIMARY KEY COLLATE NOCASE,
-                password TEXT NOT NULL,
-                profession INTEGER NOT NULL,
-                level INTEGER NOT NULL,
-                exp INTEGER NOT NULL,
-                map TEXT NOT NULL,
-                x INTEGER NOT NULL,
-                y INTEGER NOT NULL,
-                hp INTEGER NOT NULL,
-                mp INTEGER NOT NULL,
-                silver INTEGER NOT NULL DEFAULT 0,
-                died_at INTEGER NOT NULL DEFAULT 0,
-                shackled_until INTEGER NOT NULL DEFAULT 0,
-                protected_until INTEGER NOT NULL DEFAULT 0,
-                pk_points INTEGER NOT NULL DEFAULT 0,
-                -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
-                pk_mode INTEGER NOT NULL DEFAULT 3,
-                -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master, 5 admin.
-                role INTEGER NOT NULL DEFAULT 1,
-                -- The skills it knows: magic type:level[:experience], comma separated.
-                skills TEXT NOT NULL DEFAULT '',
-                -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
-                alt_on INTEGER NOT NULL DEFAULT 0,
-                -- Its subclasses: key:level, comma separated.
-                subclasses TEXT NOT NULL DEFAULT '',
-                study INTEGER NOT NULL DEFAULT 0,
-                created INTEGER NOT NULL DEFAULT (unixepoch())
-            );
-            CREATE TABLE IF NOT EXISTS item (
-                hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-                worn INTEGER NOT NULL,
-                slot INTEGER NOT NULL,
-                type INTEGER NOT NULL,
-                amount INTEGER NOT NULL,
-                PRIMARY KEY (hero, worn, slot)
-            )",
-        )?;
-        for (column, spec) in [
-            ("silver", "INTEGER NOT NULL DEFAULT 0"),
-            ("died_at", "INTEGER NOT NULL DEFAULT 0"),
-            ("shackled_until", "INTEGER NOT NULL DEFAULT 0"),
-            ("protected_until", "INTEGER NOT NULL DEFAULT 0"),
-            ("role", "INTEGER NOT NULL DEFAULT 1"),
-            ("skills", "TEXT NOT NULL DEFAULT ''"),
-            ("pk_points", "INTEGER NOT NULL DEFAULT 0"),
-            ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
-            ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
-            ("subclasses", "TEXT NOT NULL DEFAULT ''"),
-            ("bank", "BLOB"),
-            ("study", "INTEGER NOT NULL DEFAULT 0"),
-        ] {
-            let exists: bool = c.query_row(
-                "SELECT EXISTS (SELECT 1 FROM pragma_table_info('hero') WHERE name = ?1)",
-                [column],
-                |r| r.get(0),
-            )?;
-            if !exists {
-                c.execute(&format!("ALTER TABLE hero ADD COLUMN {column} {spec}"), [])?;
-            }
-        }
-        // Version 1 put the garment at worn slot 11: the alternate set moved one slot on.
-        if c.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? < 1 {
-            c.execute_batch(
-                "UPDATE item SET slot = slot + 1000 WHERE worn = 1 AND slot >= 11;
-                 UPDATE item SET slot = slot - 999 WHERE worn = 1 AND slot >= 1000;
-                 PRAGMA user_version = 1;",
-            )?;
-        }
-        Ok(db)
+        Ok(Self(store::open(path)?))
     }
 
-    pub fn connect(path: &Path) -> Result<Self> {
-        let c = Connection::open(path)?;
-        c.busy_timeout(Duration::from_secs(5))?;
-        Ok(Self(c))
-    }
-
-    /// `name`'s hero if `password` is theirs, or a new one with `profession` if there's none.
     pub fn login(
         &self,
         name: &str,
+        email: &str,
         password: &str,
         profession: u8,
     ) -> Result<Result<String, String>> {
@@ -109,31 +24,25 @@ impl Db {
         if password.is_empty() {
             return Ok(Err(data::text("no_password").into()));
         }
+        let Some(owner) = store::authenticate(&self.0, email, password)? else {
+            return Ok(Err(data::text("wrong_password").into()));
+        };
         let found = self
             .0
             .query_row(
-                "SELECT name, password, role FROM hero WHERE name = ?1",
+                "SELECT name, role, account FROM hero WHERE name = ?",
                 [name],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, u8>(2)?,
-                    ))
-                },
+                |r| Ok((r.get(0)?, r.get::<_, u8>(1)?, r.get::<_, i64>(2)?)),
             )
             .optional()?;
-        if let Some((name, hash, role)) = found {
-            let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
-            return Ok(
-                match Argon2::default().verify_password(password.as_bytes(), &hash) {
-                    Ok(()) if role == net::Role::Banned.number() => {
-                        Err(data::text("banned").into())
-                    }
-                    Ok(()) => Ok(name),
-                    Err(_) => Err(data::text("wrong_password").into()),
-                },
-            );
+        if let Some((name, role, account)) = found {
+            if owner != account {
+                return Ok(Err(data::text("name_taken").into()));
+            }
+            if role == net::Role::Banned.number() {
+                return Ok(Err(data::text("banned").into()));
+            }
+            return Ok(Ok(name));
         }
         let profession = data::get()
             .profession(profession)
@@ -145,17 +54,22 @@ impl Db {
                     .min()
             })
             .unwrap_or(10);
-        let hash = Argon2::default()
-            .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
-            .map_err(|e| anyhow::anyhow!("{e}"))?
-            .to_string();
+        let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
+        let count: usize = tx.query_row(
+            "SELECT count(*) FROM hero WHERE account = ?",
+            [owner],
+            |r| r.get(0),
+        )?;
+        if count >= 3 {
+            return Ok(Err(data::text("hero_limit").into()));
+        }
         let start = data::get().start;
-        let made = self.0.execute(
-            "INSERT INTO hero (name, password, profession, level, exp, map, x, y, hp, mp, skills)
+        let made = tx.execute(
+            "INSERT INTO hero (name, account, profession, level, exp, map, x, y, hp, mp, skills)
              VALUES (?1, ?2, ?3, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
             params![
                 name,
-                hash,
+                owner,
                 profession,
                 start.map.key(),
                 start.at[0],
@@ -164,7 +78,10 @@ impl Db {
             ],
         );
         Ok(match made {
-            Ok(_) => Ok(name.into()),
+            Ok(_) => {
+                tx.commit()?;
+                Ok(name.into())
+            }
             // Someone made it meanwhile.
             Err(rusqlite::Error::SqliteFailure(e, _))
                 if e.code == rusqlite::ErrorCode::ConstraintViolation =>
@@ -356,4 +273,31 @@ fn skill_list(skills: &[(u32, usize)], practice: &[(u32, u32)]) -> String {
         })
         .collect::<Vec<_>>()
         .join(",")
+}
+
+#[cfg(test)]
+mod account_tests {
+    use super::*;
+
+    #[test]
+    fn account_owns_up_to_three_heroes() -> Result<()> {
+        let db = Db::open(Path::new(":memory:"))?;
+        assert!(db.login("NewHero", "", "password", 10)?.is_err());
+        for email in ["one@example.org", "two@example.org"] {
+            db.0.execute(
+                "INSERT INTO account(email,password) VALUES (?,?)",
+                params![email, store::hash_password("password")?],
+            )?;
+        }
+        let login = |name| db.login(name, "ONE@example.org", "password", 10).unwrap();
+        for name in ["Bir", "Iki", "Uc"] {
+            assert_eq!(login(name), Ok(name.to_string()));
+        }
+        assert_eq!(login("Dort"), Err(data::text("hero_limit").into()));
+        assert_eq!(login("bir"), Ok("Bir".to_string()));
+        assert!(db.login("Bir", "", "password", 10)?.is_err());
+        assert!(db.login("Bir", "two@example.org", "password", 10)?.is_err());
+        assert!(db.login("Bir", "one@example.org", "wrong", 10)?.is_err());
+        Ok(())
+    }
 }

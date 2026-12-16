@@ -186,6 +186,7 @@ impl Online {
     pub fn connect(
         addr: &str,
         name: &str,
+        email: &str,
         password: &str,
         profession: u8,
     ) -> Result<(Self, net::Hero, u64)> {
@@ -198,6 +199,7 @@ impl Online {
         stream.set_nodelay(true)?;
         let login = Up::Login {
             name: name.into(),
+            email: email.into(),
             password: password.into(),
             profession,
         };
