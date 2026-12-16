@@ -60,7 +60,8 @@ pub struct Renderer {
     ui: Ui,
 }
 
-const DPI: f32 = 1.0;
+// Pages show images at half their pixel size, sharp on 2x screens.
+const DPI: f32 = 2.0;
 
 impl Renderer {
     pub fn new() -> Result<Self> {
@@ -130,7 +131,10 @@ impl Renderer {
             tips.push(Tip {
                 name: &item.name,
                 rect: [pos.x, pos.y, area.x, area.y],
-                size: [tip.width(), tip.height()],
+                size: [
+                    (tip.width() as f32 / DPI) as u32,
+                    (tip.height() as f32 / DPI) as u32,
+                ],
                 image: png(tip)?,
             });
         }
