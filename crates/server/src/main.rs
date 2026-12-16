@@ -5,9 +5,12 @@ mod db;
 mod npc;
 mod world;
 
+use std::collections::BTreeMap;
 use std::io::{BufReader, BufWriter, Write};
-use std::net::{Shutdown, TcpListener, TcpStream};
+use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
@@ -20,7 +23,47 @@ use db::Db;
 use world::{Event, World};
 
 /// How long a connection has to log in.
-const LOGIN_WAIT: Duration = Duration::from_secs(30);
+const LOGIN_WAIT: Duration = Duration::from_secs(10);
+
+/// Connections one address may hold: a household's players.
+const PER_ADDRESS: usize = 8;
+
+/// Connections not logged in yet, from all addresses, so idle ones can't pile up threads.
+const MAX_WAITING: usize = 32;
+
+static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
+static WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts a connection as waiting to log in until dropped.
+struct Waiting;
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        WAITING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// Counts a connection, if its address and the waiting room have space for it.
+fn admit(ip: IpAddr) -> Option<Waiting> {
+    let mut open = OPEN.lock().unwrap();
+    let held = open.entry(ip).or_default();
+    if *held >= PER_ADDRESS || WAITING.load(Ordering::Relaxed) >= MAX_WAITING {
+        return None;
+    }
+    *held += 1;
+    WAITING.fetch_add(1, Ordering::Relaxed);
+    Some(Waiting)
+}
+
+fn release(ip: IpAddr) {
+    let mut open = OPEN.lock().unwrap();
+    if let Some(held) = open.get_mut(&ip) {
+        *held -= 1;
+        if *held == 0 {
+            open.remove(&ip);
+        }
+    }
+}
 
 fn main() -> Result<()> {
     let mut client = tq::client_dir();
@@ -67,11 +110,16 @@ fn main() -> Result<()> {
     thread::spawn(move || {
         for (conn, stream) in (1..).zip(listener.incoming()) {
             let Ok(stream) = stream else { continue };
+            let Ok(ip) = stream.peer_addr().map(|a| a.ip()) else {
+                continue;
+            };
+            let Some(waiting) = admit(ip) else { continue };
             let (tx, db) = (tx.clone(), db.clone());
             thread::spawn(move || {
-                if let Err(e) = serve(conn, stream, &db, &tx) {
+                if let Err(e) = serve(conn, stream, waiting, &db, &tx) {
                     eprintln!("connection {conn}: {e:#}");
                 }
+                release(ip);
             });
         }
     });
@@ -79,7 +127,13 @@ fn main() -> Result<()> {
 }
 
 /// Logs the connection in, then hands what it says to the world until it closes.
-fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Result<()> {
+fn serve(
+    conn: u32,
+    stream: TcpStream,
+    waiting: Waiting,
+    db: &Path,
+    world: &Sender<Event>,
+) -> Result<()> {
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(LOGIN_WAIT))?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -104,6 +158,7 @@ fn serve(conn: u32, stream: TcpStream, db: &Path, world: &Sender<Event>) -> Resu
             return Ok(());
         }
     };
+    drop(waiting);
     stream.set_read_timeout(None)?;
     let (out, outbox) = mpsc::channel::<Down>();
     thread::spawn(move || {
