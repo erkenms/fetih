@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::net::IpAddr;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -16,10 +17,29 @@ type Reply = Response<std::io::Cursor<Vec<u8>>>;
 /// Account form posts one address may send a minute.
 const TRIES: u32 = 10;
 
+/// Threads answering requests; at most [`QUEUE`] of them wait on password hashes, which run
+/// one at a time, so the rest keep serving pages.
+const THREADS: usize = 8;
+const QUEUE: usize = 4;
+
 struct Site {
     root: PathBuf,
     db: PathBuf,
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    hashing: Mutex<()>,
+    queued: AtomicUsize,
+}
+
+/// A thread's turn to hash passwords, held until dropped.
+struct Turn<'a> {
+    _hashing: MutexGuard<'a, ()>,
+    queued: &'a AtomicUsize,
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        self.queued.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 fn main() -> Result<()> {
@@ -27,6 +47,8 @@ fn main() -> Result<()> {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
         db: store::DEFAULT_DB.into(),
         tries: Mutex::default(),
+        hashing: Mutex::default(),
+        queued: AtomicUsize::new(0),
     };
     let mut addr = "127.0.0.1:8080".to_string();
     let mut args = std::env::args().skip(1);
@@ -46,7 +68,7 @@ fn main() -> Result<()> {
     let server = Server::http(addr).map_err(|e| anyhow::anyhow!("{e}"))?;
     eprintln!("web http://{}", server.server_addr());
     std::thread::scope(|scope| {
-        for _ in 0..4 {
+        for _ in 0..THREADS {
             scope.spawn(|| {
                 for mut request in server.incoming_requests() {
                     let response = site.handle(&mut request).unwrap_or_else(|e| {
@@ -84,8 +106,8 @@ fn redirect(to: &str) -> Reply {
         .with_header(header("Location", to))
 }
 
-/// The visitor's address. Behind Cloudflare and a reverse proxy on this machine (Caddy),
-/// every request comes from here, and Cloudflare names the visitor.
+/// The visitor's address. Behind a Cloudflare Tunnel (`cloudflared` on this machine) every
+/// request comes from here, and Cloudflare names the visitor.
 fn visitor(req: &Request) -> Option<IpAddr> {
     let peer = req.remote_addr()?.ip();
     if peer.is_loopback()
@@ -152,6 +174,18 @@ impl Site {
         let (_, count) = tries.entry(ip).or_insert((now, 0));
         *count += 1;
         *count <= TRIES
+    }
+
+    /// Waits for a turn to hash passwords; none if [`QUEUE`] threads already wait.
+    fn turn(&self) -> Option<Turn<'_>> {
+        if self.queued.fetch_add(1, Ordering::Relaxed) >= QUEUE {
+            self.queued.fetch_sub(1, Ordering::Relaxed);
+            return None;
+        }
+        Some(Turn {
+            _hashing: self.hashing.lock().unwrap_or_else(|e| e.into_inner()),
+            queued: &self.queued,
+        })
     }
 
     fn handle(&self, req: &mut Request) -> Result<Reply> {
@@ -250,11 +284,17 @@ impl Site {
             }
             shown
         };
-        if !self.may_try(visitor(req)) {
+        let refused = if !self.may_try(visitor(req)) {
+            Some("too_many_tries")
+        } else {
+            None
+        };
+        let turn = refused.is_none().then(|| self.turn()).flatten();
+        if let Some(key) = refused.or(turn.is_none().then_some("busy")) {
             return if ticket {
-                Ok(text(429, data::text("too_many_tries")))
+                Ok(text(429, data::text(key)))
             } else {
-                self.render(c, page, account, fail("too_many_tries"))
+                self.render(c, page, account, fail(key))
             };
         }
         let shown = match path {
