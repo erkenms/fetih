@@ -616,6 +616,7 @@ impl World {
 
     pub fn run(mut self, events: Receiver<Event>) -> Result<()> {
         let mut next_tick = Instant::now();
+        let mut next_status = Instant::now();
         let mut next_save = self.now() + SAVE_MS;
         loop {
             match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
@@ -634,6 +635,12 @@ impl World {
                 next_tick = (next_tick + TICK).max(Instant::now());
                 let now = self.now();
                 self.tick(now);
+                if Instant::now() >= next_status {
+                    next_status = Instant::now() + Duration::from_secs(5);
+                    if let Err(e) = self.db.publish_status(self.players.len()) {
+                        eprintln!("publishing game status: {e}");
+                    }
+                }
                 if now >= next_save {
                     next_save = now + SAVE_MS;
                     self.save_all();

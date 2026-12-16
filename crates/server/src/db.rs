@@ -11,6 +11,14 @@ impl Db {
         Ok(Self(store::open(path)?))
     }
 
+    pub fn publish_status(&self, online: usize) -> Result<()> {
+        self.0.execute(
+            "INSERT OR REPLACE INTO game_status VALUES (1, ?, unixepoch())",
+            [online],
+        )?;
+        Ok(())
+    }
+
     pub fn login(
         &self,
         name: &str,

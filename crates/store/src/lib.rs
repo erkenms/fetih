@@ -80,7 +80,11 @@ pub fn open(path: &Path) -> Result<Connection> {
                 PRIMARY KEY (hero, worn, slot)
             );
             CREATE INDEX IF NOT EXISTS hero_account ON hero(account);
-",
+            CREATE TABLE IF NOT EXISTS game_status (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                online INTEGER NOT NULL,
+                updated INTEGER NOT NULL
+            )",
         )?;
     Ok(c)
 }
