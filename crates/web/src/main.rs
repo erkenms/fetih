@@ -206,7 +206,7 @@ impl Site {
             .to_owned();
         let account = store::session(c, &token)?;
         match req.method() {
-            Method::Get | Method::Head => self.render(c, &path, account, Shown::default()),
+            Method::Get | Method::Head => self.render(c, req.url(), account, Shown::default()),
             Method::Post => self.post(req, c, &path, &token, account),
             _ => Ok(text(405, "")),
         }
@@ -378,6 +378,7 @@ impl Site {
         account: Option<(i64, String, Role)>,
         shown: Shown,
     ) -> Result<Reply> {
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
         let mut hero = None;
         let path = if path == "/index.html" { "/" } else { path };
         let page = match path {
@@ -406,20 +407,9 @@ impl Site {
         if page.is_empty() || !file.is_file() {
             return Ok(text(404, "Sayfa bulunamadı"));
         }
-        let mut ranks = Vec::new();
-        if path == "/siralamalar" {
-            let mut query = c.prepare(
-                "SELECT h.name, h.profession, h.level FROM hero h JOIN account a ON h.account = a.id
-                 WHERE a.role BETWEEN ? AND ? ORDER BY h.level DESC, h.exp DESC, h.name LIMIT 100",
-            )?;
-            let mut rows = query.query(params![Role::Player.number(), Role::Moderator.number()])?;
-            while let Some(row) = rows.next()? {
-                let class = data::get()
-                    .profession(row.get(1)?)
-                    .map_or("", |p| p.name.as_str());
-                ranks.push((row.get::<_, String>(0)?, class, row.get::<_, u32>(2)?));
-            }
-        }
+        let board = (path == "/siralamalar")
+            .then(|| characters::rankings(c, query))
+            .transpose()?;
         let mut env = Environment::new();
         env.add_template_owned(
             "index.html",
@@ -434,7 +424,7 @@ impl Site {
             )
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
-            path, ranks, hero, online,
+            path, board, hero, online,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,

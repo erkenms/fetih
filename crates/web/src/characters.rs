@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
 use anyhow::Result;
@@ -18,6 +18,65 @@ const RANKED: &str = "WITH ranked AS (
 
 fn profession(id: u8) -> &'static str {
     data::get().profession(id).map_or("", |p| &p.name)
+}
+
+fn fold(name: &str) -> String {
+    name.replace('İ', "i").replace('I', "ı").to_lowercase()
+}
+
+pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
+    const PAGE: usize = 20;
+    let fields = form_urlencoded::parse(query.as_bytes()).collect::<BTreeMap<_, _>>();
+    let get = |key: &str| fields.get(key).map_or("", |v| v.as_ref());
+    let search = get("ara").trim();
+    let needle = fold(search);
+    let class = get("sinif");
+    let page = get("sayfa").parse::<usize>().unwrap_or(1).max(1);
+    let start = (page - 1).saturating_mul(PAGE);
+    let mut classes = BTreeMap::new();
+    for p in data::get().professions() {
+        let cl = data::get().class(p.id);
+        classes.insert(&cl.name, &cl.key);
+    }
+    let mut ranks = Vec::new();
+    let mut count = 0;
+    let mut stmt = c.prepare(&format!(
+        "{RANKED} SELECT name,profession,level,place FROM ranked ORDER BY place"
+    ))?;
+    let mut rows = stmt.query(params![Role::Player.number(), Role::Moderator.number()])?;
+    while let Some(row) = rows.next()? {
+        let id = row.get(1)?;
+        if !class.is_empty() && data::get().class(id).key != class {
+            continue;
+        }
+        let name: String = row.get(0)?;
+        if !needle.is_empty() && !fold(&name).contains(&needle) {
+            continue;
+        }
+        if count >= start && ranks.len() < PAGE {
+            ranks.push(context! {
+                name, profession => profession(id),
+                level => row.get::<_, u32>(2)?,
+                place => row.get::<_, usize>(3)?,
+            });
+        }
+        count += 1;
+    }
+    let link = |n: usize| {
+        format!(
+            "/siralamalar?{}",
+            form_urlencoded::Serializer::new(String::new())
+                .append_pair("ara", search)
+                .append_pair("sinif", class)
+                .append_pair("sayfa", &n.to_string())
+                .finish()
+        )
+    };
+    Ok(context! {
+        classes, class, search, ranks, count, page,
+        pages => count.div_ceil(PAGE),
+        prev => link(page - 1), next => link(page.saturating_add(1)),
+    })
 }
 
 pub fn portrait() -> Result<Reply> {
@@ -112,4 +171,45 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         .unwrap_or_else(|e| e.into_inner())
         .sheet(ch)?;
     Ok(Some(context! {name, place, profession, level, sheet}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filters_keep_global_places_and_profiles_only_load_equipment() -> Result<()> {
+        let c = store::open(std::path::Path::new(":memory:"))?;
+        c.execute_batch(
+            "INSERT INTO account(id,email,password,role) VALUES
+            (1,'a','',1),(2,'b','',4),(3,'c','',0);
+            INSERT INTO hero(name,account,profession,level,exp,map,x,y,hp,mp) VALUES
+            ('GM',2,15,139,0,'',0,0,0,0),('Banned',3,15,138,0,'',0,0,0,0),
+            ('Ada',1,25,90,2,'',0,0,0,0),('İpek',1,15,90,1,'',0,0,0,0);
+            INSERT INTO item VALUES ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
+        )?;
+        let board = rankings(&c, "ara=ipek&sinif=trojan")?;
+        assert_eq!(board.get_attr("count")?, Value::from(1));
+        let first = board.get_attr("ranks")?.get_item_by_index(0)?;
+        assert_eq!(first.get_attr("place")?, Value::from(2));
+        let mut worn = vec![None; net::WORN_SLOTS];
+        worn[0] = Some([151269, 1]);
+        let ch = Character {
+            profession: 15,
+            level: 90,
+            subclasses: Default::default(),
+            worn,
+            alt: vec![None; net::WORN_SLOTS],
+            alt_on: false,
+        };
+        let profiles = Mutex::new(Profiles {
+            renderer: None,
+            cache: VecDeque::from([(ch, Value::from("cached"))]),
+        });
+        let hero = profile(&c, "%C4%B0pek", &profiles)?.unwrap();
+        assert_eq!(hero.get_attr("sheet")?, Value::from("cached"));
+        assert_eq!(hero.get_attr("place")?, Value::from(2));
+        assert!(profile(&c, "missing", &profiles)?.is_none());
+        Ok(())
+    }
 }

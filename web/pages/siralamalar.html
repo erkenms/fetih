@@ -3,15 +3,57 @@
 
 {% block content %}
 {% call box(title, "rank") %}
-<table>
-  <thead><tr><th>#</th><th>Karakter</th><th>Sınıf</th><th>Seviye</th></tr></thead>
+<form class="filters" action="/siralamalar">
+  <input type="search" name="ara" aria-label="Karakter adı" placeholder="Karakter adı" value="{{ board.search }}" maxlength="15">
+  <select name="sinif" aria-label="Sınıf">
+    <option value="">Tüm sınıflar</option>
+    {% for name in board.classes %}
+    <option value="{{ board.classes[name] }}"{% if board.classes[name] == board.class %} selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <button>Ara</button>
+</form>
+{% if board.search or board.class %}
+<div class="results">{{ board.count }} karakter <a href="/siralamalar">Filtreleri temizle</a></div>
+{% endif %}
+{% set podium = board.page == 1 and not board.search and not board.class %}
+{% if podium and board.ranks %}
+<div class="podium">
+  {% for r in board.ranks[:3] %}
+  <a href="/karakter/{{ r.name }}" class="place-{{ r.place }}">
+    <span class="medal">{{ r.place }}</span>
+    <img class="face" src="/portre.png" alt="">
+    <strong>{{ r.name }}</strong>
+    <span>{{ r.profession }}</span>
+    <b>Seviye {{ r.level }}</b>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% if board.ranks|length > (3 if podium else 0) %}
+<table class="ranks">
+  <thead><tr><th>Sıra</th><th>Karakter</th><th>Sınıf</th><th>Seviye</th></tr></thead>
   <tbody>
-    {% for name, class, level in ranks %}
-    <tr><td>{{ loop.index }}</td><td><a href="/karakter/{{ name }}">{{ name }}</a></td><td>{{ class }}</td><td>{{ level }}</td></tr>
-    {% else %}
-    <tr><td colspan="4">Henüz sıralamaya giren karakter yok.</td></tr>
+    {% for r in board.ranks %}
+    {% if not podium or r.place > 3 %}
+    <tr>
+      <td>{{ r.place }}</td>
+      <td><a href="/karakter/{{ r.name }}"><img class="face" src="/portre.png" alt="">{{ r.name }}</a></td>
+      <td>{{ r.profession }}</td><td>{{ r.level }}</td>
+    </tr>
+    {% endif %}
     {% endfor %}
   </tbody>
 </table>
+{% elif not board.ranks %}
+<p class="empty">{{ "Karakter bulunamadı." if board.search or board.class else "Henüz sıralamaya giren karakter yok." }}</p>
+{% endif %}
+{% if board.pages > 1 %}
+<div class="pager">
+  {% if board.page > 1 %}<a href="{{ board.prev }}">‹ Önceki</a>{% endif %}
+  <span>{{ board.page }} / {{ board.pages }}</span>
+  {% if board.page < board.pages %}<a href="{{ board.next }}">Sonraki ›</a>{% endif %}
+</div>
+{% endif %}
 {% endcall %}
 {% endblock %}
