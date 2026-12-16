@@ -228,6 +228,7 @@ fn render(
         "/parola" if email.is_some() => "hesap",
         "/parolami-unuttum"
         | "/havadisler"
+        | "/siralamalar"
         | "/indir"
         | "/iletisim"
         | "/oyun-kurallari"
@@ -235,6 +236,17 @@ fn render(
         | "/gizlilik" => &path[1..],
         _ => return Ok(Response::from_string("Sayfa bulunamadı").with_status_code(404)),
     };
+    let mut ranks = Vec::new();
+    if path == "/siralamalar" {
+        let mut query = c.prepare("SELECT name, profession, level FROM hero WHERE role BETWEEN 1 AND 3 ORDER BY level DESC, exp DESC, name LIMIT 100")?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let class = data::get()
+                .profession(row.get(1)?)
+                .map_or("", |p| p.name.as_str());
+            ranks.push((row.get::<_, String>(0)?, class, row.get::<_, u32>(2)?));
+        }
+    }
     let mut env = Environment::new();
     env.add_template_owned(
         "index.html",
@@ -252,7 +264,7 @@ fn render(
         )
         .optional()?;
     let html = env.get_template("page.html")?.render(context! {
-        path, error, login_error, email,
+        path, error, login_error, ranks, email,
         online,
         now => SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64
     })?;

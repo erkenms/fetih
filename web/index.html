@@ -26,7 +26,7 @@
     <h1>Fetih</h1>
   </header>
   <nav aria-label="Ana menü">
-    {% for url, label in [("/", "Ana Sayfa"), ("/havadisler", "Havadisler"), ("/indir", "İndir"), ("/kayit", "Kayıt Ol")] %}
+    {% for url, label in [("/", "Ana Sayfa"), ("/havadisler", "Havadisler"), ("/siralamalar", "Sıralamalar"), ("/indir", "İndir"), ("/kayit", "Kayıt Ol")] %}
     <a href="{{ url }}"{% if path == url %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb">Discord</a>

@@ -1,0 +1,17 @@
+{% extends "index.html" %}
+{% set title = "Sıralamalar" %}
+
+{% block content %}
+{% call box(title, "rank") %}
+<table>
+  <thead><tr><th>#</th><th>Karakter</th><th>Sınıf</th><th>Seviye</th></tr></thead>
+  <tbody>
+    {% for name, class, level in ranks %}
+    <tr><td>{{ loop.index }}</td><td>{{ name }}</td><td>{{ class }}</td><td>{{ level }}</td></tr>
+    {% else %}
+    <tr><td colspan="4">Henüz sıralamaya giren karakter yok.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endcall %}
+{% endblock %}

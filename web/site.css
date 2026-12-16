@@ -250,3 +250,8 @@ button:hover { filter: brightness(1.15); }
 .account { max-width: 320px; margin: 4px auto; }
 .account label { display: grid; grid-template-columns: 100px 1fr; align-items: center; max-width: none; }
 .account button { margin: 8px 0 0 100px; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 4px; }
+th { color: var(--crimson); border-bottom: 1px solid var(--earth); }
+tr:nth-child(even) { background: #866d4914; }
+th:last-child, td:last-child { text-align: right; }
