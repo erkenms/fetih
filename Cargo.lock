@@ -2669,6 +2669,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "argon2",
+ "data",
  "net",
  "password-hash",
  "rusqlite",

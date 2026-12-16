@@ -143,7 +143,7 @@ impl Db {
                         alt_on: r.get(17)?,
                         practice: Vec::new(),
                         skills: Vec::new(),
-                        subclasses: subclasses(
+                        subclasses: store::subclasses(
                             &r.get::<_, String>(18)?,
                             r.get::<_, i64>(19)? as u64,
                         ),
@@ -168,9 +168,7 @@ impl Db {
                 let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
                 for row in rows {
                     let (worn, slot, [id, amount]) = row?;
-                    // Normal gear once came in three numbers, ending in 3, 4 and 5.
-                    let normal = id / 10 * 10 + 3;
-                    let id = if matches!(id % 10, 4 | 5) && data::get().item(id).is_none() && data::get().item(normal).is_some() { normal } else { id };
+                    let id = store::item_id(id);
                     let stack = [id, amount];
                     let (slots, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
                         (false, _) => (&mut hero.bag, slot),
@@ -241,23 +239,6 @@ fn subclass_list(s: &net::Subclasses) -> String {
         .map(|j| format!("{}:{}", j.key, j.level))
         .collect::<Vec<_>>()
         .join(",")
-}
-
-/// A subclass no longer in the data is gone.
-fn subclasses(list: &str, study: u64) -> net::Subclasses {
-    let joined: Vec<net::Subclass> = list
-        .split(',')
-        .filter_map(|entry| {
-            let mut parts = entry.split(':');
-            let key = parts.next()?;
-            data::get().subclass(key)?;
-            Some(net::Subclass {
-                key: key.into(),
-                level: parts.next()?.parse().ok()?,
-            })
-        })
-        .collect();
-    net::Subclasses { joined, study }
 }
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.

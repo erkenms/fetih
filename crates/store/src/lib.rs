@@ -22,6 +22,36 @@ pub const REMEMBERED_LIFE: i64 = 90 * 24 * 60 * 60;
 /// How long the game client has to use a ticket from the website, in seconds.
 const TICKET_LIFE: i64 = 60;
 
+/// A subclass no longer in the data is gone.
+pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
+    let joined: Vec<net::Subclass> = list
+        .split(',')
+        .filter_map(|entry| {
+            let mut parts = entry.split(':');
+            let key = parts.next()?;
+            data::get().subclass(key)?;
+            Some(net::Subclass {
+                key: key.into(),
+                level: parts.next()?.parse().ok()?,
+            })
+        })
+        .collect();
+    net::Subclasses { joined, study }
+}
+
+pub fn item_id(id: u32) -> u32 {
+    // Normal gear once came in three numbers, ending in 3, 4 and 5.
+    let normal = id / 10 * 10 + 3;
+    if matches!(id % 10, 4 | 5)
+        && data::get().item(id).is_none()
+        && data::get().item(normal).is_some()
+    {
+        normal
+    } else {
+        id
+    }
+}
+
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
