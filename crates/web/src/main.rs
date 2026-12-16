@@ -228,7 +228,11 @@ fn render(
         "/parola" if email.is_some() => "hesap",
         "/parolami-unuttum"
         | "/havadisler"
-        | "/indir" => &path[1..],
+        | "/indir"
+        | "/iletisim"
+        | "/oyun-kurallari"
+        | "/kullanim-kosullari"
+        | "/gizlilik" => &path[1..],
         _ => return Ok(Response::from_string("Sayfa bulunamadı").with_status_code(404)),
     };
     let mut env = Environment::new();
