@@ -84,8 +84,8 @@ fn redirect(to: &str) -> Reply {
         .with_header(header("Location", to))
 }
 
-/// The visitor's address. Behind `cloudflared` on this machine every request comes from
-/// here, and Cloudflare names the visitor.
+/// The visitor's address. Behind Cloudflare and a reverse proxy on this machine (Caddy),
+/// every request comes from here, and Cloudflare names the visitor.
 fn visitor(req: &Request) -> Option<IpAddr> {
     let peer = req.remote_addr()?.ip();
     if peer.is_loopback()
