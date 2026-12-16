@@ -4,6 +4,7 @@ members = ["crates/tq", "crates/data", "crates/rules", "crates/client", "crates/
 
 [workspace.package]
 edition = "2024"
+license = "AGPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
