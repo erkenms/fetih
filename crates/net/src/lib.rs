@@ -93,6 +93,86 @@ impl Role {
     }
 }
 
+pub const BANK_SIDE: usize = 10;
+pub const BANK_TABS: usize = 8;
+pub const TAB_PRICE: u32 = 100_000;
+pub const TAB_NAME: usize = 10;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Bank {
+    pub silver: u32,
+    pub tabs: Vec<BankTab>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct BankTab {
+    pub name: String,
+    pub slots: Vec<Option<Stack>>,
+}
+
+impl BankTab {
+    pub fn fits(&self, cell: usize, id: u32, skip: Option<usize>) -> bool {
+        use rules::gear::footprint;
+        if cell >= self.slots.len() {
+            return false;
+        }
+        let Some(mut cells) = footprint(cell, id, BANK_SIDE, BANK_SIDE) else {
+            return false;
+        };
+        let mut occupied = [false; BANK_SIDE * BANK_SIDE];
+        for (i, slot) in self.slots.iter().enumerate() {
+            if Some(i) != skip
+                && let Some([id, _]) = slot
+            {
+                let Some(area) = footprint(i, *id, BANK_SIDE, BANK_SIDE) else {
+                    return false;
+                };
+                for c in area {
+                    occupied[c] = true;
+                }
+            }
+        }
+        !cells.any(|c| occupied[c])
+    }
+
+    pub fn new(number: usize) -> Self {
+        Self {
+            name: number.to_string(),
+            slots: vec![None; BANK_SIDE * BANK_SIDE],
+        }
+    }
+}
+
+impl Default for Bank {
+    fn default() -> Self {
+        Self {
+            silver: 0,
+            tabs: vec![BankTab::new(1)],
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum BankAction {
+    Deposit(u32),
+    Withdraw(u32),
+    Buy {
+        number: usize,
+    },
+    Rename(usize, String),
+    Move {
+        from: BankSlot,
+        to: BankSlot,
+        stack: Stack,
+    },
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum BankSlot {
+    Bag(usize),
+    Tab(usize, usize),
+}
+
 /// A hero as the server keeps it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
@@ -113,6 +193,8 @@ pub struct Hero {
     pub protected_until: u64,
     pub pk_points: u32,
     pub pk_mode: PkMode,
+    #[serde(skip)]
+    pub bank: Bank,
     /// Bag, main and alternate sets, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
@@ -461,6 +543,7 @@ pub enum Up {
         option: u8,
         input: String,
     },
+    Bank(BankAction),
     /// Buy one stack of `item` from shop NPC `npc`.
     ShopBuy {
         npc: u32,
@@ -826,6 +909,8 @@ pub enum Down {
         items: Vec<u32>,
     },
     ShopClose,
+    BankOpen(Bank),
+    BankUpdate(Bank),
     /// The portals on the map entered, and again whenever a game master changes them.
     Portals(Vec<PortalEdit>),
     /// For game masters: the NPCs, spawns, portals and spawn points of the map entered, by id;

@@ -1923,6 +1923,10 @@ impl World {
                 let p = self.players.get_mut(&conn).unwrap();
                 Self::close_npc(&self.npcs, p);
             }
+            Reply::OpenBank => {
+                let p = &self.players[&conn];
+                p.tell(Down::BankOpen(p.hero.bank.clone()));
+            }
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();
                 self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
@@ -2205,6 +2209,13 @@ impl World {
                 if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     return;
                 }
+                if p.talking_npc != Some(npc_id)
+                    && p.talking_npc
+                        .and_then(|id| self.npcs.get(&id))
+                        .is_some_and(|n| n.bank)
+                {
+                    p.tell(Down::ShopClose);
+                }
                 let toward = p.cell().to_array();
                 for viewer in self.players.values_mut() {
                     if viewer.npcs.contains(&npc_id) {
@@ -2232,6 +2243,29 @@ impl World {
                     .take(256)
                     .collect();
                 self.run_npc(conn, npc_id, option, &clean);
+            }
+            Up::Bank(action) => {
+                let p = &self.players[&conn];
+                if p.dead()
+                    || p.trade.is_some()
+                    || !p
+                        .talking_npc
+                        .and_then(|id| self.npcs.get(&id))
+                        .is_some_and(|n| n.bank && n.in_reach(p.hero.map, p.cell()))
+                {
+                    return;
+                }
+                if matches!(action, net::BankAction::Buy { .. })
+                    && p.hero.silver < net::TAB_PRICE
+                    && p.hero.bank.silver < net::TAB_PRICE
+                {
+                    p.notice(NO_SILVER);
+                    return;
+                }
+                if self.edit_items(conn, |hero| bank_action(hero, action)) {
+                    let p = &self.players[&conn];
+                    p.tell(Down::BankUpdate(p.hero.bank.clone()));
+                }
             }
             Up::ShopBuy {
                 npc: npc_id,
@@ -2701,6 +2735,89 @@ impl World {
         self.data_dir = Some(dir);
         self
     }
+}
+
+fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
+    use net::{BankAction::*, BankSlot::*};
+    let bank = &mut hero.bank;
+    match action {
+        Deposit(amount) | Withdraw(amount) => {
+            let (src, dst) = if matches!(action, Deposit(_)) {
+                (&mut hero.silver, &mut bank.silver)
+            } else {
+                (&mut bank.silver, &mut hero.silver)
+            };
+            let Some(total) = dst.checked_add(amount) else {
+                return false;
+            };
+            if amount == 0 || *src < amount {
+                return false;
+            }
+            *src -= amount;
+            *dst = total;
+        }
+        Buy { number } => {
+            let funds = if hero.silver >= net::TAB_PRICE {
+                &mut hero.silver
+            } else {
+                &mut bank.silver
+            };
+            if number != bank.tabs.len() + 1 || number > net::BANK_TABS || *funds < net::TAB_PRICE {
+                return false;
+            }
+            *funds -= net::TAB_PRICE;
+            bank.tabs.push(net::BankTab::new(number));
+        }
+        Rename(tab, name) => {
+            let Some(t) = bank.tabs.get_mut(tab) else {
+                return false;
+            };
+            let name = name.trim();
+            if name.is_empty()
+                || name.chars().count() > net::TAB_NAME
+                || name.chars().any(char::is_control)
+            {
+                return false;
+            }
+            t.name = name.into();
+        }
+        Move { from, to, stack } => {
+            if matches!((from, to), (Bag(_), Bag(_))) {
+                return false;
+            }
+            let src = match from {
+                Bag(i) => hero.bag.get_mut(i),
+                Tab(t, i) => bank.tabs.get_mut(t).and_then(|t| t.slots.get_mut(i)),
+            };
+            let Some(src) = src else { return false };
+            if *src != Some(stack) {
+                return false;
+            }
+            // edit_items discards the working copy if placement fails.
+            *src = None;
+            match to {
+                Bag(i) => {
+                    if i >= hero.bag.len()
+                        || !rules::gear::Inventory::from_stacks(&hero.bag, &[], &[], false)
+                            .fits(i, stack[0])
+                    {
+                        return false;
+                    }
+                    hero.bag[i] = Some(stack);
+                }
+                Tab(t, i) => {
+                    let Some(t) = bank.tabs.get_mut(t) else {
+                        return false;
+                    };
+                    if !t.fits(i, stack[0], None) {
+                        return false;
+                    }
+                    t.slots[i] = Some(stack);
+                }
+            }
+        }
+    }
+    true
 }
 
 #[cfg(test)]
@@ -4483,6 +4600,64 @@ mod tests {
         );
         assert_eq!(world.players[&1].hero.map, map("twin_city"));
         assert_eq!(world.players[&1].hero.silver, 150);
+    }
+
+    #[test]
+    fn shared_bank_persists_and_checks_transfers() {
+        use net::{BankAction::*, BankSlot::*};
+        let Some(mut w) = test_world() else { return };
+        let inbox = join(&mut w, 1, "Saver");
+        let stack = [130009, 1];
+        let h = &mut w.players.get_mut(&1).unwrap().hero;
+        h.silver = 900_000;
+        h.bag[0] = Some(stack);
+        let transfer = |from, to| Up::Bank(Move { from, to, stack });
+        w.handle(1, Up::Bank(Deposit(100_000)));
+        assert_eq!(w.players[&1].hero.bank.silver, 0);
+        w.relocate(1, map("twin_city"), [297, 251]);
+        w.handle(1, Up::NpcTalk(npc(&w, "twin_city_warehouse")));
+        assert!(inbox.try_iter().any(
+            |msg| matches!(msg, Down::BankOpen(b) if b.tabs.len() == 1 && b.tabs[0].slots.len() == 100)
+        ));
+        w.handle(1, Up::Bank(Deposit(150_000)));
+        w.handle(1, Up::Bank(Buy { number: 2 }));
+        let h = &w.players[&1].hero;
+        assert_eq!((h.silver, h.bank.silver), (650_000, 150_000));
+        w.handle(1, Up::Bank(Deposit(600_000)));
+        w.handle(1, Up::Bank(Buy { number: 3 }));
+        let h = &w.players[&1].hero;
+        assert_eq!((h.silver, h.bank.silver), (50_000, 650_000));
+        w.handle(1, Up::Bank(Rename(1, "Zırh".into())));
+        w.handle(1, transfer(Bag(0), Tab(1, 79)));
+        w.handle(1, transfer(Bag(0), Tab(3, 0)));
+        assert_eq!(w.players[&1].hero.bag[0], Some(stack));
+        w.handle(1, transfer(Bag(0), Tab(1, 78)));
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some(stack);
+        w.handle(1, transfer(Bag(0), Tab(1, 67)));
+        assert_eq!(w.players[&1].hero.bag[0], Some(stack));
+        w.players.get_mut(&1).unwrap().hero.bag[0] = None;
+        w.handle(1, transfer(Tab(1, 78), Tab(1, 67)));
+        w.handle(1, Up::Bank(Rename(1, "  ".into())));
+        w.handle(1, transfer(Tab(1, 67), Tab(0, 0)));
+        w.handle(1, transfer(Tab(0, 0), Tab(1, 67)));
+        let saved = w.db.hero("Saver").unwrap().unwrap();
+        assert_eq!(saved.bag.first().copied().flatten(), None);
+        assert_eq!(saved.bank.tabs[1].slots[67], Some(stack));
+        assert_eq!(saved.bank.tabs[1].name, "Zırh");
+        w.relocate(1, map("phoenix_castle"), [169, 238]);
+        w.handle(1, transfer(Tab(1, 67), Bag(0)));
+        assert_eq!(w.players[&1].hero.bag[0], None);
+        w.handle(1, Up::NpcTalk(npc(&w, "phoenix_castle_warehouse")));
+        w.handle(1, transfer(Tab(1, 67), Bag(0)));
+        w.handle(1, Up::Bank(Withdraw(650_000)));
+        for number in 4..=9 {
+            w.handle(1, Up::Bank(Buy { number }));
+        }
+        let saved = w.db.hero("Saver").unwrap().unwrap();
+        assert_eq!(saved.bank.tabs.len(), 8);
+        assert_eq!(saved.bank.tabs[1].slots[67], None);
+        assert_eq!(saved.bag[0], Some(stack));
+        assert_eq!((saved.silver, saved.bank.silver), (200_000, 0));
     }
 
     #[test]

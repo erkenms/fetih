@@ -15,3 +15,4 @@ net = { path = "../net" }
 rusqlite = { version = "0.32", features = ["bundled"] }
 toml_edit = "0.25"
 tq = { path = "../tq" }
+postcard = { version = "1", features = ["use-std"] }

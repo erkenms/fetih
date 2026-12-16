@@ -2287,6 +2287,7 @@ dependencies = [
  "glam",
  "net",
  "password-hash",
+ "postcard",
  "rules",
  "rusqlite",
  "toml_edit",

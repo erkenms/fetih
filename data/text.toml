@@ -208,8 +208,8 @@ subclass_study = "Çalışma Puanı:"  # Study Points:
 subclass_raise = "Yükselt"  # Upgrade
 subclass_raise_needs = "Sv.%s için %s Çalışma Puanı gerekir."  # Lv.%d requires: Study Points: %I64d
 subclass_raise_ask = "Çalışma Puanı: %s. Alt sınıfını yükseltmek için %s Çalışma Puanı harcansın mı?"  # Current Study Pts: %I64d. Pay %I64d Study Points to upgrade your sub-class?
-subclass_yes = "Evet"  # Yes
-subclass_no = "Hayır"  # No
+confirm_yes = "Evet"  # Yes
+confirm_no = "Hayır"  # No
 subclass_dead = "Seviye yükseltmeden önce dirilmelisin."  # You must Revive before upgrading the level.
 
 # Shop filters
@@ -223,3 +223,10 @@ shop_hp = "Can"
 shop_mp = "Mana"
 shop_book = "Kitap"
 shop_other = "Diğer"
+
+bank = "Banka"
+bank_shop = "Dükkan"
+bank_balance = "Gümüş: %s"
+bank_deposit = "Yatır"
+bank_withdraw = "Çek"
+bank_buy = "100.000 gümüş ödeyerek bir kasa daha açmak istediğinize emin misiniz?"

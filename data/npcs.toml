@@ -302,6 +302,7 @@ look = 1
 map = "twin_city"
 at = [296, 251]
 dir = 0
+bank = true
 sells = "twin_city_warehouse"
 
 [twin_city_peddler]
@@ -342,6 +343,7 @@ look = 1
 map = "phoenix_castle"
 at = [168, 238]
 dir = 6
+bank = true
 sells = "phoenix_castle_warehouse"
 
 [ape_city_pharmacist]
@@ -374,6 +376,7 @@ look = 1
 map = "ape_city"
 at = [531, 512]
 dir = 0
+bank = true
 sells = "ape_city_warehouse"
 
 [desert_city_pharmacist]
@@ -422,6 +425,7 @@ look = 992
 map = "desert_city"
 at = [467, 633]
 dir = 7
+bank = true
 sells = "desert_city_warehouse"
 
 [desert_city_warehouse_2]
@@ -430,6 +434,7 @@ look = 993
 map = "desert_city"
 at = [467, 635]
 dir = 7
+bank = true
 sells = "desert_city_warehouse_2"
 
 [bird_island_pharmacist]
@@ -462,6 +467,7 @@ look = 1
 map = "bird_island"
 at = [721, 541]
 dir = 0
+bank = true
 sells = "bird_island_warehouse"
 
 [market_pharmacist]

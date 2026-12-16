@@ -1,6 +1,7 @@
 # Interface pictures pack ui bakes at 4x: what the client loaded with every window open
 # (--textures), interface folders only. A picture whose copy came out wrong stays out,
 # commented, with why.
+data/interface/Auction/FitPic.dds
 data/interface/ReturnEnter/ContinuatorBtnNormal.dds
 data/interface/ReturnEnter/ExitYXBtnNormal.dds
 data/interface/ReturnEnter/HuanBaoLGBtnNormal.dds
@@ -16,6 +17,8 @@ data/interface/Style01/Action/PhizBtnClick.dds
 data/interface/Style01/Action/PhizBtnNormal.dds
 data/interface/Style01/Exercise/ExerciseClose.dds
 data/interface/Style01/Smallwindow/SmallwindowBG.dds
+data/interface/Style01/Task/PlusBtnClick.dds
+data/interface/Style01/Task/PlusBtnNormal.dds
 data/ItemMinIcon/1000000.dds
 data/ItemMinIcon/1050000.dds
 data/ItemMinIcon/117110.dds
@@ -55,6 +58,7 @@ data/ItemMinIcon/561228.dds
 data/ItemMinIcon/580158.dds
 data/ItemMinIcon/601280.dds
 data/ItemMinIcon/610280.dds
+data/ItemMinIcon/711383.dds
 data/ItemMinIcon/900260.dds
 data/main/Act0.dds
 data/main/Act1.dds

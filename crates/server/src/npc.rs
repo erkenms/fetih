@@ -71,6 +71,7 @@ pub enum Reply {
     Close,
     Teleport { map: MapId, cell: Cell, fare: u32 },
     OpenShop,
+    OpenBank,
 }
 
 type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
@@ -87,6 +88,7 @@ pub struct Npc {
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
+    pub bank: bool,
     handler: Handler,
 }
 
@@ -118,6 +120,7 @@ impl Npc {
             map,
             cell,
             shop: Vec::new(),
+            bank: false,
             handler: Box::new(handler),
         }
     }
@@ -165,6 +168,7 @@ pub fn from_data() -> Vec<Npc> {
         .map(|(id, npc)| Npc {
             key: npc.key.clone(),
             face: npc.face,
+            bank: npc.bank,
             ..from(id, npc)
         })
         .collect()
@@ -176,9 +180,21 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         Some(Job::Sells(items)) => {
             return Npc {
                 shop: items.clone(),
-                ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                    Reply::OpenShop
-                })
+                ..Npc::new(
+                    id,
+                    &npc.name,
+                    npc.look,
+                    npc.dir,
+                    map,
+                    cell,
+                    |_, option, _| {
+                        if npc.bank && option == 0 {
+                            Reply::OpenBank
+                        } else {
+                            Reply::OpenShop
+                        }
+                    },
+                )
             };
         }
         Some(Job::Teleports(spec)) => spec,

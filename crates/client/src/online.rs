@@ -705,6 +705,8 @@ impl Game {
             }
             Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
+            Down::BankOpen(bank) => self.ui.open_bank(bank),
+            Down::BankUpdate(bank) => self.ui.update_bank(bank),
             Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
@@ -1504,6 +1506,9 @@ impl Game {
         }
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });
+        }
+        for act in self.ui.bank_acts.drain(..) {
+            o.send(Up::Bank(act));
         }
         for act in self.ui.shop_acts.drain(..) {
             o.send(match act {

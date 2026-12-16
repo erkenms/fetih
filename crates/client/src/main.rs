@@ -5614,7 +5614,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.submit_chat(&game.hero.name, now);
                 }
                 "type" => {
-                    game.ui.focus_chat();
+                    if !game.ui.chat_focused() {
+                        game.ui.focus_chat();
+                    }
                     game.ui.chat_text(&text.unwrap_or_default());
                 }
                 "devtext" => {
@@ -6439,6 +6441,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let (mut s, _) = listener.accept().unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
+            bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,
             profession: 10,

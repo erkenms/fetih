@@ -121,6 +121,7 @@ pub struct Npc {
     pub face: Option<u16>,
     /// None for one that only stands there.
     pub job: Option<Job>,
+    pub bank: bool,
 }
 
 pub enum Job {
@@ -953,6 +954,8 @@ struct RawNpc {
     at: Cell,
     dir: u8,
     sells: Option<String>,
+    #[serde(default)]
+    bank: bool,
     face: Option<u16>,
     #[serde(default)]
     fare: u32,
@@ -1207,6 +1210,7 @@ fn load() -> Result<Data, String> {
             },
             dir: n.dir % 8,
             face: n.face,
+            bank: n.bank,
             job,
         });
     }

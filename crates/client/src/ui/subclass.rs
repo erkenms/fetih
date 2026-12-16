@@ -29,13 +29,6 @@ const COLUMNS: usize = 4;
 const CARD: Vec2 = Vec2::new(158.0, 149.0);
 const MARGIN: f32 = 8.0;
 const TEXT_X: f32 = MARGIN + PICTURE + 2.0 * SLOT_EDGE + 8.0;
-/// `msgbox.ini`'s `Default452`: its box size, text rect (from, width), 14 px text, and the
-/// middles of its OK and Cancel rects.
-const ASK: (Vec2, Vec2) = (Vec2::ZERO, Vec2::new(290.0, 108.0));
-const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
-const ASK_PX: f32 = 14.0;
-const ASK_OK: Vec2 = Vec2::new(133.5, 89.5);
-const ASK_CANCEL: Vec2 = Vec2::new(233.5, 89.5);
 const GREY: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
 
 fn subclasses() -> &'static [data::Subclass] {
@@ -64,7 +57,7 @@ impl Ui {
     }
 
     /// Part `src` of `path` (in its texels) stretched over `size`.
-    fn part(
+    pub(super) fn part(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -218,36 +211,14 @@ impl Ui {
         let Some(sub) = self.subclass_ask.and_then(|i| subclasses().get(i)) else {
             return;
         };
-        let (Some(window), Some(cost)) = (self.at("0-594"), self.raise_cost(sub)) else {
+        let Some(cost) = self.raise_cost(sub) else {
             return;
         };
-        let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
-            return;
-        };
-        let at = (window + (self.size("0-594") - ASK.1) / 2.0).round();
-        self.part(gfx, f, &bg, (Vec2::ZERO, ASK.1), at, ASK.1, WHITE);
-        self.hot.push(("0-452".into(), at, ASK.1, false));
         let ask = line(
             "subclass_raise_ask",
             &[&self.subclasses.study.to_string(), &cost.to_string()],
         );
-        for (i, row) in self.font.wrap(&ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
-            let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
-            self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
-        }
-        for (key, label, centre) in [
-            ("452-ok", "subclass_yes", ASK_OK),
-            ("452-cancel", "subclass_no", ASK_CANCEL),
-        ] {
-            let label = data::text(label);
-            let down = self.down.as_deref() == Some(key);
-            let width = Pill::width(&self.title, label);
-            let at = at + centre - Vec2::new(width, PILL.1 as f32) / 2.0;
-            let size = self
-                .pill
-                .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
-            self.hot.push((key.into(), at, size, true));
-        }
+        self.confirm(gfx, f, dpi, "0-594", &ask, ["452-ok", "452-cancel"]);
     }
 
     /// The study points `sub`'s next level takes; none at the top.

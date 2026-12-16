@@ -67,6 +67,7 @@ impl Db {
             ("pk_mode", "INTEGER NOT NULL DEFAULT 3"),
             ("alt_on", "INTEGER NOT NULL DEFAULT 0"),
             ("subclasses", "TEXT NOT NULL DEFAULT ''"),
+            ("bank", "BLOB"),
             ("study", "INTEGER NOT NULL DEFAULT 0"),
         ] {
             let exists: bool = c.query_row(
@@ -186,7 +187,7 @@ impl Db {
         self.0
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until, role, skills, pk_points, pk_mode, alt_on,
-                    subclasses, study
+                    subclasses, study, bank
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -212,6 +213,12 @@ impl Db {
                         protected_until: r.get(12)?,
                         pk_points: r.get(15)?,
                         pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
+                        bank: match r.get::<_, Option<Vec<u8>>>(20)? {
+                            None => net::Bank::default(),
+                            Some(bytes) => postcard::from_bytes(&bytes).map_err(|e| {
+                                rusqlite::Error::FromSqlConversionFailure(20, rusqlite::types::Type::Blob, Box::new(e))
+                            })?,
+                        },
                         bag: Vec::new(),
                         worn: Vec::new(),
                         alt: Vec::new(),
@@ -280,12 +287,12 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19 WHERE name = ?1",
+                study = ?19, bank = ?20 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

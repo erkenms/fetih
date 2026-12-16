@@ -21,6 +21,7 @@ use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
+mod bank;
 mod subclass;
 
 pub const BAG: usize = net::BAG_SLOTS;
@@ -213,7 +214,8 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 7] = [
+const GROUPS: [(&str, &[&str]); 8] = [
+    ("bank", &["bank"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("153", &["153"]),
     ("137", &["137"]),
@@ -313,6 +315,13 @@ const BUBBLE_TEXT_PAD: Vec2 = Vec2::new(12.0, 8.0);
 const MSG_TAG: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
+/// `msgbox.ini`'s `Default452`: its box size, text rect (from, width), 14 px text, and the
+/// middles of its OK and Cancel rects.
+const ASK: (Vec2, Vec2) = (Vec2::ZERO, Vec2::new(290.0, 108.0));
+const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
+const ASK_PX: f32 = 14.0;
+const ASK_OK: Vec2 = Vec2::new(133.5, 89.5);
+const ASK_CANCEL: Vec2 = Vec2::new(233.5, 89.5);
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
@@ -834,6 +843,8 @@ enum ChatFocus {
     Message,
     /// A whisper window's line.
     Whisper(usize),
+    BankName,
+    BankSilver,
     TradeSilver,
     NpcInput,
 }
@@ -1507,6 +1518,8 @@ pub struct Ui {
     whisper_moving: Option<usize>,
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
+    bank: Option<bank::BankUi>,
+    pub bank_acts: Vec<net::BankAction>,
     shop: Option<ShopUi>,
     pub shop_acts: Vec<ShopAct>,
     pub item_acts: Vec<ItemAct>,
@@ -1616,6 +1629,22 @@ impl Ui {
                     },
                 );
             }
+        }
+        for (key, x, y, w, h) in [
+            ("0-bank", 32., 45., 462., 524.),
+            ("bank-name", 0., 0., 103., 18.),
+            ("bank-silver", 185., 0., 119., 22.),
+        ] {
+            controls.insert(
+                key.into(),
+                Control {
+                    pos: Vec2::new(x, y),
+                    size: Vec2::new(w, h),
+                    base: 0,
+                    ani: None,
+                    stacked: false,
+                },
+            );
         }
         let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
         controls.insert(
@@ -1887,6 +1916,8 @@ impl Ui {
             whisper_moving: None,
             npc_dialog: None,
             npc_replies: Vec::new(),
+            bank: None,
+            bank_acts: vec![],
             shop: None,
             shop_acts: Vec::new(),
             item_acts: Vec::new(),
@@ -2253,6 +2284,7 @@ impl Ui {
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
 
         if self.bag
+            || self.bank.is_some()
             || self.shop.is_some()
             || matches!(self.sheet, Some(Page::Equipment | Page::Alternate))
         {
@@ -2314,6 +2346,7 @@ impl Ui {
         self.team_window(gfx, f, dpi);
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, dpi);
+        self.bank_window(gfx, f, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.subclass_window(gfx, f, dpi);
         self.whisper_windows(gfx, f, dpi, now);
@@ -2907,7 +2940,9 @@ impl Ui {
         let (Some(bar), size) = (self.at("0-145"), self.size("0-145")) else {
             return;
         };
-        let open = self.chat_focused() || self.chat_menu || self.action_panel.is_some();
+        let focused = self.chat_focused()
+            && !matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver);
+        let open = focused || self.chat_menu || self.action_panel.is_some();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         if self
@@ -3006,7 +3041,7 @@ impl Ui {
             if let Some(line) = self.controls.get_mut("145-1542") {
                 (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(size.x - x - 26.0, size.y));
             }
-            self.draw_field(gfx, f, "145-1542", None, self.chat_focused(), dpi, now);
+            self.draw_field(gfx, f, "145-1542", None, focused, dpi, now);
             self.button(gfx, f, "145-1096", "button513");
             self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
         }
@@ -3168,6 +3203,8 @@ impl Ui {
         match self.chat_focus {
             ChatFocus::Message => Some(&mut self.chat_input),
             ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
+            ChatFocus::BankName => self.bank.as_mut().map(|b| &mut b.name),
+            ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
             ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
             ChatFocus::NpcInput => self.npc_dialog.as_mut().map(|d| &mut d.input),
             ChatFocus::None => None,
@@ -3175,7 +3212,10 @@ impl Ui {
     }
 
     pub fn chat_text(&mut self, s: &str) {
-        let digits_only = self.chat_focus == ChatFocus::TradeSilver;
+        let digits_only = matches!(
+            self.chat_focus,
+            ChatFocus::TradeSilver | ChatFocus::BankSilver
+        );
         if let Some(input) = self.active_input() {
             if digits_only {
                 input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
@@ -3205,6 +3245,13 @@ impl Ui {
                         self.chat_focus = ChatFocus::None;
                         false
                     }
+                }
+                ChatFocus::BankName | ChatFocus::BankSilver => {
+                    if self.chat_focus == ChatFocus::BankName {
+                        self.bank_click("bank-rename");
+                    }
+                    self.chat_focus = ChatFocus::None;
+                    true
                 }
                 ChatFocus::TradeSilver => {
                     self.submit_trade_silver();
@@ -3593,7 +3640,35 @@ impl Ui {
         self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
     }
 
+    fn confirm(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, window: &str, ask: &str, keys: [&str; 2]) {
+        let Some(origin) = self.at(window) else { return };
+        let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
+            return;
+        };
+        let at = (origin + (self.size(window) - ASK.1) / 2.0).round();
+        self.part(gfx, f, &bg, (Vec2::ZERO, ASK.1), at, ASK.1, WHITE);
+        self.hot.push(("0-452".into(), at, ASK.1, false));
+        for (i, row) in self.font.wrap(ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
+            let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
+            self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
+        }
+        for (key, label, centre) in [
+            (keys[0], "confirm_yes", ASK_OK),
+            (keys[1], "confirm_no", ASK_CANCEL),
+        ] {
+            let label = data::text(label);
+            let down = self.down.as_deref() == Some(key);
+            let width = Pill::width(&self.title, label);
+            let at = at + centre - Vec2::new(width, kit::PILL.1 as f32) / 2.0;
+            let size = self
+                .pill
+                .draw(gfx, f, &self.title, at, 0.0, label, down, dpi);
+            self.hot.push((key.into(), at, size, true));
+        }
+    }
+
     pub fn open_shop(&mut self, npc: u32, items: Vec<u32>, profession: Profession) {
+        self.close_bank();
         let shop = ShopUi::new(npc, items, profession);
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
         for (key, x, y) in [
@@ -3620,11 +3695,12 @@ impl Ui {
     }
 
     pub fn close_shop(&mut self) {
+        self.close_bank();
         self.shop = None;
     }
 
     pub fn shop_open(&self) -> bool {
-        self.shop.is_some()
+        self.bank.is_some() || self.shop.is_some()
     }
 
     fn shop_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
@@ -4806,6 +4882,11 @@ impl Ui {
             .chain(&self.inv.alt)
             .flatten()
             .map(|s| s.id)
+            .chain(
+                self.bank
+                    .iter()
+                    .flat_map(|b| b.data.tabs[b.tab].slots.iter().flatten().map(|s| s[0])),
+            )
             .chain(self.shop.iter().flat_map(|shop| {
                 shop.pages[shop.page]
                     .iter()
@@ -5049,7 +5130,9 @@ impl Ui {
                 self.drag.is_none() && hovered == Some(Spot::Bag(i)),
             );
         }
-        if let Some(stack) = self.drag.and_then(|spot| self.inv.get(spot))
+        if let Some(stack) = self
+            .bank_drag()
+            .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
             && self.hit(self.mouse).is_some_and(|k| k.starts_with("bag "))
         {
             let cell = self.drop_cell(stack.id);
@@ -5059,7 +5142,7 @@ impl Ui {
             };
             let color = match self.inv.under(cell, stack.id, skip).as_deref() {
                 Some([]) => FITS,
-                Some([_]) => SWAPS,
+                Some([_]) if self.bank_drag().is_none() => SWAPS,
                 _ => BLOCKED,
             };
             let pos = grid + cell_pos(cell, COLUMNS) * GRID + FRAME;
@@ -5177,11 +5260,15 @@ impl Ui {
     /// The bag cell an item dragged at the mouse would take as its top left: the one that
     /// centres it on the mouse, kept in the bag.
     fn drop_cell(&self, id: u32) -> usize {
+        self.grid_drop(id, self.grid_at, COLUMNS, ROWS_BAG)
+    }
+
+    fn grid_drop(&self, id: u32, grid: Vec2, cols: usize, rows: usize) -> usize {
         let (w, h) = rules::gear::size(id);
-        let p = (self.mouse - self.grid_at) / GRID - Vec2::new(w as f32, h as f32) / 2.0 + 0.5;
-        let col = (p.x.floor().max(0.0) as usize).min(COLUMNS - w);
-        let row = (p.y.floor().max(0.0) as usize).min(ROWS_BAG - h);
-        row * COLUMNS + col
+        let p = (self.mouse - grid) / GRID - Vec2::new(w as f32, h as f32) / 2.0 + 0.5;
+        let col = (p.x.floor().max(0.0) as usize).min(cols - w);
+        let row = (p.y.floor().max(0.0) as usize).min(rows - h);
+        row * cols + col
     }
 
     fn stack_count(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, bottom_right: Vec2) {
@@ -5262,7 +5349,7 @@ impl Ui {
     }
 
     pub fn dragging(&self) -> bool {
-        self.drag.is_some() || self.held.is_some()
+        self.drag.is_some() || self.held.is_some() || self.bank_drag().is_some()
     }
 
     /// The spell under the mouse: on the skill row, the skill page or a slot's chooser.
@@ -5341,18 +5428,19 @@ impl Ui {
             }
             return;
         }
-        if let Some(spot) = self.drag {
-            if let Some(stack) = self.inv.get(spot) {
-                let size = footprint(stack.id, GRID);
-                self.item_picture(
-                    gfx,
-                    f,
-                    stack.id,
-                    self.mouse - size / 2.0,
-                    size,
-                    -DRAGGED_NEARER,
-                );
-            }
+        if let Some(stack) = self
+            .bank_drag()
+            .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
+        {
+            let size = footprint(stack.id, GRID);
+            self.item_picture(
+                gfx,
+                f,
+                stack.id,
+                self.mouse - size / 2.0,
+                size,
+                -DRAGGED_NEARER,
+            );
             return;
         }
         if let Some(skill) = self.spell_under_mouse(hero) {
@@ -5391,7 +5479,12 @@ impl Ui {
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
-        let (item, price_line) = if let Some(item) = shop_item {
+        let (item, price_line) = if let Some(stack) = self
+            .bank_item()
+            .and_then(|(_, s)| data::get().item(s.id))
+        {
+            (stack, None)
+        } else if let Some(item) = shop_item {
             (
                 item,
                 (item.price > 0)
@@ -5612,6 +5705,10 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        if key.starts_with("bank-") {
+            self.bank_click(&key);
+            return Hit::Handled;
+        }
         if key == "137-1570" && self.trade.is_some() {
             self.chat_focus = ChatFocus::TradeSilver;
             return Hit::Handled;
@@ -5722,6 +5819,9 @@ impl Ui {
             self.chooser = (self.chooser != Some(k)).then_some(k);
             return Hit::Click;
         }
+        if self.bank_drop() {
+            return Hit::Handled;
+        }
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
@@ -5785,6 +5885,9 @@ impl Ui {
         self.down = None;
         self.moving = None;
         self.drag = None;
+        if let Some(b) = &mut self.bank {
+            b.drag = None;
+        }
         self.held = None;
     }
 
