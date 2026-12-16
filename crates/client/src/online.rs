@@ -705,7 +705,7 @@ impl Game {
             }
             Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
-            Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items),
+            Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
                 id,
