@@ -1176,6 +1176,7 @@ fn engraving(
             // The bevel and the engraved strokes share dark texels. Exclude the
             // frame corners before lifting the larger engravings out of their slots.
             let inside = match gear {
+                Gear::Ring => j > 0 && (7..29).contains(&i),
                 Gear::Left => match j {
                     0..=5 => (14..42).contains(&i) || (47..=53).contains(&(i + j)),
                     6..=13 => (12..46).contains(&i) || (47..=54).contains(&(i + j)),
@@ -1212,7 +1213,7 @@ fn engraving(
                 0.0
             } else if matches!(
                 gear,
-                Gear::Left | Gear::Right | Gear::Body | Gear::Head | Gear::Boots
+                Gear::Left | Gear::Right | Gear::Body | Gear::Head | Gear::Boots | Gear::Ring
             ) {
                 ((65.0 - lum(p)) / 10.0).clamp(0.0, 1.0)
             } else {
