@@ -1,12 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/tq", "crates/data", "crates/rules", "crates/client", "crates/pack", "crates/net", "crates/server"]
+members = ["crates/tq", "crates/data", "crates/rules", "crates/client", "crates/pack", "crates/net", "crates/server", "crates/store"]
 
 [workspace.package]
 edition = "2024"
 publish = false
 
 [workspace.dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
 anyhow = "1"
 bytemuck = { version = "1", features = ["derive"] }
 fontdue = "0.9"
