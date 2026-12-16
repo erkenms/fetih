@@ -10,8 +10,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fetih Online · {{ title }}</title>
-  <link rel="stylesheet" href="site.css">
-  <script defer src="clock.js"></script>
+  <link rel="stylesheet" href="/site.css">
+  <script defer src="/clock.js"></script>
 </head>
 <body>
   <div class="status">
@@ -45,8 +45,8 @@
       {% else %}
       <form method="post" action="/giris">
         {% if login_error %}<p role="alert">{{ login_error }}</p>{% endif %}
-        <label>E-posta<input type="email" name="email" autocomplete="username" required></label>
-        <label>Parola<input type="password" name="password" autocomplete="current-password" required></label>
+        <label>E-posta<input type="email" name="email" autocomplete="username" value="{{ typed if login_error }}" required></label>
+        <label>Parola<input type="password" name="password" autocomplete="current-password" required{% if login_error %} autofocus{% endif %}></label>
         <div class="login-actions">
           <button>Giriş</button>
           <a href="/parolami-unuttum">Parolamı unuttum</a>

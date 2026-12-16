@@ -4,9 +4,10 @@
 {% block content %}
 {% call box(title, "quill" if path == "/kayit" else "change") %}
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 <form class="account" method="post" action="{{ path }}">
   {% if path == "/kayit" %}
-  <label>E-posta<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+  <label>E-posta<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ typed }}" required></label>
   {% else %}
   <label>Mevcut parola<input type="password" name="current" autocomplete="current-password" required></label>
   {% endif %}
