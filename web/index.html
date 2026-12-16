@@ -35,7 +35,7 @@
     <aside>
       {% call box("Hesabım" if email else "Hesap Girişi", "account") %}
       {% if email %}
-      <form method="post" action="/cikis">
+      <form method="post" action="/logout">
         <b>{{ email }}</b>
         <div class="login-actions">
           <a href="/parola">Parola Değiştir</a>
@@ -43,10 +43,11 @@
         </div>
       </form>
       {% else %}
-      <form method="post" action="/giris">
+      <form method="post" action="/login">
         {% if login_error %}<p role="alert">{{ login_error }}</p>{% endif %}
         <label>E-posta<input type="email" name="email" autocomplete="username" value="{{ typed if login_error }}" required></label>
         <label>Parola<input type="password" name="password" autocomplete="current-password" required{% if login_error %} autofocus{% endif %}></label>
+        <label class="remember"><input type="checkbox" name="remember">Beni hatırla</label>
         <div class="login-actions">
           <button>Giriş</button>
           <a href="/parolami-unuttum">Parolamı unuttum</a>

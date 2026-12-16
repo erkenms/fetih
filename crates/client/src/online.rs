@@ -178,7 +178,7 @@ fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
 
 /// A ticket for the game server from the website at `web`, which alone sees the password.
 pub fn ticket(web: &str, email: &str, password: &str) -> Result<String> {
-    match ureq::post(&format!("{web}/bilet")).send_form(&[("email", email), ("password", password)])
+    match ureq::post(&format!("{web}/ticket")).send_form(&[("email", email), ("password", password)])
     {
         Ok(reply) => Ok(reply.into_string()?),
         Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),

@@ -14,8 +14,10 @@ pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/f
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
 const SCHEMA: i64 = 2;
 
-/// How long a website login lasts, in seconds.
-pub const SESSION_LIFE: i64 = 7 * 24 * 60 * 60;
+/// How long a website login lasts, in seconds: one the browser forgets when closed, and one
+/// it is asked to remember.
+pub const SESSION_LIFE: i64 = 24 * 60 * 60;
+pub const REMEMBERED_LIFE: i64 = 90 * 24 * 60 * 60;
 
 /// How long the game client has to use a ticket from the website, in seconds.
 const TICKET_LIFE: i64 = 60;
@@ -175,8 +177,9 @@ fn issue(c: &Connection, table: &str, account: i64, life: i64) -> Result<String>
     Ok(token)
 }
 
-pub fn new_session(c: &Connection, account: i64) -> Result<String> {
-    issue(c, "session", account, SESSION_LIFE)
+/// A website login lasting `life` seconds.
+pub fn new_session(c: &Connection, account: i64, life: i64) -> Result<String> {
+    issue(c, "session", account, life)
 }
 
 /// The account logged in with the website cookie `token`: its id, e-mail and role.
@@ -246,8 +249,8 @@ mod tests {
         assert_eq!(redeem(&c, &ticket)?, Some(id));
         assert_eq!(redeem(&c, &ticket)?, None);
 
-        let one = new_session(&c, id)?;
-        let two = new_session(&c, id)?;
+        let one = new_session(&c, id, SESSION_LIFE)?;
+        let two = new_session(&c, id, SESSION_LIFE)?;
         let stored: String = c.query_row("SELECT digest FROM session LIMIT 1", [], |r| r.get(0))?;
         assert!(stored != one && stored != two);
         end_other_sessions(&c, id, &two)?;

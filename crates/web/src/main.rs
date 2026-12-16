@@ -84,12 +84,21 @@ fn redirect(to: &str) -> Reply {
         .with_header(header("Location", to))
 }
 
-fn cookie(req: &Request, token: &str) -> Header {
-    let age = if token.is_empty() {
-        0
-    } else {
-        store::SESSION_LIFE
-    };
+/// The visitor's address. Behind `cloudflared` on this machine every request comes from
+/// here, and Cloudflare names the visitor.
+fn visitor(req: &Request) -> Option<IpAddr> {
+    let peer = req.remote_addr()?.ip();
+    if peer.is_loopback()
+        && let Ok(ip) = field(req, "CF-Connecting-IP").parse()
+    {
+        return Some(ip);
+    }
+    Some(peer)
+}
+
+/// The session cookie: `age` in seconds, or none to end with the browser.
+fn cookie(req: &Request, token: &str, age: Option<i64>) -> Header {
+    let age = age.map_or(String::new(), |age| format!("; Max-Age={age}"));
     let secure = if field(req, "X-Forwarded-Proto") == "https" {
         "; Secure"
     } else {
@@ -97,7 +106,7 @@ fn cookie(req: &Request, token: &str) -> Header {
     };
     header(
         "Set-Cookie",
-        &format!("session={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={age}{secure}"),
+        &format!("session={token}; HttpOnly; SameSite=Lax; Path=/{age}{secure}"),
     )
 }
 
@@ -117,6 +126,8 @@ fn valid_email(email: &str) -> bool {
 #[derive(Default)]
 struct Shown {
     error: &'static str,
+    /// The error of the login box every page has.
+    login_error: &'static str,
     notice: &'static str,
     typed: String,
 }
@@ -203,7 +214,7 @@ impl Site {
         account: Option<(i64, String, Role)>,
     ) -> Result<Reply> {
         // The game client asks for its ticket without a cookie, so with no origin either.
-        let ticket = path == "/bilet";
+        let ticket = path == "/ticket";
         let host = field(req, "Host");
         let origin = field(req, "Origin");
         if !ticket
@@ -221,28 +232,39 @@ impl Site {
         let get = |key: &str| form.get(key).map_or("", |s| s.as_ref());
         let email = get("email").trim();
         let password = get("password");
-        if path == "/cikis" {
+        if path == "/logout" {
             store::end_session(c, token)?;
-            return Ok(redirect("/").with_header(cookie(req, "")));
+            return Ok(redirect("/").with_header(cookie(req, "", Some(0))));
         }
-        if !matches!(path, "/giris" | "/kayit" | "/parola" | "/bilet") {
-            return Ok(text(404, ""));
-        }
-        if !self.may_try(req.remote_addr().map(|a| a.ip())) {
+        // The page each form is on, shown again with its error.
+        let page = match path {
+            "/login" | "/ticket" => "/",
+            "/register" => "/kayit",
+            "/password" => "/parola",
+            _ => return Ok(text(404, "")),
+        };
+        let fail = |key| {
+            let mut shown = Shown::error(key, email);
+            if path == "/login" {
+                shown.login_error = std::mem::take(&mut shown.error);
+            }
+            shown
+        };
+        if !self.may_try(visitor(req)) {
             return if ticket {
                 Ok(text(429, data::text("too_many_tries")))
             } else {
-                self.render(c, path, account, Shown::error("too_many_tries", email))
+                self.render(c, page, account, fail("too_many_tries"))
             };
         }
         let shown = match path {
-            "/giris" | "/bilet" => match store::authenticate(c, email, password)? {
+            "/login" | "/ticket" => match store::authenticate(c, email, password)? {
                 Ok(id) if ticket => return Ok(text(200, &store::new_ticket(c, id)?)),
-                Ok(id) => return self.logged_in(req, c, id),
+                Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
                 Err(why) if ticket => return Ok(text(403, data::text(why))),
-                Err(why) => Shown::error(why, email),
+                Err(why) => fail(why),
             },
-            "/kayit" => {
+            "/register" => {
                 if !valid_email(email) {
                     Shown::error("bad_email", email)
                 } else if password.chars().count() < 8 {
@@ -257,7 +279,7 @@ impl Site {
                 {
                     Shown::error("email_taken", email)
                 } else {
-                    return self.logged_in(req, c, c.last_insert_rowid());
+                    return self.logged_in(req, c, c.last_insert_rowid(), false);
                 }
             }
             _ => {
@@ -283,12 +305,24 @@ impl Site {
                 }
             }
         };
-        self.render(c, path, account, shown)
+        self.render(c, page, account, shown)
     }
 
-    fn logged_in(&self, req: &Request, c: &Connection, account: i64) -> Result<Reply> {
-        let token = store::new_session(c, account)?;
-        Ok(redirect("/").with_header(cookie(req, &token)))
+    fn logged_in(
+        &self,
+        req: &Request,
+        c: &Connection,
+        account: i64,
+        remember: bool,
+    ) -> Result<Reply> {
+        let life = if remember {
+            store::REMEMBERED_LIFE
+        } else {
+            store::SESSION_LIFE
+        };
+        let token = store::new_session(c, account, life)?;
+        let age = remember.then_some(life);
+        Ok(redirect("/").with_header(cookie(req, &token, age)))
     }
 
     fn render(
@@ -296,17 +330,9 @@ impl Site {
         c: &Connection,
         path: &str,
         account: Option<(i64, String, Role)>,
-        mut shown: Shown,
+        shown: Shown,
     ) -> Result<Reply> {
-        let login_error = if path == "/giris" {
-            std::mem::take(&mut shown.error)
-        } else {
-            ""
-        };
-        let path = match path {
-            "/index.html" | "/giris" => "/",
-            p => p,
-        };
+        let path = if path == "/index.html" { "/" } else { path };
         let page = match path {
             "/" => "anasayfa",
             "/kayit" => "hesap",
@@ -353,8 +379,9 @@ impl Site {
             )
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
-            path, login_error, ranks, online,
+            path, ranks, online,
             error => shown.error,
+            login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
             email => account.map(|a| a.1),
