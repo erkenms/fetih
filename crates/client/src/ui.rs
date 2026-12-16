@@ -5106,7 +5106,7 @@ impl Ui {
                     if gear == Gear::Right {
                         // The diagonal blade has clear corners on either side of the hilt.
                         let axis = Vec2::from_angle(-0.28);
-                        let half = shown * 0.67;
+                        let half = shown * 0.59;
                         let corners = [
                             Vec2::NEG_ONE,
                             Vec2::new(1., -1.),
