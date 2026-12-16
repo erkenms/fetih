@@ -859,6 +859,8 @@ impl ItemMesh {
     pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
         use rules::gear::Gear;
         let garment = match Gear::of(id)? {
+            // Every arrow shares one plain model; the icon tells them apart.
+            _ if rules::gear::is_arrow(id) => return None,
             Gear::Right | Gear::Left => false,
             Gear::Garment => true,
             _ => return None,

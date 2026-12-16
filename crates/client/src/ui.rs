@@ -171,6 +171,9 @@ const ENGRAVING_SHADE: f32 = 0.5;
 const ICON_ZOOM_FROM: f32 = 1.5;
 const ICON_CUT: f32 = 0.35;
 const ICON_FADE: f32 = 5.0;
+/// Arrow icons run corner to corner of a square; stretched to fill their 1 × 2 box less this
+/// much at each end, they stand nearly upright.
+const ARROW_MARGIN: f32 = 4.0;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
 /// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
@@ -5230,6 +5233,11 @@ impl Ui {
             .unwrap_or([0.0, 0.0, 1.0, 1.0]);
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
         let room = size - 2.0 * ITEM_PAD;
+        if is_arrow(id) {
+            let shown = room - Vec2::new(0.0, 2.0 * ARROW_MARGIN);
+            f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
+            return;
+        }
         let fit = room / picture;
         // The axis the picture runs off when zoomed, and how far it zooms.
         let (long, short) = if fit.x < fit.y { (0, 1) } else { (1, 0) };
