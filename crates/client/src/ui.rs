@@ -5002,6 +5002,22 @@ impl Ui {
                     Page::Skill(_) => data::text("page_skill"),
                 };
                 self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
+                // CDlgQuery::ShowBattleLevel uses 64 px CountB quads at (0.3, 0.25).
+                // Narrow three digits to stay inside the badge's 34 px rim.
+                let level = hero.level.to_string();
+                let scale = if level.len() == 3 { 0.275 } else { 0.33 };
+                let size = Vec2::new(64.0 * scale, 18.0);
+                let step = 40.0 * scale;
+                let centre = at + Vec2::new(30.0, 32.0);
+                let mut pos = centre - size / 2.0;
+                pos.x -= step * (level.len() - 1) as f32 / 2.0;
+                for digit in level.chars() {
+                    let path = format!("c3/effect/countb/countb{digit}.dds");
+                    if gfx.texture_size(&path).is_some() {
+                        f.sprite(&path, pos, size);
+                    }
+                    pos.x += step;
+                }
             }
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
