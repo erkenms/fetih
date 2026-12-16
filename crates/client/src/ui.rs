@@ -5097,6 +5097,12 @@ impl Ui {
                     let margin = if w > 1.0 { 7.0 } else { ITEM_PAD };
                     let scale = ((inner - 2.0 * margin) / source).min_element();
                     let shown = source * scale;
+                    let shown = match gear {
+                        Gear::Boots => shown * 0.70,
+                        Gear::Head => shown * 0.85,
+                        Gear::Left => shown * Vec2::new(1.0, 1.15),
+                        _ => shown,
+                    };
                     if gear == Gear::Right {
                         // The diagonal blade has clear corners on either side of the hilt.
                         let axis = Vec2::from_angle(-0.28);
