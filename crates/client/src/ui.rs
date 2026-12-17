@@ -101,6 +101,10 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
 ];
 /// The window an equipment page lays its slots on: the main set's, or the alternate set's.
+fn percent(value: f32) -> String {
+    format!("%{value:.1}").replace('.', ",")
+}
+
 fn gear_page(alt: bool) -> &'static str {
     if alt { "0-428" } else { "0-135" }
 }
@@ -199,12 +203,12 @@ const GROUPS: [(&str, &[&str]); 8] = [
     ("skills", &["skills"]),
 ];
 /// `CDlgXp::SetReborn`: Revive and Revive Here, 50 px each, 18 px in from a 118 px window
-/// 118 px from the right and 223 px from the bottom.
+/// just above the mana orb.
 const REVIVE: [(&str, &str, f32); 2] = [
     ("xpskilltype0", "revive", 18.0),
     ("xpskilltype5", "revive here", 68.0),
 ];
-const REVIVE_AT: Vec2 = Vec2::new(118.0, 223.0);
+const REVIVE_AT: Vec2 = Vec2::new(118.0, kit::ORB_SHOWN.y + SPELL_CELL + 6.0);
 /// `CDlgTrade`'s grids: 4 × 5 cells.
 const TRADE_COLUMNS: usize = 4;
 const TRADE_SLOTS: usize = net::TRADE_SLOTS;
@@ -4052,11 +4056,17 @@ impl Ui {
                 }
                 self.hot.push((key, at, size, true));
                 if self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all() {
+                    let label = Vec2::new(self.font.width(&member.name, PX).ceil() + 8.0, PX + 8.0);
+                    let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
+                    if pos.x + label.x > self.screen.x {
+                        pos.x = at.x - label.x - 4.0;
+                    }
+                    kit::inset(gfx, f, pos, label);
                     self.font.draw(
                         gfx,
                         f,
                         &member.name,
-                        at + Vec2::new(0.0, size.y),
+                        pos + 4.0,
                         PX,
                         WHITE,
                         dpi,
@@ -4609,7 +4619,7 @@ impl Ui {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
         let level = hero.level.to_string();
-        let exp = format!("%{:.1}", hero.exp_ratio() * 100.0).replace('.', ",");
+        let exp = percent(hero.exp_ratio() * 100.0);
         let pk = hero.infamy.points.to_string();
         let lines = [
             (data::text("role_name"), hero.name.as_str()),
@@ -4620,10 +4630,10 @@ impl Ui {
                 self.profession_name(hero.profession),
             ),
             (data::text("role_pk"), pk.as_str()),
-            (data::text("role_spouse"), ""),
-            (data::text("role_guild"), ""),
-            (data::text("role_position"), ""),
-            (data::text("role_title"), ""),
+            (data::text("role_spouse"), "—"),
+            (data::text("role_guild"), "—"),
+            (data::text("role_position"), "—"),
+            (data::text("role_title"), "—"),
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
             kit::line(
@@ -4645,12 +4655,12 @@ impl Ui {
         let half = box_size.x / 2.0;
         let cells = [
             [
-                (data::text("attr_strength"), ""),
-                (data::text("attr_agility"), ""),
+                (data::text("attr_strength"), "—"),
+                (data::text("attr_agility"), "—"),
             ],
             [
-                (data::text("attr_vitality"), ""),
-                (data::text("attr_spirit"), ""),
+                (data::text("attr_vitality"), "—"),
+                (data::text("attr_spirit"), "—"),
             ],
         ];
         for (row, pair) in cells.iter().enumerate() {
@@ -4667,7 +4677,7 @@ impl Ui {
             p,
             box_at.x + box_size.x - 10.0,
             data::text("attr_points"),
-            "0",
+            "—",
             dpi,
         );
     }
@@ -4698,7 +4708,7 @@ impl Ui {
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| v.to_string();
-        let gift = |g| format!("{}.00%", self.subclasses.gift(g));
+        let gift = |g| percent(self.subclasses.gift(g) as f32);
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
                 "451-3038",
@@ -4733,9 +4743,9 @@ impl Ui {
                         data::text("stat_penetration"),
                         gift(data::Gift::Penetration),
                     ),
-                    (data::text("stat_block"), "0.00%".into()),
-                    (data::text("stat_breakthrough"), "0.0%".into()),
-                    (data::text("stat_counteraction"), "0.0%".into()),
+                    (data::text("stat_block"), percent(0.0)),
+                    (data::text("stat_breakthrough"), percent(0.0)),
+                    (data::text("stat_counteraction"), percent(0.0)),
                 ],
             ),
             (
@@ -5198,7 +5208,7 @@ impl Ui {
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
-        let close_at = at + Vec2::new(10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
+        let close_at = at + Vec2::new(size.x - close.x - 10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
         self.pic_button(
             gfx,
             f,
@@ -5524,7 +5534,11 @@ impl Ui {
             (Vec2::new(text_w, lines.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
         let at = Vec2::new(
             self.mouse.x.min(self.screen.x - size.x).max(0.0),
-            (self.mouse.y - 42.0 - size.y).max(0.0),
+            if self.mouse.y >= 42.0 + size.y {
+                self.mouse.y - 42.0 - size.y
+            } else {
+                (self.mouse.y + 42.0).min(self.screen.y - size.y).max(0.0)
+            },
         );
         kit::fill(gfx, f, at, size, [0.0, 0.0, 0.0, 0.5]);
         kit::outline(gfx, f, at, size, MAGIC_TIP_FRAME);
@@ -5737,22 +5751,22 @@ impl Ui {
             .map(|(line, _)| self.font.width(line, TIP_PX))
             .fold(0.0, f32::max);
         let size = Vec2::new(
-            (75.0 + text_w.min(TIP_WRAP)).ceil(),
-            (lines.len() as f32 * TIP_LINE + 2.0).max(74.0),
+            (92.0 + text_w).ceil(),
+            (lines.len() as f32 * TIP_LINE + 8.0).max(84.0),
         );
         let mut at = self.mouse + Vec2::new(0.0, 42.0);
         if at.x + size.x + 12.0 >= self.screen.x {
             at.x = (self.screen.x - size.x - 12.0).max(1.0);
         }
         if at.y + size.y >= self.screen.y {
-            at.y = self.screen.y - 1.0 - size.y;
+            at.y = (self.mouse.y - size.y - 12.0).max(0.0);
         }
         let full = [0.0, 0.0, 1.0, 1.0];
         f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
         kit::outline(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
         for (row, (line, color)) in lines.iter().enumerate() {
-            let p = at + Vec2::new(75.0, 2.0 + row as f32 * TIP_LINE);
+            let p = at + Vec2::new(82.0, 4.0 + row as f32 * TIP_LINE);
             self.font.draw(gfx, f, line, p, TIP_PX, *color, dpi);
         }
         (at, size)
