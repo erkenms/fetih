@@ -6837,6 +6837,20 @@ impl App {
         }
     }
 
+    fn let_go(&mut self) {
+        self.mouse = -Vec2::ONE;
+        self.held = false;
+        self.game.ui.cancel_pointer();
+        self.game.debug.cancel_drag();
+    }
+
+    /// Keys let go while another app has focus never reach this one.
+    fn lose_focus(&mut self) {
+        self.let_go();
+        self.mods = ModifiersState::empty();
+        self.game.debug.inspect_key = false;
+    }
+
     fn steer(&mut self) {
         if !self.held || self.mods.shift_key() {
             return;
@@ -6889,12 +6903,8 @@ impl ApplicationHandler for App {
                     self.game.set_mouse(self.mouse, dock);
                 }
             }
-            WindowEvent::CursorLeft { .. } | WindowEvent::Focused(false) => {
-                self.mouse = -Vec2::ONE;
-                self.held = false;
-                self.game.ui.cancel_pointer();
-                self.game.debug.cancel_drag();
-            }
+            WindowEvent::CursorLeft { .. } => self.let_go(),
+            WindowEvent::Focused(false) => self.lose_focus(),
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,
@@ -7289,6 +7299,19 @@ fn test_game() -> Option<Game> {
         }
     }
     Some(game)
+}
+
+#[test]
+fn losing_focus_lets_go_of_held_modifiers() {
+    let Some(game) = test_game() else { return };
+    let mut app = App::new(game, None);
+    app.mods = ModifiersState::SHIFT | ModifiersState::ALT | ModifiersState::SUPER;
+    app.game.debug.inspect_key = true;
+    app.held = true;
+    app.lose_focus();
+    assert!(app.mods.is_empty());
+    assert!(!app.game.debug.inspect_key);
+    assert!(!app.held);
 }
 
 #[test]
