@@ -131,6 +131,17 @@ impl Font {
         lines
     }
 
+    /// Where the figures' ink starts and ends below `draw`'s top, at `size` px.
+    pub fn figures(&self, size: f32) -> (f32, f32) {
+        let ascent = self
+            .0
+            .horizontal_line_metrics(size)
+            .map_or(size, |m| m.ascent);
+        let m = self.0.metrics_indexed(self.2, size);
+        let bottom = ascent - m.ymin as f32;
+        (bottom - m.height as f32, bottom)
+    }
+
     /// Writes `s` at `size` px with its top left at `pos`, rasterized for `dpi`.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(

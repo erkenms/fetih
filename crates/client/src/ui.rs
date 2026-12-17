@@ -5439,11 +5439,7 @@ impl Ui {
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
-        let close_at = at
-            + Vec2::new(
-                size.x - close.x - 10.0,
-                ((GRID_AT.y - close.y) / 2.0).round() + 1.0,
-            );
+        let close_at = at + Vec2::new(10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
         self.pic_button(
             gfx,
             f,
@@ -5506,8 +5502,11 @@ impl Ui {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
             self.pic(gfx, f, &icon, line);
             let amount = data::number(self.silver);
+            let icon_h = gfx.texture_size(&icon).map_or(PX, |s| s.y);
+            let (top, bottom) = self.font.figures(PX);
+            let y = ((icon_h - top - bottom) / 2.0).round();
             self.font
-                .draw(gfx, f, &amount, line + Vec2::new(44.0, 3.0), PX, WHITE, dpi);
+                .draw(gfx, f, &amount, line + Vec2::new(44.0, y), PX, WHITE, dpi);
         }
     }
 
