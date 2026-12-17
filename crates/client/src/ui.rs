@@ -5248,6 +5248,16 @@ impl Ui {
                 }
             }
         }
+        if let Some(path) = self.picture("button120", 0).map(str::to_owned)
+            && !self.icon_crops.contains_key(&path)
+        {
+            let crop = models
+                .0
+                .read(&path)
+                .and_then(|d| tq::tex::decode(&d).ok())
+                .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
+            self.icon_crops.insert(path, crop);
+        }
         for id in ids {
             // A garment shows its own icon; only one the client has none for, its model.
             let iconed = Gear::of(id) == Some(Gear::Garment)
@@ -5575,9 +5585,16 @@ impl Ui {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
             self.pic(gfx, f, &icon, line);
             let amount = data::number(self.silver);
+            // The picture is much taller than the coin in it: centre on the coin's own rows.
             let icon_h = gfx.texture_size(&icon).map_or(PX, |s| s.y);
+            let uv = self
+                .icon_crops
+                .get(&icon)
+                .copied()
+                .unwrap_or([0.0, 0.0, 1.0, 1.0]);
+            let coin_mid = (uv[1] + uv[3]) / 2.0 * icon_h;
             let (top, bottom) = self.font.figures(PX);
-            let y = ((icon_h - top - bottom) / 2.0).round();
+            let y = (coin_mid - (top + bottom) / 2.0).round();
             self.font
                 .draw(gfx, f, &amount, line + Vec2::new(44.0, y), PX, WHITE, dpi);
         }
