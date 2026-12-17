@@ -6881,7 +6881,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,
-            profession: 10,
+            profession: 100,
             body: 3,
             level: 1,
             exp: 0,
@@ -6899,7 +6899,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             worn: Vec::new(),
             alt: Vec::new(),
             alt_on: false,
-            skills: rules::skill::starter(10),
+            skills: rules::skill::starter(100),
             practice: Vec::new(),
             subclasses: Default::default(),
         };
