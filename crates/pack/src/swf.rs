@@ -1,15 +1,16 @@
 //! The bitmaps in the Windows client's Flash login (`data/main/flash`), which the Mac client
-//! draws natively with art of its own, but not the account panel or the server list.
+//! draws natively with art of its own, but not the account panel or the server list; and the
+//! login's opening, a video of two fire dragons that become the upper bar's.
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use image::{Rgba, RgbaImage};
 
-/// A movie's bitmaps by character id: lossless ones and JPEGs, with their alpha.
-fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
+/// A movie's tags in order, those in its sprites included: each one's code and body.
+fn tags(file: &Path) -> Result<Vec<(u16, Vec<u8>)>> {
     let raw = std::fs::read(file).with_context(|| format!("no {}", file.display()))?;
     let d = match &raw[..3] {
         b"FWS" => raw,
@@ -22,8 +23,13 @@ fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
     };
     // The header's frame rectangle is 5 bits of field width and four fields of it.
     let bits = 5 + 4 * usize::from(d[8] >> 3);
-    let mut p = 8 + bits.div_ceil(8) + 4;
-    let mut out = HashMap::new();
+    let mut out = Vec::new();
+    walk(&d[8 + bits.div_ceil(8) + 4..], &mut out)?;
+    Ok(out)
+}
+
+fn walk(d: &[u8], out: &mut Vec<(u16, Vec<u8>)>) -> Result<()> {
+    let mut p = 0;
     while p + 2 <= d.len() {
         let head = u16::from_le_bytes([d[p], d[p + 1]]);
         p += 2;
@@ -34,9 +40,22 @@ fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
         }
         let body = d.get(p..p + len).context("tag runs past the end")?;
         p += len;
-        let id = || u16::from_le_bytes([body[0], body[1]]);
         match tag {
             0 => break,
+            // DefineSprite: its id and frame count, then its own tags.
+            39 => walk(&body[4..], out)?,
+            _ => out.push((tag, body.to_vec())),
+        }
+    }
+    Ok(())
+}
+
+/// A movie's bitmaps by character id: lossless ones and JPEGs, with their alpha.
+fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
+    let mut out = HashMap::new();
+    for (tag, body) in tags(file)? {
+        let id = || u16::from_le_bytes([body[0], body[1]]);
+        match tag {
             // DefineBitsJPEG2 and 3: their encoding tables and image may come as two JPEGs, the
             // first's end and the second's start between them.
             21 | 35 => {
@@ -85,6 +104,44 @@ fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
     Ok(out)
 }
 
+/// Decodes the login's opening (`loginFlash`'s only video, Sorenson H.263) into `to`, a PNG a
+/// frame from `00.png`, through `ffmpeg`: its frames go in an FLV as they are.
+fn opening(file: &Path, to: &Path) -> Result<()> {
+    let tags = tags(file)?;
+    let stream = tags
+        .iter()
+        .find(|(tag, _)| *tag == 60)
+        .context("no video")?;
+    anyhow::ensure!(stream.1[9] == 2, "the opening is not Sorenson H.263");
+    let mut flv = b"FLV\x01\x01\0\0\0\x09\0\0\0\0".to_vec();
+    let frames = tags.iter().filter(|(tag, _)| *tag == 61);
+    for (i, (_, body)) in frames.enumerate() {
+        // A key frame first, then inter frames, 33 ms apart.
+        let kind = if i == 0 { 0x12 } else { 0x22 };
+        let data = [&[kind][..], &body[4..]].concat();
+        let ms = (i as u32 * 33).to_be_bytes();
+        flv.push(9);
+        flv.extend_from_slice(&(data.len() as u32).to_be_bytes()[1..]);
+        flv.extend_from_slice(&[ms[1], ms[2], ms[3], ms[0], 0, 0, 0]);
+        flv.extend_from_slice(&data);
+        flv.extend_from_slice(&(11 + data.len() as u32).to_be_bytes());
+    }
+    std::fs::create_dir_all(to)?;
+    let mut ffmpeg = std::process::Command::new("ffmpeg")
+        .args(["-loglevel", "error", "-y", "-f", "flv", "-i", "pipe:0"])
+        .args(["-start_number", "0"])
+        .arg(to.join("%02d.png"))
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .context("the login's opening needs ffmpeg")?;
+    ffmpeg.stdin.take().context("no stdin")?.write_all(&flv)?;
+    anyhow::ensure!(
+        ffmpeg.wait()?.success(),
+        "ffmpeg could not decode the opening"
+    );
+    Ok(())
+}
+
 /// Writes the account panel, its two buttons and one server's picture into `to`, named by
 /// what they are.
 pub fn login_art(client: &Path, to: &Path) -> Result<()> {
@@ -112,7 +169,7 @@ pub fn login_art(client: &Path, to: &Path) -> Result<()> {
     }
     // `Group1/server2`: a misty mountain, the server's picture.
     take(&bitmaps(&flash.join("Group1/server2.swf"))?, 1)?.save(to.join("server.png"))?;
-    Ok(())
+    opening(&flash.join("loginFlash.swf"), &to.join("opening"))
 }
 
 /// Paints the panel's English "Account:" and "Password:" over with its plate, so the labels
