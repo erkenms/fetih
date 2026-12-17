@@ -305,14 +305,6 @@ dir = 0
 bank = true
 sells = "twin_city_warehouse"
 
-[twin_city_peddler]
-name = "SeyyarSatıcı"
-look = 270
-map = "twin_city"
-at = [284, 262]
-dir = 1
-sells = "twin_city_peddler"
-
 [phoenix_castle_pharmacist]
 name = "Eczacı"
 look = 3
