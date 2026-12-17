@@ -5631,77 +5631,65 @@ impl Saved {
     }
 }
 
-/// The screens before the game: login, hero select and hero creation.
-enum Screen {
-    Login(Box<login::Login>),
-    Select(Box<select::Select>),
-    Create(Box<create::Creation>),
-}
-
 /// What a screen's player decided.
 enum Decided {
-    Login(login::Outcome),
     Select(select::Outcome),
     Create(create::Outcome),
 }
 
-/// What the screens before the game come to.
-enum Step {
-    Play(online::Entered),
-    Quit,
-}
-
 /// The screens before the game, and the connection they lead to.
 struct Front {
-    vfs: Arc<Vfs>,
     web: String,
     server: String,
-    screen: Screen,
-    /// The hero select screen while the creation screens are up.
-    parked: Option<Box<select::Select>>,
+    /// The first screen: signing in, then choosing a hero.
+    select: Box<select::Select>,
+    /// The hero creation screens, over the first one.
+    create: Option<Box<create::Creation>>,
     lobby: Option<online::Lobby>,
     saved: Saved,
     /// Whether `saved` lives in a file.
     keep: bool,
+    vfs: Arc<Vfs>,
 }
 
 impl Front {
     /// Signs in with `--email` and `--password`, else with the remembered login, else waits
-    /// on the login screen.
+    /// for the player to.
     fn new(args: &Args, vfs: Arc<Vfs>, keep: bool) -> Result<Self> {
         let saved = if keep {
             Saved::load()
         } else {
             Saved::default()
         };
-        let login = login::Login::new(&vfs, &saved.email, "", 0.0)?;
+        let select = select::Select::new(vfs.clone(), &saved.email, "", 0.0)?;
         let mut front = Self {
-            vfs,
             web: args.web.clone(),
             server: args.server.clone(),
-            screen: Screen::Login(Box::new(login)),
-            parked: None,
+            select: Box::new(select),
+            create: None,
             lobby: None,
             saved,
             keep,
+            vfs,
         };
         if !args.email.is_empty() && !args.password.is_empty() {
             let (ticket, _) = online::ticket(&args.web, &args.email, &args.password, false)?;
-            front.sign_in(&ticket)?;
+            front.sign_in(&ticket, &args.email, false, 0.0)?;
         } else {
-            front.resume(0.0)?;
+            front.resume(0.0);
         }
         Ok(front)
     }
 
-    /// Signs in with the remembered login, if there is one; the login screen says why not.
-    fn resume(&mut self, now: f64) -> Result<()> {
+    /// Signs in with the remembered login, if there is one; the panel says why not.
+    fn resume(&mut self, now: f64) {
         let Some(session) = self.saved.session.clone() else {
-            return Ok(());
+            return;
         };
+        let email = self.saved.email.clone();
         let why = match online::ticket_by(&self.web, &session) {
-            Ok(ticket) => match self.sign_in(&ticket) {
-                Ok(()) => return Ok(()),
+            Ok(ticket) => match self.sign_in(&ticket, &email, true, now) {
+                Ok(()) => return,
                 Err(e) => e.to_string(),
             },
             Err(e) => {
@@ -5713,16 +5701,21 @@ impl Front {
                 e.to_string()
             }
         };
-        self.to_login(&why, now)
+        self.sign_out(&why);
     }
 
-    fn sign_in(&mut self, ticket: &str) -> Result<()> {
+    fn sign_in(&mut self, ticket: &str, email: &str, remember: bool, now: f64) -> Result<()> {
         let lobby = online::Online::login(&self.server, ticket)?;
-        let select = select::Select::new(self.vfs.clone(), lobby.heroes.clone(), lobby.slots)?;
-        self.screen = Screen::Select(Box::new(select));
-        self.parked = None;
+        let (heroes, slots) = (lobby.heroes.clone(), lobby.slots);
+        self.select.sign_in(email, remember, heroes, slots, now);
         self.lobby = Some(lobby);
         Ok(())
+    }
+
+    fn sign_out(&mut self, note: &str) {
+        self.lobby = None;
+        self.create = None;
+        self.select.sign_out(note);
     }
 
     fn keep(&self) {
@@ -5731,112 +5724,105 @@ impl Front {
         }
     }
 
-    fn to_login(&mut self, note: &str, now: f64) -> Result<()> {
-        self.lobby = None;
-        self.parked = None;
-        let login = login::Login::new(&self.vfs, &self.saved.email, note, now)?;
-        self.screen = Screen::Login(Box::new(login));
-        Ok(())
-    }
-
     /// Opens the creation screens with `name` typed.
     fn make(&mut self, name: &str, now: f64) -> Result<()> {
-        let creation = create::Creation::new(&self.vfs, name, now)?;
-        if let Screen::Select(select) =
-            std::mem::replace(&mut self.screen, Screen::Create(Box::new(creation)))
-        {
-            self.parked = Some(select);
-        }
+        self.create = Some(Box::new(create::Creation::new(&self.vfs, name, now)?));
         Ok(())
     }
 
     /// Whether a button was clicked, for its sound.
     fn take_clicked(&mut self) -> bool {
-        std::mem::take(match &mut self.screen {
-            Screen::Login(s) => &mut s.clicked,
-            Screen::Select(s) => &mut s.clicked,
-            Screen::Create(s) => &mut s.clicked,
-        })
+        match &mut self.create {
+            Some(s) => std::mem::take(&mut s.clicked),
+            None => self.select.take_clicked(),
+        }
     }
 
-    fn update(&mut self, now: f64) -> Result<Option<Step>> {
-        let decided = match &mut self.screen {
-            Screen::Create(s) => s.update(now).map(Decided::Create),
-            _ => None,
-        };
-        self.decide(decided, now)
+    fn update(&mut self, now: f64) -> Result<Option<online::Entered>> {
+        let decided = self.create.as_mut().and_then(|s| s.update(now));
+        self.decide(decided.map(Decided::Create), now)
     }
 
     fn mouse_move(&mut self, p: Vec2, now: f64) {
-        match &mut self.screen {
-            Screen::Login(s) => s.mouse_move(p, now),
-            Screen::Select(s) => s.mouse_move(p),
-            Screen::Create(s) => s.mouse_move(p, now),
+        match &mut self.create {
+            Some(s) => s.mouse_move(p, now),
+            None => self.select.mouse_move(p),
         }
     }
 
     fn mouse_down(&mut self) {
-        match &mut self.screen {
-            Screen::Login(s) => s.mouse_down(),
-            Screen::Select(s) => s.mouse_down(),
-            Screen::Create(s) => s.mouse_down(),
+        match &mut self.create {
+            Some(s) => s.mouse_down(),
+            None => self.select.mouse_down(),
         }
     }
 
-    fn mouse_up(&mut self, now: f64) -> Result<Option<Step>> {
-        let decided = match &mut self.screen {
-            Screen::Login(s) => s.mouse_up().map(Decided::Login),
-            Screen::Select(s) => s.mouse_up(now).map(Decided::Select),
-            Screen::Create(s) => s.mouse_up(now).map(Decided::Create),
+    fn mouse_up(&mut self, now: f64) -> Result<Option<online::Entered>> {
+        let decided = match &mut self.create {
+            Some(s) => s.mouse_up(now).map(Decided::Create),
+            None => self.select.mouse_up(now).map(Decided::Select),
         };
         self.decide(decided, now)
     }
 
     fn scroll(&mut self, dx: f32, now: f64) {
-        if let Screen::Create(s) = &mut self.screen {
+        if let Some(s) = &mut self.create {
             s.scroll(dx, now);
         }
     }
 
-    fn key(&mut self, code: KeyCode, text: Option<&str>, now: f64) -> Result<Option<Step>> {
-        let decided = match &mut self.screen {
-            Screen::Login(s) => s.key(code, text).map(Decided::Login),
-            Screen::Select(s) => s.key(code).map(Decided::Select),
-            Screen::Create(s) => s.key(code, text, now).map(Decided::Create),
+    fn key(
+        &mut self,
+        code: KeyCode,
+        text: Option<&str>,
+        now: f64,
+    ) -> Result<Option<online::Entered>> {
+        let decided = match &mut self.create {
+            Some(s) => s.key(code, text, now).map(Decided::Create),
+            None => self.select.key(code, text).map(Decided::Select),
         };
         self.decide(decided, now)
     }
 
     fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, span: [f32; 2], dpi: f32, now: f64) {
-        match &mut self.screen {
-            Screen::Login(s) => s.draw(gfx, f, span, dpi, now),
-            Screen::Select(s) => s.draw(gfx, f, span, dpi, now),
-            Screen::Create(s) => s.draw(gfx, f, span, dpi, now),
+        match &mut self.create {
+            Some(s) => s.draw(gfx, f, span, dpi, now),
+            None => self.select.draw(gfx, f, span, dpi, now),
         }
     }
 
     /// Acts on what the player decided. Only a broken screen is an error; what the website
     /// or the server refuse, the screens say.
-    fn decide(&mut self, decided: Option<Decided>, now: f64) -> Result<Option<Step>> {
+    fn decide(&mut self, decided: Option<Decided>, now: f64) -> Result<Option<online::Entered>> {
         let Some(decided) = decided else {
             return Ok(None);
         };
         match decided {
-            Decided::Login(login::Outcome::Enter {
+            Decided::Select(select::Outcome::SignIn {
                 email,
                 password,
                 remember,
             }) => {
                 let signed = online::ticket(&self.web, &email, &password, remember).and_then(
                     |(ticket, session)| {
-                        self.saved = Saved { email, session };
+                        self.saved = Saved {
+                            email: email.clone(),
+                            session,
+                        };
                         self.keep();
-                        self.sign_in(&ticket)
+                        self.sign_in(&ticket, &email, remember, now)
                     },
                 );
-                if let (Err(e), Screen::Login(login)) = (signed, &mut self.screen) {
-                    login.refused(&e.to_string());
+                if let Err(e) = signed {
+                    self.select.panel.refused(&e.to_string());
                 }
+            }
+            Decided::Select(select::Outcome::SignOut) => {
+                if let Some(session) = self.saved.session.take() {
+                    let _ = online::forget(&self.web, &session);
+                    self.keep();
+                }
+                self.sign_out("");
             }
             Decided::Select(select::Outcome::Enter(name)) => {
                 let Some(lobby) = self.lobby.take() else {
@@ -5845,13 +5831,6 @@ impl Front {
                 return self.entered(lobby.enter(&name), now);
             }
             Decided::Select(select::Outcome::Create) => self.make("", now)?,
-            Decided::Select(select::Outcome::Back) => {
-                if let Some(session) = self.saved.session.take() {
-                    let _ = online::forget(&self.web, &session);
-                    self.keep();
-                }
-                self.to_login("", now)?;
-            }
             Decided::Create(create::Outcome::Make {
                 name,
                 profession,
@@ -5862,35 +5841,31 @@ impl Front {
                 };
                 return self.entered(lobby.create(&name, profession, body), now);
             }
-            Decided::Create(create::Outcome::Quit) => match self.parked.take() {
-                Some(select) => self.screen = Screen::Select(select),
-                None => return Ok(Some(Step::Quit)),
-            },
+            Decided::Create(create::Outcome::Quit) => self.create = None,
         }
         Ok(None)
     }
 
     /// The server's answer to a hero chosen or made: the game, or why not on the screen it
-    /// came from. A dropped connection signs in again, or goes back to the login screen.
+    /// came from. A dropped connection signs in again, or signs out.
     fn entered(
         &mut self,
         answer: Result<std::result::Result<online::Entered, (online::Lobby, String)>>,
         now: f64,
-    ) -> Result<Option<Step>> {
+    ) -> Result<Option<online::Entered>> {
         match answer {
-            Ok(Ok(entered)) => return Ok(Some(Step::Play(entered))),
+            Ok(Ok(entered)) => return Ok(Some(entered)),
             Ok(Err((lobby, why))) => {
                 self.lobby = Some(lobby);
-                match &mut self.screen {
-                    Screen::Select(s) => s.refused(&why),
-                    Screen::Create(s) => s.refused(&why),
-                    Screen::Login(s) => s.refused(&why),
+                match &mut self.create {
+                    Some(s) => s.refused(&why),
+                    None => self.select.panel.refused(&why),
                 }
             }
             Err(e) => {
                 eprintln!("{e:#}");
-                self.to_login(data::text("cant_connect"), now)?;
-                self.resume(now)?;
+                self.sign_out(data::text("cant_connect"));
+                self.resume(now);
             }
         }
         Ok(None)
@@ -5931,26 +5906,20 @@ impl Starting {
     }
 
     /// Plays a click, and gives back the game once a hero plays.
-    fn step(&mut self, step: Result<Option<Step>>, el: &ActiveEventLoop) -> Option<App> {
+    fn step(&mut self, step: Result<Option<online::Entered>>, el: &ActiveEventLoop) -> Option<App> {
         if self.front.take_clicked() {
             self.sound.click(&self.vfs);
         }
         match step {
             Ok(None) => None,
-            Ok(Some(Step::Quit)) => {
-                el.exit();
-                None
-            }
-            Ok(Some(Step::Play(entered))) => {
-                match Game::enter(&self.args, self.vfs.clone(), entered) {
-                    Ok(game) => Some(App::new(game, self.state.take())),
-                    Err(e) => {
-                        eprintln!("{e:#}");
-                        el.exit();
-                        None
-                    }
+            Ok(Some(entered)) => match Game::enter(&self.args, self.vfs.clone(), entered) {
+                Ok(game) => Some(App::new(game, self.state.take())),
+                Err(e) => {
+                    eprintln!("{e:#}");
+                    el.exit();
+                    None
                 }
-            }
+            },
             Err(e) => {
                 eprintln!("{e:#}");
                 el.exit();
@@ -6174,8 +6143,7 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<online::En
             }
         }
         match step {
-            Some(Step::Quit) => return Ok(None),
-            Some(Step::Play(entered)) => {
+            Some(entered) => {
                 commands.reverse();
                 args.script = commands.join(";");
                 return Ok(Some(entered));

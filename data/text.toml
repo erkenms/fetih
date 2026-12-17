@@ -283,10 +283,12 @@ body_big = "İri"
 body_small = "Ufak"
 
 # The login and hero select screens.
-login_account = "Hesap:"  # Account:
+login_email = "E-posta:"
 login_password = "Parola:"  # Password:
+login_server = "Sunucu:"
 login_remember = "Hesabı hatırla"  # Save Account
 login_clear = "Hesabı temizle"  # Clear Account
+login_sign_out = "Çıkış yap"
 server_name = "Altay"
 cant_connect = "Sunucuya bağlanılamadı. Biraz sonra yeniden dene."
 select_level = "%s. Seviye"
