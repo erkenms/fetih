@@ -2949,7 +2949,7 @@ impl Ui {
                     &[
                         (MSG_TAG, msg.channel.tag()),
                         (MSG_SELF, &msg.sender),
-                        (MSG_LINK, " speaks to "),
+                        (MSG_LINK, " → "),
                         (WHITE, target),
                         (MSG_LINK, ": "),
                         (MSG_BODY, &msg.body),

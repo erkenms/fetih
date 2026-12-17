@@ -96,7 +96,7 @@ face = 7
 fare = 50
 text = [
     "Arena açık. Başkalarına meydan okumaya buyur. Giriş ücreti yalnızca 50 gümüş.",
-    "Arenada OÖ yaparsan tecrübe ya da giyili item kazanmaz, kaybetmezsin; öldüğün yerde canlanırsın.",
+    "Arenada diğer oyuncularla savaşırken tecrübe veya kuşanılmış eşya kazanmaz ya da kaybetmezsin. Öldüğün yerde canlanırsın.",
 ]
 destinations = [
     { name = "Arenaya gir.", map = "arena", at = [51, 71] },
