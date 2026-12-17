@@ -42,6 +42,17 @@ impl Ui {
         b.data = data;
     }
 
+    pub(super) fn bank_buying(&self) -> bool {
+        self.bank.as_ref().is_some_and(|b| b.buying)
+    }
+
+    /// Takes back the tab-buying question; false if none was asked.
+    pub(super) fn cancel_bank_buy(&mut self) -> bool {
+        self.bank
+            .as_mut()
+            .is_some_and(|b| std::mem::take(&mut b.buying))
+    }
+
     pub(super) fn close_bank(&mut self) {
         self.bank = None;
         if matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver) {

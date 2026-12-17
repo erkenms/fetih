@@ -676,6 +676,42 @@ mod inventory_tests {
     }
 
     #[test]
+    fn escape_closes_one_thing_at_a_time_and_enter_answers_the_question() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        while !ui.exit {
+            ui.escape();
+        }
+        ui.escape();
+        (ui.bag, ui.subclass, ui.subclass_ask, ui.picking_trader) = (true, true, Some(0), true);
+
+        ui.escape();
+        assert!(ui.subclass_ask.is_none() && ui.picking_trader && !ui.exit);
+        ui.escape();
+        assert!(!ui.picking_trader && ui.subclass && !ui.exit);
+        ui.escape();
+        assert!(!ui.subclass && ui.bag && !ui.exit);
+        ui.escape();
+        assert!(!ui.bag && !ui.exit);
+        ui.escape();
+        assert!(ui.exit);
+
+        // Enter neither quits nor types behind the exit dialog.
+        ui.enter();
+        assert!(ui.exit && !ui.chat_focused());
+        ui.escape();
+        ui.enter();
+        assert!(!ui.exit && ui.chat_focused());
+
+        // Leaving chat closes the action panel that kept the bar open.
+        ui.action_panel = Some(ActionPanel::Actions);
+        ui.chat_key(KeyCode::Escape, "", 0.0);
+        assert!(!ui.chat_focused() && ui.action_panel.is_none());
+    }
+
+    #[test]
     fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -3058,12 +3094,55 @@ impl Ui {
         }
     }
 
-    /// Escape opens `CDlgExitGameConfirm`, or closes it again.
-    pub fn toggle_exit(&mut self) {
-        if self.chooser.take().is_some() || std::mem::take(&mut self.chat_menu) {
+    /// Escape closes one thing, the most fleeting first; with nothing open it opens
+    /// `CDlgExitGameConfirm`.
+    pub fn escape(&mut self) {
+        if std::mem::take(&mut self.exit)
+            || self.chooser.take().is_some()
+            || std::mem::take(&mut self.chat_menu)
+            || self.action_panel.take().is_some()
+            || self.subclass_ask.take().is_some()
+            || self.cancel_bank_buy()
+            || std::mem::take(&mut self.picking_trader)
+            || self.picking_team.take().is_some()
+        {
             return;
         }
-        self.exit = !self.exit;
+        if self.npc_dialog.is_some() {
+            self.close_npc_dialog();
+            self.npc_replies.push((net::CLOSE_OPTION, String::new()));
+        } else if self.trade.is_some() {
+            self.close_trade();
+            self.trade_acts.push(TradeAct::Cancel);
+        } else if self.shop_open() {
+            self.close_shop();
+        } else if std::mem::take(&mut self.team_open) {
+            self.team_settings = false;
+        } else {
+            self.exit = !(std::mem::take(&mut self.subclass)
+                || std::mem::take(&mut self.pk_open)
+                || self.whispers.pop().is_some()
+                || self.sheet.take().is_some()
+                || std::mem::take(&mut self.bag));
+        }
+    }
+
+    /// Enter answers the open question, or goes to chat when none is open.
+    pub fn enter(&mut self) {
+        if self.exit {
+            return;
+        }
+        if self.subclass_ask.is_some() {
+            self.subclass_click("452-ok");
+        } else if self.bank_buying() {
+            self.bank_click("bank-ok");
+        } else if let Some(d) = &self.npc_dialog {
+            if d.dialog.input.is_some() {
+                self.chat_focus = ChatFocus::NpcInput;
+            }
+        } else {
+            self.focus_chat();
+        }
     }
 
     pub fn shortcuts_blocked(&self) -> bool {
@@ -3413,6 +3492,9 @@ impl Ui {
         match key {
             KeyCode::Escape => {
                 if !std::mem::take(&mut self.chat_menu) {
+                    if self.chat_focus == ChatFocus::Message {
+                        self.action_panel = None;
+                    }
                     self.chat_focus = ChatFocus::None;
                 }
                 false
@@ -3431,9 +3513,11 @@ impl Ui {
                     }
                 }
                 ChatFocus::BankName | ChatFocus::BankSilver => {
-                    if self.chat_focus == ChatFocus::BankName {
-                        self.bank_click("bank-rename");
-                    }
+                    self.bank_click(if self.chat_focus == ChatFocus::BankName {
+                        "bank-rename"
+                    } else {
+                        "bank-deposit"
+                    });
                     self.chat_focus = ChatFocus::None;
                     true
                 }
@@ -4012,10 +4096,6 @@ impl Ui {
         if self.chat_focus == ChatFocus::NpcInput {
             self.chat_focus = ChatFocus::None;
         }
-    }
-
-    pub fn npc_dialog_open(&self) -> bool {
-        self.npc_dialog.is_some()
     }
 
     fn submit_npc_input(&mut self) {
