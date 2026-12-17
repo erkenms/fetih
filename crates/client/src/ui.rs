@@ -636,6 +636,30 @@ mod inventory_tests {
     }
 
     #[test]
+    fn a_cancelled_right_drag_leaves_the_rows_free_to_let_go() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (ui, hero) = (&mut game.ui, &game.hero);
+        let grip = ui.at("0-skills").unwrap() + Vec2::splat(5.0);
+        ui.hot = vec![(
+            "0-skills".into(),
+            grip - 5.0,
+            Vec2::new(Grip::STEP, MENU_H),
+            false,
+        )];
+        ui.mouse = grip;
+        assert!(ui.press_rows());
+        ui.cancel_pointer();
+        assert!(!ui.together && ui.whisper_moving.is_none());
+
+        assert!(ui.press() == Hit::Handled);
+        assert!(ui.moving.is_some());
+        ui.release(hero);
+        assert!(ui.moving.is_none());
+    }
+
+    #[test]
     fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -6180,6 +6204,8 @@ impl Ui {
     pub(crate) fn cancel_pointer(&mut self) {
         self.down = None;
         self.moving = None;
+        self.together = false;
+        self.whisper_moving = None;
         self.drag = None;
         if let Some(b) = &mut self.bank {
             b.drag = None;
