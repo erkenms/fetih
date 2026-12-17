@@ -31,19 +31,14 @@ impl Db {
         Ok(role == net::Role::Banned.number())
     }
 
-    /// `account`'s heroes as the hero select screen shows them, oldest first, and how many it
-    /// may have.
-    pub fn roster(&self, account: i64) -> Result<(Vec<net::Brief>, u32)> {
-        let names = self
-            .0
-            .prepare("SELECT name FROM hero WHERE account = ? ORDER BY created, rowid")?
-            .query_map([account], |r| r.get::<_, String>(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        let mut heroes = Vec::new();
-        for name in names {
+    /// `account`'s heroes on their platforms, as the hero select screen shows them, and how
+    /// many it may have.
+    pub fn roster(&self, account: i64) -> Result<(Vec<Option<net::Brief>>, u32)> {
+        let mut heroes = vec![None; HEROES];
+        for (name, platform) in self.platforms(account)? {
             let hero = self.hero(&name)?.context("hero vanished")?;
             let worn = rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
-            heroes.push(net::Brief {
+            heroes[platform] = Some(net::Brief {
                 look: rules::hero::look(&worn, hero.body),
                 name: hero.name,
                 profession: hero.profession,
@@ -51,6 +46,56 @@ impl Db {
             });
         }
         Ok((heroes, HEROES as u32))
+    }
+
+    /// `account`'s heroes and their platforms, oldest first; one on none or on another's
+    /// goes to the first free one, and stays there.
+    fn platforms(&self, account: i64) -> Result<Vec<(String, usize)>> {
+        let kept = self
+            .0
+            .prepare("SELECT name, platform FROM hero WHERE account = ? ORDER BY created, rowid")?
+            .query_map([account], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut taken = [false; HEROES];
+        let mut placed = Vec::new();
+        let mut homeless = Vec::new();
+        for (name, platform) in kept {
+            match taken.get_mut(platform) {
+                Some(t) if !*t => {
+                    *t = true;
+                    placed.push((name, platform));
+                }
+                _ => homeless.push(name),
+            }
+        }
+        for name in homeless {
+            let Some(free) = taken.iter().position(|t| !t) else {
+                break;
+            };
+            taken[free] = true;
+            self.0.execute(
+                "UPDATE hero SET platform = ? WHERE name = ?",
+                params![free, name],
+            )?;
+            placed.push((name, free));
+        }
+        Ok(placed)
+    }
+
+    /// The heroes of `account` on platforms `a` and `b` trade places.
+    pub fn swap(&self, account: i64, a: u8, b: u8) -> Result<()> {
+        if usize::from(a.max(b)) >= HEROES {
+            bail!("no platform {}", a.max(b));
+        }
+        self.platforms(account)?;
+        self.0.execute(
+            "UPDATE hero SET platform = CASE platform WHEN ?2 THEN ?3 ELSE ?2 END
+             WHERE account = ?1 AND platform IN (?2, ?3)",
+            params![account, a, b],
+        )?;
+        Ok(())
     }
 
     /// `name` as kept, if `account` owns it.
@@ -65,13 +110,15 @@ impl Db {
             .optional()?)
     }
 
-    /// Makes `name` for `account`, of `profession`'s class at its first rank, in `body`.
+    /// Makes `name` for `account`, of `profession`'s class at its first rank, in `body`, on
+    /// `platform` if free, else on the first free one.
     pub fn create(
         &self,
         name: &str,
         account: i64,
         profession: u8,
         body: u32,
+        platform: u8,
     ) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err(data::text("name_rules").into()));
@@ -90,18 +137,21 @@ impl Db {
             })
             .context("no such class")?;
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
-        let count: usize = tx.query_row(
-            "SELECT count(*) FROM hero WHERE account = ?",
-            [account],
-            |r| r.get(0),
-        )?;
-        if count >= HEROES {
+        let taken: Vec<usize> = self
+            .platforms(account)?
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
+        let platform = Some(usize::from(platform))
+            .filter(|p| *p < HEROES && !taken.contains(p))
+            .or_else(|| (0..HEROES).find(|p| !taken.contains(p)));
+        let Some(platform) = platform else {
             return Ok(Err(data::text("hero_limit").into()));
-        }
+        };
         let start = data::get().start;
         let made = tx.execute(
-            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills)
-             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7)",
+            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform)
+             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9)",
             params![
                 name,
                 account,
@@ -111,6 +161,7 @@ impl Db {
                 start.at[1],
                 skill_list(&rules::skill::starter()),
                 body,
+                platform,
             ],
         );
         Ok(match made {
@@ -307,22 +358,36 @@ mod account_tests {
             )?;
             accounts.push(db.0.last_insert_rowid());
         }
-        let create = |name| db.create(name, accounts[0], 10, 4).unwrap();
-        assert_eq!(create(""), Err(data::text("name_rules").into()));
-        for name in ["Bir", "Iki", "Uc"] {
-            assert_eq!(create(name), Ok(name.to_string()));
+        let create = |name, platform| db.create(name, accounts[0], 10, 4, platform).unwrap();
+        assert_eq!(create("", 0), Err(data::text("name_rules").into()));
+        // A platform taken or past the last gives the first free one.
+        for (name, platform) in [("Bir", 2), ("Iki", 2), ("Uc", 9)] {
+            assert_eq!(create(name, platform), Ok(name.to_string()));
         }
-        assert_eq!(create("Dort"), Err(data::text("hero_limit").into()));
+        assert_eq!(create("Dort", 0), Err(data::text("hero_limit").into()));
         assert_eq!(db.owned("bir", accounts[0])?, Some("Bir".to_string()));
         assert_eq!(db.owned("Bir", accounts[1])?, None);
+        let names = |account| -> Result<Vec<Option<String>>> {
+            Ok(db
+                .roster(account)?
+                .0
+                .into_iter()
+                .map(|h| h.map(|h| h.name))
+                .collect())
+        };
         let (heroes, slots) = db.roster(accounts[0])?;
         assert_eq!(slots, 3);
-        assert_eq!(
-            heroes.iter().map(|h| h.name.as_str()).collect::<Vec<_>>(),
-            ["Bir", "Iki", "Uc"]
-        );
-        assert_eq!((heroes[0].level, heroes[0].look.body), (1, 4));
-        assert!(db.roster(accounts[1])?.0.is_empty());
+        let some = |n: [&str; 3]| n.map(|n| (!n.is_empty()).then(|| n.to_string())).to_vec();
+        assert_eq!(names(accounts[0])?, some(["Iki", "Uc", "Bir"]));
+        let bir = heroes[2].as_ref().unwrap();
+        assert_eq!((bir.level, bir.look.body), (1, 4));
+        db.swap(accounts[0], 2, 0)?;
+        assert_eq!(names(accounts[0])?, some(["Bir", "Uc", "Iki"]));
+        assert_eq!(names(accounts[1])?, some(["", "", ""]));
+        db.create("Bes", accounts[1], 10, 4, 1)?.unwrap();
+        db.swap(accounts[1], 1, 2)?;
+        assert_eq!(names(accounts[1])?, some(["", "", "Bes"]));
+        assert!(db.swap(accounts[1], 0, 3).is_err());
         assert_eq!(
             db.0.execute(
                 "INSERT INTO account (email, password) VALUES ('x@example.org', '')",
@@ -331,7 +396,7 @@ mod account_tests {
             1
         );
         assert_eq!(
-            db.create("Bir", db.0.last_insert_rowid(), 10, 4)?,
+            db.create("Bir", db.0.last_insert_rowid(), 10, 4, 0)?,
             Err(data::text("name_taken").into())
         );
         assert!(!db.banned(accounts[0])?);

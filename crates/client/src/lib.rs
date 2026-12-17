@@ -577,8 +577,9 @@ fn make_hero(args: &Args, lobby: online::Lobby) -> Result<online::Entered> {
     let profession = data::get()
         .profession_named(class)
         .with_context(|| format!("unknown class {class}"))?;
+    let free = lobby.heroes.iter().position(Option::is_none).unwrap_or(0);
     lobby
-        .create(&args.name, profession.id, 3)?
+        .create(&args.name, profession.id, 3, free as u8)?
         .map_err(|(_, why)| anyhow::anyhow!("could not make {}: {why}", args.name))
 }
 
@@ -594,6 +595,7 @@ fn enter_named(
     if lobby
         .heroes
         .iter()
+        .flatten()
         .any(|h| h.name.to_lowercase() == name.to_lowercase())
     {
         return lobby
@@ -5893,14 +5895,14 @@ impl Front {
     fn mouse_move(&mut self, p: Vec2, now: f64) {
         match &mut self.create {
             Some(s) => s.mouse_move(p, now),
-            None => self.select().mouse_move(p),
+            None => self.select().mouse_move(p, now),
         }
     }
 
-    fn mouse_down(&mut self) {
+    fn mouse_down(&mut self, now: f64) {
         match &mut self.create {
             Some(s) => s.mouse_down(),
-            None => self.select().mouse_down(),
+            None => self.select().mouse_down(now),
         }
     }
 
@@ -5980,12 +5982,22 @@ impl Front {
                 self.go_in(Box::new(move |lobby| lobby.enter(&name)));
             }
             Decided::Select(select::Outcome::Create) => self.make("", now)?,
+            Decided::Select(select::Outcome::Swap(a, b)) => {
+                if let Some(lobby) = &mut self.lobby
+                    && let Err(e) = lobby.swap(a, b)
+                {
+                    eprintln!("moving a hero: {e:#}");
+                }
+            }
             Decided::Create(create::Outcome::Make {
                 name,
                 profession,
                 body,
             }) => {
-                self.go_in(Box::new(move |lobby| lobby.create(&name, profession, body)));
+                let platform = self.select().empty_chosen() as u8;
+                self.go_in(Box::new(move |lobby| {
+                    lobby.create(&name, profession, body, platform)
+                }));
             }
             Decided::Create(create::Outcome::Quit) => self.create = None,
         }
@@ -6163,7 +6175,7 @@ impl Launcher {
                 ..
             } => {
                 if state == ElementState::Pressed {
-                    self.front.mouse_down();
+                    self.front.mouse_down(now);
                 } else {
                     let step = self.front.mouse_up(now).map(|()| None);
                     return self.step(step, el);
@@ -6310,10 +6322,10 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
                 "pointer" | "mouse" => front.mouse_move(pair(rest)?.as_vec2(), now),
                 "scroll" => front.scroll(rest.parse::<f32>()? * 40., now),
                 "esc" => front.key(KeyCode::Escape, None, now)?,
-                "down" => front.mouse_down(),
+                "down" => front.mouse_down(now),
                 "up" => front.mouse_up(now)?,
                 "click" => {
-                    front.mouse_down();
+                    front.mouse_down(now);
                     front.mouse_up(now)?;
                 }
                 "type" => front.key(KeyCode::KeyA, Some(rest), now)?,
@@ -7397,7 +7409,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             look: rules::hero::look(&Default::default(), 3),
         };
         let roster = net::Down::Roster {
-            heroes: vec![brief],
+            heroes: vec![Some(brief)],
             slots: 3,
         };
         net::send(&mut s, &roster).unwrap();

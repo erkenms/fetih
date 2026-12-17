@@ -65,6 +65,21 @@ const GOING: [u32; 3] = [230, 150, 200];
 const STAYING: [u32; 2] = [170, 160];
 /// Cool goes on in its own loop.
 const COOL: (u32, u32) = (230, 231);
+/// A hero picked up: how far the pointer goes before it lifts, how high and how fast.
+const PICK: f32 = 6.0;
+const HELD_LIFT: f32 = 14.0;
+const HELD_MS: f64 = 120.0;
+/// Held, the hero plays its jump there and back, arms swinging; it turns a step to the side
+/// it is swung faster than `SWAY_TURN` units a ms, its speed settling over `SWAY_MS`.
+const SWAY_MS: f32 = 90.0;
+const SWAY_TURN: f32 = 0.3;
+const TURN_DEG_MS: f32 = 0.5;
+/// The game's jump, `CRole`'s: the clip at a frame per 33 ms for each 300 world pixels
+/// covered. It rises a third of the way there, too high under the upper bar: here a fifth.
+const JUMP: u32 = 130;
+const JUMP_FRAME_MS: f32 = 33.0;
+const JUMP_STRIDE: f32 = 300.0;
+const JUMP_RISE: f32 = 0.2;
 /// After the chosen hero's gesture: a moment more, then the bars close.
 const HOLD_MS: f64 = 250.0;
 const CLOSE_MS: f64 = 350.0;
@@ -107,6 +122,45 @@ pub enum Outcome {
     Remember(bool),
     Enter(String),
     Create,
+    /// The heroes on two platforms traded places.
+    Swap(usize, usize),
+}
+
+/// A hero picked up off its platform: where the pointer holds it, and since when.
+struct Held {
+    slot: usize,
+    grab: Vec2,
+    since: f64,
+    /// Its sideways speed, in units a ms, settling when the pointer stops; when last stepped;
+    /// and where the pointer was then.
+    sway: f32,
+    stepped: f64,
+    last: Vec2,
+    facing: f32,
+}
+
+/// A hero jumping onto its platform: from where, since when, for how long and how high.
+struct Hop {
+    from: Vec2,
+    since: f64,
+    ms: f64,
+    peak: f32,
+}
+
+impl Hop {
+    /// The game's jump from `from` to `to` on the stage.
+    fn new(from: Vec2, to: Vec2, since: f64, frames: u32) -> Self {
+        let world = from.distance(to) * crate::WORLD_HEIGHT / 768.0;
+        let frame_ms = (JUMP_FRAME_MS * world / JUMP_STRIDE + 1.0)
+            .floor()
+            .max(JUMP_FRAME_MS);
+        Self {
+            from,
+            since,
+            ms: (frames.max(1) as f32 * frame_ms) as f64,
+            peak: from.distance(to) * JUMP_RISE + 12.0,
+        }
+    }
 }
 
 /// A hero chosen: since when, each slot's gesture, and when the bars start to close.
@@ -119,8 +173,15 @@ struct Going {
 pub struct Select {
     vfs: Arc<Vfs>,
     pub panel: Panel,
-    heroes: Vec<net::Brief>,
+    /// Each platform's hero, from the left.
+    heroes: Vec<Option<net::Brief>>,
     models: Vec<Option<Model>>,
+    hops: Vec<Option<Hop>>,
+    /// A hero pressed, and where; held once the pointer moves on.
+    pressed: Option<(usize, Vec2)>,
+    held: Option<Held>,
+    /// A held hero let go by Escape: the button's release does nothing.
+    cancelled: bool,
     slots: usize,
     chosen: usize,
     db: RoleDb,
@@ -151,6 +212,10 @@ impl Select {
             panel: Panel::new(email, note),
             heroes: Vec::new(),
             models: Vec::new(),
+            hops: Vec::new(),
+            pressed: None,
+            held: None,
+            cancelled: false,
             slots: 0,
             chosen: 0,
             opened: now + OPENING as f64 * TICK,
@@ -169,16 +234,21 @@ impl Select {
         &mut self,
         email: &str,
         remember: bool,
-        heroes: Vec<net::Brief>,
+        heroes: Vec<Option<net::Brief>>,
         slots: u32,
         now: f64,
     ) {
+        self.slots = (slots as usize).min(FEET.len());
+        let mut heroes = heroes;
+        heroes.resize(self.slots, None);
         self.models = heroes
             .iter()
-            .map(|h| crate::online::model(&self.vfs, &self.db, h.look))
+            .map(|h| crate::online::model(&self.vfs, &self.db, h.as_ref()?.look))
             .collect();
+        self.hops = heroes.iter().map(|_| None).collect();
         self.heroes = heroes;
-        self.slots = (slots as usize).min(FEET.len());
+        self.pressed = None;
+        self.held = None;
         self.chosen = 0;
         self.signed_at = now;
         self.panel.sign_in(email, remember);
@@ -188,6 +258,9 @@ impl Select {
         self.reopen();
         self.heroes.clear();
         self.models.clear();
+        self.hops.clear();
+        self.pressed = None;
+        self.held = None;
         self.slots = 0;
         self.panel.sign_out(note);
     }
@@ -234,8 +307,17 @@ impl Select {
     pub fn platform(&self) -> Option<Vec2> {
         let going = self.going.as_ref().filter(|g| !g.gestures.is_empty())?;
         let i = self.chosen;
-        let float = Self::float(i, going.closes + CLOSE_MS);
-        (i < self.heroes.len()).then(|| FEET[i] + Vec2::new(0.0, float))
+        self.hero(i)?;
+        Some(Self::feet(i, going.closes + CLOSE_MS))
+    }
+
+    /// The empty platform chosen to make a hero on.
+    pub fn empty_chosen(&self) -> usize {
+        self.chosen
+    }
+
+    fn hero(&self, i: usize) -> Option<&net::Brief> {
+        self.heroes.get(i)?.as_ref()
     }
 
     /// Whether the bars have gone off the screen.
@@ -267,16 +349,69 @@ impl Select {
         })
     }
 
-    pub fn mouse_move(&mut self, p: Vec2) {
+    pub fn mouse_move(&mut self, p: Vec2, now: f64) {
         self.mouse = p;
         self.panel.mouse_move(Self::low().back(p));
+        if let Some((slot, at)) = self.pressed
+            && p.distance(at) >= PICK
+        {
+            self.pressed = None;
+            let feet = self.drawn_feet(slot, now);
+            self.hops[slot] = None;
+            self.chosen = slot;
+            self.held = Some(Held {
+                slot,
+                grab: feet - at,
+                since: now,
+                sway: 0.0,
+                stepped: now,
+                last: p,
+                facing: 0.0,
+            });
+        }
+        self.sway(now);
     }
 
-    pub fn mouse_down(&mut self) {
+    /// The held hero's speed follows the pointer's and settles, and it turns a step the way
+    /// it is swung.
+    fn sway(&mut self, now: f64) {
+        let mouse = self.mouse;
+        let Some(held) = &mut self.held else {
+            return;
+        };
+        let dt = (now - held.stepped).max(0.0) as f32;
+        if dt <= 0.0 {
+            return;
+        }
+        let speed = (mouse.x - held.last.x) / dt;
+        let keep = (-dt / SWAY_MS).exp();
+        held.sway = held.sway * keep + speed * (1.0 - keep);
+        held.last = mouse;
+        held.stepped = now;
+        let toward = if held.sway.abs() < SWAY_TURN {
+            0.0
+        } else {
+            45.0 * held.sway.signum()
+        };
+        held.facing = crate::role::turn(held.facing, toward, TURN_DEG_MS * dt);
+    }
+
+    pub fn mouse_down(&mut self, now: f64) {
         self.panel.mouse_down();
+        self.pressed = self
+            .slot_at(self.mouse)
+            .filter(|&i| self.hero(i).is_some() && !self.opening(now))
+            .map(|i| (i, self.mouse));
     }
 
     pub fn mouse_up(&mut self, now: f64) -> Option<Outcome> {
+        self.pressed = None;
+        if let Some(held) = self.held.take() {
+            return self.drop(held, now);
+        }
+        if std::mem::take(&mut self.cancelled) {
+            return None;
+        }
         if self.going.is_some() || self.opening(now) {
             return None;
         }
@@ -287,14 +422,86 @@ impl Select {
         self.go(now)
     }
 
+    /// Lets go of a held hero: it jumps down onto the platform under the pointer, the one
+    /// there over onto the platform it left; off the platforms it jumps back.
+    fn drop(&mut self, held: Held, now: f64) -> Option<Outcome> {
+        let from = held.slot;
+        let to = self.slot_at(self.mouse).unwrap_or(from);
+        let at = self.held_feet(&held, now);
+        self.chosen = to;
+        if to == from {
+            self.hop(from, at, now);
+            return None;
+        }
+        self.heroes.swap(from, to);
+        self.models.swap(from, to);
+        self.hop(to, at, now);
+        if self.hero(from).is_some() {
+            self.hop(from, Self::feet(to, now), now);
+        }
+        Some(Outcome::Swap(from, to))
+    }
+
+    /// Platform `i`'s hero jumps onto it from `from`.
+    fn hop(&mut self, i: usize, from: Vec2, now: f64) {
+        let frames = match self.models.get_mut(i) {
+            Some(Some(model)) => model.frames(&self.vfs, &self.db, JUMP),
+            _ => 0,
+        };
+        self.hops[i] = Some(Hop::new(from, Self::feet(i, now), now, frames));
+    }
+
+    fn held_feet(&self, held: &Held, now: f64) -> Vec2 {
+        let t = ((now - held.since) / HELD_MS).clamp(0.0, 1.0) as f32;
+        self.mouse + held.grab - Vec2::new(0.0, HELD_LIFT * t * (2.0 - t))
+    }
+
+    /// Where platform `i`'s hero stands on the stage, held or jumping included, with its lift
+    /// and, jumping, its frame and facing.
+    fn place(&self, i: usize, now: f64) -> (Vec2, f32, Option<(f32, f32)>) {
+        if let Some(held) = self.held.as_ref().filter(|h| h.slot == i) {
+            let feet = self.held_feet(held, now);
+            let t = ((now - held.since) / HELD_MS).clamp(0.0, 1.0) as f32;
+            let lift = HELD_LIFT * t * (2.0 - t);
+            return (feet + Vec2::new(0.0, lift), lift, None);
+        }
+        let home = Self::feet(i, now);
+        let Some(hop) = self.hops.get(i).and_then(Option::as_ref) else {
+            return (home, 0.0, None);
+        };
+        let t = ((now - hop.since) / hop.ms) as f32;
+        if t >= 1.0 {
+            return (home, 0.0, None);
+        }
+        let ground = hop.from.lerp(home, t);
+        let facing = crate::role::facing(home - hop.from);
+        (
+            ground,
+            hop.peak * (std::f32::consts::PI * t).sin(),
+            Some((t, facing)),
+        )
+    }
+
+    /// Where platform `i`'s hero's feet show.
+    fn drawn_feet(&self, i: usize, now: f64) -> Vec2 {
+        let (ground, lift, _) = self.place(i, now);
+        ground - Vec2::new(0.0, lift)
+    }
+
+    /// Where platform `i`'s top is at `now`.
+    fn feet(i: usize, now: f64) -> Vec2 {
+        FEET[i] + Vec2::new(0.0, Self::float(i, now))
+    }
+
     /// Sends the chosen hero in at once, its gesture and the bars closing over the game
     /// loading, or makes one on an empty platform.
     fn go(&mut self, now: f64) -> Option<Outcome> {
         self.panel.clicked = true;
         self.panel.clear_note();
-        if self.chosen >= self.heroes.len() {
+        let Some(hero) = self.hero(self.chosen) else {
             return Some(Outcome::Create);
-        }
+        };
+        let name = hero.name.clone();
         // Any spread will do: the time of the click picks.
         let mut seed = (now * 1000.0) as u64;
         let mut pick = |n: usize| {
@@ -321,11 +528,21 @@ impl Select {
             closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
             gestures,
         });
-        Some(Outcome::Enter(self.heroes[self.chosen].name.clone()))
+        Some(Outcome::Enter(name))
     }
 
     /// A key: signed out it types; signed in the arrows choose and Return goes on.
     pub fn key(&mut self, key: KeyCode, text: Option<&str>, now: f64) -> Option<Outcome> {
+        if let Some(held) = self.held.take() {
+            if key == KeyCode::Escape {
+                let at = self.held_feet(&held, now);
+                self.hop(held.slot, at, now);
+                self.cancelled = true;
+            } else {
+                self.held = Some(held);
+            }
+            return None;
+        }
         if self.going.is_some() {
             return None;
         }
@@ -477,33 +694,75 @@ impl Select {
     }
 
     fn draw_heroes(&mut self, pen: &mut Pen, now: f64) {
+        self.sway(now);
         let shown = (((now - self.signed_at.max(self.opened)) / FADE_MS).clamp(0.0, 1.0)) as f32;
         let over = self.slot_at(self.mouse);
+        let held = self.held.as_ref().map(|h| h.slot);
+        // Held, the platform it would land on is lit, its own if none.
+        let lit = |i: usize| match held {
+            Some(home) => over.unwrap_or(home) == i,
+            None => i == self.chosen || over == Some(i),
+        };
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
-            let feet = FEET[i] + Vec2::new(0.0, Self::float(i, now));
-            let lit = i == self.chosen || over == Some(i);
-            let shade = match (signed_in && i < self.slots, lit) {
+            let shade = match (signed_in && i < self.slots, lit(i)) {
                 (false, _) => IDLE,
                 (true, true) => 1.0,
                 (true, false) => DIM,
             };
-            self.draw_rock(pen, i, feet, shade, 1.0);
-            if !signed_in || i >= self.slots {
+            self.draw_rock(pen, i, Self::feet(i, now), shade, 1.0);
+            let empty = signed_in && i < self.slots && self.hero(i).is_none();
+            if empty && held.is_none() && self.going.is_none() {
+                let picture = if over == Some(i) {
+                    "data/interface/Style01/Task/PlusBtnClick.dds"
+                } else {
+                    "data/interface/Style01/Task/PlusBtnNormal.dds"
+                };
+                let at = Self::feet(i, now) - Vec2::new(PLUS / 2.0, 40.0 + PLUS);
+                pen.stretch(picture, [at.x, at.y, PLUS, PLUS], shown);
+            }
+        }
+        if !signed_in {
+            return;
+        }
+        // The held hero over the others.
+        let order = (0..self.slots)
+            .filter(|&i| Some(i) != held)
+            .chain(held)
+            .collect::<Vec<_>>();
+        for i in order {
+            if self.hero(i).is_none() {
                 continue;
             }
+            let (ground, lift, jump) = self.place(i, now);
             let gesture = self
                 .going
                 .as_ref()
                 .and_then(|g| Some((g.gestures.get(i).copied()?, now - g.since)));
             if let Some(Some(model)) = self.models.get_mut(i) {
-                let (action, frame) = Self::action(model, &self.vfs, &self.db, gesture, now);
+                let held = self.held.as_ref().filter(|h| h.slot == i);
+                let (action, frame, facing_deg) = match (held, jump) {
+                    (Some(held), _) => {
+                        let last = (model.frames(&self.vfs, &self.db, JUMP) as f32 - 1.0).max(1.0);
+                        let t = ((now - held.since) / GESTURE_FRAME_MS) as f32 % (2.0 * last);
+                        (JUMP, last - (t - last).abs(), held.facing)
+                    }
+                    (None, Some((t, facing))) => {
+                        let frames = model.frames(&self.vfs, &self.db, JUMP) as f32;
+                        (JUMP, t * frames, facing)
+                    }
+                    (None, None) => {
+                        let (action, frame) =
+                            Self::action(model, &self.vfs, &self.db, gesture, now);
+                        (action, frame, 0.0)
+                    }
+                };
                 let pose = Pose {
                     action,
                     frame,
-                    facing_deg: 0.0,
-                    feet,
-                    lift: 0.0,
+                    facing_deg,
+                    feet: ground,
+                    lift,
                     ground: 0.0,
                     scale: HERO_SCALE,
                     r_weapon_scale: 1.0,
@@ -519,26 +778,20 @@ impl Select {
                     layer,
                     now,
                 );
-            } else if i >= self.heroes.len() && self.going.is_none() {
-                let picture = if over == Some(i) {
-                    "data/interface/Style01/Task/PlusBtnClick.dds"
-                } else {
-                    "data/interface/Style01/Task/PlusBtnNormal.dds"
-                };
-                let at = feet - Vec2::new(PLUS / 2.0, 40.0 + PLUS);
-                pen.stretch(picture, [at.x, at.y, PLUS, PLUS], shown);
             }
-        }
-        for (i, hero) in self.heroes.iter().enumerate().take(self.slots) {
-            let head = FEET[i].y + Self::float(i, now) - HERO_HEIGHT * HERO_SCALE;
-            let x = FEET[i].x;
+            let Some(hero) = self.hero(i) else {
+                continue;
+            };
+            let feet = ground - Vec2::new(0.0, lift);
+            let head = feet.y - HERO_HEIGHT * HERO_SCALE;
+            let x = feet.x;
             let level = data::text("select_level").replace("%s", &hero.level.to_string());
             let class = data::get()
                 .profession(hero.profession)
                 .map_or(String::new(), |p| p.name.clone());
             let line = format!("{level} · {class}");
             let shadow = [0.0, 0.0, 0.0, shown];
-            let lit = i == self.chosen || over == Some(i);
+            let lit = held == Some(i) || lit(i);
             let ink = if lit { 1.0 } else { 0.7 };
             let gold = if lit { GOLD } else { [0.6, 0.5, 0.3, 1.0] };
             let gold = [gold[0], gold[1], gold[2], shown];
@@ -773,11 +1026,13 @@ mod tests {
         let vfs = Vfs::open(&tq::client_dir()).unwrap().with_pack(pack);
         let heroes = heroes
             .iter()
-            .map(|name| net::Brief {
-                name: name.to_string(),
-                profession: 10,
-                level: 1,
-                look: rules::hero::look(&Default::default(), 3),
+            .map(|name| {
+                Some(net::Brief {
+                    name: name.to_string(),
+                    profession: 10,
+                    level: 1,
+                    look: rules::hero::look(&Default::default(), 3),
+                })
             })
             .collect();
         let mut ui = Select::new(Arc::new(vfs), "", "", 0.).unwrap();
@@ -836,8 +1091,8 @@ mod tests {
             return;
         };
         let click = |ui: &mut Select, i: usize, now| {
-            ui.mouse_move(FEET[i] - Vec2::new(0., 50.));
-            ui.mouse_down();
+            ui.mouse_move(FEET[i] - Vec2::new(0., 50.), now);
+            ui.mouse_down(now);
             ui.mouse_up(now)
         };
         assert!(
@@ -856,6 +1111,69 @@ mod tests {
         assert!(ui.platform().is_none(), "a hero made stood on none");
         ui.sign_out("");
         assert!(click(&mut ui, 0, 6000.).is_none());
+    }
+
+    #[test]
+    fn a_hero_dragged_onto_a_platform_trades_places() {
+        let Some(mut ui) = screen(&["Bir", "Iki"]) else {
+            return;
+        };
+        let names = |ui: &Select| {
+            ui.heroes
+                .iter()
+                .map(|h| h.as_ref().map(|h| h.name.clone()))
+                .collect::<Vec<_>>()
+        };
+        let drag = |ui: &mut Select, from: usize, to: Vec2, now| {
+            ui.mouse_move(FEET[from] - Vec2::new(0., 50.), now);
+            ui.mouse_down(now);
+            ui.mouse_move(to, now + 50.);
+            ui.mouse_up(now + 100.)
+        };
+        assert!(matches!(
+            drag(&mut ui, 0, FEET[2] - Vec2::new(10., 40.), 1000.),
+            Some(Outcome::Swap(0, 2))
+        ));
+        let some = |n: &str| Some(n.to_string());
+        assert_eq!(names(&ui), [None, some("Iki"), some("Bir")]);
+        assert_eq!(ui.chosen, 2);
+        assert!(ui.hops[2].is_some() && ui.hops[0].is_none());
+        assert!(matches!(
+            drag(&mut ui, 1, FEET[2], 2000.),
+            Some(Outcome::Swap(1, 2))
+        ));
+        assert_eq!(names(&ui), [None, some("Bir"), some("Iki")]);
+        assert!(ui.hops[1].is_some(), "the one there jumps over");
+        let hop = ui.hops[1].as_ref().unwrap();
+        let (feet, lift, jump) = ui.place(1, hop.since + hop.ms / 2.);
+        assert!(lift > 0. && jump.is_some() && feet.x > FEET[1].x && feet.x < FEET[2].x);
+        assert!(
+            drag(&mut ui, 1, Vec2::new(512., 60.), 3000.).is_none(),
+            "off the platforms it goes back"
+        );
+        ui.mouse_move(FEET[1] - Vec2::new(0., 50.), 4000.);
+        ui.mouse_down(4000.);
+        ui.mouse_move(FEET[1], 4010.);
+        let facing = |ui: &Select| ui.held.as_ref().unwrap().facing;
+        for i in 1..=10 {
+            ui.mouse_move(
+                FEET[1] - Vec2::new(20. * i as f32, 0.),
+                4010. + 10. * i as f64,
+            );
+        }
+        assert_eq!(facing(&ui), -45., "swung left, it turns a step left");
+        ui.sway(5000.);
+        assert_eq!(facing(&ui), 0., "still, it faces the front again");
+        ui.mouse_move(FEET[0], 5050.);
+        ui.key(KeyCode::Escape, None, 4060.);
+        assert!(ui.mouse_up(4100.).is_none(), "Escape lets go where it was");
+        assert_eq!(names(&ui), [None, some("Bir"), some("Iki")]);
+        let went = drag(&mut ui, 1, FEET[1] - Vec2::new(2., 50.), 5000.);
+        assert_eq!(
+            enters(&ui, went, 5100.).as_deref(),
+            Some("Bir"),
+            "a click plays"
+        );
     }
 
     #[test]

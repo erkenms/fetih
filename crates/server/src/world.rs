@@ -2031,7 +2031,7 @@ impl World {
             return;
         }
         match msg {
-            Up::Login { .. } | Up::Enter { .. } | Up::Create { .. } => {}
+            Up::Login { .. } | Up::Enter { .. } | Up::Create { .. } | Up::SwapPlatforms(..) => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();
@@ -2952,7 +2952,7 @@ mod tests {
             Some(name) => name,
             None => world
                 .db
-                .create(name, account, profession, 3)
+                .create(name, account, profession, 3, 0)
                 .unwrap()
                 .unwrap(),
         };

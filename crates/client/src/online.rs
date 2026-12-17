@@ -190,7 +190,7 @@ pub type Entered = (Online, net::Hero, u64);
 pub struct Lobby {
     stream: TcpStream,
     reader: BufReader<TcpStream>,
-    pub heroes: Vec<net::Brief>,
+    pub heroes: Vec<Option<net::Brief>>,
     pub slots: u32,
 }
 
@@ -200,18 +200,29 @@ impl Lobby {
         self.choose(Up::Enter { name: name.into() })
     }
 
-    /// Makes the hero and plays it, or gives back why the server would not.
+    /// Makes the hero on `platform` and plays it, or gives back why the server would not.
     pub fn create(
         self,
         name: &str,
         profession: u8,
         body: u32,
+        platform: u8,
     ) -> Result<std::result::Result<Entered, (Self, String)>> {
         self.choose(Up::Create {
             name: name.into(),
             profession,
             body,
+            platform,
         })
+    }
+
+    /// The heroes on platforms `a` and `b` trade places.
+    pub fn swap(&mut self, a: usize, b: usize) -> Result<()> {
+        self.heroes.swap(a, b);
+        Ok(net::send(
+            &mut self.stream,
+            &Up::SwapPlatforms(a as u8, b as u8),
+        )?)
     }
 
     fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {

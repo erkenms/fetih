@@ -22,8 +22,8 @@ pub use rules::hero::MELEE_RANGE;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
-pub use rules::tree::Tree;
 use rules::status::Status;
+pub use rules::tree::Tree;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -487,13 +487,17 @@ pub enum Up {
     Enter {
         name: String,
     },
-    /// After `Down::Roster`: makes the hero, of a class's first rank and `Look::body`, and plays
-    /// it.
+    /// After `Down::Roster`: makes the hero, of a class's first rank and `Look::body`, on
+    /// `platform` (or the first free one), and plays it.
     Create {
         name: String,
         profession: u8,
         body: u32,
+        platform: u8,
     },
+    /// After `Down::Roster`: the heroes on two platforms trade places, either one perhaps
+    /// empty.
+    SwapPlatforms(u8, u8),
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move {
         cell: Cell,
@@ -674,9 +678,9 @@ pub enum Down {
         now_ms: u64,
     },
     Refused(String),
-    /// The account's heroes, oldest first, and how many it may have.
+    /// The account's heroes on their platforms, from the left, and how many it may have.
     Roster {
-        heroes: Vec<Brief>,
+        heroes: Vec<Option<Brief>>,
         slots: u32,
     },
     /// Answers `Up::Ping`.

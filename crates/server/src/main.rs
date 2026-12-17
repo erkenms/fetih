@@ -170,7 +170,12 @@ fn serve(
                 name,
                 profession,
                 body,
-            } => db.create(name.trim(), account, profession, body)?,
+                platform,
+            } => db.create(name.trim(), account, profession, body, platform)?,
+            Up::SwapPlatforms(a, b) => {
+                db.swap(account, a, b)?;
+                continue;
+            }
             _ => bail!("spoke before choosing a hero"),
         };
         match chosen {
