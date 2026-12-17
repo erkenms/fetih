@@ -2852,6 +2852,16 @@ mod tests {
     }
 
     fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Receiver<Down> {
+        join_class(world, id, name, role, 10)
+    }
+
+    fn join_class(
+        world: &mut World,
+        id: u32,
+        name: &str,
+        role: net::Role,
+        profession: u8,
+    ) -> Receiver<Down> {
         let email = format!("{name}@example.org");
         let account = world
             .db
@@ -2865,7 +2875,11 @@ mod tests {
             .unwrap();
         let name = match world.db.login(name, account).unwrap().unwrap() {
             Some(name) => name,
-            None => world.db.create(name, account, 10, 3).unwrap().unwrap(),
+            None => world
+                .db
+                .create(name, account, profession, 3)
+                .unwrap()
+                .unwrap(),
         };
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
@@ -3529,7 +3543,7 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
-        let _one = join(&mut world, 1, "Student");
+        let _one = join_class(&mut world, 1, "Student", net::Role::Player, 100);
         let _two = join(&mut world, 2, "Teacher");
         let (map, from, to) = arena(&mut world, 3);
         world.relocate(1, map, from.to_array());
@@ -3625,7 +3639,7 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
-        let _one = join(&mut world, 1, "Market");
+        let _one = join_class(&mut world, 1, "Market", net::Role::Player, 100);
         let map = map("market");
         let at = world.nearest_walkable(map, IVec2::new(100, 100)).unwrap();
         world.relocate(1, map, at.to_array());
@@ -3655,7 +3669,7 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
-        let caster = join(&mut world, 1, "Caster");
+        let caster = join_class(&mut world, 1, "Caster", net::Role::Player, 100);
         let target = join(&mut world, 2, "Target");
         let thunder = net::Up::Cast {
             skill: 1000,
