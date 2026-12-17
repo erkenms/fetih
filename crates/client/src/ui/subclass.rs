@@ -136,12 +136,7 @@ impl Ui {
             let card = self.card_at(i).unwrap_or_default();
             self.part(gfx, f, &bg, PLAIN, card, CARD, WHITE);
         }
-        // A line at least a pixel wide, wherever it falls.
-        let thin = if f.snap > 0.0 {
-            1.0 / f.snap.min(1.0)
-        } else {
-            1.0
-        };
+        let thin = f.hairline();
         for col in 1..COLUMNS {
             let x = PANEL.0.x + col as f32 * (CARD.x + 1.0) - 1.0;
             let size = Vec2::new(thin, PANEL.1.y);
@@ -150,7 +145,7 @@ impl Ui {
                 f,
                 &bg,
                 UPRIGHT,
-                at + Vec2::new(x, PANEL.0.y),
+                f.snap_point(at + Vec2::new(x, PANEL.0.y)),
                 size,
                 WHITE,
             );
@@ -162,7 +157,7 @@ impl Ui {
             f,
             &bg,
             ACROSS,
-            at + Vec2::new(PANEL.0.x, y),
+            f.snap_point(at + Vec2::new(PANEL.0.x, y)),
             size,
             WHITE,
         );

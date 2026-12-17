@@ -34,10 +34,8 @@ pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]
 
 /// A rectangle's 1 px outline.
 pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    border(gfx, f, at, size, color, 1.0);
-}
-
-pub fn border(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4], width: f32) {
+    let (at, size) = f.snap_rect(at, size);
+    let width = f.hairline();
     fill(gfx, f, at, Vec2::new(size.x, width), color);
     fill(
         gfx,

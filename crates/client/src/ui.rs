@@ -342,6 +342,27 @@ fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
 mod inventory_tests {
     use super::*;
 
+    #[test]
+    fn grid_separators_and_bevels_keep_their_pixel_width() {
+        let mut f = Frame::default();
+        for step in 10..=80 {
+            f.snap = step as f32 / 20.0;
+            let pixels = |v: Vec2| (v * f.snap).round();
+            let line = Vec2::splat(f.snap.round());
+            for origin in [Vec2::new(59., 112.), Vec2::new(1554.25, 28.5)] {
+                for i in 0..12 {
+                    let pos = origin + (i as f32 * GRID);
+                    let next = origin + ((i + 1) as f32 * GRID);
+                    let (at, size) = grid_rect(&f, pos, Vec2::splat(GRID));
+                    assert_eq!(pixels(at), pixels(pos));
+                    assert_eq!(pixels(next) - pixels(at + size), line);
+                    assert_eq!(pixels(at + f.hairline()) - pixels(at), line);
+                    assert_eq!(pixels(at + size) - pixels(at + (size - f.hairline())), line);
+                }
+            }
+        }
+    }
+
     fn stack(id: u32) -> Option<Stack> {
         Some(Stack { id, amount: 1 })
     }
@@ -1197,9 +1218,10 @@ fn footprint(id: u32) -> Vec2 {
     Vec2::new(w as f32, h as f32) * GRID
 }
 
-// Below 100% UI scale a logical pixel can disappear when quad edges snap.
-fn seam(f: &Frame) -> f32 {
-    1.0 / f.snap.clamp(0.5, 1.0)
+// Snap the full footprint before reserving its right and bottom separators.
+fn grid_rect(f: &Frame, at: Vec2, size: Vec2) -> (Vec2, Vec2) {
+    let (at, size) = f.snap_rect(at, size);
+    (at, size - f.hairline())
 }
 
 fn engraving_key(gear: Gear) -> String {
@@ -3270,8 +3292,8 @@ impl Ui {
             kit::fill(
                 gfx,
                 f,
-                Vec2::new(cx, at.y + 3.0),
-                Vec2::new(1.0, (size.y - 6.0).max(1.0)),
+                f.snap_point(Vec2::new(cx, at.y + 3.0)),
+                Vec2::new(f.hairline(), (size.y - 6.0).max(1.0)),
                 WHITE,
             );
         }
@@ -4109,8 +4131,8 @@ impl Ui {
                 kit::fill(
                     gfx,
                     f,
-                    text_at + Vec2::new(cx, 0.0),
-                    Vec2::new(1.0, PX),
+                    f.snap_point(text_at + Vec2::new(cx, 0.0)),
+                    Vec2::new(f.hairline(), PX),
                     WHITE,
                 );
             }
@@ -5085,7 +5107,7 @@ impl Ui {
         let Some(tex) = gfx.texture_size(path) else {
             return;
         };
-        let line = seam(f);
+        let line = f.hairline();
         let cuts = |len: f32| {
             [
                 (0.0, line, 28.0, 32.0),
@@ -5107,10 +5129,10 @@ impl Ui {
     }
 
     fn drop_preview(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-        let size = size - seam(f);
+        let (at, size) = grid_rect(f, at, size);
         kit::fill(gfx, f, at, size, color);
         let [r, g, b, _] = color;
-        kit::border(gfx, f, at, size, [r, g, b, 1.0], seam(f));
+        kit::outline(gfx, f, at, size, [r, g, b, 1.0]);
     }
 
     fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
@@ -5194,16 +5216,17 @@ impl Ui {
             };
             let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
             self.hot.push((format!("gear {i}"), pos, size, false));
-            let line = seam(f);
+            let line = f.hairline();
+            let (pos, size) = f.snap_rect(pos, size);
             let inner = size - line;
             kit::fill(gfx, f, pos, size, BLACK);
             self.item_well(gfx, f, pos, inner);
             for col in 1..w as usize {
-                let at = pos + Vec2::X * (col as f32 * DOLL_GRID - line);
+                let at = f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
                 kit::fill(gfx, f, at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
             }
             for row in 1..h as usize {
-                let at = pos + Vec2::Y * (row as f32 * DOLL_GRID - line);
+                let at = f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
                 kit::fill(gfx, f, at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
             }
             if self.drag != Some(spot)
@@ -5269,15 +5292,13 @@ impl Ui {
 
     fn item_grid(&self, gfx: &mut Gfx, f: &mut Frame, grid: Vec2, columns: usize, rows: usize) {
         let size = Vec2::new(columns as f32, rows as f32) * GRID;
-        let line = seam(f);
-        kit::fill(gfx, f, grid - line, size + line, BLACK);
+        let line = f.hairline();
+        let (at, size) = f.snap_rect(grid, size);
+        kit::fill(gfx, f, at - line, size + line, BLACK);
         for cell in 0..columns * rows {
-            self.item_well(
-                gfx,
-                f,
-                grid + cell_pos(cell, columns) * GRID,
-                Vec2::splat(GRID - line),
-            );
+            let pos = grid + cell_pos(cell, columns) * GRID;
+            let (pos, size) = grid_rect(f, pos, Vec2::splat(GRID));
+            self.item_well(gfx, f, pos, size);
         }
     }
 
@@ -5290,7 +5311,7 @@ impl Ui {
         size: Vec2,
         hovered: bool,
     ) {
-        let size = size - seam(f);
+        let (pos, size) = grid_rect(f, pos, size);
         self.item_well(gfx, f, pos, size);
         self.framed_item(gfx, f, stack, pos, size, hovered);
     }
@@ -5310,7 +5331,7 @@ impl Ui {
             kit::fill(gfx, f, pos, size, [1.0, 0.74, 0.32, 0.12]);
         }
         self.item_cell(gfx, f, stack, pos, size);
-        kit::border(gfx, f, pos, size, rim, seam(f));
+        kit::outline(gfx, f, pos, size, rim);
     }
 
     /// The bag: its grid, the items over it, and the silver.

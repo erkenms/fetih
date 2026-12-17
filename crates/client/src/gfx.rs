@@ -211,17 +211,34 @@ impl Frame {
         self.quad(texture, pos, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
     }
 
+    pub fn snap_point(&self, p: Vec2) -> Vec2 {
+        if self.snap > 0.0 {
+            (p * self.snap).round() / self.snap
+        } else {
+            p
+        }
+    }
+
+    pub fn snap_rect(&self, pos: Vec2, size: Vec2) -> (Vec2, Vec2) {
+        if self.snap <= 0.0 {
+            return (pos, size);
+        }
+        let start = self.snap_point(pos);
+        (start, self.snap_point(pos + size) - start)
+    }
+
+    /// Resolve a logical hairline to whole pixels before insetting a snapped rectangle.
+    pub fn hairline(&self) -> f32 {
+        if self.snap > 0.0 {
+            self.snap.round().max(1.0) / self.snap
+        } else {
+            1.0
+        }
+    }
+
     /// A tinted rectangle showing the texture between `uv` (u0, v0, u1, v1).
     pub fn quad(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
-        let (pos, size) = if self.snap > 0.0 {
-            let (from, to) = (
-                (pos * self.snap).round(),
-                ((pos + size) * self.snap).round(),
-            );
-            (from / self.snap, (to - from) / self.snap)
-        } else {
-            (pos, size)
-        };
+        let (pos, size) = self.snap_rect(pos, size);
         self.glyph(texture, pos, size, uv, color);
     }
 
