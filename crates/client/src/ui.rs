@@ -764,6 +764,24 @@ mod inventory_tests {
         ui.activate("130-1007");
         ui.activate("152-1104");
         assert!(!ui.shop_open() && ui.bag);
+
+        // The bank does the same, and one taking over from the other keeps its claim.
+        let bank = |ui: &mut Ui| ui.open_bank(net::Bank::default());
+        ui.bag = false;
+        bank(ui);
+        assert!(ui.bag);
+        ui.bank_click("bank-close");
+        assert!(!ui.shop_open() && !ui.bag);
+        open(ui);
+        bank(ui);
+        assert!(ui.bag && ui.bank.is_some() && ui.shop.is_none());
+        ui.escape();
+        assert!(!ui.shop_open() && !ui.bag);
+        ui.bag = true;
+        bank(ui);
+        open(ui);
+        ui.escape();
+        assert!(!ui.shop_open() && ui.bag);
     }
 
     #[test]
@@ -1742,7 +1760,7 @@ pub struct Ui {
     bank: Option<bank::BankUi>,
     pub bank_acts: Vec<net::BankAction>,
     shop: Option<ShopUi>,
-    /// The shop opened the bag, so the bag closes with it.
+    /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
     pub item_acts: Vec<ItemAct>,
@@ -3963,6 +3981,7 @@ impl Ui {
     }
 
     pub fn open_shop(&mut self, npc: u32, items: Vec<u32>, profession: Profession) {
+        let opened = self.npc_opens_bag();
         self.close_bank();
         let shop = ShopUi::new(npc, items, profession);
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
@@ -3985,11 +4004,21 @@ impl Ui {
                 bottom + BAG_FOOT,
             );
         }
-        if self.shop.is_none() {
-            self.shop_bag = !self.bag;
-        }
         self.shop = Some(shop);
         self.bag = true;
+        self.shop_bag = opened;
+    }
+
+    /// Whether the shop or bank about to open counts as opening the bag: one already open
+    /// passes on its claim.
+    fn npc_opens_bag(&mut self) -> bool {
+        let opened = if self.shop_open() {
+            self.shop_bag
+        } else {
+            !self.bag
+        };
+        self.shop_bag = false;
+        opened
     }
 
     pub fn close_shop(&mut self) {
