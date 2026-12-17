@@ -178,20 +178,14 @@ impl Player {
         Some((level, s, s.ranks.get(level)?))
     }
 
-    /// How it looks: a ghost, a monster it became, Path of Shadow's suit, or its clothes.
+    /// How it looks: a ghost, Path of Shadow's suit, or its clothes.
     pub(super) fn derived_look(&self, now: f64) -> Look {
         let inv = self.worn_inv();
         let ghost = self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS;
-        let transform = self
-            .fight
-            .status
-            .transform
-            .and_then(|(body, until)| (now < until).then_some(body));
         hero::effective_look(
             &inv,
             self.hero.body,
             ghost,
-            transform,
             self.fight.status.shadow,
             self.fight.status.mounted,
             hero::battle_power(self.hero.level, &inv),
@@ -830,7 +824,10 @@ impl World {
             // Penetration (a Sage's, the tree's) goes through that much of it.
             let penetration = self.players[&by].share(data::Gift::Penetration);
             let cut = p.share(data::Gift::MagicDamageReduction);
-            reduce(mitigate(damage, stats.magic_defense * (100 - penetration) / 100), cut)
+            reduce(
+                mitigate(damage, stats.magic_defense * (100 - penetration) / 100),
+                cut,
+            )
         };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
@@ -1607,7 +1604,8 @@ impl World {
             } else {
                 st.accuracy_buff(now).unwrap_or(100)
             };
-            let accuracy = (accuracy as i32 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
+            let accuracy =
+                (accuracy as i32 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
             if dodge > 0 && self.below(100) < dodge {
                 self.tell_near(
@@ -1697,10 +1695,7 @@ impl World {
                     p.notice("need_steed");
                     return;
                 }
-                if st.flying(now)
-                    || st.transform.is_some()
-                    || now + SLACK_MS < st.cooldown(skill_id)
-                {
+                if st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
                     return;
                 }
                 let p = self.players.get_mut(&id).unwrap();
@@ -1911,11 +1906,6 @@ impl World {
                 let vortex = f64::from(rank.times.max(1)) * pulse;
                 st.vortex_until = now + vortex;
                 Some(vortex)
-            }
-            (_, TRANSFORM) if let Some(body) = transform_look(rank.power) => {
-                let ms = duration.max(30_000.0);
-                st.transform = Some((body, now + ms));
-                is_xp.then_some(ms)
             }
             _ => None,
         };
@@ -2230,9 +2220,9 @@ impl World {
             HEAL if s.target & 2 != 0 => Aim::Me,
             HEAL => friend(aim, false),
             TRANQUILITY => friend(aim, true),
-            SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | TRANSFORM | MEDITATE | VORTEX
-            | SERENITY | COMPASSION | AURA | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK
-            | DEFENDER | CLONE | WARCRY_SORT => Aim::Me,
+            SPARK | ROAR_SORT | COUNTER_KILL | FLURRY | MEDITATE | VORTEX | SERENITY
+            | COMPASSION | AURA | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | DEFENDER | CLONE
+            | WARCRY_SORT => Aim::Me,
             SPOOK_SORT => match aim {
                 Aim::Role(Target::Hero(q))
                     if q != id
@@ -2400,8 +2390,7 @@ impl World {
                 _ => vec![None],
             },
             (
-                SPARK | MEDITATE | AURA | DEFENDER | CLONE | SHIELD_BLOCK | OBLIVION | COUNTER_KILL
-                | TRANSFORM,
+                SPARK | MEDITATE | AURA | DEFENDER | CLONE | SHIELD_BLOCK | OBLIVION | COUNTER_KILL,
                 _,
             ) => vec![None],
             (VORTEX, _) => {
@@ -2988,10 +2977,6 @@ impl World {
                 FATAL_STRIKE => st.fatal_strike_until = 0.0,
                 _ => {}
             }
-        }
-        if st.transform.is_some_and(|(_, until)| now >= until) {
-            st.transform = None;
-            look = true;
         }
         if !shield {
             st.defender_until = 0.0;

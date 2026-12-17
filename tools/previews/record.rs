@@ -186,7 +186,7 @@ fn record_previews() -> Result<()> {
             if blink && (54..=102).contains(&frame) && (frame-54)%12==0 {
                 g.target=Some((frame-54)/12);
             }
-            if matches!(key,"fly"|"elementary_fly"|"invisibility"|"water_elf"|"night_devil"|"divine_hare"|"golem"|"path_of_shadow") && matches!(frame,45|78) {
+            if matches!(key,"fly"|"elementary_fly"|"invisibility"|"path_of_shadow") && matches!(frame,45|78) {
                 let offset = if frame==45 {(-3,2)} else {(3,-2)};
                 g.hero.walk_to_point(g.world.cell_to_world(start+IVec2::from(offset)));
             }

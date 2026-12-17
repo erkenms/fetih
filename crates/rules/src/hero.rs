@@ -140,7 +140,12 @@ pub fn stats<'a>(
     let magic = gift(Gift::Attack) + gift(Gift::MagicAttack);
     s.magic_attack = grow(s.magic_attack, magic, Gift::MagicAttackPercent, 0);
     s.defense = grow(s.defense, gift(Gift::Defense), Gift::DefensePercent, 0);
-    s.magic_defense = grow(s.magic_defense, gift(Gift::MagicDefense), Gift::MagicDefensePercent, 0);
+    s.magic_defense = grow(
+        s.magic_defense,
+        gift(Gift::MagicDefense),
+        Gift::MagicDefensePercent,
+        0,
+    );
     s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).max(0) as u32;
     s
 }
@@ -294,12 +299,11 @@ fn shadow_look(mut look: Look, power: u32) -> Look {
     look
 }
 
-/// How a hero looks after ghost, transformation, Path of Shadow, and mount overrides.
+/// How a hero looks after ghost, Path of Shadow, and mount overrides.
 pub fn effective_look(
     inv: &Inventory,
     body: u32,
     ghost: bool,
-    transform: Option<u32>,
     shadow: bool,
     mounted: bool,
     power: u32,
@@ -307,9 +311,6 @@ pub fn effective_look(
     let dressed = look(inv, body);
     if ghost {
         return Look::ghost(dressed.body);
-    }
-    if let Some(body) = transform {
-        return Look::monster(body);
     }
     let mut out = if shadow {
         shadow_look(dressed, power)
@@ -358,8 +359,20 @@ mod tests {
             let p = Profession(profs[rng.usize(profs.len())]);
             let l1 = rng.range(1, 130) as u32;
             let l2 = l1 + rng.range(0, 10) as u32;
-            let s1 = stats(p, l1, std::iter::empty(), &Subclasses::default(), &Tree::default());
-            let s2 = stats(p, l2, std::iter::empty(), &Subclasses::default(), &Tree::default());
+            let s1 = stats(
+                p,
+                l1,
+                std::iter::empty(),
+                &Subclasses::default(),
+                &Tree::default(),
+            );
+            let s2 = stats(
+                p,
+                l2,
+                std::iter::empty(),
+                &Subclasses::default(),
+                &Tree::default(),
+            );
             assert!(
                 s2.max_hp >= s1.max_hp
                     && s2.max_mp >= s1.max_mp
@@ -386,7 +399,7 @@ mod tests {
             );
             assert_eq!(battle_power(l1, &inv), bp_no_arrow);
 
-            // Precedence: ghost > transform > shadow + mount.
+            // Precedence: ghost > shadow + mount.
             inv.set(
                 Spot::Worn(Gear::Steed),
                 Some(Stack {
@@ -394,12 +407,8 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(effective_look(&inv, 3, true, Some(200), true, true, 400,).is_ghost());
-            assert_eq!(
-                effective_look(&inv, 3, false, Some(200), true, true, 400,).body,
-                200
-            );
-            let mounted_shadow = effective_look(&inv, 3, false, None, true, true, 400);
+            assert!(effective_look(&inv, 3, true, true, true, 400).is_ghost());
+            let mounted_shadow = effective_look(&inv, 3, false, true, true, 400);
             assert!(mounted_shadow.mount.is_some());
             assert!(mounted_shadow.armor >= 899_050);
         }

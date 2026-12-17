@@ -1019,8 +1019,7 @@ impl Game {
         if h.vigor != st.vigor {
             (h.vigor, h.vigor_at) = (st.vigor, now);
         }
-        let transformed = self.status.transform.map(|t| t.0) != st.transform.map(|t| t.0)
-            || self.status.shadow != st.shadow;
+        let transformed = self.status.shadow != st.shadow;
         self.status = st.clone();
         self.hero.effects.clones = st.clones;
         self.cooldowns = st.cooldowns.iter().copied().collect();
@@ -1173,12 +1172,10 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
-        let transform = self.status.transform.map(|(body, _)| body);
         rules::hero::effective_look(
             &self.ui.inv,
             self.hero.body,
             self.hero.ghost,
-            transform,
             self.status.shadow,
             self.hero.mounted,
             self.battle_power(),
@@ -1338,7 +1335,6 @@ impl Game {
             | skill::ROAR_SORT
             | skill::COUNTER_KILL
             | skill::FLURRY
-            | skill::TRANSFORM
             | skill::MEDITATE
             | skill::VORTEX
             | skill::SERENITY
@@ -1655,13 +1651,8 @@ impl Game {
             cooldown = cooldown.max(1500.0);
         }
         let (reach, mana, share) = (rank.distance, rank.mana, rank.weapon_share().unwrap_or(100));
-        let (skill_level, range, times, step_secs, power) = (
-            skill.level,
-            rank.range,
-            rank.times,
-            rank.step_secs,
-            rank.power,
-        );
+        let (skill_level, range, times, step_secs) =
+            (skill.level, rank.range, rank.times, rank.step_secs);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
         let is_xp = magic.tab == skill::Tab::Xp;
         let duration = (rank.step_secs as f64 * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
@@ -1692,10 +1683,7 @@ impl Game {
                 self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
                 return;
             }
-            if self.ui.inv.steed().is_none()
-                || self.hero.flying(now)
-                || self.status.transform.is_some()
-            {
+            if self.ui.inv.steed().is_none() || self.hero.flying(now) {
                 return;
             }
             self.send_cast(id, net::Aim::Me);
@@ -1842,11 +1830,6 @@ impl Game {
                 self.hit_fx.push((None, "cyclonehand".into(), now));
                 Some(vortex_ms)
             }
-            (_, skill::TRANSFORM) if let Some(body) = skill::transform_look(power) => {
-                let ms = duration.max(30_000.0);
-                self.status.transform = Some((body, now + ms));
-                is_xp.then_some(ms)
-            }
             _ => None,
         };
         if let Some(total) = xp_total {
@@ -1870,15 +1853,8 @@ impl Game {
         let ms = if sort == skill::BLADE_TEMPEST {
             let dash = self.world.dash(self.hero.cell, cell);
             dest = Some(dash.0);
-            self.hero.dash(
-                now,
-                to,
-                dash,
-                action,
-                &self.vfs,
-                &self.db,
-                &mut self.model,
-            )
+            self.hero
+                .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model)
         } else if action > 0 {
             self.hero.cast(
                 now,
@@ -2618,8 +2594,7 @@ impl Game {
                         | skill::CLONE
                         | skill::SHIELD_BLOCK
                         | skill::OBLIVION
-                        | skill::COUNTER_KILL
-                        | skill::TRANSFORM,
+                        | skill::COUNTER_KILL,
                         _,
                     ) => vec![None],
                     (skill::DANCE, Some(aim_c)) => {
@@ -2747,7 +2722,6 @@ impl Game {
                         skill::DEFENDER
                         | skill::CLONE
                         | skill::STATUS
-                        | skill::TRANSFORM
                         | skill::OBLIVION
                         | skill::ROAR_SORT,
                     ) => {}
@@ -3334,9 +3308,6 @@ impl Game {
                 }
             }
             self.status.active_xp = None;
-        }
-        if self.status.transform.is_some_and(|(_, until)| now >= until) {
-            self.status.transform = None;
         }
         // CXpDivineIntervention::ProcessRoleMoveEffect: spawn a 650 ms afterimage every 400 ms while moving.
         if now < self.status.oblivion_until
@@ -5026,7 +4997,6 @@ impl Game {
                         skill::HEAL
                             | skill::SPARK
                             | skill::FLURRY
-                            | skill::TRANSFORM
                             | skill::MEDITATE
                             | skill::VORTEX
                             | skill::OBLIVION
@@ -9035,31 +9005,10 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     assert!(game.fatal_strike(t_fs + 60_000.0).is_none());
     assert_eq!(game.fatal_fade, t_fs + 60_000.0);
 
-    // Taoist: WaterElf (1280) & DivineHare (1350) transform hero model, Invisibility (1075) sets timer.
-    let t_tao = t_fs + 70_000.0;
+    // Taoist: Invisibility (1075) sets its timer.
+    let t_revert = t_fs + 70_000.0;
     game.become_class(6, debug::Preset::Maxed);
-    game.hero.add_xp(100, t_tao);
-    assert!(game.aim_spell(1280, game.hero.pos, t_tao));
-    game.update(t_tao);
-    assert_eq!(
-        game.model.look(),
-        213,
-        "WaterElf should transform to lookface 213"
-    );
-    let t_revert = t_tao + 65_000.0;
-    game.update(t_revert);
-    assert_ne!(
-        game.model.look(),
-        213,
-        "WaterElf transform should revert on expiry"
-    );
-    assert!(game.aim_spell(1350, game.hero.pos, t_revert + 1000.0));
-    game.update(t_revert + 1000.0);
-    assert_eq!(
-        game.model.look(),
-        207,
-        "DivineHare should transform to lookface 207"
-    );
+    game.hero.add_xp(100, t_revert);
     assert!(game.aim_spell(skill::INVISIBILITY, game.hero.pos, t_revert + 3000.0));
     game.update(t_revert + 3000.0);
     game.update(t_revert + 4000.0);

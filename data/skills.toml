@@ -1491,38 +1491,6 @@ power = { base = 350, step = 55 }
 distance = 10
 percent = 100
 
-# WaterElf: Transform
-[water_elf]
-type = 1280
-market = true
-name = "Su Perisi"
-about = "{secs} saniye su perisine dönüşürsün."
-sort = 19
-target = 2
-tab = "xp"
-represent = 1
-levels = 5
-power = [2005, 2007, 2009, 2041, 2043]
-distance = 5
-percent = 100
-secs = { base = 40, step = 5 }
-
-# DivineHare: Transform
-[divine_hare]
-type = 1350
-market = true
-name = "Kutsal Tavşan"
-about = "{secs} saniye kutsal tavşana dönüşürsün."
-sort = 19
-target = 2
-tab = "kung_fu"
-represent = 1
-levels = 5
-power = [2020, 2021, 2022, 2023, 2024]
-distance = 5
-percent = 100
-secs = { base = 40, step = 10 }
-
 # Volcano: Magic attack
 [volcano]
 type = 1125
@@ -1658,38 +1626,6 @@ represent = 1
 levels = 1
 distance = 12
 percent = 100
-
-# Golem: Transform
-[golem]
-type = 1270
-market = true
-name = "Golem"
-about = "{secs} saniye goleme dönüşürsün."
-sort = 19
-target = 2
-tab = "xp"
-represent = 1
-levels = 5
-power = [2000, 2002, 2010, 2011, 2013]
-distance = 5
-percent = 100
-secs = { base = 35, step = 10 }
-
-# NightDevil: Transform
-[night_devil]
-type = 1360
-market = true
-name = "Gece Şeytanı"
-about = "{secs} saniye gece şeytanına dönüşürsün."
-sort = 19
-target = 2
-tab = "xp"
-represent = 1
-levels = 5
-power = [2030, 2031, 2032, 2033, 2034]
-distance = 5
-percent = 100
-secs = { base = 60, step = 10 }
 
 # Riding: Fixed. Right click to mount your steed. Costs 20 Stamina.
 [riding]

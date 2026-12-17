@@ -94,7 +94,6 @@ pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
 pub const FLURRY: u32 = 68;
-pub const TRANSFORM: u32 = 19;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
@@ -244,7 +243,7 @@ pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
         || matches!(
             sort,
-            TRANSFORM | VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG
+            VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG
         )
 }
 
@@ -287,17 +286,6 @@ pub fn knockup_arc(t: f32) -> f32 {
     let i = (u as usize).min(KNOCKUP_ARC.len() - 2);
     let f = u - i as f32;
     KNOCKUP_ARC[i] + (KNOCKUP_ARC[i + 1] - KNOCKUP_ARC[i]) * f
-}
-
-/// Monster lookface for Taoist `TRANSFORM` (`sort=19`) skills (`magictype.dat` `power`).
-pub fn transform_look(power: u32) -> Option<u32> {
-    match power {
-        2000..=2003 | 2010..=2013 => Some(214), // Golem
-        2005..=2009 | 2040..=2043 => Some(213), // WaterElf
-        2020..=2024 => Some(207),               // DivineHare
-        2030..=2034 => Some(217),               // NightDevil
-        _ => None,
-    }
 }
 
 pub fn wave_front(age: f64) -> f32 {
@@ -457,9 +445,15 @@ mod tests {
         assert_eq!(timing("radiant_palm"), (500.0, 0.0));
         assert_eq!(timing("fire_meteor"), (500.0, 500.0));
         assert_eq!(timing("twilight_dance"), (500.0, 0.0));
-        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(2, 0)), DASH_MIN_PACES);
+        assert_eq!(
+            dash_paces(glam::IVec2::ZERO, glam::IVec2::new(2, 0)),
+            DASH_MIN_PACES
+        );
         assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(9, 0)), 9);
-        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(25, 0)), DASH_MAX_PACES);
+        assert_eq!(
+            dash_paces(glam::IVec2::ZERO, glam::IVec2::new(25, 0)),
+            DASH_MAX_PACES
+        );
     }
 
     #[test]

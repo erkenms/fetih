@@ -92,8 +92,6 @@ pub struct Status {
     pub defense_buff: Timed,
     pub accuracy_buff: Timed,
     pub invisible_until: f64,
-    /// A monster's body it took, until.
-    pub transform: Option<(u32, f64)>,
     pub fatal_strike_until: f64,
     pub oblivion_until: f64,
     pub oblivion_beads: u32,
@@ -139,7 +137,6 @@ impl Default for Status {
             defense_buff: None,
             accuracy_buff: None,
             invisible_until: 0.0,
-            transform: None,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
             oblivion_beads: 0,
@@ -196,7 +193,6 @@ impl Status {
             defense_buff: timed(self.defense_buff),
             accuracy_buff: timed(self.accuracy_buff),
             invisible_until: t(self.invisible_until),
-            transform: self.transform.map(|(id, until)| (id, until + by)),
             fatal_strike_until: t(self.fatal_strike_until),
             oblivion_until: t(self.oblivion_until),
             oblivion_beads: self.oblivion_beads,
@@ -425,7 +421,6 @@ mod tests {
                     next: t(&mut rng).max(1.0),
                     left: 3,
                 }),
-                transform: (rng.usize(2) == 0).then(|| (100, t(&mut rng).max(1.0))),
                 cooldowns: vec![(1000, t(&mut rng).max(1.0)), (1002, t(&mut rng).max(1.0))],
                 ..Status::default()
             };
