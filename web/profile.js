@@ -18,12 +18,23 @@ for (const slot of document.querySelectorAll(".sheet button")) {
   });
 
   const tip = slot.querySelector("img");
-  function show(px, py) {
+  let px, py;
+  function position() {
+    if (active !== tip || !tip.naturalWidth) return;
+    tip.hidden = false;
+    const { width, height } = tip.getBoundingClientRect();
+    const below = py + 42;
+    const top = below + height < innerHeight ? below : py - height - 12;
+    tip.style.left = Math.max(1, Math.min(px, innerWidth - width - 12)) + "px";
+    tip.style.top = Math.max(1, Math.min(top, innerHeight - height - 1)) + "px";
+  }
+  tip.addEventListener("load", position);
+  function show(x, y) {
     if (active !== tip) hideTip();
     active = tip;
-    tip.hidden = false;
-    tip.style.left = Math.max(1, Math.min(px, innerWidth - tip.width - 12)) + "px";
-    tip.style.top = Math.max(1, Math.min(py + 42, innerHeight - tip.height - 1)) + "px";
+    px = x;
+    py = y;
+    position();
   }
   function showAtSlot() {
     const rect = slot.getBoundingClientRect();
