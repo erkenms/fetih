@@ -137,6 +137,7 @@ impl Ui {
         );
         for (i, (pos, width)) in tabs.into_iter().enumerate() {
             let active = i == b.tab;
+            let held = self.down.as_deref() == Some(format!("bank-tab {i}").as_str());
             let label = &b.data.tabs[i].name;
             let size = self.pill.draw_colored(
                 gfx,
@@ -145,7 +146,7 @@ impl Ui {
                 at + pos,
                 width,
                 if active { "" } else { label },
-                active,
+                active || held,
                 kit::BRASS,
                 dpi,
             );
@@ -176,7 +177,10 @@ impl Ui {
         }
         if let Some(pos) = plus
             && let Some(path) = self
-                .picture("task_plusbtn", b.buying as usize)
+                .picture(
+                    "task_plusbtn",
+                    (b.buying || self.down.as_deref() == Some("bank-buy")) as usize,
+                )
                 .map(str::to_owned)
         {
             self.pic(gfx, f, &path, at + pos + Vec2::new(0., 2.));
