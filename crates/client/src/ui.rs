@@ -100,11 +100,11 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Crop, [38.0, 367.0, 1.0, 1.0]),
     (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
 ];
-/// The window an equipment page lays its slots on: the main set's, or the alternate set's.
 fn percent(value: f32) -> String {
     format!("%{value:.1}").replace('.', ",")
 }
 
+/// The window an equipment page lays its slots on: the main set's, or the alternate set's.
 fn gear_page(alt: bool) -> &'static str {
     if alt { "0-428" } else { "0-135" }
 }
@@ -2399,10 +2399,8 @@ impl Ui {
             }
             self.offsets.insert(group, shown);
         } else if let (Some((_, grab)), Some(w)) = (self.moving, self.whisper_moving) {
-            let size = self.size("0-2232");
-            let home = self.controls.get("0-2232").map_or(Vec2::ZERO, |c| c.pos);
             if let Some(w) = self.whispers.get_mut(w) {
-                w.offset = (self.mouse - grab).clamp(-home, (self.screen - home - size).max(-home));
+                w.offset = self.mouse - grab;
             }
         } else if let Some((group, grab)) = self.moving {
             self.offsets.insert(group, Vec2::ZERO);
@@ -2959,27 +2957,7 @@ impl Ui {
                         (MSG_BODY, &msg.body),
                     ]
                 };
-                let mut cur: Vec<Piece> = Vec::new();
-                let mut x = 0.0f32;
-                for &(color, text) in spans {
-                    for piece in self.pieces(text, color) {
-                        let w = self.piece_width(&piece);
-                        if x + w > max_w && x > 0.0 {
-                            lines.push(std::mem::take(&mut cur));
-                            x = 0.0;
-                        }
-                        match (cur.last_mut(), piece) {
-                            (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => {
-                                buf.push_str(&ps)
-                            }
-                            (_, piece) => cur.push(piece),
-                        }
-                        x += w;
-                    }
-                }
-                if !cur.is_empty() {
-                    lines.push(cur);
-                }
+                self.wrap_chat(spans, max_w, &mut lines);
             }
             self.chat_cache = Some((max_w, lines));
         }
@@ -3115,6 +3093,30 @@ impl Ui {
             .checked_sub(EMOTE)
             .map(|n| n as usize)
             .filter(|&n| n < self.emotions.len())
+    }
+
+    fn wrap_chat(&self, spans: &[([f32; 4], &str)], max_w: f32, lines: &mut Vec<Vec<Piece>>) {
+        let mut cur: Vec<Piece> = Vec::new();
+        let mut x = 0.0f32;
+        for &(color, text) in spans {
+            for piece in self.pieces(text, color) {
+                let w = self.piece_width(&piece);
+                if x + w > max_w && x > 0.0 {
+                    lines.push(std::mem::take(&mut cur));
+                    x = 0.0;
+                }
+                match (cur.last_mut(), piece) {
+                    (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => {
+                        buf.push_str(&ps)
+                    }
+                    (_, piece) => cur.push(piece),
+                }
+                x += w;
+            }
+        }
+        if !cur.is_empty() {
+            lines.push(cur);
+        }
     }
 
     fn rich_width(&self, s: &str) -> f32 {
@@ -3418,7 +3420,11 @@ impl Ui {
 
     /// The whisper windows, the last on top; each control's key ends `#` and its window.
     fn whisper_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        let Some(home) = self.at("0-2232") else { return };
+        let limit = (self.screen - home - self.size("0-2232")).max(-home);
         for i in 0..self.whispers.len() {
+            let w = &mut self.whispers[i];
+            w.offset = w.offset.clamp(-home, limit);
             let first = self.hot.len();
             self.offsets.insert("2232", self.whispers[i].offset);
             self.control_as(gfx, f, "0-2232", Some("csbottombg"), false);
@@ -3442,15 +3448,20 @@ impl Ui {
                 let size = self.size("2232-2005");
                 let rows = (size.y / CHAT_LINE) as usize;
                 let lines = &self.whispers[i].lines;
-                let skip = lines.len().saturating_sub(rows);
-                for (r, (who, body)) in lines[skip..].iter().enumerate() {
-                    let mut row = self.pieces(who, MSG_SELF);
-                    row.extend(self.pieces(": ", MSG_LINK));
-                    row.extend(self.pieces(body, MSG_BODY));
+                let mut wrapped = Vec::new();
+                for (who, body) in lines.iter().skip(lines.len().saturating_sub(rows)) {
+                    self.wrap_chat(
+                        &[(MSG_SELF, who), (MSG_LINK, ": "), (MSG_BODY, body)],
+                        size.x - 8.0,
+                        &mut wrapped,
+                    );
+                }
+                let skip = wrapped.len().saturating_sub(rows);
+                for (r, row) in wrapped[skip..].iter().enumerate() {
                     self.rich(
                         gfx,
                         f,
-                        &row,
+                        row,
                         at + Vec2::new(4.0, r as f32 * CHAT_LINE),
                         dpi,
                         now,
