@@ -1524,7 +1524,7 @@ hero_level = [40, 40, 50, 60, 70]
 [magic_shield]
 type = 1090
 market = true
-name = "Büyü Kalkanı"
+name = "Büyülü Kalkan"
 about = "{secs} saniye boyunca savunmayı %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
 target = 1
