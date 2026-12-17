@@ -5,9 +5,11 @@ mod effect;
 mod gfx;
 mod hero;
 mod kit;
+mod login;
 mod monster;
 mod online;
 mod role;
+mod select;
 mod skill;
 mod sound;
 mod text;
@@ -62,8 +64,10 @@ struct Args {
     /// The server played on (`host` or `host:port`).
     server: String,
     name: String,
-    /// From the website, for the account `--email` and `--password` open.
-    ticket: String,
+    /// The website, and the account `--email` and `--password` open with no login screen.
+    web: String,
+    email: String,
+    password: String,
 }
 
 fn args() -> Result<Args> {
@@ -79,11 +83,10 @@ fn args() -> Result<Args> {
         profession: None,
         server: "127.0.0.1".into(),
         name: String::new(),
-        ticket: String::new(),
+        web: "http://127.0.0.1:8080".into(),
+        email: std::env::var("FETIH_EMAIL").unwrap_or_default(),
+        password: std::env::var("FETIH_PASSWORD").unwrap_or_default(),
     };
-    let mut web = "http://127.0.0.1:8080".to_string();
-    let mut email = std::env::var("FETIH_EMAIL").unwrap_or_default();
-    let mut password = std::env::var("FETIH_PASSWORD").unwrap_or_default();
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
@@ -102,9 +105,9 @@ fn args() -> Result<Args> {
             "--class" => a.profession = Some(value()?),
             "--server" => a.server = value()?,
             "--name" => a.name = value()?,
-            "--web" => web = value()?,
-            "--email" => email = value()?,
-            "--password" => password = value()?,
+            "--web" => a.web = value()?,
+            "--email" => a.email = value()?,
+            "--password" => a.password = value()?,
             other => bail!(
                 "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
             ),
@@ -113,7 +116,6 @@ fn args() -> Result<Args> {
     if a.profession.is_some() && a.name.trim().is_empty() {
         bail!("--class requires --name");
     }
-    a.ticket = online::ticket(&web, &email, &password, false)?.0;
     Ok(a)
 }
 
@@ -569,7 +571,7 @@ impl Game {
     #[cfg(test)]
     fn new(args: &Args) -> Result<Self> {
         let vfs = open_vfs(args)?;
-        let lobby = online::Online::login(&args.server, &args.ticket)?;
+        let lobby = online::Online::login(&args.server, "")?;
         let entered = match enter_named(args, lobby)? {
             Ok(entered) => entered,
             Err(lobby) => make_hero(args, lobby)?,
@@ -5517,21 +5519,24 @@ pub fn run() -> Result<()> {
     let mut args = args;
     let headless_run = args.shot.is_some() || args.frames.is_some();
     let vfs = open_vfs(&args)?;
-    let lobby = online::Online::login(&args.server, &args.ticket)?;
-    let login = match enter_named(&args, lobby)? {
-        // Until the hero select screen: the account's first hero.
-        Err(lobby) if !lobby.heroes.is_empty() => {
-            let first = lobby.heroes[0].name.clone();
-            Ok(lobby
-                .enter(&first)?
-                .map_err(|(_, why)| anyhow::anyhow!("could not play {first}: {why}"))?)
+    // Scripted runs neither read nor keep the remembered account.
+    let mut front = Front::new(&args, vfs.clone(), !headless_run)?;
+    let mut entered = None;
+    if let Some(lobby) = front.lobby.take() {
+        match enter_named(&args, lobby)? {
+            Ok(e) => entered = Some(e),
+            Err(lobby) => {
+                front.lobby = Some(lobby);
+                if !args.name.trim().is_empty() {
+                    front.make(&args.name, 0.0)?;
+                }
+            }
         }
-        login => login,
-    };
+    }
     if headless_run {
-        let entered = match login {
-            Ok(entered) => entered,
-            Err(lobby) => match headless_create(&mut args, &vfs, lobby)? {
+        let entered = match entered {
+            Some(entered) => entered,
+            None => match headless_front(&mut args, front)? {
                 Some(entered) => entered,
                 None => return Ok(()),
             },
@@ -5548,36 +5553,355 @@ pub fn run() -> Result<()> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut launcher = match login {
-        Ok(entered) => {
+    let mut launcher = match entered {
+        Some(entered) => {
             Launcher::Playing(Box::new(App::new(Game::enter(&args, vfs, entered)?, None)))
         }
-        Err(lobby) => {
-            let start = Instant::now();
-            Launcher::Making(Box::new(Making {
-                screen: create::Creation::new(&vfs, &args.name, 0.0)?,
-                sound: Sound::title(&vfs, false),
-                cursors: cursor_art(&vfs),
-                args,
-                vfs,
-                lobby: Some(lobby),
-                state: None,
-                start,
-                frame: Frame::default(),
-                mouse: Vec2::ZERO,
-            }))
-        }
+        None => Launcher::Starting(Box::new(Starting {
+            sound: Sound::title(&vfs, false),
+            cursors: cursor_art(&vfs),
+            args,
+            vfs,
+            front,
+            state: None,
+            start: Instant::now(),
+            frame: Frame::default(),
+            mouse: Vec2::ZERO,
+        })),
     };
     event_loop.run_app(&mut launcher)?;
     Ok(())
 }
 
-/// The hero creation screens' window, until the hero is made.
-struct Making {
+/// The account the client remembers: its e-mail, and a login that stands in for its password.
+#[derive(Default)]
+struct Saved {
+    email: String,
+    session: Option<String>,
+}
+
+impl Saved {
+    /// `Application Support` on a Mac, the configuration folder elsewhere.
+    fn file() -> Option<PathBuf> {
+        let dir = if cfg!(target_os = "macos") {
+            PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
+        } else if let Some(appdata) = std::env::var_os("APPDATA") {
+            PathBuf::from(appdata)
+        } else {
+            std::env::var_os("XDG_CONFIG_HOME").map_or_else(
+                || Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")),
+                |d| Some(PathBuf::from(d)),
+            )?
+        };
+        Some(dir.join(APP_NAME).join("account"))
+    }
+
+    fn load() -> Self {
+        let text = Self::file()
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .unwrap_or_default();
+        let mut lines = text.lines();
+        Self {
+            email: lines.next().unwrap_or_default().to_string(),
+            session: lines.next().filter(|s| !s.is_empty()).map(str::to_string),
+        }
+    }
+
+    /// Only the player may read it: the login opens the account.
+    fn store(&self) {
+        let Some(file) = Self::file() else { return };
+        let text = format!(
+            "{}\n{}\n",
+            self.email,
+            self.session.as_deref().unwrap_or("")
+        );
+        let written = file
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| {
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true).create(true).truncate(true);
+                #[cfg(unix)]
+                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+                std::io::Write::write_all(&mut options.open(&file)?, text.as_bytes())
+            });
+        if let Err(e) = written {
+            eprintln!("keeping the account in {}: {e}", file.display());
+        }
+    }
+}
+
+/// The screens before the game: login, hero select and hero creation.
+enum Screen {
+    Login(Box<login::Login>),
+    Select(Box<select::Select>),
+    Create(Box<create::Creation>),
+}
+
+/// What a screen's player decided.
+enum Decided {
+    Login(login::Outcome),
+    Select(select::Outcome),
+    Create(create::Outcome),
+}
+
+/// What the screens before the game come to.
+enum Step {
+    Play(online::Entered),
+    Quit,
+}
+
+/// The screens before the game, and the connection they lead to.
+struct Front {
+    vfs: Arc<Vfs>,
+    web: String,
+    server: String,
+    screen: Screen,
+    /// The hero select screen while the creation screens are up.
+    parked: Option<Box<select::Select>>,
+    lobby: Option<online::Lobby>,
+    saved: Saved,
+    /// Whether `saved` lives in a file.
+    keep: bool,
+}
+
+impl Front {
+    /// Signs in with `--email` and `--password`, else with the remembered login, else waits
+    /// on the login screen.
+    fn new(args: &Args, vfs: Arc<Vfs>, keep: bool) -> Result<Self> {
+        let saved = if keep {
+            Saved::load()
+        } else {
+            Saved::default()
+        };
+        let login = login::Login::new(&vfs, &saved.email, "", 0.0)?;
+        let mut front = Self {
+            vfs,
+            web: args.web.clone(),
+            server: args.server.clone(),
+            screen: Screen::Login(Box::new(login)),
+            parked: None,
+            lobby: None,
+            saved,
+            keep,
+        };
+        if !args.email.is_empty() && !args.password.is_empty() {
+            let (ticket, _) = online::ticket(&args.web, &args.email, &args.password, false)?;
+            front.sign_in(&ticket)?;
+        } else {
+            front.resume(0.0)?;
+        }
+        Ok(front)
+    }
+
+    /// Signs in with the remembered login, if there is one; the login screen says why not.
+    fn resume(&mut self, now: f64) -> Result<()> {
+        let Some(session) = self.saved.session.clone() else {
+            return Ok(());
+        };
+        let why = match online::ticket_by(&self.web, &session) {
+            Ok(ticket) => match self.sign_in(&ticket) {
+                Ok(()) => return Ok(()),
+                Err(e) => e.to_string(),
+            },
+            Err(e) => {
+                // The website no longer knows it: the password is wanted again.
+                if e.to_string() == data::text("session_ended") {
+                    self.saved.session = None;
+                    self.keep();
+                }
+                e.to_string()
+            }
+        };
+        self.to_login(&why, now)
+    }
+
+    fn sign_in(&mut self, ticket: &str) -> Result<()> {
+        let lobby = online::Online::login(&self.server, ticket)?;
+        let select = select::Select::new(self.vfs.clone(), lobby.heroes.clone(), lobby.slots)?;
+        self.screen = Screen::Select(Box::new(select));
+        self.parked = None;
+        self.lobby = Some(lobby);
+        Ok(())
+    }
+
+    fn keep(&self) {
+        if self.keep {
+            self.saved.store();
+        }
+    }
+
+    fn to_login(&mut self, note: &str, now: f64) -> Result<()> {
+        self.lobby = None;
+        self.parked = None;
+        let login = login::Login::new(&self.vfs, &self.saved.email, note, now)?;
+        self.screen = Screen::Login(Box::new(login));
+        Ok(())
+    }
+
+    /// Opens the creation screens with `name` typed.
+    fn make(&mut self, name: &str, now: f64) -> Result<()> {
+        let creation = create::Creation::new(&self.vfs, name, now)?;
+        if let Screen::Select(select) =
+            std::mem::replace(&mut self.screen, Screen::Create(Box::new(creation)))
+        {
+            self.parked = Some(select);
+        }
+        Ok(())
+    }
+
+    /// Whether a button was clicked, for its sound.
+    fn take_clicked(&mut self) -> bool {
+        std::mem::take(match &mut self.screen {
+            Screen::Login(s) => &mut s.clicked,
+            Screen::Select(s) => &mut s.clicked,
+            Screen::Create(s) => &mut s.clicked,
+        })
+    }
+
+    fn update(&mut self, now: f64) -> Result<Option<Step>> {
+        let decided = match &mut self.screen {
+            Screen::Create(s) => s.update(now).map(Decided::Create),
+            _ => None,
+        };
+        self.decide(decided, now)
+    }
+
+    fn mouse_move(&mut self, p: Vec2, now: f64) {
+        match &mut self.screen {
+            Screen::Login(s) => s.mouse_move(p, now),
+            Screen::Select(s) => s.mouse_move(p),
+            Screen::Create(s) => s.mouse_move(p, now),
+        }
+    }
+
+    fn mouse_down(&mut self) {
+        match &mut self.screen {
+            Screen::Login(s) => s.mouse_down(),
+            Screen::Select(s) => s.mouse_down(),
+            Screen::Create(s) => s.mouse_down(),
+        }
+    }
+
+    fn mouse_up(&mut self, now: f64) -> Result<Option<Step>> {
+        let decided = match &mut self.screen {
+            Screen::Login(s) => s.mouse_up().map(Decided::Login),
+            Screen::Select(s) => s.mouse_up(now).map(Decided::Select),
+            Screen::Create(s) => s.mouse_up(now).map(Decided::Create),
+        };
+        self.decide(decided, now)
+    }
+
+    fn scroll(&mut self, dx: f32, now: f64) {
+        if let Screen::Create(s) = &mut self.screen {
+            s.scroll(dx, now);
+        }
+    }
+
+    fn key(&mut self, code: KeyCode, text: Option<&str>, now: f64) -> Result<Option<Step>> {
+        let decided = match &mut self.screen {
+            Screen::Login(s) => s.key(code, text).map(Decided::Login),
+            Screen::Select(s) => s.key(code).map(Decided::Select),
+            Screen::Create(s) => s.key(code, text, now).map(Decided::Create),
+        };
+        self.decide(decided, now)
+    }
+
+    fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, span: [f32; 2], dpi: f32, now: f64) {
+        match &mut self.screen {
+            Screen::Login(s) => s.draw(gfx, f, span, dpi, now),
+            Screen::Select(s) => s.draw(gfx, f, span, dpi, now),
+            Screen::Create(s) => s.draw(gfx, f, span, dpi, now),
+        }
+    }
+
+    /// Acts on what the player decided. Only a broken screen is an error; what the website
+    /// or the server refuse, the screens say.
+    fn decide(&mut self, decided: Option<Decided>, now: f64) -> Result<Option<Step>> {
+        let Some(decided) = decided else {
+            return Ok(None);
+        };
+        match decided {
+            Decided::Login(login::Outcome::Enter {
+                email,
+                password,
+                remember,
+            }) => {
+                let signed = online::ticket(&self.web, &email, &password, remember).and_then(
+                    |(ticket, session)| {
+                        self.saved = Saved { email, session };
+                        self.keep();
+                        self.sign_in(&ticket)
+                    },
+                );
+                if let (Err(e), Screen::Login(login)) = (signed, &mut self.screen) {
+                    login.refused(&e.to_string());
+                }
+            }
+            Decided::Select(select::Outcome::Enter(name)) => {
+                let Some(lobby) = self.lobby.take() else {
+                    return Ok(None);
+                };
+                return self.entered(lobby.enter(&name), now);
+            }
+            Decided::Select(select::Outcome::Create) => self.make("", now)?,
+            Decided::Select(select::Outcome::Back) => {
+                if let Some(session) = self.saved.session.take() {
+                    let _ = online::forget(&self.web, &session);
+                    self.keep();
+                }
+                self.to_login("", now)?;
+            }
+            Decided::Create(create::Outcome::Make {
+                name,
+                profession,
+                body,
+            }) => {
+                let Some(lobby) = self.lobby.take() else {
+                    return Ok(None);
+                };
+                return self.entered(lobby.create(&name, profession, body), now);
+            }
+            Decided::Create(create::Outcome::Quit) => match self.parked.take() {
+                Some(select) => self.screen = Screen::Select(select),
+                None => return Ok(Some(Step::Quit)),
+            },
+        }
+        Ok(None)
+    }
+
+    /// The server's answer to a hero chosen or made: the game, or why not on the screen it
+    /// came from. A dropped connection signs in again, or goes back to the login screen.
+    fn entered(
+        &mut self,
+        answer: Result<std::result::Result<online::Entered, (online::Lobby, String)>>,
+        now: f64,
+    ) -> Result<Option<Step>> {
+        match answer {
+            Ok(Ok(entered)) => return Ok(Some(Step::Play(entered))),
+            Ok(Err((lobby, why))) => {
+                self.lobby = Some(lobby);
+                match &mut self.screen {
+                    Screen::Select(s) => s.refused(&why),
+                    Screen::Create(s) => s.refused(&why),
+                    Screen::Login(s) => s.refused(&why),
+                }
+            }
+            Err(e) => {
+                eprintln!("{e:#}");
+                self.to_login(data::text("cant_connect"), now)?;
+                self.resume(now)?;
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// The screens before the game's window, until a hero plays.
+struct Starting {
     args: Args,
     vfs: Arc<Vfs>,
-    lobby: Option<online::Lobby>,
-    screen: create::Creation,
+    front: Front,
     sound: Sound,
     cursors: [Option<CursorArt>; 4],
     state: Option<WindowState>,
@@ -5588,11 +5912,11 @@ struct Making {
 }
 
 enum Launcher {
-    Making(Box<Making>),
+    Starting(Box<Starting>),
     Playing(Box<App>),
 }
 
-impl Making {
+impl Starting {
     fn now(&self) -> f64 {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
@@ -5606,45 +5930,39 @@ impl Making {
         camera.origin + self.mouse / camera.scale
     }
 
-    /// Acts on what the player decided: makes the hero and gives back the game to play it.
-    fn decide(&mut self, outcome: Option<create::Outcome>, el: &ActiveEventLoop) -> Option<App> {
-        if std::mem::take(&mut self.screen.clicked) {
+    /// Plays a click, and gives back the game once a hero plays.
+    fn step(&mut self, step: Result<Option<Step>>, el: &ActiveEventLoop) -> Option<App> {
+        if self.front.take_clicked() {
             self.sound.click(&self.vfs);
         }
-        match outcome? {
-            create::Outcome::Quit => el.exit(),
-            create::Outcome::Make {
-                name,
-                profession,
-                body,
-            } => {
-                let lobby = self.lobby.take()?;
-                match lobby.create(&name, profession, body) {
-                    Ok(Ok(entered)) => match Game::enter(&self.args, self.vfs.clone(), entered) {
-                        Ok(game) => return Some(App::new(game, self.state.take())),
-                        Err(e) => {
-                            eprintln!("{e:#}");
-                            el.exit();
-                        }
-                    },
-                    Ok(Err((lobby, why))) => {
-                        self.lobby = Some(lobby);
-                        self.screen.refused(&why);
-                    }
+        match step {
+            Ok(None) => None,
+            Ok(Some(Step::Quit)) => {
+                el.exit();
+                None
+            }
+            Ok(Some(Step::Play(entered))) => {
+                match Game::enter(&self.args, self.vfs.clone(), entered) {
+                    Ok(game) => Some(App::new(game, self.state.take())),
                     Err(e) => {
                         eprintln!("{e:#}");
                         el.exit();
+                        None
                     }
                 }
             }
+            Err(e) => {
+                eprintln!("{e:#}");
+                el.exit();
+                None
+            }
         }
-        None
     }
 
     fn redraw(&mut self, el: &ActiveEventLoop) -> Option<App> {
         let now = self.now();
-        let outcome = self.screen.update(now);
-        if let Some(app) = self.decide(outcome, el) {
+        let step = self.front.update(now);
+        if let Some(app) = self.step(step, el) {
             return Some(app);
         }
         let s = self.state.as_mut()?;
@@ -5655,7 +5973,7 @@ impl Making {
         s.gfx.receive();
         let size = (s.config.width, s.config.height);
         let (camera, span) = create::Creation::view(size);
-        self.screen
+        self.front
             .draw(&mut s.gfx, &mut self.frame, span, camera.scale, now);
         let view = out.texture.create_view(&Default::default());
         let none = Frame::default();
@@ -5684,7 +6002,7 @@ impl Making {
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
                 let p = self.stage_mouse();
-                self.screen.mouse_move(p, now);
+                self.front.mouse_move(p, now);
             }
             WindowEvent::MouseInput {
                 state,
@@ -5692,10 +6010,10 @@ impl Making {
                 ..
             } => {
                 if state == ElementState::Pressed {
-                    self.screen.mouse_down();
+                    self.front.mouse_down();
                 } else {
-                    let outcome = self.screen.mouse_up(now);
-                    return self.decide(outcome, el);
+                    let step = self.front.mouse_up(now);
+                    return self.step(step, el);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -5710,7 +6028,7 @@ impl Making {
                         (p.x + p.y) as f32 / scale
                     }
                 };
-                self.screen.scroll(dx, now);
+                self.front.scroll(dx, now);
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -5722,8 +6040,8 @@ impl Making {
                     {
                         return None;
                     }
-                    let outcome = self.screen.key(code, event.text.as_deref(), now);
-                    return self.decide(outcome, el);
+                    let step = self.front.key(code, event.text.as_deref(), now);
+                    return self.step(step, el);
                 }
             }
             WindowEvent::RedrawRequested => return self.redraw(el),
@@ -5736,7 +6054,7 @@ impl Making {
 impl ApplicationHandler for Launcher {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         match self {
-            Launcher::Making(m) if m.state.is_none() => {
+            Launcher::Starting(m) if m.state.is_none() => {
                 let s = open_window(el, m.vfs.clone(), &m.cursors);
                 if let Some(cursor) = s.cursors[0].first() {
                     s.window.set_cursor(cursor.clone());
@@ -5746,13 +6064,13 @@ impl ApplicationHandler for Launcher {
                 m.start = Instant::now();
             }
             Launcher::Playing(app) => app.resumed(el),
-            Launcher::Making(_) => {}
+            Launcher::Starting(_) => {}
         }
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         match self {
-            Launcher::Making(m) => {
+            Launcher::Starting(m) => {
                 if let Some(mut app) = m.window_event(el, event) {
                     if let Some(s) = &app.state {
                         s.window.set_cursor(CursorIcon::Default);
@@ -5767,7 +6085,7 @@ impl ApplicationHandler for Launcher {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         match self {
-            Launcher::Making(m) => {
+            Launcher::Starting(m) => {
                 if let Some(s) = &m.state {
                     el.set_control_flow(ControlFlow::Poll);
                     s.window.request_redraw();
@@ -5778,20 +6096,16 @@ impl ApplicationHandler for Launcher {
     }
 }
 
-/// Runs the hero creation screens without a window, by the script's first commands (`wait MS`,
-/// `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key enter|esc|back|left|right`);
-/// the rest is for the game. `None` if the script ends before the hero is made.
-fn headless_create(
-    args: &mut Args,
-    vfs: &Arc<Vfs>,
-    mut lobby: online::Lobby,
-) -> Result<Option<online::Entered>> {
+/// Runs the screens before the game without a window, by the script's first commands (`wait
+/// MS`, `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key
+/// enter|esc|back|tab|left|right`); the rest is for the game. `None` if the script ends
+/// before a hero plays.
+fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<online::Entered>> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = gfx::device(&adapter)?;
-    let mut gfx = Gfx::new(device, queue, vfs.clone());
-    let mut screen = create::Creation::new(vfs, &args.name, 0.0)?;
+    let mut gfx = Gfx::new(device, queue, front.vfs.clone());
     let mut frame = Frame::default();
     let mut commands: Vec<String> = args
         .script
@@ -5803,31 +6117,30 @@ fn headless_create(
     let (camera, span) = create::Creation::view(args.size);
     let dt = 1000.0 / 60.0;
     let (mut now, mut wait_until, mut index) = (0.0f64, 0.0, 0);
-    let shoot =
-        |gfx: &mut Gfx, screen: &mut create::Creation, frame: &mut Frame, now, settle: bool| {
-            let start = Instant::now();
-            loop {
-                gfx.receive();
-                screen.draw(gfx, frame, span, camera.scale, now);
-                if !settle || gfx.loading() == 0 || start.elapsed().as_secs() > 5 {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
+    let shoot = |gfx: &mut Gfx, front: &mut Front, frame: &mut Frame, now, settle: bool| {
+        let start = Instant::now();
+        loop {
+            gfx.receive();
+            front.draw(gfx, frame, span, camera.scale, now);
+            if !settle || gfx.loading() == 0 || start.elapsed().as_secs() > 5 {
+                break;
             }
-            // The screen is an interface layer over an empty world, under no developer panel.
-            let none = Frame::default();
-            gfx.screenshot(
-                args.size,
-                &[(&camera, &none), (&camera, &*frame), (&camera, &none)],
-                0,
-            )
-        };
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // The screens are an interface layer over an empty world, under no developer panel.
+        let none = Frame::default();
+        gfx.screenshot(
+            args.size,
+            &[(&camera, &none), (&camera, &*frame), (&camera, &none)],
+            0,
+        )
+    };
     loop {
-        let mut outcome = screen.update(now);
-        if now >= wait_until && outcome.is_none() {
+        let mut step = front.update(now)?;
+        if now >= wait_until && step.is_none() {
             let Some(command) = commands.pop() else {
                 if let Some(out) = &args.shot {
-                    shoot(&mut gfx, &mut screen, &mut frame, now, true)?.save(out)?;
+                    shoot(&mut gfx, &mut front, &mut frame, now, true)?.save(out)?;
                     println!("{}", out.display());
                 }
                 return Ok(None);
@@ -5835,66 +6148,52 @@ fn headless_create(
             let (name, rest) = command.split_once(' ').unwrap_or((&command, ""));
             match name {
                 "wait" => wait_until = now + rest.parse::<u32>()? as f64,
-                "pointer" | "mouse" => screen.mouse_move(pair(rest)?.as_vec2(), now),
-                "scroll" => screen.scroll(rest.parse::<f32>()? * 40., now),
-                "esc" => outcome = screen.key(KeyCode::Escape, None, now),
-                "down" => screen.mouse_down(),
-                "up" => outcome = screen.mouse_up(now),
+                "pointer" | "mouse" => front.mouse_move(pair(rest)?.as_vec2(), now),
+                "scroll" => front.scroll(rest.parse::<f32>()? * 40., now),
+                "esc" => step = front.key(KeyCode::Escape, None, now)?,
+                "down" => front.mouse_down(),
+                "up" => step = front.mouse_up(now)?,
                 "click" => {
-                    screen.mouse_down();
-                    outcome = screen.mouse_up(now);
+                    front.mouse_down();
+                    step = front.mouse_up(now)?;
                 }
-                "type" => {
-                    screen.key(KeyCode::KeyA, Some(rest), now);
-                }
+                "type" => step = front.key(KeyCode::KeyA, Some(rest), now)?,
                 "key" => {
                     let key = match rest {
                         "enter" => KeyCode::Enter,
                         "esc" => KeyCode::Escape,
                         "back" => KeyCode::Backspace,
+                        "tab" => KeyCode::Tab,
                         "left" => KeyCode::ArrowLeft,
                         "right" => KeyCode::ArrowRight,
                         other => bail!("unknown key {other}"),
                     };
-                    outcome = screen.key(key, None, now);
+                    step = front.key(key, None, now)?;
                 }
-                other => {
-                    bail!("{other} before the hero is made");
-                }
+                other => bail!("{other} before a hero plays"),
             }
         }
-        match outcome {
-            Some(create::Outcome::Quit) => return Ok(None),
-            Some(create::Outcome::Make {
-                name,
-                profession,
-                body,
-            }) => match lobby.create(&name, profession, body)? {
-                Ok(entered) => {
-                    commands.reverse();
-                    args.script = commands.join(";");
-                    return Ok(Some(entered));
-                }
-                Err((again, why)) => {
-                    lobby = again;
-                    screen.refused(&why);
-                }
-            },
+        match step {
+            Some(Step::Quit) => return Ok(None),
+            Some(Step::Play(entered)) => {
+                commands.reverse();
+                args.script = commands.join(";");
+                return Ok(Some(entered));
+            }
             None => {}
         }
         if let Some(dir) = &args.frames {
             std::fs::create_dir_all(dir)?;
-            let img = shoot(&mut gfx, &mut screen, &mut frame, now, index == 0)?;
-            img.save(dir.join(format!("create{index:05}.png")))?;
+            let img = shoot(&mut gfx, &mut front, &mut frame, now, index == 0)?;
+            img.save(dir.join(format!("front{index:05}.png")))?;
             index += 1;
         }
         now += dt;
         if now > 600_000.0 {
-            bail!("script did not make the hero");
+            bail!("script did not reach the game");
         }
     }
 }
-
 #[cfg(target_os = "macos")]
 fn launch_macos_bundle() -> Result<()> {
     use std::os::unix::{fs::symlink, process::CommandExt};
@@ -6981,7 +7280,9 @@ fn test_game_on(server: String) -> Option<Game> {
             profession: None,
             server,
             name: "Hero".into(),
-            ticket: String::new(),
+            web: String::new(),
+            email: String::new(),
+            password: String::new(),
         })
         .unwrap(),
     )

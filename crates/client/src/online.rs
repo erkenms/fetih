@@ -5,7 +5,7 @@ use std::io::{BufReader, Write};
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
 use net::{Down, SkillImpact, Step, Up};
 use tq::Vfs;
@@ -169,7 +169,7 @@ impl Npc {
 }
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
-fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
+pub(crate) fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
     let naked = rules::hero::look(&rules::gear::Inventory::default(), look.body);
     Model::load(vfs, db, &look)
         .or_else(|_| Model::load(vfs, db, &naked))
@@ -255,12 +255,15 @@ pub fn forget(web: &str, session: &str) -> Result<()> {
     post(web, "forget", &[("session", session)]).map(drop)
 }
 
-/// The website alone sees the password; it answers what went wrong in words for the player.
+/// The website alone sees the password; what went wrong comes back in words for the player.
 fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     match ureq::post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
         Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
-        Err(e) => Err(e).with_context(|| format!("reach {web}")),
+        Err(e) => {
+            eprintln!("reaching {web}: {e}");
+            bail!("{}", data::text("cant_connect"))
+        }
     }
 }
 
@@ -277,7 +280,10 @@ impl Online {
         } else {
             format!("{addr}:{}", net::PORT)
         };
-        let mut stream = TcpStream::connect(&addr).with_context(|| format!("connect to {addr}"))?;
+        let mut stream = TcpStream::connect(&addr).map_err(|e| {
+            eprintln!("connecting to {addr}: {e}");
+            anyhow::anyhow!("{}", data::text("cant_connect"))
+        })?;
         stream.set_nodelay(true)?;
         net::send(
             &mut stream,

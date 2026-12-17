@@ -17,9 +17,9 @@ use crate::text::Font;
 pub const STAGE: Vec2 = Vec2::new(1024.0, 768.0);
 /// One of the original's frames, in ms.
 const TICK: f64 = 1000.0 / 30.0;
-const GOLD: [f32; 4] = rgba(0xdba94c);
+pub(crate) const GOLD: [f32; 4] = rgba(0xdba94c);
 const NAME_LIMIT: usize = 15;
-const fn rgba(rgb: u32) -> [f32; 4] {
+pub(crate) const fn rgba(rgb: u32) -> [f32; 4] {
     [
         ((rgb >> 16) & 255) as f32 / 255.0,
         ((rgb >> 8) & 255) as f32 / 255.0,
@@ -735,27 +735,27 @@ impl Creation {
     }
 }
 
-fn inside(p: Vec2, r: [f32; 4]) -> bool {
+pub(crate) fn inside(p: Vec2, r: [f32; 4]) -> bool {
     p.x >= r[0] && p.x < r[0] + r[2] && p.y >= r[1] && p.y < r[1] + r[3]
 }
 
 /// Draws pictures cut at the reveal's edge.
-struct Pen<'a> {
-    gfx: &'a mut Gfx,
-    f: &'a mut Frame,
-    sizes: &'a mut HashMap<String, Vec2>,
+pub(crate) struct Pen<'a> {
+    pub gfx: &'a mut Gfx,
+    pub f: &'a mut Frame,
+    pub sizes: &'a mut HashMap<String, Vec2>,
     /// Nothing shows right of this.
-    clip: f32,
-    dpi: f32,
+    pub clip: f32,
+    pub dpi: f32,
 }
 
 impl Pen<'_> {
-    fn center(&mut self, font: &Font, text: &str, x: f32, y: f32, size: f32, color: [f32; 4]) {
+    pub fn center(&mut self, font: &Font, text: &str, x: f32, y: f32, size: f32, color: [f32; 4]) {
         let pos = Vec2::new(x - font.width(text, size) * 0.5, y);
         font.draw(self.gfx, self.f, text, pos, size, color, self.dpi);
     }
 
-    fn paragraphs(
+    pub fn paragraphs(
         &mut self,
         font: &Font,
         text: &str,
@@ -792,32 +792,40 @@ impl Pen<'_> {
         }
     }
 
-    fn fit(&mut self, font: &Font, text: &str, pos: Vec2, width: f32, size: f32, color: [f32; 4]) {
+    pub fn fit(
+        &mut self,
+        font: &Font,
+        text: &str,
+        pos: Vec2,
+        width: f32,
+        size: f32,
+        color: [f32; 4],
+    ) {
         let px = font.fit(text, width, size);
         let pos = pos + Vec2::Y * (size - px);
         font.draw(self.gfx, self.f, text, pos, px, color, self.dpi);
     }
 
     /// A picture's size once it's loaded.
-    fn size(&mut self, path: &str) -> Option<Vec2> {
+    pub fn size(&mut self, path: &str) -> Option<Vec2> {
         let (size, _) = self.gfx.ground_tile(path)?;
         self.sizes.insert(path.to_string(), size);
         Some(size)
     }
 
     /// A picture at its own size.
-    fn image(&mut self, path: &str, at: Vec2, alpha: f32) {
+    pub fn image(&mut self, path: &str, at: Vec2, alpha: f32) {
         if let Some(size) = self.size(path) {
             self.stretch(path, [at.x, at.y, size.x, size.y], alpha);
         }
     }
 
     /// A picture filling `r`; with no path, black.
-    fn stretch(&mut self, path: &str, r: [f32; 4], alpha: f32) {
+    pub fn stretch(&mut self, path: &str, r: [f32; 4], alpha: f32) {
         self.quad(path, r, alpha, [0., 1.]);
     }
 
-    fn parchment(&mut self, path: &str, [left, right]: [f32; 2], origin: f32) {
+    pub fn parchment(&mut self, path: &str, [left, right]: [f32; 2], origin: f32) {
         let Some(size) = self.size(path) else { return };
         let first = ((left - origin) / size.x).floor() as i32;
         let end = ((right - origin) / size.x).ceil() as i32;
@@ -832,7 +840,7 @@ impl Pen<'_> {
         }
     }
 
-    fn quad(&mut self, path: &str, [x, y, w, h]: [f32; 4], alpha: f32, [a, b]: [f32; 2]) {
+    pub fn quad(&mut self, path: &str, [x, y, w, h]: [f32; 4], alpha: f32, [a, b]: [f32; 2]) {
         if alpha <= 0.0 || x >= self.clip {
             return;
         }
@@ -862,7 +870,7 @@ impl Pen<'_> {
     }
 
     /// `Role_EffectSelect` over `r`, each frame melting into the next.
-    fn glow(&mut self, r: [f32; 4], now: f64, alpha: f32) {
+    pub fn glow(&mut self, r: [f32; 4], now: f64, alpha: f32) {
         let at = now / GLOW_MS;
         let frame = at.floor() as usize;
         let blend = at.fract() as f32;

@@ -281,3 +281,12 @@ create_class = "Sınıf"
 create_confirm = "Bu karakteri oluşturmak istiyor musun?"
 body_big = "İri"
 body_small = "Ufak"
+
+# The login and hero select screens.
+login_account = "Hesap:"  # Account:
+login_password = "Parola:"  # Password:
+login_remember = "Hesabı hatırla"  # Save Account
+login_clear = "Hesabı temizle"  # Clear Account
+server_name = "Altay"
+cant_connect = "Sunucuya bağlanılamadı. Biraz sonra yeniden dene."
+select_level = "%s. Seviye"
