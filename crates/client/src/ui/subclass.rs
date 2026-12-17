@@ -126,10 +126,12 @@ impl Ui {
         if let Some(plate) = &self.subclass_plate {
             plate.draw(gfx, f, &self.title, at, data::text("subclass_title"), dpi);
         }
-        self.part(gfx, f, &bg, BAND, at + LABEL, BAND.1, WHITE);
+        let band = Vec2::new(220.0, BAND.1.y);
+        self.part(gfx, f, &bg, BAND, at + LABEL, band, WHITE);
         let study = format!("{} {}", data::text("subclass_study"), self.subclasses.study);
         let study_at = at + LABEL + Vec2::new(2.0, 9.0);
-        self.font.draw(gfx, f, &study, study_at, PX, MSG_BODY, dpi);
+        let px = self.font.fit(&study, band.x - 4.0, PX);
+        self.font.draw(gfx, f, &study, study_at, px, MSG_BODY, dpi);
         for i in 0..8 {
             let card = self.card_at(i).unwrap_or_default();
             self.part(gfx, f, &bg, PLAIN, card, CARD, WHITE);
@@ -178,22 +180,28 @@ impl Ui {
             }
             let text = card + Vec2::new(TEXT_X, MARGIN + 2.0);
             let effect_at = card + Vec2::new(MARGIN, 2.0 * MARGIN + PICTURE + 2.0 * SLOT_EDGE);
-            let Some(j) = joined else {
-                self.font.draw(gfx, f, &sub.name, text, PX, GREY, dpi);
-                self.wrapped(gfx, f, &sub.about_at(1), effect_at, GREY, dpi);
-                continue;
+            let px = self.font.fit(&sub.name, CARD.x - TEXT_X - MARGIN, PX);
+            let color = if joined.is_some() { MSG_BODY } else { GREY };
+            self.font.draw(gfx, f, &sub.name, text, px, color, dpi);
+            let level = joined.as_ref().map_or(1, |j| j.level);
+            let corner = card + CARD - Vec2::splat(MARGIN);
+            let badge = self
+                .picture("fitwork_fulllevelpic", 0)
+                .and_then(|path| gfx.texture_size(path).map(|size| (path, size)));
+            let reserved = if level >= data::SUBCLASS_TOP {
+                badge.map_or(0.0, |(_, size)| size.y)
+            } else {
+                PILL.1 as f32
             };
-            self.font.draw(gfx, f, &sub.name, text, PX, MSG_BODY, dpi);
+            let area = corner - effect_at - Vec2::Y * (reserved + 2.0);
+            self.wrapped(gfx, f, &sub.about_at(level), effect_at, area, tint, dpi);
+            let Some(j) = joined else { continue };
             let level = line("subclass_lev", &[&j.level.to_string()]);
             let level_at = text + Vec2::new(0.0, LINE + 2.0);
             self.font.draw(gfx, f, &level, level_at, PX, WHITE, dpi);
-            self.wrapped(gfx, f, &sub.about_at(j.level), effect_at, WHITE, dpi);
-            let corner = card + CARD - Vec2::new(MARGIN, MARGIN);
             if j.level >= data::SUBCLASS_TOP {
-                if let Some(path) = self.picture("fitwork_fulllevelpic", 0).map(str::to_owned)
-                    && let Some(size) = gfx.texture_size(&path)
-                {
-                    f.sprite(&path, corner - size, size);
+                if let Some((path, size)) = badge {
+                    f.sprite(path, corner - size, size);
                 }
             } else {
                 let (key, label) = (format!("594-up {i}"), data::text("subclass_raise"));
@@ -224,15 +232,6 @@ impl Ui {
     /// The study points `sub`'s next level takes; none at the top.
     fn raise_cost(&self, sub: &data::Subclass) -> Option<u64> {
         sub.study_from(self.subclasses.get(&sub.key)?.level)
-    }
-
-    fn wrapped(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, at: Vec2, color: [f32; 4], dpi: f32) {
-        let width = CARD.x - 2.0 * MARGIN;
-        let rows = s.lines().flat_map(|l| self.font.wrap(l, width, PX));
-        for (i, row) in rows.enumerate() {
-            let at = at + Vec2::new(0.0, i as f32 * LINE);
-            self.font.draw(gfx, f, &row, at, PX, color, dpi);
-        }
     }
 
     /// The tip over an Upgrade button: what the next level takes.

@@ -2895,9 +2895,51 @@ impl Ui {
         let Some(rank) = magic.ranks.get(skill.level) else {
             return;
         };
-        for (n, line) in [&magic.name, &rank.desc].into_iter().enumerate() {
-            let at = top + SKILL_INFO + Vec2::new(0.0, n as f32 * SKILL_INFO_LINE);
-            self.font.draw(gfx, f, line, at, PX, WHITE, dpi);
+        let width = self.size("0-163").x - 2.0 * SKILL_INFO.x;
+        let at = top + SKILL_INFO;
+        let px = self.font.fit(&magic.name, width, PX);
+        self.font.draw(gfx, f, &magic.name, at, px, WHITE, dpi);
+        self.wrapped(
+            gfx,
+            f,
+            &rank.desc,
+            at + Vec2::Y * SKILL_INFO_LINE,
+            Vec2::new(width, 2.0 * LINE),
+            WHITE,
+            dpi,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn wrapped(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        text: &str,
+        at: Vec2,
+        size: Vec2,
+        color: [f32; 4],
+        dpi: f32,
+    ) {
+        let mut px = PX;
+        loop {
+            let lines = self.font.wrap(text, size.x, px);
+            let step = px + 2.0;
+            if step * lines.len() as f32 <= size.y || px <= 9.0 {
+                for (i, line) in lines.iter().take((size.y / step) as usize).enumerate() {
+                    self.font.draw(
+                        gfx,
+                        f,
+                        line,
+                        at + Vec2::Y * (i as f32 * step),
+                        px,
+                        color,
+                        dpi,
+                    );
+                }
+                break;
+            }
+            px -= 0.5;
         }
     }
 
@@ -3420,7 +3462,9 @@ impl Ui {
 
     /// The whisper windows, the last on top; each control's key ends `#` and its window.
     fn whisper_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
-        let Some(home) = self.at("0-2232") else { return };
+        let Some(home) = self.at("0-2232") else {
+            return;
+        };
         let limit = (self.screen - home - self.size("0-2232")).max(-home);
         for i in 0..self.whispers.len() {
             let w = &mut self.whispers[i];
@@ -3894,14 +3938,10 @@ impl Ui {
             y += row_h;
         }
 
-        let input_meta = dlg
-            .dialog
-            .input
-            .as_ref()
-            .map(|i| {
-                let width = W - 2.0 * LINK_X[0] - 8.0 - 150.0 - 6.0 - 20.0;
-                (self.font.wrap(&i.prompt, width, PX), dlg.input.clone())
-            });
+        let input_meta = dlg.dialog.input.as_ref().map(|i| {
+            let width = W - 2.0 * LINK_X[0] - 8.0 - 150.0 - 6.0 - 20.0;
+            (self.font.wrap(&i.prompt, width, PX), dlg.input.clone())
+        });
         let input_y = y + 4.0;
         if let Some((rows, _)) = &input_meta {
             y += 28.0 + rows.len().saturating_sub(1) as f32 * line_h;
@@ -3909,13 +3949,19 @@ impl Ui {
         let h = (y + 22.0).max(140.0);
         let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
 
-        if let Some(path) = self.picture("dialog23", 0).map(str::to_owned)
-        {
+        if let Some(path) = self.picture("dialog23", 0).map(str::to_owned) {
             // Keep the ends of CDlgTask's 544×200 source rectangle at their native size.
             for (src, dst, height) in [(0., 0., 40.), (40., 40., h - 80.), (160., h - 40., 40.)] {
                 let source_h = if src == 40. { 120. } else { 40. };
-                self.part(gfx, f, &path, (Vec2::Y * src, Vec2::new(W, source_h)),
-                    origin + Vec2::Y * dst, Vec2::new(W, height), WHITE);
+                self.part(
+                    gfx,
+                    f,
+                    &path,
+                    (Vec2::Y * src, Vec2::new(W, source_h)),
+                    origin + Vec2::Y * dst,
+                    Vec2::new(W, height),
+                    WHITE,
+                );
             }
         }
         self.hot
@@ -3978,7 +4024,8 @@ impl Ui {
                     WHITE,
                     dpi,
                 );
-                field_x = LINK_X[0] + self.font.width(line, PX) + if line.is_empty() { 0.0 } else { 8.0 };
+                field_x =
+                    LINK_X[0] + self.font.width(line, PX) + if line.is_empty() { 0.0 } else { 8.0 };
             }
             let field_at = origin + Vec2::new(field_x, input_y);
             let field_size = Vec2::new(150.0, 20.0);
@@ -4082,15 +4129,8 @@ impl Ui {
                         pos.x = at.x - label.x - 4.0;
                     }
                     kit::inset(gfx, f, pos, label);
-                    self.font.draw(
-                        gfx,
-                        f,
-                        &member.name,
-                        pos + 4.0,
-                        PX,
-                        WHITE,
-                        dpi,
-                    );
+                    self.font
+                        .draw(gfx, f, &member.name, pos + 4.0, PX, WHITE, dpi);
                 }
             }
             let first = if members.is_empty() {
@@ -5228,7 +5268,11 @@ impl Ui {
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
-        let close_at = at + Vec2::new(size.x - close.x - 10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
+        let close_at = at
+            + Vec2::new(
+                size.x - close.x - 10.0,
+                ((GRID_AT.y - close.y) / 2.0).round() + 1.0,
+            );
         self.pic_button(
             gfx,
             f,
