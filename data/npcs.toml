@@ -1,6 +1,7 @@
 # Who stands where. Every NPC has a `name`, a `look` (the client's NPC model), the `map`, cell
 # (`at`) and direction (`dir`, 0-7) it stands at, maybe a `face` (the client's portrait, shown
 # when it talks), and does at most one thing:
+# - `bank`, access to shared storage;
 # - `sells`, a stock in shops.toml (a shop has no face);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
@@ -296,14 +297,13 @@ at = [284, 266]
 dir = 1
 sells = "twin_city_armor"
 
-[twin_city_warehouse]
-name = "Ambarcı"
+[twin_city_accessories]
+name = "Aksesuarcı"
 look = 1
 map = "twin_city"
 at = [296, 251]
 dir = 0
-bank = true
-sells = "twin_city_warehouse"
+sells = "twin_city_accessories"
 
 [phoenix_castle_pharmacist]
 name = "Eczacı"
@@ -329,14 +329,13 @@ at = [203, 241]
 dir = 6
 sells = "phoenix_castle_armor"
 
-[phoenix_castle_warehouse]
-name = "Ambarcı"
+[phoenix_castle_accessories]
+name = "Aksesuarcı"
 look = 1
 map = "phoenix_castle"
 at = [168, 238]
 dir = 6
-bank = true
-sells = "phoenix_castle_warehouse"
+sells = "phoenix_castle_accessories"
 
 [ape_city_pharmacist]
 name = "Eczacı"
@@ -362,14 +361,13 @@ at = [557, 559]
 dir = 0
 sells = "ape_city_armor"
 
-[ape_city_warehouse]
-name = "Ambarcı"
+[ape_city_accessories]
+name = "Aksesuarcı"
 look = 1
 map = "ape_city"
 at = [531, 512]
 dir = 0
-bank = true
-sells = "ape_city_warehouse"
+sells = "ape_city_accessories"
 
 [desert_city_pharmacist]
 name = "Eczacı"
@@ -411,23 +409,21 @@ at = [494, 609]
 dir = 0
 sells = "desert_city_armor_2"
 
-[desert_city_warehouse]
-name = "Ambarcı"
+[desert_city_accessories]
+name = "Aksesuarcı"
 look = 992
 map = "desert_city"
 at = [467, 633]
 dir = 7
-bank = true
-sells = "desert_city_warehouse"
+sells = "desert_city_accessories"
 
-[desert_city_warehouse_2]
-name = "Ambarcı"
+[desert_city_accessories_2]
+name = "Aksesuarcı"
 look = 993
 map = "desert_city"
 at = [467, 635]
 dir = 7
-bank = true
-sells = "desert_city_warehouse_2"
+sells = "desert_city_accessories_2"
 
 [bird_island_pharmacist]
 name = "Eczacı"
@@ -453,14 +449,13 @@ at = [756, 562]
 dir = 6
 sells = "bird_island_armor"
 
-[bird_island_warehouse]
-name = "Ambarcı"
+[bird_island_accessories]
+name = "Aksesuarcı"
 look = 1
 map = "bird_island"
 at = [721, 541]
 dir = 0
-bank = true
-sells = "bird_island_warehouse"
+sells = "bird_island_accessories"
 
 [market_pharmacist]
 name = "Eczacı"
@@ -553,3 +548,48 @@ look = 1128
 map = "subclass_center"
 at = [60, 33]
 dir = 0
+
+[twin_city_bank]
+name = "Bankacı"
+look = 8
+map = "twin_city"
+at = [302, 251]
+dir = 0
+face = 15
+bank = true
+
+[phoenix_castle_bank]
+name = "Bankacı"
+look = 21
+map = "phoenix_castle"
+at = [227, 245]
+dir = 0
+face = 15
+bank = true
+
+[ape_city_bank]
+name = "Bankacı"
+look = 8
+map = "ape_city"
+at = [576, 542]
+dir = 0
+face = 15
+bank = true
+
+[desert_city_bank]
+name = "Bankacı"
+look = 20
+map = "desert_city"
+at = [471, 629]
+dir = 0
+face = 15
+bank = true
+
+[bird_island_bank]
+name = "Bankacı"
+look = 8
+map = "bird_island"
+at = [716, 541]
+dir = 0
+face = 15
+bank = true

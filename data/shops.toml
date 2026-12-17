@@ -274,7 +274,7 @@ twin_city_armor = [
     "billow_coat",
 ]
 
-twin_city_warehouse = [
+twin_city_accessories = [
     "green_earring",
     "beryl_earring",
     "silver_earring",
@@ -543,7 +543,7 @@ phoenix_castle_armor = [
     "hunting_coat",
 ]
 
-phoenix_castle_warehouse = [
+phoenix_castle_accessories = [
     "silver_earring",
     "meteor_earring",
     "tassel_earring",
@@ -804,7 +804,7 @@ ape_city_armor = [
     "tide_coat",
 ]
 
-ape_city_warehouse = [
+ape_city_accessories = [
     "tassel_earring",
     "thread_earring",
     "heartof_ocean",
@@ -1240,7 +1240,7 @@ desert_city_armor_2 = [
     "phoenix_plume",
 ]
 
-desert_city_warehouse = [
+desert_city_accessories = [
     "heartof_ocean",
     "diamond_earring",
     "jade_earring",
@@ -1272,7 +1272,7 @@ desert_city_warehouse = [
     "blue_bracelet",
 ]
 
-desert_city_warehouse_2 = [
+desert_city_accessories_2 = [
     "crystal_earring",
     "dragon_ring",
     "crying_ring",
@@ -1522,7 +1522,7 @@ bird_island_armor = [
     "flower_plume",
 ]
 
-bird_island_warehouse = [
+bird_island_accessories = [
     "jade_earring",
     "crystal_ring",
     "diamond_ring",

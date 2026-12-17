@@ -122,10 +122,10 @@ pub struct Npc {
     pub face: Option<u16>,
     /// None for one that only stands there.
     pub job: Option<Job>,
-    pub bank: bool,
 }
 
 pub enum Job {
+    Bank,
     /// Item types, in the order the shop shows them.
     Sells(Vec<u32>),
     Teleports(Teleporter),
@@ -1503,6 +1503,8 @@ fn load() -> Result<Data, String> {
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         let job = match (n.sells, n.destinations.is_empty()) {
+            (None, true) if n.bank => Some(Job::Bank),
+            _ if n.bank => return Err(format!("{file}: a banker cannot sell or teleport")),
             (Some(_), _) if n.face.is_some() => {
                 return Err(format!("{file}: a shop has no `face`"));
             }
@@ -1550,7 +1552,6 @@ fn load() -> Result<Data, String> {
             },
             dir: n.dir % 8,
             face: n.face,
-            bank: n.bank,
             job,
         });
     }
