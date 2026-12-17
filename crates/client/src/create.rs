@@ -434,6 +434,7 @@ impl Creation {
         match key {
             KeyCode::Enter | KeyCode::NumpadEnter => {
                 let button = match (self.page, self.confirm.is_some()) {
+                    (Page::Choose, _) if !self.settled(now) => return None,
                     (Page::Choose, _) => Button::Next,
                     (Page::Make, false) => Button::Create,
                     (Page::Make, true) => Button::Ok,
@@ -442,7 +443,15 @@ impl Creation {
                 return self.act(button, now);
             }
             KeyCode::Escape if self.confirm.is_some() => self.confirm = None,
-            KeyCode::Escape if self.page == Page::Make => return self.act(Button::Back, now),
+            KeyCode::Escape => return self.act(Button::Back, now),
+            KeyCode::ArrowLeft | KeyCode::ArrowRight
+                if self.page == Page::Choose && self.settled(now) =>
+            {
+                let step = if key == KeyCode::ArrowLeft { ROLES.len() - 1 } else { 1 };
+                self.choose((self.chosen + step) % ROLES.len(), now);
+                let [x, _, width, _] = ROLES[self.chosen].rect;
+                self.scroll((STAGE.x / 2.0 - x - width / 2.0 - self.shift) / PARALLAX, now);
+            }
             KeyCode::Backspace if typing => {
                 self.name.pop();
                 self.note.clear();
@@ -696,7 +705,7 @@ impl Creation {
             );
         }
         let alpha = shown(790.);
-        let size = 18.0 * 163. / self.font.width(&self.name, 18.).max(163.);
+        let size = self.font.fit(&self.name, 163., 18.);
         let pos = Vec2::new(794., 175. - size * 0.66);
         let color = [1., 0.96, 0.86, alpha];
         self.font
@@ -705,8 +714,8 @@ impl Creation {
             let x = pos.x + self.font.width(&self.name, size) + 2.;
             pen.f.quad(
                 "white",
-                Vec2::new(x, 165.),
-                Vec2::new(1., 20.),
+                Vec2::new(x, 174. - size / 2.),
+                Vec2::new(1., size + 2.),
                 [0., 0., 1., 1.],
                 color,
             );
@@ -777,7 +786,8 @@ impl Pen<'_> {
     }
 
     fn fit(&mut self, font: &Font, text: &str, pos: Vec2, width: f32, size: f32, color: [f32; 4]) {
-        let px = size * (width / font.width(text, size)).min(1.);
+        let px = font.fit(text, width, size);
+        let pos = pos + Vec2::Y * (size - px);
         font.draw(self.gfx, self.f, text, pos, px, color, self.dpi);
     }
 
@@ -887,6 +897,20 @@ mod tests {
             ui.shift
         };
         assert!((travel(30) - travel(144)).abs() < 0.01);
+    }
+
+    #[test]
+    fn keys_wait_for_the_opening_and_cycle_roles() {
+        let Some(mut ui) = screen() else { return };
+        ui.key(KeyCode::Enter, None, 0.);
+        assert!(!ui.clicked);
+        ui.choose(0, 1500.);
+        ui.key(KeyCode::ArrowLeft, None, 1600.);
+        assert_eq!(ui.chosen, ROLES.len() - 1);
+        ui.key(KeyCode::ArrowRight, None, 1700.);
+        assert_eq!(ui.chosen, 0);
+        ui.key(KeyCode::Escape, None, 1800.);
+        assert!(matches!(ui.update(2400.), Some(Outcome::Quit)));
     }
 
     #[test]

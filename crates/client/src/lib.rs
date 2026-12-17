@@ -5750,7 +5750,7 @@ impl ApplicationHandler for Launcher {
 }
 
 /// Runs the hero creation screens without a window, by the script's first commands (`wait MS`,
-/// `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key enter|esc|back`);
+/// `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key enter|esc|back|left|right`);
 /// the rest is for the game. `None` if the script ends before the hero is made.
 fn headless_create(
     args: &mut Args,
@@ -5823,6 +5823,8 @@ fn headless_create(
                         "enter" => KeyCode::Enter,
                         "esc" => KeyCode::Escape,
                         "back" => KeyCode::Backspace,
+                        "left" => KeyCode::ArrowLeft,
+                        "right" => KeyCode::ArrowRight,
                         other => bail!("unknown key {other}"),
                     };
                     outcome = screen.key(key, None, now);
