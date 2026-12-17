@@ -564,6 +564,22 @@ mod inventory_tests {
     }
 
     #[test]
+    fn bubble_lines_count_emotes_at_their_drawn_width() {
+        let Some(game) = crate::test_game() else {
+            return;
+        };
+        let ui = &game.ui;
+        let emote = char::from_u32(EMOTE).unwrap();
+        let text = format!("selam {} dünya {}", emote.to_string().repeat(9), "a".repeat(40));
+        let lines = ui.wrap_rich(&text, BUBBLE_WRAP_W);
+        assert!(lines.len() > 2);
+        for line in &lines {
+            assert!(ui.rich_width(line) <= BUBBLE_WRAP_W, "{line:?}");
+        }
+        assert_eq!(lines.concat().replace(' ', ""), text.replace(' ', ""));
+    }
+
+    #[test]
     fn an_emote_code_is_one_character_and_the_chat_stays_open_after_sending() {
         let mut line = TextInput::new(CHAT_MSG_LIMIT);
         line.insert("a\u{E005}b");
@@ -3260,6 +3276,42 @@ impl Ui {
         }
     }
 
+    /// Lines at most `max` wide, broken at spaces (mid-word if a word alone is wider), emotions
+    /// measured as drawn.
+    fn wrap_rich(&self, text: &str, max: f32) -> Vec<String> {
+        let space = self.rich_width(" ");
+        let mut lines = Vec::new();
+        for para in text.split('\n') {
+            let mut line = String::new();
+            let mut w = 0.0f32;
+            for word in para.trim_end_matches('\r').split(' ') {
+                let word_w = self.rich_width(word);
+                if !line.is_empty() {
+                    if w + space + word_w <= max {
+                        line.push(' ');
+                        line.push_str(word);
+                        w += space + word_w;
+                        continue;
+                    }
+                    lines.push(std::mem::take(&mut line));
+                    w = 0.0;
+                }
+                let mut buf = [0u8; 4];
+                for c in word.chars() {
+                    let c_w = self.rich_width(c.encode_utf8(&mut buf));
+                    if w + c_w > max && !line.is_empty() {
+                        lines.push(std::mem::take(&mut line));
+                        w = 0.0;
+                    }
+                    line.push(c);
+                    w += c_w;
+                }
+            }
+            lines.push(line);
+        }
+        lines
+    }
+
     fn rich_width(&self, s: &str) -> f32 {
         let mut buf = [0u8; 4];
         s.chars()
@@ -4303,7 +4355,8 @@ impl Ui {
     }
 
     /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
-    /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces.
+    /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces;
+    /// it stays on screen and shows only the lines that fit in it.
     #[allow(clippy::too_many_arguments)]
     pub fn speech_bubble(
         &self,
@@ -4329,13 +4382,20 @@ impl Ui {
         } else {
             (1, BUBBLE_LEFT_X)
         };
-        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y);
-        self.pic(gfx, f, &self.dialog_bubble[frame], at);
+        let path = &self.dialog_bubble[frame];
+        let Some(size) = gfx.texture_size(path) else {
+            return;
+        };
+        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y)
+            .min(screen - size)
+            .max(Vec2::ZERO);
+        f.sprite(path, at, size);
         let text_at = at + BUBBLE_TEXT_PAD;
+        let rows = ((size.y - 2.0 * BUBBLE_TEXT_PAD.y) / PX).floor().max(1.0) as usize;
         for (i, line) in self
-            .font
-            .wrap(text, BUBBLE_WRAP_W, PX)
+            .wrap_rich(text, BUBBLE_WRAP_W)
             .into_iter()
+            .take(rows)
             .enumerate()
         {
             let pieces = self.pieces(&line, MSG_BODY);
