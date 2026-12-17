@@ -12,6 +12,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Camera, Frame, Gfx};
 use crate::text::Font;
+use crate::ui::TextInput;
 
 /// The stage, in its own units.
 pub const STAGE: Vec2 = Vec2::new(1024.0, 768.0);
@@ -131,7 +132,7 @@ pub struct Creation {
     chose_at: f64,
     big: bool,
     sized_at: f64,
-    name: String,
+    name: TextInput,
     confirm: Option<f64>,
     note: String,
     /// A press: where, the button under it, and whether it has dragged.
@@ -161,11 +162,16 @@ impl Creation {
             chose_at: f64::MIN,
             big: true,
             sized_at: f64::MIN,
-            name: name
-                .chars()
-                .filter(|c| c.is_alphanumeric())
-                .take(NAME_LIMIT)
-                .collect(),
+            name: {
+                let mut input = TextInput::new(NAME_LIMIT);
+                input.insert(
+                    &name
+                        .chars()
+                        .filter(|c| c.is_alphanumeric())
+                        .collect::<String>(),
+                );
+                input
+            },
             confirm: None,
             note: String::new(),
             press: None,
@@ -401,7 +407,7 @@ impl Creation {
             Button::Next => {}
             Button::Big => self.size(true, now),
             Button::Small => self.size(false, now),
-            Button::Create if self.name.chars().count() < 2 => {
+            Button::Create if self.name.text.chars().count() < 2 => {
                 self.note = data::text("name_rules").into();
             }
             Button::Create => {
@@ -419,7 +425,7 @@ impl Creation {
                     (false, true) => 4,
                 };
                 return Some(Outcome::Make {
-                    name: self.name.clone(),
+                    name: self.name.text.clone(),
                     profession: role.profession,
                     body,
                 });
@@ -459,16 +465,16 @@ impl Creation {
                     now,
                 );
             }
-            KeyCode::Backspace if typing => {
-                self.name.pop();
-                self.note.clear();
-            }
+            _ if typing && self.name.edit_key(key) => self.note.clear(),
             _ if typing => {
-                for c in text.unwrap_or_default().chars() {
-                    if c.is_alphanumeric() && self.name.chars().count() < NAME_LIMIT {
-                        self.name.push(c);
-                        self.note.clear();
-                    }
+                let typed: String = text
+                    .unwrap_or_default()
+                    .chars()
+                    .filter(|c| c.is_alphanumeric())
+                    .collect();
+                if !typed.is_empty() {
+                    self.name.insert(&typed);
+                    self.note.clear();
                 }
             }
             _ => {}
@@ -597,7 +603,7 @@ impl Creation {
         let size = data::text(if self.big { "body_big" } else { "body_small" });
         let vocation = data::text(&format!("role_{}", role.key));
         for (label, value, y) in [
-            ("create_name", self.name.as_str(), 364.),
+            ("create_name", self.name.text.as_str(), 364.),
             ("create_body", size, 409.),
             ("create_class", vocation, 454.),
         ] {
@@ -630,8 +636,8 @@ impl Creation {
                 Button::Cancel => ["image6", "image10"],
             };
             let on = match button {
-                Button::Big => self.big,
-                Button::Small => !self.big,
+                Button::Big if self.big => true,
+                Button::Small if !self.big => true,
                 _ => {
                     inside(self.mouse, rect)
                         || matches!(self.press, Some((_, Some(b), _)) if b == button)
@@ -712,13 +718,14 @@ impl Creation {
             );
         }
         let alpha = shown(790.);
-        let size = self.font.fit(&self.name, 163., 18.);
+        let name = &self.name.text;
+        let size = self.font.fit(name, 163., 18.);
         let pos = Vec2::new(794., 175. - size * 0.66);
         let color = [1., 0.96, 0.86, alpha];
         self.font
-            .draw(pen.gfx, pen.f, &self.name, pos, size, color, pen.dpi);
+            .draw(pen.gfx, pen.f, name, pos, size, color, pen.dpi);
         if self.confirm.is_none() && (now / 500.) as i64 % 2 == 0 {
-            let x = pos.x + self.font.width(&self.name, size) + 2.;
+            let x = pos.x + self.font.width(&name[..self.name.cursor], size) + 2.;
             pen.f.quad(
                 "white",
                 Vec2::new(x, 174. - size / 2.),
@@ -941,6 +948,24 @@ mod tests {
         assert!(ui.note.is_empty());
         ui.key(KeyCode::Enter, None, 2900.);
         assert!(ui.confirm.is_some());
+    }
+
+    #[test]
+    fn the_name_edits_at_its_cursor() {
+        let Some(mut ui) = screen() else { return };
+        ui.key(KeyCode::Enter, None, 1500.);
+        ui.update(2000.);
+        ui.key(KeyCode::Home, None, 2700.);
+        ui.key(KeyCode::KeyX, Some("X"), 2710.);
+        ui.key(KeyCode::Delete, None, 2720.);
+        assert_eq!(ui.name.text, "Xuru");
+        ui.key(KeyCode::End, None, 2730.);
+        ui.key(KeyCode::ArrowLeft, None, 2740.);
+        ui.key(KeyCode::Backspace, None, 2750.);
+        assert_eq!(ui.name.text, "Xuu");
+        ui.key(KeyCode::ArrowRight, None, 2760.);
+        ui.key(KeyCode::KeyA, Some("a"), 2770.);
+        assert_eq!(ui.name.text, "Xuua");
     }
 
     #[test]
