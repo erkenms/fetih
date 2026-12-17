@@ -132,6 +132,9 @@ tree_points = "Yetenek Puanı"
 tree_reset = "Sıfırla"
 tree_rank = "Derece: %s/%s"
 tree_weapons = "%s tutarken"
+tree_sums = "Kazanımlar"
+tree_search = "Ara"
+tree_cost = "Gereken puan: %s"
 
 # An item's tip.
 quality_refined = "Rafine"  # Refined

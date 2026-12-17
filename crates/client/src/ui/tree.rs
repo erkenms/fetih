@@ -9,7 +9,7 @@ use net::TreeAct;
 
 use std::f32::consts::TAU;
 
-use super::{Hit, Ui, WHITE};
+use super::{ChatFocus, Hit, Ui, WHITE};
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::Hero;
 use crate::kit::{self, PILL};
@@ -41,6 +41,11 @@ const BELOW: f32 = 140.0;
 const ZOOM: (f32, f32, f32) = (0.12, 0.5, 1.0);
 const PX: f32 = 13.0;
 const RANK_PX: f32 = 11.0;
+const SEARCH: Vec2 = Vec2::new(170.0, 20.0);
+/// The light along a way to a node: one there are points for, one there aren't.
+const WAY: [f32; 4] = [0.55, 0.9, 1.0, 1.0];
+const WAY_SHORT: [f32; 4] = [1.0, 0.42, 0.35, 1.0];
+const FOUND: [f32; 4] = [1.0, 0.86, 0.35, 1.0];
 const GLOW: &str = "tree glow";
 const DISC: &str = "tree disc";
 
@@ -53,10 +58,30 @@ pub(super) struct TreeView {
     zoom: f32,
     /// The mouse and `look` when the stars were caught to drag.
     grab: Option<(Vec2, Vec2)>,
+    /// Whether the sum of what it took shows.
+    sums: bool,
+    /// The node under the mouse when the window was last drawn.
+    hover: Option<usize>,
 }
 
 fn tree() -> &'static data::Tree {
     &data::get().tree
+}
+
+/// What a search finds a node by: its name, its bonuses and weapons.
+fn words(n: &data::Node) -> String {
+    let mut words = n.name.clone();
+    for &(g, _) in &n.give {
+        words.push(' ');
+        words.push_str(g.label());
+    }
+    for w in &n.weapons {
+        if let Some(kind) = data::try_text(&format!("kind_{w}")) {
+            words.push(' ');
+            words.push_str(kind);
+        }
+    }
+    words.to_lowercase()
 }
 
 /// A node's ring (`BallFrame1`–`6`) and its picture's size in tree units; a start's is its
@@ -250,8 +275,13 @@ impl Ui {
                 placed: false,
                 zoom: ZOOM.1,
                 grab: None,
+                sums: false,
+                hover: None,
             }),
         };
+        if self.tree.is_none() && self.chat_focus == ChatFocus::TreeSearch {
+            self.chat_focus = ChatFocus::None;
+        }
     }
 
     /// The window's place and its picture's scale.
@@ -348,10 +378,7 @@ impl Ui {
         let class = self.class.clone();
         let t = self.held_tree.clone();
         let holds = |i: usize| t.holds(&class, i);
-        let hovered = self
-            .hit(self.mouse)
-            .and_then(|k| k.strip_prefix("tree-node "))
-            .and_then(|i| i.parse::<usize>().ok());
+        let hovered = view.hover;
         let screen: Vec<Vec2> = tree()
             .nodes
             .iter()
@@ -359,17 +386,53 @@ impl Ui {
             .collect();
         let pulse = 0.5 + 0.5 * (self.clock as f32 / 450.0).sin();
 
+        // The way to a node under the mouse that isn't next to what it holds, and its links.
+        let steps = hovered
+            .filter(|&i| !t.can_raise(&class, i))
+            .and_then(|i| t.path_to(&class, i))
+            .unwrap_or_default();
+        let way_color = if steps.len() as u32 <= t.left() {
+            WAY
+        } else {
+            WAY_SHORT
+        };
+        let mut way: Vec<usize> = Vec::new();
+        for &i in &steps {
+            if way.last() != Some(&i) {
+                way.push(i);
+            }
+        }
+        let mut way_links: Vec<(usize, usize)> = way.windows(2).map(|w| (w[0], w[1])).collect();
+        if let Some(&first) = way.first()
+            && let Some(&from) = tree().nodes[first]
+                .links
+                .iter()
+                .find(|&&l| t.passes(&class, l))
+        {
+            way_links.push((from, first));
+        }
+        let query = self.tree_search.text.trim().to_lowercase();
+        let found: Vec<bool> = tree()
+            .nodes
+            .iter()
+            .map(|n| !query.is_empty() && words(n).contains(&query))
+            .collect();
+        let finding = !query.is_empty();
+
         // Paths: dim, lit toward what may be taken, gold where both ends are held.
         let px = (view.zoom / ZOOM.1).clamp(0.6, 1.6);
+        let ends = |i: usize, j: usize| {
+            let along = (screen[j] - screen[i]).normalize_or_zero();
+            let edge = |k: usize| edge(&tree().nodes[k].kind) * view.zoom;
+            let (a, b) = (screen[i] + along * edge(i), screen[j] - along * edge(j));
+            if (b - a).dot(along) <= 0.0 {
+                return None;
+            }
+            clip_line(a, b, clip)
+        };
         for (i, n) in tree().nodes.iter().enumerate() {
             for &j in n.links.iter().filter(|&&j| j > i) {
-                let along = (screen[j] - screen[i]).normalize_or_zero();
-                let edge = |k: usize| edge(&tree().nodes[k].kind) * view.zoom;
-                let (a, b) = (screen[i] + along * edge(i), screen[j] - along * edge(j));
-                if (b - a).dot(along) <= 0.0 {
-                    continue;
-                }
-                let Some((a, b)) = clip_line(a, b, clip) else {
+                let Some((a, b)) = ends(i, j) else {
                     continue;
                 };
                 let (wide, color, lit) = match (holds(i), holds(j)) {
@@ -387,6 +450,16 @@ impl Ui {
                 }
             }
         }
+        for &(i, j) in &way_links {
+            let Some((a, b)) = ends(i, j) else {
+                continue;
+            };
+            let [r, g, b_, _] = way_color;
+            self.tree_line(f, a, b, 7.0 * px, [0.0, 0.0, 0.0, 0.8]);
+            self.tree_line(f, a, b, 4.0 * px, way_color);
+            let glow = [r, g, b_, 0.3 + 0.25 * pulse];
+            self.tree_glow_line(f, a, b, 22.0 * px, glow);
+        }
 
         // Nodes: a glow under what's held, the picture cut round, the ring.
         let woman = hero.body % 10 < 3;
@@ -401,8 +474,11 @@ impl Ui {
             let own_start = n.kind == NodeKind::Start(class.clone());
             let held = holds(i);
             let open = !held && t.can_raise(&class, i);
-            let dim = if held || hover {
+            let on_way = way.contains(&i);
+            let dim = if held || hover || on_way || found[i] {
                 1.0
+            } else if finding {
+                0.3
             } else if open {
                 0.82
             } else {
@@ -425,7 +501,18 @@ impl Ui {
                 );
             } else {
                 let outer = size.x * RING / 2.0;
-                if held || open {
+                if found[i] {
+                    let g = Vec2::splat(outer * 5.0);
+                    let [r, gr, b, _] = FOUND;
+                    let color = [r, gr, b, 0.45 + 0.35 * pulse];
+                    self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], color, clip);
+                }
+                if on_way && !held {
+                    let g = Vec2::splat(outer * 4.4);
+                    let [r, gr, b, _] = way_color;
+                    let color = [r, gr, b, 0.35 + 0.3 * pulse];
+                    self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], color, clip);
+                } else if held || open {
                     let color = match (&n.kind, held) {
                         (_, false) => [0.45, 0.6, 1.0, 0.25 + 0.25 * pulse],
                         (NodeKind::Keystone, _) => [1.0, 0.35, 0.2, 0.8],
@@ -528,6 +615,12 @@ impl Ui {
                     let corner = corner + size * FRAME_OFF;
                     self.tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
                 }
+                if found[i] {
+                    let px = (outer / 40.0).clamp(0.5, 1.6);
+                    let [r, g, b, _] = FOUND;
+                    let ring = outer * 1.18;
+                    self.tree_circle(f, at, ring, 3.0 * px, [r, g, b, 0.6 + 0.4 * pulse], clip);
+                }
             }
             let hit = Vec2::splat(edge(&n.kind) * 2.0 * view.zoom);
             if let Some((p, s, _)) = clip_quad(at - hit / 2.0, hit, [0.0; 4], clip) {
@@ -563,23 +656,169 @@ impl Ui {
             }
         }
 
-        // The band under the panels: the points left and the button that gives them back.
+        if view.sums {
+            self.tree_sums(gfx, f, &t, clip, dpi);
+        }
+        let hover = self
+            .hit(self.mouse)
+            .and_then(|k| k.strip_prefix("tree-node "))
+            .and_then(|i| i.parse::<usize>().ok());
+        if let Some(view) = &mut self.tree {
+            view.hover = hover;
+        }
+
+        // The band under the panels: the points left, the search, what it took and the
+        // button that gives them back.
         let foot_y = at.y + (FOOT.0 + FOOT.1) / 2.0 * scale;
         let points = format!("{} {}", data::text("tree_points"), t.left());
         let points_at = Vec2::new(at.x + 26.0 * scale, (foot_y - PX / 2.0).round());
         self.font
             .draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
-        let label = data::text("tree_reset");
-        let width = crate::kit::Pill::width(&self.title, label);
-        let reset_at = Vec2::new(
-            at.x + window.x - 26.0 * scale - width,
-            (foot_y - PILL.1 as f32 / 2.0).round(),
+        let field_at = Vec2::new(
+            at.x + window.x / 2.0 - SEARCH.x / 2.0,
+            foot_y - SEARCH.y / 2.0,
+        )
+        .round();
+        let finds = found.iter().filter(|&&x| x).count();
+        self.tree_search_field(gfx, f, field_at, finding.then_some(finds), dpi);
+        let mut right = at.x + window.x - 26.0 * scale;
+        for (key, label) in [
+            ("tree-reset", data::text("tree_reset")),
+            ("tree-sums", data::text("tree_sums")),
+        ] {
+            let width = crate::kit::Pill::width(&self.title, label);
+            right -= width;
+            let pill_at = Vec2::new(right, (foot_y - PILL.1 as f32 / 2.0).round());
+            let down = self.down.as_deref() == Some(key);
+            let size = self
+                .pill
+                .draw(gfx, f, &self.title, pill_at, 0.0, label, down, dpi);
+            self.hot.push((key.into(), pill_at, size, true));
+            right -= 8.0 * scale;
+        }
+    }
+
+    /// The search field: what's typed, a caret while it has focus, how many nodes it finds.
+    fn tree_search_field(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        at: Vec2,
+        finds: Option<usize>,
+        dpi: f32,
+    ) {
+        kit::fill(gfx, f, at, SEARCH, [0.0, 0.0, 0.0, 0.65]);
+        kit::outline(gfx, f, at, SEARCH, [0.62, 0.52, 0.32, 0.9]);
+        self.hot.push(("tree-search".into(), at, SEARCH, true));
+        let focused = self.chat_focus == ChatFocus::TreeSearch;
+        let y = at.y + ((SEARCH.y - PX) / 2.0).floor();
+        let pad = 5.0;
+        let input = &self.tree_search;
+        if input.text.is_empty() && !focused {
+            let hint = data::text("tree_search");
+            let color = [0.55, 0.58, 0.66, 1.0];
+            self.font
+                .draw(gfx, f, hint, Vec2::new(at.x + pad, y), PX, color, dpi);
+        } else {
+            let text = input.text.clone();
+            let caret = self.font.width(&text[..input.cursor], PX);
+            self.font
+                .draw(gfx, f, &text, Vec2::new(at.x + pad, y), PX, WHITE, dpi);
+            if focused && (self.clock as u64 / 500).is_multiple_of(2) {
+                let x = (at.x + pad + caret).round();
+                kit::fill(
+                    gfx,
+                    f,
+                    Vec2::new(x, at.y + 4.0),
+                    Vec2::new(1.0, SEARCH.y - 8.0),
+                    WHITE,
+                );
+            }
+        }
+        if let Some(n) = finds {
+            let count = n.to_string();
+            let w = self.font.width(&count, PX);
+            let color = if n > 0 { FOUND } else { WAY_SHORT };
+            let p = Vec2::new(at.x + SEARCH.x - pad - w, y).round();
+            self.font.draw(gfx, f, &count, p, PX, color, dpi);
+        }
+    }
+
+    /// What all it took gives now, for the weapons held, and the keystones it bears.
+    fn tree_sums(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        t: &net::Tree,
+        clip: (Vec2, Vec2),
+        dpi: f32,
+    ) {
+        let kinds: Vec<&str> = self.worn_items().map(|i| i.kind_key.as_str()).collect();
+        let mut sums = std::collections::BTreeMap::<Gift, i32>::new();
+        let mut keystones = Vec::new();
+        // A weapon's mastery while another is held: its name and what it would give.
+        let mut idle = Vec::new();
+        for (key, &rank) in &t.0 {
+            let Some(n) = tree().index(key).map(|i| &tree().nodes[i]) else {
+                continue;
+            };
+            if n.kind == NodeKind::Keystone {
+                keystones.push(n.name.clone());
+            }
+            let gives = n.give.iter().map(move |&(g, v)| (g, v * i32::from(rank)));
+            if !n.weapons.is_empty() && !n.weapons.iter().any(|w| kinds.contains(&w.as_str())) {
+                idle.push((n.name.clone(), gives.collect::<Vec<_>>()));
+                continue;
+            }
+            for (g, v) in gives {
+                *sums.entry(g).or_default() += v;
+            }
+        }
+        let mut lines: Vec<(String, [f32; 4])> = vec![(data::text("tree_sums").into(), kit::BRASS)];
+        lines.extend(keystones.into_iter().map(|k| (k, [1.0, 0.55, 0.4, 1.0])));
+        lines.extend(
+            sums.into_iter()
+                .filter(|&(_, v)| v != 0)
+                .map(|(g, v)| (g.line(v), [0.86, 0.89, 0.96, 1.0])),
         );
-        let down = self.down.as_deref() == Some("tree-reset");
-        let size = self
-            .pill
-            .draw(gfx, f, &self.title, reset_at, 0.0, label, down, dpi);
-        self.hot.push(("tree-reset".into(), reset_at, size, true));
+        for (name, gives) in idle {
+            lines.push((name, [0.6, 0.53, 0.38, 1.0]));
+            lines.extend(
+                gives
+                    .into_iter()
+                    .map(|(g, v)| (g.line(v), [0.5, 0.52, 0.58, 1.0])),
+            );
+        }
+        if lines.len() == 1 {
+            return;
+        }
+        let (line, pad) = (PX + 4.0, 10.0);
+        let rows = (((clip.1.y - 2.0 * pad - 16.0) / line).floor() as usize).max(1);
+        let columns: Vec<&[(String, [f32; 4])]> = lines.chunks(rows).collect();
+        let widths: Vec<f32> = columns
+            .iter()
+            .map(|c| {
+                c.iter()
+                    .map(|(s, _)| self.font.width(s, PX))
+                    .fold(0.0, f32::max)
+            })
+            .collect();
+        let size = Vec2::new(
+            widths.iter().sum::<f32>() + pad * (columns.len() as f32 + 1.0) + 8.0,
+            columns[0].len() as f32 * line + 2.0 * pad,
+        );
+        let at = clip.0 + Vec2::splat(8.0);
+        kit::fill(gfx, f, at, size, [0.0, 0.01, 0.04, 0.82]);
+        kit::outline(gfx, f, at, size, [0.62, 0.52, 0.32, 0.9]);
+        self.hot.push(("tree-sums-panel".into(), at, size, true));
+        let mut x = at.x + pad;
+        for (column, w) in columns.iter().zip(&widths) {
+            for (k, (text, color)) in column.iter().enumerate() {
+                let p = Vec2::new(x, at.y + pad + k as f32 * line).round();
+                self.font.draw(gfx, f, text, p, PX, *color, dpi);
+            }
+            x += w + pad + 8.0;
+        }
     }
 
     fn tree_quad(
@@ -839,6 +1078,9 @@ impl Ui {
         {
             view.grab = Some((self.mouse, view.look));
         }
+        if key == "tree-search" {
+            self.chat_focus = ChatFocus::TreeSearch;
+        }
         if let Some(i) = key
             .strip_prefix("tree-node ")
             .and_then(|i| i.parse::<usize>().ok())
@@ -867,9 +1109,20 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        self.tree_click(key)
+    }
+
+    /// A click on the window's `key`.
+    pub(super) fn tree_click(&mut self, key: &str) -> Hit {
         match key {
-            "tree-close" => self.tree = None,
+            "tree-close" => self.toggle_tree(),
+            "tree-search" => self.chat_focus = ChatFocus::TreeSearch,
             "tree-reset" if self.held_tree.spent() > 0 => self.tree_acts.push(TreeAct::Reset),
+            "tree-sums" => {
+                if let Some(view) = &mut self.tree {
+                    view.sums = !view.sums;
+                }
+            }
             _ => {
                 let Some(i) = key
                     .strip_prefix("tree-node ")
@@ -877,13 +1130,20 @@ impl Ui {
                 else {
                     return Hit::Handled;
                 };
-                if !self.held_tree.can_raise(&self.class, i) {
+                // A node out of reach takes the cheapest way there, if there are the points.
+                let Some(steps) = self
+                    .held_tree
+                    .path_to(&self.class, i)
+                    .filter(|s| s.len() as u32 <= self.held_tree.left())
+                else {
                     return Hit::Handled;
+                };
+                for i in steps {
+                    self.tree_acts
+                        .push(TreeAct::Raise(tree().nodes[i].key.clone()));
+                    // Shown now; the server's answer stands.
+                    self.held_tree.raise(&self.class, i);
                 }
-                self.tree_acts
-                    .push(TreeAct::Raise(tree().nodes[i].key.clone()));
-                // Shown now; the server's answer stands.
-                self.held_tree.raise(&self.class, i);
             }
         }
         Hit::Click
@@ -939,6 +1199,7 @@ impl Ui {
         let t = &self.held_tree;
         let rank = t.rank(i);
         let mut lines = Vec::new();
+        let cost = t.path_to(&self.class, i).map_or(0, |s| s.len());
         match &n.kind {
             NodeKind::Start(_) => lines.push(n.name.clone()),
             NodeKind::Skill(id) => {
@@ -979,6 +1240,9 @@ impl Ui {
                     lines.push(data::text("tree_weapons").replace("%s", &kinds.join(", ")));
                 }
             }
+        }
+        if cost > 1 {
+            lines.push(data::text("tree_cost").replace("%s", &cost.to_string()));
         }
         Some(lines)
     }

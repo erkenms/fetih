@@ -1042,6 +1042,7 @@ enum ChatFocus {
     BankSilver,
     TradeSilver,
     NpcInput,
+    TreeSearch,
 }
 
 struct NpcDialogUi {
@@ -1784,6 +1785,7 @@ pub struct Ui {
     held_tree: net::Tree,
     class: String,
     tree_known: Vec<u32>,
+    tree_search: TextInput,
 }
 
 impl Ui {
@@ -2121,6 +2123,7 @@ impl Ui {
             held_tree: Default::default(),
             class: String::new(),
             tree_known: Vec::new(),
+            tree_search: TextInput::new(24),
             orbs,
             xp_well,
             menu_grip,
@@ -3487,6 +3490,7 @@ impl Ui {
             ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
             ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
             ChatFocus::NpcInput => self.npc_dialog.as_mut().map(|d| &mut d.input),
+            ChatFocus::TreeSearch => Some(&mut self.tree_search),
             ChatFocus::None => None,
         }
     }
@@ -3545,6 +3549,10 @@ impl Ui {
                 }
                 ChatFocus::NpcInput => {
                     self.submit_npc_input();
+                    true
+                }
+                ChatFocus::TreeSearch => {
+                    self.chat_focus = ChatFocus::None;
                     true
                 }
                 ChatFocus::None => false,
@@ -6699,6 +6707,7 @@ impl Ui {
                 return Hit::Gear;
             }
             "131-1028" => self.toggle_tree(),
+            k if k.starts_with("tree-") => return self.tree_click(k),
             "131-1027" | "451-1180" => self.sheet = None,
             "153-close" => {
                 self.bag = false;
