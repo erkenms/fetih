@@ -690,8 +690,7 @@ impl Subclass {
 
     /// Its `about` at `level`.
     pub fn about_at(&self, level: u8) -> String {
-        self.about
-            .replace("{gift}", &self.gift_at(level).to_string())
+        self.about.replace("{gift}", &number(self.gift_at(level)))
     }
 
     /// The study points from `level` to the next; none at the top.
@@ -738,6 +737,30 @@ pub fn text(key: &str) -> &'static str {
 /// A line of `text.toml`, for a key that comes from elsewhere (the server).
 pub fn try_text(key: &str) -> Option<&'static str> {
     get().text.get(key).map(String::as_str)
+}
+
+/// A number as Turkish writes it, from anything that prints as one: `12.500`, `1,5`.
+pub fn number(n: impl std::fmt::Display) -> String {
+    let s = n.to_string();
+    let (int, frac) = s.split_once('.').unwrap_or((&s, ""));
+    let (sign, digits) = int.split_at(usize::from(int.starts_with('-')));
+    let mut out = sign.to_owned();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(c);
+    }
+    if !frac.is_empty() {
+        out.push(',');
+        out.push_str(frac);
+    }
+    out
+}
+
+/// A percentage as Turkish writes it, `%` first: `%12,5`.
+pub fn percent(n: impl std::fmt::Display) -> String {
+    format!("%{}", number(n))
 }
 
 impl Data {
@@ -1266,6 +1289,18 @@ mod tests {
         let data = super::load().unwrap();
         assert!(data.maps().count() > 50);
         assert_eq!(data.start.map.key(), "twin_city");
+    }
+
+    #[test]
+    fn numbers_read_turkish() {
+        use super::{number, percent};
+        assert_eq!(number(0), "0");
+        assert_eq!(number(999), "999");
+        assert_eq!(number(1000), "1.000");
+        assert_eq!(number(-1234567), "-1.234.567");
+        assert_eq!(number(2.5), "2,5");
+        assert_eq!(number("12345.678"), "12.345,678");
+        assert_eq!(percent("12.5"), "%12,5");
     }
 
     fn rs_sources() -> Vec<(String, String)> {

@@ -128,7 +128,11 @@ impl Ui {
         }
         let band = Vec2::new(220.0, BAND.1.y);
         self.part(gfx, f, &bg, BAND, at + LABEL, band, WHITE);
-        let study = format!("{} {}", data::text("subclass_study"), self.subclasses.study);
+        let study = format!(
+            "{} {}",
+            data::text("subclass_study"),
+            data::number(self.subclasses.study)
+        );
         let study_at = at + LABEL + Vec2::new(2.0, 9.0);
         let px = self.font.fit(&study, band.x - 4.0, PX);
         self.font.draw(gfx, f, &study, study_at, px, MSG_BODY, dpi);
@@ -219,7 +223,7 @@ impl Ui {
         };
         let ask = line(
             "subclass_raise_ask",
-            &[&self.subclasses.study.to_string(), &cost.to_string()],
+            &[&data::number(self.subclasses.study), &data::number(cost)],
         );
         self.confirm(gfx, f, dpi, "0-594", &ask, ["452-ok", "452-cancel"]);
     }
@@ -244,7 +248,7 @@ impl Ui {
         let cost = self.raise_cost(sub)?;
         Some(line(
             "subclass_raise_needs",
-            &[&(level + 1).to_string(), &cost.to_string()],
+            &[&(level + 1).to_string(), &data::number(cost)],
         ))
     }
 

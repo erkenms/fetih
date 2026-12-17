@@ -239,7 +239,7 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             if hero.silver < spec.fare {
                 return Reply::Show(
                     DialogBuilder::new()
-                        .text(data::text("fare_missing").replace("%s", &spec.fare.to_string()))
+                        .text(data::text("fare_missing").replace("%s", &data::number(spec.fare)))
                         .close(data::text("understood"))
                         .build(),
                 );
