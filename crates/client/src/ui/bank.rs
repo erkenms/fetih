@@ -42,6 +42,17 @@ impl Ui {
         b.data = data;
     }
 
+    pub(super) fn bank_buying(&self) -> bool {
+        self.bank.as_ref().is_some_and(|b| b.buying)
+    }
+
+    /// Takes back the tab-buying question; false if none was asked.
+    pub(super) fn cancel_bank_buy(&mut self) -> bool {
+        self.bank
+            .as_mut()
+            .is_some_and(|b| std::mem::take(&mut b.buying))
+    }
+
     pub(super) fn close_bank(&mut self) {
         self.bank = None;
         if matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver) {
@@ -90,7 +101,7 @@ impl Ui {
             kit::BRASS,
             dpi,
         );
-        let balance = data::text("bank_balance").replace("%s", &b.data.silver.to_string());
+        let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
         self.font.draw(
             gfx,
             f,
@@ -248,7 +259,7 @@ impl Ui {
                 f,
                 dpi,
                 "0-bank",
-                data::text("bank_buy"),
+                &data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE)),
                 ["bank-ok", "bank-cancel"],
             );
         }

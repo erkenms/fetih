@@ -101,7 +101,7 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
 ];
 fn percent(value: f32) -> String {
-    format!("%{value:.1}").replace('.', ",")
+    data::percent(format!("{value:.1}"))
 }
 
 /// The window an equipment page lays its slots on: the main set's, or the alternate set's.
@@ -566,6 +566,22 @@ mod inventory_tests {
     }
 
     #[test]
+    fn bubble_lines_count_emotes_at_their_drawn_width() {
+        let Some(game) = crate::test_game() else {
+            return;
+        };
+        let ui = &game.ui;
+        let emote = char::from_u32(EMOTE).unwrap();
+        let text = format!("selam {} dünya {}", emote.to_string().repeat(9), "a".repeat(40));
+        let lines = ui.wrap_rich(&text, BUBBLE_WRAP_W);
+        assert!(lines.len() > 2);
+        for line in &lines {
+            assert!(ui.rich_width(line) <= BUBBLE_WRAP_W, "{line:?}");
+        }
+        assert_eq!(lines.concat().replace(' ', ""), text.replace(' ', ""));
+    }
+
+    #[test]
     fn an_emote_code_is_one_character_and_the_chat_stays_open_after_sending() {
         let mut line = TextInput::new(CHAT_MSG_LIMIT);
         line.insert("a\u{E005}b");
@@ -680,6 +696,42 @@ mod inventory_tests {
         assert!(ui.press() == Hit::Handled);
         assert!(ui.release(hero) == Hit::Click);
         assert_eq!(ui.bag, !bag);
+    }
+
+    #[test]
+    fn escape_closes_one_thing_at_a_time_and_enter_answers_the_question() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        while !ui.exit {
+            ui.escape();
+        }
+        ui.escape();
+        (ui.bag, ui.subclass, ui.subclass_ask, ui.picking_trader) = (true, true, Some(0), true);
+
+        ui.escape();
+        assert!(ui.subclass_ask.is_none() && ui.picking_trader && !ui.exit);
+        ui.escape();
+        assert!(!ui.picking_trader && ui.subclass && !ui.exit);
+        ui.escape();
+        assert!(!ui.subclass && ui.bag && !ui.exit);
+        ui.escape();
+        assert!(!ui.bag && !ui.exit);
+        ui.escape();
+        assert!(ui.exit);
+
+        // Enter neither quits nor types behind the exit dialog.
+        ui.enter();
+        assert!(ui.exit && !ui.chat_focused());
+        ui.escape();
+        ui.enter();
+        assert!(!ui.exit && ui.chat_focused());
+
+        // Leaving chat closes the action panel that kept the bar open.
+        ui.action_panel = Some(ActionPanel::Actions);
+        ui.chat_key(KeyCode::Escape, "", 0.0);
+        assert!(!ui.chat_focused() && ui.action_panel.is_none());
     }
 
     #[test]
@@ -3066,12 +3118,55 @@ impl Ui {
         }
     }
 
-    /// Escape opens `CDlgExitGameConfirm`, or closes it again.
-    pub fn toggle_exit(&mut self) {
-        if self.chooser.take().is_some() || std::mem::take(&mut self.chat_menu) {
+    /// Escape closes one thing, the most fleeting first; with nothing open it opens
+    /// `CDlgExitGameConfirm`.
+    pub fn escape(&mut self) {
+        if std::mem::take(&mut self.exit)
+            || self.chooser.take().is_some()
+            || std::mem::take(&mut self.chat_menu)
+            || self.action_panel.take().is_some()
+            || self.subclass_ask.take().is_some()
+            || self.cancel_bank_buy()
+            || std::mem::take(&mut self.picking_trader)
+            || self.picking_team.take().is_some()
+        {
             return;
         }
-        self.exit = !self.exit;
+        if self.npc_dialog.is_some() {
+            self.close_npc_dialog();
+            self.npc_replies.push((net::CLOSE_OPTION, String::new()));
+        } else if self.trade.is_some() {
+            self.close_trade();
+            self.trade_acts.push(TradeAct::Cancel);
+        } else if self.shop_open() {
+            self.close_shop();
+        } else if std::mem::take(&mut self.team_open) {
+            self.team_settings = false;
+        } else {
+            self.exit = !(std::mem::take(&mut self.subclass)
+                || std::mem::take(&mut self.pk_open)
+                || self.whispers.pop().is_some()
+                || self.sheet.take().is_some()
+                || std::mem::take(&mut self.bag));
+        }
+    }
+
+    /// Enter answers the open question, or goes to chat when none is open.
+    pub fn enter(&mut self) {
+        if self.exit {
+            return;
+        }
+        if self.subclass_ask.is_some() {
+            self.subclass_click("452-ok");
+        } else if self.bank_buying() {
+            self.bank_click("bank-ok");
+        } else if let Some(d) = &self.npc_dialog {
+            if d.dialog.input.is_some() {
+                self.chat_focus = ChatFocus::NpcInput;
+            }
+        } else {
+            self.focus_chat();
+        }
     }
 
     pub fn shortcuts_blocked(&self) -> bool {
@@ -3284,6 +3379,42 @@ impl Ui {
         }
     }
 
+    /// Lines at most `max` wide, broken at spaces (mid-word if a word alone is wider), emotions
+    /// measured as drawn.
+    fn wrap_rich(&self, text: &str, max: f32) -> Vec<String> {
+        let space = self.rich_width(" ");
+        let mut lines = Vec::new();
+        for para in text.split('\n') {
+            let mut line = String::new();
+            let mut w = 0.0f32;
+            for word in para.trim_end_matches('\r').split(' ') {
+                let word_w = self.rich_width(word);
+                if !line.is_empty() {
+                    if w + space + word_w <= max {
+                        line.push(' ');
+                        line.push_str(word);
+                        w += space + word_w;
+                        continue;
+                    }
+                    lines.push(std::mem::take(&mut line));
+                    w = 0.0;
+                }
+                let mut buf = [0u8; 4];
+                for c in word.chars() {
+                    let c_w = self.rich_width(c.encode_utf8(&mut buf));
+                    if w + c_w > max && !line.is_empty() {
+                        lines.push(std::mem::take(&mut line));
+                        w = 0.0;
+                    }
+                    line.push(c);
+                    w += c_w;
+                }
+            }
+            lines.push(line);
+        }
+        lines
+    }
+
     fn rich_width(&self, s: &str) -> f32 {
         let mut buf = [0u8; 4];
         s.chars()
@@ -3385,6 +3516,9 @@ impl Ui {
         match key {
             KeyCode::Escape => {
                 if !std::mem::take(&mut self.chat_menu) {
+                    if self.chat_focus == ChatFocus::Message {
+                        self.action_panel = None;
+                    }
                     self.chat_focus = ChatFocus::None;
                 }
                 false
@@ -3403,9 +3537,11 @@ impl Ui {
                     }
                 }
                 ChatFocus::BankName | ChatFocus::BankSilver => {
-                    if self.chat_focus == ChatFocus::BankName {
-                        self.bank_click("bank-rename");
-                    }
+                    self.bank_click(if self.chat_focus == ChatFocus::BankName {
+                        "bank-rename"
+                    } else {
+                        "bank-deposit"
+                    });
                     self.chat_focus = ChatFocus::None;
                     true
                 }
@@ -3763,7 +3899,7 @@ impl Ui {
     fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let Some(t) = &self.trade else { return };
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
-        let their_silver = t.their_silver.to_string();
+        let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
         let theirs = t.theirs.clone();
         let mine: Vec<Stack> = t.offered.iter().filter_map(|&i| self.inv.bag[i]).collect();
@@ -3984,10 +4120,6 @@ impl Ui {
         if self.chat_focus == ChatFocus::NpcInput {
             self.chat_focus = ChatFocus::None;
         }
-    }
-
-    pub fn npc_dialog_open(&self) -> bool {
-        self.npc_dialog.is_some()
     }
 
     fn submit_npc_input(&mut self) {
@@ -4327,7 +4459,8 @@ impl Ui {
     }
 
     /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
-    /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces.
+    /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces;
+    /// it stays on screen and shows only the lines that fit in it.
     #[allow(clippy::too_many_arguments)]
     pub fn speech_bubble(
         &self,
@@ -4353,13 +4486,20 @@ impl Ui {
         } else {
             (1, BUBBLE_LEFT_X)
         };
-        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y);
-        self.pic(gfx, f, &self.dialog_bubble[frame], at);
+        let path = &self.dialog_bubble[frame];
+        let Some(size) = gfx.texture_size(path) else {
+            return;
+        };
+        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y)
+            .min(screen - size)
+            .max(Vec2::ZERO);
+        f.sprite(path, at, size);
         let text_at = at + BUBBLE_TEXT_PAD;
+        let rows = ((size.y - 2.0 * BUBBLE_TEXT_PAD.y) / PX).floor().max(1.0) as usize;
         for (i, line) in self
-            .font
-            .wrap(text, BUBBLE_WRAP_W, PX)
+            .wrap_rich(text, BUBBLE_WRAP_W)
             .into_iter()
+            .take(rows)
             .enumerate()
         {
             let pieces = self.pieces(&line, MSG_BODY);
@@ -4890,7 +5030,7 @@ impl Ui {
             false,
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
-        let n = |v: u32| v.to_string();
+        let n = |v: u32| data::number(v);
         let gift = |g| percent(self.subclasses.gift(g) as f32);
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
@@ -4905,7 +5045,7 @@ impl Ui {
                 vec![
                     (
                         data::text("stat_attack"),
-                        format!("{}–{}", stats.min_attack, stats.max_attack),
+                        format!("{}-{}", n(stats.min_attack), n(stats.max_attack)),
                     ),
                     (data::text("stat_defense"), n(stats.defense)),
                     (data::text("stat_magic_attack"), n(stats.magic_attack)),
@@ -5456,7 +5596,7 @@ impl Ui {
         if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
             self.pic(gfx, f, &icon, line);
-            let amount = self.silver.to_string();
+            let amount = data::number(self.silver);
             self.font
                 .draw(gfx, f, &amount, line + Vec2::new(44.0, 3.0), PX, WHITE, dpi);
         }
@@ -5695,7 +5835,7 @@ impl Ui {
         } else {
             let exp = hero.practice.get(&skill.id).copied().unwrap_or(0);
             let percent = 100.0 * f64::from(exp) / f64::from(rank.need_exp);
-            data::text("skill_exp").replace("%s", &format!("{percent:.3}%"))
+            data::text("skill_exp").replace("%s", &data::percent(format!("{percent:.3}")))
         };
         self.text_tip(
             gfx,
@@ -5802,7 +5942,7 @@ impl Ui {
             (
                 item,
                 (item.price > 0)
-                    .then(|| data::text("tip_price").replace("%s", &item.price.to_string())),
+                    .then(|| data::text("tip_price").replace("%s", &data::number(item.price))),
             )
         } else {
             let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
@@ -5816,7 +5956,7 @@ impl Ui {
                 return;
             };
             let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
-                .then(|| data::text("tip_sell").replace("%s", &(item.price / 3).to_string()));
+                .then(|| data::text("tip_sell").replace("%s", &data::number(item.price / 3)));
             (item, sell)
         };
         self.item_tip(gfx, f, hero, item, price_line, dpi);
@@ -5857,11 +5997,12 @@ impl Ui {
             ));
         }
         if item.max_attack > 0 {
-            lines.push((
-                data::text("tip_attack")
-                    .replace("%s", &format!("{}-{}", item.min_attack, item.max_attack)),
-                WHITE,
-            ));
+            let range = format!(
+                "{}-{}",
+                data::number(item.min_attack),
+                data::number(item.max_attack)
+            );
+            lines.push((data::text("tip_attack").replace("%s", &range), WHITE));
         }
         for (key, value) in [
             ("tip_defense", item.defense),
@@ -5872,7 +6013,7 @@ impl Ui {
             ("tip_mp", item.mp),
         ] {
             if value > 0 {
-                lines.push((data::text(key).replace("%s", &value.to_string()), WHITE));
+                lines.push((data::text(key).replace("%s", &data::number(value)), WHITE));
             }
         }
         const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
