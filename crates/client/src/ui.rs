@@ -490,6 +490,59 @@ mod inventory_tests {
     }
 
     #[test]
+    fn bank_edits_end_on_confirmation_and_zero_transfers_stay_local() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        let mut bank = net::Bank::default();
+        bank.tabs[0].name = "Eski".into();
+        bank.tabs.push(net::BankTab::new(2));
+        ui.open_bank(bank);
+        ui.bank_click("bank-edit");
+        let field = ui.active_input().unwrap();
+        assert_eq!(field.text, "Eski");
+        field.clear();
+        ui.chat_text("Yeni");
+        ui.bank_click("bank-rename");
+        assert!(!ui.chat_focused());
+        assert!(matches!(
+            ui.bank_acts.as_slice(),
+            [net::BankAction::Rename(0, name)] if name == "Yeni"
+        ));
+        ui.bank_click("bank-edit");
+        ui.hot
+            .push(("bank-tab 1".into(), ui.mouse, Vec2::splat(20.), true));
+        ui.press();
+        assert!(!ui.chat_focused());
+        assert_eq!(ui.bank.as_ref().unwrap().tab, 1);
+        ui.bank_click("bank-silver");
+        ui.chat_text("0");
+        ui.bank_click("bank-deposit");
+        ui.bank_click("bank-withdraw");
+        assert_eq!(ui.bank_acts.len(), 1);
+    }
+
+    #[test]
+    fn wrapping_preserves_blank_lines_and_turkish_text() {
+        let Some(game) = crate::test_game() else {
+            return;
+        };
+        let font = &game.ui.font;
+        assert_eq!(
+            font.wrap("Çalışma\r\n\nPuanı\n", 120., PX),
+            ["Çalışma", "", "Puanı", ""]
+        );
+        let mut lines = Vec::new();
+        game.ui
+            .wrap_chat(&[(WHITE, "Merhaba dünya")], 40., &mut lines);
+        assert!(lines.len() > 1);
+        for row in lines {
+            assert!(row.iter().map(|p| game.ui.piece_width(p)).sum::<f32>() <= 40.);
+        }
+    }
+
+    #[test]
     fn an_emote_code_is_one_character_and_the_chat_stays_open_after_sending() {
         let mut line = TextInput::new(CHAT_MSG_LIMIT);
         line.insert("a\u{E005}b");
