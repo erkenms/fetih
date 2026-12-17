@@ -9,6 +9,7 @@ banned = "Bu hesap yasaklandı."
 too_many_tries = "Çok fazla deneme yaptın. Bir dakika sonra yeniden dene."
 busy = "Sunucu şu an çok yoğun. Biraz sonra yeniden dene."
 ticket_expired = "Giriş biletinin süresi doldu. Yeniden giriş yap."
+session_ended = "Oturumun sona erdi. Yeniden giriş yap."
 hero_limit = "Bu hesapta en fazla üç karakter oluşturabilirsin."
 name_taken = "Bu ad alınmış."
 

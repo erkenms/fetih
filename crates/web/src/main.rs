@@ -253,11 +253,13 @@ impl Site {
         token: &str,
         account: Option<(i64, String, Role)>,
     ) -> Result<Reply> {
-        // The game client asks for its ticket without a cookie, so with no origin either.
+        // The game client asks for its tickets and ends its remembered login without a cookie,
+        // so with no origin either.
         let ticket = path == "/ticket";
+        let game = ticket || path == "/forget";
         let host = field(req, "Host");
         let origin = field(req, "Origin");
-        if !ticket
+        if !game
             && (host.is_empty()
                 || !(origin == format!("http://{host}") || origin == format!("https://{host}")))
         {
@@ -275,6 +277,20 @@ impl Site {
         if path == "/logout" {
             store::end_session(c, token)?;
             return Ok(redirect("/").with_header(cookie(req, "", Some(0))));
+        }
+        // A login the game client remembers stands in for the password; guessing one is
+        // hopeless, so it costs no try.
+        let remembered = get("session");
+        if path == "/forget" {
+            store::end_session(c, remembered)?;
+            return Ok(text(200, ""));
+        }
+        if ticket && !remembered.is_empty() {
+            return Ok(match store::session(c, remembered)? {
+                Some((_, _, Role::Banned)) => text(403, data::text("banned")),
+                Some((id, _, _)) => text(200, &store::new_ticket(c, id)?),
+                None => text(403, data::text("session_ended")),
+            });
         }
         // The page each form is on, shown again with its error.
         let page = match path {
@@ -305,7 +321,15 @@ impl Site {
         }
         let shown = match path {
             "/login" | "/ticket" => match store::authenticate(c, email, password)? {
-                Ok(id) if ticket => return Ok(text(200, &store::new_ticket(c, id)?)),
+                // With the login to remember on the next line.
+                Ok(id) if ticket => {
+                    let mut reply = store::new_ticket(c, id)?;
+                    if get("remember") == "on" {
+                        reply += "\n";
+                        reply += &store::new_session(c, id, store::REMEMBERED_LIFE)?;
+                    }
+                    return Ok(text(200, &reply));
+                }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
                 Err(why) if ticket => return Ok(text(403, data::text(why))),
                 Err(why) => fail(why),
