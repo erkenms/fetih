@@ -117,13 +117,7 @@ impl RoleDb {
 
     /// `C3DRoleDataX::GetBodyMotion` + `C3DRole::GetActionData`: mounted rider motions add
     /// `((mount_id / 10000) % 100) * 10_000_000_000`.
-    fn motion_path(
-        &self,
-        look: u32,
-        stance: u32,
-        action: u32,
-        mount: Option<u32>,
-    ) -> Option<&str> {
+    fn motion_path(&self, look: u32, stance: u32, action: u32, mount: Option<u32>) -> Option<&str> {
         let mount_prefix = mount.map_or(0u64, |id| ((id / 10_000) % 100) as u64 * 10_000_000_000);
         let get = |look: u32| {
             let (l, s, a) = (look as u64, stance as u64, action as u64);
@@ -1060,8 +1054,9 @@ fn smooth(
     let place = |i: u16| shape.place[i as usize] as usize;
     scratch.faces.clear();
     scratch.faces.extend(
-        tris.iter()
-            .map(|t| (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize])),
+        tris.iter().map(|t| {
+            (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize])
+        }),
     );
     // The files don't agree on winding; outward is away from the middle.
     let centre = q.iter().copied().sum::<Vec3>() / q.len().max(1) as f32;
@@ -1134,7 +1129,11 @@ fn smooth(
         if sm.mesh.vertices.is_empty() {
             return 0;
         }
-        let base = emit(q[0], sm.mesh.vertices[0].uv, shade(scratch.normals[place(0)]));
+        let base = emit(
+            q[0],
+            sm.mesh.vertices[0].uv,
+            shade(scratch.normals[place(0)]),
+        );
         for i in 1..sm.mesh.vertices.len() {
             let n = scratch.normals[shape.place[i] as usize];
             emit(q[i], sm.mesh.vertices[i].uv, shade(n));

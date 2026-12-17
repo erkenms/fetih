@@ -560,7 +560,11 @@ mod inventory_tests {
         };
         let ui = &game.ui;
         let emote = char::from_u32(EMOTE).unwrap();
-        let text = format!("selam {} dünya {}", emote.to_string().repeat(9), "a".repeat(40));
+        let text = format!(
+            "selam {} dünya {}",
+            emote.to_string().repeat(9),
+            "a".repeat(40)
+        );
         let lines = ui.wrap_rich(&text, BUBBLE_WRAP_W);
         assert!(lines.len() > 2);
         for line in &lines {
@@ -2571,7 +2575,9 @@ impl Ui {
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
-        if self.exit && let Some(at) = self.at("0-454") {
+        if self.exit
+            && let Some(at) = self.at("0-454")
+        {
             let size = self.size("0-454");
             self.control(gfx, f, "0-454", false);
 
@@ -2579,8 +2585,10 @@ impl Ui {
             let px = 17.;
             let x = ((size.x - self.font.width(question, px)) * 0.5).round();
             let pos = at + Vec2::new(x, 18.);
-            self.font.draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
-            self.font.draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
+            self.font
+                .draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
+            self.font
+                .draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
 
             let width = 120.;
             let center = at + Vec2::X * ((size.x - width) * 0.5);
@@ -3959,7 +3967,9 @@ impl Ui {
         const BOX: Vec2 = Vec2::new(290.0, 108.0);
         const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
         const ASK_PX: f32 = 14.0;
-        let Some(origin) = self.at(window) else { return };
+        let Some(origin) = self.at(window) else {
+            return;
+        };
         let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
             return;
         };
@@ -3976,10 +3986,11 @@ impl Ui {
             .map(|label| Pill::width(&self.title, label))
             .fold(60.0, f32::max);
         let gap = 12.0;
-        let mut pos = at + Vec2::new(
-            (BOX.x - 2.0 * width - gap) / 2.0,
-            BOX.y - kit::PILL.1 as f32 - 10.0,
-        );
+        let mut pos = at
+            + Vec2::new(
+                (BOX.x - 2.0 * width - gap) / 2.0,
+                BOX.y - kit::PILL.1 as f32 - 10.0,
+            );
         for (key, label) in keys.into_iter().zip(labels) {
             let down = self.down.as_deref() == Some(key);
             let size = self
@@ -4856,7 +4867,9 @@ impl Ui {
             );
         }
 
-        if let Some(path) = self.picture("smallwindow_smallwindowbg", 0).map(str::to_owned)
+        if let Some(path) = self
+            .picture("smallwindow_smallwindowbg", 0)
+            .map(str::to_owned)
             && let Some(tex) = gfx.texture_size(&path)
         {
             let (cw, ch) = (FRAME_CONTENT.x, FRAME_CONTENT.y);
@@ -5010,8 +5023,10 @@ impl Ui {
     }
 
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
-        if let (Some(at), Some(path)) = (self.at("0-451"), self.picture("main3_rolebg", 0).map(str::to_owned))
-            && let Some(tex) = gfx.texture_size(&path)
+        if let (Some(at), Some(path)) = (
+            self.at("0-451"),
+            self.picture("main3_rolebg", 0).map(str::to_owned),
+        ) && let Some(tex) = gfx.texture_size(&path)
         {
             let mut y = 0.0;
             for (top, bottom) in ATTR_BANDS {
@@ -5061,7 +5076,10 @@ impl Ui {
                     (data::text("stat_dodge"), n(stats.dodge)),
                     (data::text("stat_accuracy"), gift(Gift::Accuracy)),
                     (data::text("stat_critical"), gift(Gift::CriticalStrike)),
-                    (data::text("stat_magic_critical"), gift(Gift::SkillCriticalStrike)),
+                    (
+                        data::text("stat_magic_critical"),
+                        gift(Gift::SkillCriticalStrike),
+                    ),
                     (data::text("stat_immunity"), gift(Gift::Immunity)),
                     (data::text("stat_penetration"), gift(Gift::Penetration)),
                     (data::text("stat_armor_piercing"), gift(Gift::ArmorPiercing)),
@@ -5073,7 +5091,10 @@ impl Ui {
             (
                 "451-3040",
                 vec![
-                    (data::text("stat_damage_reduction"), gift(Gift::DamageReduction)),
+                    (
+                        data::text("stat_damage_reduction"),
+                        gift(Gift::DamageReduction),
+                    ),
                     (
                         data::text("stat_magic_damage_reduction"),
                         gift(Gift::MagicDamageReduction),
@@ -5270,8 +5291,8 @@ impl Ui {
         }
         for id in ids {
             // A garment shows its own icon; only one the client has none for, its model.
-            let iconed = Gear::of(id) == Some(Gear::Garment)
-                && self.icons.len_of(&format!("item{id}")) > 0;
+            let iconed =
+                Gear::of(id) == Some(Gear::Garment) && self.icons.len_of(&format!("item{id}")) > 0;
             let mesh = self.item_meshes.entry(id).or_insert_with(|| {
                 (!iconed)
                     .then(|| ItemMesh::load(models.0, models.1, id))
@@ -5832,7 +5853,12 @@ impl Ui {
             return;
         };
         let level = data::text("skill_level").replace("%s", &(skill.level + 1).to_string());
-        self.text_tip(gfx, f, &[magic.name.clone(), level, rank.desc_ex.clone()], dpi);
+        self.text_tip(
+            gfx,
+            f,
+            &[magic.name.clone(), level, rank.desc_ex.clone()],
+            dpi,
+        );
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped white lines, half-black, above the mouse.
@@ -5927,32 +5953,30 @@ impl Ui {
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
-        let (item, price_line) = if let Some(stack) = self
-            .bank_item()
-            .and_then(|(_, s)| data::get().item(s.id))
-        {
-            (stack, None)
-        } else if let Some(item) = shop_item {
-            (
-                item,
-                (item.price > 0)
-                    .then(|| data::text("tip_price").replace("%s", &data::number(item.price))),
-            )
-        } else {
-            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
-                return;
+        let (item, price_line) =
+            if let Some(stack) = self.bank_item().and_then(|(_, s)| data::get().item(s.id)) {
+                (stack, None)
+            } else if let Some(item) = shop_item {
+                (
+                    item,
+                    (item.price > 0)
+                        .then(|| data::text("tip_price").replace("%s", &data::number(item.price))),
+                )
+            } else {
+                let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
+                    return;
+                };
+                let Some(item) = self
+                    .inv
+                    .get(spot)
+                    .and_then(|stack| data::get().item(stack.id))
+                else {
+                    return;
+                };
+                let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
+                    .then(|| data::text("tip_sell").replace("%s", &data::number(item.price / 3)));
+                (item, sell)
             };
-            let Some(item) = self
-                .inv
-                .get(spot)
-                .and_then(|stack| data::get().item(stack.id))
-            else {
-                return;
-            };
-            let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
-                .then(|| data::text("tip_sell").replace("%s", &data::number(item.price / 3)));
-            (item, sell)
-        };
         self.item_tip(gfx, f, hero, item, price_line, dpi);
     }
 
@@ -6391,12 +6415,7 @@ impl Ui {
     /// Where a held spell is let go: on its own place a click, which on a slot opens or shuts its
     /// chooser; on a slot it goes there, swapping with the slot it was in. Anywhere else it
     /// stays where it was.
-    fn put_spell(
-        &mut self,
-        id: u32,
-        from: Option<usize>,
-        down: Option<String>,
-    ) -> Hit {
+    fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>) -> Hit {
         let over = self.hit(self.mouse).map(str::to_string);
         if over.is_some() && over == down {
             if let Some(k) = from {

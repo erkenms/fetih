@@ -123,23 +123,26 @@ impl EffectDb {
                                 .collect(),
                         )
                     })?;
-                let parts: Vec<_> = entries
-                    .into_iter()
-                    .filter_map(|part| {
-                        let (effect, texture) = (part.mesh, part.texture);
-                        let path = meshes.get(&u64::from(effect)).map(str::to_owned).or_else(|| {
-                            let fallback = format!("c3/mesh/{raw_id}.c3");
-                            vfs.read(&fallback).map(|_| fallback)
-                        })?;
-                        objects.insert(u64::from(effect), path);
-                        Some(EffectPart {
-                            effect,
-                            texture,
-                            scale: 1.0,
-                            adb: 6,
+                let parts: Vec<_> =
+                    entries
+                        .into_iter()
+                        .filter_map(|part| {
+                            let (effect, texture) = (part.mesh, part.texture);
+                            let path = meshes.get(&u64::from(effect)).map(str::to_owned).or_else(
+                                || {
+                                    let fallback = format!("c3/mesh/{raw_id}.c3");
+                                    vfs.read(&fallback).map(|_| fallback)
+                                },
+                            )?;
+                            objects.insert(u64::from(effect), path);
+                            Some(EffectPart {
+                                effect,
+                                texture,
+                                scale: 1.0,
+                                adb: 6,
+                            })
                         })
-                    })
-                    .collect();
+                        .collect();
                 if parts.is_empty() {
                     return None;
                 }

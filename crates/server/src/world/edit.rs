@@ -715,7 +715,10 @@ art = \"street\"
         set(doc.as_table_mut(), "start", place_inline(market, [50, 60]));
 
         let out = doc.to_string();
-        assert!(out.contains("start = { map = \"market\", at = [50, 60] }"), "{out}");
+        assert!(
+            out.contains("start = { map = \"market\", at = [50, 60] }"),
+            "{out}"
+        );
         assert!(out.contains("# Job center."), "{out}");
         assert!(!out.contains("revive ="), "{out}");
         assert!(!out.contains("art = \"street\"\nexits"), "{out}");

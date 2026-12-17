@@ -224,7 +224,8 @@ fn animation(
         writer.reset_frame_position()?;
         writer.set_frame_dimension(width, height)?;
         writer.set_frame_position(x, y)?;
-        writer.write_image_data(&image::imageops::crop_imm(&next, x, y, width, height).to_image())?;
+        writer
+            .write_image_data(&image::imageops::crop_imm(&next, x, y, width, height).to_image())?;
         prev = next;
     }
     writer.finish()?;

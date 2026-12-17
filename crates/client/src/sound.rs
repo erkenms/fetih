@@ -459,9 +459,18 @@ mod tests {
             }
         }
 
-        assert_eq!(action_sound(&actions, 3, 511, 401), Some("sound/lgun_m01.wav"));
-        assert_eq!(action_sound(&actions, 3, 601, 401), Some("sound/falchion_m01.wav"));
-        assert_eq!(action_sound(&actions, 3, 420, 404), Some("sound/sword_m01.wav"));
+        assert_eq!(
+            action_sound(&actions, 3, 511, 401),
+            Some("sound/lgun_m01.wav")
+        );
+        assert_eq!(
+            action_sound(&actions, 3, 601, 401),
+            Some("sound/falchion_m01.wav")
+        );
+        assert_eq!(
+            action_sound(&actions, 3, 420, 404),
+            Some("sound/sword_m01.wav")
+        );
 
         let mut decoded = std::collections::HashSet::new();
         for stance in stances {
@@ -471,12 +480,13 @@ mod tests {
                 401..=404
             };
             for act in range {
-                let path = action_sound(&actions, 3, stance, act)
-                    .unwrap_or_else(|| panic!("missing attack sound for stance {stance} action {act}"));
+                let path = action_sound(&actions, 3, stance, act).unwrap_or_else(|| {
+                    panic!("missing attack sound for stance {stance} action {act}")
+                });
                 if decoded.insert(path.to_owned()) {
-                    let bytes = vfs
-                        .read(path)
-                        .unwrap_or_else(|| panic!("missing file {path} for stance {stance} action {act}"));
+                    let bytes = vfs.read(path).unwrap_or_else(|| {
+                        panic!("missing file {path} for stance {stance} action {act}")
+                    });
                     let mut dec = Decoder::new(Cursor::new(bytes))
                         .unwrap_or_else(|e| panic!("decode {path}: {e}"));
                     assert!(dec.next().is_some(), "empty decode for {path}");

@@ -134,7 +134,9 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         paths.extend(ani.into_values().flatten());
     }
     paths.extend(CREATION_ART.iter().chain([&LOGIN_ART]).flat_map(|dir| {
-        let files = std::fs::read_dir(local.join("pack/files").join(dir)).into_iter().flatten();
+        let files = std::fs::read_dir(local.join("pack/files").join(dir))
+            .into_iter()
+            .flatten();
         let mut names: Vec<_> = files
             .flatten()
             .filter(|f| f.path().is_file())
@@ -166,7 +168,11 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let mut textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     // The engraving masks need CPU-readable pixels before BC7 compression.
-    let panels = ["DialogQuery1BG", "DialogQuery_Mission", "DialogQuery_Mission2"];
+    let panels = [
+        "DialogQuery1BG",
+        "DialogQuery_Mission",
+        "DialogQuery_Mission2",
+    ];
     for name in panels {
         let path = format!("data/main/{name}.dds");
         if seen.insert(path.to_ascii_lowercase()) {
@@ -431,15 +437,17 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     for dir in CREATION_ART {
         let to = out.join(dir);
         std::fs::create_dir_all(&to)?;
-        let from = std::fs::read_dir(mac.join(dir)).with_context(|| {
-            format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display())
-        })?;
+        let from = std::fs::read_dir(mac.join(dir))
+            .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
         for file in from.flatten().filter(|f| f.path().is_file()) {
             std::fs::copy(file.path(), to.join(file.file_name()))?;
         }
     }
     swf::login_art(client, &out.join(LOGIN_ART))?;
-    println!("hero creation and login art in {}", out.join("data").display());
+    println!(
+        "hero creation and login art in {}",
+        out.join("data").display()
+    );
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
     if let Ok(art) = std::fs::read_dir(root.join("art")) {
         std::fs::create_dir_all(out.join("art"))?;

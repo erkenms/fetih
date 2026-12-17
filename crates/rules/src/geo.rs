@@ -184,7 +184,9 @@ pub fn can_jump(
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ground {
     /// Standing room at `height`.
-    Open { height: i32 },
+    Open {
+        height: i32,
+    },
     Obstacle,
     Water,
 }

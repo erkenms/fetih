@@ -143,8 +143,7 @@ impl Vfs {
                 let mut f = l.split('\t');
                 let Some(raw_path) = f.next() else { continue };
                 let mut n = || f.next()?.parse::<u64>().ok();
-                let (Some(at), Some(width), Some(height), Some(border)) =
-                    (n(), n(), n(), n())
+                let (Some(at), Some(width), Some(height), Some(border)) = (n(), n(), n(), n())
                 else {
                     continue;
                 };
@@ -293,13 +292,18 @@ impl Package {
     }
 
     fn find(&self, hash: u32) -> Option<(u32, u32)> {
-        let i = self.entries.binary_search_by_key(&hash, |&(h, _, _)| h).ok()?;
+        let i = self
+            .entries
+            .binary_search_by_key(&hash, |&(h, _, _)| h)
+            .ok()?;
         let (_, offset, size) = self.entries[i];
         Some((offset, size))
     }
 
     fn contains(&self, hash: u32) -> bool {
-        self.entries.binary_search_by_key(&hash, |&(h, _, _)| h).is_ok()
+        self.entries
+            .binary_search_by_key(&hash, |&(h, _, _)| h)
+            .is_ok()
     }
 
     fn read(&self, hash: u32) -> Option<Vec<u8>> {
