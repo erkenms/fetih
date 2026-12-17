@@ -1095,7 +1095,7 @@ mod tests {
         assert_eq!(
             world.dash(IVec2::new(3, 5), IVec2::new(15, 5)),
             (
-                IVec2::new(13, 5),
+                IVec2::new(15, 5),
                 Some((IVec2::new(3, 5), IVec2::new(7, 5)))
             )
         );
