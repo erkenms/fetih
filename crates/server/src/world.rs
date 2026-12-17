@@ -793,7 +793,9 @@ impl World {
 
     fn close_npc(npcs: &HashMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
-            let is_shop = npcs.get(&npc_id).is_some_and(|n| !n.shop.is_empty());
+            let is_shop = npcs
+                .get(&npc_id)
+                .is_some_and(|n| n.bank || !n.shop.is_empty());
             p.tell(if is_shop {
                 Down::ShopClose
             } else {
@@ -4651,6 +4653,7 @@ mod tests {
 
         // Talk opens page 0.
         world.handle(1, Up::NpcTalk(9001));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         assert!(matches!(
             inbox.try_recv().unwrap(),
             Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Hoş geldin!"] && d.options.len() == 2
@@ -4695,6 +4698,7 @@ mod tests {
 
         // Moving out of TALK_REACH while dialog is open closes it automatically.
         world.handle(1, Up::NpcTalk(9001));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         let _ = inbox.try_iter().count();
         let far_cell = (1..=30)
             .map(|dx| at + IVec2::new(dx, 0))
@@ -4719,6 +4723,7 @@ mod tests {
 
         // Talk to Conductor with 0 silver: picking Market (option 6) refuses and stays on map 1002.
         world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         assert!(matches!(
             inbox.try_recv().unwrap(),
             Down::NpcDialog(d) if d.face == Some(1) && d.options.len() == 7
@@ -4739,6 +4744,7 @@ mod tests {
         // Give 250 silver and talk again: option 6 teleports to Market (1036) and deducts 100 silver.
         world.players.get_mut(&1).unwrap().hero.silver = 250;
         world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         let _ = inbox.try_recv().unwrap();
         world.handle(
             1,
@@ -4769,6 +4775,7 @@ mod tests {
         world.refresh(1);
         let _ = inbox.try_iter().count();
         world.handle(1, Up::NpcTalk(npc(&world, "market_controller")));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialog(_)));
         world.handle(
             1,
@@ -4790,6 +4797,23 @@ mod tests {
     fn shared_bank_persists_and_checks_transfers() {
         use net::{BankAction::*, BankSlot::*};
         let Some(mut w) = test_world() else { return };
+        let banks: Vec<_> = w
+            .npcs
+            .values()
+            .filter(|n| n.bank)
+            .map(|n| {
+                assert!(n.shop.is_empty());
+                (n.map, n.cell)
+            })
+            .collect();
+        assert_eq!(banks.len(), 5);
+        for (map, cell) in banks {
+            assert!(
+                w.walkable(map, cell),
+                "{map} {cell:?} {:?}",
+                w.nearest_walkable(map, cell)
+            );
+        }
         let inbox = join(&mut w, 1, "Saver");
         let stack = [130009, 1];
         let h = &mut w.players.get_mut(&1).unwrap().hero;
@@ -4799,7 +4823,16 @@ mod tests {
         w.handle(1, Up::Bank(Deposit(100_000)));
         assert_eq!(w.players[&1].hero.bank.silver, 0);
         w.relocate(1, map("twin_city"), [297, 251]);
-        w.handle(1, Up::NpcTalk(npc(&w, "twin_city_warehouse")));
+        w.handle(1, Up::NpcTalk(npc(&w, "twin_city_accessories")));
+        assert!(
+            inbox
+                .try_iter()
+                .any(|msg| matches!(msg, Down::ShopOpen { items, .. } if items.contains(&151013)))
+        );
+        w.handle(1, Up::Bank(Deposit(100_000)));
+        assert_eq!(w.players[&1].hero.bank.silver, 0);
+        w.relocate(1, map("twin_city"), [303, 251]);
+        w.handle(1, Up::NpcTalk(npc(&w, "twin_city_bank")));
         assert!(inbox.try_iter().any(
             |msg| matches!(msg, Down::BankOpen(b) if b.tabs.len() == 1 && b.tabs[0].slots.len() == 100)
         ));
@@ -4828,10 +4861,10 @@ mod tests {
         assert_eq!(saved.bag.first().copied().flatten(), None);
         assert_eq!(saved.bank.tabs[1].slots[67], Some(stack));
         assert_eq!(saved.bank.tabs[1].name, "Zırh");
-        w.relocate(1, map("phoenix_castle"), [169, 238]);
+        w.relocate(1, map("phoenix_castle"), [228, 246]);
         w.handle(1, transfer(Tab(1, 67), Bag(0)));
         assert_eq!(w.players[&1].hero.bag[0], None);
-        w.handle(1, Up::NpcTalk(npc(&w, "phoenix_castle_warehouse")));
+        w.handle(1, Up::NpcTalk(npc(&w, "phoenix_castle_bank")));
         w.handle(1, transfer(Tab(1, 67), Bag(0)));
         w.handle(1, Up::Bank(Withdraw(650_000)));
         for number in 4..=9 {
@@ -4885,19 +4918,20 @@ mod tests {
                 .contains(&614003)
         );
         assert!(
-            world.npcs[&npc(&world, "twin_city_warehouse")]
+            world.npcs[&npc(&world, "twin_city_accessories")]
                 .shop
                 .contains(&151013)
         );
 
         let smith = npc(&world, "twin_city_blacksmith");
         let inbox = join(&mut world, 1, "Shopper");
-        // Stand beside Twin City Blacksmith (5 at 296, 268).
-        world.relocate(1, map("twin_city"), [297, 268]);
+        let cell = world.npcs[&smith].cell + IVec2::X;
+        world.relocate(1, map("twin_city"), cell.to_array());
         let _ = inbox.try_iter().count();
 
         // Talking opens the shop with its items.
         world.handle(1, Up::NpcTalk(smith));
+        assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { id, .. } if id == smith));
         assert!(
             matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc, items } if npc == smith && items.contains(&614003) && items.contains(&1050000))
         );

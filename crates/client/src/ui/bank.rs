@@ -123,7 +123,6 @@ impl Ui {
                     .draw_colored(gfx, f, &self.title, pos, w, label, down, kit::BRASS, dpi);
             self.hot.push((key.into(), pos, size, true));
         };
-        button("bank-shop", 334., 10., 68., data::text("bank_shop"));
         button("bank-close", 406., 10., 30., "×");
         button(
             "bank-deposit",
@@ -299,7 +298,6 @@ impl Ui {
         }
         match key {
             "bank-close" => self.close_bank(),
-            "bank-shop" => self.npc_replies.push((1, String::new())),
             "bank-edit" => {
                 b.buying = false;
                 b.name = TextInput::new(net::TAB_NAME);

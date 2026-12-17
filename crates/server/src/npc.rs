@@ -168,7 +168,7 @@ pub fn from_data() -> Vec<Npc> {
         .map(|(id, npc)| Npc {
             key: npc.key.clone(),
             face: npc.face,
-            bank: npc.bank,
+            bank: matches!(npc.job, Some(Job::Bank)),
             ..from(id, npc)
         })
         .collect()
@@ -180,22 +180,15 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         Some(Job::Sells(items)) => {
             return Npc {
                 shop: items.clone(),
-                ..Npc::new(
-                    id,
-                    &npc.name,
-                    npc.look,
-                    npc.dir,
-                    map,
-                    cell,
-                    |_, option, _| {
-                        if npc.bank && option == 0 {
-                            Reply::OpenBank
-                        } else {
-                            Reply::OpenShop
-                        }
-                    },
-                )
+                ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
+                    Reply::OpenShop
+                })
             };
+        }
+        Some(Job::Bank) => {
+            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
+                Reply::OpenBank
+            });
         }
         Some(Job::Teleports(spec)) => spec,
         None => {
