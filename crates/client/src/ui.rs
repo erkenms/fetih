@@ -915,6 +915,29 @@ mod inventory_tests {
     }
 
     #[test]
+    fn every_wearable_item_fits_its_places_on_the_sheet() {
+        for item in data::get().all_items() {
+            let Some(gear) = Gear::of(item.id) else {
+                continue;
+            };
+            let (w, h) = rules::gear::size(item.id);
+            let places: &[Gear] = match gear {
+                Gear::Right => &[Gear::Right, Gear::Left],
+                g => &[g],
+            };
+            for place in places {
+                let [_, _, pw, ph] = DOLL.iter().find(|(g, _)| g == place).unwrap().1;
+                assert!(
+                    w as f32 <= pw && h as f32 <= ph,
+                    "{} ({}) is {w}x{h}, more than its {place:?} place",
+                    item.name,
+                    item.id
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_alternate_page_dresses_the_alternate_set_and_switches_sets() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -5362,20 +5385,26 @@ impl Ui {
             let inner = size - line;
             kit::fill(gfx, f, pos, size, BLACK);
             self.item_well(gfx, f, pos, inner);
-            for col in 1..w as usize {
-                let at = f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
-                kit::fill(gfx, f, at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
-            }
-            for row in 1..h as usize {
-                let at = f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
-                kit::fill(gfx, f, at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
-            }
             if self.drag != Some(spot)
                 && let Some(stack) = self.inv.get(spot)
             {
+                // The item takes its own cells, as in the bag, in the middle of its place.
+                let (cw, ch) = rules::gear::size(stack.id);
+                let cells = Vec2::new(cw as f32, ch as f32) * DOLL_GRID;
+                let (at, cells) = grid_rect(f, pos + ((size - cells) / 2.0).round(), cells);
                 let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
-                self.framed_item(gfx, f, stack, pos, inner, hovered);
+                self.framed_item(gfx, f, stack, at, cells, hovered);
             } else {
+                for col in 1..w as usize {
+                    let at =
+                        f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
+                    kit::fill(gfx, f, at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
+                }
+                for row in 1..h as usize {
+                    let at =
+                        f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
+                    kit::fill(gfx, f, at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
+                }
                 let key = engraving_key(gear);
                 let uv = [0., 0., 1., 1.];
                 if let Some(source) = gfx.texture_size(&key) {
