@@ -59,6 +59,16 @@ impl Font {
 
     /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
     pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
+        s.split('\n')
+            .flat_map(|line| self.wrap_line(line.trim_end_matches('\r'), max, px))
+            .collect()
+    }
+
+    pub fn fit(&self, text: &str, width: f32, px: f32) -> f32 {
+        px * (width / self.width(text, px)).clamp(0.0, 1.0)
+    }
+
+    fn wrap_line(&self, s: &str, max: f32, px: f32) -> Vec<String> {
         let space_g = self.glyph(' ');
         let space_adv = self.0.metrics_indexed(space_g, px).advance_width;
         let mut lines = vec![String::new()];

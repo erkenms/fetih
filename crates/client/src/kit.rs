@@ -214,9 +214,12 @@ pub fn line(
     value: &str,
     dpi: f32,
 ) {
-    font.draw(gfx, f, label, at, PX, BRASS, dpi);
-    let x = (right - font.width(value, PX)).max(at.x + font.width(label, PX) + 4.0);
-    font.draw(gfx, f, value, Vec2::new(x, at.y), PX, CREAM, dpi);
+    let width = font.width(label, PX) + font.width(value, PX);
+    let px = PX * ((right - at.x - 4.0) / width).clamp(0.0, 1.0);
+    let at = at + Vec2::Y * ((PX - px) * 0.5);
+    font.draw(gfx, f, label, at, px, BRASS, dpi);
+    let x = right - font.width(value, px);
+    font.draw(gfx, f, value, Vec2::new(x, at.y), px, CREAM, dpi);
 }
 
 /// A window's title plate with its picture's words taken out: the rows of the plate between
@@ -277,13 +280,14 @@ impl Plate {
         }
         let at = window + self.at;
         f.quad(&self.key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
-        let w = font.width(title, TITLE_PX);
+        let px = font.fit(title, self.size.x, TITLE_PX);
+        let w = font.width(title, px);
         let pos = at
             + Vec2::new(
                 ((self.size.x - w) / 2.0).round(),
-                ((self.size.y - TITLE_PX) / 2.0).round() - 1.0,
+                ((self.size.y - px) / 2.0).round() - 1.0,
             );
-        font.draw(gfx, f, title, pos, TITLE_PX, BRASS, dpi);
+        font.draw(gfx, f, title, pos, px, BRASS, dpi);
     }
 }
 
@@ -355,7 +359,7 @@ impl Pill {
             f,
             font,
             at,
-            min,
+            min.max(Self::width(font, label)),
             label,
             down,
             if down { LABEL_DOWN } else { BRASS },
@@ -370,7 +374,7 @@ impl Pill {
         f: &mut Frame,
         font: &Font,
         at: Vec2,
-        min: f32,
+        width: f32,
         label: &str,
         down: bool,
         color: [f32; 4],
@@ -380,8 +384,9 @@ impl Pill {
         if !gfx.has(key) {
             gfx.upload(key, if down { &self.down } else { &self.up });
         }
-        let text = font.width(label, TITLE_PX);
-        let size = Vec2::new((text + 2.0 * CAP as f32).ceil().max(min), PILL.1 as f32);
+        let px = font.fit(label, width - 2.0 * CAP as f32, TITLE_PX);
+        let text = font.width(label, px);
+        let size = Vec2::new(width, PILL.1 as f32);
         let (cap, w) = (CAP as f32, (2 * CAP + 1) as f32);
         let mid = (cap + 0.5) / w;
         f.quad(
@@ -408,9 +413,9 @@ impl Pill {
         let pos = at
             + Vec2::new(
                 ((size.x - text) / 2.0).round(),
-                ((size.y - TITLE_PX) / 2.0).round() - 1.0,
+                ((size.y - px) / 2.0).round() - 1.0,
             );
-        font.draw(gfx, f, label, pos, TITLE_PX, color, dpi);
+        font.draw(gfx, f, label, pos, px, color, dpi);
         size
     }
 }
