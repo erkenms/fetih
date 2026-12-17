@@ -6285,7 +6285,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     .travel_to(game.world.cell_to_world(target), Travel::Charge),
                 "esc" => {
                     if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
-                        game.ui.toggle_exit();
+                        game.ui.escape();
                     }
                 }
                 "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
@@ -7051,17 +7051,9 @@ impl ApplicationHandler for App {
                     }
                 } else if !event.repeat {
                     match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Escape) => {
-                            if self.game.ui.npc_dialog_open() {
-                                self.game.ui.activate("173-1180");
-                            } else if self.game.ui.shop_open() {
-                                self.game.ui.close_shop();
-                            } else {
-                                self.game.ui.toggle_exit();
-                            }
-                        }
+                        PhysicalKey::Code(KeyCode::Escape) => self.game.ui.escape(),
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
-                            self.game.ui.focus_chat();
+                            self.game.ui.enter();
                         }
                         PhysicalKey::Code(code)
                             if !self.mods.control_key()
