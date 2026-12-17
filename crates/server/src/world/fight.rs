@@ -23,15 +23,13 @@ const ARROW_MS_PER_PIXEL: f64 = 0.7;
 const COUNTER_KILL_MS: f64 = 15_000.0;
 
 /// What the tree's chances leave: a bleed's bites a second apart, a broken armor's time and
-/// what it takes off a hero's defense or adds to a monster's hurt, a stun, a slow and how much
-/// longer a slowed monster's steps take.
+/// what it takes off a hero's defense or adds to a monster's hurt, a stun and a slow.
 const BLEED_BITES: u32 = 3;
 const BLEED_EVERY_MS: f64 = 1000.0;
 const BREAK_MS: f64 = 5000.0;
 const BREAK_SHARE: u32 = 30;
 const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
-pub(super) const SLOW_STEP: f64 = 1.6;
 /// A foe below this share of its life takes an execute's more.
 const EXECUTE_BELOW: u32 = 33;
 /// Life and mana regeneration come this often.
@@ -600,8 +598,8 @@ impl World {
                     m.marks.slow_until = now + SLOW_MS;
                 }
             }
-            Target::Hero(q) => {
-                let Some(q) = self.players.get_mut(&q).filter(|q| !q.dead()) else {
+            Target::Hero(id) => {
+                let Some(q) = self.players.get_mut(&id).filter(|q| !q.dead()) else {
                     return;
                 };
                 if broken {
@@ -610,7 +608,13 @@ impl World {
                 if bleed.is_some() {
                     q.fight.bleed = bleed;
                 }
-                // TODO: stun and slow a hero once its client can be held still and slowed.
+                if slow {
+                    q.fight.status.slowed_until = now + SLOW_MS;
+                }
+                if stun {
+                    q.fight.status.stunned_until = now + STUN_MS;
+                    self.cancel_pending(id);
+                }
             }
         }
     }
@@ -1229,6 +1233,11 @@ impl World {
                     .black_spot_until = until(secs.min(60))
             }
             Buff { share, secs } => {
+                let scale = self.players[&by]
+                    .hero
+                    .tree
+                    .buff_scale(self.players[&by].worn_inv().worn_items());
+                let until = |secs: u32| now + f64::from(secs) * 1000.0 * scale;
                 let st = &mut self.players.get_mut(&id).unwrap().fight.status;
                 let value = Some((share.min(300), until(secs.min(300))));
                 match spell.map(|(id, _)| id) {
@@ -1543,6 +1552,7 @@ impl World {
         let p = &self.players[&id];
         if p.dead()
             || p.fight.status.vortex(now)
+            || p.fight.status.stunned(now)
             || !self.hostile(id, target, now)
             || now + SLACK_MS < p.fight.next_swing
         {
@@ -1594,19 +1604,23 @@ impl World {
         let mut inv = p.inv();
         let bow = inv.bow();
         let knife = bow.is_none().then(|| inv.knife()).flatten();
+        let more = p
+            .hero
+            .tree
+            .reach(inv.worn_items(), bow.is_some() || knife.is_some());
         let range = if let Some(bow) = bow {
             let Some(ammo) = inv.ready_arrows(profession, level) else {
                 return;
             };
-            rules::gear::attack_range(Some(bow), Some(ammo.id))
+            rules::gear::attack_range(Some(bow), Some(ammo.id)) + more
         } else if let Some(knife) = knife {
-            rules::gear::attack_range(Some(knife), Some(knife))
+            rules::gear::attack_range(Some(knife), Some(knife)) + more
         } else {
             let range = rules::gear::attack_range(inv.worn(Gear::Right), None);
             if matches!(target, Target::Hero(_)) {
-                range.min(hero::MELEE_RANGE)
+                range.min(hero::MELEE_RANGE) + more
             } else {
-                range
+                range + more
             }
         };
         if gap > range + SLACK_CELLS {
@@ -1614,13 +1628,14 @@ impl World {
         }
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
+        let swing_scale = p.hero.tree.swing_scale(inv.worn_items());
         if bow.is_some() {
             inv.spend_arrow();
             self.players.get_mut(&id).unwrap().apply_inv(&inv);
         }
         let p = self.players.get_mut(&id).unwrap();
         p.gesture = 0;
-        p.fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS };
+        p.fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS } * swing_scale;
         if no_crop {
             self.dismount(id);
         }
@@ -1864,6 +1879,7 @@ impl World {
         let st = &p.fight.status;
         if p.dead()
             || st.vortex(now)
+            || st.stunned(now)
             || (matches!(skill_id, FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
         {
             return;
@@ -2014,7 +2030,11 @@ impl World {
         let hero_level = p.hero.level;
         let continued = st.continued_xp(now) == Some(skill_id);
         let is_xp = s.tab == data::Tab::Xp;
-        let duration = (f64::from(rank.step_secs) * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
+        let duration = if is_xp {
+            (f64::from(rank.step_secs) * 1000.0).max(20_000.0)
+        } else {
+            f64::from(rank.step_secs) * 1000.0 * p.hero.tree.buff_scale(p.worn_inv().worn_items())
+        };
         let share = rank.weapon_share().unwrap_or(100);
         let ranged = matches!(s.represent, VOLLEY | FAN_ARROWS);
         let mut shots = match (s.represent, aim) {

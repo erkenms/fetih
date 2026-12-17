@@ -1246,7 +1246,7 @@ impl World {
         let m = self.monsters.get_mut(&id).unwrap();
         m.next_step = now
             + if now < m.marks.slow_until {
-                STEP_MS * fight::SLOW_STEP
+                STEP_MS * rules::status::SLOW_STEP
             } else {
                 STEP_MS
             };
@@ -2056,17 +2056,20 @@ impl World {
                     false => 1.0,
                 };
                 // A steed jumps no faster than its rider.
+                // The tree's pace and a slow are to steps, not jumps.
+                let pace = p.hero.tree.pace(p.worn_inv().worn_items()) * st.slow(now);
                 let cost = match step {
                     net::Step::Jump => JUMP_MS / haste,
                     net::Step::Charge => {
                         RUN_CELL_MS * f64::from(d)
                             / f64::from(rules::gear::CHARGE_PACE)
                             / haste.max(mount_speed)
+                            / pace
                     }
-                    _ => RUN_CELL_MS * f64::from(d) / haste.max(mount_speed),
+                    _ => RUN_CELL_MS * f64::from(d) / haste.max(mount_speed) / pace,
                 };
                 let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
-                let shackled = p.shackled(now);
+                let shackled = p.shackled(now) || st.stunned(now);
                 // The client stops charging and jumps by vigor it last heard of; only refuse a
                 // steed with none left.
                 let balked = match step {
@@ -3684,6 +3687,34 @@ mod tests {
         let later = world.now() + 5000.0;
         world.fight_tick(later);
         assert_eq!(world.players[&2].hero.hp, 16);
+    }
+
+    #[test]
+    fn a_stunned_hero_neither_swings_nor_casts() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _one = join(&mut world, 1, "Dazed");
+        let two = join(&mut world, 2, "Standing");
+        let (map, from, to) = arena(&mut world, 1);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        let now = world.now();
+        let p = world.players.get_mut(&1).unwrap();
+        p.fight.status.stunned_until = now + 60_000.0;
+        p.fight.next_swing = 0.0;
+        world.handle(
+            1,
+            Up::Swing {
+                target: net::Target::Hero(2),
+                action: 0,
+            },
+        );
+        land(&mut world);
+        assert!(
+            !two.try_iter()
+                .any(|msg| matches!(msg, Down::Struck { id: 2, .. }))
+        );
     }
 
     #[test]
