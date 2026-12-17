@@ -148,8 +148,8 @@ pub struct Hero {
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
-    pub practice: std::collections::HashMap<u32, u32>,
     pub subclasses: net::Subclasses,
+    pub tree: net::Tree,
     /// When it died; none while it lives.
     pub died: Option<f64>,
     /// Dead and walking as a ghost.
@@ -230,8 +230,8 @@ impl Hero {
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
-            practice: Default::default(),
             subclasses: Default::default(),
+            tree: Default::default(),
             died: None,
             ghost: false,
             cell: IVec2::ZERO,
@@ -372,7 +372,13 @@ impl Hero {
     }
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
-        rules::hero::stats(self.profession, self.level, worn, &self.subclasses)
+        rules::hero::stats(
+            self.profession,
+            self.level,
+            worn,
+            &self.subclasses,
+            &self.tree,
+        )
     }
 
     fn next_exp(&self) -> u64 {

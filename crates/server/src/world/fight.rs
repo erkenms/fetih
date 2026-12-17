@@ -149,47 +149,23 @@ impl Player {
             self.hero.level,
             inv.worn_items(),
             &self.hero.subclasses,
+            &self.hero.tree,
         )
     }
 
-    /// What its active subclass gives of `gift`.
-    pub(super) fn gift(&self, gift: data::Gift) -> u32 {
-        self.hero.subclasses.gift(gift)
+    /// What its subclasses and passive tree give of `gift`, for what it wears.
+    pub(super) fn gift(&self, gift: data::Gift) -> i32 {
+        let inv = self.worn_inv();
+        self.hero.subclasses.gift(gift) as i32 + self.hero.tree.gift(gift, inv.worn_items())
+    }
+
+    /// `gift` as a share of 100: none below 0, all above 100.
+    pub(super) fn share(&self, gift: data::Gift) -> u32 {
+        self.gift(gift).clamp(0, 100) as u32
     }
 
     pub(super) fn power(&self) -> u32 {
         hero::battle_power(self.hero.level, &self.worn_inv())
-    }
-
-    fn train(&mut self, id: u32) {
-        let Some((mut level, skill, rank)) = self.known(id) else {
-            return;
-        };
-        if rank.need_exp == 0 || self.hero.level < rank.need_level || level + 1 >= skill.ranks.len()
-        {
-            return;
-        }
-        let mut exp = self
-            .hero
-            .practice
-            .iter()
-            .find(|p| p.0 == id)
-            .map_or(0, |p| p.1);
-        exp = exp.saturating_add(self.hero.level.max(1));
-        self.hero.practice.retain(|p| p.0 != id);
-        if exp >= rank.need_exp {
-            level += 1;
-            exp = 0;
-            self.hero.skills.iter_mut().find(|s| s.0 == id).unwrap().1 = level;
-        } else {
-            self.hero.practice.push((id, exp));
-        }
-        self.dirty = true;
-        self.tell(Down::Practice {
-            skill: id,
-            level,
-            exp,
-        });
     }
 
     /// A skill it knows: its level and its numbers there.
@@ -504,20 +480,20 @@ impl World {
             damage = damage * u64::from(xp) / 100;
         }
         let resist = match target {
-            Target::Hero(q) => self.aura_power(q, FEND_AURA, now) + self.immunity(target),
+            Target::Hero(q) => self.aura_power(q, FEND_AURA, now) as i32 + self.immunity(target),
             Target::Monster(_) => 0,
         };
-        let crit = (self.aura_power(by, TYRANT_AURA, now)
-            + self.players[&by].gift(data::Gift::CriticalStrike))
-        .saturating_sub(resist);
-        if crit > 0 && self.below(100) < crit {
+        let crit = self.aura_power(by, TYRANT_AURA, now) as i32
+            + self.players[&by].gift(data::Gift::CriticalStrike)
+            - resist;
+        if crit > 0 && (self.below(100) as i32) < crit {
             damage = damage * 3 / 2;
         }
         damage.clamp(1, u64::from(u32::MAX)) as u32
     }
 
-    /// A Chi Master's immunity, off the chance of a critical strike on it.
-    fn immunity(&self, target: Target) -> u32 {
+    /// Immunity (a Chi Master's, the tree's), off the chance of a critical strike on it.
+    fn immunity(&self, target: Target) -> i32 {
         match target {
             Target::Hero(q) => self
                 .players
@@ -527,14 +503,12 @@ impl World {
         }
     }
 
-    /// A spell's damage; a Warlock's skill critical strike doubles it.
+    /// A spell's damage; skill critical strike (a Warlock's, the tree's) doubles it.
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> u32 {
         let p = &self.players[&by];
         let damage = p.stats().magic_attack.saturating_add(power).max(1);
-        let crit = p
-            .gift(data::Gift::SkillCriticalStrike)
-            .saturating_sub(self.immunity(target));
-        if crit > 0 && self.below(100) < crit {
+        let crit = p.gift(data::Gift::SkillCriticalStrike) - self.immunity(target);
+        if crit > 0 && (self.below(100) as i32) < crit {
             damage.saturating_mul(2)
         } else {
             damage
@@ -595,6 +569,9 @@ impl World {
                 fatal,
             },
         );
+        if !poison {
+            self.leech(by, dealt);
+        }
         // A practice target gives no experience, loot, or KO extension.
         if !poison && !passive && self.players.contains_key(&by) {
             self.credit(by, dealt, killed.is_some(), now);
@@ -760,6 +737,7 @@ impl World {
             damage
         };
         let innocent = p.infamy(now).innocent();
+        let dealt = damage.min(p.hero.hp);
         p.hero.hp = p.hero.hp.saturating_sub(damage);
         p.dirty = true;
         let hp = p.hero.hp;
@@ -778,6 +756,7 @@ impl World {
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
         if let Target::Hero(by) = by {
+            self.leech(by, dealt);
             self.pk_attack(by, id, now);
         }
         if hp == 0 {
@@ -788,17 +767,43 @@ impl World {
         }
     }
 
-    /// Halves a blow on a hero whose Shield Block takes it.
+    /// Halves a blow on a hero whose Shield Block or block takes it, then takes its damage
+    /// reduction off.
     fn block(&mut self, id: u32, damage: u32, now: f64) -> u32 {
         let p = &self.players[&id];
-        if let Some(chance) = p.fight.status.shield_block(now)
-            && p.holds(rules::gear::SHIELD)
-            && self.below(100) < chance
+        let shield = p
+            .fight
+            .status
+            .shield_block(now)
+            .filter(|_| p.holds(rules::gear::SHIELD));
+        let block = p.share(data::Gift::Block);
+        let cut = p.share(data::Gift::DamageReduction);
+        let damage = if shield.is_some_and(|chance| self.below(100) < chance)
+            || (block > 0 && self.below(100) < block)
         {
             self.tell_near(id, Down::Blocked { id });
-            return (damage / 2).max(1);
+            (damage / 2).max(1)
+        } else {
+            damage
+        };
+        reduce(damage, cut)
+    }
+
+    /// Hero `by` heals its life leech's share of `dealt`.
+    fn leech(&mut self, by: u32, dealt: u32) {
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
+        let share = p.share(data::Gift::LifeLeech);
+        let heal = dealt * share / 100;
+        if heal == 0 || p.dead() {
+            return;
         }
-        damage
+        let max = p.stats().max_hp;
+        let p = self.players.get_mut(&by).unwrap();
+        p.hero.hp = (p.hero.hp + heal).min(max);
+        p.dirty = true;
+        self.send_me(by);
     }
 
     /// Hero `by` hurts hero `id` for `damage`: its defense buffs count, and a weapon's blow
@@ -816,12 +821,15 @@ impl World {
         }
         let stats = p.stats();
         let damage = if physical {
-            let defense = p.fight.status.defense(stats.defense, now);
+            // Armor piercing goes through that much of its defense.
+            let piercing = self.players[&by].share(data::Gift::ArmorPiercing);
+            let defense = p.fight.status.defense(stats.defense, now) * (100 - piercing) / 100;
             self.block(id, mitigate(damage, defense), now)
         } else {
-            // A Sage's penetration goes through that much of it.
-            let penetration = self.players[&by].gift(data::Gift::Penetration).min(100);
-            mitigate(damage, stats.magic_defense * (100 - penetration) / 100)
+            // Penetration (a Sage's, the tree's) goes through that much of it.
+            let penetration = self.players[&by].share(data::Gift::Penetration);
+            let cut = p.share(data::Gift::MagicDamageReduction);
+            reduce(mitigate(damage, stats.magic_defense * (100 - penetration) / 100), cut)
         };
         self.take_blow(id, Target::Hero(by), damage, now);
     }
@@ -1244,7 +1252,6 @@ impl World {
             rank.percent
         };
         if self.below(100) < chance {
-            self.players.get_mut(&by).unwrap().train(GAPING_WOUNDS);
             let spell = Spell::new(
                 by,
                 GAPING_WOUNDS,
@@ -1537,7 +1544,6 @@ impl World {
                 replaced_blow = true;
                 let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
                 spell.targets = Some(targets);
-                self.players.get_mut(&id).unwrap().train(kind);
                 let cast_aim = if sort == MORTAL_STRIKE {
                     Aim::Role(target)
                 } else {
@@ -1561,7 +1567,6 @@ impl World {
         if let Some((kind, level, chance)) = combo
             && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
         {
-            self.players.get_mut(&id).unwrap().train(kind);
             self.tell_near(
                 id,
                 Down::Cast {
@@ -1601,6 +1606,7 @@ impl World {
             } else {
                 st.accuracy_buff(now).unwrap_or(100)
             };
+            let accuracy = (accuracy as i32 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
             if dodge > 0 && self.below(100) < dodge {
                 self.tell_near(
@@ -1849,7 +1855,6 @@ impl World {
         // Paid for; what it turns on, on.
         let has_crop = inv.crop().is_some();
         let p = self.players.get_mut(&id).unwrap();
-        p.train(skill_id);
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
@@ -2299,7 +2304,6 @@ impl World {
         );
         let no_crop = p.worn_inv().crop().is_none();
         let p = self.players.get_mut(&id).unwrap();
-        p.train(skill_id);
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
@@ -2936,7 +2940,7 @@ impl World {
         let max_vigor = inv.max_vigor();
         let gesture = p.gesture;
         let max = p.stats();
-        let detox = p.gift(data::Gift::Detoxication);
+        let detox = p.share(data::Gift::Detoxication);
         let f = &mut p.fight;
         // A second of rest at a time, counted from when it began, as the client's bar fills;
         // an unridden steed rests whatever its hero does.
@@ -3070,4 +3074,9 @@ impl World {
             self.tell_near(id, Down::Looked { id, look });
         }
     }
+}
+
+/// `damage` less `cut` percent of it, at least 1.
+fn reduce(damage: u32, cut: u32) -> u32 {
+    (u64::from(damage) * u64::from(100 - cut.min(100)) / 100).max(1) as u32
 }

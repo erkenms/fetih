@@ -90,6 +90,18 @@ fn art(name: &str) -> String {
     }
 }
 
+/// The second screen's silhouette of a class's hero (by any of its professions).
+pub(crate) fn silhouette(profession: u8, woman: bool) -> String {
+    let class = |r: &&Role| r.profession / 10 == profession / 10;
+    let role = ROLES
+        .iter()
+        .filter(class)
+        .find(|r| r.woman == woman)
+        .or_else(|| ROLES.iter().find(class))
+        .unwrap_or(&ROLES[0]);
+    art(role.silhouette)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Choose,

@@ -51,7 +51,7 @@ const FADE_MS: f64 = 400.0;
 /// copies stay off a 21:9 screen.
 const SKY_SCALE: f32 = 0.55;
 const MOON: Vec2 = Vec2::new(330.0, 210.0);
-const MOON_IN_SKY: Vec2 = Vec2::new(1120.0, 630.0);
+pub(crate) const MOON_IN_SKY: Vec2 = Vec2::new(1120.0, 630.0);
 /// The heroes' standing action, a frame each 66 ms, as the equipment window shows them.
 const STAND: u32 = 100;
 const STAND_MS: f32 = 66.0;

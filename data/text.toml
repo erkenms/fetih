@@ -49,12 +49,7 @@ understood = "Anlıyorum."
 pk_too_high = "PK puanın %s ya da daha fazla; sana yardım edemem."  # You have %s or more PK points; I can't help you.
 
 # A skill's tip: its level, and what it takes to raise it.
-skill_level_first = "Seviye: Başlangıç"  # Level: Elementary
 skill_level = "Seviye: %s"  # Level: %s
-skill_fixed = "Sabit"  # Fixed
-skill_needs_level = "%s. seviyede yükseltilebilir."  # Upgradable at level %s
-skill_upgradable = "Yükseltilebilir."  # Upgradable
-skill_exp = "Tecrübe: %s"  # EXP: %s
 
 # Chat: the channel buttons, and what a line in each starts with.
 channel_talk = "Konuş"
@@ -81,7 +76,6 @@ exit_question = "Şimdi ne yapmak istersin?"  # What would you like to do now?
 page_role = "Statü"
 page_equipment = "Ekipman"
 page_alternate = "Yedek"  # Alternate Equipment
-page_skill = "Yetenek"
 role_name = "İsim"
 role_level = "Seviye"
 role_exp = "Tecrübe"
@@ -91,11 +85,6 @@ role_spouse = "Eş"
 role_guild = "Lonca"
 role_position = "Pozisyon"
 role_title = "Unvan"
-attr_strength = "Kuvvet"
-attr_agility = "Çeviklik"
-attr_vitality = "Hayatiyet"
-attr_spirit = "Maneviyat"
-attr_points = "Öznitelik Puanı"
 
 # The line at the top left: cell, round trip, frame rate.
 status_line = "(%s) Ping: %s; FPS: %s"  # [%s] (%03d,%03d) Ping: %s; Fps: %02d; %02d/%02d/%d %s %02d:%02d
@@ -108,19 +97,22 @@ stat_defense = "Savunma"
 stat_magic_attack = "Büyü Saldırısı"
 stat_magic_defense = "Büyü Savunması"
 stat_dodge = "Kaçınma"
-stat_agility = "Çeviklik"
 stat_accuracy = "İsabet"
 stat_critical = "Kritik Vuruş"
 stat_magic_critical = "Büyü Kritiği"
 stat_immunity = "Bağışıklık"
 stat_penetration = "Delme"
 stat_block = "Blok"
-stat_breakthrough = "Kırılma"
-stat_counteraction = "Karşı Koyma"
-stat_final_attack = "Son Saldırı"
-stat_final_magic_attack = "Son Büyü Saldırısı"
-stat_final_damage_reduction = "Son Hasar Azaltma"
-stat_final_magic_damage_reduction = "Son Büyü Hasarı Azaltma"
+stat_armor_piercing = "Zırh Delme"
+stat_detoxication = "Zehir Direnci"
+stat_life_leech = "Can Emme"
+stat_damage_reduction = "Hasar Azaltma"
+stat_magic_damage_reduction = "Büyü Hasarı Azaltma"
+tree_title = "Yetenek Ağacı"
+tree_points = "Yetenek Puanı"
+tree_reset = "Sıfırla"
+tree_rank = "Derece: %s/%s"
+tree_weapons = "%s tutarken"
 
 # An item's tip.
 quality_refined = "Rafine"  # Refined
@@ -196,7 +188,6 @@ kind_scepter = "Asa"  # Scepter
 kind_scythe = "Tırpan"  # NinjaScythe
 kind_shield = "Kalkan"  # Shield
 kind_shield_accessory = "Kalkan Aksesuarı"  # ShieldAccessory
-kind_skill_book = "Yetenek Kitabı"  # SkillBook
 kind_spear = "Mızrak"  # Spear
 kind_steed = "Binek"  # Steed
 kind_crop = "Kırbaç"  # Riding Crop
@@ -234,7 +225,6 @@ shop_mount = "Binek"
 shop_scroll = "Parşömen"
 shop_hp = "Can"
 shop_mp = "Mana"
-shop_book = "Kitap"
 shop_other = "Diğer"
 
 bank = "Banka"

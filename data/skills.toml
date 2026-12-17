@@ -1,7 +1,7 @@
 # Skills, by our own key.
 #
-# `type` is the client's magic type, which its art is still found by; `classes.toml` says who
-# learns which. `about` is the skill's tip; a `{field}` in it takes the number of the skill's
+# `type` is the client's magic type, which its art is still found by; `tree.toml` says where a
+# hero learns it. `about` is the skill's tip; a `{field}` in it takes the number of the skill's
 # level: mana, power, share (% of a normal blow), bonus (share - 100), close (% of a
 # blow up close), distance, range, percent (a chance), secs, times, cool (seconds). The comment
 # over each is the client's English: its name and its first level's tip.
@@ -10,12 +10,11 @@
 # (kung_fu, magic or xp), `weapon` (what it needs held, by item number / 1000, several packed
 # in one), `represent` (how it's thrown), `needs_status` and `status` (a form it needs, the
 # status it gives), `shake` (for a skill that shakes the view, ms from the cast: [when it
-# starts up, when it drops from the top, when it's at rest]) and its `levels`. Then a number, or one for each level: mana,
-# power (from 30000 on, 30000 + a share of a normal blow), close, distance, range, percent,
-# secs, times, exp (to the next level), hero_level (the level it takes to raise), and its
-# timing in milliseconds: cooldown, intone, trace (what flies: [speed, acceleration]),
-# trace_delay, target_delay, wound_delay, lead. A number left out is 0; `{ base = B, step = S }`
-# is B at the first level and S more at each next.
+# starts up, when it drops from the top, when it's at rest]) and its `levels`. Then a number, or
+# one for each level: mana, power (from 30000 on, 30000 + a share of a normal blow), close,
+# distance, range, percent, secs, times, and its timing in milliseconds: cooldown, intone, trace
+# (what flies: [speed, acceleration]), trace_delay, target_delay, wound_delay, lead. A number
+# left out is 0; `{ base = B, step = S }` is B at the first level and S more at each next.
 
 # Trojan.
 # Cyclone: +Attack frequency
@@ -32,7 +31,6 @@ levels = 1
 power = 30020
 percent = 100
 secs = 20
-hero_level = 3
 
 # Accuracy: Increase hit rate
 [accuracy]
@@ -49,7 +47,6 @@ levels = 1
 power = 30300
 percent = 100
 secs = 120
-hero_level = 15
 
 # Hercules: Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 85% damage on all targets within 3 paces. Cost: 30 Stamina.
 [hercules]
@@ -65,8 +62,6 @@ power = { base = 30080, step = 5 }
 distance = 10
 range = [3, 4, 4, 5, 6]
 percent = 100
-exp = [167600, 590000, 1216800, 2948000, 0]
-hero_level = [40, 50, 60, 70, 0]
 
 # SpiritHealing: Recover HP
 [spirit_healing]
@@ -83,8 +78,6 @@ levels = 5
 power = { base = 320, step = 110 }
 distance = 5
 percent = 100
-exp = [280000, 280000, 2000000, 2000000, 0]
-hero_level = [40, 50, 60, 70, 0]
 
 # FastBlade: Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina.
 [fast_blade]
@@ -101,8 +94,6 @@ power = { base = 30110, step = 5 }
 distance = 10
 range = { base = 6, step = 1 }
 percent = 100
-exp = [100000, 300000, 741000, 1440000, 0]
-hero_level = [40, 50, 60, 70, 0]
 cooldown = 500
 
 # ScentSword: Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina.
@@ -120,8 +111,6 @@ power = { base = 30110, step = 5 }
 distance = 10
 range = { base = 6, step = 1 }
 percent = 100
-exp = [100000, 300000, 741000, 1440000, 0]
-hero_level = [40, 50, 60, 70, 0]
 cooldown = 500
 
 # CruelShade: Cost stamina to make enemy lose HP
@@ -137,8 +126,6 @@ levels = 5
 power = { base = 30010, step = 5 }
 distance = 5
 percent = 100
-exp = [371, 594, 594, 742, 0]
-hero_level = [15, 35, 50, 70, 0]
 
 # SuperCyclone: XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for 40 seconds. Note: Cannot recover XP while in use.
 [super_cyclone]
@@ -171,8 +158,6 @@ close = 13
 distance = 26
 range = 2
 percent = 100
-exp = [432697, 7211622, 14423244, 144232437, 0]
-hero_level = [40, 65, 85, 110, 0]
 trace_delay = 231
 
 # MortalStrike: Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 30% chance to cause 185% of normal damage on human targets within a certain range. 200% damage to monsters.
@@ -190,8 +175,6 @@ power = { base = 30200, step = 25 }
 close = 35
 range = 5
 percent = { base = 25, step = 5 }
-exp = [42410, 314259, 628517, 2095057, 0]
-hero_level = [15, 45, 80, 110, 0]
 
 # TwilightDance: Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 92% of normal damage on all the targets within range by the first wave, 102% by the second wave, and 120% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost.
 [twilight_dance]
@@ -208,8 +191,6 @@ close = 1189
 range = 3
 percent = 100
 times = 3
-exp = [1065270, 11836334, 59181672, 591816723, 0]
-hero_level = [40, 65, 85, 110, 0]
 cooldown = 4000
 trace_delay = 500
 
@@ -228,7 +209,6 @@ levels = 1
 power = 31000
 percent = 100
 secs = 20
-hero_level = 3
 
 # Shield: Increase defense
 [shield]
@@ -245,7 +225,6 @@ levels = 1
 power = 30300
 percent = 100
 secs = 120
-hero_level = 15
 
 # Roar: Increase all teammates' XP
 [roar]
@@ -259,7 +238,6 @@ tab = "xp"
 represent = 1
 levels = 1
 percent = 100
-hero_level = 40
 
 # Dash: Knock back and attack the target
 [dash]
@@ -290,8 +268,6 @@ levels = 5
 power = { base = 135, step = 15 }
 distance = [13, 14, 14, 14, 15]
 percent = 100
-exp = [250, 250, 500, 500, 0]
-hero_level = [70, 80, 90, 100, 0]
 trace = [100, 300]
 
 # IronShirt: +Physical defense
@@ -309,7 +285,6 @@ levels = 1
 power = 30400
 percent = 100
 secs = 20
-hero_level = 15
 cooldown = 5101
 
 # Shield Block: Increase the shield block rate by 10%. Cost: 50 SP. Duration: 30 seconds.
@@ -327,8 +302,6 @@ levels = 5
 power = { base = 10, step = 5 }
 percent = 100
 secs = { base = 30, step = 10 }
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [40, 50, 70, 90, 110]
 cooldown = 500
 
 # DefensiveStance: Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you 200% P-Def for 2 minutes. Use it again to cancel the effect. Can't be used in the clan war.
@@ -345,8 +318,6 @@ levels = 5
 power = { base = 30200, step = 25 }
 percent = 100
 secs = { base = 120, step = 30 }
-exp = [6750, 6750, 6750, 6750, 0]
-hero_level = [70, 80, 85, 90, 100]
 intone = 500
 
 # MagicDefender: Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 12 seconds.
@@ -363,8 +334,6 @@ levels = 5
 range = 4
 percent = 100
 secs = { base = 22, step = 2 }
-exp = [950, 1190, 1442, 1690, 0]
-hero_level = [40, 50, 70, 90, 110]
 cooldown = { base = 12000, step = -1000 }
 intone = 500
 
@@ -384,8 +353,6 @@ close = 15
 distance = 20
 range = 3
 percent = 100
-exp = [191500, 758600, 1564500, 3685000, 0]
-hero_level = [30, 50, 70, 90, 110]
 wound_delay = 500
 
 # Archer.
@@ -404,8 +371,6 @@ power = { base = 30050, step = 5 }
 distance = [15, 16, 18, 19, 20]
 range = [8, 9, 10, 12, 13]
 percent = 100
-exp = [125000, 187500, 312500, 375000, 0]
-hero_level = [32, 45, 60, 70, 0]
 cooldown = 1000
 
 # RapidFire: Requires a bow to be equipped. Inflict 150% normal damage.
@@ -422,8 +387,6 @@ levels = 5
 power = { base = 30150, step = 40 }
 distance = [15, 16, 18, 19, 20]
 percent = 100
-exp = [125000, 187500, 312500, 375000, 0]
-hero_level = [56, 70, 85, 100, 0]
 
 # ArrowRain: XP skill. Requires a bow to be equipped. Cast powerful arrows to attack.
 [arrow_rain]
@@ -474,8 +437,6 @@ power = { base = 30200, step = 40 }
 distance = 15
 percent = 100
 secs = { base = 60, step = 15 }
-exp = [2250, 3000, 3000, 3750, 0]
-hero_level = [83, 90, 95, 105, 0]
 intone = 5000
 
 # PathOfShadow: Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal.
@@ -491,7 +452,6 @@ represent = 1
 status = 145
 levels = 1
 percent = 100
-hero_level = 40
 
 # MortalWound: Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 400% of damage. Cost: 15 Stamina.
 [mortal_wound]
@@ -508,8 +468,6 @@ levels = 5
 power = { base = 30400, step = 25 }
 distance = 15
 percent = 100
-exp = [900000, 3500000, 8000000, 12000000, 0]
-hero_level = [40, 60, 80, 100, 0]
 
 # SpiritFocus: Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 250%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma.
 [spirit_focus]
@@ -528,8 +486,6 @@ power = { base = 30250, step = 20 }
 distance = 15
 percent = 100
 secs = { base = 60, step = 20 }
-exp = [37056, 66011, 116140, 192800, 0]
-hero_level = [90, 95, 100, 110, 0]
 intone = 5000
 
 # BlisteringWave: Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 280% of normal damage on all targets within 12 spaces. Cost: 30 SP.
@@ -549,8 +505,6 @@ close = 45
 distance = 15
 range = 12
 percent = 100
-exp = [900000, 3500000, 8000000, 12000000, 0]
-hero_level = [70, 80, 90, 100, 0]
 cooldown = 500
 
 # DaggerStorm: Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 140% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds.
@@ -570,8 +524,6 @@ close = 1058
 distance = 10
 range = 4
 percent = 100
-exp = [900000, 3500000, 8000000, 12000000, 0]
-hero_level = [100, 105, 110, 115, 0]
 cooldown = 20000
 
 # KineticSpark: Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 22% chance to fragment upon impact and cause extra damage on up to 4 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate.
@@ -592,8 +544,6 @@ range = 5
 percent = { base = 15, step = 5 }
 secs = 1000000
 times = [4, 4, 5, 6, 6]
-exp = [37056, 66011, 116140, 192800, 0]
-hero_level = [50, 60, 70, 80, 0]
 cooldown = 1000
 trace = [8, 2]
 
@@ -615,7 +565,6 @@ distance = 20
 range = 12
 percent = 100
 secs = 45
-hero_level = 40
 cooldown = 1000
 
 # Fly: Requires a bow to be equipped. Fly for 40 seconds and dodge physical damage. Cost 100 Stamina.
@@ -651,8 +600,6 @@ power = { base = 30110, step = 5 }
 distance = 3
 range = 3
 percent = 100
-exp = [300000, 900000, 2223000, 4320000, 0]
-hero_level = [40, 70, 100, 120, 0]
 
 # ArcherBane: This skill will disable the target's Fly skill. Effect: reduce 10% of target's current HP. The lower battle power than the target's, the less accuracy. Stamina Cost: 35.
 [archer_bane]
@@ -687,8 +634,6 @@ range = 4
 percent = 80
 secs = 3
 times = 10
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [70, 80, 90, 100, 0]
 trace = [1, 20]
 trace_delay = 300
 target_delay = 800
@@ -728,7 +673,6 @@ power = 30500
 distance = 18
 percent = 100
 secs = 60
-hero_level = 3
 cooldown = 45000
 
 # PoisonStar: Make the target unable to use drugs for 5 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35.
@@ -748,8 +692,6 @@ range = 5
 percent = 80
 secs = { base = 5, step = 5 }
 times = 1
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [70, 90, 100, 120, 0]
 trace = [100, 1]
 
 # GapingWounds: Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 20% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces.
@@ -765,8 +707,6 @@ represent = 1
 levels = 5
 power = { base = 30020, step = 5 }
 percent = 30
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [1, 50, 70, 90, 110]
 cooldown = 500
 wound_delay = 500
 
@@ -785,8 +725,6 @@ power = { base = 30080, step = 5 }
 distance = 10
 range = [4, 4, 5, 6, 6]
 percent = 100
-exp = [167600, 590000, 1216800, 2948000, 0]
-hero_level = [40, 50, 60, 70, 100]
 wound_delay = 500
 
 # MortalDrag: Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 12% damage. Costs 20 Stamina. Cooldown: 6 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)
@@ -804,8 +742,6 @@ power = { base = 30010, step = 5 }
 close = 4
 distance = 6
 percent = 100
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [20, 40, 60, 80, 100]
 cooldown = { base = 6000, step = -250 }
 
 # Counter-Kill: When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 20% damage of your normal attack. It can be cast only once in 15 seconds.
@@ -821,8 +757,6 @@ levels = 5
 power = { base = 30020, step = 10 }
 distance = 20
 percent = 30
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [70, 90, 110, 120, 0]
 
 # SuperTwofoldBlade: Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 112% of normal damage, while it drops to 85% if the target is beyond 3 paces. Cost: 15 Stamina.
 [super_twofold_blade]
@@ -839,8 +773,6 @@ power = { base = 30085, step = 5 }
 close = { base = 110, step = 5 }
 distance = 5
 percent = 100
-exp = [300000, 900000, 2223000, 4320000, 0]
-hero_level = [40, 70, 100, 120, 0]
 wound_delay = 300
 
 # ShadowClone: After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 55% of normal damage. Click again to deactivate.
@@ -858,8 +790,6 @@ power = { base = 30055, step = 10 }
 distance = 15
 percent = 100
 secs = 9999999
-exp = [7400, 29600, 44400, 103600, 0]
-hero_level = [50, 65, 85, 100, 0]
 
 # FatalSpin: Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 30% chance to slay all targets within 7 paces in a square, causing 185% of normal damage on human targets. 200% damage to monsters.
 [fatal_spin]
@@ -876,8 +806,6 @@ power = { base = 30200, step = 25 }
 distance = 7
 range = 1
 percent = { base = 25, step = 5 }
-exp = [42410, 314259, 628517, 2095057, 0]
-hero_level = [15, 45, 80, 110, 0]
 
 # Monk.
 # TripleAttack: Unique skill for Monks. 40% chance to attack monsters 3 times in a row. 1/3 chance to successfully attack players. Must have Prayer Beads equipped.
@@ -894,8 +822,6 @@ levels = 5
 range = 30
 percent = { base = 40, step = 5 }
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [5, 40, 50, 60, 70]
 trace_delay = 300
 
 # Oblivion: XP skill. Move speed will increase. Inflict 200% damage on targets. For each monster killed within 30 seconds after the XP skill is activated, the EXP awarded will be increased by 1/2. If all 32 Prayer Beads have changed color within 30 seconds, the XP skill will end and maximum Exp awarded.
@@ -910,7 +836,6 @@ levels = 1
 power = 33
 percent = 100
 secs = 30
-hero_level = 15
 cooldown = 45000
 
 # WhirlwindKick: Equip Prayer Beads to cast. Kick all enemies within 3 paces to the air, inflicting 65% damage. When being hit, the targets cannot move. Effective against flying targets. Cost: 20 SP. Interval: 1.5 seconds.
@@ -928,8 +853,6 @@ power = { base = 30065, step = 5 }
 range = [3, 4, 4, 4, 5]
 percent = 100
 times = { base = 510, step = 75 }
-exp = [167600, 590000, 1216800, 2948000, 0]
-hero_level = [15, 30, 50, 70, 90]
 
 # TyrantAura: Add +30 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [tyrant_aura]
@@ -947,8 +870,6 @@ power = { base = 2, step = 2 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [20, 40, 60, 80, 100]
 intone = 500
 
 # FendAura: Add +2 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Aura at a time.
@@ -967,8 +888,6 @@ power = { base = 2, step = 2 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [20, 40, 60, 80, 100]
 intone = 500
 
 # Serenity: Dispel all adverse status effects on the caster. Cost: 50 SP and 50 MP. Interval: 3 seconds.
@@ -985,7 +904,6 @@ levels = 1
 mana = 50
 percent = 100
 secs = 10
-hero_level = 40
 cooldown = 3000
 intone = 500
 
@@ -1004,8 +922,6 @@ power = { base = 30100, step = 5 }
 distance = 4
 range = 5
 percent = 100
-exp = [300000, 900000, 2223000, 4320000, 0]
-hero_level = [40, 50, 70, 90, 110]
 intone = 500
 
 # Tranquility: Dispel all adverse status effects on a target, living or dead. Cost: 25 SP and 100 MP. Interval: 3 seconds.
@@ -1022,7 +938,6 @@ mana = 100
 distance = 20
 percent = 100
 secs = 2
-hero_level = 70
 cooldown = 3000
 intone = 500
 
@@ -1039,8 +954,6 @@ levels = 5
 distance = 15
 percent = 100
 secs = { base = 30, step = 15 }
-exp = [720, 860, 960, 1010, 0]
-hero_level = [90, 100, 110, 115, 120]
 cooldown = 10000
 intone = 500
 
@@ -1058,7 +971,6 @@ mana = 250
 distance = 20
 range = 20
 percent = 100
-hero_level = 100
 cooldown = 3000
 intone = 500
 
@@ -1078,8 +990,6 @@ power = { base = 30, step = 5 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [100, 105, 110, 115, 120]
 intone = 500
 
 # ElementalAura(Wood): Add +30 Wood Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
@@ -1098,8 +1008,6 @@ power = { base = 30, step = 5 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [100, 105, 110, 115, 120]
 intone = 500
 
 # ElementalAura(Water): Add +30 Water Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
@@ -1118,8 +1026,6 @@ power = { base = 30, step = 5 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [100, 105, 110, 115, 120]
 intone = 500
 
 # ElementalAura(Fire): Add +30 Fire Resistance to all team members within 30 pacess. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
@@ -1138,8 +1044,6 @@ power = { base = 30, step = 5 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [100, 105, 110, 115, 120]
 intone = 500
 
 # ElementalAura(Earth): Add +30 Earth Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
@@ -1158,8 +1062,6 @@ power = { base = 30, step = 5 }
 range = 30
 percent = 100
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [100, 105, 110, 115, 120]
 intone = 500
 
 # Pirate.
@@ -1177,8 +1079,6 @@ levels = 5
 range = 30
 percent = { base = 40, step = 5 }
 secs = 1000000
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [5, 40, 50, 60, 70]
 trace_delay = 300
 
 # BladeTempest: Equip a Rapier to cast. Attack all targets within 10 spaces in a square to inflict 95% damage and attach a Black Spot (must be learned), and cool down the Eagle Eye. Costs 20 SP.
@@ -1198,8 +1098,6 @@ distance = 20
 range = 1
 percent = 100
 secs = { base = 8, step = 1 }
-exp = [167600, 590000, 1216800, 2948000, 0]
-hero_level = [15, 30, 50, 70, 90]
 
 # Cannon Barrage: XP skill - Inflict 500% damage on all monsters or 20% normal damage on players within 5 paces, every second (100% damage to Bosses).
 [cannon_barrage]
@@ -1217,7 +1115,6 @@ distance = 10
 range = 5
 percent = 100
 secs = 60
-hero_level = 15
 cooldown = 1000
 
 # GaleBomb: Inflicts 20% damage on 3 targets within 5 spaces, pushing them back 6 spaces. Cost: 20 SP. Cooldown: 6 seconds. If the caster's BP is higher than the target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 BP difference (up to 20%).
@@ -1236,8 +1133,6 @@ close = 6
 distance = 10
 range = 5
 percent = 100
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [20, 40, 60, 80, 100]
 cooldown = 6000
 trace = [2, 20]
 trace_delay = 250
@@ -1256,8 +1151,6 @@ levels = 5
 power = { base = 30020, step = 5 }
 distance = 15
 percent = 100
-exp = [300000, 900000, 4446000, 12960000, 0]
-hero_level = [40, 50, 70, 90, 110]
 cooldown = 20000
 trace = [300, 300]
 
@@ -1277,8 +1170,6 @@ distance = 10
 range = 4
 percent = 100
 secs = [10, 11, 12, 14, 15]
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [40, 50, 70, 90, 110]
 cooldown = 15000
 trace = [2, 20]
 trace_delay = 250
@@ -1296,8 +1187,6 @@ represent = 1
 levels = 5
 percent = { base = 20, step = 5 }
 secs = { base = 8, step = 1 }
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [40, 60, 80, 100, 110]
 
 # Adrenaline Rush: Passive skill. When receiving damage, you have a 25% chance to end the cooldown of Eagle Eye.
 [adrenaline_rush]
@@ -1310,8 +1199,6 @@ tab = "magic"
 represent = 1
 levels = 5
 percent = { base = 20, step = 5 }
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [40, 50, 70, 90, 110]
 
 # Blackbeard`s Rage: XP skill. Hit 3 targets at most each time. Inflict 40% of normal damage on monsters, 20% of normal damage on players. Pistol should be equipped.
 [blackbeards_rage]
@@ -1330,8 +1217,6 @@ range = 5
 percent = 100
 secs = 60
 times = [3, 4, 4, 4, 5]
-exp = [628464, 1071730, 2823723, 6715536, 0]
-hero_level = [40, 50, 70, 90, 110]
 trace = [8, 2]
 
 # Kraken`s Revenge: Attach Black Spots on 3 opponents at most within 5 paces for 8 seconds. Consume 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt).
@@ -1349,8 +1234,6 @@ distance = 15
 range = 5
 percent = 100
 secs = { base = 8, step = 1 }
-exp = [5400, 12000, 16500, 27000, 0]
-hero_level = [70, 80, 90, 95, 100]
 cooldown = 10000
 intone = 500
 trace = [1, 300]
@@ -1371,8 +1254,6 @@ levels = 5
 power = { base = 310, step = 180 }
 distance = 5
 percent = 100
-exp = [268570, 268570, 459271, 459271, 0]
-hero_level = [44, 55, 65, 75, 0]
 
 # Thunder: Magic attack
 [thunder]
@@ -1389,8 +1270,6 @@ mana = { base = 5, step = 5 }
 power = { base = 15, step = 5 }
 distance = [9, 10, 10, 10, 11]
 percent = 100
-exp = [2000, 113060, 326107, 777950, 0]
-hero_level = [0, 10, 20, 30, 0]
 intone = 500
 lead = 66
 
@@ -1410,8 +1289,6 @@ mana = { base = 10, step = 30 }
 power = { base = 30, step = 60 }
 distance = [10, 10, 11, 12, 12]
 percent = 100
-exp = [2000, 12000, 30000, 64000, 0]
-hero_level = [0, 10, 20, 30, 0]
 intone = 1000
 
 # Lightning: Magic attack
@@ -1428,7 +1305,6 @@ power = 85
 distance = 9
 range = 9
 percent = 100
-hero_level = 3
 
 # Fire: Magic attack
 [fire]
@@ -1446,8 +1322,6 @@ mana = { base = 20, step = 5 }
 power = { base = 65, step = 10 }
 distance = [12, 12, 13, 14, 14]
 percent = 100
-exp = [3845410, 8887665, 8887665, 20968110, 0]
-hero_level = [40, 50, 60, 70, 0]
 intone = 500
 lead = 66
 
@@ -1465,7 +1339,6 @@ power = 115
 distance = 12
 range = 12
 percent = 100
-hero_level = 80
 
 # Revive: Revive
 [revive]
@@ -1497,8 +1370,6 @@ mana = { base = 150, step = 90 }
 power = { base = 70, step = 55 }
 distance = 10
 percent = 100
-exp = [27300, 121300, 283900, 595600, 0]
-hero_level = [40, 50, 60, 70, 0]
 
 # StarofAccuracy: Accuracy increased by 10 percent in 60 secs
 [star_of_accuracy]
@@ -1517,8 +1388,6 @@ power = { base = 30110, step = 5 }
 distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
-exp = [430, 520, 570, 620, 0]
-hero_level = [40, 40, 50, 60, 70]
 
 # MagicShield: Defense increased by 10 percent in 60 secs
 [magic_shield]
@@ -1537,8 +1406,6 @@ power = { base = 30110, step = 5 }
 distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
-exp = [430, 520, 570, 620, 0]
-hero_level = [40, 40, 50, 60, 70]
 
 # Invisibility: Invisible for 20 secs
 [invisibility]
@@ -1557,8 +1424,6 @@ power = 1
 distance = 14
 percent = 100
 secs = { base = 20, step = 10 }
-exp = [720, 860, 960, 1010, 0]
-hero_level = [60, 70, 80, 90, 0]
 
 # Stigma: Attack increased by 10 percent in 60 secs
 [stigma]
@@ -1577,8 +1442,6 @@ power = { base = 30110, step = 5 }
 distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
-exp = [430, 520, 570, 620, 0]
-hero_level = [40, 40, 50, 60, 70]
 
 # Pray: Revive a teammate
 [pray]
@@ -1594,7 +1457,6 @@ levels = 1
 mana = 1000
 distance = 12
 percent = 100
-hero_level = 70
 
 # AdvancedCure: Recover HP
 [advanced_cure]
@@ -1611,8 +1473,6 @@ mana = { base = 160, step = 25 }
 power = { base = 300, step = 50 }
 distance = [10, 10, 11, 12, 12]
 percent = 100
-exp = [500000, 720000, 980000, 1280000, 0]
-hero_level = [81, 91, 101, 111, 0]
 intone = 1000
 
 # Nectar: Recover teammates' HP
@@ -1630,8 +1490,6 @@ mana = { base = 600, step = 55 }
 power = { base = 350, step = 55 }
 distance = 10
 percent = 100
-exp = [163600, 303700, 727200, 1075800, 0]
-hero_level = [94, 104, 114, 118, 0]
 
 # WaterElf: Transform
 [water_elf]
@@ -1648,8 +1506,6 @@ power = [2005, 2007, 2009, 2041, 2043]
 distance = 5
 percent = 100
 secs = { base = 40, step = 5 }
-exp = [130, 196, 2184, 5689, 0]
-hero_level = [55, 75, 90, 110, 0]
 
 # DivineHare: Transform
 [divine_hare]
@@ -1666,8 +1522,6 @@ power = [2020, 2021, 2022, 2023, 2024]
 distance = 5
 percent = 100
 secs = { base = 40, step = 10 }
-exp = [1800, 4000, 5500, 9000, 0]
-hero_level = [55, 65, 75, 85, 0]
 
 # Volcano: Magic attack
 [volcano]
@@ -1684,7 +1538,6 @@ power = 150
 distance = 12
 range = 12
 percent = 100
-hero_level = 40
 
 # FireMeteor: Magic attack
 [fire_meteor]
@@ -1701,8 +1554,6 @@ mana = { base = 60, step = 60 }
 power = { base = 305, step = 70 }
 distance = [10, 11, 12, 14, 15]
 percent = { base = 40, step = 10 }
-exp = [11665500, 32765039, 91772385, 1102687776, 0]
-hero_level = [52, 75, 95, 115, 0]
 cooldown = 1500
 target_delay = 500
 wound_delay = 500
@@ -1722,8 +1573,6 @@ mana = { base = 30, step = 20 }
 power = { base = 145, step = 35 }
 distance = [9, 10, 12, 13, 14]
 percent = 80
-exp = [311443, 921233, 2176269, 5282555, 0]
-hero_level = [55, 75, 95, 115, 0]
 intone = 1500
 trace = [100, 300]
 
@@ -1743,8 +1592,6 @@ power = { base = 175, step = 15 }
 distance = [7, 8, 8, 9, 10]
 range = { base = 8, step = 1 }
 percent = 100
-exp = [40918908, 76186443, 76186443, 138722659, 0]
-hero_level = [65, 70, 80, 85, 0]
 intone = 1500
 
 # Bomb: Magic attack
@@ -1761,8 +1608,6 @@ mana = { base = 55, step = 15 }
 power = { base = 215, step = 20 }
 distance = [11, 12, 12, 13, 14]
 percent = 80
-exp = [957649, 2013416, 2013416, 2964419, 0]
-hero_level = [82, 90, 100, 110, 0]
 intone = 2000
 trace = [100, 300]
 
@@ -1782,8 +1627,6 @@ power = { base = 45, step = 5 }
 distance = [6, 7, 8, 8, 9]
 range = [3, 4, 4, 5, 6]
 percent = 100
-exp = [957649, 2013416, 2013416, 2964419, 0]
-hero_level = [84, 95, 105, 115, 0]
 cooldown = 500
 
 # Tornado: Attack single target. M-Attack: +505. Cost: 32 MP.
@@ -1800,8 +1643,6 @@ mana = { base = 30, step = 10 }
 power = { base = 110, step = 10 }
 distance = [15, 16, 18, 20, 21]
 percent = 100
-exp = [97682885, 228857061, 228857061, 760577515, 0]
-hero_level = [90, 95, 105, 110, 0]
 intone = 500
 
 # Restore: Revive
@@ -1833,8 +1674,6 @@ power = [2000, 2002, 2010, 2011, 2013]
 distance = 5
 percent = 100
 secs = { base = 35, step = 10 }
-exp = [95, 221, 585, 1659, 0]
-hero_level = [41, 60, 75, 90, 0]
 
 # NightDevil: Transform
 [night_devil]
@@ -1851,8 +1690,6 @@ power = [2030, 2031, 2032, 2033, 2034]
 distance = 5
 percent = 100
 secs = { base = 60, step = 10 }
-exp = [40, 250, 450, 700, 0]
-hero_level = [80, 90, 100, 110, 0]
 
 # Riding: Fixed. Right click to mount your steed. Costs 20 Stamina.
 [riding]

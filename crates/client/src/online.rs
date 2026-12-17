@@ -988,14 +988,8 @@ impl Game {
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
-            Down::Practice { skill, level, exp } => {
-                if let Some(known) = self.hero.skills.iter_mut().find(|s| s.id == skill) {
-                    known.level = level;
-                    self.hero.practice.insert(skill, exp);
-                }
-            }
+            Down::Tree(tree) => self.hero.tree = tree,
             Down::Skills(skills) => {
-                self.hero.practice.clear();
                 let skills = skills
                     .into_iter()
                     .map(|(id, level)| crate::skill::Skill { id, level })
@@ -1597,6 +1591,9 @@ impl Game {
         }
         for act in self.ui.subclass_acts.drain(..) {
             o.send(Up::Subclass(act));
+        }
+        for act in self.ui.tree_acts.drain(..) {
+            o.send(Up::Tree(act));
         }
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });

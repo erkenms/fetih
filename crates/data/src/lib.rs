@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 11] = [
+const FILES: [(&str, &str); 12] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("gear.toml", include_str!("../../../data/gear.toml")),
@@ -23,6 +23,7 @@ const FILES: [(&str, &str); 11] = [
         "subclasses.toml",
         include_str!("../../../data/subclasses.toml"),
     ),
+    ("tree.toml", include_str!("../../../data/tree.toml")),
     ("text.toml", include_str!("../../../data/text.toml")),
 ];
 
@@ -466,9 +467,6 @@ pub struct Rank {
     pub percent: u32,
     pub step_secs: u32,
     pub times: u32,
-    /// Experience to the next level, none when it's the last; the hero's level it needs.
-    pub need_exp: u32,
-    pub need_level: u32,
     pub cooldown: f64,
     pub intone: f64,
     /// What flies to the target: its speed and acceleration, if anything does.
@@ -517,8 +515,6 @@ struct RawSkill {
     percent: Option<Graded<u32>>,
     secs: Option<Graded<u32>>,
     times: Option<Graded<u32>>,
-    exp: Option<Graded<u32>>,
-    hero_level: Option<Graded<u32>>,
     cooldown: Option<Graded<f64>>,
     intone: Option<Graded<f64>>,
     trace: Option<Graded<[f32; 2]>>,
@@ -538,8 +534,6 @@ impl RawSkill {
             &self.percent,
             &self.secs,
             &self.times,
-            &self.exp,
-            &self.hero_level,
         ]
         .iter()
         .all(|g| Graded::fits(g, n))
@@ -572,8 +566,6 @@ impl RawSkill {
                 percent: Graded::at(&self.percent, l),
                 step_secs: Graded::at(&self.secs, l),
                 times: Graded::at(&self.times, l),
-                need_exp: Graded::at(&self.exp, l),
-                need_level: Graded::at(&self.hero_level, l),
                 cooldown: Graded::at(&self.cooldown, l),
                 intone: Graded::at(&self.intone, l),
                 trace: self
@@ -607,15 +599,13 @@ impl RawSkill {
     }
 }
 
-/// A class: its ranks, what it learns, and what a new hero of it starts with, by skill key.
+/// A class: its name and ranks.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Class {
     #[serde(skip)]
     pub key: String,
     pub name: String,
-    pub learns: Vec<String>,
-    pub starts: Vec<String>,
     professions: BTreeMap<String, Profession>,
 }
 
@@ -655,16 +645,79 @@ pub struct Subclass {
     pub dances: Vec<Dance>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+/// A bonus a subclass or a tree node gives; see `tree.toml`. `Attack` is to physical and magic
+/// attack both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Gift {
+    MaxLife,
+    LifePercent,
+    MaxMana,
+    ManaPercent,
+    Attack,
+    PhysicalAttack,
+    PhysicalAttackPercent,
+    MagicAttack,
+    MagicAttackPercent,
+    Defense,
+    DefensePercent,
+    MagicDefense,
+    MagicDefensePercent,
+    Dodge,
+    Accuracy,
     CriticalStrike,
     SkillCriticalStrike,
     Immunity,
     Penetration,
+    ArmorPiercing,
     Detoxication,
-    Attack,
-    MaxLife,
+    Block,
+    LifeLeech,
+    DamageReduction,
+    MagicDamageReduction,
+}
+
+impl Gift {
+    /// Its name, as the character window says it.
+    pub fn label(self) -> &'static str {
+        use Gift::*;
+        text(match self {
+            MaxLife | LifePercent => "stat_hp",
+            MaxMana | ManaPercent => "stat_mp",
+            Attack | PhysicalAttack | PhysicalAttackPercent => "stat_attack",
+            MagicAttack | MagicAttackPercent => "stat_magic_attack",
+            Defense | DefensePercent => "stat_defense",
+            MagicDefense | MagicDefensePercent => "stat_magic_defense",
+            Dodge => "stat_dodge",
+            Accuracy => "stat_accuracy",
+            CriticalStrike => "stat_critical",
+            SkillCriticalStrike => "stat_magic_critical",
+            Immunity => "stat_immunity",
+            Penetration => "stat_penetration",
+            ArmorPiercing => "stat_armor_piercing",
+            Detoxication => "stat_detoxication",
+            Block => "stat_block",
+            LifeLeech => "stat_life_leech",
+            DamageReduction => "stat_damage_reduction",
+            MagicDamageReduction => "stat_magic_damage_reduction",
+        })
+    }
+
+    /// Whether it counts in percent.
+    pub fn percent(self) -> bool {
+        use Gift::*;
+        !matches!(
+            self,
+            MaxLife | MaxMana | Attack | PhysicalAttack | MagicAttack | Defense | MagicDefense | Dodge
+        )
+    }
+
+    /// `+12 Can`, `-%30 Savunma`.
+    pub fn line(self, amount: i32) -> String {
+        let sign = if amount < 0 { '-' } else { '+' };
+        let percent = if self.percent() { "%" } else { "" };
+        format!("{sign}{percent}{} {}", amount.unsigned_abs(), self.label())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -699,6 +752,175 @@ impl Subclass {
     }
 }
 
+/// The passive tree; see `tree.toml`. Nodes are by their place in `nodes`.
+#[derive(Debug)]
+pub struct Tree {
+    pub points: u32,
+    pub nodes: Vec<Node>,
+    by_key: HashMap<String, usize>,
+}
+
+#[derive(Debug)]
+pub struct Node {
+    pub key: String,
+    pub at: [f32; 2],
+    /// The nodes it joins, both ways.
+    pub links: Vec<usize>,
+    pub kind: NodeKind,
+    /// Its own name, its skill's or its class's; none for a plain passive.
+    pub name: String,
+    pub ranks: u8,
+    /// A rank's bonuses.
+    pub give: Vec<(Gift, i32)>,
+    /// Item kinds one of which must be held for it to give.
+    pub weapons: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NodeKind {
+    /// A class's start, by its key.
+    Start(String),
+    /// A skill, by its magic type.
+    Skill(u32),
+    Plain,
+    Notable,
+    Keystone,
+    /// A passive for held weapons.
+    Mastery,
+}
+
+impl Tree {
+    pub fn index(&self, key: &str) -> Option<usize> {
+        self.by_key.get(key).copied()
+    }
+
+    /// Where a class starts.
+    pub fn start(&self, class: &str) -> usize {
+        self.nodes
+            .iter()
+            .position(|n| n.kind == NodeKind::Start(class.into()))
+            .expect("every class has a start")
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawNode {
+    class: Option<String>,
+    skill: Option<String>,
+    name: Option<String>,
+    kind: Option<String>,
+    weapons: Option<Vec<String>>,
+    ranks: Option<u8>,
+    #[serde(default)]
+    give: BTreeMap<Gift, i32>,
+    at: [f32; 2],
+    #[serde(default)]
+    links: Vec<String>,
+}
+
+fn load_tree(
+    skills: &HashMap<String, Skill>,
+    classes: &[Class],
+    items: &HashMap<u32, Item>,
+) -> Result<Tree, String> {
+    #[derive(Deserialize)]
+    struct RawTree {
+        points: u32,
+        #[serde(flatten)]
+        nodes: BTreeMap<String, RawNode>,
+    }
+    let raw: RawTree = parse("tree.toml")?;
+    let by_key: HashMap<String, usize> = raw
+        .nodes
+        .keys()
+        .enumerate()
+        .map(|(i, k)| (k.clone(), i))
+        .collect();
+    let mut nodes = Vec::new();
+    let mut taught = HashMap::new();
+    for (key, n) in &raw.nodes {
+        let file = format!("tree.toml [{key}]");
+        let what = [n.class.is_some(), n.skill.is_some(), !n.give.is_empty()];
+        if what.iter().filter(|&&w| w).count() != 1 {
+            return Err(format!("{file}: one of `class`, `skill` or `give`"));
+        }
+        let (kind, name, ranks) = if let Some(class) = &n.class {
+            let class = classes
+                .iter()
+                .find(|c| &c.key == class)
+                .ok_or_else(|| format!("{file}: no class {class}"))?;
+            (NodeKind::Start(class.key.clone()), class.name.clone(), 1)
+        } else if let Some(skill) = &n.skill {
+            let s = skills
+                .get(skill)
+                .ok_or_else(|| format!("{file}: no skill {skill}"))?;
+            if let Some(other) = taught.insert(skill.clone(), key.clone()) {
+                return Err(format!("{file}: {other} teaches {skill} too"));
+            }
+            (NodeKind::Skill(s.kind), s.name.clone(), s.ranks.len() as u8)
+        } else {
+            let kind = match (n.kind.as_deref(), &n.weapons) {
+                (None, None) => NodeKind::Plain,
+                (None, Some(_)) => NodeKind::Mastery,
+                (Some("notable"), None) => NodeKind::Notable,
+                (Some("keystone"), None) => NodeKind::Keystone,
+                _ => return Err(format!("{file}: `kind` is notable or keystone, without `weapons`")),
+            };
+            if kind != NodeKind::Plain && n.name.is_none() {
+                return Err(format!("{file}: needs a `name`"));
+            }
+            (kind, n.name.clone().unwrap_or_default(), n.ranks.unwrap_or(1))
+        };
+        if ranks == 0 || (n.ranks.is_some() && matches!(kind, NodeKind::Start(_) | NodeKind::Skill(_))) {
+            return Err(format!("{file}: `ranks` is for passives, 1 or more"));
+        }
+        for w in n.weapons.iter().flatten() {
+            if !items.values().any(|i| &i.kind_key == w) {
+                return Err(format!("{file}: no item kind {w}"));
+            }
+        }
+        let mut links = Vec::new();
+        for l in &n.links {
+            links.push(*by_key.get(l).ok_or_else(|| format!("{file}: no node {l}"))?);
+        }
+        nodes.push(Node {
+            key: key.clone(),
+            at: n.at,
+            links,
+            kind,
+            name,
+            ranks,
+            give: n.give.iter().map(|(&g, &v)| (g, v)).collect(),
+            weapons: n.weapons.clone().unwrap_or_default(),
+        });
+    }
+    for i in 0..nodes.len() {
+        for j in nodes[i].links.clone() {
+            if j == i {
+                return Err(format!("tree.toml [{}]: links itself", nodes[i].key));
+            }
+            if !nodes[j].links.contains(&i) {
+                nodes[j].links.push(i);
+            }
+        }
+    }
+    for class in classes {
+        let starts = nodes
+            .iter()
+            .filter(|n| n.kind == NodeKind::Start(class.key.clone()))
+            .count();
+        if starts != 1 {
+            return Err(format!("tree.toml: {} starts {starts} times", class.key));
+        }
+    }
+    Ok(Tree {
+        points: raw.points,
+        nodes,
+        by_key,
+    })
+}
+
 /// The numbers a skill's `about` may name.
 const SKILL_FIELDS: [&str; 11] = [
     "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times",
@@ -720,6 +942,7 @@ pub struct Data {
     classes: Vec<Class>,
     /// In the order the subclass window shows them.
     pub subclasses: Vec<Subclass>,
+    pub tree: Tree,
     text: HashMap<String, String>,
 }
 
@@ -1097,18 +1320,6 @@ fn load() -> Result<Data, String> {
     let raw: BTreeMap<String, Class> = parse("classes.toml")?;
     let mut classes = Vec::new();
     for (key, mut class) in raw {
-        if let Some(skill) = class
-            .learns
-            .iter()
-            .find(|k| !skills.contains_key(*k))
-        {
-            return Err(format!("classes.toml: {key} has no skill {skill}"));
-        }
-        if let Some(skill) = class.starts.iter().find(|k| !class.learns.contains(k)) {
-            return Err(format!(
-                "classes.toml: {key} cannot learn starter skill {skill}"
-            ));
-        }
         for (key, p) in &mut class.professions {
             p.key = key.clone();
         }
@@ -1265,7 +1476,10 @@ fn load() -> Result<Data, String> {
         }
     }
 
+    let tree = load_tree(&skills, &classes, &item_types)?;
+
     Ok(Data {
+        tree,
         start,
         maps,
         by_key,

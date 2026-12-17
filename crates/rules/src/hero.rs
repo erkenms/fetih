@@ -2,7 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use data::Gift;
+
 use crate::gear::{Gear, Inventory, dressed, is_arrow};
+use crate::tree::Tree;
 
 pub const MELEE_RANGE: i32 = 1;
 /// A ghost shows this long after its hero fell.
@@ -90,13 +93,16 @@ pub struct Stats {
     pub dodge: u32,
 }
 
-/// What a hero of `profession` at `level` wearing `worn` with `subclasses` has.
+/// What a hero of `profession` at `level` wearing `worn` with `subclasses` and `tree` has.
 pub fn stats<'a>(
     profession: Profession,
     level: u32,
     worn: impl IntoIterator<Item = &'a data::Item>,
     subclasses: &Subclasses,
+    tree: &Tree,
 ) -> Stats {
+    let worn: Vec<&data::Item> = worn.into_iter().collect();
+    let gift = |g| subclasses.gift(g) as i64 + i64::from(tree.gift(g, worn.iter().copied()));
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
         132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),
@@ -112,7 +118,7 @@ pub fn stats<'a>(
         magic_defense: 0,
         dodge: 0,
     };
-    for item in worn {
+    for item in &worn {
         s.max_hp += item.hp;
         s.max_mp += item.mp;
         s.min_attack += item.min_attack;
@@ -122,11 +128,20 @@ pub fn stats<'a>(
         s.magic_defense += item.magic_defense;
         s.dodge += item.dodge;
     }
-    let attack = subclasses.gift(data::Gift::Attack);
-    s.min_attack += attack;
-    s.max_attack += attack;
-    s.magic_attack += attack;
-    s.max_hp += subclasses.gift(data::Gift::MaxLife);
+    // Flat bonuses, then percents of the sum.
+    let grow = |v: u32, flat: i64, percent: Gift, least: i64| {
+        ((i64::from(v) + flat) * (100 + gift(percent)).max(0) / 100).max(least) as u32
+    };
+    let attack = gift(Gift::Attack) + gift(Gift::PhysicalAttack);
+    s.max_hp = grow(s.max_hp, gift(Gift::MaxLife), Gift::LifePercent, 1);
+    s.max_mp = grow(s.max_mp, gift(Gift::MaxMana), Gift::ManaPercent, 0);
+    s.min_attack = grow(s.min_attack, attack, Gift::PhysicalAttackPercent, 1);
+    s.max_attack = grow(s.max_attack, attack, Gift::PhysicalAttackPercent, 1).max(s.min_attack);
+    let magic = gift(Gift::Attack) + gift(Gift::MagicAttack);
+    s.magic_attack = grow(s.magic_attack, magic, Gift::MagicAttackPercent, 0);
+    s.defense = grow(s.defense, gift(Gift::Defense), Gift::DefensePercent, 0);
+    s.magic_defense = grow(s.magic_defense, gift(Gift::MagicDefense), Gift::MagicDefensePercent, 0);
+    s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).max(0) as u32;
     s
 }
 
@@ -343,8 +358,8 @@ mod tests {
             let p = Profession(profs[rng.usize(profs.len())]);
             let l1 = rng.range(1, 130) as u32;
             let l2 = l1 + rng.range(0, 10) as u32;
-            let s1 = stats(p, l1, std::iter::empty(), &Subclasses::default());
-            let s2 = stats(p, l2, std::iter::empty(), &Subclasses::default());
+            let s1 = stats(p, l1, std::iter::empty(), &Subclasses::default(), &Tree::default());
+            let s2 = stats(p, l2, std::iter::empty(), &Subclasses::default(), &Tree::default());
             assert!(
                 s2.max_hp >= s1.max_hp
                     && s2.max_mp >= s1.max_mp

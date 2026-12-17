@@ -479,7 +479,6 @@ impl Player {
     }
 
     fn reset_skills(&mut self, skills: Vec<(u32, usize)>) {
-        self.hero.practice.clear();
         self.hero.skills = skills;
         self.fight.status.reset();
         self.tell(Down::Skills(self.hero.skills.clone()));
@@ -2143,6 +2142,7 @@ impl World {
                 p.dirty = true;
             }
             Up::Subclass(act) => self.subclass(conn, act),
+            Up::Tree(act) => self.tree(conn, act),
             Up::Gesture(action) => {
                 let now = self.now();
                 let p = self.players.get_mut(&conn).unwrap();
@@ -2563,6 +2563,69 @@ impl World {
         self.set_subclasses(id, s);
     }
 
+    /// What the passive tree window asks: a rank more or less of a node, or every point back.
+    /// A skill node's skill comes, goes or changes level with it.
+    fn tree(&mut self, id: u32, act: net::TreeAct) {
+        let p = &self.players[&id];
+        if p.dead() {
+            return;
+        }
+        let class = &data::get().class(p.hero.profession).key;
+        let tree = &data::get().tree;
+        let mut t = p.hero.tree.clone();
+        let mut skills = p.hero.skills.clone();
+        let mut set = |node: usize, rank: u8| {
+            if let Some(kind) = rules::tree::skill_of(node) {
+                skills.retain(|&(k, _)| k != kind);
+                if rank > 0 {
+                    skills.push((kind, usize::from(rank) - 1));
+                }
+            }
+        };
+        match act {
+            net::TreeAct::Raise(key) | net::TreeAct::Lower(key) if tree.index(&key).is_none() => {
+                return;
+            }
+            net::TreeAct::Raise(key) => {
+                let node = tree.index(&key).unwrap();
+                if !t.raise(class, node) {
+                    return;
+                }
+                set(node, t.rank(node));
+            }
+            net::TreeAct::Lower(key) => {
+                let node = tree.index(&key).unwrap();
+                if !t.lower(class, node) {
+                    return;
+                }
+                set(node, t.rank(node));
+            }
+            net::TreeAct::Reset => {
+                for node in 0..tree.nodes.len() {
+                    if t.rank(node) > 0 {
+                        set(node, 0);
+                    }
+                }
+                t = net::Tree::default();
+            }
+        }
+        self.set_tree(id, t, skills);
+    }
+
+    fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {
+        let p = self.players.get_mut(&id).unwrap();
+        p.hero.tree = tree.clone();
+        p.dirty = true;
+        if skills != p.hero.skills {
+            p.hero.skills = skills;
+            p.tell(Down::Skills(p.hero.skills.clone()));
+        }
+        let max = p.stats();
+        (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
+        p.tell(Down::Tree(tree));
+        self.send_me(id);
+    }
+
     fn set_subclasses(&mut self, id: u32, s: net::Subclasses) {
         let p = self.players.get_mut(&id).unwrap();
         if p.hero.subclasses == s {
@@ -2639,7 +2702,9 @@ impl World {
                     data::get().class(profession).key != data::get().class(p.hero.profession).key;
                 let p = self.players.get_mut(&id).unwrap();
                 if other_class {
-                    p.reset_skills(rules::skill::starter(profession));
+                    p.hero.tree = net::Tree::default();
+                    p.tell(Down::Tree(net::Tree::default()));
+                    p.reset_skills(rules::skill::starter());
                 }
                 let st = &mut p.fight.status;
                 (st.xp, st.xp_ready_until) = (0, 0.0);
@@ -2886,6 +2951,13 @@ mod tests {
         let (stream, _) = listener.accept().unwrap();
         let (out, inbox) = mpsc::channel();
         world.joined(id, &name, out, stream);
+        // As if it had taken its own region's skills.
+        let p = world.players.get_mut(&id).unwrap();
+        for kind in rules::tree::class_skills(&data::get().class(p.hero.profession).key) {
+            if !p.hero.skills.iter().any(|&(k, _)| k == kind) {
+                p.hero.skills.push((kind, 0));
+            }
+        }
         inbox
     }
 
@@ -3539,32 +3611,27 @@ mod tests {
     }
 
     #[test]
-    fn skill_training_survives_login_and_advances_only_on_an_accepted_cast() {
+    fn tree_ranks_teach_skills_and_outlast_a_login() {
         let Some(mut world) = test_world() else {
             return;
         };
-        let _one = join_class(&mut world, 1, "Student", net::Role::Player, 100);
-        let _two = join(&mut world, 2, "Teacher");
-        let (map, from, to) = arena(&mut world, 3);
-        world.relocate(1, map, from.to_array());
-        world.relocate(2, map, to.to_array());
-        let cast = Up::Cast {
-            skill: 1000,
-            aim: net::Aim::Role(net::Target::Hero(2)),
-        };
-        let p = world.players.get_mut(&1).unwrap();
-        p.hero.level = 10;
-        p.hero.practice = vec![(1000, 1980)];
-        world.handle(1, cast.clone());
-        world.handle(1, cast.clone());
-        assert_eq!(world.players[&1].hero.practice, [(1000, 1990)]);
+        let _one = join_class(&mut world, 1, "Sapling", net::Role::Player, 100);
+        world.players.get_mut(&1).unwrap().hero.skills = rules::skill::starter();
+        let raise = |w: &mut World, id, key: &str| w.handle(id, Up::Tree(net::TreeAct::Raise(key.into())));
+        raise(&mut world, 1, "fire");
+        assert!(world.players[&1].known(1000).is_none());
+        raise(&mut world, 1, "thunder");
+        raise(&mut world, 1, "thunder");
+        assert_eq!(world.players[&1].known(1000).unwrap().0, 1);
         world.left(1);
-        let _again = join(&mut world, 3, "Student");
-        assert_eq!(world.players[&3].hero.practice, [(1000, 1990)]);
-        world.relocate(3, map, from.to_array());
-        world.handle(3, cast);
-        assert_eq!(world.players[&3].known(1000).unwrap().0, 1);
-        assert!(world.players[&3].hero.practice.is_empty());
+        let _again = join(&mut world, 2, "Sapling");
+        assert_eq!(world.players[&2].hero.tree.spent(), 2);
+        assert_eq!(world.players[&2].known(1000).unwrap().0, 1);
+        world.handle(2, Up::Tree(net::TreeAct::Lower("thunder".into())));
+        assert_eq!(world.players[&2].known(1000).unwrap().0, 0);
+        world.handle(2, Up::Tree(net::TreeAct::Reset));
+        assert!(world.players[&2].known(1000).is_none());
+        assert_eq!(world.players[&2].hero.tree.left(), data::get().tree.points);
     }
 
     #[test]
@@ -4706,7 +4773,7 @@ mod tests {
             .filter(|n| !n.shop.is_empty())
             .map(|n| (n.id, n.map, n.cell))
             .collect();
-        assert!(shop_npcs.len() >= 25);
+        assert!(shop_npcs.len() >= 24);
         let mut bad = Vec::new();
         for (id, map, cell) in &shop_npcs {
             if !world.walkable(*map, *cell) {

@@ -22,6 +22,7 @@ pub use rules::hero::MELEE_RANGE;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
+pub use rules::tree::Tree;
 use rules::status::Status;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -198,8 +199,8 @@ pub struct Hero {
     pub alt_on: bool,
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
     pub skills: Vec<(u32, usize)>,
-    pub practice: Vec<(u32, u32)>,
     pub subclasses: Subclasses,
+    pub tree: Tree,
 }
 
 /// A hero as the hero select screen shows it.
@@ -572,6 +573,7 @@ pub enum Up {
     /// What the hero's attacks may hit.
     PkMode(PkMode),
     Subclass(SubclassAct),
+    Tree(TreeAct),
     /// Only game masters are heard.
     Command(Command),
     /// Times the round trip.
@@ -583,6 +585,17 @@ pub enum Up {
 pub enum SubclassAct {
     /// Pays study points for its next level.
     Raise(String),
+}
+
+/// What the passive tree window asks of a node, by its key.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum TreeAct {
+    /// Spends a point on its next rank.
+    Raise(String),
+    /// Takes its last rank back.
+    Lower(String),
+    /// Gives every point back.
+    Reset,
 }
 
 /// Only status visible to the other players.
@@ -899,11 +912,8 @@ pub enum Down {
     Status(Box<Status>),
     /// The skills the hero knows, by magic type, at their levels.
     Skills(Vec<(u32, usize)>),
-    Practice {
-        skill: u32,
-        level: usize,
-        exp: u32,
-    },
+    /// What the hero holds of the passive tree.
+    Tree(Tree),
     /// What the hero is now, as a game master made it.
     Profession(u8),
     /// The hero's subclasses changed.

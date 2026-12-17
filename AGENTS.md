@@ -20,7 +20,8 @@
 
 - **`data/`**: TOML keyed by our own names (maps/portals, monsters, spawns, NPCs, shops, items, all text). `crates/data` embeds it and validates all references; read text via `data::text("key")`. Never use client IDs or text—name art only by what it is (map file, model look).
   - **Items**: `items.toml` owns every item (Turkish name, description, usage); `gear.toml` gives gear stats by kind, level and quality; `itemtype.dat` is never read. Still keyed by client `type` in saves, messages, and art until own IDs exist.
-  - **Skills (in progress)**: `skills.toml` (Turkish name, tooltip template) and `classes.toml` (classes, ranks, learnable skills); numbers and art still come from `magictype.dat` and `MagicEffect.ini`.
+  - **Skills (in progress)**: `skills.toml` (Turkish name, tooltip template) and `classes.toml` (classes, ranks); numbers and art still come from `magictype.dat` and `MagicEffect.ini`.
+  - **Passive tree**: `tree.toml` owns skill points, every node (class starts, skills, stat bonuses, keystones, weapon masteries) and their links; heroes learn skills only there.
 - **`assets/`**: Kept client art lists (`maps.txt`, `ui.txt`) and our own art.
 - **`build/`** (gitignored, regenerable): `tools/` (upscaler venv/models), `upscale/`, `fonts/`, `pack/` (ships to R2), `picker/`.
 - **`state/`** (gitignored): `fetih.db`.

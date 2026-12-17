@@ -623,6 +623,7 @@ impl Game {
             saved.level,
         );
         hero.subclasses = saved.subclasses.clone();
+        hero.tree = saved.tree.clone();
         hero.body = saved.body;
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
@@ -645,7 +646,6 @@ impl Game {
             }
             ui.revive = age >= f64::from(net::REVIVE_MS);
         }
-        hero.practice.extend(saved.practice.iter().copied());
         let skills = saved
             .skills
             .iter()
@@ -6408,7 +6408,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "rclick" => {
                     if let Some(pos) = game.game_mouse(&camera) {
                         game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
-                        game.right_click(pos, now);
+                        if !game.ui.press_rows() && !game.ui.tree_right() {
+                            game.right_click(pos, now);
+                        }
                     }
                 }
                 "down" | "up" | "click" | "altclick" => {
@@ -6993,7 +6995,7 @@ impl ApplicationHandler for App {
                 let Some(world_mouse) = self.cursor_world() else {
                     return;
                 };
-                if !self.game.ui.press_rows() {
+                if !self.game.ui.press_rows() && !self.game.ui.tree_right() {
                     self.game.right_click(world_mouse, now);
                 }
             }
@@ -7013,6 +7015,13 @@ impl ApplicationHandler for App {
                             .debug
                             .scroll(self.mouse / s.window.scale_factor() as f32, lines);
                     }
+                    return;
+                }
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
+                };
+                if self.game.ui.scroll_tree(steps) {
                     return;
                 }
                 if lines != 0 && self.game.ui.scroll_chat(lines) {
@@ -7230,9 +7239,13 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             worn: Vec::new(),
             alt: Vec::new(),
             alt_on: false,
-            skills: rules::skill::starter(100),
-            practice: Vec::new(),
+            skills: skill::class_skills(100)
+                .into_iter()
+                .map(|id| (id, 0))
+                .chain(rules::skill::starter())
+                .collect(),
             subclasses: Default::default(),
+            tree: Default::default(),
         };
         for msg in [
             net::Down::Welcome {
@@ -7646,9 +7659,9 @@ fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
 #[cfg(test)]
 fn archer(game: &mut Game, arrows: u32) {
     game.hero.profession = game.ui.profession("InternArcher").unwrap();
-    let skills = skill::starter(game.hero.profession.0)
+    let skills = skill::class_skills(game.hero.profession.0)
         .into_iter()
-        .map(|(id, level)| skill::Skill { id, level })
+        .map(|id| skill::Skill { id, level: 0 })
         .collect();
     teach(&mut game.hero, &mut game.ui, skills);
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
@@ -7748,9 +7761,9 @@ fn intensify_doubles_the_next_blow_only() {
 fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     let Some(mut game) = test_game() else { return };
     game.hero.profession = game.ui.profession("InternNinja").unwrap();
-    let skills = skill::starter(game.hero.profession.0)
+    let skills = skill::class_skills(game.hero.profession.0)
         .into_iter()
-        .map(|(id, level)| skill::Skill { id, level })
+        .map(|id| skill::Skill { id, level: 0 })
         .collect();
     teach(&mut game.hero, &mut game.ui, skills);
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
@@ -8676,6 +8689,10 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
 
     // 2. ScentSword strikes as its sword lands, with FastBlade's timing.
     game.become_class(0, debug::Preset::Skilled);
+    game.hero.skills.push(skill::Skill {
+        id: skill::SCENT_SWORD,
+        level: 0,
+    });
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 420309,
         amount: 1,

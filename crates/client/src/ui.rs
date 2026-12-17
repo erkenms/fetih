@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result};
-use data::Item;
+use data::{Gift, Item};
 use glam::{IVec2, Vec2};
 use rules::gear::is_arrow;
 pub use rules::gear::{Gear, Inventory, Spot, Stack};
@@ -24,6 +24,7 @@ use crate::world::World;
 mod bank;
 pub mod profile;
 mod subclass;
+mod tree;
 
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
@@ -54,11 +55,6 @@ const SPELL_CELL: f32 = 50.0;
 /// a row, the first nearest the slot.
 const CHOOSER_COLUMNS: usize = 6;
 const CHOOSER_PAD: f32 = 3.0;
-/// `Dialog9`'s boxes under `163-1160` to `163-1165` are 33 px inside, 2 px right of the control.
-const PAGE_ICON: (Vec2, f32) = (Vec2::new(2.0, 0.0), 33.0);
-/// `CDlgQuery_Skill::Show`: the top box's lines, 30 px in, 5 down, 23 apart.
-const SKILL_INFO: Vec2 = Vec2::new(30.0, 5.0);
-const SKILL_INFO_LINE: f32 = 23.0;
 const CELL: f32 = 43.0;
 /// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
 const FRAME: Vec2 = Vec2::new(2.0, -1.0);
@@ -1046,7 +1042,6 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
-            Some(i) if i.kind_key == "skill_book" => "shop_book",
             Some(i) if i.hp > 0 => "shop_hp",
             Some(i) if i.mp > 0 => "shop_mp",
             _ => "shop_other",
@@ -1583,25 +1578,7 @@ enum Page {
     Equipment,
     /// `CDlgSubWeapon` (window 428).
     Alternate,
-    Skill(SkillPage),
 }
-
-/// `CDlgQuery_Skill` (window 163): the tab, the first of its spells in the six rows, and
-/// which of them the top box tells of.
-#[derive(Clone, Copy, PartialEq)]
-struct SkillPage {
-    tab: Tab,
-    top: usize,
-    chosen: Option<usize>,
-}
-
-/// `CDlgQuery_Skill`'s tabs: kung fu (`Button200`), magic (`Button201`), XP skills (`Button202`).
-const SKILL_TABS: [(&str, &str, Tab); 3] = [
-    ("163-1172", "button200", Tab::KungFu),
-    ("163-1173", "button201", Tab::Magic),
-    ("163-1174", "button202", Tab::Xp),
-];
-const SKILL_ROWS: usize = 6;
 
 #[derive(Clone, Copy)]
 enum ActionPanel {
@@ -1741,6 +1718,16 @@ pub struct Ui {
     subclasses: net::Subclasses,
     level: u32,
     dead: bool,
+    tree: Option<tree::TreeView>,
+    /// `JianghuBG`'s title plate, for the passive tree window.
+    tree_plate: Option<Plate>,
+    /// Star Land's sky behind the tree: its tiles' size and its puzzle.
+    tree_sky: Option<(f32, crate::world::Back)>,
+    pub tree_acts: Vec<net::TreeAct>,
+    /// The hero as the tree window reads it: what it holds, its class, the skills it knows.
+    held_tree: net::Tree,
+    class: String,
+    tree_known: Vec<u32>,
 }
 
 impl Ui {
@@ -1971,6 +1958,10 @@ impl Ui {
         // The title band's words are 268..400 × 8..24.
         let subclass_plate =
             decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
+        let tree_plate = vfs
+            .read("data/interface/JiangHu/JianghuBG.dds")
+            .and_then(|d| tq::tex::decode(&d).ok())
+            .map(|img| Plate::new(&img, tree::TITLE.0, tree::TITLE.1, 4));
         let bar = controls
             .get("0-130")
             .and_then(|c| c.ani.as_deref())
@@ -2065,6 +2056,15 @@ impl Ui {
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             sheet_plate,
             subclass_plate,
+            tree: None,
+            tree_plate,
+            tree_sky: data::MapId::by_key("star_land")
+                .and_then(|map| World::load(vfs, map).ok())
+                .and_then(|w| Some((w.tile_px, w.backs.into_iter().next()?))),
+            tree_acts: Vec::new(),
+            held_tree: Default::default(),
+            class: String::new(),
+            tree_known: Vec::new(),
             orbs,
             xp_well,
             menu_grip,
@@ -2514,6 +2514,7 @@ impl Ui {
         self.bank_window(gfx, f, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.subclass_window(gfx, f, dpi);
+        self.tree_window(gfx, f, hero, dpi);
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
@@ -3019,72 +3020,6 @@ impl Ui {
             .collect()
     }
 
-    /// `CDlgQuery_Skill::Show`: the tabs, six rows of a 35 px icon (its level's marks to the
-    /// right, once spells have levels) with the pager while there are more, and the top box
-    /// naming the clicked row's spell and its description.
-    fn skill_page(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        skills: &[Skill],
-        page: SkillPage,
-        dpi: f32,
-    ) {
-        self.control(gfx, f, "0-163", false);
-        for (key, section, tab) in SKILL_TABS {
-            self.control_as(gfx, f, key, Some(section), tab == page.tab);
-        }
-        let listed = self.tab_skills(skills, page.tab);
-        let page = SkillPage {
-            top: page.top.min(listed.len().saturating_sub(SKILL_ROWS)),
-            ..page
-        };
-        self.sheet = Some(Page::Skill(page));
-        if listed.len() > SKILL_ROWS {
-            self.button(gfx, f, "163-1058", "button173");
-            self.button(gfx, f, "163-1059", "button174");
-        }
-        for (i, skill) in listed.iter().skip(page.top).take(SKILL_ROWS).enumerate() {
-            let (icon, marks) = (format!("163-{}", 1160 + i), format!("163-{}", 1166 + i));
-            let (Some(icon_at), Some(marks_at)) = (self.at(&icon), self.at(&marks)) else {
-                continue;
-            };
-            let (icon_size, marks_size) = (self.size(&icon), self.size(&marks));
-            self.spell_icon(
-                gfx,
-                f,
-                skill.id,
-                icon_at + PAGE_ICON.0,
-                Vec2::splat(PAGE_ICON.1),
-            );
-            self.hot
-                .push((format!("spell {}", skill.id), icon_at, icon_size, false));
-            self.hot.push((marks, marks_at, marks_size, false));
-        }
-        let Some(skill) = page.chosen.and_then(|i| listed.get(i)) else {
-            return;
-        };
-        let (Some(magic), Some(top)) = (self.magics.get(&skill.id), self.at("0-163")) else {
-            return;
-        };
-        let Some(rank) = magic.ranks.get(skill.level) else {
-            return;
-        };
-        let width = self.size("0-163").x - 2.0 * SKILL_INFO.x;
-        let at = top + SKILL_INFO;
-        let px = self.font.fit(&magic.name, width, PX);
-        self.font.draw(gfx, f, &magic.name, at, px, WHITE, dpi);
-        self.wrapped(
-            gfx,
-            f,
-            &rank.desc,
-            at + Vec2::Y * SKILL_INFO_LINE,
-            Vec2::new(width, 2.0 * LINE),
-            WHITE,
-            dpi,
-        );
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn wrapped(
         &self,
@@ -3129,6 +3064,7 @@ impl Ui {
             || self.cancel_bank_buy()
             || std::mem::take(&mut self.picking_trader)
             || self.picking_team.take().is_some()
+            || self.tree.take().is_some()
         {
             return;
         }
@@ -4937,7 +4873,7 @@ impl Ui {
         }
     }
 
-    /// The character page: `Dialog7`'s lines, 26 px apart, and its box of attributes, as text.
+    /// The character page: `Dialog7`'s lines, 26 px apart, and its box, with the tree's points.
     fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
@@ -4970,37 +4906,22 @@ impl Ui {
                 dpi,
             );
         }
+        // Where the attribute points were: the passive tree's.
         let (box_at, box_size) = (
             at + Vec2::new(8.0, 222.0),
-            Vec2::new(self.size("0-132").x - 16.0, 118.0),
+            Vec2::new(self.size("0-132").x - 16.0, 36.0),
         );
         kit::inset(gfx, f, box_at, box_size);
-        let half = box_size.x / 2.0;
-        let cells = [
-            [
-                (data::text("attr_strength"), "—"),
-                (data::text("attr_agility"), "—"),
-            ],
-            [
-                (data::text("attr_vitality"), "—"),
-                (data::text("attr_spirit"), "—"),
-            ],
-        ];
-        for (row, pair) in cells.iter().enumerate() {
-            for (col, (label, value)) in pair.iter().enumerate() {
-                let p = box_at + Vec2::new(10.0 + col as f32 * half, 12.0 + row as f32 * 30.0);
-                kit::line(gfx, f, &self.font, p, p.x + half - 20.0, label, value, dpi);
-            }
-        }
-        let p = box_at + Vec2::new(10.0, 72.0);
+        let left = hero.tree.left().to_string();
+        let p = box_at + Vec2::new(10.0, 12.0);
         kit::line(
             gfx,
             f,
             &self.font,
             p,
             box_at.x + box_size.x - 10.0,
-            data::text("attr_points"),
-            "—",
+            data::text("tree_points"),
+            &left,
             dpi,
         );
     }
@@ -5031,7 +4952,11 @@ impl Ui {
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| data::number(v);
-        let gift = |g| percent(self.subclasses.gift(g) as f32);
+        let worn: Vec<&Item> = self.worn_items().collect();
+        let gift = |g| {
+            let v = self.subclasses.gift(g) as i32 + self.held_tree.gift(g, worn.iter().copied());
+            percent(v as f32)
+        };
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
                 "451-3038",
@@ -5051,33 +4976,25 @@ impl Ui {
                     (data::text("stat_magic_attack"), n(stats.magic_attack)),
                     (data::text("stat_magic_defense"), n(stats.magic_defense)),
                     (data::text("stat_dodge"), n(stats.dodge)),
-                    (data::text("stat_agility"), n(0)),
-                    (data::text("stat_accuracy"), n(0)),
-                    (
-                        data::text("stat_critical"),
-                        gift(data::Gift::CriticalStrike),
-                    ),
-                    (
-                        data::text("stat_magic_critical"),
-                        gift(data::Gift::SkillCriticalStrike),
-                    ),
-                    (data::text("stat_immunity"), gift(data::Gift::Immunity)),
-                    (
-                        data::text("stat_penetration"),
-                        gift(data::Gift::Penetration),
-                    ),
-                    (data::text("stat_block"), percent(0.0)),
-                    (data::text("stat_breakthrough"), percent(0.0)),
-                    (data::text("stat_counteraction"), percent(0.0)),
+                    (data::text("stat_accuracy"), gift(Gift::Accuracy)),
+                    (data::text("stat_critical"), gift(Gift::CriticalStrike)),
+                    (data::text("stat_magic_critical"), gift(Gift::SkillCriticalStrike)),
+                    (data::text("stat_immunity"), gift(Gift::Immunity)),
+                    (data::text("stat_penetration"), gift(Gift::Penetration)),
+                    (data::text("stat_armor_piercing"), gift(Gift::ArmorPiercing)),
+                    (data::text("stat_block"), gift(Gift::Block)),
+                    (data::text("stat_detoxication"), gift(Gift::Detoxication)),
+                    (data::text("stat_life_leech"), gift(Gift::LifeLeech)),
                 ],
             ),
             (
                 "451-3040",
                 vec![
-                    (data::text("stat_final_attack"), n(0)),
-                    (data::text("stat_final_magic_attack"), n(0)),
-                    (data::text("stat_final_damage_reduction"), n(0)),
-                    (data::text("stat_final_magic_damage_reduction"), n(0)),
+                    (data::text("stat_damage_reduction"), gift(Gift::DamageReduction)),
+                    (
+                        data::text("stat_magic_damage_reduction"),
+                        gift(Gift::MagicDamageReduction),
+                    ),
                 ],
             ),
         ];
@@ -5331,7 +5248,6 @@ impl Ui {
                     Page::Role => data::text("page_role"),
                     Page::Equipment => data::text("page_equipment"),
                     Page::Alternate => data::text("page_alternate"),
-                    Page::Skill(_) => data::text("page_skill"),
                 };
                 self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
                 // CDlgQuery::ShowBattleLevel uses 64 px CountB quads at (0.3, 0.25).
@@ -5360,13 +5276,7 @@ impl Ui {
                 Some("swapuse_standbybtn"),
                 page == Page::Alternate,
             );
-            self.control_as(
-                gfx,
-                f,
-                "131-1028",
-                Some("check65"),
-                matches!(page, Page::Skill(_)),
-            );
+            self.control_as(gfx, f, "131-1028", Some("check65"), self.tree.is_some());
             self.control_as(
                 gfx,
                 f,
@@ -5382,7 +5292,6 @@ impl Ui {
                 Page::Role => self.role(gfx, f, hero, dpi),
                 Page::Equipment => self.equipment(gfx, f, hero, false),
                 Page::Alternate => self.equipment(gfx, f, hero, true),
-                Page::Skill(page) => self.skill_page(gfx, f, &hero.skills, page, dpi),
             }
         }
     }
@@ -5813,10 +5722,9 @@ impl Ui {
         hero.skills.iter().find(|s| s.id == id).copied()
     }
 
-    /// `CMyShellDlg::ShowMagicTip`: its name, its level line, what it does, and
-    /// what it takes to raise: fixed, `Desc` while the hero is under its level, else its
-    /// experience.
-    fn magic_tip(&self, gfx: &mut Gfx, f: &mut Frame, skill: Skill, hero: &Hero, dpi: f32) {
+    /// `CMyShellDlg::ShowMagicTip`: its name, its level line and what it does; the passive
+    /// tree raises it.
+    fn magic_tip(&self, gfx: &mut Gfx, f: &mut Frame, skill: Skill, dpi: f32) {
         let Some((magic, rank)) = self
             .magics
             .get(&skill.id)
@@ -5824,25 +5732,8 @@ impl Ui {
         else {
             return;
         };
-        let level = match skill.level {
-            0 => data::text("skill_level_first").to_string(),
-            n => data::text("skill_level").replace("%s", &n.to_string()),
-        };
-        let raise = if rank.need_exp == 0 {
-            data::text("skill_fixed").to_string()
-        } else if rank.need_level > hero.level {
-            rank.desc.clone()
-        } else {
-            let exp = hero.practice.get(&skill.id).copied().unwrap_or(0);
-            let percent = 100.0 * f64::from(exp) / f64::from(rank.need_exp);
-            data::text("skill_exp").replace("%s", &data::percent(format!("{percent:.3}")))
-        };
-        self.text_tip(
-            gfx,
-            f,
-            &[magic.name.clone(), level, rank.desc_ex.clone(), raise],
-            dpi,
-        );
+        let level = data::text("skill_level").replace("%s", &(skill.level + 1).to_string());
+        self.text_tip(gfx, f, &[magic.name.clone(), level, rank.desc_ex.clone()], dpi);
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped white lines, half-black, above the mouse.
@@ -5897,8 +5788,12 @@ impl Ui {
             );
             return;
         }
+        if let Some(lines) = self.tree_tip(hero) {
+            self.text_tip(gfx, f, &lines, dpi);
+            return;
+        }
         if let Some(skill) = self.spell_under_mouse(hero) {
-            self.magic_tip(gfx, f, skill, hero, dpi);
+            self.magic_tip(gfx, f, skill, dpi);
             return;
         }
         let dance = self
@@ -6180,6 +6075,9 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        if key.starts_with("tree-") {
+            return self.tree_press(key);
+        }
         if key.starts_with("bank-") {
             // Fields take focus and items are picked up on the press; buttons wait for release.
             if matches!(key.as_str(), "bank-name" | "bank-silver" | "bank-grid")
@@ -6269,6 +6167,9 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        if let Some(key) = down.as_deref().filter(|k| k.starts_with("tree-")) {
+            return self.tree_release(key);
+        }
         if let Some((i, control)) = down.as_deref().and_then(Self::whisper_key)
             && self.hit(self.mouse) == down.as_deref()
         {
@@ -6295,7 +6196,7 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some((id, from)) = self.held.take() {
-            return self.put_spell(id, from, down, &hero.skills);
+            return self.put_spell(id, from, down);
         }
         // An empty slot opens its chooser as a full one does.
         if let Some(k) = down
@@ -6389,32 +6290,18 @@ impl Ui {
     }
 
     /// Where a held spell is let go: on its own place a click, which on a slot opens or shuts its
-    /// chooser and on the skill page chooses the spell's row; on a slot it goes there, swapping
-    /// with the slot it was in. Anywhere else it stays where it was.
+    /// chooser; on a slot it goes there, swapping with the slot it was in. Anywhere else it
+    /// stays where it was.
     fn put_spell(
         &mut self,
         id: u32,
         from: Option<usize>,
         down: Option<String>,
-        skills: &[Skill],
     ) -> Hit {
         let over = self.hit(self.mouse).map(str::to_string);
         if over.is_some() && over == down {
-            match from {
-                Some(k) => self.chooser = (self.chooser != Some(k)).then_some(k),
-                None => {
-                    if let Some(Page::Skill(page)) = self.sheet
-                        && let Some(row) = self
-                            .tab_skills(skills, page.tab)
-                            .iter()
-                            .position(|s| s.id == id)
-                    {
-                        self.sheet = Some(Page::Skill(SkillPage {
-                            chosen: Some(row),
-                            ..page
-                        }));
-                    }
-                }
+            if let Some(k) = from {
+                self.chooser = (self.chooser != Some(k)).then_some(k);
             }
             return Hit::Click;
         }
@@ -6719,13 +6606,7 @@ impl Ui {
                 self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));
                 return Hit::Gear;
             }
-            "131-1028" => {
-                self.sheet = Some(Page::Skill(SkillPage {
-                    tab: Tab::KungFu,
-                    top: 0,
-                    chosen: None,
-                }))
-            }
+            "131-1028" => self.toggle_tree(),
             "131-1027" | "451-1180" => self.sheet = None,
             "153-close" => self.bag = false,
             "454-1669" => return Hit::Quit,
@@ -6745,38 +6626,6 @@ impl Ui {
                     self.chat_input.insert(&emote.to_string());
                 }
                 self.chat_focus = ChatFocus::Message;
-            }
-            other
-                if let Some(Page::Skill(page)) = self.sheet
-                    && other.starts_with("163-") =>
-            {
-                let page = match other {
-                    // A page is a row: `CDlgQuery_Skill::OnSkillBtnUp` / `Down`.
-                    "163-1058" => SkillPage {
-                        top: page.top.saturating_sub(1),
-                        ..page
-                    },
-                    "163-1059" => SkillPage {
-                        top: page.top + 1,
-                        ..page
-                    },
-                    key => match SKILL_TABS.iter().find(|(k, ..)| *k == key) {
-                        Some(&(.., tab)) => SkillPage {
-                            tab,
-                            top: 0,
-                            chosen: None,
-                        },
-                        None => {
-                            let row = key[4..].parse::<usize>().unwrap_or(0).saturating_sub(1160)
-                                % SKILL_ROWS;
-                            SkillPage {
-                                chosen: Some(page.top + row),
-                                ..page
-                            }
-                        }
-                    },
-                };
-                self.sheet = Some(Page::Skill(page));
             }
             other => {
                 if let Some(&(_, action)) = ACTIONS.iter().find(|&&(key, _)| key == other) {

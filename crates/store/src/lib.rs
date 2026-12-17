@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 3;
+const SCHEMA: i64 = 4;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -106,8 +106,10 @@ pub fn open(path: &Path) -> Result<Connection> {
             pk_points INTEGER NOT NULL DEFAULT 0,
             -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
             pk_mode INTEGER NOT NULL DEFAULT 3,
-            -- The skills it knows: magic type:level[:experience], comma separated.
+            -- The skills it knows: magic type:level, comma separated.
             skills TEXT NOT NULL DEFAULT '',
+            -- What it holds of the passive tree: node key:rank, comma separated.
+            tree TEXT NOT NULL DEFAULT '',
             -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
             alt_on INTEGER NOT NULL DEFAULT 0,
             -- Its subclasses: key:level, comma separated.

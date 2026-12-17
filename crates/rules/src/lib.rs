@@ -7,6 +7,7 @@ pub mod hero;
 pub mod pk;
 pub mod skill;
 pub mod status;
+pub mod tree;
 
 #[cfg(test)]
 pub(crate) struct Rng(u64);

@@ -419,14 +419,9 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
     (0.5 * (lo + hi)) * 1000.0
 }
 
-/// The skills a new hero of `profession` knows, at their first level.
-pub fn starter(profession: u8) -> Vec<(u32, usize)> {
-    let data = data::get();
-    data.class(profession)
-        .starts
-        .iter()
-        .map(|key| (data.skills[key].kind, 0))
-        .collect()
+/// The skills every hero knows; the rest are the passive tree's.
+pub fn starter() -> Vec<(u32, usize)> {
+    [RIDING_ID, SPOOK_ID, WARCRY_ID].map(|id| (id, 0)).to_vec()
 }
 
 /// Blade Flurry, the ninja XP skill.

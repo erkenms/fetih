@@ -1,0 +1,1448 @@
+# The passive tree, by our own key. Every class starts at its own node, on a ring around the
+# middle; from there a hero takes any node next to one it has, a point a rank, wherever it leads.
+#
+# `at` is where a node is drawn, in tree units from the middle. `links` names nodes it joins
+# (either end may say it). A node is one of:
+# - a class's start: `class`, a `classes.toml` key; it is free and its class's own.
+# - a skill: `skill`, a `skills.toml` key; one rank a level of the skill.
+# - a passive: `give`, a bonus a rank; `name` and `kind` (notable or keystone, drawn larger)
+#   if it isn't a plain one; `ranks`, 1 unless said; `weapons`, item kinds (`items.toml`), if
+#   it gives only while one is held.
+# A bonus: max_life, max_mana, physical_attack, magic_attack, defense, magic_defense, dodge
+# (flat); life_percent, mana_percent, physical_attack_percent, magic_attack_percent,
+# defense_percent, magic_defense_percent (% of the flat sum); accuracy (% more against
+# dodge), critical_strike (% chance a blow does 1.5 times), skill_critical_strike (% a spell
+# does 2 times), immunity (% off a foe's chances of both), penetration (% of magic defense a
+# spell goes through), armor_piercing (% of defense a blow goes through), detoxication (% off
+# poison), block (% chance a blow is halved), life_leech (% of damage dealt healed),
+# damage_reduction and magic_damage_reduction (% off blows and spells taken).
+
+# The points every hero has to spend, until heroes earn them.
+points = 100
+
+# Okçu.
+
+[archer]
+class = "archer"
+at = [-390, -812]
+
+[archer_in1]
+give = { accuracy = 4 }
+at = [-320, -662]
+links = ["archer"]
+
+[archer_in2]
+name = "Rüzgârı Okumak"
+kind = "notable"
+give = { accuracy = 8, dodge = 4 }
+at = [-250, -520]
+links = ["archer_in1"]
+
+[archer_gate_w]
+give = { critical_strike = 1 }
+at = [-555, -801]
+links = ["archer", "pirate_archer_3"]
+
+[archer_gate_e]
+give = { physical_attack = 5 }
+at = [-280, -934]
+links = ["archer"]
+
+[archer_mastery_w]
+name = "Yay Ustalığı"
+weapons = ["bow"]
+ranks = 5
+give = { accuracy = 3, critical_strike = 1 }
+at = [-699, -843]
+links = ["archer_gate_w"]
+
+[archer_mastery_e]
+name = "Bıçak Ustalığı"
+weapons = ["throwing_knife"]
+ranks = 5
+give = { armor_piercing = 2, critical_strike = 1 }
+at = [-222, -1072]
+links = ["archer_gate_e"]
+
+[rapid_fire]
+skill = "rapid_fire"
+at = [-468, -974]
+links = ["archer"]
+
+[archer_core2]
+name = "Keskin Nişan"
+kind = "notable"
+give = { accuracy = 8, critical_strike = 2 }
+at = [-520, -1082]
+links = ["rapid_fire"]
+
+[scatter]
+skill = "scatter"
+at = [-690, -1116]
+links = ["archer_core2"]
+
+[intensify]
+skill = "intensify"
+at = [-812, -1172]
+links = ["scatter"]
+
+[archer_l3]
+give = { dodge = 2 }
+at = [-920, -1233]
+links = ["intensify", "pirate_archer_outer_3"]
+
+[archer_l4]
+name = "Ok Fırtınası"
+kind = "notable"
+give = { physical_attack_percent = 8, accuracy = 6 }
+at = [-1010, -1305]
+links = ["archer_l3"]
+
+[archer_l5]
+give = { accuracy = 4 }
+at = [-1053, -1413]
+links = ["archer_l4"]
+
+[path_of_shadow]
+skill = "path_of_shadow"
+at = [-442, -1236]
+links = ["archer_core2"]
+
+[mortal_wound]
+skill = "mortal_wound"
+at = [-410, -1365]
+links = ["path_of_shadow"]
+
+[archer_r3]
+give = { critical_strike = 1 }
+at = [-390, -1486]
+links = ["mortal_wound"]
+
+[blistering_wave]
+skill = "blistering_wave"
+at = [-392, -1604]
+links = ["archer_r3"]
+
+[dagger_storm]
+skill = "dagger_storm"
+at = [-447, -1704]
+links = ["blistering_wave"]
+
+[elementary_fly]
+skill = "elementary_fly"
+at = [-952, -1070]
+links = ["intensify"]
+
+[fly]
+skill = "fly"
+at = [-1130, -1224]
+links = ["archer_l4"]
+
+[spirit_focus]
+skill = "spirit_focus"
+at = [-242, -1412]
+links = ["mortal_wound"]
+
+[kinetic_spark]
+skill = "kinetic_spark"
+at = [-252, -1646]
+links = ["blistering_wave"]
+
+[archer_c1]
+name = "Avcının Sabrı"
+kind = "notable"
+give = { critical_strike = 3, physical_attack = 12 }
+at = [-621, -1290]
+links = ["archer_core2"]
+
+[blade_flurry]
+skill = "blade_flurry"
+at = [-687, -1426]
+links = ["archer_c1"]
+
+[arrow_rain]
+skill = "arrow_rain"
+at = [-820, -1702]
+links = ["archer_l5", "dagger_storm"]
+
+# Ninja.
+
+[ninja]
+class = "ninja"
+at = [390, -812]
+
+[ninja_in1]
+give = { armor_piercing = 2 }
+at = [320, -662]
+links = ["ninja"]
+
+[ninja_in2]
+name = "Gölge Adımı"
+kind = "notable"
+give = { dodge = 6, critical_strike = 2 }
+at = [250, -520]
+links = ["ninja_in1"]
+
+[ninja_gate_w]
+give = { critical_strike = 1 }
+at = [280, -934]
+links = ["ninja", "archer_ninja_3"]
+
+[ninja_gate_e]
+give = { physical_attack_percent = 3 }
+at = [555, -801]
+links = ["ninja"]
+
+[ninja_mastery_w]
+name = "Katana Ustalığı"
+weapons = ["katana", "ninja_weapon"]
+ranks = 5
+give = { armor_piercing = 3, critical_strike = 1 }
+at = [222, -1072]
+links = ["ninja_gate_w"]
+
+[fatal_strike]
+skill = "fatal_strike"
+at = [699, -843]
+links = ["ninja_gate_e"]
+
+[twofold_blades]
+skill = "twofold_blades"
+at = [468, -974]
+links = ["ninja"]
+
+[ninja_core2]
+name = "Gizli Bıçak"
+kind = "notable"
+give = { armor_piercing = 4, physical_attack_percent = 4 }
+at = [520, -1082]
+links = ["twofold_blades"]
+
+[poison_star]
+skill = "poison_star"
+at = [442, -1236]
+links = ["ninja_core2"]
+
+[ninja_l2]
+give = { dodge = 2 }
+at = [410, -1365]
+links = ["poison_star"]
+
+[ninja_l3]
+give = { armor_piercing = 2 }
+at = [390, -1486]
+links = ["ninja_l2", "archer_ninja_outer_3"]
+
+[ninja_l4]
+name = "Zehirli Kan"
+kind = "notable"
+give = { detoxication = 20, life_leech = 2 }
+at = [392, -1604]
+links = ["ninja_l3"]
+
+[gaping_wounds]
+skill = "gaping_wounds"
+at = [447, -1704]
+links = ["ninja_l4"]
+
+[bloody_scythe]
+skill = "bloody_scythe"
+at = [690, -1116]
+links = ["ninja_core2"]
+
+[mortal_drag]
+skill = "mortal_drag"
+at = [812, -1172]
+links = ["bloody_scythe"]
+
+[ninja_r3]
+give = { critical_strike = 1 }
+at = [920, -1233]
+links = ["mortal_drag"]
+
+[super_twofold_blade]
+skill = "super_twofold_blade"
+at = [1010, -1305]
+links = ["ninja_r3"]
+
+[ninja_r5]
+name = "Ölüm Dansı"
+kind = "notable"
+give = { critical_strike = 4, physical_attack_percent = 6 }
+at = [1053, -1413]
+links = ["super_twofold_blade"]
+
+[archer_bane]
+skill = "archer_bane"
+at = [242, -1412]
+links = ["ninja_l2"]
+
+[shuriken_vortex]
+skill = "shuriken_vortex"
+at = [252, -1646]
+links = ["ninja_l4"]
+
+[ninja_r2s]
+give = { physical_attack_percent = 3 }
+at = [952, -1070]
+links = ["mortal_drag"]
+
+[fatal_spin]
+skill = "fatal_spin"
+at = [1130, -1224]
+links = ["super_twofold_blade"]
+
+[counter_kill]
+skill = "counter_kill"
+at = [621, -1290]
+links = ["ninja_core2"]
+
+[shadow_clone]
+skill = "shadow_clone"
+at = [687, -1426]
+links = ["counter_kill"]
+
+[toxic_fog]
+skill = "toxic_fog"
+at = [820, -1702]
+links = ["gaping_wounds", "ninja_r5"]
+
+# Truva.
+
+[trojan]
+class = "trojan"
+at = [878, -201]
+
+[trojan_in1]
+give = { life_percent = 3 }
+at = [717, -164]
+links = ["trojan"]
+
+[trojan_in2]
+name = "Savaş Coşkusu"
+kind = "notable"
+give = { life_percent = 6, physical_attack_percent = 4 }
+at = [562, -129]
+links = ["trojan_in1"]
+
+[trojan_gate_w]
+give = { physical_attack_percent = 3 }
+at = [904, -363]
+links = ["trojan", "ninja_trojan_3"]
+
+[trojan_gate_e]
+give = { critical_strike = 1 }
+at = [974, -66]
+links = ["trojan"]
+
+[trojan_mastery_w]
+name = "Kılıç Ustalığı"
+weapons = ["blade", "sword", "epic_weapon"]
+ranks = 5
+give = { critical_strike = 1, physical_attack_percent = 2 }
+at = [976, -495]
+links = ["trojan_gate_w"]
+
+[trojan_mastery_e]
+name = "Tek El Ustalığı"
+weapons = ["club", "axe", "hammer", "hook", "whip", "dagger", "scepter"]
+ranks = 5
+give = { physical_attack_percent = 3, armor_piercing = 1 }
+at = [1095, 22]
+links = ["trojan_gate_e"]
+
+[cyclone]
+skill = "cyclone"
+at = [1053, -240]
+links = ["trojan"]
+
+[trojan_core2]
+name = "Çifte Kılıç"
+kind = "notable"
+give = { physical_attack_percent = 6, critical_strike = 2 }
+at = [1170, -267]
+links = ["cyclone"]
+
+[trojan_l1]
+give = { life_leech = 1 }
+at = [1242, -424]
+links = ["trojan_core2"]
+
+[cruel_shade]
+skill = "cruel_shade"
+at = [1323, -531]
+links = ["trojan_l1"]
+
+[trojan_l3]
+give = { life_percent = 3 }
+at = [1406, -622]
+links = ["cruel_shade", "ninja_trojan_outer_3"]
+
+[fatal_cross]
+skill = "fatal_cross"
+at = [1497, -693]
+links = ["trojan_l3"]
+
+[trojan_l5]
+give = { physical_attack_percent = 3 }
+at = [1612, -712]
+links = ["fatal_cross"]
+
+[spirit_healing]
+skill = "spirit_healing"
+at = [1304, -156]
+links = ["trojan_core2"]
+
+[trojan_r2]
+give = { critical_strike = 1 }
+at = [1422, -96]
+links = ["spirit_healing"]
+
+[trojan_r3]
+give = { life_leech = 1 }
+at = [1536, -50]
+links = ["trojan_r2"]
+
+[hercules]
+skill = "hercules"
+at = [1650, -24]
+links = ["trojan_r3"]
+
+[trojan_r5]
+name = "Truva Öfkesi"
+kind = "notable"
+give = { physical_attack_percent = 8, life_leech = 2 }
+at = [1761, -57]
+links = ["hercules"]
+
+[trojan_l2s]
+name = "Kanlı Pala"
+kind = "notable"
+give = { life_leech = 2, critical_strike = 2 }
+at = [1254, -692]
+links = ["cruel_shade"]
+
+[mortal_strike]
+skill = "mortal_strike"
+at = [1444, -830]
+links = ["fatal_cross"]
+
+[trojan_r2s]
+name = "Ölümsüz Ruh"
+kind = "notable"
+give = { life_percent = 8, max_life = 60 }
+at = [1431, 78]
+links = ["trojan_r2"]
+
+[twilight_dance]
+skill = "twilight_dance"
+at = [1660, 120]
+links = ["hercules"]
+
+[trojan_c1]
+name = "Kanlı Hasat"
+kind = "notable"
+give = { life_leech = 3, physical_attack = 10 }
+at = [1396, -320]
+links = ["trojan_core2"]
+
+[trojan_c2]
+name = "Yenilmez Kılıç"
+kind = "notable"
+give = { critical_strike = 5, life_percent = 5 }
+at = [1544, -352]
+links = ["trojan_c1"]
+
+[super_cyclone]
+skill = "super_cyclone"
+at = [1842, -420]
+links = ["trojan_l5", "trojan_r5"]
+
+# Savaşçı.
+
+[warrior]
+class = "warrior"
+at = [704, 561]
+
+[warrior_in1]
+give = { defense_percent = 4 }
+at = [574, 459]
+links = ["warrior"]
+
+[warrior_in2]
+name = "Çelik Beden"
+kind = "notable"
+give = { defense_percent = 8, max_life = 60 }
+at = [452, 360]
+links = ["warrior_in1"]
+
+[warrior_gate_w]
+give = { max_life = 30 }
+at = [848, 482]
+links = ["warrior", "scent_sword"]
+
+[warrior_gate_e]
+give = { block = 2 }
+at = [658, 720]
+links = ["warrior"]
+
+[warrior_mastery_w]
+name = "Uzun Silah Ustalığı"
+weapons = ["glaive", "halbert", "poleaxe", "long_hammer", "spear", "scythe"]
+ranks = 5
+give = { physical_attack_percent = 3, armor_piercing = 1 }
+at = [996, 456]
+links = ["warrior_gate_w"]
+
+[warrior_mastery_e]
+name = "Kalkan Ustalığı"
+weapons = ["shield"]
+ranks = 5
+give = { block = 2, defense_percent = 3 }
+at = [666, 870]
+links = ["warrior_gate_e"]
+
+[shield]
+skill = "shield"
+at = [844, 674]
+links = ["warrior"]
+
+[warrior_core2]
+name = "Demir Deri"
+kind = "notable"
+give = { defense_percent = 8, block = 3 }
+at = [938, 748]
+links = ["shield"]
+
+[dash]
+skill = "dash"
+at = [1106, 706]
+links = ["warrior_core2"]
+
+[superman]
+skill = "superman"
+at = [1239, 704]
+links = ["dash"]
+
+[warrior_l3]
+give = { immunity = 2 }
+at = [1364, 711]
+links = ["superman", "trojan_warrior_outer_3"]
+
+[flying_moon]
+skill = "flying_moon"
+at = [1476, 738]
+links = ["warrior_l3"]
+
+[warrior_l5]
+name = "Savaş Narası"
+kind = "notable"
+give = { physical_attack_percent = 8, critical_strike = 2 }
+at = [1563, 816]
+links = ["flying_moon"]
+
+[shield_block]
+skill = "shield_block"
+at = [934, 921]
+links = ["warrior_core2"]
+
+[defensive_stance]
+skill = "defensive_stance"
+at = [962, 1052]
+links = ["shield_block"]
+
+[warrior_r3]
+give = { defense_percent = 4 }
+at = [998, 1170]
+links = ["defensive_stance"]
+
+[iron_shirt]
+skill = "iron_shirt"
+at = [1048, 1275]
+links = ["warrior_r3"]
+
+[warrior_r5]
+name = "Yıkılmaz"
+kind = "notable"
+give = { damage_reduction = 4, immunity = 6, detoxication = 15 }
+at = [1143, 1341]
+links = ["iron_shirt"]
+
+[roar]
+skill = "roar"
+at = [1323, 550]
+links = ["superman"]
+
+[charging_vortex]
+skill = "charging_vortex"
+at = [1548, 612]
+links = ["flying_moon"]
+
+[warrior_r2s]
+give = { max_life = 30 }
+at = [831, 1167]
+links = ["defensive_stance"]
+
+[warrior_r4s]
+give = { block = 2 }
+at = [942, 1374]
+links = ["iron_shirt"]
+
+[warrior_c1]
+name = "Kale"
+kind = "notable"
+give = { defense_percent = 12, magic_defense_percent = 6 }
+at = [1120, 892]
+links = ["warrior_core2"]
+
+[warrior_c2]
+name = "Dağ Gibi"
+kind = "notable"
+give = { life_percent = 10, damage_reduction = 3 }
+at = [1238, 987]
+links = ["warrior_c1"]
+
+[magic_defender]
+skill = "magic_defender"
+at = [1478, 1179]
+links = ["warrior_l5", "warrior_r5"]
+
+# Keşiş.
+
+[monk]
+class = "monk"
+at = [0, 900]
+
+[monk_in1]
+give = { max_life = 30 }
+at = [0, 735]
+links = ["monk"]
+
+[monk_in2]
+name = "Dinç Beden"
+kind = "notable"
+give = { max_life = 60, immunity = 4 }
+at = [0, 578]
+links = ["monk_in1"]
+
+[monk_gate_w]
+give = { immunity = 2 }
+at = [153, 963]
+links = ["monk", "warrior_monk_3"]
+
+[monk_gate_e]
+give = { magic_defense_percent = 4 }
+at = [-153, 963]
+links = ["monk"]
+
+[monk_mastery_w]
+name = "Tespih Ustalığı"
+weapons = ["prayer_beads"]
+ranks = 5
+give = { immunity = 2, physical_attack_percent = 2 }
+at = [266, 1062]
+links = ["monk_gate_w"]
+
+[monk_mastery_e]
+name = "Arınma"
+kind = "notable"
+give = { detoxication = 25, magic_defense_percent = 6 }
+at = [-266, 1062]
+links = ["monk_gate_e"]
+
+[triple_attack]
+skill = "triple_attack"
+at = [0, 1080]
+links = ["monk"]
+
+[monk_core2]
+name = "Avuç Ustası"
+kind = "notable"
+give = { physical_attack_percent = 5, immunity = 4 }
+at = [0, 1200]
+links = ["triple_attack"]
+
+[radiant_palm]
+skill = "radiant_palm"
+at = [136, 1305]
+links = ["monk_core2"]
+
+[tyrant_aura]
+skill = "tyrant_aura"
+at = [224, 1407]
+links = ["radiant_palm"]
+
+[monk_l3]
+give = { defense = 10 }
+at = [294, 1509]
+links = ["tyrant_aura", "warrior_monk_outer_3"]
+
+[monk_l4]
+name = "Kasırga Yolu"
+kind = "notable"
+give = { physical_attack_percent = 6, dodge = 4 }
+at = [344, 1614]
+links = ["monk_l3"]
+
+[earth_aura]
+skill = "earth_aura"
+at = [336, 1730]
+links = ["monk_l4"]
+
+[serenity]
+skill = "serenity"
+at = [-136, 1305]
+links = ["monk_core2"]
+
+[compassion]
+skill = "compassion"
+at = [-224, 1407]
+links = ["serenity"]
+
+[monk_r3]
+give = { max_life = 30 }
+at = [-294, 1509]
+links = ["compassion"]
+
+[tranquility]
+skill = "tranquility"
+at = [-344, 1614]
+links = ["monk_r3"]
+
+[soul_shackle]
+skill = "soul_shackle"
+at = [-336, 1730]
+links = ["tranquility"]
+
+[fend_aura]
+skill = "fend_aura"
+at = [394, 1377]
+links = ["tyrant_aura"]
+
+[oblivion]
+skill = "oblivion"
+at = [488, 1592]
+links = ["monk_l4"]
+
+[metal_aura]
+skill = "metal_aura"
+at = [-394, 1377]
+links = ["compassion"]
+
+[wood_aura]
+skill = "wood_aura"
+at = [-488, 1592]
+links = ["tranquility"]
+
+[water_aura]
+skill = "water_aura"
+at = [0, 1432]
+links = ["monk_core2"]
+
+[fire_aura]
+skill = "fire_aura"
+at = [0, 1582]
+links = ["water_aura"]
+
+[monk_crown]
+name = "Rüzgâr Ruhu"
+kind = "notable"
+give = { physical_attack_percent = 6, critical_strike = 3 }
+at = [0, 1890]
+links = ["earth_aura", "soul_shackle"]
+
+[whirlwind_kick]
+skill = "whirlwind_kick"
+at = [0, 2018]
+links = ["monk_crown"]
+
+# Taocu.
+
+[taoist]
+class = "taoist"
+at = [-704, 561]
+
+[taoist_in1]
+give = { magic_attack_percent = 3 }
+at = [-574, 459]
+links = ["taoist"]
+
+[taoist_in2]
+name = "Ruh Akışı"
+kind = "notable"
+give = { max_mana = 60, mana_percent = 8 }
+at = [-452, 360]
+links = ["taoist_in1"]
+
+[taoist_gate_w]
+give = { max_mana = 25 }
+at = [-658, 720]
+links = ["taoist", "monk_taoist_3"]
+
+[taoist_gate_e]
+give = { skill_critical_strike = 1 }
+at = [-848, 482]
+links = ["taoist"]
+
+[taoist_mastery_w]
+name = "Değnek Ustalığı"
+weapons = ["wand", "backsword"]
+ranks = 5
+give = { magic_attack_percent = 3, skill_critical_strike = 1 }
+at = [-666, 870]
+links = ["taoist_gate_w"]
+
+[taoist_mastery_e]
+name = "Mana Kaynağı"
+kind = "notable"
+give = { mana_percent = 12, magic_attack = 20 }
+at = [-996, 456]
+links = ["taoist_gate_e"]
+
+[thunder]
+skill = "thunder"
+at = [-844, 674]
+links = ["taoist"]
+
+[meditation]
+skill = "meditation"
+at = [-938, 748]
+links = ["thunder"]
+
+[healing_rain]
+skill = "healing_rain"
+at = [-934, 921]
+links = ["meditation"]
+
+[star_of_accuracy]
+skill = "star_of_accuracy"
+at = [-962, 1052]
+links = ["healing_rain"]
+
+[advanced_cure]
+skill = "advanced_cure"
+at = [-998, 1170]
+links = ["star_of_accuracy", "monk_taoist_outer_3"]
+
+[nectar]
+skill = "nectar"
+at = [-1048, 1275]
+links = ["advanced_cure"]
+
+[pray]
+skill = "pray"
+at = [-1143, 1341]
+links = ["nectar"]
+
+[fire]
+skill = "fire"
+at = [-1106, 706]
+links = ["meditation"]
+
+[fire_ring]
+skill = "fire_ring"
+at = [-1239, 704]
+links = ["fire"]
+
+[bomb]
+skill = "bomb"
+at = [-1364, 711]
+links = ["fire_ring"]
+
+[fire_circle]
+skill = "fire_circle"
+at = [-1476, 738]
+links = ["bomb"]
+
+[fire_of_hell]
+skill = "fire_of_hell"
+at = [-1563, 816]
+links = ["fire_circle"]
+
+[magic_shield]
+skill = "magic_shield"
+at = [-831, 1167]
+links = ["star_of_accuracy"]
+
+[stigma]
+skill = "stigma"
+at = [-942, 1374]
+links = ["nectar"]
+
+[fire_meteor]
+skill = "fire_meteor"
+at = [-1323, 550]
+links = ["fire_ring"]
+
+[taoist_r4s]
+name = "Alev Ruhu"
+kind = "notable"
+give = { magic_attack_percent = 8, skill_critical_strike = 2 }
+at = [-1548, 612]
+links = ["fire_circle"]
+
+[lightning]
+skill = "lightning"
+at = [-1120, 892]
+links = ["meditation"]
+
+[speed_lightning]
+skill = "speed_lightning"
+at = [-1238, 987]
+links = ["lightning"]
+
+[tornado]
+skill = "tornado"
+at = [-1478, 1179]
+links = ["pray", "fire_of_hell"]
+
+[cure]
+skill = "cure"
+at = [-808, 825]
+links = ["thunder"]
+
+[revive]
+skill = "revive"
+at = [-802, 1048]
+links = ["healing_rain"]
+
+[invisibility]
+skill = "invisibility"
+at = [-866, 1282]
+links = ["advanced_cure"]
+
+[water_elf]
+skill = "water_elf"
+at = [-1005, 1466]
+links = ["pray"]
+
+[divine_hare]
+skill = "divine_hare"
+at = [-1200, 549]
+links = ["fire"]
+
+[volcano]
+skill = "volcano"
+at = [-1443, 559]
+links = ["bomb"]
+
+[night_devil]
+skill = "night_devil"
+at = [-1653, 654]
+links = ["fire_of_hell"]
+
+[golem]
+skill = "golem"
+at = [-1348, 1076]
+links = ["speed_lightning"]
+
+[restore]
+skill = "restore"
+at = [-1578, 1258]
+links = ["tornado"]
+
+# Korsan.
+
+[pirate]
+class = "pirate"
+at = [-878, -201]
+
+[pirate_in1]
+give = { physical_attack = 5 }
+at = [-717, -164]
+links = ["pirate"]
+
+[pirate_in2]
+name = "Deniz Kurdu"
+kind = "notable"
+give = { physical_attack = 10, life_percent = 4 }
+at = [-562, -129]
+links = ["pirate_in1"]
+
+[pirate_gate_w]
+give = { accuracy = 4 }
+at = [-974, -66]
+links = ["pirate", "taoist_pirate_3"]
+
+[pirate_gate_e]
+give = { critical_strike = 1 }
+at = [-904, -363]
+links = ["pirate"]
+
+[pirate_mastery_w]
+name = "Meç Ustalığı"
+weapons = ["rapier"]
+ranks = 5
+give = { critical_strike = 1, life_leech = 1 }
+at = [-1095, 22]
+links = ["pirate_gate_w"]
+
+[pirate_mastery_e]
+name = "Tabanca Ustalığı"
+weapons = ["pistol"]
+ranks = 5
+give = { accuracy = 3, armor_piercing = 2 }
+at = [-976, -495]
+links = ["pirate_gate_e"]
+
+[blade_tempest]
+skill = "blade_tempest"
+at = [-1053, -240]
+links = ["pirate"]
+
+[pirate_core2]
+name = "Korsan Yasası"
+kind = "notable"
+give = { physical_attack_percent = 5, critical_strike = 2 }
+at = [-1170, -267]
+links = ["blade_tempest"]
+
+[windstorm]
+skill = "windstorm"
+at = [-1304, -156]
+links = ["pirate_core2"]
+
+[gale_bomb]
+skill = "gale_bomb"
+at = [-1422, -96]
+links = ["windstorm"]
+
+[pirate_l3]
+give = { life_leech = 1 }
+at = [-1536, -50]
+links = ["gale_bomb", "taoist_pirate_outer_3"]
+
+[scurvy_bomb]
+skill = "scurvy_bomb"
+at = [-1650, -24]
+links = ["pirate_l3"]
+
+[pirate_l5]
+give = { physical_attack = 5 }
+at = [-1761, -57]
+links = ["scurvy_bomb"]
+
+[eagle_eye]
+skill = "eagle_eye"
+at = [-1242, -424]
+links = ["pirate_core2"]
+
+[black_spot]
+skill = "black_spot"
+at = [-1323, -531]
+links = ["eagle_eye"]
+
+[pirate_r3]
+give = { accuracy = 4 }
+at = [-1406, -622]
+links = ["black_spot"]
+
+[krakens_revenge]
+skill = "krakens_revenge"
+at = [-1497, -693]
+links = ["pirate_r3"]
+
+[pirate_r5]
+name = "Kaptanın Gözü"
+kind = "notable"
+give = { accuracy = 10, critical_strike = 3 }
+at = [-1612, -712]
+links = ["krakens_revenge"]
+
+[pirate_l2s]
+give = { critical_strike = 1 }
+at = [-1431, 78]
+links = ["gale_bomb"]
+
+[pirate_l4s]
+name = "Barut Kokusu"
+kind = "notable"
+give = { physical_attack_percent = 6, magic_attack_percent = 6 }
+at = [-1660, 120]
+links = ["scurvy_bomb"]
+
+[adrenaline_rush]
+skill = "adrenaline_rush"
+at = [-1254, -692]
+links = ["black_spot"]
+
+[pirate_r4s]
+give = { life_leech = 1 }
+at = [-1444, -830]
+links = ["krakens_revenge"]
+
+[pirate_c1]
+name = "Hazine Avcısı"
+kind = "notable"
+give = { life_leech = 2, critical_strike = 2 }
+at = [-1396, -320]
+links = ["pirate_core2"]
+
+[cannon_barrage]
+skill = "cannon_barrage"
+at = [-1544, -352]
+links = ["pirate_c1"]
+
+[blackbeards_rage]
+skill = "blackbeards_rage"
+at = [-1842, -420]
+links = ["pirate_l5", "pirate_r5"]
+
+# Köprüler.
+
+[archer_ninja_1]
+give = { max_life = 30 }
+at = [-141, -1041]
+links = ["archer_gate_e"]
+
+[archer_ninja_2]
+name = "Gölge Avcısı"
+kind = "notable"
+give = { critical_strike = 3, dodge = 5 }
+at = [0, -1050]
+links = ["archer_ninja_1"]
+
+[archer_ninja_3]
+give = { magic_attack = 8 }
+at = [141, -1041]
+links = ["archer_ninja_2"]
+
+[archer_ninja_outer_1]
+give = { magic_defense = 4 }
+at = [-172, -1588]
+links = ["archer_r3"]
+
+[archer_ninja_outer_2]
+name = "Sessiz Ölüm"
+kind = "notable"
+give = { critical_strike = 4, armor_piercing = 4 }
+at = [0, -1598]
+links = ["archer_ninja_outer_1"]
+
+[archer_ninja_outer_3]
+give = { detoxication = 5 }
+at = [172, -1588]
+links = ["archer_ninja_outer_2"]
+
+[ninja_trojan_1]
+give = { defense = 10 }
+at = [726, -759]
+links = ["ninja_gate_e"]
+
+[ninja_trojan_2]
+name = "Kan Dansı"
+kind = "notable"
+give = { physical_attack_percent = 5, life_leech = 2 }
+at = [820, -654]
+links = ["ninja_trojan_1"]
+
+[ninja_trojan_3]
+give = { max_mana = 25 }
+at = [902, -538]
+links = ["ninja_trojan_2"]
+
+[ninja_trojan_outer_1]
+give = { detoxication = 5 }
+at = [1134, -1125]
+links = ["ninja_r3"]
+
+[ninja_trojan_outer_2]
+name = "Çelik Fırtına"
+kind = "notable"
+give = { physical_attack_percent = 8, critical_strike = 2 }
+at = [1250, -996]
+links = ["ninja_trojan_outer_1"]
+
+[ninja_trojan_outer_3]
+give = { damage_reduction = 1 }
+at = [1350, -855]
+links = ["ninja_trojan_outer_2"]
+
+[fast_blade]
+skill = "fast_blade"
+at = [1027, 121]
+links = ["trojan_gate_e"]
+
+[accuracy]
+skill = "accuracy"
+at = [1023, 234]
+links = ["fast_blade"]
+
+[scent_sword]
+skill = "scent_sword"
+at = [977, 337]
+links = ["accuracy"]
+
+[trojan_warrior_outer_1]
+give = { damage_reduction = 1 }
+at = [1587, 184]
+links = ["trojan_r3"]
+
+[trojan_warrior_outer_2]
+name = "Kılıç ve Kalkan"
+kind = "notable"
+give = { defense_percent = 8, physical_attack_percent = 6 }
+at = [1557, 356]
+links = ["trojan_warrior_outer_1"]
+
+[trojan_warrior_outer_3]
+give = { max_life = 30 }
+at = [1510, 522]
+links = ["trojan_warrior_outer_2"]
+
+[warrior_monk_1]
+give = { magic_attack = 8 }
+at = [579, 876]
+links = ["warrior_gate_e"]
+
+[warrior_monk_2]
+name = "Kutsal Kalkan"
+kind = "notable"
+give = { immunity = 5, magic_defense_percent = 8, defense_percent = 5 }
+at = [456, 946]
+links = ["warrior_monk_1"]
+
+[warrior_monk_3]
+give = { detoxication = 5 }
+at = [324, 999]
+links = ["warrior_monk_2"]
+
+[warrior_monk_outer_1]
+give = { max_life = 30 }
+at = [844, 1356]
+links = ["warrior_r3"]
+
+[warrior_monk_outer_2]
+name = "Ruh Zırhı"
+kind = "notable"
+give = { damage_reduction = 3, magic_damage_reduction = 3, immunity = 4 }
+at = [693, 1440]
+links = ["warrior_monk_outer_1"]
+
+[warrior_monk_outer_3]
+give = { defense = 10 }
+at = [534, 1506]
+links = ["warrior_monk_outer_2"]
+
+[monk_taoist_1]
+give = { max_mana = 25 }
+at = [-324, 999]
+links = ["monk_gate_e"]
+
+[monk_taoist_2]
+name = "İç Huzur"
+kind = "notable"
+give = { mana_percent = 10, magic_defense_percent = 6, life_percent = 4 }
+at = [-456, 946]
+links = ["monk_taoist_1"]
+
+[monk_taoist_3]
+give = { damage_reduction = 1 }
+at = [-579, 876]
+links = ["monk_taoist_2"]
+
+[monk_taoist_outer_1]
+give = { defense = 10 }
+at = [-534, 1506]
+links = ["monk_r3"]
+
+[monk_taoist_outer_2]
+name = "Kutsal Işık"
+kind = "notable"
+give = { magic_attack_percent = 6, mana_percent = 10, life_percent = 5 }
+at = [-693, 1440]
+links = ["monk_taoist_outer_1"]
+
+[monk_taoist_outer_3]
+give = { physical_attack = 5 }
+at = [-844, 1356]
+links = ["monk_taoist_outer_2"]
+
+[taoist_pirate_1]
+give = { magic_defense = 4 }
+at = [-982, 369]
+links = ["taoist_gate_e"]
+
+[taoist_pirate_2]
+name = "Barut ve Büyü"
+kind = "notable"
+give = { magic_attack_percent = 5, physical_attack_percent = 4 }
+at = [-1023, 234]
+links = ["taoist_pirate_1"]
+
+[taoist_pirate_3]
+give = { max_life = 30 }
+at = [-1046, 94]
+links = ["taoist_pirate_2"]
+
+[taoist_pirate_outer_1]
+give = { physical_attack = 5 }
+at = [-1510, 522]
+links = ["bomb"]
+
+[taoist_pirate_outer_2]
+name = "Fırtına Çağrısı"
+kind = "notable"
+give = { magic_attack_percent = 8, penetration = 4 }
+at = [-1557, 356]
+links = ["taoist_pirate_outer_1"]
+
+[taoist_pirate_outer_3]
+give = { magic_attack = 8 }
+at = [-1587, 184]
+links = ["taoist_pirate_outer_2"]
+
+[pirate_archer_1]
+give = { detoxication = 5 }
+at = [-902, -538]
+links = ["pirate_gate_e"]
+
+[pirate_archer_2]
+name = "Nişancı"
+kind = "notable"
+give = { accuracy = 8, critical_strike = 2 }
+at = [-820, -654]
+links = ["pirate_archer_1"]
+
+[pirate_archer_3]
+give = { defense = 10 }
+at = [-726, -759]
+links = ["pirate_archer_2"]
+
+[pirate_archer_outer_1]
+give = { magic_attack = 8 }
+at = [-1350, -855]
+links = ["pirate_r3"]
+
+[pirate_archer_outer_2]
+name = "Ölümcül Nişan"
+kind = "notable"
+give = { critical_strike = 4, accuracy = 10 }
+at = [-1250, -996]
+links = ["pirate_archer_outer_1"]
+
+[pirate_archer_outer_3]
+give = { max_mana = 25 }
+at = [-1134, -1125]
+links = ["pirate_archer_outer_2"]
+
+# Merkez.
+
+[hub_archer]
+give = { max_life = 30 }
+at = [-182, -378]
+links = ["archer_in2"]
+
+[hub_ninja]
+give = { defense = 10 }
+at = [182, -378]
+links = ["ninja_in2"]
+
+[hub_trojan]
+give = { physical_attack = 5 }
+at = [410, -93]
+links = ["trojan_in2"]
+
+[hub_warrior]
+give = { magic_attack = 8 }
+at = [328, 262]
+links = ["warrior_in2"]
+
+[hub_monk]
+give = { max_mana = 25 }
+at = [0, 420]
+links = ["monk_in2"]
+
+[hub_taoist]
+give = { magic_defense = 4 }
+at = [-328, 262]
+links = ["taoist_in2"]
+
+[hub_pirate]
+give = { detoxication = 5 }
+at = [-410, -93]
+links = ["pirate_in2"]
+
+[hub_archer_ninja]
+give = { max_mana = 25 }
+at = [0, -420]
+links = ["hub_archer", "hub_ninja"]
+
+[keystone_1]
+name = "Avcı İçgüdüsü"
+kind = "keystone"
+give = { critical_strike = 10, skill_critical_strike = 5, immunity = -15 }
+at = [0, -225]
+links = ["hub_archer_ninja"]
+
+[hub_ninja_trojan]
+give = { magic_defense = 4 }
+at = [328, -262]
+links = ["hub_ninja", "hub_trojan"]
+
+[keystone_2]
+name = "Cam Top"
+kind = "keystone"
+give = { physical_attack_percent = 25, magic_attack_percent = 25, life_percent = -30 }
+at = [176, -141]
+links = ["hub_ninja_trojan"]
+
+[hub_trojan_warrior]
+give = { detoxication = 5 }
+at = [410, 93]
+links = ["hub_trojan", "hub_warrior"]
+
+[keystone_3]
+name = "Kan Yemini"
+kind = "keystone"
+give = { life_leech = 6, defense_percent = -25 }
+at = [219, 50]
+links = ["hub_trojan_warrior"]
+
+[hub_warrior_monk]
+give = { damage_reduction = 1 }
+at = [182, 378]
+links = ["hub_warrior", "hub_monk"]
+
+[keystone_4]
+name = "Demir Kale"
+kind = "keystone"
+give = { defense_percent = 40, damage_reduction = 8, physical_attack_percent = -20, magic_attack_percent = -20 }
+at = [98, 202]
+links = ["hub_warrior_monk"]
+
+[hub_monk_taoist]
+give = { max_life = 30 }
+at = [-182, 378]
+links = ["hub_monk", "hub_taoist"]
+
+[keystone_5]
+name = "Sarsılmaz"
+kind = "keystone"
+give = { immunity = 20, detoxication = 50, critical_strike = -10, skill_critical_strike = -10 }
+at = [-98, 202]
+links = ["hub_monk_taoist"]
+
+[hub_taoist_pirate]
+give = { defense = 10 }
+at = [-410, 93]
+links = ["hub_taoist", "hub_pirate"]
+
+[keystone_6]
+name = "Ruh Kuyusu"
+kind = "keystone"
+give = { mana_percent = 60, magic_attack_percent = 15, life_percent = -15 }
+at = [-219, 50]
+links = ["hub_taoist_pirate"]
+
+[hub_pirate_archer]
+give = { physical_attack = 5 }
+at = [-328, -262]
+links = ["hub_pirate", "hub_archer"]
+
+[keystone_7]
+name = "Gölge Dansı"
+kind = "keystone"
+give = { dodge = 25, defense_percent = -30, magic_defense_percent = -30 }
+at = [-176, -141]
+links = ["hub_pirate_archer"]

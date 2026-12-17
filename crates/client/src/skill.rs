@@ -67,9 +67,8 @@ pub fn xp_status_effect(id: u32) -> Option<&'static str> {
 pub struct Rank {
     pub numbers: &'static data::Rank,
     pub art: Art,
-    /// Its use (`skills.toml`'s `about` with this level's numbers), and what it takes to raise.
+    /// Its use: `skills.toml`'s `about` with this level's numbers.
     pub desc_ex: String,
-    pub desc: String,
 }
 
 impl std::ops::Deref for Rank {
@@ -314,18 +313,10 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 sound: get("soundoftarget").replace('\\', "/"),
                 cooldown: numbers.cooldown,
             };
-            let desc = if numbers.need_exp == 0 {
-                data::text("skill_fixed").to_string()
-            } else if numbers.need_level == 0 {
-                data::text("skill_upgradable").to_string()
-            } else {
-                data::text("skill_needs_level").replace("%s", &numbers.need_level.to_string())
-            };
             Rank {
                 numbers,
                 art,
                 desc_ex: about(&skill.about, numbers),
-                desc,
             }
         });
         out.insert(
@@ -382,14 +373,9 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
     out
 }
 
-/// The skills of the class presets, by magic type.
+/// The skills of a class's region of the passive tree, by magic type: the class presets'.
 pub fn class_skills(profession: u8) -> Vec<u32> {
-    let data = data::get();
-    data.class(profession)
-        .learns
-        .iter()
-        .map(|key| data.skills[key].kind)
-        .collect()
+    rules::tree::class_skills(&data::get().class(profession).key)
 }
 
 #[test]
@@ -455,8 +441,8 @@ fn spells_load_what_they_cast_with() {
     assert!(
         [10, 40, 50]
             .iter()
-            .flat_map(|&p| starter(p))
-            .all(|(id, _)| magics.contains_key(&id))
+            .flat_map(|&p| class_skills(p))
+            .all(|id| magics.contains_key(&id))
     );
     let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
     assert_eq!(
@@ -541,14 +527,8 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
     assert_eq!(magics[&1002].ranks[4].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
-    assert_eq!(
-        (spark.percent, spark.range, spark.need_level, spark.need_exp),
-        (15, 5, 50, 37056)
-    );
-    assert!(
-        magics[&8000].ranks[0].desc_ex.contains("%150")
-            && magics[&8000].ranks.last().unwrap().need_exp == 0
-    );
+    assert_eq!((spark.percent, spark.range), (15, 5));
+    assert!(magics[&8000].ranks[0].desc_ex.contains("%150"));
     assert!(
         [10, 20, 40, 50, 60, 70, 100]
             .iter()

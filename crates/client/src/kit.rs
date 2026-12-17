@@ -273,17 +273,32 @@ impl Plate {
         title: &str,
         dpi: f32,
     ) {
+        self.draw_scaled(gfx, f, font, window, 1.0, title, dpi);
+    }
+
+    /// As `draw`, for the picture drawn `scale` times its size.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_scaled(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        font: &Font,
+        window: Vec2,
+        scale: f32,
+        title: &str,
+        dpi: f32,
+    ) {
         if !gfx.has(&self.key) {
             gfx.upload(&self.key, &self.strip);
         }
-        let at = window + self.at;
-        f.quad(&self.key, at, self.size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
-        let px = font.fit(title, self.size.x, TITLE_PX);
+        let (at, size) = (window + self.at * scale, self.size * scale);
+        f.quad(&self.key, at, size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
+        let px = font.fit(title, size.x, TITLE_PX);
         let w = font.width(title, px);
         let pos = at
             + Vec2::new(
-                ((self.size.x - w) / 2.0).round(),
-                ((self.size.y - px) / 2.0).round() - 1.0,
+                ((size.x - w) / 2.0).round(),
+                ((size.y - px) / 2.0).round() - 1.0,
             );
         font.draw(gfx, f, title, pos, px, BRASS, dpi);
     }

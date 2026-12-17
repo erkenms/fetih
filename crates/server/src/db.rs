@@ -109,7 +109,7 @@ impl Db {
                 start.map.key(),
                 start.at[0],
                 start.at[1],
-                skill_list(&rules::skill::starter(profession), &[]),
+                skill_list(&rules::skill::starter()),
                 body,
             ],
         );
@@ -133,7 +133,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body
+                    subclasses, study, bank, body, tree
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -170,22 +170,26 @@ impl Db {
                         worn: Vec::new(),
                         alt: Vec::new(),
                         alt_on: r.get(17)?,
-                        practice: Vec::new(),
                         skills: Vec::new(),
                         subclasses: store::subclasses(
                             &r.get::<_, String>(18)?,
                             r.get::<_, i64>(19)? as u64,
                         ),
+                        tree: net::Tree::default(),
                     };
+                    for entry in r.get::<_, String>(22)?.split(',') {
+                        if let Some((key, Ok(rank))) = entry.split_once(':').map(|(k, r)| (k, r.parse())) {
+                            hero.tree.0.insert(key.into(), rank);
+                        }
+                    }
+                    // A tree changed since keeps what still joins the start.
+                    hero.tree = hero.tree.joined(&data::get().class(hero.profession).key);
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
                         if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {
                             // A level past the skill's last, from when it had more.
                             let top = data::get().skill_of(kind).map_or(0, |s| s.ranks.len().saturating_sub(1));
                             hero.skills.push((kind, usize::min(level, top)));
-                            if let Some(Ok(exp)) = parts.next().map(str::parse) {
-                                hero.practice.push((kind, exp));
-                            }
                         }
                     }
                     Ok(hero)
@@ -232,12 +236,12 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20 WHERE name = ?1",
+                study = ?19, bank = ?20, tree = ?21 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
-                skill_list(&hero.skills, &hero.practice), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
+                skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree)],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
@@ -271,17 +275,19 @@ fn subclass_list(s: &net::Subclasses) -> String {
 }
 
 /// Skills as the hero table keeps them: `kind:level`, comma separated.
-fn skill_list(skills: &[(u32, usize)], practice: &[(u32, u32)]) -> String {
-    use std::fmt::Write;
+fn skill_list(skills: &[(u32, usize)]) -> String {
     skills
         .iter()
-        .map(|(kind, level)| {
-            let mut entry = format!("{kind}:{level}");
-            if let Some((_, exp)) = practice.iter().find(|(id, exp)| id == kind && *exp > 0) {
-                let _ = write!(entry, ":{exp}");
-            }
-            entry
-        })
+        .map(|(kind, level)| format!("{kind}:{level}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// The passive tree as the hero table keeps it: `key:rank`, comma separated.
+fn tree_list(tree: &net::Tree) -> String {
+    tree.0
+        .iter()
+        .map(|(key, rank)| format!("{key}:{rank}"))
         .collect::<Vec<_>>()
         .join(",")
 }
