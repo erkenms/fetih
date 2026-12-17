@@ -176,50 +176,91 @@ fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
         .ok()
 }
 
-/// What the server says to a login.
-pub enum Login {
-    Welcome(Online, net::Hero, u64),
-    Unborn(Unborn),
-}
+/// A hero the server welcomed: the connection, the hero as kept, and the server's clock.
+pub type Entered = (Online, net::Hero, u64);
 
-/// A connection whose account has no hero by the name it logged in with, yet.
-pub struct Unborn {
+/// A logged-in connection that has yet to choose or make a hero.
+pub struct Lobby {
     stream: TcpStream,
     reader: BufReader<TcpStream>,
+    pub heroes: Vec<net::Brief>,
+    pub slots: u32,
 }
 
-impl Unborn {
+impl Lobby {
+    /// Plays the account's hero `name`, or gives back why the server would not.
+    pub fn enter(self, name: &str) -> Result<std::result::Result<Entered, (Self, String)>> {
+        self.choose(Up::Enter { name: name.into() })
+    }
+
     /// Makes the hero and plays it, or gives back why the server would not.
     pub fn create(
-        mut self,
+        self,
         name: &str,
         profession: u8,
         body: u32,
-    ) -> Result<std::result::Result<(Online, net::Hero, u64), (Self, String)>> {
-        let create = Up::Create {
+    ) -> Result<std::result::Result<Entered, (Self, String)>> {
+        self.choose(Up::Create {
             name: name.into(),
             profession,
             body,
-        };
-        net::send(&mut self.stream, &create)?;
+        })
+    }
+
+    fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {
+        net::send(&mut self.stream, &msg)?;
         Ok(match net::recv(&mut self.reader)? {
             Down::Welcome { id, hero, now_ms } => {
                 let online = Online::welcomed(self.stream, self.reader, id, &hero);
                 Ok((online, hero, now_ms))
             }
             Down::Refused(why) => Err((self, why)),
-            other => bail!("server said {other:?} to making {name}"),
+            other => bail!("server said {other:?} to {msg:?}"),
         })
     }
 }
 
-/// A ticket for the game server from the website at `web`, which alone sees the password.
-pub fn ticket(web: &str, email: &str, password: &str) -> Result<String> {
-    match ureq::post(&format!("{web}/ticket")).send_form(&[("email", email), ("password", password)])
-    {
+/// The website's answer to a password: a ticket for the game server, and with `remember` a
+/// login that stands in for the password for 90 days.
+pub fn ticket(
+    web: &str,
+    email: &str,
+    password: &str,
+    remember: bool,
+) -> Result<(String, Option<String>)> {
+    let remember = if remember { "on" } else { "" };
+    let reply = post(
+        web,
+        "ticket",
+        &[
+            ("email", email),
+            ("password", password),
+            ("remember", remember),
+        ],
+    )?;
+    let (ticket, session) = match reply.split_once('\n') {
+        Some((ticket, session)) => (ticket, Some(session.to_string())),
+        None => (reply.as_str(), None),
+    };
+    Ok((ticket.to_string(), session))
+}
+
+/// A ticket for the game server by a remembered login.
+pub fn ticket_by(web: &str, session: &str) -> Result<String> {
+    post(web, "ticket", &[("session", session)])
+}
+
+/// Ends a remembered login.
+pub fn forget(web: &str, session: &str) -> Result<()> {
+    post(web, "forget", &[("session", session)]).map(drop)
+}
+
+/// The website alone sees the password; it answers what went wrong in words for the player.
+fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
+    match ureq::post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
         Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
-        Err(e) => Err(e).with_context(|| format!("log in at {web}")),
+        Err(e) => Err(e).with_context(|| format!("reach {web}")),
     }
 }
 
@@ -229,8 +270,8 @@ impl Online {
         self.monsters.contains_key(&id)
     }
 
-    /// Logs in as `name` with a ticket from [`ticket`].
-    pub fn login(addr: &str, ticket: &str, name: &str) -> Result<Login> {
+    /// Logs in with a ticket from [`ticket`].
+    pub fn login(addr: &str, ticket: &str) -> Result<Lobby> {
         let addr = if addr.contains(':') {
             addr.to_string()
         } else {
@@ -238,19 +279,22 @@ impl Online {
         };
         let mut stream = TcpStream::connect(&addr).with_context(|| format!("connect to {addr}"))?;
         stream.set_nodelay(true)?;
-        let login = Up::Login {
-            ticket: ticket.into(),
-            name: name.into(),
-        };
-        net::send(&mut stream, &login)?;
+        net::send(
+            &mut stream,
+            &Up::Login {
+                ticket: ticket.into(),
+            },
+        )?;
         let mut reader = BufReader::new(stream.try_clone()?);
         Ok(match net::recv(&mut reader)? {
-            Down::Welcome { id, hero, now_ms } => {
-                Login::Welcome(Self::welcomed(stream, reader, id, &hero), hero, now_ms)
-            }
-            Down::Unborn => Login::Unborn(Unborn { stream, reader }),
-            Down::Refused(why) => bail!("{addr} refused {name}: {why}"),
-            other => bail!("{addr} said {other:?} before welcoming"),
+            Down::Roster { heroes, slots } => Lobby {
+                stream,
+                reader,
+                heroes,
+                slots,
+            },
+            Down::Refused(why) => bail!("{why}"),
+            other => bail!("{addr} said {other:?} before the roster"),
         })
     }
 
@@ -729,7 +773,7 @@ impl Game {
         }
         let o = &mut self.online;
         match msg {
-            Down::Welcome { .. } | Down::Refused(_) | Down::Unborn | Down::Place { .. } => {}
+            Down::Welcome { .. } | Down::Refused(_) | Down::Roster { .. } | Down::Place { .. } => {}
             Down::Pong => {
                 o.ping = Some((now - o.pinged.unwrap_or(now)).round() as u32);
                 o.waiting = false;

@@ -2025,7 +2025,7 @@ impl World {
             return;
         }
         match msg {
-            Up::Login { .. } | Up::Create { .. } => {}
+            Up::Login { .. } | Up::Enter { .. } | Up::Create { .. } => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();
@@ -2873,7 +2873,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        let name = match world.db.login(name, account).unwrap().unwrap() {
+        let name = match world.db.owned(name, account).unwrap() {
             Some(name) => name,
             None => world
                 .db
@@ -4849,10 +4849,7 @@ mod tests {
                 r.get(0)
             })
             .unwrap();
-        assert_eq!(
-            world.db.login("Walker", walker).unwrap(),
-            Err(data::text("banned").into())
-        );
+        assert!(world.db.banned(walker).unwrap());
     }
 
     #[test]

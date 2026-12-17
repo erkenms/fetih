@@ -113,7 +113,7 @@ fn args() -> Result<Args> {
     if a.profession.is_some() && a.name.trim().is_empty() {
         bail!("--class requires --name");
     }
-    a.ticket = online::ticket(&web, &email, &password)?;
+    a.ticket = online::ticket(&web, &email, &password, false)?.0;
     Ok(a)
 }
 
@@ -529,14 +529,39 @@ fn open_vfs(args: &Args) -> Result<Arc<Vfs>> {
 }
 
 /// Makes the hero `--name` of `--class` (a trojan with none), a small man.
-fn make_hero(args: &Args, unborn: online::Unborn) -> Result<(online::Online, net::Hero, u64)> {
+fn make_hero(args: &Args, lobby: online::Lobby) -> Result<online::Entered> {
     let class = args.profession.as_deref().unwrap_or("InternTrojan");
     let profession = data::get()
         .profession_named(class)
         .with_context(|| format!("unknown class {class}"))?;
-    unborn
+    lobby
         .create(&args.name, profession.id, 3)?
         .map_err(|(_, why)| anyhow::anyhow!("could not make {}: {why}", args.name))
+}
+
+/// Plays `--name` if the account has it, or makes it with `--class`; else gives the lobby back.
+fn enter_named(
+    args: &Args,
+    lobby: online::Lobby,
+) -> Result<std::result::Result<online::Entered, online::Lobby>> {
+    let name = args.name.trim();
+    if name.is_empty() {
+        return Ok(Err(lobby));
+    }
+    if lobby
+        .heroes
+        .iter()
+        .any(|h| h.name.to_lowercase() == name.to_lowercase())
+    {
+        return lobby
+            .enter(name)?
+            .map(Ok)
+            .map_err(|(_, why)| anyhow::anyhow!("could not play {name}: {why}"));
+    }
+    if args.profession.is_some() {
+        return make_hero(args, lobby).map(Ok);
+    }
+    Ok(Err(lobby))
 }
 
 impl Game {
@@ -544,9 +569,10 @@ impl Game {
     #[cfg(test)]
     fn new(args: &Args) -> Result<Self> {
         let vfs = open_vfs(args)?;
-        let entered = match online::Online::login(&args.server, &args.ticket, &args.name)? {
-            online::Login::Welcome(online, hero, now_ms) => (online, hero, now_ms),
-            online::Login::Unborn(unborn) => make_hero(args, unborn)?,
+        let lobby = online::Online::login(&args.server, &args.ticket)?;
+        let entered = match enter_named(args, lobby)? {
+            Ok(entered) => entered,
+            Err(lobby) => make_hero(args, lobby)?,
         };
         Self::enter(args, vfs, entered)
     }
@@ -5491,17 +5517,21 @@ pub fn run() -> Result<()> {
     let mut args = args;
     let headless_run = args.shot.is_some() || args.frames.is_some();
     let vfs = open_vfs(&args)?;
-    let mut login = online::Online::login(&args.server, &args.ticket, &args.name)?;
-    if args.profession.is_some()
-        && let online::Login::Unborn(unborn) = login
-    {
-        let (online, hero, clock) = make_hero(&args, unborn)?;
-        login = online::Login::Welcome(online, hero, clock);
-    }
+    let lobby = online::Online::login(&args.server, &args.ticket)?;
+    let login = match enter_named(&args, lobby)? {
+        // Until the hero select screen: the account's first hero.
+        Err(lobby) if !lobby.heroes.is_empty() => {
+            let first = lobby.heroes[0].name.clone();
+            Ok(lobby
+                .enter(&first)?
+                .map_err(|(_, why)| anyhow::anyhow!("could not play {first}: {why}"))?)
+        }
+        login => login,
+    };
     if headless_run {
         let entered = match login {
-            online::Login::Welcome(online, hero, clock) => (online, hero, clock),
-            online::Login::Unborn(unborn) => match headless_create(&mut args, &vfs, unborn)? {
+            Ok(entered) => entered,
+            Err(lobby) => match headless_create(&mut args, &vfs, lobby)? {
                 Some(entered) => entered,
                 None => return Ok(()),
             },
@@ -5519,11 +5549,10 @@ pub fn run() -> Result<()> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut launcher = match login {
-        online::Login::Welcome(online, hero, clock) => Launcher::Playing(Box::new(App::new(
-            Game::enter(&args, vfs, (online, hero, clock))?,
-            None,
-        ))),
-        online::Login::Unborn(unborn) => {
+        Ok(entered) => {
+            Launcher::Playing(Box::new(App::new(Game::enter(&args, vfs, entered)?, None)))
+        }
+        Err(lobby) => {
             let start = Instant::now();
             Launcher::Making(Box::new(Making {
                 screen: create::Creation::new(&vfs, &args.name, 0.0)?,
@@ -5531,7 +5560,7 @@ pub fn run() -> Result<()> {
                 cursors: cursor_art(&vfs),
                 args,
                 vfs,
-                unborn: Some(unborn),
+                lobby: Some(lobby),
                 state: None,
                 start,
                 frame: Frame::default(),
@@ -5547,7 +5576,7 @@ pub fn run() -> Result<()> {
 struct Making {
     args: Args,
     vfs: Arc<Vfs>,
-    unborn: Option<online::Unborn>,
+    lobby: Option<online::Lobby>,
     screen: create::Creation,
     sound: Sound,
     cursors: [Option<CursorArt>; 4],
@@ -5589,8 +5618,8 @@ impl Making {
                 profession,
                 body,
             } => {
-                let unborn = self.unborn.take()?;
-                match unborn.create(&name, profession, body) {
+                let lobby = self.lobby.take()?;
+                match lobby.create(&name, profession, body) {
                     Ok(Ok(entered)) => match Game::enter(&self.args, self.vfs.clone(), entered) {
                         Ok(game) => return Some(App::new(game, self.state.take())),
                         Err(e) => {
@@ -5598,8 +5627,8 @@ impl Making {
                             el.exit();
                         }
                     },
-                    Ok(Err((unborn, why))) => {
-                        self.unborn = Some(unborn);
+                    Ok(Err((lobby, why))) => {
+                        self.lobby = Some(lobby);
                         self.screen.refused(&why);
                     }
                     Err(e) => {
@@ -5755,8 +5784,8 @@ impl ApplicationHandler for Launcher {
 fn headless_create(
     args: &mut Args,
     vfs: &Arc<Vfs>,
-    mut unborn: online::Unborn,
-) -> Result<Option<(online::Online, net::Hero, u64)>> {
+    mut lobby: online::Lobby,
+) -> Result<Option<online::Entered>> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
@@ -5840,14 +5869,14 @@ fn headless_create(
                 name,
                 profession,
                 body,
-            }) => match unborn.create(&name, profession, body)? {
+            }) => match lobby.create(&name, profession, body)? {
                 Ok(entered) => {
                     commands.reverse();
                     args.script = commands.join(";");
                     return Ok(Some(entered));
                 }
                 Err((again, why)) => {
-                    unborn = again;
+                    lobby = again;
                     screen.refused(&why);
                 }
             },
@@ -6876,6 +6905,18 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
     let addr = listener.local_addr().unwrap().to_string();
     std::thread::spawn(move || {
         let (mut s, _) = listener.accept().unwrap();
+        let _: net::Up = net::recv(&mut s).unwrap();
+        let brief = net::Brief {
+            name: "Hero".into(),
+            profession: 100,
+            level: 1,
+            look: rules::hero::look(&Default::default(), 3),
+        };
+        let roster = net::Down::Roster {
+            heroes: vec![brief],
+            slots: 3,
+        };
+        net::send(&mut s, &roster).unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
             bank: Default::default(),

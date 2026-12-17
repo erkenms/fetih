@@ -22,43 +22,47 @@ impl Db {
         Ok(())
     }
 
-    /// `name`'s hero if `account` owns it, `None` if the account may make it.
-    pub fn login(&self, name: &str, account: i64) -> Result<Result<Option<String>, String>> {
-        if !name.is_empty()
-            && (!(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric))
-        {
-            return Ok(Err(data::text("name_rules").into()));
-        }
+    pub fn banned(&self, account: i64) -> Result<bool> {
         let role: u8 =
             self.0
                 .query_row("SELECT role FROM account WHERE id = ?", [account], |r| {
                     r.get(0)
                 })?;
-        if role == net::Role::Banned.number() {
-            return Ok(Err(data::text("banned").into()));
-        }
-        let found = self
-            .0
-            .query_row(
-                "SELECT name, account FROM hero WHERE name = ?",
-                [name],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
-            )
-            .optional()?;
-        Ok(match found {
-            Some((name, owner)) if owner == account => Ok(Some(name)),
-            Some(_) => Err(data::text("name_taken").into()),
-            None if self.heroes(account)? >= HEROES => Err(data::text("hero_limit").into()),
-            None => Ok(None),
-        })
+        Ok(role == net::Role::Banned.number())
     }
 
-    fn heroes(&self, account: i64) -> Result<usize> {
-        Ok(self.0.query_row(
-            "SELECT count(*) FROM hero WHERE account = ?",
-            [account],
-            |r| r.get(0),
-        )?)
+    /// `account`'s heroes as the hero select screen shows them, oldest first, and how many it
+    /// may have.
+    pub fn roster(&self, account: i64) -> Result<(Vec<net::Brief>, u32)> {
+        let names = self
+            .0
+            .prepare("SELECT name FROM hero WHERE account = ? ORDER BY created, rowid")?
+            .query_map([account], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut heroes = Vec::new();
+        for name in names {
+            let hero = self.hero(&name)?.context("hero vanished")?;
+            let worn = rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
+            heroes.push(net::Brief {
+                look: rules::hero::look(&worn, hero.body),
+                name: hero.name,
+                profession: hero.profession,
+                level: hero.level,
+            });
+        }
+        Ok((heroes, HEROES as u32))
+    }
+
+    /// `name` as kept, if `account` owns it.
+    pub fn owned(&self, name: &str, account: i64) -> Result<Option<String>> {
+        Ok(self
+            .0
+            .query_row(
+                "SELECT name FROM hero WHERE name = ? AND account = ?",
+                params![name, account],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
 
     /// Makes `name` for `account`, of `profession`'s class at its first rank, in `body`.
@@ -69,13 +73,8 @@ impl Db {
         profession: u8,
         body: u32,
     ) -> Result<Result<String, String>> {
-        if name.is_empty() {
+        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
             return Ok(Err(data::text("name_rules").into()));
-        }
-        match self.login(name, account)? {
-            Ok(None) => {}
-            Ok(Some(_)) => return Ok(Err(data::text("name_taken").into())),
-            Err(why) => return Ok(Err(why)),
         }
         if !(1..=4).contains(&body) {
             bail!("no body {body}");
@@ -119,7 +118,7 @@ impl Db {
                 tx.commit()?;
                 Ok(name.into())
             }
-            // Someone made it meanwhile.
+            // Taken, perhaps just now.
             Err(rusqlite::Error::SqliteFailure(e, _))
                 if e.code == rusqlite::ErrorCode::ConstraintViolation =>
             {
@@ -303,25 +302,35 @@ mod account_tests {
             accounts.push(db.0.last_insert_rowid());
         }
         let create = |name| db.create(name, accounts[0], 10, 4).unwrap();
-        let login = |name| db.login(name, accounts[0]).unwrap();
-        assert_eq!(login(""), Ok(None));
         assert_eq!(create(""), Err(data::text("name_rules").into()));
-        assert_eq!(login("Bir"), Ok(None));
         for name in ["Bir", "Iki", "Uc"] {
             assert_eq!(create(name), Ok(name.to_string()));
         }
         assert_eq!(create("Dort"), Err(data::text("hero_limit").into()));
-        assert_eq!(login(""), Err(data::text("hero_limit").into()));
-        assert_eq!(login("Dort"), Err(data::text("hero_limit").into()));
-        assert_eq!(login("bir"), Ok(Some("Bir".to_string())));
-        assert_eq!(create("bir"), Err(data::text("name_taken").into()));
-        assert_eq!(db.hero("Bir")?.map(|h| h.body), Some(4));
+        assert_eq!(db.owned("bir", accounts[0])?, Some("Bir".to_string()));
+        assert_eq!(db.owned("Bir", accounts[1])?, None);
+        let (heroes, slots) = db.roster(accounts[0])?;
+        assert_eq!(slots, 3);
         assert_eq!(
-            db.login("Bir", accounts[1])?,
+            heroes.iter().map(|h| h.name.as_str()).collect::<Vec<_>>(),
+            ["Bir", "Iki", "Uc"]
+        );
+        assert_eq!((heroes[0].level, heroes[0].look.body), (1, 4));
+        assert!(db.roster(accounts[1])?.0.is_empty());
+        assert_eq!(
+            db.0.execute(
+                "INSERT INTO account (email, password) VALUES ('x@example.org', '')",
+                []
+            )?,
+            1
+        );
+        assert_eq!(
+            db.create("Bir", db.0.last_insert_rowid(), 10, 4)?,
             Err(data::text("name_taken").into())
         );
+        assert!(!db.banned(accounts[0])?);
         store::set_role(&db.0, "one@example.org", net::Role::Banned)?;
-        assert_eq!(login("Bir"), Err(data::text("banned").into()));
+        assert!(db.banned(accounts[0])?);
         Ok(())
     }
 }

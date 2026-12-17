@@ -1,5 +1,5 @@
-//! The game server, one process on one port: a connection's first message logs in, making the
-//! hero if its name is new, and the same connection then plays.
+//! The game server, one process on one port: a connection's first message logs in, its next
+//! chooses or makes a hero, and the same connection then plays.
 
 mod db;
 mod npc;
@@ -24,8 +24,8 @@ use world::{Event, World};
 
 /// How long a connection has to log in.
 const LOGIN_WAIT: Duration = Duration::from_secs(10);
-/// How long the hero creation screens may sit idle.
-const CREATE_WAIT: Duration = Duration::from_secs(30 * 60);
+/// How long the hero select and creation screens may sit idle.
+const LOBBY_WAIT: Duration = Duration::from_secs(30 * 60);
 
 /// Connections one address may hold: a household's players.
 const PER_ADDRESS: usize = 8;
@@ -141,39 +141,41 @@ fn serve(
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
     let mut waiting = Some(waiting);
-    let Up::Login { ticket, name } = net::recv(&mut reader)? else {
+    let Up::Login { ticket } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
     let db = Db(store::connect(db)?);
     let Some(account) = store::redeem(&db.0, &ticket)? else {
-        net::send(&mut writer, &Down::Refused(data::text("ticket_expired").into()))?;
+        net::send(
+            &mut writer,
+            &Down::Refused(data::text("ticket_expired").into()),
+        )?;
         return Ok(());
     };
-    let name = match db.login(name.trim(), account)? {
-        Ok(Some(name)) => name,
-        Ok(None) => {
-            // Making a hero takes as long as the player likes; it holds no login slot.
-            waiting.take();
-            stream.set_read_timeout(Some(CREATE_WAIT))?;
-            net::send(&mut writer, &Down::Unborn)?;
-            loop {
-                let Up::Create {
-                    name,
-                    profession,
-                    body,
-                } = net::recv(&mut reader)?
-                else {
-                    bail!("spoke before making a hero");
-                };
-                match db.create(name.trim(), account, profession, body)? {
-                    Ok(name) => break name,
-                    Err(why) => net::send(&mut writer, &Down::Refused(why))?,
-                }
-            }
-        }
-        Err(why) => {
-            net::send(&mut writer, &Down::Refused(why))?;
-            return Ok(());
+    if db.banned(account)? {
+        net::send(&mut writer, &Down::Refused(data::text("banned").into()))?;
+        return Ok(());
+    }
+    // Choosing or making a hero takes as long as the player likes; it holds no login slot.
+    waiting.take();
+    stream.set_read_timeout(Some(LOBBY_WAIT))?;
+    let (heroes, slots) = db.roster(account)?;
+    net::send(&mut writer, &Down::Roster { heroes, slots })?;
+    let name = loop {
+        let chosen = match net::recv(&mut reader)? {
+            Up::Enter { name } => db
+                .owned(name.trim(), account)?
+                .ok_or_else(|| data::text("cant_load_hero").to_string()),
+            Up::Create {
+                name,
+                profession,
+                body,
+            } => db.create(name.trim(), account, profession, body)?,
+            _ => bail!("spoke before choosing a hero"),
+        };
+        match chosen {
+            Ok(name) => break name,
+            Err(why) => net::send(&mut writer, &Down::Refused(why))?,
         }
     };
     drop(waiting);

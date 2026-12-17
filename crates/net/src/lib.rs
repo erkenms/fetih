@@ -202,6 +202,15 @@ pub struct Hero {
     pub subclasses: Subclasses,
 }
 
+/// A hero as the hero select screen shows it.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Brief {
+    pub name: String,
+    pub profession: u8,
+    pub level: u32,
+    pub look: Look,
+}
+
 /// The client's chat channels, by index.
 pub const TALK_CHAT: u8 = 0;
 pub const WHISPER_CHAT: u8 = 1;
@@ -467,14 +476,18 @@ pub struct SpawnArea {
 /// Client to server. It says what the player wants; the server says what came of it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
-    /// The first message: plays `name` on the account a ticket from the website is for. The
-    /// server answers `Down::Unborn` if the account has no hero by that name yet.
+    /// The first message: logs in to the account a ticket from the website is for. The server
+    /// answers `Down::Roster`.
     Login {
         ticket: String,
+    },
+    /// After `Down::Roster`: plays one of the account's heroes. A `Down::Refused` to this or to
+    /// `Create` leaves the connection open for another try.
+    Enter {
         name: String,
     },
-    /// After `Down::Unborn`: makes the hero, of a class's first rank and `Look::body`, and plays
-    /// it. A `Down::Refused` leaves the connection open for another try.
+    /// After `Down::Roster`: makes the hero, of a class's first rank and `Look::body`, and plays
+    /// it.
     Create {
         name: String,
         profession: u8,
@@ -648,8 +661,11 @@ pub enum Down {
         now_ms: u64,
     },
     Refused(String),
-    /// The account may make a hero by the name it logged in with (`Up::Create`).
-    Unborn,
+    /// The account's heroes, oldest first, and how many it may have.
+    Roster {
+        heroes: Vec<Brief>,
+        slots: u32,
+    },
     /// Answers `Up::Ping`.
     Pong,
     /// The server put the hero here.
