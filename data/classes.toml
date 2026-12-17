@@ -6,7 +6,7 @@
 [trojan]
 name = "Truva"  # Trojan
 learns = ["cyclone", "accuracy", "hercules", "spirit_healing", "fast_blade", "scent_sword", "cruel_shade", "super_cyclone", "fatal_cross", "mortal_strike", "twilight_dance", "riding", "spook", "warcry"]
-starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
+starts = ["cyclone", "riding", "spook", "warcry"]
 
 [trojan.professions]
 intern_trojan = { id = 10, name = "Çırak Truva" }  # InternTrojan
@@ -19,7 +19,7 @@ trojan_master = { id = 15, name = "Truva Ustası" }  # TrojanMaster
 [warrior]
 name = "Savaşçı"  # Warrior
 learns = ["accuracy", "superman", "shield", "roar", "dash", "flying_moon", "fast_blade", "scent_sword", "iron_shirt", "shield_block", "defensive_stance", "magic_defender", "charging_vortex", "riding", "spook", "warcry"]
-starts = ["thunder", "cure", "fire", "healing_rain", "fire_ring", "fire_meteor", "fire_circle", "bomb", "advanced_cure", "fire_of_hell", "tornado", "nectar", "riding", "spook", "warcry"]
+starts = ["accuracy", "riding", "spook", "warcry"]
 
 [warrior.professions]
 intern_warrior = { id = 20, name = "Çırak Savaşçı" }  # InternWarrior

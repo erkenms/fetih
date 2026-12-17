@@ -1077,10 +1077,14 @@ fn load() -> Result<Data, String> {
         if let Some(skill) = class
             .learns
             .iter()
-            .chain(&class.starts)
             .find(|k| !skills.contains_key(*k))
         {
             return Err(format!("classes.toml: {key} has no skill {skill}"));
+        }
+        if let Some(skill) = class.starts.iter().find(|k| !class.learns.contains(k)) {
+            return Err(format!(
+                "classes.toml: {key} cannot learn starter skill {skill}"
+            ));
         }
         for (key, p) in &mut class.professions {
             p.key = key.clone();
