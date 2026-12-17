@@ -2926,8 +2926,7 @@ impl Ui {
         let (Some(bar), size) = (self.at("0-145"), self.size("0-145")) else {
             return;
         };
-        let focused = self.chat_focused()
-            && !matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver);
+        let focused = self.chat_focus == ChatFocus::Message;
         let open = focused || self.chat_menu || self.action_panel.is_some();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
@@ -5841,7 +5840,11 @@ impl Ui {
             return Hit::Handled;
         }
         if key.starts_with("bank-") {
-            self.bank_click(&key);
+            match key.as_str() {
+                "bank-shop" | "bank-close" | "bank-deposit" | "bank-withdraw" | "bank-ok"
+                | "bank-cancel" => self.down = Some(key),
+                _ => self.bank_click(&key),
+            }
             return Hit::Handled;
         }
         if key == "137-1570" && self.trade.is_some() {
@@ -5916,6 +5919,12 @@ impl Ui {
             self.moving.take()
         };
         self.whisper_moving = None;
+        if let Some(key) = down.as_deref().filter(|k| k.starts_with("bank-")) {
+            if self.hit(self.mouse) == Some(key) {
+                self.bank_click(key);
+            }
+            return Hit::Handled;
+        }
         if let Some((i, control)) = down.as_deref().and_then(Self::whisper_key)
             && self.hit(self.mouse) == down.as_deref()
         {

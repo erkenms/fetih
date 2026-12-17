@@ -32,6 +32,9 @@ impl Ui {
         let Some(b) = &mut self.bank else { return };
         if data.tabs.len() > b.data.tabs.len() {
             b.drag = None;
+            if self.chat_focus == ChatFocus::BankName {
+                self.chat_focus = ChatFocus::None;
+            }
             b.tab = data.tabs.len() - 1;
             b.buying = false;
             b.name = TextInput::new(net::TAB_NAME);
@@ -63,9 +66,9 @@ impl Ui {
         let mut tabs = Vec::with_capacity(b.data.tabs.len());
         for (i, t) in b.data.tabs.iter().enumerate() {
             let width = if i == b.tab && editing {
-                132.
+                138.
             } else {
-                Pill::width(&self.title, &t.name).max(30.) + if i == b.tab { 19. } else { 0. }
+                Pill::width(&self.title, &t.name).max(30.) + if i == b.tab { 25. } else { 0. }
             };
             tabs.push((place(width), width));
         }
@@ -140,7 +143,7 @@ impl Ui {
             if !active {
                 continue;
             }
-            let icon = at + pos + Vec2::new(width - 23., 1.);
+            let icon = at + pos + Vec2::new(width - 29., 1.);
             if editing {
                 let c = self.controls.get_mut("bank-name").unwrap();
                 c.pos = pos + Vec2::new(4., 2.);
@@ -150,7 +153,7 @@ impl Ui {
                 self.hot
                     .push(("bank-rename".into(), icon, Vec2::splat(21.), true));
             } else {
-                let x = ((width - 19. - self.title.width(label, 13.)) / 2.).round();
+                let x = ((width - 25. - self.title.width(label, 13.)) / 2.).round();
                 self.title
                     .draw(gfx, f, label, at + pos + Vec2::new(x, 4.), 13., WHITE, dpi);
                 if gfx.texture_size(QUILL).is_some() {
@@ -281,11 +284,13 @@ impl Ui {
             "bank-edit" => {
                 b.buying = false;
                 b.name = TextInput::new(net::TAB_NAME);
+                b.name.insert(&b.data.tabs[b.tab].name);
                 self.chat_focus = ChatFocus::BankName;
             }
             "bank-name" => self.chat_focus = ChatFocus::BankName,
             "bank-silver" => self.chat_focus = ChatFocus::BankSilver,
             "bank-rename" => {
+                self.chat_focus = ChatFocus::None;
                 if !b.name.text.trim().is_empty() {
                     self.bank_acts
                         .push(BankAction::Rename(b.tab, b.name.text.clone()));
@@ -305,6 +310,10 @@ impl Ui {
                 let Ok(amount) = b.amount.text.parse::<u32>() else {
                     return;
                 };
+                if amount == 0 {
+                    self.notice("bank_amount", "");
+                    return;
+                }
                 if amount > if deposit { self.silver } else { b.data.silver } {
                     self.notice("no_silver", "");
                     return;
@@ -349,6 +358,7 @@ impl Ui {
                 return true;
             };
             let Some(cell) = (0..t.slots.len()).find(|&c| t.fits(c, stack.id, None)) else {
+                self.notice("bank_full", "");
                 return true;
             };
             BankSlot::Tab(i, cell)
