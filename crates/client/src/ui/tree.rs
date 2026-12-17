@@ -27,15 +27,18 @@ const SKY: f32 = 1.0;
 const MOON_TILES: (std::ops::RangeInclusive<i32>, std::ops::RangeInclusive<i32>) = (2..=6, 0..=4);
 const MOON_SWAP: i32 = 8;
 /// How far from the middle the view may look, in tree units.
-const REACH: f32 = 2100.0;
-/// `BallFrame`'s ring and hole across, a share of its picture (21 and 11 of its 32 texels).
-const RING: f32 = 0.66;
-const HOLE: f32 = 0.42;
+const REACH: f32 = 3000.0;
+/// `BallFrame`'s ring across, a share of its picture (40 of 64 texels), and the picture in it,
+/// a little wider than its 22-texel hole.
+const RING: f32 = 0.62;
+const HOLE: f32 = 0.39;
+/// `BallFrame`'s ring sits a texel left and two up of its picture's middle.
+const FRAME_OFF: Vec2 = Vec2::new(1.0 / 64.0, 1.75 / 64.0);
 /// Clear of the status window on the left and the skill rows below.
 const LEFT: f32 = 215.0;
 const MARGIN: Vec2 = Vec2::new(15.0, 30.0);
 const BELOW: f32 = 140.0;
-const ZOOM: (f32, f32, f32) = (0.2, 0.37, 0.75);
+const ZOOM: (f32, f32, f32) = (0.12, 0.5, 1.0);
 const PX: f32 = 13.0;
 const RANK_PX: f32 = 11.0;
 const GLOW: &str = "tree glow";
@@ -60,12 +63,12 @@ fn tree() -> &'static data::Tree {
 /// portrait's.
 fn ring(kind: &NodeKind) -> (u8, f32) {
     match kind {
-        NodeKind::Start(_) => (0, 230.0),
-        NodeKind::Skill(_) => (4, 150.0),
-        NodeKind::Plain => (1, 72.0),
-        NodeKind::Notable => (5, 115.0),
-        NodeKind::Keystone => (6, 165.0),
-        NodeKind::Mastery => (3, 135.0),
+        NodeKind::Start(_) => (0, 260.0),
+        NodeKind::Skill(_) => (4, 190.0),
+        NodeKind::Plain => (1, 95.0),
+        NodeKind::Notable => (5, 150.0),
+        NodeKind::Keystone => (6, 210.0),
+        NodeKind::Mastery => (3, 175.0),
     }
 }
 
@@ -81,7 +84,15 @@ fn edge(kind: &NodeKind) -> f32 {
 fn texture_uv(gfx: &mut Gfx, path: &str, uv: [f32; 4]) -> Option<(Vec2, [f32; 4])> {
     let (size, [u0, v0, u1, v1]) = gfx.ground_tile(path)?;
     let (du, dv) = (u1 - u0, v1 - v0);
-    Some((size, [u0 + du * uv[0], v0 + dv * uv[1], u0 + du * uv[2], v0 + dv * uv[3]]))
+    Some((
+        size,
+        [
+            u0 + du * uv[0],
+            v0 + dv * uv[1],
+            u0 + du * uv[2],
+            v0 + dv * uv[3],
+        ],
+    ))
 }
 
 /// The polygon's part in the box (Sutherland–Hodgman).
@@ -117,21 +128,21 @@ fn clip_polygon(mut poly: Vec<Vec2>, (at, size): (Vec2, Vec2)) -> Vec<Vec2> {
 fn ball(gift: Gift) -> u8 {
     use Gift::*;
     match gift {
-        MaxLife | LifePercent => 9,
-        MaxMana | ManaPercent => 10,
-        Attack | PhysicalAttack | PhysicalAttackPercent => 15,
+        MaxLife | LifePercent | HealingPower | LifeRegen => 9,
+        MaxMana | ManaPercent | ManaRegen | ManaLeech => 10,
+        Attack | PhysicalAttack | PhysicalAttackPercent | Stun | Reach => 15,
         MagicAttack | MagicAttackPercent => 1,
-        Defense | DefensePercent | Block | DamageReduction => 3,
-        MagicDefense | MagicDefensePercent | MagicDamageReduction => 13,
-        Dodge => 2,
-        Accuracy => 6,
-        CriticalStrike => 5,
-        SkillCriticalStrike => 8,
-        Immunity => 12,
+        Defense | DefensePercent | Block | DamageReduction | Counter | Thorns => 3,
+        MagicDefense | MagicDefensePercent | MagicDamageReduction | Slow => 13,
+        Dodge | AttackSpeed | MoveSpeed => 2,
+        Accuracy | Range => 6,
+        CriticalStrike | CriticalDamage | Execute => 5,
+        SkillCriticalStrike | CooldownReduction => 8,
+        Immunity | BuffDuration => 12,
         Penetration => 11,
-        ArmorPiercing => 4,
-        Detoxication => 14,
-        LifeLeech => 7,
+        ArmorPiercing | ArmorBreak => 4,
+        Detoxication | PoisonPower => 14,
+        LifeLeech | Bleed => 7,
     }
 }
 
@@ -245,7 +256,10 @@ impl Ui {
 
     /// The window's place and its picture's scale.
     fn tree_frame(&self) -> (Vec2, f32) {
-        let room = Vec2::new(self.screen.x - LEFT - MARGIN.x, self.screen.y - MARGIN.y - BELOW);
+        let room = Vec2::new(
+            self.screen.x - LEFT - MARGIN.x,
+            self.screen.y - MARGIN.y - BELOW,
+        );
         let scale = (room / WINDOW).min_element().clamp(0.6, 1.6);
         let size = WINDOW * scale;
         let at = Vec2::new(LEFT + ((room.x - size.x) / 2.0).max(0.0), MARGIN.y);
@@ -288,16 +302,38 @@ impl Ui {
         let tex = gfx.texture_size(BG);
         let window = WINDOW * scale;
         if let Some(tex) = tex {
-            f.quad(BG, at, window, [0.0, 0.0, WINDOW.x / tex.x, WINDOW.y / tex.y], WHITE);
+            f.quad(
+                BG,
+                at,
+                window,
+                [0.0, 0.0, WINDOW.x / tex.x, WINDOW.y / tex.y],
+                WHITE,
+            );
         }
         self.hot.push(("tree-frame".into(), at, window, false));
         if let Some(plate) = &self.tree_plate {
-            plate.draw_scaled(gfx, f, &self.title, at, scale, data::text("tree_title"), dpi);
+            plate.draw_scaled(
+                gfx,
+                f,
+                &self.title,
+                at,
+                scale,
+                data::text("tree_title"),
+                dpi,
+            );
         }
         let close = self.size("131-1027");
         let close_at = at + Vec2::new(window.x - close.x - 14.0 * scale, 20.0 * scale);
         let held = self.down.as_deref() == Some("tree-close");
-        self.pic_button(gfx, f, "tree-close", "public_closesignbtn", close_at, close, held);
+        self.pic_button(
+            gfx,
+            f,
+            "tree-close",
+            "public_closesignbtn",
+            close_at,
+            close,
+            held,
+        );
 
         let clip = self.tree_view_rect();
         kit::fill(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
@@ -375,7 +411,18 @@ impl Ui {
             let shade = [dim, dim, dim, 1.0];
             let at = screen[i];
             if let NodeKind::Start(key) = &n.kind {
-                self.tree_start(gfx, f, key, at, size.x / 2.0, own_start, hover, woman, pulse, clip);
+                self.tree_start(
+                    gfx,
+                    f,
+                    key,
+                    at,
+                    size.x / 2.0,
+                    own_start,
+                    hover,
+                    woman,
+                    pulse,
+                    clip,
+                );
             } else {
                 let outer = size.x * RING / 2.0;
                 if held || open {
@@ -390,47 +437,95 @@ impl Ui {
                 }
                 let r = size.x * HOLE / 2.0;
                 let backing = [0.02, 0.03, 0.06, 1.0];
-                self.tree_quad(f, DISC, at - r, Vec2::splat(2.0 * r), [0.0, 0.0, 1.0, 1.0], backing, clip);
+                self.tree_quad(
+                    f,
+                    DISC,
+                    at - r,
+                    Vec2::splat(2.0 * r),
+                    [0.0, 0.0, 1.0, 1.0],
+                    backing,
+                    clip,
+                );
+                let orb = || {
+                    let gift = n
+                        .give
+                        .iter()
+                        .max_by_key(|&&(_, v)| v)
+                        .map_or(Gift::MaxLife, |&(g, _)| g);
+                    let ball = format!(
+                        "data/interface/Style01/SkillBall/SkillBallPic{:02}.dds",
+                        ball(gift)
+                    );
+                    (ball, None)
+                };
                 let picture = match &n.kind {
                     NodeKind::Skill(id) => self
                         .picture(&crate::skill::Magic::icon(*id), 0)
                         .or_else(|| self.picture(&crate::skill::Magic::xp_icon(*id), 0))
                         .map(|p| (p.to_owned(), Some(super::SPELL_CELL))),
-                    NodeKind::Mastery => data::get()
-                        .all_items()
-                        .filter(|it| n.weapons.first() == Some(&it.kind_key))
-                        .min_by_key(|it| (it.level, it.id))
-                        .and_then(|it| self.icon(it.id))
-                        .map(|p| (p.to_owned(), None)),
-                    _ => {
-                        let gift = n
-                            .give
-                            .iter()
-                            .max_by_key(|&&(_, v)| v)
-                            .map_or(Gift::MaxLife, |&(g, _)| g);
-                        let ball = format!("data/interface/Style01/SkillBall/SkillBallPic{:02}.dds", ball(gift));
-                        Some((ball, None))
-                    }
+                    _ => Some(orb()),
                 };
                 if let Some((path, cell)) = picture
                     && let Some((tex, _)) = texture_uv(gfx, &path, [0.0, 0.0, 1.0, 1.0])
                 {
-                    // A skill's icon is the atlas's first cell; a weapon's sits small in its middle.
-                    let uv = match (cell, &n.kind) {
-                        (Some(cell), _) => {
+                    // A skill's icon is the atlas's first cell.
+                    let uv = match cell {
+                        Some(cell) => {
                             let c = cell.min(tex.x);
                             [0.0, 0.0, c / tex.x, c / tex.y]
                         }
-                        (None, NodeKind::Mastery) => [0.1, 0.1, 0.9, 0.9],
-                        _ => [0.0, 0.0, 1.0, 1.0],
+                        None => [0.0, 0.0, 1.0, 1.0],
                     };
                     if let Some((_, uv)) = texture_uv(gfx, &path, uv) {
                         self.tree_disc(f, &path, at, r, uv, shade, clip, Soft::Over);
                     }
                 }
+                // A mastery's weapon lies across its orb: the first the client has an icon for.
+                if n.kind == NodeKind::Mastery {
+                    let mut items: Vec<_> = data::get()
+                        .all_items()
+                        .filter(|it| n.weapons.contains(&it.kind_key))
+                        .collect();
+                    items.sort_by_key(|it| {
+                        (
+                            n.weapons.iter().position(|w| *w == it.kind_key),
+                            it.level,
+                            it.id,
+                        )
+                    });
+                    let icon = items
+                        .iter()
+                        .find_map(|it| self.icons.first(&format!("item{}", it.id)));
+                    if let Some(path) = icon
+                        && let Some((_, uv)) = texture_uv(gfx, path, [0.06, 0.06, 0.94, 0.94])
+                    {
+                        let shadow = Vec2::splat(r * 0.06);
+                        self.tree_disc(
+                            f,
+                            path,
+                            at + shadow,
+                            r,
+                            uv,
+                            [0.0, 0.0, 0.0, 0.9],
+                            clip,
+                            Soft::Over,
+                        );
+                        self.tree_disc(
+                            f,
+                            path,
+                            at,
+                            r,
+                            uv,
+                            [dim * 1.15, dim * 1.15, dim * 1.15, 1.0],
+                            clip,
+                            Soft::Over,
+                        );
+                    }
+                }
                 let path = format!("data/interface/JiangHu/BallFrame{frame}.dds");
                 if let Some((_, uv)) = texture_uv(gfx, &path, [0.0, 0.0, 1.0, 1.0]) {
                     let rim = if held || hover { 1.0 } else { dim + 0.1 };
+                    let corner = corner + size * FRAME_OFF;
                     self.tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
                 }
             }
@@ -439,27 +534,29 @@ impl Ui {
                 self.hot.push((format!("tree-node {i}"), p, s, true));
             }
 
-            // A class's name on its portrait's foot; a rank under its ring.
-            let under = match &n.kind {
-                NodeKind::Start(_) => at + Vec2::new(0.0, edge(&n.kind) * view.zoom * 0.66),
-                _ => at + Vec2::new(0.0, edge(&n.kind) * view.zoom + 3.0),
-            };
-            let label = match &n.kind {
-                NodeKind::Start(_) => Some((n.name.clone(), PX, own_start)),
-                _ if n.ranks > 1 && (held || hover) => {
-                    Some((format!("{}/{}", t.rank(i), n.ranks), RANK_PX, held))
-                }
-                _ => None,
-            };
+            // A rank under its ring.
+            let under = at + Vec2::new(0.0, edge(&n.kind) * view.zoom + 3.0);
+            let label = (!matches!(n.kind, NodeKind::Start(_)) && n.ranks > 1 && (held || hover))
+                .then(|| (format!("{}/{}", t.rank(i), n.ranks), RANK_PX, held));
             if let Some((text, px, bright)) = label {
                 let w = self.font.width(&text, px);
                 let p = (under - Vec2::new(w / 2.0, 0.0)).round();
-                let inside = p.cmpge(clip.0).all() && (p + Vec2::new(w, px)).cmple(clip.0 + clip.1).all();
+                let inside =
+                    p.cmpge(clip.0).all() && (p + Vec2::new(w, px)).cmple(clip.0 + clip.1).all();
                 if inside {
-                    let color = if bright { kit::BRASS } else { [0.86, 0.89, 0.96, 1.0] };
-                    // Outlined all round: a class's name stands on its silhouette.
-                    for d in [Vec2::ONE, Vec2::NEG_ONE, Vec2::new(1.0, -1.0), Vec2::new(-1.0, 1.0)] {
-                        self.font.draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], dpi);
+                    let color = if bright {
+                        kit::BRASS
+                    } else {
+                        [0.86, 0.89, 0.96, 1.0]
+                    };
+                    for d in [
+                        Vec2::ONE,
+                        Vec2::NEG_ONE,
+                        Vec2::new(1.0, -1.0),
+                        Vec2::new(-1.0, 1.0),
+                    ] {
+                        self.font
+                            .draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], dpi);
                     }
                     self.font.draw(gfx, f, &text, p, px, color, dpi);
                 }
@@ -470,7 +567,8 @@ impl Ui {
         let foot_y = at.y + (FOOT.0 + FOOT.1) / 2.0 * scale;
         let points = format!("{} {}", data::text("tree_points"), t.left());
         let points_at = Vec2::new(at.x + 26.0 * scale, (foot_y - PX / 2.0).round());
-        self.font.draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
+        self.font
+            .draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
         let label = data::text("tree_reset");
         let width = crate::kit::Pill::width(&self.title, label);
         let reset_at = Vec2::new(
@@ -533,7 +631,15 @@ impl Ui {
                 let at = origin + Vec2::new(tx as f32, ty as f32) * size;
                 // A hair more, so the tiles meet without a seam.
                 let s = Vec2::splat(size + 0.5);
-                self.tree_quad(f, path, at, s, [u0, v0, u1, v1], [0.85, 0.85, 0.92, 1.0], clip);
+                self.tree_quad(
+                    f,
+                    path,
+                    at,
+                    s,
+                    [u0, v0, u1, v1],
+                    [0.85, 0.85, 0.92, 1.0],
+                    clip,
+                );
             }
         }
     }
@@ -564,19 +670,28 @@ impl Ui {
             self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], halo, clip);
         }
         let whole = [0.0, 0.0, 1.0, 1.0];
-        self.tree_quad(f, DISC, at - r, Vec2::splat(2.0 * r), whole, [0.01, 0.015, 0.04, 1.0], clip);
+        self.tree_quad(
+            f,
+            DISC,
+            at - r,
+            Vec2::splat(2.0 * r),
+            whole,
+            [0.01, 0.015, 0.04, 1.0],
+            clip,
+        );
         self.tree_disc(f, GLOW, at, r * 1.15, whole, light, clip, Soft::Light);
-        let profession = data::get()
-            .professions()
-            .find(|p| data::get().class(p.id).key == class)
-            .map_or(0, |p| p.id);
-        let path = crate::create::silhouette(profession, woman);
+        let path = crate::create::silhouette(class, woman);
         if let Some((tex, _)) = texture_uv(gfx, &path, whole) {
             // Its head and shoulders: the picture's top square, a little room above.
             let side = tex.min_element() * 0.92;
             let x0 = (tex.x - side) / 2.0;
             let y0 = -0.05 * side;
-            let uv = [x0 / tex.x, y0 / tex.y, (x0 + side) / tex.x, (y0 + side) / tex.y];
+            let uv = [
+                x0 / tex.x,
+                y0 / tex.y,
+                (x0 + side) / tex.x,
+                (y0 + side) / tex.y,
+            ];
             if let Some((_, uv)) = texture_uv(gfx, &path, uv) {
                 let s = if own || hover { 1.0 } else { 0.8 };
                 self.tree_disc(f, &path, at, r, uv, [s, s, s, 1.0], clip, Soft::Over);
@@ -590,11 +705,26 @@ impl Ui {
         let px = (r / 100.0).clamp(0.5, 1.6);
         self.tree_circle(f, at, r, 9.0 * px, [0.0, 0.0, 0.0, 0.8], clip);
         self.tree_circle(f, at, r, 5.0 * px, metal, clip);
-        self.tree_circle(f, at, r - 6.0 * px, 1.5 * px, [metal[0], metal[1], metal[2], 0.6], clip);
+        self.tree_circle(
+            f,
+            at,
+            r - 6.0 * px,
+            1.5 * px,
+            [metal[0], metal[1], metal[2], 0.6],
+            clip,
+        );
     }
 
     /// A ring of line around `at`.
-    fn tree_circle(&self, f: &mut Frame, at: Vec2, r: f32, width: f32, color: [f32; 4], clip: (Vec2, Vec2)) {
+    fn tree_circle(
+        &self,
+        f: &mut Frame,
+        at: Vec2,
+        r: f32,
+        width: f32,
+        color: [f32; 4],
+        clip: (Vec2, Vec2),
+    ) {
         const SIDES: usize = 64;
         let point = |i: usize| {
             let a = i as f32 / SIDES as f32 * TAU;
@@ -677,7 +807,12 @@ impl Ui {
 
     fn tree_line(&self, f: &mut Frame, a: Vec2, b: Vec2, width: f32, color: [f32; 4]) {
         let n = (b - a).perp().normalize_or_zero() * width / 2.0;
-        f.quad_points("white", [a + n, b + n, b - n, a - n], [0.0, 0.0, 1.0, 1.0], color);
+        f.quad_points(
+            "white",
+            [a + n, b + n, b - n, a - n],
+            [0.0, 0.0, 1.0, 1.0],
+            color,
+        );
     }
 
     /// A line of light: the glow's middle row stretched along it.
@@ -704,7 +839,9 @@ impl Ui {
         {
             view.grab = Some((self.mouse, view.look));
         }
-        if let Some(i) = key.strip_prefix("tree-node ").and_then(|i| i.parse::<usize>().ok())
+        if let Some(i) = key
+            .strip_prefix("tree-node ")
+            .and_then(|i| i.parse::<usize>().ok())
             && let Some(id) = rules::tree::skill_of(i)
             && self.tree_known.contains(&id)
         {
@@ -734,7 +871,9 @@ impl Ui {
             "tree-close" => self.tree = None,
             "tree-reset" if self.held_tree.spent() > 0 => self.tree_acts.push(TreeAct::Reset),
             _ => {
-                let Some(i) = key.strip_prefix("tree-node ").and_then(|i| i.parse::<usize>().ok())
+                let Some(i) = key
+                    .strip_prefix("tree-node ")
+                    .and_then(|i| i.parse::<usize>().ok())
                 else {
                     return Hit::Handled;
                 };
@@ -758,7 +897,9 @@ impl Ui {
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             return false;
         };
-        if let Some(i) = key.strip_prefix("tree-node ").and_then(|i| i.parse::<usize>().ok())
+        if let Some(i) = key
+            .strip_prefix("tree-node ")
+            .and_then(|i| i.parse::<usize>().ok())
             && self.held_tree.can_lower(&self.class, i)
         {
             self.tree_acts
@@ -774,8 +915,7 @@ impl Ui {
             let (at, size) = self.tree_view_rect();
             (
                 at + size / 2.0,
-                self.tree.is_some()
-                    && self.hit(self.mouse).is_some_and(|k| k.starts_with("tree-")),
+                self.tree.is_some() && self.hit(self.mouse).is_some_and(|k| k.starts_with("tree-")),
             )
         };
         let Some(view) = self.tree.as_mut().filter(|_| over) else {
@@ -855,9 +995,20 @@ mod tests {
             clip_line(Vec2::new(-5.0, 5.0), Vec2::new(15.0, 5.0), view),
             Some((Vec2::new(0.0, 5.0), Vec2::new(10.0, 5.0)))
         );
-        assert_eq!(clip_line(Vec2::new(-5.0, -1.0), Vec2::new(15.0, -1.0), view), None);
-        let (at, size, uv) =
-            clip_quad(Vec2::new(5.0, 5.0), Vec2::splat(10.0), [0.0, 0.0, 1.0, 1.0], view).unwrap();
-        assert_eq!((at, size, uv), (Vec2::splat(5.0), Vec2::splat(5.0), [0.0, 0.0, 0.5, 0.5]));
+        assert_eq!(
+            clip_line(Vec2::new(-5.0, -1.0), Vec2::new(15.0, -1.0), view),
+            None
+        );
+        let (at, size, uv) = clip_quad(
+            Vec2::new(5.0, 5.0),
+            Vec2::splat(10.0),
+            [0.0, 0.0, 1.0, 1.0],
+            view,
+        )
+        .unwrap();
+        assert_eq!(
+            (at, size, uv),
+            (Vec2::splat(5.0), Vec2::splat(5.0), [0.0, 0.0, 0.5, 0.5])
+        );
     }
 }

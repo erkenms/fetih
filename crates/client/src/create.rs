@@ -90,9 +90,9 @@ fn art(name: &str) -> String {
     }
 }
 
-/// The second screen's silhouette of a class's hero (by any of its professions).
-pub(crate) fn silhouette(profession: u8, woman: bool) -> String {
-    let class = |r: &&Role| r.profession / 10 == profession / 10;
+/// The second screen's silhouette of a class's hero, by the class's key.
+pub(crate) fn silhouette(class: &str, woman: bool) -> String {
+    let class = |r: &&Role| data::get().class(r.profession).key == class;
     let role = ROLES
         .iter()
         .filter(class)

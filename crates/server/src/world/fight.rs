@@ -487,7 +487,8 @@ impl World {
             + self.players[&by].gift(data::Gift::CriticalStrike)
             - resist;
         if crit > 0 && (self.below(100) as i32) < crit {
-            damage = damage * 3 / 2;
+            let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
+            damage = damage * (150 + more) as u64 / 100;
         }
         damage.clamp(1, u64::from(u32::MAX)) as u32
     }

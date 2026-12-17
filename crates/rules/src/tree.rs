@@ -1,6 +1,7 @@
 //! The passive tree (`data/tree.toml`): what a hero took of it, what that costs and gives.
-//! A hero holds its class's start and takes a node next to one it holds, a point a rank; it
-//! gives a node back only if all it still holds stays joined to the start.
+//! A hero holds its class's start and takes a node next to one it holds, a point a rank; a
+//! gate (a weapon's mastery) leads on only at its last rank. It gives a rank back only if all
+//! it still holds stays joined to the start.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -34,12 +35,18 @@ impl Tree {
         self.rank(node) > 0 || tree().nodes[node].kind == NodeKind::Start(class.into())
     }
 
-    /// Whether `node` is next to one it holds.
+    /// Whether it holds `node` and the way goes on past it: a gate's only at its last rank.
+    pub fn passes(&self, class: &str, node: usize) -> bool {
+        let n = &tree().nodes[node];
+        self.holds(class, node) && (!n.gate || self.rank(node) == n.ranks)
+    }
+
+    /// Whether `node` is next to one it passes.
     pub fn reaches(&self, class: &str, node: usize) -> bool {
         tree().nodes[node]
             .links
             .iter()
-            .any(|&l| self.holds(class, l))
+            .any(|&l| self.passes(class, l))
     }
 
     pub fn can_raise(&self, class: &str, node: usize) -> bool {
@@ -51,15 +58,14 @@ impl Tree {
     }
 
     pub fn can_lower(&self, class: &str, node: usize) -> bool {
+        let key = &tree().nodes[node].key;
+        let mut rest = self.clone();
         match self.rank(node) {
-            0 => false,
-            1 => {
-                let mut rest = self.clone();
-                rest.0.remove(&tree().nodes[node].key);
-                rest.joined(class) == rest
-            }
-            _ => true,
-        }
+            0 => return false,
+            1 => rest.0.remove(key),
+            r => rest.0.insert(key.clone(), r - 1),
+        };
+        rest.joined(class) == rest
     }
 
     pub fn raise(&mut self, class: &str, node: usize) -> bool {
@@ -95,7 +101,11 @@ impl Tree {
         seen[start] = true;
         let mut queue = VecDeque::from([start]);
         while let Some(at) = queue.pop_front() {
-            for &l in &t.nodes[at].links {
+            let n = &t.nodes[at];
+            if n.gate && self.rank(at) < n.ranks {
+                continue;
+            }
+            for &l in &n.links {
                 if !seen[l] && self.rank(l) > 0 {
                     seen[l] = true;
                     queue.push_back(l);
@@ -124,7 +134,9 @@ impl Tree {
         self.0
             .iter()
             .filter_map(|(key, &rank)| Some((&tree().nodes[tree().index(key)?], rank)))
-            .filter(|(n, _)| n.weapons.is_empty() || n.weapons.iter().any(|w| kinds.contains(&w.as_str())))
+            .filter(|(n, _)| {
+                n.weapons.is_empty() || n.weapons.iter().any(|w| kinds.contains(&w.as_str()))
+            })
             .flat_map(|(n, rank)| {
                 n.give
                     .iter()
@@ -136,12 +148,12 @@ impl Tree {
 
     /// The skills it teaches, by magic type, at their levels.
     pub fn skills(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
-        self.0.iter().filter_map(|(key, &rank)| {
-            match tree().nodes[tree().index(key)?].kind {
+        self.0
+            .iter()
+            .filter_map(|(key, &rank)| match tree().nodes[tree().index(key)?].kind {
                 NodeKind::Skill(kind) => Some((kind, usize::from(rank) - 1)),
                 _ => None,
-            }
-        })
+            })
     }
 }
 
@@ -221,8 +233,8 @@ mod tests {
             "twofold_blades",
             "twofold_blades",
             "ninja_in1",
-            "ninja_gate_w",
-            "ninja_mastery_w",
+            "ninja_gate_e",
+            "ninja_mastery_e",
         ] {
             assert!(t.raise("ninja", at(key)), "{key}");
         }
@@ -231,8 +243,26 @@ mod tests {
             [(data.skills["twofold_blades"].kind, 1)]
         );
         let katana = data.item(data.items["metal_katana"]).unwrap();
-        assert_eq!(t.gift(Gift::ArmorPiercing, [katana]), 2 + 3);
+        assert_eq!(t.gift(Gift::ArmorPiercing, [katana]), 2 + 2);
         assert_eq!(t.gift(Gift::ArmorPiercing, []), 2);
+    }
+
+    #[test]
+    fn a_gate_leads_on_only_at_its_last_rank() {
+        let mut t = Tree::default();
+        for key in ["ninja_gate_e", "ninja_mastery_e"] {
+            assert!(t.raise("ninja", at(key)), "{key}");
+        }
+        for _ in 1..5 {
+            assert!(!t.can_raise("ninja", at("super_twofold_blade")));
+            assert!(t.raise("ninja", at("ninja_mastery_e")));
+        }
+        assert!(t.raise("ninja", at("super_twofold_blade")));
+        // Below its last rank the gate would strand what's past it.
+        assert!(!t.lower("ninja", at("ninja_mastery_e")));
+        let mut cut = t.clone();
+        cut.0.insert("ninja_mastery_e".into(), 4);
+        assert_eq!(cut.joined("ninja").rank(at("super_twofold_blade")), 0);
     }
 
     #[test]
@@ -241,7 +271,10 @@ mod tests {
         t.0.insert("poison_star".into(), 9);
         t.0.insert("twofold_blades".into(), 1);
         t.0.insert("gone".into(), 1);
-        assert_eq!(t.joined("ninja").0, BTreeMap::from([("twofold_blades".into(), 1)]));
+        assert_eq!(
+            t.joined("ninja").0,
+            BTreeMap::from([("twofold_blades".into(), 1)])
+        );
         t.0.insert("ninja_core2".into(), 1);
         assert_eq!(t.joined("ninja").rank(at("poison_star")), 5);
     }

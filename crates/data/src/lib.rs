@@ -310,7 +310,11 @@ fn load_items(
 ) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
     let gear: RawGear = parse("gear.toml")?;
-    if let Some(kind) = gear.kinds.keys().find(|k| !text.contains_key(&format!("kind_{k}"))) {
+    if let Some(kind) = gear
+        .kinds
+        .keys()
+        .find(|k| !text.contains_key(&format!("kind_{k}")))
+    {
         return Err(format!("gear.toml: no item kind {kind}"));
     }
     let line = |key: String, item: &str| -> Result<String, String> {
@@ -358,9 +362,16 @@ fn load_items(
         let kind = line(format!("kind_{}", r.kind), &key)?;
         let formula = gear.kinds.get(&r.kind);
         let stated = r.attack.is_some()
-            || [&r.defense, &r.dodge, &r.hp, &r.mp, &r.magic_attack, &r.magic_defense]
-                .iter()
-                .any(|g| g.is_some());
+            || [
+                &r.defense,
+                &r.dodge,
+                &r.hp,
+                &r.mp,
+                &r.magic_attack,
+                &r.magic_defense,
+            ]
+            .iter()
+            .any(|g| g.is_some());
         if formula.is_some() && stated {
             return Err(format!(
                 "items.toml: {key} is a {}, whose stats gear.toml gives",
@@ -675,6 +686,43 @@ pub enum Gift {
     LifeLeech,
     DamageReduction,
     MagicDamageReduction,
+    /// % more than half again on a critical strike.
+    CriticalDamage,
+    // TODO: chance a blow lowers its target's defense for a while (axes, halberts).
+    ArmorBreak,
+    // TODO: % of a blow's damage dealt again over a few seconds (hooks, scythes).
+    Bleed,
+    // TODO: % faster blows (daggers, throwing knives).
+    AttackSpeed,
+    // TODO: chance a blow stuns for a moment (clubs, hammers).
+    Stun,
+    // TODO: cells more reach for a melee blow (spears, glaives, whips).
+    Reach,
+    // TODO: chance to strike back at a melee attacker (swords, poleaxes).
+    Counter,
+    // TODO: % more damage on a foe below a third of its life (rapiers, katanas).
+    Execute,
+    // TODO: % faster walking and running.
+    MoveSpeed,
+    // TODO: % more life a heal gives (water taoists, monks).
+    HealingPower,
+    // TODO: life and mana won back every 5 seconds.
+    LifeRegen,
+    ManaRegen,
+    // TODO: % of damage dealt won back as mana.
+    ManaLeech,
+    // TODO: % of a melee blow's damage sent back at its striker (shields).
+    Thorns,
+    // TODO: % more poison damage.
+    PoisonPower,
+    // TODO: cells more range for bows, knives and pistols.
+    Range,
+    // TODO: % shorter skill cooldowns.
+    CooldownReduction,
+    // TODO: % longer buffs and auras cast.
+    BuffDuration,
+    // TODO: chance a blow slows its target for a while (whips).
+    Slow,
 }
 
 impl Gift {
@@ -700,6 +748,25 @@ impl Gift {
             LifeLeech => "stat_life_leech",
             DamageReduction => "stat_damage_reduction",
             MagicDamageReduction => "stat_magic_damage_reduction",
+            CriticalDamage => "stat_critical_damage",
+            ArmorBreak => "stat_armor_break",
+            Bleed => "stat_bleed",
+            AttackSpeed => "stat_attack_speed",
+            Stun => "stat_stun",
+            Reach => "stat_reach",
+            Counter => "stat_counter",
+            Execute => "stat_execute",
+            MoveSpeed => "stat_move_speed",
+            HealingPower => "stat_healing_power",
+            LifeRegen => "stat_life_regen",
+            ManaRegen => "stat_mana_regen",
+            ManaLeech => "stat_mana_leech",
+            Thorns => "stat_thorns",
+            PoisonPower => "stat_poison_power",
+            Range => "stat_range",
+            CooldownReduction => "stat_cooldown_reduction",
+            BuffDuration => "stat_buff_duration",
+            Slow => "stat_slow",
         })
     }
 
@@ -708,7 +775,18 @@ impl Gift {
         use Gift::*;
         !matches!(
             self,
-            MaxLife | MaxMana | Attack | PhysicalAttack | MagicAttack | Defense | MagicDefense | Dodge
+            MaxLife
+                | MaxMana
+                | Attack
+                | PhysicalAttack
+                | MagicAttack
+                | Defense
+                | MagicDefense
+                | Dodge
+                | Reach
+                | LifeRegen
+                | ManaRegen
+                | Range
         )
     }
 
@@ -774,6 +852,8 @@ pub struct Node {
     pub give: Vec<(Gift, i32)>,
     /// Item kinds one of which must be held for it to give.
     pub weapons: Vec<String>,
+    /// Whether its other links open only at its last rank.
+    pub gate: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -812,6 +892,8 @@ struct RawNode {
     kind: Option<String>,
     weapons: Option<Vec<String>>,
     ranks: Option<u8>,
+    #[serde(default)]
+    gate: bool,
     #[serde(default)]
     give: BTreeMap<Gift, i32>,
     at: [f32; 2],
@@ -865,15 +947,28 @@ fn load_tree(
                 (None, Some(_)) => NodeKind::Mastery,
                 (Some("notable"), None) => NodeKind::Notable,
                 (Some("keystone"), None) => NodeKind::Keystone,
-                _ => return Err(format!("{file}: `kind` is notable or keystone, without `weapons`")),
+                _ => {
+                    return Err(format!(
+                        "{file}: `kind` is notable or keystone, without `weapons`"
+                    ));
+                }
             };
             if kind != NodeKind::Plain && n.name.is_none() {
                 return Err(format!("{file}: needs a `name`"));
             }
-            (kind, n.name.clone().unwrap_or_default(), n.ranks.unwrap_or(1))
+            (
+                kind,
+                n.name.clone().unwrap_or_default(),
+                n.ranks.unwrap_or(1),
+            )
         };
-        if ranks == 0 || (n.ranks.is_some() && matches!(kind, NodeKind::Start(_) | NodeKind::Skill(_))) {
+        if ranks == 0
+            || (n.ranks.is_some() && matches!(kind, NodeKind::Start(_) | NodeKind::Skill(_)))
+        {
             return Err(format!("{file}: `ranks` is for passives, 1 or more"));
+        }
+        if n.gate && ranks < 2 {
+            return Err(format!("{file}: a `gate` has 2 `ranks` or more"));
         }
         for w in n.weapons.iter().flatten() {
             if !items.values().any(|i| &i.kind_key == w) {
@@ -882,7 +977,11 @@ fn load_tree(
         }
         let mut links = Vec::new();
         for l in &n.links {
-            links.push(*by_key.get(l).ok_or_else(|| format!("{file}: no node {l}"))?);
+            links.push(
+                *by_key
+                    .get(l)
+                    .ok_or_else(|| format!("{file}: no node {l}"))?,
+            );
         }
         nodes.push(Node {
             key: key.clone(),
@@ -893,6 +992,7 @@ fn load_tree(
             ranks,
             give: n.give.iter().map(|(&g, &v)| (g, v)).collect(),
             weapons: n.weapons.clone().unwrap_or_default(),
+            gate: n.gate,
         });
     }
     for i in 0..nodes.len() {
@@ -1575,7 +1675,10 @@ mod tests {
         assert_eq!(sword("van_sword").min_attack, 29 * 80 / 100);
         assert_eq!(sword("van_sword").max_attack, 29 * 120 / 100);
         let peace = sword("peace_sword_super");
-        assert_eq!((peace.min_attack, peace.max_attack), (92 * 80 / 100, 92 * 120 / 100));
+        assert_eq!(
+            (peace.min_attack, peace.max_attack),
+            (92 * 80 / 100, 92 * 120 / 100)
+        );
     }
 
     /// Every item key the code names is in `items.toml`.

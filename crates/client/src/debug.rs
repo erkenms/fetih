@@ -3460,7 +3460,7 @@ mod tests {
                 && game.hero.skills.iter().all(|s| s.level == 0)
         );
         // The skill row skips the XP skills (Arrow Rain, Fly).
-        assert_eq!(game.ui.quick, [8000, 11620, 8001, 9000, 11660].map(Some));
+        assert_eq!(game.ui.quick, [8000, 8001, 9000, 11620, 11670].map(Some));
 
         game.debug_action(Action::Preset(Preset::Maxed), 0.0);
         assert_eq!(game.ui.inv.worn(Gear::Right), Some(bow));
