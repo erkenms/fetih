@@ -439,6 +439,7 @@ struct Game {
     hud_frame: Frame,
     zoom: f32,
     quit: bool,
+    switch_hero: bool,
     /// The first screen's bars over the game as it starts.
     curtain: Option<select::Curtain>,
     /// The camera from the hero's platform on the first screen to the hero.
@@ -742,6 +743,7 @@ impl Game {
             ui_frame: Frame::default(),
             hud_frame: Frame::default(),
             quit: false,
+            switch_hero: false,
             curtain: None,
             glide: None,
             zoom: args.zoom,
@@ -5107,6 +5109,7 @@ impl Game {
                 self.send(net::Up::Revive { here });
             }
             Hit::Quit => self.quit = true,
+            Hit::SwitchHero => self.switch_hero = true,
             Hit::Missed | Hit::Handled | Hit::Potion(_) => {}
         }
     }
@@ -5623,20 +5626,26 @@ pub fn run() -> Result<()> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut launcher = match entered {
+    let playing = match entered {
         Some(entered) => {
-            Launcher::Playing(Box::new(App::new(Game::enter(&args, vfs, entered)?, None)))
+            front.select = None;
+            Some(Box::new(App::new(
+                Game::enter(&args, vfs.clone(), entered)?,
+                None,
+            )))
         }
-        None => Launcher::Starting(Box::new(Starting {
-            sound: Some(Sound::title(&vfs, false)),
-            cursors: cursor_art(&vfs),
-            vfs,
-            front,
-            state: None,
-            start: Instant::now(),
-            frame: Frame::default(),
-            mouse: Vec2::ZERO,
-        })),
+        None => None,
+    };
+    let mut launcher = Launcher {
+        sound: playing.is_none().then(|| Sound::title(&vfs, false)),
+        playing,
+        cursors: cursor_art(&vfs),
+        vfs,
+        front,
+        state: None,
+        start: Instant::now(),
+        frame: Frame::default(),
+        mouse: Vec2::ZERO,
     };
     event_loop.run_app(&mut launcher)?;
     Ok(())
@@ -5767,7 +5776,12 @@ impl Front {
             vfs,
         };
         if !args.email.is_empty() && !args.password.is_empty() {
-            let (ticket, _) = online::ticket(&args.web, &args.email, &args.password, false)?;
+            let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, keep)?;
+            front.session = session;
+            front.saved = Saved {
+                email: args.email.clone(),
+                session: None,
+            };
             front.sign_in(&ticket, &args.email, false, 0.0)?;
         } else {
             front.resume(0.0);
@@ -5781,14 +5795,25 @@ impl Front {
             .expect("the first screen lasts until the game")
     }
 
-    /// Signs in with the remembered login, if there is one; the panel says why not.
+    fn switch_hero(&mut self) -> Result<()> {
+        self.select = Some(Box::new(select::Select::new(
+            self.vfs.clone(),
+            &self.saved.email,
+            "",
+            0.,
+        )?));
+        self.resume(0.);
+        Ok(())
+    }
+
+    /// Reuse the current login, or the saved one at startup.
     fn resume(&mut self, now: f64) {
-        let Some(session) = self.saved.session.clone() else {
+        let Some(session) = self.session.clone().or_else(|| self.saved.session.clone()) else {
             return;
         };
         let email = self.saved.email.clone();
         let why = match online::ticket_by(&self.web, &session) {
-            Ok(ticket) => match self.sign_in(&ticket, &email, true, now) {
+            Ok(ticket) => match self.sign_in(&ticket, &email, self.saved.session.is_some(), now) {
                 Ok(()) => {
                     self.session = Some(session);
                     return;
@@ -5798,6 +5823,7 @@ impl Front {
             Err(e) => {
                 // The website no longer knows it: the password is wanted again.
                 if e.to_string() == data::text("session_ended") {
+                    self.session = None;
                     self.saved.session = None;
                     self.keep();
                 }
@@ -6029,14 +6055,14 @@ impl Front {
 }
 
 impl Drop for Front {
-    /// A login not saved ends with the screens.
+    /// An unsaved login lasts until the client closes.
     fn drop(&mut self) {
         self.forget_unsaved();
     }
 }
 
-/// The screens before the game's window, until a hero plays.
-struct Starting {
+struct Launcher {
+    playing: Option<Box<App>>,
     vfs: Arc<Vfs>,
     front: Front,
     /// The title's music, which goes on under the bars into the game.
@@ -6049,12 +6075,7 @@ struct Starting {
     mouse: Vec2,
 }
 
-enum Launcher {
-    Starting(Box<Starting>),
-    Playing(Box<App>),
-}
-
-impl Starting {
+impl Launcher {
     fn now(&self) -> f64 {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
@@ -6119,7 +6140,7 @@ impl Starting {
         None
     }
 
-    fn window_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) -> Option<App> {
+    fn front_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) -> Option<App> {
         let now = self.now();
         match event {
             WindowEvent::CloseRequested => el.exit(),
@@ -6188,45 +6209,47 @@ impl Starting {
 
 impl ApplicationHandler for Launcher {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        match self {
-            Launcher::Starting(m) if m.state.is_none() => {
-                let s = open_window(el, m.vfs.clone(), &m.cursors);
-                if let Some(cursor) = s.cursors[0].first() {
-                    s.window.set_cursor(cursor.clone());
-                }
-                m.state = Some(s);
-                // The screens open as the window does.
-                m.start = Instant::now();
+        if let Some(app) = &mut self.playing {
+            app.resumed(el);
+        } else if self.state.is_none() {
+            let s = open_window(el, self.vfs.clone(), &self.cursors);
+            if let Some(cursor) = s.cursors[0].first() {
+                s.window.set_cursor(cursor.clone());
             }
-            Launcher::Playing(app) => app.resumed(el),
-            Launcher::Starting(_) => {}
+            self.state = Some(s);
+            self.start = Instant::now();
         }
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        match self {
-            Launcher::Starting(m) => {
-                if let Some(mut app) = m.window_event(el, event) {
-                    if let Some(s) = &app.state {
-                        s.window.set_cursor(CursorIcon::Default);
-                        app.game.debug.set_adapter(&s.adapter);
-                    }
-                    *self = Launcher::Playing(Box::new(app));
+        if let Some(app) = &mut self.playing {
+            app.window_event(el, id, event);
+            if app.game.switch_hero {
+                self.state = app.state.take();
+                self.playing = None;
+                if let Err(e) = self.front.switch_hero() {
+                    eprintln!("{e:#}");
+                    el.exit();
+                    return;
                 }
+                self.sound = Some(Sound::title(&self.vfs, false));
+                self.start = Instant::now();
             }
-            Launcher::Playing(app) => app.window_event(el, id, event),
+        } else if let Some(mut app) = self.front_event(el, event) {
+            if let Some(s) = &app.state {
+                s.window.set_cursor(CursorIcon::Default);
+                app.game.debug.set_adapter(&s.adapter);
+            }
+            self.playing = Some(Box::new(app));
         }
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        match self {
-            Launcher::Starting(m) => {
-                if let Some(s) = &m.state {
-                    el.set_control_flow(ControlFlow::Poll);
-                    s.window.request_redraw();
-                }
-            }
-            Launcher::Playing(app) => app.about_to_wait(el),
+        if let Some(app) = &mut self.playing {
+            app.about_to_wait(el);
+        } else if let Some(s) = &self.state {
+            el.set_control_flow(ControlFlow::Poll);
+            s.window.request_redraw();
         }
     }
 }

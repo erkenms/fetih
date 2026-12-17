@@ -52,6 +52,13 @@ pub struct Online {
     pub ping: Option<u32>,
 }
 
+impl Drop for Online {
+    fn drop(&mut self) {
+        // The reader thread holds a clone of the socket.
+        let _ = self.stream.shutdown(std::net::Shutdown::Both);
+    }
+}
+
 /// What the server last heard of the hero.
 #[derive(Default)]
 struct Sent {

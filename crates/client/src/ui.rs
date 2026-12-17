@@ -291,14 +291,6 @@ const MSG_SELF: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
-/// `CDlgExitGameConfirm` (window 454): its buttons' `CMyButton::Init` pictures, and the
-/// `454-3012` line in GUI.ini's 14 px `0xffffff00`.
-const EXIT_BUTTONS: [(&str, &str); 4] = [
-    ("454-1669", "retent_exityxbtn"),
-    ("454-1672", "retent_retbtn"),
-    ("454-3013", "retent_huabaolgbtn"),
-    ("454-1671", "retent_contbtn"),
-];
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
@@ -1625,6 +1617,7 @@ pub enum Hit {
     PkMode(net::PkMode),
     Drop(usize),
     Quit,
+    SwitchHero,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -2578,21 +2571,30 @@ impl Ui {
         self.whisper_windows(gfx, f, dpi, now);
         self.revive_buttons(gfx, f);
 
-        if self.exit {
+        if self.exit && let Some(at) = self.at("0-454") {
+            let size = self.size("0-454");
             self.control(gfx, f, "0-454", false);
-            if let Some(at) = self.at("454-3012") {
-                self.font.draw(
-                    gfx,
-                    f,
-                    data::text("exit_question"),
-                    at,
-                    TIP_PX,
-                    MSG_BODY,
-                    dpi,
-                );
-            }
-            for (key, section) in EXIT_BUTTONS {
-                self.button(gfx, f, key, section);
+
+            let question = data::text("exit_question");
+            let px = 17.;
+            let x = ((size.x - self.font.width(question, px)) * 0.5).round();
+            let pos = at + Vec2::new(x, 18.);
+            self.font.draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
+            self.font.draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
+
+            let width = 120.;
+            let center = at + Vec2::X * ((size.x - width) * 0.5);
+            for (key, label, offset) in [
+                ("454-1669", data::text("exit_game"), Vec2::new(-64., 50.)),
+                ("454-1672", data::text("exit_switch"), Vec2::new(64., 50.)),
+                ("454-1671", data::text("exit_resume"), Vec2::new(0., 83.)),
+            ] {
+                let pos = center + offset;
+                let down = self.down.as_deref() == Some(key);
+                let button = self
+                    .pill
+                    .draw(gfx, f, &self.font, pos, width, label, down, dpi);
+                self.hot.push((key.into(), pos, button, true));
             }
         }
         self.chooser(gfx, f, &hero.skills);
@@ -6715,8 +6717,7 @@ impl Ui {
             }
             "454-1669" => return Hit::Quit,
             "454-1671" => self.exit = false,
-            // Back to login and offline training wait for a login screen and a server.
-            "454-1672" | "454-3013" => {}
+            "454-1672" => return Hit::SwitchHero,
             "579-4166" => self.minimap_open = !self.minimap_open,
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),
             "minimap-out" => self.minimap_zoom = self.minimap_zoom.saturating_sub(1),

@@ -70,6 +70,9 @@ tag_world = "[Dünya]"  # [World]
 everyone = "Herkes"  # All
 
 # The exit window.
+exit_resume = "oyuna dön"
+exit_switch = "karakter değiştir"
+exit_game = "çıkış yap"
 exit_question = "Şimdi ne yapmak istersin?"  # What would you like to do now?
 
 # The character window: its pages, the hero's lines and attributes.
