@@ -5637,6 +5637,9 @@ struct Front {
     /// The hero creation screens, over the first one.
     create: Option<Box<create::Creation>>,
     lobby: Option<online::Lobby>,
+    /// The website's login for this sign-in: kept in `saved` while "Save Account" is on, else
+    /// ended when the screens are done.
+    session: Option<String>,
     saved: Saved,
     /// Whether `saved` lives in a file.
     keep: bool,
@@ -5659,6 +5662,7 @@ impl Front {
             select: Box::new(select),
             create: None,
             lobby: None,
+            session: None,
             saved,
             keep,
             vfs,
@@ -5680,7 +5684,10 @@ impl Front {
         let email = self.saved.email.clone();
         let why = match online::ticket_by(&self.web, &session) {
             Ok(ticket) => match self.sign_in(&ticket, &email, true, now) {
-                Ok(()) => return,
+                Ok(()) => {
+                    self.session = Some(session);
+                    return;
+                }
                 Err(e) => e.to_string(),
             },
             Err(e) => {
@@ -5709,6 +5716,19 @@ impl Front {
         self.select.sign_out(note);
     }
 
+    /// Ends this sign-in's login on the website.
+    fn forget(&mut self) {
+        if let Some(session) = self.session.take() {
+            let _ = online::forget(&self.web, &session);
+        }
+    }
+
+    fn forget_unsaved(&mut self) {
+        if !self.keep || self.session != self.saved.session {
+            self.forget();
+        }
+    }
+
     fn keep(&self) {
         if self.keep {
             self.saved.store();
@@ -5730,8 +5750,11 @@ impl Front {
     }
 
     fn update(&mut self, now: f64) -> Result<Option<online::Entered>> {
-        let decided = self.create.as_mut().and_then(|s| s.update(now));
-        self.decide(decided.map(Decided::Create), now)
+        let decided = match &mut self.create {
+            Some(s) => s.update(now).map(Decided::Create),
+            None => self.select.update(now).map(Decided::Select),
+        };
+        self.decide(decided, now)
     }
 
     fn mouse_move(&mut self, p: Vec2, now: f64) {
@@ -5770,7 +5793,7 @@ impl Front {
     ) -> Result<Option<online::Entered>> {
         let decided = match &mut self.create {
             Some(s) => s.key(code, text, now).map(Decided::Create),
-            None => self.select.key(code, text).map(Decided::Select),
+            None => self.select.key(code, text, now).map(Decided::Select),
         };
         self.decide(decided, now)
     }
@@ -5794,25 +5817,35 @@ impl Front {
                 password,
                 remember,
             }) => {
-                let signed = online::ticket(&self.web, &email, &password, remember).and_then(
+                // Always a login to keep, so "Save Account" can still be turned on.
+                let signed = online::ticket(&self.web, &email, &password, true).and_then(
                     |(ticket, session)| {
-                        self.saved = Saved {
-                            email: email.clone(),
-                            session,
-                        };
-                        self.keep();
+                        self.session = session;
                         self.sign_in(&ticket, &email, remember, now)
                     },
                 );
-                if let Err(e) = signed {
-                    self.select.panel.refused(&e.to_string());
+                match signed {
+                    Ok(()) => {
+                        self.saved = Saved {
+                            email,
+                            session: self.session.clone().filter(|_| remember),
+                        };
+                        self.keep();
+                    }
+                    Err(e) => {
+                        self.forget();
+                        self.select.panel.refused(&e.to_string());
+                    }
                 }
             }
+            Decided::Select(select::Outcome::Remember(on)) => {
+                self.saved.session = self.session.clone().filter(|_| on);
+                self.keep();
+            }
             Decided::Select(select::Outcome::SignOut) => {
-                if let Some(session) = self.saved.session.take() {
-                    let _ = online::forget(&self.web, &session);
-                    self.keep();
-                }
+                self.forget();
+                self.saved.session = None;
+                self.keep();
                 self.sign_out("");
             }
             Decided::Select(select::Outcome::Enter(name)) => {
@@ -5850,16 +5883,24 @@ impl Front {
                 self.lobby = Some(lobby);
                 match &mut self.create {
                     Some(s) => s.refused(&why),
-                    None => self.select.panel.refused(&why),
+                    None => self.select.refused(&why, now),
                 }
             }
             Err(e) => {
                 eprintln!("{e:#}");
+                self.forget_unsaved();
                 self.sign_out(data::text("cant_connect"));
                 self.resume(now);
             }
         }
         Ok(None)
+    }
+}
+
+impl Drop for Front {
+    /// A login not saved ends with the screens.
+    fn drop(&mut self) {
+        self.forget_unsaved();
     }
 }
 

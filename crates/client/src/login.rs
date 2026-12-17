@@ -11,7 +11,7 @@ use crate::text::Font;
 
 /// The account panel's top left; the fields, buttons and label edge are measured on it.
 const PANEL: Vec2 = Vec2::new(258.0, 606.0);
-const EMAIL: [f32; 4] = [468.0, 642.0, 126.0, 26.0];
+const EMAIL: [f32; 4] = [468.0, 642.0, 148.0, 26.0];
 const PASSWORD: [f32; 4] = [468.0, 672.0, 148.0, 24.0];
 const LABEL_RIGHT: f32 = 464.0;
 /// `saveBtn` and `clearBtn` where the movie places them.
@@ -71,6 +71,8 @@ pub enum Outcome {
         remember: bool,
     },
     SignOut,
+    /// Signed in, whether the login is kept.
+    Remember(bool),
 }
 
 pub struct Panel {
@@ -168,11 +170,12 @@ impl Panel {
         match pressed {
             Hit::Email => self.on_password = false,
             Hit::Password => self.on_password = true,
-            // Signed in, it only shows whether the login is kept.
-            Hit::Save if self.signed_in => {}
             Hit::Save => {
                 self.clicked = true;
                 self.remember = !self.remember;
+                if self.signed_in {
+                    return Some(Outcome::Remember(self.remember));
+                }
             }
             Hit::Clear if self.signed_in => {
                 self.clicked = true;
@@ -297,7 +300,7 @@ impl Panel {
         }
         let over = self.hit(self.mouse);
         for (hit, r, name) in [(Hit::Save, SAVE, "save"), (Hit::Clear, CLEAR, "clear")] {
-            let on = over == Some(hit) && !(hit == Hit::Save && self.signed_in);
+            let on = over == Some(hit);
             let pressed = self.press == Some(hit) && on || hit == Hit::Save && self.remember;
             let picture = if pressed {
                 format!("{name}_down")
@@ -385,11 +388,18 @@ mod tests {
     }
 
     #[test]
-    fn signed_in_the_fields_rest_and_clear_signs_out() {
+    fn signed_in_the_fields_rest_save_toggles_and_clear_signs_out() {
         let mut ui = Panel::new("", "");
         ui.sign_in("a@b.co", true);
-        assert!(click(&mut ui, EMAIL).is_none() && click(&mut ui, SAVE).is_none());
-        assert!(ui.remember);
+        assert!(click(&mut ui, EMAIL).is_none());
+        assert!(matches!(
+            click(&mut ui, SAVE),
+            Some(Outcome::Remember(false))
+        ));
+        assert!(matches!(
+            click(&mut ui, SAVE),
+            Some(Outcome::Remember(true))
+        ));
         assert!(matches!(click(&mut ui, CLEAR), Some(Outcome::SignOut)));
         ui.sign_out("");
         assert!(!ui.signed_in && ui.on_password && ui.email == "a@b.co");

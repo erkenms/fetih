@@ -539,7 +539,8 @@ impl Creation {
         let [left, right] = span;
         let width = right - left;
         // `Login_Bg` behind it all, and the bars; wider screens stretch them.
-        pen.stretch("data/login/bg.jpg", [left, 90.0, width, 637.0], 1.0);
+        let foot = crate::select::BAR_FOOT;
+        pen.stretch("data/login/bg.jpg", [left, foot, width, 727.0 - foot], 1.0);
         let reveal = left + width * self.revealed(now);
         pen.clip = reveal;
         match self.page {
@@ -550,9 +551,8 @@ impl Creation {
         if self.page == Page::Choose {
             pen.image(&art("chooseyourclass"), Vec2::new(50., 110.), 1.);
         }
-        pen.stretch(&art("bgtop.jpg"), [left, 0.0, width, 90.0], 1.0);
-        pen.stretch(&art("bgbottom.jpg"), [left, 678.0, width, 90.0], 1.0);
-        pen.image(&art("dtop"), Vec2::new(270.0, 40.0), 1.0);
+        // The first screen's bars, so the frame stays when the player comes here.
+        crate::select::draw_bars(&mut pen, span, 0.0, 0.0);
         pen.image(&art("dbottom"), Vec2::new(360.0, 630.0), 1.0);
         if self.page == Page::Choose {
             let (scroll, _) = self.offsets(now);
@@ -846,13 +846,14 @@ impl Pen<'_> {
 
     pub fn parchment(&mut self, path: &str, [left, right]: [f32; 2], origin: f32) {
         let Some(size) = self.size(path) else { return };
+        let foot = crate::select::BAR_FOOT;
         let first = ((left - origin) / size.x).floor() as i32;
         let end = ((right - origin) / size.x).ceil() as i32;
         for i in first..end {
             let uv = if i % 2 == 0 { [0., 1.] } else { [1., 0.] };
             self.quad(
                 path,
-                [origin + i as f32 * size.x, 89., size.x, 590.],
+                [origin + i as f32 * size.x, foot, size.x, 679. - foot],
                 1.,
                 uv,
             );

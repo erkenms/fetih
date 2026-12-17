@@ -98,6 +98,7 @@ pub fn login_art(client: &Path, to: &Path) -> Result<()> {
     };
     let mut panel = take(&login, 4)?;
     unlabel(&mut panel);
+    unfold(&mut panel);
     panel.save(to.join("panel.png"))?;
     for (id, name) in [
         (7, "save"),
@@ -126,6 +127,22 @@ fn unlabel(panel: &mut RgbaImage) {
         }
     }
 }
+
+/// Fills the account field's drop-down slot (a list of saved accounts; we keep one) with the
+/// end of the password field below it, so both fields are one width.
+fn unfold(panel: &mut RgbaImage) {
+    let [x0, x1, from, to, rows] = SLOT;
+    for y in 0..rows {
+        for x in x0..x1 {
+            let p = *panel.get_pixel(x, from + y);
+            panel.put_pixel(x, to + y, p);
+        }
+    }
+}
+
+/// The drop-down's columns, the password field's first inner row, the account field's, and
+/// their height, measured.
+const SLOT: [u32; 5] = [330, 358, 67, 37, 23];
 
 /// Where the panel's labels are, measured on its picture: left, top, right and bottom.
 const LABELS: [u32; 4] = [147, 37, 209, 87];
