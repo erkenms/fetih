@@ -15,6 +15,7 @@ pub(super) struct BankUi {
 
 impl Ui {
     pub fn open_bank(&mut self, data: Bank) {
+        let opened = self.npc_opens_bag();
         self.close_shop();
         self.bank = Some(BankUi {
             data,
@@ -26,6 +27,7 @@ impl Ui {
             grid: Vec2::ZERO,
         });
         self.bag = true;
+        self.shop_bag = opened;
     }
 
     pub fn update_bank(&mut self, data: Bank) {
@@ -54,7 +56,9 @@ impl Ui {
     }
 
     pub(super) fn close_bank(&mut self) {
-        self.bank = None;
+        if self.bank.take().is_some() && std::mem::take(&mut self.shop_bag) {
+            self.bag = false;
+        }
         if matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver) {
             self.chat_focus = ChatFocus::None;
         }
