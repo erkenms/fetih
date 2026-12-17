@@ -3898,20 +3898,25 @@ impl Ui {
             .dialog
             .input
             .as_ref()
-            .map(|i| (i.prompt.clone(), dlg.input.clone()));
+            .map(|i| {
+                let width = W - 2.0 * LINK_X[0] - 8.0 - 150.0 - 6.0 - 20.0;
+                (self.font.wrap(&i.prompt, width, PX), dlg.input.clone())
+            });
         let input_y = y + 4.0;
-        if input_meta.is_some() {
-            y += 28.0;
+        if let Some((rows, _)) = &input_meta {
+            y += 28.0 + rows.len().saturating_sub(1) as f32 * line_h;
         }
         let h = (y + 22.0).max(140.0);
         let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
 
         if let Some(path) = self.picture("dialog23", 0).map(str::to_owned)
-            && let Some(tex) = gfx.texture_size(&path)
         {
-            // `CDlgTask::ShowBg` blits the 544×200 source rect from the power-of-two `DialogTask.dds`.
-            let uv = [0.0, 0.0, (W / tex.x).min(1.0), (200.0 / tex.y).min(1.0)];
-            f.quad(&path, origin, Vec2::new(W, h), uv, [1.0; 4]);
+            // Keep the ends of CDlgTask's 544×200 source rectangle at their native size.
+            for (src, dst, height) in [(0., 0., 40.), (40., 40., h - 80.), (160., h - 40., 40.)] {
+                let source_h = if src == 40. { 120. } else { 40. };
+                self.part(gfx, f, &path, (Vec2::Y * src, Vec2::new(W, source_h)),
+                    origin + Vec2::Y * dst, Vec2::new(W, height), WHITE);
+            }
         }
         self.hot
             .push(("0-173".into(), origin, Vec2::new(W, h), false));
@@ -3959,17 +3964,21 @@ impl Ui {
 
         if let Some((prompt, input)) = input_meta {
             let mut field_x = LINK_X[0];
-            if !prompt.is_empty() {
+            let mut input_y = input_y;
+            for (index, line) in prompt.iter().enumerate() {
+                if index > 0 {
+                    input_y += line_h;
+                }
                 self.font.draw(
                     gfx,
                     f,
-                    &prompt,
-                    origin + Vec2::new(field_x, input_y + 2.0),
+                    line,
+                    origin + Vec2::new(LINK_X[0], input_y + 2.0),
                     PX,
                     WHITE,
                     dpi,
                 );
-                field_x += self.font.width(&prompt, PX) + 8.0;
+                field_x = LINK_X[0] + self.font.width(line, PX) + if line.is_empty() { 0.0 } else { 8.0 };
             }
             let field_at = origin + Vec2::new(field_x, input_y);
             let field_size = Vec2::new(150.0, 20.0);
