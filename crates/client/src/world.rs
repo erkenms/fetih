@@ -65,6 +65,12 @@ pub struct World {
     dmap_effects: usize,
 }
 
+// Bird Island also paints water on blocked grass and under wooden crossings.
+// The shader separates the water pixels from the rocks, plants and banks.
+fn draws_water(id: MapId, surface: u16, blocked: bool) -> bool {
+    surface == 1 || ((surface == 15 || (surface == 3 && blocked)) && id.get().art == "island")
+}
+
 impl World {
     pub fn load(vfs: &Vfs, id: MapId) -> Result<Self> {
         let (info, mut dmap) = DMap::find(vfs, &id.get().art)?;
@@ -194,7 +200,7 @@ impl World {
         let bh = (height + 15) / 16;
         let mut water_blocks = vec![false; (bw * bh) as usize];
         for (i, &s) in surface.iter().enumerate() {
-            if s == 1 {
+            if draws_water(id, s, dmap.cells[i].access != 0) {
                 let x = (i as i32 % width) / 16;
                 let y = (i as i32 / width) / 16;
                 water_blocks[(y * bw + x) as usize] = true;
@@ -236,13 +242,21 @@ impl World {
         self.portals = portals;
     }
 
-    /// Red marks water. Green approximates distance to shore in sixteenths of a cell.
+    /// Red marks water (192 for uncertain ground, 255 for water).
+    /// Green approximates distance to shore in sixteenths of a cell.
     pub fn water_mask(&self) -> Vec<u8> {
         let width = self.width as usize;
         let mut mask: Vec<[u8; 2]> = self
             .surface
             .iter()
-            .map(|&s| if s == 1 { [255; 2] } else { [0; 2] })
+            .enumerate()
+            .map(|(i, &s)| {
+                if draws_water(self.id, s, self.blocked[i]) {
+                    [if s == 3 { 192 } else { 255 }, 255]
+                } else {
+                    [0; 2]
+                }
+            })
             .collect();
         // Two chamfer sweeps. Reversing the grid turns the second pass into the first.
         for _ in 0..2 {
@@ -312,7 +326,8 @@ impl World {
                 for cy in cy0..cy1 {
                     let srow = (cy * self.width) as usize;
                     for cx in cx0..cx1 {
-                        if self.surface[srow + cx as usize] == 1 {
+                        let i = srow + cx as usize;
+                        if draws_water(self.id, self.surface[i], self.blocked[i]) {
                             let p = self.cell_to_world(IVec2::new(cx, cy));
                             if p.x >= min.x - 64.0
                                 && p.x <= max.x + 64.0
@@ -1007,6 +1022,18 @@ mod tests {
             portals: vec![],
             dmap_effects: 0,
         }
+    }
+
+    #[test]
+    fn island_water_continues_across_blocked_ground_and_bridge_cells() {
+        let mut world = flat_world(5);
+        world.id = MapId::by_key("bird_island").unwrap();
+        world.surface.fill(1);
+        world.surface[10..14].copy_from_slice(&[3, 3, 15, 15]);
+        world.blocked[11..13].fill(true);
+        let mask = world.water_mask();
+        assert_eq!(&mask[20..28], &[0, 0, 192, 16, 255, 32, 255, 48]);
+        assert!(!draws_water(MapId::by_key("twin_city").unwrap(), 3, true));
     }
 
     #[test]

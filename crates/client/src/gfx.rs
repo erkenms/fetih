@@ -125,7 +125,7 @@ pub struct Frame {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     draws: Vec<Draw>,
-    reflections: Vec<(usize, std::ops::Range<u32>, f32)>,
+    reflections: Vec<(usize, std::ops::Range<u32>, u32)>,
     tex_buf: String,
     /// True if the frame contains 3D/depth-tested draws (roles, effects).
     has_3d: bool,
@@ -192,19 +192,40 @@ impl Frame {
         self.ground = Some(self.draws.len());
     }
 
+    // The instance index carries the mirror axis in sixteenths of a pixel.
+    // The low two bits select a horizontal, descending or ascending waterline.
+    fn mirror_axis(y: f32, slope: u32) -> u32 {
+        ((y * 16.0).round() as u32) << 2 | slope
+    }
+
     pub fn reflect_role(&mut self, start: usize, feet: f32) {
         for (i, d) in self.draws.iter().enumerate().skip(start) {
             if matches!(d.kind, Kind::Opaque | Kind::Alpha) {
-                self.reflections.push((i, d.first..d.first + d.count, feet));
+                self.reflections
+                    .push((i, d.first..d.first + d.count, Self::mirror_axis(feet, 0)));
             }
         }
     }
 
     pub fn reflect_sprite(&mut self, feet: f32) {
+        let texture = self.draw_tex(self.draws.last().unwrap());
+        // Only the near rails face the water. Their post bases follow a 1:2
+        // diagonal across each 128px tile, with different transparent margins.
+        let axis = match texture.strip_prefix("data/map/mapobj/1-canyon/cbridge") {
+            Some("04.dds") => Self::mirror_axis(feet - 14.0, 2),
+            Some("05.dds") => Self::mirror_axis(feet - 28.0, 2),
+            Some("06.dds") => Self::mirror_axis(feet - 40.0, 2),
+            Some("07.dds") => Self::mirror_axis(feet + 2.0, 2),
+            Some("08.dds" | "09.dds") => Self::mirror_axis(feet - 63.0, 1),
+            Some("10.dds") => Self::mirror_axis(feet - 69.0, 1),
+            Some("11.dds") => Self::mirror_axis(feet - 53.0, 1),
+            Some(_) => return,
+            None => Self::mirror_axis(feet, 0),
+        };
         // Adjacent sprites sharing a texture can be batched into one draw.
         let end = self.indices.len() as u32;
         self.reflections
-            .push((self.draws.len() - 1, end - 6..end, feet));
+            .push((self.draws.len() - 1, end - 6..end, axis));
     }
 
     pub fn sprite(&mut self, texture: &str, pos: Vec2, size: Vec2) {
@@ -540,6 +561,20 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
 }
 
 #[test]
+fn bridge_rails_reflect_along_the_span_without_mirroring_the_deck() {
+    let mut frame = Frame::default();
+    for name in ["12", "08", "04"] {
+        let texture = format!("data/map/mapobj/1-canyon/cbridge{name}.dds");
+        frame.sprite(&texture, Vec2::ZERO, Vec2::splat(128.0));
+        frame.reflect_sprite(128.0);
+    }
+    assert_eq!(
+        frame.reflections,
+        [(1, 6..12, 65 * 64 + 1), (2, 12..18, 114 * 64 + 2)]
+    );
+}
+
+#[test]
 fn batched_sprites_keep_separate_reflection_axes() {
     let mut frame = Frame::default();
     for y in [10.0, 20.0] {
@@ -547,7 +582,7 @@ fn batched_sprites_keep_separate_reflection_axes() {
         frame.reflect_sprite(y + 1.0);
     }
     assert_eq!(frame.draws.len(), 1);
-    assert_eq!(frame.reflections, [(0, 0..6, 11.0), (0, 6..12, 21.0)]);
+    assert_eq!(frame.reflections, [(0, 0..6, 11 * 64), (0, 6..12, 21 * 64)]);
     frame.clear();
     assert!(frame.reflections.is_empty());
 }
@@ -1886,7 +1921,7 @@ impl Gfx {
                 pass.set_vertex_buffer(0, layer.vertices.slice(..));
                 pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.set_bind_group(0, &layer.group, &[]);
-                for &(i, ref range, feet) in &frame.reflections {
+                for &(i, ref range, axis) in &frame.reflections {
                     let d = &frame.draws[i];
                     let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d))
                     else {
@@ -1902,8 +1937,6 @@ impl Gfx {
                         },
                         &[],
                     );
-                    // The instance index carries the mirror axis in sixteenths of a pixel.
-                    let axis = (feet * 16.0).round() as u32;
                     pass.draw_indexed(range.clone(), frame.base(d), axis..axis + 1);
                 }
             }
@@ -2506,10 +2539,13 @@ fn swell(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(s.rg - 0.5, s.b);
 }
 
-fn water_cells(w: vec2<f32>) -> vec2<f32> {
+fn water_cell(w: vec2<f32>) -> vec2<f32> {
     let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
-    let cell = vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
-    return textureSampleLevel(mask, smp, (cell + 0.5) / scene.map.zw, 0.0).rg;
+    return vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
+}
+
+fn water_cells(w: vec2<f32>) -> vec2<f32> {
+    return textureSampleLevel(mask, smp, (water_cell(w) + 0.5) / scene.map.zw, 0.0).rg;
 }
 
 fn watery(c: vec3<f32>, pond: f32) -> f32 {
@@ -2562,6 +2598,16 @@ fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>) -> 
     let wet = amount * watery(base.rgb, pond);
     if wet <= 0.002 {
         return vec4<f32>(0.0);
+    }
+    // Blue fabric and roof tiles on blocked ground can pass the hue test.
+    // Look beyond a doorway for a continuous expanse of blue.
+    // Read the unfiltered tag so ordinary shore interpolation cannot trigger this.
+    if coverage < 1.0 && round(textureLoad(mask, vec2<i32>(round(water_cell(w))), 0).r * 255.0) == 192.0 {
+        let dx = vec2<f32>(112.0 * s, 0.0);
+        let dy = vec2<f32>(0.0, 88.0 * s);
+        let spread = watery(at(pos.xy + dx).rgb, 0.0) + watery(at(pos.xy - dx).rgb, 0.0)
+                   + watery(at(pos.xy + dy).rgb, 0.0) + watery(at(pos.xy - dy).rgb, 0.0);
+        if spread < 1.5 { return vec4<f32>(0.0); }
     }
     // Foam where the water meets something painted on it.
     let r = 4.0 * s;
@@ -2726,7 +2772,9 @@ fn vs(
 @vertex
 fn vs_reflect(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>, @builtin(instance_index) axis: u32) -> Out {
-    let feet = f32(axis) / 16.0;
+    let slope = axis & 3u;
+    let rise = select(0.0, select(64.0, -64.0, slope == 2u), slope != 0u);
+    let feet = f32(axis >> 2u) / 16.0 + rise * uv.x;
     let height = feet - p.y;
     let xy = vec2<f32>(p.x, feet + height);
     let s = (xy - cam.origin) * cam.scale;
