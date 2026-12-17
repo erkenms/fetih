@@ -193,7 +193,7 @@ impl Frame {
     }
 
     // The instance index carries the mirror axis in sixteenths of a pixel.
-    // The low two bits select a horizontal, descending or ascending waterline.
+    // The low two bits select the rise across the texture in vs_reflect.
     fn mirror_axis(y: f32, slope: u32) -> u32 {
         ((y * 16.0).round() as u32) << 2 | slope
     }
@@ -209,18 +209,24 @@ impl Frame {
 
     pub fn reflect_sprite(&mut self, feet: f32) {
         let texture = self.draw_tex(self.draws.last().unwrap());
-        // Only the near rails face the water. Their post bases follow a 1:2
-        // diagonal across each 128px tile, with different transparent margins.
-        let axis = match texture.strip_prefix("data/map/mapobj/1-canyon/cbridge") {
-            Some("04.dds") => Self::mirror_axis(feet - 14.0, 2),
-            Some("05.dds") => Self::mirror_axis(feet - 28.0, 2),
-            Some("06.dds") => Self::mirror_axis(feet - 40.0, 2),
-            Some("07.dds") => Self::mirror_axis(feet + 2.0, 2),
-            Some("08.dds" | "09.dds") => Self::mirror_axis(feet - 63.0, 1),
-            Some("10.dds") => Self::mirror_axis(feet - 69.0, 1),
-            Some("11.dds") => Self::mirror_axis(feet - 53.0, 1),
-            Some(_) => return,
-            None => Self::mirror_axis(feet, 0),
+        // Only the near rails and piers face the water. Offsets measure the
+        // waterline at the left edge from the bottom of each padded texture.
+        let axis = match texture.rsplit('/').next().unwrap() {
+            "cbridge04.dds" => Self::mirror_axis(feet - 14.0, 2),
+            "cbridge05.dds" => Self::mirror_axis(feet - 28.0, 2),
+            "cbridge06.dds" => Self::mirror_axis(feet - 40.0, 2),
+            "cbridge07.dds" => Self::mirror_axis(feet + 2.0, 2),
+            "cbridge08.dds" | "cbridge09.dds" => Self::mirror_axis(feet - 63.0, 1),
+            "cbridge10.dds" => Self::mirror_axis(feet - 69.0, 1),
+            "cbridge11.dds" => Self::mirror_axis(feet - 53.0, 1),
+            "wbridge04.dds" | "wbridge05.dds" | "wbridge06.dds" | "wbridge07.dds" => {
+                Self::mirror_axis(feet - 9.0, 2)
+            }
+            "bridge05.dds" => Self::mirror_axis(feet - 340.0, 3),
+            "bridge06.dds" => Self::mirror_axis(feet - 298.0, 3),
+            "bridge07.dds" => Self::mirror_axis(feet - 308.0, 3),
+            name if name.starts_with("cbridge") || name.starts_with("wbridge") => return,
+            _ => Self::mirror_axis(feet, 0),
         };
         // Adjacent sprites sharing a texture can be batched into one draw.
         let end = self.indices.len() as u32;
@@ -571,6 +577,23 @@ fn bridge_rails_reflect_along_the_span_without_mirroring_the_deck() {
     assert_eq!(
         frame.reflections,
         [(1, 6..12, 65 * 64 + 1), (2, 12..18, 114 * 64 + 2)]
+    );
+}
+
+#[test]
+fn wooden_and_stone_spans_reflect_at_their_supports() {
+    let mut frame = Frame::default();
+    for (name, width) in [
+        ("woods/wbridge03.dds", 512.0),
+        ("woods/wbridge04.dds", 128.0),
+        ("1-plain/plain/bridge06.dds", 512.0),
+    ] {
+        frame.sprite(name, Vec2::ZERO, Vec2::splat(width));
+        frame.reflect_sprite(width);
+    }
+    assert_eq!(
+        frame.reflections,
+        [(1, 6..12, 119 * 64 + 2), (2, 12..18, 214 * 64 + 3)]
     );
 }
 
@@ -2773,13 +2796,15 @@ fn vs(
 fn vs_reflect(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>, @builtin(instance_index) axis: u32) -> Out {
     let slope = axis & 3u;
-    let rise = select(0.0, select(64.0, -64.0, slope == 2u), slope != 0u);
+    let rise = vec4<f32>(0.0, 64.0, -64.0, 256.0)[slope];
     let feet = f32(axis >> 2u) / 16.0 + rise * uv.x;
     let height = feet - p.y;
     let xy = vec2<f32>(p.x, feet + height);
     let s = (xy - cam.origin) * cam.scale;
-    let fade = 1.0 - smoothstep(24.0, 235.0, abs(height));
-    return Out(vec4<f32>(s.x - 1.0, 1.0 - s.y, 0.0, 1.0), uv, vec4<f32>(color.rgb, color.a * fade));
+    // Clip the 512px stone span to its arches, excluding deck and submerged pier bases.
+    let depth = select(0.0, height / 90.0, slope == 3u);
+    let fade = select(1.0 - smoothstep(24.0, 235.0, abs(height)), 1.0 - depth, slope == 3u);
+    return Out(vec4<f32>(s.x - 1.0, 1.0 - s.y, depth, 1.0), uv, vec4<f32>(color.rgb, color.a * fade));
 }
 
 // Magnified textures go through AMD FSR1's edge-adaptive upscaler (EASU) instead of bilinear:

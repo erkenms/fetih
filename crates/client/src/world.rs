@@ -48,6 +48,7 @@ pub struct World {
     pub height: i32,
     blocked: Vec<bool>,
     surface: Vec<u16>,
+    water: Vec<u8>,
     /// Coarse 16×16-cell water presence grid to skip the full-screen water pass off water.
     water_blocks: Vec<bool>,
     altitude: Vec<i16>,
@@ -65,10 +66,52 @@ pub struct World {
     dmap_effects: usize,
 }
 
-// Bird Island also paints water on blocked grass and under wooden crossings.
-// The shader separates the water pixels from the rocks, plants and banks.
-fn draws_water(id: MapId, surface: u16, blocked: bool) -> bool {
-    surface == 1 || ((surface == 15 || (surface == 3 && blocked)) && id.get().art == "island")
+// Some maps use ground or vegetation footprints in the middle of painted water.
+// Keep those cells only where water encloses them. The shader checks the paint.
+fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
+    let mut water: Vec<u8> = cells
+        .iter()
+        .map(|c| match (c.surface, art) {
+            (1, _) | (15, "island") => 255,
+            (0, "brave") => 192,
+            (3, "island" | "p-arena") | (0, "desert") | (12, "faction") if c.access != 0 => 192,
+            _ => 0,
+        })
+        .collect();
+    if !matches!(art, "desert" | "brave" | "faction" | "p-arena") {
+        return water;
+    }
+    let mut land = Vec::new();
+    // Flood inward from dry neighbours and the map boundary.
+    for i in 0..water.len() {
+        if water[i] != 192 {
+            continue;
+        }
+        let x = i % width;
+        if x == 0
+            || x + 1 == width
+            || i < width
+            || i + width >= water.len()
+            || [i - 1, i + 1, i - width, i + width]
+                .iter()
+                .any(|&j| water[j] == 0)
+        {
+            land.push(i);
+        }
+    }
+    for &i in &land {
+        water[i] = 0;
+    }
+    while let Some(i) = land.pop() {
+        // All boundary cells are dry or water by now, so a row cannot wrap.
+        for j in [i.wrapping_sub(1), i + 1, i.wrapping_sub(width), i + width] {
+            if water.get(j) == Some(&192) {
+                water[j] = 0;
+                land.push(j);
+            }
+        }
+    }
+    water
 }
 
 impl World {
@@ -196,11 +239,12 @@ impl World {
             .collect();
 
         let surface: Vec<u16> = dmap.cells.iter().map(|c| c.surface).collect();
+        let water = water_coverage(&id.get().art, width as usize, &dmap.cells);
         let bw = (width + 15) / 16;
         let bh = (height + 15) / 16;
         let mut water_blocks = vec![false; (bw * bh) as usize];
-        for (i, &s) in surface.iter().enumerate() {
-            if draws_water(id, s, dmap.cells[i].access != 0) {
+        for (i, &coverage) in water.iter().enumerate() {
+            if coverage != 0 {
                 let x = (i as i32 % width) / 16;
                 let y = (i as i32 / width) / 16;
                 water_blocks[(y * bw + x) as usize] = true;
@@ -213,6 +257,7 @@ impl World {
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface,
+            water,
             water_blocks,
             ground,
             tile_px,
@@ -247,16 +292,9 @@ impl World {
     pub fn water_mask(&self) -> Vec<u8> {
         let width = self.width as usize;
         let mut mask: Vec<[u8; 2]> = self
-            .surface
+            .water
             .iter()
-            .enumerate()
-            .map(|(i, &s)| {
-                if draws_water(self.id, s, self.blocked[i]) {
-                    [if s == 3 { 192 } else { 255 }, 255]
-                } else {
-                    [0; 2]
-                }
-            })
+            .map(|&v| [v, if v == 0 { 0 } else { 255 }])
             .collect();
         // Two chamfer sweeps. Reversing the grid turns the second pass into the first.
         for _ in 0..2 {
@@ -327,7 +365,7 @@ impl World {
                     let srow = (cy * self.width) as usize;
                     for cx in cx0..cx1 {
                         let i = srow + cx as usize;
-                        if draws_water(self.id, self.surface[i], self.blocked[i]) {
+                        if self.water[i] != 0 {
                             let p = self.cell_to_world(IVec2::new(cx, cy));
                             if p.x >= min.x - 64.0
                                 && p.x <= max.x + 64.0
@@ -1008,6 +1046,7 @@ mod tests {
             height: n,
             blocked: vec![false; cells],
             surface: vec![0; cells],
+            water: vec![0; cells],
             water_blocks: vec![false; (((n + 15) / 16) * ((n + 15) / 16)) as usize],
             altitude: vec![0; cells],
             ground: vec![0; cells],
@@ -1025,22 +1064,61 @@ mod tests {
     }
 
     #[test]
+    fn enclosed_water_gaps_stop_at_land_and_map_edges() {
+        let water = tq::map::Cell {
+            surface: 1,
+            ..Default::default()
+        };
+        for (art, surface, access) in [
+            ("desert", 0, 1),
+            ("brave", 0, 0),
+            ("faction", 12, 1),
+            ("p-arena", 3, 1),
+        ] {
+            let mut cells = [water; 25];
+            let gap = tq::map::Cell {
+                surface,
+                access,
+                altitude: 0,
+            };
+            cells[11..14].fill(gap);
+            assert_eq!(&water_coverage(art, 5, &cells)[11..14], &[192; 3]);
+            cells[13].surface = 9;
+            assert_eq!(&water_coverage(art, 5, &cells)[11..14], &[0; 3]);
+            cells[13..15].fill(gap);
+            assert_eq!(&water_coverage(art, 5, &cells)[11..15], &[0; 4]);
+        }
+    }
+
+    #[test]
     fn island_water_continues_across_blocked_ground_and_bridge_cells() {
         let mut world = flat_world(5);
-        world.id = MapId::by_key("bird_island").unwrap();
-        world.surface.fill(1);
-        world.surface[10..14].copy_from_slice(&[3, 3, 15, 15]);
-        world.blocked[11..13].fill(true);
+        let mut cells = vec![
+            tq::map::Cell {
+                surface: 1,
+                ..Default::default()
+            };
+            25
+        ];
+        for (c, (surface, access)) in
+            cells[10..14]
+                .iter_mut()
+                .zip([(3, 0), (3, 1), (15, 1), (15, 0)])
+        {
+            c.surface = surface;
+            c.access = access;
+        }
+        world.water = water_coverage("island", 5, &cells);
         let mask = world.water_mask();
         assert_eq!(&mask[20..28], &[0, 0, 192, 16, 255, 32, 255, 48]);
-        assert!(!draws_water(MapId::by_key("twin_city").unwrap(), 3, true));
+        assert_eq!(water_coverage("n-newplain", 5, &cells)[11], 0);
     }
 
     #[test]
     fn water_distance_reaches_both_sides_without_wrapping_rows() {
         let mut world = flat_world(5);
-        world.surface.fill(1);
-        world.surface[10] = 0;
+        world.water.fill(255);
+        world.water[10] = 0;
         let mask = world.water_mask();
         let cell = |i: usize| [mask[2 * i], mask[2 * i + 1]];
         assert_eq!(cell(10), [0, 0]);
