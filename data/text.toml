@@ -161,7 +161,7 @@ kind_dagger = "Hançer"  # Dagger
 kind_earring = "Küpe"  # Earring
 kind_epic_weapon = "Destansı Silah"  # EpicWeapon
 kind_garment = "Kostüm"
-kind_glaive = "Pala Mızrak"
+kind_glaive = "Uzun Saplı Pala"
 kind_halbert = "Teber"  # Halbert
 kind_hammer = "Çekiç"  # Hammer
 kind_hat = "Şapka"  # Hat
@@ -247,7 +247,7 @@ bank_buy = "100.000 gümüş ödeyerek bir kasa daha açmak istediğine emin mis
 
 # The hero creation screens (selectCharacter.ini), untranslated yet. `\n` starts a paragraph.
 class_info_taoist = "Taocular ateş büyüleriyle uzaktan saldırır ya da su büyüleriyle takım arkadaşlarını korur."
-class_info_trojan = "Truvalar iki ellerinde birer silahla savaşır. Dayanıklılıklarını hızla yenileyerek peş peşe saldırabilirler."
+class_info_trojan = "Truvalar her iki elde birer silahla savaşır. Dayanıklılıklarını hızla yenileyerek peş peşe saldırabilirler."
 class_info_archer = "Okçular uzaktan birden fazla hedefi vurabilir. Fırlatma bıçaklarıyla suikastçı tekniklerini kullanırlar."
 class_info_warrior = "Savaşçılar kalkanlarıyla ağır darbelere dayanır ve ön saflarda dövüşür."
 class_info_ninja = "Ninjalar çift katanayla tek bir rakibe, tırpanla çevrelerindeki düşmanlara saldırır."

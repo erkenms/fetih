@@ -447,10 +447,17 @@ impl Creation {
             KeyCode::ArrowLeft | KeyCode::ArrowRight
                 if self.page == Page::Choose && self.settled(now) =>
             {
-                let step = if key == KeyCode::ArrowLeft { ROLES.len() - 1 } else { 1 };
+                let step = if key == KeyCode::ArrowLeft {
+                    ROLES.len() - 1
+                } else {
+                    1
+                };
                 self.choose((self.chosen + step) % ROLES.len(), now);
                 let [x, _, width, _] = ROLES[self.chosen].rect;
-                self.scroll((STAGE.x / 2.0 - x - width / 2.0 - self.shift) / PARALLAX, now);
+                self.scroll(
+                    (STAGE.x / 2.0 - x - width / 2.0 - self.shift) / PARALLAX,
+                    now,
+                );
             }
             KeyCode::Backspace if typing => {
                 self.name.pop();
@@ -758,7 +765,7 @@ impl Pen<'_> {
         center: bool,
     ) {
         loop {
-            let lines: Vec<_> = text.lines().flat_map(|p| font.wrap(p, w, size)).collect();
+            let lines = font.wrap(text, w, size);
             let step = size + 2.;
             let height = step * lines.len() as f32;
             if height <= h || size <= 10. {
