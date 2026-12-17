@@ -731,6 +731,42 @@ mod inventory_tests {
     }
 
     #[test]
+    fn a_shop_closes_the_bag_only_when_it_opened_it() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        let stock = vec![data::get().items["stancher"]];
+        let open = |ui: &mut Ui| ui.open_shop(1, stock.clone(), Profession(10));
+
+        // Opened by the shop, the bag goes with its close button, Escape or the server.
+        ui.bag = false;
+        open(ui);
+        assert!(ui.bag);
+        ui.activate("152-1104");
+        assert!(!ui.shop_open() && !ui.bag);
+        open(ui);
+        open(ui);
+        ui.escape();
+        assert!(!ui.shop_open() && !ui.bag);
+        open(ui);
+        ui.close_shop();
+        assert!(!ui.bag);
+
+        // Open before, or opened again by hand, the bag stays.
+        ui.bag = true;
+        open(ui);
+        ui.escape();
+        assert!(!ui.shop_open() && ui.bag);
+        ui.bag = false;
+        open(ui);
+        ui.activate("130-1007");
+        ui.activate("130-1007");
+        ui.activate("152-1104");
+        assert!(!ui.shop_open() && ui.bag);
+    }
+
+    #[test]
     fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -1706,6 +1742,8 @@ pub struct Ui {
     bank: Option<bank::BankUi>,
     pub bank_acts: Vec<net::BankAction>,
     shop: Option<ShopUi>,
+    /// The shop opened the bag, so the bag closes with it.
+    shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
     pub item_acts: Vec<ItemAct>,
     subclass: bool,
@@ -2127,6 +2165,7 @@ impl Ui {
             bank: None,
             bank_acts: vec![],
             shop: None,
+            shop_bag: false,
             shop_acts: Vec::new(),
             item_acts: Vec::new(),
             subclass: false,
@@ -3946,13 +3985,18 @@ impl Ui {
                 bottom + BAG_FOOT,
             );
         }
+        if self.shop.is_none() {
+            self.shop_bag = !self.bag;
+        }
         self.shop = Some(shop);
         self.bag = true;
     }
 
     pub fn close_shop(&mut self) {
         self.close_bank();
-        self.shop = None;
+        if self.shop.take().is_some() && std::mem::take(&mut self.shop_bag) {
+            self.bag = false;
+        }
     }
 
     pub fn shop_open(&self) -> bool {
@@ -6556,7 +6600,10 @@ impl Ui {
                     });
                 }
             }
-            "130-1007" => self.bag = !self.bag,
+            "130-1007" => {
+                self.bag = !self.bag;
+                self.shop_bag = false;
+            }
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,
             "357-1198" => {
@@ -6607,7 +6654,10 @@ impl Ui {
             }
             "131-1028" => self.toggle_tree(),
             "131-1027" | "451-1180" => self.sheet = None,
-            "153-close" => self.bag = false,
+            "153-close" => {
+                self.bag = false;
+                self.shop_bag = false;
+            }
             "454-1669" => return Hit::Quit,
             "454-1671" => self.exit = false,
             // Back to login and offline training wait for a login screen and a server.
