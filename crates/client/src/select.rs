@@ -229,6 +229,15 @@ impl Select {
         self.revealed.get_or_insert(now);
     }
 
+    /// Where on the stage the hero going in stood when the bars shut, if it came from a
+    /// platform.
+    pub fn platform(&self) -> Option<Vec2> {
+        let going = self.going.as_ref().filter(|g| !g.gestures.is_empty())?;
+        let i = self.chosen;
+        let float = Self::float(i, going.closes + CLOSE_MS);
+        (i < self.heroes.len()).then(|| FEET[i] + Vec2::new(0.0, float))
+    }
+
     /// Whether the bars have gone off the screen.
     pub fn revealed(&self, now: f64) -> bool {
         self.revealed.is_some_and(|at| now >= at + REVEAL_MS)
@@ -841,6 +850,10 @@ mod tests {
         assert!(GOING.contains(&going.gestures[1]) && STAYING.contains(&going.gestures[0]));
         assert!(click(&mut ui, 0, 1100.).is_none(), "the first choice holds");
         assert_eq!(enters(&ui, went, 1000.).as_deref(), Some("Iki"));
+        let feet = ui.platform().expect("it stood on a platform");
+        assert!(feet.x == FEET[1].x && (feet.y - FEET[1].y).abs() <= FLOAT);
+        ui.close(2000.);
+        assert!(ui.platform().is_none(), "a hero made stood on none");
         ui.sign_out("");
         assert!(click(&mut ui, 0, 6000.).is_none());
     }

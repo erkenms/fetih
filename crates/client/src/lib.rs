@@ -441,6 +441,8 @@ struct Game {
     quit: bool,
     /// The first screen's bars over the game as it starts.
     curtain: Option<select::Curtain>,
+    /// The camera from the hero's platform on the first screen to the hero.
+    glide: Option<Glide>,
     online: online::Online,
     /// Numbers over the hero: what it took.
     hero_numbers: Vec<ZoomNum>,
@@ -473,6 +475,20 @@ const UI_HEIGHT: f32 = 1060.0;
 const UI_MIN_WIDTH: f32 = 800.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
 const WORLD_HEIGHT: f32 = 900.0;
+
+/// The camera's way from where the hero stood on its platform, as big as it was there, to the
+/// hero: a hold as the bars part, then the glide.
+struct Glide {
+    /// Where the hero stood on the first screen's stage.
+    feet: Vec2,
+    /// When the bars started to part.
+    since: Option<f64>,
+    /// How far along, eased.
+    done: f32,
+}
+
+const GLIDE_HOLD_MS: f64 = 600.0;
+const GLIDE_MS: f64 = 1600.0;
 
 fn ui_scale((width, height): (u32, u32)) -> f32 {
     let tall = (height as f32 / UI_HEIGHT * 20.0).round();
@@ -727,6 +743,7 @@ impl Game {
             hud_frame: Frame::default(),
             quit: false,
             curtain: None,
+            glide: None,
             zoom: args.zoom,
             online,
             hero_numbers: Vec::new(),
@@ -3149,6 +3166,7 @@ impl Game {
             None => world.entry_cell().context("Map has no walkable cells")?,
         };
         self.hero.teleport(&world, cell, now);
+        self.glide = None;
         self.world = world;
         self.ground.clear();
         self.pickup = None;
@@ -3457,12 +3475,24 @@ impl Game {
         }
     }
 
-    /// Parts the first screen's bars once the game has loaded, and drops them once gone.
+    /// Parts the first screen's bars once the game has loaded, and drops them once gone; the
+    /// camera glides from the hero's platform once they part.
     fn lift_curtain(&mut self, gfx: &Gfx, now: f64) {
         if let Some(c) = &mut self.curtain
             && !c.update(now, gfx.loading())
         {
             self.curtain = None;
+        }
+        let open = self.curtain.as_ref().is_none_or(select::Curtain::open);
+        let Some(g) = &mut self.glide else { return };
+        if !open {
+            return;
+        }
+        let since = *g.since.get_or_insert(now);
+        let t = ((now - since - GLIDE_HOLD_MS) / GLIDE_MS).clamp(0.0, 1.0) as f32;
+        g.done = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
+        if t >= 1.0 {
+            self.glide = None;
         }
     }
 
@@ -3483,6 +3513,19 @@ impl Game {
             .min(((ground_max - view) * scale).floor())
             .max((ground_min * scale).ceil())
             / scale;
+        let Some(g) = &self.glide else {
+            return Camera { origin, scale };
+        };
+        // From the hero's feet on the platform, at the size the first screen drew it.
+        let (stage, _) = create::Creation::view(size);
+        let from = (
+            (g.feet - stage.origin) * stage.scale,
+            stage.scale * create::STAGE.y / WORLD_HEIGHT,
+        );
+        let to = ((self.hero.pos - origin) * scale, scale);
+        let feet = from.0.lerp(to.0, g.done);
+        let scale = from.1 + (to.1 - from.1) * g.done;
+        let origin = ((self.hero.pos * scale - feet).round()) / scale;
         Camera { origin, scale }
     }
 
@@ -5958,6 +6001,11 @@ impl Front {
                     self.select().close(now);
                 }
                 let select = self.select.take().expect("the first screen");
+                game.glide = select.platform().map(|feet| Glide {
+                    feet,
+                    since: None,
+                    done: 0.0,
+                });
                 game.curtain = Some(select::Curtain::new(select, now));
                 return Ok(Some(*game));
             }
