@@ -688,40 +688,42 @@ pub enum Gift {
     MagicDamageReduction,
     /// % more than half again on a critical strike.
     CriticalDamage,
-    // TODO: chance a blow lowers its target's defense for a while (axes, halberts).
+    /// Chance a blow breaks its target's armor for a while (axes, halberts).
     ArmorBreak,
-    // TODO: % of a blow's damage dealt again over a few seconds (hooks, scythes).
+    /// % of a blow's damage dealt again over a few seconds (hooks, scythes).
     Bleed,
     // TODO: % faster blows (daggers, throwing knives).
     AttackSpeed,
-    // TODO: chance a blow stuns for a moment (clubs, hammers).
+    /// Chance a blow stuns for a moment (clubs, hammers).
+    // TODO: stun heroes too; only monsters stand still yet.
     Stun,
     // TODO: cells more reach for a melee blow (spears, glaives, whips).
     Reach,
-    // TODO: chance to strike back at a melee attacker (swords, poleaxes).
+    /// Chance to strike back at a melee attacker (swords, poleaxes).
     Counter,
-    // TODO: % more damage on a foe below a third of its life (rapiers, katanas).
+    /// % more damage on a foe below a third of its life (rapiers, katanas).
     Execute,
     // TODO: % faster walking and running.
     MoveSpeed,
-    // TODO: % more life a heal gives (water taoists, monks).
+    /// % more life a heal gives (water taoists, monks).
     HealingPower,
-    // TODO: life and mana won back every 5 seconds.
+    /// Life and mana won back every 5 seconds.
     LifeRegen,
     ManaRegen,
-    // TODO: % of damage dealt won back as mana.
+    /// % of damage dealt won back as mana.
     ManaLeech,
-    // TODO: % of a melee blow's damage sent back at its striker (shields).
+    /// % of a melee blow's damage sent back at its striker (shields).
     Thorns,
-    // TODO: % more poison damage.
+    /// % more poison damage.
     PoisonPower,
     // TODO: cells more range for bows, knives and pistols.
     Range,
-    // TODO: % shorter skill cooldowns.
+    /// % shorter skill cooldowns.
     CooldownReduction,
     // TODO: % longer buffs and auras cast.
     BuffDuration,
-    // TODO: chance a blow slows its target for a while (whips).
+    /// Chance a blow slows its target for a while (whips).
+    // TODO: slow heroes too; only monsters walk slower yet.
     Slow,
 }
 

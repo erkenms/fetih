@@ -22,6 +22,23 @@ const ARROW_MS_PER_PIXEL: f64 = 0.7;
 
 const COUNTER_KILL_MS: f64 = 15_000.0;
 
+/// What the tree's chances leave: a bleed's bites a second apart, a broken armor's time and
+/// what it takes off a hero's defense or adds to a monster's hurt, a stun, a slow and how much
+/// longer a slowed monster's steps take.
+const BLEED_BITES: u32 = 3;
+const BLEED_EVERY_MS: f64 = 1000.0;
+const BREAK_MS: f64 = 5000.0;
+const BREAK_SHARE: u32 = 30;
+const STUN_MS: f64 = 1500.0;
+const SLOW_MS: f64 = 3000.0;
+pub(super) const SLOW_STEP: f64 = 1.6;
+/// A foe below this share of its life takes an execute's more.
+const EXECUTE_BELOW: u32 = 33;
+/// Life and mana regeneration come this often.
+const REGEN_MS: f64 = 5000.0;
+/// Most of a cooldown the tree may take off.
+const MOST_COOLDOWN_CUT: i32 = 60;
+
 /// Something on its way that lands later.
 pub(super) enum Pending {
     /// A hero's normal blow: it lands if `target` is still within `reach` of `from`; a shot
@@ -86,6 +103,9 @@ pub(super) struct Fighter {
     pub vigor_out: f64,
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
+    pub bleed: Option<Bleed>,
+    pub broken_until: f64,
+    pub regen_at: f64,
     /// What its client was last told.
     pub sent: Option<(Status, [u64; 4])>,
 }
@@ -101,6 +121,9 @@ impl Fighter {
             vigor_at: now,
             vigor_out: f64::NEG_INFINITY,
             poisoner: None,
+            bleed: None,
+            broken_until: 0.0,
+            regen_at: now,
             sent: None,
         }
     }
@@ -111,6 +134,32 @@ impl Fighter {
 pub(super) struct Marks {
     pub poison: Option<(Poison, u32)>,
     pub black_spot_until: f64,
+    pub bleed: Option<Bleed>,
+    pub broken_until: f64,
+    pub slow_until: f64,
+}
+
+/// Bleeding: `bite` life each `BLEED_EVERY_MS`, `left` more times, for hero `by`'s blow.
+#[derive(Clone, Copy)]
+pub(super) struct Bleed {
+    pub bite: u32,
+    pub left: u32,
+    pub next: f64,
+    pub by: u32,
+}
+
+impl Bleed {
+    /// Its bite and whose it is, if one is due by `now`.
+    fn tick(bleed: &mut Option<Self>, now: f64) -> Option<(u32, u32)> {
+        let b = bleed.as_mut().filter(|b| now >= b.next)?;
+        b.next += BLEED_EVERY_MS;
+        b.left -= 1;
+        let bite = (b.bite, b.by);
+        if b.left == 0 {
+            *bleed = None;
+        }
+        Some(bite)
+    }
 }
 
 fn skill(id: u32) -> Option<&'static data::Skill> {
@@ -162,6 +211,14 @@ impl Player {
     /// `gift` as a share of 100: none below 0, all above 100.
     pub(super) fn share(&self, gift: data::Gift) -> u32 {
         self.gift(gift).clamp(0, 100) as u32
+    }
+
+    /// `ms` less what its cooldown reduction takes off.
+    pub(super) fn cooldown(&self, ms: f64) -> f64 {
+        let cut = self
+            .gift(data::Gift::CooldownReduction)
+            .clamp(0, MOST_COOLDOWN_CUT);
+        ms * f64::from(100 - cut) / 100.0
     }
 
     pub(super) fn power(&self) -> u32 {
@@ -484,7 +541,114 @@ impl World {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
         }
+        let execute = self.players[&by].gift(data::Gift::Execute);
+        if execute > 0 && self.low(target) {
+            damage = damage * (100 + execute) as u64 / 100;
+        }
         damage.clamp(1, u64::from(u32::MAX)) as u32
+    }
+
+    /// Whether `target` is below `EXECUTE_BELOW` of its life.
+    fn low(&self, target: Target) -> bool {
+        let (hp, max) = match target {
+            Target::Monster(m) => self.monsters.get(&m).map_or((0, 0), |m| (m.hp, m.life)),
+            Target::Hero(q) => self
+                .players
+                .get(&q)
+                .map_or((0, 0), |q| (q.hero.hp, q.stats().max_hp)),
+        };
+        hp > 0 && u64::from(hp) * 100 < u64::from(max) * u64::from(EXECUTE_BELOW)
+    }
+
+    /// What hero `by`'s blow of `damage` may leave on `target`: a bleed, broken armor, a stun
+    /// or a slow, by its chances.
+    fn after_blow(&mut self, by: u32, target: Target, damage: u32, now: f64) {
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
+        let [broken, bleed, stun, slow] = [
+            data::Gift::ArmorBreak,
+            data::Gift::Bleed,
+            data::Gift::Stun,
+            data::Gift::Slow,
+        ]
+        .map(|g| p.share(g));
+        let bite = (u64::from(damage) * u64::from(bleed) / 100 / u64::from(BLEED_BITES)) as u32;
+        let bleed = (bite > 0).then_some(Bleed {
+            bite,
+            left: BLEED_BITES,
+            next: now + BLEED_EVERY_MS,
+            by,
+        });
+        let [broken, stun, slow] = [broken, stun, slow].map(|c| c > 0 && self.below(100) < c);
+        match target {
+            Target::Monster(id) => {
+                let Some(m) = self.monsters.get_mut(&id).filter(|m| m.hp > 0) else {
+                    return;
+                };
+                if broken {
+                    m.marks.broken_until = now + BREAK_MS;
+                }
+                if bleed.is_some() {
+                    m.marks.bleed = bleed;
+                }
+                if stun {
+                    m.next_swing = m.next_swing.max(now + STUN_MS);
+                    m.next_step = m.next_step.max(now + STUN_MS);
+                }
+                if slow {
+                    m.marks.slow_until = now + SLOW_MS;
+                }
+            }
+            Target::Hero(q) => {
+                let Some(q) = self.players.get_mut(&q).filter(|q| !q.dead()) else {
+                    return;
+                };
+                if broken {
+                    q.fight.broken_until = now + BREAK_MS;
+                }
+                if bleed.is_some() {
+                    q.fight.bleed = bleed;
+                }
+                // TODO: stun and slow a hero once its client can be held still and slowed.
+            }
+        }
+    }
+
+    /// Hero `id` took a melee blow of `damage` from `by`: its thorns send a share back, and
+    /// its counter may strike back.
+    fn strike_back(&mut self, id: u32, by: Target, damage: u32, now: f64) {
+        let Some(p) = self.players.get(&id).filter(|p| !p.dead()) else {
+            return;
+        };
+        let thorns = (u64::from(damage) * u64::from(p.share(data::Gift::Thorns)) / 100) as u32;
+        let counter = p.share(data::Gift::Counter);
+        let back = if counter > 0 && self.below(100) < counter {
+            self.blow(id, 100, by, now)
+        } else {
+            0
+        };
+        let total = thorns.saturating_add(back);
+        if total == 0 {
+            return;
+        }
+        match by {
+            Target::Monster(m) => self.hurt_monster(id, m, total, None, false, false),
+            Target::Hero(q) => {
+                if self.players.get(&q).is_some_and(|q| !q.dead()) {
+                    self.hurt_hero(id, q, total, true, now);
+                }
+            }
+        }
+    }
+
+    /// A poison's `share` with hero `by`'s poison power.
+    fn poison_share(&self, by: u32, share: u32) -> u32 {
+        let power = self
+            .players
+            .get(&by)
+            .map_or(0, |p| p.gift(data::Gift::PoisonPower));
+        (u64::from(share) * (100 + power).max(0) as u64 / 100).min(100) as u32
     }
 
     /// Immunity (a Chi Master's, the tree's), off the chance of a critical strike on it.
@@ -680,18 +844,22 @@ impl World {
         impact: SkillImpact,
         now: f64,
     ) {
-        let Some(m) = self.monsters.get_mut(&id) else {
-            return;
-        };
-        if m.hp == 0 {
+        if self.monsters.get(&id).is_none_or(|m| m.hp == 0) {
             return;
         }
         match impact {
-            SkillImpact::Mark(secs) => m.marks.black_spot_until = now + f64::from(secs) * 1000.0,
+            SkillImpact::Mark(secs) => {
+                self.monsters.get_mut(&id).unwrap().marks.black_spot_until =
+                    now + f64::from(secs) * 1000.0
+            }
             SkillImpact::Poison {
                 share, step, times, ..
             } => {
                 let every = f64::from(step.max(1)) * 1000.0;
+                let share = self.poison_share(by, share);
+                let Some(m) = self.monsters.get_mut(&id) else {
+                    return;
+                };
                 m.marks.poison = Some((
                     Poison {
                         share,
@@ -784,41 +952,48 @@ impl World {
         reduce(damage, cut)
     }
 
-    /// Hero `by` heals its life leech's share of `dealt`.
+    /// Hero `by` wins back its life and mana leech's shares of `dealt`.
     fn leech(&mut self, by: u32, dealt: u32) {
         let Some(p) = self.players.get(&by) else {
             return;
         };
-        let share = p.share(data::Gift::LifeLeech);
-        let heal = dealt * share / 100;
-        if heal == 0 || p.dead() {
+        let share = |g| (u64::from(dealt) * u64::from(p.share(g)) / 100) as u32;
+        let (heal, mana) = (share(data::Gift::LifeLeech), share(data::Gift::ManaLeech));
+        if (heal == 0 && mana == 0) || p.dead() {
             return;
         }
-        let max = p.stats().max_hp;
+        let max = p.stats();
         let p = self.players.get_mut(&by).unwrap();
-        p.hero.hp = (p.hero.hp + heal).min(max);
+        p.hero.hp = p.hero.hp.saturating_add(heal).min(max.max_hp);
+        p.hero.mp = p.hero.mp.saturating_add(mana).min(max.max_mp);
         p.dirty = true;
         self.send_me(by);
     }
 
     /// Hero `by` hurts hero `id` for `damage`: its defense buffs count, and a weapon's blow
     /// may be blocked.
-    fn hurt_hero(&mut self, by: u32, id: u32, damage: u32, physical: bool, now: f64) {
+    /// Returns the damage it took.
+    fn hurt_hero(&mut self, by: u32, id: u32, damage: u32, physical: bool, now: f64) -> u32 {
         let Some(p) = self.players.get(&id) else {
-            return;
+            return 0;
         };
         if p.dead() || damage == 0 {
-            return;
+            return 0;
         }
         if !physical && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1)
         {
-            return;
+            return 0;
         }
         let stats = p.stats();
         let damage = if physical {
             // Armor piercing goes through that much of its defense.
             let piercing = self.players[&by].share(data::Gift::ArmorPiercing);
             let defense = p.fight.status.defense(stats.defense, now) * (100 - piercing) / 100;
+            let defense = if now < p.fight.broken_until {
+                defense * (100 - BREAK_SHARE) / 100
+            } else {
+                defense
+            };
             self.block(id, mitigate(damage, defense), now)
         } else {
             // Penetration (a Sage's, the tree's) goes through that much of it.
@@ -830,6 +1005,7 @@ impl World {
             )
         };
         self.take_blow(id, Target::Hero(by), damage, now);
+        damage
     }
 
     /// Drops every in-flight blow, spell, or drag cast by hero `id`.
@@ -993,6 +1169,8 @@ impl World {
                 }
             }
             Heal(amount) => {
+                let power = self.players[&by].gift(data::Gift::HealingPower);
+                let amount = (u64::from(amount) * (100 + power).max(0) as u64 / 100) as u32;
                 let q = self.players.get_mut(&id).unwrap();
                 let max = q.stats().max_hp;
                 let before = q.hero.hp;
@@ -1010,6 +1188,7 @@ impl World {
                     return false;
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
+                let share = self.poison_share(by, share);
                 let q = self.players.get_mut(&id).unwrap();
                 q.fight.status.poison = Some(rules::status::Poison {
                     share: share.min(100),
@@ -1621,14 +1800,24 @@ impl World {
         let melee = damage.is_none();
         let damage = damage.unwrap_or_else(|| self.blow(by, 100, target, now));
         match target {
-            Target::Monster(m) => self.hurt_monster(by, m, damage, Some(from), false, false),
+            Target::Monster(m) => {
+                let damage = match self.monsters.get(&m) {
+                    Some(m) if now < m.marks.broken_until => damage * (100 + BREAK_SHARE) / 100,
+                    _ => damage,
+                };
+                self.hurt_monster(by, m, damage, Some(from), false, false);
+            }
             Target::Hero(q) => {
                 let flying = self.players[&q].fight.status.flying(now);
                 if !flying && !self.try_counter_kill(q, by, now) {
-                    self.hurt_hero(by, q, damage, true, now);
+                    let took = self.hurt_hero(by, q, damage, true, now);
+                    if melee && took > 0 {
+                        self.strike_back(q, Target::Hero(by), took, now);
+                    }
                 }
             }
         }
+        self.after_blow(by, target, damage, now);
         if melee {
             self.try_gaping_wounds(by, target, false, now);
             self.try_black_spot(by, target, false, now);
@@ -1658,6 +1847,7 @@ impl World {
         let damage = mitigate(self.range(lo, hi), defense);
         let damage = self.block(id, damage, now);
         self.take_blow(id, Target::Monster(monster), damage, now);
+        self.strike_back(id, Target::Monster(monster), damage, now);
     }
 
     pub(super) fn monster_swings(&mut self, monster: u32, hero: u32, now: f64) {
@@ -1752,7 +1942,8 @@ impl World {
                 _ => Vec::new(),
             };
             let p = self.players.get_mut(&id).unwrap();
-            p.fight.status.cool(skill_id, now + rank.cooldown);
+            let cooldown = p.cooldown(rank.cooldown);
+            p.fight.status.cool(skill_id, now + cooldown);
             p.fight.next_swing = now + SWING_MS;
             self.tell_watchers(
                 id,
@@ -1842,7 +2033,7 @@ impl World {
                 shots.truncate(quiver.amount as usize);
             }
         }
-        let mut cooldown = rank.cooldown;
+        let mut cooldown = self.players[&id].cooldown(rank.cooldown);
         if skill_id == WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
@@ -2299,7 +2490,8 @@ impl World {
         p.gesture = 0;
         p.dirty = true;
         p.fight.next_swing = now + rank.intone.max(SWING_MS);
-        p.fight.status.cool(skill_id, now + rank.cooldown);
+        let cooldown = p.cooldown(rank.cooldown);
+        p.fight.status.cool(skill_id, now + cooldown);
         if s.tab == data::Tab::Xp {
             p.fight.status.consume_xp();
         }
@@ -2912,6 +3104,17 @@ impl World {
                 self.hurt_monster(by, id, bite, None, true, false);
             }
         }
+        let bleeding: Vec<u32> = self
+            .monsters
+            .iter()
+            .filter_map(|(&id, m)| m.marks.bleed.is_some().then_some(id))
+            .collect();
+        for id in bleeding {
+            let m = self.monsters.get_mut(&id).unwrap();
+            if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now) {
+                self.hurt_monster(by, id, bite, None, false, false);
+            }
+        }
     }
 
     fn hero_tick(&mut self, id: u32, now: f64) {
@@ -2996,9 +3199,24 @@ impl World {
         p.hero.mp = p.hero.mp.min(max.max_mp);
         let bite = Poison::tick(&mut st.poison, p.hero.hp, now)
             .map(|bite| (u64::from(bite) * u64::from(100 - detox.min(100)) / 100).max(1) as u32);
+        if now - p.fight.regen_at >= REGEN_MS {
+            p.fight.regen_at = now;
+            let [life, mana] =
+                [data::Gift::LifeRegen, data::Gift::ManaRegen].map(|g| p.gift(g).max(0) as u32);
+            p.hero.hp = p.hero.hp.saturating_add(life).min(max.max_hp);
+            p.hero.mp = p.hero.mp.saturating_add(mana).min(max.max_mp);
+            p.dirty |= life > 0 || mana > 0;
+        }
+        let bled = Bleed::tick(&mut p.fight.bleed, now);
         let poisoner = p.fight.poisoner;
         if let Some(bite) = bite {
             let by = poisoner
+                .filter(|by| self.players.contains_key(by))
+                .map_or(Target::Hero(id), Target::Hero);
+            self.take_blow(id, by, bite, now);
+        }
+        if let Some((bite, by)) = bled {
+            let by = Some(by)
                 .filter(|by| self.players.contains_key(by))
                 .map_or(Target::Hero(id), Target::Hero);
             self.take_blow(id, by, bite, now);

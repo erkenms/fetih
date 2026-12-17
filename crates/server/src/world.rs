@@ -1244,7 +1244,12 @@ impl World {
             .as_ref()
             .and_then(|map| map.monster_step(m.cell, to, reach, m.home));
         let m = self.monsters.get_mut(&id).unwrap();
-        m.next_step = now + STEP_MS;
+        m.next_step = now
+            + if now < m.marks.slow_until {
+                STEP_MS * fight::SLOW_STEP
+            } else {
+                STEP_MS
+            };
         if let Some(next) = next {
             m.next_swing = m.next_swing.max(now + LANDING_MS);
             self.move_monster(id, next, false);
@@ -3617,7 +3622,8 @@ mod tests {
         };
         let _one = join_class(&mut world, 1, "Sapling", net::Role::Player, 100);
         world.players.get_mut(&1).unwrap().hero.skills = rules::skill::starter();
-        let raise = |w: &mut World, id, key: &str| w.handle(id, Up::Tree(net::TreeAct::Raise(key.into())));
+        let raise =
+            |w: &mut World, id, key: &str| w.handle(id, Up::Tree(net::TreeAct::Raise(key.into())));
         raise(&mut world, 1, "fire");
         assert!(world.players[&1].known(1000).is_none());
         raise(&mut world, 1, "thunder");
@@ -3632,6 +3638,52 @@ mod tests {
         world.handle(2, Up::Tree(net::TreeAct::Reset));
         assert!(world.players[&2].known(1000).is_none());
         assert_eq!(world.players[&2].hero.tree.left(), data::get().tree.points);
+    }
+
+    #[test]
+    fn tree_thorns_strike_back_and_regeneration_heals() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let one = join(&mut world, 1, "Striker");
+        let _two = join(&mut world, 2, "Thorny");
+        let (map, from, to) = arena(&mut world, 1);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        let p = world.players.get_mut(&2).unwrap();
+        p.hero.tree.0.insert("warrior_beyond".into(), 7);
+        p.hero.tree.0.insert("pirate_c3".into(), 1);
+        let back = |msg: &Down| {
+            matches!(
+                msg,
+                Down::Struck {
+                    id: 1,
+                    by: net::Target::Hero(2),
+                    ..
+                }
+            )
+        };
+        let mut struck = false;
+        for _ in 0..20 {
+            world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+            world.handle(
+                1,
+                Up::Swing {
+                    target: net::Target::Hero(2),
+                    action: 0,
+                },
+            );
+            land(&mut world);
+            if one.try_iter().any(|msg| back(&msg)) {
+                struck = true;
+                break;
+            }
+        }
+        assert!(struck, "thorns sent a blow back");
+        world.players.get_mut(&2).unwrap().hero.hp = 1;
+        let later = world.now() + 5000.0;
+        world.fight_tick(later);
+        assert_eq!(world.players[&2].hero.hp, 16);
     }
 
     #[test]
