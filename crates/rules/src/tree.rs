@@ -215,6 +215,27 @@ impl Tree {
             .sum()
     }
 
+    /// What it makes of the gap between a hero's blows, wearing `worn`: a share of it.
+    pub fn swing_scale<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
+        100.0 / f64::from(100 + self.gift(Gift::AttackSpeed, worn).clamp(-50, 100))
+    }
+
+    /// What it makes of a hero's walking and running speed: a share of it.
+    pub fn pace<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
+        f64::from(100 + self.gift(Gift::MoveSpeed, worn).clamp(-50, 100)) / 100.0
+    }
+
+    /// The cells more a hero reaches with a blow: by range if it shoots, else by reach.
+    pub fn reach<'a>(&self, worn: impl IntoIterator<Item = &'a Item>, shoots: bool) -> i32 {
+        let gift = if shoots { Gift::Range } else { Gift::Reach };
+        self.gift(gift, worn).clamp(0, 6)
+    }
+
+    /// What it makes of how long a hero's buffs last: a share of it.
+    pub fn buff_scale<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
+        f64::from(100 + self.gift(Gift::BuffDuration, worn).clamp(-50, 200)) / 100.0
+    }
+
     /// The skills it teaches, by magic type, at their levels.
     pub fn skills(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
         self.0
@@ -314,6 +335,21 @@ mod tests {
         let katana = data.item(data.items["metal_katana"]).unwrap();
         assert_eq!(t.gift(Gift::ArmorPiercing, [katana]), 2 + 2);
         assert_eq!(t.gift(Gift::ArmorPiercing, []), 2);
+    }
+
+    #[test]
+    fn speed_and_reach_follow_what_it_took_and_holds() {
+        let mut t = Tree::default();
+        t.0.insert("archer_r2".into(), 1);
+        t.0.insert("archer_c1".into(), 2);
+        let knife = data::get()
+            .all_items()
+            .find(|i| i.kind_key == "throwing_knife")
+            .unwrap();
+        assert_eq!(t.pace([]), 1.05);
+        assert_eq!(t.swing_scale([]), 1.0);
+        assert_eq!(t.swing_scale([knife]), 100.0 / 106.0);
+        assert_eq!(t.reach([], true), 0);
     }
 
     #[test]

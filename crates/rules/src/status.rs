@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::skill;
 
+/// How much longer a slowed hero's or monster's steps take.
+pub const SLOW_STEP: f64 = 1.6;
+
 /// A poison takes `share` percent of the life left every `every` ms, `left` more times, but
 /// never the last point.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -110,6 +113,9 @@ pub struct Status {
     pub defensive_stance: Timed,
     /// Soul Shackle holds its ghost until then.
     pub shackled_until: f64,
+    /// A blow's stun holds it, and its slow slows its steps, until then.
+    pub stunned_until: f64,
+    pub slowed_until: f64,
     /// Mounted on the equipped steed, and its current vigor (`MountMovePoint`).
     pub mounted: bool,
     pub vigor: u32,
@@ -152,6 +158,8 @@ impl Default for Status {
             flurry_until: 0.0,
             defensive_stance: None,
             shackled_until: 0.0,
+            stunned_until: 0.0,
+            slowed_until: 0.0,
             mounted: false,
             vigor: crate::gear::BASE_VIGOR,
             cooldowns: Vec::new(),
@@ -208,6 +216,8 @@ impl Status {
             flurry_until: t(self.flurry_until),
             defensive_stance: timed(self.defensive_stance),
             shackled_until: t(self.shackled_until),
+            stunned_until: t(self.stunned_until),
+            slowed_until: t(self.slowed_until),
             mounted: self.mounted,
             vigor: self.vigor,
             cooldowns: self
@@ -301,6 +311,19 @@ impl Status {
 
     pub fn shield_block(&self, now: f64) -> Option<u32> {
         on(self.shield_block, now)
+    }
+
+    pub fn stunned(&self, now: f64) -> bool {
+        now < self.stunned_until
+    }
+
+    /// What its slow makes of its steps' speed.
+    pub fn slow(&self, now: f64) -> f64 {
+        if now < self.slowed_until {
+            1.0 / SLOW_STEP
+        } else {
+            1.0
+        }
     }
 
     pub fn accuracy_buff(&self, now: f64) -> Option<u32> {
