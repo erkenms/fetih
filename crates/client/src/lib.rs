@@ -464,12 +464,33 @@ fn hit_fx_ms(name: &str) -> f64 {
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
 /// whatever its pixels or inches; the system's scale factor only sizes the debug panel.
+/// A screen too narrow for that shrinks it to stay `UI_MIN_WIDTH` units wide, the original
+/// client's smallest screen: narrower, the bottom rows run into the orbs and the steed button.
 const UI_HEIGHT: f32 = 1060.0;
+const UI_MIN_WIDTH: f32 = 800.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
 const WORLD_HEIGHT: f32 = 900.0;
 
-fn ui_scale(height: u32) -> f32 {
-    ((height as f32 / UI_HEIGHT) * 20.0).round().max(10.0) / 20.0
+fn ui_scale((width, height): (u32, u32)) -> f32 {
+    let tall = (height as f32 / UI_HEIGHT * 20.0).round();
+    let wide = (width as f32 / UI_MIN_WIDTH * 20.0).floor();
+    tall.min(wide).max(10.0) / 20.0
+}
+
+#[test]
+fn the_hud_fits_any_window_the_game_allows() {
+    for dpi in [1, 2] {
+        for w in (660..2600).step_by(7) {
+            for h in (590..1600).step_by(11) {
+                let size = (w * dpi, h * dpi);
+                let units = Vec2::new(size.0 as f32, size.1 as f32) / ui_scale(size);
+                assert!(
+                    units.x >= UI_MIN_WIDTH && units.y >= 1000.0,
+                    "{w}×{h} at {dpi}×: {units}"
+                );
+            }
+        }
+    }
 }
 const MELEE_TARGET_RANGE: i32 = 6;
 /// How far off a line skill's aim is sent, so its way is exact to half a degree.
@@ -588,7 +609,7 @@ impl Game {
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
         let mut ui = Ui::new(&vfs)?;
-        ui.scale = ui_scale(args.size.1);
+        ui.scale = ui_scale(args.size);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
@@ -3535,7 +3556,7 @@ impl Game {
         gfx.water_in_view = w.has_water_in(view_min, view_max);
         self.build(gfx, camera, size, now);
         let pixels = Vec2::new(size.0 as f32, size.1 as f32);
-        let ui = ui_scale(size.1);
+        let ui = ui_scale(size);
         self.build_ui(gfx, camera, pixels / ui, ui, now);
         let world_mouse = self.game_mouse(camera).filter(|_| !self.ui.over_ui());
         self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi);
@@ -6645,7 +6666,7 @@ fn settle(
     };
     let ui = Camera {
         origin: Vec2::ZERO,
-        scale: ui_scale(size.1),
+        scale: ui_scale(viewport),
     };
     let mut image = gfx.screenshot(
         size,
@@ -7143,7 +7164,7 @@ impl App {
         }
         let ui = Camera {
             origin: Vec2::ZERO,
-            scale: ui_scale(viewport.1),
+            scale: ui_scale(viewport),
         };
         let debug = Camera {
             origin: Vec2::ZERO,
