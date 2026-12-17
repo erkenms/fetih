@@ -1,7 +1,8 @@
 //! Builds what the game ships, into `build/pack`, from the Windows client:
 //! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
-//! writes only the files the client reads over its own (fonts, our own art in `art/`, and the
-//! Mac client's hero creation art); `pack ui` bakes only the
+//! writes only the files the client reads over its own (fonts, our own art in `art/`, the
+//! Mac client's hero creation art, and the login art of the Windows client's Flash); `pack ui`
+//! bakes only the
 //! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
 //! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
@@ -10,6 +11,7 @@
 mod bake;
 mod maps;
 mod picker;
+mod swf;
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -63,12 +65,12 @@ fn main() -> Result<()> {
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        Some("files") => files(&root, &local)?,
+        Some("files") => files(&client, &root, &local)?,
         Some("ui") => ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?,
         Some("roles") => roles(&vfs, &tool, &local)?,
         None => {
             icon(&vfs, &local, ICON_GAP)?;
-            files(&root, &local)?;
+            files(&client, &root, &local)?;
             build(&vfs, &listed, &tool, &local)?;
             roles(&vfs, &tool, &local)?;
             ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?;
@@ -119,7 +121,7 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
 
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
 /// `assets/ui.txt`, every spell and item icon, emote and kill-count digit, and the hero creation
-/// art `files` copied.
+/// and login art `files` wrote.
 fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list
@@ -131,7 +133,7 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         let ani = vfs.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
         paths.extend(ani.into_values().flatten());
     }
-    paths.extend(CREATION_ART.iter().flat_map(|dir| {
+    paths.extend(CREATION_ART.iter().chain([&LOGIN_ART]).flat_map(|dir| {
         let files = std::fs::read_dir(local.join("pack/files").join(dir)).into_iter().flatten();
         let mut names: Vec<_> = files
             .flatten()
@@ -403,8 +405,10 @@ const FONT_FILES: [(&str, &str); 3] = [
 /// The Mac client's folders of hero creation art (`CDlgRoleChoose`, `CDlgRoleCreate`), which
 /// the Windows client has only in Flash.
 const CREATION_ART: [&str; 3] = ["data/role", "data/role/effect1", "data/login"];
+/// What `swf::login_art` takes from the Windows client's Flash login.
+const LOGIN_ART: &str = "data/login/flash";
 
-fn files(root: &Path, local: &Path) -> Result<()> {
+fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(out.join("fonts"))?;
@@ -434,7 +438,8 @@ fn files(root: &Path, local: &Path) -> Result<()> {
             std::fs::copy(file.path(), to.join(file.file_name()))?;
         }
     }
-    println!("hero creation art in {}", out.join("data").display());
+    swf::login_art(client, &out.join(LOGIN_ART))?;
+    println!("hero creation and login art in {}", out.join("data").display());
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
     if let Ok(art) = std::fs::read_dir(root.join("art")) {
         std::fs::create_dir_all(out.join("art"))?;

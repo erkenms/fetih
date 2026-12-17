@@ -2032,6 +2032,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "data",
+ "flate2",
  "image",
  "intel_tex_2",
  "tq",
