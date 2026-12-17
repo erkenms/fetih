@@ -447,6 +447,17 @@ impl Ui {
                 if lit {
                     let glow = [0.9, 0.55, 0.15, 0.35];
                     self.tree_glow_line(f, a, b, 18.0 * px, glow);
+                    let spark = [1.0, 0.8, 0.45, 0.8];
+                    self.tree_spark(
+                        f,
+                        a,
+                        b,
+                        (i * 7 + j * 13) as f32 * 0.37,
+                        2600.0,
+                        16.0 * px,
+                        spark,
+                        clip,
+                    );
                 }
             }
         }
@@ -459,6 +470,10 @@ impl Ui {
             self.tree_line(f, a, b, 4.0 * px, way_color);
             let glow = [r, g, b_, 0.3 + 0.25 * pulse];
             self.tree_glow_line(f, a, b, 22.0 * px, glow);
+            for k in 0..2 {
+                let spark = [r, g, b_, 0.9];
+                self.tree_spark(f, a, b, k as f32 * 0.5, 900.0, 20.0 * px, spark, clip);
+            }
         }
 
         // Nodes: a glow under what's held, the picture cut round, the ring.
@@ -1052,6 +1067,29 @@ impl Ui {
             [0.0, 0.0, 1.0, 1.0],
             color,
         );
+    }
+
+    /// A spark of light running from `a` to `b` every `every` ms, `phase` of the way on.
+    #[allow(clippy::too_many_arguments)]
+    fn tree_spark(
+        &self,
+        f: &mut Frame,
+        a: Vec2,
+        b: Vec2,
+        phase: f32,
+        every: f32,
+        size: f32,
+        color: [f32; 4],
+        clip: (Vec2, Vec2),
+    ) {
+        let t = (self.clock as f32 / every + phase).fract();
+        // Faded in and out at the ends.
+        let fade = (t * (1.0 - t) * 4.0).min(1.0);
+        let [r, g, b_, alpha] = color;
+        let at = a + (b - a) * t;
+        let s = Vec2::splat(size);
+        let color = [r, g, b_, alpha * fade];
+        self.tree_soft(f, GLOW, at - s / 2.0, s, [0.0, 0.0, 1.0, 1.0], color, clip);
     }
 
     /// A line of light: the glow's middle row stretched along it.
