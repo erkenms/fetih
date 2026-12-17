@@ -101,7 +101,7 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
 ];
 fn percent(value: f32) -> String {
-    format!("%{value:.1}").replace('.', ",")
+    data::percent(format!("{value:.1}"))
 }
 
 /// The window an equipment page lays its slots on: the main set's, or the alternate set's.
@@ -3739,7 +3739,7 @@ impl Ui {
     fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let Some(t) = &self.trade else { return };
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
-        let their_silver = t.their_silver.to_string();
+        let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
         let theirs = t.theirs.clone();
         let mine: Vec<Stack> = t.offered.iter().filter_map(|&i| self.inv.bag[i]).collect();
@@ -4866,7 +4866,7 @@ impl Ui {
             false,
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
-        let n = |v: u32| v.to_string();
+        let n = |v: u32| data::number(v);
         let gift = |g| percent(self.subclasses.gift(g) as f32);
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
@@ -4881,7 +4881,7 @@ impl Ui {
                 vec![
                     (
                         data::text("stat_attack"),
-                        format!("{}–{}", stats.min_attack, stats.max_attack),
+                        format!("{}-{}", n(stats.min_attack), n(stats.max_attack)),
                     ),
                     (data::text("stat_defense"), n(stats.defense)),
                     (data::text("stat_magic_attack"), n(stats.magic_attack)),
@@ -5432,7 +5432,7 @@ impl Ui {
         if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
             let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
             self.pic(gfx, f, &icon, line);
-            let amount = self.silver.to_string();
+            let amount = data::number(self.silver);
             self.font
                 .draw(gfx, f, &amount, line + Vec2::new(44.0, 3.0), PX, WHITE, dpi);
         }
@@ -5671,7 +5671,7 @@ impl Ui {
         } else {
             let exp = hero.practice.get(&skill.id).copied().unwrap_or(0);
             let percent = 100.0 * f64::from(exp) / f64::from(rank.need_exp);
-            data::text("skill_exp").replace("%s", &format!("{percent:.3}%"))
+            data::text("skill_exp").replace("%s", &data::percent(format!("{percent:.3}")))
         };
         self.text_tip(
             gfx,
@@ -5778,7 +5778,7 @@ impl Ui {
             (
                 item,
                 (item.price > 0)
-                    .then(|| data::text("tip_price").replace("%s", &item.price.to_string())),
+                    .then(|| data::text("tip_price").replace("%s", &data::number(item.price))),
             )
         } else {
             let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
@@ -5792,7 +5792,7 @@ impl Ui {
                 return;
             };
             let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
-                .then(|| data::text("tip_sell").replace("%s", &(item.price / 3).to_string()));
+                .then(|| data::text("tip_sell").replace("%s", &data::number(item.price / 3)));
             (item, sell)
         };
         self.item_tip(gfx, f, hero, item, price_line, dpi);
@@ -5833,11 +5833,12 @@ impl Ui {
             ));
         }
         if item.max_attack > 0 {
-            lines.push((
-                data::text("tip_attack")
-                    .replace("%s", &format!("{}-{}", item.min_attack, item.max_attack)),
-                WHITE,
-            ));
+            let range = format!(
+                "{}-{}",
+                data::number(item.min_attack),
+                data::number(item.max_attack)
+            );
+            lines.push((data::text("tip_attack").replace("%s", &range), WHITE));
         }
         for (key, value) in [
             ("tip_defense", item.defense),
@@ -5848,7 +5849,7 @@ impl Ui {
             ("tip_mp", item.mp),
         ] {
             if value > 0 {
-                lines.push((data::text(key).replace("%s", &value.to_string()), WHITE));
+                lines.push((data::text(key).replace("%s", &data::number(value)), WHITE));
             }
         }
         const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];

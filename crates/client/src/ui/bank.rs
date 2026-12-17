@@ -90,7 +90,7 @@ impl Ui {
             kit::BRASS,
             dpi,
         );
-        let balance = data::text("bank_balance").replace("%s", &b.data.silver.to_string());
+        let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
         self.font.draw(
             gfx,
             f,
@@ -244,7 +244,7 @@ impl Ui {
                 f,
                 dpi,
                 "0-bank",
-                data::text("bank_buy"),
+                &data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE)),
                 ["bank-ok", "bank-cancel"],
             );
         }

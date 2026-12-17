@@ -369,13 +369,13 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
             "times" => rank.times as i64,
             "cool" => {
                 let secs = rank.cooldown / 1000.0;
-                out.push_str(&format!("{secs}"));
+                out.push_str(&data::number(secs));
                 rest = after;
                 continue;
             }
             _ => 0,
         };
-        out.push_str(&n.to_string());
+        out.push_str(&data::number(n));
         rest = after;
     }
     out.push_str(rest);
