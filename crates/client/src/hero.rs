@@ -27,6 +27,8 @@ const LIE: u32 = 331;
 /// `CHero::ProcessReborn`: the body lies 3 s before it's a ghost.
 pub use rules::hero::{GHOST_MS, SIT};
 const BATTLE_STAND: u32 = 300;
+/// What a hero does first in the game.
+pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP, BATTLE_STAND];
 const STAND_MS: f32 = 66.0;
 const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;

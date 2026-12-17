@@ -23,6 +23,8 @@ const PASSWORD_LIMIT: usize = 64;
 const INK: [f32; 4] = [1.0, 0.96, 0.86, 1.0];
 const TEXT: f32 = 15.0;
 
+pub const PANEL_ART: &str = "data/login/flash/panel.png";
+
 fn art(name: &str) -> String {
     format!("data/login/flash/{name}.png")
 }

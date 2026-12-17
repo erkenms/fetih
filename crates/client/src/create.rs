@@ -553,6 +553,7 @@ impl Creation {
         }
         // The first screen's bars, so the frame stays when the player comes here.
         crate::select::draw_bars(&mut pen, span, 0.0, 0.0);
+        crate::select::draw_dragon(&mut pen, 0.0);
         pen.image(&art("dbottom"), Vec2::new(360.0, 630.0), 1.0);
         if self.page == Page::Choose {
             let (scroll, _) = self.offsets(now);

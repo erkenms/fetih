@@ -11,9 +11,10 @@ use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
-use crate::gfx::{Frame, Gfx};
+use crate::gfx::{Camera, Frame, Gfx};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
+use crate::sound::Sound;
 use crate::text::Font;
 use crate::world::World;
 
@@ -73,11 +74,29 @@ const BARS: f32 = 0.8;
 pub(crate) const BAR_FOOT: f32 = 90.0 * BARS;
 /// One of the movie's frames, in ms.
 const TICK: f64 = 1000.0 / 30.0;
-/// The bars' frames 24 to 26 of the movie's sprite 25: how far the upper one starts below its
-/// place and the lower one above it, one frame apart.
+/// The bars' frames 24 to 26 of the movie's sprite 25, after they start shut: how far the
+/// upper one is below its place and the lower one above it, one frame apart.
 const PART: [(f32, f32); 3] = [(232.9, -151.1), (112.4, -43.7), (0.0, 0.0)];
+/// The movie's opening, a frame a tick before the bars part: its frames, as `pack` decodes
+/// them, and where its last one has the upper bar's dragon.
+const OPENING: usize = 24;
+const OPENING_DRAGON: Vec2 = Vec2::new(258.0, 326.0);
+/// The most the opening waits for the first screen to load.
+const OPENING_WAIT_MS: f64 = 3000.0;
+/// Where the dragon sits on the upper bar, at the movie's size.
+const DRAGON: Vec2 = Vec2::new(265.0, 28.0);
+const DRAGON_ART: &str = "data/role/dtop.png";
+const BAR_UP: &str = "data/login/image398.png";
+const BAR_DOWN: &str = "data/login/image399.png";
+/// Into the game the shut bars part off the screen, the dark beyond them too: how long, and
+/// how far past their places.
+const REVEAL_MS: f64 = 900.0;
+const GONE: (f32, f32) = (-200.0, 200.0);
+/// Far enough past the stage's top and bottom that the dark covers any window.
+const BEYOND: f32 = 2000.0;
 
 /// What the player decided.
+#[derive(Debug)]
 pub enum Outcome {
     SignIn {
         email: String,
@@ -107,7 +126,12 @@ pub struct Select {
     db: RoleDb,
     effects: EffectDb,
     world: World,
+    /// When the bars start to part; the opening plays just before, if still to.
     opened: f64,
+    opening: bool,
+    born: f64,
+    /// Since when the shut bars part into the game.
+    revealed: Option<f64>,
     signed_at: f64,
     mouse: Vec2,
     going: Option<Going>,
@@ -129,7 +153,10 @@ impl Select {
             models: Vec::new(),
             slots: 0,
             chosen: 0,
-            opened: now,
+            opened: now + OPENING as f64 * TICK,
+            opening: true,
+            born: now,
+            revealed: None,
             signed_at: now,
             mouse: Vec2::splat(-1.0),
             going: None,
@@ -165,25 +192,51 @@ impl Select {
         self.panel.sign_out(note);
     }
 
-    /// The server would not let the chosen hero in: the bars open again, saying why.
+    /// The server would not let the chosen hero in: the bars open again if they closed,
+    /// saying why.
     pub fn refused(&mut self, why: &str, now: f64) {
+        if self.going.as_ref().is_some_and(|g| now >= g.closes) {
+            self.opened = now;
+            self.opening = false;
+        }
         self.reopen();
-        self.opened = now;
         self.panel.refused(why);
     }
 
     fn reopen(&mut self) {
         self.going = None;
+        self.revealed = None;
     }
 
-    /// Goes in once the gestures and the bars are done.
-    pub fn update(&mut self, now: f64) -> Option<Outcome> {
-        let going = self.going.as_ref()?;
-        if now < going.closes + CLOSE_MS {
-            return None;
-        }
-        let hero = self.heroes.get(self.chosen)?;
-        Some(Outcome::Enter(hero.name.clone()))
+    /// The bars close now, the hero made on the creation screens going in.
+    pub fn close(&mut self, now: f64) {
+        self.going = Some(Going {
+            since: now,
+            gestures: Vec::new(),
+            closes: now,
+        });
+    }
+
+    /// Whether the bars are shut on a hero going in.
+    pub fn shut(&self, now: f64) -> bool {
+        self.going
+            .as_ref()
+            .is_some_and(|g| now >= g.closes + CLOSE_MS)
+    }
+
+    /// The shut bars part into the game, which shows between them.
+    pub fn reveal(&mut self, now: f64) {
+        self.revealed.get_or_insert(now);
+    }
+
+    /// Whether the bars have gone off the screen.
+    pub fn revealed(&self, now: f64) -> bool {
+        self.revealed.is_some_and(|at| now >= at + REVEAL_MS)
+    }
+
+    /// Whether the opening still plays.
+    fn opening(&self, now: f64) -> bool {
+        self.opening && now < self.opened
     }
 
     pub fn take_clicked(&mut self) -> bool {
@@ -215,7 +268,7 @@ impl Select {
     }
 
     pub fn mouse_up(&mut self, now: f64) -> Option<Outcome> {
-        if self.going.is_some() {
+        if self.going.is_some() || self.opening(now) {
             return None;
         }
         if let Some(outcome) = self.panel.mouse_up() {
@@ -225,7 +278,8 @@ impl Select {
         self.go(now)
     }
 
-    /// Sends the chosen hero in, or makes one on an empty platform.
+    /// Sends the chosen hero in at once, its gesture and the bars closing over the game
+    /// loading, or makes one on an empty platform.
     fn go(&mut self, now: f64) -> Option<Outcome> {
         self.panel.clicked = true;
         self.panel.clear_note();
@@ -258,7 +312,7 @@ impl Select {
             closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
             gestures,
         });
-        None
+        Some(Outcome::Enter(self.heroes[self.chosen].name.clone()))
     }
 
     /// A key: signed out it types; signed in the arrows choose and Return goes on.
@@ -268,6 +322,9 @@ impl Select {
         }
         if !self.panel.signed_in {
             return self.panel.key(key, text).map(from_panel);
+        }
+        if self.opening(now) {
+            return None;
         }
         let n = self.slots.max(1);
         match key {
@@ -285,26 +342,96 @@ impl Select {
         FLOAT * phase.sin() as f32
     }
 
-    /// How far the bars are from their places: parting at first, closing once a hero goes in.
+    /// How far the bars are from their places: parting at first, closing once a hero goes in,
+    /// and off the screen into the game.
     fn bars(&self, now: f64) -> (f32, f32) {
+        if let Some(at) = self.revealed {
+            let t = ((now - at) / REVEAL_MS).clamp(0.0, 1.0) as f32;
+            // Slow to give, then fast, then easing off the screen.
+            let t = if t < 0.5 {
+                4.0 * t * t * t
+            } else {
+                1.0 - (2.0 - 2.0 * t).powi(3) / 2.0
+            };
+            let (up, down) = SHUT;
+            return (up + (GONE.0 - up) * t, down + (GONE.1 - down) * t);
+        }
         let Some(going) = &self.going else {
             return self.parting(now);
         };
         let t = ((now - going.closes) / CLOSE_MS).clamp(0.0, 1.0) as f32;
         let shut = t * t;
-        (
-            shut * (384.0 / BARS - 116.0),
-            -shut * (384.0 / BARS - 140.0),
-        )
+        (shut * SHUT.0, shut * SHUT.1)
     }
 
+    /// Shut first, then the movie's three frames.
     fn parting(&self, now: f64) -> (f32, f32) {
         let t = ((now - self.opened) / TICK).max(0.0) as f32;
-        let i = (t.floor() as usize).min(PART.len() - 1);
-        let next = PART[(i + 1).min(PART.len() - 1)];
-        let f = t.fract();
-        let (a, b) = (PART[i], next);
+        let at = |i: usize| {
+            if i == 0 {
+                SHUT
+            } else {
+                PART[(i - 1).min(PART.len() - 1)]
+            }
+        };
+        let i = t.floor() as usize;
+        let (a, b, f) = (at(i), at(i + 1), t.fract());
         (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
+    }
+
+    /// The opening's frame at `now`, once all of them are loaded; till then the opening waits.
+    fn opening_frame(&mut self, pen: &mut Pen, now: f64) -> Option<String> {
+        if !self.opening(now) {
+            self.opening = false;
+            return None;
+        }
+        let frames = (0..OPENING).map(|i| format!("data/login/flash/opening/{i:02}.png"));
+        // The bars come on as it ends, the sky and heroes as they part.
+        let bars = [BAR_UP, BAR_DOWN, DRAGON_ART, crate::login::PANEL_ART].map(String::from);
+        let asked = frames
+            .clone()
+            .chain(bars)
+            .filter(|f| pen.size(f).is_none())
+            .count()
+            == 0;
+        let loaded = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
+        let start = self.opened - OPENING as f64 * TICK;
+        if !loaded && now >= start {
+            self.opened = now + OPENING as f64 * TICK;
+            return Some(String::new());
+        }
+        let i = (((now - start) / TICK).max(0.0) as usize).min(OPENING - 1);
+        frames.into_iter().nth(i)
+    }
+
+    /// A frame of the opening, its dragon on the shut bars' and its edges drawn out sideways
+    /// on wide screens.
+    fn draw_opening(pen: &mut Pen, frame: &str, [left, right]: [f32; 2]) {
+        let Some((size, [u0, v0, u1, v1])) = pen.gfx.ground_tile(frame) else {
+            pen.stretch("", [left, -BEYOND, right - left, 768.0 + 2.0 * BEYOND], 1.0);
+            return;
+        };
+        let size = size * BARS;
+        let at = dragon(SHUT.0) - OPENING_DRAGON * BARS;
+        let (du, dv) = ((u1 - u0) * 0.5 / size.x, (v1 - v0) * 0.5 / size.y);
+        let cols = [
+            (left, at.x, u0 + du, u0 + du),
+            (at.x, at.x + size.x, u0, u1),
+            (at.x + size.x, right, u1 - du, u1 - du),
+        ];
+        let rows = [
+            (-BEYOND, at.y, v0 + dv, v0 + dv),
+            (at.y, at.y + size.y, v0, v1),
+            (at.y + size.y, 768.0 + BEYOND, v1 - dv, v1 - dv),
+        ];
+        for (x0, x1, ua, ub) in cols {
+            for (y0, y1, va, vb) in rows {
+                if x1 > x0 && y1 > y0 {
+                    let (p, s) = (Vec2::new(x0, y0), Vec2::new(x1 - x0, y1 - y0));
+                    pen.f.quad(frame, p, s, [ua, va, ub, vb], [1.0; 4]);
+                }
+            }
+        }
     }
 
     /// Draws the screen: `span` is the stage's left and right edge on screen, `dpi` its
@@ -321,18 +448,27 @@ impl Select {
         };
         let [left, right] = span;
         let width = right - left;
-        pen.stretch("", [left, 0.0, width, 768.0], 1.0);
-        self.draw_sky(&mut pen, span);
-        self.draw_heroes(&mut pen, now);
         let (up, down) = self.bars(now);
+        if self.revealed.is_none() {
+            pen.stretch("", [left, -BEYOND, width, 768.0 + 2.0 * BEYOND], 1.0);
+            // Under the opening too, so they're loaded when the bars part.
+            self.draw_sky(&mut pen, span);
+            self.draw_heroes(&mut pen, now);
+            if let Some(frame) = self.opening_frame(&mut pen, now) {
+                Self::draw_opening(&mut pen, &frame, span);
+                self.sizes = sizes;
+                return;
+            }
+        }
         draw_bars(&mut pen, span, up, down);
         self.panel
             .draw(&mut pen, &self.font, Self::low(), down, now, self.opened);
+        draw_dragon(&mut pen, up);
         self.sizes = sizes;
     }
 
     fn draw_heroes(&mut self, pen: &mut Pen, now: f64) {
-        let shown = (((now - self.signed_at) / FADE_MS).clamp(0.0, 1.0)) as f32;
+        let shown = (((now - self.signed_at.max(self.opened)) / FADE_MS).clamp(0.0, 1.0)) as f32;
         let over = self.slot_at(self.mouse);
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
@@ -500,27 +636,104 @@ impl Select {
     }
 }
 
-/// The upper bar and its dragon, the lower bar, and the dark they part from: `up` and `down`
-/// move them from their places, in the movie's units.
+/// How far the bars are from their places when shut, meeting in the middle.
+const SHUT: (f32, f32) = (384.0 / BARS - 116.0, -(384.0 / BARS - 140.0));
+
+/// Where the upper bar's dragon is, the bar `up` from its place.
+fn dragon(up: f32) -> Vec2 {
+    Vec2::new(512.0 + (DRAGON.x - 512.0) * BARS, (DRAGON.y + up) * BARS)
+}
+
+/// The upper bar and the lower bar, and the dark beyond each: `up` and `down` move them from
+/// their places, in the movie's units.
 pub(crate) fn draw_bars(pen: &mut Pen, [left, right]: [f32; 2], up: f32, down: f32) {
     let width = right - left;
     let top = 116.0 * BARS;
     let up = up * BARS;
-    pen.stretch("", [left, 0.0, width, up], 1.0);
-    pen.stretch("data/login/image398.png", [left, up, width, top], 1.0);
-    if let Some(size) = pen.size("data/role/dtop.png") {
-        let size = size * BARS;
-        let at = Vec2::new(512.0 + (265.0 - 512.0) * BARS, 28.0 * BARS + up);
-        pen.stretch("data/role/dtop.png", [at.x, at.y, size.x, size.y], 1.0);
-    }
     let bottom = 140.0 * BARS;
     let lift = down * BARS;
-    pen.stretch("", [left, 768.0 + lift, width, -lift], 1.0);
-    pen.stretch(
-        "data/login/image399.png",
-        [left, 768.0 - bottom + lift, width, bottom],
-        1.0,
-    );
+    pen.stretch("", [left, -BEYOND, width, BEYOND + up], 1.0);
+    pen.stretch("", [left, 768.0 + lift, width, BEYOND - lift], 1.0);
+    pen.stretch(BAR_UP, [left, up, width, top], 1.0);
+    pen.stretch(BAR_DOWN, [left, 768.0 - bottom + lift, width, bottom], 1.0);
+}
+
+/// The upper bar's dragon, over all else as the bars shut.
+pub(crate) fn draw_dragon(pen: &mut Pen, up: f32) {
+    if let Some(size) = pen.size(DRAGON_ART) {
+        let size = size * BARS;
+        let at = dragon(up);
+        pen.stretch(DRAGON_ART, [at.x, at.y, size.x, size.y], 1.0);
+    }
+}
+
+/// The first screen over the game while it loads: the bars shut on the hero going in, and
+/// part off the screen once the game has settled.
+pub struct Curtain {
+    select: Box<Select>,
+    frame: Frame,
+    /// The screen's time when the game's starts.
+    shift: f64,
+    /// The title's music, until the bars part.
+    pub title: Option<Sound>,
+    shut_since: Option<f64>,
+    settled_since: Option<f64>,
+}
+
+/// How long nothing must load, the bars shut, before they part; and the most they wait.
+const SETTLE_MS: f64 = 150.0;
+const WAIT_MS: f64 = 4000.0;
+
+impl Curtain {
+    pub fn new(select: Box<Select>, shift: f64) -> Self {
+        Self {
+            select,
+            frame: Frame::default(),
+            shift,
+            title: None,
+            shut_since: None,
+            settled_since: None,
+        }
+    }
+
+    /// Whether the game shows between the bars.
+    pub fn open(&self) -> bool {
+        self.select.revealed.is_some()
+    }
+
+    /// Steps it to the game's `now`, `loading` textures still to come; false once the bars
+    /// are off the screen.
+    pub fn update(&mut self, now: f64, loading: usize) -> bool {
+        let t = now + self.shift;
+        let settled = match loading {
+            0 => *self.settled_since.get_or_insert(t),
+            _ => {
+                self.settled_since = None;
+                f64::INFINITY
+            }
+        };
+        if self.select.shut(t) && !self.open() {
+            let shut = *self.shut_since.get_or_insert(t);
+            if t - settled >= SETTLE_MS || t - shut >= WAIT_MS {
+                self.select.reveal(t);
+                self.title = None;
+            }
+        }
+        !self.select.revealed(t)
+    }
+
+    /// Draws it over a viewport of `size` pixels, the camera to draw it with.
+    pub fn draw(&mut self, gfx: &mut Gfx, size: (u32, u32), now: f64) -> Camera {
+        let (camera, span) = crate::create::Creation::view(size);
+        let t = now + self.shift;
+        self.select
+            .draw(gfx, &mut self.frame, span, camera.scale, t);
+        camera
+    }
+
+    pub fn frame(&self) -> &Frame {
+        &self.frame
+    }
 }
 
 fn from_panel(outcome: crate::login::Outcome) -> Outcome {
@@ -563,11 +776,11 @@ mod tests {
         Some(ui)
     }
 
-    /// Whom the screen sends in once the gestures and bars are done.
-    fn gone(ui: &mut Select, since: f64) -> Option<String> {
+    /// Whom the screen sends in: at once, the bars shutting once the gesture is done.
+    fn enters(ui: &Select, outcome: Option<Outcome>, since: f64) -> Option<String> {
         let closes = ui.going.as_ref().unwrap().closes;
-        assert!(closes >= since + HOLD_MS && ui.update(closes).is_none());
-        match ui.update(closes + CLOSE_MS) {
+        assert!(closes >= since + HOLD_MS && !ui.shut(closes) && ui.shut(closes + CLOSE_MS));
+        match outcome {
             Some(Outcome::Enter(name)) => Some(name),
             _ => None,
         }
@@ -579,13 +792,18 @@ mod tests {
             return;
         };
         let key = |ui: &mut Select, k, now| ui.key(k, None, now);
-        assert!(key(&mut ui, KeyCode::Enter, 0.).is_none());
-        assert_eq!(gone(&mut ui, 0.).as_deref(), Some("Bir"));
         assert!(
-            key(&mut ui, KeyCode::ArrowLeft, 0.).is_none(),
+            key(&mut ui, KeyCode::Enter, 0.).is_none(),
+            "not while the opening plays"
+        );
+        let went = key(&mut ui, KeyCode::Enter, 1000.);
+        assert_eq!(enters(&ui, went, 1000.).as_deref(), Some("Bir"));
+        assert!(
+            key(&mut ui, KeyCode::ArrowLeft, 1000.).is_none(),
             "no keys while going in"
         );
-        ui.refused("", 2000.);
+        ui.refused("", 1100.);
+        assert!(ui.opened < 1000., "the bars had not closed");
         key(&mut ui, KeyCode::ArrowLeft, 2000.);
         assert_eq!(ui.chosen, 2);
         assert!(matches!(
@@ -594,8 +812,13 @@ mod tests {
         ));
         key(&mut ui, KeyCode::ArrowRight, 2000.);
         key(&mut ui, KeyCode::ArrowRight, 2000.);
-        assert!(key(&mut ui, KeyCode::Enter, 3000.).is_none());
-        assert_eq!(gone(&mut ui, 3000.).as_deref(), Some("Iki"));
+        let went = key(&mut ui, KeyCode::Enter, 3000.);
+        assert_eq!(enters(&ui, went, 3000.).as_deref(), Some("Iki"));
+        ui.refused("", 9000.);
+        assert!(
+            ui.opened == 9000. && !ui.shut(9000.),
+            "the shut bars part again"
+        );
     }
 
     #[test]
@@ -608,14 +831,32 @@ mod tests {
             ui.mouse_down();
             ui.mouse_up(now)
         };
-        assert!(matches!(click(&mut ui, 2, 0.), Some(Outcome::Create)));
-        assert!(click(&mut ui, 1, 0.).is_none());
+        assert!(
+            click(&mut ui, 2, 0.).is_none(),
+            "not while the opening plays"
+        );
+        assert!(matches!(click(&mut ui, 2, 1000.), Some(Outcome::Create)));
+        let went = click(&mut ui, 1, 1000.);
         let going = ui.going.as_ref().unwrap();
         assert!(GOING.contains(&going.gestures[1]) && STAYING.contains(&going.gestures[0]));
-        assert!(click(&mut ui, 0, 100.).is_none(), "the first choice holds");
-        assert_eq!(gone(&mut ui, 0.).as_deref(), Some("Iki"));
+        assert!(click(&mut ui, 0, 1100.).is_none(), "the first choice holds");
+        assert_eq!(enters(&ui, went, 1000.).as_deref(), Some("Iki"));
         ui.sign_out("");
         assert!(click(&mut ui, 0, 6000.).is_none());
-        assert!(ui.update(9000.).is_none());
+    }
+
+    #[test]
+    fn the_bars_part_off_the_screen_into_the_game() {
+        let Some(mut ui) = screen(&["Bir"]) else {
+            return;
+        };
+        ui.close(1000.);
+        assert_eq!(ui.bars(1000. + CLOSE_MS), SHUT);
+        ui.reveal(2000.);
+        ui.reveal(2500.);
+        assert_eq!(ui.bars(2000.), SHUT);
+        assert!(!ui.revealed(2000. + REVEAL_MS - 1.));
+        assert_eq!(ui.bars(2000. + REVEAL_MS), GONE);
+        assert!(ui.revealed(2000. + REVEAL_MS));
     }
 }
