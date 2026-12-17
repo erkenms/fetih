@@ -515,7 +515,7 @@ mod inventory_tests {
         let Some(mut game) = crate::test_game() else {
             return;
         };
-        let ui = &mut game.ui;
+        let (ui, hero) = (&mut game.ui, &game.hero);
         let mut bank = net::Bank::default();
         bank.tabs[0].name = "Eski".into();
         bank.tabs.push(net::BankTab::new(2));
@@ -536,6 +536,8 @@ mod inventory_tests {
             .push(("bank-tab 1".into(), ui.mouse, Vec2::splat(20.), true));
         ui.press();
         assert!(!ui.chat_focused());
+        assert_eq!(ui.bank.as_ref().unwrap().tab, 0);
+        ui.release(hero);
         assert_eq!(ui.bank.as_ref().unwrap().tab, 1);
         ui.bank_click("bank-silver");
         ui.chat_text("0");
@@ -660,6 +662,27 @@ mod inventory_tests {
     }
 
     #[test]
+    fn a_button_acts_on_release_and_sliding_off_takes_the_press_back() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (ui, hero) = (&mut game.ui, &game.hero);
+        ui.hot = vec![("130-1007".into(), Vec2::ZERO, Vec2::splat(20.0), true)];
+        let bag = ui.bag;
+        ui.mouse = Vec2::splat(10.0);
+        assert!(ui.press() == Hit::Handled);
+        assert_eq!(ui.bag, bag);
+        ui.mouse = Vec2::splat(100.0);
+        assert!(ui.release(hero) == Hit::Handled);
+        assert_eq!(ui.bag, bag);
+
+        ui.mouse = Vec2::splat(10.0);
+        assert!(ui.press() == Hit::Handled);
+        assert!(ui.release(hero) == Hit::Click);
+        assert_eq!(ui.bag, !bag);
+    }
+
+    #[test]
     fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -687,7 +710,8 @@ mod inventory_tests {
         ui.hot
             .push((format!("choose {first}"), Vec2::splat(200.0), cell, true));
         ui.mouse = Vec2::splat(201.0);
-        assert!(ui.press() == Hit::Click);
+        assert!(ui.press() == Hit::Handled);
+        assert!(ui.release(hero) == Hit::Click);
         assert_eq!((ui.quick[0], ui.chooser), (Some(first), None));
 
         // Open, the chooser stays open through a click elsewhere.
@@ -6016,10 +6040,13 @@ impl Ui {
             return Hit::Handled;
         }
         if key.starts_with("bank-") {
-            match key.as_str() {
-                "bank-shop" | "bank-close" | "bank-deposit" | "bank-withdraw" | "bank-ok"
-                | "bank-cancel" => self.down = Some(key),
-                _ => self.bank_click(&key),
+            // Fields take focus and items are picked up on the press; buttons wait for release.
+            if matches!(key.as_str(), "bank-name" | "bank-silver" | "bank-grid")
+                || key.starts_with("bank-item ")
+            {
+                self.bank_click(&key);
+            } else {
+                self.down = Some(key);
             }
             return Hit::Handled;
         }
@@ -6034,10 +6061,6 @@ impl Ui {
         if key == "145-1542" || key == "0-145" {
             self.chat_focus = ChatFocus::Message;
             return Hit::Handled;
-        }
-        if let Some(name) = key.strip_prefix("whisper ") {
-            self.whisper_to(name);
-            return Hit::Click;
         }
         if let Some(point) = self.minimap_point() {
             return Hit::Walk(point, Travel::Run);
@@ -6084,7 +6107,11 @@ impl Ui {
             (self.row_target, self.gliding) = (offset, false);
             return Hit::Handled;
         }
-        self.activate(&key)
+        // The chat's slider is held, not clicked.
+        if key == "357-1198" {
+            return self.activate(&key);
+        }
+        Hit::Handled
     }
 
     pub fn release(&mut self, hero: &Hero) -> Hit {
@@ -6138,6 +6165,13 @@ impl Ui {
         {
             self.chooser = (self.chooser != Some(k)).then_some(k);
             return Hit::Click;
+        }
+        // A button acts when let go on it, so sliding off takes the press back.
+        if let Some(key) = down.as_deref()
+            && key != "357-1198"
+            && self.hit(self.mouse) == Some(key)
+        {
+            return self.activate(key);
         }
         if self.bank_drop() {
             return Hit::Handled;
@@ -6367,6 +6401,10 @@ impl Ui {
             return Hit::Click;
         }
         if self.try_buy_shop(key) || self.subclass_click(key) {
+            return Hit::Click;
+        }
+        if let Some(name) = key.strip_prefix("whisper ") {
+            self.whisper_to(name);
             return Hit::Click;
         }
         if key.starts_with("0-") {
