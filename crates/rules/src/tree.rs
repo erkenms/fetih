@@ -91,6 +91,75 @@ impl Tree {
         ok
     }
 
+    /// The cheapest ranks to take, in order, for one more rank of `node`: the nodes on the
+    /// way to it, a gate to its last rank. None if no way leads there.
+    pub fn path_to(&self, class: &str, node: usize) -> Option<Vec<usize>> {
+        let t = tree();
+        let n = &t.nodes[node];
+        if matches!(n.kind, NodeKind::Start(_)) || self.rank(node) >= n.ranks {
+            return None;
+        }
+        if self.rank(node) > 0 || self.reaches(class, node) {
+            return Some(vec![node]);
+        }
+        // What passing a node costs: the ranks it still needs.
+        let toll = |i: usize| -> Option<u32> {
+            let m = &t.nodes[i];
+            if matches!(m.kind, NodeKind::Start(_)) {
+                return None;
+            }
+            let need = if m.gate { m.ranks } else { 1 };
+            Some(u32::from(need.saturating_sub(self.rank(i))))
+        };
+        let mut cost = vec![u32::MAX; t.nodes.len()];
+        let mut from = vec![usize::MAX; t.nodes.len()];
+        let mut queue = std::collections::BinaryHeap::new();
+        for i in 0..t.nodes.len() {
+            if self.passes(class, i) {
+                cost[i] = 0;
+                queue.push(std::cmp::Reverse((0, i)));
+            }
+        }
+        while let Some(std::cmp::Reverse((c, at))) = queue.pop() {
+            if c > cost[at] || at == node {
+                continue;
+            }
+            for &l in &t.nodes[at].links {
+                let Some(toll) = (if l == node { Some(1) } else { toll(l) }) else {
+                    continue;
+                };
+                if c + toll < cost[l] {
+                    (cost[l], from[l]) = (c + toll, at);
+                    queue.push(std::cmp::Reverse((c + toll, l)));
+                }
+            }
+        }
+        if cost[node] == u32::MAX {
+            return None;
+        }
+        let mut way = vec![node];
+        let mut at = from[node];
+        while !self.passes(class, at) {
+            way.push(at);
+            at = from[at];
+        }
+        way.reverse();
+        let last = way.len() - 1;
+        let steps = way
+            .iter()
+            .enumerate()
+            .flat_map(|(k, &i)| {
+                let m = &t.nodes[i];
+                let need = match (k == last, m.gate) {
+                    (false, true) => m.ranks - self.rank(i),
+                    _ => 1,
+                };
+                std::iter::repeat_n(i, usize::from(need))
+            })
+            .collect();
+        Some(steps)
+    }
+
     /// What of it still stands by the tree as it is now, from `class`'s start: a node gone
     /// from the data, ranks past a node's last, and what no longer joins the start drop; all
     /// of it if it costs more than there are points.
@@ -245,6 +314,29 @@ mod tests {
         let katana = data.item(data.items["metal_katana"]).unwrap();
         assert_eq!(t.gift(Gift::ArmorPiercing, [katana]), 2 + 2);
         assert_eq!(t.gift(Gift::ArmorPiercing, []), 2);
+    }
+
+    #[test]
+    fn a_path_takes_the_cheapest_way_and_fills_its_gates() {
+        let t = Tree::default();
+        let far = tree().index("ninja_mastery_e").unwrap();
+        let past = tree().nodes[far]
+            .links
+            .iter()
+            .copied()
+            .find(|&l| matches!(tree().nodes[l].kind, NodeKind::Skill(_)))
+            .unwrap();
+        let steps = t.path_to("ninja", past).unwrap();
+        let mut taken = t.clone();
+        for &i in &steps {
+            assert!(taken.raise("ninja", i), "{}", tree().nodes[i].key);
+        }
+        assert_eq!(taken.rank(far), tree().nodes[far].ranks);
+        assert_eq!(taken.rank(past), 1);
+        assert_eq!(*steps.last().unwrap(), past);
+        let near = tree().index("ninja_in1").unwrap();
+        assert_eq!(t.path_to("ninja", near), Some(vec![near]));
+        assert_eq!(t.path_to("ninja", tree().start("ninja")), None);
     }
 
     #[test]
