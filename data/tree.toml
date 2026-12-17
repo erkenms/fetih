@@ -20,7 +20,7 @@
 # spells taken), armor_break, stun, slow and counter (% chance a blow does it), bleed (% of a
 # blow dealt again over time), attack_speed, move_speed, healing_power, poison_power,
 # cooldown_reduction, buff_duration, execute (% more on a foe below a third of its life),
-# thorns (% of a blow sent back). `crates/data` marks those not applied yet.
+# thorns (% of a blow sent back).
 
 # The points every hero has to spend, until heroes earn them.
 points = 100

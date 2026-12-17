@@ -1154,8 +1154,11 @@ impl Game {
         rules::geo::in_line(spans, from, dir, reach, width)
     }
 
+    /// What it reaches with a blow, with the tree's reach or, shooting, its range.
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
-        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), bow.and(ammo).map(|s| s.id))
+        let ammo = bow.and(ammo).map(|s| s.id);
+        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo)
+            + self.hero.tree.reach(self.ui.worn_items(), ammo.is_some())
     }
 
     fn bow(&self) -> Option<u32> {
@@ -1320,6 +1323,7 @@ impl Game {
         if !self.can_cast(skill, magic)
             || !self.xp_castable(id, magic, now)
             || self.hero.mp < rank.mana
+            || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return false;
@@ -1466,6 +1470,7 @@ impl Game {
         }
         if !self.can_cast(skill, magic)
             || now < self.next_swing
+            || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
             || self.hero.mp < mana
@@ -1667,6 +1672,7 @@ impl Game {
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
             || (self.hero.busy() && !airborne_throw)
             || now < self.next_swing
+            || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return;
@@ -3045,6 +3051,7 @@ impl Game {
         if !self.target_alive(target)
             || (cell - self.hero.cell).abs().max_element() > range
             || self.hero.busy()
+            || self.status.stunned(now)
             || now < self.next_swing
             || self.arrow.is_some()
             || (bow.is_some() && ammo.is_none())
@@ -3070,7 +3077,8 @@ impl Game {
         } else {
             ms.max(skill::SWING_MS as f32)
         };
-        self.next_swing = now + swing_ms as f64;
+        let swing_ms = f64::from(swing_ms) * self.hero.tree.swing_scale(self.ui.worn_items());
+        self.next_swing = now + swing_ms;
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
             let damage = self.blow(100, target, now);
@@ -3157,6 +3165,10 @@ impl Game {
                 self.hero.halt();
             }
         }
+        if self.status.stunned(now) {
+            self.hero.halt();
+        }
+        self.hero.pace = (self.hero.tree.pace(self.ui.worn_items()) * self.status.slow(now)) as f32;
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
@@ -3182,7 +3194,7 @@ impl Game {
         };
         let mut range = self.attack_range(bow, ammo);
         if bow.is_none() && matches!(self.attack_target(), Some(Target::Peer(_))) {
-            range = range.min(net::MELEE_RANGE);
+            range = range.min(net::MELEE_RANGE + self.hero.tree.reach(self.ui.worn_items(), false));
         }
         let mut chase = None;
         if let Some((id, aim)) = self.spell {

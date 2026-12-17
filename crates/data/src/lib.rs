@@ -692,18 +692,17 @@ pub enum Gift {
     ArmorBreak,
     /// % of a blow's damage dealt again over a few seconds (hooks, scythes).
     Bleed,
-    // TODO: % faster blows (daggers, throwing knives).
+    /// % faster blows (daggers, throwing knives).
     AttackSpeed,
     /// Chance a blow stuns for a moment (clubs, hammers).
-    // TODO: stun heroes too; only monsters stand still yet.
     Stun,
-    // TODO: cells more reach for a melee blow (spears, glaives, whips).
+    /// Cells more reach for a melee blow (spears, glaives, whips).
     Reach,
     /// Chance to strike back at a melee attacker (swords, poleaxes).
     Counter,
     /// % more damage on a foe below a third of its life (rapiers, katanas).
     Execute,
-    // TODO: % faster walking and running.
+    /// % faster walking, running and charging.
     MoveSpeed,
     /// % more life a heal gives (water taoists, monks).
     HealingPower,
@@ -716,14 +715,13 @@ pub enum Gift {
     Thorns,
     /// % more poison damage.
     PoisonPower,
-    // TODO: cells more range for bows, knives and pistols.
+    /// Cells more range for a bow's or a knife's shot.
     Range,
     /// % shorter skill cooldowns.
     CooldownReduction,
-    // TODO: % longer buffs and auras cast.
+    /// % longer buffs cast, but XP skills.
     BuffDuration,
     /// Chance a blow slows its target for a while (whips).
-    // TODO: slow heroes too; only monsters walk slower yet.
     Slow,
 }
 

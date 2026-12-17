@@ -134,6 +134,8 @@ pub struct Hero {
     pub defensive_stance: Option<(u32, f64)>,
     pub haste_until: f64,
     pub haste_scale: f32,
+    /// What the tree and a slow make of its walking and running speed.
+    pub pace: f32,
     pub mounted: bool,
     pub vigor: u32,
     /// When the server last changed `vigor`, when the hero last stepped, struck or cast, and
@@ -219,6 +221,7 @@ impl Hero {
             defensive_stance: None,
             haste_until: 0.0,
             haste_scale: 1.0,
+            pace: 1.0,
             mounted: false,
             vigor: 1000,
             vigor_at: 0.0,
@@ -332,9 +335,9 @@ impl Hero {
     /// Movement speed multiplier: haste, or 1.30x–1.50x while galloping on a steed.
     pub fn speed_mult(&self, now: f64) -> f32 {
         if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
-            self.haste(now).max(self.mount_speed.max(1.0))
+            self.haste(now).max(self.mount_speed.max(1.0)) * self.pace
         } else {
-            self.haste(now)
+            self.haste(now) * self.pace
         }
     }
 
