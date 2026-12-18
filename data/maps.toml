@@ -22,6 +22,11 @@ peaceful = true
 [desert_city]
 name = "Çöl Şehri"  # Desert City
 art = "desert"
+sandstorm = { shelters = [
+    [[400, 530], [547, 697]],  # inside the city walls
+    [[0, 260], [100, 390]],  # under the Mystic Castle's front
+    [[262, 424], [320, 482]],  # the oasis
+] }
 revive = { map = "desert_city", at = [499, 650] }
 exits = [
     { at = [77, 319], to = "mystic_castle", land = [312, 646] },

@@ -44,11 +44,20 @@ pub struct Map {
     pub art: String,
     pub peaceful: bool,
     pub clouds: bool,
+    pub sandstorm: Option<Sandstorm>,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
     /// Overrides to the map file, true for blocked and false for open.
     pub cells: BTreeMap<Cell, bool>,
     pub air: Option<Air>,
+}
+
+/// Sandstorms that come and go over a map.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sandstorm {
+    /// Where hardly any sand gets in: the least and greatest cells of each place.
+    pub shelters: Vec<[Cell; 2]>,
 }
 
 /// The light and air drawn over a map's back layers and ground.
@@ -1287,6 +1296,7 @@ struct RawMap {
     peaceful: bool,
     #[serde(default)]
     clouds: bool,
+    sandstorm: Option<Sandstorm>,
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
@@ -1455,6 +1465,7 @@ fn load() -> Result<Data, String> {
             art: m.art.clone(),
             peaceful: m.peaceful,
             clouds: m.clouds,
+            sandstorm: m.sandstorm.clone(),
             cells: m.cells()?,
             air: m.air.clone(),
             revive: m

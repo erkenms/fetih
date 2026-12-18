@@ -1,9 +1,10 @@
 //! A map's air (`data::Air`): over its back layers, haze, light streaming from the art's bright
 //! gaps and the ground's shadow, so the ground stands off them; pollen drifting in glades, far
-//! behind the ground and around who stands on it.
+//! behind the ground and around who stands on it. And a sandstorm's gusts and flying grains; its
+//! dust is in the world's finish (`gfx::FINISH`).
 
-use data::Air;
-use glam::Vec2;
+use data::{Air, Sandstorm};
+use glam::{DVec2, IVec2, Vec2};
 use tq::tex::Rgba;
 
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
@@ -181,6 +182,97 @@ fn motes(
         verts.extend(quad(rect(p, Vec2::splat(side)), color));
     }
     f.soft(MOTE, Soft::Light, &verts);
+}
+
+/// Which way sandstorms blow, in screen axes.
+const WIND: DVec2 = DVec2::new(1.0, 0.2);
+
+/// How hard a sandstorm blows at `t` seconds, 0 to 1: one comes up every few minutes, for about
+/// a minute, and dies away again.
+pub fn gust(t: f64) -> f32 {
+    let t = t as f32;
+    smooth(
+        0.2,
+        0.8,
+        0.6 * (t / 25.0).sin() + 0.4 * (t / 16.0 + 1.0).sin(),
+    )
+}
+
+/// How much of a sandstorm reaches `cell`: little inside a shelter, all of it some way off.
+pub fn exposure(storm: &Sandstorm, cell: IVec2) -> f32 {
+    let off = storm.shelters.iter().map(|corners| {
+        let [min, max] = corners.map(IVec2::from_array);
+        (cell - cell.clamp(min, max)).as_vec2().length()
+    });
+    0.18 + 0.82 * smooth(0.0, 40.0, off.fold(f32::MAX, f32::min))
+}
+
+/// Over everything in the world: grains streaking by on the wind (`CSand::Show` draws each as a
+/// few short lines), the nearer ones larger, faster and moving more as the view does.
+/// Mid-screen is kept clear, and none come off water (`dry` tells it from land), as in
+/// `gfx::FINISH`.
+pub fn sand(
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    (min, max): (Vec2, Vec2),
+    t: f64,
+    strength: f32,
+    dry: impl Fn(Vec2) -> bool,
+) {
+    if strength <= 0.0 {
+        return;
+    }
+    make(gfx);
+    const ROOM: DVec2 = DVec2::new(1500.0, 950.0);
+    const GRAINS: u32 = 260;
+    let along = WIND.normalize().as_vec2();
+    let mut verts = Vec::new();
+    for i in 0..(GRAINS as f32 * strength) as u32 {
+        let h = |k| hash(i + 7000, k);
+        // Few are near.
+        let near = h(1).powi(3);
+        let speed = 400.0 + 200.0 * h(2) + 500.0 * near;
+        let bob =
+            (t * (1.5 + 2.5 * h(3)) as f64 + 6.28 * h(4) as f64).sin() * (6.0 + 16.0 * h(5)) as f64;
+        let at = DVec2::new(h(6) as f64, h(7) as f64) * ROOM
+            + WIND * (speed as f64 * t)
+            + DVec2::Y * bob
+            - min.as_dvec2() * (1.0 + 0.6 * near) as f64;
+        let first = min + at.rem_euclid(ROOM).as_vec2() - ROOM.as_vec2() * 0.1;
+        let half = along * (3.5 + 7.0 * h(8) + 34.0 * near);
+        let side = along.perp() * (1.5 + 0.8 * h(9) + 3.0 * near);
+        let alpha = (0.2 + 0.8 * h(10) * h(10)) * (1.0 - 0.45 * near) * strength * 0.7;
+        let color = tint([1.0, 0.76 + 0.16 * h(11), 0.42 + 0.24 * h(12)], alpha);
+        let mut y = first.y;
+        while y < max.y + 60.0 {
+            let mut x = first.x;
+            while x < max.x + 60.0 {
+                let p = Vec2::new(x, y);
+                x += ROOM.x as f32;
+                let edge = smooth(0.35, 1.15, ((p - min) / (max - min) * 2.0 - 1.0).length());
+                if edge <= 0.0 {
+                    continue;
+                }
+                if !dry(p) {
+                    continue;
+                }
+                let land = (0..10)
+                    .filter(|&i| dry(p - along * 150.0 * i as f32))
+                    .count();
+                let carried = smooth(0.2, 1.0, land as f32 / 10.0);
+                let color = tint([color[0], color[1], color[2]], color[3] * edge * carried);
+                let corners = [
+                    p - half - side,
+                    p + half - side,
+                    p + half + side,
+                    p - half + side,
+                ];
+                verts.extend(quad(corners, color));
+            }
+            y += ROOM.y as f32;
+        }
+    }
+    f.soft(MOTE, Soft::Over, &verts);
 }
 
 /// A tile's quad at `corners`, showing `uv` (u0, v0, u1, v1).

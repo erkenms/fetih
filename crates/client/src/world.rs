@@ -324,6 +324,13 @@ impl World {
         mask.into_flattened()
     }
 
+    /// Whether `p` is over land; past the map's edge, as at its edge.
+    pub fn dry(&self, p: Vec2) -> bool {
+        let last = IVec2::new(self.width, self.height) - 1;
+        let cell = self.world_to_cell(p).clamp(IVec2::ZERO, last);
+        self.water[(cell.y * self.width + cell.x) as usize] == 0
+    }
+
     /// Whether any water cell can fall inside the world-pixel rectangle `[min, max]`.
     pub fn has_water_in(&self, min: Vec2, max: Vec2) -> bool {
         let corners = [

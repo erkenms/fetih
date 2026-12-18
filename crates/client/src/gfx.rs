@@ -696,6 +696,8 @@ pub struct Graphics {
     pub soft_shadows: f32,
     /// Cloud shadows drifting over the world, 0 to 1.
     pub clouds: f32,
+    /// Dust and flying sand of a sandstorm, 0 to 1.
+    pub sand: f32,
     /// Colour grade: vibrance, contrast, warm light and vignette, 0 to 1.
     pub grade: f32,
     /// Frames wait for the display's refresh.
@@ -715,6 +717,7 @@ impl Default for Graphics {
             water: 0.8,
             soft_shadows: 0.6,
             clouds: 0.8,
+            sand: 1.0,
             grade: 0.5,
             vsync: true,
         }
@@ -1354,17 +1357,17 @@ impl Gfx {
             .create_view(&Default::default());
         let noise_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
-            layout: &texture_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
+            layout: &water_layout,
+            entries: &[0, 1].map(|binding| wgpu::BindGroupEntry {
+                binding,
                 resource: wgpu::BindingResource::TextureView(&noise),
-            }],
+            }),
         });
         let finish_src = format!("{COMMON}{FINISH}");
         let finish_layouts = [
             &texture_layout,
             &camera_layout,
-            &texture_layout,
+            &water_layout,
             &sampler_layout,
         ];
         let finish = fullscreen(&finish_src, &finish_layouts, SAMPLES, false, "fs", COLOR);
@@ -1721,6 +1724,7 @@ impl Gfx {
         let g = &self.look;
         (camera.scale > 1.0 && g.sharpen > 0.0)
             || g.clouds > 0.0
+            || g.sand > 0.0
             || g.grade > 0.0
             || self.blur > 0.0
     }
@@ -1870,7 +1874,7 @@ impl Gfx {
                 camera.origin.y,
                 camera.scale,
                 ((self.now / 1000.0) % 3600.0) as f32,
-                0.0,
+                g.sand,
                 mask.0 as f32,
                 mask.0 as f32,
                 mask.1 as f32,
@@ -1949,7 +1953,7 @@ impl Gfx {
             let last_layer = n + 1 == layers.len();
 
             // The world's ground is drawn first when there's water to put on it; the finish
-            // (sharpening, clouds, grade) goes over the whole world before the interface.
+            // (sharpening, clouds, dust, grade) goes over the whole world before the interface.
             // A layer by itself is a picture on nothing.
             let lone = layers.len() == 1;
             let world = n == 0 && !lone;
@@ -2274,7 +2278,11 @@ impl Gfx {
                     pass.set_pipeline(&self.finish);
                     pass.set_bind_group(0, &targets.world_group, &[]);
                     pass.set_bind_group(1, &self.scene_group, &[]);
-                    pass.set_bind_group(2, &self.noise_group, &[]);
+                    pass.set_bind_group(
+                        2,
+                        self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.1),
+                        &[],
+                    );
                     pass.set_bind_group(3, &self.repeat, &[]);
                     pass.draw(0..3, 0..1);
                 }
@@ -2303,7 +2311,11 @@ impl Gfx {
                 pass.set_pipeline(&self.finish_1x);
                 pass.set_bind_group(0, &targets.world_group, &[]);
                 pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_bind_group(2, &self.noise_group, &[]);
+                pass.set_bind_group(
+                    2,
+                    self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.1),
+                    &[],
+                );
                 pass.set_bind_group(3, &self.repeat, &[]);
                 pass.draw(0..3, 0..1);
             }
@@ -2483,7 +2495,7 @@ const COMMON: &str = r#"
 struct Scene {
     /// Camera origin (world px), scale, seconds.
     view: vec4<f32>,
-    /// Unused, map width (cells), water mask size (cells).
+    /// Sandstorm, map width (cells), water mask size (cells).
     map: vec4<f32>,
     /// Water, clouds, grade, sharpening.
     look: vec4<f32>,
@@ -2502,13 +2514,19 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 fn world_at(px: vec2<f32>) -> vec2<f32> {
     return scene.view.xy + px / scene.view.z;
 }
+
+fn water_cell(w: vec2<f32>) -> vec2<f32> {
+    let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
+    return vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
+}
 "#;
 
 /// The world's last touch: AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it
-/// never rings past its neighbours, then cloud shadows and the grade.
+/// never rings past its neighbours, then cloud shadows, a sandstorm's dust and the grade.
 const FINISH: &str = r#"
 @group(0) @binding(0) var world: texture_2d<f32>;
-@group(2) @binding(0) var noise_tex: texture_2d<f32>;
+@group(2) @binding(0) var mask: texture_2d<f32>;
+@group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
 
 fn layer(p: vec2<f32>) -> f32 {
@@ -2530,6 +2548,74 @@ fn clouds(ground: vec2<f32>, t: f32, amount: f32) -> vec3<f32> {
     let cloud = smoothstep(0.52, 0.64, shape);
     let shade = mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.56, 0.68), cloud * amount);
     return shade * (1.0 + 0.05 * amount * (1.0 - cloud));
+}
+
+/// Noise `size` px across its shapes, drawn out `stretch` times along the wind and blown at
+/// `speed` px/s; `p` is along and across the wind.
+fn blown(p: vec2<f32>, size: f32, stretch: f32, speed: f32, t: f32) -> f32 {
+    return layer(vec2<f32>((p.x - speed * t) / stretch, p.y) / (size * 8.0));
+}
+
+/// Turns screen axes to along and across the wind, `air::WIND`.
+fn downwind() -> mat2x2<f32> {
+    let along = normalize(vec2<f32>(1.0, 0.2));
+    return mat2x2<f32>(vec2<f32>(along.x, -along.y), vec2<f32>(along.y, along.x));
+}
+
+/// 1 on land, 0 on the map's water.
+fn dry(w: vec2<f32>) -> f32 {
+    let uv = clamp((water_cell(w) + 0.5) / scene.map.zw, vec2<f32>(0.0), vec2<f32>(1.0));
+    return 1.0 - step(0.1, textureSampleLevel(mask, smp, uv, 0.0).r);
+}
+
+/// How much sand the wind has picked up by `w`: none over water or off the sea, all of it a way
+/// inland (`air::sand`).
+fn carried(w: vec2<f32>) -> f32 {
+    let along = normalize(vec2<f32>(1.0, 0.2));
+    var land = 0.0;
+    for (var i = 0; i < 10; i++) {
+        land += dry(w - along * 150.0 * f32(i));
+    }
+    var here = 0.0;
+    for (var i = 0; i < 12; i++) {
+        let a = f32(i) * 2.39996;
+        here += dry(w + vec2<f32>(cos(a), sin(a) * 0.5) * 260.0 * sqrt((f32(i) + 0.5) / 12.0));
+    }
+    return smoothstep(0.2, 1.0, land / 10.0) * smoothstep(0.3, 1.0, here / 12.0);
+}
+
+/// A sandstorm over the world: banks of dust rolling by nearer than the ground, wisps torn
+/// off them, and thin streams of sand racing low. `edge` is 0 mid-screen, which is kept almost
+/// clear, and 1 at the corners.
+fn sandstorm(c: vec3<f32>, px: vec2<f32>, t: f32, storm: f32, edge: f32) -> vec3<f32> {
+    let amount = storm * mix(0.05, 1.0, edge);
+    let turn = downwind();
+    let ground = turn * (scene.view.xy + px);
+    let near = turn * (scene.view.xy * 1.3 + px);
+
+    let warp = vec2<f32>(blown(near, 420.0, 1.5, 130.0, t), blown(near + 1900.0, 420.0, 1.5, 170.0, t)) - 0.5;
+    let q = near + warp * 420.0;
+    let body = blown(q, 620.0, 1.8, 210.0, t) * 0.5
+        + blown(q + 700.0, 270.0, 2.0, 330.0, t) * 0.3
+        + blown(q + 311.0, 110.0, 2.6, 470.0, t) * 0.2;
+    let bank = smoothstep(0.40, 0.68, body);
+    // Thicker towards the sun than here: this side of the bank is in its own shade.
+    let lit = clamp(0.5 + (body - blown(q + turn * vec2<f32>(-60.0, -90.0), 620.0, 1.8, 210.0, t)) * 3.2, 0.0, 1.0);
+
+    let g = ground + vec2<f32>(0.0, warp.y * 130.0);
+    let ridge = 1.0 - abs(blown(g, 46.0, 9.0, 620.0, t) * 2.0 - 1.0);
+    let fine = 1.0 - abs(blown(g + 530.0, 21.0, 12.0, 840.0, t) * 2.0 - 1.0);
+    let gusts = smoothstep(0.42, 0.66, blown(ground, 330.0, 2.0, 520.0, t));
+    let streams = (pow(ridge, 14.0) * 0.6 + pow(fine, 12.0) * 0.4) * gusts;
+
+    // Sunlight comes through the dust warm, and each bank throws its shade on the ground below.
+    let over = q + turn * vec2<f32>(-110.0, -190.0);
+    let shade = smoothstep(0.44, 0.66, blown(over, 620.0, 1.8, 210.0, t) * 0.62 + blown(over + 700.0, 270.0, 2.0, 330.0, t) * 0.38);
+    let sun = c * mix(vec3<f32>(1.0), vec3<f32>(1.02, 0.91, 0.74) * mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.53, 0.50), shade), amount);
+    let dust = mix(vec3<f32>(0.30, 0.15, 0.055), vec3<f32>(0.96, 0.74, 0.43), lit);
+    let veiled = mix(sun, dust, amount * (0.08 + 0.55 * bank));
+    let blown_sand = vec3<f32>(0.93, 0.70, 0.39);
+    return mix(veiled, blown_sand, streams * amount * 0.38);
 }
 
 @fragment
@@ -2571,6 +2657,12 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if scene.look.y > 0.0 {
         c *= clouds(ground, t, scene.look.y);
     }
+    let size = vec2<f32>(textureDimensions(world));
+    let uv = pos.xy / size * 2.0 - 1.0;
+    let sand = scene.map.x;
+    if sand > 0.0 {
+        c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+    }
 
     // The grade works on display values.
     let k = scene.look.z;
@@ -2580,9 +2672,11 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     g = mix(vec3<f32>(luma), g, 1.0 + k * 0.35 * (1.0 - spread));
     g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
     g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
-    let size = vec2<f32>(textureDimensions(world));
-    let uv = pos.xy / size * 2.0 - 1.0;
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
+    if sand > 0.0 {
+        // Smooth dust would band without a dither.
+        g += (fract(52.9829189 * fract(dot(pos.xy, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    }
     g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(g * g, 1.0);
 }
@@ -2601,11 +2695,6 @@ const WATER: &str = r#"
 fn swell(p: vec2<f32>) -> vec3<f32> {
     let s = textureSampleLevel(noise_tex, smp, p, 0.0);
     return vec3<f32>(s.rg - 0.5, s.b);
-}
-
-fn water_cell(w: vec2<f32>) -> vec2<f32> {
-    let p = w - vec2<f32>(32.0 * scene.map.y, 16.0);
-    return vec2<f32>(p.x / 64.0 + p.y / 32.0, p.y / 32.0 - p.x / 64.0);
 }
 
 fn water_cells(w: vec2<f32>) -> vec2<f32> {

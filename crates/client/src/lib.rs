@@ -3561,12 +3561,25 @@ impl Game {
             .then(|| camera.origin + self.ui.mouse * self.ui.scale / camera.scale)
     }
 
+    /// How hard a sandstorm blows here now, 0 to 1.
+    fn sandstorm(&self, now: f64) -> f32 {
+        match &self.world.id.get().sandstorm {
+            Some(storm) if !self.editing() => {
+                self.gm.graphics.sand
+                    * air::gust(now / 1000.0)
+                    * air::exposure(storm, self.hero.cell)
+            }
+            _ => 0.0,
+        }
+    }
+
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
         let editing = self.editing();
         let mut look = self.gm.graphics;
         if editing || !self.world.id.get().clouds {
             look.clouds = 0.0;
         }
+        look.sand = self.sandstorm(now);
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
@@ -4699,6 +4712,10 @@ impl Game {
         if let Some(sky) = &sky {
             air::before(f, sky);
         }
+        let sand = gfx.look().sand;
+        air::sand(gfx, f, (view_min, view_max), now / 1000.0, sand, |p| {
+            self.world.dry(p)
+        });
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center =
             camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);

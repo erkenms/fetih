@@ -246,6 +246,7 @@ pub(crate) enum Slide {
     Sharpen,
     Water,
     Clouds,
+    Sand,
     Grade,
     Light,
     Rim,
@@ -1550,6 +1551,7 @@ impl Game {
             Slide::Sharpen => (&mut g.sharpen, 0.0, 1.0, 0.01, "%"),
             Slide::Water => (&mut g.water, 0.0, 1.0, 0.01, "%"),
             Slide::Clouds => (&mut g.clouds, 0.0, 1.0, 0.01, "%"),
+            Slide::Sand => (&mut g.sand, 0.0, 1.0, 0.01, "%"),
             Slide::Grade => (&mut g.grade, 0.0, 1.0, 0.01, "%"),
             Slide::Light => (&mut g.light, 0.0, 1.0, 0.01, "%"),
             Slide::Rim => (&mut g.rim, 0.0, 1.0, 0.01, "%"),
@@ -1934,6 +1936,7 @@ impl Game {
                     Row::Heading("World"),
                     self.slider("Water", Slide::Water),
                     self.slider("Clouds", Slide::Clouds),
+                    self.slider("Sandstorm", Slide::Sand),
                     self.slider("Colour", Slide::Grade),
                     Row::Heading("Characters"),
                     Row::Radios(
