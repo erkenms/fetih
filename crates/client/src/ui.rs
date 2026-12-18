@@ -1799,6 +1799,7 @@ pub struct Ui {
     /// The hero as the tree window reads it: what it holds, its class, the skills it knows.
     held_tree: net::Tree,
     class: String,
+    tree_profession: u8,
     tree_known: Vec<u32>,
     tree_search: TextInput,
 }
@@ -2137,6 +2138,7 @@ impl Ui {
             tree_acts: Vec::new(),
             held_tree: Default::default(),
             class: String::new(),
+            tree_profession: 0,
             tree_known: Vec::new(),
             tree_search: TextInput::new(24),
             orbs,
@@ -5033,7 +5035,7 @@ impl Ui {
             Vec2::new(self.size("0-132").x - 16.0, 36.0),
         );
         kit::inset(gfx, f, box_at, box_size);
-        let left = hero.tree.left().to_string();
+        let left = hero.tree.left(hero.profession.0).to_string();
         let p = box_at + Vec2::new(10.0, 12.0);
         kit::line(
             gfx,

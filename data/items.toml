@@ -16150,6 +16150,22 @@ price = 10000
 range = 0
 about = "Demirhanede eşyaların kalitesini yükseltir."  # Used to upgrade quality of items on the Forging interface.
 
+[emerald]
+name = "Zümrüt"  # Emerald
+type = 1080001
+kind = "quest"
+price = 0
+range = 0
+about = "Sınıf ustası, 70. seviyedeki terfi için bunu ister."
+
+[moon_box]
+name = "Ay Kutusu"  # MoonBox
+type = 721080
+kind = "quest"
+price = 0
+range = 0
+about = "Sınıf ustası, 110. seviyedeki terfi için bunu ister."
+
 [meteor]
 name = "Meteor"  # Meteor
 type = 1088001

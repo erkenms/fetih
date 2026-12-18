@@ -3,6 +3,7 @@
 # when it talks), and does at most one thing:
 # - `bank`, access to shared storage;
 # - `sells`, a stock in shops.toml (a shop has no face);
+# - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
 # The game master panel's NPC tab moves and changes them here.
@@ -467,38 +468,66 @@ sells = "market_pharmacy"
 
 [trojan_star]
 name = "Truva Yıldızı"  # TrojanStar
-look = 6
+look = 5004
 map = "job_center"
 at = [44, 33]
 dir = 0
+face = 34
+promotes = "trojan"
 
 [warrior_god]
 name = "Savaş Tanrısı"  # WarriorGod
-look = 16
+look = 5000
 map = "job_center"
 at = [33, 65]
 dir = 6
+face = 24
+promotes = "warrior"
 
 [archer_god]
 name = "Okçu Tanrısı"  # ArcherGod
-look = 165
+look = 5001
 map = "job_center"
 at = [33, 53]
 dir = 7
+face = 41
+promotes = "archer"
 
 [wind_sage]
 name = "Rüzgâr Bilgesi"  # WindSage
-look = 833
+look = 5002
 map = "job_center"
 at = [33, 41]
 dir = 7
+face = 30
+promotes = "ninja"
 
 [taoist_moon]
 name = "Taoist Ay"  # TaoistMoon
-look = 12
+look = 5005
 map = "job_center"
 at = [56, 33]
 dir = 0
+face = 73
+promotes = "taoist"
+
+[head_abbot]
+name = "Başrahip"  # HeadAbbot
+look = 5003
+map = "job_center"
+at = [34, 33]
+dir = 7
+face = 25
+promotes = "monk"
+
+[pirate_lord]
+name = "Korsan Lordu"  # PirateLord
+look = 5007
+map = "job_center"
+at = [68, 33]
+dir = 0
+face = 64
+promotes = "pirate"
 
 [martial_artist_master]
 name = "Baş Dövüş Ustası"  # LeadMartialArtist

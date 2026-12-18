@@ -234,7 +234,7 @@ impl Db {
                         }
                     }
                     // A tree changed since keeps what still joins the start.
-                    hero.tree = hero.tree.joined(&data::get().class(hero.profession).key);
+                    hero.tree = hero.tree.joined(hero.profession);
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
                         if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {

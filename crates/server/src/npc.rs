@@ -69,9 +69,18 @@ impl DialogBuilder {
 pub enum Reply {
     Show(NpcDialog),
     Close,
-    Teleport { map: MapId, cell: Cell, fare: u32 },
+    Teleport {
+        map: MapId,
+        cell: Cell,
+        fare: u32,
+    },
     OpenShop,
     OpenBank,
+    /// Makes the hero this profession, for one of `item`.
+    Promote {
+        to: u8,
+        item: Option<u32>,
+    },
 }
 
 type Handler = std::sync::Arc<dyn Fn(&Hero, u8, &str) -> Reply + Send + Sync>;
@@ -191,6 +200,17 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
                 Reply::OpenBank
             });
         }
+        Some(Job::Promotes(class)) => {
+            return Npc::new(
+                id,
+                &npc.name,
+                npc.look,
+                npc.dir,
+                map,
+                cell,
+                move |hero, option, _| promote(class, hero, option),
+            );
+        }
         Some(Job::Teleports(spec)) => spec,
         None => {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
@@ -245,4 +265,69 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             }
         },
     )
+}
+
+/// A class master's talk. An option is the profession it leads to, so one pressed twice can't
+/// promote twice.
+fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
+    let data = data::get();
+    let own = data.class(hero.profession);
+    let understood =
+        |dialog: DialogBuilder| Reply::Show(dialog.close(data::text("understood")).build());
+    if own.key != class {
+        let name = data.class_name(class);
+        return understood(
+            DialogBuilder::new().text(data::text("promote_other").replace("%s", name)),
+        );
+    }
+    let rank = data.profession(hero.profession).map_or("", |p| &p.name);
+    let dialog = DialogBuilder::new().text(data::text("promote_rank").replace("%s", rank));
+    let next = rules::hero::Profession(hero.profession).promotions();
+    if next.is_empty() {
+        return understood(dialog.text(data::text("promote_top")));
+    }
+    let asks = data.promotions.ranks[usize::from(hero.profession % 10)];
+    let carried = |item| hero.bag.iter().flatten().any(|&[id, _]| id == item);
+    let low = hero.level < asks.level;
+    let lacks = asks.item.filter(|&item| !carried(item));
+    if !low && lacks.is_none() && next.iter().any(|p| p.id == option) {
+        return Reply::Promote {
+            to: option,
+            item: asks.item,
+        };
+    }
+    let mut dialog = if let [only] = next[..] {
+        dialog.text(data::text("promote_next").replace("%s", &only.name))
+    } else {
+        dialog.text(data::text("promote_path"))
+    };
+    if low {
+        dialog = dialog.text(data::text("promote_level").replace("%s", &asks.level.to_string()));
+    }
+    if let Some(item) = lacks.and_then(|item| data.item(item)) {
+        dialog = dialog.text(data::text("promote_item").replace("%s", &item.name));
+    }
+    if low || lacks.is_some() {
+        return understood(dialog);
+    }
+    dialog = dialog.text(data::text("promote_ready"));
+    for p in &next {
+        let text = if next.len() == 1 {
+            data::text("promote_do").into()
+        } else {
+            data::text("promote_choose").replace("%s", &p.name)
+        };
+        dialog = dialog.option(p.id, text);
+    }
+    Reply::Show(dialog.close(data::text("promote_later")).build())
+}
+
+/// What a class master says to a hero it made `to`.
+pub fn promoted(to: &data::Profession) -> NpcDialog {
+    let points = data::get().promotions.points.to_string();
+    DialogBuilder::new()
+        .text(data::text("promote_done").replace("%s", &to.name))
+        .text(data::text("promote_points").replace("%s", &points))
+        .close(data::text("understood"))
+        .build()
 }

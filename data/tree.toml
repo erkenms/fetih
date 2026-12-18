@@ -22,7 +22,7 @@
 # cooldown_reduction, buff_duration, execute (% more on a foe below a third of its life),
 # thorns (% of a blow sent back).
 
-# The points every hero has to spend, until heroes earn them.
+# The points every hero has to spend; promotions earn more (`promotions.toml`).
 points = 100
 
 # Okçu.

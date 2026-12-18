@@ -105,6 +105,9 @@ pub struct Npc {
     pub model: Model,
     pub hull: role::Hull,
     pub height: f32,
+    scale: f32,
+    /// The effect at its feet.
+    pub effect: Option<String>,
     action: u32,
     action_start: f64,
     fix_dir: bool,
@@ -170,7 +173,7 @@ impl Npc {
             facing_deg,
             action: self.action,
             frame,
-            scale: role::ROLE_SCALE,
+            scale: role::ROLE_SCALE * self.scale,
             r_weapon_scale: 1.0,
         }
     }
@@ -848,6 +851,7 @@ impl Game {
                     return;
                 };
                 model.frames(&self.vfs, &self.db, 100);
+                let (scale, effect) = self.db.npc_dress(look);
                 let pose = role::Pose {
                     feet: pos,
                     lift: 0.0,
@@ -855,7 +859,7 @@ impl Game {
                     facing_deg: f32::from(dir) * 45.0,
                     action: 100,
                     frame: 0.0,
-                    scale: role::ROLE_SCALE,
+                    scale: role::ROLE_SCALE * scale,
                     r_weapon_scale: 1.0,
                 };
                 let mut verts = Vec::new();
@@ -886,6 +890,8 @@ impl Game {
                     model,
                     hull: role::Hull::default(),
                     height,
+                    scale,
+                    effect: effect.map(str::to_owned),
                     action: role::NPC_STANDBY,
                     action_start: -1.0,
                     fix_dir: self.db.npc_fix_dir(look),

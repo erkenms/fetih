@@ -12,6 +12,15 @@ fn tree() -> &'static data::Tree {
     &data::get().tree
 }
 
+/// The points a hero of `profession` has in all: every hero's, and its promotions'.
+pub fn points(profession: u8) -> u32 {
+    tree().points + data::get().promotions.points * u32::from(profession % 10)
+}
+
+fn class_of(profession: u8) -> &'static str {
+    &data::get().class(profession).key
+}
+
 /// The ranks a hero took, by node key; never its start.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tree(pub BTreeMap<String, u8>);
@@ -25,9 +34,9 @@ impl Tree {
         self.0.values().map(|&r| u32::from(r)).sum()
     }
 
-    /// The points it has yet to spend.
-    pub fn left(&self) -> u32 {
-        tree().points.saturating_sub(self.spent())
+    /// The points a hero of `profession` has yet to spend.
+    pub fn left(&self, profession: u8) -> u32 {
+        points(profession).saturating_sub(self.spent())
     }
 
     /// Whether a hero of `class` holds `node`.
@@ -49,12 +58,12 @@ impl Tree {
             .any(|&l| self.passes(class, l))
     }
 
-    pub fn can_raise(&self, class: &str, node: usize) -> bool {
+    pub fn can_raise(&self, profession: u8, node: usize) -> bool {
         let n = &tree().nodes[node];
         !matches!(n.kind, NodeKind::Start(_))
-            && self.left() > 0
+            && self.left(profession) > 0
             && self.rank(node) < n.ranks
-            && (self.rank(node) > 0 || self.reaches(class, node))
+            && (self.rank(node) > 0 || self.reaches(class_of(profession), node))
     }
 
     pub fn can_lower(&self, class: &str, node: usize) -> bool {
@@ -65,11 +74,11 @@ impl Tree {
             1 => rest.0.remove(key),
             r => rest.0.insert(key.clone(), r - 1),
         };
-        rest.joined(class) == rest
+        rest.rooted(class) == rest
     }
 
-    pub fn raise(&mut self, class: &str, node: usize) -> bool {
-        let ok = self.can_raise(class, node);
+    pub fn raise(&mut self, profession: u8, node: usize) -> bool {
+        let ok = self.can_raise(profession, node);
         if ok {
             *self.0.entry(tree().nodes[node].key.clone()).or_default() += 1;
         }
@@ -160,10 +169,20 @@ impl Tree {
         Some(steps)
     }
 
-    /// What of it still stands by the tree as it is now, from `class`'s start: a node gone
+    /// What of it still stands for a hero of `profession` by the tree as it is now: a node gone
     /// from the data, ranks past a node's last, and what no longer joins the start drop; all
     /// of it if it costs more than there are points.
-    pub fn joined(&self, class: &str) -> Tree {
+    pub fn joined(&self, profession: u8) -> Tree {
+        let kept = self.rooted(class_of(profession));
+        if kept.spent() > points(profession) {
+            Tree::default()
+        } else {
+            kept
+        }
+    }
+
+    /// What of it joins `class`'s start.
+    fn rooted(&self, class: &str) -> Tree {
         let t = tree();
         let start = t.start(class);
         let mut seen = vec![false; t.nodes.len()];
@@ -181,7 +200,7 @@ impl Tree {
                 }
             }
         }
-        let kept = Tree(
+        Tree(
             self.0
                 .iter()
                 .filter_map(|(key, &rank)| {
@@ -189,12 +208,7 @@ impl Tree {
                     Some((key.clone(), rank.min(t.nodes[i].ranks)))
                 })
                 .collect(),
-        );
-        if kept.spent() > t.points {
-            Tree::default()
-        } else {
-            kept
-        }
+        )
     }
 
     /// What it gives of `gift` to a hero wearing `worn`.
@@ -293,6 +307,8 @@ pub fn class_skills(class: &str) -> Vec<u32> {
 mod tests {
     use super::*;
 
+    const NINJA: u8 = 50;
+
     fn at(key: &str) -> usize {
         tree().index(key).unwrap()
     }
@@ -300,11 +316,11 @@ mod tests {
     #[test]
     fn a_node_is_taken_next_to_one_held_and_given_back_from_the_edge() {
         let mut t = Tree::default();
-        assert!(!t.raise("ninja", at("poison_star")));
-        assert!(t.raise("ninja", at("twofold_blades")));
-        assert!(t.raise("ninja", at("ninja_core2")));
-        assert!(t.raise("ninja", at("poison_star")));
-        assert!(t.raise("ninja", at("poison_star")));
+        assert!(!t.raise(NINJA, at("poison_star")));
+        assert!(t.raise(NINJA, at("twofold_blades")));
+        assert!(t.raise(NINJA, at("ninja_core2")));
+        assert!(t.raise(NINJA, at("poison_star")));
+        assert!(t.raise(NINJA, at("poison_star")));
         assert_eq!((t.rank(at("poison_star")), t.spent()), (2, 4));
         // Giving back the way in would strand what's past it.
         assert!(!t.lower("ninja", at("ninja_core2")));
@@ -312,7 +328,7 @@ mod tests {
         assert!(t.lower("ninja", at("poison_star")));
         assert!(t.lower("ninja", at("ninja_core2")));
         assert_eq!(t.spent(), 1);
-        assert!(!Tree::default().can_raise("trojan", at("twofold_blades")));
+        assert!(!Tree::default().can_raise(10, at("twofold_blades")));
     }
 
     #[test]
@@ -326,7 +342,7 @@ mod tests {
             "ninja_gate_e",
             "ninja_mastery_e",
         ] {
-            assert!(t.raise("ninja", at(key)), "{key}");
+            assert!(t.raise(NINJA, at(key)), "{key}");
         }
         assert_eq!(
             t.skills().collect::<Vec<_>>(),
@@ -365,7 +381,7 @@ mod tests {
         let steps = t.path_to("ninja", past).unwrap();
         let mut taken = t.clone();
         for &i in &steps {
-            assert!(taken.raise("ninja", i), "{}", tree().nodes[i].key);
+            assert!(taken.raise(NINJA, i), "{}", tree().nodes[i].key);
         }
         assert_eq!(taken.rank(far), tree().nodes[far].ranks);
         assert_eq!(taken.rank(past), 1);
@@ -379,18 +395,18 @@ mod tests {
     fn a_gate_leads_on_only_at_its_last_rank() {
         let mut t = Tree::default();
         for key in ["ninja_gate_e", "ninja_mastery_e"] {
-            assert!(t.raise("ninja", at(key)), "{key}");
+            assert!(t.raise(NINJA, at(key)), "{key}");
         }
         for _ in 1..5 {
-            assert!(!t.can_raise("ninja", at("super_twofold_blade")));
-            assert!(t.raise("ninja", at("ninja_mastery_e")));
+            assert!(!t.can_raise(NINJA, at("super_twofold_blade")));
+            assert!(t.raise(NINJA, at("ninja_mastery_e")));
         }
-        assert!(t.raise("ninja", at("super_twofold_blade")));
+        assert!(t.raise(NINJA, at("super_twofold_blade")));
         // Below its last rank the gate would strand what's past it.
         assert!(!t.lower("ninja", at("ninja_mastery_e")));
         let mut cut = t.clone();
         cut.0.insert("ninja_mastery_e".into(), 4);
-        assert_eq!(cut.joined("ninja").rank(at("super_twofold_blade")), 0);
+        assert_eq!(cut.joined(NINJA).rank(at("super_twofold_blade")), 0);
     }
 
     #[test]
@@ -400,11 +416,11 @@ mod tests {
         t.0.insert("twofold_blades".into(), 1);
         t.0.insert("gone".into(), 1);
         assert_eq!(
-            t.joined("ninja").0,
+            t.joined(NINJA).0,
             BTreeMap::from([("twofold_blades".into(), 1)])
         );
         t.0.insert("ninja_core2".into(), 1);
-        assert_eq!(t.joined("ninja").rank(at("poison_star")), 5);
+        assert_eq!(t.joined(NINJA).rank(at("poison_star")), 5);
     }
 
     #[test]
@@ -414,5 +430,14 @@ mod tests {
         assert!(!class_skills("warrior").contains(&kind("toxic_fog")));
         assert!(class_skills("monk").contains(&kind("whirlwind_kick")));
         assert!(class_skills("archer").contains(&kind("rapid_fire")));
+    }
+
+    #[test]
+    fn each_promotion_earns_points() {
+        let given = data::get().promotions.points;
+        let t = Tree::default();
+        assert_eq!(t.left(NINJA), tree().points);
+        assert_eq!(t.left(55), tree().points + 5 * given);
+        assert_eq!(t.left(142), tree().points + 2 * given);
     }
 }

@@ -308,6 +308,7 @@ impl Ui {
     }
 
     pub(super) fn tree_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+        self.tree_profession = hero.profession.0;
         self.class = data::get().class(hero.profession.0).key.clone();
         if self.held_tree != hero.tree {
             self.held_tree = hero.tree.clone();
@@ -377,6 +378,7 @@ impl Ui {
         }
         let class = self.class.clone();
         let t = self.held_tree.clone();
+        let left = t.left(self.tree_profession);
         let holds = |i: usize| t.holds(&class, i);
         let hovered = view.hover;
         let screen: Vec<Vec2> = tree()
@@ -388,10 +390,10 @@ impl Ui {
 
         // The way to a node under the mouse that isn't next to what it holds, and its links.
         let steps = hovered
-            .filter(|&i| !t.can_raise(&class, i))
+            .filter(|&i| !t.can_raise(self.tree_profession, i))
             .and_then(|i| t.path_to(&class, i))
             .unwrap_or_default();
-        let way_color = if steps.len() as u32 <= t.left() {
+        let way_color = if steps.len() as u32 <= left {
             WAY
         } else {
             WAY_SHORT
@@ -437,7 +439,7 @@ impl Ui {
                 };
                 let (wide, color, lit) = match (holds(i), holds(j)) {
                     (true, true) => (5.0, [0.98, 0.80, 0.42, 1.0], true),
-                    (true, false) | (false, true) if t.left() > 0 => {
+                    (true, false) | (false, true) if left > 0 => {
                         (3.5, [0.55, 0.64, 0.80, 0.95], false)
                     }
                     _ => (3.0, [0.30, 0.34, 0.44, 0.85], false),
@@ -488,7 +490,7 @@ impl Ui {
             }
             let own_start = n.kind == NodeKind::Start(class.clone());
             let held = holds(i);
-            let open = !held && t.can_raise(&class, i);
+            let open = !held && t.can_raise(self.tree_profession, i);
             let on_way = way.contains(&i);
             let dim = if held || hover || on_way || found[i] {
                 1.0
@@ -685,7 +687,7 @@ impl Ui {
         // The band under the panels: the points left, the search, what it took and the
         // button that gives them back.
         let foot_y = at.y + (FOOT.0 + FOOT.1) / 2.0 * scale;
-        let points = format!("{} {}", data::text("tree_points"), t.left());
+        let points = format!("{} {}", data::text("tree_points"), left);
         let points_at = Vec2::new(at.x + 26.0 * scale, (foot_y - PX / 2.0).round());
         self.font
             .draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
@@ -1172,7 +1174,7 @@ impl Ui {
                 let Some(steps) = self
                     .held_tree
                     .path_to(&self.class, i)
-                    .filter(|s| s.len() as u32 <= self.held_tree.left())
+                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.tree_profession))
                 else {
                     return Hit::Handled;
                 };
@@ -1180,7 +1182,7 @@ impl Ui {
                     self.tree_acts
                         .push(TreeAct::Raise(tree().nodes[i].key.clone()));
                     // Shown now; the server's answer stands.
-                    self.held_tree.raise(&self.class, i);
+                    self.held_tree.raise(self.tree_profession, i);
                 }
             }
         }

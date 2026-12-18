@@ -23,6 +23,19 @@ impl Profession {
         data::get().meets(self.0, required)
     }
 
+    /// The ranks its next promotion may lead to, none past the last: a taoist's second asks
+    /// for a path, water or fire.
+    pub fn promotions(self) -> Vec<&'static data::Profession> {
+        let next = match self.0 {
+            101 => vec![132, 142],
+            id if usize::from(id % 10) < data::get().promotions.ranks.len() => vec![id + 1],
+            _ => Vec::new(),
+        };
+        next.into_iter()
+            .filter_map(|id| data::get().profession(id))
+            .collect()
+    }
+
     pub(crate) fn offhand_open(self) -> bool {
         // CPlayer::IsItemPositionWeaponLOpen.
         matches!(self.0, 12..=15 | 21..=25 | 40..=45 | 50..=55 | 62..=65 | 72..=75)
@@ -245,17 +258,14 @@ impl Look {
     }
 }
 
-/// How a hero of `body` (`Look::body`) dressed in `inv` looks.
-pub fn look(inv: &Inventory, body: u32) -> Look {
-    let round = |id: u32| id / 10 * 10;
-    let right = inv.worn(Gear::Right);
-    let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
+/// How a hero holding `right` and `left` (never arrows) stands.
+pub fn stance(right: Option<u32>, left: Option<u32>) -> u32 {
     let solo = |id| match id / 1000 {
         611 => 675,
         613 => 677,
         kind => kind,
     };
-    let stance = match (right, left) {
+    match (right, left) {
         (Some(r), Some(l)) if Gear::of(l) == Some(Gear::Left) => match r / 10_000 {
             40..=49 | 56 => 700 + r / 10_000,
             _ => solo(r),
@@ -264,7 +274,14 @@ pub fn look(inv: &Inventory, body: u32) -> Look {
         (Some(r), None) => solo(r),
         (None, Some(_)) => 700,
         _ => 0,
-    };
+    }
+}
+
+/// How a hero of `body` (`Look::body`) dressed in `inv` looks.
+pub fn look(inv: &Inventory, body: u32) -> Look {
+    let round = |id: u32| id / 10 * 10;
+    let right = inv.worn(Gear::Right);
+    let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
     let garment = inv.worn(Gear::Garment);
     let hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
@@ -274,7 +291,7 @@ pub fn look(inv: &Inventory, body: u32) -> Look {
             Some(hair) => 119_000 + hair,
             None => inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
         },
-        stance,
+        stance: stance(right, left),
         // An accessory shows instead of the kind of weapon it dresses.
         right: right.map(|w| dressed(inv.worn(Gear::RightAccessory), w)),
         left: left.map(|w| dressed(inv.worn(Gear::LeftAccessory), w)),

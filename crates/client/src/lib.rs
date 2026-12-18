@@ -4666,9 +4666,14 @@ impl Game {
                         let n = &mut self.online.npcs[i];
                         let pose = n.pose(now, &self.vfs, &self.db);
                         let first = f.counts().0;
-                        let (_, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
+                        let (layer, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
                         reflect_role(f, first, n.pos);
                         n.hull = h;
+                        if let Some(name) = &n.effect {
+                            let at = n.pos - Vec2::new(0.0, n.ground);
+                            self.effects
+                                .draw(&self.vfs, gfx, f, name, at, Some(layer), now);
+                        }
                     }
                 }
             }
