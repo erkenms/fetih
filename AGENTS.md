@@ -11,7 +11,7 @@
   - **Roles**: Kept per account; set via `--role EMAIL=game_master` (`net::Role`: `banned`, `player`, `verified` (confirmed e-mail), `moderator`, `game_master`). Only GMs get the ` [GM]` tag, F12 dev panel, and `net::Command` (`teleport`, `items`, `level`, `refill`, `outfit`).
   - **Authority & sync**: Server is authoritative for spawns (`data/spawns.toml`), visibility, combat (`crates/server/src/world/fight.rs`), and hero state. Client sends intents (`Up::*`), plays them locally immediately, applies server truth (`Down::*`), and never reports its predictions.
   - **Testing**: Headless `--script` keeps real time so two scripted clients can play together.
-  - **World editing**: A GM's F12 NPCs/Spawns tabs change the live world and write `data/npcs.toml` / `data/spawns.toml` (`--data DIR`); commit those files.
+  - **World editing**: A GM's F12 World, Portals, NPCs and Spawns tabs edit the live world and write `data/maps.toml`, `data/npcs.toml` and `data/spawns.toml` (`--data DIR`). Commit those files. World → Block/Open saves only changes to the original map's walkability. NPCs can stand on blocked cells.
 - **`crates/net`**: Wire protocol messages.
 - **`crates/rules`**: Shared client/server rules.
 - **`crates/pack`**: Builds `build/pack`. `pack files` copies the hero creation art from the Mac client 1383 (`FETIH_MAC_CLIENT`); `pack ui` bakes it.

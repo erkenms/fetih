@@ -41,6 +41,8 @@ pub struct Map {
     pub peaceful: bool,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
+    /// Overrides to the map file, true for blocked and false for open.
+    pub cells: BTreeMap<Cell, bool>,
     pub air: Option<Air>,
 }
 
@@ -1228,6 +1230,10 @@ struct RawMap {
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
+    #[serde(default)]
+    blocked: Vec<Cell>,
+    #[serde(default)]
+    open: Vec<Cell>,
     air: Option<Air>,
 }
 
@@ -1329,6 +1335,31 @@ fn parse<T: serde::de::DeserializeOwned>(name: &str) -> Result<T, String> {
     toml::from_str(text).map_err(|e| format!("{name}: {e}"))
 }
 
+impl RawMap {
+    fn cells(&self) -> Result<BTreeMap<Cell, bool>, String> {
+        let mut cells = BTreeMap::new();
+        for (list, blocked) in [(&self.blocked, true), (&self.open, false)] {
+            for &at in list {
+                if cells.insert(at, blocked).is_some() {
+                    return Err(format!("maps.toml: duplicate cell {at:?} in {}", self.name));
+                }
+            }
+        }
+        Ok(cells)
+    }
+}
+
+pub fn map_cells(text: &str) -> Result<HashMap<MapId, BTreeMap<Cell, bool>>, String> {
+    let raw: RawMaps = toml::from_str(text).map_err(|e| e.to_string())?;
+    raw.maps
+        .into_iter()
+        .map(|(key, m)| {
+            let id = MapId::by_key(&key).ok_or_else(|| format!("unknown map {key}"))?;
+            Ok((id, m.cells()?))
+        })
+        .collect()
+}
+
 fn load() -> Result<Data, String> {
     let raw: RawMaps = parse("maps.toml")?;
     let by_key: HashMap<String, MapId> = raw
@@ -1356,6 +1387,7 @@ fn load() -> Result<Data, String> {
             name: m.name.clone(),
             art: m.art.clone(),
             peaceful: m.peaceful,
+            cells: m.cells()?,
             air: m.air.clone(),
             revive: m
                 .revive

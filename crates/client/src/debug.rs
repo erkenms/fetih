@@ -227,6 +227,7 @@ pub(crate) enum Action {
     Teleport,
     MinimapTeleport,
     Overlay(Overlay),
+    Paint(bool),
     SetLevel,
     Refill,
     FillXp,
@@ -619,10 +620,10 @@ pub(crate) struct Debug {
     scroll_max: f32,
     body_bottom: f32,
     controls: Vec<Control>,
-    status: Option<(String, bool)>,
+    pub(crate) status: Option<(String, bool)>,
+    paint: Option<bool>,
     /// The tile Alt-click chose, as it is.
     cell: IVec2,
-    tile: Option<tq::map::Cell>,
     picked_monster: Option<usize>,
     overlays: [bool; 3],
     minimap_teleport: bool,
@@ -675,8 +676,8 @@ impl Default for Debug {
             body_bottom: 0.0,
             controls: Vec::new(),
             status: None,
+            paint: None,
             cell: IVec2::ZERO,
-            tile: None,
             picked_monster: None,
             overlays: [false; 3],
             minimap_teleport: true,
@@ -799,6 +800,7 @@ impl Debug {
     pub(crate) fn cancel_drag(&mut self) {
         self.dragged = None;
         self.sliding = None;
+        self.paint = None;
         self.moving = None;
         self.sticky = false;
     }
@@ -811,7 +813,9 @@ impl Debug {
         shift: bool,
     ) -> bool {
         if code == Some(KeyCode::Escape)
-            && (self.dragged.take().is_some() || self.moving.take().is_some())
+            && (self.paint.take().is_some()
+                || self.dragged.take().is_some()
+                || self.moving.take().is_some())
         {
             self.sticky = false;
             self.blur();
@@ -875,10 +879,11 @@ impl Debug {
         true
     }
 
-    pub fn reset_map(&mut self, map: net::MapId, cell: IVec2, tile: Option<tq::map::Cell>) {
+    pub fn reset_map(&mut self, map: net::MapId, cell: IVec2) {
+        self.paint = None;
         self.set(Field::Map, map);
         self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
-        (self.cell, self.tile) = (cell, tile);
+        self.cell = cell;
         self.picked_monster = None;
         self.dragged = None;
         (
@@ -921,13 +926,13 @@ impl Game {
     pub(crate) fn debug_inspect(&mut self, pos: Vec2) {
         let monster = self.monster_at(pos);
         let cell = monster.map_or_else(|| self.world.world_to_cell(pos), |i| self.monsters[i].cell);
-        let Some(tile) = self.world.tile(cell) else {
+        if self.world.tile(cell).is_none() {
             self.debug.status = Some(("Cell is outside this map".into(), true));
             return;
         };
         self.debug.picked_monster = monster;
         self.debug.blur();
-        (self.debug.cell, self.debug.tile) = (cell, Some(tile));
+        self.debug.cell = cell;
         self.debug.status = None;
         self.debug.scroll_y = 0.0;
         self.debug.tab = Tab::World;
@@ -994,7 +999,14 @@ impl Game {
                     self.ui.open_minimap();
                 }
             }
+            Action::Paint(blocked) => {
+                self.debug.paint = (self.debug.paint != Some(blocked)).then_some(blocked);
+                self.debug.overlays[Overlay::Blocked as usize] = true;
+            }
             Action::Overlay(overlay) => {
+                if matches!(overlay, Overlay::Blocked) {
+                    self.debug.paint = None;
+                }
                 self.debug.overlays[overlay as usize] ^= true;
             }
             // The server's word comes back in Vitals and Status.
@@ -1293,7 +1305,7 @@ impl Game {
         self.send_teleport();
         self.debug
             .set(Field::Cell, format!("{},{}", cell.x, cell.y));
-        (self.debug.cell, self.debug.tile) = (cell, self.world.tile(cell));
+        self.debug.cell = cell;
         Ok(Some(format!("Teleported to {},{}", cell.x, cell.y)))
     }
 
@@ -1840,11 +1852,23 @@ impl Game {
         Ok(Some(format!("Spawn set to {map} {},{}", cell.x, cell.y)))
     }
 
-    /// A press in the game on the NPCs or Spawns page: picks the NPC or spawn centre there and
-    /// starts moving it.
     pub(crate) fn editor_press(&mut self, p: Vec2) -> bool {
         let cell = self.world.world_to_cell(p);
         match self.debug.tab {
+            Tab::World if let Some(blocked) = self.debug.paint => {
+                if let Some(tile) = self.world.tile(cell) {
+                    self.debug.status = None;
+                    self.debug.picked_monster = None;
+                    self.debug.cell = cell;
+                    if (tile.access != 0) != blocked {
+                        self.send_command(net::Command::SetBlocked {
+                            map: self.world.id,
+                            cell: cell.to_array(),
+                            blocked,
+                        });
+                    }
+                }
+            }
             Tab::Npcs => {
                 let id = self
                     .online
@@ -1918,7 +1942,6 @@ impl Game {
             Moving::Npc(id, _) => {
                 let (_, npc, at) = self.edit_npc(id).cloned().context("No such NPC")?;
                 if at != cell {
-                    ensure!(self.world.walkable(cell), "Choose a walkable cell");
                     self.send_command(net::Command::PlaceNpc {
                         id,
                         npc,
@@ -1927,7 +1950,6 @@ impl Game {
                 }
             }
             Moving::NewNpc => {
-                ensure!(self.world.walkable(cell), "Choose a walkable cell");
                 self.debug.awaiting = Some(cell);
                 self.send_command(net::Command::AddNpc(cell.to_array()));
             }
@@ -2402,6 +2424,19 @@ impl Game {
                     ),
                 ]);
 
+                p.section("Walkability", "");
+                p.buttons([
+                    (
+                        "Block",
+                        Action::Paint(true),
+                        Style::Toggle(p.debug.paint == Some(true)),
+                    ),
+                    (
+                        "Open",
+                        Action::Paint(false),
+                        Style::Toggle(p.debug.paint == Some(false)),
+                    ),
+                ]);
                 let c = p.debug.cell;
                 if let Some(m) = p.debug.picked_monster.and_then(|i| self.monsters.get(i)) {
                     p.section(&m.kind.name, &format!("{}, {}", m.cell.x, m.cell.y));
@@ -2411,7 +2446,7 @@ impl Game {
                         "Defeated".into()
                     };
                     p.note(&format!("Level {} · {life}", m.kind.level), TEXT);
-                } else if let Some(tile) = p.debug.tile {
+                } else if let Some(tile) = self.world.tile(c) {
                     p.section("Tile", &format!("{}, {}", c.x, c.y));
                     let access = if tile.access == 0 { "Open" } else { "Blocked" };
                     p.note(

@@ -1,4 +1,4 @@
-//! A game master's changes to NPCs and spawns: made at once, and written into `data/` (comments
+//! A game master's world edits: made at once, and written into `data/` (comments
 //! and order kept) to be committed.
 
 use std::path::Path;
@@ -12,6 +12,72 @@ use super::{Spawn, VIEW, World, far};
 use crate::npc::{Npc, Reply, TALK_REACH};
 
 impl World {
+    pub(super) fn set_blocked(
+        &mut self,
+        gm: u32,
+        map: MapId,
+        at: Cell,
+        blocked: bool,
+    ) -> Result<()> {
+        ensure!(self.players[&gm].hero.map == map, "map changed");
+        let grid = self.map(map).context("missing map")?;
+        let i = grid.at(IVec2::from_array(at)).context("outside map")?;
+        if grid.blocked[i] == blocked {
+            return Ok(());
+        }
+        ensure!(
+            !blocked || (self.world_start.map, self.world_start.at) != (map, at),
+            "Move the start first"
+        );
+        ensure!(
+            !blocked
+                || !self
+                    .map_revives
+                    .values()
+                    .flatten()
+                    .any(|p| (p.map, p.at) == (map, at)),
+            "Move the revive point first"
+        );
+        ensure!(self.data_dir.is_some(), "No local data directory");
+        let mut changes = self.cells[&map].clone();
+        // A second change restores the original map tile.
+        if changes.remove(&at).is_none() {
+            changes.insert(at, blocked);
+        }
+        self.write("maps.toml", |doc| {
+            let table = map_table(doc, map.key())?;
+            for (key, value) in [("blocked", true), ("open", false)] {
+                let mut list = Array::new();
+                for (&c, &b) in &changes {
+                    if b == value {
+                        let mut row = cell(c);
+                        row.decor_mut().set_prefix("\n    ");
+                        list.push_formatted(row);
+                    }
+                }
+                list.set_trailing_comma(true);
+                list.set_trailing("\n");
+                if list.is_empty() {
+                    table.remove(key);
+                } else {
+                    set(table, key, list);
+                }
+            }
+            Ok(())
+        })?;
+        self.cells.insert(map, changes);
+        let grid = self.maps.get_mut(&map).unwrap().as_mut().unwrap();
+        grid.blocked[i] = blocked;
+        grid.rebuild_regions();
+        for p in self.players.values() {
+            p.tell(Down::Cells {
+                map,
+                changes: vec![(at, blocked)],
+            });
+        }
+        Ok(())
+    }
+
     pub(super) fn place_npc(&mut self, gm: u32, id: u32, edit: NpcEdit, cell: Cell) -> Result<()> {
         let map = self.players[&gm].hero.map;
         let npc = self
@@ -32,7 +98,9 @@ impl World {
         ensure!(!edit.name.trim().is_empty(), "a name is needed");
         ensure!(!(shop && edit.face.is_some()), "shops have no face");
         let to = IVec2::from_array(cell);
-        ensure!(to == from || self.walkable(map, to), "not walkable");
+        self.map(map)
+            .and_then(|m| m.at(to))
+            .context("outside map")?;
         self.write("npcs.toml", |doc| put_npc(doc, &old_key, &edit, map, cell))?;
         let npc = self.npcs.get_mut(&id).unwrap();
         (npc.key, npc.name, npc.look, npc.dir, npc.face, npc.cell) = (
@@ -56,7 +124,9 @@ impl World {
 
     pub(super) fn add_editor_npc(&mut self, gm: u32, cell: Cell) -> Result<()> {
         let map = self.players[&gm].hero.map;
-        ensure!(self.walkable(map, IVec2::from_array(cell)), "not walkable");
+        self.map(map)
+            .and_then(|m| m.at(IVec2::from_array(cell)))
+            .context("outside map")?;
         let key = (1..)
             .map(|n| format!("{}_npc_{n}", map.key()))
             .find(|k| self.npcs.values().all(|n| &n.key != k))

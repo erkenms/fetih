@@ -637,7 +637,7 @@ impl Game {
         ui.silver = saved.silver;
         let map = saved.map;
         let world = World::load(&vfs, map)?;
-        let cell = world.nearest_walkable(IVec2::from_array(saved.cell));
+        let cell = IVec2::from_array(saved.cell);
         let mut hero = Hero::new(
             &world,
             cell,
@@ -754,8 +754,7 @@ impl Game {
             foe: None,
         };
         game.debug.graphics.hd = args.hd;
-        game.debug
-            .reset_map(game.world.id, cell, game.world.tile(cell));
+        game.debug.reset_map(game.world.id, cell);
         // The hero's first moves, so its first steps don't wait on the disk.
         for action in hero::FIRST_MOVES {
             game.model.frames(&game.vfs, &game.db, action);
@@ -3154,7 +3153,12 @@ impl Game {
     }
 
     fn change_map(&mut self, map_id: net::MapId, cell: Option<IVec2>, now: f64) -> Result<()> {
-        let world = World::load(&self.vfs, map_id)?;
+        let mut world = World::load(&self.vfs, map_id)?;
+        if let Some(cells) = self.online.cells.get(&map_id) {
+            for (&cell, &blocked) in cells {
+                world.set_blocked(cell, blocked);
+            }
+        }
         let cell = match cell {
             Some(cell) => {
                 anyhow::ensure!(world.tile(cell).is_some(), "Cell is outside map {map_id}");
@@ -3178,7 +3182,7 @@ impl Game {
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();
-        self.debug.reset_map(map_id, cell, self.world.tile(cell));
+        self.debug.reset_map(map_id, cell);
         Ok(())
     }
 

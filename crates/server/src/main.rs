@@ -104,7 +104,7 @@ fn main() -> Result<()> {
     }
     let mut world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
     if data.join("npcs.toml").is_file() {
-        world = world.with_data_dir(data);
+        world = world.with_data_dir(data)?;
     }
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
     eprintln!("listening on {}", listener.local_addr()?);

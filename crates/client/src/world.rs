@@ -400,6 +400,12 @@ impl World {
             .then(|| (c.y * self.width + c.x) as usize)
     }
 
+    pub fn set_blocked(&mut self, cell: net::Cell, blocked: bool) {
+        if let Some(i) = self.at(IVec2::from_array(cell)) {
+            self.blocked[i] = blocked;
+        }
+    }
+
     pub fn walkable(&self, c: IVec2) -> bool {
         self.at(c).is_some_and(|i| !self.blocked[i])
     }

@@ -442,6 +442,11 @@ pub enum Command {
         map: MapId,
         cell: Cell,
     },
+    SetBlocked {
+        map: MapId,
+        cell: Cell,
+        blocked: bool,
+    },
 }
 
 /// A portal on a map, as `data/maps.toml` has it.
@@ -956,6 +961,11 @@ pub enum Down {
         revive: Option<(MapId, Cell)>,
         start: (MapId, Cell),
     },
+    Cells {
+        map: MapId,
+        changes: Vec<(Cell, bool)>,
+    },
+    EditError(String),
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {

@@ -34,6 +34,7 @@ pub struct Online {
     pub role: net::Role,
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
     entered: Option<net::MapId>,
+    pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
@@ -346,6 +347,7 @@ impl Online {
             id,
             role: hero.role,
             entered: None,
+            cells: HashMap::new(),
             peers: Vec::new(),
             npcs: Vec::new(),
             edit_npcs: Vec::new(),
@@ -897,6 +899,16 @@ impl Game {
                 let pos = self.world.cell_to_world(IVec2::from_array(toward));
                 if let Some(npc) = o.npcs.iter_mut().find(|n| n.id == id) {
                     npc.greet(now, pos);
+                }
+            }
+            Down::EditError(error) => self.debug.status = Some((error, true)),
+            Down::Cells { map, changes } => {
+                let cells = o.cells.entry(map).or_default();
+                for (cell, blocked) in changes {
+                    cells.insert(cell, blocked);
+                    if map == self.world.id {
+                        self.world.set_blocked(cell, blocked);
+                    }
                 }
             }
             Down::Portals(portals) => {

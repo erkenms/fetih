@@ -1,6 +1,6 @@
 //! Who is where: heroes, what each of them sees, and the monsters they hunt.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -116,20 +116,31 @@ struct Map {
 }
 
 impl Map {
-    fn new(dmap: &DMap) -> Self {
+    fn new(dmap: &DMap, changes: &mut BTreeMap<net::Cell, bool>) -> Self {
         let (width, height) = (dmap.width as i32, dmap.height as i32);
-        let open = |c: IVec2| {
-            let cell = dmap.cells[(c.y * width + c.x) as usize];
-            (cell.access == 0).then_some(i32::from(cell.altitude))
-        };
-        Map {
+        let mut map = Map {
             width,
             height,
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             water: dmap.cells.iter().map(|c| c.surface == 1).collect(),
-            region: rules::geo::regions(width, height, open),
-        }
+            region: Vec::new(),
+        };
+        changes.retain(|&cell, blocked| {
+            let Some(i) = map.at(IVec2::from_array(cell)) else {
+                return false;
+            };
+            std::mem::replace(&mut map.blocked[i], *blocked) != *blocked
+        });
+        map.rebuild_regions();
+        map
+    }
+
+    fn rebuild_regions(&mut self) {
+        self.region = rules::geo::regions(self.width, self.height, |c| {
+            let i = (c.y * self.width + c.x) as usize;
+            (!self.blocked[i]).then_some(i32::from(self.altitude[i]))
+        });
     }
 
     fn at(&self, c: IVec2) -> Option<usize> {
@@ -491,6 +502,7 @@ pub struct World {
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
+    cells: HashMap<MapId, BTreeMap<net::Cell, bool>>,
     map_revives: HashMap<MapId, Option<data::Place>>,
     world_start: data::Place,
     maps: HashMap<MapId, Option<Map>>,
@@ -511,7 +523,7 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     start: Instant,
     epoch_ms: f64,
-    /// Where a game master's changes to NPCs and spawns are written.
+    /// Where a game master's world edits are written.
     data_dir: Option<std::path::PathBuf>,
 }
 
@@ -575,6 +587,10 @@ impl World {
             kinds,
             spawns,
             exits,
+            cells: data::get()
+                .maps()
+                .map(|(id, m)| (id, m.cells.clone()))
+                .collect(),
             map_revives,
             world_start: start,
             maps: HashMap::new(),
@@ -654,7 +670,7 @@ impl World {
             let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
-                    Some(Map::new(&dmap))
+                    Some(Map::new(&dmap, self.cells.get_mut(&id).unwrap()))
                 }
                 Err(e) => {
                     eprintln!("map {id}: {e:#}");
@@ -907,6 +923,16 @@ impl World {
             hero,
             now_ms: self.now() as u64,
         });
+        for (&map, cells) in &self.cells {
+            let changes: Vec<_> = cells.iter().map(|(&at, &blocked)| (at, blocked)).collect();
+            // A frame has a 16-bit length. Two i32 coordinates and a bool take at most 11 bytes.
+            for chunk in changes.chunks(4096) {
+                player.tell(Down::Cells {
+                    map,
+                    changes: chunk.to_vec(),
+                });
+            }
+        }
         player.tell(Down::Entered(map));
         player.tell(Down::Portals(self.portals(map)));
         if player.hero.role.commands() {
@@ -2802,20 +2828,29 @@ impl World {
             } => self.edited(id, |w| w.place_portal(id, portal, edit)),
             RemovePortal(portal) => self.edited(id, |w| w.remove_portal(id, portal)),
             SetRevive(place) => self.edited(id, |w| w.set_revive(id, place)),
+            SetBlocked { map, cell, blocked } => {
+                self.edited(id, |w| w.set_blocked(id, map, cell, blocked))
+            }
             SetStart { map, cell } => self.edited(id, |w| w.set_start(map, cell)),
         }
     }
 
     fn edited(&mut self, id: u32, edit: impl FnOnce(&mut Self) -> Result<()>) {
         if let Err(e) = edit(self) {
+            self.players[&id].tell(Down::EditError(e.to_string()));
             eprintln!("{}'s edit: {e:#}", self.players[&id].hero.name);
         }
     }
 
-    /// Writes a game master's changes to NPCs and spawns into `dir`.
-    pub fn with_data_dir(mut self, dir: std::path::PathBuf) -> Self {
+    pub fn with_data_dir(mut self, dir: std::path::PathBuf) -> Result<Self> {
+        let path = dir.join("maps.toml");
+        if path.is_file() {
+            self.cells.extend(
+                data::map_cells(&std::fs::read_to_string(path)?).map_err(anyhow::Error::msg)?,
+            );
+        }
         self.data_dir = Some(dir);
-        self
+        Ok(self)
     }
 }
 
@@ -3011,6 +3046,70 @@ mod tests {
 
         map.blocked[4] = true;
         assert_eq!(map.monster_step(home, hero, 1, home), None);
+    }
+
+    #[test]
+    fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("fetih-cells-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("maps.toml");
+        let original = include_str!("../../../data/maps.toml");
+        std::fs::write(&path, original).unwrap();
+        std::fs::write(dir.join("npcs.toml"), "").unwrap();
+        world = world.with_data_dir(dir.clone()).unwrap();
+        let gm = join_as(&mut world, 1, "Editor", net::Role::GameMaster);
+        let player = join(&mut world, 2, "Observer");
+        let map = world.players[&1].hero.map;
+        let at = world.players[&1].cell();
+        let near = NEIGHBORS
+            .into_iter()
+            .map(|d| at + d)
+            .find(|&c| world.walkable(map, c) && !world.cells[&map].contains_key(&c.to_array()))
+            .unwrap();
+        let cell = near.to_array();
+        let block = || {
+            Up::Command(net::Command::SetBlocked {
+                map,
+                cell,
+                blocked: true,
+            })
+        };
+        world.handle(2, block());
+        assert!(world.walkable(map, near));
+        world.handle(1, block());
+        assert!(!world.walkable(map, near));
+        let grid = world.map(map).unwrap();
+        assert_eq!(grid.region[grid.at(near).unwrap()], 0);
+        assert!(
+            player.try_iter().any(
+                |m| matches!(m, Down::Cells { changes, .. } if changes.contains(&(cell, true)))
+            )
+        );
+        assert!(world.set_blocked(1, map, [-1, 0], false).is_err());
+        assert!(world.add_editor_npc(1, [-1, 0]).is_err());
+        world.add_editor_npc(1, cell).unwrap();
+        let id = *world.npcs.keys().max().unwrap();
+        assert_eq!(world.npcs[&id].cell, near);
+        let (_, edit, _) = gm
+            .try_iter()
+            .filter_map(|m| match m {
+                Down::Editable { npcs, .. } => npcs.into_iter().find(|n| n.0 == id),
+                _ => None,
+            })
+            .last()
+            .unwrap();
+        assert!(world.place_npc(1, id, edit.clone(), [-1, 0]).is_err());
+        world.place_npc(1, id, edit.clone(), at.to_array()).unwrap();
+        world.place_npc(1, id, edit, cell).unwrap();
+        let mut reloaded = test_world().unwrap().with_data_dir(dir.clone()).unwrap();
+        assert!(!reloaded.walkable(map, near));
+        world.set_blocked(1, map, cell, false).unwrap();
+        assert!(world.walkable(map, near));
+        assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -4808,11 +4907,7 @@ mod tests {
             .collect();
         assert_eq!(banks.len(), 5);
         for (map, cell) in banks {
-            assert!(
-                w.walkable(map, cell),
-                "{map} {cell:?} {:?}",
-                w.nearest_walkable(map, cell)
-            );
+            assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
         }
         let inbox = join(&mut w, 1, "Saver");
         let stack = [130009, 1];
@@ -4882,28 +4977,16 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
-        // Every shop NPC stands on a walkable cell.
-        let shop_npcs: Vec<(u32, MapId, IVec2)> = world
+        let shops: Vec<_> = world
             .npcs
             .values()
             .filter(|n| !n.shop.is_empty())
-            .map(|n| (n.id, n.map, n.cell))
+            .map(|n| (n.map, n.cell))
             .collect();
-        assert!(shop_npcs.len() >= 24);
-        let mut bad = Vec::new();
-        for (id, map, cell) in &shop_npcs {
-            if !world.walkable(*map, *cell) {
-                let near = world.nearest_walkable(*map, *cell);
-                bad.push(format!(
-                    "shop NPC {id} at map {map} {cell:?} (nearest walkable: {near:?})"
-                ));
-            }
+        assert!(shops.len() >= 24);
+        for (map, cell) in shops {
+            assert!(world.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
         }
-        assert!(
-            bad.is_empty(),
-            "non-walkable shop NPCs:\n{}",
-            bad.join("\n")
-        );
 
         // Missing class counterparts were added: Assassin lv25 knife in Phoenix Blacksmith (10013),
         // Trojan epic saber in Twin City Blacksmith (5), HeavyRing in Twin City Grocery (1).
