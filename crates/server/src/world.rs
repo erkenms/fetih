@@ -651,6 +651,10 @@ impl World {
             if Instant::now() >= next_tick {
                 next_tick = (next_tick + TICK).max(Instant::now());
                 let now = self.now();
+                // The wall clock: `now` stands still while the computer sleeps.
+                if let Ok(time) = SystemTime::now().duration_since(UNIX_EPOCH) {
+                    self.turn_archer_master(npc::assassin_hours(time.as_secs_f64() * 1000.0));
+                }
                 self.tick(now);
                 if Instant::now() >= next_status {
                     next_status = Instant::now() + Duration::from_secs(5);
@@ -1136,6 +1140,19 @@ impl World {
                 }
             };
             p.tell(msg);
+        }
+    }
+
+    /// Has the archer master cast himself into or out of his assassin form.
+    fn turn_archer_master(&mut self, assassin: bool) {
+        let mut npcs = self.npcs.values_mut();
+        let Some(npc) = npcs.find(|n| n.is_archer_master() && n.assassin != assassin) else {
+            return;
+        };
+        npc.assassin = assassin;
+        let (id, look) = (npc.id, npc.shown_look());
+        for p in self.players.values().filter(|p| p.npcs.contains(&id)) {
+            p.tell(Down::NpcShadow { id, look });
         }
     }
 
@@ -4943,6 +4960,37 @@ mod tests {
         world.refresh(1);
         assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
         assert!(world.players[&1].talking_npc.is_none());
+    }
+
+    #[test]
+    fn the_archer_master_is_an_assassin_at_night() {
+        // Hours in UTC.
+        let night = |hour: f64| npc::assassin_hours(hour * 3_600_000.0);
+        assert!(!night(17.99) && night(18.0) && night(23.0) && night(26.99) && !night(27.0));
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Watcher");
+        world.relocate(1, map("job_center"), [38, 53]);
+        let archer = npc(&world, "archer_god");
+        let seen = |inbox: &Receiver<Down>| -> Vec<(u32, u32)> {
+            let shadow = |m| match m {
+                Down::NpcShadow { id, look } => Some((id, look)),
+                _ => None,
+            };
+            inbox.try_iter().filter_map(shadow).collect()
+        };
+        world.turn_archer_master(true);
+        world.turn_archer_master(true);
+        assert_eq!(seen(&inbox), [(archer, 5101)]);
+        assert!(matches!(
+            world.npcs[&archer].appearance(),
+            Down::NpcAppear { look: 5101, .. }
+        ));
+        // A game master still edits its day look.
+        assert_eq!(world.npcs[&archer].edit().look, 5001);
+        world.turn_archer_master(false);
+        assert_eq!(seen(&inbox), [(archer, 5001)]);
     }
 
     #[test]

@@ -4674,6 +4674,19 @@ impl Game {
                             self.effects
                                 .draw(&self.vfs, gfx, f, name, at, Some(layer), now);
                         }
+                        if let Some(start) = n.shadow_at {
+                            self.effects.draw_once(
+                                &self.vfs,
+                                gfx,
+                                f,
+                                "assassin",
+                                n.pos - Vec2::new(0.0, n.ground),
+                                0.0,
+                                Some(layer),
+                                now - start,
+                                skill::SHADOW_FADE_MS,
+                            );
+                        }
                     }
                 }
             }

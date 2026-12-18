@@ -1324,9 +1324,15 @@ fn parse_figures(data: &[u8]) -> HashMap<u32, NpcFigure> {
             ))
         })
         .collect();
-    // Patch 5695 gave the archer master an assassin's body and knives; this is its look before,
-    // by the hero parts that still draw it.
-    if let Some(archer) = figures.get_mut(&5001) {
+    // Patch 5695 gave the archer master Path of Shadow's plainest suit and knives. By day it keeps
+    // its look from before, by the hero parts that still draw it; at night it wears the best suit.
+    if let Some(mut archer) = figures.remove(&5001) {
+        let night = Look {
+            body: 4,
+            armor: 899_080,
+            head: 119_000 + rules::hero::HAIR,
+            ..archer.look
+        };
         archer.look = Look {
             body: 4,
             armor: 133_300,
@@ -1336,6 +1342,13 @@ fn parse_figures(data: &[u8]) -> HashMap<u32, NpcFigure> {
             left: None,
             mount: None,
         };
+        let assassin = NpcFigure {
+            look: night,
+            scale: archer.scale,
+            effect: archer.effect.clone(),
+            fix_dir: archer.fix_dir,
+        };
+        figures.extend([(5001, archer), (5101, assassin)]);
     }
     figures
 }
@@ -1683,7 +1696,7 @@ fn npc_models_load_and_build() {
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     for look in [
-        28, 29, 26, 39, 41, 113, 145, 2, 19, 10, 5000, 5001, 5002, 5003, 5004, 5005, 5007,
+        28, 29, 26, 39, 41, 113, 145, 2, 19, 10, 5000, 5001, 5002, 5003, 5004, 5005, 5007, 5101,
     ] {
         let mut npc = Model::npc(&vfs, &db, look).unwrap_or_else(|e| panic!("look {look}: {e}"));
         let mut verts = Vec::new();

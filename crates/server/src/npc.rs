@@ -9,6 +9,19 @@ pub use net::CLOSE_OPTION;
 /// Maximum distance in cells from which a hero can talk to an NPC.
 pub const TALK_REACH: i32 = 18;
 
+const HOUR_MS: f64 = 3_600_000.0;
+
+/// What the archer master is by night.
+const ASSASSIN_LOOK: u32 = 5101;
+const ASSASSIN_FACE: u16 = 35;
+
+/// Whether the archer master is an assassin at `epoch_ms`: 21:00 to 06:00 in Istanbul (UTC+3 all
+/// year).
+pub fn assassin_hours(epoch_ms: f64) -> bool {
+    let hour = (epoch_ms / HOUR_MS + 3.0).rem_euclid(24.0);
+    !(6.0..21.0).contains(&hour)
+}
+
 #[derive(Default)]
 pub struct DialogBuilder {
     face: Option<u16>,
@@ -95,6 +108,8 @@ pub struct Npc {
     pub dir: u8,
     /// Shown on its dialogs.
     pub face: Option<u16>,
+    /// Whether it's the archer master in his assassin form.
+    pub assassin: bool,
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
@@ -127,6 +142,7 @@ impl Npc {
             look,
             dir: dir % 8,
             face: None,
+            assassin: false,
             map,
             cell,
             shop: Vec::new(),
@@ -135,11 +151,23 @@ impl Npc {
         }
     }
 
+    pub fn is_archer_master(&self) -> bool {
+        self.key == "archer_god"
+    }
+
+    pub fn shown_look(&self) -> u32 {
+        if self.assassin {
+            ASSASSIN_LOOK
+        } else {
+            self.look
+        }
+    }
+
     pub fn appearance(&self) -> Down {
         Down::NpcAppear {
             id: self.id,
             name: self.name.clone(),
-            look: self.look,
+            look: self.shown_look(),
             dir: self.dir,
             cell: self.cell.to_array(),
         }
@@ -163,7 +191,11 @@ impl Npc {
         }
         match (self.handler)(hero, option, input) {
             Reply::Show(mut dialog) => {
-                dialog.face = self.face.or(dialog.face);
+                dialog.face = self
+                    .assassin
+                    .then_some(ASSASSIN_FACE)
+                    .or(self.face)
+                    .or(dialog.face);
                 Reply::Show(dialog)
             }
             reply => reply,

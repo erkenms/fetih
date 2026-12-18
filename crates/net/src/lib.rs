@@ -944,6 +944,11 @@ pub enum Down {
         id: u32,
         toward: Cell,
     },
+    /// An NPC casts Path of Shadow and comes out of it as `look`.
+    NpcShadow {
+        id: u32,
+        look: u32,
+    },
     NpcDialog(NpcDialog),
     NpcDialogClose,
     /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.
