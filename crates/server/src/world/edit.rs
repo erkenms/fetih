@@ -1,7 +1,8 @@
 //! A game master's world edits: made at once, and written into `data/` (comments
 //! and order kept) to be committed.
 
-use std::path::Path;
+use std::collections::VecDeque;
+use std::mem::swap;
 
 use anyhow::{Context, Result, ensure};
 use glam::IVec2;
@@ -11,40 +12,76 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 use super::{Spawn, VIEW, World, far};
 use crate::npc::{Npc, Reply, TALK_REACH};
 
+#[derive(Default)]
+pub(super) struct History {
+    undo: VecDeque<Edit>,
+    redo: Vec<Edit>,
+}
+
+struct Edit {
+    before: String,
+    after: String,
+    change: Change,
+}
+
+enum Change {
+    Cells(MapId, Vec<Cell>),
+    Npc(u32, Option<Npc>),
+    Spawn(usize, Option<Spawn>),
+    Portals(MapId, Vec<data::Exit>),
+    Revive(MapId, Option<data::Place>),
+    Start(data::Place),
+}
+
+impl Change {
+    fn file(&self) -> &'static str {
+        match self {
+            Self::Npc(..) => "npcs.toml",
+            Self::Spawn(..) => "spawns.toml",
+            _ => "maps.toml",
+        }
+    }
+}
+
 impl World {
     pub(super) fn set_blocked(
         &mut self,
         gm: u32,
         map: MapId,
-        at: Cell,
+        mut cells: Vec<Cell>,
         blocked: bool,
     ) -> Result<()> {
         ensure!(self.players[&gm].hero.map == map, "map changed");
+        ensure!(cells.len() <= net::MAX_STROKE, "Stroke too long");
+        cells.sort_unstable();
+        cells.dedup();
         let grid = self.map(map).context("missing map")?;
-        let i = grid.at(IVec2::from_array(at)).context("outside map")?;
-        if grid.blocked[i] == blocked {
+        ensure!(
+            cells
+                .iter()
+                .all(|&c| grid.at(IVec2::from_array(c)).is_some()),
+            "outside map"
+        );
+        cells.retain(|&c| grid.walkable(IVec2::from_array(c)) == blocked);
+        if cells.is_empty() {
             return Ok(());
         }
-        ensure!(
-            !blocked || (self.world_start.map, self.world_start.at) != (map, at),
-            "Move the start first"
-        );
-        ensure!(
-            !blocked
-                || !self
-                    .map_revives
-                    .values()
-                    .flatten()
-                    .any(|p| (p.map, p.at) == (map, at)),
-            "Move the revive point first"
-        );
+        if blocked {
+            let protected = |p: &data::Place| p.map == map && cells.binary_search(&p.at).is_ok();
+            ensure!(!protected(&self.world_start), "Move the start first");
+            ensure!(
+                !self.map_revives.values().flatten().any(protected),
+                "Move the revive point first"
+            );
+        }
         ensure!(self.data_dir.is_some(), "No local data directory");
         let mut changes = self.cells[&map].clone();
-        // A second change restores the original map tile.
-        if changes.remove(&at).is_none() {
-            changes.insert(at, blocked);
+        for &at in &cells {
+            if changes.remove(&at).is_none() {
+                changes.insert(at, blocked);
+            }
         }
-        self.write("maps.toml", |doc| {
+        self.write(gm, Change::Cells(map, cells.clone()), |doc| {
             let table = map_table(doc, map.key())?;
             for (key, value) in [("blocked", true), ("open", false)] {
                 let mut list = Array::new();
@@ -65,17 +102,27 @@ impl World {
             }
             Ok(())
         })?;
-        self.cells.insert(map, changes);
-        let grid = self.maps.get_mut(&map).unwrap().as_mut().unwrap();
-        grid.blocked[i] = blocked;
-        grid.rebuild_regions();
-        for p in self.players.values() {
-            p.tell(Down::Cells {
-                map,
-                changes: vec![(at, blocked)],
-            });
-        }
+        self.flip_cells(map, &cells);
         Ok(())
+    }
+
+    fn flip_cells(&mut self, map: MapId, cells: &[Cell]) {
+        let grid = self.maps.get_mut(&map).unwrap().as_mut().unwrap();
+        let overrides = self.cells.get_mut(&map).unwrap();
+        let mut changes = Vec::new();
+        for &at in cells {
+            let i = grid.at(IVec2::from_array(at)).unwrap();
+            grid.blocked[i] ^= true;
+            if overrides.remove(&at).is_none() {
+                overrides.insert(at, grid.blocked[i]);
+            }
+            changes.push((at, grid.blocked[i]));
+        }
+        grid.rebuild_regions();
+        let msg = Down::Cells { map, changes };
+        for p in self.players.values() {
+            p.tell(msg.clone());
+        }
     }
 
     pub(super) fn place_npc(&mut self, gm: u32, id: u32, edit: NpcEdit, cell: Cell) -> Result<()> {
@@ -101,7 +148,9 @@ impl World {
         self.map(map)
             .and_then(|m| m.at(to))
             .context("outside map")?;
-        self.write("npcs.toml", |doc| put_npc(doc, &old_key, &edit, map, cell))?;
+        self.write(gm, Change::Npc(id, Some(self.npcs[&id].clone())), |doc| {
+            put_npc(doc, &old_key, &edit, map, cell)
+        })?;
         let npc = self.npcs.get_mut(&id).unwrap();
         (npc.key, npc.name, npc.look, npc.dir, npc.face, npc.cell) = (
             edit.key,
@@ -139,8 +188,10 @@ impl World {
             face: None,
             shop: false,
         };
-        self.write("npcs.toml", |doc| put_npc(doc, &key, &edit, map, cell))?;
         let id = self.npcs.keys().max().map_or(1, |id| id + 1);
+        self.write(gm, Change::Npc(id, None), |doc| {
+            put_npc(doc, &key, &edit, map, cell)
+        })?;
         let mut npc = Npc::new(
             id,
             edit.name,
@@ -167,10 +218,16 @@ impl World {
             .context("no such NPC here")?
             .key
             .clone();
-        self.write("npcs.toml", |doc| {
+        self.write(gm, Change::Npc(id, Some(self.npcs[&id].clone())), |doc| {
             doc.remove(&key).with_context(|| format!("no [{key}]"))?;
             Ok(())
         })?;
+        self.take_npc(id);
+        self.tell_editable(map);
+        Ok(())
+    }
+
+    fn take_npc(&mut self, id: u32) -> Npc {
         for p in self.players.values_mut() {
             if p.talking_npc == Some(id) {
                 Self::close_npc(&self.npcs, p);
@@ -181,8 +238,7 @@ impl World {
         }
         let npc = self.npcs.remove(&id).unwrap();
         self.npc_blocks.remove(id, npc.map, npc.cell);
-        self.tell_editable(map);
-        Ok(())
+        npc
     }
 
     /// Shows NPC `id`, maybe changed or moved from `from`, to everyone who sees it now, and
@@ -233,9 +289,11 @@ impl World {
                     .count(),
             ),
         };
-        self.write("spawns.toml", |doc| {
-            put_spawn(doc, map.key(), spawn.1, &area)
-        })?;
+        self.write(
+            gm,
+            Change::Spawn(spawn.0, self.spawns.get(spawn.0).cloned()),
+            |doc| put_spawn(doc, map.key(), spawn.1, &area),
+        )?;
         let new = Spawn {
             map,
             at: IVec2::from_array(area.at),
@@ -264,26 +322,47 @@ impl World {
             .filter(|s| s.map == map)
             .and_then(|s| s.toml)
             .context("no such spawn here")?;
-        self.write("spawns.toml", |doc| {
-            let list = doc
-                .get_mut(map.key())
-                .and_then(Item::as_array_mut)
-                .context("no spawns for the map")?;
-            ensure!(index < list.len(), "no spawn {index}");
-            list.remove(index);
-            Ok(())
-        })?;
-        for s in self.spawns.iter_mut().filter(|s| s.map == map) {
-            s.toml = s.toml.and_then(|i| match i.cmp(&index) {
-                std::cmp::Ordering::Less => Some(i),
-                std::cmp::Ordering::Equal => None,
-                std::cmp::Ordering::Greater => Some(i - 1),
-            });
-        }
-        self.spawns[id as usize].amount = 0;
-        self.restock(id as usize);
-        self.tell_editable(map);
+        self.write(
+            gm,
+            Change::Spawn(id as usize, Some(self.spawns[id as usize].clone())),
+            |doc| {
+                let list = doc
+                    .get_mut(map.key())
+                    .and_then(Item::as_array_mut)
+                    .context("no spawns for the map")?;
+                ensure!(index < list.len(), "no spawn {index}");
+                list.remove(index);
+                Ok(())
+            },
+        )?;
+        self.replace_spawn(id as usize, None);
         Ok(())
+    }
+
+    fn replace_spawn(&mut self, id: usize, mut saved: Option<Spawn>) -> Option<Spawn> {
+        let map = self.spawns[id].map;
+        let current = self.spawns[id].toml.map(|_| self.spawns[id].clone());
+        let old = self.spawns[id].toml;
+        let new = saved.as_ref().and_then(|s| s.toml);
+        for s in self.spawns.iter_mut().filter(|s| s.map == map) {
+            if let Some(i) = &mut s.toml {
+                match (old, new) {
+                    (None, Some(n)) if *i >= n => *i += 1,
+                    (Some(n), None) if *i > n => *i -= 1,
+                    _ => {}
+                }
+            }
+        }
+        if let Some(spawn) = saved.take() {
+            self.spawns[id] = spawn;
+        } else {
+            self.spawns[id].toml = None;
+            self.spawns[id].amount = 0;
+        }
+
+        self.restock(id);
+        self.tell_editable(map);
+        current
     }
 
     pub(super) fn spawn_monster(&mut self, gm: u32, monster: String, cell: Cell) -> Result<()> {
@@ -330,7 +409,9 @@ impl World {
             }
             None => len,
         };
-        self.write("maps.toml", |doc| put_portal(doc, map.key(), index, &edit))?;
+        self.write(gm, Change::Portals(map, self.exits[&map].clone()), |doc| {
+            put_portal(doc, map.key(), index, &edit)
+        })?;
         let exit = data::Exit {
             at: edit.at,
             to: edit.to,
@@ -352,7 +433,9 @@ impl World {
         let index = id as usize;
         let len = self.exits.get(&map).map_or(0, Vec::len);
         ensure!(index < len, "no such portal here");
-        self.write("maps.toml", |doc| remove_portal(doc, map.key(), index))?;
+        self.write(gm, Change::Portals(map, self.exits[&map].clone()), |doc| {
+            remove_portal(doc, map.key(), index)
+        })?;
         self.exits.get_mut(&map).unwrap().remove(index);
         self.tell_portals(map);
         self.tell_editable(map);
@@ -368,20 +451,27 @@ impl World {
         if let Some((to, c)) = revive {
             ensure!(self.walkable(to, IVec2::from_array(c)), "not walkable");
         }
-        self.write("maps.toml", |doc| put_revive(doc, map.key(), revive))?;
+        self.write(gm, Change::Revive(map, self.map_revives[&map]), |doc| {
+            put_revive(doc, map.key(), revive)
+        })?;
         self.map_revives
             .insert(map, revive.map(|(map, at)| data::Place { map, at }));
         self.tell_editable(map);
         Ok(())
     }
 
-    pub(super) fn set_start(&mut self, map: MapId, at: Cell) -> Result<()> {
+    pub(super) fn set_start(&mut self, gm: u32, map: MapId, at: Cell) -> Result<()> {
         ensure!(self.walkable(map, IVec2::from_array(at)), "not walkable");
-        self.write("maps.toml", |doc| {
+        self.write(gm, Change::Start(self.world_start), |doc| {
             set(doc.as_table_mut(), "start", place_inline(map, at));
             Ok(())
         })?;
         self.world_start = data::Place { map, at };
+        self.tell_start();
+        Ok(())
+    }
+
+    fn tell_start(&self) {
         let maps: std::collections::HashSet<MapId> = self
             .players
             .values()
@@ -391,7 +481,6 @@ impl World {
         for m in maps {
             self.tell_editable(m);
         }
-        Ok(())
     }
 
     pub(super) fn remove_monster(&mut self, id: u32) {
@@ -518,22 +607,106 @@ impl World {
         }
     }
 
-    /// Changes `data/<file>`; without a data folder (in tests), changes only the world.
-    fn write(&self, file: &str, change: impl FnOnce(&mut DocumentMut) -> Result<()>) -> Result<()> {
+    fn write(
+        &mut self,
+        gm: u32,
+        change: Change,
+        update: impl FnOnce(&mut DocumentMut) -> Result<()>,
+    ) -> Result<()> {
         let Some(dir) = &self.data_dir else {
             return Ok(());
         };
-        edit_file(&dir.join(file), change)
+        let file = change.file();
+        let path = dir.join(file);
+        let before = std::fs::read_to_string(&path).with_context(|| format!("read {file}"))?;
+        let mut doc: DocumentMut = before.parse().with_context(|| format!("parse {file}"))?;
+        update(&mut doc)?;
+        let after = doc.to_string();
+        if before == after {
+            return Ok(());
+        }
+        std::fs::write(&path, &after).with_context(|| format!("write {file}"))?;
+        // A different editor's changes must never be rolled back with our own.
+        for (&id, player) in &mut self.players {
+            if id != gm {
+                player.history.undo.retain(|e| e.change.file() != file);
+                player.history.redo.retain(|e| e.change.file() != file);
+            }
+        }
+        let history = &mut self.players.get_mut(&gm).unwrap().history;
+        history.redo.clear();
+        history.undo.push_back(Edit {
+            before,
+            after,
+            change,
+        });
+        if history.undo.len() > 64 {
+            history.undo.pop_front();
+        }
+        Ok(())
     }
-}
 
-fn edit_file(path: &Path, change: impl FnOnce(&mut DocumentMut) -> Result<()>) -> Result<()> {
-    let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
-    let mut doc: DocumentMut = text
-        .parse()
-        .with_context(|| format!("parse {}", path.display()))?;
-    change(&mut doc)?;
-    std::fs::write(path, doc.to_string()).with_context(|| format!("write {}", path.display()))
+    pub(super) fn history(&mut self, gm: u32, redo: bool) -> Result<()> {
+        let history = &mut self.players.get_mut(&gm).unwrap().history;
+        let edit = if redo {
+            history.redo.last().context("Nothing to redo")?
+        } else {
+            history.undo.back().context("Nothing to undo")?
+        };
+        let path = self
+            .data_dir
+            .as_ref()
+            .context("No local data directory")?
+            .join(edit.change.file());
+        ensure!(
+            std::fs::read_to_string(&path)? == edit.after,
+            "File changed outside the editor"
+        );
+        std::fs::write(path, &edit.before)?;
+        let mut edit = if redo {
+            history.redo.pop().unwrap()
+        } else {
+            history.undo.pop_back().unwrap()
+        };
+        swap(&mut edit.before, &mut edit.after);
+        match &mut edit.change {
+            Change::Cells(map, cells) => self.flip_cells(*map, cells),
+            Change::Npc(id, saved) => {
+                let current = self.npcs.contains_key(id).then(|| self.take_npc(*id));
+                let map = saved.as_ref().or(current.as_ref()).unwrap().map;
+                if let Some(npc) = saved.take() {
+                    let cell = npc.cell;
+                    self.add_npc(npc);
+                    self.show_npc(*id, cell);
+                }
+                *saved = current;
+                self.tell_editable(map);
+            }
+            Change::Spawn(id, saved) => {
+                *saved = self.replace_spawn(*id, saved.take());
+            }
+            Change::Portals(map, exits) => {
+                swap(self.exits.get_mut(map).unwrap(), exits);
+                self.tell_portals(*map);
+                self.tell_editable(*map);
+            }
+            Change::Revive(map, point) => {
+                swap(self.map_revives.get_mut(map).unwrap(), point);
+                self.tell_editable(*map);
+            }
+            Change::Start(point) => {
+                swap(&mut self.world_start, point);
+                self.tell_start();
+            }
+        }
+        let history = &mut self.players.get_mut(&gm).unwrap().history;
+        if redo {
+            history.undo.push_back(edit);
+        } else {
+            history.redo.push(edit);
+        }
+        Ok(())
+    }
 }
 
 fn valid_key(key: &str) -> bool {

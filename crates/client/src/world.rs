@@ -536,6 +536,25 @@ impl World {
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
     fn reach(&self, from: Vec2, to: Vec2) -> f32 {
+        self.trace(from, to, |cell, next, corner| {
+            // Through a corner, a walker rounds into either cell beside it.
+            if let Some(step) = corner
+                && !(self.can_step(cell, cell + IVec2::new(step.x, 0))
+                    && self.can_step(cell, cell + IVec2::new(0, step.y)))
+            {
+                return false;
+            }
+            self.can_step(cell, next)
+        })
+    }
+
+    /// Visits each crossed edge until stopped. At a corner also gives the diagonal step.
+    pub fn trace(
+        &self,
+        from: Vec2,
+        to: Vec2,
+        mut visit: impl FnMut(IVec2, IVec2, Option<IVec2>) -> bool,
+    ) -> f32 {
         let mut cell = self.world_to_cell(from);
         let end = self.world_to_cell(to);
         let delta = cell_delta(to - from);
@@ -562,14 +581,7 @@ impl World {
             } else {
                 edge.y
             };
-            // Through a corner, a walker rounds into either cell beside it.
             let corner = (x - y).abs() * delta.abs().max_element() < 0.02;
-            if corner
-                && !(self.can_step(cell, cell + IVec2::new(step.x, 0))
-                    && self.can_step(cell, cell + IVec2::new(0, step.y)))
-            {
-                return x.min(y).clamp(0.0, 1.0);
-            }
             let mut next = cell;
             if x <= y {
                 next.x += step.x;
@@ -579,7 +591,7 @@ impl World {
                 next.y += step.y;
                 edge.y += interval.y;
             }
-            if !self.can_step(cell, next) {
+            if !visit(cell, next, corner.then_some(step)) {
                 return x.min(y).clamp(0.0, 1.0);
             }
             cell = next;

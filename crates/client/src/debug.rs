@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use anyhow::{Context, Result, bail, ensure};
 use data::Item;
@@ -622,6 +622,7 @@ pub(crate) struct Debug {
     controls: Vec<Control>,
     pub(crate) status: Option<(String, bool)>,
     paint: Option<bool>,
+    stroke: Option<Stroke>,
     /// The tile Alt-click chose, as it is.
     cell: IVec2,
     picked_monster: Option<usize>,
@@ -677,6 +678,7 @@ impl Default for Debug {
             controls: Vec::new(),
             status: None,
             paint: None,
+            stroke: None,
             cell: IVec2::ZERO,
             picked_monster: None,
             overlays: [false; 3],
@@ -800,6 +802,7 @@ impl Debug {
     pub(crate) fn cancel_drag(&mut self) {
         self.dragged = None;
         self.sliding = None;
+        self.stroke = None;
         self.paint = None;
         self.moving = None;
         self.sticky = false;
@@ -817,6 +820,7 @@ impl Debug {
                 || self.dragged.take().is_some()
                 || self.moving.take().is_some())
         {
+            self.stroke = None;
             self.sticky = false;
             self.blur();
             return true;
@@ -880,6 +884,7 @@ impl Debug {
     }
 
     pub fn reset_map(&mut self, map: net::MapId, cell: IVec2) {
+        self.stroke = None;
         self.paint = None;
         self.set(Field::Map, map);
         self.set(Field::Cell, format!("{},{}", cell.x, cell.y));
@@ -894,6 +899,12 @@ impl Debug {
             self.awaiting,
         ) = (None, None, None, None, None);
     }
+}
+
+#[derive(Default)]
+struct Stroke {
+    last: Option<Vec2>,
+    cells: HashSet<IVec2>,
 }
 
 impl Game {
@@ -1309,7 +1320,55 @@ impl Game {
         Ok(Some(format!("Teleported to {},{}", cell.x, cell.y)))
     }
 
+    pub(crate) fn paint_to(&mut self, mouse: Option<Vec2>) {
+        let Some(stroke) = &mut self.debug.stroke else {
+            return;
+        };
+        let world = &self.world;
+        let mouse =
+            mouse.filter(|&p| !self.ui.over_ui() && world.tile(world.world_to_cell(p)).is_some());
+        let last = std::mem::replace(&mut stroke.last, mouse);
+        if let Some(to) = mouse {
+            self.debug.cell = world.world_to_cell(to);
+            stroke.cells.insert(self.debug.cell);
+            if let Some(from) = last {
+                world.trace(from, to, |_, next, _| {
+                    stroke.cells.insert(next);
+                    true
+                });
+            }
+        }
+    }
+
+    pub(crate) fn edit_history(&mut self, redo: bool) {
+        if self.debug.stroke.take().is_some() {
+            return;
+        }
+        self.debug.status = None;
+        self.debug.blur();
+        self.send_command(if redo {
+            net::Command::Redo
+        } else {
+            net::Command::Undo
+        });
+    }
+
     pub(crate) fn debug_release(&mut self, world_mouse: Option<Vec2>) -> bool {
+        self.paint_to(world_mouse);
+        if let Some(stroke) = self.debug.stroke.take() {
+            if stroke.cells.len() > net::MAX_STROKE {
+                self.debug.status = Some(("Stroke too long".into(), true));
+            } else if !stroke.cells.is_empty()
+                && let Some(blocked) = self.debug.paint
+            {
+                self.send_command(net::Command::SetBlocked {
+                    map: self.world.id,
+                    cells: stroke.cells.into_iter().map(|c| c.to_array()).collect(),
+                    blocked,
+                });
+            }
+            return true;
+        }
         if self.debug.sliding.take().is_some() {
             return true;
         }
@@ -1614,6 +1673,13 @@ impl Game {
         {
             self.debug.portal = None;
         }
+        if self.debug.focus.is_none() {
+            match self.debug.tab {
+                Tab::Npcs if let Some(id) = self.debug.npc => self.select_npc(id),
+                Tab::Spawns if let Some(id) = self.debug.spawn => self.select_spawn(id),
+                _ => {}
+            }
+        }
         if let Some(id) = self.debug.portal
             && !matches!(
                 self.debug.focus,
@@ -1855,19 +1921,11 @@ impl Game {
     pub(crate) fn editor_press(&mut self, p: Vec2) -> bool {
         let cell = self.world.world_to_cell(p);
         match self.debug.tab {
-            Tab::World if let Some(blocked) = self.debug.paint => {
-                if let Some(tile) = self.world.tile(cell) {
-                    self.debug.status = None;
-                    self.debug.picked_monster = None;
-                    self.debug.cell = cell;
-                    if (tile.access != 0) != blocked {
-                        self.send_command(net::Command::SetBlocked {
-                            map: self.world.id,
-                            cell: cell.to_array(),
-                            blocked,
-                        });
-                    }
-                }
+            Tab::World if self.debug.paint.is_some() => {
+                self.debug.status = None;
+                self.debug.picked_monster = None;
+                self.debug.stroke = Some(Stroke::default());
+                self.paint_to(Some(p));
             }
             Tab::Npcs => {
                 let id = self
@@ -2054,7 +2112,15 @@ impl Game {
                         continue;
                     }
                     let tile = world.tile(c).unwrap();
-                    if blocked && tile.access != 0 {
+                    if blocked
+                        && self
+                            .debug
+                            .stroke
+                            .as_ref()
+                            .filter(|s| s.cells.contains(&c))
+                            .and(self.debug.paint)
+                            .unwrap_or(tile.access != 0)
+                    {
                         f.diamond(at, half * 0.96, [0.78, 0.08, 0.07, 0.40]);
                     }
                     if !(height || depth) || x % stride != 0 || y % stride != 0 {
@@ -3350,6 +3416,30 @@ impl Panel<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brush_fills_fast_drags_once_and_breaks_at_ui() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        game.debug.stroke = Some(Stroke::default());
+        let from = game.world.cell_to_world(IVec2::new(10, 10)) + Vec2::Y * 4.0;
+        let to = from + Vec2::X * 128.0;
+        for pos in [
+            Some(from),
+            Some(to),
+            Some(from),
+            None,
+            Some(from + Vec2::Y * 160.0),
+        ] {
+            game.paint_to(pos);
+        }
+        let cells = &game.debug.stroke.unwrap().cells;
+        assert_eq!(cells.len(), 6);
+        for (x, y) in [(10, 10), (11, 10), (11, 9), (12, 9), (12, 8), (15, 15)] {
+            assert!(cells.contains(&IVec2::new(x, y)));
+        }
+    }
 
     #[test]
     fn catalog_search_and_drag_do_not_spawn_on_selection_or_cancel() {

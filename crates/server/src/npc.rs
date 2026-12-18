@@ -74,8 +74,9 @@ pub enum Reply {
     OpenBank,
 }
 
-type Handler = Box<dyn Fn(&Hero, u8, &str) -> Reply + Send>;
+type Handler = std::sync::Arc<dyn Fn(&Hero, u8, &str) -> Reply + Send + Sync>;
 
+#[derive(Clone)]
 pub struct Npc {
     pub id: u32,
     /// Its key in `data/npcs.toml`.
@@ -108,7 +109,7 @@ impl Npc {
         dir: u8,
         map: MapId,
         cell: IVec2,
-        handler: impl Fn(&Hero, u8, &str) -> Reply + Send + 'static,
+        handler: impl Fn(&Hero, u8, &str) -> Reply + Send + Sync + 'static,
     ) -> Self {
         Self {
             id,
@@ -121,7 +122,7 @@ impl Npc {
             cell,
             shop: Vec::new(),
             bank: false,
-            handler: Box::new(handler),
+            handler: std::sync::Arc::new(handler),
         }
     }
 

@@ -110,7 +110,7 @@ fn args() -> Result<Args> {
             "--email" => a.email = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12|cmd-z|cmd-shift-z; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -3587,6 +3587,12 @@ impl Game {
         repeat: bool,
         now: f64,
     ) -> bool {
+        if self.debug.open && select && code == Some(KeyCode::KeyZ) && !self.ui.chat_focused() {
+            if !repeat {
+                self.edit_history(shift);
+            }
+            return true;
+        }
         if code == Some(KeyCode::F12) {
             if !repeat {
                 self.toggle_debug();
@@ -6509,13 +6515,20 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "r" => KeyCode::KeyR,
                         "t" => KeyCode::KeyT,
                         "f12" => KeyCode::F12,
+                        "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
                         "enter" => KeyCode::Enter,
                         "up" => KeyCode::ArrowUp,
                         "down" => KeyCode::ArrowDown,
                         _ => bail!("unknown shortcut {name}"),
                     };
-                    if game.debug_key(Some(key), None, false, false, false, now)
-                        || game.shortcut(key, game.game_mouse(&camera), now)
+                    if game.debug_key(
+                        Some(key),
+                        None,
+                        key == KeyCode::KeyZ,
+                        name == "cmd-shift-z",
+                        false,
+                        now,
+                    ) || game.shortcut(key, game.game_mouse(&camera), now)
                     {
                         held = false;
                     }
@@ -6549,6 +6562,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         target.as_vec2()
                     };
                     game.set_mouse(mouse, dock);
+                    game.paint_to(game.game_mouse(&camera));
                     show_cursor = true;
                     game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
                     game.pointer_frame(&camera, now);
@@ -7130,8 +7144,10 @@ impl ApplicationHandler for App {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
                 if let Some(s) = &self.state {
                     let dpi = s.window.scale_factor() as f32;
-                    let dock = self.game.debug.width(s.config.width, dpi);
+                    let (dock, size) = self.game.view_size((s.config.width, s.config.height), dpi);
                     self.game.set_mouse(self.mouse, dock);
+                    let camera = self.game.camera(size);
+                    self.game.paint_to(self.game.game_mouse(&camera));
                 }
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),

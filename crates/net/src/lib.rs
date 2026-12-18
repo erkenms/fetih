@@ -444,10 +444,14 @@ pub enum Command {
     },
     SetBlocked {
         map: MapId,
-        cell: Cell,
+        cells: Vec<Cell>,
         blocked: bool,
     },
+    Undo,
+    Redo,
 }
+
+pub const MAX_STROKE: usize = 4096;
 
 /// A portal on a map, as `data/maps.toml` has it.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

@@ -92,6 +92,7 @@ pub enum Event {
     },
 }
 
+#[derive(Clone)]
 struct Spawn {
     map: MapId,
     at: IVec2,
@@ -395,6 +396,7 @@ impl GroundItem {
 }
 
 struct Player {
+    history: edit::History,
     hero: net::Hero,
     look: Look,
     gesture: u32,
@@ -869,6 +871,7 @@ impl World {
         );
         let map = hero.map;
         let mut player = Player {
+            history: edit::History::default(),
             hero,
             look: Look::default(),
             gesture: 0,
@@ -2828,10 +2831,14 @@ impl World {
             } => self.edited(id, |w| w.place_portal(id, portal, edit)),
             RemovePortal(portal) => self.edited(id, |w| w.remove_portal(id, portal)),
             SetRevive(place) => self.edited(id, |w| w.set_revive(id, place)),
-            SetBlocked { map, cell, blocked } => {
-                self.edited(id, |w| w.set_blocked(id, map, cell, blocked))
-            }
-            SetStart { map, cell } => self.edited(id, |w| w.set_start(map, cell)),
+            SetBlocked {
+                map,
+                cells,
+                blocked,
+            } => self.edited(id, |w| w.set_blocked(id, map, cells, blocked)),
+            SetStart { map, cell } => self.edited(id, |w| w.set_start(id, map, cell)),
+            Undo => self.edited(id, |w| w.history(id, false)),
+            Redo => self.edited(id, |w| w.history(id, true)),
         }
     }
 
@@ -3064,16 +3071,17 @@ mod tests {
         let player = join(&mut world, 2, "Observer");
         let map = world.players[&1].hero.map;
         let at = world.players[&1].cell();
-        let near = NEIGHBORS
+        let mut nearby = NEIGHBORS
             .into_iter()
             .map(|d| at + d)
-            .find(|&c| world.walkable(map, c) && !world.cells[&map].contains_key(&c.to_array()))
-            .unwrap();
+            .filter(|&c| world.walkable(map, c) && !world.cells[&map].contains_key(&c.to_array()));
+        let near = nearby.next().unwrap();
+        let other = nearby.next().unwrap();
         let cell = near.to_array();
         let block = || {
             Up::Command(net::Command::SetBlocked {
                 map,
-                cell,
+                cells: vec![cell, other.to_array(), cell],
                 blocked: true,
             })
         };
@@ -3088,7 +3096,14 @@ mod tests {
                 |m| matches!(m, Down::Cells { changes, .. } if changes.contains(&(cell, true)))
             )
         );
-        assert!(world.set_blocked(1, map, [-1, 0], false).is_err());
+        world.handle(2, Up::Command(net::Command::Undo));
+        assert!(!world.walkable(map, other));
+        world.handle(1, Up::Command(net::Command::Undo));
+        assert!(world.walkable(map, other) && world.walkable(map, near));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        world.handle(1, Up::Command(net::Command::Redo));
+        assert!(!world.walkable(map, other) && !world.walkable(map, near));
+        assert!(world.set_blocked(1, map, vec![[-1, 0]], false).is_err());
         assert!(world.add_editor_npc(1, [-1, 0]).is_err());
         world.add_editor_npc(1, cell).unwrap();
         let id = *world.npcs.keys().max().unwrap();
@@ -3106,9 +3121,93 @@ mod tests {
         world.place_npc(1, id, edit, cell).unwrap();
         let mut reloaded = test_world().unwrap().with_data_dir(dir.clone()).unwrap();
         assert!(!reloaded.walkable(map, near));
-        world.set_blocked(1, map, cell, false).unwrap();
+        world.remove_npc(1, id).unwrap();
+        world.history(1, false).unwrap();
+        assert_eq!(world.npcs[&id].cell, near);
+        world.history(1, false).unwrap();
+        assert_eq!(world.npcs[&id].cell, at);
+        world.history(1, true).unwrap();
+        assert_eq!(world.npcs[&id].cell, near);
+        world
+            .set_blocked(1, map, vec![cell, other.to_array()], false)
+            .unwrap();
+        assert!(world.history(1, true).is_err());
         assert!(world.walkable(map, near));
-        assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+        std::fs::write(&path, "# external edit").unwrap();
+        assert!(world.history(1, false).is_err());
+        assert!(world.walkable(map, near));
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "# external edit");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn undo_redo_restores_spawn_indices_portals_and_points() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("fetih-history-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let maps = include_str!("../../../data/maps.toml");
+        let spawns = include_str!("../../../data/spawns.toml");
+        std::fs::write(dir.join("maps.toml"), maps).unwrap();
+        std::fs::write(dir.join("spawns.toml"), spawns).unwrap();
+        world = world.with_data_dir(dir.clone()).unwrap();
+        let _gm = join_as(&mut world, 1, "Mapper", net::Role::GameMaster);
+        let start = world.world_start;
+        let map = start.map;
+        let revive = world.map_revives[&map];
+        let portals = world.portals(map);
+        let first = world
+            .spawns
+            .iter()
+            .position(|s| s.map == map && s.toml == Some(0))
+            .unwrap();
+        let second = world
+            .spawns
+            .iter()
+            .position(|s| s.map == map && s.toml == Some(1))
+            .unwrap();
+        let to = self::map("job_center");
+        let land = [51, 70];
+        world.remove_spawn(1, first as u32).unwrap();
+        world
+            .place_portal(
+                1,
+                None,
+                net::PortalEdit {
+                    at: start.at,
+                    to,
+                    land,
+                },
+            )
+            .unwrap();
+        world.set_revive(1, Some((to, land))).unwrap();
+        world.set_start(1, to, land).unwrap();
+        for _ in 0..4 {
+            world.history(1, false).unwrap();
+        }
+        assert_eq!(world.world_start, start);
+        assert_eq!(world.map_revives[&map], revive);
+        assert_eq!(world.portals(map), portals);
+        assert_eq!(world.spawns[first].toml, Some(0));
+        assert_eq!(world.spawns[second].toml, Some(1));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("spawns.toml")).unwrap(),
+            spawns
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("maps.toml")).unwrap(),
+            maps
+        );
+        for _ in 0..4 {
+            world.history(1, true).unwrap();
+        }
+        assert_eq!(world.spawns[first].toml, None);
+        assert_eq!(world.spawns[second].toml, Some(0));
+        assert_eq!(world.portals(map).len(), portals.len() + 1);
+        assert_eq!(world.world_start.map, to);
+        assert_eq!(world.map_revives[&map], Some(world.world_start));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
