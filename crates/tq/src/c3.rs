@@ -139,6 +139,43 @@ impl Motion {
         }
     }
 
+    /// Interpolate through the final frame interval into the next stride. Some exports
+    /// already include its first pose, in which case spread the keys to fill the interval.
+    pub fn lead_into(&mut self, next: &Motion) {
+        self.finish_stride(next.keys.first().map(|k| k.bones.clone()));
+    }
+
+    pub fn close_loop(&mut self) {
+        self.finish_stride(self.keys.first().map(|k| k.bones.clone()));
+    }
+
+    fn finish_stride(&mut self, first: Option<Vec<Bone>>) {
+        let (Some(last), Some(first)) = (self.keys.last(), first) else {
+            return;
+        };
+        let end = self.frames as f32;
+        if self.bones != first.len() || last.frame >= end || self.frames < 2 {
+            return;
+        }
+        if last.frame > 0.0
+            && last
+                .bones
+                .iter()
+                .zip(&first)
+                .all(|(a, b)| a.to_mat4().abs_diff_eq(b.to_mat4(), 1e-3))
+        {
+            let scale = end / last.frame;
+            for key in &mut self.keys {
+                key.frame *= scale;
+            }
+        } else {
+            self.keys.push(Key {
+                frame: end,
+                bones: first,
+            });
+        }
+    }
+
     /// Bone matrices at any point between frames: element-wise linear interpolation, matching
     /// `Motion_GetMatrix` (C3 stores skinning matrices `M_world * M_bind^-1`, so slerping
     /// rotation independently of translation flings vertices away from the joint pivot).

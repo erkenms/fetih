@@ -512,6 +512,28 @@ impl Model {
     }
 
     pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
+        if matches!(action, 110..=111 | 120..=123) && !self.clips.contains_key(&action) {
+            let other = action ^ 1;
+            self.load_clip(vfs, db, action);
+            self.load_clip(vfs, db, other);
+            if let [Some(Some(a)), Some(Some(b))] = self.clips.get_disjoint_mut([&action, &other]) {
+                for (left, right) in [
+                    (&mut a.tracks, &mut b.tracks),
+                    (&mut a.mount, &mut b.mount),
+                    (&mut a.left, &mut b.left),
+                    (&mut a.right, &mut b.right),
+                ] {
+                    for (l, r) in left.iter_mut().zip(right) {
+                        l.lead_into(r);
+                        r.lead_into(l);
+                    }
+                }
+            }
+        }
+        self.load_clip(vfs, db, action)
+    }
+
+    fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
         let (look, stance) = (self.look, self.stance);
         self.clips
             .entry(action)
@@ -577,13 +599,27 @@ impl Model {
                 // A strong steed's charge (713) has fewer frames than its rider's; the two end together.
                 mount.iter_mut().for_each(|m| m.stretch(frames));
                 let weapon = |id| db.weapon_motion(vfs, look, id, action, partner);
-                Some(Clip {
+                let mut clip = Clip {
                     frames,
                     tracks: c3.motions,
                     mount,
                     right: weapon(self.right_id),
                     left: weapon(self.left_id),
-                })
+                };
+                if action == 713 && self.mount_id.is_some() {
+                    for tracks in [
+                        &mut clip.tracks,
+                        &mut clip.mount,
+                        &mut clip.left,
+                        &mut clip.right,
+                    ] {
+                        for track in tracks {
+                            track.stretch(frames);
+                            track.close_loop();
+                        }
+                    }
+                }
+                Some(clip)
             })
             .as_ref()
     }
@@ -1664,6 +1700,53 @@ fn mounted_model_loads_and_builds() {
             "missing mount motion for action {action}"
         );
     }
+    for item in data::get()
+        .all_items()
+        .filter(|i| rules::gear::is_steed(i.id))
+    {
+        let mount = rules::gear::steed_mount_id(item.id);
+        assert!(
+            db.mount.contains_key(&mount) || db.mount.contains_key(&(mount / 100 * 100)),
+            "{}",
+            item.name
+        );
+        assert!(db.mount_motion_path(mount, 713).is_some());
+    }
+    for lineage in 0..=data::MAX_LINEAGE {
+        let mut rider = Model::load(
+            &vfs,
+            &db,
+            &Look {
+                body: 3,
+                armor: 130300,
+                head: 118260,
+                stance: 410,
+                right: Some(410439),
+                left: None,
+                mount: Some(801_0800 + lineage),
+            },
+        )
+        .unwrap();
+        assert!(!rider.mount.is_empty());
+        let charge = rider.clip(&vfs, &db, 713).unwrap();
+        let (mut start, mut end) = (vec![], vec![]);
+        for track in charge
+            .mount
+            .iter()
+            .chain(&charge.tracks)
+            .chain(&charge.right)
+        {
+            track.pose(0.0, &mut start);
+            track.pose(charge.frames as f32, &mut end);
+            assert!(
+                start
+                    .iter()
+                    .zip(&end)
+                    .all(|(a, b)| a.abs_diff_eq(*b, 0.002)),
+                "charge +{lineage}"
+            );
+        }
+    }
     // Battle-stand (300) has no mounted clip and must not fall back to an unmounted standing pose.
     assert!(
         model.clip(&vfs, &db, 300).is_none(),
@@ -1721,5 +1804,47 @@ fn item_meshes_fill_their_box() {
             &mut batches,
         );
         assert!(batches.iter().any(|b| b.count > 0), "{id} drew nothing");
+    }
+}
+
+#[test]
+fn alternating_strides_meet_at_the_boundary() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    for body in 1..=4 {
+        let mut model = Model::load(
+            &vfs,
+            &db,
+            &Look {
+                body,
+                armor: 130250,
+                head: 0,
+                stance: 0,
+                right: None,
+                left: None,
+                mount: None,
+            },
+        )
+        .unwrap();
+        for action in [110, 111, 120, 121] {
+            model.clip(&vfs, &db, action).unwrap();
+            let a = model.clips[&action].as_ref().unwrap();
+            let b = model.clips[&(action ^ 1)].as_ref().unwrap();
+            let (mut end, mut start) = (vec![], vec![]);
+            for (i, (l, r)) in a.tracks.iter().zip(&b.tracks).enumerate() {
+                l.pose(a.frames as f32, &mut end);
+                r.pose(0.0, &mut start);
+                assert!(
+                    end.iter()
+                        .zip(&start)
+                        .all(|(x, y)| x.abs_diff_eq(*y, 0.002)),
+                    "body {body}, action {action}, track {i}"
+                );
+            }
+        }
     }
 }
