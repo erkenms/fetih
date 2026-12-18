@@ -622,3 +622,73 @@ at = [716, 541]
 dir = 0
 face = 15
 bank = true
+
+[stable_keeper]
+name = "Seyis"
+look = 320
+map = "stable"
+at = [19, 27]
+dir = 6
+
+[stable_blazehoof]
+name = "Alev Toynak"
+look = 584
+map = "stable"
+at = [16, 34]
+dir = 4
+
+[stable_zebra]
+name = "Zebra"
+look = 585
+map = "stable"
+at = [16, 21]
+dir = 0
+
+[stable_agate_steed]
+name = "Akik Küheylan"
+look = 586
+map = "stable"
+at = [20, 34]
+dir = 4
+
+[stable_nightmare]
+name = "Kâbus"
+look = 763
+map = "stable"
+at = [23, 21]
+dir = 0
+
+[stable_red_steed]
+name = "Kızıl Küheylan"
+look = 764
+map = "stable"
+at = [24, 34]
+dir = 4
+
+[stable_black_steed]
+name = "Kara Küheylan"
+look = 765
+map = "stable"
+at = [31, 21]
+dir = 0
+
+[stable_tawny_steed]
+name = "Doru Küheylan"
+look = 766
+map = "stable"
+at = [28, 34]
+dir = 4
+
+[mount_trainer]
+name = "Binicilik Eğitmeni"
+look = 632
+map = "twin_city"
+at = [260, 285]
+dir = 7
+
+[mount_trainer_zebra]
+name = "Zebra"
+look = 633
+map = "twin_city"
+at = [260, 282]
+dir = 0
