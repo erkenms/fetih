@@ -11,14 +11,10 @@ twin_city = [
     { monster = "poltergeist", at = [157, 380], spread = 60, amount = 10, respawn = 10 },
     { monster = "poltergeist", at = [81, 269], spread = 15, amount = 10, respawn = 10 },
     { monster = "robin", at = [507, 691], spread = 60, amount = 10, respawn = 10 },
-    { monster = "turtledove", at = [610, 574], spread = 60, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [433, 253], spread = 15, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [414, 320], spread = 15, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [256, 412], spread = 15, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [297, 433], spread = 15, amount = 10, respawn = 10 },
+    { monster = "turtledove", at = [447, 225], spread = 30, amount = 10, respawn = 10 },
+    { monster = "pheasant", at = [243, 415], spread = 25, amount = 10, respawn = 10 },
     { monster = "pheasant", at = [392, 402], spread = 15, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [348, 391], spread = 15, amount = 10, respawn = 10 },
-    { monster = "pheasant", at = [254, 338], spread = 15, amount = 10, respawn = 10 },
+    { monster = "pheasant", at = [352, 414], spread = 15, amount = 10, respawn = 10 },
     { monster = "apparition", at = [205, 501], spread = 60, amount = 10, respawn = 18 },
     # Guards: at the city's doors, in its square, and around its portals and the conductor.
     { monster = "gate_guard", at = [383, 248], spread = 0, amount = 1, respawn = 60, dir = 1 },
@@ -26,8 +22,6 @@ twin_city = [
     { monster = "gate_guard", at = [306, 336], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "gate_guard", at = [319, 336], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "city_guard", at = [306, 297], spread = 0, amount = 1, respawn = 60, dir = 3 },
-    { monster = "road_guard", at = [430, 372], spread = 5, amount = 1, respawn = 60 },
-    { monster = "road_guard", at = [440, 434], spread = 5, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [73, 346], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [73, 356], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [519, 805], spread = 6, amount = 1, respawn = 60 },
@@ -267,7 +261,6 @@ ape_city = [
     { monster = "city_guard", at = [573, 557], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "road_guard", at = [379, 17], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [384, 15], spread = 6, amount = 1, respawn = 60 },
-    { monster = "city_guard", at = [581, 557], spread = 0, amount = 1, respawn = 60, dir = 7 },
 ]
 
 desert_city = [
