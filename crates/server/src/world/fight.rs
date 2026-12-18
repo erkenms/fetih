@@ -391,15 +391,22 @@ impl World {
             return;
         }
         let black = q.infamy(now).black();
-        if innocent && let Some(p) = self.players.get_mut(&by) {
-            p.hero.pk_points = p.hero.pk_points.saturating_add(rules::pk::KILL_POINTS);
-            p.dirty = true;
-            let infamy = p.infamy(now);
-            self.tell_near(by, Down::Infamy { id: by, infamy });
+        if innocent {
+            self.earn_pk(by, rules::pk::KILL_POINTS, now);
         }
         if black {
             self.send_to_jail(id, now);
         }
+    }
+
+    fn earn_pk(&mut self, by: u32, points: u32, now: f64) {
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
+        p.hero.pk_points = p.hero.pk_points.saturating_add(points);
+        p.dirty = true;
+        let infamy = p.infamy(now);
+        self.tell_near(by, Down::Infamy { id: by, infamy });
     }
 
     /// A blue name fades, and PK points wear off for as long as the hero is online.
@@ -713,7 +720,8 @@ impl World {
         };
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
         // Neither gives anything, nor goes for what hits it as monsters do.
-        let passive = kind.passive || kind.guard;
+        let guard = kind.guard;
+        let passive = kind.passive || guard;
         let m = self.monsters.get_mut(&id).unwrap();
         if damage == 0 || m.hp == 0 {
             return;
@@ -758,6 +766,9 @@ impl World {
         // A practice target gives no experience, loot, or KO extension.
         if !poison && !passive && self.players.contains_key(&by) {
             self.credit(by, dealt, killed.is_some(), now);
+        }
+        if guard && killed.is_some() {
+            self.earn_pk(by, rules::pk::GUARD_POINTS, now);
         }
         // What a guard kills is nobody's.
         if let Some(life) = killed.filter(|_| !passive && self.players.contains_key(&by)) {

@@ -4077,7 +4077,7 @@ mod tests {
     }
 
     #[test]
-    fn only_free_pk_mode_attacks_a_guard_and_that_is_a_crime() {
+    fn only_free_pk_mode_attacks_a_guard_for_a_crime_and_pk_points() {
         let Some(mut world) = test_world() else {
             return;
         };
@@ -4101,6 +4101,10 @@ mod tests {
         };
         assert_eq!(swing(&mut world, net::PkMode::Capture), (5000, false));
         assert_eq!(swing(&mut world, net::PkMode::Pk), (4999, true));
+        assert_eq!(world.players[&1].hero.pk_points, 0);
+        world.monsters.get_mut(&guard).unwrap().hp = 1;
+        assert_eq!(swing(&mut world, net::PkMode::Pk), (0, true));
+        assert_eq!(world.players[&1].hero.pk_points, rules::pk::GUARD_POINTS);
     }
 
     #[test]

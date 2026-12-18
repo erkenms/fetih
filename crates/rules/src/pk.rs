@@ -32,6 +32,8 @@ impl Mode {
 
 /// PK points a kill of an innocent hero earns.
 pub const KILL_POINTS: u32 = 10;
+/// And a kill of a city guard.
+pub const GUARD_POINTS: u32 = 5;
 /// From this many PK points a name is red, and from `BLACK` black.
 pub const RED: u32 = 30;
 pub const BLACK: u32 = 100;
