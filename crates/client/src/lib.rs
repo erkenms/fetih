@@ -3564,7 +3564,7 @@ impl Game {
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
         let editing = self.editing();
         let mut look = self.gm.graphics;
-        if editing {
+        if editing || !self.world.id.get().clouds {
             look.clouds = 0.0;
         }
         gfx.set_look(look);

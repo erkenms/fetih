@@ -39,6 +39,7 @@ exits = [
 [twin_city]
 name = "İkiz Şehir"  # Twin City
 art = "n-newplain"
+clouds = true
 peaceful = true
 revive = { map = "twin_city", at = [310, 277] }
 exits = [
@@ -96,6 +97,7 @@ art = "newbie"
 [phoenix_castle]
 name = "Anka Kalesi"  # Phoenix Castle
 art = "woods"
+clouds = true
 revive = { map = "phoenix_castle", at = [193, 266] }
 air = { haze = [0.8, 0.9, 0.7, 0.12], shade = 0.8, sun = [-0.35, 1.0], glades = [[155, 247]] }
 exits = [
@@ -117,6 +119,7 @@ art = "dragon"
 [bird_island]
 name = "Kuş Adası"  # Bird Island
 art = "island"
+clouds = true
 revive = { map = "bird_island", at = [717, 577] }
 exits = [
     { at = [1014, 706], to = "twin_city", land = [526, 330] },
@@ -137,6 +140,7 @@ art = "p-arena"
 [ape_city]
 name = "Maymun Dağı"  # Ape City
 art = "canyon"
+clouds = true
 revive = { map = "ape_city", at = [566, 565] }
 exits = [
     { at = [376, 8], to = "twin_city", land = [524, 807] },

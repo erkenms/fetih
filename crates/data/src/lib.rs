@@ -43,6 +43,7 @@ pub struct Map {
     /// The client map it's drawn with: its file's name, as in `assets/maps.txt`.
     pub art: String,
     pub peaceful: bool,
+    pub clouds: bool,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
     /// Overrides to the map file, true for blocked and false for open.
@@ -1284,6 +1285,8 @@ struct RawMap {
     art: String,
     #[serde(default)]
     peaceful: bool,
+    #[serde(default)]
+    clouds: bool,
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
@@ -1451,6 +1454,7 @@ fn load() -> Result<Data, String> {
             name: m.name.clone(),
             art: m.art.clone(),
             peaceful: m.peaceful,
+            clouds: m.clouds,
             cells: m.cells()?,
             air: m.air.clone(),
             revive: m
