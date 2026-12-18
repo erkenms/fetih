@@ -8,12 +8,26 @@ use glam::{IVec2, Vec2};
 use tq::Vfs;
 
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
-use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, ease, facing, turn};
 use crate::world::{self, World};
 use crate::zoomnum::ZoomNum;
 
 const STAND: u32 = 100;
 const WALK: u32 = 110;
+/// Its two strides at a run, a foot each.
+const RUN: u32 = 120;
+/// Cells such a stride takes it, as a hero's.
+const RUN_CELLS: f32 = 2.0;
+const JUMP: u32 = 130;
+const READY: u32 = 300;
+const REST: u32 = 101;
+/// A guard turns no faster than this as it stands, and as it goes or fights.
+const GUARD_TURN: f32 = 0.2;
+const GUARD_TURN_FAST: f32 = 0.7;
+/// How far its head turns.
+const NECK: f32 = 70.0;
+/// A guard stays ready this long after it ran, struck or was hit.
+const READY_MS: f64 = 3000.0;
 const BORN: u32 = 315;
 const HURT: u32 = 320;
 const DIE: u32 = 330;
@@ -61,6 +75,17 @@ enum Act {
     /// Walking along `route` since `since`.
     Move {
         since: f64,
+    },
+    /// Running its route at `pace` cells a ms, `gone` cells so far.
+    Run {
+        pace: f32,
+        gone: f32,
+    },
+    Leap {
+        from: (Vec2, f32),
+        to: IVec2,
+        start: f64,
+        ms: f32,
     },
     Once {
         action: u32,
@@ -115,6 +140,14 @@ pub struct Monster {
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
     pub black_spot_until: f64,
+    pub bubble: Option<(String, f64)>,
+    ready_until: f64,
+    /// Where its head points, if not ahead.
+    gaze: Option<f32>,
+    /// What it swings at once its leap lands.
+    swing: Option<Vec2>,
+    /// Cells a ms it still runs on as it swings.
+    lunge: f32,
     /// Out of the hero's sight, by the server's say.
     away: bool,
 }
@@ -153,6 +186,11 @@ impl Monster {
             numbers: Vec::new(),
             poison: None,
             black_spot_until: 0.0,
+            bubble: None,
+            ready_until: 0.0,
+            gaze: None,
+            swing: None,
+            lunge: 0.0,
             away: false,
         })
     }
@@ -173,14 +211,83 @@ impl Monster {
     pub fn walk_to(&mut self, world: &World, cell: IVec2) {
         if self.alive() {
             self.route = world.route(self.pos, world.cell_to_world(cell), 0).into();
+            self.gaze = None;
+            if matches!(self.act, Act::Run { .. }) {
+                self.act = Act::Stand { since: 0.0 };
+            }
+        }
+    }
+
+    /// Runs or leaps to `cell`, there in `ms`.
+    pub fn rush_to(&mut self, world: &World, cell: IVec2, ms: u32, leap: bool, now: f64) {
+        if !self.alive() {
+            return;
+        }
+        let to = world.cell_to_world(cell);
+        let ms = ms.max(1) as f32;
+        self.ready_until = now + READY_MS;
+        self.swing = None;
+        self.gaze = None;
+        if leap {
+            self.route.clear();
+            self.aim = facing(to - self.pos);
+            self.act = Act::Leap {
+                from: (self.pos, self.lift),
+                to: cell,
+                start: now,
+                ms,
+            };
+            return;
+        }
+        self.route = world.route(self.pos, to, 0).into();
+        let cells: f32 = std::iter::once(self.pos)
+            .chain(self.route.iter().copied())
+            .zip(self.route.iter().copied())
+            .map(|(a, b)| world::cells_between(a, b))
+            .sum();
+        let gone = match self.act {
+            Act::Run { gone, .. } => gone,
+            _ => 0.0,
+        };
+        // Behind, say from a swing, it catches up.
+        self.act = Act::Run {
+            pace: cells / ms,
+            gone,
+        };
+    }
+
+    /// Turns where it stands.
+    pub fn turn_to(&mut self, facing: f32) {
+        if self.route.is_empty() {
+            self.aim = facing;
+            self.gaze = None;
+        }
+    }
+
+    /// Turns its head where it stands.
+    pub fn look_to(&mut self, facing: f32) {
+        self.gaze = Some(facing);
+    }
+
+    /// Stretches where it stands.
+    pub fn rest(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) {
+        if matches!(self.act, Act::Stand { .. }) && self.route.is_empty() {
+            let ms = self.model.frames(vfs, db, REST) as f32 * STAND_MS;
+            self.act = Act::Once {
+                action: REST,
+                start: now,
+                ms,
+            };
         }
     }
 
     /// Comes into sight standing on `cell` with `hp` left.
-    pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, now: f64) {
+    pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, facing: f32, now: f64) {
         self.away = hp == 0;
+        (self.facing, self.aim) = (facing, facing);
         self.hp = hp;
         self.numbers.clear();
+        self.bubble = None;
         self.poison = None;
         self.black_spot_until = 0.0;
         self.place(world, cell);
@@ -192,6 +299,7 @@ impl Monster {
         self.away = false;
         self.hp = self.kind.life;
         self.numbers.clear();
+        self.bubble = None;
         self.poison = None;
         self.black_spot_until = 0.0;
         self.place(world, cell);
@@ -208,10 +316,22 @@ impl Monster {
         if !self.alive() {
             return;
         }
+        if matches!(self.act, Act::Leap { .. }) {
+            self.swing = Some(at);
+            return;
+        }
+        self.lunge = match self.act {
+            Act::Run { pace, .. } => pace,
+            _ => 0.0,
+        };
         if at != self.pos {
             self.aim = facing(at - self.pos);
-            self.facing = self.aim;
+            if !self.kind.guard {
+                self.facing = self.aim;
+            }
         }
+        self.gaze = None;
+        self.ready_until = now + READY_MS;
         let ms = self.model.frames(vfs, db, ATTACK) as f32 * FRAME_MS;
         if ms > 0.0 {
             self.act = Act::Once {
@@ -228,6 +348,7 @@ impl Monster {
         self.hull.clear();
         self.route.clear();
         self.numbers.clear();
+        self.bubble = None;
         self.poison = None;
         self.black_spot_until = 0.0;
     }
@@ -238,6 +359,8 @@ impl Monster {
         self.ground = world.stacked(cell) as f32;
         self.lift = self.ground;
         self.route.clear();
+        self.swing = None;
+        self.gaze = None;
         self.hull.clear();
     }
 
@@ -248,6 +371,10 @@ impl Monster {
 
     pub fn set_hull(&mut self, hull: impl Into<crate::role::Hull>) {
         self.hull = hull.into();
+    }
+
+    pub fn dir(&self) -> u8 {
+        crate::role::dir(self.facing)
     }
 
     pub fn height(&self) -> f32 {
@@ -427,7 +554,17 @@ impl Monster {
         self.hp = self.hp.saturating_sub(damage);
         if let Some(from) = from.filter(|&from| self.pos != from) {
             self.aim = facing(from - self.pos);
-            self.facing = self.aim;
+            if !self.kind.guard {
+                self.facing = self.aim;
+            }
+        }
+        self.ready_until = now + READY_MS;
+        // Blows don't stop a guard on its way.
+        if self.kind.guard
+            && self.alive()
+            && (matches!(self.act, Act::Leap { .. }) || !self.route.is_empty())
+        {
+            return;
         }
         self.route.clear();
         self.ground = world.stacked(self.cell) as f32;
@@ -450,6 +587,15 @@ impl Monster {
     pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
+        if self.kind.guard && self.alive() {
+            let still = matches!(self.act, Act::Stand { .. }) && now >= self.ready_until;
+            let pace = if still { GUARD_TURN } else { GUARD_TURN_FAST };
+            self.facing = ease(self.facing, self.aim, pace, dt);
+            let way = self.gaze.map_or(0.0, |at| {
+                (at - self.facing + 180.0).rem_euclid(360.0) - 180.0
+            });
+            self.model.gaze = ease(self.model.gaze, way.clamp(-NECK, NECK), GUARD_TURN, dt);
+        }
         match self.act {
             // Born again when the server says.
             Act::Dead { .. } => return,
@@ -520,38 +666,104 @@ impl Monster {
                 }
                 return;
             }
-            Act::Once { start, ms, .. } if now - start < ms as f64 => return,
+            Act::Once { start, ms, action } if now - start < ms as f64 => {
+                if action == ATTACK && self.lunge > 0.0 && !self.route.is_empty() {
+                    self.advance(world, dt * self.lunge);
+                }
+                return;
+            }
+            Act::Leap {
+                from: (from, lift),
+                to,
+                start,
+                ms,
+            } => {
+                let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
+                let dest = world.cell_to_world(to);
+                let end = world.stacked(to) as f32;
+                self.pos = from.lerp(dest, t);
+                self.cell = world.world_to_cell(self.pos);
+                self.ground = lift + (end - lift) * t;
+                let peak = from.distance(dest) / 3.0 + 20.0;
+                self.lift = self.ground + peak * 4.0 * t * (1.0 - t);
+                if t < 1.0 {
+                    return;
+                }
+                (self.cell, self.lift, self.ground) = (to, end, end);
+                if let Some(at) = self.swing.take() {
+                    self.act = Act::Stand { since: now };
+                    self.strike(now, at, vfs, db);
+                    return;
+                }
+            }
             _ => {}
         }
         if !self.route.is_empty() {
-            if !matches!(self.act, Act::Move { .. }) {
-                self.act = Act::Move { since: now };
-            }
-            let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
-            let cells = dt * CELLS_PER_CLIP / clip_ms;
-            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells)
-            {
+            let cells = if let Act::Run { pace, gone } = &mut self.act {
+                *gone += dt * *pace;
+                dt * *pace
+            } else {
+                if !matches!(self.act, Act::Move { .. }) {
+                    self.act = Act::Move { since: now };
+                }
+                let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
+                dt * CELLS_PER_CLIP / clip_ms
+            };
+            if let Some(dir) = self.advance(world, cells) {
                 self.aim = facing(dir);
             }
-            self.cell = world.world_to_cell(self.pos);
-            let h = world.stacked(self.cell) as f32;
-            self.lift += (h - self.lift).clamp(-cells * 50.0, cells * 50.0);
-            self.ground = self.lift;
-            self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
+            self.turn(dt);
             return;
         }
         if !matches!(self.act, Act::Stand { .. }) {
             self.act = Act::Stand { since: now };
         }
-        self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
+        self.turn(dt);
+    }
+
+    fn turn(&mut self, dt: f32) {
+        // A guard has its own way to.
+        if !self.kind.guard {
+            self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
+        }
+    }
+
+    /// Goes `cells` on along its route; which way, if it moved.
+    fn advance(&mut self, world: &World, cells: f32) -> Option<Vec2> {
+        let dir = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells);
+        self.cell = world.world_to_cell(self.pos);
+        let h = world.stacked(self.cell) as f32;
+        self.lift += (h - self.lift).clamp(-cells * 50.0, cells * 50.0);
+        self.ground = self.lift;
+        dir
     }
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> Pose {
         let (action, frame) = match self.act {
             Act::Stand { since } => {
-                let frames = self.model.frames(vfs, db, STAND) as f32;
-                (STAND, ((now - since) as f32 / STAND_MS) % frames)
+                let stand = if self.kind.guard && now < self.ready_until {
+                    READY
+                } else {
+                    STAND
+                };
+                let frames = self.model.frames(vfs, db, stand) as f32;
+                (stand, ((now - since) as f32 / STAND_MS) % frames)
             }
+            Act::Run { gone, .. } => {
+                let strides = gone / RUN_CELLS;
+                let foot = RUN + (strides as u32 & 1);
+                let frames = self.model.frames(vfs, db, foot) as f32;
+                (foot, strides.fract() * frames)
+            }
+            Act::Leap { start, ms, .. } => {
+                let frames = self.model.frames(vfs, db, JUMP) as f32;
+                (JUMP, (now - start) as f32 / ms * frames)
+            }
+            Act::Once {
+                action: REST,
+                start,
+                ..
+            } => (REST, (now - start) as f32 / STAND_MS),
             Act::Move { since } => {
                 // A walk loops its clip for as long as the route lasts.
                 let frames = self.model.frames(vfs, db, WALK) as f32;

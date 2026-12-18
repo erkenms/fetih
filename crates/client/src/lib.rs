@@ -4926,6 +4926,19 @@ impl Game {
                 now,
             );
         }
+        for m in &self.monsters {
+            let head = m.pos - Vec2::new(0.0, m.lift + m.height());
+            self.ui.speech_bubble(
+                gfx,
+                &mut self.ui_frame,
+                m.bubble.as_ref(),
+                ((head - camera.origin) * camera.scale / dpi).round(),
+                m.dir(),
+                screen,
+                dpi,
+                now,
+            );
+        }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
@@ -9491,7 +9504,7 @@ fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
     let cell_a = game.hero.cell + IVec2::new(2, 0);
     let cell_b = game.hero.cell + IVec2::new(-2, 0);
     for (i, cell) in [(pheasant, cell_a), (robin, cell_b)] {
-        game.monsters[i].appear(&game.world, cell, 10_000, 0.0);
+        game.monsters[i].appear(&game.world, cell, 10_000, 0.0, 0.0);
         game.monsters[i].hp = 10_000;
     }
     let hover = game.monsters[robin].hover();

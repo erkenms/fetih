@@ -174,8 +174,19 @@ pub fn can_jump(
     walkable: impl Fn(IVec2) -> bool,
     altitude: impl Fn(IVec2) -> i32,
 ) -> bool {
+    can_leap(from, to, JUMP_RANGE, walkable, altitude)
+}
+
+/// Whether one that leaps `range` cells can so jump from `from` to `to`.
+pub fn can_leap(
+    from: IVec2,
+    to: IVec2,
+    range: f32,
+    walkable: impl Fn(IVec2) -> bool,
+    altitude: impl Fn(IVec2) -> i32,
+) -> bool {
     to != from
-        && (to - from).as_vec2().length().round() <= JUMP_RANGE
+        && (to - from).as_vec2().length().round() <= range
         && walkable(to)
         && altitude(highest(from, to, &altitude)) - altitude(from) <= JUMP_CLIMB
 }

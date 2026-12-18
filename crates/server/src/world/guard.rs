@@ -1,0 +1,791 @@
+//! City guards: they keep a post or patrol around one, go for monsters that come near and for
+//! heroes whose names flash, call each other to them, look for those they lose sight of, and walk
+//! back when it's over.
+
+use glam::{IVec2, Vec2};
+use net::{Down, Target};
+use rules::geo::{self, paces};
+use rules::skill::BLOW_MS;
+
+use super::{Gait, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World};
+
+/// How far past its reach a guard's blow still lands: it lunges after who runs.
+pub(super) const LUNGE: i32 = 3;
+/// How far from its post it goes after a flashing hero.
+const CHASE: i32 = 250;
+/// How near its post it suffers no monster: on patrol, and where it stands, so monsters that
+/// live by a city don't keep its doors unguarded.
+const CLEAR: i32 = 14;
+const CLEAR_POST: i32 = 8;
+/// How far its call carries.
+const CALL: i32 = 28;
+/// A cell of its run: a hero on foot runs one in 100 ms.
+const RUN_MS: f64 = 110.0;
+/// Cells it runs between two looks at where it's going.
+const STRIDE: f32 = 2.0;
+/// A leap takes this long, and this much more for each cell: a hero's 16 cells take some 620.
+const LEAP_MS: f64 = 180.0;
+const LEAP_CELL_MS: f64 = 21.0;
+const LEAP_RANGE: f32 = 16.0;
+const LEAP_REST_MS: (u32, u32) = (100, 350);
+/// Who jumps it sees come down this long after it took off; only then it knows where.
+const JUMP_SEEN_MS: f64 = 620.0;
+/// A blow out of a leap lands this soon.
+const LEAP_BLOW_MS: f64 = 150.0;
+/// It runs nearer gaps, longer ones after a monster.
+const LEAP_OVER: i32 = 4;
+const LEAP_OVER_MONSTER: i32 = 9;
+const REACTION_MS: (u32, u32) = (150, 400);
+const ANSWER_MS: (u32, u32) = (350, 1000);
+const SWING_MS: (u32, u32) = (850, 1200);
+/// It stands this long as it swings.
+const PLANTED_MS: f64 = 300.0;
+const LOOK_OUT_MS: f64 = 250.0;
+const SEARCH_MS: f64 = 5000.0;
+/// How far round an obstacle it goes.
+const DETOUR: i32 = 24;
+/// What it says waits this long after its last words.
+const HUSH_MS: f64 = 6000.0;
+/// A hero this near its post is worth a look.
+const PASSING: i32 = 5;
+/// Unhurt and at its post, it gets back this share of its life a second.
+const MEND_SHARE: u32 = 10;
+/// How far its head turns either way as it stands.
+const NECK: f32 = 70.0;
+/// A hero that hasn't moved for this long stands.
+const STILL_MS: f64 = 900.0;
+
+/// What a guard is about.
+#[derive(Default)]
+pub(super) struct Duty {
+    target: Option<Target>,
+    /// When it has made up its mind about its target.
+    reacts: f64,
+    looks_out: f64,
+    /// The cell it last saw its target on, and when it got there.
+    seen: Option<(IVec2, f64)>,
+    /// Where its target's jump takes it, and when the guard sees it there.
+    airborne: Option<(IVec2, f64)>,
+    moving: bool,
+    /// Its target's pace at a run, in cells a ms, and whether it keeps its direction.
+    pace: Vec2,
+    steady: bool,
+    /// Where it lost a hero, and until when it looks for it.
+    lost: Option<(IVec2, f64)>,
+    /// In the air until then, and may leap again.
+    lands: f64,
+    next_leap: f64,
+    /// Away from its post, or looking around, since something happened.
+    roused: bool,
+    stroll: Option<IVec2>,
+    /// The rest of its way, last cell first.
+    route: Vec<IVec2>,
+    next_look: f64,
+    mends: f64,
+    hushed: f64,
+    /// Found no way back since then.
+    stuck: Option<f64>,
+    /// The hero its head follows, until then, and where its head points.
+    watches: Option<(u32, f64)>,
+    gaze: f32,
+    pub facing: f32,
+}
+
+impl Duty {
+    /// Of a guard standing the way of `dir`.
+    pub fn facing(dir: u8) -> Self {
+        Self {
+            facing: front(dir),
+            gaze: front(dir),
+            ..Self::default()
+        }
+    }
+}
+
+fn front(dir: u8) -> f32 {
+    f32::from(dir) * 45.0
+}
+
+impl World {
+    fn is_guard(&self, id: u32) -> bool {
+        self.monsters
+            .get(&id)
+            .is_some_and(|m| m.hp > 0 && self.kinds[&self.spawns[m.spawn].kind].guard)
+    }
+
+    fn duty(&mut self, id: u32) -> &mut Duty {
+        &mut self.monsters.get_mut(&id).unwrap().duty
+    }
+
+    fn between(&mut self, (lo, hi): (u32, u32)) -> f64 {
+        f64::from(lo + self.below(hi - lo))
+    }
+
+    /// Guard `id`'s turn to think.
+    pub(super) fn keep_watch(&mut self, id: u32, now: f64) {
+        if now < self.monsters[&id].duty.lands {
+            return;
+        }
+        self.follow(id, now);
+        if now >= self.monsters[&id].duty.looks_out {
+            self.duty(id).looks_out = now + LOOK_OUT_MS;
+            self.look_out(id, now);
+        }
+        let m = &self.monsters[&id];
+        if let Some(target) = m.duty.target {
+            if now >= m.duty.reacts {
+                self.pursue(id, target, now);
+            }
+        } else if let Some((at, until)) = m.duty.lost {
+            self.search(id, at, until, now);
+        } else if m.duty.roused {
+            self.go_back(id, now);
+        } else {
+            self.idle(id, now);
+        }
+    }
+
+    fn clear(&self, m: &Monster) -> i32 {
+        if self.spawns[m.spawn].spread == 0 {
+            CLEAR_POST
+        } else {
+            CLEAR
+        }
+    }
+
+    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes within the chase.
+    fn wanted(&self, id: u32, q: u32, now: f64) -> bool {
+        let m = &self.monsters[&id];
+        self.players.get(&q).is_some_and(|p| {
+            p.hero.map == m.map
+                && p.hurtable(now)
+                && p.infamy(now).crime
+                && paces(p.cell(), m.home) <= CHASE
+        })
+    }
+
+    fn sees(&self, id: u32, q: u32, now: f64) -> bool {
+        self.players.get(&q).is_some_and(|p| {
+            now >= p.fight.status.invisible_until
+                && paces(p.cell(), self.monsters[&id].cell) <= VIEW
+        })
+    }
+
+    /// Keeps track of the target, or of why there is none any more.
+    fn follow(&mut self, id: u32, now: f64) {
+        let Some(target) = self.monsters[&id].duty.target else {
+            return;
+        };
+        match target {
+            Target::Monster(q) => {
+                let m = &self.monsters[&id];
+                let (home, clear) = (m.home, self.clear(m));
+                if self
+                    .monsters
+                    .get(&q)
+                    .is_none_or(|q| q.hp == 0 || paces(q.cell, home) > clear + 4)
+                {
+                    self.forget(id);
+                }
+            }
+            Target::Hero(q) if self.wanted(id, q, now) && self.sees(id, q, now) => {
+                let at = self.players[&q].cell();
+                let d = self.duty(id);
+                // It moves on only once it is down.
+                if let Some((to, down)) = d.airborne
+                    && (to != at || now >= down)
+                {
+                    (d.seen, d.airborne) = (Some((to, now)), None);
+                }
+                match d.seen {
+                    _ if d.airborne.is_some() => {}
+                    Some((last, _)) if hops(at - last) => {
+                        d.airborne = Some((at, now + JUMP_SEEN_MS));
+                        (d.moving, d.pace, d.steady) = (true, Vec2::ZERO, false);
+                    }
+                    Some((last, since)) if last != at => {
+                        // The time it stood there counts for little: it's its way that matters.
+                        let ms = (now - since).clamp(100.0, STILL_MS) as f32;
+                        let pace = (at - last).as_vec2() / ms;
+                        d.steady = pace.dot(d.pace) > 0.8 * pace.length() * d.pace.length();
+                        (d.moving, d.pace) = (true, pace);
+                        d.seen = Some((at, now));
+                    }
+                    Some((_, since)) if now - since > STILL_MS => {
+                        (d.moving, d.pace) = (false, Vec2::ZERO);
+                    }
+                    Some(_) => {}
+                    None => d.seen = Some((at, now)),
+                }
+            }
+            Target::Hero(q) => {
+                let seen = self.monsters[&id].duty.seen;
+                let map = self.monsters[&id].map;
+                let p = self.players.get(&q);
+                let spared =
+                    p.is_some_and(|p| p.hero.map == map && p.hurtable(now) && !p.infamy(now).crime);
+                // A portal or a login away, or unseen: it can't know which. The dead and those
+                // beyond its chase it leaves.
+                let gone =
+                    p.is_none_or(|p| !p.dead() && (p.hero.map != map || !self.sees(id, q, now)));
+                self.forget(id);
+                if spared {
+                    self.say(id, "guard_spared", 50, now);
+                } else if gone && let Some((at, _)) = seen {
+                    self.duty(id).lost = Some((at, now + SEARCH_MS));
+                }
+            }
+        }
+    }
+
+    /// Lets its target be.
+    fn forget(&mut self, id: u32) {
+        let d = self.duty(id);
+        (d.target, d.seen, d.airborne) = (None, None, None);
+        (d.moving, d.pace) = (false, Vec2::ZERO);
+    }
+
+    /// Looks for the hero most worth going for, else a monster no other guard is after.
+    fn look_out(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (map, cell, home, clear) = (m.map, m.cell, m.home, self.clear(m));
+        let sight = self.kinds[&self.spawns[m.spawn].kind].sight;
+        let current = match m.duty.target {
+            Some(Target::Hero(q)) => Some(paces(self.players[&q].cell(), cell)),
+            _ => None,
+        };
+        let nearest = self
+            .player_blocks
+            .near(map, cell, sight)
+            .map(|q| (paces(self.players[&q].cell(), cell), q))
+            .filter(|&(d, q)| d <= sight && self.wanted(id, q, now) && self.sees(id, q, now))
+            .min();
+        if let Some((d, q)) = nearest {
+            // It leaves the one it's after only for one much nearer.
+            if current.is_none_or(|c| d + 8 < c) {
+                self.go_for(id, Target::Hero(q), REACTION_MS, now);
+                self.say(id, "guard_spot", 100, now);
+                self.call(id, q, now);
+            }
+            return;
+        }
+        if self.monsters[&id].duty.target.is_some() {
+            return;
+        }
+        let prey = self
+            .monster_blocks
+            .near(map, cell, CLEAR)
+            .filter(|q| {
+                let m = &self.monsters[q];
+                let kind = &self.kinds[&self.spawns[m.spawn].kind];
+                m.hp > 0 && !kind.guard && !kind.passive && paces(m.cell, home) <= clear
+            })
+            .map(|q| {
+                let taken = self
+                    .monster_blocks
+                    .near(map, cell, CLEAR)
+                    .filter(|&g| g != id && self.is_guard(g))
+                    .any(|g| self.monsters[&g].duty.target == Some(Target::Monster(q)));
+                let d = paces(self.monsters[&q].cell, cell);
+                (d + if taken { CLEAR } else { 0 }, q)
+            })
+            .min();
+        if let Some((_, q)) = prey {
+            self.go_for(id, Target::Monster(q), REACTION_MS, now);
+        }
+    }
+
+    fn go_for(&mut self, id: u32, target: Target, reaction: (u32, u32), now: f64) {
+        let wait = self.between(reaction);
+        let Some(at) = self.target_cell(target) else {
+            return;
+        };
+        let d = self.duty(id);
+        (d.target, d.reacts, d.roused) = (Some(target), now + wait, true);
+        (d.seen, d.airborne) = (Some((at, now)), None);
+        (d.moving, d.pace) = (false, Vec2::ZERO);
+        (d.lost, d.stroll, d.watches) = (None, None, None);
+        self.face(id, at);
+    }
+
+    /// Has the guards in earshot of `id` go for hero `q` too.
+    fn call(&mut self, id: u32, q: u32, now: f64) {
+        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
+        let others: Vec<u32> = self
+            .monster_blocks
+            .near(map, cell, CALL)
+            .filter(|&g| {
+                g != id
+                    && self.is_guard(g)
+                    && paces(self.monsters[&g].cell, cell) <= CALL
+                    && !matches!(self.monsters[&g].duty.target, Some(Target::Hero(_)))
+                    && self.wanted(g, q, now)
+                    && self.sees(g, q, now)
+            })
+            .collect();
+        for g in others {
+            self.go_for(g, Target::Hero(q), ANSWER_MS, now);
+            self.say(g, "guard_answer", 40, now);
+        }
+    }
+
+    /// Hero `by` hit monster `id`: if a guard, that's a crime it answers at once.
+    pub(super) fn defy_guard(&mut self, by: u32, id: u32, now: f64) {
+        if !self
+            .monsters
+            .get(&id)
+            .is_some_and(|m| self.kinds[&self.spawns[m.spawn].kind].guard)
+        {
+            return;
+        }
+        self.turn_criminal(by, now);
+        if self.is_guard(id)
+            && !matches!(self.monsters[&id].duty.target, Some(Target::Hero(_)))
+            && self.wanted(id, by, now)
+            && self.sees(id, by, now)
+        {
+            self.go_for(id, Target::Hero(by), REACTION_MS, now);
+            self.say(id, "guard_spot", 100, now);
+            self.call(id, by, now);
+        }
+    }
+
+    /// Monster `id` killed hero `q`: by a guard it has paid for its crime, and a black name is
+    /// jailed.
+    pub(super) fn struck_down(&mut self, id: u32, q: u32, now: f64) {
+        if !self.is_guard(id) {
+            return;
+        }
+        let p = self.players.get_mut(&q).unwrap();
+        // Its name stops with the hero's next tick, which tells everyone.
+        p.crime_until = p.crime_until.min(now);
+        let jailed = p.infamy(now).black() && !p.jailed();
+        self.say(id, "guard_won", 100, now);
+        if jailed {
+            self.send_to_jail(q, now);
+        }
+    }
+
+    /// Runs, leaps and strikes at its target.
+    fn pursue(&mut self, id: u32, target: Target, now: f64) {
+        let Some(real) = self.target_cell(target) else {
+            return;
+        };
+        let m = &self.monsters[&id];
+        let at = match (target, m.duty.seen) {
+            (Target::Hero(_), Some((seen, _))) => seen,
+            _ => real,
+        };
+        let (cell, next_swing, next_step) = (m.cell, m.next_swing, m.next_step);
+        let reach = self.kinds[&self.spawns[m.spawn].kind].reach;
+        let (moving, pace, next_leap) = (m.duty.moving, m.duty.pace, m.duty.next_leap);
+        let gap = paces(at, cell);
+        let flying = match target {
+            Target::Hero(q) => self.players[&q].fight.status.flying(now),
+            Target::Monster(_) => false,
+        };
+        // It strikes at who runs from a pace farther, and lunges.
+        let strikes = reach + i32::from(moving);
+        if gap <= strikes && paces(real, cell) <= strikes && now >= next_swing && !flying {
+            let wait = self.between(SWING_MS);
+            let m = self.monsters.get_mut(&id).unwrap();
+            m.next_swing = now + wait;
+            m.next_step = m.next_step.max(now + PLANTED_MS);
+            m.duty.facing = geo::facing(cell, at);
+            m.duty.gaze = m.duty.facing;
+            let soon = now - m.duty.lands < 150.0;
+            let blow = if soon { LEAP_BLOW_MS } else { BLOW_MS };
+            self.monster_swings(id, target, blow, now);
+            return;
+        }
+        if now < next_step || (gap <= reach && cell != at) {
+            return;
+        }
+        // Who walks off at its own pace it would never catch on foot.
+        let over = match target {
+            Target::Hero(_) if moving => strikes,
+            Target::Hero(_) => LEAP_OVER,
+            Target::Monster(_) => LEAP_OVER_MONSTER,
+        };
+        if gap > over && now >= next_leap && self.leap(id, at, pace, now) {
+            return;
+        }
+        let near = self.beside(id, at);
+        if !self.go(id, near, STRIDE, now) && !self.leap(id, at, pace, now) {
+            self.monsters.get_mut(&id).unwrap().next_step = now + 400.0;
+        }
+    }
+
+    /// The cell by `at` nearest guard `id` where no other guard stands, so they surround it.
+    fn beside(&self, id: u32, at: IVec2) -> IVec2 {
+        let m = &self.monsters[&id];
+        let Some(Some(map)) = self.maps.get(&m.map) else {
+            return at;
+        };
+        NEIGHBORS
+            .into_iter()
+            .map(|d| at + d)
+            .filter(|&c| map.can_step(c, at) && !self.guarded(id, c))
+            .min_by_key(|&c| (c - m.cell).length_squared())
+            .unwrap_or(at)
+    }
+
+    /// Whether a guard other than `id` stands on `cell` of its map.
+    fn guarded(&self, id: u32, cell: IVec2) -> bool {
+        self.monster_blocks
+            .near(self.monsters[&id].map, cell, 0)
+            .any(|g| g != id && self.monsters[&g].cell == cell && self.is_guard(g))
+    }
+
+    /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, or as far
+    /// that way as it can.
+    fn leap(&mut self, id: u32, at: IVec2, pace: Vec2, now: f64) -> bool {
+        let m = &self.monsters[&id];
+        if now < m.duty.next_leap || now < m.next_step {
+            return false;
+        }
+        let (cell, home) = (m.cell, m.home);
+        let Some(Some(map)) = self.maps.get(&m.map) else {
+            return false;
+        };
+        let flight = |to: IVec2| LEAP_MS + LEAP_CELL_MS * f64::from(geo_cells(cell, to));
+        let ahead = if m.duty.steady {
+            at + (pace * flight(at) as f32).round().as_ivec2()
+        } else {
+            at
+        };
+        let aim = if map.walkable(ahead) { ahead } else { at };
+        let reach = LEAP_RANGE - 1.0;
+        let way = (aim - cell).as_vec2();
+        let aim = if way.length() > reach {
+            cell + (way.clamp_length_max(reach)).round().as_ivec2()
+        } else {
+            aim
+        };
+        let landing = (-2..=2)
+            .flat_map(|y| (-2..=2).map(move |x| aim + IVec2::new(x, y)))
+            .filter(|&c| {
+                c != at
+                    && c != cell
+                    && paces(c, home) <= CHASE
+                    && geo::can_leap(
+                        cell,
+                        c,
+                        LEAP_RANGE,
+                        |c| map.walkable(c),
+                        |c| map.altitude(c),
+                    )
+                    && !self.guarded(id, c)
+            })
+            .min_by_key(|&c| {
+                let off = (c - aim).length_squared();
+                (if off == 0 { 1 } else { off }, (c - cell).length_squared())
+            });
+        // A leap that gains nothing is none.
+        let Some(to) = landing.filter(|&c| paces(c, aim) < paces(cell, aim)) else {
+            return false;
+        };
+        let ms = flight(to);
+        let rest = self.between(LEAP_REST_MS);
+        let m = self.monsters.get_mut(&id).unwrap();
+        (m.duty.lands, m.duty.next_leap) = (now + ms, now + ms + rest);
+        m.duty.facing = geo::facing(cell, to);
+        m.duty.gaze = m.duty.facing;
+        m.next_step = now + ms;
+        self.move_monster(id, to, Gait::Leap(ms));
+        true
+    }
+
+    /// Goes up to `stride` cells toward `to`, one at a walk, more at a run; false without
+    /// a way.
+    fn go(&mut self, id: u32, to: IVec2, stride: f32, now: f64) -> bool {
+        let m = &self.monsters[&id];
+        if m.cell == to || now < m.next_step {
+            return true;
+        }
+        let from = m.cell;
+        let Some(Some(map)) = self.maps.get(&m.map) else {
+            return false;
+        };
+        let known = m.duty.route.first() == Some(&to)
+            && m.duty
+                .route
+                .last()
+                .is_some_and(|&c| paces(c, from) == 1 && map.can_step(from, c));
+        let mut route = if known {
+            m.duty.route.clone()
+        } else {
+            let Some(mut way) = way(map, from, to) else {
+                return false;
+            };
+            way.reverse();
+            way
+        };
+        let (mut end, mut cells) = (from, 0.0);
+        while let Some(&cell) = route.last() {
+            let next = cells + geo_cells(end, cell);
+            // It turns corners where they are.
+            if cells > 0.0 && (next > stride || cell - end != (end - from).signum()) {
+                break;
+            }
+            (end, cells) = (cell, next);
+            route.pop();
+        }
+        let run = stride > 1.0;
+        let slow = if now < m.marks.slow_until {
+            rules::status::SLOW_STEP
+        } else {
+            1.0
+        };
+        let ms = slow
+            * if run {
+                RUN_MS * f64::from(cells)
+            } else {
+                STEP_MS
+            };
+        let m = self.monsters.get_mut(&id).unwrap();
+        // Ticks come late by up to one; its pace holds over many steps.
+        m.next_step = m.next_step.max(now - 100.0) + ms;
+        m.duty.facing = geo::facing(from, end);
+        m.duty.gaze = m.duty.facing;
+        m.duty.route = route;
+        self.move_monster(id, end, if run { Gait::Run(ms) } else { Gait::Walk });
+        true
+    }
+
+    /// Runs to where it last saw a hero and looks around.
+    fn search(&mut self, id: u32, at: IVec2, until: f64, now: f64) {
+        if now >= until {
+            self.duty(id).lost = None;
+            self.say(id, "guard_lost", 60, now);
+            return;
+        }
+        if paces(self.monsters[&id].cell, at) > 1 && self.go(id, at, STRIDE, now) {
+            return;
+        }
+        if now >= self.monsters[&id].duty.next_look {
+            let wait = self.between((900, 1500));
+            self.duty(id).next_look = now + wait;
+            let d = &self.monsters[&id].duty;
+            let (facing, gaze) = (d.facing, d.gaze);
+            if self.below(3) == 0 {
+                self.turn(id, facing + if gaze < facing { -90.0 } else { 90.0 });
+            } else {
+                self.glance(id, gaze >= facing);
+            }
+        }
+    }
+
+    /// Returns to its post: at a run from afar, else walking.
+    fn go_back(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (cell, home) = (m.cell, m.home);
+        if cell == home {
+            let d = self.duty(id);
+            (d.roused, d.stuck, d.next_look) = (false, None, now + 3000.0);
+            let dir = self.spawns[self.monsters[&id].spawn].dir;
+            self.turn(id, front(dir));
+            return;
+        }
+        let stride = if paces(cell, home) > 12 { STRIDE } else { 1.0 };
+        if self.go(id, home, stride, now) {
+            self.duty(id).stuck = None;
+        } else if !self.leap(id, home, Vec2::ZERO, now) {
+            let since = *self.duty(id).stuck.get_or_insert(now);
+            if now - since > 10_000.0 {
+                self.move_monster(id, home, Gait::Born);
+            }
+        }
+    }
+
+    /// At its post: mends, looks at who passes, or strolls about its patrol.
+    fn idle(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (cell, hp, life) = (m.cell, m.hp, m.life);
+        let spawn = &self.spawns[m.spawn];
+        let (map, at, spread) = (spawn.map, spawn.at, spawn.spread);
+        if hp < life && now >= m.duty.mends {
+            let m = self.monsters.get_mut(&id).unwrap();
+            m.duty.mends = now + 1000.0;
+            m.hp = (hp + life * MEND_SHARE / 100).min(life);
+            let hp = m.hp;
+            self.tell_monster_watchers(id, Down::MonsterHealed { id, hp });
+        }
+        if let Some(to) = self.monsters[&id].duty.stroll {
+            if cell == to || !self.go(id, to, 1.0, now) {
+                let wait = self.between((2500, 8000));
+                let d = self.duty(id);
+                (d.stroll, d.next_look) = (None, now + wait);
+            }
+            return;
+        }
+        if let Some((q, until)) = self.monsters[&id].duty.watches {
+            let there = self
+                .players
+                .get(&q)
+                .filter(|p| now < until && p.hero.map == map && !p.dead())
+                .map(|p| p.cell())
+                .filter(|&at| at != cell && paces(at, cell) <= PASSING + 3);
+            let facing = self.monsters[&id].duty.facing;
+            match there.map(|at| geo::facing(cell, at)) {
+                Some(way) if off(facing, way).abs() <= NECK + 15.0 => self.look(id, way),
+                _ => {
+                    self.duty(id).watches = None;
+                    self.look(id, facing);
+                }
+            }
+            return;
+        }
+        if now < self.monsters[&id].duty.next_look {
+            return;
+        }
+        let wait = self.between((2500, 7500));
+        let d = self.duty(id);
+        d.next_look = now + wait;
+        let facing = d.facing;
+        // After a glance it looks ahead again.
+        if d.gaze != facing {
+            self.look(id, facing);
+            return;
+        }
+        let passing = self
+            .player_blocks
+            .near(map, cell, PASSING)
+            .filter(|q| {
+                let p = &self.players[q];
+                p.cell() != cell
+                    && !p.dead()
+                    && now >= p.fight.status.invisible_until
+                    && paces(p.cell(), cell) <= PASSING
+                    && off(facing, geo::facing(cell, p.cell())).abs() <= NECK
+            })
+            .min_by_key(|q| paces(self.players[q].cell(), cell));
+        let roll = self.below(100);
+        match passing {
+            Some(q) if roll < 60 => {
+                let until = now + self.between((2000, 5000));
+                self.duty(id).watches = Some((q, until));
+                self.say(id, "guard_greet", 8, now);
+            }
+            _ if roll < 15 => {
+                self.tell_monster_watchers(id, Down::MonsterRest(id));
+            }
+            _ if spread > 0 => {
+                let r = 2 * spread as u32 + 1;
+                let to =
+                    at + IVec2::new(self.below(r) as i32 - spread, self.below(r) as i32 - spread);
+                if self.walkable(map, to) {
+                    self.duty(id).stroll = Some(to);
+                }
+            }
+            _ if roll < 60 => {
+                let left = self.below(2) == 0;
+                self.glance(id, left);
+            }
+            _ => {}
+        }
+    }
+
+    fn face(&mut self, id: u32, at: IVec2) {
+        let cell = self.monsters[&id].cell;
+        if at != cell {
+            self.turn(id, geo::facing(cell, at));
+        }
+    }
+
+    /// Turns its head some way to a side.
+    fn glance(&mut self, id: u32, left: bool) {
+        let way = 25.0 + self.below(40) as f32;
+        let facing = self.monsters[&id].duty.facing;
+        self.look(id, facing + if left { -way } else { way });
+    }
+
+    /// Turns its head toward `facing`.
+    fn look(&mut self, id: u32, facing: f32) {
+        let d = self.duty(id);
+        if d.gaze != facing {
+            d.gaze = facing;
+            self.tell_monster_watchers(id, Down::MonsterLook { id, facing });
+        }
+    }
+
+    /// Turns its body, its head ahead.
+    fn turn(&mut self, id: u32, facing: f32) {
+        let d = self.duty(id);
+        (d.facing, d.gaze) = (facing, facing);
+        self.tell_monster_watchers(id, Down::MonsterTurn { id, facing });
+    }
+
+    /// Says one of `key`'s lines, `chance` times in a hundred, unless it just spoke.
+    fn say(&mut self, id: u32, key: &str, chance: u32, now: f64) {
+        if now < self.monsters[&id].duty.hushed || self.below(100) >= chance {
+            return;
+        }
+        self.duty(id).hushed = now + HUSH_MS;
+        let lines: Vec<&str> = data::text(key).lines().collect();
+        let text = lines[self.below(lines.len() as u32) as usize].to_string();
+        self.tell_monster_watchers(id, Down::MonsterSay { id, text });
+    }
+}
+
+/// Degrees from `from` round to `to`, either way.
+fn off(from: f32, to: f32) -> f32 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// Whether a move was a jump.
+fn hops(hop: IVec2) -> bool {
+    hop.abs().max_element() > 4
+}
+
+/// Cells from `a` to `b`, as the crow flies.
+fn geo_cells(a: IVec2, b: IVec2) -> f32 {
+    (b - a).as_vec2().length()
+}
+
+/// The cells to walk from `from` to `to`: straight if it can, else the shortest way round that
+/// strays no more than `DETOUR` cells.
+fn way(map: &Map, from: IVec2, to: IVec2) -> Option<Vec<IVec2>> {
+    let (mut straight, mut cell) = (Vec::new(), from);
+    while cell != to {
+        let next = cell + (to - cell).signum();
+        if !map.can_step(cell, next) {
+            break;
+        }
+        straight.push(next);
+        cell = next;
+    }
+    if cell == to {
+        return Some(straight);
+    }
+    let reach = paces(from, to) + DETOUR;
+    let side = reach * 2 + 1;
+    let index = |c: IVec2| {
+        let c = c - from + IVec2::splat(reach);
+        (c.x >= 0 && c.y >= 0 && c.x < side && c.y < side).then_some((c.y * side + c.x) as usize)
+    };
+    index(to)?;
+    let mut came: Vec<Option<IVec2>> = vec![None; (side * side) as usize];
+    came[index(from)?] = Some(from);
+    let mut queue = std::collections::VecDeque::from([from]);
+    while let Some(cell) = queue.pop_front() {
+        if cell == to {
+            let mut back = vec![to];
+            while let Some(prev) = came[index(*back.last()?)?].filter(|&p| p != from) {
+                back.push(prev);
+            }
+            back.reverse();
+            return Some(back);
+        }
+        for next in NEIGHBORS.map(|d| cell + d) {
+            if let Some(i) = index(next)
+                && came[i].is_none()
+                && map.can_step(cell, next)
+            {
+                came[i] = Some(cell);
+                queue.push_back(next);
+            }
+        }
+    }
+    None
+}

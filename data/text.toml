@@ -310,6 +310,15 @@ create_confirm = "Bu karakteri oluşturmak istiyor musun?"
 body_big = "İri"
 body_small = "Ufak"
 
+# What city guards say, one line or another: spotting a flashing hero, called by another guard, losing one, striking one
+# down, letting one go, hit by a hero, and to passers-by.
+guard_spot = "Dur, suçlu!\nOlduğun yerde kal!\nKanun adına, teslim ol!"
+guard_answer = "Geliyorum!\nEtrafını sarın!\nKaçmasına izin vermeyin!"
+guard_lost = "Nereye kayboldu?\nBuralarda bir yerde olmalı..."
+guard_won = "Adalet yerini buldu.\nBir suçlu eksildi."
+guard_spared = "Bu seferlik gidebilirsin.\nGözüm üzerinde."
+guard_greet = "İyi yolculuklar.\nYolda dikkatli ol.\nBurada güvendesin."
+
 # The login and hero select screens.
 login_email = "E-posta:"
 login_password = "Parola:"  # Password:

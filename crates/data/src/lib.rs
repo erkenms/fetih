@@ -89,6 +89,9 @@ pub struct Monster {
     pub boss: bool,
     /// Stands where it was put and never hits back: a target to practise on, worth nothing.
     pub passive: bool,
+    /// Hunts monsters and flashing heroes, and keeps a post: stands at it, or with a spread,
+    /// patrols it.
+    pub guard: bool,
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
@@ -105,7 +108,7 @@ pub struct Monster {
 impl Monster {
     /// Bosses and guards never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
-        self.boss || self.key.starts_with("guard")
+        self.boss || self.guard
     }
 }
 
@@ -116,6 +119,8 @@ pub struct Spawn {
     pub spread: i32,
     pub amount: u32,
     pub respawn_secs: u32,
+    /// The way a guard stands here, as an NPC's.
+    pub dir: u8,
 }
 
 pub struct Npc {
@@ -1324,6 +1329,8 @@ struct RawMonster {
     boss: bool,
     #[serde(default)]
     passive: bool,
+    #[serde(default)]
+    guard: bool,
     size: u32,
     attack: (u32, u32),
     #[serde(default)]
@@ -1349,6 +1356,8 @@ struct RawSpawn {
     spread: i32,
     amount: u32,
     respawn: u32,
+    #[serde(default)]
+    dir: u8,
 }
 
 #[derive(Deserialize)]
@@ -1551,6 +1560,7 @@ fn load() -> Result<Data, String> {
                 life: m.life.max(1),
                 boss: m.boss,
                 passive: m.passive,
+                guard: m.guard,
                 size: m.size,
                 attack: m.attack,
                 defense: m.defense,
@@ -1579,6 +1589,7 @@ fn load() -> Result<Data, String> {
                 spread: s.spread,
                 amount: s.amount,
                 respawn_secs: s.respawn,
+                dir: s.dir,
             });
         }
     }

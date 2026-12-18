@@ -758,10 +758,38 @@ pub enum Down {
         kind: String,
         cell: Cell,
         hp: u32,
+        facing: f32,
     },
     MonsterWalk {
         id: u32,
         cell: Cell,
+    },
+    /// It runs or leaps to `cell`, there in `ms`.
+    MonsterRush {
+        id: u32,
+        cell: Cell,
+        ms: u32,
+        leap: bool,
+    },
+    /// It turns to face this way, in degrees.
+    MonsterTurn {
+        id: u32,
+        facing: f32,
+    },
+    /// It turns only its head that way.
+    MonsterLook {
+        id: u32,
+        facing: f32,
+    },
+    /// It stretches where it stands.
+    MonsterRest(u32),
+    MonsterSay {
+        id: u32,
+        text: String,
+    },
+    MonsterHealed {
+        id: u32,
+        hp: u32,
     },
     /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
     MonsterHurt {
@@ -779,10 +807,10 @@ pub enum Down {
         cell: Cell,
     },
     MonsterGone(u32),
-    /// Monster `id` swings at hero `hero`.
+    /// Monster `id` swings at `target`.
     MonsterAttack {
         id: u32,
-        hero: u32,
+        target: Target,
     },
     FatalStrike {
         id: u32,

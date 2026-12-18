@@ -344,6 +344,8 @@ pub struct Model {
     smooth_scratch: SmoothScratch,
     view_pos: Vec<Vec3>,
     heights: Vec<f32>,
+    /// Degrees a guard's head is turned off its body.
+    pub gaze: f32,
 }
 
 impl Model {
@@ -403,6 +405,7 @@ impl Model {
             smooth_scratch: SmoothScratch::default(),
             view_pos: Vec::new(),
             heights: Vec::new(),
+            gaze: 0.0,
         })
     }
 
@@ -484,6 +487,7 @@ impl Model {
             smooth_scratch: SmoothScratch::default(),
             view_pos: Vec::new(),
             heights: Vec::new(),
+            gaze: 0.0,
         })
     }
 
@@ -784,6 +788,9 @@ impl Model {
             .filter_map(|&(sm, motion, parent, depth_bias)| {
                 let texture = sm.texture.as_deref()?;
                 sample_skin(motion, pose.frame, sm.mesh.initial, &mut scratch);
+                if self.gaze != 0.0 {
+                    turn_head(sm, self.gaze, &mut scratch);
+                }
                 let world: Vec<Vec3> = sm
                     .mesh
                     .vertices
@@ -1424,6 +1431,29 @@ fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec
     }
 }
 
+/// The guards' neck and head bones.
+const NECK: usize = 5;
+const HEAD: usize = 6;
+
+/// Turns a guard's head `deg` about its neck, which follows half way.
+fn turn_head(sm: &SubMesh, deg: f32, bones: &mut [Mat4]) {
+    let (mut pivot, mut n) = (Vec3::ZERO, 0.0);
+    for v in &sm.mesh.vertices {
+        if v.bones[0] as usize == NECK {
+            pivot += skin(bones, sm.mesh.initial, v);
+            n += 1.0;
+        }
+    }
+    if n == 0.0 || bones.len() <= HEAD {
+        return;
+    }
+    let pivot = Mat4::from_translation(pivot / n);
+    for (bone, deg) in [(NECK, deg / 2.0), (HEAD, deg)] {
+        bones[bone] =
+            pivot * Mat4::from_rotation_z(deg.to_radians()) * pivot.inverse() * bones[bone];
+    }
+}
+
 fn skin(bones: &[Mat4], initial: Mat4, v: &tq::c3::Vertex) -> Vec3 {
     let bone = |b: u32| bones.get(b as usize).copied().unwrap_or(initial);
     let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
@@ -1575,6 +1605,12 @@ pub fn dir(facing: f32) -> u8 {
 pub fn turn(from: f32, to: f32, deg: f32) -> f32 {
     let d = (to - from + 180.0).rem_euclid(360.0) - 180.0;
     from + d.clamp(-deg, deg)
+}
+
+/// `turn` that slows down as it gets there.
+pub fn ease(from: f32, to: f32, deg_ms: f32, dt: f32) -> f32 {
+    let off = (to - from + 180.0).rem_euclid(360.0) - 180.0;
+    turn(from, to, (off.abs() * 0.008 + 0.01).min(deg_ms) * dt)
 }
 
 #[cfg(test)]

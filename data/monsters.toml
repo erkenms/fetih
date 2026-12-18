@@ -3,8 +3,8 @@
 # `reach`/`sight`: cells it hits from and sees a hero from (it goes for heroes on sight);
 # `loot`: most silver it drops and the potions it may drop. `npc`: `look` is the client's NPC
 # model instead. `passive`: never moves or hits back and gives no experience or loot, to
-# practise on.
-# `defense`: takes off blows as a hero's does.
+# practise on. `guard`: hunts monsters and heroes whose names flash, and gives nothing; it stands
+# where it was put, or patrols its spawn's spread. `defense`: takes off blows as a hero's does.
 # A name's comment is the client's English name for the monster.
 
 [stake]
@@ -29,6 +29,42 @@ size = 100
 attack = [0, 0]
 reach = 0
 sight = 0
+
+[city_guard]
+name = "Muhafız"  # Guard, inside a city: the highest rank, red
+look = 900
+guard = true
+level = 140
+life = 5000
+size = 100
+attack = [1200, 1600]
+defense = 700
+reach = 1
+sight = 18
+
+[gate_guard]
+name = "Muhafız"  # Guard, at a city's doors: blue
+look = 920
+guard = true
+level = 140
+life = 5000
+size = 100
+attack = [900, 1200]
+defense = 600
+reach = 1
+sight = 18
+
+[road_guard]
+name = "Muhafız"  # Guard, out of the cities: yellow
+look = 910
+guard = true
+level = 140
+life = 5000
+size = 100
+attack = [600, 900]
+defense = 500
+reach = 1
+sight = 18
 
 [pheasant]
 name = "Sülün"  # Pheasant

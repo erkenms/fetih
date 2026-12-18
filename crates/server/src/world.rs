@@ -16,6 +16,7 @@ use crate::db::Db;
 
 mod edit;
 mod fight;
+mod guard;
 use crate::npc::{self, Npc, Reply};
 
 /// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
@@ -100,6 +101,8 @@ struct Spawn {
     amount: u32,
     respawn_ms: f64,
     kind: String,
+    /// The way a guard stands here, 0-7.
+    dir: u8,
     /// Its place among its map's in `data/spawns.toml`.
     toml: Option<usize>,
     /// A game master's one monster, gone once dead.
@@ -347,6 +350,18 @@ struct Monster {
     next_step: f64,
     returning: bool,
     marks: fight::Marks,
+    duty: guard::Duty,
+}
+
+/// How a monster gets to a cell.
+#[derive(Clone, Copy)]
+enum Gait {
+    Walk,
+    /// Running or leaping, there in so many ms.
+    Run(f64),
+    Leap(f64),
+    /// Born there.
+    Born,
 }
 
 struct Trade {
@@ -543,6 +558,7 @@ fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
         kind: spawns[m.spawn].kind.clone(),
         cell: m.cell.to_array(),
         hp: m.hp,
+        facing: m.duty.facing,
     }
 }
 
@@ -570,6 +586,7 @@ impl World {
                 amount: s.amount,
                 respawn_ms: f64::from(s.respawn_secs) * 1000.0,
                 kind: s.monster.clone(),
+                dir: s.dir,
                 toml: Some(
                     data::get().spawns[..i]
                         .iter()
@@ -724,8 +741,9 @@ impl World {
         let Some(home) = self.spawn_cell(spawn) else {
             return;
         };
-        let (map, life) = (
+        let (map, dir, life) = (
             self.spawns[spawn].map,
+            self.spawns[spawn].dir,
             self.kinds[&self.spawns[spawn].kind].life,
         );
         let id = self.next_monster;
@@ -752,6 +770,7 @@ impl World {
                 next_step: 0.0,
                 returning: false,
                 marks: fight::Marks::default(),
+                duty: guard::Duty::facing(dir),
             },
         );
     }
@@ -1111,11 +1130,19 @@ impl World {
         );
     }
 
-    fn move_monster(&mut self, id: u32, cell: IVec2, born: bool) {
+    fn move_monster(&mut self, id: u32, cell: IVec2, gait: Gait) {
         let now = self.now();
         let m = self.monsters.get_mut(&id).unwrap();
         let (map, from) = (m.map, m.cell);
-        (m.cell, m.left, m.stepped) = (cell, if born { cell } else { from }, now);
+        (m.cell, m.left, m.stepped) = (
+            cell,
+            if matches!(gait, Gait::Born) {
+                cell
+            } else {
+                from
+            },
+            now,
+        );
         self.monster_blocks.move_role(id, (map, from), (map, cell));
         for hero in self.player_blocks.near(map, from, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
@@ -1130,15 +1157,17 @@ impl World {
             }
             let msg = if p.monsters.insert(id) {
                 monster_appear(&self.spawns, m, id)
-            } else if born {
-                Down::MonsterBorn {
-                    id,
-                    cell: cell.to_array(),
-                }
             } else {
-                Down::MonsterWalk {
-                    id,
-                    cell: cell.to_array(),
+                let cell = cell.to_array();
+                match gait {
+                    Gait::Born => Down::MonsterBorn { id, cell },
+                    Gait::Walk => Down::MonsterWalk { id, cell },
+                    Gait::Run(ms) | Gait::Leap(ms) => Down::MonsterRush {
+                        id,
+                        cell,
+                        ms: ms as u32,
+                        leap: matches!(gait, Gait::Leap(_)),
+                    },
                 }
             };
             p.tell(msg);
@@ -1198,11 +1227,15 @@ impl World {
                 self.remove_monster(id);
             } else if m.hp == 0 {
                 let (spawn, fallback) = (m.spawn, m.home);
+                let dir = self.spawns[spawn].dir;
                 let home = self.spawn_cell(spawn).unwrap_or(fallback);
                 let m = self.monsters.get_mut(&id).unwrap();
                 (m.hp, m.home) = (m.life, home);
+                m.duty = guard::Duty::facing(dir);
                 m.next_wander = now + WANDER_MS.1 as f64;
-                self.move_monster(id, home, true);
+                self.move_monster(id, home, Gait::Born);
+            } else if self.kinds[&self.spawns[self.monsters[&id].spawn].kind].guard {
+                self.keep_watch(id, now);
             } else if !self.think(id, now) && now >= self.monsters[&id].next_wander {
                 let m = &self.monsters[&id];
                 let (map, home, cell) = (m.map, m.home, m.cell);
@@ -1210,7 +1243,7 @@ impl World {
                 let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
                 self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
                 if far(home, goal) <= WANDER && self.can_step(map, cell, goal) {
-                    self.move_monster(id, goal, false);
+                    self.move_monster(id, goal, Gait::Walk);
                 }
             }
         }
@@ -1279,8 +1312,7 @@ impl World {
         if far(at, cell) <= reach {
             if now >= m.next_swing {
                 self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
-                self.tell_monster_watchers(id, Down::MonsterAttack { id, hero });
-                self.monster_swings(id, hero, now);
+                self.monster_swings(id, net::Target::Hero(hero), rules::skill::BLOW_MS, now);
             }
         } else if now >= m.next_step {
             self.step(id, at, reach, now);
@@ -1302,7 +1334,7 @@ impl World {
             };
         if let Some(next) = next {
             m.next_swing = m.next_swing.max(now + LANDING_MS);
-            self.move_monster(id, next, false);
+            self.move_monster(id, next, Gait::Walk);
         }
     }
 
@@ -3443,7 +3475,7 @@ mod tests {
         world.relocate(1, map, outside);
         world.relocate(2, map, edge.to_array());
         let monster = *world.monsters.keys().next().unwrap();
-        world.move_monster(monster, edge, false);
+        world.move_monster(monster, edge, Gait::Walk);
         let item = world.next_ground;
         world.put_ground(map, edge, Loot::Silver(1), None, world.now());
         assert!(one.try_iter().all(|msg| match msg {
@@ -3485,7 +3517,7 @@ mod tests {
                 .any(|msg| matches!(msg, Down::Appear { id: 1, .. }))
         );
 
-        world.move_monster(monster, edge + IVec2::X * VIEW, false);
+        world.move_monster(monster, edge + IVec2::X * VIEW, Gait::Walk);
         assert!(
             one.try_iter()
                 .any(|msg| matches!(msg, Down::MonsterGone(id) if id == monster))
@@ -3496,12 +3528,12 @@ mod tests {
                 .near(map, edge, 0)
                 .any(|id| id == monster)
         );
-        world.move_monster(monster, edge, false);
+        world.move_monster(monster, edge, Gait::Walk);
         assert!(
             one.try_iter()
                 .any(|msg| matches!(msg, Down::MonsterAppear { id, .. } if id == monster))
         );
-        world.move_monster(monster, edge, true);
+        world.move_monster(monster, edge, Gait::Born);
         assert!(
             one.try_iter()
                 .any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster))
@@ -3873,6 +3905,175 @@ mod tests {
     fn land(world: &mut World) {
         let later = world.now() + 3000.0;
         world.fight_tick(later);
+    }
+
+    /// The guard by `at`, alone on its map but for heroes.
+    fn lone_guard(world: &mut World, map: MapId, at: IVec2) -> u32 {
+        world.map(map);
+        let guard = *world
+            .monsters
+            .iter()
+            .filter(|(_, m)| m.map == map && world.kinds[&world.spawns[m.spawn].kind].guard)
+            .min_by_key(|(_, m)| far(m.home, at))
+            .unwrap()
+            .0;
+        let others: Vec<u32> = world
+            .monsters
+            .keys()
+            .copied()
+            .filter(|&m| m != guard)
+            .collect();
+        for m in others {
+            world.remove_monster(m);
+        }
+        guard
+    }
+
+    #[test]
+    fn every_guard_stands_on_open_ground() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        for i in 0..world.spawns.len() {
+            let s = world.spawns[i].clone();
+            if world.kinds[&s.kind].guard {
+                assert!(world.walkable(s.map, s.at), "{} {}", s.map, s.at);
+                // It can walk off its post.
+                assert!(
+                    NEIGHBORS
+                        .iter()
+                        .any(|&d| world.can_step(s.map, s.at, s.at + d)),
+                    "{} {}",
+                    s.map,
+                    s.at
+                );
+            }
+        }
+    }
+
+    /// Runs fights and guards for `secs` from `now`, calling `each` before every tick, and gives
+    /// when that ends.
+    fn watch(world: &mut World, now: f64, secs: u32, mut each: impl FnMut(&mut World, u32)) -> f64 {
+        for tick in 0..secs * 10 {
+            each(world, tick);
+            let now = now + f64::from(tick) * 100.0;
+            world.fight_tick(now);
+            let guards: Vec<u32> = world
+                .monsters
+                .iter()
+                .filter(|(_, m)| m.hp > 0 && world.kinds[&world.spawns[m.spawn].kind].guard)
+                .map(|(&id, _)| id)
+                .collect();
+            for id in guards {
+                world.keep_watch(id, now);
+            }
+        }
+        now + f64::from(secs) * 1000.0
+    }
+
+    /// The desert's field before its east door, whose guard stands here.
+    const DOOR: IVec2 = IVec2::new(549, 654);
+
+    #[test]
+    fn a_guard_strikes_down_only_the_flashing_and_returns_to_its_post() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Outlaw");
+        let desert = map("desert_city");
+        let guard = lone_guard(&mut world, desert, DOOR);
+        world.relocate(1, desert, (DOOR + IVec2::X * 8).to_array());
+        world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+        let now = world.now();
+        let now = watch(&mut world, now, 20, |_, _| {});
+        assert_eq!(world.monsters[&guard].cell, DOOR, "it keeps its post");
+        assert!(!world.players[&1].dead(), "the innocent are safe");
+
+        world.turn_criminal(1, now);
+        inbox.try_iter().for_each(drop);
+        let now = watch(&mut world, now, 5, |_, _| {});
+        assert!(world.players[&1].dead());
+        assert!(!world.players[&1].infamy(now).crime, "it paid for it");
+        let heard: Vec<Down> = inbox.try_iter().collect();
+        assert!(heard.iter().any(|m| matches!(m, Down::MonsterSay { .. })));
+        assert!(heard.iter().any(|m| matches!(m, Down::MonsterRush { .. })));
+
+        let now = watch(&mut world, now, 20, |_, _| {});
+        assert_eq!(world.monsters[&guard].cell, DOOR);
+        // It gets its life back there.
+        world.monsters.get_mut(&guard).unwrap().hp = 1;
+        watch(&mut world, now, 15, |_, _| {});
+        assert_eq!(world.monsters[&guard].hp, world.monsters[&guard].life);
+    }
+
+    #[test]
+    fn guards_catch_a_hero_that_runs() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _inbox = join(&mut world, 1, "Runner");
+        let desert = map("desert_city");
+        lone_guard(&mut world, desert, DOOR);
+        world.relocate(1, desert, (DOOR + IVec2::X * 8).to_array());
+        world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+        let now = world.now();
+        world.turn_criminal(1, now);
+        watch(&mut world, now, 12, |world, tick| {
+            // Two cells each 200 ms, as a hero on foot.
+            let to = world.players[&1].cell() + IVec2::X * 2;
+            if tick % 2 == 0 && !world.players[&1].dead() && world.walkable(desert, to) {
+                world.place_player(1, desert, to.to_array());
+                world.refresh(1);
+            }
+        });
+        assert!(world.players[&1].dead());
+    }
+
+    #[test]
+    fn guards_call_each_other_and_clear_monsters_for_nothing() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _inbox = join(&mut world, 1, "Outlaw");
+        let desert = map("desert_city");
+        let guard = lone_guard(&mut world, desert, DOOR);
+        let spawn = |world: &mut World, kind: &str, at: IVec2| {
+            let spawn = world.spawns.len();
+            let model = world.spawns[0].clone();
+            world.spawns.push(Spawn {
+                map: desert,
+                at,
+                spread: 0,
+                kind: kind.into(),
+                ..model
+            });
+            let id = world.next_monster;
+            world.add_monster(spawn, world.now());
+            id
+        };
+        let fellow = spawn(&mut world, "gate_guard", DOOR + IVec2::new(0, 24));
+        let prey = spawn(&mut world, "pheasant", DOOR + IVec2::new(7, 1));
+        world.relocate(1, desert, (DOOR + IVec2::X * 14).to_array());
+        let ground = world.ground.len();
+        let now = world.now();
+        let now = watch(&mut world, now, 4, |_, _| {});
+        assert_eq!(world.monsters[&prey].hp, 0);
+        assert_eq!(world.ground.len(), ground);
+        assert_eq!(world.players[&1].hero.exp, 0);
+
+        // Out of the fellow's sight, it comes for who the other guard spots.
+        let now = watch(&mut world, now, 15, |_, _| {});
+        assert_eq!(world.monsters[&guard].cell, DOOR);
+        world.relocate(1, desert, (DOOR + IVec2::new(9, 0)).to_array());
+        world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+        world.players.get_mut(&1).unwrap().fight.status.vortex_until = f64::INFINITY;
+        world.turn_criminal(1, now);
+        watch(&mut world, now, 5, |_, _| {});
+        let at = world.players[&1].cell();
+        for id in [guard, fellow] {
+            assert!(far(world.monsters[&id].cell, at) <= 2);
+        }
+        assert_ne!(world.monsters[&guard].cell, world.monsters[&fellow].cell);
     }
 
     #[test]
@@ -4262,7 +4463,12 @@ mod tests {
         );
         world.monsters.get_mut(&monster).unwrap().hp = life;
         let hp = world.players[&1].hero.hp;
-        world.monster_swings(monster, 1, world.now());
+        world.monster_swings(
+            monster,
+            net::Target::Hero(1),
+            rules::skill::BLOW_MS,
+            world.now(),
+        );
         land(&mut world);
         let after = world.players[&1].hero.hp;
         assert!(after < hp, "a monster's blow lands on the server");
@@ -4310,7 +4516,12 @@ mod tests {
         let at = world.monsters[&other].cell;
         world.relocate(1, map, at.to_array());
         world.players.get_mut(&1).unwrap().hero.protected_until = 0;
-        world.monster_swings(other, 1, world.now());
+        world.monster_swings(
+            other,
+            net::Target::Hero(1),
+            rules::skill::BLOW_MS,
+            world.now(),
+        );
         land(&mut world);
         assert!(world.players[&1].dead());
         assert_eq!(world.players[&1].fight.status.xp, 0);
@@ -5567,11 +5778,7 @@ mod tests {
             .monsters
             .iter()
             .find(|(_, m)| {
-                m.map == map
-                    && m.hp > 0
-                    && !world.kinds[&world.spawns[m.spawn].kind]
-                        .key
-                        .starts_with("guard")
+                m.map == map && m.hp > 0 && !world.kinds[&world.spawns[m.spawn].kind].guard
             })
             .unwrap()
             .0;

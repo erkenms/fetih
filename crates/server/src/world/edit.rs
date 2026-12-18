@@ -294,7 +294,9 @@ impl World {
             Change::Spawn(spawn.0, self.spawns.get(spawn.0).cloned()),
             |doc| put_spawn(doc, map.key(), spawn.1, &area),
         )?;
+        let dir = self.spawns.get(spawn.0).map_or(0, |s| s.dir);
         let new = Spawn {
+            dir,
             map,
             at: IVec2::from_array(area.at),
             spread: area.spread,
@@ -370,6 +372,7 @@ impl World {
         ensure!(self.kinds.contains_key(&monster), "no monster {monster}");
         ensure!(self.walkable(map, IVec2::from_array(cell)), "not walkable");
         let spawn = Spawn {
+            dir: 0,
             map,
             at: IVec2::from_array(cell),
             spread: 0,

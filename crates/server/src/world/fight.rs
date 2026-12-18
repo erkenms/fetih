@@ -49,8 +49,8 @@ pub(super) enum Pending {
         reach: i32,
         knife: bool,
     },
-    /// A monster's swing at a hero.
-    MonsterBlow { monster: u32, hero: u32 },
+    /// A monster's swing, a guard's maybe at another monster.
+    MonsterBlow { monster: u32, target: Target },
     /// A spell hurting or helping where it lands.
     Spell(Box<Spell>),
     /// Mortal Drag pulls its target behind the caster.
@@ -361,6 +361,11 @@ impl World {
         {
             return;
         }
+        self.turn_criminal(by, now);
+    }
+
+    /// Hero `by`'s name starts flashing, or flashes longer.
+    pub(super) fn turn_criminal(&mut self, by: u32, now: f64) {
         let Some(p) = self.players.get_mut(&by) else {
             return;
         };
@@ -703,7 +708,8 @@ impl World {
             return;
         };
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
-        let passive = kind.passive;
+        // Neither gives anything, nor goes for what hits it as monsters do.
+        let passive = kind.passive || kind.guard;
         let m = self.monsters.get_mut(&id).unwrap();
         if damage == 0 || m.hp == 0 {
             return;
@@ -749,7 +755,8 @@ impl World {
         if !poison && !passive && self.players.contains_key(&by) {
             self.credit(by, dealt, killed.is_some(), now);
         }
-        if let Some(life) = killed.filter(|_| !passive) {
+        // What a guard kills is nobody's.
+        if let Some(life) = killed.filter(|_| !passive && self.players.contains_key(&by)) {
             self.team_experience(by, life);
             self.monster_loot(id, by, now);
         }
@@ -938,8 +945,9 @@ impl World {
         }
         if hp == 0 {
             self.kill_hero(id, now);
-            if let Target::Hero(by) = by {
-                self.pk_kill(by, id, innocent, now);
+            match by {
+                Target::Hero(by) => self.pk_kill(by, id, innocent, now),
+                Target::Monster(m) => self.struck_down(m, id, now),
             }
         }
     }
@@ -1057,7 +1065,7 @@ impl World {
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
-            Pending::MonsterBlow { hero, .. } => *hero != id,
+            Pending::MonsterBlow { target, .. } => *target != Target::Hero(id),
         });
     }
 
@@ -1608,6 +1616,7 @@ impl World {
             p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
             let damage = self.blow(id, share, target, now);
             self.hurt_monster(id, m, damage, Some(cell), false, true);
+            self.defy_guard(id, m, now);
             return;
         }
         let (profession, level) = (p.profession(), p.hero.level);
@@ -1831,6 +1840,7 @@ impl World {
                     _ => damage,
                 };
                 self.hurt_monster(by, m, damage, Some(from), false, false);
+                self.defy_guard(by, m, now);
             }
             Target::Hero(q) => {
                 let flying = self.players[&q].fight.status.flying(now);
@@ -1852,31 +1862,56 @@ impl World {
         }
     }
 
-    /// A monster's blow lands on the hero it swung at, unless it flew or got away.
-    fn land_monster_blow(&mut self, monster: u32, id: u32, now: f64) {
-        let (Some(m), Some(p)) = (self.monsters.get(&monster), self.players.get(&id)) else {
+    /// A monster's blow lands on what it swung at, unless it flew or got away.
+    fn land_monster_blow(&mut self, monster: u32, target: Target, now: f64) {
+        let Some(m) = self.monsters.get(&monster).filter(|m| m.hp > 0) else {
             return;
         };
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
-        if m.hp == 0
-            || !p.hurtable(now)
-            || p.hero.map != m.map
-            || paces(m.cell, p.cell()) > kind.reach + 1
-            || p.fight.status.flying(now)
-            || now < p.fight.status.invisible_until
-        {
-            return;
+        let reach = kind.reach + if kind.guard { super::guard::LUNGE } else { 1 };
+        let (map, cell, (lo, hi)) = (m.map, m.cell, kind.attack);
+        match target {
+            Target::Hero(id) => {
+                let Some(p) = self.players.get(&id) else {
+                    return;
+                };
+                if !p.hurtable(now)
+                    || p.hero.map != map
+                    || paces(cell, p.cell()) > reach
+                    || p.fight.status.flying(now)
+                    || now < p.fight.status.invisible_until
+                {
+                    return;
+                }
+                let defense = p.fight.status.defense(p.stats().defense, now);
+                let damage = mitigate(self.range(lo, hi), defense);
+                let damage = self.block(id, damage, now);
+                self.take_blow(id, Target::Monster(monster), damage, now);
+                self.strike_back(id, Target::Monster(monster), damage, now);
+            }
+            Target::Monster(q) => {
+                if self
+                    .monsters
+                    .get(&q)
+                    .is_some_and(|q| q.map == map && paces(cell, q.cell) <= reach)
+                {
+                    let damage = self.range(lo, hi);
+                    self.hurt_monster(0, q, damage, Some(cell), false, false);
+                }
+            }
         }
-        let (lo, hi) = kind.attack;
-        let defense = p.fight.status.defense(p.stats().defense, now);
-        let damage = mitigate(self.range(lo, hi), defense);
-        let damage = self.block(id, damage, now);
-        self.take_blow(id, Target::Monster(monster), damage, now);
-        self.strike_back(id, Target::Monster(monster), damage, now);
     }
 
-    pub(super) fn monster_swings(&mut self, monster: u32, hero: u32, now: f64) {
-        self.schedule(now + BLOW_MS, Pending::MonsterBlow { monster, hero });
+    /// Monster `monster` swings at `target`, its blow landing after `ms`.
+    pub(super) fn monster_swings(&mut self, monster: u32, target: Target, ms: f64, now: f64) {
+        self.tell_monster_watchers(
+            monster,
+            Down::MonsterAttack {
+                id: monster,
+                target,
+            },
+        );
+        self.schedule(now + ms, Pending::MonsterBlow { monster, target });
     }
 
     // ---- Spells ----
@@ -2880,6 +2915,7 @@ impl World {
                             );
                             let turn = share.is_some() || rank.trace.is_some();
                             self.hurt_monster(by, m, damage, turn.then_some(sp.from), false, false);
+                            self.defy_guard(by, m, now);
                             self.post_hit(Target::Monster(m), &sp, s, marked, true, now);
                         }
                     }
@@ -3104,8 +3140,8 @@ impl World {
                             reach,
                             knife,
                         } => self.land_blow(by, target, damage, from, reach, knife, now),
-                        Pending::MonsterBlow { monster, hero } => {
-                            self.land_monster_blow(monster, hero, now)
+                        Pending::MonsterBlow { monster, target } => {
+                            self.land_monster_blow(monster, target, now)
                         }
                         Pending::Spell(spell) => self.land_spell(*spell, now),
                         Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),

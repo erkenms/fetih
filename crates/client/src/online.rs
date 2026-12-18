@@ -1511,11 +1511,15 @@ impl Game {
                     shackled: now + f64::from(shackle_ms),
                 });
             }
-            Down::MonsterAttack { id, hero } => {
+            Down::MonsterAttack { id, target } => {
                 let Some(&i) = o.monsters.get(&id) else {
                     return;
                 };
-                let Some(target) = o.actor_pos(hero, self.hero.pos) else {
+                let target = match target {
+                    net::Target::Hero(hero) => o.actor_pos(hero, self.hero.pos),
+                    net::Target::Monster(m) => o.monsters.get(&m).map(|&m| self.monsters[m].pos),
+                };
+                let Some(target) = target else {
                     return;
                 };
                 // What it takes the server says when it lands.
@@ -1596,10 +1600,16 @@ impl Game {
                     self.foe = None;
                 }
             }
-            Down::MonsterAppear { id, kind, cell, hp } => {
+            Down::MonsterAppear {
+                id,
+                kind,
+                cell,
+                hp,
+                facing,
+            } => {
                 let cell = IVec2::from_array(cell);
                 if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].appear(&self.world, cell, hp, now);
+                    self.monsters[i].appear(&self.world, cell, hp, facing, now);
                     return;
                 }
                 let Some(kind) = self.kinds.get(&kind) else {
@@ -1608,7 +1618,7 @@ impl Game {
                 match Monster::new(&self.vfs, &self.db, &self.world, kind, cell) {
                     Ok(mut m) => {
                         m.id = id;
-                        m.appear(&self.world, cell, hp, now);
+                        m.appear(&self.world, cell, hp, facing, now);
                         o.monsters.insert(id, self.monsters.len());
                         self.monsters.push(m);
                     }
@@ -1618,6 +1628,36 @@ impl Game {
             Down::MonsterWalk { id, cell } => {
                 if let Some(&i) = o.monsters.get(&id) {
                     self.monsters[i].walk_to(&self.world, IVec2::from_array(cell));
+                }
+            }
+            Down::MonsterRush { id, cell, ms, leap } => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].rush_to(&self.world, IVec2::from_array(cell), ms, leap, now);
+                }
+            }
+            Down::MonsterTurn { id, facing } => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].turn_to(facing);
+                }
+            }
+            Down::MonsterLook { id, facing } => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].look_to(facing);
+                }
+            }
+            Down::MonsterRest(id) => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].rest(now, &self.vfs, &self.db);
+                }
+            }
+            Down::MonsterSay { id, text } => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].bubble = Some((text, now));
+                }
+            }
+            Down::MonsterHealed { id, hp } => {
+                if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].hp = hp;
                 }
             }
             Down::MonsterHurt {
@@ -1641,7 +1681,8 @@ impl Game {
                     }
                     return;
                 }
-                let from = if mine {
+                // A guard's blow, by no hero, says where it came from.
+                let from = if mine || by == 0 {
                     from.map(Vec2::from_array)
                 } else {
                     o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos)
@@ -2037,6 +2078,7 @@ mod tests {
                 kind: "pheasant".into(),
                 cell: game.hero.cell.to_array(),
                 hp: 8,
+                facing: 0.0,
             },
             0.0,
         );
