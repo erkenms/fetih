@@ -652,6 +652,10 @@ impl World {
             if Instant::now() >= next_tick {
                 next_tick = (next_tick + TICK).max(Instant::now());
                 let now = self.now();
+                // The wall clock: `now` stands still while the computer sleeps.
+                if let Ok(time) = SystemTime::now().duration_since(UNIX_EPOCH) {
+                    self.turn_archer_master(npc::assassin_hours(time.as_secs_f64() * 1000.0));
+                }
                 self.tick(now);
                 if Instant::now() >= next_status {
                     next_status = Instant::now() + Duration::from_secs(5);
@@ -1138,6 +1142,19 @@ impl World {
                 }
             };
             p.tell(msg);
+        }
+    }
+
+    /// Has the archer master cast himself into or out of his assassin form.
+    fn turn_archer_master(&mut self, assassin: bool) {
+        let mut npcs = self.npcs.values_mut();
+        let Some(npc) = npcs.find(|n| n.is_archer_master() && n.assassin != assassin) else {
+            return;
+        };
+        npc.assassin = assassin;
+        let (id, look) = (npc.id, npc.shown_look());
+        for p in self.players.values().filter(|p| p.npcs.contains(&id)) {
+            p.tell(Down::NpcShadow { id, look });
         }
     }
 
@@ -1975,6 +1992,7 @@ impl World {
                 let items = self.npcs[&npc_id].shop.clone();
                 self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
             }
+            Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Teleport { map, cell, fare } => {
                 let now = self.now();
                 let p = &self.players[&conn];
@@ -1997,6 +2015,41 @@ impl World {
                 self.relocate(conn, map, to);
             }
         }
+    }
+
+    fn promote(&mut self, conn: u32, npc_id: u32, to: u8, item: Option<u32>) {
+        let Some(rank) = data::get().profession(to) else {
+            return;
+        };
+        if self.players[&conn].trade.is_some() {
+            return;
+        }
+        let done = self.edit_items(conn, |hero| {
+            if let Some(item) = item {
+                let Some(slot) = hero
+                    .bag
+                    .iter_mut()
+                    .find(|s| s.is_some_and(|[id, _]| id == item))
+                else {
+                    return false;
+                };
+                *slot = slot
+                    .filter(|&[_, amount]| amount > 1)
+                    .map(|[id, amount]| [id, amount - 1]);
+            }
+            hero.profession = to;
+            true
+        });
+        if !done {
+            return;
+        }
+        let p = &self.players[&conn];
+        p.tell(Down::Profession(to));
+        p.tell(Down::NpcDialog(net::NpcDialog {
+            face: self.npcs[&npc_id].face,
+            ..npc::promoted(rank)
+        }));
+        self.send_me(conn);
     }
 
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
@@ -2611,7 +2664,8 @@ impl World {
         if p.dead() {
             return;
         }
-        let class = &data::get().class(p.hero.profession).key;
+        let profession = p.hero.profession;
+        let class = &data::get().class(profession).key;
         let tree = &data::get().tree;
         let mut t = p.hero.tree.clone();
         let mut skills = p.hero.skills.clone();
@@ -2629,7 +2683,7 @@ impl World {
             }
             net::TreeAct::Raise(key) => {
                 let node = tree.index(&key).unwrap();
-                if !t.raise(class, node) {
+                if !t.raise(profession, node) {
                     return;
                 }
                 set(node, t.rank(node));
@@ -2743,7 +2797,7 @@ impl World {
                 let other_class =
                     data::get().class(profession).key != data::get().class(p.hero.profession).key;
                 let p = self.players.get_mut(&id).unwrap();
-                if other_class {
+                if other_class || p.hero.tree.spent() > rules::tree::points(profession) {
                     p.hero.tree = net::Tree::default();
                     p.tell(Down::Tree(net::Tree::default()));
                     p.reset_skills(rules::skill::starter());
@@ -3843,7 +3897,7 @@ mod tests {
         assert_eq!(world.players[&2].known(1000).unwrap().0, 0);
         world.handle(2, Up::Tree(net::TreeAct::Reset));
         assert!(world.players[&2].known(1000).is_none());
-        assert_eq!(world.players[&2].hero.tree.left(), data::get().tree.points);
+        assert_eq!(world.players[&2].hero.tree.spent(), 0);
     }
 
     #[test]
@@ -4934,6 +4988,115 @@ mod tests {
         world.refresh(1);
         assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
         assert!(world.players[&1].talking_npc.is_none());
+    }
+
+    #[test]
+    fn the_archer_master_is_an_assassin_at_night() {
+        // Hours in UTC.
+        let night = |hour: f64| npc::assassin_hours(hour * 3_600_000.0);
+        assert!(!night(17.99) && night(18.0) && night(23.0) && night(26.99) && !night(27.0));
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Watcher");
+        world.relocate(1, map("job_center"), [38, 53]);
+        let archer = npc(&world, "archer_god");
+        let seen = |inbox: &Receiver<Down>| -> Vec<(u32, u32)> {
+            let shadow = |m| match m {
+                Down::NpcShadow { id, look } => Some((id, look)),
+                _ => None,
+            };
+            inbox.try_iter().filter_map(shadow).collect()
+        };
+        world.turn_archer_master(true);
+        world.turn_archer_master(true);
+        assert_eq!(seen(&inbox), [(archer, 5101)]);
+        assert!(matches!(
+            world.npcs[&archer].appearance(),
+            Down::NpcAppear { look: 5101, .. }
+        ));
+        // A game master still edits its day look.
+        assert_eq!(world.npcs[&archer].edit().look, 5001);
+        world.turn_archer_master(false);
+        assert_eq!(seen(&inbox), [(archer, 5001)]);
+    }
+
+    #[test]
+    fn class_masters_promote_their_own_for_a_level_and_an_item() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Climber");
+        world.relocate(1, map("job_center"), [56, 45]);
+        fn talk(world: &mut World, inbox: &Receiver<Down>, key: &str) -> net::NpcDialog {
+            let id = npc(world, key);
+            world.handle(1, Up::NpcTalk(id));
+            last(inbox)
+        }
+        fn pick(world: &mut World, option: u8) {
+            let input = String::new();
+            world.handle(1, Up::NpcReply { option, input });
+        }
+        fn last(inbox: &Receiver<Down>) -> net::NpcDialog {
+            inbox
+                .try_iter()
+                .filter_map(|m| match m {
+                    Down::NpcDialog(d) => Some(d),
+                    _ => None,
+                })
+                .last()
+                .unwrap()
+        }
+        let dress = |world: &mut World, profession, level| {
+            let hero = &mut world.players.get_mut(&1).unwrap().hero;
+            (hero.profession, hero.level) = (profession, level);
+        };
+        let rank = |world: &World| world.players[&1].hero.profession;
+
+        // Too low: nothing to pick, and picking anyway does nothing.
+        dress(&mut world, 10, 14);
+        assert_eq!(talk(&mut world, &inbox, "trojan_star").options.len(), 1);
+        pick(&mut world, 11);
+        assert_eq!(rank(&world), 10);
+        // Another class's master won't.
+        dress(&mut world, 10, 15);
+        assert_eq!(talk(&mut world, &inbox, "pirate_lord").options.len(), 1);
+        pick(&mut world, 11);
+        assert_eq!(rank(&world), 10);
+        // The first is free, and a second press of the same option does nothing more.
+        dress(&mut world, 10, 130);
+        let points = world.players[&1].hero.tree.left(10);
+        talk(&mut world, &inbox, "trojan_star");
+        pick(&mut world, 11);
+        pick(&mut world, 11);
+        assert_eq!(rank(&world), 11);
+        assert_eq!(world.players[&1].hero.tree.left(11), points + 5);
+
+        // The third takes one Emerald.
+        let emerald = data::get().items["emerald"];
+        dress(&mut world, 12, 70);
+        assert_eq!(talk(&mut world, &inbox, "trojan_star").options.len(), 1);
+        pick(&mut world, 13);
+        assert_eq!(rank(&world), 12);
+        let hero = &mut world.players.get_mut(&1).unwrap().hero;
+        hero.bag = vec![None; hero.bag.len().max(40)];
+        (hero.bag[3], hero.bag[4]) = (Some([emerald, 1]), Some([emerald, 1]));
+        talk(&mut world, &inbox, "trojan_star");
+        pick(&mut world, 13);
+        assert_eq!(rank(&world), 13);
+        let bag = &world.players[&1].hero.bag;
+        assert_eq!((bag[3], bag[4]), (None, Some([emerald, 1])));
+        assert_eq!(world.db.hero("Climber").unwrap().unwrap().profession, 13);
+
+        // A taoist picks a path; the last rank goes no further.
+        dress(&mut world, 101, 40);
+        assert_eq!(talk(&mut world, &inbox, "taoist_moon").options.len(), 3);
+        pick(&mut world, 112);
+        assert_eq!(rank(&world), 101);
+        pick(&mut world, 132);
+        assert_eq!(rank(&world), 132);
+        dress(&mut world, 75, 130);
+        assert_eq!(talk(&mut world, &inbox, "pirate_lord").options.len(), 1);
     }
 
     #[test]

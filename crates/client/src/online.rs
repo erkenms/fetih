@@ -106,21 +106,99 @@ pub struct Npc {
     pub model: Model,
     pub hull: role::Hull,
     pub height: f32,
+    scale: f32,
+    /// The effect at its feet.
+    pub effect: Option<String>,
     action: u32,
     action_start: f64,
     fix_dir: bool,
+    /// When it last cast Path of Shadow.
+    pub shadow_at: Option<f64>,
+    /// What it is once that takes hold.
+    turning: Option<Box<Npc>>,
     greet_facing: Option<f32>,
     greet_hold_until: f64,
     rng: u64,
 }
 
 impl Npc {
+    fn load(
+        vfs: &Vfs,
+        db: &RoleDb,
+        world: &crate::World,
+        id: u32,
+        name: String,
+        look: u32,
+        dir: u8,
+        cell: IVec2,
+    ) -> Option<Self> {
+        let pos = world.cell_to_world(cell);
+        let ground = world.stacked(cell) as f32;
+        let Ok(mut model) = Model::npc(vfs, db, look) else {
+            eprintln!("failed to load NPC {id} ({name}) look {look}");
+            return None;
+        };
+        model.frames(vfs, db, 100);
+        let (scale, effect) = db.npc_dress(look);
+        let pose = role::Pose {
+            feet: pos,
+            lift: 0.0,
+            ground,
+            facing_deg: f32::from(dir) * 45.0,
+            action: 100,
+            frame: 0.0,
+            scale: role::ROLE_SCALE * scale,
+            r_weapon_scale: 1.0,
+        };
+        let mut verts = Vec::new();
+        let mut idx = Vec::new();
+        let mut batches = Vec::new();
+        model.build(
+            &pose,
+            &crate::gfx::Graphics {
+                smoothing: 0,
+                ..Default::default()
+            },
+            &mut verts,
+            &mut idx,
+            &mut batches,
+        );
+        let height = verts
+            .iter()
+            .map(|v| pos.y - ground - v.pos[1])
+            .fold(80.0f32, f32::max);
+        Some(Npc {
+            id,
+            name,
+            dir,
+            cell,
+            pos,
+            ground,
+            model,
+            hull: role::Hull::default(),
+            height,
+            scale,
+            effect: effect.map(str::to_owned),
+            action: role::NPC_STANDBY,
+            action_start: -1.0,
+            fix_dir: db.npc_fix_dir(look),
+            shadow_at: None,
+            turning: None,
+            greet_facing: None,
+            greet_hold_until: 0.0,
+            rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
+        })
+    }
+
     pub fn covers(&self, p: Vec2) -> bool {
         self.hull.covers(p)
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
-        if self.action != role::NPC_BLAZE && self.model.has_clip(role::NPC_BLAZE) {
+        if self.turning.is_none()
+            && self.action != role::NPC_BLAZE
+            && self.model.has_clip(role::NPC_BLAZE)
+        {
             self.action = role::NPC_BLAZE;
             self.action_start = now;
             let delta = toward - self.pos;
@@ -138,6 +216,12 @@ impl Npc {
     }
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> role::Pose {
+        if let Some(at) = self.shadow_at
+            && now - at >= crate::skill::SHADOW_CHANGE_MS
+            && let Some(next) = self.turning.take()
+        {
+            *self = *next;
+        }
         if self.action_start < 0.0 {
             self.action_start = now;
         }
@@ -171,7 +255,7 @@ impl Npc {
             facing_deg,
             action: self.action,
             frame,
-            scale: role::ROLE_SCALE,
+            scale: role::ROLE_SCALE * self.scale,
             r_weapon_scale: 1.0,
         }
     }
@@ -848,59 +932,35 @@ impl Game {
                 if o.entered != Some(self.world.id) {
                     return;
                 }
+                o.npcs.retain(|n| n.id != id);
                 let cell = IVec2::from_array(cell);
-                let pos = self.world.cell_to_world(cell);
-                let ground = self.world.stacked(cell) as f32;
-                let Ok(mut model) = Model::npc(&self.vfs, &self.db, look) else {
-                    eprintln!("failed to load NPC {id} ({name}) look {look}");
+                if let Some(npc) =
+                    Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell)
+                {
+                    o.npcs.push(npc);
+                }
+            }
+            Down::NpcShadow { id, look } => {
+                let Some(npc) = o.npcs.iter_mut().find(|n| n.id == id) else {
                     return;
                 };
-                model.frames(&self.vfs, &self.db, 100);
-                let pose = role::Pose {
-                    feet: pos,
-                    lift: 0.0,
-                    ground,
-                    facing_deg: f32::from(dir) * 45.0,
-                    action: 100,
-                    frame: 0.0,
-                    scale: role::ROLE_SCALE,
-                    r_weapon_scale: 1.0,
+                let (name, dir, cell) = (npc.name.clone(), npc.dir, npc.cell);
+                let Some(mut next) =
+                    Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell)
+                else {
+                    return;
                 };
-                let mut verts = Vec::new();
-                let mut idx = Vec::new();
-                let mut batches = Vec::new();
-                model.build(
-                    &pose,
-                    &crate::gfx::Graphics {
-                        smoothing: 0,
-                        ..Default::default()
-                    },
-                    &mut verts,
-                    &mut idx,
-                    &mut batches,
-                );
-                let height = verts
-                    .iter()
-                    .map(|v| pos.y - ground - v.pos[1])
-                    .fold(80.0f32, f32::max);
-                o.npcs.retain(|n| n.id != id);
-                o.npcs.push(Npc {
-                    id,
-                    name,
-                    dir,
-                    cell,
-                    pos,
-                    ground,
-                    model,
-                    hull: role::Hull::default(),
-                    height,
-                    action: role::NPC_STANDBY,
-                    action_start: -1.0,
-                    fix_dir: self.db.npc_fix_dir(look),
-                    greet_facing: None,
-                    greet_hold_until: 0.0,
-                    rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
-                });
+                let art = &self.ui.magics[&crate::skill::SHADOW_SKILL].ranks[0].art;
+                // The bow has no clip for the cast, and a model drawn without one falls apart.
+                for form in [&mut *npc, &mut next] {
+                    form.shadow_at = Some(now);
+                    if form.model.clip(&self.vfs, &self.db, art.action).is_some() {
+                        form.action = art.action;
+                        form.action_start = now;
+                    }
+                }
+                npc.turning = Some(Box::new(next));
+                self.sound.impact(&self.vfs, &art.sound.clone(), now);
             }
             Down::NpcGone(id) => o.npcs.retain(|n| n.id != id),
             Down::NpcGreet { id, toward } => {

@@ -47,6 +47,20 @@ system_tag = "[Sistem]"  # [System]
 fare_missing = "Kusura bakma, %s gümüşün yok."
 understood = "Anlıyorum."
 pk_too_high = "PK puanın %s ya da daha fazla; sana yardım edemem."  # You have %s or more PK points; I can't help you.
+# A class master. Its class; the hero's rank; the next rank, its level and item.
+promote_other = "Ben yalnızca %s sınıfını terfi ettiririm. Kendi ustanı bu salonda bulabilirsin."
+promote_rank = "Rütben: %s."
+promote_top = "Sınıfının en yüksek rütbesine ulaştın. Sana verebileceğim daha yüksek bir unvan yok."
+promote_next = "Sıradaki rütbe: %s."
+promote_path = "Artık yolunu seçmelisin. Su Taocusu iyileştirir ve diriltir, Ateş Taocusu düşmanlarını yakar. Bu seçim kalıcıdır."
+promote_level = "Bunun için en az %s. seviye olmalısın."
+promote_item = "Bunun için bana bir %s getirmelisin."
+promote_ready = "Terfi etmeye hazırsın."
+promote_do = "Beni terfi ettir."
+promote_choose = "%s olmak istiyorum."
+promote_later = "Henüz değil."
+promote_done = "Tebrikler! Yeni rütben: %s."
+promote_points = "%s yetenek puanı kazandın."
 
 # A skill's tip: its level, and what it takes to raise it.
 skill_level = "Seviye: %s"  # Level: %s

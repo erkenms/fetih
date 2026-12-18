@@ -1,0 +1,23 @@
+# What a class's master asks of a hero for each rank of its class (`classes.toml`) past the
+# first, in order: a level, and maybe an item it takes. Each also earns `points` for the
+# passive tree.
+
+points = 5
+
+[[ranks]]
+level = 15
+
+[[ranks]]
+level = 40
+
+[[ranks]]
+level = 70
+item = "emerald"
+
+[[ranks]]
+level = 100
+item = "meteor"
+
+[[ranks]]
+level = 110
+item = "moon_box"

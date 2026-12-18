@@ -30,6 +30,14 @@ struct NpcSpec {
     fix_dir: bool,
 }
 
+/// An NPC drawn as a hero is (`NpcX.ini`): the class masters.
+struct NpcFigure {
+    look: Look,
+    scale: f32,
+    effect: Option<String>,
+    fix_dir: bool,
+}
+
 pub struct RoleDb {
     objects: dbc::PathTable,
     textures: dbc::PathTable,
@@ -44,20 +52,34 @@ pub struct RoleDb {
     motion_looks: HashMap<u32, u32>,
     /// `npc.ini` `[NpcType<look>]`: `SimpleObjID` + standby/rest/blaze motions.
     npcs: HashMap<u32, NpcSpec>,
+    figures: HashMap<u32, NpcFigure>,
     /// `3DSimpleObj.ini` `[ObjIDType<id>]`: list of `(Part, Texture)` keys.
     simple_objs: HashMap<u32, Vec<(u64, u64)>>,
 }
 
 impl RoleDb {
-    /// The NPC looks `npc.ini` has, in order.
+    /// The NPC looks `npc.ini` and `NpcX.ini` have, in order.
     pub fn npc_looks(&self) -> Vec<u32> {
-        let mut looks: Vec<u32> = self.npcs.keys().copied().collect();
+        let mut looks: Vec<u32> = self
+            .npcs
+            .keys()
+            .chain(self.figures.keys())
+            .copied()
+            .collect();
         looks.sort_unstable();
         looks
     }
 
     pub fn npc_fix_dir(&self, look: u32) -> bool {
         self.npcs.get(&look).is_some_and(|s| s.fix_dir)
+            || self.figures.get(&look).is_some_and(|f| f.fix_dir)
+    }
+
+    /// How large NPC `look` is drawn, and the effect at its feet.
+    pub fn npc_dress(&self, look: u32) -> (f32, Option<&str>) {
+        self.figures
+            .get(&look)
+            .map_or((1.0, None), |f| (f.scale, f.effect.as_deref()))
     }
 
     pub fn load(vfs: &Vfs) -> Result<Self> {
@@ -91,6 +113,10 @@ impl RoleDb {
             npcs: vfs
                 .read("ini/npc.ini")
                 .map(|d| parse_npcs(&d))
+                .unwrap_or_default(),
+            figures: vfs
+                .read("ini/NpcX.ini")
+                .map(|d| parse_figures(&d))
                 .unwrap_or_default(),
             simple_objs: {
                 let mut objs = vfs
@@ -380,8 +406,12 @@ impl Model {
         })
     }
 
-    /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`.
+    /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`, or a
+    /// hero's from `NpcX.ini`.
     pub fn npc(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
+        if let Some(figure) = db.figures.get(&look) {
+            return Self::load(vfs, db, &figure.look);
+        }
         let &spec = db
             .npcs
             .get(&look)
@@ -1300,6 +1330,65 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
         .collect()
 }
 
+fn parse_figures(data: &[u8]) -> HashMap<u32, NpcFigure> {
+    let mut figures: HashMap<u32, NpcFigure> = tq::ini(data)
+        .into_iter()
+        .filter_map(|(sec, f)| {
+            let num = |key: &str| f.get(key).and_then(|v| v.trim().parse::<u32>().ok());
+            let worn = |key: &str| num(key).filter(|&id| id != 0);
+            let hair = worn("hair").map_or(0, |hair| 119_000 + hair);
+            let dressed = rules::hero::stance(worn("rweapon"), worn("lweapon"));
+            Some((
+                sec.trim().parse().ok()?,
+                NpcFigure {
+                    look: Look {
+                        body: num("look")?,
+                        armor: num("armor").unwrap_or(0),
+                        head: worn("armet").unwrap_or(hair),
+                        stance: dressed,
+                        right: worn("rweapon"),
+                        left: worn("lweapon"),
+                        mount: None,
+                    },
+                    scale: num("scale").unwrap_or(100) as f32 / 100.0,
+                    effect: f
+                        .get("effect")
+                        .map(|e| e.trim().to_owned())
+                        .filter(|e| e != "0"),
+                    fix_dir: worn("fixdir").is_some(),
+                },
+            ))
+        })
+        .collect();
+    // Patch 5695 gave the archer master Path of Shadow's plainest suit and knives. By day it keeps
+    // its look from before, by the hero parts that still draw it; at night it wears the best suit.
+    if let Some(mut archer) = figures.remove(&5001) {
+        let night = Look {
+            body: 4,
+            armor: 899_080,
+            head: 119_000 + rules::hero::HAIR,
+            ..archer.look
+        };
+        archer.look = Look {
+            body: 4,
+            armor: 133_300,
+            head: 113_300,
+            stance: 500,
+            right: Some(500_429),
+            left: None,
+            mount: None,
+        };
+        let assassin = NpcFigure {
+            look: night,
+            scale: archer.scale,
+            effect: archer.effect.clone(),
+            fix_dir: archer.fix_dir,
+        };
+        figures.extend([(5001, archer), (5101, assassin)]);
+    }
+    figures
+}
+
 fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
     tq::ini(data)
         .into_iter()
@@ -1642,7 +1731,9 @@ fn npc_models_load_and_build() {
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    for look in [28, 29, 26, 39, 41, 113, 145, 2, 19, 10] {
+    for look in [
+        28, 29, 26, 39, 41, 113, 145, 2, 19, 10, 5000, 5001, 5002, 5003, 5004, 5005, 5007, 5101,
+    ] {
         let mut npc = Model::npc(&vfs, &db, look).unwrap_or_else(|e| panic!("look {look}: {e}"));
         let mut verts = Vec::new();
         let mut inds = Vec::new();

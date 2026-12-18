@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 12] = [
+const FILES: [(&str, &str); 13] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("gear.toml", include_str!("../../../data/gear.toml")),
@@ -22,6 +22,10 @@ const FILES: [(&str, &str); 12] = [
     (
         "subclasses.toml",
         include_str!("../../../data/subclasses.toml"),
+    ),
+    (
+        "promotions.toml",
+        include_str!("../../../data/promotions.toml"),
     ),
     ("tree.toml", include_str!("../../../data/tree.toml")),
     ("text.toml", include_str!("../../../data/text.toml")),
@@ -130,6 +134,8 @@ pub enum Job {
     Bank,
     /// Item types, in the order the shop shows them.
     Sells(Vec<u32>),
+    /// The class, by key, whose heroes it raises in rank.
+    Promotes(String),
     Teleports(Teleporter),
 }
 
@@ -652,6 +658,20 @@ pub struct Profession {
     pub name: String,
 }
 
+/// What promotions ask and give; see `promotions.toml`.
+pub struct Promotions {
+    pub points: u32,
+    /// What each rank past the first asks, in order.
+    pub ranks: Vec<Promotion>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Promotion {
+    pub level: u32,
+    /// The type of the item it takes.
+    pub item: Option<u32>,
+}
+
 impl Class {
     pub fn professions(&self) -> impl Iterator<Item = &Profession> {
         self.professions.values()
@@ -1066,6 +1086,7 @@ pub struct Data {
     classes: Vec<Class>,
     /// In the order the subclass window shows them.
     pub subclasses: Vec<Subclass>,
+    pub promotions: Promotions,
     pub tree: Tree,
     text: HashMap<String, String>,
 }
@@ -1150,6 +1171,14 @@ impl Data {
             .iter()
             .find(tens)
             .unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
+    }
+
+    /// The name of the class `key`.
+    pub fn class_name(&self, key: &str) -> &str {
+        self.classes
+            .iter()
+            .find(|c| c.key == key)
+            .map_or("", |c| &c.name)
     }
 
     pub fn professions(&self) -> impl Iterator<Item = &Profession> {
@@ -1330,6 +1359,7 @@ struct RawNpc {
     sells: Option<String>,
     #[serde(default)]
     bank: bool,
+    promotes: Option<String>,
     face: Option<u16>,
     #[serde(default)]
     fare: u32,
@@ -1549,12 +1579,52 @@ fn load() -> Result<Data, String> {
         }
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RawPromotions {
+        points: u32,
+        ranks: Vec<RawPromotion>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct RawPromotion {
+        level: u32,
+        item: Option<String>,
+    }
+    let raw: RawPromotions = parse("promotions.toml")?;
+    let promotions = Promotions {
+        points: raw.points,
+        ranks: raw
+            .ranks
+            .iter()
+            .map(|r| {
+                Ok(Promotion {
+                    level: r.level,
+                    item: r
+                        .item
+                        .as_ref()
+                        .map(|i| item("promotions.toml", i))
+                        .transpose()?,
+                })
+            })
+            .collect::<Result<_, String>>()?,
+    };
+
     let stocks: HashMap<String, Vec<String>> = parse("shops.toml")?;
     let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
     let mut npcs = Vec::new();
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         let job = match (n.sells, n.destinations.is_empty()) {
+            (None, true) if n.promotes.is_some() && !n.bank => {
+                let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
+                Some(Job::Promotes(class.ok_or_else(|| {
+                    format!("{file}: no such class to promote")
+                })?))
+            }
+            _ if n.promotes.is_some() => {
+                return Err(format!("{file}: a class master does nothing else"));
+            }
             (None, true) if n.bank => Some(Job::Bank),
             _ if n.bank => return Err(format!("{file}: a banker cannot sell or teleport")),
             (Some(_), _) if n.face.is_some() => {
@@ -1634,6 +1704,7 @@ fn load() -> Result<Data, String> {
     let tree = load_tree(&skills, &classes, &item_types)?;
 
     Ok(Data {
+        promotions,
         tree,
         start,
         maps,
