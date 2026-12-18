@@ -152,6 +152,10 @@ impl Art {
 }
 
 impl Magic {
+    pub fn passive(&self) -> bool {
+        passive(self.sort)
+    }
+
     /// `MagicSkillType<type>` in `ani/Magic.Ani`, 50 × 50 of a 64 × 64 texture.
     pub fn icon(id: u32) -> String {
         format!("magicskilltype{id}")

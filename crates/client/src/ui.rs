@@ -781,6 +781,24 @@ mod inventory_tests {
     }
 
     #[test]
+    fn passive_skills_stay_learned_but_out_of_the_hotbar() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        let skills = [11120, 1000].map(|id| Skill { id, level: 0 });
+        crate::teach(hero, ui, skills.to_vec());
+        assert_eq!(hero.skills.len(), 2);
+        assert_eq!(ui.quick[0], Some(1000));
+        assert!(!ui.quick.contains(&Some(11120)));
+        let listed = ui.tab_skills(&hero.skills, Tab::Magic);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, 1000);
+        ui.set_slot(0, 11120);
+        assert_eq!(ui.quick[0], Some(1000));
+    }
+
+    #[test]
     fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -2831,6 +2849,9 @@ impl Ui {
 
     /// Puts spell `id` in slot `k`, swapping it with the slot it was in.
     fn set_slot(&mut self, k: usize, id: u32) {
+        if self.magics.get(&id).is_some_and(|m| m.passive()) {
+            return;
+        }
         match self.quick.iter().position(|s| *s == Some(id)) {
             Some(j) => self.quick.swap(j, k),
             None => self.quick[k] = Some(id),
@@ -3086,7 +3107,11 @@ impl Ui {
     fn tab_skills<'a>(&self, skills: &'a [Skill], tab: Tab) -> Vec<&'a Skill> {
         skills
             .iter()
-            .filter(|s| self.magics.get(&s.id).is_some_and(|m| m.tab == tab))
+            .filter(|s| {
+                self.magics
+                    .get(&s.id)
+                    .is_some_and(|m| m.tab == tab && !m.passive())
+            })
             .collect()
     }
 

@@ -548,7 +548,7 @@ const QUICK_KEYS: [KeyCode; ui::QUICK] = [
     KeyCode::KeyT,
 ];
 
-/// Gives the hero `skills`, each but the XP skills put in the first free slot as
+/// Gives the hero `skills`, each active non-XP skill put in the first free slot as
 /// `CHero::AddMagic` does.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     hero.skills = skills;
@@ -556,7 +556,7 @@ fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     let slotted = hero.skills.iter().filter(|s| {
         ui.magics
             .get(&s.id)
-            .is_some_and(|m| m.tab != skill::Tab::Xp)
+            .is_some_and(|m| m.tab != skill::Tab::Xp && !m.passive())
     });
     for (slot, skill) in ui.quick.iter_mut().zip(slotted) {
         *slot = Some(skill.id);
@@ -6769,6 +6769,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.become_class(class, preset[target.y.clamp(0, 2) as usize]);
                 }
                 "slot" => {
+                    if game
+                        .ui
+                        .magics
+                        .get(&(target.y as u32))
+                        .is_some_and(|m| m.passive())
+                    {
+                        bail!("cannot slot a passive skill");
+                    }
                     let slot = game
                         .ui
                         .quick

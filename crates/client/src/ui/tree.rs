@@ -1124,8 +1124,8 @@ impl Ui {
             .and_then(|i| i.parse::<usize>().ok())
             && let Some(id) = rules::tree::skill_of(i)
             && self.tree_known.contains(&id)
+            && self.magics.get(&id).is_some_and(|m| !m.passive())
         {
-            // A skill it knows may be dragged to a slot.
             self.held = Some((id, None));
         }
         self.down = Some(key);
