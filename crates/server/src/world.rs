@@ -3673,9 +3673,8 @@ mod tests {
             .monsters
             .iter()
             .find(|(_, m)| {
-                m.map == start().map
-                    && m.hp > 0
-                    && !world.kinds[&world.spawns[m.spawn].kind].passive
+                let kind = &world.kinds[&world.spawns[m.spawn].kind];
+                m.map == start().map && m.hp > 0 && !kind.passive && !kind.guard
             })
             .unwrap()
             .0;
@@ -3926,6 +3925,13 @@ mod tests {
     }
 
     /// Lets what's on its way land.
+    /// Puts player 1 next to the NPC `key`.
+    fn stand_by(world: &mut World, key: &str) {
+        let npc = &world.npcs[&npc(world, key)];
+        let (map, at) = (npc.map, npc.cell + IVec2::X);
+        world.relocate(1, map, at.to_array());
+    }
+
     fn land(world: &mut World) {
         let later = world.now() + 3000.0;
         world.fight_tick(later);
@@ -4492,14 +4498,15 @@ mod tests {
             return;
         };
         let hero = join(&mut world, 1, "Hunter");
-        let passive = |world: &World, id: &u32| {
-            world.kinds[&world.spawns[world.monsters[id].spawn].kind].passive
-        };
         let monster = *world
             .monsters
-            .keys()
-            .find(|&id| world.monsters[id].hp > 0 && !passive(&world, id))
-            .unwrap();
+            .iter()
+            .find(|(_, m)| {
+                let kind = &world.kinds[&world.spawns[m.spawn].kind];
+                m.hp > 0 && !kind.passive && !kind.guard
+            })
+            .unwrap()
+            .0;
         let at = world.monsters[&monster].cell;
         let map = world.monsters[&monster].map;
         world.relocate(1, map, at.to_array());
@@ -4566,7 +4573,11 @@ mod tests {
         let other = *world.players[&1]
             .monsters
             .iter()
-            .find(|&id| world.monsters[id].hp > 0 && !passive(&world, id))
+            .find(|&id| {
+                let m = &world.monsters[id];
+                let kind = &world.kinds[&world.spawns[m.spawn].kind];
+                m.hp > 0 && !kind.passive && !kind.guard
+            })
             .unwrap();
         let at = world.monsters[&other].cell;
         world.relocate(1, map, at.to_array());
@@ -5388,8 +5399,7 @@ mod tests {
             return;
         };
         let inbox = join(&mut world, 1, "Traveler");
-        // Move right next to Twin City's Conductor (10050 at 435, 440 on map 1002).
-        world.relocate(1, map("twin_city"), [436, 440]);
+        stand_by(&mut world, "twin_city_conductor");
         let seen: Vec<_> = inbox.try_iter().collect();
         assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id, name, .. } if *id == npc(&world, "twin_city_conductor") && name == "Kondüktör")));
 
@@ -5490,7 +5500,7 @@ mod tests {
         let transfer = |from, to| Up::Bank(Move { from, to, stack });
         w.handle(1, Up::Bank(Deposit(100_000)));
         assert_eq!(w.players[&1].hero.bank.silver, 0);
-        w.relocate(1, map("twin_city"), [297, 251]);
+        stand_by(&mut w, "twin_city_accessories");
         w.handle(1, Up::NpcTalk(npc(&w, "twin_city_accessories")));
         assert!(
             inbox
@@ -5499,7 +5509,7 @@ mod tests {
         );
         w.handle(1, Up::Bank(Deposit(100_000)));
         assert_eq!(w.players[&1].hero.bank.silver, 0);
-        w.relocate(1, map("twin_city"), [303, 251]);
+        stand_by(&mut w, "twin_city_bank");
         w.handle(1, Up::NpcTalk(npc(&w, "twin_city_bank")));
         assert!(inbox.try_iter().any(
             |msg| matches!(msg, Down::BankOpen(b) if b.tabs.len() == 1 && b.tabs[0].slots.len() == 100)
