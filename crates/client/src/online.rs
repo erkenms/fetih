@@ -943,13 +943,14 @@ impl Game {
                     return;
                 };
                 let art = &self.ui.magics[&crate::skill::SHADOW_SKILL].ranks[0].art;
-                npc.action = art.action;
-                npc.action_start = now;
-                npc.shadow_at = Some(now);
-                // The bow has no clip for the cast, so the new form carries it on.
-                next.action = art.action;
-                next.action_start = now;
-                next.shadow_at = Some(now);
+                // The bow has no clip for the cast, and a model drawn without one falls apart.
+                for form in [&mut *npc, &mut next] {
+                    form.shadow_at = Some(now);
+                    if form.model.clip(&self.vfs, &self.db, art.action).is_some() {
+                        form.action = art.action;
+                        form.action_start = now;
+                    }
+                }
                 npc.turning = Some(Box::new(next));
                 self.sound.impact(&self.vfs, &art.sound.clone(), now);
             }
