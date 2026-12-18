@@ -4077,6 +4077,33 @@ mod tests {
     }
 
     #[test]
+    fn only_free_pk_mode_attacks_a_guard_and_that_is_a_crime() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _inbox = join(&mut world, 1, "Rebel");
+        let desert = map("desert_city");
+        let guard = lone_guard(&mut world, desert, DOOR);
+        world.relocate(1, desert, (DOOR + IVec2::X).to_array());
+        let swing = |world: &mut World, mode| {
+            let p = world.players.get_mut(&1).unwrap();
+            (p.hero.pk_mode, p.fight.next_swing) = (mode, 0.0);
+            world.handle(
+                1,
+                Up::Swing {
+                    target: net::Target::Monster(guard),
+                    action: 0,
+                },
+            );
+            world.fight_tick(world.now() + 1000.0);
+            let crime = world.players[&1].infamy(world.now()).crime;
+            (world.monsters[&guard].hp, crime)
+        };
+        assert_eq!(swing(&mut world, net::PkMode::Capture), (5000, false));
+        assert_eq!(swing(&mut world, net::PkMode::Pk), (4999, true));
+    }
+
+    #[test]
     fn tree_ranks_teach_skills_and_outlast_a_login() {
         let Some(mut world) = test_world() else {
             return;

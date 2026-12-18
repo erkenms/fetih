@@ -881,7 +881,9 @@ impl Game {
             return true;
         }
         if !self.hero.vortex(now)
-            && let Some(i) = self.monster_at(p)
+            && let Some(i) = self
+                .monster_at(p)
+                .filter(|&i| self.may_attack_monster(&self.monsters[i]))
         {
             self.target = Some(i);
             self.pickup = None;
@@ -1131,14 +1133,20 @@ impl Game {
         {
             return Some(Target::Peer(peer.id));
         }
-        self.monster_at(p).map(Target::Monster)
+        self.monster_at(p)
+            .filter(|&i| self.may_attack_monster(&self.monsters[i]))
+            .map(Target::Monster)
+    }
+
+    fn may_attack_monster(&self, m: &Monster) -> bool {
+        rules::pk::may_attack_monster(self.hero.pk_mode, m.kind.guard)
     }
 
     fn hostiles(&self) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
         self.monsters
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.alive())
+            .filter(|(_, m)| m.alive() && self.may_attack_monster(m))
             .map(|(i, m)| (Target::Monster(i), m.cell, m.pos))
             .chain(
                 self.online
@@ -1277,7 +1285,7 @@ impl Game {
             .monsters
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.alive())
+            .filter(|(_, m)| m.alive() && self.may_attack_monster(m))
             .filter_map(|(i, m)| {
                 let gap = m.cell - self.hero.cell;
                 (gap.abs().max_element() <= range).then_some((i, gap.length_squared()))

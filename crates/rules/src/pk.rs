@@ -86,6 +86,11 @@ pub fn may_attack(mode: Mode, ally: bool, target: Infamy) -> bool {
     }
 }
 
+/// Whether a hero in `mode` may attack a monster: city guards only in free PK mode.
+pub fn may_attack_monster(mode: Mode, guard: bool) -> bool {
+    !guard || mode == Mode::Pk
+}
+
 #[test]
 fn names_follow_points_and_modes_pick_targets() {
     let white = Infamy::default();

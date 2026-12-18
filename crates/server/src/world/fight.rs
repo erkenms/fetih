@@ -321,10 +321,14 @@ impl World {
         match t {
             Target::Monster(m) => {
                 p.monsters.contains(&m)
-                    && self
-                        .monsters
-                        .get(&m)
-                        .is_some_and(|m| m.hp > 0 && m.map == p.hero.map)
+                    && self.monsters.get(&m).is_some_and(|m| {
+                        m.hp > 0
+                            && m.map == p.hero.map
+                            && rules::pk::may_attack_monster(
+                                p.hero.pk_mode,
+                                self.kinds[&self.spawns[m.spawn].kind].guard,
+                            )
+                    })
             }
             Target::Hero(q) => {
                 q != by
