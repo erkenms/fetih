@@ -504,6 +504,7 @@ const HOLE_CENTRE: Vec2 = Vec2::new(995.5 / 2000.0, 1122.5 / 2000.0);
 const HOLE_R: f32 = 695.5 / 2000.0;
 /// The globe a little wider than the hole, so the brass covers its edge.
 const GLOBE_R: f32 = HOLE_R * 1.037;
+const SHADOW_PAD: f32 = 0.125;
 
 /// One orb's liquid: its level, a trail that follows it down after a hit, and a slosh.
 struct OrbFluid {
@@ -629,7 +630,13 @@ impl Orbs {
             [fluid.level, fluid.trail, fluid.slosh, signed_t],
         );
         let size = Vec2::splat(ORB_SIDE);
-        f.quad("orb shadow", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+        f.quad(
+            "orb shadow",
+            at - size * SHADOW_PAD,
+            size * (1.0 + 2.0 * SHADOW_PAD),
+            [0.0, 0.0, 1.0, 1.0],
+            [1.0; 4],
+        );
         f.quad("orb ring", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
     }
 }
@@ -723,25 +730,30 @@ fn light_brass(src: &Rgba) -> Rgba {
 /// sunk into it, darker at its rim.
 fn brass_shadow(src: &Rgba) -> Rgba {
     let (w, h) = (src.width as usize, src.height as usize);
-    let alpha: Vec<f32> = src
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|p| p[3] as f32 / 255.0)
-        .collect();
-    let soft = blur(&alpha, w, texels(12.0, w));
+    // Leave space beyond the art for the soft shadow of the whole frame.
+    let pad = (w as f32 * SHADOW_PAD).round() as usize;
+    let stride = w + 2 * pad;
+    let rows = h + 2 * pad;
+    let mut alpha = vec![0.0; stride * rows];
+    for (i, p) in src.pixels.as_chunks::<4>().0.iter().enumerate() {
+        alpha[(i / w + pad) * stride + i % w + pad] = p[3] as f32 / 255.0;
+    }
+    let soft = blur(&alpha, stride, texels(12.0, w));
+    let wide = blur(&alpha, stride, texels(46.0, w));
     let (ox, oy) = (texels(10.0, w), texels(18.0, w));
-    let mut out = Vec::with_capacity(w * h * 4);
-    for y in 0..h {
-        for x in 0..w {
+    let mut out = Vec::with_capacity(stride * rows * 4);
+    for y in 0..rows {
+        for x in 0..stride {
+            let off = (Vec2::new(x as f32, y as f32) + 0.5 - pad as f32) / w as f32 - HOLE_CENTRE;
+            let depth = (HOLE_R - off.length()) / HOLE_R;
             let cast = if x >= ox && y >= oy {
-                soft[(y - oy) * w + x - ox] * 0.85
+                soft[(y - oy) * stride + x - ox] * 0.85
             } else {
                 0.0
             };
-            let off = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / w as f32 - HOLE_CENTRE;
-            let depth = (HOLE_R - off.length()) / HOLE_R;
+            let ambient = wide[y.saturating_sub(oy) * stride + x]
+                * 0.88
+                * (1.0 - depth * 8.0).clamp(0.0, 1.0);
             // Deeper under the upper left lip, which the light comes over.
             let facing = 0.5 - 0.5 * off.normalize_or_zero().dot(Vec2::new(0.58, 0.81));
             let sunk = if depth > 0.0 {
@@ -749,12 +761,13 @@ fn brass_shadow(src: &Rgba) -> Rgba {
             } else {
                 0.0
             };
-            out.extend([0, 0, 0, (cast.max(sunk) * 255.0).round() as u8]);
+            let shade = 1.0 - (1.0 - cast.max(sunk)) * (1.0 - ambient);
+            out.extend([0, 0, 0, (shade * 255.0).round() as u8]);
         }
     }
     Rgba {
-        width: src.width,
-        height: src.height,
+        width: stride as u32,
+        height: rows as u32,
         pixels: out,
     }
 }
