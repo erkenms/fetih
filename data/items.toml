@@ -16188,55 +16188,51 @@ name = "Altın Külçe"  # GoldBars
 type = 1091020
 kind = "rare"
 
+# Steed stats are indexed by lineage +0 through +12.
 [maroon_steed]
 name = "Bordo Küheylan"  # MaroonSteed
-type = 300003
-grades = 5
+type = 300000
 kind = "steed"
 level = 1
 price = 5000
-defense = [5, 25, 40, 60, 90]
-hp = [50, 150, 220, 320, 450]
+defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
+hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
 [red_steed]
 name = "Kızıl Küheylan"  # RedSteed
-type = 300013
-grades = 5
+type = 300020
 kind = "steed"
 level = 1
 price = 8000
-defense = [5, 25, 40, 60, 90]
-hp = [50, 150, 220, 320, 450]
+defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
+hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
 [golden_steed]
 name = "Altın Küheylan"  # GoldenSteed
-type = 300083
-grades = 5
+type = 300160
 kind = "steed"
 level = 1
 price = 12000
-defense = [5, 25, 40, 60, 90]
-hp = [50, 150, 220, 320, 450]
+defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
+hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
 [snowy_steed]
 name = "Kar Küheylan"  # SnowySteed
-type = 300143
-grades = 5
+type = 300280
 kind = "steed"
 level = 1
 price = 12000
-defense = [5, 25, 40, 60, 90]
-hp = [50, 150, 220, 320, 450]
+defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
+hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
 [black_steed]
 name = "Kara Küheylan"  # BlackSteed
-type = 300243
-grades = 5
+type = 300480
 kind = "steed"
 level = 1
 price = 15000
-defense = [5, 25, 40, 60, 90]
-hp = [50, 150, 220, 320, 450]
+defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
+hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
 [riding_crop]
 name = "Binicilik Kırbacı"  # RidingCrop

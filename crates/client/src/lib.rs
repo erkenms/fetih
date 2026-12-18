@@ -1058,10 +1058,9 @@ impl Game {
     }
 
     pub(crate) fn sync_steed(&mut self) {
-        if let Some(steed) = self.ui.inv.steed() {
+        if self.ui.inv.steed().is_some() {
             self.hero.max_vigor = self.ui.inv.max_vigor();
-            self.hero.mount_speed = rules::gear::steed_speed(steed);
-            self.hero.mount_level = rules::gear::steed_mount_id(steed) % 100;
+            self.hero.mount_speed = self.ui.inv.mount_speed(&self.hero.subclasses);
             self.hero.vigor = self.hero.vigor.min(self.hero.max_vigor);
         } else {
             self.hero.mounted = false;

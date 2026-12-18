@@ -780,7 +780,7 @@ impl World {
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
-            effects: net::Effects::at(&p.fight.status, self.now()),
+            effects: p.effects(self.now()),
             infamy: p.infamy(self.now()),
             shackle_ms: (p.hero.shackled_until as f64 - self.now()).ceil() as u32,
         }
@@ -2079,12 +2079,11 @@ impl World {
                 };
                 // The client learns vigor ran out a round trip late: gallop on for a second.
                 let galloping = st.mounted && (st.vigor > 0 || now - p.fight.vigor_out < 1000.0);
-                let mount_speed = match galloping {
-                    true => p
-                        .inv()
-                        .steed()
-                        .map_or(1.0, |s| f64::from(rules::gear::steed_speed(s))),
-                    false => 1.0,
+                let worn = p.worn_inv();
+                let mount_speed = if galloping {
+                    f64::from(worn.mount_speed(&p.hero.subclasses))
+                } else {
+                    1.0
                 };
                 // A steed jumps no faster than its rider.
                 // The tree's pace and a slow are to steps, not jumps.
@@ -5244,15 +5243,15 @@ mod tests {
         );
         assert!(!world.players[&1].fight.status.mounted);
 
-        // Give Rider a Super Golden Steed (lineage 4) and Rival a Normal Maroon Steed (lineage 0).
-        world.handle(1, Up::Command(net::Command::Give([300089, 1])));
+        // Give Rider a Golden Steed (+12) and Rival a Maroon Steed (+0).
+        world.handle(1, Up::Command(net::Command::Give([300172, 1])));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
-        assert_eq!(world.players[&1].inv().steed(), Some(300089));
+        assert_eq!(world.players[&1].inv().steed(), Some(300172));
         assert_eq!(world.players[&1].fight.status.vigor, 3000);
 
-        world.handle(2, Up::Command(net::Command::Give([300003, 1])));
+        world.handle(2, Up::Command(net::Command::Give([300000, 1])));
         world.handle(2, Up::Use(net::Spot::Bag(0)));
-        assert_eq!(world.players[&2].inv().steed(), Some(300003));
+        assert_eq!(world.players[&2].inv().steed(), Some(300000));
         assert_eq!(world.players[&2].fight.status.vigor, 1000);
 
         // Both mount up via Riding (7001).
@@ -5274,6 +5273,9 @@ mod tests {
         assert!(world.players[&2].fight.status.mounted);
         assert_eq!(world.players[&1].look.mount, Some(801_0812));
         assert_eq!(world.players[&2].look.mount, Some(801_0000));
+
+        assert_eq!(world.players[&1].effects(world.now()).mount_speed, 1.37);
+        assert_eq!(world.players[&2].effects(world.now()).mount_speed, 1.25);
 
         // Galloping spends vigor.
         world.handle(
@@ -5328,7 +5330,7 @@ mod tests {
         assert_eq!(world.players[&1].fight.status.vigor, 120);
         world.players.get_mut(&1).unwrap().fight.status.mounted = true;
 
-        // Rival (lineage 0) fails to Spook Rider (lineage 4).
+        // Rival (lineage 0) fails to Spook Rider (lineage 12).
         world.handle(
             2,
             Up::Cast {
@@ -5338,7 +5340,7 @@ mod tests {
         );
         assert!(world.players[&1].fight.status.mounted);
 
-        // Rider (lineage 4) Spooks Rival (lineage 0) off their steed!
+        // Rider (lineage 12) Spooks Rival (lineage 0) off their steed!
         world.handle(
             1,
             Up::Cast {

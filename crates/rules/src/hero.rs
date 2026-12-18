@@ -195,7 +195,13 @@ pub fn battle_power(level: u32, inv: &Inventory) -> u32 {
             .iter()
             .filter_map(|&gear| inv.worn(gear))
             .filter(|&id| !is_arrow(id))
-            .map(|id| (id % 10).saturating_sub(5))
+            .map(|id| {
+                if crate::gear::is_steed(id) {
+                    crate::gear::steed_lineage(id) / 3
+                } else {
+                    (id % 10).saturating_sub(5)
+                }
+            })
             .sum::<u32>()
 }
 
@@ -403,7 +409,7 @@ mod tests {
             inv.set(
                 Spot::Worn(Gear::Steed),
                 Some(Stack {
-                    id: 300089,
+                    id: 300172,
                     amount: 1,
                 }),
             );

@@ -165,6 +165,14 @@ fn skill(id: u32) -> Option<&'static data::Skill> {
 }
 
 impl Player {
+    pub(super) fn effects(&self, now: f64) -> net::Effects {
+        let mut effects = net::Effects::at(&self.fight.status, now);
+        if effects.mounted {
+            effects.mount_speed = self.worn_inv().mount_speed(&self.hero.subclasses);
+        }
+        effects
+    }
+
     pub(super) fn inv(&self) -> Inventory {
         Inventory::from_stacks(
             &self.hero.bag,
@@ -3276,7 +3284,7 @@ impl World {
         if status_changed {
             p.tell(Down::Status(Box::new(p.fight.status.shifted(-now))));
         }
-        let effects = net::Effects::at(&p.fight.status, now);
+        let effects = p.effects(now);
         if status_changed {
             p.fight.sent = Some((p.fight.status.clone(), vitals));
         } else if let Some((_, sent_vitals)) = &mut p.fight.sent {

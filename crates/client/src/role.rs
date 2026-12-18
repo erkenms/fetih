@@ -1650,7 +1650,7 @@ fn mounted_model_loads_and_builds() {
             stance: 410,
             right: Some(410439),
             left: None,
-            mount: Some(rules::gear::steed_mount_id(300089)),
+            mount: Some(rules::gear::steed_mount_id(300172)),
         },
     )
     .unwrap();

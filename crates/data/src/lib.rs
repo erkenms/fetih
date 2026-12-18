@@ -170,6 +170,10 @@ pub struct Item {
     pub teleport: Option<MapId>,
 }
 
+/// Each coat has a block of consecutive item numbers, starting with lineage +0.
+pub const STEED_BLOCK: u32 = 20;
+pub const MAX_LINEAGE: u32 = 12;
+
 /// A number the same for every grade or level, one for each, or `base` growing by `step` a
 /// level.
 #[derive(Deserialize)]
@@ -338,12 +342,15 @@ fn load_items(
                     .id
             }
         };
-        let grades = r.grades as usize;
-        if !matches!(grades, 1 | 5) || grades == 5 && r.first % 10 != 3 {
-            return Err(format!(
-                "items.toml: {key} has {grades} grades, not 1 or 5 from a number ending in 3"
-            ));
-        }
+        let steed = r.kind == "steed";
+        let grades = match (steed, r.grades) {
+            (true, 1) if r.first / 1000 == 300 && r.first % STEED_BLOCK == 0 => {
+                MAX_LINEAGE as usize + 1
+            }
+            (false, 1) => 1,
+            (false, 5) if r.first % 10 == 3 => 5,
+            _ => return Err(format!("items.toml: invalid base type or grades for {key}")),
+        };
         let fit = Graded::fits(&r.attack, grades)
             && Graded::fits(&r.range, grades)
             && [
@@ -386,13 +393,26 @@ fn load_items(
             .map(|key| map("items.toml", key))
             .transpose()?;
         let description = r.about.unwrap_or_default();
-        for (grade, (suffix, past)) in GRADES.into_iter().take(grades).enumerate() {
-            let id = r.first + past;
-            let grade_key = format!("{key}{suffix}");
+        for grade in 0..grades {
+            let (id, grade_key, name) = if steed {
+                let key = if grade == 0 {
+                    key.clone()
+                } else {
+                    format!("{key}_plus_{grade}")
+                };
+                (
+                    r.first + grade as u32,
+                    key,
+                    format!("{} (+{grade})", r.name),
+                )
+            } else {
+                let (suffix, past) = GRADES[grade];
+                (r.first + past, format!("{key}{suffix}"), r.name.clone())
+            };
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
             let mut item = Item {
                 id,
-                name: r.name.clone(),
+                name,
                 kind_key: r.kind.clone(),
                 kind: kind.clone(),
                 description: description.clone(),
@@ -823,7 +843,9 @@ impl Subclass {
 
     /// Its `about` at `level`.
     pub fn about_at(&self, level: u8) -> String {
-        self.about.replace("{gift}", &number(self.gift_at(level)))
+        self.about
+            .replace("{gift}", &number(self.gift_at(level)))
+            .replace("{level}", &level.to_string())
     }
 
     /// The study points from `level` to the next; none at the top.

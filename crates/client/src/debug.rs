@@ -1173,7 +1173,14 @@ impl Game {
             match preset {
                 Preset::Maxed => kin
                     .filter(|i| i.level <= level)
-                    .max_by_key(|i| (i.id % 10 == 9, i.level, i.id))
+                    .max_by_key(|i| {
+                        let top = if rules::gear::is_steed(i.id) {
+                            rules::gear::steed_lineage(i.id) == data::MAX_LINEAGE
+                        } else {
+                            i.id % 10 == 9
+                        };
+                        (top, i.level, i.id)
+                    })
                     .map(|i| i.id),
                 _ => kin
                     .filter(|i| i.id % 10 <= 5)
@@ -1207,7 +1214,7 @@ impl Game {
                 self.ui.inv.bag[cell] = Some(stack(id));
             }
         }
-        let skills = if preset == Preset::Starter {
+        let mut skills = if preset == Preset::Starter {
             Vec::new()
         } else {
             class_skills(profession.0)
@@ -1221,6 +1228,11 @@ impl Game {
                 })
                 .collect()
         };
+        skills.extend(
+            rules::skill::starter()
+                .into_iter()
+                .map(|(id, level)| Skill { id, level }),
+        );
         self.send_become(profession.0, level, 0, u32::MAX, u32::MAX, 0);
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.send_outfit();
@@ -3567,7 +3579,12 @@ mod tests {
             game.debug.class, archer,
             "the panel opens on the hero's class"
         );
-        assert!(game.hero.skills.is_empty());
+        assert!(
+            game.hero
+                .skills
+                .iter()
+                .any(|s| s.id == rules::skill::RIDING_ID)
+        );
         let bow = game.ui.inv.worn(Gear::Right).unwrap();
         assert_eq!(data::get().item(bow).unwrap().level, 1);
         assert!(game.ui.inv.arrows().is_some_and(|s| s.amount == 500));

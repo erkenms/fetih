@@ -625,6 +625,7 @@ pub struct Effects {
     pub invisible: bool,
     pub flying: bool,
     pub mounted: bool,
+    pub mount_speed: f32,
     pub xp: Option<u32>,
 }
 
@@ -642,6 +643,7 @@ impl Effects {
             invisible: now < st.invisible_until,
             flying: st.flying(now),
             mounted: st.mounted,
+            mount_speed: 0.0,
             xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
         }
     }

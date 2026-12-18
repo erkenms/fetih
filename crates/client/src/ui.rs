@@ -6078,6 +6078,13 @@ impl Ui {
             ));
         }
         if rules::gear::is_crop(item.id) {
+            let bonus = rules::gear::crop_lineage_bonus(item.id);
+            if bonus > 0 {
+                lines.push((
+                    data::text("tip_speed").replace("%s", &bonus.to_string()),
+                    CYAN,
+                ));
+            }
             lines.push((
                 data::text("tip_vigor").replace(
                     "%s",

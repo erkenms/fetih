@@ -62,29 +62,27 @@ pub fn crop_lineage_bonus(id: u32) -> u32 {
     (id % 10).saturating_sub(5)
 }
 
-/// Coat variant of a steed (`mounttype.dat` / `ItemMinIcon.Ani` index 0..=24).
 pub fn steed_coat(id: u32) -> u32 {
-    (id % 1000) / 10
+    (id % 1000) / data::STEED_BLOCK
 }
 
-/// Lineage tier of a steed, 0 for normal through 4 for super.
 pub fn steed_lineage(id: u32) -> u32 {
-    (id % 10).saturating_sub(5)
+    id % data::STEED_BLOCK
 }
 
-/// `mount.dbc` key for a steed: base horse 801, coat variant, and armored saddle tier (0..=12).
+/// `mount.dbc` key: base horse 801, coat, saddle level.
 pub fn steed_mount_id(id: u32) -> u32 {
-    801_0000 + steed_coat(id) * 100 + steed_lineage(id) * 3
+    801_0000 + steed_coat(id) * 100 + steed_lineage(id)
 }
 
-/// Maximum vigor (`MountMovePoint`) of a steed.
 pub fn steed_max_vigor(id: u32) -> u32 {
-    1000 + steed_lineage(id) * 500
+    BASE_VIGOR + steed_lineage(id) * 2000 / data::MAX_LINEAGE
 }
 
-/// Gallop speed multiplier of a steed.
-pub fn steed_speed(id: u32) -> f32 {
-    1.30 + steed_lineage(id) as f32 * 0.05
+pub const BASE_STEED_BONUS: u32 = 25;
+
+pub fn steed_speed_percent(id: u32) -> u32 {
+    BASE_STEED_BONUS + steed_lineage(id)
 }
 
 /// A charge covers ground this many times as fast as a gallop.
@@ -105,11 +103,6 @@ pub const REST_MS: f64 = 1000.0;
 /// Vigor a steed regains a second: standing under its rider, or unridden or its rider sitting.
 pub fn vigor_regen(eased: bool) -> u32 {
     if eased { 16 } else { 4 }
-}
-
-/// Gallop speed bonus in percent, for item tooltips.
-pub fn steed_speed_percent(id: u32) -> u32 {
-    30 + steed_lineage(id) * 5
 }
 
 /// The cells an item takes in the bag, columns by rows.
@@ -407,6 +400,19 @@ impl Inventory {
 
     pub fn crop(&self) -> Option<u32> {
         self.worn(Gear::Crop).filter(|&id| is_crop(id))
+    }
+
+    pub fn mount_speed(&self, subclasses: &crate::hero::Subclasses) -> f32 {
+        let Some(steed) = self.steed() else {
+            return 1.0;
+        };
+        let wrangler = subclasses
+            .get("wrangler")
+            .map_or(0, |s| s.level.min(data::SUBCLASS_TOP));
+        let bonus = steed_speed_percent(steed)
+            + u32::from(wrangler)
+            + self.crop().map_or(0, crop_lineage_bonus);
+        1.0 + bonus as f32 / 100.0
     }
 
     /// Maximum vigor from the equipped steed plus any riding crop bonus.
@@ -830,7 +836,7 @@ mod tests {
         );
         inv.bag[0] = stack(111019);
         inv.bag[2] = stack(420309);
-        inv.bag[4] = stack(300089);
+        inv.bag[4] = stack(300172);
         let main = inv.outfit();
 
         inv.alt_on = true;
@@ -920,24 +926,24 @@ mod tests {
 
     #[test]
     fn steed_slot_and_properties() {
-        assert!(is_steed(300003));
-        assert!(is_steed(300089));
+        assert!(is_steed(300000));
+        assert!(is_steed(300172));
         assert!(!is_steed(410309));
-        assert_eq!(Gear::of(300089), Some(Gear::Steed));
-        assert_eq!(steed_coat(300089), 8);
-        assert_eq!(steed_lineage(300003), 0);
-        assert_eq!(steed_lineage(300089), 4);
-        assert_eq!(steed_mount_id(300003), 801_0000);
-        assert_eq!(steed_mount_id(300089), 801_0812);
-        assert_eq!(steed_max_vigor(300003), 1000);
-        assert_eq!(steed_max_vigor(300089), 3000);
-        assert_eq!(steed_speed_percent(300003), 30);
-        assert_eq!(steed_speed_percent(300089), 50);
+        assert_eq!(Gear::of(300172), Some(Gear::Steed));
+        assert_eq!(steed_coat(300172), 8);
+        assert_eq!(steed_lineage(300000), 0);
+        assert_eq!(steed_lineage(300172), 12);
+        assert_eq!(steed_mount_id(300000), 801_0000);
+        assert_eq!(steed_mount_id(300172), 801_0812);
+        assert_eq!(steed_max_vigor(300000), 1000);
+        assert_eq!(steed_max_vigor(300172), 3000);
+        assert_eq!(steed_speed_percent(300000), 25);
+        assert_eq!(steed_speed_percent(300172), 37);
 
         let mut inv = Inventory::default();
-        inv.set(Spot::Bag(0), stack(300089));
+        inv.set(Spot::Bag(0), stack(300172));
         assert!(inv.swap(Profession(10), 1, Spot::Bag(0), Spot::Worn(Gear::Steed)));
-        assert_eq!(inv.steed(), Some(300089));
+        assert_eq!(inv.steed(), Some(300172));
         assert_eq!(inv.max_vigor(), 3000);
         assert_eq!(Gear::of(203009), Some(Gear::Crop));
         inv.bag[1] = stack(203009);
@@ -952,7 +958,7 @@ mod tests {
         let mut rng = crate::Rng::new(0x2001);
         let pool = [
             500209, 560209, 1050000, 410209, 420309, 601209, 611209, 612209, 613209, 900209,
-            300089, 203009, 1000000, 111009, 130009, 150009, 120009, 160009,
+            300172, 203009, 1000000, 111009, 130009, 150009, 120009, 160009,
         ];
         let mut inv = Inventory::default();
         for &id in &pool {
@@ -1032,14 +1038,45 @@ mod tests {
 
     #[test]
     fn steed_and_charge_invariants() {
-        for id in 300_000..=300_249 {
-            if !is_steed(id) {
-                continue;
+        use crate::hero::{Subclass, Subclasses};
+        let mut inv = Inventory::default();
+        let mut jobs = Subclasses::default();
+        assert_eq!(inv.mount_speed(&jobs), 1.0);
+        for base in data::get()
+            .all_items()
+            .filter(|i| is_steed(i.id) && steed_lineage(i.id) == 0)
+        {
+            for lineage in 0..=data::MAX_LINEAGE {
+                let id = base.id + lineage;
+                assert!(
+                    data::get()
+                        .item(id)
+                        .unwrap()
+                        .name
+                        .ends_with(&format!("(+{lineage})"))
+                );
+                assert_eq!(steed_coat(id), steed_coat(base.id));
+                inv.set(Spot::Worn(Gear::Steed), stack(id));
+                assert!((inv.mount_speed(&jobs) - 1.25 - lineage as f32 / 100.0).abs() < 1e-5);
             }
-            assert_eq!(Gear::of(id), Some(Gear::Steed));
-            let expected = 1.0 + steed_speed_percent(id) as f32 / 100.0;
-            assert!((steed_speed(id) - expected).abs() < 1e-5);
         }
+        inv.set(Spot::Worn(Gear::Steed), stack(300172));
+        jobs.joined.push(Subclass {
+            key: "wrangler".into(),
+            level: 0,
+        });
+        for rank in 0..=data::SUBCLASS_TOP {
+            jobs.joined[0].level = rank;
+            for (quality, id) in [203003, 203006, 203007, 203008, 203009]
+                .into_iter()
+                .enumerate()
+            {
+                inv.set(Spot::Worn(Gear::Crop), stack(id));
+                let expected = (137 + rank as usize + quality) as f32 / 100.0;
+                assert!((inv.mount_speed(&jobs) - expected).abs() < 1e-5);
+            }
+        }
+        assert_eq!(inv.mount_speed(&jobs), 1.5);
         let mut rng = crate::Rng::new(0x2002);
         for _ in 0..500 {
             let max_v = rng.range(0, 5000) as u32;

@@ -1380,6 +1380,7 @@ impl Game {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
                     p.hero.mounted = effects.mounted;
+                    p.hero.mount_speed = effects.mount_speed;
                 }
             }
             Down::Infamy { id, infamy } => {
@@ -1419,7 +1420,7 @@ impl Game {
                     hero.fly_until = f64::INFINITY;
                 }
                 hero.mounted = effects.mounted || look.mount.is_some();
-                hero.mount_level = look.mount.map_or(0, |m| m % 100);
+                hero.mount_speed = effects.mount_speed;
                 hero.name = format!("{name}{}", role.tag());
                 if dead {
                     // Long dead: lying, or a ghost already.
@@ -1498,7 +1499,6 @@ impl Game {
                 {
                     p.model = model;
                     p.hero.mounted = look.mount.is_some();
-                    p.hero.mount_level = look.mount.map_or(0, |m| m % 100);
                     if look.is_ghost() {
                         p.hero.haunt(now);
                     }
