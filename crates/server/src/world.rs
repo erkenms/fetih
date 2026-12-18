@@ -411,6 +411,7 @@ struct Player {
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
     move_savings: f64,
+    speed_preview: bool,
     dirty: bool,
     fight: fight::Fighter,
     trade: Option<Trade>,
@@ -885,6 +886,7 @@ impl World {
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
+            speed_preview: false,
             dirty: false,
             fight: fight::Fighter::new(self.now()),
             trade: None,
@@ -2087,8 +2089,9 @@ impl World {
                 };
                 // A steed jumps no faster than its rider.
                 // The tree's pace and a slow are to steps, not jumps.
-                let pace = p.hero.tree.pace(p.worn_inv().worn_items()) * st.slow(now);
+                let pace = p.hero.tree.pace(worn.worn_items()) * st.slow(now);
                 let cost = match step {
+                    _ if p.speed_preview => 0.0,
                     net::Step::Jump => JUMP_MS / haste,
                     net::Step::Charge => {
                         RUN_CELL_MS * f64::from(d)
@@ -2691,6 +2694,7 @@ impl World {
         let now = self.now();
         let known = |kind: u32| data::get().item(kind).is_some();
         match command {
+            SpeedPreview(active) => self.players.get_mut(&id).unwrap().speed_preview = active,
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);
@@ -4409,6 +4413,31 @@ mod tests {
         );
         world.handle(1, Up::WearAlt(false));
         assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
+    }
+
+    #[test]
+    fn only_a_previewing_gm_can_move_without_time_saved() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _gm = join_as(&mut world, 1, "Tester", net::Role::GameMaster);
+        let _player = join(&mut world, 2, "Runner");
+        let (map, from, to) = arena(&mut world, 1);
+        for (id, preview, allowed) in [(2, true, false), (1, true, true), (1, false, false)] {
+            world.relocate(id, map, from.to_array());
+            world.handle(id, Up::Command(net::Command::SpeedPreview(preview)));
+            let now = world.now();
+            let p = world.players.get_mut(&id).unwrap();
+            (p.moved_at, p.move_savings) = (now, 0.0);
+            let step = |step| Up::Move {
+                cell: to.to_array(),
+                step,
+            };
+            world.handle(id, step(net::Step::Charge));
+            assert_eq!(world.players[&id].cell(), from);
+            world.handle(id, step(net::Step::Run));
+            assert_eq!(world.players[&id].cell(), if allowed { to } else { from });
+        }
     }
 
     #[test]

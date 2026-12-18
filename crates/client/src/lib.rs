@@ -7565,6 +7565,54 @@ fn losing_focus_lets_go_of_held_modifiers() {
 }
 
 #[test]
+fn a_run_bonus_lengthens_the_stride_and_preserves_animation_phase() {
+    let Some(mut g) = test_game() else { return };
+    let to = (1..12)
+        .map(|x| g.hero.cell + IVec2::new(x, 0))
+        .take_while(|&c| g.world.walkable(c))
+        .last()
+        .unwrap();
+    g.hero.run = true;
+    g.hero.walk_to(&g.world, to);
+    let speed = g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model);
+    for (now, bonus, expected) in [
+        (0.0, 1.0, 0.0),
+        (50.0, 1.0, 2.0),
+        (75.0, 1.1, 3.04),
+        (100.0, 1.25, 4.14),
+    ] {
+        g.hero.movement.run_bonus = bonus;
+        g.hero
+            .update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+        let pose = g.hero.pose(now, &mut g.model, &g.vfs, &g.db);
+        assert!((pose.frame - expected).abs() < 0.001);
+        let rate = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
+        assert!((rate / speed - bonus).abs() < 0.001);
+    }
+}
+
+#[test]
+fn switching_gaits_changes_the_clip_mid_stride() {
+    let Some(mut g) = test_game() else { return };
+    let to = (1..12)
+        .map(|x| g.hero.cell + IVec2::new(x, 0))
+        .take_while(|&c| g.world.walkable(c))
+        .last()
+        .unwrap();
+    g.hero.walk_to(&g.world, to);
+    for (now, run, first) in [(0.0, false, 110), (16.0, true, 120), (32.0, false, 110)] {
+        g.hero.run = run;
+        g.hero
+            .update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+        let action = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).action;
+        assert!(
+            (first..=first + 1).contains(&action),
+            "action {action} at {now}"
+        );
+    }
+}
+
+#[test]
 fn walking_changes_foot_each_step() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
@@ -7590,6 +7638,33 @@ fn walking_changes_foot_each_step() {
         actions.contains(&110) && actions.contains(&111),
         "{actions:?}"
     );
+}
+
+#[test]
+fn mounted_bonuses_split_between_stride_and_cadence() {
+    let Some(mut g) = test_game() else { return };
+    let to = g.hero.pos + Vec2::X * 500.0;
+    for (preset, speed, cadence) in [
+        (debug::Preset::Starter, 1.25, 1.10),
+        (debug::Preset::Maxed, 1.50, 1.20),
+    ] {
+        g.become_class(0, preset);
+        g.hero.mounted = true;
+        g.hero.run = true;
+        g.hero.vigor = g.hero.max_vigor;
+        g.refresh_model();
+        g.hero.walk_to_point(to);
+        assert_eq!(g.hero.speed_mult(0.0), speed);
+        let gallop = g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model);
+        assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
+        g.hero.charge_to_point(to);
+        assert!(g.hero.charging());
+        assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
+        assert_eq!(
+            g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model),
+            2.0 * gallop
+        );
+    }
 }
 
 #[test]

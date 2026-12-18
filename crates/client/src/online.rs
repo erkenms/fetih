@@ -63,6 +63,7 @@ impl Drop for Online {
 /// What the server last heard of the hero.
 #[derive(Default)]
 struct Sent {
+    speed_preview: bool,
     cell: IVec2,
     gesture: u32,
 }
@@ -369,6 +370,13 @@ impl Online {
     }
 
     fn sync_move(&mut self, h: &mut Hero, world: &World) {
+        if self.role.commands() {
+            let preview = h.movement != Default::default();
+            if self.sent.speed_preview != preview {
+                self.send(Up::Command(net::Command::SpeedPreview(preview)));
+                self.sent.speed_preview = preview;
+            }
+        }
         // The server dashes the hero itself, over cells a walk can't enter.
         if let Some(to) = h.dash_dest() {
             self.sent.cell = to;

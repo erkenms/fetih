@@ -192,6 +192,7 @@ pub(crate) enum Tab {
     Portals,
     Items,
     Graphics,
+    Speed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +241,8 @@ pub(crate) enum Action {
     Give,
     ClearBag,
     Graphics(Setting),
+    Slide(&'static str),
+    ResetSpeed,
     /// The previous or next look, face, direction or monster, saved at once.
     Step(Field, i32),
     SaveNpc,
@@ -298,34 +301,7 @@ pub(crate) enum Setting {
     Edges,
     Vsync,
     Smoothing(u32),
-    /// Starts dragging a slider.
-    Slide(Slider),
     Reset,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Slider {
-    Sharpen,
-    Light,
-    Rim,
-    Shadows,
-    Water,
-    Clouds,
-    Grade,
-}
-
-impl Slider {
-    fn value(self, g: &mut Graphics) -> &mut f32 {
-        match self {
-            Slider::Sharpen => &mut g.sharpen,
-            Slider::Light => &mut g.light,
-            Slider::Rim => &mut g.rim,
-            Slider::Shadows => &mut g.soft_shadows,
-            Slider::Water => &mut g.water,
-            Slider::Clouds => &mut g.clouds,
-            Slider::Grade => &mut g.grade,
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -608,7 +584,7 @@ pub(crate) struct Debug {
     counting: (u32, f64, f64, f64),
     /// The GPU and its graphics API.
     pub adapter: String,
-    sliding: Option<Slider>,
+    sliding: Option<&'static str>,
     tab: Tab,
     fields: [TextInput; Field::ReviveCell as usize + 1],
     focus: Option<Field>,
@@ -1048,6 +1024,8 @@ impl Game {
                 self.send_outfit();
                 return Ok(Some("Bag emptied".into()));
             }
+            Action::Slide(label) => self.debug.sliding = Some(label),
+            Action::ResetSpeed => self.hero.movement = Default::default(),
             Action::Graphics(setting) => {
                 let g = &mut self.debug.graphics;
                 match setting {
@@ -1056,7 +1034,6 @@ impl Game {
                     Setting::Edges => g.smooth_edges = !g.smooth_edges,
                     Setting::Vsync => g.vsync = !g.vsync,
                     Setting::Smoothing(n) => g.smoothing = n,
-                    Setting::Slide(slider) => self.debug.sliding = Some(slider),
                     Setting::Reset => *g = Graphics::default(),
                 }
             }
@@ -2728,8 +2705,55 @@ impl Game {
                     Style::Danger(confirm),
                 )]);
             }
+            Tab::Speed => {
+                let h = &mut self.hero;
+                let m = &mut h.movement;
+                p.section("On foot", "base cells / clip");
+                p.slider("Walk", &mut m.walk, Scale::Stride);
+                p.slider("Run", &mut m.run, Scale::Stride);
+                p.slider("Run bonus", &mut m.run_bonus, Scale::Multiplier(1.5));
+                p.section("Mounted", "base cells / clip");
+                p.slider("Ride walk", &mut m.ride_walk, Scale::Stride);
+                p.slider("Ride run", &mut m.ride_run, Scale::Stride);
+                p.section("Mounted run", "multipliers");
+                let mut steed = m.steed.unwrap_or(if p.ui.inv.steed().is_some() {
+                    h.mount_speed
+                } else {
+                    1.0 + rules::gear::BASE_STEED_BONUS as f32 / 100.0
+                });
+                if p.slider("Steed", &mut steed, Scale::Multiplier(2.0)) {
+                    m.steed = Some(steed);
+                }
+                p.slider("Charge", &mut m.charge, Scale::Multiplier(3.0));
+                p.section("Timing", "base ms / frame");
+                p.slider(
+                    "Walk & run",
+                    &mut m.frame_ms,
+                    Scale::Milliseconds(12.0, 45.0),
+                );
+                p.slider("Jump", &mut m.jump_ms, Scale::Milliseconds(16.0, 60.0));
+                let now = p.gfx.now;
+                let gait = match (h.mounted, h.running(now)) {
+                    _ if h.charging() => "Charge",
+                    (true, true) => "Mounted run",
+                    (true, false) => "Mounted walk",
+                    (false, true) => "Run",
+                    (false, false) => "Walk",
+                };
+                let speed = h.cells_per_ms(now, &self.vfs, &self.db, &mut self.model) * 1000.0;
+                let frame_ms = h.step_frame_ms(now);
+                p.section(
+                    gait,
+                    &format!("{frame_ms:.2} ms / frame · {speed:.2} cells / s"),
+                );
+                let action = h.step_actions(now, &self.vfs, &self.db, &mut self.model)[0];
+                let frames = self.model.frames(&self.vfs, &self.db, action);
+                let stride = speed * frame_ms * frames as f32 / 1000.0;
+                p.note(&format!("Stride    {stride:.3} cells / clip"), TEXT);
+                p.buttons([("Restore defaults", Action::ResetSpeed, Style::Normal)]);
+            }
             Tab::Graphics => {
-                let g = p.debug.graphics;
+                let mut g = p.debug.graphics;
                 let (fps, slowest) = p.debug.frames;
                 let adapter = std::mem::take(&mut p.debug.adapter);
                 p.section("Performance", &adapter);
@@ -2769,11 +2793,11 @@ impl Game {
                         Style::Toggle(g.filter),
                     ),
                 ]);
-                p.slider("Sharpen", Slider::Sharpen);
+                p.slider("Sharpen", &mut g.sharpen, Scale::Percent);
                 p.section("Environment", "");
-                p.slider("Water", Slider::Water);
-                p.slider("Clouds", Slider::Clouds);
-                p.slider("Color grade", Slider::Grade);
+                p.slider("Water", &mut g.water, Scale::Percent);
+                p.slider("Clouds", &mut g.clouds, Scale::Percent);
+                p.slider("Color grade", &mut g.grade, Scale::Percent);
                 p.section("Characters", "");
                 p.choice(
                     "Smoothing",
@@ -2785,9 +2809,10 @@ impl Game {
                         )
                     }),
                 );
-                p.slider("Light", Slider::Light);
-                p.slider("Rim light", Slider::Rim);
-                p.slider("Soft shadows", Slider::Shadows);
+                p.slider("Light", &mut g.light, Scale::Percent);
+                p.slider("Rim light", &mut g.rim, Scale::Percent);
+                p.slider("Soft shadows", &mut g.soft_shadows, Scale::Percent);
+                p.debug.graphics = g;
                 p.buttons([(
                     "Smooth edges",
                     Action::Graphics(Setting::Edges),
@@ -2843,6 +2868,13 @@ enum Style {
     Selected(bool),
     Toggle(bool),
     Danger(bool),
+}
+
+enum Scale {
+    Percent,
+    Stride,
+    Multiplier(f32),
+    Milliseconds(f32, f32),
 }
 
 struct Panel<'a> {
@@ -2901,6 +2933,7 @@ impl Panel<'_> {
             (Tab::Portals, "Portals"),
             (Tab::Items, "Items"),
             (Tab::Graphics, "Graphics"),
+            (Tab::Speed, "Speed"),
         ];
         let width = self.inner() / tabs.len() as f32;
         for (i, (page, name)) in tabs.into_iter().enumerate() {
@@ -3039,25 +3072,35 @@ impl Panel<'_> {
         self.y = at.y + size.y + GAP;
     }
 
-    /// A labelled track from 0 to 1; dragging anywhere on it sets the value under the mouse.
-    fn slider(&mut self, label: &str, slider: Slider) {
+    fn slider(&mut self, label: &'static str, setting: &mut f32, scale: Scale) -> bool {
+        let (min, max) = match scale {
+            Scale::Percent => (0.0, 1.0),
+            Scale::Stride => (0.5, 3.0),
+            Scale::Multiplier(max) => (1.0, max),
+            Scale::Milliseconds(min, max) => (min, max),
+        };
         self.label(label, Vec2::new(PAD, self.y + 6.0), 12.0, MUTED);
         let at = Vec2::new(PAD + LABEL, self.y);
         let width = self.inner() - LABEL - 44.0;
-        let hover = self.control(
-            Action::Graphics(Setting::Slide(slider)),
-            at,
-            Vec2::new(width, ROW),
-        );
-        let value = slider.value(&mut self.debug.graphics);
-        if self.debug.sliding == Some(slider) {
-            *value = ((self.mouse.x - at.x) / width).clamp(0.0, 1.0);
+        let hover = self.control(Action::Slide(label), at, Vec2::new(width, ROW));
+        let dragging = self.debug.sliding == Some(label);
+        if dragging {
+            let raw = min + ((self.mouse.x - at.x) / width).clamp(0.0, 1.0) * (max - min);
+            *setting = match scale {
+                Scale::Percent => raw,
+                Scale::Milliseconds(..) => raw.round(),
+                Scale::Stride if (raw - crate::hero::CELLS_PER_CLIP).abs() < 0.01 => {
+                    crate::hero::CELLS_PER_CLIP
+                }
+                Scale::Stride => (raw * 50.0).round() / 50.0,
+                Scale::Multiplier(_) => (raw * 100.0).round() / 100.0,
+            };
         }
-        let value = *value;
+        let value = (*setting - min) / (max - min);
         let track = at + Vec2::new(0.0, ROW / 2.0 - 2.0);
         self.block(track, Vec2::new(width, 4.0), INPUT_LINE);
         self.block(track, Vec2::new((width * value).round(), 4.0), ACCENT);
-        let active = hover || self.debug.sliding == Some(slider);
+        let active = hover || dragging;
         let knob = Vec2::new(at.x + (width * value).round() - 5.0, at.y + 6.0);
         self.frame(
             knob,
@@ -3065,7 +3108,12 @@ impl Panel<'_> {
             if active { ACCENT } else { INPUT_LINE },
             if active { TEXT } else { MUTED },
         );
-        let text = format!("{:.0}%", value * 100.0);
+        let text = match scale {
+            Scale::Percent => format!("{:.0}%", value * 100.0),
+            Scale::Stride => format!("{setting:.3}"),
+            Scale::Multiplier(_) => format!("{setting:.2}×"),
+            Scale::Milliseconds(..) => format!("{setting:.0}"),
+        };
         let w = self.ui.font.width(&text, 12.0);
         self.label(
             &text,
@@ -3074,6 +3122,7 @@ impl Panel<'_> {
             TEXT,
         );
         self.y += ROW + GAP;
+        dragging
     }
 
     fn button_row<const N: usize>(

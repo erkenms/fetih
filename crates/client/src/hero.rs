@@ -30,7 +30,6 @@ const BATTLE_STAND: u32 = 300;
 /// What a hero does first in the game.
 pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP, BATTLE_STAND];
 const STAND_MS: f32 = 66.0;
-const STEP_FRAME_MS: f32 = 25.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
 const GESTURE_FRAME_MS: f32 = 33.0;
@@ -44,13 +43,42 @@ pub const CELLS_PER_CLIP: f32 = SQRT_2;
 /// takes 120 ms, quick enough to feel instant without popping.
 pub const TURN_DEG_MS: f32 = 1.5;
 
+#[derive(PartialEq)]
+pub(crate) struct Movement {
+    pub walk: f32,
+    pub run: f32,
+    pub run_bonus: f32,
+    pub ride_walk: f32,
+    pub ride_run: f32,
+    pub steed: Option<f32>,
+    pub charge: f32,
+    pub frame_ms: f32,
+    pub jump_ms: f32,
+}
+
+impl Default for Movement {
+    fn default() -> Self {
+        Self {
+            walk: 2.5,
+            run: 2.0,
+            run_bonus: 1.0,
+            ride_walk: CELLS_PER_CLIP,
+            ride_run: 2.0,
+            steed: None,
+            charge: rules::gear::CHARGE_PACE,
+            frame_ms: 25.0,
+            jump_ms: 33.0,
+        }
+    }
+}
+
 enum Act {
     Stand {
         since: f64,
     },
-    /// Walking or running along `route`; `since` is when this clip (and foot) began.
+    /// Accumulate frames so a change in cadence never retimes the part already played.
     Move {
-        since: f64,
+        frame: f32,
         action: u32,
     },
     Jump {
@@ -147,8 +175,7 @@ pub struct Hero {
     pub vigor_shown: f32,
     pub max_vigor: u32,
     pub mount_speed: f32,
-    /// The steed's level (0..=12), which sets how fast it charges.
-    pub mount_level: u32,
+    pub(crate) movement: Movement,
     pub r_weapon_scale: f32,
     pub exp: u64,
     pub skills: Vec<Skill>,
@@ -231,7 +258,7 @@ impl Hero {
             vigor_shown: 1000.0,
             max_vigor: 1000,
             mount_speed: 1.0,
-            mount_level: 0,
+            movement: Movement::default(),
             r_weapon_scale: 1.0,
             exp: 0,
             skills: Vec::new(),
@@ -334,10 +361,14 @@ impl Hero {
         }
     }
 
-    /// Movement speed multiplier: haste, or 1.30x–1.50x while galloping on a steed.
+    /// Haste and the steed bonus do not stack.
     pub fn speed_mult(&self, now: f64) -> f32 {
         if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
-            self.haste(now).max(self.mount_speed.max(1.0)) * self.pace
+            self.haste(now)
+                .max(self.movement.steed.unwrap_or(self.mount_speed).max(1.0))
+                * self.pace
+        } else if !self.mounted && self.running(now) {
+            self.haste(now) * self.pace * self.movement.run_bonus
         } else {
             self.haste(now) * self.pace
         }
@@ -963,7 +994,8 @@ impl Hero {
             let (from, to) = (self.pos, world.cell_to_world(cell));
             let h = |c| world.stacked(c) as f32;
             let d = from.distance(to);
-            let frame_ms = (33.0 * d / 300.0 + 1.0).floor().max(33.0) / self.haste(now);
+            let base = self.movement.jump_ms;
+            let frame_ms = (base * d / 300.0 + 1.0).floor().max(base) / self.haste(now);
             let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
             self.aim = facing(to - from);
             self.facing = self.aim;
@@ -1013,38 +1045,29 @@ impl Hero {
                 }
             }
         } else {
-            let charging = self.charging();
-            let run = charging || self.running(now);
-            let charge_clip = charging && model.clip(vfs, db, CHARGE).is_some();
-            let base = if run { RUN[0] } else { WALK[0] };
-            if let Act::Move { since, action } = self.act {
-                let ms = self.clip_ms(now, action, vfs, db, model) as f64;
-                if (action == CHARGE) != charge_clip {
-                    let action = self.step_action(run, charge_clip, vfs, db, model);
-                    self.act = Act::Move { since: now, action };
-                    started = Some(action);
-                } else if now - since >= ms {
-                    // Keep the stride's phase unless a long frame left it behind.
-                    let since = if now - since < 2.0 * ms {
-                        since + ms
-                    } else {
-                        now
-                    };
-                    let action = self.step_action(run, charge_clip, vfs, db, model);
-                    self.act = Act::Move { since, action };
-                    started = Some(action);
+            let feet = self.step_actions(now, vfs, db, model);
+            let step_ms = self.step_frame_ms(now);
+            let next = match &mut self.act {
+                Act::Move { frame, action } if feet.contains(action) => {
+                    let frames = model.frames(vfs, db, *action) as f32;
+                    *frame += dt / step_ms;
+                    (*frame >= frames).then_some(*frame % frames)
                 }
-            } else {
-                let action = self.step_action(run, charge_clip, vfs, db, model);
-                self.act = Act::Move { since: now, action };
+                _ => Some(0.0),
+            };
+            if let Some(frame) = next {
+                if feet[0] != CHARGE {
+                    self.foot ^= 1;
+                }
+                let action = if model.clip(vfs, db, feet[self.foot]).is_some() {
+                    feet[self.foot]
+                } else {
+                    feet[0]
+                };
+                self.act = Act::Move { frame, action };
                 started = Some(action);
             }
-            let pace = if charging {
-                rules::gear::CHARGE_PACE
-            } else {
-                1.0
-            };
-            let cells = dt * CELLS_PER_CLIP * pace / self.clip_ms(now, base, vfs, db, model);
+            let cells = dt * self.cells_per_ms(now, vfs, db, model);
             if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells)
             {
                 self.aim = facing(dir);
@@ -1128,37 +1151,56 @@ impl Hero {
             && self.defensive_stance.is_none()
     }
 
-    /// How long one loop of a walk, run or charge clip lasts.
-    fn clip_ms(&self, now: f64, action: u32, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
-        if action == CHARGE {
-            charge_ms(self.mount_level)
-        } else {
-            model.frames(vfs, db, action) as f32 * STEP_FRAME_MS / self.speed_mult(now)
-        }
-    }
-
-    fn step_action(
-        &mut self,
-        run: bool,
-        charge: bool,
+    pub(crate) fn step_actions(
+        &self,
+        now: f64,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
-    ) -> u32 {
-        if charge {
-            return CHARGE;
-        }
-        self.foot ^= 1;
-        let feet = match run {
-            true if self.mounted && model.clip(vfs, db, RIDE[0]).is_some() => RIDE,
-            true => RUN,
-            false => WALK,
-        };
-        if model.clip(vfs, db, feet[self.foot]).is_some() {
-            feet[self.foot]
+    ) -> [u32; 2] {
+        let charging = self.charging();
+        let run = charging || self.running(now);
+        if charging && model.clip(vfs, db, CHARGE).is_some() {
+            [CHARGE; 2]
+        } else if !run {
+            WALK
+        } else if self.mounted && model.clip(vfs, db, RIDE[0]).is_some() {
+            RIDE
         } else {
-            feet[0]
+            RUN
         }
+    }
+
+    pub(crate) fn cells_per_ms(&self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        let charging = self.charging();
+        let run = charging || self.running(now);
+        let m = &self.movement;
+        let stride = match (self.mounted, run) {
+            (false, false) => m.walk,
+            (false, true) => m.run,
+            (true, false) => m.ride_walk,
+            (true, true) => m.ride_run,
+        };
+        // Even a ride or charge uses the base run clip as its distance clock.
+        let base = if run { RUN[0] } else { WALK[0] };
+        let pace = if charging { m.charge } else { 1.0 };
+        stride * pace * self.speed_mult(now) / (model.frames(vfs, db, base) as f32 * m.frame_ms)
+    }
+
+    pub(crate) fn step_frame_ms(&self, now: f64) -> f32 {
+        // Charge has its own full gallop cycle, authored for twice the ground speed.
+        let speed = if self.charging() {
+            self.speed_mult(now) * self.movement.charge / rules::gear::CHARGE_PACE
+        } else {
+            self.speed_mult(now)
+        };
+        let cadence = if (self.mounted || self.running(now)) && speed > 1.0 {
+            // Give cadence 40% of the extra speed. Limit stride growth to 25% under haste.
+            (1.0 + (speed - 1.0) * 0.4).max(speed / 1.25)
+        } else {
+            speed
+        };
+        self.movement.frame_ms / cadence
     }
 
     fn follow(&mut self, now: f64, world: &World) {
@@ -1267,21 +1309,12 @@ impl Hero {
                         (((now - since) as f32 / frame_ms) % frames).max(0.0),
                     )
                 }
-                Act::Move { since, action } => {
-                    let (action, frame_ms) = if flying && model.clip(vfs, db, 510).is_some() {
-                        (510, STEP_FRAME_MS / self.speed_mult(now))
+                Act::Move { frame, action } => {
+                    if flying && model.clip(vfs, db, 510).is_some() {
+                        (510, frame % model.frames(vfs, db, 510) as f32)
                     } else {
-                        (
-                            action,
-                            self.clip_ms(now, action, vfs, db, model)
-                                / model.frames(vfs, db, action) as f32,
-                        )
-                    };
-                    let frames = model.frames(vfs, db, action) as f32;
-                    (
-                        action,
-                        (((now - since) as f32 / frame_ms) % frames).max(0.0),
-                    )
+                        (action, frame)
+                    }
                 }
                 Act::Jump {
                     action,
@@ -1442,11 +1475,4 @@ impl Hero {
     pub fn visual_cell(&self, world: &World) -> IVec2 {
         world.world_to_cell(self.pos)
     }
-}
-
-/// `CRole::GetRideFrameInterval`: a steed's charge clip lasts `adjust` attack frames, by its
-/// level, however many frames it has.
-fn charge_ms(level: u32) -> f32 {
-    const ADJUST: [u8; 13] = [16, 16, 16, 17, 17, 18, 18, 18, 18, 19, 19, 20, 20];
-    ATTACK_FRAME_MS * f32::from(ADJUST[(level as usize).min(12)])
 }

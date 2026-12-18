@@ -449,6 +449,8 @@ pub enum Command {
     },
     Undo,
     Redo,
+    /// Suspend the movement time budget while tuning the GM's local stride and timing.
+    SpeedPreview(bool),
 }
 
 pub const MAX_STROKE: usize = 4096;
