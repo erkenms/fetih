@@ -43,6 +43,8 @@ pub struct Sound {
     cache: HashMap<String, Option<Arc<[u8]>>>,
     regions: Vec<Region>,
     music: Option<Player>,
+    /// A sandstorm's wind.
+    storm: Option<Player>,
     region: Option<usize>,
     track: Option<Track>,
     impacts: HashMap<String, f64>,
@@ -72,6 +74,7 @@ impl Sound {
             cache: HashMap::new(),
             regions,
             music: None,
+            storm: None,
             region: None,
             track: None,
             impacts: HashMap::new(),
@@ -109,6 +112,27 @@ impl Sound {
         self.music = None;
         self.region = None;
         self.track = None;
+    }
+
+    /// Loops a sandstorm's wind as loud as it blows, 0 to 1; `CSandSys` plays `sand.wav` at
+    /// 20 to 140 of 255.
+    pub fn storm(&mut self, vfs: &Vfs, strength: f32) {
+        let Some(sink) = &self.sink else { return };
+        if strength <= 0.0 {
+            self.storm = None;
+            return;
+        }
+        let volume = strength * 90.0 / 255.0;
+        if let Some(player) = &self.storm {
+            player.set_volume(volume);
+        } else if let Some(bytes) = vfs.read("sound/sand.wav")
+            && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
+        {
+            let player = Player::connect_new(sink.mixer());
+            player.set_volume(volume);
+            player.append(source);
+            self.storm = Some(player);
+        }
     }
 
     /// Plays a one-shot sound effect from the client's sound folder.

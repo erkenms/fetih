@@ -3335,6 +3335,8 @@ impl Game {
         // The game's music starts as the bars part.
         if self.curtain.as_ref().is_none_or(select::Curtain::open) {
             self.sound.update(&self.vfs, self.hero.cell, now);
+            let storm = self.sandstorm(now);
+            self.sound.storm(&self.vfs, storm);
         }
         self.fight(now, bow, ammo, range);
         self.cast_spell(now);
