@@ -893,8 +893,12 @@ impl Game {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
                 }
             } else {
+                let far = (cell - self.hero.cell).abs().max_element() > 40;
                 self.hero.halt();
                 self.hero.teleport(&self.world, cell, now);
+                if far {
+                    self.arrive(now);
+                }
             }
             self.online.sent.cell = self.hero.cell;
             return;
@@ -1796,6 +1800,25 @@ mod tests {
             assert!(!effect.is_empty());
             assert_eq!(g.hit_fx.pop(), Some((None, effect.clone(), 50.)));
         }
+    }
+
+    #[test]
+    fn a_gust_hides_far_jumps_on_a_sandstorms_map_only() {
+        let Some(mut g) = crate::test_game() else {
+            return;
+        };
+        let place = |map, cell| net::Down::Place { map, cell };
+        let twin = net::MapId::by_key("twin_city").unwrap();
+        let desert = net::MapId::by_key("desert_city").unwrap();
+        g.apply(place(twin, [310, 277]), 0.);
+        assert!(g.front.is_none());
+        g.apply(place(desert, [900, 640]), 0.);
+        assert!(g.front.take().is_some());
+        g.apply(place(desert, [902, 640]), 0.);
+        assert!(g.front.is_none());
+        g.apply(place(desert, [499, 650]), 0.);
+        assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
+        assert!(!g.front.as_mut().unwrap().update(1500., 9));
     }
 
     #[test]

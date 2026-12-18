@@ -207,6 +207,45 @@ pub fn exposure(storm: &Sandstorm, cell: IVec2) -> f32 {
     0.18 + 0.82 * smooth(0.0, 40.0, off.fold(f32::MAX, f32::min))
 }
 
+/// The gust a hero arrives on a sandstorm's map in: it sweeps over the view left behind, and as
+/// it passes on downwind, the new one comes out of it.
+pub struct Front {
+    landed: f64,
+    opens: f64,
+    /// Whether the renderer has kept the view left behind.
+    pub kept: bool,
+}
+
+impl Front {
+    const GATHER_MS: f64 = 420.0;
+    const WHOLE_MS: f64 = 1500.0;
+
+    pub fn new(now: f64) -> Self {
+        Self {
+            landed: now,
+            opens: now + Self::GATHER_MS + 40.0,
+            kept: false,
+        }
+    }
+
+    /// Stays shut a little for the map's art to come in; false once it's gone.
+    pub fn update(&mut self, now: f64, loading: usize) -> bool {
+        if loading > 0 && now < self.landed + 700.0 {
+            self.opens = self.opens.max(now);
+        }
+        now < self.landed + Self::WHOLE_MS
+    }
+
+    /// How far it has come over the view, and how far it has passed on, 0 to 1 each.
+    pub fn sweep(&self, now: f64) -> [f32; 2] {
+        let part = |from: f64, to: f64| ((now - from) / (to - from)).clamp(0.0, 1.0) as f32;
+        [
+            part(self.landed, self.landed + Self::GATHER_MS),
+            part(self.opens, self.landed + Self::WHOLE_MS),
+        ]
+    }
+}
+
 /// Over everything in the world: grains streaking by on the wind (`CSand::Show` draws each as a
 /// few short lines), the nearer ones larger, faster and moving more as the view does.
 /// Mid-screen is kept clear, and none come off water (`dry` tells it from land), as in

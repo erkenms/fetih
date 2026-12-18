@@ -446,6 +446,7 @@ struct Game {
     switch_hero: bool,
     /// The first screen's bars over the game as it starts.
     curtain: Option<select::Curtain>,
+    front: Option<air::Front>,
     /// The camera from the hero's platform on the first screen to the hero.
     glide: Option<Glide>,
     online: online::Online,
@@ -751,6 +752,7 @@ impl Game {
             quit: false,
             switch_hero: false,
             curtain: None,
+            front: None,
             glide: None,
             zoom: args.zoom,
             online,
@@ -3193,6 +3195,7 @@ impl Game {
         self.left_map();
         self.forget_monsters();
         self.gm.editor.enter_map(self.hero.pos);
+        self.arrive(now);
         Ok(())
     }
 
@@ -3335,7 +3338,7 @@ impl Game {
         // The game's music starts as the bars part.
         if self.curtain.as_ref().is_none_or(select::Curtain::open) {
             self.sound.update(&self.vfs, self.hero.cell, now);
-            let storm = self.sandstorm(now);
+            let storm = self.sandstorm(now).max(self.front_strength(now));
             self.sound.storm(&self.vfs, storm);
         }
         self.fight(now, bow, ammo, range);
@@ -3505,6 +3508,11 @@ impl Game {
             self.curtain = None;
         }
         let open = self.curtain.as_ref().is_none_or(select::Curtain::open);
+        if let Some(front) = &mut self.front
+            && !front.update(now, gfx.loading())
+        {
+            self.front = None;
+        }
         let Some(g) = &mut self.glide else { return };
         if !open {
             return;
@@ -3575,6 +3583,23 @@ impl Game {
         }
     }
 
+    /// The hero has come from afar: on a sandstorm's map, in a gust.
+    fn arrive(&mut self, now: f64) {
+        self.front = (self.world.id.get().sandstorm.is_some() && self.gm.graphics.sand > 0.0)
+            .then(|| air::Front::new(now));
+    }
+
+    /// How strong the gust the hero arrives in is now, 0 to 1.
+    fn front_strength(&self, now: f64) -> f32 {
+        match &self.front {
+            Some(front) if !self.editing() => {
+                let [gathered, passed] = front.sweep(now);
+                gathered * (1.0 - passed)
+            }
+            _ => 0.0,
+        }
+    }
+
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
         let editing = self.editing();
         let mut look = self.gm.graphics;
@@ -3585,6 +3610,14 @@ impl Game {
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
+        gfx.front = None;
+        if !editing && let Some(front) = &mut self.front {
+            if !front.kept {
+                front.kept = true;
+                gfx.keep_view();
+            }
+            gfx.front = Some(front.sweep(now));
+        }
         let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         let far = editing && self.gm.editor.far();
         let w = &self.world;
@@ -4714,7 +4747,10 @@ impl Game {
         if let Some(sky) = &sky {
             air::before(f, sky);
         }
-        let sand = gfx.look().sand;
+        let sand = gfx
+            .look()
+            .sand
+            .max(gfx.front.map_or(0.0, |[come, gone]| come * (1.0 - gone)));
         air::sand(gfx, f, (view_min, view_max), now / 1000.0, sand, |p| {
             self.world.dry(p)
         });

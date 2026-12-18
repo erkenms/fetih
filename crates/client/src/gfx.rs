@@ -777,6 +777,11 @@ pub struct Gfx {
     pub now: f64,
     /// World pixels the view moves up or down over a frame, smeared over the world.
     pub blur: f32,
+    /// The gust a hero arrives in: how far it has come over the view left behind, and how far
+    /// it has passed on over the new one.
+    pub front: Option<[f32; 2]>,
+    /// Whether the last frame's world is still in its target, rather than drawn straight out.
+    finished: bool,
     /// Role cut-outs without alpha to coverage.
     opaque_cut: wgpu::RenderPipeline,
     look: Graphics,
@@ -864,6 +869,8 @@ struct Targets {
     /// The world resolved, to sharpen into `color`.
     world: wgpu::TextureView,
     world_group: wgpu::BindGroup,
+    /// The world as it last was on the map left behind.
+    left: Option<wgpu::BindGroup>,
     ground: wgpu::TextureView,
     reflection: wgpu::TextureView,
     prepared: Option<(wgpu::TextureView, wgpu::BindGroup)>,
@@ -1482,6 +1489,8 @@ impl Gfx {
             scene_group,
             now: 0.0,
             blur: 0.0,
+            front: None,
+            finished: false,
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
             files: Default::default(),
@@ -1727,6 +1736,7 @@ impl Gfx {
             || g.sand > 0.0
             || g.grade > 0.0
             || self.blur > 0.0
+            || self.front.is_some()
     }
 
     fn slot(&self, levels: &Levels, size: Vec2, uv: [f32; 4]) -> Slot {
@@ -1766,6 +1776,48 @@ impl Gfx {
         }
     }
 
+    fn world_target(&self, size: (u32, u32)) -> (wgpu::TextureView, wgpu::BindGroup) {
+        let view = self
+            .device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size: wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: COLOR,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.texture_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        (view, group)
+    }
+
+    /// Keeps the last frame's world for the gust in `front` to sweep over.
+    pub fn keep_view(&mut self) {
+        let Some(size) = self.targets.as_ref().map(|t| t.size) else {
+            return;
+        };
+        let (world, group) = self.world_target(size);
+        let targets = self.targets.as_mut().unwrap();
+        targets.world = world;
+        let left = std::mem::replace(&mut targets.world_group, group);
+        targets.left = self.finished.then_some(left);
+    }
+
     pub fn render(
         &mut self,
         target: &wgpu::TextureView,
@@ -1792,15 +1844,7 @@ impl Gfx {
                 .create_view(&Default::default())
         };
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            let world = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
-            let world_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout: &self.texture_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&world),
-                }],
-            });
+            let (world, world_group) = self.world_target(size);
             let ground = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
             let reflection = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
             let water_inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1829,6 +1873,7 @@ impl Gfx {
                 depth: make_target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
                 world,
                 world_group,
+                left: None,
             });
         }
         while self.layers.len() < layers.len() {
@@ -1865,6 +1910,19 @@ impl Gfx {
                 ),
             });
         }
+        let mut front = self.front;
+        let left = self.targets.as_mut().unwrap();
+        if front.is_none_or(|[gathered, _]| gathered >= 1.0) {
+            left.left = None;
+        } else if left.left.is_none() {
+            // Nothing to sweep over: it has come already.
+            front = front.map(|[_, passed]| [1.0, passed]);
+        }
+        self.finished = layers.len() > 1
+            && layers
+                .first()
+                .is_some_and(|(camera, _)| self.finish_on(camera));
+        let [gathered, passed] = front.unwrap_or([0.0; 2]);
         if let Some((camera, _)) = layers.first() {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.2);
             let g = &self.look;
@@ -1883,8 +1941,8 @@ impl Gfx {
                 g.grade,
                 sharpen,
                 self.blur * camera.scale,
-                0.0,
-                0.0,
+                gathered,
+                passed,
                 0.0,
             ];
             self.queue
@@ -2276,7 +2334,11 @@ impl Gfx {
                         ..Default::default()
                     });
                     pass.set_pipeline(&self.finish);
-                    pass.set_bind_group(0, &targets.world_group, &[]);
+                    pass.set_bind_group(
+                        0,
+                        targets.left.as_ref().unwrap_or(&targets.world_group),
+                        &[],
+                    );
                     pass.set_bind_group(1, &self.scene_group, &[]);
                     pass.set_bind_group(
                         2,
@@ -2309,7 +2371,11 @@ impl Gfx {
             });
             if finish {
                 pass.set_pipeline(&self.finish_1x);
-                pass.set_bind_group(0, &targets.world_group, &[]);
+                pass.set_bind_group(
+                    0,
+                    targets.left.as_ref().unwrap_or(&targets.world_group),
+                    &[],
+                );
                 pass.set_bind_group(1, &self.scene_group, &[]);
                 pass.set_bind_group(
                     2,
@@ -2499,7 +2565,7 @@ struct Scene {
     map: vec4<f32>,
     /// Water, clouds, grade, sharpening.
     look: vec4<f32>,
-    /// Vertical motion blur (screen px).
+    /// Vertical motion blur (screen px), how far an arrival's gust has come and passed.
     motion: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
@@ -2618,6 +2684,81 @@ fn sandstorm(c: vec3<f32>, px: vec2<f32>, t: f32, storm: f32, edge: f32) -> vec3
     return mix(veiled, blown_sand, streams * amount * 0.38);
 }
 
+/// Dust boiling up: a broad shape with rounder, finer puffs on it, creased where they meet.
+/// Around 0.
+fn billows(p: vec2<f32>) -> f32 {
+    let turn = mat2x2<f32>(vec2<f32>(1.62, 1.22), vec2<f32>(-1.22, 1.62));
+    var q = p;
+    var sum = (layer(q) - 0.5) * 0.45;
+    var part = 0.24;
+    for (var i = 0; i < 6; i++) {
+        q = turn * q + vec2<f32>(0.37, 0.71);
+        sum += (abs(layer(q) - 0.5) - 0.085) * part;
+        part *= 0.56;
+    }
+    return sum;
+}
+
+/// The world as a lens finds focus on it again: `k` 1 is close and soft, 0 sharp.
+fn focusing(px: vec2<f32>, size: vec2<f32>, k: f32) -> vec3<f32> {
+    let at = (px / size - 0.5) * (1.0 - 0.07 * k) + 0.5;
+    let spread = 0.011 * k * size.y / size;
+    var sum = vec3<f32>(0.0);
+    for (var i = 0; i < 16; i++) {
+        let a = f32(i) * 2.39996;
+        let o = vec2<f32>(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 16.0) * spread;
+        sum += textureSampleLevel(world, smp, clamp(at + o, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+    }
+    return sum / 16.0;
+}
+
+/// The gust a hero arrives in: three depths of dust, far to near, each nearer one larger, faster
+/// and darker, lit from the sun behind them, sweep downwind over the view. `come` and `gone` are
+/// how far their fronts and their tails are across it.
+fn gust(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+    let turn = downwind();
+    let p = turn * (px / size.y);
+    // 0 where the wind comes in to 1 where it leaves.
+    let across = (turn * (px - size * 0.5)).x / size.x / 1.15 + 0.5;
+    let sun = vec2<f32>(0.70, 0.14) * size;
+    let glow = exp(-length(px - sun) / size.y * 1.9);
+    let to_sun = turn * ((sun - px) / (length(sun - px) + 0.35 * size.y)) * 0.016;
+
+    // Fine dust hangs in the air before and after.
+    let thin = smoothstep(0.0, 0.7, come * 1.7 - across) * (1.0 - smoothstep(0.0, 0.9, gone * 1.9 - across));
+    let air = mix(vec3<f32>(0.60, 0.35, 0.14), vec3<f32>(1.0, 0.80, 0.48), glow);
+    var col = mix(c, c * vec3<f32>(1.0, 0.84, 0.62), thin);
+    col = mix(col, air, thin * (0.42 + 0.3 * glow));
+
+    for (var i = 0; i < 3; i++) {
+        let k = f32(i);
+        let speed = 0.55 + 0.55 * k;
+        let grain = 0.24 - 0.055 * k;
+        var q = vec2<f32>((p.x - speed * t) * 0.82, p.y) * grain + vec2<f32>(0.31, 0.57) * k;
+        // It rolls over itself as it goes.
+        q += vec2<f32>(layer(q * 0.9 + t * 0.021), layer(q * 0.9 + 0.43 - t * 0.017)) * 0.07;
+        let n = billows(q);
+        let late = 0.10 * k;
+        let front = come * 3.5 - across - 0.95 - late + n * 2.6;
+        let tail = 0.95 + across - gone * (2.75 + late) + n * 2.6;
+        let thick = smoothstep(0.0, 0.75, min(front, tail));
+        if thick <= 0.0 {
+            continue;
+        }
+        let lit = clamp(0.45 + (n - billows(q + to_sun * 1.6)) * 5.0 + n * 1.5, 0.0, 1.0);
+        let near = 1.0 - 0.17 * k;
+        var dust = mix(vec3<f32>(0.26, 0.135, 0.058), vec3<f32>(0.58, 0.36, 0.165), smoothstep(0.0, 0.6, lit)) * near;
+        dust = mix(dust, vec3<f32>(0.90, 0.68, 0.41), smoothstep(0.45, 1.1, lit) * 0.8);
+        // The sun burns through, most where the dust is thin.
+        dust += vec3<f32>(0.95, 0.58, 0.24) * glow * (0.14 + 0.75 * (1.0 - thick)) * (0.4 + 0.6 * lit);
+        col = mix(col, dust, thick * (1.0 - 0.06 * k));
+    }
+    // Sand racing past the lens.
+    let racing = pow(1.0 - abs(layer(vec2<f32>((p.x - 2.6 * t) * 0.10, p.y * 1.9)) * 2.0 - 1.0), 16.0)
+        * smoothstep(0.45, 0.65, layer(vec2<f32>((p.x - 1.9 * t) * 0.2, p.y * 0.35)));
+    return mix(col, vec3<f32>(1.0, 0.82, 0.54), racing * thin * 0.35);
+}
+
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(pos.xy);
@@ -2636,6 +2777,12 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let lobes = max(-hit_min, hit_max);
         let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
         c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+    }
+
+    // The view left behind goes out of focus in an arrival's gust, the new one comes into it.
+    let soft = smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
+    if soft > 0.002 {
+        c = focusing(pos.xy, vec2<f32>(textureDimensions(world)), soft);
     }
 
     // A shaken view smears along its travel.
@@ -2660,8 +2807,13 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(world));
     let uv = pos.xy / size * 2.0 - 1.0;
     let sand = scene.map.x;
+    let come = scene.motion.y;
+    let gone = scene.motion.z;
     if sand > 0.0 {
         c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+    }
+    if come > 0.0 {
+        c = gust(c, pos.xy, size, t, come, gone);
     }
 
     // The grade works on display values.
@@ -2673,7 +2825,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
     g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
-    if sand > 0.0 {
+    if sand > 0.0 || come > 0.0 {
         // Smooth dust would band without a dither.
         g += (fract(52.9829189 * fract(dot(pos.xy, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     }
