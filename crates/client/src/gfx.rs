@@ -450,6 +450,47 @@ impl Frame {
         });
     }
 
+    /// Keep the positive side of a line through a flat, uniformly tinted effect.
+    pub fn clip_effect(&mut self, first: usize, distance: impl Fn(Vec2) -> f32) {
+        let Some(draw) = self.draws.get(first) else {
+            return;
+        };
+        let source = self.indices.split_off(draw.first as usize);
+        let mut triangles = source.as_chunks::<3>().0.iter();
+        for draw in &mut self.draws[first..] {
+            draw.first = self.indices.len() as u32;
+            for &[a, b, c] in triangles.by_ref().take(draw.count as usize / 3) {
+                let mut polygon = [0; 4];
+                let mut n = 0;
+                for (i, j) in [(a, b), (b, c), (c, a)] {
+                    let u = self.vertices[i as usize];
+                    let v = self.vertices[j as usize];
+                    let du = distance(Vec2::new(u.pos[0], u.pos[1]));
+                    let dv = distance(Vec2::new(v.pos[0], v.pos[1]));
+                    if du >= 0.0 {
+                        polygon[n] = i;
+                        n += 1;
+                    }
+                    if du * dv < 0.0 {
+                        let t = du / (du - dv);
+                        polygon[n] = self.vertices.len() as u32;
+                        n += 1;
+                        self.vertices.push(Vertex {
+                            pos: std::array::from_fn(|k| u.pos[k] + (v.pos[k] - u.pos[k]) * t),
+                            uv: Vec2::from(u.uv).lerp(v.uv.into(), t).into(),
+                            color: u.color,
+                        });
+                    }
+                }
+                for k in 2..n {
+                    self.indices
+                        .extend([polygon[0], polygon[k - 1], polygon[k]]);
+                }
+            }
+            draw.count = self.indices.len() as u32 - draw.first;
+        }
+    }
+
     pub fn take_role(&mut self, depth: f32) {
         let mut mesh = std::mem::take(&mut self.role);
         let base = self.vertices.len() as u32;
@@ -531,6 +572,24 @@ impl Frame {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn clipped_effect_keeps_texture_aligned_at_the_wall() {
+    let mut frame = Frame::default();
+    let verts = [[0., 0.], [1., 0.], [0., 1.]].map(|uv| Vertex {
+        pos: [uv[0], uv[1], 0.],
+        uv,
+        color: [1.; 4],
+    });
+    frame.effect("exit", false, false, None, &verts, &[0, 1, 2]);
+    frame.clip_effect(0, |p| 0.5 - p.x);
+    assert_eq!(frame.draws[0].count, 6);
+    for i in frame.indices {
+        let v = frame.vertices[i as usize];
+        assert!(v.pos[0] <= 0.5);
+        assert_eq!(v.uv, [v.pos[0], v.pos[1]]);
     }
 }
 

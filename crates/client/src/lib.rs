@@ -4297,8 +4297,17 @@ impl Game {
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
+                let first = f.counts().0;
                 self.effects
                     .draw(&self.vfs, gfx, f, &e.name, e.pos, None, now);
+                // The Job Center pillar is painted into the ground. Its left edge
+                // is 43 pixels right of the portal and leans 1 pixel per 25 down.
+                if e.name == "Exit"
+                    && w.id.get().art == "n-newplain"
+                    && e.pos == w.cell_to_world(IVec2::new(273, 286))
+                {
+                    f.clip_effect(first, |p| 43.0 - (p - e.pos).dot(Vec2::new(1.0, 0.04)));
+                }
             } else if let Some(&(_, arrow, pos, angle, depth)) =
                 arrow_draw.iter().find(|a| a.0 == i)
             {

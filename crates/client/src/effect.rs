@@ -455,8 +455,13 @@ impl EffectDb {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
             return;
         };
-        let interval = def.frame_interval.max(1) as f64;
-        let loop_gap = def.loop_interval as f64;
+        let portal = name.eq_ignore_ascii_case("exit");
+        let (interval, loop_gap) = if portal {
+            // Exit spins once in 36 frames, then normally vanishes for 500 ms.
+            (60.0, 0.0)
+        } else {
+            (def.frame_interval.max(1) as f64, def.loop_interval as f64)
+        };
         let off = Vec2::new(def.offset[0], def.offset[1]);
         let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
             * Mat4::from_rotation_z(facing_deg.to_radians());
@@ -520,7 +525,8 @@ impl EffectDb {
                 if !mesh.visible(frame) {
                     continue;
                 }
-                let alpha = mesh.alpha(frame).clamp(0.0, 1.0) * opacity;
+                let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
+                let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
                 if alpha <= 0.005 {
                     continue;
                 }
