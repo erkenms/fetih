@@ -890,7 +890,7 @@ pub fn bake_minimap(
                         decoded
                             .lock()
                             .unwrap()
-                            .insert(path, downsample_tile(&img, s));
+                            .insert(path, downsample(&img, s, s).pixels);
                     }
                 }
             });
@@ -923,34 +923,142 @@ pub fn bake_minimap(
     }
 }
 
-fn downsample_tile(img: &tq::tex::Rgba, s: u32) -> Vec<u8> {
-    let mut out = vec![0u8; (s * s * 4) as usize];
-    let (w, h) = (img.width, img.height);
-    for oy in 0..s {
-        let (y0, y1) = (oy * h / s, ((oy + 1) * h / s).max(oy * h / s + 1));
-        for ox in 0..s {
-            let (x0, x1) = (ox * w / s, ((ox + 1) * w / s).max(ox * w / s + 1));
-            let (mut r, mut g, mut b, mut a, mut n) = (0u32, 0u32, 0u32, 0u32, 0u32);
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    let i = ((y * w + x) * 4) as usize;
-                    r += img.pixels[i] as u32;
-                    g += img.pixels[i + 1] as u32;
-                    b += img.pixels[i + 2] as u32;
-                    a += img.pixels[i + 3] as u32;
-                    n += 1;
-                }
-            }
-            let o = ((oy * s + ox) * 4) as usize;
-            out[o..o + 4].copy_from_slice(&[
-                (r / n) as u8,
-                (g / n) as u8,
-                (b / n) as u8,
-                (a / n) as u8,
-            ]);
+/// What the whole map drawn small is made of.
+pub struct Overview {
+    tiles_w: u32,
+    tiles_h: u32,
+    tiles: Vec<Option<String>>,
+    tile_px: f32,
+    /// Back to front: each thing's picture and where it goes on the ground.
+    sprites: Vec<(String, Vec2)>,
+}
+
+impl Overview {
+    /// The picture's longest side at most, and its pixels to one of the world's.
+    const SIDE: u32 = 6144;
+    const SCALE: f32 = 0.25;
+
+    pub fn of(w: &World) -> Self {
+        let order = order(&w.sprites.iter().map(|s| s.base).collect::<Vec<_>>());
+        Self {
+            tiles_w: w.tiles_w.max(1) as u32,
+            tiles_h: w.tiles_h.max(1) as u32,
+            tiles: w.tiles.clone(),
+            tile_px: w.tile_px,
+            sprites: order
+                .into_iter()
+                .map(|i| &w.sprites[i])
+                .map(|s| (s.frames[0].clone(), s.pos - w.tile_origin))
+                .collect(),
         }
     }
-    out
+
+    pub fn bake(&self, vfs: &Vfs) -> tq::tex::Rgba {
+        let most = Self::SIDE / self.tiles_w.max(self.tiles_h);
+        let side = ((self.tile_px * Self::SCALE) as u32).min(most).max(4);
+        let scale = side as f32 / self.tile_px;
+        let mut paths: Vec<&str> = self.tiles.iter().flatten().map(String::as_str).collect();
+        let ground: std::collections::HashSet<&str> = paths.iter().copied().collect();
+        paths.extend(self.sprites.iter().map(|(p, _)| p.as_str()));
+        paths.sort_unstable();
+        paths.dedup();
+        let jobs = std::sync::Mutex::new(paths.into_iter());
+        let small = std::sync::Mutex::new(HashMap::<&str, tq::tex::Rgba>::new());
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    loop {
+                        let Some(path) = jobs.lock().unwrap().next() else {
+                            break;
+                        };
+                        let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                        else {
+                            continue;
+                        };
+                        let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
+                        let (w, h) = if ground.contains(path) {
+                            (side, side)
+                        } else {
+                            (size(img.width), size(img.height))
+                        };
+                        let img = downsample(&img, w, h);
+                        small.lock().unwrap().insert(path, img);
+                    }
+                });
+            }
+        });
+        let small = small.into_inner().unwrap();
+        let (w, h) = (self.tiles_w * side, self.tiles_h * side);
+        let mut out = tq::tex::Rgba {
+            width: w,
+            height: h,
+            pixels: vec![0; (w * h * 4) as usize],
+        };
+        for (i, path) in self.tiles.iter().enumerate() {
+            if let Some(img) = path.as_deref().and_then(|p| small.get(p)) {
+                let at = (i as u32 % self.tiles_w, i as u32 / self.tiles_w);
+                lay(&mut out, img, (at.0 * side) as i32, (at.1 * side) as i32);
+            }
+        }
+        for (path, pos) in &self.sprites {
+            if let Some(img) = small.get(path.as_str()) {
+                let at = (*pos * scale).round().as_ivec2();
+                lay(&mut out, img, at.x, at.y);
+            }
+        }
+        out
+    }
+}
+
+/// Blends `img` over `out` with its top left at `x`, `y`.
+fn lay(out: &mut tq::tex::Rgba, img: &tq::tex::Rgba, x: i32, y: i32) {
+    let (w, h) = (out.width as i32, out.height as i32);
+    for sy in (-y).max(0)..(img.height as i32).min(h - y) {
+        for sx in (-x).max(0)..(img.width as i32).min(w - x) {
+            let s = ((sy * img.width as i32 + sx) * 4) as usize;
+            let d = (((y + sy) * w + x + sx) * 4) as usize;
+            let a = u32::from(img.pixels[s + 3]);
+            if a == 0 {
+                continue;
+            }
+            for c in 0..3 {
+                let (over, under) = (img.pixels[s + c], out.pixels[d + c]);
+                let mix = u32::from(over) * a + u32::from(under) * (255 - a);
+                out.pixels[d + c] = (mix / 255) as u8;
+            }
+            out.pixels[d + 3] = out.pixels[d + 3].max(a as u8);
+        }
+    }
+}
+
+/// `img` at `w` × `h`, each pixel the mean of those it covers, by how solid they are.
+fn downsample(img: &tq::tex::Rgba, w: u32, h: u32) -> tq::tex::Rgba {
+    let span = |o: u32, n: u32, of: u32| (o * of / n, ((o + 1) * of / n).max(o * of / n + 1));
+    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+    for oy in 0..h {
+        let (y0, y1) = span(oy, h, img.height);
+        for ox in 0..w {
+            let (x0, x1) = span(ox, w, img.width);
+            let (mut sum, mut a) = ([0u32; 3], 0u32);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = ((y * img.width + x) * 4) as usize;
+                    let alpha = u32::from(img.pixels[i + 3]);
+                    for (c, s) in sum.iter_mut().enumerate() {
+                        *s += u32::from(img.pixels[i + c]) * alpha;
+                    }
+                    a += alpha;
+                }
+            }
+            pixels.extend(sum.map(|s| (s / a.max(1)) as u8));
+            pixels.push((a / ((x1 - x0) * (y1 - y0))) as u8);
+        }
+    }
+    tq::tex::Rgba {
+        width: w,
+        height: h,
+        pixels,
+    }
 }
 
 pub use rules::geo::JUMP_RANGE;

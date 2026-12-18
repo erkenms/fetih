@@ -219,6 +219,8 @@ const MINIMAP_MAX_SCALE: f32 = 4.0;
 const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
+/// The ground of `SmallwindowBG`, (30, 36, 57) on screen.
+const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 /// The chat floats over the life orb, `CHAT_ORB_GAP` above it: its bar (window `0-145`),
 /// `CHAT_BAR` in size, opens on Enter and stays open, sending line after line, until Escape or a
 /// click elsewhere; the messages, `CHAT_X` in and `CHAT_W` wide at most, stand on it, as many
@@ -1680,7 +1682,7 @@ pub struct Ui {
     pictures: tq::map::AniTable,
     icons: tq::map::AniTable,
     slot_fx: HashMap<String, Vec<String>>,
-    hero_icon: Option<String>,
+    pub(crate) hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
     arrow_offset: Vec2,
@@ -1698,8 +1700,8 @@ pub struct Ui {
     /// The bag grid's top left, as last drawn.
     grid_at: Vec2,
     pub(crate) font: Font,
-    title: Font,
-    pill: Pill,
+    pub(crate) title: Font,
+    pub(crate) pill: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     sheet_plate: Plate,
     orbs: Orbs,
@@ -2263,7 +2265,7 @@ impl Ui {
         self.controls.get(key).map_or(Vec2::ZERO, |c| c.size)
     }
 
-    fn picture(&self, section: &str, frame: usize) -> Option<&str> {
+    pub(crate) fn picture(&self, section: &str, frame: usize) -> Option<&str> {
         self.pictures
             .get(section, frame)
             .or_else(|| self.pictures.first(section))
@@ -2285,7 +2287,7 @@ impl Ui {
     }
 
     /// Draws a picture; nothing while it loads.
-    fn pic(&self, gfx: &mut Gfx, f: &mut Frame, path: &str, at: Vec2) {
+    pub(crate) fn pic(&self, gfx: &mut Gfx, f: &mut Frame, path: &str, at: Vec2) {
         if let Some(size) = gfx.texture_size(path) {
             f.sprite(path, at, size);
         }
@@ -4719,16 +4721,68 @@ impl Ui {
         (outer_pos, outer_size, inner_pos)
     }
 
-    pub(crate) fn open_minimap(&mut self) {
-        self.minimap_open = true;
-    }
-
     pub(crate) fn minimap_point(&self) -> Option<Vec2> {
         if self.hit(self.mouse) != Some("minimap") {
             return None;
         }
         let (_, _, inner_pos) = self.minimap_rect(self.minimap_inner);
         Some(self.minimap_origin + (self.mouse - inner_pos) / self.minimap_scale)
+    }
+
+    /// `SmallwindowBG`'s border round `size`, its meander (12 px a turn) repeated as needed.
+    fn frame(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        let Some(path) = self.picture("smallwindow_smallwindowbg", 0) else {
+            return;
+        };
+        let Some(tex) = gfx.texture_size(path) else {
+            return;
+        };
+        let (c, e) = (FRAME_CORNER, FRAME_EDGE);
+        let far = FRAME_CONTENT - c;
+        let mut part = |pos: Vec2, size: Vec2, from: Vec2| {
+            let (a, b) = (from / tex, (from + size) / tex);
+            f.quad(path, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
+        };
+        for (x, u) in [(0.0, 0.0), (size.x - c, far.x)] {
+            for (y, v) in [(0.0, 0.0), (size.y - c, far.y)] {
+                part(Vec2::new(x, y), Vec2::splat(c), Vec2::new(u, v));
+            }
+        }
+        for (axis, turns) in [(Vec2::X, 360.0f32), (Vec2::Y, 216.0)] {
+            let across = Vec2::ONE - axis;
+            let end = size.dot(axis) - c;
+            let mut from = c;
+            while from < end {
+                let len = turns.min(end - from);
+                let band = axis * len + across * e;
+                part(axis * from, band, axis * c);
+                part(
+                    axis * from + across * (size - e),
+                    band,
+                    axis * c + across * (FRAME_CONTENT - e),
+                );
+                from += len;
+            }
+        }
+    }
+
+    /// A small window: the border on its dark blue.
+    pub(crate) fn small_window(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        kit::fill(gfx, f, at + 4.0, size - 8.0, SMALL_WINDOW);
+        self.frame(gfx, f, at, size);
+    }
+
+    /// Clears the interface: what is drawn next is all that is on the screen.
+    pub(crate) fn clear(&mut self, f: &mut Frame, screen: Vec2, dpi: f32) {
+        (self.screen, self.scale) = (screen, dpi);
+        self.hot.clear();
+        f.clear();
+        f.snap = dpi;
+    }
+
+    /// A window drawn over the interface by another: the mouse on it is on no control under it.
+    pub(crate) fn cover(&mut self, at: Vec2, size: Vec2) {
+        self.hot.push(("gm".into(), at, size, false));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4894,89 +4948,7 @@ impl Ui {
             );
         }
 
-        if let Some(path) = self
-            .picture("smallwindow_smallwindowbg", 0)
-            .map(str::to_owned)
-            && let Some(tex) = gfx.texture_size(&path)
-        {
-            let (cw, ch) = (FRAME_CONTENT.x, FRAME_CONTENT.y);
-            let (c, e) = (FRAME_CORNER, FRAME_EDGE);
-            let (ew, eh) = (outer_size.x - 2.0 * c, outer_size.y - 2.0 * c);
-            let slice =
-                |f: &mut Frame, pos: Vec2, size: Vec2, x0: f32, y0: f32, x1: f32, y1: f32| {
-                    f.quad(
-                        &path,
-                        pos,
-                        size,
-                        [x0 / tex.x, y0 / tex.y, x1 / tex.x, y1 / tex.y],
-                        WHITE,
-                    );
-                };
-            slice(f, outer_pos, Vec2::splat(c), 0.0, 0.0, c, c);
-            slice(
-                f,
-                outer_pos + Vec2::new(outer_size.x - c, 0.0),
-                Vec2::splat(c),
-                cw - c,
-                0.0,
-                cw,
-                c,
-            );
-            slice(
-                f,
-                outer_pos + Vec2::new(0.0, outer_size.y - c),
-                Vec2::splat(c),
-                0.0,
-                ch - c,
-                c,
-                ch,
-            );
-            slice(
-                f,
-                outer_pos + outer_size - Vec2::splat(c),
-                Vec2::splat(c),
-                cw - c,
-                ch - c,
-                cw,
-                ch,
-            );
-            slice(
-                f,
-                outer_pos + Vec2::new(c, 0.0),
-                Vec2::new(ew, e),
-                c,
-                0.0,
-                c + ew,
-                e,
-            );
-            slice(
-                f,
-                outer_pos + Vec2::new(c, outer_size.y - e),
-                Vec2::new(ew, e),
-                c,
-                ch - e,
-                c + ew,
-                ch,
-            );
-            slice(
-                f,
-                outer_pos + Vec2::new(0.0, c),
-                Vec2::new(e, eh),
-                0.0,
-                c,
-                e,
-                c + eh,
-            );
-            slice(
-                f,
-                outer_pos + Vec2::new(outer_size.x - e, c),
-                Vec2::new(e, eh),
-                cw - e,
-                c,
-                cw,
-                c + eh,
-            );
-        }
+        self.frame(gfx, f, outer_pos, outer_size);
 
         // Original client overlays the magnifying-glass buttons (0-1199 / 0-1200) inside the top-right.
         for (key, section, dx) in [

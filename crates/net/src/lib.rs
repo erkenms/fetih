@@ -415,8 +415,11 @@ pub enum Command {
         npc: NpcEdit,
         cell: Cell,
     },
-    /// Puts a new NPC there, with nothing to do yet.
-    AddNpc(Cell),
+    /// Puts a new NPC there, with nothing to do yet. An empty or taken key gets one made for it.
+    AddNpc {
+        npc: NpcEdit,
+        cell: Cell,
+    },
     RemoveNpc(u32),
     /// Makes spawn `id` so, or adds one to the hero's map; here and in `data/spawns.toml`.
     PlaceSpawn {
@@ -449,6 +452,8 @@ pub enum Command {
     },
     Undo,
     Redo,
+    /// The game master is editing the world: nothing there can hurt the hero left standing in it.
+    Editing(bool),
     /// Suspend the movement time budget while tuning the GM's local stride and timing.
     SpeedPreview(bool),
 }
@@ -480,6 +485,8 @@ pub struct NpcEdit {
 pub struct SpawnArea {
     pub monster: String,
     pub at: Cell,
+    /// Where a guard at its post looks.
+    pub dir: u8,
     pub spread: i32,
     pub amount: u32,
     pub respawn_secs: u32,

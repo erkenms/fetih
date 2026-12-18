@@ -427,6 +427,7 @@ struct Player {
     moved_at: f64,
     move_savings: f64,
     speed_preview: bool,
+    editing: bool,
     dirty: bool,
     fight: fight::Fighter,
     trade: Option<Trade>,
@@ -460,7 +461,7 @@ impl Player {
     }
 
     fn hurtable(&self, now: f64) -> bool {
-        !self.dead() && now >= self.hero.protected_until as f64
+        !self.dead() && !self.editing && now >= self.hero.protected_until as f64
     }
 
     fn dead(&self) -> bool {
@@ -910,6 +911,7 @@ impl World {
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
             speed_preview: false,
+            editing: false,
             dirty: false,
             fight: fight::Fighter::new(self.now()),
             trade: None,
@@ -2781,6 +2783,7 @@ impl World {
         let known = |kind: u32| data::get().item(kind).is_some();
         match command {
             SpeedPreview(active) => self.players.get_mut(&id).unwrap().speed_preview = active,
+            Editing(active) => self.players.get_mut(&id).unwrap().editing = active,
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);
@@ -2904,7 +2907,7 @@ impl World {
                 npc: edit,
                 cell,
             } => self.edited(id, |w| w.place_npc(id, npc, edit, cell)),
-            AddNpc(cell) => self.edited(id, |w| w.add_editor_npc(id, cell)),
+            AddNpc { npc, cell } => self.edited(id, |w| w.add_editor_npc(id, npc, cell)),
             RemoveNpc(npc) => self.edited(id, |w| w.remove_npc(id, npc)),
             PlaceSpawn {
                 id: spawn,
@@ -2934,6 +2937,8 @@ impl World {
     fn edited(&mut self, id: u32, edit: impl FnOnce(&mut Self) -> Result<()>) {
         if let Err(e) = edit(self) {
             self.players[&id].tell(Down::EditError(e.to_string()));
+            // The editor shows an edit before it is made.
+            self.players[&id].tell(self.editable(self.players[&id].hero.map));
             eprintln!("{}'s edit: {e:#}", self.players[&id].hero.name);
         }
     }
@@ -3193,10 +3198,29 @@ mod tests {
         world.handle(1, Up::Command(net::Command::Redo));
         assert!(!world.walkable(map, other) && !world.walkable(map, near));
         assert!(world.set_blocked(1, map, vec![[-1, 0]], false).is_err());
-        assert!(world.add_editor_npc(1, [-1, 0]).is_err());
-        world.add_editor_npc(1, cell).unwrap();
+        let edit = net::NpcEdit {
+            key: String::new(),
+            name: " Guide ".into(),
+            look: 1,
+            dir: 9,
+            face: Some(3),
+            shop: false,
+        };
+        assert!(world.add_editor_npc(1, edit.clone(), [-1, 0]).is_err());
+        world.add_editor_npc(1, edit.clone(), cell).unwrap();
         let id = *world.npcs.keys().max().unwrap();
-        assert_eq!(world.npcs[&id].cell, near);
+        let npc = &world.npcs[&id];
+        assert_eq!((npc.cell, npc.dir, npc.face), (near, 1, Some(3)));
+        assert_eq!(npc.name, "Guide");
+        // A copy can't share its key.
+        let key = npc.key.clone();
+        let copy = net::NpcEdit {
+            key: key.clone(),
+            ..edit
+        };
+        world.add_editor_npc(1, copy, cell).unwrap();
+        assert_ne!(world.npcs[&(id + 1)].key, key);
+        world.history(1, false).unwrap();
         let (_, edit, _) = gm
             .try_iter()
             .filter_map(|m| match m {
@@ -4939,6 +4963,23 @@ mod tests {
         let _inbox = join(&mut world, 4, "Second");
         assert!(!world.players[&4].dead());
         assert!(!world.players[&4].hurtable(world.now()));
+    }
+
+    #[test]
+    fn a_game_master_editing_the_world_cannot_be_hurt() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _gm = join_as(&mut world, 1, "Mapper", net::Role::GameMaster);
+        let _player = join_as(&mut world, 2, "Player", net::Role::Player);
+        for id in [1, 2] {
+            world.players.get_mut(&id).unwrap().hero.protected_until = 0;
+            world.handle(id, Up::Command(net::Command::Editing(true)));
+        }
+        assert!(!world.players[&1].hurtable(world.now()));
+        assert!(world.players[&2].hurtable(world.now()));
+        world.handle(1, Up::Command(net::Command::Editing(false)));
+        assert!(world.players[&1].hurtable(world.now()));
     }
 
     #[test]

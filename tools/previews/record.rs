@@ -52,7 +52,7 @@ fn record_previews() -> Result<()> {
     for key in requested.split(',').filter(|s|!s.is_empty()) {
         anyhow::ensure!(keys.contains(&key),"unknown scene {key}");
     }
-    g.become_class(2,debug::Preset::Maxed);
+    g.become_class(2,gm::Preset::Maxed);
     let archer = g.ui.inv.stacks().1;
     for key in keys {
         if !requested.is_empty() && !requested.split(',').any(|s| s==key) { continue; }
@@ -73,7 +73,7 @@ fn record_previews() -> Result<()> {
         g.hero = Hero::new(&g.world,start,hero::Profession(10),139);
         g.hero_numbers.clear();
         g.rng = Rng(1);
-        g.become_class(class,debug::Preset::Maxed);
+        g.become_class(class,gm::Preset::Maxed);
         let weapon = g.ui.magics.get(&id).map_or(0,|m|m.weapon);
         let blade = match key {
             "bloody_scythe"|"mortal_drag" => 511,
@@ -231,7 +231,7 @@ fn record_previews() -> Result<()> {
                 if gfx.loading()==0 {break;}
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
-            let image=gfx.screenshot(size,&[(&camera,&g.frame),(&camera,&g.ui_frame)],0)?;
+            let image=gfx.screenshot(size,&[(&camera,&g.frame),(&camera,&g.ui_frame)])?;
             encoder.stdin.as_mut().unwrap().write_all(image.as_raw())?;
         }
         drop(encoder.stdin.take());

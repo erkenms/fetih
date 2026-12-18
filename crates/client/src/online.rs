@@ -119,10 +119,13 @@ pub struct Npc {
     greet_facing: Option<f32>,
     greet_hold_until: f64,
     rng: u64,
+    /// The world editor put it there; the hero is too far off for the server to show it.
+    pub editor: bool,
 }
 
 impl Npc {
-    fn load(
+    #[allow(clippy::too_many_arguments)]
+    pub fn load(
         vfs: &Vfs,
         db: &RoleDb,
         world: &crate::World,
@@ -187,7 +190,14 @@ impl Npc {
             greet_facing: None,
             greet_hold_until: 0.0,
             rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
+            editor: false,
         })
+    }
+
+    pub fn put(&mut self, world: &crate::World, cell: IVec2) {
+        self.cell = cell;
+        self.pos = world.cell_to_world(cell);
+        self.ground = world.stacked(cell) as f32;
     }
 
     pub fn covers(&self, p: Vec2) -> bool {
@@ -969,13 +979,14 @@ impl Game {
                     npc.greet(now, pos);
                 }
             }
-            Down::EditError(error) => self.debug.status = Some((error, true)),
+            Down::EditError(error) => self.gm.fail(&error),
             Down::Cells { map, changes } => {
                 let cells = o.cells.entry(map).or_default();
                 for (cell, blocked) in changes {
                     cells.insert(cell, blocked);
                     if map == self.world.id {
                         self.world.set_blocked(cell, blocked);
+                        self.gm.editor.cells_changed = true;
                     }
                 }
             }
@@ -1005,7 +1016,7 @@ impl Game {
                 o.edit_portals = portals;
                 o.revive = revive;
                 o.start = start;
-                self.edited();
+                self.gm.editor.arrived = true;
             }
             Down::Notice { text, name } => self.ui.notice(&text, &name),
             Down::Revived(id) if id == o.id => self.revive(now),
@@ -1793,7 +1804,7 @@ mod tests {
             return;
         };
         g.apply(net::Down::Entered(g.world.id), 0.);
-        g.become_class(3, crate::debug::Preset::Maxed);
+        g.become_class(3, crate::gm::Preset::Maxed);
         let origin = g.hero.cell;
         let step = glam::IVec2::new(1, -1);
         g.apply(
@@ -1910,7 +1921,7 @@ mod tests {
         };
         g.apply(net::Down::Entered(g.world.id), 0.0);
         for (class, key) in [(4, "triple_attack"), (5, "windstorm")] {
-            g.become_class(class, crate::debug::Preset::Maxed);
+            g.become_class(class, crate::gm::Preset::Maxed);
             g.hero.play(0.0, 401, 0.0, &g.vfs, &g.db, &mut g.model);
             let skill = data::get().skills[key].kind;
             g.apply(

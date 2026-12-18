@@ -171,23 +171,22 @@ impl World {
         Ok(())
     }
 
-    pub(super) fn add_editor_npc(&mut self, gm: u32, cell: Cell) -> Result<()> {
+    pub(super) fn add_editor_npc(&mut self, gm: u32, mut edit: NpcEdit, cell: Cell) -> Result<()> {
         let map = self.players[&gm].hero.map;
         self.map(map)
             .and_then(|m| m.at(IVec2::from_array(cell)))
             .context("outside map")?;
-        let key = (1..)
-            .map(|n| format!("{}_npc_{n}", map.key()))
-            .find(|k| self.npcs.values().all(|n| &n.key != k))
-            .unwrap();
-        let edit = NpcEdit {
-            key: key.clone(),
-            name: "NPC".into(),
-            look: 1,
-            dir: 0,
-            face: None,
-            shop: false,
-        };
+        let free = |k: &str| valid_key(k) && self.npcs.values().all(|n| n.key != k);
+        if !free(&edit.key) {
+            edit.key = (1..)
+                .map(|n| format!("{}_npc_{n}", map.key()))
+                .find(|k| free(k))
+                .unwrap();
+        }
+        edit.name = edit.name.trim().to_string();
+        ensure!(!edit.name.is_empty(), "a name is needed");
+        edit.dir %= 8;
+        let key = edit.key.clone();
         let id = self.npcs.keys().max().map_or(1, |id| id + 1);
         self.write(gm, Change::Npc(id, None), |doc| {
             put_npc(doc, &key, &edit, map, cell)
@@ -201,6 +200,7 @@ impl World {
             IVec2::from_array(cell),
             |_, _, _| Reply::Close,
         );
+        npc.face = edit.face;
         npc.key = key;
         let at = npc.cell;
         self.add_npc(npc);
@@ -294,9 +294,8 @@ impl World {
             Change::Spawn(spawn.0, self.spawns.get(spawn.0).cloned()),
             |doc| put_spawn(doc, map.key(), spawn.1, &area),
         )?;
-        let dir = self.spawns.get(spawn.0).map_or(0, |s| s.dir);
         let new = Spawn {
-            dir,
+            dir: area.dir % 8,
             map,
             at: IVec2::from_array(area.at),
             spread: area.spread,
@@ -566,6 +565,7 @@ impl World {
                 let area = SpawnArea {
                     monster: s.kind.clone(),
                     at: s.at.to_array(),
+                    dir: s.dir,
                     spread: s.spread,
                     amount: s.amount,
                     respawn_secs: (s.respawn_ms / 1000.0).round() as u32,
@@ -818,6 +818,11 @@ fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -
         set(row, "spread", i64::from(area.spread));
         set(row, "amount", i64::from(area.amount));
         set(row, "respawn", i64::from(area.respawn_secs));
+        if area.dir % 8 == 0 {
+            row.remove("dir");
+        } else {
+            set(row, "dir", i64::from(area.dir % 8));
+        }
     })
 }
 
@@ -910,6 +915,7 @@ mod tests {
         let area = SpawnArea {
             monster: "pheasant".into(),
             at: [3, 4],
+            dir: 0,
             spread: 5,
             amount: 6,
             respawn_secs: 7,
@@ -917,6 +923,15 @@ mod tests {
         put_spawn(&mut doc, "twin_city", 0, &area).unwrap();
         put_spawn(&mut doc, "twin_city", 1, &area).unwrap();
         put_spawn(&mut doc, "market", 0, &area).unwrap();
+        let guard = SpawnArea {
+            dir: 3,
+            ..area.clone()
+        };
+        let mut post: DocumentMut = "market = []".parse().unwrap();
+        put_spawn(&mut post, "market", 0, &guard).unwrap();
+        assert!(post.to_string().contains("dir = 3"));
+        put_spawn(&mut post, "market", 0, &area).unwrap();
+        assert!(!post.to_string().contains("dir"));
         let row = "{ monster = \"pheasant\", at = [3, 4], spread = 5, amount = 6, respawn = 7 }";
         assert_eq!(
             doc.to_string(),

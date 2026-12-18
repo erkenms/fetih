@@ -1,13 +1,15 @@
 mod air;
 mod create;
-mod debug;
+mod editor;
 mod effect;
 mod gfx;
+mod gm;
 mod hero;
 mod kit;
 mod login;
 mod monster;
 mod online;
+mod panel;
 mod role;
 mod select;
 mod skill;
@@ -110,7 +112,7 @@ fn args() -> Result<Args> {
             "--email" => a.email = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12|cmd-z|cmd-shift-z; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; altclick; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -327,6 +329,8 @@ enum Role {
     Monster(usize, usize),
     Peer(usize),
     Npc(usize),
+    /// A spawn's figure in the world editor, which monster mesh it is and its cell.
+    Figure(usize, IVec2),
     Decoy(usize),
     Counter(usize),
 }
@@ -390,7 +394,7 @@ struct Game {
     /// The alternate equipment page's figure, in that set alone.
     alt_model: Model,
     ui: Ui,
-    debug: debug::Debug,
+    gm: gm::Gm,
     sound: Sound,
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
@@ -469,7 +473,7 @@ fn hit_fx_ms(name: &str) -> f64 {
 }
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
-/// whatever its pixels or inches; the system's scale factor only sizes the debug panel.
+/// whatever its pixels or inches.
 /// A screen too narrow for that shrinks it to stay `UI_MIN_WIDTH` units wide, the original
 /// client's smallest screen: narrower, the bottom rows run into the orbs and the steed button.
 const UI_HEIGHT: f32 = 1060.0;
@@ -704,7 +708,7 @@ impl Game {
             model,
             alt_model,
             ui,
-            debug: debug::Debug::default(),
+            gm: gm::Gm::default(),
             sound,
             map_icons,
             ground: Vec::new(),
@@ -753,8 +757,7 @@ impl Game {
             hero_numbers: Vec::new(),
             foe: None,
         };
-        game.debug.graphics.hd = args.hd;
-        game.debug.reset_map(game.world.id, cell);
+        game.gm.graphics.hd = args.hd;
         // The hero's first moves, so its first steps don't wait on the disk.
         for action in hero::FIRST_MOVES {
             game.model.frames(&game.vfs, &game.db, action);
@@ -3189,12 +3192,13 @@ impl Game {
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();
-        self.debug.reset_map(map_id, cell);
+        self.gm.editor.enter_map(self.hero.pos);
         Ok(())
     }
 
     fn update(&mut self, now: f64) {
         self.hear_server(now);
+        self.editor_tick(now);
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {
@@ -3517,6 +3521,9 @@ impl Game {
     }
 
     fn camera(&self, size: (u32, u32)) -> Camera {
+        if self.editing() {
+            return self.editor_camera(size);
+        }
         let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
         let view = Vec2::new(size.0 as f32, size.1 as f32) / scale;
         // `CGameMap::SetViewPos` keeps the view on the ground puzzle, its top-left first.
@@ -3544,13 +3551,9 @@ impl Game {
         Camera { origin, scale }
     }
 
-    fn view_size(&self, size: (u32, u32), dpi: f32) -> (u32, (u32, u32)) {
-        let dock = self.debug.width(size.0, dpi);
-        (dock, (size.0 - dock, size.1))
-    }
-
-    fn set_mouse(&mut self, mouse: Vec2, dock: u32) {
-        self.ui.mouse = (mouse - Vec2::X * dock as f32) / self.ui.scale;
+    fn set_mouse(&mut self, mouse: Vec2, size: (u32, u32)) {
+        self.gm.editor.view = Vec2::new(size.0 as f32, size.1 as f32);
+        self.ui.mouse = mouse / self.ui.scale;
     }
 
     fn game_mouse(&self, camera: &Camera) -> Option<Vec2> {
@@ -3558,86 +3561,35 @@ impl Game {
             .then(|| camera.origin + self.ui.mouse * self.ui.scale / camera.scale)
     }
 
-    fn debug_press(&mut self, mouse: Vec2, dock: u32, dpi: f32, camera: &Camera, now: f64) -> bool {
-        if self.debug.open
-            && !self.ui.over_ui()
-            && let Some(p) = self.game_mouse(camera)
-        {
-            if self.debug.inspect_key {
-                self.debug_inspect(p);
-                return true;
-            }
-            if self.place_press(p) || self.editor_press(p) {
-                return true;
-            }
+    fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
+        let editing = self.editing();
+        let mut look = self.gm.graphics;
+        if editing {
+            look.clouds = 0.0;
         }
-        if (0.0..dock as f32).contains(&mouse.x) {
-            self.drop_held();
-            if let Some(action) = self.debug.click(mouse / dpi) {
-                if matches!(action, debug::Action::Edit(_)) {
-                    self.ui.blur_chat();
-                }
-                self.debug_action(action, now);
-            }
-            return true;
-        }
-        self.debug.blur();
-        self.debug_minimap_press(now)
-    }
-
-    fn debug_key(
-        &mut self,
-        code: Option<KeyCode>,
-        text: Option<&str>,
-        select: bool,
-        shift: bool,
-        repeat: bool,
-        now: f64,
-    ) -> bool {
-        if self.debug.open && select && code == Some(KeyCode::KeyZ) && !self.ui.chat_focused() {
-            if !repeat {
-                self.edit_history(shift);
-            }
-            return true;
-        }
-        if code == Some(KeyCode::F12) {
-            if !repeat {
-                self.toggle_debug();
-            }
-            return true;
-        }
-        self.debug_field_key(code, now) || self.debug.key(code, text, select, shift)
-    }
-
-    fn build_view(
-        &mut self,
-        gfx: &mut Gfx,
-        camera: &Camera,
-        size: (u32, u32),
-        dock: u32,
-        dpi: f32,
-        now: f64,
-    ) {
-        gfx.set_look(self.debug.graphics);
+        gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
+        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
+        let far = editing && self.gm.editor.far();
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
-        let view_min = camera.origin;
-        let view_max = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / camera.scale;
-        gfx.water_in_view = w.has_water_in(view_min, view_max);
-        self.build(gfx, camera, size, now);
-        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
+        let view_max = camera.origin + pixels / camera.scale;
+        gfx.water_in_view = !far && w.has_water_in(camera.origin, view_max);
+        if far {
+            self.draw_overview(gfx, camera);
+        } else {
+            self.build(gfx, camera, size, now);
+        }
         let ui = ui_scale(size);
         self.build_ui(gfx, camera, pixels / ui, ui, now);
-        let world_mouse = self.game_mouse(camera).filter(|_| !self.ui.over_ui());
-        self.build_debug(gfx, Vec2::new(dock as f32, pixels.y) / dpi, dpi);
-        self.draw_debug_scene(gfx, camera, pixels / ui, dpi, world_mouse);
     }
 
     fn build(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
         let view_min = camera.origin;
         let view_max = camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / camera.scale;
+        let editing = self.editing();
+        let figures = self.editor_figures(camera);
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
         let f = &mut self.frame;
@@ -3792,7 +3744,7 @@ impl Game {
         let mut unique = HashMap::new();
         let mut jobs = Vec::new();
         for (i, m) in self.monsters.iter_mut().enumerate() {
-            if !m.shown(now) || !in_view(m.pos) {
+            if editing || !m.shown(now) || !in_view(m.pos) {
                 continue;
             }
             let mut pose = m.pose(now, &self.vfs, &self.db);
@@ -3814,6 +3766,20 @@ impl Game {
                 slot
             });
             roles.push((at, Role::Monster(i, slot)));
+        }
+        for (kind, m) in &mut self.gm.editor.figures {
+            let mut cells = figures.iter().filter(|f| f.0 == *kind).peekable();
+            if cells.peek().is_none() {
+                continue;
+            }
+            let pose = Pose {
+                feet: Vec2::ZERO,
+                ground: 0.0,
+                ..m.pose(now, &self.vfs, &self.db)
+            };
+            let slot = jobs.len();
+            jobs.push((m, pose));
+            roles.extend(cells.map(|&(_, cell)| (cell, Role::Figure(slot, cell))));
         }
         let look = *gfx.look();
         prepare_monsters(f, &mut jobs, look);
@@ -4600,6 +4566,14 @@ impl Game {
                             );
                         }
                     }
+                    Role::Figure(slot, cell) => {
+                        let pos = w.cell_to_world(cell);
+                        let at = pos - Vec2::Y * w.stacked(cell) as f32;
+                        for b in &f.monsters[slot].mesh.batches {
+                            gfx.texture_size(&b.texture);
+                        }
+                        f.monster(slot, at, gfx::ground_depth(pos, 0.0));
+                    }
                     Role::Decoy(i) => {
                         let c = &mut self.counters[i];
                         let age = c.frame(now);
@@ -4869,6 +4843,13 @@ impl Game {
                 gfx.remove("minimap");
             }
         }
+        if self.editing() {
+            self.ui.clear(&mut self.hud_frame, screen, dpi);
+            self.ui_frame.clear();
+            self.draw_editor(gfx, camera, screen, dpi);
+            self.build_gm(gfx, screen, dpi, now);
+            return;
+        }
         let active_xp = self.status.active_xp.filter(|xp| now < xp.until);
         let xp_skills: Vec<u32> = if self.hero.xp_ready(now) {
             self.hero
@@ -5051,14 +5032,23 @@ impl Game {
             &mut self.ui_frame,
             self.world.world_to_cell(self.hero.pos),
             self.online.ping,
-            self.debug.frames.0,
+            self.gm.frames.0,
             dpi,
         );
+        self.draw_editor(gfx, camera, screen, dpi);
+        self.build_gm(gfx, screen, dpi, now);
     }
 
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
         let world_mouse = self.game_mouse(camera)?;
-        let kind = if self.ui.dragging() {
+        let kind = if self.gm.open && (self.editing() || self.gm.board.over(self.ui.mouse)) {
+            let mouse = self.ui.mouse;
+            if self.gm.board.over_control(mouse) || self.editing() && self.editor_over() {
+                Pointer::Button
+            } else {
+                Pointer::Normal
+            }
+        } else if self.ui.dragging() {
             Pointer::Normal
         } else if self.ui.over_button() {
             Pointer::Button
@@ -6190,12 +6180,8 @@ impl Launcher {
             .draw(&mut s.gfx, &mut self.frame, span, camera.scale, now);
         let view = out.texture.create_view(&Default::default());
         let none = Frame::default();
-        s.gfx.render(
-            &view,
-            size,
-            &[(&camera, &none), (&camera, &self.frame), (&camera, &none)],
-            0,
-        );
+        s.gfx
+            .render(&view, size, &[(&camera, &none), (&camera, &self.frame)]);
         out.present();
         None
     }
@@ -6298,7 +6284,7 @@ impl ApplicationHandler for Launcher {
         } else if let Some(mut app) = self.front_event(el, event) {
             if let Some(s) = &app.state {
                 s.window.set_cursor(CursorIcon::Default);
-                app.game.debug.set_adapter(&s.adapter);
+                app.game.gm.set_adapter(&s.adapter);
             }
             self.playing = Some(Box::new(app));
         }
@@ -6345,13 +6331,9 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        // The screens are an interface layer over an empty world, under no developer panel.
+        // The screens are an interface layer over an empty world.
         let none = Frame::default();
-        gfx.screenshot(
-            args.size,
-            &[(&camera, &none), (&camera, &*frame), (&camera, &none)],
-            0,
-        )
+        gfx.screenshot(args.size, &[(&camera, &none), (&camera, &*frame)])
     };
     loop {
         let step = front.update(now)?;
@@ -6448,7 +6430,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = gfx::device(&adapter)?;
-    game.debug.set_adapter(&adapter);
+    game.gm.set_adapter(&adapter);
     let mut gfx = Gfx::new(device, queue, game.vfs.clone());
     let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
         .script
@@ -6504,7 +6486,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     | "aim"
                     | "devtext"
                     | "click"
-                    | "altclick"
                     | "down"
                     | "up"
                     | "key"
@@ -6518,9 +6499,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             && let Some((name, text, n)) = commands.pop()
         {
             let target = IVec2::new(*n.first().unwrap_or(&0), *n.get(1).unwrap_or(&0));
-            let (dock, viewport) = game.view_size(args.size, 1.0);
-            let camera = game.camera(viewport);
-            game.set_mouse(mouse, dock);
+            let camera = game.camera(args.size);
+            game.set_mouse(mouse, args.size);
             match name.as_str() {
                 "walk" | "run" => {
                     game.hero.run = name == "run";
@@ -6535,7 +6515,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     .hero
                     .travel_to(game.world.cell_to_world(target), Travel::Charge),
                 "esc" => {
-                    if !game.debug_key(Some(KeyCode::Escape), None, false, false, false, now) {
+                    if !game.gm_key(Some(KeyCode::Escape), None, false, false, false, now) {
                         game.ui.escape();
                     }
                 }
@@ -6554,20 +6534,31 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "t" => KeyCode::KeyT,
                         "f12" => KeyCode::F12,
                         "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
+                        "cmd-d" => KeyCode::KeyD,
+                        "v" => KeyCode::KeyV,
+                        "b" => KeyCode::KeyB,
+                        "o" => KeyCode::KeyO,
+                        "f" => KeyCode::KeyF,
+                        "tab" => KeyCode::Tab,
+                        "home" => KeyCode::Home,
+                        "delete" => KeyCode::Delete,
+                        "plus" => KeyCode::Equal,
+                        "minus" => KeyCode::Minus,
                         "enter" => KeyCode::Enter,
                         "up" => KeyCode::ArrowUp,
                         "down" => KeyCode::ArrowDown,
                         _ => bail!("unknown shortcut {name}"),
                     };
-                    if game.debug_key(
+                    let taken = game.gm_key(
                         Some(key),
                         None,
-                        key == KeyCode::KeyZ,
+                        name.starts_with("cmd-"),
                         name == "cmd-shift-z",
                         false,
                         now,
-                    ) || game.shortcut(key, game.game_mouse(&camera), now)
-                    {
+                    );
+                    game.gm.editor.key_up(key);
+                    if taken || game.shortcut(key, game.game_mouse(&camera), now) {
                         held = false;
                     }
                 }
@@ -6589,20 +6580,20 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 }
                 "devtext" => {
                     anyhow::ensure!(
-                        game.debug_key(None, text.as_deref(), false, false, false, now),
-                        "No focused developer field"
+                        game.gm_key(None, text.as_deref(), false, false, false, now),
+                        "No focused field"
                     );
                 }
                 "mouse" | "pointer" => {
                     mouse = if name == "mouse" {
-                        target.as_vec2() * game.ui.scale + Vec2::X * dock as f32
+                        target.as_vec2() * game.ui.scale
                     } else {
                         target.as_vec2()
                     };
-                    game.set_mouse(mouse, dock);
-                    game.paint_to(game.game_mouse(&camera));
+                    game.set_mouse(mouse, args.size);
+                    game.gm_move();
                     show_cursor = true;
-                    game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                    game.build_view(&mut gfx, &camera, args.size, now);
                     game.pointer_frame(&camera, now);
                 }
                 // At the nearest monster, or at the hero named.
@@ -6630,33 +6621,34 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                             })
                             .map(|m| m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0))
                     }) {
-                        mouse = (body - camera.origin) * camera.scale + Vec2::X * dock as f32;
-                        game.set_mouse(mouse, dock);
+                        mouse = (body - camera.origin) * camera.scale;
+                        game.set_mouse(mouse, args.size);
                         show_cursor = true;
                         // Drawn, the monster has the shape a key's spell finds it by.
-                        game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                        game.build_view(&mut gfx, &camera, args.size, now);
                     }
                 }
-                // The wheel over the developer panel, in lines (up is positive).
-                "scroll" => game.debug.scroll(mouse, target.x),
+                // The wheel over the game master's lists and the editor, in lines (up is positive).
+                "scroll" => {
+                    game.gm_scroll(target.x as f32, None, false);
+                }
                 "rdown" => {
                     game.ui.press_rows();
                 }
                 "rup" => game.ui.release_rows(),
                 "rclick" => {
                     if let Some(pos) = game.game_mouse(&camera) {
-                        game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                        game.build_view(&mut gfx, &camera, args.size, now);
                         if !game.ui.press_rows() && !game.ui.tree_right() {
                             game.right_click(pos, now);
                         }
                     }
                 }
-                "down" | "up" | "click" | "altclick" => {
-                    game.debug.inspect_key = name == "altclick";
+                "down" | "up" | "click" => {
                     let world_mouse = game.game_mouse(&camera);
-                    game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                    game.build_view(&mut gfx, &camera, args.size, now);
                     if name != "up" {
-                        if game.debug_press(mouse, dock, 1.0, &camera, now) {
+                        if game.gm_press(false, now) {
                             held = false;
                         } else if let Some(pos) = world_mouse {
                             let hit = game.ui.press();
@@ -6674,9 +6666,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     }
                     if name != "down" {
                         held = false;
-                        if !game.debug_release(world_mouse) {
+                        if !game.gm_release(world_mouse, now) {
                             if let Some(pos) = world_mouse {
-                                game.build_view(&mut gfx, &camera, viewport, dock, 1.0, now);
+                                game.build_view(&mut gfx, &camera, args.size, now);
                                 let hit = game.ui.release(&game.hero);
                                 game.hit(hit, pos, now);
                             } else {
@@ -6687,7 +6679,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     if show_cursor {
                         game.pointer_frame(&camera, now);
                     }
-                    game.debug.inspect_key = false;
                 }
                 // A game master's orders: the server makes the hero so.
                 "hp" | "mp" | "exp" | "xp" | "level" => {
@@ -6813,14 +6804,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     anyhow::ensure!(game.on_the_dead(spell, peer, now), "can't {name} {who}");
                 }
                 "preset" => {
-                    let preset = [
-                        debug::Preset::Starter,
-                        debug::Preset::Skilled,
-                        debug::Preset::Maxed,
-                    ];
+                    let preset = [gm::Preset::Starter, gm::Preset::Skilled, gm::Preset::Maxed];
                     let class = usize::try_from(target.x)
                         .ok()
-                        .filter(|&i| i < debug::CLASS_COUNT)
+                        .filter(|&i| i < gm::CLASS_COUNT)
                         .context("unknown preset class")?;
                     game.become_class(class, preset[target.y.clamp(0, 2) as usize]);
                 }
@@ -6843,15 +6830,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 other => bail!("unknown script command {other}"),
             }
         }
-        let (dock, viewport) = game.view_size(args.size, 1.0);
-        game.set_mouse(mouse, dock);
-        if held && let Some(pos) = game.game_mouse(&game.camera(viewport)) {
+        game.set_mouse(mouse, args.size);
+        if held && let Some(pos) = game.game_mouse(&game.camera(args.size)) {
             game.hero.walk_to_point(pos);
         }
         game.update(now);
         gfx.receive();
         game.lift_curtain(&gfx, now);
-        game.debug.count_frame(now);
+        game.gm.count_frame(now);
         if let Some(dir) = &args.frames {
             let img = settle(&mut gfx, game, args.size, now, show_cursor)?;
             img.save(dir.join(format!("{index:05}.png")))?;
@@ -6898,27 +6884,24 @@ fn settle(
     now: f64,
     show_cursor: bool,
 ) -> Result<image::RgbaImage> {
-    let (dock, viewport) = game.view_size(size, 1.0);
-    let camera = game.camera(viewport);
+    let camera = game.camera(size);
     let start = Instant::now();
     loop {
         gfx.receive();
-        game.build_view(gfx, &camera, viewport, dock, 1.0, now);
-        if gfx.loading() == 0 && game.minimap.is_none() || start.elapsed().as_secs() > 5 {
+        game.build_view(gfx, &camera, size, now);
+        if gfx.loading() == 0 && game.minimap.is_none() && !game.gm.editor.baking()
+            || start.elapsed().as_secs() > 5
+        {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    game.build_view(gfx, &camera, viewport, dock, 1.0, now);
-    let debug = Camera {
-        origin: Vec2::ZERO,
-        scale: 1.0,
-    };
+    game.build_view(gfx, &camera, size, now);
     let ui = Camera {
         origin: Vec2::ZERO,
-        scale: ui_scale(viewport),
+        scale: ui_scale(size),
     };
-    let curtain = game.draw_curtain(gfx, viewport, now);
+    let curtain = game.draw_curtain(gfx, size, now);
     let mut layers = vec![
         (&camera, &game.frame),
         (&ui, &game.ui_frame),
@@ -6927,11 +6910,10 @@ fn settle(
     if let (Some(c), Some(f)) = (&curtain, game.curtain.as_ref()) {
         layers.push((c, f.frame()));
     }
-    layers.push((&debug, &game.debug.frame));
-    let mut image = gfx.screenshot(size, &layers, dock)?;
+    let mut image = gfx.screenshot(size, &layers)?;
     if show_cursor && let Some((kind, index)) = game.pointer_frame(&camera, now) {
         let frame = &game.cursors[kind].as_ref().unwrap().frames[index];
-        let pos = (game.ui.mouse * game.ui.scale + Vec2::X * dock as f32).round();
+        let pos = (game.ui.mouse * game.ui.scale).round();
         image::imageops::overlay(
             &mut image,
             &frame.image,
@@ -7083,11 +7065,15 @@ impl App {
     fn cursor_world(&self) -> Option<Vec2> {
         let s = self.state.as_ref()?;
         let size = (s.config.width, s.config.height);
-        let dpi = s.window.scale_factor() as f32;
-        let (dock, viewport) = self.game.view_size(size, dpi);
-        let p = self.mouse - Vec2::X * dock as f32;
-        let camera = self.game.camera(viewport);
-        (p.x >= 0.0).then(|| camera.origin + p / camera.scale)
+        let camera = self.game.camera(size);
+        (self.mouse.x >= 0.0).then(|| camera.origin + self.mouse / camera.scale)
+    }
+
+    fn place_mouse(&mut self) {
+        if let Some(s) = &self.state {
+            let size = (s.config.width, s.config.height);
+            self.game.set_mouse(self.mouse, size);
+        }
     }
 
     fn click(&mut self) {
@@ -7113,14 +7099,13 @@ impl App {
         self.mouse = -Vec2::ONE;
         self.held = false;
         self.game.ui.cancel_pointer();
-        self.game.debug.cancel_drag();
     }
 
     /// Keys let go while another app has focus never reach this one.
     fn lose_focus(&mut self) {
         self.let_go();
         self.mods = ModifiersState::empty();
-        self.game.debug.inspect_key = false;
+        self.game.gm_let_go();
     }
 
     fn steer(&mut self) {
@@ -7147,7 +7132,7 @@ impl ApplicationHandler for App {
             return;
         }
         let state = open_window(el, self.game.vfs.clone(), &self.game.cursors);
-        self.game.debug.set_adapter(&state.adapter);
+        self.game.gm.set_adapter(&state.adapter);
         self.state = Some(state);
     }
 
@@ -7176,17 +7161,11 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.mods = m.state();
-                self.game.debug.inspect_key = self.mods.alt_key() && self.mods.super_key();
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
-                if let Some(s) = &self.state {
-                    let dpi = s.window.scale_factor() as f32;
-                    let (dock, size) = self.game.view_size((s.config.width, s.config.height), dpi);
-                    self.game.set_mouse(self.mouse, dock);
-                    let camera = self.game.camera(size);
-                    self.game.paint_to(self.game.game_mouse(&camera));
-                }
+                self.place_mouse();
+                self.game.gm_move();
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),
             WindowEvent::Focused(false) => self.lose_focus(),
@@ -7196,14 +7175,10 @@ impl ApplicationHandler for App {
                 ..
             } => {
                 let now = self.now();
-                let Some(s) = &self.state else { return };
-                let dpi = s.window.scale_factor() as f32;
-                let (dock, size) = self.game.view_size((s.config.width, s.config.height), dpi);
-                let camera = self.game.camera(size);
-                self.game.set_mouse(self.mouse, dock);
-                let world_mouse = self.game.game_mouse(&camera);
+                self.place_mouse();
+                let world_mouse = self.cursor_world();
                 if state == ElementState::Pressed {
-                    if self.game.debug_press(self.mouse, dock, dpi, &camera, now) {
+                    if self.game.gm_press(self.mods.shift_key(), now) {
                         self.held = false;
                         return;
                     }
@@ -7237,7 +7212,7 @@ impl ApplicationHandler for App {
                     }
                 } else {
                     self.held = false;
-                    if self.game.debug_release(world_mouse) {
+                    if self.game.gm_release(world_mouse, now) {
                         return;
                     }
                     if let Some(world_mouse) = world_mouse {
@@ -7253,6 +7228,9 @@ impl ApplicationHandler for App {
                 button: MouseButton::Right,
                 ..
             } => {
+                if self.game.gm_grab() {
+                    return;
+                }
                 let now = self.now();
                 let Some(world_mouse) = self.cursor_world() else {
                     return;
@@ -7265,18 +7243,41 @@ impl ApplicationHandler for App {
                 state: ElementState::Released,
                 button: MouseButton::Right,
                 ..
-            } => self.game.ui.release_rows(),
+            } => {
+                self.game.gm_let_go();
+                self.game.ui.release_rows();
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Middle,
+                ..
+            } => {
+                if state == ElementState::Pressed {
+                    self.game.gm_grab();
+                } else {
+                    self.game.gm_let_go();
+                }
+            }
+            WindowEvent::PinchGesture { delta, .. } if self.game.editing() => {
+                self.game.editor_zoom((delta as f32).exp(), true);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
+                let (notches, pixels) = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => (y, None),
+                    MouseScrollDelta::PixelDelta(p) => {
+                        let by = Vec2::new(p.x as f32, p.y as f32);
+                        (by.y / 20.0, Some(by))
+                    }
+                };
+                let zoom = self.mods.super_key() || self.mods.control_key();
+                if self.game.gm_scroll(notches, pixels, zoom) {
+                    return;
+                }
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y.signum() as i32,
                     MouseScrollDelta::PixelDelta(p) => (p.y / 20.0).round() as i32,
                 };
                 if self.cursor_world().is_none() {
-                    if let Some(s) = &self.state {
-                        self.game
-                            .debug
-                            .scroll(self.mouse / s.window.scale_factor() as f32, lines);
-                    }
                     return;
                 }
                 let steps = match delta {
@@ -7302,7 +7303,7 @@ impl ApplicationHandler for App {
                 };
                 if code == Some(KeyCode::KeyI) && self.mods.super_key() && self.mods.alt_key() {
                     if !event.repeat {
-                        self.game.toggle_debug();
+                        self.game.toggle_gm();
                     }
                     self.held = false;
                     return;
@@ -7311,7 +7312,7 @@ impl ApplicationHandler for App {
                 let text = (!select && !self.mods.alt_key())
                     .then_some(event.text.as_deref())
                     .flatten();
-                if self.game.debug_key(
+                if self.game.gm_key(
                     code,
                     text,
                     select,
@@ -7369,6 +7370,11 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let PhysicalKey::Code(code) = event.physical_key {
+                    self.game.gm.editor.key_up(code);
+                }
+            }
             WindowEvent::Occluded(hidden) => self.occluded = hidden,
             WindowEvent::RedrawRequested if !self.occluded => self.redraw(),
             _ => {}
@@ -7398,7 +7404,7 @@ impl ApplicationHandler for App {
 impl App {
     fn redraw(&mut self) {
         let Some(s) = &mut self.state else { return };
-        let mode = if self.game.debug.graphics.vsync {
+        let mode = if self.game.gm.graphics.vsync {
             wgpu::PresentMode::AutoVsync
         } else {
             wgpu::PresentMode::AutoNoVsync
@@ -7419,12 +7425,9 @@ impl App {
         s.gfx.receive();
         self.game.lift_curtain(&s.gfx, now);
         let size = (s.config.width, s.config.height);
-        let dpi = s.window.scale_factor() as f32;
-        let (dock, viewport) = self.game.view_size(size, dpi);
-        self.game.set_mouse(self.mouse, dock);
-        let camera = self.game.camera(viewport);
-        self.game
-            .build_view(&mut s.gfx, &camera, viewport, dock, dpi, now);
+        self.game.set_mouse(self.mouse, size);
+        let camera = self.game.camera(size);
+        self.game.build_view(&mut s.gfx, &camera, size, now);
         let cursor = self.game.pointer_frame(&camera, now);
         if s.cursor != cursor {
             if let Some((kind, index)) = cursor {
@@ -7436,14 +7439,10 @@ impl App {
         }
         let ui = Camera {
             origin: Vec2::ZERO,
-            scale: ui_scale(viewport),
-        };
-        let debug = Camera {
-            origin: Vec2::ZERO,
-            scale: dpi,
+            scale: ui_scale(size),
         };
         let view = out.texture.create_view(&Default::default());
-        let curtain = self.game.draw_curtain(&mut s.gfx, viewport, now);
+        let curtain = self.game.draw_curtain(&mut s.gfx, size, now);
         let mut layers = vec![
             (&camera, &self.game.frame),
             (&ui, &self.game.ui_frame),
@@ -7452,10 +7451,9 @@ impl App {
         if let (Some(c), Some(f)) = (&curtain, self.game.curtain.as_ref()) {
             layers.push((c, f.frame()));
         }
-        layers.push((&debug, &self.game.debug.frame));
-        s.gfx.render(&view, size, &layers, dock);
+        s.gfx.render(&view, size, &layers);
         out.present();
-        self.game.debug.count_frame(now);
+        self.game.gm.count_frame(now);
     }
 }
 
@@ -7595,11 +7593,9 @@ fn losing_focus_lets_go_of_held_modifiers() {
     let Some(game) = test_game() else { return };
     let mut app = App::new(game, None);
     app.mods = ModifiersState::SHIFT | ModifiersState::ALT | ModifiersState::SUPER;
-    app.game.debug.inspect_key = true;
     app.held = true;
     app.lose_focus();
     assert!(app.mods.is_empty());
-    assert!(!app.game.debug.inspect_key);
     assert!(!app.held);
 }
 
@@ -7684,8 +7680,8 @@ fn mounted_bonuses_split_between_stride_and_cadence() {
     let Some(mut g) = test_game() else { return };
     let to = g.hero.pos + Vec2::X * 500.0;
     for (preset, speed, cadence) in [
-        (debug::Preset::Starter, 1.25, 1.10),
-        (debug::Preset::Maxed, 1.50, 1.20),
+        (gm::Preset::Starter, 1.25, 1.10),
+        (gm::Preset::Maxed, 1.50, 1.20),
     ] {
         g.become_class(0, preset);
         g.hero.mounted = true;
@@ -8155,7 +8151,7 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
 #[test]
 fn archer_throws_the_knife_before_transforming() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
     game.refresh_model();
@@ -8177,7 +8173,7 @@ fn archer_throws_the_knife_before_transforming() {
 #[test]
 fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     let knife = game.ui.inv.bag[0].take();
     game.ui.inv.worn[Gear::Right as usize] = knife;
     game.ui.inv.worn[Gear::Left as usize] = None;
@@ -8279,7 +8275,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
 #[test]
 fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.status.shadow = true;
@@ -8334,7 +8330,7 @@ fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
     );
     assert!(game.monsters[0].hp < 10_000);
 
-    game.become_class(3, debug::Preset::Skilled);
+    game.become_class(3, gm::Preset::Skilled);
     game.monsters[0].hp = 10_000;
     game.spell = Some((skill::TWOFOLD, Aim::Role(Target::Monster(0))));
     let start = 2000.0;
@@ -8362,7 +8358,7 @@ fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
 #[test]
 fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.refresh_model();
@@ -8434,7 +8430,7 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
 #[test]
 fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     place(&mut game, &[0, 1, 2, 3, 4, 5].map(|k| IVec2::new(6, k - 2)));
     game.monsters[5].cell += IVec2::new(9, 0);
     game.status.spark = Some(11590);
@@ -8512,7 +8508,7 @@ fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
     );
 
     // Dual-knife normal throw releases at 100 ms (not ms/2) and ZoomNum starts right at impact.
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     let knife = game.ui.inv.bag[0].unwrap();
     game.ui.inv.worn[Gear::Right as usize] = Some(knife);
     game.ui.inv.worn[Gear::Left as usize] = Some(knife);
@@ -8541,7 +8537,7 @@ fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
 #[test]
 fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(3, debug::Preset::Skilled);
+    game.become_class(3, gm::Preset::Skilled);
     place(
         &mut game,
         &[IVec2::new(4, 0), IVec2::new(3, 0), IVec2::new(9, 0)],
@@ -8614,7 +8610,7 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
 #[test]
 fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(4, debug::Preset::Skilled);
+    game.become_class(4, gm::Preset::Skilled);
     place(
         &mut game,
         &[IVec2::new(2, 0), IVec2::new(-2, 0), IVec2::new(6, 0)],
@@ -8699,7 +8695,7 @@ fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
 #[test]
 fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(5, debug::Preset::Skilled);
+    game.become_class(5, gm::Preset::Skilled);
     let origin = game.hero.cell;
     place(
         &mut game,
@@ -8891,7 +8887,7 @@ fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
 #[test]
 fn failed_skill_cast_does_not_interrupt_walking() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(5, debug::Preset::Skilled);
+    game.become_class(5, gm::Preset::Skilled);
     let dest = game.hero.cell + IVec2::new(10, 0);
     let aim = game.world.cell_to_world(dest);
     game.hero.walk_to(&game.world, dest);
@@ -8911,7 +8907,7 @@ fn failed_skill_cast_does_not_interrupt_walking() {
 #[test]
 fn blocked_blade_tempest_still_faces_cursor() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(5, debug::Preset::Skilled);
+    game.become_class(5, gm::Preset::Skilled);
     let east = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
     let west = game.world.cell_to_world(game.hero.cell + IVec2::new(-6, 0));
     game.hero.dash(
@@ -8949,7 +8945,7 @@ fn blocked_blade_tempest_still_faces_cursor() {
 fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     let Some(mut game) = test_game() else { return };
     // Warrior: Superman requires XPFULL, consumes XP, gives 10x monster damage, extends +1 s on kill.
-    game.become_class(1, debug::Preset::Skilled);
+    game.become_class(1, gm::Preset::Skilled);
     assert!(!game.hero.xp_ready(0.0));
     assert!(!game.aim_spell(skill::SUPERMAN, game.hero.pos, 0.0));
     // Passive XP ticks +1 every 3 s.
@@ -8977,7 +8973,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     );
 
     // Archer: Elementary Fly lifts hero 80 px above grounded shadow and plays fly clip 501.
-    game.become_class(2, debug::Preset::Skilled);
+    game.become_class(2, gm::Preset::Skilled);
     game.hero.add_xp(100, 15_000.0);
     assert!(game.aim_spell(skill::FLY, game.hero.pos, 15_000.0));
     game.update(15_000.0);
@@ -8989,7 +8985,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     assert!(fly_pose.lift >= fly_pose.ground + 79.0 && fly_pose.action == 501);
 
     // Ninja: Fatal Strike stops beside a distant monster when attacking.
-    game.become_class(3, debug::Preset::Skilled);
+    game.become_class(3, gm::Preset::Skilled);
     place(&mut game, &[IVec2::new(8, 0)]);
     game.hero.add_xp(100, 25_000.0);
     assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, 25_000.0));
@@ -9002,7 +8998,7 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
     assert!(game.target.is_none() && game.strikes.is_empty());
 
     // XPFULL expires back to 0 after 20 s if unused.
-    game.become_class(0, debug::Preset::Skilled);
+    game.become_class(0, gm::Preset::Skilled);
     game.hero.add_xp(100, 40_000.0);
     assert!(game.hero.xp_ready(40_000.0));
     game.hero.sync_xp(100, 60_133.0, 40_133.0);
@@ -9026,7 +9022,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     );
 
     // 2. ScentSword strikes as its sword lands, with FastBlade's timing.
-    game.become_class(0, debug::Preset::Skilled);
+    game.become_class(0, gm::Preset::Skilled);
     game.hero.skills.push(skill::Skill {
         id: skill::SCENT_SWORD,
         level: 0,
@@ -9067,7 +9063,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
     );
 
     // 4. Cyclone and Oblivion speed up jumping as well as running.
-    game.become_class(0, debug::Preset::Skilled);
+    game.become_class(0, gm::Preset::Skilled);
     game.update(2000.0);
     let start_cell = game.hero.cell;
     let jump_dest = start_cell + IVec2::new(7, 0);
@@ -9098,7 +9094,7 @@ fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
 
     // 5. Monk Oblivion has no Soul Shackle aura, tracks 32 Prayer Beads on kills, and speeds jumps.
     assert!(skill::xp_status_effect(skill::OBLIVION_ID).is_none());
-    game.become_class(4, debug::Preset::Skilled);
+    game.become_class(4, gm::Preset::Skilled);
     game.hero.add_xp(100, 10_000.0);
     assert!(game.aim_spell(skill::OBLIVION_ID, game.hero.pos, 10_000.0));
     game.update(10_000.0);
@@ -9217,7 +9213,7 @@ fn a_shackled_ghost_stays_where_it_fell() {
 fn ninja_xp_and_class_skill_qa_regressions() {
     let Some(mut game) = test_game() else { return };
 
-    game.become_class(3, debug::Preset::Maxed);
+    game.become_class(3, gm::Preset::Maxed);
     assert!(game.model.clip(&game.vfs, &game.db, 909).is_some());
     // Casting Shuriken Vortex while sitting stands the hero up and enters action 912 immediately.
     assert!(
@@ -9375,7 +9371,7 @@ fn ninja_xp_and_class_skill_qa_regressions() {
 
     // Taoist: Invisibility (1075) sets its timer.
     let t_revert = t_fs + 70_000.0;
-    game.become_class(6, debug::Preset::Maxed);
+    game.become_class(6, gm::Preset::Maxed);
     game.hero.add_xp(100, t_revert);
     assert!(game.aim_spell(skill::INVISIBILITY, game.hero.pos, t_revert + 3000.0));
     game.update(t_revert + 3000.0);
@@ -9384,7 +9380,7 @@ fn ninja_xp_and_class_skill_qa_regressions() {
 
     // Warrior: Shield (1020) boosts effective_defense; Accuracy (1015) has a valid EffectDb aura.
     let t_war = t_revert + 50_000.0;
-    game.become_class(1, debug::Preset::Maxed);
+    game.become_class(1, gm::Preset::Maxed);
     game.hero.add_xp(100, t_war);
     assert!(game.aim_spell(skill::SHIELD, game.hero.pos, t_war));
     game.update(t_war);
@@ -9395,7 +9391,7 @@ fn ninja_xp_and_class_skill_qa_regressions() {
             .is_some()
     );
 
-    game.become_class(1, debug::Preset::Skilled);
+    game.become_class(1, gm::Preset::Skilled);
     let t_stance = t_war + 2500.0;
     assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance));
     game.update(t_stance);
@@ -9497,7 +9493,7 @@ fn quake_is_one_smooth_push() {
 #[test]
 fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
     let Some(mut game) = test_game() else { return };
-    game.become_class(4, debug::Preset::Skilled);
+    game.become_class(4, gm::Preset::Skilled);
     // Find one ground monster (pheasant) and one hovering monster (robin).
     let pheasant = game
         .monsters

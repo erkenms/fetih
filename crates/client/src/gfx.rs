@@ -685,7 +685,7 @@ pub struct Gfx {
     camera_layout: wgpu::BindGroupLayout,
     layers: Vec<Layer>,
     pipelines: HashMap<u8, wgpu::RenderPipeline>,
-    /// 1x non-MSAA pipelines (no depth/stencil) for 2D UI/HUD/debug overlays drawn directly onto `target`.
+    /// 1x non-MSAA pipelines (no depth/stencil) for 2D UI/HUD overlays drawn directly onto `target`.
     pipelines_1x: HashMap<u8, wgpu::RenderPipeline>,
     textures: HashMap<String, Slot>,
     requests: Sender<String>,
@@ -747,7 +747,6 @@ struct GroundCache {
 struct GroundView {
     origin: Vec2,
     scale: f32,
-    dock: u32,
     filter: bool,
     map: net::MapId,
     water: f32,
@@ -811,7 +810,7 @@ struct Targets {
 }
 
 /// A texture's levels, full size first, back to back, in its GPU format.
-struct Levels {
+pub struct Levels {
     format: wgpu::TextureFormat,
     width: u32,
     height: u32,
@@ -820,7 +819,7 @@ struct Levels {
 }
 
 impl Levels {
-    fn rgba(img: &tq::tex::Rgba) -> Self {
+    pub fn rgba(img: &tq::tex::Rgba) -> Self {
         let mips = tq::tex::mips(img);
         let data = mips.iter().flat_map(|l| l.pixels.iter().copied()).collect();
         Self {
@@ -1470,11 +1469,12 @@ impl Gfx {
 
     /// Makes a texture from pixels made here.
     pub fn upload(&mut self, key: &str, img: &tq::tex::Rgba) {
-        let slot = self.slot(
-            &Levels::rgba(img),
-            Vec2::new(img.width as f32, img.height as f32),
-            [0.0, 0.0, 1.0, 1.0],
-        );
+        self.upload_levels(key, &Levels::rgba(img));
+    }
+
+    pub fn upload_levels(&mut self, key: &str, levels: &Levels) {
+        let size = Vec2::new(levels.width as f32, levels.height as f32);
+        let slot = self.slot(levels, size, [0.0, 0.0, 1.0, 1.0]);
         self.textures.insert(key.to_string(), slot);
     }
 
@@ -1708,7 +1708,6 @@ impl Gfx {
         target: &wgpu::TextureView,
         size: (u32, u32),
         layers: &[(&Camera, &Frame)],
-        dock: u32,
     ) {
         self.tick += 1;
         let make_target = |format, samples, usage| {
@@ -1812,7 +1811,7 @@ impl Gfx {
                 camera.origin.y,
                 camera.scale,
                 ((self.now / 1000.0) % 3600.0) as f32,
-                dock as f32,
+                0.0,
                 mask.0 as f32,
                 mask.0 as f32,
                 mask.1 as f32,
@@ -1829,16 +1828,9 @@ impl Gfx {
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
         }
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        let active_layers = if dock == 0 && layers.len() > 1 {
-            layers.len() - 1
-        } else {
-            layers.len()
-        };
-        for (n, (camera, frame)) in layers.iter().take(active_layers).enumerate() {
-            let panel = n + 1 == layers.len();
-            let x = if panel { 0 } else { dock };
+        for (n, (camera, frame)) in layers.iter().enumerate() {
             let cam = [
-                camera.origin.x - x as f32 / camera.scale,
+                camera.origin.x,
                 camera.origin.y,
                 2.0 * camera.scale / size.0 as f32,
                 2.0 * camera.scale / size.1 as f32,
@@ -1890,20 +1882,18 @@ impl Gfx {
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
         }
-        // When overlay layers (UI, HUD, debug) are 2D-only, run `finish` and all overlays in one
+        // When overlay layers (UI, HUD) are 2D-only, run `finish` and all overlays in one
         // 1x pass directly on `target` so the 4x MSAA world buffer stays tile-only (`Discard`).
-        let overlay_1x =
-            layers.len() > 1 && layers[1..active_layers].iter().all(|(_, f)| !f.has_3d);
-        let msaa_layers = if overlay_1x { 1 } else { active_layers };
+        let overlay_1x = layers.len() > 1 && layers[1..].iter().all(|(_, f)| !f.has_3d);
+        let msaa_layers = if overlay_1x { 1 } else { layers.len() };
         for (n, (camera, frame)) in layers.iter().take(msaa_layers).enumerate() {
-            let panel = n + 1 == layers.len();
-            let last_layer = n + 1 == active_layers;
-            let x = if panel { 0 } else { dock };
-            let width = if panel { dock } else { size.0 - dock };
+            let last_layer = n + 1 == layers.len();
 
             // The world's ground is drawn first when there's water to put on it; the finish
             // (sharpening, clouds, grade) goes over the whole world before the interface.
-            let world = n == 0 && !panel;
+            // A layer by itself is a picture on nothing.
+            let lone = layers.len() == 1;
+            let world = n == 0 && !lone;
             let water =
                 world && self.look.water > 0.0 && self.water_mask.is_some() && self.water_in_view;
             let finish = world && self.finish_on(camera);
@@ -1975,7 +1965,6 @@ impl Gfx {
                     GroundView {
                         origin: camera.origin,
                         scale: camera.scale,
-                        dock,
                         filter: self.look.filter,
                         map: self.water_mask.as_ref().unwrap().0,
                         water: self.look.water,
@@ -1994,8 +1983,7 @@ impl Gfx {
                     })],
                     ..Default::default()
                 });
-                if ground > 0 && width > 0 {
-                    pass.set_scissor_rect(x, 0, width, size.1);
+                if ground > 0 {
                     let layer = &self.layers[n];
                     pass.set_vertex_buffer(0, layer.vertices.slice(..));
                     pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -2105,7 +2093,7 @@ impl Gfx {
                         view: &targets.color,
                         resolve_target: resolve,
                         ops: wgpu::Operations {
-                            load: if n == 0 && panel {
+                            load: if lone {
                                 wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
                             } else if n == 0 {
                                 wgpu::LoadOp::Clear(wgpu::Color::BLACK)
@@ -2146,8 +2134,7 @@ impl Gfx {
                     pass.set_bind_group(3, &self.repeat, &[]);
                     pass.draw(0..3, 0..1);
                 }
-                if !range.is_empty() && width > 0 {
-                    pass.set_scissor_rect(x, 0, width, size.1);
+                if !range.is_empty() {
                     let layer = &self.layers[n];
                     pass.set_vertex_buffer(0, layer.vertices.slice(..));
                     pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -2261,14 +2248,10 @@ impl Gfx {
                 pass.set_bind_group(3, &self.repeat, &[]);
                 pass.draw(0..3, 0..1);
             }
-            for (n, (_, frame)) in layers.iter().take(active_layers).enumerate().skip(1) {
-                let panel = n + 1 == layers.len();
-                let x = if panel { 0 } else { dock };
-                let width = if panel { dock } else { size.0 - dock };
-                if frame.draws.is_empty() || width == 0 {
+            for (n, (_, frame)) in layers.iter().enumerate().skip(1) {
+                if frame.draws.is_empty() {
                     continue;
                 }
-                pass.set_scissor_rect(x, 0, width, size.1);
                 let layer = &self.layers[n];
                 pass.set_vertex_buffer(0, layer.vertices.slice(..));
                 pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -2305,7 +2288,6 @@ impl Gfx {
         &mut self,
         size: (u32, u32),
         layers: &[(&Camera, &Frame)],
-        dock: u32,
     ) -> Result<image::RgbaImage> {
         let tex = self.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
@@ -2321,7 +2303,7 @@ impl Gfx {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        self.render(&tex.create_view(&Default::default()), size, layers, dock);
+        self.render(&tex.create_view(&Default::default()), size, layers);
         let row = (size.0 * 4).next_multiple_of(256);
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
@@ -2442,7 +2424,7 @@ const COMMON: &str = r#"
 struct Scene {
     /// Camera origin (world px), scale, seconds.
     view: vec4<f32>,
-    /// Dock width (px), map width (cells), water mask size (cells).
+    /// Unused, map width (cells), water mask size (cells).
     map: vec4<f32>,
     /// Water, clouds, grade, sharpening.
     look: vec4<f32>,
@@ -2459,7 +2441,7 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 
 /// The world point under a screen pixel.
 fn world_at(px: vec2<f32>) -> vec2<f32> {
-    return scene.view.xy + (px - vec2<f32>(scene.map.x, 0.0)) / scene.view.z;
+    return scene.view.xy + px / scene.view.z;
 }
 "#;
 
@@ -2539,8 +2521,8 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     g = mix(vec3<f32>(luma), g, 1.0 + k * 0.35 * (1.0 - spread));
     g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
     g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
-    let size = vec2<f32>(textureDimensions(world)) - vec2<f32>(scene.map.x, 0.0);
-    let uv = (pos.xy - vec2<f32>(scene.map.x, 0.0)) / size * 2.0 - 1.0;
+    let size = vec2<f32>(textureDimensions(world));
+    let uv = pos.xy / size * 2.0 - 1.0;
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
     g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(g * g, 1.0);

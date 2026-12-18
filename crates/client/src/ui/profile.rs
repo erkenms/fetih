@@ -159,7 +159,7 @@ fn capture(
         let (origin, size) = draw(gfx, &mut frame);
         let camera = Camera { origin, scale: DPI };
         let [w, h] = (size * DPI).as_uvec2().to_array();
-        let mut img = gfx.screenshot((w, h), &[(&camera, &frame)], w)?;
+        let mut img = gfx.screenshot((w, h), &[(&camera, &frame)])?;
         if gfx.loading() == 0 {
             // The GPU blends in linear light. PNG expects straight alpha.
             for p in img.pixels_mut() {
