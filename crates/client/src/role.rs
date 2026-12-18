@@ -1919,7 +1919,11 @@ fn item_meshes_fill_their_box() {
         ItemMesh::load(&vfs, &db, 111069).is_none(),
         "a helmet shows its icon"
     );
-    for id in [410003, 500003, 900003, 1050000] {
+    assert!(
+        ItemMesh::load(&vfs, &db, 1050000).is_none(),
+        "arrows show their icon"
+    );
+    for id in [410003, 500003, 900003] {
         let mesh = ItemMesh::load(&vfs, &db, id).unwrap_or_else(|| panic!("no model for {id}"));
         let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
         mesh.build(

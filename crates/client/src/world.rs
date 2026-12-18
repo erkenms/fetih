@@ -1459,19 +1459,21 @@ mod tests {
         }
         let vfs = Vfs::open(&root).unwrap();
 
+        // Every exit takes whoever steps onto it where the data says.
+        for key in ["twin_city", "job_center", "stable"] {
+            let map = MapId::by_key(key).unwrap();
+            let world = World::load(&vfs, map).unwrap();
+            for exit in &map.get().exits {
+                let at = IVec2::from_array(exit.at);
+                let portal = world
+                    .portal(at + IVec2::ONE, at)
+                    .unwrap_or_else(|| panic!("{key} -> {} portal", exit.to));
+                assert_eq!(portal.dest_map, exit.to);
+                assert_eq!(portal.dest_cell, IVec2::from_array(exit.land));
+            }
+        }
+
         let tc = World::load(&vfs, MapId::by_key("twin_city").unwrap()).unwrap();
-        let job = tc
-            .portal(IVec2::new(275, 289), IVec2::new(274, 288))
-            .expect("Twin City -> Job Center portal");
-        assert_eq!(job.dest_map.key(), "job_center");
-        assert_eq!(job.dest_cell, IVec2::new(51, 70));
-
-        let stable = tc
-            .portal(IVec2::new(256, 289), IVec2::new(255, 288))
-            .expect("Twin City -> Stable portal");
-        assert_eq!(stable.dest_map.key(), "stable");
-        assert_eq!(stable.dest_cell, IVec2::new(37, 31));
-
         // Landing cell 68,351 is adjacent to Desert portal 67,350: leaving it does not bounce,
         // stepping onto the portal cell itself still enters.
         assert!(
@@ -1486,20 +1488,6 @@ mod tests {
             .portal(IVec2::new(68, 351), IVec2::new(67, 350))
             .expect("Twin City -> Desert portal");
         assert_eq!(desert.dest_map.key(), "desert_city");
-
-        let jc = World::load(&vfs, MapId::by_key("job_center").unwrap()).unwrap();
-        let back_jc = jc
-            .portal(IVec2::new(51, 71), IVec2::new(51, 72))
-            .expect("Job Center -> Twin City portal");
-        assert_eq!(back_jc.dest_map.key(), "twin_city");
-        assert_eq!(back_jc.dest_cell, IVec2::new(276, 294));
-
-        let st = World::load(&vfs, MapId::by_key("stable").unwrap()).unwrap();
-        let back_st = st
-            .portal(IVec2::new(39, 31), IVec2::new(40, 31))
-            .expect("Stable -> Twin City portal");
-        assert_eq!(back_st.dest_map.key(), "twin_city");
-        assert_eq!(back_st.dest_cell, IVec2::new(258, 290));
 
         // Removing or moving a portal must also remove its "Exit" effect.
         let mut tc = tc;
