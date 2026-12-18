@@ -92,6 +92,7 @@ pub struct Monster {
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
+    pub defense: u32,
     /// Cells it hits from, and sees a hero from.
     pub reach: i32,
     pub sight: i32,
@@ -1325,6 +1326,8 @@ struct RawMonster {
     passive: bool,
     size: u32,
     attack: (u32, u32),
+    #[serde(default)]
+    defense: u32,
     reach: i32,
     sight: i32,
     #[serde(default)]
@@ -1550,6 +1553,7 @@ fn load() -> Result<Data, String> {
                 passive: m.passive,
                 size: m.size,
                 attack: m.attack,
+                defense: m.defense,
                 reach: m.reach,
                 sight: m.sight,
                 silver,

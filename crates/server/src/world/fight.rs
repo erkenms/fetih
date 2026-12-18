@@ -702,11 +702,13 @@ impl World {
         let Some(m) = self.monsters.get(&id) else {
             return;
         };
-        let passive = self.kinds[&self.spawns[m.spawn].kind].passive;
+        let kind = &self.kinds[&self.spawns[m.spawn].kind];
+        let passive = kind.passive;
         let m = self.monsters.get_mut(&id).unwrap();
         if damage == 0 || m.hp == 0 {
             return;
         }
+        let damage = mitigate(damage, kind.defense);
         let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
         if dealt == 0 {
             return;

@@ -4,6 +4,7 @@
 # `loot`: most silver it drops and the potions it may drop. `npc`: `look` is the client's NPC
 # model instead. `passive`: never moves or hits back and gives no experience or loot, to
 # practise on.
+# `defense`: takes off blows as a hero's does.
 # A name's comment is the client's English name for the monster.
 
 [stake]
