@@ -28,7 +28,6 @@ icecrypt-lev1
 flower
 hallowmas
 icecrypt-lev2
-halloween01
 maze01
 maze02
 maze03

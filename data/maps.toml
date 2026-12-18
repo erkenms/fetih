@@ -216,10 +216,6 @@ art = "flower"
 name = "Ruhlar Gecesi"  # Hallowmas
 art = "hallowmas"
 
-[halloween]
-name = "Korku Kasabası"  # Halloween
-art = "halloween01"
-
 [maze_1]
 name = "Dolambaç 1"  # Maze 1
 art = "maze01"
