@@ -3852,7 +3852,16 @@ impl Game {
         }
         let hosts: Vec<Option<usize>> = roles
             .iter()
-            .map(|(c, _)| visible.iter().position(|s| s.part && s.base.contains(*c)))
+            .map(|&(c, role)| {
+                // The near stalls share long fence sprites. Draw each horse
+                // just after its fence, even at the sprite's left end.
+                if w.id.key() == "stable" && c.y == 34 && matches!(role, Role::Npc(_)) {
+                    return visible
+                        .iter()
+                        .position(|s| s.base.contains(IVec2::new(c.x, 32)));
+                }
+                visible.iter().position(|s| s.part && s.base.contains(c))
+            })
             .collect();
         let item_margin = Vec2::splat(64.0);
         let mut hosted_items: Vec<(usize, &GroundItem)> = Vec::new();

@@ -135,14 +135,21 @@ impl Npc {
         dir: u8,
         cell: IVec2,
     ) -> Option<Self> {
-        let pos = world.cell_to_world(cell);
+        let mut pos = world.cell_to_world(cell);
         let ground = world.stacked(cell) as f32;
         let Ok(mut model) = Model::npc(vfs, db, look) else {
             eprintln!("failed to load NPC {id} ({name}) look {look}");
             return None;
         };
         model.frames(vfs, db, 100);
-        let (scale, effect) = db.npc_dress(look);
+        let (mut scale, effect) = db.npc_dress(look);
+        // At full size the far row's hooves span the rail and back wall.
+        if world.id.key() == "stable" && matches!((cell.y, dir), (22, 7) | (34, 3)) {
+            scale *= 0.80;
+            if cell.y == 22 {
+                pos += rules::geo::screen(Vec2::new(0.0, -0.15));
+            }
+        }
         let pose = role::Pose {
             feet: pos,
             lift: 0.0,
