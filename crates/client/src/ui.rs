@@ -595,6 +595,48 @@ mod inventory_tests {
     }
 
     #[test]
+    fn ghost_chat_follows_death_and_revival_without_a_menu_entry() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        game.ui.activate("174-2444");
+        game.ui.activate("145-1094");
+        assert!(game.ui.chat_menu && game.ui.chat_channel == Channel::World);
+        game.die(1000.0);
+        let ui = &mut game.ui;
+        assert!(!ui.chat_menu);
+        ui.focus_chat();
+        ui.activate("145-1094");
+        assert!(!ui.chat_menu);
+        ui.activate("174-1184");
+        ui.chat_key(KeyCode::Tab, "Hero", 4100.0);
+        assert_eq!(ui.outgoing_channel().label(), "Hayalet");
+        assert!(!CHANNELS.iter().any(|(c, _)| *c == Channel::Ghost));
+        ui.chat_text("selam");
+        assert!(ui.submit_chat("Hero", 4100.0));
+        assert_eq!(ui.said.last().unwrap().0, net::GHOST_CHAT);
+        assert_eq!(ui.chat_messages.last().unwrap().channel.tag(), "[Hayalet]");
+        ui.chat_text("@Other private");
+        assert!(!ui.submit_chat("Hero", 4200.0));
+        let i = ui.open_whisper("Other", None);
+        ui.whispers[i].input.insert("private");
+        ui.send_whisper(i);
+        assert_eq!(ui.said.len(), 1);
+        assert_eq!(ui.whispers[i].input.text, "private");
+        ui.chat_input.clear();
+        game.revive(25000.0);
+        assert!(game.ui.outgoing_channel() == Channel::World);
+        game.ui.chat_text("selam");
+        assert!(game.ui.submit_chat("Hero", 25100.0));
+        assert_eq!(game.ui.said.last().unwrap().0, net::WORLD_CHAT);
+        assert!(game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
+        assert_eq!(
+            game.ui.chat_messages.last().unwrap().channel.tag(),
+            "[Hayalet]"
+        );
+    }
+
+    #[test]
     fn a_spell_going_off_flashes_its_slots() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -994,6 +1036,7 @@ mod inventory_tests {
 #[derive(Clone, Copy, PartialEq)]
 enum Channel {
     System,
+    Ghost,
     Talk,
     Whisper,
     Team,
@@ -1018,6 +1061,7 @@ impl Channel {
     fn label(self) -> &'static str {
         match self {
             Channel::Talk | Channel::System => data::text("channel_talk"),
+            Channel::Ghost => data::text("channel_ghost"),
             Channel::Whisper => data::text("channel_whisper"),
             Channel::Team => data::text("channel_team"),
             Channel::Guild => data::text("channel_guild"),
@@ -1031,6 +1075,7 @@ impl Channel {
     fn tag(self) -> &'static str {
         match self {
             Channel::Talk | Channel::System => data::text("tag_talk"),
+            Channel::Ghost => data::text("tag_ghost"),
             Channel::Whisper => data::text("tag_whisper"),
             Channel::Team => data::text("tag_team"),
             Channel::Guild => data::text("tag_guild"),
@@ -3205,6 +3250,21 @@ impl Ui {
         Hit::Click
     }
 
+    pub(crate) fn set_dead(&mut self, dead: bool) {
+        self.dead = dead;
+        if dead {
+            self.chat_menu = false;
+        }
+    }
+
+    fn outgoing_channel(&self) -> Channel {
+        if self.dead {
+            Channel::Ghost
+        } else {
+            self.chat_channel
+        }
+    }
+
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
     fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
@@ -3280,10 +3340,10 @@ impl Ui {
         if open {
             kit::inset(gfx, f, bar, size);
             self.hot.push(("0-145".into(), bar, size, false));
-            let label = if self.chat_input.text.starts_with('@') {
+            let label = if !self.dead && self.chat_input.text.starts_with('@') {
                 Channel::Whisper.label()
             } else {
-                self.chat_channel.label()
+                self.outgoing_channel().label()
             };
             self.pill(gfx, f, "145-1094", label, dpi);
             let pill = self.hot.last().map_or(Vec2::ZERO, |(_, _, size, _)| *size);
@@ -3293,7 +3353,9 @@ impl Ui {
             }
             self.draw_field(gfx, f, "145-1542", None, focused, dpi, now);
             self.button(gfx, f, "145-1096", "button513");
-            self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
+            if !self.dead {
+                self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
+            }
         }
         if let Some(panel) = self.action_panel {
             self.action_panel(gfx, f, panel, now);
@@ -3584,7 +3646,7 @@ impl Ui {
                 }
                 ChatFocus::None => false,
             },
-            KeyCode::Tab if self.chat_focus == ChatFocus::Message => {
+            KeyCode::Tab if !self.dead && self.chat_focus == ChatFocus::Message => {
                 match self.whisper_names().first().cloned() {
                     Some(name) => self.whisper_to(&name),
                     None => {
@@ -3622,6 +3684,7 @@ impl Ui {
             return false;
         }
         let (channel, target, body) = match body.strip_prefix('@') {
+            Some(_) if self.dead => return false,
             Some(rest) => {
                 let (name, said) = rest.split_once(' ').unwrap_or((rest, ""));
                 if name.is_empty() || said.trim().is_empty() {
@@ -3638,15 +3701,16 @@ impl Ui {
                 }
                 (Channel::Whisper, name, said)
             }
-            None => (self.chat_channel, String::new(), body.to_string()),
+            None => (self.outgoing_channel(), String::new(), body.to_string()),
         };
         if channel != Channel::Whisper {
             self.chat_bubble = Some((body.clone(), now));
         }
-        let index = CHANNELS
-            .iter()
-            .position(|(c, _)| *c == channel)
-            .unwrap_or(0) as u8;
+        let index = if channel == Channel::Ghost {
+            net::GHOST_CHAT
+        } else {
+            CHANNELS.iter().position(|(c, _)| *c == channel).unwrap() as u8
+        };
         self.said.push((index, target.clone(), body.clone()));
         self.log(ChatMessage {
             channel,
@@ -3660,8 +3724,12 @@ impl Ui {
 
     /// What someone else said; false for a channel there's no such of.
     pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
-        let Some(&(channel, _)) = CHANNELS.get(channel as usize) else {
-            return false;
+        let channel = match channel {
+            net::GHOST_CHAT => Channel::Ghost,
+            id => match CHANNELS.get(id as usize) {
+                Some(&(channel, _)) => channel,
+                None => return false,
+            },
         };
         self.log(ChatMessage {
             channel,
@@ -3674,7 +3742,7 @@ impl Ui {
             let i = self.open_whisper(sender, None);
             self.whispers[i].lines.push((sender.into(), body.into()));
         }
-        channel == Channel::Talk
+        matches!(channel, Channel::Talk | Channel::Ghost)
     }
 
     /// A line of `data/text.toml` from the system, by its key, `%s` filled with `name`.
@@ -3716,6 +3784,9 @@ impl Ui {
 
     /// Sends what's typed in whisper window `i`.
     fn send_whisper(&mut self, i: usize) {
+        if self.dead {
+            return;
+        }
         let Some(w) = self.whispers.get_mut(i) else {
             return;
         };
@@ -6545,6 +6616,13 @@ impl Ui {
         }
         if self.try_buy_shop(key) || self.subclass_click(key) {
             return Hit::Click;
+        }
+        if self.dead
+            && (key == "145-1094"
+                || key.starts_with("whisper ")
+                || CHANNELS.iter().any(|(_, k)| *k == key))
+        {
+            return Hit::Handled;
         }
         if let Some(name) = key.strip_prefix("whisper ") {
             self.whisper_to(name);

@@ -218,6 +218,7 @@ pub const WHISPER_CHAT: u8 = 1;
 pub const TEAM_CHAT: u8 = 2;
 pub const BROADCAST_CHAT: u8 = 5;
 pub const WORLD_CHAT: u8 = 6;
+pub const GHOST_CHAT: u8 = 7;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
 /// `CDlgTrade`'s grid: 4 × 5.

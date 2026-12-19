@@ -296,7 +296,7 @@ impl Ui {
     /// What the window reads of the hero, kept from the last frame.
     pub(super) fn know_hero(&mut self, level: u32, dead: bool, subclasses: &Subclasses) {
         self.level = level;
-        self.dead = dead;
+        self.set_dead(dead);
         if self.subclasses != *subclasses {
             self.subclasses = subclasses.clone();
         }

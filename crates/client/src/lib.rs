@@ -668,6 +668,7 @@ impl Game {
             hero.hp = 0;
             hero.mp = saved.mp.min(stats.max_mp);
             hero.die(-age);
+            ui.set_dead(true);
             if age >= hero::GHOST_MS {
                 hero.haunt(0.0);
             }
@@ -921,6 +922,7 @@ impl Game {
         self.reset_combat();
         self.pickup = None;
         self.hero.die(now);
+        self.ui.set_dead(true);
         self.sound.action(&self.vfs, 3, self.model.stance(), 330);
     }
 
@@ -928,6 +930,7 @@ impl Game {
     fn revive(&mut self, now: f64) {
         self.status.shackled_until = 0.0;
         self.hero.revive(now);
+        self.ui.set_dead(false);
         let stats = self.hero.stats(self.ui.worn_items());
         (self.hero.hp, self.hero.mp) = (stats.max_hp, stats.max_mp);
         self.refresh_model();

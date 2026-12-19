@@ -2322,27 +2322,33 @@ impl World {
                 }
                 let to: String = to.chars().filter(|c| !c.is_control()).take(32).collect();
                 let p = &self.players[&conn];
+                let channel = match channel {
+                    net::TALK_CHAT | net::GHOST_CHAT if p.dead() && to.is_empty() => {
+                        net::GHOST_CHAT
+                    }
+                    _ if p.dead() => return,
+                    net::GHOST_CHAT if !p.dead() => return,
+                    _ => channel,
+                };
                 let said = Down::Said {
                     channel,
                     from: p.hero.name.clone(),
                     to: to.clone(),
                     body,
                 };
-                let deliver = |q: &Player| {
-                    if !p.dead()
-                        || q.dead()
-                        || matches!(
-                            data::get().class(q.hero.profession).key.as_str(),
-                            "taoist" | "monk"
-                        )
-                    {
-                        q.tell(said.clone());
-                    }
-                };
                 match channel {
-                    net::TALK_CHAT => {
+                    net::TALK_CHAT => self.tell_watchers(conn, said),
+                    net::GHOST_CHAT => {
                         for id in &p.heroes {
-                            deliver(&self.players[id]);
+                            let q = &self.players[id];
+                            if q.dead()
+                                || matches!(
+                                    data::get().class(q.hero.profession).key.as_str(),
+                                    "taoist" | "monk"
+                                )
+                            {
+                                q.tell(said.clone());
+                            }
                         }
                     }
                     net::WHISPER_CHAT => {
@@ -2351,12 +2357,12 @@ impl World {
                             .iter()
                             .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&to))
                         {
-                            deliver(q);
+                            q.tell(said);
                         }
                     }
                     net::BROADCAST_CHAT | net::WORLD_CHAT => {
                         for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
-                            deliver(q);
+                            q.tell(said.clone());
                         }
                     }
                     net::TEAM_CHAT => {
@@ -2366,7 +2372,7 @@ impl World {
                                 .into_iter()
                                 .filter(|&id| id != conn)
                             {
-                                deliver(&self.players[&id]);
+                                self.players[&id].tell(said.clone());
                             }
                         }
                     }
@@ -4960,21 +4966,29 @@ mod tests {
             body: "Hello".into(),
         };
         let heard = |rx: &Receiver<Down>| rx.try_iter().any(|m| matches!(m, Down::Said { .. }));
-        for channel in [
-            net::TALK_CHAT,
-            net::WORLD_CHAT,
-            net::BROADCAST_CHAT,
-            net::TEAM_CHAT,
-        ] {
+        for channel in [net::TALK_CHAT, net::GHOST_CHAT] {
             world.handle(1, say(channel, ""));
             assert!(!heard(&living));
-            assert!(heard(&ghost) && heard(&monk) && heard(&tao));
+            for rx in [&ghost, &monk, &tao] {
+                assert!(rx.try_iter().any(|msg| matches!(
+                    msg,
+                    Down::Said {
+                        channel: net::GHOST_CHAT,
+                        ..
+                    }
+                )));
+            }
         }
-        world.handle(1, say(net::WHISPER_CHAT, "Living"));
-        assert!(!heard(&living));
+        for channel in [net::WORLD_CHAT, net::BROADCAST_CHAT, net::TEAM_CHAT] {
+            world.handle(1, say(channel, ""));
+        }
         world.handle(1, say(net::WHISPER_CHAT, "Monk"));
-        assert!(heard(&monk) && !heard(&ghost) && !heard(&tao));
+        assert!(!heard(&living) && !heard(&ghost) && !heard(&monk) && !heard(&tao));
         world.players.get_mut(&1).unwrap().hero.died_at = 0;
+        for id in [1, 4, 5] {
+            world.handle(id, say(net::GHOST_CHAT, ""));
+        }
+        assert!(!heard(&living) && !heard(&ghost) && !heard(&monk) && !heard(&tao));
         world.handle(1, say(net::TALK_CHAT, ""));
         assert!(heard(&living));
     }

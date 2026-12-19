@@ -66,6 +66,7 @@ skill_level = "Seviye: %s"  # Level: %s
 
 # Chat: the channel buttons, and what a line in each starts with.
 channel_talk = "Konuş"
+channel_ghost = "Hayalet"
 channel_whisper = "Fısılda"
 channel_team = "Takım"
 channel_guild = "Lonca"
@@ -73,6 +74,7 @@ channel_clan = "Klan"
 channel_broadcast = "Duyuru"
 channel_world = "Dünya"
 tag_talk = "[Konuş]"  # [Talk]
+tag_ghost = "[Hayalet]"  # [Ghost]
 tag_whisper = "[Fısıltı]"  # [Whisper]
 tag_team = "[Takım]"  # [Team]
 tag_guild = "[Lonca]"  # [Guild]
