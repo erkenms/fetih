@@ -7277,22 +7277,9 @@ fn open_window(
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
         .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
         .with_maximized(true);
+    // On a Mac the Dock and Cmd-Tab draw the bundle's icon (`launch_macos_bundle`).
+    #[cfg(not(target_os = "macos"))]
     let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
-    #[cfg(target_os = "macos")]
-    if let Some(icon) = icon {
-        use objc2_app_kit::{NSApplication, NSImage, NSImageNameApplicationIcon};
-        use objc2_foundation::{MainThreadMarker, NSData};
-
-        let main_thread = MainThreadMarker::new().expect("AppKit main thread");
-        let data = NSData::with_bytes(&icon);
-        if let Some(icon) = NSImage::initWithData(main_thread.alloc(), &data) {
-            // SAFETY: The application and image are accessed on the AppKit main thread.
-            unsafe {
-                icon.setName(Some(NSImageNameApplicationIcon));
-                NSApplication::sharedApplication(main_thread).setApplicationIconImage(Some(&icon));
-            }
-        }
-    }
     #[cfg(not(target_os = "macos"))]
     let attributes = if let Some(image) =
         icon.and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())
