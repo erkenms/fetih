@@ -172,6 +172,11 @@ tip_hp = "Can: +%s"  # HP: +%s
 tip_mp = "Mana: +%s"  # MP: +%s
 tip_speed = "Hız: +%%s"  # Speed: +%s%
 tip_vigor = "Dinçlik: %s"  # Vigor: %s
+lucky_time = "Şans Vakti"  # Lucky
+card_left = "Kalan: %s"  # Remaining time: %s
+card_stunned = "Sersem"  # Stun
+card_disarmed = "Saldıramaz"
+card_slowed = "Yavaşlamış"  # Decelerated
 tip_lineage = "Soy: %s"  # Lineage: %s
 
 # Item kinds (`items.toml`).

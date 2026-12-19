@@ -4968,6 +4968,12 @@ impl Game {
             (&self.vfs, &self.db),
             figure,
         );
+        if !self.hero.dead() {
+            let cards = ui::cards::of(&self.status, now);
+            let lucky = self.ui.show_cards(gfx, f, cards);
+            self.effects
+                .draw_screen(&self.vfs, gfx, f, "Lucky", lucky, 1.0, now, true);
+        }
         self.ui_frame.clear();
         if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
@@ -5182,6 +5188,7 @@ impl Game {
                 self.hero.pk_mode = mode;
                 self.send(net::Up::PkMode(mode));
             }
+            Hit::XpSpell(skill::BLESS) => self.pray(now),
             Hit::XpSpell(id) => {
                 self.sound.click(&self.vfs);
                 if !self.hero.dead()
@@ -5281,6 +5288,23 @@ impl Game {
         self.sync_steed();
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+    }
+
+    /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
+    fn pray(&mut self, now: f64) {
+        if self.hero.dead() || self.hero.vortex(now) || self.status.held(now) {
+            return;
+        }
+        if self.status.luck.prays() {
+            self.hero.stop_gesture(now);
+            return;
+        }
+        if self.hero.posture() == 0 && !self.gesture(hero::SIT, now) {
+            return;
+        }
+        self.send_cast(skill::BLESS, net::Aim::Me);
+        let sound = &self.ui.magics[&skill::BLESS].ranks[0].art.caster_sound;
+        self.sound.play(&self.vfs, sound);
     }
 
     fn gesture(&mut self, action: u32, now: f64) -> bool {

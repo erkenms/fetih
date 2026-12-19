@@ -23,6 +23,7 @@ use crate::world::World;
 
 mod bank;
 pub mod bar;
+pub mod cards;
 pub mod profile;
 mod subclass;
 mod tree;
@@ -1733,6 +1734,9 @@ pub struct Ui {
     pub(crate) hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
+    /// The status cards shown, and the pictures in `ani/effect.ani`.
+    cards: Vec<cards::Card>,
+    card_pictures: HashMap<String, String>,
     arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
     pub inv: Inventory,
@@ -2143,6 +2147,13 @@ impl Ui {
         let arrow_icon = common
             .remove("noarrow")
             .and_then(|frames| frames.into_iter().next());
+        let card_pictures = vfs
+            .read("ani/effect.ani")
+            .map(|d| tq::map::ani(&d))
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(key, frames)| Some((key, frames.into_iter().next()?)))
+            .collect();
         let info = vfs
             .read("ini/Info.ini")
             .map(|d| tq::ini(&d))
@@ -2174,6 +2185,8 @@ impl Ui {
             hero_icon,
             dialog_bubble,
             arrow_icon,
+            cards: Vec::new(),
+            card_pictures,
             arrow_offset,
             emotions,
             silver: 0,
@@ -6083,6 +6096,10 @@ impl Ui {
             }
             _ => {}
         }
+        if let Some(tip) = self.card_tip() {
+            self.text_tip(gfx, f, &tip, dpi);
+            return;
+        }
         if self.hit(self.mouse) == Some("vigor") {
             let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
             self.text_tip(
@@ -6702,6 +6719,9 @@ impl Ui {
         }
         if self.bar_choose(key) {
             return Hit::Click;
+        }
+        if key == cards::PRAY {
+            return Hit::XpSpell(crate::skill::BLESS);
         }
         if let Some(id) = key.strip_prefix("xp ").and_then(|id| id.parse().ok()) {
             return if id == crate::skill::RIDING_ID {
