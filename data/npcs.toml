@@ -484,22 +484,22 @@ dir = 1
 name = "Baş Büyücü"  # LeadWarlock
 look = 895
 map = "subclass_center"
-at = [33, 41]
+at = [33, 53]
 dir = 1
 
 [chi_master_master]
 name = "Baş Chi Ustası"  # LeadChiMaster
 look = 897
 map = "subclass_center"
-at = [56, 33]
-dir = 7
+at = [33, 41]
+dir = 1
 
 [sage_master]
 name = "Baş Bilge"  # LeadSage
 look = 896
 map = "subclass_center"
-at = [34, 33]
-dir = 7
+at = [33, 33]
+dir = 0
 
 [apothecary_master]
 name = "Baş Simyacı"  # LeadApothecary
@@ -512,14 +512,21 @@ dir = 7
 name = "Baş Sanatçı"  # LeadPerformer
 look = 892
 map = "subclass_center"
-at = [33, 53]
-dir = 1
+at = [56, 33]
+dir = 7
 
 [wrangler_master]
 name = "Terbiyeci"  # Wrangler
 look = 1128
 map = "subclass_center"
-at = [66, 34]
+at = [65, 33]
+dir = 7
+
+[wrangler_mascot]
+name = "Maskot"
+look = 1217
+map = "subclass_center"
+at = [67, 33]
 dir = 7
 
 [twin_city_bank]

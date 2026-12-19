@@ -1,4 +1,5 @@
 mod air;
+mod banners;
 mod create;
 mod editor;
 mod effect;
@@ -3797,6 +3798,9 @@ impl Game {
             f.quad(path, at, size + 0.5 / camera.scale, uv, [1.0; 4]);
         }
 
+        if w.id.key() == "subclass_center" && w.id.get().art == "forum" {
+            banners::draw(w, &self.vfs, gfx, f);
+        }
         f.end_ground();
         // Roles' shadows fall on the ground only, not on far back layers seen through it.
         if w.backs.is_empty() {

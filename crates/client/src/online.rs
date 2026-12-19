@@ -147,6 +147,10 @@ impl Npc {
         };
         model.frames(vfs, db, 100);
         let (mut scale, effect) = db.npc_dress(look);
+        // npc.ini gives the mascot 60% to the Wrangler’s 150%. Keep that ratio.
+        if look == 1217 {
+            scale *= 60.0 / 150.0;
+        }
         // At full size the far row's hooves span the rail and back wall.
         if world.id.key() == "stable" && matches!((cell.y, dir), (22, 7) | (34, 3)) {
             scale *= 0.80;
