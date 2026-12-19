@@ -1,7 +1,7 @@
 //! Who stands where a skill reaches, cell by cell. `hostiles` are the roles that may be hit,
 //! each with its cell.
 
-use glam::{IVec2, Vec2};
+use glam::{DVec2, IVec2, Vec2};
 
 /// The most roles one blow reaches.
 pub const MOST: usize = 28;
@@ -339,8 +339,21 @@ pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
     (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
 }
 
+/// What a step of `by` cells costs at `cell_ms` a cell, after a walk that went `way` and still
+/// owes `owed` ms: only how far it takes that walk on. A walk off the axes crosses X and Y
+/// boundaries in separate steps, and one turning back on a boundary crosses it again and
+/// again, so neither costs more than the ground it covers, and a step back costs less than
+/// nothing. Gives the cost and the walk's way after the step.
+pub fn step_cost(way: DVec2, owed: f64, cell_ms: f64, by: IVec2) -> (f64, DVec2) {
+    let prev = way.normalize_or_zero() * (owed.max(0.0) / cell_ms);
+    let next = prev + by.as_dvec2();
+    (cell_ms * (next.length() - prev.length()), next)
+}
+
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::SQRT_2;
+
     use super::*;
 
     /// A row of cells from `x = 0`: `.` ground, a digit ground that many 10s up, `#` obstacle,
@@ -721,5 +734,25 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_step_costs_only_how_far_it_takes_the_walk_on() {
+        let cost = |steps: &[(i32, i32)]| {
+            let (mut way, mut owed, mut total) = (DVec2::ZERO, 0.0, 0.0);
+            for &(x, y) in steps {
+                let (c, w) = step_cost(way, owed, 100.0, IVec2::new(x, y));
+                (way, owed, total) = (w, owed + c, total + c);
+            }
+            total
+        };
+        assert_eq!(cost(&[(1, 0), (1, 0)]), 200.0);
+        // A diagonal cell, its X and Y crossings apart or together.
+        assert!((cost(&[(1, 0), (0, 1)]) - 100.0 * SQRT_2).abs() < 1e-6);
+        assert!((cost(&[(1, 1)]) - 100.0 * SQRT_2).abs() < 1e-6);
+        // Back and forth over one boundary.
+        assert!(cost(&[(1, 0), (-1, 0), (1, 0), (-1, 0)]).abs() < 1e-6);
+        // Nothing owed, nothing to take back.
+        assert_eq!(step_cost(DVec2::X, 0.0, 100.0, IVec2::NEG_X).0, 100.0);
     }
 }

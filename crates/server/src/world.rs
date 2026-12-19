@@ -475,7 +475,8 @@ struct Player {
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
     move_savings: f64,
-    ghost_steps: glam::DVec2,
+    /// The way it has walked lately, to charge a step only for how far it takes it on.
+    steps: glam::DVec2,
     /// Its last jump: from where, to where, and until when it's in the air.
     jump: Option<(IVec2, IVec2, f64)>,
     speed_preview: bool,
@@ -1067,7 +1068,7 @@ impl World {
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
-            ghost_steps: glam::DVec2::ZERO,
+            steps: glam::DVec2::ZERO,
             jump: None,
             speed_preview: false,
             editing: false,
@@ -2360,25 +2361,21 @@ impl World {
                     MOVE_SAVINGS_MS
                 };
                 let savings = (p.move_savings + now - p.moved_at).min(limit);
-                // A diagonal walk may cross X and Y boundaries in separate packets.
-                // Keep only the distance still owed, so an idle ghost cannot bank a run.
-                let mut steps = glam::DVec2::ZERO;
-                let cost = match step {
-                    _ if p.dead() => {
-                        let owed = (limit - savings) / GHOST_CELL_MS;
-                        let prev = p.ghost_steps.normalize_or_zero() * owed;
-                        steps = prev + (to - from).as_dvec2().abs();
-                        GHOST_CELL_MS * (steps.length() - prev.length())
-                    }
-                    _ if p.speed_preview => 0.0,
-                    net::Step::Jump => JUMP_MS / haste,
+                let cell_ms = match step {
+                    _ if p.dead() => GHOST_CELL_MS,
                     net::Step::Charge => {
-                        RUN_CELL_MS * f64::from(d)
+                        RUN_CELL_MS
                             / f64::from(rules::gear::CHARGE_PACE)
                             / haste.max(mount_speed)
                             / pace
                     }
-                    _ => RUN_CELL_MS * f64::from(d) / haste.max(mount_speed) / pace,
+                    _ => RUN_CELL_MS / haste.max(mount_speed) / pace,
+                };
+                // Only the distance still owed counts, so an idle hero cannot bank a run.
+                let (cost, steps) = match step {
+                    _ if p.speed_preview && !p.dead() => (0.0, glam::DVec2::ZERO),
+                    net::Step::Jump if !p.dead() => (JUMP_MS / haste, glam::DVec2::ZERO),
+                    _ => rules::geo::step_cost(p.steps, limit - savings, cell_ms, to - from),
                 };
                 let shackled = p.shackled(now) || st.stunned(now);
                 // The client stops charging and jumps by vigor it last heard of; only refuse a
@@ -2402,7 +2399,7 @@ impl World {
                     return;
                 }
                 let p = self.place_player(conn, map, cell);
-                p.ghost_steps = steps;
+                p.steps = steps;
                 p.jump = (step == net::Step::Jump).then(|| {
                     let frame =
                         rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
