@@ -8,7 +8,7 @@ use tq::Vfs;
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::skill::Skill;
-use crate::world::{self, Body, GAP, JUMP_RANGE, STILL, World};
+use crate::world::{self, Body, GAP, JUMP_RANGE, World};
 
 const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
@@ -39,6 +39,8 @@ const BATTLE_MS: f64 = 10_000.0;
 /// Ground cells one walk or run clip covers: Conquer's step left, right, up or down the
 /// screen, which crossed a cell corner to corner.
 pub const CELLS_PER_CLIP: f32 = SQRT_2;
+/// The shortest walk (in cells) to a held or clicked point.
+const NUDGE: f32 = 0.5;
 /// How fast the model turns to where it's heading, in degrees a millisecond: a half turn
 /// takes 120 ms, quick enough to feel instant without popping.
 pub const TURN_DEG_MS: f32 = 1.5;
@@ -1330,8 +1332,16 @@ impl Hero {
             return;
         }
         let bodies = self.among();
-        if range == 0 && world::cells_between(self.pos, to) < STILL {
-            self.route.clear();
+        if range == 0 && self.at_feet(world, to) {
+            // Walking, it ends the step it's on if that was toward here, else stops: aiming at
+            // a point this close would swing it round each time the cursor moves a pixel.
+            if !self
+                .route
+                .back()
+                .is_some_and(|&end| world::cells_between(end, to) < NUDGE)
+            {
+                self.route.clear();
+            }
             self.searched = None;
         } else if range == 0 && world.clear_among(self.pos, to, &bodies) {
             self.route = VecDeque::from([to]);
@@ -1494,6 +1504,14 @@ impl Hero {
                 )
             })
             .unwrap_or(cell)
+    }
+
+    /// A point too close to walk to: under half a cell off, or, standing, on its own cell. A
+    /// cursor held at its feet leaves it still until it's a real step away, and once walking
+    /// a cursor kept a little ahead doesn't stop it.
+    fn at_feet(&self, world: &World, to: Vec2) -> bool {
+        world::cells_between(self.pos, to) < NUDGE
+            || self.route.is_empty() && world.world_to_cell(to) == world.world_to_cell(self.pos)
     }
 
     pub fn running(&self, now: f64) -> bool {
@@ -1891,5 +1909,98 @@ impl Hero {
 
     pub fn visual_cell(&self, world: &World) -> IVec2 {
         world.world_to_cell(self.pos)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::tests::flat_world;
+
+    /// One frame of a held cursor: plans, then walks a tenth of a cell.
+    fn steer(hero: &mut Hero, world: &World, cursor: Vec2) {
+        hero.walk_to_point(cursor);
+        let (to, range) = hero.goal.take().unwrap();
+        hero.plan(world, to, range, 0.0);
+        world::advance(&mut hero.pos, &mut hero.leg, &mut hero.route, 0.1);
+        hero.cell = world.world_to_cell(hero.pos);
+    }
+
+    fn off(hero: &Hero, cells: Vec2) -> Vec2 {
+        hero.pos + rules::geo::screen(cells)
+    }
+
+    #[test]
+    fn a_cursor_wobbling_at_its_feet_leaves_it_still() {
+        let world = flat_world(16);
+        let mut hero = Hero::new(&world, IVec2::splat(8), Profession(10), 1);
+        let stand = hero.pos;
+        for cells in [
+            (0.3, 0.0),
+            (0.45, 0.45),
+            (0.0, -0.4),
+            (-0.3, 0.2),
+            (-0.45, -0.45),
+        ] {
+            let cursor = off(&hero, Vec2::from(cells));
+            for _ in 0..5 {
+                steer(&mut hero, &world, cursor);
+                assert_eq!(hero.pos, stand, "{cells:?}");
+                assert!(hero.route.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn a_cursor_just_onto_the_next_cell_is_a_step() {
+        let world = flat_world(16);
+        let mut hero = Hero::new(&world, IVec2::splat(8), Profession(10), 1);
+        let cursor = off(&hero, Vec2::new(0.7, 0.0));
+        for _ in 0..10 {
+            steer(&mut hero, &world, cursor);
+        }
+        assert_eq!(hero.pos, cursor);
+        assert!(hero.route.is_empty());
+    }
+
+    #[test]
+    fn a_cursor_kept_close_ahead_walks_it_on_and_closer_stops_it() {
+        let world = flat_world(32);
+        let mut hero = Hero::new(&world, IVec2::splat(16), Profession(10), 1);
+        let start = hero.pos;
+        // The camera follows the hero, so a still mouse stays the same way off it.
+        for _ in 0..30 {
+            let cursor = off(&hero, Vec2::new(0.6, 0.0));
+            steer(&mut hero, &world, cursor);
+            assert!(!hero.route.is_empty());
+        }
+        assert!(world::cells_between(start, hero.pos) > 2.9);
+
+        // Moved in nearer, it ends the step it's on and stays.
+        for _ in 0..8 {
+            let cursor = off(&hero, Vec2::new(0.4, 0.0));
+            steer(&mut hero, &world, cursor);
+        }
+        let stand = hero.pos;
+        for _ in 0..10 {
+            let cursor = off(&hero, Vec2::new(0.4, 0.0));
+            steer(&mut hero, &world, cursor);
+            assert_eq!(hero.pos, stand);
+        }
+    }
+
+    #[test]
+    fn a_cursor_brought_onto_a_walking_hero_stops_it() {
+        let world = flat_world(32);
+        let mut hero = Hero::new(&world, IVec2::splat(16), Profession(10), 1);
+        let far = off(&hero, Vec2::new(5.0, 0.0));
+        for _ in 0..3 {
+            steer(&mut hero, &world, far);
+        }
+        let cursor = off(&hero, Vec2::new(-0.2, 0.1));
+        let at = hero.pos;
+        steer(&mut hero, &world, cursor);
+        assert_eq!(hero.pos, at);
+        assert!(hero.route.is_empty());
     }
 }
