@@ -1395,7 +1395,7 @@ fn vigor_color(ratio: f32) -> [f32; 4] {
 }
 
 /// The texture coordinates round an icon's picture: where it isn't clear.
-fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
+pub(crate) fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
     let (w, h) = (img.width as usize, img.height as usize);
     let solid = |x: usize, y: usize| img.pixels[(y * w + x) * 4 + 3] > 24;
     let (mut lo, mut hi) = ((w, h), (0, 0));
