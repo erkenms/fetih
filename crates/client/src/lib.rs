@@ -20,7 +20,7 @@ pub use ui::profile;
 mod world;
 mod zoomnum;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -409,6 +409,9 @@ struct Game {
     arrow: Option<Arrow>,
     /// Arrows the server took for a volley that stay in the quiver until each is loosed.
     held_arrows: Option<Stack>,
+    /// Arrow keys held down, and whether they walked the hero last frame.
+    arrow_keys: HashSet<KeyCode>,
+    keys_walking: bool,
     /// The spell the hero walks within reach of its aim to cast.
     spell: Option<(u32, Aim)>,
     casts: Vec<Cast>,
@@ -731,6 +734,8 @@ impl Game {
             strikes: Vec::new(),
             arrow: None,
             held_arrows: None,
+            arrow_keys: HashSet::new(),
+            keys_walking: false,
             spell: None,
             casts: Vec::new(),
             shake: 0.0,
@@ -5283,6 +5288,30 @@ impl Game {
     }
 
     /// A key off the chat; `mouse` is where the mouse is in the world, if it's over it.
+    /// Walks, or charges if mounted, the way the held arrow keys point while no text field
+    /// has them, and stops where it is once they're let go.
+    fn steer_by_keys(&mut self, charge: bool) -> bool {
+        let step =
+            arrow_step(&self.arrow_keys).filter(|_| !self.ui.chat_focused() && !self.editing());
+        let Some(step) = step else {
+            if std::mem::take(&mut self.keys_walking) {
+                self.hero.halt();
+            }
+            return false;
+        };
+        self.pickup = None;
+        self.target = None;
+        self.landing_action = None;
+        let to = self.hero.pos + rules::geo::screen(step.as_vec2() * KEY_LEAD);
+        if charge && self.hero.mounted {
+            self.hero.charge_to_point(to);
+        } else {
+            self.hero.walk_to_point(to);
+        }
+        self.keys_walking = true;
+        true
+    }
+
     fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
         if self.ui.shortcuts_blocked()
             || (self.hero.dead() && key != KeyCode::KeyI && key != KeyCode::KeyS)
@@ -5312,6 +5341,65 @@ impl Game {
         self.hit(hit, Vec2::ZERO, now);
         false
     }
+}
+
+/// Cells ahead of the hero that held arrow keys walk it toward.
+const KEY_LEAD: f32 = 2.0;
+
+/// The cell step the held arrow keys point along on screen: one key alone straight up, down
+/// or sideways, two together between them, so each of the 8 facings has its keys.
+fn arrow_step(keys: &HashSet<KeyCode>) -> Option<IVec2> {
+    let step: IVec2 = keys
+        .iter()
+        .map(|key| match key {
+            KeyCode::ArrowUp => IVec2::new(-1, -1),
+            KeyCode::ArrowDown => IVec2::new(1, 1),
+            KeyCode::ArrowLeft => IVec2::new(-1, 1),
+            KeyCode::ArrowRight => IVec2::new(1, -1),
+            _ => IVec2::ZERO,
+        })
+        .sum();
+    (step != IVec2::ZERO).then(|| step.clamp(IVec2::NEG_ONE, IVec2::ONE))
+}
+
+#[test]
+fn arrow_keys_point_the_hero_eight_ways() {
+    use KeyCode::{ArrowDown as D, ArrowLeft as L, ArrowRight as R, ArrowUp as U};
+    let ways = [
+        [U].as_slice(),
+        &[U, R],
+        &[R],
+        &[D, R],
+        &[D],
+        &[D, L],
+        &[L],
+        &[U, L],
+    ];
+    let mut dirs: Vec<u8> = ways
+        .iter()
+        .map(|keys| {
+            let step = arrow_step(&keys.iter().copied().collect()).unwrap();
+            assert_eq!(step.abs().max_element(), 1, "{keys:?} steps one cell");
+            let way = rules::geo::screen(step.as_vec2());
+            role::dir(role::facing(way))
+        })
+        .collect();
+    let up = rules::geo::screen(arrow_step(&[U].into()).unwrap().as_vec2());
+    assert!(up.x == 0.0 && up.y < 0.0, "up walks straight up the screen");
+    let right = rules::geo::screen(arrow_step(&[R].into()).unwrap().as_vec2());
+    assert!(
+        right.y == 0.0 && right.x > 0.0,
+        "right walks straight across"
+    );
+    dirs.sort();
+    assert_eq!(
+        dirs,
+        (0..8).collect::<Vec<u8>>(),
+        "each key or pair faces its own way"
+    );
+    assert_eq!(arrow_step(&[U, D].into()), None, "opposite keys cancel");
+    assert_eq!(arrow_step(&[U, D, R].into()), arrow_step(&[R].into()));
+    assert_eq!(arrow_step(&HashSet::new()), None);
 }
 
 /// `CPlayer::ShowName`'s colours for a hero's name and its shadow: black from `pk::BLACK` PK
@@ -7301,11 +7389,12 @@ impl App {
     fn lose_focus(&mut self) {
         self.let_go();
         self.mods = ModifiersState::empty();
+        self.game.arrow_keys.clear();
         self.game.gm_let_go();
     }
 
     fn steer(&mut self) {
-        if !self.held || self.mods.shift_key() {
+        if self.game.steer_by_keys(self.mods.alt_key()) || !self.held || self.mods.shift_key() {
             return;
         }
         if self.mods.control_key() || self.mods.super_key() {
@@ -7334,14 +7423,13 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let shut = self.game.curtain.as_ref().is_some_and(|c| !c.open());
-        if shut
-            && matches!(
-                event,
-                WindowEvent::MouseInput { .. }
-                    | WindowEvent::MouseWheel { .. }
-                    | WindowEvent::KeyboardInput { .. }
-            )
-        {
+        // Keys let go behind the curtain still count, or the hero walks on after it lifts.
+        let input = match &event {
+            WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } => true,
+            WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
+            _ => false,
+        };
+        if shut && input {
             return;
         }
         match event {
@@ -7554,6 +7642,14 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.enter();
                         }
+                        PhysicalKey::Code(
+                            code @ (KeyCode::ArrowUp
+                            | KeyCode::ArrowDown
+                            | KeyCode::ArrowLeft
+                            | KeyCode::ArrowRight),
+                        ) => {
+                            self.game.arrow_keys.insert(code);
+                        }
                         PhysicalKey::Code(code)
                             if !self.mods.control_key()
                                 && !self.mods.super_key()
@@ -7569,6 +7665,7 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     self.game.gm.editor.key_up(code);
+                    self.game.arrow_keys.remove(&code);
                 }
             }
             WindowEvent::Occluded(hidden) => self.occluded = hidden,
@@ -7841,6 +7938,44 @@ fn switching_gaits_changes_the_clip_mid_stride() {
             "action {action} at {now}"
         );
     }
+}
+
+#[test]
+fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
+    let Some(mut g) = test_game() else { return };
+    g.monsters.clear();
+    let open = (1..8).all(|x| g.world.walkable(g.hero.cell + IVec2::new(x, -x)));
+    if !open {
+        return;
+    }
+    let from = g.hero.pos;
+    g.arrow_keys.insert(KeyCode::ArrowRight);
+    let mut t = 0.0;
+    for _ in 0..30 {
+        g.steer_by_keys(false);
+        g.update(t);
+        t += 16.0;
+    }
+    let way = g.hero.pos - from;
+    assert!(way.x > 0.0 && way.y.abs() < 1.0, "walked {way}");
+    g.arrow_keys.clear();
+    g.steer_by_keys(false);
+    let stopped = g.hero.pos;
+    for _ in 0..30 {
+        g.steer_by_keys(false);
+        g.update(t);
+        t += 16.0;
+    }
+    assert!(
+        g.hero.pos.distance(stopped) < 1.0,
+        "walked on after letting go"
+    );
+    g.arrow_keys.insert(KeyCode::ArrowUp);
+    g.ui.focus_chat();
+    assert!(
+        !g.steer_by_keys(false),
+        "arrow keys in a text field don't walk"
+    );
 }
 
 #[test]
