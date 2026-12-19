@@ -2,12 +2,14 @@
 //! heroes whose names flash, call each other to them, look for those they lose sight of, and walk
 //! back when it's over.
 
+use std::collections::HashSet;
+
 use glam::{IVec2, Vec2};
 use net::{Down, Target};
 use rules::geo::{self, paces};
 use rules::skill::BLOW_MS;
 
-use super::{Gait, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World};
+use super::{Gait, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World, squeezes};
 
 /// How far past its reach a guard's blow still lands: it lunges after who runs.
 pub(super) const LUNGE: i32 = 3;
@@ -416,7 +418,7 @@ impl World {
         }
     }
 
-    /// The cell by `at` nearest guard `id` where no other guard stands, so they surround it.
+    /// The cell by `at` nearest guard `id` where no one else stands, so they surround it.
     fn beside(&self, id: u32, at: IVec2) -> IVec2 {
         let m = &self.monsters[&id];
         let Some(Some(map)) = self.maps.get(&m.map) else {
@@ -425,16 +427,15 @@ impl World {
         NEIGHBORS
             .into_iter()
             .map(|d| at + d)
-            .filter(|&c| map.can_step(c, at) && !self.guarded(id, c))
+            .filter(|&c| map.can_step(c, at) && !self.held(id, c))
             .min_by_key(|&c| (c - m.cell).length_squared())
             .unwrap_or(at)
     }
 
-    /// Whether a guard other than `id` stands on `cell` of its map.
-    fn guarded(&self, id: u32, cell: IVec2) -> bool {
-        self.monster_blocks
-            .near(self.monsters[&id].map, cell, 0)
-            .any(|g| g != id && self.monsters[&g].cell == cell && self.is_guard(g))
+    /// Whether a role other than guard `id` stands on `cell` of its map, or it's a door.
+    fn held(&self, id: u32, cell: IVec2) -> bool {
+        self.taken(self.monsters[&id].map, cell, 0, id)
+            .contains(&cell)
     }
 
     /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, or as far
@@ -475,7 +476,7 @@ impl World {
                         |c| map.walkable(c),
                         |c| map.altitude(c),
                     )
-                    && !self.guarded(id, c)
+                    && !self.held(id, c)
             })
             .min_by_key(|&c| {
                 let off = (c - aim).length_squared();
@@ -504,18 +505,35 @@ impl World {
             return true;
         }
         let from = m.cell;
+        let taken = self.taken(m.map, from, paces(from, to) + DETOUR + 1, id);
         let Some(Some(map)) = self.maps.get(&m.map) else {
             return false;
         };
+        // Where another stands, beside it will do.
+        let to = if taken.contains(&to) {
+            if paces(from, to) <= 1 {
+                return true;
+            }
+            let Some(near) = NEIGHBORS
+                .into_iter()
+                .map(|d| to + d)
+                .filter(|&c| map.walkable(c) && !taken.contains(&c))
+                .min_by_key(|&c| (c - from).length_squared())
+            else {
+                return false;
+            };
+            near
+        } else {
+            to
+        };
         let known = m.duty.route.first() == Some(&to)
-            && m.duty
-                .route
-                .last()
-                .is_some_and(|&c| paces(c, from) == 1 && map.can_step(from, c));
+            && m.duty.route.last().is_some_and(|&c| {
+                paces(c, from) == 1 && map.can_step(from, c) && !taken.contains(&c)
+            });
         let mut route = if known {
             m.duty.route.clone()
         } else {
-            let Some(mut way) = way(map, from, to) else {
+            let Some(mut way) = way(map, from, to, &taken) else {
                 return false;
             };
             way.reverse();
@@ -524,8 +542,10 @@ impl World {
         let (mut end, mut cells) = (from, 0.0);
         while let Some(&cell) = route.last() {
             let next = cells + geo_cells(end, cell);
-            // It turns corners where they are.
-            if cells > 0.0 && (next > stride || cell - end != (end - from).signum()) {
+            // It turns corners where they are, and stops short of who came in the way.
+            if cells > 0.0
+                && (next > stride || cell - end != (end - from).signum() || taken.contains(&cell))
+            {
                 break;
             }
             (end, cells) = (cell, next);
@@ -580,7 +600,8 @@ impl World {
     fn go_back(&mut self, id: u32, now: f64) {
         let m = &self.monsters[&id];
         let (cell, home) = (m.cell, m.home);
-        if cell == home {
+        // One standing on its post leaves it the cell beside.
+        if cell == home || (paces(cell, home) == 1 && self.held(id, home)) {
             let d = self.duty(id);
             (d.roused, d.stuck, d.next_look) = (false, None, now + 3000.0);
             let dir = self.spawns[self.monsters[&id].spawn].dir;
@@ -592,7 +613,7 @@ impl World {
             self.duty(id).stuck = None;
         } else if !self.leap(id, home, Vec2::ZERO, now) {
             let since = *self.duty(id).stuck.get_or_insert(now);
-            if now - since > 10_000.0 {
+            if now - since > 10_000.0 && !self.held(id, home) {
                 self.move_monster(id, home, Gait::Born);
             }
         }
@@ -744,12 +765,15 @@ fn geo_cells(a: IVec2, b: IVec2) -> f32 {
 }
 
 /// The cells to walk from `from` to `to`: straight if it can, else the shortest way round that
-/// strays no more than `DETOUR` cells.
-fn way(map: &Map, from: IVec2, to: IVec2) -> Option<Vec<IVec2>> {
+/// strays no more than `DETOUR` cells, off the cells others hold.
+fn way(map: &Map, from: IVec2, to: IVec2, taken: &HashSet<IVec2>) -> Option<Vec<IVec2>> {
+    let open = |cell: IVec2, next: IVec2| {
+        map.can_step(cell, next) && !taken.contains(&next) && !squeezes(cell, next, taken)
+    };
     let (mut straight, mut cell) = (Vec::new(), from);
     while cell != to {
         let next = cell + (to - cell).signum();
-        if !map.can_step(cell, next) {
+        if !open(cell, next) {
             break;
         }
         straight.push(next);
@@ -780,7 +804,7 @@ fn way(map: &Map, from: IVec2, to: IVec2) -> Option<Vec<IVec2>> {
         for next in NEIGHBORS.map(|d| cell + d) {
             if let Some(i) = index(next)
                 && came[i].is_none()
-                && map.can_step(cell, next)
+                && open(cell, next)
             {
                 came[i] = Some(cell);
                 queue.push_back(next);
