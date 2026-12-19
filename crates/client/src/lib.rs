@@ -9223,6 +9223,11 @@ fn losing_the_server_ends_the_game() {
 fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_on() {
     let Some(mut game) = test_game() else { return };
     game.target = Some(0);
+    game.hero.run = false;
+    let walk = game
+        .hero
+        .cells_per_ms(0.0, &game.vfs, &game.db, &mut game.model);
+    game.hero.run = true;
     // The server says when the hero falls.
     game.die(1000.0);
     game.update(1000.0);
@@ -9232,7 +9237,26 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     let ghost = 1000.0 + hero::GHOST_MS;
     game.update(ghost);
     assert!(game.hero.ghost && game.model.look() == 98);
+    assert!(!game.hero.running(ghost));
+    game.hero.pace = 1.5;
+    let speed = game
+        .hero
+        .cells_per_ms(ghost, &game.vfs, &game.db, &mut game.model);
+    assert!((speed / walk - 1.0).abs() < 0.001);
+    let from = game.hero.cell;
+    let to = game.world.jump_target(from, from + IVec2::X * 5).unwrap();
+    game.hero.jump_to(to);
+    game.update(ghost + 16.0);
+    assert_eq!(game.hero.jump_dest(), None);
+    assert_eq!(game.hero.cell, from);
     assert_eq!(game.hero.revive_ms(ghost), Some(20_000));
+    game.hero
+        .travel_to(game.world.cell_to_world(to), Travel::Leap);
+    for i in 1..=15 {
+        game.update(ghost + 16.0 + i as f64 * 16.0);
+        assert_eq!(game.hero.jump_dest(), None);
+    }
+    assert_eq!((game.hero.cell - from).abs().max_element(), 1);
     let ready = 1000.0 + f64::from(net::REVIVE_MS);
     assert_eq!(game.hero.revive_ms(ready - 1.0), Some(1));
     game.update(ready);

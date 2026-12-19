@@ -9,6 +9,7 @@ use anyhow::Result;
 use glam::IVec2;
 use net::{Down, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use rules::geo::{Ground, paces as far};
+use rules::hero::{GHOST_CELL_MS, GHOST_MS};
 use tq::Vfs;
 use tq::map::DMap;
 
@@ -415,6 +416,7 @@ struct Player {
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
     move_savings: f64,
+    ghost_steps: glam::DVec2,
     speed_preview: bool,
     editing: bool,
     dirty: bool,
@@ -981,6 +983,7 @@ impl World {
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
+            ghost_steps: glam::DVec2::ZERO,
             speed_preview: false,
             editing: false,
             dirty: false,
@@ -2177,7 +2180,23 @@ impl World {
                 // A steed jumps no faster than its rider.
                 // The tree's pace and a slow are to steps, not jumps.
                 let pace = p.hero.tree.pace(worn.worn_items()) * st.slow(now);
+                // Allow two cell crossings to arrive together.
+                let limit = if p.dead() {
+                    2.0 * GHOST_CELL_MS
+                } else {
+                    MOVE_SAVINGS_MS
+                };
+                let savings = (p.move_savings + now - p.moved_at).min(limit);
+                // A diagonal walk may cross X and Y boundaries in separate packets.
+                // Keep only the distance still owed, so an idle ghost cannot bank a run.
+                let mut steps = glam::DVec2::ZERO;
                 let cost = match step {
+                    _ if p.dead() => {
+                        let owed = (limit - savings) / GHOST_CELL_MS;
+                        let prev = p.ghost_steps.normalize_or_zero() * owed;
+                        steps = prev + (to - from).as_dvec2().abs();
+                        GHOST_CELL_MS * (steps.length() - prev.length())
+                    }
                     _ if p.speed_preview => 0.0,
                     net::Step::Jump => JUMP_MS / haste,
                     net::Step::Charge => {
@@ -2188,11 +2207,13 @@ impl World {
                     }
                     _ => RUN_CELL_MS * f64::from(d) / haste.max(mount_speed) / pace,
                 };
-                let savings = (p.move_savings + now - p.moved_at).min(MOVE_SAVINGS_MS);
                 let shackled = p.shackled(now) || st.stunned(now);
                 // The client stops charging and jumps by vigor it last heard of; only refuse a
                 // steed with none left.
                 let balked = match step {
+                    _ if p.dead() => {
+                        step != net::Step::Walk || now < p.hero.died_at as f64 + GHOST_MS
+                    }
                     net::Step::Charge => !galloping,
                     net::Step::Jump => st.mounted && !galloping,
                     _ => false,
@@ -2208,6 +2229,7 @@ impl World {
                     return;
                 }
                 let p = self.place_player(conn, map, cell);
+                p.ghost_steps = steps;
                 (p.moved_at, p.move_savings, p.fight.busy_at) = (now, savings - cost, now);
                 if p.fight.status.mounted {
                     let vigor_cost = d as u32
@@ -2306,20 +2328,35 @@ impl World {
                     to: to.clone(),
                     body,
                 };
+                let deliver = |q: &Player| {
+                    if !p.dead()
+                        || q.dead()
+                        || matches!(
+                            data::get().class(q.hero.profession).key.as_str(),
+                            "taoist" | "monk"
+                        )
+                    {
+                        q.tell(said.clone());
+                    }
+                };
                 match channel {
-                    net::TALK_CHAT => self.tell_watchers(conn, said),
+                    net::TALK_CHAT => {
+                        for id in &p.heroes {
+                            deliver(&self.players[id]);
+                        }
+                    }
                     net::WHISPER_CHAT => {
                         if let Some((_, q)) = self
                             .players
                             .iter()
                             .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&to))
                         {
-                            q.tell(said);
+                            deliver(q);
                         }
                     }
                     net::BROADCAST_CHAT | net::WORLD_CHAT => {
                         for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
-                            q.tell(said.clone());
+                            deliver(q);
                         }
                     }
                     net::TEAM_CHAT => {
@@ -2329,7 +2366,7 @@ impl World {
                                 .into_iter()
                                 .filter(|&id| id != conn)
                             {
-                                self.players[&id].tell(said.clone());
+                                deliver(&self.players[&id]);
                             }
                         }
                     }
@@ -4855,6 +4892,91 @@ mod tests {
         );
         world.handle(1, Up::WearAlt(false));
         assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
+    }
+
+    #[test]
+    fn ghosts_can_only_walk_after_rising() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _hero = join(&mut world, 1, "Walker");
+        let (map, from, _) = arena(&mut world, 1);
+        let to = from + IVec2::X;
+        world.relocate(1, map, from.to_array());
+        let now = world.now();
+        world.players.get_mut(&1).unwrap().hero.died_at = now as u64;
+        let step = |step| Up::Move {
+            cell: to.to_array(),
+            step,
+        };
+        world.handle(1, step(net::Step::Walk));
+        assert_eq!(world.players[&1].cell(), from);
+        world.players.get_mut(&1).unwrap().hero.died_at -= GHOST_MS as u64;
+        for gait in [net::Step::Jump, net::Step::Run, net::Step::Charge] {
+            world.handle(1, step(gait));
+            assert_eq!(world.players[&1].cell(), from);
+        }
+        let now = world.now();
+        let p = world.players.get_mut(&1).unwrap();
+        (p.moved_at, p.move_savings) = (now, RUN_CELL_MS);
+        world.handle(1, step(net::Step::Walk));
+        assert_eq!(world.players[&1].cell(), from);
+        let p = world.players.get_mut(&1).unwrap();
+        p.move_savings = 2.0 * GHOST_CELL_MS;
+        world.handle(1, step(net::Step::Walk));
+        assert_eq!(world.players[&1].cell(), to);
+        let diagonal = to + IVec2::Y;
+        world.handle(
+            1,
+            Up::Move {
+                cell: diagonal.to_array(),
+                step: net::Step::Walk,
+            },
+        );
+        let p = &world.players[&1];
+        assert_eq!(p.cell(), diagonal);
+        assert!(p.move_savings >= (2.0 - std::f64::consts::SQRT_2) * GHOST_CELL_MS - 0.01);
+    }
+
+    #[test]
+    fn only_ghosts_taoists_and_monks_hear_the_dead() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _speaker = join(&mut world, 1, "Speaker");
+        let living = join(&mut world, 2, "Living");
+        let ghost = join(&mut world, 3, "Ghost");
+        let monk = join_class(&mut world, 4, "Monk", net::Role::Player, 65);
+        let tao = join_class(&mut world, 5, "Tao", net::Role::Player, 142);
+        for (id, p) in &mut world.players {
+            p.team = Some(1);
+            if matches!(*id, 1 | 3) {
+                p.hero.died_at = 1;
+            }
+        }
+        let say = |channel, to: &str| Up::Say {
+            channel,
+            to: to.into(),
+            body: "Hello".into(),
+        };
+        let heard = |rx: &Receiver<Down>| rx.try_iter().any(|m| matches!(m, Down::Said { .. }));
+        for channel in [
+            net::TALK_CHAT,
+            net::WORLD_CHAT,
+            net::BROADCAST_CHAT,
+            net::TEAM_CHAT,
+        ] {
+            world.handle(1, say(channel, ""));
+            assert!(!heard(&living));
+            assert!(heard(&ghost) && heard(&monk) && heard(&tao));
+        }
+        world.handle(1, say(net::WHISPER_CHAT, "Living"));
+        assert!(!heard(&living));
+        world.handle(1, say(net::WHISPER_CHAT, "Monk"));
+        assert!(heard(&monk) && !heard(&ghost) && !heard(&tao));
+        world.players.get_mut(&1).unwrap().hero.died_at = 0;
+        world.handle(1, say(net::TALK_CHAT, ""));
+        assert!(heard(&living));
     }
 
     #[test]

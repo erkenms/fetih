@@ -492,7 +492,8 @@ impl Online {
             None if h.charging() => (h.cell, Step::Charge),
             None => (
                 h.cell,
-                if h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none() {
+                if !h.dead() && h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none()
+                {
                     Step::Run
                 } else {
                     Step::Walk

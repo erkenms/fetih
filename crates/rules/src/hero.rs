@@ -10,6 +10,8 @@ use crate::tree::Tree;
 pub const MELEE_RANGE: i32 = 1;
 /// A ghost shows this long after its hero fell.
 pub const GHOST_MS: f64 = 3000.0;
+/// A normal walk covers 2.5 cells in 21 frames of 25 ms. Ghost clips are shorter.
+pub const GHOST_CELL_MS: f64 = 210.0;
 /// The gesture of a hero sitting.
 pub const SIT: u32 = 250;
 /// The hair every hero has until heroes choose theirs.

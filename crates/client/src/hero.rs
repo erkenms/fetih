@@ -363,6 +363,9 @@ impl Hero {
 
     /// Haste and the steed bonus do not stack.
     pub fn speed_mult(&self, now: f64) -> f32 {
+        if self.dead() {
+            return 1.0;
+        }
         if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
             self.haste(now)
                 .max(self.movement.steed.unwrap_or(self.mount_speed).max(1.0))
@@ -956,15 +959,16 @@ impl Hero {
         }
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
-            if leap {
+            if leap && !self.dead() {
                 self.route.clear();
                 self.hops = world.hops(self.pos, to).into();
             } else {
                 self.route = world.travel(self.pos, to).into();
             }
         }
-        let can_jump =
-            !self.vortex(now) && self.defensive_stance.is_none_or(|(_, until)| now >= until);
+        let can_jump = !self.dead()
+            && !self.vortex(now)
+            && self.defensive_stance.is_none_or(|(_, until)| now >= until);
         if !can_jump {
             self.hops.clear();
         }
@@ -1116,7 +1120,8 @@ impl Hero {
     }
 
     pub fn running(&self, now: f64) -> bool {
-        self.run
+        !self.dead()
+            && self.run
             && (!self.mounted || self.vigor > 0)
             && self.defensive_stance.is_none_or(|(_, until)| now >= until)
     }
@@ -1150,7 +1155,8 @@ impl Hero {
 
     /// Mounted with over a tenth of its vigor left, and charging.
     pub fn charging(&self) -> bool {
-        self.charge
+        !self.dead()
+            && self.charge
             && self.mounted
             && rules::gear::can_charge(self.vigor, self.max_vigor)
             && self.defensive_stance.is_none()
@@ -1177,6 +1183,9 @@ impl Hero {
     }
 
     pub(crate) fn cells_per_ms(&self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+        if self.dead() {
+            return 1.0 / rules::hero::GHOST_CELL_MS as f32;
+        }
         let charging = self.charging();
         let run = charging || self.running(now);
         let m = &self.movement;
