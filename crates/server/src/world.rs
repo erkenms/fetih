@@ -74,7 +74,6 @@ const TEAM_REQUEST_MS: f64 = 30_000.0;
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
 /// `data/text.toml` lines the server says.
-const CANT_REVIVE_HERE: &str = "cant_revive_here";
 const CANT_REVIVE: &str = "cant_revive";
 const NO_TEAM_IN_JAIL: &str = "no_team_in_jail";
 const TRADE_CANCELLED: &str = "trade_cancelled";
@@ -2408,7 +2407,7 @@ impl World {
                 item: type_id,
             } => self.shop_buy(conn, npc_id, type_id),
             Up::ShopSell { npc: npc_id, slot } => self.shop_sell(conn, npc_id, slot),
-            Up::Revive { here } => {
+            Up::Revive => {
                 let now = self.now();
                 let p = &self.players[&conn];
                 if !p.dead() || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64 {
@@ -2416,11 +2415,6 @@ impl World {
                 }
                 if p.shackled(now) {
                     p.notice(CANT_REVIVE);
-                    return;
-                }
-                if here {
-                    // Only the blessed rise where they fell.
-                    p.notice(CANT_REVIVE_HERE);
                     return;
                 }
                 let fallback = MapId::by_key("twin_city")
@@ -5028,7 +5022,7 @@ mod tests {
         );
 
         world.kill_hero(2, world.now());
-        world.handle(2, Up::Revive { here: false });
+        world.handle(2, Up::Revive);
         assert!(world.players[&2].dead());
         // Soul Shackle, from a hero that knows it.
         let p = world.players.get_mut(&1).unwrap();
@@ -5210,7 +5204,7 @@ mod tests {
             land(world);
             assert!(world.players[&id].dead());
             world.players.get_mut(&id).unwrap().hero.died_at -= u64::from(net::REVIVE_MS) + 5000;
-            world.handle(id, Up::Revive { here: false });
+            world.handle(id, Up::Revive);
             assert!(!world.players[&id].dead());
         };
         world.handle(2, Up::Team(TeamAction::Create));

@@ -671,7 +671,6 @@ impl Game {
             if age >= hero::GHOST_MS {
                 hero.haunt(0.0);
             }
-            ui.revive = age >= f64::from(net::REVIVE_MS);
         }
         let skills = saved
             .skills
@@ -931,7 +930,6 @@ impl Game {
         self.hero.revive(now);
         let stats = self.hero.stats(self.ui.worn_items());
         (self.hero.hp, self.hero.mp) = (stats.max_hp, stats.max_mp);
-        self.ui.revive = false;
         self.refresh_model();
     }
 
@@ -3208,7 +3206,6 @@ impl Game {
                 self.hero.haunt(now);
                 self.refresh_model();
             }
-            self.ui.revive = self.hero.ghost && now - died >= f64::from(net::REVIVE_MS);
             if now < self.status.shackled_until {
                 self.hero.halt();
             }
@@ -5098,8 +5095,10 @@ impl Game {
                 dpi,
             );
         }
-        self.kills
-            .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
+        if !self.hero.dead() {
+            self.kills
+                .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
+        }
         self.ui.status_line(
             gfx,
             &mut self.ui_frame,
@@ -5217,9 +5216,9 @@ impl Game {
                 self.hero.travel_to(pos, travel);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
-            Hit::Revive(here) => {
+            Hit::Revive => {
                 self.sound.click(&self.vfs);
-                self.send(net::Up::Revive { here });
+                self.send(net::Up::Revive);
             }
             Hit::Quit => self.quit = true,
             Hit::SwitchHero => self.switch_hero = true,
@@ -9226,11 +9225,16 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     game.update(1000.0);
     assert!(game.hero.dead() && !game.hero.ghost && game.target.is_none());
     assert!(!game.aim_spell(1000, game.monsters[0].pos, 1100.0));
-    game.update(1000.0 + hero::GHOST_MS);
-    assert!(game.hero.ghost && game.model.look() == 98 && !game.ui.revive);
-    game.update(1000.0 + f64::from(net::REVIVE_MS));
-    assert!(game.ui.revive);
-    game.hit(Hit::Revive(false), game.hero.pos, 25_000.0);
+    assert_eq!(game.hero.revive_seconds(1000.0), Some(23));
+    let ghost = 1000.0 + hero::GHOST_MS;
+    game.update(ghost);
+    assert!(game.hero.ghost && game.model.look() == 98);
+    assert_eq!(game.hero.revive_seconds(ghost), Some(20));
+    let ready = 1000.0 + f64::from(net::REVIVE_MS);
+    assert_eq!(game.hero.revive_seconds(ready - 1.0), Some(1));
+    game.update(ready);
+    assert_eq!(game.hero.revive_seconds(ready), Some(0));
+    game.hit(Hit::Revive, game.hero.pos, 25_000.0);
     // Where and when the dead rise is the server's to say.
     assert!(game.hero.dead());
     game.revive(25_000.0);
@@ -9239,7 +9243,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
         !game.hero.dead()
             && game.hero.hp == stats.max_hp
             && game.model.look() != 98
-            && !game.ui.revive
+            && game.hero.revive_seconds(25_000.0).is_none()
     );
 }
 

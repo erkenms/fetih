@@ -585,6 +585,11 @@ impl Hero {
         self.act = Act::Stand { since: now };
     }
 
+    pub fn revive_seconds(&self, now: f64) -> Option<u32> {
+        let left = self.died? + f64::from(net::REVIVE_MS) - now;
+        Some((left.max(0.0) / 1000.0).ceil() as u32)
+    }
+
     pub fn dead(&self) -> bool {
         self.died.is_some()
     }

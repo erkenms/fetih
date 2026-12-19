@@ -23,7 +23,6 @@ password_changed = "Parolan değiştirildi."
 cant_load_hero = "Karakter yüklenemedi."  # Could not load hero.
 
 # Told to one hero, in the system channel.
-cant_revive_here = "Dua Taşı'nın kutsaması olmadan burada dirilemezsin!"  # You can't revive here unless blessed by a Praying Stone!
 cant_revive = "Şu anda dirilemezsin!"  # You can't revive at the moment!
 trade_cancelled = "Karşı taraf takası iptal etti."  # The target cancelled the trade.
 trade_full = "Daha fazla takas edemezsin."  # You can't trade any more.

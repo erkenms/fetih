@@ -544,10 +544,8 @@ pub enum Up {
         to: String,
         body: String,
     },
-    /// The revive buttons: where the map's dead rise, or `here`.
-    Revive {
-        here: bool,
-    },
+    /// Rise at the map’s revive point.
+    Revive,
     /// Asks hero `hero` to trade, or agrees to its asking.
     TradeAsk {
         hero: u32,
