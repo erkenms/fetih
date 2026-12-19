@@ -1328,10 +1328,10 @@ impl AniCache<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn flat_world(n: i32) -> World {
+    pub(crate) fn flat_world(n: i32) -> World {
         let cells = (n * n) as usize;
         World {
             id: data::get().start.map,
