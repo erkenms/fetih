@@ -339,15 +339,48 @@ pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
     (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
 }
 
-/// What a step of `by` cells costs at `cell_ms` a cell, after a walk that went `way` and still
-/// owes `owed` ms: only how far it takes that walk on. A walk off the axes crosses X and Y
-/// boundaries in separate steps, and one turning back on a boundary crosses it again and
-/// again, so neither costs more than the ground it covers, and a step back costs less than
-/// nothing. Gives the cost and the walk's way after the step.
-pub fn step_cost(way: DVec2, owed: f64, cell_ms: f64, by: IVec2) -> (f64, DVec2) {
-    let prev = way.normalize_or_zero() * (owed.max(0.0) / cell_ms);
-    let next = prev + by.as_dvec2();
-    (cell_ms * (next.length() - prev.length()), next)
+/// A walk charged by the stretch: each step pays only for how far it takes the stretch on,
+/// so a walk off the axes, whose X and Y crossings come in separate steps, pays for the ground
+/// it covers rather than a cell for each crossing. A stretch ends where the walk turns back
+/// on either axis, changes speed or jumps, and once it is `STRETCH` cells long.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Walk {
+    /// The stretch so far, in cells, and its time a cell.
+    stretch: DVec2,
+    cell_ms: f64,
+    /// The cell the last one-cell step left and what it cost: stepping straight back onto it,
+    /// as a walk turning on a cell's edge does, gets that cost back, once.
+    back: Option<(IVec2, f64)>,
+}
+
+/// The longest stretch (cells) charged as one straight walk.
+const STRETCH: f64 = 4.0;
+
+impl Walk {
+    /// What a step from `from` to `to` at `cell_ms` a cell costs (ms), less than nothing for
+    /// one straight back, and the walk after it.
+    pub fn step(self, from: IVec2, to: IVec2, cell_ms: f64) -> (f64, Walk) {
+        if let Some((cell, paid)) = self.back
+            && to == cell
+        {
+            return (-paid, Walk::default());
+        }
+        let by = (to - from).as_dvec2();
+        let turned = by.x * self.stretch.x < 0.0 || by.y * self.stretch.y < 0.0;
+        let stretch = if turned || cell_ms != self.cell_ms || self.stretch.length() >= STRETCH {
+            DVec2::ZERO
+        } else {
+            self.stretch
+        };
+        let next = stretch + by;
+        let cost = cell_ms * (next.length() - stretch.length());
+        let walk = Walk {
+            stretch: next,
+            cell_ms,
+            back: (paces(from, to) == 1).then_some((from, cost)),
+        };
+        (cost, walk)
+    }
 }
 
 #[cfg(test)]
@@ -736,23 +769,81 @@ mod tests {
         );
     }
 
+    /// What `cells` walked one after another at `cell_ms` cost in all.
+    fn walked(cells: &[(i32, i32)], cell_ms: &[f64]) -> f64 {
+        let (mut walk, mut total) = (Walk::default(), 0.0);
+        for (pair, &ms) in cells.windows(2).zip(cell_ms.iter().cycle()) {
+            let (cost, next) = walk.step(pair[0].into(), pair[1].into(), ms);
+            (walk, total) = (next, total + cost);
+        }
+        total
+    }
+
+    fn line(from: (i32, i32), to: (i32, i32)) -> Vec<(i32, i32)> {
+        let n = (to.0 - from.0).abs().max((to.1 - from.1).abs());
+        let s = ((to.0 - from.0).signum(), (to.1 - from.1).signum());
+        (0..=n)
+            .map(|i| (from.0 + s.0 * i, from.1 + s.1 * i))
+            .collect()
+    }
+
     #[test]
-    fn a_step_costs_only_how_far_it_takes_the_walk_on() {
-        let cost = |steps: &[(i32, i32)]| {
-            let (mut way, mut owed, mut total) = (DVec2::ZERO, 0.0, 0.0);
-            for &(x, y) in steps {
-                let (c, w) = step_cost(way, owed, 100.0, IVec2::new(x, y));
-                (way, owed, total) = (w, owed + c, total + c);
-            }
-            total
-        };
-        assert_eq!(cost(&[(1, 0), (1, 0)]), 200.0);
+    fn a_walk_pays_for_the_ground_it_covers() {
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+        assert!(near(walked(&[(0, 0), (1, 0), (2, 0)], &[100.0]), 200.0));
         // A diagonal cell, its X and Y crossings apart or together.
-        assert!((cost(&[(1, 0), (0, 1)]) - 100.0 * SQRT_2).abs() < 1e-6);
-        assert!((cost(&[(1, 1)]) - 100.0 * SQRT_2).abs() < 1e-6);
-        // Back and forth over one boundary.
-        assert!(cost(&[(1, 0), (-1, 0), (1, 0), (-1, 0)]).abs() < 1e-6);
-        // Nothing owed, nothing to take back.
-        assert_eq!(step_cost(DVec2::X, 0.0, 100.0, IVec2::NEG_X).0, 100.0);
+        assert!(near(
+            walked(&[(0, 0), (1, 0), (1, 1)], &[100.0]),
+            100.0 * SQRT_2
+        ));
+        assert!(near(walked(&[(0, 0), (1, 1)], &[100.0]), 100.0 * SQRT_2));
+        // Back and forth over one edge, as a turning walk crosses it.
+        let wiggle = [(0, 0), (1, 0), (0, 0), (1, 0), (0, 0), (1, 0)];
+        assert!(near(walked(&wiggle, &[100.0]), 100.0));
+    }
+
+    #[test]
+    fn walking_back_gets_back_no_more_than_the_last_cell() {
+        // 19 cells out and 19 back pay for all but the turn's cell out and back.
+        let mut there_and_back = line((0, 0), (19, 0));
+        there_and_back.extend(line((19, 0), (0, 0)).into_iter().skip(1));
+        assert_eq!(walked(&there_and_back, &[100.0]), 3600.0);
+        // A cell's worth out at a charge's pace gets back only what it cost.
+        let charge_and_back = [(0, 0), (1, 0), (2, 0), (1, 0)];
+        assert!(walked(&charge_and_back, &[50.0, 50.0, 100.0]) >= 50.0 - 1e-6);
+        // Nor does one long step come back free.
+        assert_eq!(walked(&[(0, 0), (5, 0), (0, 0)], &[100.0]), 1000.0);
+    }
+
+    #[test]
+    fn no_walk_goes_further_than_it_pays_for() {
+        // Any path at any mix of paces: what it has paid never falls below nothing, so it
+        // can't take back a jump's cost, and covers how far it got, give or take a cell.
+        let mut seed = 0x2545_f491_u32;
+        let mut rand = |n: u32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed % n
+        };
+        for _ in 0..2000 {
+            let (mut walk, mut paid, mut at) = (Walk::default(), 0.0, IVec2::ZERO);
+            for _ in 0..40 {
+                let by = if rand(4) == 0 {
+                    IVec2::new(rand(5) as i32 - 2, rand(5) as i32 - 2)
+                } else {
+                    IVec2::new(rand(3) as i32 - 1, rand(3) as i32 - 1)
+                };
+                let cell_ms = [50.0, 100.0, 210.0][rand(3) as usize];
+                let (cost, next) = walk.step(at, at + by, cell_ms);
+                (walk, paid, at) = (next, paid + cost, at + by);
+                assert!(paid >= -1e-6, "{paid}");
+                let far = at.as_dvec2().length();
+                assert!(
+                    paid >= 50.0 * (far - SQRT_2) - 1e-6,
+                    "{paid} for {far} cells"
+                );
+            }
+        }
     }
 }

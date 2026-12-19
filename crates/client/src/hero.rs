@@ -1914,8 +1914,6 @@ impl Hero {
 
 #[cfg(test)]
 mod tests {
-    use glam::DVec2;
-
     use super::*;
     use crate::world::tests::flat_world;
 
@@ -1951,27 +1949,35 @@ mod tests {
     #[test]
     fn the_server_takes_every_step_of_a_cursor_wiggled_then_held_off_the_axes() {
         const SAVINGS_MS: f64 = 2000.0;
-        let world = flat_world(128);
-        let mut hero = Hero::new(&world, IVec2::splat(64), Profession(10), 1);
-        let (mut sent, mut savings, mut way, mut now) = (hero.cell, SAVINGS_MS, DVec2::ZERO, 0.0);
-        // Left and right on the screen quickly, then a still mouse right, a little up, and
-        // right: the camera follows, so the hero keeps going.
-        let wiggle =
-            (0..120).map(|i| Vec2::new(1.0, -1.0) * if i / 4 % 2 == 0 { 1.5 } else { -1.5 });
-        let held =
-            [Vec2::new(3.0, -2.6), Vec2::new(3.0, -3.0)].map(|off| (0..400).map(move |_| off));
-        for off in wiggle.chain(held.into_iter().flatten()) {
-            run_held(&mut hero, &world, off, now);
-            now += 16.0;
-            savings = (savings + 16.0).min(SAVINGS_MS);
-            if hero.cell != sent {
-                let (cost, next) =
-                    rules::geo::step_cost(way, SAVINGS_MS - savings, 100.0, hero.cell - sent);
-                assert!(savings - cost >= -1e-6, "turned back at {now} ms");
-                (savings, way, sent) = (savings - cost, next, hero.cell);
+        // Right, a little up and right, up and left, and steeply down on the screen.
+        for way in [
+            Vec2::new(3.0, -3.0),
+            Vec2::new(3.0, -2.6),
+            Vec2::new(-3.0, -1.0),
+            Vec2::new(0.5, 3.0),
+        ] {
+            let world = flat_world(160);
+            let mut hero = Hero::new(&world, IVec2::splat(80), Profession(10), 1);
+            let (mut sent, mut savings, mut walk) =
+                (hero.cell, SAVINGS_MS, rules::geo::Walk::default());
+            let mut least = SAVINGS_MS;
+            // Quickly to and fro across the way, then still: the camera follows, so the hero
+            // keeps going.
+            let across = Vec2::new(-way.y, way.x).normalize() * 1.5;
+            let wiggle = (0..120).map(|i| if i / 4 % 2 == 0 { across } else { -across });
+            for (i, off) in wiggle.chain(std::iter::repeat_n(way, 600)).enumerate() {
+                run_held(&mut hero, &world, off, i as f64 * 16.0);
+                savings = (savings + 16.0).min(SAVINGS_MS);
+                if hero.cell != sent {
+                    let (cost, next) = walk.step(sent, hero.cell, 100.0);
+                    assert!(savings >= cost, "{way}: turned back at frame {i}");
+                    (savings, walk, sent) = ((savings - cost).min(SAVINGS_MS), next, hero.cell);
+                    least = least.min(savings);
+                }
             }
+            assert!(world::cells_between(world.cell_to_world(IVec2::splat(80)), hero.pos) > 50.0);
+            eprintln!("{way}: least savings {least:.0} ms, last {savings:.0} ms");
         }
-        assert!(world::cells_between(world.cell_to_world(IVec2::splat(64)), hero.pos) > 50.0);
     }
 
     #[test]

@@ -475,8 +475,8 @@ struct Player {
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
     move_savings: f64,
-    /// The way it has walked lately, to charge a step only for how far it takes it on.
-    steps: glam::DVec2,
+    /// The walk it is on, to charge a step only for the ground it covers.
+    walk: rules::geo::Walk,
     /// Its last jump: from where, to where, and until when it's in the air.
     jump: Option<(IVec2, IVec2, f64)>,
     speed_preview: bool,
@@ -1068,7 +1068,7 @@ impl World {
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
-            steps: glam::DVec2::ZERO,
+            walk: rules::geo::Walk::default(),
             jump: None,
             speed_preview: false,
             editing: false,
@@ -2371,11 +2371,10 @@ impl World {
                     }
                     _ => RUN_CELL_MS / haste.max(mount_speed) / pace,
                 };
-                // Only the distance still owed counts, so an idle hero cannot bank a run.
-                let (cost, steps) = match step {
-                    _ if p.speed_preview && !p.dead() => (0.0, glam::DVec2::ZERO),
-                    net::Step::Jump if !p.dead() => (JUMP_MS / haste, glam::DVec2::ZERO),
-                    _ => rules::geo::step_cost(p.steps, limit - savings, cell_ms, to - from),
+                let (cost, walk) = match step {
+                    _ if p.speed_preview && !p.dead() => (0.0, rules::geo::Walk::default()),
+                    net::Step::Jump if !p.dead() => (JUMP_MS / haste, rules::geo::Walk::default()),
+                    _ => p.walk.step(from, to, cell_ms),
                 };
                 let shackled = p.shackled(now) || st.stunned(now);
                 // The client stops charging and jumps by vigor it last heard of; only refuse a
@@ -2399,14 +2398,16 @@ impl World {
                     return;
                 }
                 let p = self.place_player(conn, map, cell);
-                p.steps = steps;
+                p.walk = walk;
                 p.jump = (step == net::Step::Jump).then(|| {
                     let frame =
                         rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
                     let air = f64::from(rules::geo::JUMP_FRAMES * frame) / haste;
                     (from, to, now + air + AIR_SLACK_MS)
                 });
-                (p.moved_at, p.move_savings, p.fight.busy_at) = (now, savings - cost, now);
+                // A step back is given back, but never past what may be saved.
+                (p.moved_at, p.move_savings, p.fight.busy_at) =
+                    (now, (savings - cost).min(limit), now);
                 if p.fight.status.mounted {
                     let vigor_cost = d as u32
                         * match step {
