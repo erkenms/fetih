@@ -824,11 +824,11 @@ percent = { base = 40, step = 5 }
 secs = 1000000
 trace_delay = 300
 
-# Oblivion: XP skill. Move speed will increase. Inflict 200% damage on targets. For each monster killed within 30 seconds after the XP skill is activated, the EXP awarded will be increased by 1/2. If all 32 Prayer Beads have changed color within 30 seconds, the XP skill will end and maximum Exp awarded.
+# Oblivion: XP skill. Move speed will increase. Inflict 200% damage on targets.
 [oblivion]
 type = 10390
 name = "Nirvana"
-about = "XP yeteneği. {secs} saniye boyunca hızlanır, iki kat hasar verirsin; öldürdüğün her canavar daha çok tecrübe getirir."
+about = "XP yeteneği. {secs} saniye boyunca hızlanır, iki kat hasar verirsin."
 sort = 53
 target = 0
 tab = "xp"

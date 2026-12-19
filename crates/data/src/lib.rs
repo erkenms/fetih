@@ -109,10 +109,23 @@ pub struct Monster {
     /// Cells it hits from, and sees a hero from.
     pub reach: i32,
     pub sight: i32,
-    /// The most silver it drops.
-    pub silver: u32,
-    /// The life and mana potions it may drop, as item types (0: none).
-    pub potions: [u32; 2],
+    pub drops: Vec<ItemDrop>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ItemDrop {
+    pub item: u32,
+    pub numerator: u32,
+    pub denominator: u32,
+}
+
+fn drop_rate(rate: &str) -> Option<(u32, u32)> {
+    let (n, d) = match rate.strip_suffix('%') {
+        Some(percent) => (percent, "100"),
+        None => rate.split_once('/')?,
+    };
+    let (n, d) = (n.parse().ok()?, d.parse().ok()?);
+    (d > 0 && n <= d).then_some((n, d))
 }
 
 impl Monster {
@@ -1351,14 +1364,7 @@ struct RawMonster {
     reach: i32,
     sight: i32,
     #[serde(default)]
-    loot: Option<RawLoot>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawLoot {
-    silver: u32,
-    potions: [String; 2],
+    drops: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -1554,16 +1560,16 @@ fn load() -> Result<Data, String> {
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
     let mut monsters = HashMap::new();
     for (key, m) in raw {
-        let (silver, potions) = match &m.loot {
-            Some(loot) => (
-                loot.silver,
-                [
-                    item("monsters.toml", &loot.potions[0])?,
-                    item("monsters.toml", &loot.potions[1])?,
-                ],
-            ),
-            None => (0, [0, 0]),
-        };
+        let mut drops = Vec::new();
+        for (name, rate) in m.drops {
+            let (numerator, denominator) = drop_rate(&rate)
+                .ok_or_else(|| format!("monsters.toml: {key}.drops.{name}: invalid rate {rate}"))?;
+            drops.push(ItemDrop {
+                item: item("monsters.toml", &name)?,
+                numerator,
+                denominator,
+            });
+        }
         monsters.insert(
             key.clone(),
             Monster {
@@ -1581,8 +1587,7 @@ fn load() -> Result<Data, String> {
                 defense: m.defense,
                 reach: m.reach,
                 sight: m.sight,
-                silver,
-                potions,
+                drops,
             },
         );
     }
@@ -1759,6 +1764,17 @@ mod tests {
         let data = super::load().unwrap();
         assert!(data.maps().count() > 50);
         assert_eq!(data.start.map.key(), "twin_city");
+    }
+
+    #[test]
+    fn drop_rates_preserve_fractions_and_percentages() {
+        use super::drop_rate;
+        assert_eq!(drop_rate("1/600"), Some((1, 600)));
+        assert_eq!(drop_rate("15%"), Some((15, 100)));
+        assert_eq!(drop_rate("100%"), Some((100, 100)));
+        for bad in ["1/0", "0/0", "2/1", "101%", "-1%", "15", "1/2/3"] {
+            assert_eq!(drop_rate(bad), None, "{bad}");
+        }
     }
 
     #[test]

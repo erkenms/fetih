@@ -704,7 +704,6 @@ impl World {
 
     // ---- What happens to monsters ----
 
-    /// Hero `by` hurts monster `id` for `damage`; the kill is credited and looted.
     pub(super) fn hurt_monster(
         &mut self,
         by: u32,
@@ -740,7 +739,6 @@ impl World {
             (m.target, m.returning) = (Some(by), false);
         }
         let hp = m.hp;
-        let killed = (hp == 0).then_some(m.life);
         let width = self
             .maps
             .get(&m.map)
@@ -763,32 +761,19 @@ impl World {
         if !poison {
             self.leech(by, dealt);
         }
-        // A practice target gives no experience, loot, or KO extension.
-        if !poison && !passive && self.players.contains_key(&by) {
-            self.credit(by, dealt, killed.is_some(), now);
-        }
-        if guard && killed.is_some() {
-            self.earn_pk(by, rules::pk::GUARD_POINTS, now);
-        }
-        // What a guard kills is nobody's.
-        if let Some(life) = killed.filter(|_| !passive && self.players.contains_key(&by)) {
-            self.team_experience(by, life);
-            self.monster_loot(id, by, now);
+        if hp == 0 && self.players.contains_key(&by) {
+            if guard {
+                self.earn_pk(by, rules::pk::GUARD_POINTS, now);
+            } else if !passive {
+                self.extend_xp_skill(by, now);
+                self.monster_loot(id, by, now);
+            }
         }
     }
 
-    /// What a blow that took `dealt` gives hero `by`: experience and a kill's stretch of its XP skill.
-    fn credit(&mut self, by: u32, dealt: u32, killed: bool, now: f64) {
-        let p = self.players.get_mut(&by).unwrap();
-        let st = &mut p.fight.status;
-        let exp = if killed && now < st.oblivion_until {
-            u64::from(dealt) * 3 / 2
-        } else {
-            u64::from(dealt)
-        };
-        let mut bonus = 0;
-        if killed
-            && let Some(xp) = &mut st.active_xp
+    fn extend_xp_skill(&mut self, by: u32, now: f64) {
+        let st = &mut self.players.get_mut(&by).unwrap().fight.status;
+        if let Some(xp) = &mut st.active_xp
             && now < xp.until
             && !matches!(xp.id, SHURIKEN_VORTEX | FATAL_STRIKE)
         {
@@ -812,28 +797,12 @@ impl World {
                     st.oblivion_until = st.oblivion_until.max(until);
                     st.oblivion_beads = (st.oblivion_beads + 1).min(OBLIVION_BEADS);
                     if st.oblivion_beads >= OBLIVION_BEADS {
-                        bonus = u64::from(dealt) * 10;
                         (st.oblivion_until, st.haste_until, st.xp_buff, st.active_xp) =
                             (0.0, 0.0, None, None);
                     }
                 }
                 _ => {}
             }
-        }
-        self.gain_exp(by, exp + bonus);
-    }
-
-    /// Hero `id` gains `exp`; a new level heals it whole.
-    pub(super) fn gain_exp(&mut self, id: u32, exp: u64) {
-        let p = self.players.get_mut(&id).unwrap();
-        let (level, rest) = hero::gain_exp(p.hero.level, p.hero.exp, exp);
-        let leveled = level > p.hero.level;
-        (p.hero.level, p.hero.exp, p.dirty) = (level, rest, true);
-        if leveled && !p.dead() {
-            let s = p.stats();
-            (p.hero.hp, p.hero.mp) = (s.max_hp, s.max_mp);
-            let level = p.hero.level;
-            self.tell_watchers(id, Down::Leveled { id, level });
         }
     }
 

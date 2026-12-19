@@ -1,9 +1,10 @@
 # Monster kinds, by our own key. `look`: the client's monster model; `size`: how big it is
 # drawn, in percent (also where its name and life bar sit); `attack`: least and most damage;
 # `reach`/`sight`: cells it hits from and sees a hero from (it goes for heroes on sight);
-# `loot`: most silver it drops and the potions it may drop. `npc`: `look` is the client's NPC
-# model instead. `passive`: never moves or hits back and gives no experience or loot, to
-# practise on. `boss`: nothing moves it, and it drops what twenty monsters would. `guard`: hunts
+# `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
+# Omit for no drops. Monsters give no experience or silver.
+# `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
+# `boss`: nothing moves it. `guard`: hunts
 # monsters and heroes whose names flash, and gives nothing; it stands where it was put, or
 # patrols its spawn's spread. `defense`: takes off blows as a hero's does.
 # As in the client, a kind has an elite a level above it, and every fifth level a boss, each
@@ -78,7 +79,6 @@ size = 70
 attack = [24, 26]
 reach = 1
 sight = 1
-loot = { silver = 5, potions = ["stancher", "agrypnotic"] }
 
 [turtledove]
 name = "Kumru"  # Turtledove
@@ -89,7 +89,6 @@ size = 80
 attack = [32, 36]
 reach = 1
 sight = 6
-loot = { silver = 12, potions = ["stancher", "agrypnotic"] }
 
 [robin]
 name = "Kızılgerdan"  # Robin
@@ -100,7 +99,6 @@ size = 70
 attack = [40, 44]
 reach = 1
 sight = 8
-loot = { silver = 16, potions = ["stancher", "agrypnotic"] }
 
 [apparition]
 name = "Hortlak"  # Apparition
@@ -111,7 +109,6 @@ size = 100
 attack = [48, 53]
 reach = 1
 sight = 8
-loot = { silver = 20, potions = ["stancher", "agrypnotic"] }
 
 [poltergeist]
 name = "Gulyabani"  # Poltergeist
@@ -122,7 +119,6 @@ size = 100
 attack = [57, 63]
 reach = 1
 sight = 8
-loot = { silver = 22, potions = ["resolutive", "tonic"] }
 
 [winged_snake]
 name = "Kanatlı Yılan"  # WingedSnake
@@ -133,7 +129,6 @@ size = 100
 attack = [66, 73]
 reach = 1
 sight = 8
-loot = { silver = 27, potions = ["resolutive", "tonic"] }
 
 [bandit]
 name = "Haydut"  # Bandit
@@ -144,7 +139,6 @@ size = 100
 attack = [76, 83]
 reach = 1
 sight = 8
-loot = { silver = 31, potions = ["resolutive", "tonic"] }
 
 [ratling]
 name = "Sıçan Adam"  # Ratling
@@ -155,7 +149,6 @@ size = 80
 attack = [86, 95]
 reach = 1
 sight = 8
-loot = { silver = 36, potions = ["resolutive", "tonic"] }
 
 [fire_spirit]
 name = "Ateş Ruhu"  # FireSpirit
@@ -166,7 +159,6 @@ size = 120
 attack = [96, 106]
 reach = 1
 sight = 8
-loot = { silver = 52, potions = ["painkiller", "pearl_ointment"] }
 
 [macaque]
 name = "Makak"  # Macaque
@@ -177,7 +169,6 @@ size = 80
 attack = [107, 118]
 reach = 1
 sight = 8
-loot = { silver = 58, potions = ["painkiller", "pearl_ointment"] }
 
 [giant_ape]
 name = "Dev Maymun"  # GiantApe
@@ -188,7 +179,6 @@ size = 100
 attack = [119, 131]
 reach = 1
 sight = 8
-loot = { silver = 63, potions = ["painkiller", "pearl_ointment"] }
 
 [thunder_ape]
 name = "Şimşek Maymunu"  # ThunderApe
@@ -199,7 +189,6 @@ size = 100
 attack = [131, 144]
 reach = 1
 sight = 8
-loot = { silver = 69, potions = ["painkiller", "pearl_ointment"] }
 
 [snakeman]
 name = "Yılan Adam"  # Snakeman
@@ -210,7 +199,6 @@ size = 100
 attack = [143, 158]
 reach = 1
 sight = 8
-loot = { silver = 89, potions = ["amrita", "recovery_pill"] }
 
 [sand_monster]
 name = "Kum Canavarı"  # SandMonster
@@ -221,7 +209,6 @@ size = 80
 attack = [156, 172]
 reach = 1
 sight = 8
-loot = { silver = 98, potions = ["amrita", "recovery_pill"] }
 
 [hill_monster]
 name = "Tepe Canavarı"  # HillMonster
@@ -232,7 +219,6 @@ size = 100
 attack = [169, 187]
 reach = 1
 sight = 8
-loot = { silver = 106, potions = ["amrita", "recovery_pill"] }
 
 [rock_monster]
 name = "Kaya Canavarı"  # RockMonster
@@ -243,7 +229,6 @@ size = 110
 attack = [183, 202]
 reach = 1
 sight = 8
-loot = { silver = 114, potions = ["amrita", "recovery_pill"] }
 
 [blade_ghost]
 name = "Kılıç Hayaleti"  # BladeGhost
@@ -254,7 +239,6 @@ size = 120
 attack = [197, 218]
 reach = 1
 sight = 12
-loot = { silver = 140, potions = ["panacea", "soul_pill"] }
 
 [birdman]
 name = "Kuş Adam"  # Birdman
@@ -265,7 +249,6 @@ size = 100
 attack = [212, 235]
 reach = 1
 sight = 8
-loot = { silver = 149, potions = ["panacea", "soul_pill"] }
 
 [hawk_king]
 name = "Şahin Kral"  # HawKing
@@ -276,7 +259,6 @@ size = 120
 attack = [227, 251]
 reach = 1
 sight = 10
-loot = { silver = 156, potions = ["panacea", "soul_pill"] }
 
 [tomb_bat]
 name = "Mezar Yarasası"  # TombBat
@@ -287,7 +269,6 @@ size = 60
 attack = [259, 287]
 reach = 1
 sight = 10
-loot = { silver = 176, potions = ["ginseng", "refreshing_pill"] }
 
 [flying_rooster]
 name = "Uçan Horoz"  # FlyingRooster
@@ -299,7 +280,6 @@ size = 80
 attack = [26, 28]
 reach = 9
 sight = 15
-loot = { silver = 5, potions = ["stancher", "agrypnotic"] }
 
 [blue_cooer]
 name = "Mavi Kumru"  # BlueCooer
@@ -311,7 +291,6 @@ size = 100
 attack = [29, 33]
 reach = 9
 sight = 15
-loot = { silver = 12, potions = ["resolutive", "agrypnotic"] }
 
 [game_bird]
 name = "Av Kuşu"  # GameBird
@@ -323,7 +302,6 @@ size = 90
 attack = [47, 52]
 reach = 9
 sight = 15
-loot = { silver = 16, potions = ["painkiller", "agrypnotic"] }
 
 [war_ghost]
 name = "Savaş Hayaleti"  # WarGhost
@@ -335,7 +313,6 @@ size = 90
 attack = [58, 64]
 reach = 9
 sight = 15
-loot = { silver = 20, potions = ["painkiller", "tonic"] }
 
 [battle_ghost]
 name = "Cenk Hayaleti"  # BattleGhost
@@ -347,7 +324,6 @@ size = 120
 attack = [62, 69]
 reach = 9
 sight = 15
-loot = { silver = 22, potions = ["amrita", "tonic"] }
 
 [heavy_ghost]
 name = "Ağır Hayalet S23"  # HeavyGhostL23
@@ -358,7 +334,6 @@ size = 90
 attack = [65, 72]
 reach = 1
 sight = 15
-loot = { silver = 92, potions = ["resolutive", "tonic"] }
 
 [winged_snake_elite]
 name = "Kanatlı Yılan S28"  # WingedSnakeL28
@@ -369,7 +344,6 @@ size = 90
 attack = [75, 82]
 reach = 1
 sight = 15
-loot = { silver = 111, potions = ["resolutive", "tonic"] }
 
 [bandit_elite]
 name = "Haydut S33"  # BanditL33
@@ -380,7 +354,6 @@ size = 90
 attack = [86, 94]
 reach = 1
 sight = 15
-loot = { silver = 128, potions = ["resolutive", "tonic"] }
 
 [fire_rat]
 name = "Ateş Faresi S38"  # FireRatL38
@@ -391,7 +364,6 @@ size = 90
 attack = [97, 107]
 reach = 1
 sight = 15
-loot = { silver = 157, potions = ["resolutive", "tonic"] }
 
 [fire_spirit_elite]
 name = "Ateş Ruhu S43"  # FireSpiritL43
@@ -402,7 +374,6 @@ size = 90
 attack = [108, 119]
 reach = 1
 sight = 15
-loot = { silver = 213, potions = ["painkiller", "pearl_ointment"] }
 
 [macaque_elite]
 name = "Makak S48"  # MacaqueL48
@@ -413,7 +384,6 @@ size = 90
 attack = [120, 133]
 reach = 1
 sight = 15
-loot = { silver = 236, potions = ["painkiller", "pearl_ointment"] }
 
 [giant_ape_elite]
 name = "Dev Maymun S53"  # GiantApeL53
@@ -424,7 +394,6 @@ size = 90
 attack = [134, 147]
 reach = 1
 sight = 15
-loot = { silver = 257, potions = ["painkiller", "pearl_ointment"] }
 
 [thunder_ape_elite]
 name = "Şimşek Maymunu S58"  # ThunderApeL58
@@ -435,7 +404,6 @@ size = 90
 attack = [147, 161]
 reach = 1
 sight = 15
-loot = { silver = 292, potions = ["painkiller", "pearl_ointment"] }
 
 [snakeman_elite]
 name = "Yılan Adam S63"  # SnakemanL63
@@ -446,7 +414,6 @@ size = 90
 attack = [160, 177]
 reach = 1
 sight = 15
-loot = { silver = 363, potions = ["amrita", "recovery_pill"] }
 
 [sand_monster_elite]
 name = "Kum Canavarı S68"  # SandMonsterL68
@@ -457,7 +424,6 @@ size = 90
 attack = [174, 193]
 reach = 1
 sight = 15
-loot = { silver = 398, potions = ["amrita", "recovery_pill"] }
 
 [hill_monster_elite]
 name = "Tepe Canavarı S73"  # HillMonsterL73
@@ -468,7 +434,6 @@ size = 90
 attack = [189, 209]
 reach = 1
 sight = 15
-loot = { silver = 430, potions = ["amrita", "recovery_pill"] }
 
 [rock_monster_elite]
 name = "Kaya Canavarı S78"  # RockMonsterL78
@@ -479,7 +444,6 @@ size = 90
 attack = [204, 226]
 reach = 1
 sight = 15
-loot = { silver = 477, potions = ["amrita", "recovery_pill"] }
 
 [blade_ghost_elite]
 name = "Kılıç Hayaleti S83"  # BladeGhostL83
@@ -490,7 +454,6 @@ size = 90
 attack = [220, 244]
 reach = 1
 sight = 15
-loot = { silver = 567, potions = ["panacea", "soul_pill"] }
 
 [birdman_elite]
 name = "Kuş Adam S88"  # BirdmanL88
@@ -501,7 +464,6 @@ size = 90
 attack = [237, 262]
 reach = 1
 sight = 15
-loot = { silver = 602, potions = ["panacea", "soul_pill"] }
 
 [hawk_king_elite]
 name = "Şahin S93"  # HawkL93
@@ -512,7 +474,6 @@ size = 90
 attack = [253, 280]
 reach = 1
 sight = 15
-loot = { silver = 632, potions = ["panacea", "soul_pill"] }
 
 [tomb_bat_elite]
 name = "Mezar Yarasası S103"  # TombBatL103
@@ -523,7 +484,6 @@ size = 90
 attack = [288, 320]
 reach = 1
 sight = 15
-loot = { silver = 712, potions = ["ginseng", "refreshing_pill"] }
 
 [fire_snake]
 name = "Ateş Yılanı"  # FireSnake
@@ -535,7 +495,6 @@ size = 120
 attack = [79, 87]
 reach = 9
 sight = 15
-loot = { silver = 35, potions = ["resolutive", "tonic"] }
 
 [cateran_boss]
 name = "Yağmacı Reisi"  # CateranBoss
@@ -547,7 +506,6 @@ size = 120
 attack = [90, 99]
 reach = 9
 sight = 15
-loot = { silver = 41, potions = ["resolutive", "tonic"] }
 
 [blue_elf]
 name = "Mavi Cin"  # BlueElf
@@ -559,7 +517,6 @@ size = 100
 attack = [101, 112]
 reach = 9
 sight = 15
-loot = { silver = 55, potions = ["painkiller", "pearl_ointment"] }
 
 [elf_king]
 name = "Cin Kralı"  # ElfKing
@@ -571,7 +528,6 @@ size = 130
 attack = [113, 125]
 reach = 9
 sight = 15
-loot = { silver = 67, potions = ["painkiller", "pearl_ointment"] }
 
 [smart_monkey]
 name = "Akıllı Maymun"  # SmartMonkey
@@ -583,7 +539,6 @@ size = 100
 attack = [126, 138]
 reach = 9
 sight = 15
-loot = { silver = 73, potions = ["painkiller", "pearl_ointment"] }
 
 [roaring_ape]
 name = "Kükreyen Maymun"  # RoaringApe
@@ -595,7 +550,6 @@ size = 120
 attack = [139, 153]
 reach = 9
 sight = 15
-loot = { silver = 80, potions = ["painkiller", "pearl_ointment"] }
 
 [snow_ape]
 name = "Kar Maymunu"  # SnowApe
@@ -607,7 +561,6 @@ size = 80
 attack = [152, 168]
 reach = 9
 sight = 15
-loot = { silver = 97, potions = ["amrita", "recovery_pill"] }
 
 [crazy_snake]
 name = "Çılgın Yılan"  # CrazySnake
@@ -619,7 +572,6 @@ size = 120
 attack = [166, 183]
 reach = 9
 sight = 15
-loot = { silver = 113, potions = ["amrita", "recovery_pill"] }
 
 [sand_devil]
 name = "Kum Şeytanı"  # SandDevil
@@ -631,7 +583,6 @@ size = 70
 attack = [180, 199]
 reach = 9
 sight = 15
-loot = { silver = 123, potions = ["amrita", "recovery_pill"] }
 
 [mount_monster]
 name = "Dağ Canavarı"  # MountMonster
@@ -643,7 +594,6 @@ size = 110
 attack = [195, 216]
 reach = 9
 sight = 15
-loot = { silver = 133, potions = ["amrita", "recovery_pill"] }
 
 [stone_monster]
 name = "Taş Canavar"  # StoneMonster
@@ -655,7 +605,6 @@ size = 120
 attack = [211, 233]
 reach = 9
 sight = 15
-loot = { silver = 156, potions = ["panacea", "soul_pill"] }
 
 [blade_monster]
 name = "Kılıç Canavarı"  # BladeMonster
@@ -667,7 +616,6 @@ size = 150
 attack = [227, 251]
 reach = 9
 sight = 15
-loot = { silver = 174, potions = ["panacea", "soul_pill"] }
 
 [bird_king]
 name = "Kuş Kral"  # BirdKing
@@ -679,7 +627,6 @@ size = 120
 attack = [243, 269]
 reach = 9
 sight = 15
-loot = { silver = 184, potions = ["panacea", "soul_pill"] }
 
 [silver_hawk]
 name = "Gümüş Şahin"  # SilverHawk
@@ -691,7 +638,6 @@ size = 130
 attack = [260, 288]
 reach = 9
 sight = 15
-loot = { silver = 194, potions = ["panacea", "soul_pill"] }
 
 [bat_king]
 name = "Yarasa Kral"  # BatKing
@@ -703,4 +649,3 @@ size = 150
 attack = [363, 402]
 reach = 1
 sight = 15
-loot = { silver = 211, potions = ["ginseng", "refreshing_pill"] }
