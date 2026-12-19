@@ -847,14 +847,8 @@ mod tests {
             "no shield beside a spear"
         );
 
-        let power = crate::hero::battle_power(1, &inv);
         inv.perseveres = true;
         assert!(inv.swap_unchecked(Spot::Bag(1), left));
-        assert_eq!(
-            crate::hero::battle_power(1, &inv),
-            power,
-            "the spear counts once beside the shield"
-        );
         assert!(inv.part_shields());
         assert_eq!((inv.get(left), inv.get(right)), (None, stack(560209)));
         inv.bag = [stack(1000000); BAG_SLOTS];

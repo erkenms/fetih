@@ -421,7 +421,7 @@ percent = 100
 secs = { base = 120, step = 30 }
 intone = 500
 
-# MagicDefender: Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 12 seconds.
+# MagicDefender: Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Movement will disrupt the skill. Cooldown: 12 seconds.
 [magic_defender]
 type = 11200
 name = "Büyü Kalkanı"
@@ -552,7 +552,7 @@ cooldown = 500
 [perseverance]
 type = 10311
 name = "Azim"
-about = "Edilgen yetenek. İki elli silahın yanında kalkan taşırsın; silahın Savaş Gücü o zaman iki kat sayılmaz."
+about = "Edilgen yetenek. İki elli silahın yanında kalkan taşırsın."
 sort = 41
 target = 8
 tab = "kung_fu"
@@ -871,11 +871,11 @@ distance = 3
 range = 3
 percent = 100
 
-# ArcherBane: This skill will disable the target's Fly skill. Effect: reduce 10% of target's current HP. The lower battle power than the target's, the less accuracy. Stamina Cost: 35.
+# ArcherBane: This skill will disable the target's Fly skill. Effect: reduce 10% of target's current HP. Stamina Cost: 35.
 [archer_bane]
 type = 6004
 name = "Okçu Belası"
-about = "Hedefin uçuşunu bozar, canından %{share} oranında götürür. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer."
+about = "Hedefin uçuşunu bozar, canından %{share} oranında götürür."
 sort = 7
 target = 32
 tab = "kung_fu"
@@ -887,11 +887,11 @@ distance = 15
 percent = 80
 trace = [100, 300]
 
-# ToxicFog: Poisons targets within 4 spaces, reducing 10% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1.
+# ToxicFog: Poisons targets within 4 spaces, reducing 10% of their current HP within 1 minute. Cost: 35 Stamina. Ineffective when the target's HP reaches 1.
 [toxic_fog]
 type = 6001
 name = "Zehirli Sis"
-about = "{range} adım içindeki hedefleri zehirler. Her {secs} saniyede bir, en fazla {times} kez, kalan canlarının %{share} kadarını götürür. Can 1'e inince durur. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer."
+about = "{range} adım içindeki hedefleri zehirler. Her {secs} saniyede bir, en fazla {times} kez, kalan canlarının %{share} kadarını götürür. Can 1'e inince durur."
 sort = 27
 target = 4
 tab = "kung_fu"
@@ -945,11 +945,11 @@ percent = 100
 secs = 60
 cooldown = 45000
 
-# PoisonStar: Make the target unable to use drugs for 5 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35.
+# PoisonStar: Make the target unable to use drugs for 5 seconds. Stamina Cost: 35.
 [poison_star]
 type = 6002
 name = "Zehir Yıldızı"
-about = "Hedef {secs} saniye iksir içemez. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer."
+about = "Hedef {secs} saniye iksir içemez."
 sort = 6
 target = 0
 tab = "kung_fu"
@@ -997,7 +997,7 @@ range = [4, 4, 5, 6, 6]
 percent = 100
 wound_delay = 500
 
-# MortalDrag: Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 12% damage. Costs 20 Stamina. Cooldown: 6 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)
+# MortalDrag: Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 12% damage. Costs 20 Stamina. Cooldown: 6 seconds.
 [mortal_drag]
 type = 11180
 name = "Ölüm Kancası"
@@ -1211,11 +1211,11 @@ secs = 2
 cooldown = 3000
 intone = 500
 
-# SoulShackle: Immobilize the soul of a dead fighter and prevent reviving for 30 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours.
+# SoulShackle: Immobilize the soul of a dead fighter and prevent reviving for 30 seconds.
 [soul_shackle]
 type = 10405
 name = "Ruh Prangası"
-about = "Ölü bir savaşçının ruhunu bağlar, {secs} saniye dirilemez. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bekleme: {cool} saniye."
+about = "Ölü bir savaşçının ruhunu bağlar, {secs} saniye dirilemez. Bekleme: {cool} saniye."
 sort = 6
 target = 64
 tab = "magic"
@@ -1419,11 +1419,11 @@ percent = 100
 secs = 60
 cooldown = 1000
 
-# GaleBomb: Inflicts 20% damage on 3 targets within 5 spaces, pushing them back 6 spaces. Cost: 20 SP. Cooldown: 6 seconds. If the caster's BP is higher than the target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 BP difference (up to 20%).
+# GaleBomb: Inflicts 20% damage on 3 targets within 5 spaces, pushing them back 6 spaces. Cost: 20 SP. Cooldown: 6 seconds.
 [gale_bomb]
 type = 11070
 name = "Bora Bombası"
-about = "{range} adım içindeki üç hedefe normal vuruşun %{share} oranında hasar verip geri iter. Hedefin savaş gücü seninkinden yüksekse tutma olasılığı düşer. Bekleme: {cool} saniye."
+about = "{range} adım içindeki üç hedefe normal vuruşun %{share} oranında hasar verip geri iter. Bekleme: {cool} saniye."
 sort = 60
 target = 4
 tab = "magic"
@@ -1456,7 +1456,7 @@ percent = 100
 cooldown = 20000
 trace = [300, 300]
 
-# Scurvy Bomb: Inflict 10% damage and 10-sec fatigue status (consume 5 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most).
+# Scurvy Bomb: Inflict 10% damage and 10-sec fatigue status (consume 5 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down.
 [scurvy_bomb]
 type = 11040
 name = "İskorbüt Bombası"

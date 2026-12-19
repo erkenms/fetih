@@ -1228,10 +1228,6 @@ impl Game {
         self.ui.inv.knife()
     }
 
-    pub(crate) fn battle_power(&self) -> u32 {
-        rules::hero::battle_power(self.hero.level, &self.ui.inv)
-    }
-
     fn hero_look(&self) -> Look {
         rules::hero::effective_look(
             &self.ui.inv,
@@ -1239,7 +1235,6 @@ impl Game {
             self.hero.ghost,
             self.status.shadow,
             self.hero.mounted,
-            self.battle_power(),
         )
     }
 
@@ -8767,7 +8762,7 @@ fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
 }
 
 #[test]
-fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
+fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
     let Some(mut game) = test_game() else { return };
     game.become_class(2, gm::Preset::Skilled);
     game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
@@ -8780,18 +8775,10 @@ fn shadow_suit_follows_battle_power_and_wave_follows_aim_from_the_caster() {
     assert_eq!(game.model.armor(), armour);
     game.update(skill::SHADOW_CHANGE_MS - 1.0);
     assert_eq!(game.model.armor(), armour);
-    for (power, mantle) in [
-        (199, 899_050),
-        (200, 899_060),
-        (299, 899_060),
-        (300, 899_070),
-        (369, 899_070),
-        (370, 899_080),
-    ] {
-        // Basic gear adds nothing to it.
-        game.hero.level = power;
+    for level in [1, 130] {
+        game.hero.level = level;
         game.update(1000.0);
-        assert_eq!(game.model.armor(), mantle);
+        assert_eq!(game.model.armor(), 899_050);
     }
     place(
         &mut game,

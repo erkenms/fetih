@@ -191,40 +191,6 @@ pub fn gain_exp(level: u32, exp: u64, more: u64) -> (u32, u64) {
     (level, exp)
 }
 
-const GEAR_FOR_POWER: [Gear; 9] = [
-    Gear::Head,
-    Gear::Body,
-    Gear::Right,
-    Gear::Left,
-    Gear::Neck,
-    Gear::Ring,
-    Gear::Boots,
-    Gear::Steed,
-    Gear::Crop,
-];
-
-/// Its level and a point for each grade of what it wears above normal; a two-handed weapon
-/// counts for both hands unless a shield is in the other.
-pub fn battle_power(level: u32, inv: &Inventory) -> u32 {
-    let both = inv
-        .worn(Gear::Right)
-        .filter(|&id| crate::gear::is_two_handed(id) && inv.worn(Gear::Left).is_none());
-    level
-        + both.map_or(0, |id| (id % 10).saturating_sub(5))
-        + GEAR_FOR_POWER
-            .iter()
-            .filter_map(|&gear| inv.worn(gear))
-            .filter(|&id| !is_arrow(id))
-            .map(|id| {
-                if crate::gear::is_steed(id) {
-                    crate::gear::steed_lineage(id) / 3
-                } else {
-                    (id % 10).saturating_sub(5)
-                }
-            })
-            .sum::<u32>()
-}
-
 /// How a role looks: its body, what it wears and how it holds its weapons.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Look {
@@ -318,14 +284,10 @@ fn mounted_look(mut look: Look, mount_id: u32) -> Look {
     look
 }
 
-/// Path of Shadow's suit (SuitType 1005–1008 and CPlayer::GetOffsetOfStatusSuit) over `look`.
-fn shadow_look(mut look: Look, power: u32) -> Look {
-    let tier = [200, 300, 370]
-        .into_iter()
-        .filter(|&threshold| power >= threshold)
-        .count();
-    look.armor = 899_050 + tier as u32 * 10;
-    look.head = if tier == 0 { 119_357 } else { 119_000 + HAIR };
+/// Path of Shadow's suit (SuitType 1005 and CPlayer::GetOffsetOfStatusSuit) over `look`.
+fn shadow_look(mut look: Look) -> Look {
+    look.armor = 899_050;
+    look.head = 119_357;
     look
 }
 
@@ -336,14 +298,13 @@ pub fn effective_look(
     ghost: bool,
     shadow: bool,
     mounted: bool,
-    power: u32,
 ) -> Look {
     let dressed = look(inv, body);
     if ghost {
         return Look::ghost(dressed.body);
     }
     let mut out = if shadow {
-        shadow_look(dressed, power)
+        shadow_look(dressed)
     } else {
         dressed
     };
@@ -382,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn stats_battle_power_and_effective_look_invariants() {
+    fn stats_and_effective_look_invariants() {
         let mut rng = crate::Rng::new(0x4002);
         let profs = [10u8, 20, 40, 50, 60, 70, 100];
         for _ in 0..300 {
@@ -418,8 +379,6 @@ mod tests {
                     amount: 1,
                 }),
             );
-            let bp_no_arrow = battle_power(l1, &inv);
-            assert!(bp_no_arrow >= l1);
             inv.set(
                 Spot::Worn(Gear::Left),
                 Some(Stack {
@@ -427,7 +386,6 @@ mod tests {
                     amount: 50,
                 }),
             );
-            assert_eq!(battle_power(l1, &inv), bp_no_arrow);
 
             // Precedence: ghost > shadow + mount.
             inv.set(
@@ -437,10 +395,10 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(effective_look(&inv, 3, true, true, true, 400).is_ghost());
-            let mounted_shadow = effective_look(&inv, 3, false, true, true, 400);
+            assert!(effective_look(&inv, 3, true, true, true).is_ghost());
+            let mounted_shadow = effective_look(&inv, 3, false, true, true);
             assert!(mounted_shadow.mount.is_some());
-            assert!(mounted_shadow.armor >= 899_050);
+            assert_eq!(mounted_shadow.armor, 899_050);
         }
     }
 }

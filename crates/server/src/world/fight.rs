@@ -278,10 +278,6 @@ impl Player {
         ms * f64::from(100 - cut) / 100.0
     }
 
-    pub(super) fn power(&self) -> u32 {
-        hero::battle_power(self.hero.level, &self.worn_inv())
-    }
-
     /// A skill it knows: its level and its numbers there.
     pub(super) fn known(
         &self,
@@ -302,7 +298,6 @@ impl Player {
             ghost,
             self.fight.status.shadow,
             self.fight.status.mounted,
-            hero::battle_power(self.hero.level, &inv),
         )
     }
 
@@ -573,7 +568,7 @@ impl World {
             .filter_map(|q| {
                 let (_, _, rank) = q.known(aura)?;
                 let power = if aura == MAGIC_DEFENDER {
-                    q.power().saturating_add(20)
+                    1
                 } else {
                     rank.power
                 };
@@ -1126,8 +1121,7 @@ impl World {
         if p.dead() || damage == 0 {
             return 0;
         }
-        if !physical && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1)
-        {
+        if !physical && self.aura_power(id, MAGIC_DEFENDER, now) > 0 {
             return 0;
         }
         let from = self.players[&by].cell();
@@ -1239,9 +1233,7 @@ impl World {
                 self.pk_attack(by, id, now);
             }
         }
-        let (p, q) = (&self.players[&by], &self.players[&id]);
-        // Sure against a lower battle power, 5 in 100 less for each point above.
-        let penalty = 5 * q.power().saturating_sub(p.power()).min(20);
+        let q = &self.players[&id];
         let until = |secs: u32| now + f64::from(secs) * 1000.0;
         let mut shown = impact;
         match impact {
@@ -1253,9 +1245,7 @@ impl World {
                             .get(level)
                             .is_some_and(|r| r.weapon_share().is_some())
                 });
-                if !physical
-                    && self.aura_power(id, MAGIC_DEFENDER, now) >= self.players[&by].power().max(1)
-                {
+                if !physical && self.aura_power(id, MAGIC_DEFENDER, now) > 0 {
                     return false;
                 }
                 let resistance =
@@ -1294,8 +1284,7 @@ impl World {
                 return true;
             }
             DispelFly { share, chance } => {
-                let took = q.fight.status.flying(now)
-                    && self.below(100) < chance.min(100).saturating_sub(penalty);
+                let took = q.fight.status.flying(now) && self.below(100) < chance.min(100);
                 let q = self.players.get_mut(&id).unwrap();
                 shown = DispelFly {
                     share,
@@ -1337,7 +1326,7 @@ impl World {
                 times,
                 chance,
             } => {
-                if self.below(100) >= chance.min(100).saturating_sub(penalty) {
+                if self.below(100) >= chance.min(100) {
                     return false;
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
@@ -1358,7 +1347,7 @@ impl World {
                 };
             }
             PoisonStar { secs, chance } => {
-                let secs = if self.below(100) < chance.min(100).saturating_sub(penalty) {
+                let secs = if self.below(100) < chance.min(100) {
                     secs.min(60)
                 } else {
                     0
@@ -2771,10 +2760,7 @@ impl World {
         {
             return;
         }
-        let (secs, above) = (
-            rank.step_secs,
-            target.power().saturating_sub(p.power()).min(20),
-        );
+        let secs = rank.step_secs;
         let no_crop = p.worn_inv().crop().is_none();
         let p = self.players.get_mut(&id).unwrap();
         p.hero.mp -= rank.mana;
@@ -2811,8 +2797,7 @@ impl World {
             );
             return;
         }
-        // Sure against a lower battle power, 5 in 100 less for each point above.
-        let took = !self.players[&q].shackled(now) && self.below(100) < 100 - 5 * above;
+        let took = !self.players[&q].shackled(now);
         let secs = if took {
             secs.min(super::SHACKLE_SECS)
         } else {
