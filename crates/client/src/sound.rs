@@ -10,35 +10,20 @@ const CLICK: &str = "sound/btnclick.wav";
 const MUSIC_VOL: f32 = 0.5;
 const FADE_S: f64 = 5.0;
 
-struct Region {
-    bounds: Vec<(IVec2, IVec2)>,
-    title: Option<(String, f64)>,
-    tracks: Vec<(String, f64)>,
-    delay: f64,
-}
-
-impl Region {
-    fn contains(&self, cell: IVec2) -> bool {
-        self.bounds
-            .iter()
-            .any(|&(origin, size)| cell.cmpge(origin).all() && cell.cmplt(origin + size).all())
-    }
-}
-
-fn region_at(regions: &[Region], current: Option<usize>, cell: IVec2) -> Option<usize> {
-    // The city can overlap the shore. Keep the current track in other overlaps.
-    regions
-        .iter()
-        .position(|r| r.title.is_some() && r.contains(cell))
-        .or_else(|| current.filter(|&i| regions[i].contains(cell)))
-        .or_else(|| regions.iter().position(|r| r.contains(cell)))
+fn region_at(regions: &[data::MusicRegion], cell: IVec2) -> Option<usize> {
+    regions.iter().position(|r| {
+        r.areas.is_empty()
+            || r.areas.iter().any(|&[min, max]| {
+                cell.cmpge(IVec2::from(min)).all() && cell.cmple(IVec2::from(max)).all()
+            })
+    })
 }
 
 enum Track {
     Playing {
         start: f64,
         duration: f64,
-        /// `None` while playing `title`, `Some(i)` for `tracks[i]`.
+        /// `None` while playing `intro`, `Some(i)` for `tracks[i]`.
         index: Option<usize>,
     },
     Waiting {
@@ -51,7 +36,7 @@ pub struct Sound {
     sink: Option<MixerDeviceSink>,
     actions: HashMap<(u32, u32, u32), String>,
     cache: HashMap<String, Option<Arc<[u8]>>>,
-    regions: Vec<Region>,
+    regions: &'static [data::MusicRegion],
     music: Option<Player>,
     /// A sandstorm's wind.
     storm: Option<Player>,
@@ -69,20 +54,18 @@ impl Sound {
                 Some(s)
             })
             .flatten();
-        let (actions, regions) = if sink.is_some() {
-            let actions = vfs
-                .read("ini/ActionSound.ini")
+        let actions = if sink.is_some() {
+            vfs.read("ini/ActionSound.ini")
                 .map(|d| parse_actions(&d))
-                .unwrap_or_default();
-            (actions, load_regions(vfs, map))
+                .unwrap_or_default()
         } else {
-            (HashMap::new(), Vec::new())
+            HashMap::new()
         };
         Self {
             sink,
             actions,
             cache: HashMap::new(),
-            regions,
+            regions: &map.get().music,
             music: None,
             storm: None,
             region: None,
@@ -115,10 +98,8 @@ impl Sound {
         sound
     }
 
-    pub fn set_map(&mut self, vfs: &Vfs, map: net::MapId) {
-        if self.sink.is_some() {
-            self.regions = load_regions(vfs, map);
-        }
+    pub fn set_map(&mut self, map: net::MapId) {
+        self.regions = &map.get().music;
         self.music = None;
         self.region = None;
         self.track = None;
@@ -199,17 +180,17 @@ impl Sound {
         }
     }
 
-    /// Updates area background music from `MusicRegion.ini` (`now` in ms).
+    /// Updates area background music from `maps.toml` (`now` in ms).
     pub fn update(&mut self, vfs: &Vfs, cell: IVec2, now: f64) {
         if self.sink.is_none() || self.regions.is_empty() {
             return;
         }
         let now_s = now / 1000.0;
-        if let Some(next) = region_at(&self.regions, self.region, cell)
+        if let Some(next) = region_at(self.regions, cell)
             && self.region != Some(next)
         {
             self.region = Some(next);
-            let first = if self.regions[next].title.is_some() {
+            let first = if self.regions[next].intro.is_some() {
                 None
             } else {
                 Some(0)
@@ -225,28 +206,17 @@ impl Sound {
                 index,
             }) => {
                 let elapsed = (now_s - start).max(0.0);
-                let finished = (duration > 0.0 && elapsed >= duration)
-                    || self.music.as_ref().is_none_or(Player::empty);
+                let finished = elapsed >= duration || self.music.as_ref().is_none_or(Player::empty);
                 if finished {
                     self.music = None;
                     let len = self.regions[ri].tracks.len();
-                    if len == 0 {
-                        self.track = None;
-                    } else {
-                        let next = index.map_or(0, |i| (i + 1) % len);
-                        let delay = self.regions[ri].delay;
-                        self.track = Some(Track::Waiting {
-                            until: now_s + delay,
-                            next,
-                        });
-                    }
+                    self.track = Some(Track::Waiting {
+                        until: now_s + f64::from(self.regions[ri].delay),
+                        next: index.map_or(0, |i| (i + 1) % len),
+                    });
                 } else if let Some(player) = &self.music {
                     let fade_in = (elapsed / FADE_S).clamp(0.0, 1.0);
-                    let fade_out = if duration > 0.0 {
-                        ((duration - elapsed) / FADE_S).clamp(0.0, 1.0)
-                    } else {
-                        1.0
-                    };
+                    let fade_out = ((duration - elapsed) / FADE_S).clamp(0.0, 1.0);
                     player.set_volume(MUSIC_VOL * fade_in.min(fade_out) as f32);
                 }
             }
@@ -262,14 +232,14 @@ impl Sound {
         let Some(sink) = &self.sink else { return };
         let r = &self.regions[region];
         let entry = match index {
-            None => r.title.as_ref(),
+            None => r.intro.as_ref(),
             Some(i) => r.tracks.get(i),
         };
-        let Some((path, duration)) = entry.cloned() else {
+        let Some(song) = entry else {
             self.track = None;
             return;
         };
-        let Some(bytes) = vfs.read(&path) else {
+        let Some(bytes) = vfs.read(&format!("sound/{}.mp3", song.track)) else {
             self.track = None;
             return;
         };
@@ -283,7 +253,7 @@ impl Sound {
         self.music = Some(player);
         self.track = Some(Track::Playing {
             start: now_s,
-            duration,
+            duration: f64::from(song.duration),
             index,
         });
     }
@@ -337,97 +307,38 @@ fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
         .collect()
 }
 
-/// `ini/MusicRegion.ini` gives music by the client's map number: that of the map's art.
-fn music_id(vfs: &Vfs, map: net::MapId) -> u32 {
-    tq::map::find_art(vfs, &map.get().art).map_or(0, |info| info.id)
-}
-
-fn load_regions(vfs: &Vfs, map: net::MapId) -> Vec<Region> {
-    let map_id = music_id(vfs, map);
-    let mut regions = vfs
-        .read("ini/MusicRegion.ini")
-        .map(|d| parse_regions(&d, map_id))
-        .unwrap_or_default();
-    // MusicRegion still places the town on the old plain. On n-newplain the
-    // type-4 TwinCity rectangles in region.ini cover the town and its gates.
-    if map.get().art == "n-newplain"
-        && let Some(town) = regions.iter_mut().find(|r| r.title.is_some())
-        && let Some(data) = vfs.read("ini/region.ini")
-    {
-        let bounds: Vec<_> = String::from_utf8_lossy(&data)
-            .lines()
-            .filter_map(|line| {
-                let fields: Vec<_> = line.split_ascii_whitespace().take(7).collect();
-                let &[id, "4", x, y, w, h, "TwinCity"] = fields.as_slice() else {
-                    return None;
-                };
-                if id.parse::<u32>().ok()? != map_id {
-                    return None;
-                }
-                Some((
-                    IVec2::new(x.parse().ok()?, y.parse().ok()?),
-                    IVec2::new(w.parse().ok()?, h.parse().ok()?),
-                ))
-            })
-            .collect();
-        if !bounds.is_empty() {
-            // The former town is now open ground beyond the east gate.
-            let old = std::mem::replace(&mut town.bounds, bounds);
-            if let Some(plain) = regions.iter_mut().find(|r| r.title.is_none()) {
-                plain.bounds.extend(old);
-            }
-        }
-    }
-    regions
-}
-
-fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
-    let mut sections: Vec<_> = tq::ini(data).into_iter().collect();
-    sections.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut out = Vec::new();
-    for (_, kv) in sections {
-        let int = |k: &str| kv.get(k).and_then(|v| v.parse::<i32>().ok());
-        if int("mapid") != Some(map_id as i32) {
-            continue;
-        }
-        let (Some(x), Some(y), Some(cx), Some(cy)) = (
-            int("bound_x"),
-            int("bound_y"),
-            int("bound_cx"),
-            int("bound_cy"),
-        ) else {
-            continue;
-        };
-        let path = |k: &str| {
-            kv.get(k)
-                .filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("null"))
-                .cloned()
-        };
-        let secs = |k: &str| kv.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        let title = path("titlemusic").map(|p| (p, secs("titlemusictime")));
-        let amount = int("amount").unwrap_or(0).max(0) as usize;
-        let mut tracks = Vec::with_capacity(amount);
-        for i in 0..amount {
-            if let Some(p) = path(&format!("music{i}")) {
-                tracks.push((p, secs(&format!("musictime{i}"))));
-            }
-        }
-        if title.is_none() && tracks.is_empty() {
-            continue;
-        }
-        out.push(Region {
-            bounds: vec![(IVec2::new(x, y), IVec2::new(cx, cy))],
-            title,
-            tracks,
-            delay: secs("delaytime"),
-        });
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_follows_map_and_cell() {
+        let regions = |key| &net::MapId::by_key(key).unwrap().get().music;
+        let twin = regions("twin_city");
+        let city = region_at(twin, IVec2::new(300, 278)).unwrap();
+        let town = &twin[city];
+        let intro = town.intro.as_ref().unwrap();
+        assert_eq!((intro.track.as_str(), intro.duration), ("music03", 30));
+        assert_eq!(town.delay, 5);
+        assert_eq!(town.tracks[0].track, "Centralplains");
+        assert_eq!(town.tracks[0].duration, 67);
+        for (x, y) in [(310, 332), (310, 298), (310, 277), (379, 255)] {
+            assert_eq!(region_at(twin, IVec2::new(x, y)), Some(city));
+        }
+        for (x, y) in [(310, 333), (380, 255), (400, 300)] {
+            let shore = region_at(twin, IVec2::new(x, y)).unwrap();
+            assert_eq!(twin[shore].tracks[0].track, "Shore");
+        }
+        let market = regions("market");
+        let street = &market[region_at(market, IVec2::new(200, 200)).unwrap()];
+        assert!(street.intro.is_none());
+        assert_eq!(street.tracks[0].track, "Jianan");
+        let arena = regions("team_arena");
+        assert_eq!(
+            arena[region_at(arena, IVec2::ZERO).unwrap()].tracks[0].track,
+            "DeadorHealth"
+        );
+    }
 
     #[test]
     fn client_sounds_parse_and_decode() {
@@ -446,37 +357,6 @@ mod tests {
             assert_eq!(actions.get(&key).map(String::as_str), Some(expected));
         }
 
-        let regions = load_regions(&vfs, net::MapId::by_key("twin_city").unwrap());
-        let city = region_at(&regions, None, IVec2::new(300, 278)).unwrap();
-        let town = &regions[city];
-        assert_eq!(town.title, Some(("sound/music03.mp3".into(), 30.0)));
-        assert_eq!(town.delay, 5.0);
-        assert_eq!(town.tracks, [("sound/Centralplains.mp3".into(), 67.0)]);
-        let shore = region_at(&regions, Some(city), IVec2::new(310, 340)).unwrap();
-        assert_eq!(regions[shore].tracks[0].0, "sound/Shore.mp3");
-        for (x, y) in [(310, 332), (310, 298), (310, 277), (379, 255)] {
-            assert_eq!(
-                region_at(&regions, Some(shore), IVec2::new(x, y)),
-                Some(city)
-            );
-        }
-        let east = region_at(&regions, Some(city), IVec2::new(383, 255)).unwrap();
-        assert_eq!(regions[east].tracks[0].0, "sound/Shore.mp3");
-        assert_eq!(
-            region_at(&regions, Some(east), IVec2::new(379, 255)),
-            Some(city)
-        );
-        assert_eq!(
-            region_at(&regions, Some(city), IVec2::new(310, 298)),
-            Some(city)
-        );
-        assert!(!town.contains(IVec2::new(400, 300)));
-
-        let market = load_regions(&vfs, net::MapId::by_key("market").unwrap());
-        let street = &market[region_at(&market, None, IVec2::new(200, 200)).unwrap()];
-        assert!(street.title.is_none());
-        assert_eq!(street.tracks[0].0, "sound/Jianan.mp3");
-
         for path in [
             CLICK,
             "sound/DropItem.wav",
@@ -488,12 +368,18 @@ mod tests {
             "sound/runL.wav",
             "sound/runR.wav",
             "sound/jump.wav",
-            "sound/music03.mp3",
-            "sound/Centralplains.mp3",
-            "sound/Shore.mp3",
-            "sound/Jianan.mp3",
-        ] {
-            let bytes = vfs.read(path).unwrap_or_else(|| panic!("missing {path}"));
+        ]
+        .into_iter()
+        .map(String::from)
+        .chain(
+            data::get()
+                .maps()
+                .flat_map(|(_, map)| &map.music)
+                .flat_map(|r| r.intro.iter().chain(&r.tracks))
+                .map(|song| format!("sound/{}.mp3", song.track))
+                .collect::<std::collections::BTreeSet<_>>(),
+        ) {
+            let bytes = vfs.read(&path).unwrap_or_else(|| panic!("missing {path}"));
             let mut dec =
                 Decoder::new(Cursor::new(bytes)).unwrap_or_else(|e| panic!("decode {path}: {e}"));
             assert!(dec.next().is_some(), "empty decode for {path}");

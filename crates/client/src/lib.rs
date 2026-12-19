@@ -3188,7 +3188,7 @@ impl Game {
         self.world = world;
         self.ground.clear();
         self.pickup = None;
-        self.sound.set_map(&self.vfs, map_id);
+        self.sound.set_map(map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();

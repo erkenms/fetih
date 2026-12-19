@@ -4,6 +4,9 @@
 # portal's cell, the map it leads to, and the cell it lands on. `air`: the haze (rgba) over its
 # back layers, how dark the ground's shadow falls on them, the sun's direction on screen, and
 # the cells where sunbeams break through.
+# Music uses the first matching region. Each area includes both corners. Omit areas
+# on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
+# plays once on entry, then tracks repeat in order. Durations and delays are seconds.
 # A name's comment is the map's English name.
 
 # Where a new hero starts: Twin City, by the start's monsters.
@@ -14,10 +17,20 @@ name = "Antrenman Salonu"  # Training Hall
 art = "nhouse04"
 peaceful = true
 
+[[training_hall.music]]
+areas = [[[8, 8], [117, 117]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
+
 [lottery_house]
 name = "Piyango Evi"  # Lottery House
 art = "arena-none"
 peaceful = true
+
+[[lottery_house.music]]
+areas = [[[7, 5], [91, 89]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
 
 [desert_city]
 name = "Çöl Şehri"  # Desert City
@@ -33,6 +46,22 @@ exits = [
     { at = [977, 668], to = "twin_city", land = [68, 351] },
 ]
 
+[[desert_city.music]]
+areas = [[[451, 561], [977, 982]]]
+tracks = [
+    { track = "Desert", duration = 70 },
+    { track = "Desert", duration = 92 },
+]
+delay = 5
+
+[[desert_city.music]]
+areas = [[[114, 0], [1009, 549]]]
+tracks = [
+    { track = "Desert", duration = 70 },
+    { track = "Desert", duration = 78 },
+]
+delay = 5
+
 [mystic_castle]
 name = "Mistik Kale"  # Mystic Castle
 art = "d_antre01"
@@ -40,6 +69,15 @@ revive = { map = "desert_city", at = [499, 650] }
 exits = [
     { at = [312, 651], to = "desert_city", land = [85, 323] },
 ]
+
+[[mystic_castle.music]]
+areas = [[[0, 0], [899, 899]]]
+tracks = [
+    { track = "Desert", duration = 60 },
+    { track = "Desert", duration = 70 },
+    { track = "Desert", duration = 83 },
+]
+delay = 5
 
 [twin_city]
 name = "İkiz Şehir"  # Twin City
@@ -57,6 +95,39 @@ exits = [
     { at = [811, 523], to = "phoenix_castle", land = [11, 376] },
 ]
 
+[[twin_city.music]]
+areas = [
+    [[250, 109], [349, 218]],
+    [[220, 209], [368, 298]],
+    [[307, 298], [312, 332]],
+    [[247, 299], [280, 306]],
+    [[279, 307], [293, 320]],
+    [[321, 302], [335, 322]],
+    [[336, 304], [358, 306]],
+    [[355, 253], [379, 259]],
+]
+intro = { track = "music03", duration = 30 }
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
+
+[[twin_city.music]]
+areas = [
+    [[406, 455], [745, 571]],
+    [[345, 210], [529, 452]],
+]
+tracks = [{ track = "Shore", duration = 67 }]
+delay = 5
+
+[[twin_city.music]]
+areas = [[[425, 650], [591, 949]]]
+tracks = [{ track = "Shore", duration = 92 }]
+delay = 5
+
+[[twin_city.music]]
+areas = [[[96, 277], [342, 756]]]
+tracks = [{ track = "Shore", duration = 78 }]
+delay = 5
+
 [job_center]
 name = "Meslek Merkezi"  # Job Center
 art = "forum"
@@ -64,6 +135,11 @@ peaceful = true
 exits = [
     { at = [51, 72], to = "twin_city", land = [273, 287] },
 ]
+
+[[job_center.music]]
+areas = [[[34, 36], [69, 68]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
 
 # The client's subclass hall (map 6072) isn't in this client: it is the Job Center's art again.
 [subclass_center]
@@ -74,9 +150,19 @@ exits = [
     { at = [51, 72], to = "twin_city", land = [274, 185] },
 ]
 
+[[subclass_center.music]]
+areas = [[[34, 36], [69, 68]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
+
 [arena]
 name = "Arena"  # Arena
 art = "arena"
+
+[[arena.music]]
+areas = [[[29, 32], [69, 68]]]
+tracks = [{ track = "Snow", duration = 83 }]
+delay = 5
 
 [stable]
 name = "Ahır"  # Stable
@@ -86,18 +172,38 @@ exits = [
     { at = [41, 31], to = "twin_city", land = [258, 290] },
 ]
 
+[[stable.music]]
+areas = [[[0, 0], [49, 49]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
+
 [smithy]
 name = "Demirhane"  # Smithy
 art = "smith"
+
+[[smithy.music]]
+areas = [[[8, 5], [31, 36]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
 
 [grocery]
 name = "Bakkal"  # Grocery
 art = "grocery"
 peaceful = true
 
+[[grocery.music]]
+areas = [[[6, 8], [32, 32]]]
+tracks = [{ track = "Centralplains", duration = 67 }]
+delay = 5
+
 [birth_village]
 name = "Doğuş Köyü"  # Birth Village
 art = "newbie"
+
+[[birth_village.music]]
+areas = [[[2, 3], [127, 122]]]
+tracks = [{ track = "Land-loop", duration = 67 }]
+delay = 5
 
 [phoenix_castle]
 name = "Anka Kalesi"  # Phoenix Castle
@@ -109,17 +215,59 @@ exits = [
     { at = [5, 376], to = "twin_city", land = [807, 523] },
 ]
 
+[[phoenix_castle.music]]
+areas = [[[288, 80], [555, 149]]]
+tracks = [
+    { track = "Snow", duration = 67 },
+    { track = "Snow", duration = 83 },
+]
+delay = 5
+
+[[phoenix_castle.music]]
+areas = [[[116, 228], [634, 939]]]
+tracks = [
+    { track = "Snow", duration = 92 },
+    { track = "Snow", duration = 78 },
+]
+delay = 5
+
+[[phoenix_castle.music]]
+areas = [[[651, 296], [899, 625]]]
+tracks = [
+    { track = "Snow", duration = 78 },
+    { track = "Snow", duration = 92 },
+]
+delay = 5
+
 [sky_pass]
 name = "Gök Geçidi"  # Sky Pass
 art = "sky"
+
+[[sky_pass.music]]
+areas = [[[2, 5], [581, 584]]]
+tracks = [
+    { track = "BigMap", duration = 92 },
+    { track = "BigMap", duration = 78 },
+]
+delay = 5
 
 [tiger_cave]
 name = "Kaplan Mağarası"  # Tiger Cave
 art = "tiger"
 
+[[tiger_cave.music]]
+areas = [[[11, 10], [93, 91]]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [dragon_cave]
 name = "Ejder Mağarası"  # Dragon Cave
 art = "dragon"
+
+[[dragon_cave.music]]
+areas = [[[12, 14], [163, 153]]]
+tracks = [{ track = "Mountain", duration = 92 }]
+delay = 5
 
 [bird_island]
 name = "Kuş Adası"  # Bird Island
@@ -130,9 +278,43 @@ exits = [
     { at = [1014, 706], to = "twin_city", land = [526, 330] },
 ]
 
+[[bird_island.music]]
+areas = [[[600, 509], [984, 978]]]
+tracks = [
+    { track = "BigMap", duration = 83 },
+    { track = "BigMap", duration = 67 },
+]
+delay = 5
+
+[[bird_island.music]]
+areas = [[[25, 280], [593, 599]]]
+tracks = [
+    { track = "BigMap", duration = 92 },
+    { track = "BigMap", duration = 78 },
+]
+delay = 5
+
+[[bird_island.music]]
+areas = [[[248, 75], [381, 222]]]
+tracks = [
+    { track = "BigMap", duration = 83 },
+    { track = "BigMap", duration = 67 },
+]
+delay = 5
+
+[[bird_island.music]]
+areas = [[[164, 166], [235, 223]]]
+tracks = [{ track = "BigMap", duration = 67 }]
+delay = 5
+
 [kylin_cave]
 name = "Kilin Mağarası"  # Kylin Cave
 art = "qiling"
+
+[[kylin_cave.music]]
+areas = [[[3, 7], [93, 92]]]
+tracks = [{ track = "Desert", duration = 60 }]
+delay = 5
 
 [west_arena]
 name = "Batı Arenası"  # West Arena
@@ -141,6 +323,10 @@ art = "w-arena"
 [team_arena]
 name = "Takım Arenası"  # Team Arena
 art = "p-arena"
+
+[[team_arena.music]]
+tracks = [{ track = "DeadorHealth", duration = 92 }]
+delay = 5
 
 [ape_city]
 name = "Maymun Dağı"  # Ape City
@@ -151,9 +337,46 @@ exits = [
     { at = [376, 8], to = "twin_city", land = [524, 807] },
 ]
 
+[[ape_city.music]]
+areas = [[[74, 445], [503, 719]]]
+tracks = [
+    { track = "Mountain", duration = 60 },
+    { track = "Mountain", duration = 78 },
+]
+delay = 5
+
+[[ape_city.music]]
+areas = [[[64, 45], [352, 351]]]
+tracks = [
+    { track = "Mountain", duration = 92 },
+    { track = "Mountain", duration = 60 },
+]
+delay = 5
+
+[[ape_city.music]]
+areas = [[[402, 36], [871, 455]]]
+tracks = [
+    { track = "Mountain", duration = 60 },
+    { track = "Mountain", duration = 92 },
+]
+delay = 5
+
+[[ape_city.music]]
+areas = [[[536, 496], [929, 821]]]
+tracks = [
+    { track = "Mountain", duration = 78 },
+    { track = "Mountain", duration = 60 },
+]
+delay = 5
+
 [mine]
 name = "Maden Mağarası"  # Mine
 art = "mine"
+
+[[mine.music]]
+areas = [[[9, 4], [85, 83]]]
+tracks = [{ track = "Snow", duration = 92 }]
+delay = 5
 
 [brave_hall]
 name = "Yiğitler Salonu"  # Brave Hall
@@ -165,9 +388,35 @@ name = "Market"  # Market
 art = "street"
 peaceful = true
 
+[[market.music]]
+areas = [[[5, 6], [1004, 1005]]]
+tracks = [
+    { track = "Jianan", duration = 67 },
+    { track = "Jianan", duration = 83 },
+]
+delay = 5
+
 [guild_arena]
 name = "Lonca Arenası"  # Guild Arena
 art = "faction"
+
+[[guild_arena.music]]
+areas = [[[3, 0], [398, 233]]]
+intro = { track = "music03", duration = 30 }
+tracks = [
+    { track = "DeadorHealth", duration = 92 },
+    { track = "BigMap", duration = 60 },
+    { track = "Desert", duration = 83 },
+    { track = "Mountain", duration = 67 },
+    { track = "Snow", duration = 70 },
+    { track = "Shore", duration = 78 },
+]
+delay = 5
+
+[[guild_arena.music]]
+areas = [[[151, 243], [393, 396]]]
+tracks = [{ track = "Shore", duration = 92 }]
+delay = 5
 
 [star_land]
 name = "Yıldız Diyarı"  # Star Land
@@ -185,6 +434,11 @@ art = "house03"
 name = "Labirent"  # Labyrinth
 art = "s-task04"
 
+[[labyrinth.music]]
+areas = [[[5, 4], [939, 938]]]
+tracks = [{ track = "Jianan", duration = 60 }]
+delay = 5
+
 [glacier]
 name = "Buzul"  # Glacier
 art = "jokul01"
@@ -192,6 +446,15 @@ art = "jokul01"
 [gulf]
 name = "Körfez"  # Gulf
 art = "gulf"
+
+[[gulf.music]]
+areas = [[[0, 0], [1239, 1239]]]
+tracks = [
+    { track = "DeadorHealth", duration = 60 },
+    { track = "Snow", duration = 78 },
+    { track = "BigMap", duration = 70 },
+]
+delay = 5
 
 [ice_crypt_1]
 name = "Buz Mahzeni 1"  # Ice Crypt 1
@@ -273,13 +536,28 @@ art = "dgate"
 name = "Kayıp Şehir Meydanı"  # Lost City Square
 art = "dsquare"
 
+[[lost_city_square.music]]
+areas = [[[2, 6], [1001, 1005]]]
+tracks = [{ track = "Desert", duration = 92 }]
+delay = 5
+
 [lost_city_cloister]
 name = "Kayıp Şehir Manastırı"  # Lost City Cloister
 art = "dcloister"
 
+[[lost_city_cloister.music]]
+areas = [[[2, 6], [1001, 1005]]]
+tracks = [{ track = "Desert", duration = 92 }]
+delay = 5
+
 [lost_city_sigil]
 name = "Kayıp Şehir Mührü"  # Lost City Sigil
 art = "dsigil"
+
+[[lost_city_sigil.music]]
+areas = [[[2, 6], [1001, 1005]]]
+tracks = [{ track = "Desert", duration = 92 }]
+delay = 5
 
 [mansion]
 name = "Konak"  # Mansion
@@ -309,6 +587,11 @@ art = "2014vipholiday"
 name = "Hapishane"  # Jail
 art = "prison"
 revive = { map = "jail", at = [29, 72] }
+
+[[jail.music]]
+areas = [[[5, 4], [164, 163]]]
+tracks = [{ track = "BigMap", duration = 60 }]
+delay = 5
 
 [babel_tower]
 name = "Babil Kulesi"  # Babel Tower

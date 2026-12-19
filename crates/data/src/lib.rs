@@ -45,11 +45,29 @@ pub struct Map {
     pub peaceful: bool,
     pub clouds: bool,
     pub sandstorm: Option<Sandstorm>,
+    pub music: Vec<MusicRegion>,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
     /// Overrides to the map file, true for blocked and false for open.
     pub cells: BTreeMap<Cell, bool>,
     pub air: Option<Air>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MusicRegion {
+    #[serde(default)]
+    pub areas: Vec<[Cell; 2]>,
+    pub intro: Option<MusicTrack>,
+    pub tracks: Vec<MusicTrack>,
+    pub delay: u32,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MusicTrack {
+    pub track: String,
+    pub duration: u32,
 }
 
 /// Sandstorms that come and go over a map.
@@ -1314,6 +1332,8 @@ struct RawMap {
     #[serde(default)]
     clouds: bool,
     sandstorm: Option<Sandstorm>,
+    #[serde(default)]
+    music: Vec<MusicRegion>,
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
@@ -1472,6 +1492,25 @@ fn load() -> Result<Data, String> {
     };
     let mut maps = Vec::new();
     for (key, m) in &raw.maps {
+        for (i, region) in m.music.iter().enumerate() {
+            let at = format!("maps.toml: {key}.music region {}", i + 1);
+            if region.areas.is_empty() && i + 1 != m.music.len() {
+                return Err(format!("{at}: map-wide music must come last"));
+            }
+            for &[[x, y], [right, bottom]] in &region.areas {
+                if x > right || y > bottom {
+                    return Err(format!("{at}: reversed area corners"));
+                }
+            }
+            if region.tracks.is_empty() {
+                return Err(format!("{at}: empty playlist"));
+            }
+            for song in region.intro.iter().chain(&region.tracks) {
+                if song.duration == 0 || song.track.is_empty() || song.track.contains(['/', '\\']) {
+                    return Err(format!("{at}: invalid track {:?}", song.track));
+                }
+            }
+        }
         maps.push(Map {
             key: key.clone(),
             name: m.name.clone(),
@@ -1479,6 +1518,7 @@ fn load() -> Result<Data, String> {
             peaceful: m.peaceful,
             clouds: m.clouds,
             sandstorm: m.sandstorm.clone(),
+            music: m.music.clone(),
             cells: m.cells()?,
             air: m.air.clone(),
             revive: m
