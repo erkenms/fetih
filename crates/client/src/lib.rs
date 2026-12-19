@@ -112,7 +112,7 @@ fn args() -> Result<Args> {
             "--email" => a.email = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -5361,13 +5361,14 @@ impl Game {
 
     fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
         if self.ui.shortcuts_blocked()
-            || (self.hero.dead() && key != KeyCode::KeyI && key != KeyCode::KeyS)
+            || (self.hero.dead() && !matches!(key, KeyCode::KeyI | KeyCode::KeyS | KeyCode::KeyM))
         {
             return false;
         }
         let hit = match key {
             KeyCode::KeyI => self.ui.activate("130-1007"),
             KeyCode::KeyS => self.ui.toggle_status(),
+            KeyCode::KeyM => self.ui.toggle_minimap(),
             KeyCode::Space => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
             key if let Some(k) = QUICK_KEYS.iter().position(|&q| q == key) => {
@@ -6858,11 +6859,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     }
                 }
                 "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
+                "key" if text.as_deref() == Some("shift-m") => {
+                    // Held until a later `key m`, so `--shot` sees it.
+                    game.ui.show_big_map(!game.ui.shortcuts_blocked());
+                }
                 "key" => {
                     let name = text.as_deref().unwrap_or_default();
                     let key = match name {
                         "i" => KeyCode::KeyI,
                         "s" => KeyCode::KeyS,
+                        "m" => KeyCode::KeyM,
                         "space" => KeyCode::Space,
                         "a" => KeyCode::KeyA,
                         "q" => KeyCode::KeyQ,
@@ -6900,6 +6906,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         now,
                     );
                     game.gm.editor.key_up(key);
+                    if key == KeyCode::KeyM {
+                        game.ui.show_big_map(false);
+                    }
                     if taken || game.shortcut(key, game.game_mouse(&camera), now) {
                         held = false;
                     }
@@ -7430,6 +7439,7 @@ impl App {
         self.let_go();
         self.mods = ModifiersState::empty();
         self.game.arrow_keys.clear();
+        self.game.ui.show_big_map(false);
         self.game.gm_let_go();
     }
 
@@ -7690,6 +7700,15 @@ impl ApplicationHandler for App {
                         ) => {
                             self.game.arrow_keys.insert(code);
                         }
+                        PhysicalKey::Code(KeyCode::KeyM)
+                            if self.mods.shift_key()
+                                && !self.mods.control_key()
+                                && !self.mods.super_key()
+                                && !self.mods.alt_key()
+                                && !self.game.ui.shortcuts_blocked() =>
+                        {
+                            self.game.ui.show_big_map(true);
+                        }
                         PhysicalKey::Code(code)
                             if !self.mods.control_key()
                                 && !self.mods.super_key()
@@ -7706,6 +7725,9 @@ impl ApplicationHandler for App {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     self.game.gm.editor.key_up(code);
                     self.game.arrow_keys.remove(&code);
+                    if code == KeyCode::KeyM {
+                        self.game.ui.show_big_map(false);
+                    }
                 }
             }
             WindowEvent::Occluded(hidden) => self.occluded = hidden,
