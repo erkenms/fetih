@@ -532,6 +532,8 @@ pub enum Up {
         target: Target,
         action: u32,
     },
+    /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
+    CutJump(Cell),
     /// Casts skill `skill` (a magic type) at `aim`.
     Cast {
         skill: u32,
@@ -738,6 +740,11 @@ pub enum Down {
         id: u32,
         cell: Cell,
         step: Step,
+    },
+    /// Hero `id` broke off its jump over `cell`.
+    JumpCut {
+        id: u32,
+        cell: Cell,
     },
     Looked {
         id: u32,

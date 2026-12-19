@@ -115,6 +115,8 @@ enum Act {
         to: IVec2,
         /// The cells it leaps from and onto, over what stands between.
         leap: Option<(IVec2, IVec2)>,
+        /// How far over the ground it sets off from.
+        above: f32,
         start: f64,
         ms: f32,
         frame_ms: f32,
@@ -912,6 +914,7 @@ impl Hero {
             origin: self.pos,
             to,
             leap,
+            above: self.lift - self.ground,
             start: now,
             ms,
             frame_ms: ATTACK_FRAME_MS,
@@ -1156,7 +1159,7 @@ impl Hero {
             let h = |c| world.stacked(c) as f32;
             let d = from.distance(to);
             let base = self.movement.jump_ms;
-            let frame_ms = (base * d / 300.0 + 1.0).floor().max(base) / self.haste(now);
+            let frame_ms = rules::geo::jump_frame_ms(base, d) / self.haste(now);
             let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
             self.aim = facing(to - from);
             self.facing = self.aim;
@@ -1399,6 +1402,7 @@ impl Hero {
                 origin,
                 to,
                 leap,
+                above,
                 start,
                 ..
             } => {
@@ -1424,6 +1428,7 @@ impl Hero {
                         self.ground = self.lift.min(h(self.cell));
                     }
                 }
+                self.lift += above * (1.0 - t);
             }
             Act::Move { .. }
             | Act::Stand { .. }
@@ -1579,6 +1584,29 @@ impl Hero {
             scale: ROLE_SCALE,
             r_weapon_scale: self.r_weapon_scale,
         }
+    }
+
+    /// The cell it would come down on if it broke off its jump here: the one under it, or the
+    /// first ahead it can stand on.
+    pub fn below(&self, world: &World) -> Option<IVec2> {
+        let Act::Jump {
+            action: JUMP, to, ..
+        } = self.act
+        else {
+            return None;
+        };
+        let end = world.cell_to_world(to);
+        let steps = world::cells_between(self.pos, end).ceil().max(1.0);
+        (0..=steps as i32)
+            .map(|k| world.world_to_cell(self.pos.lerp(end, k as f32 / steps)))
+            .find(|&c| world.walkable(c))
+    }
+
+    /// Breaks off its jump over `cell`, still as high as it is, for a motion to carry on from.
+    pub fn cut_jump(&mut self, cell: IVec2, now: f64) {
+        self.halt();
+        self.cell = cell;
+        self.act = Act::Stand { since: now };
     }
 
     /// Where a jump under way lands.

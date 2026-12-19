@@ -690,6 +690,12 @@ impl Game {
         }
     }
 
+    /// The hero breaks off its jump over `cell`.
+    pub(crate) fn send_cut_jump(&mut self, cell: IVec2) {
+        self.send_synced(Up::CutJump(cell.to_array()));
+        self.online.sent.cell = cell;
+    }
+
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
         self.send_synced(Up::Cast { skill, aim });
@@ -1609,6 +1615,11 @@ impl Game {
                     p.hero.stop_gesture(now);
                     p.hero.run = step == Step::Run;
                     p.hero.walk_to_point(self.world.cell_to_world(cell));
+                }
+            }
+            Down::JumpCut { id, cell } => {
+                if let Some(p) = o.peer_mut(id) {
+                    p.hero.cut_jump(IVec2::from_array(cell), now);
                 }
             }
             Down::Looked { id, look } => {

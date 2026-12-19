@@ -1705,13 +1705,16 @@ impl Game {
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
         let direction_only = skill::directional(sort);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
+        let airborne_dash = (sort == skill::BLADE_TEMPEST)
+            .then(|| self.hero.below(&self.world))
+            .flatten();
         let origin_cell = if airborne_throw {
             self.hero.visual_cell(&self.world)
         } else {
             self.hero.cell
         };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
-            || (self.hero.busy() && !airborne_throw)
+            || (self.hero.busy() && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -1796,6 +1799,10 @@ impl Game {
             Aim::Cell(cell) => Some(net::Aim::Cell(cell.to_array())),
             Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
         };
+        if let Some(cell) = airborne_dash {
+            self.send_cut_jump(cell);
+            self.hero.cut_jump(cell, now);
+        }
         if let Some(net_aim) = net_aim {
             self.send_cast(id, net_aim);
         }
@@ -10158,6 +10165,42 @@ fn a_spell_is_cast_in_stride_and_between_blows() {
         game.update(now + 100.0 + skill::CAST_MS + f64::from(k) * 20.0);
     }
     assert_eq!(game.hero.cell, to);
+}
+
+#[test]
+fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
+    let Some(mut game) = test_game() else { return };
+    place(&mut game, &[]);
+    game.become_class(5, gm::Preset::Skilled);
+    let from = game.hero.cell;
+    let to = from + IVec2::new(6, 0);
+    assert!(game.world.can_jump(from, to));
+    game.hero.jump_to(to);
+    game.update(0.0);
+    for t in 1..=20 {
+        game.update(f64::from(t) * 20.0);
+    }
+    assert!(game.hero.airborne() && game.hero.lift() > 0.0);
+    let (pos, lift) = (game.hero.pos, game.hero.lift());
+    let over = game.hero.below(&game.world).unwrap();
+    assert!(over != from && over != to);
+    // Back the way it came.
+    game.spell = Some((11110, Aim::Cell(over - IVec2::new(0, 6))));
+    game.update(400.0);
+    assert!(!game.hero.airborne());
+    let end = game.hero.dash_dest().expect("it dashes at once");
+    assert_eq!(
+        end.x, over.x,
+        "from the cell under it, not where it would land"
+    );
+    game.update(410.0);
+    assert!(game.hero.pos.distance(pos) < 64.0, "it doesn't snap");
+    assert!(game.hero.lift() > lift * 0.5, "it comes down as it goes");
+    for t in 0..40 {
+        game.update(420.0 + f64::from(t) * 20.0);
+    }
+    assert_eq!(game.hero.cell, end);
+    assert_eq!(game.hero.lift(), game.world.stacked(end) as f32);
 }
 
 #[test]

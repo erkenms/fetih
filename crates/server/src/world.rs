@@ -31,6 +31,9 @@ const STRIDE: i32 = 20;
 /// standing may be spent at once, as a client's steps come in bursts.
 const RUN_CELL_MS: f64 = 100.0;
 const JUMP_MS: f64 = 400.0;
+/// `Movement::jump_ms`, and how late word of a jump's end may come.
+const JUMP_FRAME_MS: f32 = 33.0;
+const AIR_SLACK_MS: f64 = 250.0;
 const MOVE_SAVINGS_MS: f64 = 2000.0;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
@@ -417,6 +420,8 @@ struct Player {
     moved_at: f64,
     move_savings: f64,
     ghost_steps: glam::DVec2,
+    /// Its last jump: from where, to where, and until when it's in the air.
+    jump: Option<(IVec2, IVec2, f64)>,
     speed_preview: bool,
     editing: bool,
     dirty: bool,
@@ -984,6 +989,7 @@ impl World {
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
             ghost_steps: glam::DVec2::ZERO,
+            jump: None,
             speed_preview: false,
             editing: false,
             dirty: false,
@@ -2230,6 +2236,12 @@ impl World {
                 }
                 let p = self.place_player(conn, map, cell);
                 p.ghost_steps = steps;
+                p.jump = (step == net::Step::Jump).then(|| {
+                    let frame =
+                        rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
+                    let air = f64::from(rules::geo::JUMP_FRAMES * frame) / haste;
+                    (from, to, now + air + AIR_SLACK_MS)
+                });
                 (p.moved_at, p.move_savings, p.fight.busy_at) = (now, savings - cost, now);
                 if p.fight.status.mounted {
                     let vigor_cost = d as u32
@@ -2254,6 +2266,28 @@ impl World {
                         step,
                     },
                 );
+                self.refresh(conn);
+            }
+            Up::CutJump(cell) => {
+                let now = self.now();
+                let p = &self.players[&conn];
+                let (map, at) = (p.hero.map, IVec2::from_array(cell));
+                let over = p.jump.is_some_and(|(from, to, lands)| {
+                    let (way, off) = ((to - from).as_vec2(), (at - from).as_vec2());
+                    let along = (off.dot(way) / way.length_squared()).clamp(0.0, 1.0);
+                    p.cell() == to && now < lands && off.distance(way * along) <= 1.0
+                });
+                if !over
+                    || p.dead()
+                    || now < p.displaced_until
+                    || p.shackled(now)
+                    || p.fight.status.stunned(now)
+                    || !self.walkable(map, at)
+                {
+                    return;
+                }
+                self.place_player(conn, map, cell).jump = None;
+                self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }
             Up::Portal { map, cell } => {
@@ -6501,5 +6535,41 @@ mod tests {
         for (id, hp) in [1, 2].into_iter().zip(hp) {
             assert!(world.players[&id].hero.hp < hp, "{id} was hit");
         }
+    }
+
+    #[test]
+    fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let (map, from, to) = arena(&mut world, 6);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, from.to_array());
+        let way = (to - from) / 6;
+        let cut = |world: &mut World, cell: IVec2| {
+            world.handle(1, Up::CutJump(cell.to_array()));
+            world.players[&1].cell()
+        };
+        assert_eq!(cut(&mut world, from + way), from, "it isn't jumping");
+        world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+        let cell = to.to_array();
+        let step = net::Step::Jump;
+        world.handle(1, Up::Move { cell, step });
+        assert_eq!(world.players[&1].cell(), to);
+        assert_eq!(cut(&mut world, to + way * 2), to, "past its landing");
+        assert_eq!(cut(&mut world, from + way * 3), from + way * 3);
+        assert_eq!(cut(&mut world, from + way), from + way * 3, "only once");
+        assert!(
+            two.try_iter()
+                .any(|m| matches!(m, Down::JumpCut { id: 1, .. }))
+        );
+        // Long landed.
+        world.relocate(1, map, from.to_array());
+        world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+        world.handle(1, Up::Move { cell, step });
+        world.players.get_mut(&1).unwrap().jump.as_mut().unwrap().2 = 0.0;
+        assert_eq!(cut(&mut world, from + way * 3), to);
     }
 }

@@ -177,6 +177,13 @@ pub fn can_jump(
     can_leap(from, to, JUMP_RANGE, walkable, altitude)
 }
 
+/// How long a jump over `pixels` shows each of its `JUMP_FRAMES` frames, the shortest `base` ms.
+pub fn jump_frame_ms(base: f32, pixels: f32) -> f32 {
+    (base * pixels / 300.0 + 1.0).floor().max(base)
+}
+
+pub const JUMP_FRAMES: f32 = 20.0;
+
 /// Whether one that leaps `range` cells can so jump from `from` to `to`.
 pub fn can_leap(
     from: IVec2,
