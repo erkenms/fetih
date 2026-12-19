@@ -8,7 +8,7 @@ use tq::Vfs;
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
 use crate::skill::Skill;
-use crate::world::{self, JUMP_RANGE, STILL, World};
+use crate::world::{self, Body, GAP, JUMP_RANGE, STILL, World};
 
 const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
@@ -42,6 +42,25 @@ pub const CELLS_PER_CLIP: f32 = SQRT_2;
 /// How fast the model turns to where it's heading, in degrees a millisecond: a half turn
 /// takes 120 ms, quick enough to feel instant without popping.
 pub const TURN_DEG_MS: f32 = 1.5;
+/// Pressing into a monster this long (ms), it gives up the way it was going; pressing into
+/// heroes or NPCs with no way round, it passes through them after `PHASE_MS`.
+const STOP_MS: f64 = 200.0;
+const PHASE_MS: f64 = 450.0;
+/// Stopped short, it tries the same goal again after this long (ms).
+const RETRY_MS: f64 = 300.0;
+/// Someone come into the way ahead, it plans again at most this often (ms).
+const LOOK_MS: f64 = 150.0;
+/// Standing this deep in another role (cells) this long (ms), it steps off.
+const STACKED: f32 = 0.6;
+const STACKED_MS: f64 = 300.0;
+
+/// What the roles round it did to a step.
+#[derive(Clone, Copy, PartialEq)]
+enum Bump {
+    Clear,
+    Slid,
+    Stuck,
+}
 
 #[derive(PartialEq)]
 pub(crate) struct Movement {
@@ -265,6 +284,23 @@ pub struct Hero {
     /// The cell the last A* search went to, so steering within it doesn't search again.
     searched: Option<(IVec2, i32)>,
     chasing: Option<(IVec2, i32)>,
+    /// The roles it walks round, set before each update: none for another player's hero, which
+    /// goes where the server says.
+    pub bodies: Vec<Body>,
+    /// Sets it apart from one it stands on, so the two step off different ways.
+    pub seed: u32,
+    /// The goal and range it last planned for, to plan again when someone steps in the way.
+    planned: Option<(Vec2, i32)>,
+    /// Since when it has pressed into roles in its way, and whether all were heroes or NPCs.
+    wedged: Option<(f64, bool)>,
+    /// The goal it stopped short of, and when it tries again.
+    pause: Option<(IVec2, f64)>,
+    /// Passing through heroes and NPCs, with no way round them.
+    phasing: bool,
+    /// When it next looks whether someone has come into its way.
+    next_look: f64,
+    /// Since when it has stood deep in another role.
+    stacked: Option<f64>,
     queued_jump: Option<IVec2>,
     /// Charges rather than gallops while mounted with vigor.
     charge: bool,
@@ -341,6 +377,14 @@ impl Hero {
             settle: None,
             searched: None,
             chasing: None,
+            bodies: Vec::new(),
+            seed: 0,
+            planned: None,
+            wedged: None,
+            pause: None,
+            phasing: false,
+            next_look: 0.0,
+            stacked: None,
             queued_jump: None,
             charge: false,
             queued_turn: None,
@@ -620,6 +664,7 @@ impl Hero {
         self.chasing = None;
         self.queued_jump = None;
         self.charge = false;
+        (self.planned, self.wedged, self.pause) = (None, None, None);
     }
 
     pub fn gesture(
@@ -1118,7 +1163,7 @@ impl Hero {
                 self.route.clear();
                 self.hops = world.hops(self.pos, to).into();
             } else {
-                self.route = world.travel(self.pos, to).into();
+                self.route = world.travel(self.pos, to, &self.among()).into();
             }
         }
         let can_jump = !self.dead()
@@ -1133,7 +1178,9 @@ impl Hero {
             && !self.affords_jump(self.hops[0])
         {
             self.hops.clear();
-            self.route = world.travel(self.pos, world.cell_to_world(end)).into();
+            self.route = world
+                .travel(self.pos, world.cell_to_world(end), &self.among())
+                .into();
         }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
             // The farthest cell of the way one jump reaches.
@@ -1153,6 +1200,7 @@ impl Hero {
             .take()
             .filter(|_| can_jump)
             .and_then(|t| world.jump_target(self.cell, t))
+            .map(|c| self.clear_landing(world, c, now))
             .filter(|&c| self.affords_jump(c))
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
@@ -1185,13 +1233,15 @@ impl Hero {
             None => self.chasing = None,
             _ => {}
         }
+        self.look_ahead(world, now);
         if let Some((to, range)) = self.goal.take() {
-            self.plan(world, to, range);
+            self.plan(world, to, range, now);
         }
 
         let mut started = None;
         if self.route.is_empty() {
             self.charge = false;
+            self.phasing = false;
             if matches!(self.act, Act::Move { .. }) {
                 self.act = Act::Stand { since: now };
             }
@@ -1208,33 +1258,47 @@ impl Hero {
                     _ => self.stop_gesture(now),
                 }
             }
+            self.step_off(world, now);
         } else {
-            let feet = self.step_actions(now, vfs, db, model);
-            let step_ms = self.step_frame_ms(now);
-            let next = match &mut self.act {
-                Act::Move { frame, action } if feet.contains(action) => {
-                    let frames = model.frames(vfs, db, *action) as f32;
-                    *frame += dt / step_ms;
-                    (*frame >= frames).then_some(*frame % frames)
-                }
-                _ => Some(0.0),
-            };
-            if let Some(frame) = next {
-                if feet[0] != CHARGE {
-                    self.foot ^= 1;
-                }
-                let action = if model.clip(vfs, db, feet[self.foot]).is_some() {
-                    feet[self.foot]
-                } else {
-                    feet[0]
-                };
-                self.act = Act::Move { frame, action };
-                started = Some(action);
-            }
             let cells = dt * self.cells_per_ms(now, vfs, db, model);
-            if let Some(dir) = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells)
-            {
-                self.aim = facing(dir);
+            let from = self.pos;
+            let dir = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells);
+            let bump = self.collide(world, from, now);
+            if bump == Bump::Stuck {
+                if matches!(self.act, Act::Move { .. }) {
+                    self.act = Act::Stand { since: now };
+                }
+            } else {
+                let heading = if bump == Bump::Slid {
+                    Some(self.pos - from).filter(|d| *d != Vec2::ZERO)
+                } else {
+                    dir
+                };
+                if let Some(d) = heading {
+                    self.aim = facing(d);
+                }
+                let feet = self.step_actions(now, vfs, db, model);
+                let step_ms = self.step_frame_ms(now);
+                let next = match &mut self.act {
+                    Act::Move { frame, action } if feet.contains(action) => {
+                        let frames = model.frames(vfs, db, *action) as f32;
+                        *frame += dt / step_ms;
+                        (*frame >= frames).then_some(*frame % frames)
+                    }
+                    _ => Some(0.0),
+                };
+                if let Some(frame) = next {
+                    if feet[0] != CHARGE {
+                        self.foot ^= 1;
+                    }
+                    let action = if model.clip(vfs, db, feet[self.foot]).is_some() {
+                        feet[self.foot]
+                    } else {
+                        feet[0]
+                    };
+                    self.act = Act::Move { frame, action };
+                    started = Some(action);
+                }
             }
             self.cell = world.world_to_cell(self.pos);
             // Bridges and stairs rise at most 25 a cell; ease up them rather than pop.
@@ -1250,13 +1314,26 @@ impl Hero {
         started
     }
 
-    /// Routes to `to`, searching only when a straight walk won't do and the goal cell changed.
-    fn plan(&mut self, world: &World, to: Vec2, range: i32) {
+    /// Routes to `to`, searching only when a straight walk won't do and the goal cell changed;
+    /// round the roles in the way, and not at once to a goal it was just stopped short of.
+    fn plan(&mut self, world: &World, to: Vec2, range: i32, now: f64) {
         let cell = world.world_to_cell(to);
+        self.planned = Some((to, range));
+        if self
+            .pause
+            .is_some_and(|(at, until)| at == cell && now < until)
+        {
+            self.route.clear();
+            self.searched = None;
+            // Still on its way: it tries again once the pause is over.
+            self.goal = Some((to, range));
+            return;
+        }
+        let bodies = self.among();
         if range == 0 && world::cells_between(self.pos, to) < STILL {
             self.route.clear();
             self.searched = None;
-        } else if range == 0 && world.clear_walk(self.pos, to) {
+        } else if range == 0 && world.clear_among(self.pos, to, &bodies) {
             self.route = VecDeque::from([to]);
             self.searched = None;
         } else if self.searched == Some((cell, range)) {
@@ -1265,13 +1342,158 @@ impl Hero {
             match self.route.back_mut() {
                 Some(last) if range == 0 && world.world_to_cell(*last) == cell => *last = to,
                 Some(_) => {}
-                None if range == 0 => self.route.extend(world.toward(self.pos, to)),
+                None if range == 0 => self.route.extend(world.toward(self.pos, to, &bodies)),
                 None => {}
             }
         } else {
-            self.route = world.route(self.pos, to, range).into();
+            self.route = world.route_among(self.pos, to, range, &bodies).into();
             self.searched = Some((cell, range));
         }
+    }
+
+    /// Plans again when someone has come into the stretch it's walking, before it gets there.
+    fn look_ahead(&mut self, world: &World, now: f64) {
+        let Some(&next) = self.route.front() else {
+            return;
+        };
+        if !self.solid(now) || now < self.next_look {
+            return;
+        }
+        let bodies = self.among();
+        if world.clear_among(self.pos, next, &bodies) {
+            return;
+        }
+        self.next_look = now + LOOK_MS;
+        self.searched = None;
+        if self.planned.is_some() {
+            self.goal = self.goal.or(self.planned);
+        } else if let Some(&end) = self.route.back() {
+            self.route = world.travel(self.pos, end, &bodies).into();
+        }
+    }
+
+    /// Whether it walks round others: alive, on the ground, and told who stands near.
+    fn solid(&self, now: f64) -> bool {
+        !self.dead() && !self.flying(now) && !self.bodies.is_empty()
+    }
+
+    /// The roles it walks round now: while it passes through heroes and NPCs, monsters only.
+    fn among(&self) -> Vec<Body> {
+        self.bodies
+            .iter()
+            .filter(|b| !(self.phasing && b.soft))
+            .copied()
+            .collect()
+    }
+
+    /// Keeps the step it just took from `from` out of the roles round it: it slides round one
+    /// it brushes, plans again round one in its way, and gives up, or passes through heroes and
+    /// NPCs, when that doesn't help.
+    fn collide(&mut self, world: &World, from: Vec2, now: f64) -> Bump {
+        if !self.solid(now) {
+            (self.wedged, self.phasing) = (None, false);
+            return Bump::Clear;
+        }
+        let want = self.pos;
+        let got = world.shove(from, want, &self.bodies, self.phasing);
+        let at = world.cell_at(got);
+        if self.phasing
+            && !self
+                .bodies
+                .iter()
+                .any(|b| b.soft && b.at.distance(at) < GAP + 0.1)
+        {
+            self.phasing = false;
+        }
+        if got == want {
+            self.wedged = None;
+            return Bump::Clear;
+        }
+        self.pos = got;
+        // On from here, not back onto the line it was walking.
+        if let Some(&next) = self.route.front() {
+            self.leg = (got, next);
+        }
+        let (asked, gone) = (
+            world::cells_between(from, want),
+            world::cells_between(from, got),
+        );
+        if gone >= 0.25 * asked {
+            self.wedged = None;
+            return Bump::Slid;
+        }
+        let soft = self
+            .bodies
+            .iter()
+            .filter(|b| b.at.distance(at) < GAP + 0.05)
+            .all(|b| b.soft);
+        let (since, soft) = match self.wedged {
+            Some((since, all)) => (since, all && soft),
+            None => {
+                self.searched = None;
+                if self.planned.is_some() {
+                    self.goal = self.goal.or(self.planned);
+                } else if let Some(&end) = self.route.back() {
+                    self.route = world.travel(got, end, &self.among()).into();
+                }
+                (now, soft)
+            }
+        };
+        self.wedged = Some((since, soft));
+        if soft && now - since >= PHASE_MS {
+            (self.phasing, self.wedged) = (true, None);
+        } else if !soft && now - since >= STOP_MS {
+            if let Some((to, _)) = self.planned {
+                self.pause = Some((world.world_to_cell(to), now + RETRY_MS));
+            }
+            self.route.clear();
+            self.wedged = None;
+        }
+        if gone > 1e-4 { Bump::Slid } else { Bump::Stuck }
+    }
+
+    /// Steps off a role it has stood deep in a while: one it came into the world on, landed on,
+    /// or that walked into it.
+    fn step_off(&mut self, world: &World, now: f64) {
+        let at = world.cell_at(self.pos);
+        let deep = self.solid(now)
+            && matches!(self.act, Act::Stand { .. })
+            && !self.ordered()
+            && self.bodies.iter().any(|b| b.at.distance(at) < STACKED);
+        if !deep {
+            self.stacked = None;
+            return;
+        }
+        let since = *self.stacked.get_or_insert(now);
+        if now - since >= STACKED_MS
+            && let Some(spot) = world.open_spot(self.pos, &self.bodies, self.seed)
+        {
+            self.route = VecDeque::from([spot]);
+            self.stacked = None;
+        }
+    }
+
+    /// Where a jump to `cell` lands clear of the roles round it: there, or the cell beside it
+    /// nearest, that the jump reaches.
+    fn clear_landing(&self, world: &World, cell: IVec2, now: f64) -> IVec2 {
+        let free = |c: IVec2| {
+            self.bodies
+                .iter()
+                .all(|b| b.at.distance(c.as_vec2()) >= GAP)
+        };
+        if !self.solid(now) || free(cell) {
+            return cell;
+        }
+        (-1..=1)
+            .flat_map(|y| (-1..=1).map(move |x| cell + IVec2::new(x, y)))
+            .filter(|&c| c != self.cell && free(c) && world.can_jump(self.cell, c))
+            .min_by_key(|&c| {
+                (
+                    (c - cell).length_squared(),
+                    (c - self.cell).length_squared(),
+                )
+            })
+            .unwrap_or(cell)
     }
 
     pub fn running(&self, now: f64) -> bool {

@@ -544,6 +544,30 @@ impl World {
         geo::walkable_line(from, dir, steps, |cell| m.walkable(cell))
     }
 
+    /// Where `target`, thrown from `from` toward `to`, comes to rest: the cell nearest `to` on
+    /// the way that's walkable and no other role holds, else where it stands.
+    pub(super) fn landing(
+        &mut self,
+        map: data::MapId,
+        target: Target,
+        from: IVec2,
+        to: IVec2,
+    ) -> IVec2 {
+        let (hero, monster) = match target {
+            Target::Hero(q) => (Some(q), None),
+            Target::Monster(m) => (None, Some(m)),
+        };
+        let held = self.holders(map, from, paces(from, to) + 1, hero, monster);
+        let Some(m) = self.map(map) else {
+            return from;
+        };
+        geo::line(from, to)
+            .into_iter()
+            .rev()
+            .find(|&c| m.walkable(c) && !held.contains(&c))
+            .unwrap_or(from)
+    }
+
     pub(super) fn schedule(&mut self, at: f64, what: Pending) {
         self.pending.push((at, what));
     }
@@ -3338,19 +3362,28 @@ impl World {
                     (2, Displacement::Knockback)
                 };
                 let to = self.walkable_line(map, cell, away.as_vec2(), steps);
+                let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, motion, spell, now);
             }
             STAR_ARROW => {
                 let to = self.walkable_line(map, cell, (cell - from).as_vec2(), STAR_ARROW_PUSH);
+                let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, Displacement::Knockback, spell, now);
             }
             CRIPPLING_PALM => {
                 self.map(map);
+                let (hero, monster) = match target {
+                    Target::Hero(q) => (Some(q), None),
+                    Target::Monster(m) => (None, Some(m)),
+                };
+                let held = self.holders(map, here, 2, hero, monster);
                 let to = self
                     .maps
                     .get(&map)
                     .and_then(Option::as_ref)
-                    .and_then(|m| geo::strike_landing(cell, here, |c| m.walkable(c)))
+                    .and_then(|m| {
+                        geo::strike_landing(cell, here, |c| m.walkable(c) && !held.contains(&c))
+                    })
                     .unwrap_or(cell);
                 self.displace(by, target, to, Displacement::Drag, spell, now);
                 let rank = &s.ranks[level];
@@ -3382,6 +3415,11 @@ impl World {
     /// Mortal Drag's hook takes hold.
     fn land_drag(&mut self, by: u32, target: Target, to: IVec2, now: f64) {
         if self.players.get(&by).is_some_and(|p| !p.dead()) && self.hostile(by, target, now) {
+            let map = self.players[&by].hero.map;
+            let to = match self.target_cell(target) {
+                Some(from) => self.landing(map, target, from, to),
+                None => to,
+            };
             let level = self.players[&by]
                 .hero
                 .skills

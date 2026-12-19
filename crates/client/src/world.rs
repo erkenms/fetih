@@ -7,6 +7,25 @@ use net::MapId;
 use tq::Vfs;
 use tq::map::{DMap, Puzzle, ani, scene};
 
+/// Another role the hero walks round: where it stands, in cells (`World::cell_at`), and whether
+/// the hero may pass through it once there's no way round (a hero or an NPC, not a monster).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Body {
+    pub at: Vec2,
+    pub soft: bool,
+}
+
+/// How near two roles' middles come, in cells: each fills its own cell, and one walks between
+/// two that stand a cell apart.
+pub const GAP: f32 = 0.9;
+/// How wide of a role a planned way keeps: a little more than `GAP`, so walking it never rubs.
+const CLEARANCE: f32 = 0.95;
+/// Searches keep off the roles this near the hero, in cells; those farther will have moved on.
+const NEAR: i32 = 12;
+/// What a way through a hero or NPC costs a search, as so many straight steps (10 each): it goes
+/// round them when it can.
+const THROUGH: i32 = 120;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Portal {
     pub cell: IVec2,
@@ -402,6 +421,11 @@ impl World {
         cell_delta(p - cell_to_world(self.width, IVec2::ZERO))
     }
 
+    /// The world point `c` cells from the first cell's middle: `cell_at` the other way.
+    pub fn point_at(&self, c: Vec2) -> Vec2 {
+        cell_to_world(self.width, IVec2::ZERO) + world_delta(c)
+    }
+
     fn at(&self, c: IVec2) -> Option<usize> {
         ((0..self.width).contains(&c.x) && (0..self.height).contains(&c.y))
             .then(|| (c.y * self.width + c.x) as usize)
@@ -541,6 +565,116 @@ impl World {
         self.reach(from, to) >= 1.0 && self.walkable(self.world_to_cell(to))
     }
 
+    /// And passes `bodies` no nearer than `CLEARANCE`, or than it already stands.
+    pub fn clear_among(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> bool {
+        self.clear_walk(from, to) && self.body_reach(from, to, bodies) >= 1.0
+    }
+
+    /// How far (0 to 1) a straight walk from `from` to `to` gets before it comes nearer one of
+    /// `bodies` than `CLEARANCE`, or nearer at all than it already stands.
+    fn body_reach(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> f32 {
+        let (a, d) = (self.cell_at(from), cell_delta(to - from));
+        let len2 = d.length_squared();
+        if len2 < 1e-8 {
+            return 1.0;
+        }
+        bodies.iter().fold(1.0, |reach, body| {
+            let f = a - body.at;
+            let keep = CLEARANCE.min(f.length()) - 1e-4;
+            // Where |f + d t| = keep, entering.
+            let (b, c) = (f.dot(d), f.length_squared() - keep * keep);
+            let disc = b * b - len2 * c;
+            if b >= 0.0 || disc < 0.0 {
+                return reach;
+            }
+            let t = (-b - disc.sqrt()) / len2;
+            if t <= 1.0 {
+                reach.min(t.max(0.0))
+            } else {
+                reach
+            }
+        })
+    }
+
+    /// The cells of `bodies` within `NEAR` of `around` a search keeps off: true for a monster's,
+    /// which it can't pass, false for a hero's or an NPC's, which it can at a cost.
+    fn held(&self, around: IVec2, bodies: &[Body]) -> HashMap<IVec2, bool> {
+        let mut held = HashMap::new();
+        for b in bodies {
+            let c = b.at.round().as_ivec2();
+            if (c - around).abs().max_element() <= NEAR {
+                *held.entry(c).or_insert(false) |= !b.soft;
+            }
+        }
+        held
+    }
+
+    /// Where a step from `from` toward `to` ends among `bodies`: past one it would walk into,
+    /// round its side; at `from` where it's caught between two or a role and a wall. One it
+    /// already stands in lets it go any way but deeper; with `phase`, heroes and NPCs not at all.
+    pub fn shove(&self, from: Vec2, to: Vec2, bodies: &[Body], phase: bool) -> Vec2 {
+        let a = self.cell_at(from);
+        let mut p = self.cell_at(to);
+        let reach = GAP + (p - a).length() + 0.1;
+        let near: Vec<(Vec2, f32)> = bodies
+            .iter()
+            .filter(|b| !(phase && b.soft) && b.at.distance(a) < reach)
+            .map(|b| (b.at, GAP.min(a.distance(b.at))))
+            .collect();
+        if near.is_empty() {
+            return to;
+        }
+        for _ in 0..4 {
+            let mut pushed = false;
+            for &(at, keep) in &near {
+                let off = p - at;
+                let d = off.length();
+                if d < keep - 1e-4 {
+                    let out = if d > 1e-4 {
+                        off / d
+                    } else {
+                        (a - at).try_normalize().unwrap_or(Vec2::X)
+                    };
+                    p = at + out * keep;
+                    pushed = true;
+                }
+            }
+            if !pushed {
+                break;
+            }
+        }
+        if near.iter().any(|&(at, keep)| p.distance(at) < keep - 1e-3) {
+            return from;
+        }
+        let end = self.point_at(p);
+        if end != to && !self.clear_walk(from, end) {
+            return from;
+        }
+        end
+    }
+
+    /// The middle of the cell nearest `at` (within 2) it can walk straight to and stand on clear
+    /// of `bodies`; `seed` picks among equals, so two on one spot step off different ways.
+    pub fn open_spot(&self, at: Vec2, bodies: &[Body], seed: u32) -> Option<Vec2> {
+        let cell = self.world_to_cell(at);
+        let mut spots: Vec<(f32, u32, Vec2)> = (-2..=2)
+            .flat_map(|y| (-2..=2).map(move |x| cell + IVec2::new(x, y)))
+            .filter(|&c| self.walkable(c))
+            .map(|c| self.cell_to_world(c))
+            .filter(|&p| {
+                let c = self.cell_at(p);
+                bodies.iter().all(|b| b.at.distance(c) >= CLEARANCE) && self.clear_walk(at, p)
+            })
+            .map(|p| {
+                let off = (self.world_to_cell(p) - cell + IVec2::splat(2)).as_uvec2();
+                let turn = (off.y * 5 + off.x).wrapping_add(seed.wrapping_mul(7)) % 25;
+                (cells_between(at, p), turn, p)
+            })
+            .collect();
+        spots.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        spots.first().map(|&(.., p)| p)
+    }
+
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
     fn reach(&self, from: Vec2, to: Vec2) -> f32 {
         self.trace(from, to, |cell, next, corner| {
@@ -610,25 +744,36 @@ impl World {
     /// Straight when nothing is in the way; round it when the way round is short; otherwise
     /// `to` only gives the direction, walked until a wall and then along it.
     pub fn route(&self, from: Vec2, to: Vec2, range: i32) -> Vec<Vec2> {
-        if range == 0 && self.clear_walk(from, to) {
+        self.route_among(from, to, range, &[])
+    }
+
+    /// The same, round `bodies`; a goal one stands on is gone to the cell beside it.
+    pub fn route_among(&self, from: Vec2, to: Vec2, range: i32, bodies: &[Body]) -> Vec<Vec2> {
+        if range == 0 && self.clear_among(from, to, bodies) {
             return vec![to];
         }
         let start = self.world_to_cell(from);
         let goal = self.world_to_cell(to);
         if range == 0 && !self.walkable(goal) {
-            return self.toward(from, to).into_iter().collect();
+            return self.toward(from, to, bodies).into_iter().collect();
         }
-        let max_cost = if range == 0 {
+        let held = self.held(start, bodies);
+        let (range, exact) = if range == 0 && held.contains_key(&goal) {
+            (1, false)
+        } else {
+            (range, range == 0)
+        };
+        let max_cost = if exact {
             (MAX_DETOUR * 10.0) as i32
         } else {
             i32::MAX
         };
         let mut points: Vec<Vec2> = self
-            .search(start, goal, range, max_cost, BUDGET)
+            .search(start, goal, range, max_cost, BUDGET, &held)
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
-        if range == 0 {
+        if exact {
             // A detour past a screen's walk, or more than twice the straight way, is not
             // what a click or a held cursor means.
             let straight = cells_between(from, to);
@@ -639,24 +784,26 @@ impl World {
                 .sum();
             let reached = points.last() == Some(&self.cell_to_world(goal));
             if !reached || long > MAX_DETOUR || long > 2.0 * straight + 4.0 {
-                return self.toward(from, to).into_iter().collect();
+                return self.toward(from, to, bodies).into_iter().collect();
             }
             if let Some(last) = points.last_mut() {
                 *last = to;
             }
         }
-        self.taut(from, &points)
+        self.taut(from, &points, bodies)
     }
 
     /// The whole way to `to`, however far round, for a goal picked on the minimap: an A* path
-    /// pulled taut, or the way to the closest cell it can reach.
-    pub fn travel(&self, from: Vec2, to: Vec2) -> Vec<Vec2> {
-        if self.clear_walk(from, to) {
+    /// pulled taut, or the way to the closest cell it can reach; round `bodies` near `from`.
+    pub fn travel(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> Vec<Vec2> {
+        if self.clear_among(from, to, bodies) {
             return vec![to];
         }
+        let start = self.world_to_cell(from);
         let goal = self.world_to_cell(to);
+        let held = self.held(start, bodies);
         let mut points: Vec<Vec2> = self
-            .hops(from, to)
+            .search(start, goal, 0, i32::MAX, usize::MAX, &held)
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
@@ -665,7 +812,7 @@ impl World {
         {
             *last = to;
         }
-        self.taut(from, &points)
+        self.taut(from, &points, bodies)
     }
 
     /// The cells of the whole way to `to`, however far round.
@@ -676,11 +823,12 @@ impl World {
             0,
             i32::MAX,
             usize::MAX,
+            &HashMap::new(),
         )
     }
 
     /// `points` from `from` with each corner the straight walk can skip left out.
-    fn taut(&self, from: Vec2, points: &[Vec2]) -> Vec<Vec2> {
+    fn taut(&self, from: Vec2, points: &[Vec2], bodies: &[Body]) -> Vec<Vec2> {
         let mut out = Vec::new();
         let mut at = from;
         // Off its cell's centre, the walk to the first cell may clip a corner beside it.
@@ -694,7 +842,7 @@ impl World {
         let mut i = 0;
         while i < points.len() {
             let mut j = i;
-            while j + 1 < points.len() && self.clear_walk(at, points[j + 1]) {
+            while j + 1 < points.len() && self.clear_among(at, points[j + 1], bodies) {
                 j += 1;
             }
             at = points[j];
@@ -704,9 +852,9 @@ impl World {
         out
     }
 
-    /// As far as a straight walk toward `to` goes; when a wall is right ahead, along it, the
-    /// way the cursor leans.
-    pub fn toward(&self, from: Vec2, to: Vec2) -> Option<Vec2> {
+    /// As far as a straight walk toward `to` goes, short of `bodies`; when a wall is right
+    /// ahead, along it, the way the cursor leans.
+    pub fn toward(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> Option<Vec2> {
         const SHY: f32 = 0.05;
         let d = cell_delta(to - from);
         let mut best: Option<(f32, Vec2)> = None;
@@ -715,7 +863,12 @@ impl World {
             if len < STILL {
                 continue;
             }
-            let go = len * self.reach(from, from + world_delta(dir)) - SHY;
+            let end = from + world_delta(dir);
+            let go = len
+                * self
+                    .reach(from, end)
+                    .min(self.body_reach(from, end, bodies))
+                - SHY;
             if go < STILL || best.is_some_and(|(b, _)| b >= go) {
                 continue;
             }
@@ -736,11 +889,12 @@ impl World {
 
     #[cfg(test)]
     fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
-        self.search(from, to, range, i32::MAX, BUDGET)
+        self.search(from, to, range, i32::MAX, BUDGET, &HashMap::new())
     }
 
     /// A* that gives up on ways costing more than `max_cost` (10 a straight step), or after
-    /// looking at `budget` cells.
+    /// looking at `budget` cells; off the cells monsters hold, through those heroes and NPCs
+    /// hold only at a cost (`held`).
     fn search(
         &self,
         from: IVec2,
@@ -748,6 +902,7 @@ impl World {
         range: i32,
         max_cost: i32,
         budget: usize,
+        held: &HashMap<IVec2, bool>,
     ) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
@@ -787,14 +942,19 @@ impl World {
             if expanded > budget {
                 break;
             }
+            let free = |to: IVec2| self.can_step(c, to) && held.get(&to) != Some(&true);
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
-                let ng = g + if i < 4 { 10 } else { 14 };
+                let through = if held.get(&nb) == Some(&false) {
+                    THROUGH
+                } else {
+                    0
+                };
+                let ng = g + if i < 4 { 10 } else { 14 } + through;
                 // A diagonal rounds a corner only past open cells either side, as a straight walk does.
-                let corner = i >= 4
-                    && !(self.can_step(c, c + IVec2::new(d.x, 0))
-                        && self.can_step(c, c + IVec2::new(0, d.y)));
-                if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || corner || !self.can_step(c, nb) {
+                let corner =
+                    i >= 4 && !(free(c + IVec2::new(d.x, 0)) && free(c + IVec2::new(0, d.y)));
+                if seen.get(&nb).is_some_and(|&(s, _)| s <= ng) || corner || !free(nb) {
                     continue;
                 }
                 let nh = h(nb);
@@ -1361,6 +1521,210 @@ mod tests {
         assert!(world.clear_walk(a, world.cell_to_world(IVec2::new(4, 2))));
     }
 
+    fn body(x: f32, y: f32, soft: bool) -> Body {
+        Body {
+            at: Vec2::new(x, y),
+            soft,
+        }
+    }
+
+    /// How near any of `bodies` the walk along `points` from `from` comes, in cells.
+    fn nearest(world: &World, from: Vec2, points: &[Vec2], bodies: &[Body]) -> f32 {
+        let mut near = f32::INFINITY;
+        let mut at = world.cell_at(from);
+        for &p in points {
+            let to = world.cell_at(p);
+            for b in bodies {
+                let d = to - at;
+                let t = ((b.at - at).dot(d) / d.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                near = near.min((at + d * t).distance(b.at));
+            }
+            at = to;
+        }
+        near
+    }
+
+    /// Walks as the hero does, frame by frame: along a planned way, slid round who it brushes,
+    /// planning again once it presses into someone, and stopping if that doesn't help. The
+    /// steps it took, and where it ended.
+    fn walk(world: &World, from: Vec2, to: Vec2, bodies: &[Body]) -> (Vec<Vec2>, Vec2) {
+        let mut pos = from;
+        let mut route: VecDeque<Vec2> = world.route_among(pos, to, 0, bodies).into();
+        let mut leg = (Vec2::NAN, Vec2::NAN);
+        let mut steps = Vec::new();
+        let (mut pressed, mut looked) = (0, 0u32);
+        for _ in 0..2000 {
+            if route.is_empty() {
+                break;
+            }
+            // Someone in the stretch ahead: it plans again.
+            if route
+                .front()
+                .is_some_and(|&next| !world.clear_among(pos, next, bodies))
+                && looked == 0
+            {
+                route = world.route_among(pos, to, 0, bodies).into();
+                looked = 9;
+            }
+            looked = looked.saturating_sub(1);
+            let Some(_) = route.front() else { break };
+            let start = pos;
+            advance(&mut pos, &mut leg, &mut route, 0.15);
+            let want = pos;
+            pos = world.shove(start, want, bodies, false);
+            if pos != want
+                && let Some(&next) = route.front()
+            {
+                leg = (pos, next);
+            }
+            let (asked, gone) = (cells_between(start, want), cells_between(start, pos));
+            if gone < 0.25 * asked {
+                pressed += 1;
+                match pressed {
+                    1 => route = world.route_among(pos, to, 0, bodies).into(),
+                    3.. => route.clear(),
+                    _ => {}
+                }
+            } else {
+                pressed = 0;
+            }
+            if pos != start {
+                steps.push(pos - start);
+            }
+        }
+        (steps, pos)
+    }
+
+    #[test]
+    fn a_walk_slides_round_a_role_it_brushes_and_never_into_it() {
+        let world = flat_world(16);
+        let roles = [body(7.0, 7.0, false)];
+        let from = world.point_at(Vec2::new(3.0, 7.3));
+        let to = world.point_at(Vec2::new(11.0, 7.3));
+        let mut pos = from;
+        let mut leg = (Vec2::NAN, Vec2::NAN);
+        let mut route = VecDeque::from([to]);
+        for _ in 0..200 {
+            let start = pos;
+            advance(&mut pos, &mut leg, &mut route, 0.1);
+            let want = pos;
+            pos = world.shove(start, want, &roles, false);
+            if pos != want {
+                leg = (pos, to);
+            }
+            assert!(world.cell_at(pos).distance(roles[0].at) >= GAP - 1e-3);
+            assert!(
+                cells_between(start, pos) > 0.02 || route.is_empty(),
+                "stuck at {pos}"
+            );
+        }
+        assert_eq!(pos, to);
+    }
+
+    #[test]
+    fn a_way_goes_round_a_role_and_beside_one_on_the_goal() {
+        let world = flat_world(16);
+        let roles = [body(7.0, 7.0, false)];
+        let from = world.point_at(Vec2::new(3.0, 7.0));
+        let to = world.point_at(Vec2::new(11.0, 7.0));
+        assert!(!world.clear_among(from, to, &roles));
+        let way = world.route_among(from, to, 0, &roles);
+        assert_eq!(way.last(), Some(&to));
+        assert!(nearest(&world, from, &way, &roles) >= GAP, "{way:?}");
+
+        let on = world.route_among(from, world.cell_to_world(IVec2::splat(7)), 0, &roles);
+        let end = world.world_to_cell(*on.last().unwrap());
+        assert_eq!((end - IVec2::splat(7)).abs().max_element(), 1, "{on:?}");
+        assert!(nearest(&world, from, &on, &roles) >= GAP);
+    }
+
+    #[test]
+    fn a_hero_or_npc_in_a_doorway_is_passed_but_a_monster_is_not() {
+        // A wall down x = 6 with a door at (6, 5).
+        let mut world = flat_world(12);
+        for y in 0..12 {
+            if y != 5 {
+                world.set_blocked([6, y], true);
+            }
+        }
+        let from = world.cell_to_world(IVec2::new(2, 5));
+        let to = world.cell_to_world(IVec2::new(10, 5));
+        let through = |soft| {
+            let way = world.route_among(from, to, 0, &[body(6.0, 5.0, soft)]);
+            way.last().is_some_and(|&p| world.world_to_cell(p).x > 6)
+        };
+        assert!(through(true), "a hero in the door is passed through");
+        assert!(!through(false), "a monster in the door is not");
+        // With a way round, even a hero is walked round.
+        let open = flat_world(12);
+        let way = open.route_among(from, to, 0, &[body(6.0, 5.0, true)]);
+        assert!(nearest(&open, from, &way, &[body(6.0, 5.0, true)]) >= GAP);
+    }
+
+    #[test]
+    fn two_on_one_spot_step_off_different_ways() {
+        let world = flat_world(12);
+        let at = world.cell_to_world(IVec2::splat(5));
+        let here = [body(5.0, 5.0, true)];
+        let a = world.open_spot(at, &here, 1).unwrap();
+        let b = world.open_spot(at, &here, 2).unwrap();
+        assert_ne!(a, b);
+        for spot in [a, b] {
+            assert!(world.cell_at(spot).distance(here[0].at) >= GAP);
+            assert!(cells_between(at, spot) < 1.5);
+        }
+        // From exactly on another, any way out is free.
+        let out = world.shove(at, a, &here, false);
+        assert_eq!(out, a);
+    }
+
+    #[test]
+    fn walking_through_crowds_never_jitters_nor_enters_a_role() {
+        let mut rng = crate::monster::Rng(0x5eed_1234);
+        let mut arrived = 0;
+        for _ in 0..300 {
+            let world = flat_world(24);
+            let mut roles = Vec::new();
+            for _ in 0..rng.range(1, 9) {
+                let c = IVec2::new(rng.range(6, 17) as i32, rng.range(6, 17) as i32);
+                if roles.iter().all(|b: &Body| b.at != c.as_vec2()) {
+                    roles.push(body(c.x as f32, c.y as f32, rng.below(2) == 0));
+                }
+            }
+            let side = |rng: &mut crate::monster::Rng| rng.range(10, 90) as f32 / 10.0;
+            let from = world.point_at(Vec2::new(side(&mut rng), 1.0 + side(&mut rng) / 4.0));
+            let to = world.point_at(Vec2::new(
+                side(&mut rng) + 12.0,
+                20.0 + side(&mut rng) / 4.0,
+            ));
+            let (steps, end) = walk(&world, from, to, &roles);
+            let mut at = world.cell_at(from);
+            // Where it turned more than a right angle: once in a while, as it finds a way round,
+            // but never back and forth.
+            let mut turns = Vec::new();
+            for (i, step) in steps.iter().enumerate() {
+                let next = world.cell_at(world.point_at(at) + *step);
+                for b in &roles {
+                    let keep = GAP.min(at.distance(b.at));
+                    assert!(next.distance(b.at) >= keep - 2e-3, "{next} inside {b:?}");
+                }
+                if i > 0 && cell_delta(steps[i - 1]).dot(cell_delta(*step)) < 0.0 {
+                    assert!(
+                        turns.last().is_none_or(|&t| i - t > 4),
+                        "back and forth at {next}"
+                    );
+                    turns.push(i);
+                }
+                at = next;
+            }
+            assert!(turns.len() <= 3, "{} turns: {roles:?}", turns.len());
+            if cells_between(end, to) < 0.3 {
+                arrived += 1;
+            }
+        }
+        assert!(arrived > 250, "only {arrived} of 300 walks got there");
+    }
+
     #[test]
     fn route_goes_round_a_short_wall_but_not_a_long_one() {
         let mut world = flat_world(12);
@@ -1460,6 +1824,71 @@ mod tests {
             assert_eq!(hero.pos, back);
             assert_eq!(hero.pose(now, &mut model, &vfs, &db).facing_deg, facing);
         }
+    }
+
+    #[test]
+    fn hero_walks_round_others_and_steps_off_one_it_stands_on() {
+        use crate::hero::{Hero, Profession};
+        use crate::role::{Look, Model, RoleDb};
+
+        let root = tq::client_dir();
+        if !root.join("c3.wdf").exists() {
+            return;
+        }
+        let vfs = Vfs::open(&root).unwrap();
+        let db = RoleDb::load(&vfs).unwrap();
+        let look = Look {
+            body: 3,
+            armor: 130250,
+            head: 0,
+            stance: 420,
+            right: Some(420309),
+            left: None,
+            mount: None,
+        };
+        let mut model = Model::load(&vfs, &db, &look).unwrap();
+        let world = flat_world(16);
+        let monster = body(8.0, 8.0, false);
+        let mut hero = Hero::new(&world, IVec2::new(4, 8), Profession(10), 1);
+        hero.bodies = vec![monster];
+        let goal = world.cell_to_world(IVec2::new(12, 8));
+        let mut now = 0.0;
+        for _ in 0..400 {
+            now += 16.0;
+            hero.walk_to_point(goal);
+            hero.update(now, &world, None, &vfs, &db, &mut model);
+            let at = world.cell_at(hero.pos);
+            assert!(
+                at.distance(monster.at) >= GAP - 1e-3,
+                "{at} inside the monster"
+            );
+        }
+        assert!(
+            cells_between(hero.pos, goal) < 0.1,
+            "stopped at {}",
+            hero.pos
+        );
+
+        // Come in on another hero's cell, it steps off by itself.
+        let mut hero = Hero::new(&world, IVec2::splat(4), Profession(10), 1);
+        hero.bodies = vec![body(4.0, 4.0, true)];
+        for _ in 0..120 {
+            now += 16.0;
+            hero.update(now, &world, None, &vfs, &db, &mut model);
+        }
+        assert!(world.cell_at(hero.pos).distance(Vec2::splat(4.0)) >= GAP);
+        assert!(!hero.busy());
+
+        // A jump onto a monster lands beside it.
+        let mut hero = Hero::new(&world, IVec2::new(2, 2), Profession(10), 1);
+        hero.bodies = vec![body(9.0, 9.0, false)];
+        hero.jump_to(IVec2::splat(9));
+        for _ in 0..120 {
+            now += 16.0;
+            hero.update(now, &world, None, &vfs, &db, &mut model);
+        }
+        assert_ne!(hero.cell, IVec2::splat(9));
+        assert_eq!((hero.cell - IVec2::splat(9)).abs().max_element(), 1);
     }
 
     #[test]

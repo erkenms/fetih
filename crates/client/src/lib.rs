@@ -3307,6 +3307,8 @@ impl Game {
         }
         let prev = self.hero.cell;
         let displaced = self.hero.displaced();
+        self.hero.bodies = self.bodies(now);
+        self.hero.seed = self.online.id;
         if let Some(action) = self.hero.update(
             now,
             &self.world,
@@ -3414,15 +3416,58 @@ impl Game {
             && let Some(target) = self.pickup
         {
             self.pickup = None;
+            // From beside it when another stands on it, as the server allows.
+            let under = |cell: IVec2| {
+                let held = self
+                    .hero
+                    .bodies
+                    .iter()
+                    .any(|b| b.at.round().as_ivec2() == cell);
+                held && (cell - self.hero.cell).abs().max_element() <= 1
+            };
             if self
                 .ground
                 .iter()
-                .any(|item| item.id == target && item.cell == self.hero.cell)
+                .any(|item| item.id == target && (item.cell == self.hero.cell || under(item.cell)))
             {
                 self.send_synced(net::Up::PickUp(target));
             }
         }
         self.tell_server();
+    }
+
+    /// The roles the hero walks round, in cells: living monsters, heroes on the ground, and
+    /// NPCs the server shows.
+    fn bodies(&self, now: f64) -> Vec<world::Body> {
+        let at = |p| self.world.cell_at(p);
+        let near = |b: &world::Body| (b.at - at(self.hero.pos)).abs().max_element() < 40.0;
+        let monsters = self
+            .monsters
+            .iter()
+            .filter(|m| m.alive())
+            .map(|m| world::Body {
+                at: at(m.pos),
+                soft: false,
+            });
+        let heroes = self
+            .online
+            .peers
+            .iter()
+            .filter(|p| !p.hero.dead() && !p.hero.airborne() && !p.hero.flying(now))
+            .map(|p| world::Body {
+                at: at(p.hero.pos),
+                soft: true,
+            });
+        let npcs = self
+            .online
+            .npcs
+            .iter()
+            .filter(|n| !n.editor)
+            .map(|n| world::Body {
+                at: at(n.pos),
+                soft: true,
+            });
+        monsters.chain(heroes).chain(npcs).filter(near).collect()
     }
 
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
@@ -9854,7 +9899,7 @@ fn walks_at_any_pace_keep_off_blocked_cells() {
     for (a, b) in [((600, 600), (300, 278)), ((300, 278), (600, 600))] {
         let from = w.cell_to_world(IVec2::from(a));
         let route: std::collections::VecDeque<Vec2> =
-            w.travel(from, w.cell_to_world(IVec2::from(b))).into();
+            w.travel(from, w.cell_to_world(IVec2::from(b)), &[]).into();
         for k in 1..100 {
             let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
             while !route.is_empty() {
