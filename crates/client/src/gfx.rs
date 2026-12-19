@@ -1370,7 +1370,7 @@ impl Gfx {
                 resource: wgpu::BindingResource::TextureView(&noise),
             }),
         });
-        let finish_src = format!("{COMMON}{FINISH}");
+        let finish_src = format!("{COMMON}{FINISH}{CLOUDS}");
         let finish_layouts = [
             &texture_layout,
             &camera_layout,
@@ -1394,7 +1394,7 @@ impl Gfx {
                 },
             ],
         });
-        let src = format!("{COMMON}{WATER}");
+        let src = format!("{COMMON}{WATER}{CLOUDS}");
         let layouts = [
             &water_layout,
             &camera_layout,
@@ -2556,6 +2556,61 @@ fn noise_texture() -> Vec<u8> {
     out
 }
 
+/// Cumulus blown over the world, for the finish's shadows and the water's sky. Both bind the
+/// noise as `noise_tex`.
+const CLOUDS: &str = r#"
+/// The wind the clouds ride, ground px a second.
+const CLOUD_WIND = vec2<f32>(38.0, 15.0);
+
+/// Cloud noise over a ground point: turned by `turn`, `size` ground px to a texture, carried at
+/// `speed` times the wind, and drifting about `drift` textures an hour more so shapes change as
+/// they go. Each layer moves a whole number of textures an hour, so the clock's hourly wrap
+/// doesn't make the sky jump.
+fn sky_layer(ground: vec2<f32>, t: f32, turn: f32, size: f32, speed: f32, drift: vec2<f32>) -> f32 {
+    let r = mat2x2<f32>(cos(turn), sin(turn), -sin(turn), cos(turn));
+    let hourly = round(-(r * CLOUD_WIND) * speed * 3600.0 / size + drift);
+    return textureSampleLevel(noise_tex, smp, r * ground / size + hourly * (t / 3600.0), 0.0).b;
+}
+
+/// How thick the cumulus is over a ground point: 0 in clear sky, about 1 in a cloud's heart.
+/// A slow weather front decides where the sky is clear, broken or nearly overcast; warped noise
+/// outlines each cloud, and `detail` adds the puffs that tear its edges and lump its middle.
+/// Every layer is turned its own way, so neither the texture's grid nor its repeats show.
+fn cumulus(ground: vec2<f32>, t: f32, detail: f32) -> f32 {
+    let front = sky_layer(ground, t, 0.35, 70000.0, 0.5, vec2<f32>(0.0));
+    let cover = 0.25 + 0.4 * smoothstep(0.3, 0.7, front);
+    let warp = vec2<f32>(
+        sky_layer(ground, t, 0.6, 21000.0, 1.0, vec2<f32>(1.0, 0.0)),
+        sky_layer(ground + 8000.0, t, 2.1, 21000.0, 1.0, vec2<f32>(0.0, 1.0))) - 0.5;
+    let q = ground + warp * 950.0;
+    let body = sky_layer(q, t, 0.0, 9600.0, 1.0, vec2<f32>(0.0)) * 0.5
+        + sky_layer(q, t, 1.1, 4600.0, 1.0, vec2<f32>(4.0, -2.0)) * 0.3
+        + sky_layer(q, t, 2.3, 2200.0, 1.0, vec2<f32>(-4.0, 4.0)) * 0.2;
+    // The noise sits about 0.5 +- 0.12: the more cover, the lower a cloud starts.
+    let d = (body - 0.5 - 0.26 * (0.5 - cover)) / 0.12;
+    if d <= 0.0 || detail <= 0.0 {
+        return max(d, 0.0);
+    }
+    let puff = (1.0 - abs(sky_layer(q, t, 3.9, 1450.0, 1.0, vec2<f32>(6.0, 2.0)) * 2.0 - 1.0)) * 0.6
+        + (1.0 - abs(sky_layer(q, t, 5.2, 600.0, 1.0, vec2<f32>(-6.0, -4.0)) * 2.0 - 1.0)) * 0.4;
+    let torn = 1.0 - puff;
+    return max(d - 0.22 * detail * torn, 0.0) * (1.0 - 0.45 * detail * torn);
+}
+
+/// Light by a ground point under the clouds: shade is lit only by the sky, so it's cooler and
+/// flatter, faint at a cloud's edge and deepest at its heart. The gaps get a touch of sun.
+fn overcast(c: vec3<f32>, ground: vec2<f32>, t: f32, amount: f32) -> vec3<f32> {
+    // Puffs a few screen px across would shimmer, so they go as the view zooms out.
+    let thick = cumulus(ground, t, smoothstep(0.05, 0.15, scene.view.z));
+    let shade = 1.0 - exp(-1.8 * thick);
+    let k = shade * amount;
+    let sky = vec3<f32>(0.5, 0.55, 0.66);
+    let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let lit = mix(c * mix(vec3<f32>(1.0), sky, k), sky * luma, 0.2 * k);
+    return lit * (1.0 + 0.06 * amount * (1.0 - shade));
+}
+"#;
+
 /// Shared by the full-screen passes: the scene uniform and a full-screen triangle.
 const COMMON: &str = r#"
 struct Scene {
@@ -2597,23 +2652,6 @@ const FINISH: &str = r#"
 
 fn layer(p: vec2<f32>) -> f32 {
     return textureSampleLevel(noise_tex, smp, p, 0.0).b;
-}
-
-/// Light let through by the clouds over a ground point: cumulus blown along by the wind,
-/// their outlines torn by warping the noise with itself, their shapes slowly changing as
-/// they go. Shade is cool, as it's lit by the sky; the gaps between get a touch of sun.
-fn clouds(ground: vec2<f32>, t: f32, amount: f32) -> vec3<f32> {
-    let p = ground - vec2<f32>(38.0, 15.0) * t;
-    // The noise has 8 cells across its texture: a cloud is about a tenth of the first scale.
-    let warp = vec2<f32>(layer(p / 14000.0 + vec2<f32>(0.13, 0.71)), layer(p / 14000.0 + vec2<f32>(0.57, 0.29))) - 0.5;
-    let q = p + warp * 900.0;
-    let shape = (layer(q / 9000.0) * 0.5
-        + layer(q / 4300.0 + t * vec2<f32>(0.00045, -0.0003)) * 0.25
-        + layer(q / 2100.0 - t * vec2<f32>(0.0008, 0.0006)) * 0.125
-        + layer(q / 1000.0 + t * vec2<f32>(0.0012, 0.0010)) * 0.0625) / 0.9375;
-    let cloud = smoothstep(0.52, 0.64, shape);
-    let shade = mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.56, 0.68), cloud * amount);
-    return shade * (1.0 + 0.05 * amount * (1.0 - cloud));
 }
 
 /// Noise `size` px across its shapes, drawn out `stretch` times along the wind and blown at
@@ -2802,7 +2840,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let ground = vec2<f32>(w.x, w.y * 2.0);
     let t = scene.view.w;
     if scene.look.y > 0.0 {
-        c *= clouds(ground, t, scene.look.y);
+        c = overcast(c, ground, t, scene.look.y);
     }
     let size = vec2<f32>(textureDimensions(world));
     let uv = pos.xy / size * 2.0 - 1.0;
@@ -2994,8 +3032,9 @@ fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>, info: 
     let view = normalize(vec3<f32>(0.0, 0.866, 0.5));
     let sun = normalize(vec3<f32>(-0.13, -0.73, 0.65));
     let fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);
-    let clouds = swell(g / 5600.0 + n.xy * 0.32 - t * vec2<f32>(0.006, 0.002)).z;
-    let sky = mix(vec3<f32>(0.11, 0.39, 0.68), vec3<f32>(0.85, 0.94, 1.0), smoothstep(0.42, 0.71, clouds));
+    // The clouds whose shadows cross the land, seen up the view in the water.
+    let clouds = 1.0 - exp(-1.8 * cumulus(g + vec2<f32>(0.0, -2400.0) + n.xy * 1800.0, t, 0.0));
+    let sky = mix(vec3<f32>(0.11, 0.39, 0.68), vec3<f32>(0.85, 0.94, 1.0), clouds);
     col = mix(col, sky, fresnel * 0.86);
     let dims = vec2<f32>(textureDimensions(reflection));
     let distortion = n.xy * vec2<f32>(15.0, 24.0) * s;
