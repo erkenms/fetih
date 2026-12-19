@@ -1086,4 +1086,21 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_weapon_reaches_as_far_as_it_is_long() {
+        // Bare hands, prayer beads, blade, katana, rapier, glaive, spear, scythe.
+        for (id, reach) in [
+            (None, 1),
+            (Some(610009), 1),
+            (Some(410009), 2),
+            (Some(601009), 2),
+            (Some(611009), 3),
+            (Some(510009), 3),
+            (Some(560009), 3),
+            (Some(511009), 4),
+        ] {
+            assert_eq!(attack_range(id, None), reach, "{id:?}");
+        }
+    }
 }

@@ -1,7 +1,8 @@
 # Gear stats, by item kind (`items.toml`'s `kind`). A kind's numbers are what its normal
 # item has at level 1; at level L it has them times 1 + (L - 1) / `growth`, times its grade's
 # `quality` percent. `attack` is the middle of a blow, `spread` percent either side of it (a kind's
-# own `spread` if it has one).
+# own `spread` if it has one). `reach` is how many cells away a melee blow hits, 1 if left out: as
+# far as the weapon's longest swing is drawn, a cell being 64 pixels wide.
 # Items of a kind here take no stats in `items.toml`.
 
 growth = 20
@@ -11,72 +12,93 @@ quality = [100, 105, 110, 115, 120]
 
 # One-handed weapons.
 [kinds.blade]
+reach = 2
 attack = 27
 spread = 20
 [kinds.sword]
+reach = 2
 attack = 24
 spread = 20
 [kinds.rapier]
+reach = 3
 attack = 27
 spread = 20
 [kinds.katana]
+reach = 2
 attack = 25
 spread = 25
 [kinds.hook]
+reach = 2
 attack = 25
 spread = 25
 [kinds.whip]
+reach = 2
 attack = 24
 spread = 20
 [kinds.club]
+reach = 2
 attack = 28
 spread = 50
 [kinds.axe]
+reach = 2
 attack = 28
 spread = 50
 [kinds.hammer]
+reach = 2
 attack = 28
 spread = 50
 [kinds.scepter]
+reach = 2
 attack = 28
 spread = 50
 [kinds.dagger]
+reach = 2
 attack = 18
 spread = 10
 [kinds.ninja_weapon]
+reach = 2
 attack = 21
 spread = 50
 [kinds.prayer_beads]
 attack = 20
 spread = 20
 [kinds.epic_weapon]
+reach = 3
 attack = 29
 spread = 50
 [kinds.backsword]
+reach = 2
 attack = 14
 spread = 15
 magic_attack = 20
 
 # Two-handed and ranged weapons.
 [kinds.glaive]
+reach = 3
 attack = 38
 spread = 25
 [kinds.halbert]
+reach = 3
 attack = 38
 spread = 25
 [kinds.poleaxe]
+reach = 3
 attack = 40
 spread = 60
 [kinds.long_hammer]
+reach = 3
 attack = 40
 spread = 60
 [kinds.spear]
+reach = 3
 attack = 38
 spread = 25
 [kinds.wand]
+reach = 3
 attack = 38
 spread = 25
 [kinds.scythe]
+reach = 4
 attack = 38
 spread = 40
 hp = 15

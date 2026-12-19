@@ -341,6 +341,8 @@ struct GearKind {
     hp: u32,
     magic_attack: u32,
     magic_defense: u32,
+    /// Cells away a melee blow hits; shots have their range in `items.toml`.
+    reach: Option<u32>,
     /// Percent a blow strays either side of `attack`, if not `gear.toml`'s.
     spread: Option<u32>,
 }
@@ -499,6 +501,7 @@ fn load_items(
                 item.hp = at(k.hp);
                 item.magic_attack = at(k.magic_attack);
                 item.magic_defense = at(k.magic_defense);
+                item.attack_range = k.reach.unwrap_or(item.attack_range);
             }
             if types.insert(id, item).is_some() {
                 return Err(format!("items.toml: two items are number {id}"));
