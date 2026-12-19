@@ -57,6 +57,7 @@ pub(crate) const MOON_IN_SKY: Vec2 = Vec2::new(1120.0, 630.0);
 /// The heroes' standing action, a frame each 66 ms, as the equipment window shows them.
 const STAND: u32 = 100;
 const STAND_MS: f32 = 66.0;
+/// How big the plus's whole texture shows; its picture fills only the top left of it.
 const PLUS: f32 = 32.0;
 /// The actions' frames, as the game plays them.
 const GESTURE_FRAME_MS: f64 = 33.0;
@@ -198,6 +199,8 @@ pub struct Select {
     going: Option<Going>,
     font: Font,
     sizes: HashMap<String, Vec2>,
+    /// Where each plus picture's pixels are in its texture.
+    plus_crops: HashMap<&'static str, [f32; 4]>,
 }
 
 impl Select {
@@ -226,6 +229,7 @@ impl Select {
             mouse: Vec2::splat(-1.0),
             going: None,
             sizes: HashMap::new(),
+            plus_crops: HashMap::new(),
         })
     }
 
@@ -718,8 +722,22 @@ impl Select {
                 } else {
                     "data/interface/Style01/Task/PlusBtnNormal.dds"
                 };
-                let at = Self::feet(i, now) - Vec2::new(PLUS / 2.0, 40.0 + PLUS);
-                pen.stretch(picture, [at.x, at.y, PLUS, PLUS], shown);
+                let vfs = &self.vfs;
+                let crop = *self.plus_crops.entry(picture).or_insert_with(|| {
+                    vfs.read(picture)
+                        .and_then(|d| tq::tex::decode(&d).ok())
+                        .map_or([0.0, 0.0, 1.0, 1.0], |img| crate::ui::opaque_bounds(&img))
+                });
+                if let Some((_, [u0, v0, u1, v1])) = pen.gfx.ground_tile(picture) {
+                    let (at, size) = plus_rect(Self::feet(i, now), crop);
+                    let uv = [
+                        u0 + (u1 - u0) * crop[0],
+                        v0 + (v1 - v0) * crop[1],
+                        u0 + (u1 - u0) * crop[2],
+                        v0 + (v1 - v0) * crop[3],
+                    ];
+                    pen.f.quad(picture, at, size, uv, [1.0, 1.0, 1.0, shown]);
+                }
             }
         }
         if !signed_in {
@@ -896,6 +914,14 @@ impl Select {
             }
         }
     }
+}
+
+/// Where the plus over an empty platform whose top is at `feet` shows, and how big: the part
+/// of its texture `crop` holds, centred where the whole texture's middle once was.
+fn plus_rect(feet: Vec2, crop: [f32; 4]) -> (Vec2, Vec2) {
+    let size = Vec2::new(crop[2] - crop[0], crop[3] - crop[1]) * PLUS;
+    let middle = feet - Vec2::new(0.0, 40.0 + PLUS / 2.0);
+    (middle - size / 2.0, size)
 }
 
 /// How far the bars are from their places when shut, meeting in the middle.
@@ -1083,6 +1109,27 @@ mod tests {
             ui.opened == 9000. && !ui.shut(9000.),
             "the shut bars part again"
         );
+    }
+
+    #[test]
+    fn the_plus_is_centred_over_its_platform() {
+        // A picture 20 by 22 in the top left of a 32 by 32 texture, as the plus is.
+        let mut pixels = vec![0; 32 * 32 * 4];
+        for y in 0..22 {
+            for x in 0..20 {
+                pixels[(y * 32 + x) * 4 + 3] = 255;
+            }
+        }
+        let img = tq::tex::Rgba {
+            width: 32,
+            height: 32,
+            pixels,
+        };
+        let crop = crate::ui::opaque_bounds(&img);
+        let (at, size) = plus_rect(FEET[1], crop);
+        assert_eq!(size, Vec2::new(20.0, 22.0));
+        assert_eq!(at.x + size.x / 2.0, FEET[1].x);
+        assert_eq!(at.y + size.y / 2.0, FEET[1].y - 40.0 - PLUS / 2.0);
     }
 
     #[test]
