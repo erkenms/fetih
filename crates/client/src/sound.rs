@@ -11,8 +11,7 @@ const MUSIC_VOL: f32 = 0.5;
 const FADE_S: f64 = 5.0;
 
 struct Region {
-    origin: IVec2,
-    size: IVec2,
+    bounds: Vec<(IVec2, IVec2)>,
     title: Option<(String, f64)>,
     tracks: Vec<(String, f64)>,
     delay: f64,
@@ -20,8 +19,19 @@ struct Region {
 
 impl Region {
     fn contains(&self, cell: IVec2) -> bool {
-        cell.cmpge(self.origin).all() && cell.cmplt(self.origin + self.size).all()
+        self.bounds
+            .iter()
+            .any(|&(origin, size)| cell.cmpge(origin).all() && cell.cmplt(origin + size).all())
     }
+}
+
+fn region_at(regions: &[Region], current: Option<usize>, cell: IVec2) -> Option<usize> {
+    // The city can overlap the shore. Keep the current track in other overlaps.
+    regions
+        .iter()
+        .position(|r| r.title.is_some() && r.contains(cell))
+        .or_else(|| current.filter(|&i| regions[i].contains(cell)))
+        .or_else(|| regions.iter().position(|r| r.contains(cell)))
 }
 
 enum Track {
@@ -195,8 +205,9 @@ impl Sound {
             return;
         }
         let now_s = now / 1000.0;
-        let in_current = self.region.is_some_and(|i| self.regions[i].contains(cell));
-        if !in_current && let Some(next) = self.regions.iter().position(|r| r.contains(cell)) {
+        if let Some(next) = region_at(&self.regions, self.region, cell)
+            && self.region != Some(next)
+        {
             self.region = Some(next);
             let first = if self.regions[next].title.is_some() {
                 None
@@ -333,9 +344,41 @@ fn music_id(vfs: &Vfs, map: net::MapId) -> u32 {
 
 fn load_regions(vfs: &Vfs, map: net::MapId) -> Vec<Region> {
     let map_id = music_id(vfs, map);
-    vfs.read("ini/MusicRegion.ini")
+    let mut regions = vfs
+        .read("ini/MusicRegion.ini")
         .map(|d| parse_regions(&d, map_id))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // MusicRegion still places the town on the old plain. On n-newplain the
+    // type-4 TwinCity rectangles in region.ini cover the town and its gates.
+    if map.get().art == "n-newplain"
+        && let Some(town) = regions.iter_mut().find(|r| r.title.is_some())
+        && let Some(data) = vfs.read("ini/region.ini")
+    {
+        let bounds: Vec<_> = String::from_utf8_lossy(&data)
+            .lines()
+            .filter_map(|line| {
+                let fields: Vec<_> = line.split_ascii_whitespace().take(7).collect();
+                let &[id, "4", x, y, w, h, "TwinCity"] = fields.as_slice() else {
+                    return None;
+                };
+                if id.parse::<u32>().ok()? != map_id {
+                    return None;
+                }
+                Some((
+                    IVec2::new(x.parse().ok()?, y.parse().ok()?),
+                    IVec2::new(w.parse().ok()?, h.parse().ok()?),
+                ))
+            })
+            .collect();
+        if !bounds.is_empty() {
+            // The former town is now open ground beyond the east gate.
+            let old = std::mem::replace(&mut town.bounds, bounds);
+            if let Some(plain) = regions.iter_mut().find(|r| r.title.is_none()) {
+                plain.bounds.extend(old);
+            }
+        }
+    }
+    regions
 }
 
 fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
@@ -373,8 +416,7 @@ fn parse_regions(data: &[u8], map_id: u32) -> Vec<Region> {
             continue;
         }
         out.push(Region {
-            origin: IVec2::new(x, y),
-            size: IVec2::new(cx, cy),
+            bounds: vec![(IVec2::new(x, y), IVec2::new(cx, cy))],
             title,
             tracks,
             delay: secs("delaytime"),
@@ -404,19 +446,36 @@ mod tests {
             assert_eq!(actions.get(&key).map(String::as_str), Some(expected));
         }
 
-        let regions = parse_regions(&vfs.read("ini/MusicRegion.ini").unwrap(), 1002);
-        let town = regions
-            .iter()
-            .find(|r| r.contains(IVec2::new(400, 300)))
-            .unwrap();
-        assert_eq!(town.title.as_ref().unwrap().0, "sound/music03.mp3");
-        assert_eq!(town.tracks[0].0, "sound/Centralplains.mp3");
-        let shore = regions
-            .iter()
-            .find(|r| r.contains(IVec2::new(300, 278)))
-            .unwrap();
-        assert!(shore.title.is_none());
-        assert_eq!(shore.tracks[0].0, "sound/Shore.mp3");
+        let regions = load_regions(&vfs, net::MapId::by_key("twin_city").unwrap());
+        let city = region_at(&regions, None, IVec2::new(300, 278)).unwrap();
+        let town = &regions[city];
+        assert_eq!(town.title, Some(("sound/music03.mp3".into(), 30.0)));
+        assert_eq!(town.delay, 5.0);
+        assert_eq!(town.tracks, [("sound/Centralplains.mp3".into(), 67.0)]);
+        let shore = region_at(&regions, Some(city), IVec2::new(310, 340)).unwrap();
+        assert_eq!(regions[shore].tracks[0].0, "sound/Shore.mp3");
+        for (x, y) in [(310, 332), (310, 298), (310, 277), (379, 255)] {
+            assert_eq!(
+                region_at(&regions, Some(shore), IVec2::new(x, y)),
+                Some(city)
+            );
+        }
+        let east = region_at(&regions, Some(city), IVec2::new(383, 255)).unwrap();
+        assert_eq!(regions[east].tracks[0].0, "sound/Shore.mp3");
+        assert_eq!(
+            region_at(&regions, Some(east), IVec2::new(379, 255)),
+            Some(city)
+        );
+        assert_eq!(
+            region_at(&regions, Some(city), IVec2::new(310, 298)),
+            Some(city)
+        );
+        assert!(!town.contains(IVec2::new(400, 300)));
+
+        let market = load_regions(&vfs, net::MapId::by_key("market").unwrap());
+        let street = &market[region_at(&market, None, IVec2::new(200, 200)).unwrap()];
+        assert!(street.title.is_none());
+        assert_eq!(street.tracks[0].0, "sound/Jianan.mp3");
 
         for path in [
             CLICK,
@@ -432,6 +491,7 @@ mod tests {
             "sound/music03.mp3",
             "sound/Centralplains.mp3",
             "sound/Shore.mp3",
+            "sound/Jianan.mp3",
         ] {
             let bytes = vfs.read(path).unwrap_or_else(|| panic!("missing {path}"));
             let mut dec =
