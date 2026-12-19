@@ -6523,6 +6523,25 @@ fn launch_macos_bundle() -> Result<()> {
     std::fs::write(&plist, include_bytes!("../Info.plist"))?;
     std::fs::rename(plist, contents.join("Info.plist"))?;
 
+    // Mission Control and Finder draw the bundle's icon file, not the one set at run time.
+    if let Ok(png) = std::fs::read(Path::new(PACK_DIR).join("icon.png")) {
+        let resources = contents.join("Resources");
+        std::fs::create_dir_all(&resources)?;
+        let path = resources.join("icon.icns");
+        let icns = icns(&png)?;
+        if std::fs::read(&path).ok().as_deref() != Some(icns.as_slice()) {
+            let temporary = resources.join(format!("icon.{pid}.icns"));
+            std::fs::write(&temporary, icns)?;
+            std::fs::rename(temporary, &path)?;
+            // A newer bundle date makes macOS read the icon again.
+            if let Some(app) = contents.parent()
+                && let Ok(app) = std::fs::File::open(app)
+            {
+                app.set_modified(std::time::SystemTime::now()).ok();
+            }
+        }
+    }
+
     let link = binaries.join(format!("client.{pid}"));
     let bundled = binaries.join("client");
     symlink(executable, &link)?;
@@ -6531,6 +6550,76 @@ fn launch_macos_bundle() -> Result<()> {
         .args(std::env::args_os().skip(1))
         .exec())
     .context("launch Fetih Online.app")
+}
+
+/// An Apple icon file holding `png` at every size a Mac draws an app icon at.
+#[cfg(any(target_os = "macos", test))]
+fn icns(png: &[u8]) -> Result<Vec<u8>> {
+    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png)?;
+    let mut body = Vec::new();
+    for (kind, size) in [
+        (b"ic11", 32),
+        (b"ic12", 64),
+        (b"ic07", 128),
+        (b"ic13", 256),
+        (b"ic08", 256),
+        (b"ic14", 512),
+        (b"ic09", 512),
+    ] {
+        let mut entry = Vec::new();
+        image
+            .resize_exact(size, size, image::imageops::FilterType::Lanczos3)
+            .write_to(
+                &mut std::io::Cursor::new(&mut entry),
+                image::ImageFormat::Png,
+            )?;
+        body.extend_from_slice(kind);
+        body.extend_from_slice(&(entry.len() as u32 + 8).to_be_bytes());
+        body.extend_from_slice(&entry);
+    }
+    let mut icns = b"icns".to_vec();
+    icns.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
+    icns.extend_from_slice(&body);
+    Ok(icns)
+}
+
+#[test]
+fn the_icon_file_holds_every_size_macos_asks_for() {
+    let mut png = Vec::new();
+    image::DynamicImage::new_rgba8(400, 400)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let icns = icns(&png).unwrap();
+    assert_eq!(&icns[..4], b"icns");
+    assert_eq!(
+        u32::from_be_bytes(icns[4..8].try_into().unwrap()) as usize,
+        icns.len()
+    );
+    let mut sizes = Vec::new();
+    let mut at = 8;
+    while at < icns.len() {
+        let len = u32::from_be_bytes(icns[at + 4..at + 8].try_into().unwrap()) as usize;
+        let entry = image::load_from_memory(&icns[at + 8..at + len]).unwrap();
+        sizes.push((
+            std::str::from_utf8(&icns[at..at + 4]).unwrap(),
+            entry.width(),
+            entry.height(),
+        ));
+        at += len;
+    }
+    assert_eq!(at, icns.len());
+    assert_eq!(
+        sizes,
+        [
+            ("ic11", 32, 32),
+            ("ic12", 64, 64),
+            ("ic07", 128, 128),
+            ("ic13", 256, 256),
+            ("ic08", 256, 256),
+            ("ic14", 512, 512),
+            ("ic09", 512, 512),
+        ]
+    );
 }
 
 fn headless(args: &Args, game: &mut Game) -> Result<()> {

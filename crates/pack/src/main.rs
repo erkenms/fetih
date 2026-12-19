@@ -37,7 +37,7 @@ fn main() -> Result<()> {
     let tool = local.join("tools");
     if args.first().map(String::as_str) == Some("icon") {
         let gap = match args.get(1).map(String::as_str) {
-            Some("close") => 5,
+            Some("close") => 6,
             None | Some("inset") => ICON_GAP,
             Some("flush") => 0,
             Some(other) => anyhow::bail!("unknown icon spacing {other}"),
@@ -330,7 +330,7 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
     Ok((width, height, data))
 }
 
-const ICON_GAP: u32 = 12;
+const ICON_GAP: u32 = 14;
 
 fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
     const SOURCE: &str = "data/main/DialogRoleChoose1024.dds";
@@ -348,8 +348,9 @@ fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
     // Bounds of the engraved ring on the character selection sheet.
     let (x, y, width, height) = (332, 96, 352, 340);
     let margin = 18;
-    let face = 352;
-    let inset = 24;
+    // Apple's macOS icon grid: an 824 px face on a 1024 px canvas, here halved.
+    let face = 412;
+    let inset = 50;
     let diameter = face - 2 * gap;
     let crop = imageops::crop_imm(
         &art,
