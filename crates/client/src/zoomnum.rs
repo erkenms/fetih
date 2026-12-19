@@ -112,6 +112,31 @@ fn fmt_u32(mut n: u32, buf: &mut [u8; 10]) -> &str {
     std::str::from_utf8(&buf[i..]).unwrap()
 }
 
+/// `CImgNumCounter::Show`: each pair fades in for 200 ms, then grows to triple
+/// size from 750 to 1250 ms, overlapping the following pair.
+pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, corner: Vec2, left: u32) {
+    let seconds = left.div_ceil(1000);
+    let age = seconds * 1000 - left;
+    for (value, t) in [(seconds, age), (seconds + 1, age + 1000)] {
+        if t >= 1250 || value > (net::REVIVE_MS - crate::hero::GHOST_MS as u32) / 1000 {
+            continue;
+        }
+        let fade = t.saturating_sub(750) as f32 / 500.0;
+        let alpha = (t as f32 / 200.0).min(1.0) - fade;
+        let scale = 0.5 + fade;
+        let at = corner - Vec2::new(1.5, 0.5) * CHAR_PX * scale;
+        string(
+            effects,
+            gfx,
+            f,
+            &format!("{value:02}"),
+            at,
+            scale,
+            [1.0, 1.0, 1.0, alpha],
+        );
+    }
+}
+
 /// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned
 /// `KILL_BOTTOM` above the bottom, its digits then `CountBZ` (斩) as `KILL_DIGIT` lays them
 /// out. A new count spins the digits that change out over 100 ms while its

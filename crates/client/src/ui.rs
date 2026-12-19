@@ -2584,9 +2584,6 @@ impl Ui {
         self.subclass_window(gfx, f, dpi);
         self.tree_window(gfx, f, hero, dpi);
         self.whisper_windows(gfx, f, dpi, now);
-        if let Some(seconds) = hero.revive_seconds(now) {
-            self.revive_button(gfx, f, seconds);
-        }
 
         if self.exit
             && let Some(at) = self.at("0-454")
@@ -3023,7 +3020,7 @@ impl Ui {
     }
 
     /// Slot `k` at `at` after its spell went off: see `COOL_COUNT_MS`.
-    fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, now: f64) {
+    fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, dpi: f32, now: f64) {
         let Some(id) = self.quick[k] else { return };
         let Some(&(since, ready)) = self.casts.get(&id) else {
             return;
@@ -3042,27 +3039,22 @@ impl Ui {
             COOL_SHADE,
         );
         if ready - since >= COOL_COUNT_MS {
-            let seconds = ((ready - now) / 1000.0).ceil() as u32;
-            self.cooldown_text(gfx, f, at + top + size / 2.0, seconds);
+            let secs = ((ready - now) / 1000.0).ceil().to_string();
+            let middle = at + top + size / 2.0;
+            let x = (middle.x - self.title.width(&secs, COOL_PX) / 2.0).round();
+            let y = (middle.y - COOL_PX * 0.55).round();
+            self.title.draw(
+                gfx,
+                f,
+                &secs,
+                Vec2::new(x + 1.0, y + 1.0),
+                COOL_PX,
+                BLACK,
+                dpi,
+            );
+            self.title
+                .draw(gfx, f, &secs, Vec2::new(x, y), COOL_PX, kit::CREAM, dpi);
         }
-    }
-
-    fn cooldown_text(&mut self, gfx: &mut Gfx, f: &mut Frame, middle: Vec2, seconds: u32) {
-        let secs = seconds.to_string();
-        let dpi = self.scale;
-        let x = (middle.x - self.title.width(&secs, COOL_PX) / 2.0).round();
-        let y = (middle.y - COOL_PX * 0.55).round();
-        self.title.draw(
-            gfx,
-            f,
-            &secs,
-            Vec2::new(x + 1.0, y + 1.0),
-            COOL_PX,
-            BLACK,
-            dpi,
-        );
-        self.title
-            .draw(gfx, f, &secs, Vec2::new(x, y), COOL_PX, kit::CREAM, dpi);
     }
 
     /// The skill row: see `SKILL_ICON`.
@@ -3083,7 +3075,7 @@ impl Ui {
             if let Some(id) = self.quick[k] {
                 self.spell_art(gfx, f, id, at + SKILL_WELL.0, SKILL_WELL.1, SPELL_ICON);
             }
-            self.cast_look(gfx, f, k, at, now);
+            self.cast_look(gfx, f, k, at, dpi, now);
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
             kit::fill(gfx, f, cap, Vec2::splat(KEY_CAP), kit::KEY_CAP);
             kit::outline(gfx, f, cap, Vec2::splat(KEY_CAP), kit::BRASS_DARK);
@@ -3819,28 +3811,24 @@ impl Ui {
         self.offsets.remove("2232");
     }
 
-    /// `CDlgXp::SetReborn`'s 50 px icon, centred above the mana orb.
-    fn revive_button(&mut self, gfx: &mut Gfx, f: &mut Frame, seconds: u32) {
-        let size = Vec2::splat(SPELL_CELL);
-        let at = self.screen
-            - Vec2::new(
-                (kit::ORB_SHOWN.x + SPELL_CELL) * 0.5,
-                kit::ORB_SHOWN.y + SPELL_CELL + 6.0,
-            );
-        let Some(path) = self.picture("xpskilltype0", 0) else {
-            return;
-        };
-        if !draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL)) {
+    pub fn revival(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        effects: &crate::effect::EffectDb,
+        left: u32,
+    ) {
+        let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
+        if left > 0 {
+            crate::zoomnum::revive_countdown(effects, gfx, f, corner, left);
             return;
         }
-        if seconds == 0 {
+        let size = Vec2::splat(SPELL_CELL);
+        let at = corner - size;
+        if let Some(path) = self.picture("xpskilltype0", 0)
+            && draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL))
+        {
             self.hot.push(("revive".into(), at, size, true));
-        } else {
-            // The label is part of the picture. Keep only its frame around the timer.
-            let inset = Vec2::new(3.0, 9.0);
-            kit::fill(gfx, f, at + inset, size - 2.0 * inset, kit::WELL);
-            self.cooldown_text(gfx, f, at + size / 2.0, seconds);
-            self.hot.push(("revive timer".into(), at, size, false));
         }
     }
 
