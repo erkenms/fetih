@@ -213,6 +213,9 @@ const MINIMAP_MAX_SCALE: f32 = 4.0;
 const FRAME_CONTENT: Vec2 = Vec2::new(399.0, 246.0);
 const FRAME_EDGE: f32 = 8.0;
 const FRAME_CORNER: f32 = 15.0;
+/// The bag and the character window open no higher than this, under the minimap at its
+/// largest and the top bars, unless that runs them into the orbs.
+const WINDOW_TOP: f32 = MINIMAP_MARGIN + MINIMAP_MAX + 2.0 * FRAME_EDGE + 8.0;
 /// The ground of `SmallwindowBG`, (30, 36, 57) on screen.
 const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 /// The chat floats over the life orb, `CHAT_ORB_GAP` above it: its bar (window `0-145`),
@@ -398,6 +401,33 @@ mod inventory_tests {
             }
             filtered.sort_unstable();
             assert_eq!(filtered, (0..items.len()).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn the_bag_and_character_window_open_under_the_minimap() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        for screen in [Vec2::new(1470.0, 919.0), Vec2::new(1024.0, 768.0)] {
+            ui.screen = screen;
+            for group in ["131", "153"] {
+                let key = format!("0-{group}");
+                ui.offsets.remove(group);
+                let top = ui.at(&key).unwrap().y;
+                ui.open_lower(group);
+                let at = ui.at(&key).unwrap();
+                let bottom = at.y + ui.size(&key).y;
+                assert!(at.y >= top);
+                assert!(at.y >= WINDOW_TOP.floor() || bottom >= screen.y - kit::ORB_SHOWN.y - 1.0);
+                assert!(at.y == top || bottom <= screen.y - kit::ORB_SHOWN.y);
+
+                // Dragged, it isn't pulled back down.
+                ui.offsets.insert(group, Vec2::new(-30.0, -40.0));
+                ui.open_lower(group);
+                assert_eq!(ui.offsets[group], Vec2::new(-30.0, -40.0));
+            }
         }
     }
 
@@ -2309,6 +2339,18 @@ impl Ui {
         )
     }
 
+    /// The first time a window opens, it comes down to `WINDOW_TOP`; dragged, it stays put.
+    fn open_lower(&mut self, group: &'static str) {
+        if self.offsets.contains_key(group) {
+            return;
+        }
+        let key = format!("0-{group}");
+        let Some(at) = self.at(&key) else { return };
+        let room = self.screen.y - kit::ORB_SHOWN.y - at.y - self.size(&key).y;
+        let drop = (WINDOW_TOP - at.y).min(room).max(0.0);
+        self.offsets.insert(group, Vec2::new(0.0, drop.floor()));
+    }
+
     fn group(&self, window: &str) -> Option<&'static str> {
         GROUPS
             .iter()
@@ -2626,6 +2668,12 @@ impl Ui {
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
+        if self.sheet.is_some() {
+            self.open_lower("131");
+        }
+        if self.bag {
+            self.open_lower("153");
+        }
 
         if self.bag
             || self.bank.is_some()
