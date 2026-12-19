@@ -32,6 +32,8 @@ const BORN: u32 = 315;
 const HURT: u32 = 320;
 const DIE: u32 = 330;
 const ATTACK: u32 = 401;
+/// `ActOfAttacker` of the messengers' spells in `MagicEffect.ini`.
+const CAST: u32 = 903;
 /// `CRole::HitFlying` knockback action (482) and `WhirlwindKick` airborne/landing actions (923/924).
 const HIT_FLY: u32 = 482;
 const KNOCKUP_AIR: u32 = 923;
@@ -332,10 +334,11 @@ impl Monster {
         }
         self.gaze = None;
         self.ready_until = now + READY_MS;
-        let ms = self.model.frames(vfs, db, ATTACK) as f32 * FRAME_MS;
+        let action = if self.kind.messenger { CAST } else { ATTACK };
+        let ms = self.model.frames(vfs, db, action) as f32 * FRAME_MS;
         if ms > 0.0 {
             self.act = Act::Once {
-                action: ATTACK,
+                action,
                 start: now,
                 ms,
             };

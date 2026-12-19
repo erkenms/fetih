@@ -51,6 +51,12 @@ pub(super) enum Pending {
     },
     /// A monster's swing, a guard's maybe at another monster.
     MonsterBlow { monster: u32, target: Target },
+    /// `king` comes where its last aide fell.
+    King {
+        king: &'static str,
+        map: net::MapId,
+        cell: IVec2,
+    },
     /// A spell hurting or helping where it lands.
     Spell(Box<Spell>),
     /// Mortal Drag pulls its target behind the caster.
@@ -498,7 +504,7 @@ impl World {
         geo::walkable_line(from, dir, steps, |cell| m.walkable(cell))
     }
 
-    fn schedule(&mut self, at: f64, what: Pending) {
+    pub(super) fn schedule(&mut self, at: f64, what: Pending) {
         self.pending.push((at, what));
     }
 
@@ -767,6 +773,7 @@ impl World {
             } else if !passive {
                 self.extend_xp_skill(by, now);
                 self.monster_loot(id, by, now);
+                self.mourn(id, now);
             }
         }
     }
@@ -1019,7 +1026,7 @@ impl World {
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
-            Pending::MonsterBlow { .. } => true,
+            Pending::MonsterBlow { .. } | Pending::King { .. } => true,
         });
     }
 
@@ -1050,6 +1057,7 @@ impl World {
             Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
             Pending::MonsterBlow { target, .. } => *target != Target::Hero(id),
+            Pending::King { .. } => true,
         });
     }
 
@@ -3127,6 +3135,7 @@ impl World {
                         Pending::MonsterBlow { monster, target } => {
                             self.land_monster_blow(monster, target, now)
                         }
+                        Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
                         Pending::Spell(spell) => self.land_spell(*spell, now),
                         Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
                     }

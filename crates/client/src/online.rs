@@ -22,6 +22,10 @@ use crate::zoomnum::{self, ZoomNum};
 
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
+/// The messengers' spells in `MagicEffect.ini`.
+const BOLT_CAST: &str = "Intone-1";
+const BOLT: &str = "Thunder-2";
+const BOLT_SOUND: &str = "sound/thunder.wav";
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
 const PING_MS: f64 = 2000.0;
@@ -735,6 +739,17 @@ impl Game {
         }
     }
 
+    /// Lightning on `target`, or the hero, if a messenger's blow is what struck it.
+    fn bolt(&mut self, by: net::Target, target: Option<crate::Target>, now: f64) {
+        if let net::Target::Monster(by) = by
+            && let Some(&i) = self.online.monsters.get(&by)
+            && self.monsters[i].kind.messenger
+        {
+            self.hit_fx.push((target, BOLT.into(), now));
+            self.sound.impact(&self.vfs, BOLT_SOUND, now);
+        }
+    }
+
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, now: f64) {
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
         if let Some(p) = self.online.peer_mut(id) {
@@ -1102,7 +1117,10 @@ impl Game {
                     p.hero.defend(now, dodge, &self.vfs, &self.db, &mut p.model);
                 }
             }
-            Down::Struck { id, damage, hp, .. } if id == o.id => self.struck(damage, hp, now),
+            Down::Struck { id, by, damage, hp } if id == o.id => {
+                self.bolt(by, None, now);
+                self.struck(damage, hp, now);
+            }
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
@@ -1546,9 +1564,14 @@ impl Game {
                 };
                 // What it takes the server says when it lands.
                 self.monsters[i].strike(now, target, &self.vfs, &self.db);
+                if self.monsters[i].kind.messenger {
+                    self.hit_fx
+                        .push((Some(crate::Target::Monster(i)), BOLT_CAST.into(), now));
+                }
             }
             Down::Struck { id, by, damage, .. } => {
                 let mine = by == net::Target::Hero(o.id);
+                self.bolt(by, Some(crate::Target::Peer(id)), now);
                 self.peer_hit(id, mine, damage, now);
             }
             Down::Died(id) => {

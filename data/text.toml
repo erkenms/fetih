@@ -318,6 +318,11 @@ guard_lost = "Nereye kayboldu?\nBuralarda bir yerde olmalı..."
 guard_won = "Adalet yerini buldu.\nBir suçlu eksildi."
 guard_spared = "Bu seferlik gidebilirsin.\nGözüm üzerinde."
 guard_greet = "İyi yolculuklar.\nYolda dikkatli ol.\nBurada güvendesin."
+# What a messenger says as it sends another after a hero, what a king says when it comes for its aides, and what
+# everyone on the map is told then; %s is the king.
+messenger_calls = "Yabancı var! Toplanın!\nHaber verin, saldırı var!\nÜstüne gidin!"
+king_comes = "Yaverlerime kim kıydı?\nYaverlerimin öcünü alacağım!"
+king_came = "%s, yaverlerinin öcünü almaya geldi!"
 
 # The login and hero select screens.
 login_email = "E-posta:"

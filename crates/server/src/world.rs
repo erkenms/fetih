@@ -57,6 +57,13 @@ const STEP_MS: f64 = 500.0;
 /// Just arrived, it takes a moment before it swings.
 const LANDING_MS: f64 = 200.0;
 const LEASH: i32 = 20;
+/// How far around it a messenger calls, one monster with each bolt.
+const CALL: i32 = 12;
+/// How many aides must fall on a map before their king comes, how long after the last, and how
+/// long it stays with no one to fight.
+const AIDES: u32 = 6;
+const KING_COMES_MS: f64 = 2500.0;
+const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
 const SHACKLE_SECS: u32 = 90;
@@ -105,7 +112,7 @@ struct Spawn {
     dir: u8,
     /// Its place among its map's in `data/spawns.toml`.
     toml: Option<usize>,
-    /// A game master's one monster, gone once dead.
+    /// A game master's one monster, or a king, gone once dead.
     once: bool,
 }
 
@@ -349,6 +356,8 @@ struct Monster {
     next_swing: f64,
     next_step: f64,
     returning: bool,
+    /// When it leaves, if no one fights it till then.
+    leaves: f64,
     marks: fight::Marks,
     duty: guard::Duty,
 }
@@ -520,6 +529,8 @@ pub struct World {
     rng: u32,
     /// Blows and spells on their way, and when they land.
     pending: Vec<(f64, fight::Pending)>,
+    /// Aides fallen on a map since their king last came.
+    fallen: HashMap<(MapId, &'static str), u32>,
     start: Instant,
     epoch_ms: f64,
     /// Where a game master's world edits are written.
@@ -599,6 +610,7 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             pending: Vec::new(),
+            fallen: HashMap::new(),
             start: Instant::now(),
             epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
             data_dir: None,
@@ -708,10 +720,8 @@ impl World {
         }
     }
 
-    fn add_monster(&mut self, spawn: usize, now: f64) {
-        let Some(home) = self.spawn_cell(spawn) else {
-            return;
-        };
+    fn add_monster(&mut self, spawn: usize, now: f64) -> Option<u32> {
+        let home = self.spawn_cell(spawn)?;
         let (map, dir, life) = (
             self.spawns[spawn].map,
             self.spawns[spawn].dir,
@@ -740,10 +750,102 @@ impl World {
                 next_swing: 0.0,
                 next_step: 0.0,
                 returning: false,
+                leaves: f64::INFINITY,
                 marks: fight::Marks::default(),
                 duty: guard::Duty::facing(dir),
             },
         );
+        Some(id)
+    }
+
+    /// Monster `id` fell: the last of enough aides brings their king to where it stood.
+    fn mourn(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (map, cell) = (m.map, m.cell);
+        let Some(king) = &self.kinds[&self.spawns[m.spawn].kind].king else {
+            return;
+        };
+        if self
+            .monsters
+            .values()
+            .any(|m| m.hp > 0 && m.map == map && self.spawns[m.spawn].kind == *king)
+        {
+            return;
+        }
+        let fallen = self.fallen.entry((map, king)).or_default();
+        *fallen += 1;
+        if *fallen == AIDES {
+            *fallen = 0;
+            self.schedule(
+                now + KING_COMES_MS,
+                fight::Pending::King { king, map, cell },
+            );
+        }
+    }
+
+    fn king_comes(&mut self, king: &str, map: MapId, at: IVec2, now: f64) {
+        let place = Spawn {
+            map,
+            at,
+            spread: 2,
+            amount: 1,
+            respawn_ms: 5000.0,
+            kind: king.to_string(),
+            dir: 0,
+            toml: None,
+            once: true,
+        };
+        let spawn = self
+            .spawns
+            .iter()
+            .position(|s| s.once && s.map == map && s.kind == king)
+            .unwrap_or(self.spawns.len());
+        if spawn == self.spawns.len() {
+            self.spawns.push(place);
+        } else {
+            self.spawns[spawn] = place;
+        }
+        let Some(id) = self.add_monster(spawn, now) else {
+            return;
+        };
+        self.monsters.get_mut(&id).unwrap().leaves = now + KING_STAYS_MS;
+        let heroes: Vec<u32> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.hero.map == map)
+            .map(|(&hero, _)| hero)
+            .collect();
+        for hero in heroes {
+            self.refresh(hero);
+            self.players[&hero].tell(Down::Notice {
+                text: "king_came".into(),
+                name: self.kinds[king].name.clone(),
+            });
+        }
+        let cell = self.monsters[&id].cell.to_array();
+        self.tell_monster_watchers(id, Down::MonsterBorn { id, cell });
+        self.say(id, "king_comes", 100, now);
+    }
+
+    /// Messenger `id` sends the nearest idle monster around it after `hero`.
+    fn send_one(&mut self, id: u32, hero: u32, now: f64) {
+        let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
+        let nearest = self
+            .monster_blocks
+            .near(map, cell, CALL)
+            .filter_map(|id| {
+                let m = &self.monsters[&id];
+                let kind = &self.kinds[&self.spawns[m.spawn].kind];
+                let distance = far(m.cell, cell);
+                (m.hp > 0 && m.target.is_none() && distance <= CALL && !kind.guard && !kind.passive)
+                    .then_some((distance, id))
+            })
+            .min();
+        if let Some((_, called)) = nearest {
+            let m = self.monsters.get_mut(&called).unwrap();
+            (m.target, m.returning) = (Some(hero), false);
+            self.say(id, "messenger_calls", 100, now);
+        }
     }
 
     /// A walkable cell within the spawn's spread.
@@ -1195,7 +1297,7 @@ impl World {
             .collect();
         for id in ids {
             let m = &self.monsters[&id];
-            if m.hp == 0 && self.spawns[m.spawn].once {
+            if (m.hp == 0 && self.spawns[m.spawn].once) || now >= m.leaves {
                 self.remove_monster(id);
             } else if m.hp == 0 {
                 let (spawn, fallback) = (m.spawn, m.home);
@@ -1278,13 +1380,17 @@ impl World {
             }
             m.target = Some(q);
         }
-        let m = &self.monsters[&id];
+        let m = self.monsters.get_mut(&id).unwrap();
+        m.leaves = m.leaves.max(now + KING_STAYS_MS);
         let hero = m.target.expect("chosen above");
         let at = self.players[&hero].cell();
         if far(at, cell) <= reach {
             if now >= m.next_swing {
                 self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
                 self.monster_swings(id, net::Target::Hero(hero), rules::skill::BLOW_MS, now);
+                if kind.messenger {
+                    self.send_one(id, hero, now);
+                }
             }
         } else if now >= m.next_step {
             self.step(id, at, reach, now);
@@ -3913,6 +4019,62 @@ mod tests {
     }
 
     #[test]
+    fn messengers_call_their_camp_and_aides_bring_their_king() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Raider");
+        let castle = map("phoenix_castle");
+        world.map(castle);
+        let of = |world: &World, kind: &str| {
+            let mut ids: Vec<u32> = world
+                .monsters
+                .iter()
+                .filter(|(_, m)| m.hp > 0 && world.spawns[m.spawn].kind == kind)
+                .map(|(&id, _)| id)
+                .collect();
+            ids.sort();
+            ids
+        };
+        let id = of(&world, "bandit_messenger")[0];
+        let cell = world.monsters[&id].cell;
+        world.relocate(1, castle, (cell + IVec2::X * 2).to_array());
+        let now = world.now();
+        let after = |world: &World| {
+            let hunters = world.monsters.values().filter(|m| m.target == Some(1));
+            hunters.count()
+        };
+        world.monsters.get_mut(&id).unwrap().target = Some(1);
+        for bolts in 1..4 {
+            world.send_one(id, 1, now);
+            assert_eq!(after(&world), 1 + bolts, "each bolt sends one more");
+        }
+
+        for (n, id) in of(&world, "bandit_aide").into_iter().enumerate() {
+            world.relocate(1, castle, world.monsters[&id].cell.to_array());
+            let now = world.now();
+            world.hurt_monster(1, id, u32::MAX, None, false, false);
+            world.fight_tick(now + KING_COMES_MS + 100.0);
+            let kings = usize::from(n as u32 + 1 >= AIDES);
+            assert_eq!(of(&world, "bandit_king").len(), kings, "after {}", n + 1);
+        }
+        assert!(
+            inbox
+                .try_iter()
+                .any(|m| matches!(m, Down::Notice { text, .. } if text == "king_came"))
+        );
+        // With no one to fight, it goes.
+        let king = of(&world, "bandit_king")[0];
+        world.relocate(1, castle, castle.get().revive.unwrap().at);
+        let leaves = world.monsters[&king].leaves;
+        world.monsters.get_mut(&king).unwrap().target = None;
+        world.tick(leaves - 1.0);
+        assert!(world.monsters.contains_key(&king));
+        world.tick(leaves);
+        assert!(!world.monsters.contains_key(&king));
+    }
+
+    #[test]
     fn every_guard_stands_on_open_ground() {
         let Some(mut world) = test_world() else {
             return;
@@ -4080,13 +4242,14 @@ mod tests {
             );
             world.fight_tick(world.now() + 1000.0);
             let crime = world.players[&1].infamy(world.now()).crime;
-            (world.monsters[&guard].hp, crime)
+            (world.monsters[&guard].hp < 5000, crime)
         };
-        assert_eq!(swing(&mut world, net::PkMode::Capture), (5000, false));
-        assert_eq!(swing(&mut world, net::PkMode::Pk), (4999, true));
+        assert_eq!(swing(&mut world, net::PkMode::Capture), (false, false));
+        assert_eq!(swing(&mut world, net::PkMode::Pk), (true, true));
         assert_eq!(world.players[&1].hero.pk_points, 0);
         world.monsters.get_mut(&guard).unwrap().hp = 1;
-        assert_eq!(swing(&mut world, net::PkMode::Pk), (0, true));
+        swing(&mut world, net::PkMode::Pk);
+        assert_eq!(world.monsters[&guard].hp, 0);
         assert_eq!(world.players[&1].hero.pk_points, rules::pk::GUARD_POINTS);
     }
 

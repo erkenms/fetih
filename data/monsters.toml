@@ -4,11 +4,13 @@
 # `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
 # Omit for no drops. Monsters give no experience or silver.
 # `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
-# `boss`: nothing moves it. `guard`: hunts
-# monsters and heroes whose names flash, and gives nothing; it stands where it was put, or
-# patrols its spawn's spread. `defense`: takes off blows as a hero's does.
-# As in the client, a kind has an elite a level above it, and every fifth level a boss, each
-# with its own skin.
+# `boss`: nothing moves it. `guard`: hunts monsters and heroes whose names flash, and gives
+# nothing; it stands where it was put, or patrols its spawn's spread. `defense`: takes off blows
+# as a hero's does.
+# `messenger`: strikes with lightning, each bolt sending one more monster near it after the hero.
+# `king`: whose aide it is; every sixth of a king's aides to fall on a map brings the king there.
+# As in the client, a kind has an elite a level above it, a messenger, an aide and a king, and
+# every fifth level a boss, most with their own skins.
 # A name's comment is the client's English name for the monster.
 
 [stake]
@@ -649,3 +651,605 @@ size = 150
 attack = [363, 402]
 reach = 1
 sight = 15
+
+[robber]
+name = "Soyguncu"  # BanditL97
+look = 201
+level = 97
+life = 701
+size = 100
+attack = [243, 269]
+reach = 1
+sight = 8
+
+[robber_elite]
+name = "Soyguncu S98"  # BanditL98
+look = 601
+level = 98
+life = 2832
+size = 90
+attack = [270, 299]
+reach = 1
+sight = 15
+
+[human_messenger]
+name = "Öcü Ulak"  # HumanMessenger
+look = 108
+level = 22
+life = 532
+messenger = true
+size = 100
+attack = [51, 57]
+reach = 9
+sight = 11
+
+[human_aide]
+name = "Öcü Yaver"  # HumanAide
+look = 108
+level = 22
+life = 931
+king = "ghost_king"
+size = 100
+attack = [63, 69]
+defense = 30
+reach = 1
+sight = 9
+
+[ghost_king]
+name = "Hayalet Kral"  # GhostKing
+look = 108
+level = 22
+life = 7980
+boss = true
+size = 150
+attack = [86, 94]
+defense = 50
+reach = 2
+sight = 15
+
+[winged_snake_messenger]
+name = "Kanatlı Yılan Ulak"  # WingedSnakeMsgr
+look = 243
+level = 27
+life = 590
+messenger = true
+size = 100
+attack = [59, 66]
+reach = 9
+sight = 11
+
+[winged_snake_aide]
+name = "Kanatlı Yılan Yaver"  # WingedSnakeAide
+look = 243
+level = 27
+life = 1032
+king = "winged_snake_king"
+size = 100
+attack = [73, 80]
+defense = 30
+reach = 1
+sight = 9
+
+[winged_snake_king]
+name = "Kanatlı Yılan Kral"  # WingedSnakeKing
+look = 443
+level = 27
+life = 8850
+boss = true
+size = 150
+attack = [99, 110]
+defense = 50
+reach = 2
+sight = 15
+
+[bandit_messenger]
+name = "Haydut Ulak"  # BanditMessenger
+look = 241
+level = 32
+life = 648
+messenger = true
+size = 100
+attack = [68, 75]
+reach = 9
+sight = 11
+
+[bandit_aide]
+name = "Haydut Yaver"  # BanditAide
+look = 241
+level = 32
+life = 1134
+king = "bandit_king"
+size = 100
+attack = [84, 91]
+defense = 30
+reach = 1
+sight = 9
+
+[bandit_king]
+name = "Haydut Kral"  # BanditKing
+look = 241
+level = 32
+life = 9720
+boss = true
+size = 150
+attack = [114, 124]
+defense = 50
+reach = 2
+sight = 15
+
+[ratling_messenger]
+name = "Fare Ulak"  # RatMessenger
+look = 242
+level = 37
+life = 706
+messenger = true
+size = 80
+attack = [77, 86]
+reach = 9
+sight = 11
+
+[ratling_aide]
+name = "Fare Yaver"  # RatAide
+look = 242
+level = 37
+life = 1236
+king = "rat_king"
+size = 80
+attack = [95, 105]
+defense = 30
+reach = 1
+sight = 9
+
+[rat_king]
+name = "Fare Kral"  # RatKing
+look = 442
+level = 37
+life = 10590
+boss = true
+size = 150
+attack = [129, 142]
+defense = 50
+reach = 2
+sight = 15
+
+[eidolon_messenger]
+name = "Cin Ulak"  # EidolonEnvoy
+look = 242
+level = 42
+life = 764
+messenger = true
+size = 120
+attack = [86, 95]
+reach = 9
+sight = 11
+
+[eidolon_aide]
+name = "Cin Yaver"  # EidolonWarden
+look = 242
+level = 42
+life = 1337
+king = "eidolon_king"
+size = 120
+attack = [106, 117]
+defense = 30
+reach = 1
+sight = 9
+
+[eidolon_king]
+name = "Cin Reisi"  # EidolonKing
+look = 442
+level = 42
+life = 11460
+boss = true
+size = 150
+attack = [144, 159]
+defense = 50
+reach = 2
+sight = 15
+
+[macaque_messenger]
+name = "Makak Ulak"  # MonkeyMessenger
+look = 196
+level = 47
+life = 822
+messenger = true
+size = 80
+attack = [96, 106]
+reach = 9
+sight = 11
+
+[macaque_aide]
+name = "Makak Yaver"  # MonkeyAide
+look = 196
+level = 47
+life = 1438
+king = "monkey_king"
+size = 80
+attack = [118, 130]
+defense = 30
+reach = 1
+sight = 9
+
+[monkey_king]
+name = "Maymun Kral"  # MonkeyKing
+look = 196
+level = 47
+life = 12330
+boss = true
+size = 150
+attack = [160, 177]
+defense = 50
+reach = 2
+sight = 15
+
+[giant_ape_messenger]
+name = "Dev Maymun Ulak"  # GiantApeMsgr
+look = 196
+level = 52
+life = 880
+messenger = true
+size = 100
+attack = [107, 118]
+reach = 9
+sight = 11
+
+[giant_ape_aide]
+name = "Dev Maymun Yaver"  # GiantApeAide
+look = 196
+level = 52
+life = 1540
+king = "giant_ape_king"
+size = 100
+attack = [131, 144]
+defense = 30
+reach = 1
+sight = 9
+
+[giant_ape_king]
+name = "Dev Maymun Kral"  # GiantApeKing
+look = 196
+level = 52
+life = 13200
+boss = true
+size = 150
+attack = [178, 196]
+defense = 50
+reach = 2
+sight = 15
+
+[thunder_ape_messenger]
+name = "Şimşek Maymunu Ulak"  # ThunderApeMsgr
+look = 103
+level = 57
+life = 938
+messenger = true
+size = 100
+attack = [118, 130]
+reach = 9
+sight = 11
+
+[thunder_ape_aide]
+name = "Şimşek Maymunu Yaver"  # ThunderApeAide
+look = 103
+level = 57
+life = 1642
+king = "thunder_ape_king"
+size = 100
+attack = [144, 158]
+defense = 30
+reach = 1
+sight = 9
+
+[thunder_ape_king]
+name = "Şimşek Maymunu Kral"  # ThunderApeKing
+look = 103
+level = 57
+life = 14070
+boss = true
+size = 150
+attack = [196, 216]
+defense = 50
+reach = 2
+sight = 15
+
+[snakeman_messenger]
+name = "Yılan Adam Ulak"  # SnakemanMsgr
+look = 244
+level = 62
+life = 996
+messenger = true
+size = 100
+attack = [129, 142]
+reach = 9
+sight = 11
+
+[snakeman_aide]
+name = "Yılan Adam Yaver"  # SnakemanAide
+look = 244
+level = 62
+life = 1743
+king = "snakeman_king"
+size = 100
+attack = [157, 174]
+defense = 30
+reach = 1
+sight = 9
+
+[snakeman_king]
+name = "Yılan Adam Kral"  # SnakemanKing
+look = 244
+level = 62
+life = 14940
+boss = true
+size = 150
+attack = [214, 237]
+defense = 50
+reach = 2
+sight = 15
+
+[sand_monster_messenger]
+name = "Kum Canavarı Ulak"  # SandMonsterMsgr
+look = 171
+level = 67
+life = 1054
+messenger = true
+size = 80
+attack = [140, 155]
+reach = 9
+sight = 11
+
+[sand_monster_aide]
+name = "Kum Canavarı Yaver"  # SandMonsterAide
+look = 171
+level = 67
+life = 1844
+king = "sand_monster_king"
+size = 80
+attack = [172, 189]
+defense = 30
+reach = 1
+sight = 9
+
+[sand_monster_king]
+name = "Kum Canavarı Kral"  # SandMonsterKing
+look = 171
+level = 67
+life = 15810
+boss = true
+size = 150
+attack = [234, 258]
+defense = 50
+reach = 2
+sight = 15
+
+[hill_monster_messenger]
+name = "Tepe Canavarı Ulak"  # HillMonsterMsgr
+look = 145
+level = 72
+life = 1112
+messenger = true
+size = 100
+attack = [152, 168]
+reach = 9
+sight = 11
+
+[hill_monster_aide]
+name = "Tepe Canavarı Yaver"  # HillMonsterAide
+look = 145
+level = 72
+life = 1946
+king = "hill_monster_king"
+size = 100
+attack = [186, 206]
+defense = 30
+reach = 1
+sight = 9
+
+[hill_monster_king]
+name = "Tepe Canavarı Kral"  # HillMonsterKing
+look = 145
+level = 72
+life = 16680
+boss = true
+size = 150
+attack = [254, 280]
+defense = 50
+reach = 2
+sight = 15
+
+[rock_monster_messenger]
+name = "Kaya Canavarı Ulak"  # RockMonsterMsgr
+look = 145
+level = 77
+life = 1170
+messenger = true
+size = 110
+attack = [165, 182]
+reach = 9
+sight = 11
+
+[rock_monster_aide]
+name = "Kaya Canavarı Yaver"  # RockMonsterAide
+look = 145
+level = 77
+life = 2048
+king = "rock_monster_king"
+size = 110
+attack = [201, 222]
+defense = 30
+reach = 1
+sight = 9
+
+[rock_monster_king]
+name = "Kaya Canavarı Kral"  # RockMonsterKing
+look = 145
+level = 77
+life = 17550
+boss = true
+size = 150
+attack = [274, 303]
+defense = 50
+reach = 2
+sight = 15
+
+[blade_ghost_messenger]
+name = "Kılıç Hayaleti Ulak"  # BladeGhostMsgr
+look = 240
+level = 82
+life = 1228
+messenger = true
+size = 120
+attack = [177, 196]
+reach = 9
+sight = 11
+
+[blade_ghost_aide]
+name = "Kılıç Hayaleti Yaver"  # BladeGhostAide
+look = 240
+level = 82
+life = 2149
+king = "blade_ghost_king"
+size = 120
+attack = [217, 240]
+defense = 30
+reach = 1
+sight = 9
+
+[blade_ghost_king]
+name = "Kılıç Hayaleti Kral"  # BladeGhostKing
+look = 240
+level = 82
+life = 18420
+boss = true
+size = 150
+attack = [296, 327]
+defense = 50
+reach = 2
+sight = 15
+
+[birdman_messenger]
+name = "Kuş Adam Ulak"  # BirdmanMsgr
+look = 245
+level = 87
+life = 1286
+messenger = true
+size = 100
+attack = [191, 212]
+reach = 9
+sight = 11
+
+[birdman_aide]
+name = "Kuş Adam Yaver"  # BirdmanAide
+look = 245
+level = 87
+life = 2250
+king = "birdman_king"
+size = 100
+attack = [233, 258]
+defense = 30
+reach = 1
+sight = 9
+
+[birdman_king]
+name = "Kuş Adam Kral"  # BirdmanKing
+look = 245
+level = 87
+life = 19290
+boss = true
+size = 150
+attack = [318, 352]
+defense = 50
+reach = 2
+sight = 15
+
+[hawk_messenger]
+name = "Şahin Ulak"  # HawkMessenger
+look = 245
+level = 92
+life = 1344
+messenger = true
+size = 120
+attack = [204, 226]
+reach = 9
+sight = 11
+
+[hawk_aide]
+name = "Şahin Yaver"  # HawkAide
+look = 245
+level = 92
+life = 2352
+king = "hawk_boss"
+size = 120
+attack = [250, 276]
+defense = 30
+reach = 1
+sight = 9
+
+[hawk_boss]
+name = "Şahin Reisi"  # HawkBoss
+look = 245
+level = 92
+life = 20160
+boss = true
+size = 150
+attack = [340, 376]
+defense = 50
+reach = 2
+sight = 15
+
+[robber_messenger]
+name = "Soyguncu Ulak"  # RobberMessenger
+look = 241
+level = 97
+life = 1402
+messenger = true
+size = 110
+attack = [219, 242]
+reach = 9
+sight = 11
+
+[robber_aide]
+name = "Soyguncu Yaver"  # RobberAide
+look = 241
+level = 97
+life = 2454
+king = "robber_king"
+size = 110
+attack = [267, 296]
+defense = 30
+reach = 1
+sight = 9
+
+[robber_king]
+name = "Soyguncu Kral"  # RobberKing
+look = 241
+level = 97
+life = 21030
+boss = true
+size = 150
+attack = [364, 404]
+defense = 50
+reach = 2
+sight = 15
+
+[bat_messenger]
+name = "Yarasa Ulak"  # BatMessenger
+look = 246
+level = 102
+life = 1460
+messenger = true
+size = 60
+attack = [233, 258]
+reach = 9
+sight = 11
+
+[bat_aide]
+name = "Yarasa Yaver"  # BatAide
+look = 246
+level = 102
+life = 2555
+size = 60
+attack = [285, 316]
+defense = 30
+reach = 1
+sight = 9

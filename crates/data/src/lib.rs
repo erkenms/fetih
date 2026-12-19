@@ -102,6 +102,10 @@ pub struct Monster {
     /// Hunts monsters and flashing heroes, and keeps a post: stands at it, or with a spread,
     /// patrols it.
     pub guard: bool,
+    /// Strikes with lightning, each bolt sending a monster near it after the hero.
+    pub messenger: bool,
+    /// Whose aide it is: that king comes when enough of them have fallen.
+    pub king: Option<String>,
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
@@ -1357,6 +1361,9 @@ struct RawMonster {
     passive: bool,
     #[serde(default)]
     guard: bool,
+    #[serde(default)]
+    messenger: bool,
+    king: Option<String>,
     size: u32,
     attack: (u32, u32),
     #[serde(default)]
@@ -1582,6 +1589,8 @@ fn load() -> Result<Data, String> {
                 boss: m.boss,
                 passive: m.passive,
                 guard: m.guard,
+                messenger: m.messenger,
+                king: m.king,
                 size: m.size,
                 attack: m.attack,
                 defense: m.defense,
@@ -1597,6 +1606,11 @@ fn load() -> Result<Data, String> {
             .then(|| key.to_string())
             .ok_or_else(|| format!("{file}: no monster {key}"))
     };
+    for m in monsters.values() {
+        if let Some(king) = &m.king {
+            monster("monsters.toml", king)?;
+        }
+    }
 
     let raw: BTreeMap<String, Vec<RawSpawn>> = parse("spawns.toml")?;
     let mut spawns = Vec::new();
