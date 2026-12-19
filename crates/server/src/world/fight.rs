@@ -12,7 +12,6 @@ use rules::status::{ActiveXp, Poison, Status};
 
 use super::{Player, World};
 
-const HASTE_SWING_MS: f64 = SWING_MS * HASTE_SWING_SCALE;
 /// What a client's clock may run ahead of the server's.
 const SLACK_MS: f64 = 80.0;
 /// What a role may have moved since the client aimed.
@@ -99,6 +98,7 @@ impl Spell {
 pub(super) struct Fighter {
     pub status: Status,
     pub next_swing: f64,
+    pub next_cast: f64,
     visible: net::Effects,
     pub xp_at: f64,
     /// Its last step, blow or spell; its last vigor regained; when galloping spent the last.
@@ -115,11 +115,35 @@ pub(super) struct Fighter {
 }
 
 impl Fighter {
+    /// A swing at `now`, its hit `hit` ms on: counted from when it was due, so what came late
+    /// doesn't hold up the next.
+    fn swung(&mut self, now: f64, gap: f64, hit: f64) {
+        let due = if (now - self.next_swing).abs() <= SLACK_MS {
+            self.next_swing
+        } else {
+            now
+        };
+        self.next_swing = due + gap;
+        self.next_cast = self.next_cast.max(now + hit);
+    }
+
+    #[cfg(test)]
+    pub fn rest(&mut self) {
+        (self.next_swing, self.next_cast) = (0.0, 0.0);
+    }
+
+    /// A spell cast at `now`, holding its caster for `root` ms.
+    fn chanted(&mut self, now: f64, root: f64) {
+        self.next_cast = now + root.max(SWING_MS);
+        self.next_swing = self.next_swing.max(now + root);
+    }
+
     pub fn new(now: f64) -> Self {
         Self {
             visible: net::Effects::default(),
             status: Status::default(),
             next_swing: 0.0,
+            next_cast: 0.0,
             xp_at: now,
             busy_at: now,
             vigor_at: now,
@@ -1627,26 +1651,31 @@ impl World {
         } else if let Some(knife) = knife {
             rules::gear::attack_range(Some(knife), Some(knife)) + more
         } else {
-            let range = rules::gear::attack_range(inv.worn(Gear::Right), None);
-            if matches!(target, Target::Hero(_)) {
-                range.min(hero::MELEE_RANGE) + more
-            } else {
-                range + more
-            }
+            rules::gear::attack_range(inv.worn(Gear::Right), None) + more
         };
         if gap > range + SLACK_CELLS {
             return;
         }
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
-        let swing_scale = p.hero.tree.swing_scale(inv.worn_items());
+        let gap = SWING_MS
+            * if hasted { HASTE_SWING_SCALE } else { 1.0 }
+            * p.hero.tree.swing_scale(inv.worn_items());
+        let hit = if bow.is_some() {
+            DRAW_MS
+        } else if knife.is_some() {
+            THROW_MS
+        } else {
+            BLOW_MS
+        };
+        let hit = hit_ms(hit, gap);
         if bow.is_some() {
             inv.spend_arrow();
             self.players.get_mut(&id).unwrap().apply_inv(&inv);
         }
         let p = self.players.get_mut(&id).unwrap();
         p.gesture = 0;
-        p.fight.next_swing = now + if hasted { HASTE_SWING_MS } else { SWING_MS } * swing_scale;
+        p.fight.swung(now, gap, hit);
         if no_crop {
             self.dismount(id);
         }
@@ -1656,12 +1685,12 @@ impl World {
                 id,
                 action,
                 facing: geo::facing(cell, at),
+                gap: gap as f32,
             },
         );
         if bow.is_some() || knife.is_some() {
             let damage = self.blow(id, 100, target, now);
-            let draw = if knife.is_some() { THROW_MS } else { DRAW_MS };
-            let lands = now + draw + ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
+            let lands = now + hit + ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
             self.schedule(
                 lands,
                 Pending::Blow {
@@ -1692,7 +1721,7 @@ impl World {
         if let Some((level, s, _)) = p.known(SHADOW_CLONE) {
             for i in 0..p.fight.status.clones {
                 self.schedule_hit(
-                    now + BLOW_MS + f64::from(i + 1) * 150.0,
+                    now + hit + f64::from(i + 1) * 150.0,
                     id,
                     s.kind,
                     level,
@@ -1761,11 +1790,11 @@ impl World {
                         aim: cast_aim,
                     },
                 );
-                self.schedule(now + BLOW_MS, Pending::Spell(Box::new(spell)));
+                self.schedule(now + hit, Pending::Spell(Box::new(spell)));
             }
         }
         if !replaced_blow {
-            self.pending.push(blow(now + BLOW_MS));
+            self.pending.push(blow(now + hit));
         }
         if let Some((kind, level, chance)) = combo
             && self.below(100) < combo_chance(chance, matches!(target, Target::Hero(_)))
@@ -1779,8 +1808,8 @@ impl World {
                     aim: Aim::Role(target),
                 },
             );
-            self.pending.push(blow(now + BLOW_MS + 150.0));
-            self.pending.push(blow(now + BLOW_MS + 300.0));
+            self.pending.push(blow(now + hit + 150.0));
+            self.pending.push(blow(now + hit + 300.0));
         }
     }
 
@@ -1963,7 +1992,7 @@ impl World {
                 p.notice("need_mounted");
                 return;
             }
-            if now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_swing {
+            if now + SLACK_MS < st.cooldown(skill_id) || now + SLACK_MS < p.fight.next_cast {
                 return;
             }
             let Some(aim) = self.valid_aim(id, s, aim, now) else {
@@ -1997,7 +2026,8 @@ impl World {
             let p = self.players.get_mut(&id).unwrap();
             let cooldown = p.cooldown(rank.cooldown);
             p.fight.status.cool(skill_id, now + cooldown);
-            p.fight.next_swing = now + SWING_MS;
+            p.fight
+                .chanted(now, root_ms(skill_id, s.sort, s.represent, rank));
             self.tell_watchers(
                 id,
                 Down::Cast {
@@ -2047,7 +2077,7 @@ impl World {
             || !p.xp_castable(skill_id, s, now)
             || p.hero.mp < rank.mana
             || now + SLACK_MS < st.cooldown(skill_id)
-            || now + SLACK_MS < p.fight.next_swing
+            || now + SLACK_MS < p.fight.next_cast
         {
             return;
         }
@@ -2094,7 +2124,6 @@ impl World {
         if skill_id == WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        let intone = rank.intone;
 
         // Paid for; what it turns on, on.
         let has_crop = inv.crop().is_some();
@@ -2102,7 +2131,8 @@ impl World {
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
-        p.fight.next_swing = now + intone.max(SWING_MS);
+        p.fight
+            .chanted(now, root_ms(skill_id, s.sort, s.represent, rank));
         let st = &mut p.fight.status;
         if dismounts_on_cast(skill_id, s.sort) || !has_crop {
             st.mounted = false;
@@ -2528,7 +2558,7 @@ impl World {
             || !p.can_cast(level, s)
             || (s.tab == data::Tab::Xp && !p.fight.status.xp_ready(now))
             || p.hero.mp < rank.mana
-            || now + SLACK_MS < p.fight.next_swing
+            || now + SLACK_MS < p.fight.next_cast
             || paces(target.cell(), p.cell()) > rank.distance + SLACK_CELLS
         {
             return;
@@ -2546,7 +2576,8 @@ impl World {
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
-        p.fight.next_swing = now + rank.intone.max(SWING_MS);
+        p.fight
+            .chanted(now, root_ms(skill_id, s.sort, s.represent, rank));
         let cooldown = p.cooldown(rank.cooldown);
         p.fight.status.cool(skill_id, now + cooldown);
         if s.tab == data::Tab::Xp {
@@ -3342,4 +3373,32 @@ impl World {
 /// `damage` less `cut` percent of it, at least 1.
 fn reduce(damage: u32, cut: u32) -> u32 {
     (u64::from(damage) * u64::from(100 - cut.min(100)) / 100).max(1) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blows_and_spells_wait_only_for_each_others_hit() {
+        let mut f = Fighter::new(0.0);
+        f.swung(1000.0, SWING_MS, BLOW_MS);
+        assert_eq!((f.next_swing, f.next_cast), (1800.0, 1280.0));
+        f.chanted(1280.0, CAST_MS);
+        assert_eq!((f.next_swing, f.next_cast), (1800.0, 2080.0));
+        f.chanted(2080.0, 2000.0);
+        assert_eq!((f.next_swing, f.next_cast), (4080.0, 4080.0));
+    }
+
+    #[test]
+    fn a_swing_heard_late_or_early_keeps_the_beat() {
+        let mut f = Fighter::new(0.0);
+        f.swung(1000.0, SWING_MS, BLOW_MS);
+        for (at, due) in [(1860.0, 2600.0), (2540.0, 3400.0)] {
+            f.swung(at, SWING_MS, BLOW_MS);
+            assert_eq!(f.next_swing, due);
+        }
+        f.swung(5000.0, SWING_MS, BLOW_MS);
+        assert_eq!(f.next_swing, 5800.0);
+    }
 }

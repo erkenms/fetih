@@ -406,7 +406,7 @@ struct Game {
     target: Option<usize>,
     landing_action: Option<LandingAction>,
     strikes: Vec<PendingStrike>,
-    arrow: Option<Arrow>,
+    arrows: Vec<Arrow>,
     /// Arrows the server took for a volley that stay in the quiver until each is loosed.
     held_arrows: Option<Stack>,
     /// Arrow keys held down, and whether they walked the hero last frame.
@@ -436,6 +436,7 @@ struct Game {
     combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
     last_ghost: f64,
     next_swing: f64,
+    next_cast: f64,
     hunted: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
@@ -732,7 +733,7 @@ impl Game {
             target: None,
             landing_action: None,
             strikes: Vec::new(),
-            arrow: None,
+            arrows: Vec::new(),
             held_arrows: None,
             arrow_keys: HashSet::new(),
             keys_walking: false,
@@ -757,6 +758,7 @@ impl Game {
             combo_images: Vec::new(),
             last_ghost: 0.0,
             next_swing: 0.0,
+            next_cast: 0.0,
             hunted: 0,
             kills: KillCount::new(),
             minimap,
@@ -786,7 +788,7 @@ impl Game {
         self.target = None;
         self.foe = None;
         self.strikes.clear();
-        self.arrow = None;
+        self.arrows.clear();
         self.held_arrows = None;
         self.spell = None;
         self.landing_action = None;
@@ -795,7 +797,7 @@ impl Game {
         self.counters.clear();
         self.cooldowns.clear();
         self.ui.casts.clear();
-        self.next_swing = 0.0;
+        (self.next_swing, self.next_cast) = (0.0, 0.0);
         self.status = Default::default();
         self.armed_xp = None;
         self.hero.effects = Default::default();
@@ -826,7 +828,7 @@ impl Game {
         self.foe = None;
         self.landing_action = None;
         self.strikes.clear();
-        self.arrow = None;
+        self.arrows.clear();
         self.held_arrows = None;
         self.spell = None;
         self.casts
@@ -1299,7 +1301,7 @@ impl Game {
             };
             self.attack_range(Some(bow), Some(ammo))
         } else {
-            MELEE_TARGET_RANGE
+            self.attack_range(None, None).max(MELEE_TARGET_RANGE)
         };
         let Some((i, _)) = self
             .monsters
@@ -1485,8 +1487,6 @@ impl Game {
         };
         self.landing_action = None;
         self.pickup = None;
-        self.target = None;
-        self.foe = None;
         self.spell = Some((id, aim));
         true
     }
@@ -1501,11 +1501,11 @@ impl Game {
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
             return false;
         };
-        let (mana, reach, action, intone, cooldown) = (
+        let (mana, reach, action, root, cooldown) = (
             rank.mana,
             rank.distance,
             rank.art.action,
-            rank.intone,
+            skill::root_ms(id, magic.sort, magic.represent, rank.numbers),
             rank.cooldown,
         );
         let shackle = id == skill::SOUL_SHACKLE;
@@ -1513,7 +1513,7 @@ impl Game {
             return false;
         }
         if !self.can_cast(skill, magic)
-            || now < self.next_swing
+            || now < self.next_cast
             || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
@@ -1531,23 +1531,22 @@ impl Game {
         if xp {
             self.hero.consume_xp(now);
         }
-        self.hero.cast(
-            now,
-            pos,
-            action,
-            intone,
-            &self.vfs,
-            &self.db,
-            &mut self.model,
-        );
+        self.hero
+            .cast(now, pos, action, root, &self.vfs, &self.db, &mut self.model);
         if shackle {
             self.hit_fx.push((None, SHACKLE_CAST.into(), now));
         }
-        self.next_swing = now + intone.max(skill::SWING_MS);
+        self.chanted(now, root);
         self.cooldowns.insert(id, now + cooldown);
-        self.ui.cast(id, now, self.next_swing.max(now + cooldown));
+        self.ui.cast(id, now, self.next_cast.max(now + cooldown));
         self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
         true
+    }
+
+    /// A spell cast at `now`, holding the hero for `root` ms.
+    fn chanted(&mut self, now: f64, root: f64) {
+        self.next_cast = now + root.max(skill::SWING_MS);
+        self.next_swing = self.next_swing.max(now + root);
     }
 
     fn can_cast(&self, known: skill::Skill, magic: &skill::Magic) -> bool {
@@ -1689,7 +1688,8 @@ impl Game {
             return;
         };
         let flight = art.flight_ms(magic.represent, to.distance(self.hero.pos));
-        let (mut action, intone, mut cooldown) = (art.action, art.intone_ms, art.cooldown);
+        let (mut action, mut cooldown) = (art.action, art.cooldown);
+        let mut root = skill::root_ms(id, magic.sort, magic.represent, rank.numbers);
         if magic.sort == skill::VORTEX {
             action = 0;
         }
@@ -1712,7 +1712,7 @@ impl Game {
         };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
             || (self.hero.busy() && !airborne_throw)
-            || now < self.next_swing
+            || now < self.next_cast
             || self.status.stunned(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
@@ -1735,10 +1735,9 @@ impl Game {
             };
             self.send_cast(id, net_aim);
             // CHero::TryBrowbeatAll / CHero::BrowbeatSingle play emotion 701 (0x2bd) and "ride_suck".
-            let ms = self
-                .hero
-                .cast(now, to, 701, intone, &self.vfs, &self.db, &mut self.model);
-            self.next_swing = now + f64::from(ms).max(skill::SWING_MS);
+            self.hero
+                .cast(now, to, 701, root, &self.vfs, &self.db, &mut self.model);
+            self.chanted(now, root);
             let fx = if !attacker_fx.is_empty() {
                 attacker_fx
             } else {
@@ -1753,7 +1752,7 @@ impl Game {
                     &sound
                 },
             );
-            self.ui.cast(id, now, self.next_swing.max(now + cooldown));
+            self.ui.cast(id, now, self.next_cast.max(now + cooldown));
             self.cooldowns.insert(id, now + cooldown);
             return;
         }
@@ -1881,18 +1880,14 @@ impl Game {
         let ms = if sort == skill::BLADE_TEMPEST {
             let dash = self.world.dash(self.hero.cell, cell);
             dest = Some(dash.0);
-            self.hero
-                .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model)
+            let ms = self
+                .hero
+                .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model);
+            root = root.max(f64::from(ms));
+            ms
         } else if action > 0 {
-            self.hero.cast(
-                now,
-                to,
-                action,
-                intone,
-                &self.vfs,
-                &self.db,
-                &mut self.model,
-            )
+            self.hero
+                .cast(now, to, action, root, &self.vfs, &self.db, &mut self.model)
         } else {
             0.0
         };
@@ -1902,7 +1897,7 @@ impl Game {
             dest = Some(self.walkable_line(self.hero.cell, back, 6));
         }
 
-        self.next_swing = now + f64::from(ms).max(intone).max(skill::SWING_MS);
+        self.chanted(now, root);
         if action > 0 {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
@@ -1914,7 +1909,7 @@ impl Game {
                 &sound
             },
         );
-        self.ui.cast(id, now, self.next_swing.max(now + cooldown));
+        self.ui.cast(id, now, self.next_cast.max(now + cooldown));
 
         let land = now + impact;
         let mut arrows = Vec::new();
@@ -1933,11 +1928,10 @@ impl Game {
                     true => whole / count as u32 + if k == 0 { whole % count as u32 } else { 0 },
                     false => self.blow(share, target, now),
                 };
-                // CMagicEffect::ProcessArrow waits 100 ms for knives (frame 3 release) and 800 ms for bows.
                 let draw = if id == skill::MORTAL_WOUND {
-                    if airborne_throw { 0.0 } else { 100.0 }
+                    if airborne_throw { 0.0 } else { skill::THROW_MS }
                 } else {
-                    800.0
+                    skill::DRAW_MS
                 };
                 let release = now
                     + draw
@@ -2205,8 +2199,8 @@ impl Game {
         }
     }
 
-    /// Shuriken Vortex (`6010`): each pulse briefly pauses movement (`ActOfAttacker=913` under
-    /// forced `912` spin) and strikes targets as the shuriken ring reaches them.
+    /// Shuriken Vortex (`6010`): each pulse stops the hero (`ActOfAttacker=913` under forced `912`
+    /// spin) while the shuriken ring goes out, striking targets as it reaches them.
     fn vortex_hits(&mut self, c: usize, now: f64, reach: i32, share: u32, gap: f64) {
         if self.casts[c].wounded {
             return;
@@ -2250,8 +2244,19 @@ impl Game {
             cast.struck.retain(|&(_, at)| now - at < 1500.0);
             self.sound.play(&self.vfs, &caster_sound);
             if action > 0 {
-                self.hero
-                    .cast(now, from, action, 0.0, &self.vfs, &self.db, &mut self.model);
+                let onward = self.hero.onward();
+                self.hero.cast(
+                    now,
+                    from,
+                    action,
+                    skill::VORTEX_MS,
+                    &self.vfs,
+                    &self.db,
+                    &mut self.model,
+                );
+                if let Some((to, travel)) = onward {
+                    self.hero.travel_to(to, travel);
+                }
             }
         }
         let pulse_at = self.casts[c].pulse_at;
@@ -2976,49 +2981,52 @@ impl Game {
             }
             s += 1;
         }
-        if let Some(target) = self.arrow.as_ref().map(|arrow| arrow.target) {
-            if let Some(&Arrow {
-                launched: false,
+        let mut k = 0;
+        while k < self.arrows.len() {
+            let &Arrow {
+                target,
+                launched,
                 release,
                 from,
                 knife,
                 action,
                 ..
-            }) = self.arrow.as_ref()
-                && now >= release
-                && from != self.hero.pos
-            {
-                let origin = self.projectile_origin(now, knife, action);
-                let arrow = self.arrow.as_mut().unwrap();
-                (arrow.origin, arrow.from) = (origin, self.hero.pos);
-            }
-            if let Some((pos, lift)) = target
+            } = &self.arrows[k];
+            let Some((pos, lift)) = target
                 .point(&self.monsters, &self.online.peers)
                 .filter(|_| self.target_alive(target))
-            {
-                let arrow = self.arrow.as_mut().unwrap();
-                if now >= arrow.release {
-                    if !arrow.launched {
-                        arrow.launched = true;
-                        if let Some(path) = &arrow.art.sound {
-                            self.sound.play(&self.vfs, path);
-                        }
-                    }
-                    if arrow.flight(arrow_destination(pos, lift), now).1 >= 1.0 {
-                        let arrow = self.arrow.take().unwrap();
-                        if let Target::Monster(i) = arrow.target {
-                            self.hit_monster(i, arrow.damage, Some(arrow.from), now);
-                        }
-                        if let Some(effect) = arrow.art.target_effect {
-                            self.hit_fx.push((Some(arrow.target), effect, now));
-                        }
-                        if arrow.knife {
-                            self.spark(arrow.target, arrow.damage, now);
-                        }
-                    }
+            else {
+                self.arrows.remove(k);
+                continue;
+            };
+            if now < release {
+                k += 1;
+                continue;
+            }
+            if !launched {
+                if from != self.hero.pos {
+                    let origin = self.projectile_origin(now, knife, action);
+                    let arrow = &mut self.arrows[k];
+                    (arrow.origin, arrow.from) = (origin, self.hero.pos);
                 }
-            } else {
-                self.arrow = None;
+                self.arrows[k].launched = true;
+                if let Some(path) = &self.arrows[k].art.sound {
+                    self.sound.play(&self.vfs, path);
+                }
+            }
+            if self.arrows[k].flight(arrow_destination(pos, lift), now).1 < 1.0 {
+                k += 1;
+                continue;
+            }
+            let arrow = self.arrows.remove(k);
+            if let Target::Monster(i) = arrow.target {
+                self.hit_monster(i, arrow.damage, Some(arrow.from), now);
+            }
+            if let Some(effect) = arrow.art.target_effect {
+                self.hit_fx.push((Some(arrow.target), effect, now));
+            }
+            if arrow.knife {
+                self.spark(arrow.target, arrow.damage, now);
             }
         }
         if self.hero.vortex(now) {
@@ -3075,7 +3083,7 @@ impl Game {
             || self.hero.busy()
             || self.status.stunned(now)
             || now < self.next_swing
-            || self.arrow.is_some()
+            || (self.spell.is_some() && now >= self.next_cast)
             || (bow.is_some() && ammo.is_none())
         {
             return;
@@ -3084,23 +3092,24 @@ impl Game {
             self.hero.mounted = false;
             self.refresh_model();
         }
-        let (action, ms) = self.hero.attack(
+        let haste = if now < self.hero.haste_until {
+            skill::HASTE_SWING_SCALE
+        } else {
+            1.0
+        };
+        let gap = skill::SWING_MS * haste * self.hero.tree.swing_scale(self.ui.worn_items());
+        let (action, hit) = self.hero.attack(
             now,
             pos,
+            gap,
             &self.vfs,
             &self.db,
             &mut self.model,
             &mut self.rng,
         );
         self.send_swing(target, action);
-        let swing_ms = if now < self.hero.haste_until {
-            let scale = skill::HASTE_SWING_SCALE as f32;
-            (ms * scale).max(skill::SWING_MS as f32 * scale)
-        } else {
-            ms.max(skill::SWING_MS as f32)
-        };
-        let swing_ms = f64::from(swing_ms) * self.hero.tree.swing_scale(self.ui.worn_items());
-        self.next_swing = now + swing_ms;
+        self.next_swing = now + gap;
+        self.next_cast = self.next_cast.max(now + hit);
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
             let damage = self.blow(100, target, now);
@@ -3108,15 +3117,9 @@ impl Game {
             if !knife {
                 self.ui.inv.spend_arrow();
             }
-            // CMagicEffect::ProcessArrow waits 100 ms for knives (0x64) and 800 ms for bows (0x320).
-            let release = now
-                + if knife {
-                    skill::THROW_MS
-                } else {
-                    skill::DRAW_MS
-                };
-            let origin = self.projectile_origin(release.min(now + ms as f64), knife, action);
-            self.arrow = Some(Arrow {
+            let release = now + hit;
+            let origin = self.projectile_origin(release, knife, action);
+            self.arrows.push(Arrow {
                 target,
                 damage,
                 art: self.effects.arrow(bow, ammo.id),
@@ -3128,9 +3131,8 @@ impl Game {
                 action,
             });
         } else {
-            let impact = now + (ms as f64 * 0.35).clamp(200.0, 360.0);
             self.strikes.push(PendingStrike {
-                at: impact,
+                at: now + hit,
                 target,
                 from: self.hero.pos,
                 range,
@@ -3216,16 +3218,12 @@ impl Game {
                 id: knife,
                 amount: 1,
             }),
-            Some(_) if self.attack_target().is_some() && self.arrow.is_none() => {
-                self.ui.ready_arrows(&self.hero)
-            }
+            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
         };
-        let mut range = self.attack_range(bow, ammo);
-        if bow.is_none() && matches!(self.attack_target(), Some(Target::Peer(_))) {
-            range = range.min(net::MELEE_RANGE + self.hero.tree.reach(self.ui.worn_items(), false));
-        }
+        let range = self.attack_range(bow, ammo);
         let mut chase = None;
+        let mut onward = None;
         if let Some((id, aim)) = self.spell {
             let source = if id == skill::MORTAL_WOUND && self.hero.airborne() {
                 self.hero.visual_cell(&self.world)
@@ -3256,7 +3254,8 @@ impl Game {
                     chase = Some((cell, reach));
                 }
                 (true, Some(_), Some(_)) if self.aim_valid(aim) => {
-                    if now >= self.next_swing {
+                    if now >= self.next_cast {
+                        onward = self.hero.onward();
                         self.hero.halt();
                     }
                 }
@@ -3268,7 +3267,7 @@ impl Game {
         {
             let dist = (cell - self.hero.cell).abs().max_element();
             if !self.target_alive(target)
-                || (bow.is_some() && ammo.is_none() && self.arrow.is_none())
+                || (bow.is_some() && ammo.is_none() && self.arrows.is_empty())
             {
                 self.hero.halt();
                 self.target = None;
@@ -3324,6 +3323,10 @@ impl Game {
         }
         self.fight(now, bow, ammo, range);
         self.cast_spell(now);
+        // It casts in its stride.
+        if let Some((to, travel)) = onward.filter(|_| self.spell.is_none()) {
+            self.hero.travel_to(to, travel);
+        }
         self.spells_land(now);
         if self.status.active_xp.is_some_and(|xp| now >= xp.until) {
             if let Some(xp) = self.status.active_xp {
@@ -3889,7 +3892,7 @@ impl Game {
             }
         }
         let flying = self
-            .arrow
+            .arrows
             .iter()
             .chain(self.casts.iter().flat_map(|c| &c.arrows));
         for arrow in flying.clone().filter(|arrow| !arrow.launched) {
@@ -6754,7 +6757,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             && !game.hero.busy()
             && game.target.is_none()
             && game.strikes.is_empty()
-            && game.arrow.is_none()
+            && game.arrows.is_empty()
             && game.spell.is_none()
             && game.casts.is_empty();
         if now >= wait_until && commands.is_empty() {
@@ -8290,8 +8293,8 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.target, Some(target));
     game.update(0.0);
-    let arrow = game.arrow.as_ref().unwrap();
-    assert_eq!(arrow.release, 800.0);
+    let arrow = game.arrows.first().unwrap();
+    assert_eq!(arrow.release, skill::DRAW_MS);
     assert_eq!(arrow.art.trail.as_deref(), Some("arrow500209"));
     let pose = game
         .hero
@@ -8304,12 +8307,12 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     assert_eq!(game.hero.cell, origin);
     assert!(game.ui.inv.bag[0].is_none() && game.ui.inv.arrows().is_none());
 
-    game.update(800.0);
-    assert!(game.arrow.as_ref().unwrap().launched);
+    game.update(skill::DRAW_MS);
+    assert!(game.arrows.first().unwrap().launched);
     assert_eq!(game.monsters[target].hp, 10_000);
 
     game.update(2000.0);
-    assert!(game.arrow.is_none());
+    assert!(game.arrows.is_empty());
     assert!(game.monsters[target].hp < 10_000);
     let hp = game.monsters[target].hp;
     game.update(2010.0);
@@ -8379,10 +8382,11 @@ fn rapid_fire_looses_two_arrows_a_gap_apart_that_share_one_blow() {
     game.spell = Some((8000, Aim::Role(Target::Monster(0))));
     game.update(0.0);
     let releases: Vec<f64> = game.casts[0].arrows.iter().map(|a| a.release).collect();
-    assert_eq!(releases, [800.0, 950.0]);
+    let first = skill::DRAW_MS;
+    assert_eq!(releases, [first, first + skill::VOLLEY_GAP_MS]);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 5);
     let dealt: u32 = game.casts[0].arrows.iter().map(|a| a.damage).sum();
-    game.update(850.0);
+    game.update(first + 50.0);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 4);
     // The second arrow leaves from where the archer has stepped to.
     game.hero.cell += IVec2::new(0, 2);
@@ -8511,7 +8515,7 @@ fn archer_throws_the_knife_before_transforming() {
     let from = game.hero.cell;
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
-    let arrow = game.arrow.as_ref().unwrap();
+    let arrow = game.arrows.first().unwrap();
     assert!(arrow.knife);
     assert!(arrow.origin.is_finite());
     assert!(!game.status.shadow);
@@ -8552,7 +8556,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     // A plain blow throws the knife from 6 cells, as far as it reaches.
     game.target = Some(0);
     game.update(2000.0);
-    let knife = game.arrow.as_ref().unwrap();
+    let knife = game.arrows.first().unwrap();
     assert!(knife.knife);
     assert_eq!(knife.art.model, "simpleobj10002");
     assert!(
@@ -8564,7 +8568,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     for t in 1..30 {
         game.update(2000.0 + t as f64 * 100.0);
     }
-    assert!(game.monsters[0].hp < 10_000 && game.arrow.is_none());
+    assert!(game.monsters[0].hp < 10_000 && game.arrows.is_empty());
 
     // Mortal Wound's volley of knives releases at 100 ms (frame 3 hand release) when grounded.
     let hp = game.monsters[0].hp;
@@ -8868,11 +8872,11 @@ fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
     place(&mut game, &[IVec2::new(5, 0)]);
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
-    let arrow = game.arrow.as_ref().unwrap();
+    let arrow = game.arrows.first().unwrap();
     assert!(arrow.knife && arrow.release == 100.0 && arrow.origin.is_finite());
     assert!(!arrow.launched);
     game.update(100.0);
-    assert!(game.arrow.as_ref().unwrap().launched);
+    assert!(game.arrows.first().unwrap().launched);
     let mut hit_at = None;
     for step in 11..150 {
         let t = step as f64 * 10.0;
@@ -9642,7 +9646,8 @@ fn ninja_xp_and_class_skill_qa_regressions() {
     game.hero.walk_to(&game.world, to);
     game.update(1950.0);
     game.update(2000.0);
-    assert!(game.hero.busy(), "shuriken throw briefly pauses movement");
+    assert!(game.hero.busy(), "a throw stops it for a moment");
+    let thrown = game.hero.pos;
     assert_eq!(
         game.hero
             .pose(2000.0, &mut game.model, &game.vfs, &game.db)
@@ -9660,7 +9665,8 @@ fn ninja_xp_and_class_skill_qa_regressions() {
         game.monsters[0].hp, 0,
         "far target is hit once shurikens reach it"
     );
-    assert_eq!(game.casts[0].from, game.hero.pos);
+    assert_eq!(game.casts[0].from, thrown);
+    assert_eq!(game.hero.cell, to, "it goes on its way after the throw");
     assert_eq!(game.hero.vortex_until, 21_000.0);
     for t in (4000..20_000).step_by(2000) {
         game.update(f64::from(t));
@@ -10009,4 +10015,159 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
         );
     }
     assert_eq!(cast.trace_angle(Vec2::ZERO), cast.facing + 90.0);
+}
+
+#[cfg(test)]
+fn wield(game: &mut Game, id: u32) {
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id, amount: 1 });
+    game.ui.inv.worn[Gear::Left as usize] = None;
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
+}
+
+#[test]
+fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
+    let Some(mut game) = test_game() else { return };
+    // A spear, whose long swings the clip alone would land after the blow.
+    wield(&mut game, 560009);
+    place(&mut game, &[IVec2::new(3, 0)]);
+    let origin = game.hero.pos;
+    assert!(game.attack_nearest(0.0));
+    game.update(0.0);
+    assert_eq!(game.hero.pos, origin, "it reaches from where it stands");
+
+    // Left alone, it swings again as soon as it may.
+    game.update(skill::BLOW_MS);
+    assert!(game.monsters[0].hp < 10_000);
+    assert!(!game.hero.busy());
+    game.update(skill::SWING_MS - 10.0);
+    assert!(game.strikes.is_empty());
+    game.update(skill::SWING_MS);
+    assert_eq!(game.strikes.len(), 1);
+
+    // Told to walk mid-swing, it hits first and leaves at once.
+    let hp = game.monsters[0].hp;
+    game.target = None;
+    let away = game.hero.cell - IVec2::new(4, 0);
+    game.hero.walk_to(&game.world, away);
+    game.update(skill::SWING_MS + skill::BLOW_MS - 10.0);
+    assert!(game.hero.pos == origin && !game.hero.is_moving());
+    game.update(skill::SWING_MS + skill::BLOW_MS);
+    assert!(game.hero.is_moving() && game.monsters[0].hp < hp);
+}
+
+#[test]
+fn a_swing_is_drawn_striking_as_its_blow_lands_at_any_speed() {
+    let Some(mut game) = test_game() else { return };
+    // Glaive, spear, sword and katana: the frames a man's swings come down on.
+    for (weapon, strikes) in [
+        (510009, [25.0, 17.0, 18.0]),
+        (560009, [7.0, 13.0, 25.0]),
+        (420009, [12.0, 10.0, 17.0]),
+        (601009, [11.0, 15.0, 12.0]),
+    ] {
+        wield(&mut game, weapon);
+        for (action, strike) in (401..).zip(strikes) {
+            for gap in [skill::SWING_MS, skill::SWING_MS / 2.0] {
+                let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
+                let hit = hero.swing(0.0, action, 0.0, gap, vfs, db, &mut game.model);
+                assert_eq!(hit, skill::hit_ms(skill::BLOW_MS, gap));
+                let frame = hero.pose(hit, &mut game.model, vfs, db).frame;
+                assert!((frame - strike).abs() < 0.01, "{weapon} {action}: {frame}");
+                let frames = game.model.frames(vfs, db, action) as f32;
+                let end = hero.pose(gap, &mut game.model, vfs, db).frame;
+                assert!(end >= frames - 0.01, "{weapon} {action} ends by the next");
+            }
+        }
+    }
+}
+
+#[test]
+fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
+    let Some(mut game) = test_game() else { return };
+    for class in 0..gm::CLASS_COUNT {
+        game.become_class(class, gm::Preset::Skilled);
+        let hit = match (game.bow(), game.knife()) {
+            (Some(_), _) => skill::DRAW_MS,
+            (_, Some(_)) => skill::THROW_MS,
+            _ => skill::BLOW_MS,
+        };
+        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
+        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);
+        assert_eq!(held, hit, "class {class}, stance {}", game.model.stance());
+    }
+    // A throwing knife alone and one in each hand.
+    for left in [None, Some(613009)] {
+        wield(&mut game, 613009);
+        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack { id, amount: 1 });
+        game.refresh_model();
+        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
+        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);
+        assert_eq!(held, skill::THROW_MS, "stance {}", game.model.stance());
+    }
+}
+
+#[test]
+fn a_struck_hero_strikes_back_at_once() {
+    let Some(mut game) = test_game() else { return };
+    place(&mut game, &[IVec2::X]);
+    game.update(0.0);
+    game.struck(1, 100, 10.0);
+    assert!(game.attack_nearest(10.0));
+    game.update(10.0);
+    assert_eq!(game.strikes.len(), 1);
+    // Nor does a blow break a swing.
+    game.struck(1, 99, 50.0);
+    let pose = game.hero.pose(60.0, &mut game.model, &game.vfs, &game.db);
+    assert_eq!(pose.action, 401);
+}
+
+#[test]
+fn a_spell_is_cast_in_stride_and_between_blows() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(0, gm::Preset::Skilled);
+    let hercules = data::get().skills["hercules"].kind;
+    place(&mut game, &[IVec2::X]);
+    assert!(game.attack_nearest(0.0));
+    game.update(0.0);
+    assert!(game.aim_spell(hercules, game.hero.pos, 10.0));
+    game.update(skill::BLOW_MS - 10.0);
+    assert!(game.casts.is_empty(), "the blow lands first");
+    game.update(skill::BLOW_MS);
+    assert_eq!(game.casts.len(), 1);
+    // It goes back to its foe, its blows no later for the spell.
+    game.update(skill::SWING_MS);
+    assert_eq!(game.strikes.len(), 1);
+
+    // On its way somewhere, it casts and goes on.
+    let now = 5000.0;
+    game.target = None;
+    game.monsters.clear();
+    game.casts.clear();
+    game.strikes.clear();
+    let to = game.hero.cell + IVec2::new(10, 0);
+    game.hero.walk_to(&game.world, to);
+    game.update(now);
+    game.update(now + 50.0);
+    assert!(game.hero.is_moving());
+    assert!(game.aim_spell(hercules, game.hero.pos, now + 50.0));
+    game.update(now + 100.0);
+    assert!(game.casts.len() == 1 && !game.hero.is_moving());
+    game.update(now + 100.0 + skill::CAST_MS);
+    assert!(game.hero.is_moving());
+    for k in 1..200 {
+        game.update(now + 100.0 + skill::CAST_MS + f64::from(k) * 20.0);
+    }
+    assert_eq!(game.hero.cell, to);
+}
+
+#[test]
+fn consecutive_strikes_hold_until_the_last_one_lands() {
+    let game = test_game();
+    let Some(game) = game else { return };
+    let root = |id: u32| {
+        let m = &game.ui.magics[&id];
+        skill::root_ms(id, m.sort, m.represent, m.ranks[0].numbers)
+    };
+    assert!(root(skill::TWOFOLD) > 2.0 * skill::TWOFOLD_BEAT_MS);
+    assert!(root(skill::WHIRLWIND_KICK_ID) > 2.0 * skill::CAST_MS);
 }

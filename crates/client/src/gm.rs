@@ -1519,8 +1519,8 @@ impl Game {
         self.pickup = None;
         self.landing_action = None;
         self.strikes.clear();
-        self.arrow = None;
-        self.next_swing = now;
+        self.arrows.clear();
+        (self.next_swing, self.next_cast) = (now, now);
     }
 
     /// The hero's bag, gear and skills as they are now, for the server to take.

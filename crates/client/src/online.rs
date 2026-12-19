@@ -1281,7 +1281,7 @@ impl Game {
                             now,
                             to,
                             art.action,
-                            art.intone_ms,
+                            crate::skill::root_ms(skill, magic.sort, magic.represent, rank.numbers),
                             &self.vfs,
                             &self.db,
                             &mut p.model,
@@ -1622,10 +1622,16 @@ impl Game {
                     }
                 }
             }
-            Down::Acted { id, action, facing } => {
+            Down::Acted {
+                id,
+                action,
+                facing,
+                gap,
+            } => {
                 if let Some(p) = o.peer_mut(id) {
+                    let gap = f64::from(gap);
                     p.hero
-                        .play(now, action, facing, &self.vfs, &self.db, &mut p.model);
+                        .swing(now, action, facing, gap, &self.vfs, &self.db, &mut p.model);
                 }
             }
             Down::Gestured { id, action } => {
@@ -1883,6 +1889,7 @@ mod tests {
                 id: 2,
                 action: 401,
                 facing: -450.,
+                gap: 800.,
             },
             100.,
         );

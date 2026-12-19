@@ -4340,7 +4340,7 @@ mod tests {
         };
         let mut struck = false;
         for _ in 0..20 {
-            world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+            world.players.get_mut(&1).unwrap().fight.rest();
             world.handle(
                 1,
                 Up::Swing {
@@ -4374,7 +4374,7 @@ mod tests {
         let now = world.now();
         let p = world.players.get_mut(&1).unwrap();
         p.fight.status.stunned_until = now + 60_000.0;
-        p.fight.next_swing = 0.0;
+        p.fight.rest();
         world.handle(
             1,
             Up::Swing {
@@ -4423,7 +4423,7 @@ mod tests {
         p.hero.skills = vec![(id, 0)];
         for expected in [1, 0, 1] {
             let p = world.players.get_mut(&1).unwrap();
-            p.fight.next_swing = 0.0;
+            p.fight.rest();
             world.handle(
                 1,
                 Up::Cast {
@@ -4438,7 +4438,7 @@ mod tests {
         let (map, from, to) = arena(&mut world, 1);
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Swing {
@@ -4510,7 +4510,7 @@ mod tests {
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
         world.players.get_mut(&2).unwrap().hero.protected_until = world.now() as u64 + 5000;
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(1, thunder.clone());
         land(&mut world);
         assert!(
@@ -4521,7 +4521,7 @@ mod tests {
 
         world.players.get_mut(&2).unwrap().hero.protected_until = 0;
         let (hp, mp) = (world.players[&2].hero.hp, world.players[&1].hero.mp);
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(1, thunder.clone());
         assert!(world.players[&1].hero.mp < mp, "it pays for it");
         // Too soon again: refused.
@@ -4552,7 +4552,7 @@ mod tests {
         )));
 
         // A skill it doesn't know does nothing.
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             net::Up::Cast {
@@ -4569,7 +4569,7 @@ mod tests {
 
         let max = world.players[&2].stats().max_hp;
         world.players.get_mut(&2).unwrap().hero.hp = 1;
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world
             .players
             .get_mut(&1)
@@ -4590,7 +4590,7 @@ mod tests {
 
         world.kill_hero(2, world.now());
         assert!(target.try_iter().any(|msg| matches!(msg, Down::Died(2))));
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world
             .players
             .get_mut(&1)
@@ -5126,7 +5126,7 @@ mod tests {
             "out of reach"
         );
         world.relocate(2, map, close.to_array());
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(1, swing.clone());
         world.handle(1, swing);
         land(&mut world);
@@ -5164,7 +5164,7 @@ mod tests {
         let p = world.players.get_mut(&1).unwrap();
         (p.hero.profession, p.hero.level, p.hero.mp) = (65, 130, 5000);
         p.hero.skills.push((10405, 4));
-        p.fight.next_swing = 0.0;
+        p.fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -5185,7 +5185,7 @@ mod tests {
         let p = world.players.get_mut(&1).unwrap();
         (p.hero.profession, p.hero.mp) = (105, 5000);
         p.hero.skills.push((1100, 0));
-        p.fight.next_swing = 0.0;
+        p.fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -5204,7 +5204,7 @@ mod tests {
         assert_eq!(world.players[&3].cell(), close);
 
         world.players.get_mut(&3).unwrap().hero.shackled_until = 0;
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -5251,7 +5251,7 @@ mod tests {
         world.relocate(1, map, near.to_array());
         world.relocate(2, map, close.to_array());
         let swing = |world: &mut World, by: u32, at: u32| {
-            world.players.get_mut(&by).unwrap().fight.next_swing = 0.0;
+            world.players.get_mut(&by).unwrap().fight.rest();
             world.handle(
                 by,
                 Up::Swing {
@@ -5329,7 +5329,7 @@ mod tests {
         world.relocate(2, map, close.to_array());
         let kill = |world: &mut World, by: u32, id: u32| {
             world.players.get_mut(&id).unwrap().hero.hp = 1;
-            world.players.get_mut(&by).unwrap().fight.next_swing = 0.0;
+            world.players.get_mut(&by).unwrap().fight.rest();
             world.handle(
                 by,
                 Up::Swing {
@@ -5346,7 +5346,7 @@ mod tests {
         world.handle(2, Up::Team(TeamAction::Create));
         world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::BLACK;
         world.players.get_mut(&2).unwrap().hero.hp = 1;
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Swing {
@@ -6092,7 +6092,7 @@ mod tests {
             },
         );
         assert!(world.players[&2].fight.status.mounted);
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -6114,7 +6114,7 @@ mod tests {
         let m_cell = world.monsters[&m_id].cell;
         world.place_player(1, map, [m_cell[0] + 1, m_cell[1]]);
         world.refresh(1);
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         assert!(world.players[&1].fight.status.mounted);
         assert_eq!(world.players[&1].inv().crop(), None);
         world.handle(
@@ -6156,7 +6156,7 @@ mod tests {
             },
         );
         assert!(world.players[&1].fight.status.mounted);
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Swing {
@@ -6373,7 +6373,7 @@ mod tests {
             for id in [2, 3] {
                 world.players.get_mut(&id).unwrap().hero.hp = 50_000;
             }
-            world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+            world.players.get_mut(&1).unwrap().fight.rest();
             world.handle(
                 1,
                 Up::Swing {
@@ -6416,7 +6416,7 @@ mod tests {
         }
         let _ = two.try_iter().count();
         let _ = three.try_iter().count();
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -6454,7 +6454,7 @@ mod tests {
         }
         let _ = two.try_iter().count();
         let _ = three.try_iter().count();
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -6474,5 +6474,32 @@ mod tests {
                 .any(|m| matches!(m, Down::Struck { id: 3, .. })),
             "Fatal Cross does not hit beyond 13 paces"
         );
+    }
+
+    #[test]
+    fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _one = join(&mut world, 1, "First");
+        let _two = join(&mut world, 2, "Second");
+        // Spears: both swing, and both blows land.
+        let (map, near, away) = arena(&mut world, 3);
+        world.relocate(1, map, near.to_array());
+        world.relocate(2, map, away.to_array());
+        for id in [1, 2] {
+            let p = world.players.get_mut(&id).unwrap();
+            p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1]);
+            p.hero.hp = p.stats().max_hp;
+        }
+        let hp = [1, 2].map(|id| world.players[&id].hero.hp);
+        for (id, foe) in [(1, 2), (2, 1)] {
+            let target = net::Target::Hero(foe);
+            world.handle(id, Up::Swing { target, action: 0 });
+        }
+        land(&mut world);
+        for (id, hp) in [1, 2].into_iter().zip(hp) {
+            assert!(world.players[&id].hero.hp < hp, "{id} was hit");
+        }
     }
 }

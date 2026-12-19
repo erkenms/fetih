@@ -1,6 +1,7 @@
 //! What skills do, by number: their sorts, the skills the rules single out, and their timing.
 
-/// Time from the start of a normal swing to its first hit.
+/// Time from the start of a normal swing to its first hit, which frees the hero to move or
+/// cast: the rest of the swing is for show.
 pub const BLOW_MS: f64 = 280.0;
 /// The 5939 ninja vanishes for six frames and descends for nineteen before swinging.
 pub const COUNTER_HIT_MS: f64 = (6.0 + 19.0) * 33.0 + BLOW_MS;
@@ -148,12 +149,39 @@ pub const XP_KO_CAP_MS: f64 = 30_000.0;
 pub fn xp_ko_extend_ms(kills: u32) -> f64 {
     XP_KO_BASE_MS * XP_KO_DECAY.powi(kills.min(i32::MAX as u32) as i32)
 }
-/// The least time between swings; Cyclone and its kin make it quicker.
+/// The least time between two swings, and between two spells; a blow and a spell only wait for
+/// each other's hit or release. Cyclone and its kin make swings quicker.
 pub const SWING_MS: f64 = 800.0;
 pub const HASTE_SWING_SCALE: f64 = 0.65;
-/// A bow is drawn 800 ms before it looses (`CMagicEffect::ProcessArrow`), a knife 100.
-pub const DRAW_MS: f64 = 800.0;
+/// A bow is drawn this long before it looses, a knife held 100 ms (`CMagicEffect::ProcessArrow`,
+/// whose bow takes 800).
+pub const DRAW_MS: f64 = 450.0;
 pub const THROW_MS: f64 = 100.0;
+/// How long a spell with no incantation holds its caster.
+pub const CAST_MS: f64 = 300.0;
+/// The monk's legs come down on frame 24 of 673/921, and the second katana has gone through on
+/// frame 20 of 672/904.
+pub const WHIRLWIND_MS: f64 = 24.0 * 33.0;
+pub const TWOFOLD_MS: f64 = 20.0 * 33.0;
+
+/// When a swing that takes `hit` ms to its hit lands, if the next may follow after `gap`: a
+/// quicker swing hits sooner.
+pub fn hit_ms(hit: f64, gap: f64) -> f64 {
+    hit * (gap / SWING_MS).min(1.0)
+}
+
+/// How long a spell holds its caster before it may move or strike.
+pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
+    let release = match (id, sort, represent) {
+        (MORTAL_WOUND, ..) => THROW_MS,
+        (TWOFOLD, ..) => TWOFOLD_MS,
+        (_, WHIRLWIND_KICK, _) => WHIRLWIND_MS,
+        (_, MORTAL_DRAG, _) => DRAG_HOOK_MS + DRAG_SWING_MS,
+        (_, _, VOLLEY | FAN_ARROWS) => DRAW_MS,
+        _ => CAST_MS,
+    };
+    rank.intone.max(release)
+}
 /// Status id for Intensify's next-blow charge (`status`, not a `sort`).
 pub const CHARGE: u32 = 28;
 /// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).

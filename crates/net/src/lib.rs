@@ -743,10 +743,12 @@ pub enum Down {
         id: u32,
         look: Look,
     },
+    /// Hero `id` swung, `gap` ms before it may swing again.
     Acted {
         id: u32,
         action: u32,
         facing: f32,
+        gap: f32,
     },
     Gestured {
         id: u32,

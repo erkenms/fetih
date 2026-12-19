@@ -33,8 +33,8 @@ const STAND_MS: f32 = 66.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
 const GESTURE_FRAME_MS: f32 = 33.0;
-// The standard sword's long swing is 36 frames.
-const UNARMED_ATTACK_MS: f32 = 36.0 * ATTACK_FRAME_MS;
+/// The frame a bow looses on.
+const DRAW_FRAME: f32 = 24.0;
 const BATTLE_MS: f64 = 10_000.0;
 /// Ground cells one walk or run clip covers: Conquer's step left, right, up or down the
 /// screen, which crossed a cell corner to corner.
@@ -101,11 +101,13 @@ enum Act {
         since: f64,
         frames: f32,
     },
+    /// Holds the hero for `hold` ms; what's left of `ms` is for show, and any order ends it.
     Attack {
         action: u32,
         start: f64,
         ms: f32,
-        frame_ms: f32,
+        hold: f32,
+        pace: Pace,
     },
     Dash {
         action: u32,
@@ -121,6 +123,58 @@ enum Act {
     Dead {
         since: f64,
     },
+}
+
+/// How a clip is played: to frame `strike` in `ms`, then a frame each `after` ms.
+#[derive(Clone, Copy)]
+struct Pace {
+    strike: f32,
+    ms: f32,
+    after: f32,
+}
+
+impl Pace {
+    const PLAIN: Self = Self {
+        strike: 0.0,
+        ms: 0.0,
+        after: ATTACK_FRAME_MS,
+    };
+
+    fn frame(self, age: f32) -> f32 {
+        if age < self.ms {
+            self.strike * age / self.ms
+        } else {
+            self.strike + (age - self.ms) / self.after
+        }
+    }
+}
+
+/// The frame a melee swing's weapon gets to its target on, read off each clip as drawn: men
+/// and women (`look` 1 and 2) swing the same weapon differently.
+fn strike_frame(stance: u32, look: u32, action: u32) -> f32 {
+    let (women, men) = match stance {
+        0 => ([18, 7, 6], [12, 8, 9]),
+        420 | 421 | 742 => ([11, 16, 15], [12, 10, 17]),
+        450 | 460 => ([15, 17, 6], [9, 13, 5]),
+        400..490 => ([8, 5, 8], [9, 13, 5]),
+        490 => ([6, 9, 8], [10, 10, 14]),
+        511 => ([9, 6, 21], [9, 6, 21]),
+        510 | 540 => ([17, 18, 20], [25, 17, 18]),
+        530..=580 => ([6, 13, 13], [7, 13, 25]),
+        601 => ([10, 15, 12], [11, 15, 12]),
+        610 | 673 => ([6, 6, 4], [6, 6, 4]),
+        620..630 => ([13, 11, 16], [12, 20, 16]),
+        672 => ([8, 13, 14], [16, 6, 16]),
+        674 => ([8, 6, 8], [8, 6, 8]),
+        675 => ([11, 8, 7], [11, 8, 7]),
+        678 => ([8, 6, 7], [8, 6, 7]),
+        679 => ([8, 8, 7], [8, 8, 7]),
+        699 => ([9, 9, 11], [10, 9, 12]),
+        740..760 => ([8, 5, 8], [13, 10, 8]),
+        _ => ([9, 9, 8], [6, 7, 6]),
+    };
+    let clips: [u8; 3] = if look < 3 { women } else { men };
+    f32::from(clips[(action.max(401) as usize - 401) % 3])
 }
 
 // CRole::Emotion transitions cool, sit and lie down to looping clips.
@@ -204,6 +258,8 @@ pub struct Hero {
     route: VecDeque<Vec2>,
     /// Where the walk toward the route's next point began, and that point.
     leg: (Vec2, Vec2),
+    /// Where another hero was still walking to as it swung: it slides there meanwhile.
+    settle: Option<Vec2>,
     /// The cell the last A* search went to, so steering within it doesn't search again.
     searched: Option<(IVec2, i32)>,
     chasing: Option<(IVec2, i32)>,
@@ -280,6 +336,7 @@ impl Hero {
             hops: VecDeque::new(),
             route: VecDeque::new(),
             leg: (Vec2::NAN, Vec2::NAN),
+            settle: None,
             searched: None,
             chasing: None,
             queued_jump: None,
@@ -437,10 +494,23 @@ impl Hero {
         let acting = match self.act {
             Act::Stand { .. } => false,
             Act::Gesture { action, .. } => gesture_loop(action).is_none(),
-            _ => true,
+            _ => self.held(self.last_update),
         };
-        acting
-            || self.goal.is_some()
+        acting || self.ordered()
+    }
+
+    /// Whether what it does won't let it go yet.
+    fn held(&self, now: f64) -> bool {
+        match self.act {
+            Act::Attack { start, hold, .. } => now - start < f64::from(hold),
+            Act::Stand { .. } | Act::Gesture { .. } | Act::Pick { .. } => false,
+            _ => true,
+        }
+    }
+
+    /// Whether it has somewhere to go.
+    fn ordered(&self) -> bool {
+        self.goal.is_some()
             || self.far.is_some()
             || !self.hops.is_empty()
             || !self.route.is_empty()
@@ -522,8 +592,24 @@ impl Hero {
         }
     }
 
+    /// Where it's walking, and how, unless it's after a role.
+    pub fn onward(&self) -> Option<(Vec2, Travel)> {
+        let to = self
+            .goal
+            .map(|(to, _)| to)
+            .or(self.route.back().copied())
+            .filter(|_| self.chasing.is_none())?;
+        let travel = if self.charge {
+            Travel::Charge
+        } else {
+            Travel::Run
+        };
+        Some((to, travel))
+    }
+
     /// Stops where it stands.
     pub fn halt(&mut self) {
+        self.settle = None;
         self.goal = None;
         self.far = None;
         self.hops.clear();
@@ -544,10 +630,8 @@ impl Hero {
     ) -> bool {
         if (self.mounted && action != SIT)
             || self.vortex(now)
-            || matches!(
-                self.act,
-                Act::Jump { .. } | Act::Pick { .. } | Act::Attack { .. } | Act::Dash { .. }
-            )
+            || matches!(self.act, Act::Jump { .. } | Act::Dash { .. })
+            || self.held(now) && matches!(self.act, Act::Attack { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
         {
             return false;
@@ -612,7 +696,7 @@ impl Hero {
         }
     }
 
-    /// Flinches at a blow, if standing.
+    /// Flinches at a blow, if standing; it can strike back or walk off at once.
     pub fn flinch(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
         if matches!(self.act, Act::Stand { .. }) && !self.ghost && !self.vortex(now) {
             let ms = model.frames(vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
@@ -621,7 +705,8 @@ impl Hero {
                     action: HURT,
                     start: now,
                     ms,
-                    frame_ms: ATTACK_FRAME_MS,
+                    hold: 0.0,
+                    pace: Pace::PLAIN,
                 };
             }
         }
@@ -637,16 +722,12 @@ impl Hero {
         &mut self,
         now: f64,
         target: Vec2,
+        gap: f64,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
         rng: &mut Rng,
-    ) -> (u32, f32) {
-        self.halt();
-        if target != self.pos {
-            self.aim = facing(target - self.pos);
-            self.facing = self.aim;
-        }
+    ) -> (u32, f64) {
         let action = match self.last_attack {
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
                 500 | 511 | 674 | 676 | 677 => 401 + (action - 400) % 3,
@@ -657,31 +738,75 @@ impl Hero {
             },
             _ => 401,
         };
-        let frames = model.frames(vfs, db, action) as f32;
-        let mut ms = frames * ATTACK_FRAME_MS;
-        if model.stance() == 0 {
-            ms = ms.max(UNARMED_ATTACK_MS);
-        }
-        let frame_ms = ms / frames;
         self.last_attack = Some((now, action));
-        self.last_battle = Some(now);
-        self.act = Act::Attack {
-            action,
-            start: now,
-            ms,
-            frame_ms,
+        let aim = if target == self.pos {
+            self.aim
+        } else {
+            facing(target - self.pos)
         };
-        (action, ms)
+        (action, self.swing(now, action, aim, gap, vfs, db, model))
     }
 
-    /// A spell's motion toward `target`, its clip at the swing's pace; returns how long it takes.
+    /// Swings as `action`, facing `aim` degrees, the next swing `gap` ms off: the clip strikes
+    /// as the blow lands and ends by the next. Returns when it lands.
+    #[allow(clippy::too_many_arguments)]
+    pub fn swing(
+        &mut self,
+        now: f64,
+        action: u32,
+        aim: f32,
+        gap: f64,
+        vfs: &Vfs,
+        db: &RoleDb,
+        model: &mut Model,
+    ) -> f64 {
+        let way = self.route.back().copied().or(self.goal.map(|(to, _)| to));
+        self.halt();
+        self.settle = way;
+        (self.aim, self.facing) = (aim, aim);
+        self.last_battle = Some(now);
+        let (strike, hit) = match model.stance() {
+            500 => (DRAW_FRAME, rules::skill::DRAW_MS),
+            // Throwing knives, two or one.
+            676 | 677 => (
+                rules::skill::THROW_MS as f32 / ATTACK_FRAME_MS,
+                rules::skill::THROW_MS,
+            ),
+            stance => (
+                strike_frame(stance, model.look(), action),
+                rules::skill::BLOW_MS,
+            ),
+        };
+        let hit = rules::skill::hit_ms(hit, gap);
+        let frames = model.frames(vfs, db, action) as f32;
+        let strike = strike.min(frames - 1.0);
+        let left = frames - strike;
+        let after = ATTACK_FRAME_MS.min((gap - hit) as f32 / left);
+        if !self.airborne() {
+            self.act = Act::Attack {
+                action,
+                start: now,
+                ms: hit as f32 + left * after,
+                hold: hit as f32,
+                pace: Pace {
+                    strike,
+                    ms: hit as f32,
+                    after,
+                },
+            };
+        }
+        hit
+    }
+
+    /// A spell's motion toward `target`, its clip at its own pace but for a quicker draw of the
+    /// bow; it holds the hero for `root` ms. Returns how long it takes.
     #[allow(clippy::too_many_arguments)]
     pub fn cast(
         &mut self,
         now: f64,
         target: Vec2,
         action: u32,
-        intone: f64,
+        root: f64,
         vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
@@ -692,13 +817,24 @@ impl Hero {
             self.facing = self.aim;
         }
         self.last_battle = Some(now);
-        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        let frames = model.frames(vfs, db, action) as f32;
+        let pace = if model.stance() == 500 && frames > DRAW_FRAME {
+            Pace {
+                strike: DRAW_FRAME,
+                ms: rules::skill::DRAW_MS as f32,
+                after: ATTACK_FRAME_MS,
+            }
+        } else {
+            Pace::PLAIN
+        };
+        let ms = pace.ms + (frames - pace.strike) * pace.after;
         if !self.airborne() {
             self.act = Act::Attack {
                 action,
                 start: now,
-                ms: ms.max(intone as f32),
-                frame_ms: ATTACK_FRAME_MS,
+                ms: ms.max(root as f32),
+                hold: root as f32,
+                pace,
             };
         }
         ms
@@ -917,13 +1053,28 @@ impl Hero {
             Act::Jump { start, ms, .. }
             | Act::Pick { start, ms }
             | Act::Attack { start, ms, .. }
-            | Act::Dash { start, ms, .. } => now - start >= ms as f64,
+            | Act::Dash { start, ms, .. } => {
+                now - start >= ms as f64
+                    || !self.held(now)
+                        && (chase.is_some() || self.ordered() || self.queued_turn.is_some())
+            }
             Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } | Act::Dead { .. } => true,
         };
         if !done {
+            if let Some(to) = self.settle {
+                let step = dt * self.cells_per_ms(now, vfs, db, model);
+                let left = world::cells_between(self.pos, to);
+                if left > step {
+                    self.pos = self.pos.lerp(to, step / left);
+                } else {
+                    (self.pos, self.settle) = (to, None);
+                }
+                self.cell = world.world_to_cell(self.pos);
+            }
             self.follow(now, world);
             return None;
         }
+        self.settle = None;
         if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
             let from = self.cell;
             self.cell = to;
@@ -939,7 +1090,8 @@ impl Hero {
                     action,
                     start: now,
                     ms,
-                    frame_ms: ATTACK_FRAME_MS,
+                    hold: ms,
+                    pace: Pace::PLAIN,
                 };
                 self.follow(now, world);
                 return None;
@@ -1352,16 +1504,16 @@ impl Hero {
                         },
                     )
                 }
-                Act::Attack {
+                Act::Dash {
                     action,
                     start,
                     frame_ms,
                     ..
-                }
-                | Act::Dash {
+                } => (action, (now - start) as f32 / frame_ms),
+                Act::Attack {
                     action,
                     start,
-                    frame_ms,
+                    pace,
                     ..
                 } => {
                     let action = if flying
@@ -1372,7 +1524,7 @@ impl Hero {
                     } else {
                         action
                     };
-                    (action, (now - start) as f32 / frame_ms)
+                    (action, pace.frame((now - start) as f32))
                 }
                 Act::Dead { since } => {
                     let fell = model.frames(vfs, db, DIE) as f32;
@@ -1453,7 +1605,7 @@ impl Hero {
         }
     }
 
-    /// Plays another hero's attack or spell motion, facing `facing` degrees.
+    /// Plays a motion that holds it from nothing, facing `facing` degrees.
     pub fn play(
         &mut self,
         now: f64,
@@ -1473,7 +1625,8 @@ impl Hero {
                 action,
                 start: now,
                 ms,
-                frame_ms: ATTACK_FRAME_MS,
+                hold: 0.0,
+                pace: Pace::PLAIN,
             };
         }
     }
