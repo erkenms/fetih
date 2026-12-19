@@ -66,6 +66,8 @@ const TEAM_REQUEST_MS: f64 = 30_000.0;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
+/// A boss drops what this many monsters would.
+const BOSS_ROLLS: u32 = 20;
 /// `data/text.toml` lines the server says.
 const CANT_REVIVE_HERE: &str = "cant_revive_here";
 const CANT_REVIVE: &str = "cant_revive";
@@ -1514,31 +1516,33 @@ impl World {
         let kind = &self.kinds[&self.spawns[m.spawn].kind];
         let (silver, [hp, mp]) = (kind.silver, kind.potions);
         let level = kind.level;
-        if silver > 0 && self.below(100) < 30 {
-            let min = (silver / 2).max(1);
-            let amount = min + self.below(silver - min + 1);
-            if let Some(at) = self.ground_cell(map, cell) {
-                self.put_ground(map, at, Loot::Silver(amount), Some(killer), now);
+        for _ in 0..if kind.boss { BOSS_ROLLS } else { 1 } {
+            if silver > 0 && self.below(100) < 30 {
+                let min = (silver / 2).max(1);
+                let amount = min + self.below(silver - min + 1);
+                if let Some(at) = self.ground_cell(map, cell) {
+                    self.put_ground(map, at, Loot::Silver(amount), Some(killer), now);
+                }
             }
-        }
-        let gear = if self.below(100) < 3 {
-            self.roll_gear(level).unwrap_or(0)
-        } else {
-            0
-        };
-        let items = &data::get().items;
-        for (item, chance) in [
-            (hp, 500),
-            (mp, 500),
-            (gear, 10_000),
-            (items["meteor"], 80),
-            (items["dragon_ball"], 9),
-        ] {
-            if data::get().item(item).is_some()
-                && self.below(10_000) < chance
-                && let Some(at) = self.ground_cell(map, cell)
-            {
-                self.put_ground(map, at, Loot::Item([item, 1]), Some(killer), now);
+            let gear = if self.below(100) < 3 {
+                self.roll_gear(level).unwrap_or(0)
+            } else {
+                0
+            };
+            let items = &data::get().items;
+            for (item, chance) in [
+                (hp, 500),
+                (mp, 500),
+                (gear, 10_000),
+                (items["meteor"], 80),
+                (items["dragon_ball"], 9),
+            ] {
+                if data::get().item(item).is_some()
+                    && self.below(10_000) < chance
+                    && let Some(at) = self.ground_cell(map, cell)
+                {
+                    self.put_ground(map, at, Loot::Item([item, 1]), Some(killer), now);
+                }
             }
         }
     }
@@ -3957,6 +3961,48 @@ mod tests {
             world.remove_monster(m);
         }
         guard
+    }
+
+    #[test]
+    fn every_spawn_has_open_ground_to_live_on() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        for i in 0..world.spawns.len() {
+            let s = world.spawns[i].clone();
+            let cells = (-s.spread..=s.spread)
+                .flat_map(|y| (-s.spread..=s.spread).map(move |x| IVec2::new(x, y)))
+                .filter(|&d| world.walkable(s.map, s.at + d))
+                .count();
+            let all = (2 * s.spread + 1).pow(2) as usize;
+            assert!(cells * 3 >= all, "{} {} at {}", s.map, s.kind, s.at);
+        }
+    }
+
+    #[test]
+    fn a_boss_drops_more_than_a_monster() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _hero = join(&mut world, 1, "Slayer");
+        let mut drops = |boss: bool| {
+            let id = *world
+                .monsters
+                .iter()
+                .find(|(_, m)| {
+                    let kind = &world.kinds[&world.spawns[m.spawn].kind];
+                    kind.boss == boss && kind.silver > 0
+                })
+                .unwrap()
+                .0;
+            let before = world.ground.len();
+            for _ in 0..20 {
+                world.monster_loot(id, 1, 0.0);
+            }
+            world.ground.len() - before
+        };
+        let (monster, boss) = (drops(false), drops(true));
+        assert!(boss > monster * 2, "{boss} {monster}");
     }
 
     #[test]
