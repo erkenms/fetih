@@ -88,9 +88,14 @@ pub const TEMPEST_WIDTH: f32 = 1.8;
 pub const DASH_MIN_PACES: i32 = 6;
 pub const DASH_MAX_PACES: i32 = 14;
 
-/// How many paces Blade Tempest dashes from `from` toward `aim`.
-pub fn dash_paces(from: glam::IVec2, aim: glam::IVec2) -> i32 {
-    ((aim - from).as_vec2().length().round() as i32).clamp(DASH_MIN_PACES, DASH_MAX_PACES)
+/// How many paces Blade Tempest dashes from `from` toward `aim`; Dragon Whirl goes all the way.
+pub fn dash_paces(sort: u32, from: glam::IVec2, aim: glam::IVec2) -> i32 {
+    let way = (aim - from).as_vec2().length().round() as i32;
+    if sort == DRAGON_WHIRL {
+        way
+    } else {
+        way.clamp(DASH_MIN_PACES, DASH_MAX_PACES)
+    }
 }
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const BLACKBEARDS_RAGE: u32 = 63;
@@ -197,6 +202,40 @@ pub const SHADE: u32 = 74;
 pub const MORTAL_STRIKE: u32 = 75;
 pub const DANCE: u32 = 76;
 pub const DEFENDER: u32 = 77;
+/// Target flag of what fires by itself on its bearer's blows.
+pub const OWN_BLOWS: u32 = 8;
+/// A weapon's passive that strikes the one swung at.
+pub const STRIKE: u32 = 16;
+pub const STAR_ARROW: u32 = 38;
+pub const STAR_ARROW_PUSH: i32 = 4;
+pub const DRAGON_WHIRL: u32 = 40;
+pub const PERSEVERANCE: u32 = 41;
+pub const CRIPPLING_PALM: u32 = 49;
+pub const BREATH_FOCUS: u32 = 70;
+/// Cleanses a friend (Dispel); the client's own sort for it is `DISPEL_FLY`'s.
+pub const DISPEL: u32 = 78;
+pub const PERSEVERANCE_ID: u32 = 10311;
+pub const BREATH_FOCUS_ID: u32 = 11960;
+pub const HEAVEN_BLADE_ID: u32 = 10310;
+pub const REFLECT_ID: u32 = 3060;
+pub const PERVADE_ID: u32 = 3090;
+pub const AZURE_SHIELD: u32 = 30000;
+pub const BLESS: u32 = 9876;
+pub const BOOM: u32 = 5040;
+pub const EARTHQUAKE: u32 = 7010;
+pub const FREEZING_ARROW: u32 = 5000;
+pub const POISONOUS_ARROWS: u32 = 5002;
+/// Skills of the reborn, whose misses Breath Focus gives nothing back for.
+pub const REBORN: [u32; 6] = [
+    HEAVEN_BLADE_ID,
+    10313,
+    10315,
+    REFLECT_ID,
+    PERVADE_ID,
+    AZURE_SHIELD,
+];
+/// Half of a weapon passive's cone, in degrees.
+pub const CONE: f32 = 60.0;
 pub const RAISING: [u32; 3] = [1050, 1100, 1105];
 pub const FEND_AURA: u32 = 10410;
 pub const MAGIC_DEFENDER: u32 = 11200;
@@ -213,6 +252,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,
         (_, DANCE | CROSS) => rank.trace_delay,
         (_, DASH_HIT) => 220.0,
+        (_, DRAGON_WHIRL) => 300.0,
         _ => rank.intone + flight + rank.target_delay,
     };
     let wound = if id == SHADOW_SKILL {
@@ -254,11 +294,20 @@ pub fn cross_reach(rank: &data::Rank) -> i32 {
     }
 }
 
-pub fn passive(sort: u32) -> bool {
-    matches!(
-        sort,
-        GAPING | TRIPLE_HIT | BLACK_SPOT | ADRENALINE_RUSH | SPIN | MORTAL_STRIKE
-    )
+/// Whether it works by itself, never cast.
+pub fn passive(s: &data::Skill) -> bool {
+    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | ADRENALINE_RUSH | SPIN)
+}
+
+/// Whether it may take the place of a normal blow of the weapon it needs.
+pub fn replaces_blow(s: &data::Skill) -> bool {
+    matches!(s.sort, SPIN | MORTAL_STRIKE)
+        || s.target == OWN_BLOWS && matches!(s.sort, STRIKE | FAN | AREA | LINE)
+}
+
+/// What a skill gives a friend it is aimed at, or else its caster.
+pub fn for_friends(id: u32) -> bool {
+    matches!(id, STIGMA | MAGIC_SHIELD | STAR_ACCURACY | AZURE_SHIELD)
 }
 
 pub fn directional(sort: u32) -> bool {
@@ -273,7 +322,7 @@ pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
         || matches!(
             sort,
-            VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | MORTAL_DRAG
+            VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | DRAGON_WHIRL | MORTAL_DRAG
         )
 }
 
@@ -291,6 +340,7 @@ pub const THROWN: u32 = 3;
 pub const VOLLEY: u32 = 96;
 pub const FAN_ARROWS: u32 = 97;
 pub const QUICK_HAND: u32 = 102;
+pub const STAR_SHOT: u32 = 105;
 pub const LIGHT_CHAIN: u32 = 109;
 pub const VOLLEY_GAP_MS: f64 = 150.0;
 // The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
@@ -366,7 +416,7 @@ pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     match represent {
         VOLLEY => volley_shots(level) as u32,
         // One per target shot, so one to cast at all.
-        FAN_ARROWS => 1,
+        FAN_ARROWS | STAR_SHOT => 1,
         _ => 0,
     }
 }
@@ -439,7 +489,9 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
 
 /// The skills every hero knows; the rest are the passive tree's.
 pub fn starter() -> Vec<(u32, usize)> {
-    [RIDING_ID, SPOOK_ID, WARCRY_ID].map(|id| (id, 0)).to_vec()
+    [RIDING_ID, SPOOK_ID, WARCRY_ID, BLESS]
+        .map(|id| (id, 0))
+        .to_vec()
 }
 
 /// Blade Flurry, the ninja XP skill.
@@ -476,12 +528,15 @@ mod tests {
         assert_eq!(timing("fire_meteor"), (500.0, 500.0));
         assert_eq!(timing("twilight_dance"), (500.0, 0.0));
         assert_eq!(
-            dash_paces(glam::IVec2::ZERO, glam::IVec2::new(2, 0)),
+            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(2, 0)),
             DASH_MIN_PACES
         );
-        assert_eq!(dash_paces(glam::IVec2::ZERO, glam::IVec2::new(9, 0)), 9);
         assert_eq!(
-            dash_paces(glam::IVec2::ZERO, glam::IVec2::new(25, 0)),
+            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(9, 0)),
+            9
+        );
+        assert_eq!(
+            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(25, 0)),
             DASH_MAX_PACES
         );
     }

@@ -522,6 +522,8 @@ pub struct World {
     world_start: data::Place,
     maps: HashMap<MapId, Option<Map>>,
     players: HashMap<u32, Player>,
+    /// Lucky Time left to heroes that went, ms, by name.
+    luck: HashMap<String, f64>,
     player_blocks: Blocks,
     monsters: HashMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -604,6 +606,7 @@ impl World {
             world_start: start,
             maps: HashMap::new(),
             players: HashMap::new(),
+            luck: HashMap::new(),
             player_blocks: Blocks::default(),
             monsters: HashMap::new(),
             monster_blocks: Blocks::default(),
@@ -1006,14 +1009,13 @@ impl World {
         player.hero.alt.resize(net::WORN_SLOTS, None);
         let inv = player.inv();
         player.hero.bag = inv.stacks().0;
-        for skill in [
-            rules::skill::RIDING_ID,
-            rules::skill::SPOOK_ID,
-            rules::skill::WARCRY_ID,
-        ] {
+        for (skill, level) in rules::skill::starter() {
             if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
-                player.hero.skills.push((skill, 0));
+                player.hero.skills.push((skill, level));
             }
+        }
+        if let Some(&luck) = self.luck.get(&player.hero.name) {
+            player.fight.status.luck = rules::status::Luck::new(luck, self.now());
         }
         player.fight.status.vigor = player.inv().max_vigor().max(1000);
         // A new or newly risen hero comes in whole.
@@ -1064,6 +1066,8 @@ impl World {
         }
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
+        let luck = p.fight.status.luck.left(self.now());
+        self.luck.insert(p.hero.name.clone(), luck);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
@@ -2815,6 +2819,21 @@ impl World {
 
     fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {
         let p = self.players.get_mut(&id).unwrap();
+        let mut inv = p.inv();
+        if inv.perseveres
+            && !skills
+                .iter()
+                .any(|&(k, _)| k == rules::skill::PERSEVERANCE_ID)
+        {
+            inv.perseveres = false;
+            if !inv.part_shields() {
+                p.notice("bag_full");
+                return;
+            }
+            p.apply_inv(&inv);
+            self.refresh_look(id);
+        }
+        let p = self.players.get_mut(&id).unwrap();
         p.hero.tree = tree.clone();
         p.dirty = true;
         if skills != p.hero.skills {
@@ -4393,6 +4412,257 @@ mod tests {
         let later = world.now() + 5000.0;
         world.fight_tick(later);
         assert_eq!(world.players[&2].hero.hp, 16);
+    }
+
+    /// Heroes 1 and 2, `gap` cells apart where they may fight; 1 knows `skills` at their first
+    /// level and holds the first weapons of kinds `hands`.
+    fn duel(
+        gap: i32,
+        skills: &[u32],
+        hands: &[u32],
+    ) -> Option<(World, Receiver<Down>, Receiver<Down>)> {
+        let mut world = test_world()?;
+        let one = join(&mut world, 1, "Duelist");
+        let two = join(&mut world, 2, "Rival");
+        let (map, from, to) = arena(&mut world, gap);
+        world.relocate(1, map, from.to_array());
+        world.relocate(2, map, to.to_array());
+        world.players.get_mut(&2).unwrap().hero.level = 100;
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.level = 100;
+        p.hero.skills = skills.iter().map(|&id| (id, 0)).collect();
+        for (&family, slot) in hands
+            .iter()
+            .zip([rules::gear::Gear::Right, rules::gear::Gear::Left])
+        {
+            let item = data::get()
+                .all_items()
+                .map(|i| i.id)
+                .filter(|id| id / 1000 == family)
+                .min()
+                .unwrap();
+            p.hero.worn[slot as usize] = Some([item, 500]);
+        }
+        whole(&mut world);
+        one.try_iter().count();
+        two.try_iter().count();
+        Some((world, one, two))
+    }
+
+    /// Both duelists at full life and mana, ready, their statuses gone.
+    fn whole(world: &mut World) {
+        for p in world.players.values_mut() {
+            p.fight.status.reset();
+            p.fight.rest();
+            p.fight.steady_at = 0.0;
+            let max = p.stats();
+            (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+        }
+    }
+
+    fn swing_at_two(world: &mut World) {
+        world.handle(
+            1,
+            Up::Swing {
+                target: net::Target::Hero(2),
+                action: 0,
+            },
+        );
+        land(world);
+    }
+
+    fn cast_at_two(world: &mut World, skill: u32) {
+        let aim = net::Aim::Role(net::Target::Hero(2));
+        world.handle(1, Up::Cast { skill, aim });
+        land(world);
+    }
+
+    #[test]
+    fn a_weapons_passive_fires_on_its_blows_alone() {
+        let passives: Vec<_> = data::get()
+            .skills
+            .values()
+            .filter(|s| {
+                s.target == rules::skill::OWN_BLOWS
+                    && matches!(
+                        s.sort,
+                        rules::skill::STRIKE
+                            | rules::skill::FAN
+                            | rules::skill::AREA
+                            | rules::skill::LINE
+                    )
+            })
+            .collect();
+        assert_eq!(passives.len(), 16);
+        for s in passives {
+            for (family, fires) in [(s.weapon, true), (410, false)] {
+                let hands: &[u32] = if family == 500 {
+                    &[500, 1050]
+                } else {
+                    &[family]
+                };
+                let Some((mut world, _, two)) = duel(1, &[s.kind], hands) else {
+                    return;
+                };
+                let mut fired = false;
+                for _ in 0..if fires { 300 } else { 20 } {
+                    whole(&mut world);
+                    swing_at_two(&mut world);
+                    fired |= two.try_iter().any(|msg| {
+                        matches!(msg, Down::Cast { skill, .. } if skill == s.kind)
+                            || matches!(msg, Down::SkillImpact { spell: Some((k, _)), .. } if k == s.kind)
+                    });
+                    if fired {
+                        break;
+                    }
+                }
+                assert_eq!(fired, fires, "{} with {family}", s.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_hold_is_not_renewed_at_once_and_dispel_ends_it() {
+        use rules::skill::*;
+        let Some((mut world, ..)) = duel(1, &[EARTHQUAKE, BOOM, 1065], &[]) else {
+            return;
+        };
+        let now = world.now();
+        let two = net::Target::Hero(2);
+        world.hold(1, two, (EARTHQUAKE, 0), 2, true, now);
+        let st = &world.players[&2].fight.status;
+        assert!(st.held(now) && !st.stunned(now));
+        world.hold(1, two, (BOOM, 0), 2, false, now + 4000.0);
+        assert!(!world.players[&2].fight.status.held(now + 4000.0));
+        world.hold(1, two, (BOOM, 0), 60, false, now + 5100.0);
+        assert!(world.players[&2].fight.status.stunned(now + 5100.0));
+        cast_at_two(&mut world, 1065);
+        assert!(!world.players[&2].fight.status.stunned(now + 5100.0));
+    }
+
+    #[test]
+    fn skills_move_whom_they_strike_and_their_caster() {
+        use rules::skill::*;
+        let gap = |w: &World| far(w.players[&1].cell(), w.players[&2].cell());
+        let Some((mut world, ..)) = duel(6, &[10435], &[610, 610]) else {
+            return;
+        };
+        cast_at_two(&mut world, 10435);
+        assert_eq!(gap(&world), 1);
+        let mut held = 0;
+        for _ in 0..200 {
+            whole(&mut world);
+            cast_at_two(&mut world, 10435);
+            held += u32::from(world.players[&2].fight.status.stunned_until > 0.0);
+        }
+        assert!((70..130).contains(&held), "{held} stunned");
+        let (mut world, ..) = duel(3, &[10313], &[500, 1050]).unwrap();
+        cast_at_two(&mut world, 10313);
+        assert!(gap(&world) > 3);
+        let arrows = world.players[&1].hero.worn[rules::gear::Gear::Left as usize];
+        assert_eq!(arrows.unwrap()[1], 499);
+        let (mut world, ..) = duel(6, &[10315], &[]).unwrap();
+        let before = world.players[&2].hero.hp;
+        cast_at_two(&mut world, 10315);
+        assert!(gap(&world) <= 1 && world.players[&2].hero.hp < before);
+        let heaven = duel(6, &[HEAVEN_BLADE_ID], &[]).unwrap();
+        let (mut world, one, _) = heaven;
+        let (mut hit, mut missed) = (0, 0);
+        for _ in 0..200 {
+            whole(&mut world);
+            cast_at_two(&mut world, HEAVEN_BLADE_ID);
+            for msg in one.try_iter() {
+                hit += u32::from(matches!(msg, Down::SkillImpact { .. }));
+                missed += u32::from(matches!(msg, Down::Miss { .. }));
+            }
+        }
+        assert_eq!(hit + missed, 200);
+        assert!((110..170).contains(&hit), "{hit} hits");
+    }
+
+    #[test]
+    fn reflect_sends_back_and_azure_shield_absorbs() {
+        use rules::skill::*;
+        let Some((mut world, one, _)) = duel(1, &[REFLECT_ID, AZURE_SHIELD], &[]) else {
+            return;
+        };
+        cast_at_two(&mut world, AZURE_SHIELD);
+        let now = world.now();
+        assert_eq!(world.players[&2].fight.status.barrier(now), Some(1200));
+        let life = world.players[&2].hero.hp;
+        world.take_blow(2, net::Target::Hero(1), 100, now);
+        let p = &world.players[&2];
+        assert_eq!((p.hero.hp, p.fight.status.barrier(now)), (life, Some(1100)));
+        whole(&mut world);
+        world.players.get_mut(&2).unwrap().fight.status.reflect = Some((20, now + 9000.0));
+        let life = world.players[&1].hero.hp;
+        one.try_iter().count();
+        world.hurt_hero(1, 2, 100, true, now);
+        let hurt = one
+            .try_iter()
+            .find_map(|msg| match msg {
+                Down::Struck { id: 2, damage, .. } => Some(damage),
+                _ => None,
+            })
+            .unwrap();
+        assert!(hurt > 5);
+        assert_eq!(world.players[&1].hero.hp, life - hurt / 5);
+    }
+
+    #[test]
+    fn breath_focus_gives_back_half_a_missed_skills_mana() {
+        use rules::skill::*;
+        let costly = data::get()
+            .skills
+            .values()
+            .find(|s| {
+                s.sort == AREA
+                    && s.target & AT_CELL != 0
+                    && s.ranks[0].mana > 0
+                    && s.kind != PERVADE_ID
+            })
+            .unwrap();
+        let Some((mut world, ..)) = duel(6, &[costly.kind, BREATH_FOCUS_ID], &[]) else {
+            return;
+        };
+        let mana = costly.ranks[0].mana;
+        let p = world.players.get_mut(&1).unwrap();
+        p.hero.mp = mana;
+        world.missed(1, costly.kind, 0, net::Aim::Me);
+        assert_eq!(world.players[&1].hero.mp, mana + mana / 2);
+        world.players.get_mut(&1).unwrap().hero.mp = mana;
+        world.missed(1, HEAVEN_BLADE_ID, 0, net::Aim::Me);
+        assert_eq!(world.players[&1].hero.mp, mana);
+    }
+
+    #[test]
+    fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
+        use rules::skill::BLESS;
+        let Some((mut world, ..)) = duel(2, &[BLESS], &[]) else {
+            return;
+        };
+        world.handle(
+            1,
+            Up::Cast {
+                skill: BLESS,
+                aim: net::Aim::Me,
+            },
+        );
+        let now = world.now();
+        world.fight_tick(now);
+        world.fight_tick(now);
+        let luck = |w: &World, id| w.players[&id].fight.status.luck;
+        assert!(luck(&world, 1).prays() && luck(&world, 2).near());
+        assert!(luck(&world, 1).left(now + 10_000.0) > 29_000.0);
+        world.handle(1, Up::Gesture(0));
+        world.fight_tick(now + 10_000.0);
+        world.fight_tick(now + 10_000.0);
+        assert!(!luck(&world, 1).prays() && !luck(&world, 2).near());
+        world.players.get_mut(&1).unwrap().fight.status.luck =
+            rules::status::Luck::new(60_000.0, world.now());
+        world.left(1);
+        let _again = join(&mut world, 3, "Duelist");
+        assert!(luck(&world, 3).left(world.now()) > 50_000.0);
     }
 
     #[test]

@@ -837,6 +837,10 @@ mod inventory_tests {
         assert_eq!(listed[0].id, 1000);
         ui.set_slot(0, 11120);
         assert_eq!(ui.quick[0], Some(1000));
+        for s in data::get().skills.values() {
+            let alone = s.about.starts_with("Edilgen") || s.kind == crate::skill::BLESS;
+            assert!(!(alone && ui.slottable(s.kind)), "{}", s.name);
+        }
     }
 
     #[test]
@@ -2924,10 +2928,10 @@ impl Ui {
             .collect()
     }
 
-    /// Whether the skill row takes spell `id`: not those about steeds, which have the G key
-    /// and the item bar.
+    /// Whether the skill row takes spell `id`: no passive, not those about steeds, which have
+    /// the G key and the item bar, nor the Lucky Time card's prayer.
     pub(crate) fn slottable(&self, id: u32) -> bool {
-        id != crate::skill::RIDING_ID
+        !matches!(id, crate::skill::RIDING_ID | crate::skill::BLESS)
             && !crate::skill::DISMOUNTING.contains(&id)
             && self.magics.get(&id).is_some_and(|m| !m.passive())
     }

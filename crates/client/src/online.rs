@@ -817,12 +817,17 @@ impl Game {
 
     fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64) {
         if let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level)) {
-            if !rank.art.target_effect.is_empty() {
+            // Breath Focus is never cast: what its caster shows, it shows here.
+            let (effect, sound) = if spell == crate::skill::BREATH_FOCUS_ID {
+                (&rank.art.caster_effect, &rank.art.caster_sound)
+            } else {
+                (&rank.art.target_effect, &rank.art.sound)
+            };
+            if !effect.is_empty() {
                 let target = (id != self.online.id).then_some(crate::Target::Peer(id));
-                self.hit_fx
-                    .push((target, rank.art.target_effect.clone(), now));
+                self.hit_fx.push((target, effect.clone(), now));
             }
-            self.sound.impact(&self.vfs, &rank.art.sound, now);
+            self.sound.impact(&self.vfs, sound, now);
         }
     }
 
@@ -860,12 +865,7 @@ impl Game {
             && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
         if (counter
             || by != self.online.id
-            || spell.is_some_and(|(id, _)| {
-                self.ui
-                    .magics
-                    .get(&id)
-                    .is_some_and(|m| crate::skill::passive(m.sort))
-            }))
+            || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| m.passive())))
             && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
         {
@@ -1167,10 +1167,22 @@ impl Game {
                     cast.struck.clear();
                 }
                 // A delayed server miss can arrive after the predicted cast has expired.
-                if let net::Aim::Role(net::Target::Hero(id)) = aim
+                let target = match aim {
+                    net::Aim::Role(net::Target::Hero(id)) => {
+                        Some((id != o.id).then_some(crate::Target::Peer(id)))
+                    }
+                    net::Aim::Role(net::Target::Monster(id))
+                        if skill == crate::skill::HEAVEN_BLADE_ID =>
+                    {
+                        o.monsters
+                            .get(&id)
+                            .map(|&i| Some(crate::Target::Monster(i)))
+                    }
+                    _ => None,
+                };
+                if let Some(target) = target
                     && let Some(rank) = self.ui.magics.get(&skill).and_then(|m| m.ranks.get(level))
                 {
-                    let target = (id != o.id).then_some(crate::Target::Peer(id));
                     let name = rank
                         .art
                         .miss
@@ -1207,9 +1219,7 @@ impl Game {
                 let Some(rank) = magic.ranks.get(level) else {
                     return;
                 };
-                if (by == o.id && !crate::skill::passive(magic.sort))
-                    || o.entered != Some(self.world.id)
-                {
+                if (by == o.id && !magic.passive()) || o.entered != Some(self.world.id) {
                     return;
                 }
                 let aim = match aim {
@@ -1278,11 +1288,15 @@ impl Game {
                     } else {
                         role::facing(to - p.hero.pos)
                     };
-                    if magic.sort == crate::skill::BLADE_TEMPEST {
-                        let dash = self.world.dash(p.hero.cell, self.world.world_to_cell(to));
+                    if matches!(
+                        magic.sort,
+                        crate::skill::BLADE_TEMPEST | crate::skill::DRAGON_WHIRL
+                    ) {
+                        let aim = self.world.world_to_cell(to);
+                        let dash = self.world.dash(magic.sort, p.hero.cell, aim);
                         p.hero
                             .dash(now, to, dash, art.action, &self.vfs, &self.db, &mut p.model);
-                    } else if art.action > 0 && !crate::skill::passive(magic.sort) {
+                    } else if art.action > 0 && !magic.passive() {
                         p.hero.cast(
                             now,
                             to,
@@ -1367,10 +1381,7 @@ impl Game {
                 let from = o.actor_pos(by, self.hero.pos);
                 if (by != o.id
                     || spell.is_some_and(|(id, _)| {
-                        self.ui
-                            .magics
-                            .get(&id)
-                            .is_some_and(|m| crate::skill::passive(m.sort))
+                        self.ui.magics.get(&id).is_some_and(|m| m.passive())
                     }))
                     && !matches!(impact, SkillImpact::Displace { .. })
                     && let Some(rank) = spell

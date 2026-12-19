@@ -326,6 +326,11 @@ pub enum SkillImpact {
     Cleanse {
         shackle: bool,
     },
+    /// Stunned that long, or only kept from attacking.
+    Hold {
+        secs: u32,
+        disarm: bool,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -637,6 +642,13 @@ pub struct Effects {
     pub mounted: bool,
     pub mount_speed: f32,
     pub xp: Option<u32>,
+    pub stunned: bool,
+    pub disarmed: bool,
+    pub reflect: bool,
+    pub barrier: bool,
+    /// It prays for Lucky Time, or stands by one who does.
+    pub prays: bool,
+    pub blessed: bool,
 }
 
 impl Effects {
@@ -655,6 +667,12 @@ impl Effects {
             mounted: st.mounted,
             mount_speed: 0.0,
             xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
+            stunned: st.stunned(now),
+            disarmed: now < st.disarmed_until,
+            reflect: st.reflect(now).is_some(),
+            barrier: st.barrier(now).is_some(),
+            prays: st.luck.prays(),
+            blessed: st.luck.near(),
         }
     }
 }

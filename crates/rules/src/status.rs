@@ -73,6 +73,63 @@ impl ActiveXp {
 /// A share in percent, until when.
 pub type Timed = Option<(u32, f64)>;
 
+/// The most Lucky Time a hero stores.
+pub const MOST_LUCK_MS: f64 = 2.0 * 60.0 * 60.0 * 1000.0;
+
+/// Lucky Time (`CHero::ProcessLuck`): praying stores three times what passes, standing by one
+/// who prays as much as passes, and otherwise it runs out.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Luck {
+    stored: f64,
+    at: f64,
+    pace: f64,
+}
+
+impl Luck {
+    const PRAYS: f64 = 3.0;
+    const NEAR: f64 = 1.0;
+    const SPENDS: f64 = -1.0;
+
+    pub fn new(stored: f64, now: f64) -> Self {
+        Self {
+            stored,
+            at: now,
+            pace: Self::SPENDS,
+        }
+    }
+
+    pub fn left(&self, now: f64) -> f64 {
+        (self.stored + self.pace * (now - self.at)).clamp(0.0, MOST_LUCK_MS)
+    }
+
+    pub fn on(&self, now: f64) -> bool {
+        self.left(now) > 0.0
+    }
+
+    pub fn prays(&self) -> bool {
+        self.pace == Self::PRAYS
+    }
+
+    pub fn near(&self) -> bool {
+        self.pace == Self::NEAR
+    }
+
+    pub fn turn(&mut self, prays: bool, near: bool, now: f64) {
+        let pace = match (prays, near) {
+            (true, _) => Self::PRAYS,
+            (_, true) => Self::NEAR,
+            _ => Self::SPENDS,
+        };
+        if pace != self.pace {
+            *self = Self {
+                stored: self.left(now),
+                at: now,
+                pace,
+            };
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Status {
     /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
@@ -116,6 +173,13 @@ pub struct Status {
     /// A blow's stun holds it, and its slow slows its steps, until then.
     pub stunned_until: f64,
     pub slowed_until: f64,
+    /// It can't attack until then (Earthquake).
+    pub disarmed_until: f64,
+    /// Sends back this share of the blows it takes.
+    pub reflect: Timed,
+    /// Azure Shield takes this much more damage, until when.
+    pub barrier: Timed,
+    pub luck: Luck,
     /// Mounted on the equipped steed, and its current vigor (`MountMovePoint`).
     pub mounted: bool,
     pub vigor: u32,
@@ -160,6 +224,10 @@ impl Default for Status {
             shackled_until: 0.0,
             stunned_until: 0.0,
             slowed_until: 0.0,
+            disarmed_until: 0.0,
+            reflect: None,
+            barrier: None,
+            luck: Luck::new(0.0, 0.0),
             mounted: false,
             vigor: crate::gear::BASE_VIGOR,
             cooldowns: Vec::new(),
@@ -218,6 +286,13 @@ impl Status {
             shackled_until: t(self.shackled_until),
             stunned_until: t(self.stunned_until),
             slowed_until: t(self.slowed_until),
+            disarmed_until: t(self.disarmed_until),
+            reflect: timed(self.reflect),
+            barrier: timed(self.barrier),
+            luck: Luck {
+                at: self.luck.at + by,
+                ..self.luck
+            },
             mounted: self.mounted,
             vigor: self.vigor,
             cooldowns: self
@@ -317,6 +392,28 @@ impl Status {
         now < self.stunned_until
     }
 
+    /// Whether something keeps it from striking and casting.
+    pub fn held(&self, now: f64) -> bool {
+        self.stunned(now) || now < self.disarmed_until
+    }
+
+    pub fn reflect(&self, now: f64) -> Option<u32> {
+        on(self.reflect, now)
+    }
+
+    pub fn barrier(&self, now: f64) -> Option<u32> {
+        on(self.barrier, now)
+    }
+
+    /// What of a blow of `damage` its barrier lets through.
+    pub fn absorb(&mut self, damage: u32, now: f64) -> u32 {
+        let Some((left, until)) = self.barrier.filter(|&(_, until)| now < until) else {
+            return damage;
+        };
+        self.barrier = (left > damage).then(|| (left - damage, until));
+        damage.saturating_sub(left)
+    }
+
     /// What its slow makes of its steps' speed.
     pub fn slow(&self, now: f64) -> f64 {
         if now < self.slowed_until {
@@ -330,9 +427,10 @@ impl Status {
         on(self.accuracy_buff, now)
     }
 
-    /// Clears poison and marks (Serenity, Tranquility, Compassion).
+    /// Clears all that ails it (Serenity, Tranquility, Compassion, Dispel).
     pub fn cleanse(&mut self) {
         self.poison = None;
+        (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
     }
@@ -345,10 +443,11 @@ impl Status {
         self.flurry_until = 0.0;
     }
 
-    /// What a death or a new profession leaves: all but vigor gone.
+    /// What a death or a new profession leaves: all but vigor and Lucky Time gone.
     pub fn reset(&mut self) {
         *self = Self {
             vigor: self.vigor,
+            luck: self.luck,
             ..Self::default()
         };
     }
@@ -390,6 +489,32 @@ mod tests {
             }
             assert!(ticks <= left);
         }
+    }
+
+    #[test]
+    fn luck_is_stored_by_prayer_shared_by_those_near_and_runs_out() {
+        let mut luck = Luck::new(0.0, 0.0);
+        assert!(!luck.on(5000.0));
+        luck.turn(true, true, 5000.0);
+        assert_eq!(luck.left(15_000.0), 30_000.0);
+        luck.turn(false, true, 15_000.0);
+        assert_eq!(luck.left(25_000.0), 40_000.0);
+        luck.turn(false, false, 25_000.0);
+        assert!(luck.on(64_000.0) && !luck.on(65_000.0));
+        luck.turn(true, false, 70_000.0);
+        assert_eq!(luck.left(1e9), MOST_LUCK_MS);
+    }
+
+    #[test]
+    fn a_barrier_takes_damage_until_it_breaks_or_ends() {
+        let mut st = Status {
+            barrier: Some((100, 1000.0)),
+            ..Status::default()
+        };
+        assert_eq!((st.absorb(60, 0.0), st.barrier(0.0)), (0, Some(40)));
+        assert_eq!((st.absorb(60, 0.0), st.barrier(0.0)), (20, None));
+        st.barrier = Some((100, 1000.0));
+        assert_eq!(st.absorb(60, 1000.0), 60);
     }
 
     #[test]

@@ -275,6 +275,21 @@ give = { critical_strike = 5, critical_damage = 25 }
 at = [-1271, -2640]
 links = ["arrow_rain"]
 
+[freezing_arrow]
+skill = "freezing_arrow"
+at = [-404, -1627]
+links = ["archer_mastery_e"]
+
+[poisonous_arrows]
+skill = "poisonous_arrows"
+at = [-136, -1580]
+links = ["archer_mastery_e"]
+
+[star_arrow]
+skill = "star_arrow"
+at = [-361, -1888]
+links = ["intensify"]
+
 # Ninja.
 
 [ninja]
@@ -735,6 +750,41 @@ give = { attack_speed = 15, physical_attack_percent = 15, defense_percent = -25,
 at = [2857, -652]
 links = ["super_cyclone"]
 
+[phoenix]
+skill = "phoenix"
+at = [1678, -29]
+links = ["trojan_mastery_e"]
+
+[penetration]
+skill = "penetration"
+at = [2471, 341]
+links = ["trojan_rs5"]
+
+[rage]
+skill = "rage"
+at = [2074, -1385]
+links = ["trojan_ls5"]
+
+[seizer]
+skill = "seizer"
+at = [1576, -1253]
+links = ["trojan_ls3"]
+
+[earthquake]
+skill = "earthquake"
+at = [1970, 447]
+links = ["trojan_rs3"]
+
+[breath_focus]
+skill = "breath_focus"
+at = [1850, -548]
+links = ["fatal_cross"]
+
+[dragon_whirl]
+skill = "dragon_whirl"
+at = [2087, -474]
+links = ["mortal_strike"]
+
 # Korsan.
 
 [pirate]
@@ -964,6 +1014,16 @@ kind = "notable"
 give = { physical_attack_percent = 10, accuracy = 10, move_speed = 5 }
 at = [2291, 1827]
 links = ["blackbeards_rage"]
+
+[roamer]
+skill = "roamer"
+at = [1834, 484]
+links = ["pirate_ls3"]
+
+[boom]
+skill = "boom"
+at = [878, 1683]
+links = ["pirate_rs3"]
 
 # Savaşçı.
 
@@ -1201,6 +1261,46 @@ give = { thorns = 15, block = 6, max_life = 150 }
 at = [0, 2930]
 links = ["warrior_crown"]
 
+[speed_gun]
+skill = "speed_gun"
+at = [-907, 2322]
+links = ["warrior_rs5"]
+
+[viper_fang]
+skill = "viper_fang"
+at = [-1044, 2383]
+links = ["speed_gun"]
+
+[wide_strike]
+skill = "wide_strike"
+at = [-344, 1657]
+links = ["warrior_mastery_e"]
+
+[halt]
+skill = "halt"
+at = [-877, 1828]
+links = ["warrior_rs3"]
+
+[boreas]
+skill = "boreas"
+at = [907, 2322]
+links = ["warrior_ls5"]
+
+[stranded_monster]
+skill = "stranded_monster"
+at = [877, 1828]
+links = ["warrior_ls3"]
+
+[perseverance]
+skill = "perseverance"
+at = [359, 1647]
+links = ["warrior_mastery_w"]
+
+[reflect]
+skill = "reflect"
+at = [491, 1855]
+links = ["defensive_stance"]
+
 # Taocu.
 
 [taoist]
@@ -1430,6 +1530,36 @@ skill = "restore"
 at = [-2409, 1367]
 links = ["taoist_r7"]
 
+[snow]
+skill = "snow"
+at = [-1068, 1295]
+links = ["taoist_mastery_w"]
+
+[dragon_tail]
+skill = "dragon_tail"
+at = [-1119, 1451]
+links = ["snow"]
+
+[heaven_blade]
+skill = "heaven_blade"
+at = [-891, 1689]
+links = ["fire_meteor"]
+
+[pervade]
+skill = "pervade"
+at = [-1246, 2144]
+links = ["volcano"]
+
+[azure_shield]
+skill = "azure_shield"
+at = [-1971, 467]
+links = ["magic_shield"]
+
+[dispel]
+skill = "dispel"
+at = [-1494, 758]
+links = ["taoist_mastery_e"]
+
 # Keşiş.
 
 [monk]
@@ -1655,6 +1785,16 @@ links = ["monk_l7", "monk_r7"]
 skill = "whirlwind_kick"
 at = [-2857, -652]
 links = ["monk_crown"]
+
+[celestial]
+skill = "celestial"
+at = [-2765, 396]
+links = ["monk_ls7"]
+
+[crippling_palm]
+skill = "crippling_palm"
+at = [-1702, -14]
+links = ["monk_mastery_w"]
 
 # Köprüler.
 

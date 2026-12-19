@@ -457,12 +457,12 @@ impl World {
     }
 
     /// Where Blade Tempest's dash from `from` toward `aim` lands, and the cells it leaps from and onto.
-    pub fn dash(&self, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
+    pub fn dash(&self, sort: u32, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
         use rules::geo::Ground;
         rules::geo::dash(
             from,
             (aim - from).as_vec2(),
-            rules::skill::dash_paces(from, aim),
+            rules::skill::dash_paces(sort, from, aim),
             |c| match self.at(c) {
                 Some(i) if !self.blocked[i] => Ground::Open {
                     height: self.altitude(c),
@@ -1287,7 +1287,7 @@ mod tests {
         world.blocked[rail] = true;
         let from = IVec2::new(1, 1);
         assert_eq!(
-            world.dash(from, IVec2::new(11, 1)),
+            world.dash(rules::skill::BLADE_TEMPEST, from, IVec2::new(11, 1)),
             (
                 IVec2::new(11, 1),
                 Some((IVec2::new(2, 1), IVec2::new(4, 1)))
@@ -1295,7 +1295,7 @@ mod tests {
         );
         world.surface[rail] = 1;
         assert_eq!(
-            world.dash(from, IVec2::new(11, 1)),
+            world.dash(rules::skill::BLADE_TEMPEST, from, IVec2::new(11, 1)),
             (IVec2::new(2, 1), None)
         );
     }
@@ -1314,7 +1314,7 @@ mod tests {
             }
         }
         assert_eq!(
-            world.dash(center, IVec2::new(15, 5)),
+            world.dash(rules::skill::BLADE_TEMPEST, center, IVec2::new(15, 5)),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(5, 5), IVec2::new(7, 5)))
@@ -1324,14 +1324,18 @@ mod tests {
         let ci = world.at(center).unwrap();
         world.altitude[ci] = 100;
         assert_eq!(
-            world.dash(center, IVec2::new(15, 5)),
+            world.dash(rules::skill::BLADE_TEMPEST, center, IVec2::new(15, 5)),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(5, 5), IVec2::new(7, 5)))
             )
         );
         assert_eq!(
-            world.dash(IVec2::new(3, 5), IVec2::new(15, 5)),
+            world.dash(
+                rules::skill::BLADE_TEMPEST,
+                IVec2::new(3, 5),
+                IVec2::new(15, 5)
+            ),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(3, 5), IVec2::new(7, 5)))

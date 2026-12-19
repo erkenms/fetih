@@ -570,6 +570,7 @@ const BAR_KEYS: [KeyCode; ui::bar::SLOTS] = [
 /// `CHero::AddMagic` does.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     hero.skills = skills;
+    ui.inv.perseveres = hero.skills.iter().any(|s| s.id == skill::PERSEVERANCE_ID);
     let mut slotted = hero
         .skills
         .iter()
@@ -1370,7 +1371,7 @@ impl Game {
         if !self.can_cast(skill, magic)
             || !self.xp_castable(id, magic, now)
             || self.hero.mp < rank.mana
-            || self.status.stunned(now)
+            || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return false;
@@ -1403,12 +1404,7 @@ impl Game {
                 };
                 Aim::Role(Target::Peer(peer.id))
             }
-            skill::STATUS
-                if matches!(
-                    id,
-                    skill::STIGMA | skill::MAGIC_SHIELD | skill::STAR_ACCURACY
-                ) =>
-            {
+            sort if sort == skill::DISPEL || (sort == skill::STATUS && skill::for_friends(id)) => {
                 friendly()
                     .filter(|p| !p.hero.dead())
                     .map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
@@ -1456,6 +1452,7 @@ impl Game {
             | skill::CHARGING_VORTEX
             | skill::SCURVY_BOMB
             | skill::GALE_BOMB
+            | skill::DRAGON_WHIRL
             | skill::CANNON_BARRAGE => {
                 let ground = self.world.world_to_cell(p);
                 let cell = match magic.sort {
@@ -1479,6 +1476,8 @@ impl Game {
             | skill::DISPEL_FLY
             | skill::DASH_HIT
             | skill::MORTAL_DRAG
+            | skill::STAR_ARROW
+            | skill::CRIPPLING_PALM
             | skill::BLACKBEARDS_RAGE => match self.hostile_at(p) {
                 Some(target) => Aim::Role(target),
                 None => return false,
@@ -1514,7 +1513,7 @@ impl Game {
         }
         if !self.can_cast(skill, magic)
             || now < self.next_cast
-            || self.status.stunned(now)
+            || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
             || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
             || self.hero.mp < mana
@@ -1551,7 +1550,7 @@ impl Game {
 
     fn can_cast(&self, known: skill::Skill, magic: &skill::Magic) -> bool {
         // Passive skills trigger automatically on attacks/hits, never manually cast.
-        if skill::passive(magic.sort) || (self.world.id.key() == "market" && !magic.market) {
+        if magic.passive() || (self.world.id.key() == "market" && !magic.market) {
             return false;
         }
         if matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
@@ -1716,7 +1715,7 @@ impl Game {
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
             || (self.hero.busy() && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
-            || self.status.stunned(now)
+            || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
         {
             return;
@@ -1793,6 +1792,12 @@ impl Game {
             if represent == skill::FAN_ARROWS {
                 shots.truncate(ammo.amount as usize);
             }
+        }
+        if represent == skill::STAR_SHOT {
+            if self.ui.ready_arrows(&self.hero).is_none() {
+                return;
+            }
+            self.ui.inv.spend_arrow();
         }
         let net_aim = match aim {
             Aim::Hero => Some(net::Aim::Me),
@@ -1884,8 +1889,8 @@ impl Game {
         let hero_start_pos = self.hero.pos;
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
-        let ms = if sort == skill::BLADE_TEMPEST {
-            let dash = self.world.dash(self.hero.cell, cell);
+        let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
+            let dash = self.world.dash(sort, self.hero.cell, cell);
             dest = Some(dash.0);
             let ms = self
                 .hero
@@ -2623,9 +2628,14 @@ impl Game {
                         .flatten()
                         .map(Some)
                         .collect(),
-                    (skill::HEAL | skill::SERENITY | skill::TRANQUILITY | skill::STATUS, _) => {
-                        support()
-                    }
+                    (
+                        skill::HEAL
+                        | skill::SERENITY
+                        | skill::TRANQUILITY
+                        | skill::STATUS
+                        | skill::DISPEL,
+                        _,
+                    ) => support(),
                     (
                         skill::SPARK
                         | skill::MEDITATE
@@ -2661,6 +2671,7 @@ impl Game {
                         | skill::SCURVY_BOMB,
                         Some(centre),
                     ) => around(centre, 28),
+                    (skill::DRAGON_WHIRL, Some(centre)) => around(dest.unwrap_or(centre), 28),
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
                     (skill::KRAKENS_REVENGE, Some(centre)) => {
                         around(centre, [3, 3, 4, 4, 5][level.min(4)])
@@ -2746,6 +2757,12 @@ impl Game {
                     (None, skill::STATUS) if id == skill::STAR_ACCURACY => {
                         self.status.accuracy_buff = share.map(|share| (share, now + step));
                     }
+                    (None, skill::STATUS) if id == skill::REFLECT_ID => {
+                        self.status.reflect = share.map(|share| (share, now + step));
+                    }
+                    (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
+                        self.status.barrier = Some((power, now + step));
+                    }
                     (None, skill::STATUS) if id == skill::INVISIBILITY => {
                         self.status.invisible_until = now + step.max(20_000.0);
                     }
@@ -2772,9 +2789,10 @@ impl Game {
                             Some(id)
                         };
                     }
-                    (None, skill::SERENITY | skill::TRANQUILITY | skill::COMPASSION) => {
-                        self.status.cleanse()
-                    }
+                    (
+                        None,
+                        skill::SERENITY | skill::TRANQUILITY | skill::COMPASSION | skill::DISPEL,
+                    ) => self.status.cleanse(),
                     (None, skill::COUNTER_KILL) => {
                         self.status.counter_kill = !self.status.counter_kill
                     }
@@ -3088,7 +3106,7 @@ impl Game {
         if !self.target_alive(target)
             || (cell - self.hero.cell).abs().max_element() > range
             || self.hero.busy()
-            || self.status.stunned(now)
+            || self.status.held(now)
             || now < self.next_swing
             || (self.spell.is_some() && now >= self.next_cast)
             || (bow.is_some() && ammo.is_none())
@@ -5241,7 +5259,7 @@ impl Game {
         if self.hero.dead()
             || self.hero.vortex(now)
             || self.hero.flying(now)
-            || self.status.stunned(now)
+            || self.status.held(now)
         {
             return;
         }
@@ -5593,6 +5611,12 @@ fn draw_status(
         (effects.accuracy, "attackup40"),
         (effects.poisoned, "poisonstate"),
         (effects.marked, "die_paa_ass"),
+        (effects.stunned, "Status_Stop_cyc"),
+        (effects.disarmed, "chaos_cyc"),
+        (effects.reflect, "MagicReflect"),
+        (effects.barrier, "sscs_htsd_cyc"),
+        (effects.prays, "LuckDiffuse"),
+        (effects.blessed, "LuckAbsorb"),
     ] {
         if active {
             db.draw(vfs, gfx, f, name, at, Some(depth), now);

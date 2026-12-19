@@ -552,6 +552,8 @@ pub struct Rank {
     pub mana: u32,
     /// From 30000 on, a share of the weapon's blow in percent (30150 is 150%).
     pub power: u32,
+    /// Its share of a blow on a monster, if another than on a hero.
+    pub on_monsters: Option<u32>,
     pub close_share: u32,
     /// How many cells away the target may stand.
     pub distance: i32,
@@ -602,6 +604,7 @@ struct RawSkill {
     levels: usize,
     mana: Option<Graded<u32>>,
     power: Option<Graded<u32>>,
+    monsters: Option<Graded<u32>>,
     close: Option<Graded<u32>>,
     distance: Option<Graded<i32>>,
     range: Option<Graded<i32>>,
@@ -623,6 +626,7 @@ impl RawSkill {
         let fits = [
             &self.mana,
             &self.power,
+            &self.monsters,
             &self.close,
             &self.percent,
             &self.secs,
@@ -653,6 +657,10 @@ impl RawSkill {
             .map(|l| Rank {
                 mana: Graded::at(&self.mana, l),
                 power: Graded::at(&self.power, l),
+                on_monsters: self
+                    .monsters
+                    .is_some()
+                    .then(|| Graded::at(&self.monsters, l)),
                 close_share: Graded::at(&self.close, l),
                 distance: Graded::at(&self.distance, l),
                 range: Graded::at(&self.range, l),
@@ -1120,9 +1128,9 @@ fn load_tree(
 }
 
 /// The numbers a skill's `about` may name.
-const SKILL_FIELDS: [&str; 11] = [
-    "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs", "times",
-    "cool",
+const SKILL_FIELDS: [&str; 12] = [
+    "monsters", "mana", "power", "share", "bonus", "close", "distance", "range", "percent", "secs",
+    "times", "cool",
 ];
 
 pub struct Data {

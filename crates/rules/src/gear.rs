@@ -241,6 +241,8 @@ pub struct Inventory {
     /// The alternate set, by `Gear` as the main; only `ALT_GEAR` places hold anything.
     pub alt: [Option<Stack>; WORN_SLOTS],
     pub alt_on: bool,
+    /// Its hero knows Perseverance: a shield goes with a two-handed weapon.
+    pub perseveres: bool,
 }
 
 impl Default for Inventory {
@@ -250,6 +252,7 @@ impl Default for Inventory {
             worn: [None; WORN_SLOTS],
             alt: [None; WORN_SLOTS],
             alt_on: false,
+            perseveres: false,
         }
     }
 }
@@ -299,7 +302,10 @@ impl Inventory {
     /// Takes the slots the server kept, if it kept any.
     pub fn restore(&mut self, bag: &[Slot], main: &[Slot], alt: &[Slot], alt_on: bool) {
         if !bag.is_empty() || !main.is_empty() || !alt.is_empty() {
-            *self = Self::from_stacks(bag, main, alt, alt_on);
+            *self = Self {
+                perseveres: self.perseveres,
+                ..Self::from_stacks(bag, main, alt, alt_on)
+            };
         }
     }
 
@@ -596,7 +602,7 @@ impl Inventory {
             let moving_left =
                 matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
             let incompatible = if right.is_some_and(is_two_handed) {
-                true
+                !self.perseveres || left.id / 1000 != SHIELD
             } else if is_arrow(left.id) || right.is_some_and(is_bow) {
                 is_arrow(left.id) != right.is_some_and(is_bow)
             } else {
@@ -616,6 +622,27 @@ impl Inventory {
             }
         }
         *self = next;
+        true
+    }
+
+    /// Bags the shield of a hero that no longer perseveres, from beside a two-handed weapon in
+    /// either set; false if the bag has no room for one.
+    pub fn part_shields(&mut self) -> bool {
+        for _ in 0..2 {
+            if let (Some(right), Some(left)) = (
+                self.worn[Gear::Right as usize],
+                self.worn[Gear::Left as usize],
+            ) && is_two_handed(right.id)
+                && left.id / 1000 == SHIELD
+            {
+                let Some(free) = self.free_spot(left.id) else {
+                    return false;
+                };
+                self.bag[free] = Some(left);
+                self.worn[Gear::Left as usize] = None;
+            }
+            self.flip();
+        }
         true
     }
 
@@ -819,6 +846,20 @@ mod tests {
             !inv.swap_unchecked(Spot::Bag(1), left),
             "no shield beside a spear"
         );
+
+        let power = crate::hero::battle_power(1, &inv);
+        inv.perseveres = true;
+        assert!(inv.swap_unchecked(Spot::Bag(1), left));
+        assert_eq!(
+            crate::hero::battle_power(1, &inv),
+            power,
+            "the spear counts once beside the shield"
+        );
+        assert!(inv.part_shields());
+        assert_eq!((inv.get(left), inv.get(right)), (None, stack(560209)));
+        inv.bag = [stack(1000000); BAG_SLOTS];
+        inv.set(left, stack(900209));
+        assert!(!inv.part_shields());
     }
 
     #[test]

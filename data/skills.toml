@@ -2,8 +2,8 @@
 #
 # `type` is the client's magic type, which its art is still found by; `tree.toml` says where a
 # hero learns it. `about` is the skill's tip; a `{field}` in it takes the number of the skill's
-# level: mana, power, share (% of a normal blow), bonus (share - 100), close (% of a
-# blow up close), distance, range, percent (a chance), secs, times, cool (seconds). The comment
+# level: mana, power, share (% of a normal blow), bonus (share - 100), monsters (% of a blow on
+# a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times, cool (seconds). The comment
 # over each is the client's English: its name and its first level's tip.
 #
 # What a skill does: `sort` (how it works), `target` (flags of what it may be aimed at), `tab`
@@ -11,7 +11,7 @@
 # in one), `represent` (how it's thrown), `needs_status` and `status` (a form it needs, the
 # status it gives), `shake` (for a skill that shakes the view, ms from the cast: [when it
 # starts up, when it drops from the top, when it's at rest]) and its `levels`. Then a number, or
-# one for each level: mana, power (from 30000 on, 30000 + a share of a normal blow), close,
+# one for each level: mana, power (from 30000 on, 30000 + a share of a normal blow), monsters, close,
 # distance, range, percent, secs, times, and its timing in milliseconds: cooldown, intone, trace
 # (what flies: [speed, acceleration]), trace_delay, target_delay, wound_delay, lead. A number
 # left out is 0; `{ base = B, step = S }` is B at the first level and S more at each next.
@@ -194,6 +194,107 @@ times = 3
 cooldown = 4000
 trace_delay = 500
 
+# Phoenix: 40% chance of 125% damage on a player, 200% on a monster
+[phoenix]
+type = 5030
+name = "Anka"
+about = "Edilgen yetenek. Kılıç gerekir. Saldırırken %{percent} olasılıkla oyuncuya normal vuruşun %{share}, canavara %{monsters} oranında hasar verirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 420
+represent = 1
+levels = 5
+power = { base = 30125, step = 5 }
+monsters = { base = 200, step = 10 }
+percent = { base = 40, step = 3 }
+
+# Penetration: 26% chance of 195% damage
+[penetration]
+type = 1290
+name = "Delip Geçme"
+about = "Edilgen yetenek. Hançer gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 490
+represent = 1
+levels = 5
+power = { base = 30195, step = 10 }
+percent = { base = 26, step = 2 }
+
+# Rage: 45% chance of 130% damage within 2 paces
+[rage]
+type = 7020
+name = "Hiddet"
+about = "Edilgen yetenek. Gürz gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 5
+target = 8
+tab = "kung_fu"
+weapon = 480
+represent = 3
+levels = 5
+power = { base = 30130, step = 5 }
+range = 2
+percent = { base = 45, step = 2 }
+
+# Seizer: 45% chance of 130% damage
+[seizer]
+type = 7000
+name = "Yakalayan"
+about = "Edilgen yetenek. Kanca gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 430
+represent = 3
+levels = 5
+power = { base = 30130, step = 10 }
+percent = { base = 45, step = 3 }
+
+# Earthquake: 26% chance the target can't attack
+[earthquake]
+type = 7010
+name = "Deprem"
+about = "Edilgen yetenek. Balta gerekir. Saldırırken %{percent} olasılıkla hedef {secs} saniye saldıramaz."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 450
+represent = 1
+levels = 5
+power = 30100
+secs = 2
+percent = { base = 26, step = 2 }
+
+# DragonWhirl: 105% damage within 3 paces of a place 15 paces away
+[dragon_whirl]
+type = 10315
+name = "Ejder Girdabı"
+about = "Gösterdiğin yere atılır, {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 40
+target = 4
+tab = "kung_fu"
+represent = 3
+levels = 5
+power = { base = 30105, step = 5 }
+distance = 15
+range = [3, 3, 4, 4, 5]
+percent = 100
+cooldown = { base = 6000, step = -500 }
+
+# BreathFocus: a skill that misses gives 5 stamina back
+[breath_focus]
+type = 11960
+name = "Nefes Odağı"
+about = "Edilgen yetenek. Iskalayan yeteneğin manasının %{percent} kadarı geri gelir. Yeniden doğuş yetenekleri bunun dışındadır."
+sort = 70
+target = 8
+tab = "kung_fu"
+represent = 1
+levels = 3
+percent = { base = 50, step = 10 }
+
 # Warrior.
 # Superman: XP skill. Increases the damage on monsters by 10 times while under XP status.
 [superman]
@@ -354,6 +455,127 @@ distance = 20
 range = 3
 percent = 100
 wound_delay = 500
+
+# SpeedGun: 20% chance of 100% damage in a line
+[speed_gun]
+type = 1260
+name = "Yıldırım Mızrak"
+about = "Edilgen yetenek. Mızrak gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 14
+target = 8
+tab = "kung_fu"
+weapon = 560
+represent = 3
+levels = 5
+power = { base = 30100, step = 10 }
+range = [4, 4, 5, 5, 6]
+percent = { base = 20, step = 4 }
+
+# WideStrike: 20% chance of 100% damage in the front sector
+[wide_strike]
+type = 1250
+name = "Geniş Vuruş"
+about = "Edilgen yetenek. Uzun pala gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 4
+target = 8
+tab = "kung_fu"
+weapon = 510
+represent = 3
+levels = 5
+power = { base = 30100, step = 10 }
+range = [3, 3, 4, 4, 5]
+percent = { base = 20, step = 4 }
+
+# Halt: 20% chance of 100% damage in the front sector
+[halt]
+type = 1300
+name = "Durduran"
+about = "Edilgen yetenek. Uzun çekiç gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 4
+target = 8
+tab = "kung_fu"
+weapon = 540
+represent = 3
+levels = 5
+power = { base = 30100, step = 10 }
+range = [3, 3, 4, 4, 5]
+percent = { base = 20, step = 4 }
+
+# Boreas: 20% chance of 100% damage in the front sector
+[boreas]
+type = 5050
+name = "Poyraz"
+about = "Edilgen yetenek. Balta-mızrak gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 4
+target = 8
+tab = "kung_fu"
+weapon = 530
+represent = 3
+levels = 5
+power = { base = 30100, step = 10 }
+range = [3, 3, 4, 4, 5]
+percent = { base = 20, step = 4 }
+
+# StrandedMonster: 20% chance of 130% damage in front
+[stranded_monster]
+type = 5020
+name = "Kıyıya Vuran Canavar"
+about = "Edilgen yetenek. Teber gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 4
+target = 8
+tab = "kung_fu"
+weapon = 580
+represent = 3
+levels = 5
+power = { base = 30130, step = 5 }
+range = [3, 3, 4, 4, 5]
+percent = { base = 20, step = 4 }
+
+# ViperFang: 95% damage in a line of 4 paces
+[viper_fang]
+type = 11005
+name = "Engerek Dişi"
+about = "Önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin. Mızrak gerekir."
+sort = 14
+target = 4
+tab = "kung_fu"
+weapon = 560
+represent = 3
+levels = 5
+power = { base = 30095, step = 5 }
+distance = { base = 5, step = 1 }
+range = { base = 4, step = 1 }
+percent = 100
+cooldown = 500
+
+# Perseverance: a two-handed weapon and a shield together
+[perseverance]
+type = 10311
+name = "Azim"
+about = "Edilgen yetenek. İki elli silahın yanında kalkan taşırsın; silahın Savaş Gücü o zaman iki kat sayılmaz."
+sort = 41
+target = 8
+tab = "kung_fu"
+represent = 1
+levels = 1
+percent = 100
+
+# Reflect: sends back the damage on you
+[reflect]
+type = 3060
+name = "Yansıtma"
+about = "{secs} saniye boyunca aldığın hasarın %{share} kadarı saldırana döner. Bedel: {mana} mana. Bekleme: {cool} sn."
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 20
+levels = 5
+mana = { base = 60, step = 10 }
+power = { base = 30020, step = 5 }
+percent = 100
+secs = 30
+cooldown = 60000
 
 # Archer.
 # Scatter: Requires a bow to be equipped. Inflict 50% normal damage on targets within the range of 8.
@@ -584,6 +806,54 @@ distance = 9
 percent = 100
 secs = { base = 40, step = 5 }
 
+# FreezingArrow: 5% chance to stun
+[freezing_arrow]
+type = 5000
+name = "Donduran Ok"
+about = "Edilgen yetenek. Yay gerekir. Saldırırken %{percent} olasılıkla hedefi {secs} saniye sersemletirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 500
+represent = 1
+levels = 5
+secs = 1
+percent = { base = 5, step = 1 }
+
+# PoisonousArrows: 10% chance to poison
+[poisonous_arrows]
+type = 5002
+name = "Zehirli Oklar"
+about = "Edilgen yetenek. Yay gerekir. Saldırırken %{percent} olasılıkla hedefi zehirlersin: {secs} saniyede bir canının %{share} kadarı, {times} kez."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 500
+represent = 1
+levels = 5
+power = 30002
+secs = 2
+times = { base = 7, step = 2 }
+percent = { base = 10, step = 2 }
+
+# StarArrow: 100% damage and a knockback within 15 paces
+[star_arrow]
+type = 10313
+name = "Yıldız Oku"
+about = "Tek düşmana normal vuruşun %{share} oranında hasar verir, onu geri savurursun. Yay ve bir ok gerekir. Bekleme: {cool} sn."
+sort = 38
+target = 0
+tab = "kung_fu"
+weapon = 500
+represent = 105
+levels = 5
+power = { base = 30100, step = 10 }
+distance = 15
+percent = 100
+cooldown = { base = 5000, step = -500 }
+intone = 500
+trace = [50, 0]
+
 # Ninja.
 # TwofoldBlades: Equip Katanas in both hands to cast. Double hits single target within 3 spaces, inflicting 110% damage. Cost: 30 Stamina.
 [twofold_blades]
@@ -812,7 +1082,7 @@ percent = { base = 25, step = 5 }
 [triple_attack]
 type = 10490
 name = "Üçlü Saldırı"
-about = "Tespih gerekir. Canavarlara %{percent} olasılıkla art arda üç kez vurursun; oyunculara olasılık üçte birdir."
+about = "Edilgen yetenek. Tespih gerekir. Canavarlara %{percent} olasılıkla art arda üç kez vurursun; oyunculara olasılık üçte birdir."
 sort = 55
 target = 8
 tab = "magic"
@@ -1064,6 +1334,38 @@ percent = 100
 secs = 1000000
 intone = 500
 
+# Celestial: 45% chance of 125% damage
+[celestial]
+type = 7030
+name = "Göksel"
+about = "Edilgen yetenek. Asa gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 481
+represent = 3
+levels = 5
+power = { base = 30125, step = 10 }
+percent = { base = 45, step = 3 }
+
+# Crippling Palm: pulls a target within 10 paces, 50% chance to stun it 2 seconds
+[crippling_palm]
+type = 10435
+name = "Sakatlayan Avuç"
+about = "{distance} adım içindeki tek düşmana normal vuruşun %{share} oranında hasar verip yanına çeker, %{percent} olasılıkla {secs} saniye sersemletirsin. İki elinde tespih gerekir. Bekleme: {cool} sn."
+sort = 49
+target = 0
+tab = "kung_fu"
+weapon = 61610610
+represent = 106
+levels = 5
+power = { base = 30050, step = 10 }
+distance = 10
+percent = 50
+secs = 2
+cooldown = { base = 6000, step = -500 }
+target_delay = 500
+
 # Pirate.
 # Windstorm: A passive skill for pirates only. You'll have a 45% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped.
 [windstorm]
@@ -1237,6 +1539,36 @@ secs = { base = 8, step = 1 }
 cooldown = 10000
 intone = 500
 trace = [1, 300]
+
+# Roamer: 45% chance of 130% damage in the front sector
+[roamer]
+type = 7040
+name = "Gezgin"
+about = "Edilgen yetenek. Kırbaç gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 4
+target = 8
+tab = "kung_fu"
+weapon = 440
+represent = 3
+levels = 5
+power = { base = 30130, step = 5 }
+range = [3, 3, 4, 4, 5]
+percent = { base = 45, step = 2 }
+
+# Boom: 10% chance to stun
+[boom]
+type = 5040
+name = "Gümbürtü"
+about = "Edilgen yetenek. Çekiç gerekir. Saldırırken %{percent} olasılıkla hedefi {secs} saniye sersemletirsin."
+sort = 16
+target = 8
+tab = "kung_fu"
+weapon = 460
+represent = 1
+levels = 5
+power = 30100
+secs = 2
+percent = { base = 10, step = 3 }
 
 # Taoist.
 # Meditation: Recover MP
@@ -1625,6 +1957,122 @@ tab = "xp"
 represent = 1
 levels = 1
 distance = 12
+percent = 100
+
+# Snow: 20% chance of 110% damage within 2 paces
+[snow]
+type = 5010
+name = "Kar"
+about = "Edilgen yetenek. Değnek gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
+sort = 5
+target = 8
+tab = "kung_fu"
+weapon = 561
+represent = 1
+levels = 5
+power = { base = 30110, step = 10 }
+range = 2
+percent = { base = 20, step = 5 }
+
+# DragonTail: 95% damage in a line of 4 paces
+[dragon_tail]
+type = 11000
+name = "Ejder Kuyruğu"
+about = "Önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin. Değnek gerekir."
+sort = 14
+target = 4
+tab = "kung_fu"
+weapon = 561
+represent = 3
+levels = 5
+power = { base = 30095, step = 5 }
+distance = { base = 5, step = 1 }
+range = { base = 4, step = 1 }
+percent = 100
+cooldown = 500
+
+# HeavenBlade: a spectral sword on one target, +2500 magic attack, 70% hit rate
+[heaven_blade]
+type = 10310
+name = "Gök Kılıcı"
+about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. İsabet: %{percent}. Bedel: {mana} mana. Bekleme: {cool} sn."
+sort = 1
+target = 0
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 100, step = 50 }
+power = { base = 550, step = 110 }
+distance = [10, 11, 12, 14, 15]
+percent = 70
+cooldown = 3000
+target_delay = 800
+wound_delay = 800
+
+# Pervade: area attack
+[pervade]
+type = 3090
+name = "Yayılma"
+about = "Hedef yerin {range} adım çevresine büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
+sort = 5
+target = 4
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 120, step = 15 }
+power = { base = 130, step = 20 }
+distance = { base = 7, step = 1 }
+range = 7
+percent = 100
+intone = 800
+
+# AzureShield: takes 1200 damage for 30 seconds
+[azure_shield]
+type = 30000
+market = true
+name = "Gök Mavisi Kalkan"
+about = "Seçtiğin oyuncuyu {secs} saniye boyunca {power} hasara kadar koruyan bir kalkanla sararsın. Bedel: {mana} mana. Bekleme: {cool} sn."
+sort = 6
+target = 1
+tab = "magic"
+represent = 1
+status = 89
+levels = 5
+mana = { base = 200, step = 50 }
+power = { base = 1200, step = 200 }
+distance = 20
+percent = 100
+secs = { base = 30, step = 5 }
+cooldown = 60000
+
+# Dispel: clears a target's ill statuses
+[dispel]
+type = 1065
+market = true
+name = "Arındırma"
+about = "Seçtiğin oyuncunun zehrini, sersemliğini ve diğer kötü etkilerini kaldırır. Bedel: {mana} mana."
+sort = 78
+target = 1
+tab = "magic"
+represent = 1
+levels = 1
+mana = 100
+distance = 12
+percent = 100
+cooldown = 3000
+
+# Bless: pray for Lucky Time
+[bless]
+type = 9876
+market = true
+name = "Şans Duası"
+about = "Kımıldamadan dua ettikçe Şans Vakti biriktirirsin; yanındakiler de biriktirir. Şans Vakti varken vuruşların arada iki kat hasar verir, aldığın vuruşlar arada boşa gider."
+sort = 6
+target = 2
+tab = "magic"
+represent = 1
+status = 25
+levels = 1
 percent = 100
 
 # Riding: Fixed. Right click to mount your steed. Costs 20 Stamina.

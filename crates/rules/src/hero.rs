@@ -203,9 +203,14 @@ const GEAR_FOR_POWER: [Gear; 9] = [
     Gear::Crop,
 ];
 
-/// Its level and a point for each grade of what it wears above normal.
+/// Its level and a point for each grade of what it wears above normal; a two-handed weapon
+/// counts for both hands unless a shield is in the other.
 pub fn battle_power(level: u32, inv: &Inventory) -> u32 {
+    let both = inv
+        .worn(Gear::Right)
+        .filter(|&id| crate::gear::is_two_handed(id) && inv.worn(Gear::Left).is_none());
     level
+        + both.map_or(0, |id| (id % 10).saturating_sub(5))
         + GEAR_FOR_POWER
             .iter()
             .filter_map(|&gear| inv.worn(gear))

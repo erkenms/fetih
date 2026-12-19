@@ -153,11 +153,13 @@ impl Art {
 
 impl Magic {
     pub fn passive(&self) -> bool {
-        passive(self.sort)
+        passive(self.data)
     }
 
     /// `MagicSkillType<type>` in `ani/Magic.Ani`, 50 × 50 of a 64 × 64 texture.
     pub fn icon(id: u32) -> String {
+        // The client has none for Reflect; Dodge's, which no skill of ours is.
+        let id = if id == REFLECT_ID { 3080 } else { id };
         format!("magicskilltype{id}")
     }
 
@@ -356,6 +358,7 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
             "power" => rank.power as i64,
             "share" => share as i64,
             "bonus" => share as i64 - 100,
+            "monsters" => rank.on_monsters.unwrap_or(0) as i64,
             "close" => rank.close_share as i64,
             "distance" => rank.distance as i64,
             "range" => rank.range as i64,
