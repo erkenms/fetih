@@ -4812,11 +4812,10 @@ impl Ui {
         let Some(size) = gfx.texture_size(path) else {
             return;
         };
-        let at = Vec2::new(head.x + dx, head.y + BUBBLE_Y)
-            .min(screen - size)
-            .max(Vec2::ZERO);
+        let offset = Vec2::new((dx * dpi).round(), (BUBBLE_Y * dpi).round()) / dpi;
+        let at = (head + offset).min(screen - size).max(Vec2::ZERO);
         f.sprite(path, at, size);
-        let text_at = at + BUBBLE_TEXT_PAD;
+        let text_at = at + (BUBBLE_TEXT_PAD * dpi).round() / dpi;
         let rows = ((size.y - 2.0 * BUBBLE_TEXT_PAD.y) / PX).floor().max(1.0) as usize;
         for (i, line) in self
             .wrap_rich(text, BUBBLE_WRAP_W)
@@ -4825,14 +4824,8 @@ impl Ui {
             .enumerate()
         {
             let pieces = self.pieces(&line, MSG_BODY);
-            self.rich(
-                gfx,
-                f,
-                &pieces,
-                text_at + Vec2::new(0.0, i as f32 * PX),
-                dpi,
-                now,
-            );
+            let dy = (i as f32 * PX * dpi).round() / dpi;
+            self.rich(gfx, f, &pieces, text_at + Vec2::new(0.0, dy), dpi, now);
         }
     }
 
@@ -4855,12 +4848,13 @@ impl Ui {
 
     /// A line of pieces, black-shadowed, emotions centred on the text.
     fn rich(&self, gfx: &mut Gfx, f: &mut Frame, pieces: &[Piece], at: Vec2, dpi: f32, now: f64) {
+        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
         let mut x = at.x;
         for p in pieces {
             match p {
                 Piece::Text(color, text) => {
                     let p = Vec2::new(x, at.y);
-                    self.font.draw(gfx, f, text, p + Vec2::ONE, PX, BLACK, dpi);
+                    self.font.draw(gfx, f, text, p + drop, PX, BLACK, dpi);
                     self.font.draw(gfx, f, text, p, PX, *color, dpi);
                 }
                 Piece::Emotion(n) => {
@@ -6095,9 +6089,10 @@ impl Ui {
         top: Vec2,
         dpi: f32,
     ) {
-        let at = Vec2::new(top.x - (self.font.width(text, PX) / 2.0).trunc(), top.y);
-        self.font
-            .draw(gfx, f, text, at + Vec2::ONE, PX, shadow, dpi);
+        let half = (self.font.width(text, PX) * dpi / 2.0).round() / dpi;
+        let at = Vec2::new(top.x - half, top.y);
+        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
+        self.font.draw(gfx, f, text, at + drop, PX, shadow, dpi);
         self.font.draw(gfx, f, text, at, PX, color, dpi);
     }
 
@@ -6106,10 +6101,8 @@ impl Ui {
         let Some(item) = data::get().item(id) else {
             return;
         };
-        let at = Vec2::new(
-            top.x - (self.font.width(&item.name, PX) / 2.0).trunc(),
-            top.y,
-        );
+        let half = (self.font.width(&item.name, PX) * dpi / 2.0).round() / dpi;
+        let at = Vec2::new(top.x - half, top.y);
         self.font.draw(gfx, f, &item.name, at, PX, MSG_BODY, dpi);
     }
 

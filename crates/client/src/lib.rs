@@ -507,6 +507,13 @@ fn ui_scale((width, height): (u32, u32)) -> f32 {
     tall.min(wide).max(10.0) / 20.0
 }
 
+/// Projects a world point to UI units, snapped to physical pixels rather than logical UI units.
+/// Rounding `p * scale` and `camera.origin * scale` separately keeps the offset invariant as the
+/// pixel-snapped camera scrolls.
+pub(crate) fn world_to_ui(p: Vec2, camera: &Camera, dpi: f32) -> Vec2 {
+    ((p * camera.scale).round() - (camera.origin * camera.scale).round()) / dpi
+}
+
 #[test]
 fn the_hud_fits_any_window_the_game_allows() {
     for dpi in [1, 2] {
@@ -518,6 +525,73 @@ fn the_hud_fits_any_window_the_game_allows() {
                     units.x >= UI_MIN_WIDTH && units.y >= 1000.0,
                     "{w}×{h} at {dpi}×: {units}"
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn world_labels_stay_locked_to_physical_pixels_while_the_camera_moves() {
+    let sizes = [
+        (1024, 768),
+        (1280, 800),
+        (1470, 919),
+        (1920, 1080),
+        (2560, 1600),
+        (2940, 1912),
+        (3840, 2160),
+    ];
+    let anchors = [
+        Vec2::new(4123.5, 2987.25),
+        Vec2::new(1024.0, 768.5),
+        Vec2::new(8319.125, 5112.75),
+    ];
+    for size in sizes {
+        let dpi = ui_scale(size);
+        let line = (text::PX * dpi).round() / dpi;
+        let drop = dpi.round().max(1.0) / dpi;
+        for zoom in [0.75f32, 1.0, 1.25, 1.5] {
+            let scale = zoom * size.1 as f32 / WORLD_HEIGHT;
+            for anchor in anchors {
+                let mut prev_label_px: Option<Vec2> = None;
+                let mut prev_shadow_gap: Option<f32> = None;
+                for step in 0..80 {
+                    // Pixel-snapped camera origin stepping by 1 physical pixel per frame.
+                    let origin_px = Vec2::new(1500.0 + step as f32, 900.0 + step as f32);
+                    let camera = Camera {
+                        origin: origin_px / scale,
+                        scale,
+                    };
+                    let head_ui = world_to_ui(anchor, &camera, dpi);
+                    let top_ui = Vec2::new(head_ui.x, head_ui.y - line);
+                    // Simulate `Font::draw`'s baseline and X placement in physical pixels.
+                    let label_px = Vec2::new((top_ui.x * dpi).round(), (top_ui.y * dpi).round());
+                    let shadow_y = ((top_ui.y + drop) * dpi).round();
+                    let world_px = (anchor - camera.origin) * camera.scale;
+                    let expected_top = world_px - Vec2::new(0.0, (text::PX * dpi).round());
+                    assert!(
+                        (label_px - expected_top).abs().max_element() <= 0.51,
+                        "label drifted at {size:?} dpi={dpi} zoom={zoom} step={step}"
+                    );
+
+                    if let Some(prev) = prev_label_px {
+                        assert_eq!(
+                            label_px - prev,
+                            Vec2::NEG_ONE,
+                            "label jittered at {size:?} dpi={dpi} zoom={zoom} step={step}: {prev} -> {label_px}"
+                        );
+                    }
+                    prev_label_px = Some(label_px);
+
+                    let gap = shadow_y - label_px.y;
+                    if let Some(prev_gap) = prev_shadow_gap {
+                        assert_eq!(
+                            gap, prev_gap,
+                            "shadow gap wobbled at {size:?} dpi={dpi} zoom={zoom} step={step}"
+                        );
+                    }
+                    prev_shadow_gap = Some(gap);
+                }
             }
         }
     }
@@ -4972,6 +5046,7 @@ impl Game {
         if self.editing() {
             self.ui.clear(&mut self.hud_frame, screen, dpi);
             self.ui_frame.clear();
+            self.ui_frame.snap = dpi;
             self.draw_editor(gfx, camera, screen, dpi);
             self.build_gm(gfx, screen, dpi, now);
             return;
@@ -5019,11 +5094,14 @@ impl Game {
                 .draw_screen(&self.vfs, gfx, f, "Lucky", lucky, 1.0, now, true);
         }
         self.ui_frame.clear();
+        self.ui_frame.snap = dpi;
         if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
             self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
         }
-        let hero_head =
-            ((self.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+        let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
+        let snap = |v: f32| v.round() / dpi;
+        let line = snap(text::PX * dpi);
+        let hero_head = to_screen(self.hero.bubble_world_pos());
         self.ui.speech_bubble(
             gfx,
             &mut self.ui_frame,
@@ -5035,7 +5113,7 @@ impl Game {
             now,
         );
         for p in &self.online.peers {
-            let head = ((p.hero.bubble_world_pos() - camera.origin) * camera.scale / dpi).round();
+            let head = to_screen(p.hero.bubble_world_pos());
             self.ui.speech_bubble(
                 gfx,
                 &mut self.ui_frame,
@@ -5053,7 +5131,7 @@ impl Game {
                 gfx,
                 &mut self.ui_frame,
                 m.bubble.as_ref(),
-                ((head - camera.origin) * camera.scale / dpi).round(),
+                to_screen(head),
                 m.dir(),
                 screen,
                 dpi,
@@ -5061,7 +5139,6 @@ impl Game {
             );
         }
         self.ui.overlay(gfx, f, &self.hero, dpi);
-        let to_screen = |p: Vec2| ((p - camera.origin) * camera.scale / dpi).round();
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
         // `C2DMapItem::Show`: the name 32 px over the cell, which the zoom moves but doesn't size.
@@ -5077,10 +5154,13 @@ impl Game {
             // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
             // and colours, zoomed), then the name, each a few pixels clear of what's under it.
             let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
-            let size = (Vec2::new(50.0, 4.0) * camera.scale / dpi).round();
-            let at = Vec2::new(head.x - (size.x / 2.0).round(), head.y - 4.0 - size.y);
+            let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
+            let at = Vec2::new(
+                head.x - snap(size.x * dpi / 2.0),
+                head.y - snap(4.0 * dpi) - size.y,
+            );
             kit::fill(gfx, &mut self.ui_frame, at, size, argb(0x557f7f7f));
-            let fill = (size.x * m.hp as f32 / m.kind.life as f32).round();
+            let fill = snap(size.x * dpi * m.hp as f32 / m.kind.life as f32);
             kit::fill(
                 gfx,
                 &mut self.ui_frame,
@@ -5105,7 +5185,7 @@ impl Game {
             } else {
                 0xff000000
             };
-            let top = Vec2::new(head.x, at.y - 2.0 - text::PX);
+            let top = Vec2::new(head.x, at.y - snap((2.0 + text::PX) * dpi));
             self.ui.role_name(
                 gfx,
                 &mut self.ui_frame,
@@ -5124,7 +5204,7 @@ impl Game {
                 && head.y >= 0.0
                 && head.y <= screen.y + 40.0
             {
-                let top = Vec2::new(head.x, head.y - text::PX);
+                let top = Vec2::new(head.x, head.y - line);
                 self.ui.role_name(
                     gfx,
                     &mut self.ui_frame,
@@ -5145,7 +5225,7 @@ impl Game {
                 .map(|i| &self.online.peers[i])
         {
             let head = to_screen(p.hero.bubble_world_pos());
-            let top = Vec2::new(head.x, head.y - text::PX);
+            let top = Vec2::new(head.x, head.y - line);
             let (color, shadow) = name_colors(p.hero.infamy, now);
             self.ui.role_name(
                 gfx,

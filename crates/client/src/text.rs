@@ -157,7 +157,7 @@ impl Font {
         let px = size * dpi;
         let ascent = self.0.horizontal_line_metrics(px).map_or(px, |m| m.ascent);
         let mut x = pos.x * dpi;
-        let baseline = (pos.y * dpi + ascent).round();
+        let baseline = (pos.y * dpi).round() + ascent.round();
         let mut last = None;
         for c in s.chars() {
             let g = self.glyph(c);

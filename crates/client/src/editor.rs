@@ -1270,7 +1270,7 @@ impl Game {
         if self.editing() && self.gm.editor.layer(Layer::Blocked) {
             self.draw_blocked(gfx, camera, screen, half, far);
         }
-        let to_screen = |p: Vec2| (p - camera.origin) * zoom;
+        let to_screen = |p: Vec2| crate::world_to_ui(p, camera, dpi);
         let center = |c| to_screen(self.world.cell_to_world(c));
         let on_screen = |at: Vec2, r: Vec2| at.cmpge(-r).all() && at.cmple(screen + r).all();
         let e = &self.gm.editor;
@@ -1351,7 +1351,7 @@ impl Game {
                     match &self.ui.hero_icon {
                         Some(icon) if thing == Thing::Hero => {
                             if let Some(size) = gfx.texture_size(icon) {
-                                f.sprite(icon, (at - size / 2.0).round(), size);
+                                f.sprite(icon, f.snap_point(at - size / 2.0), size);
                             }
                         }
                         _ => mark(&mut f, at, if strong { 7.0 } else { 5.0 }, color),
@@ -1544,7 +1544,8 @@ fn tag(
     dpi: f32,
 ) {
     let w = ui.font.width(s, PX);
-    let at = (at - Vec2::X * w / 2.0).round();
+    let half = (w * dpi / 2.0).round() / dpi;
+    let at = Vec2::new(at.x - half, (at.y * dpi).round() / dpi);
     let strip = Vec2::new(w + 6.0, 16.0);
     kit::fill(gfx, f, at - Vec2::X * 3.0, strip, [0.0, 0.0, 0.0, 0.6]);
     ui.font.draw(gfx, f, s, at, PX, color, dpi);
