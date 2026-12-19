@@ -1914,6 +1914,8 @@ impl Hero {
 
 #[cfg(test)]
 mod tests {
+    use glam::DVec2;
+
     use super::*;
     use crate::world::tests::flat_world;
 
@@ -1928,6 +1930,48 @@ mod tests {
 
     fn off(hero: &Hero, cells: Vec2) -> Vec2 {
         hero.pos + rules::geo::screen(cells)
+    }
+
+    /// A frame of 16 ms with the cursor held `off` cells from the hero, where the camera that
+    /// follows it keeps it; it runs a cell each 100 ms, as fast as the server lets it.
+    fn run_held(hero: &mut Hero, world: &World, off: Vec2, now: f64) {
+        hero.walk_to_point(hero.pos.round() + rules::geo::screen(off));
+        hero.look_ahead(world, now);
+        if let Some((to, range)) = hero.goal.take() {
+            hero.plan(world, to, range, now);
+        }
+        if !hero.route.is_empty() {
+            let from = hero.pos;
+            world::advance(&mut hero.pos, &mut hero.leg, &mut hero.route, 0.16);
+            hero.collide(world, from, now);
+        }
+        hero.cell = world.world_to_cell(hero.pos);
+    }
+
+    #[test]
+    fn the_server_takes_every_step_of_a_cursor_wiggled_then_held_off_the_axes() {
+        const SAVINGS_MS: f64 = 2000.0;
+        let world = flat_world(128);
+        let mut hero = Hero::new(&world, IVec2::splat(64), Profession(10), 1);
+        let (mut sent, mut savings, mut way, mut now) = (hero.cell, SAVINGS_MS, DVec2::ZERO, 0.0);
+        // Left and right on the screen quickly, then a still mouse right, a little up, and
+        // right: the camera follows, so the hero keeps going.
+        let wiggle =
+            (0..120).map(|i| Vec2::new(1.0, -1.0) * if i / 4 % 2 == 0 { 1.5 } else { -1.5 });
+        let held =
+            [Vec2::new(3.0, -2.6), Vec2::new(3.0, -3.0)].map(|off| (0..400).map(move |_| off));
+        for off in wiggle.chain(held.into_iter().flatten()) {
+            run_held(&mut hero, &world, off, now);
+            now += 16.0;
+            savings = (savings + 16.0).min(SAVINGS_MS);
+            if hero.cell != sent {
+                let (cost, next) =
+                    rules::geo::step_cost(way, SAVINGS_MS - savings, 100.0, hero.cell - sent);
+                assert!(savings - cost >= -1e-6, "turned back at {now} ms");
+                (savings, way, sent) = (savings - cost, next, hero.cell);
+            }
+        }
+        assert!(world::cells_between(world.cell_to_world(IVec2::splat(64)), hero.pos) > 50.0);
     }
 
     #[test]
