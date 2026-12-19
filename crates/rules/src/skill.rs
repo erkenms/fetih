@@ -56,6 +56,8 @@ pub const RIDING_SORT: u32 = 32;
 pub const RIDING_ID: u32 = 7001;
 pub const SPOOK_ID: u32 = 7002;
 pub const WARCRY_ID: u32 = 7003;
+/// What throws other riders off.
+pub const DISMOUNTING: [u32; 2] = [SPOOK_ID, WARCRY_ID];
 /// Every monster within `range` of the cell aimed at, a blow a second for `STORM_PULSES`
 /// (Dagger Storm, "lasts 4 seconds").
 pub const STORM: u32 = 21;

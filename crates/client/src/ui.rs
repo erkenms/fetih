@@ -22,6 +22,7 @@ use crate::text::{Font, PX};
 use crate::world::World;
 
 mod bank;
+pub mod bar;
 pub mod profile;
 mod subclass;
 mod tree;
@@ -225,6 +226,9 @@ const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 /// otherwise takes the next channel.
 const CHAT_X: f32 = 2.0;
 const XP_BAR_HEIGHT: f32 = 10.0;
+const VIGOR_H: f32 = 5.0;
+/// The steed button's edge while it's ridden.
+const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
@@ -841,8 +845,9 @@ mod inventory_tests {
             return;
         };
         let (ui, hero) = (&mut game.ui, &game.hero);
-        let (first, last) = (ui.quick[0].unwrap(), hero.skills.last().unwrap().id);
-        assert!(!ui.quick.contains(&Some(last)));
+        let first = ui.quick[0].unwrap();
+        let spare = |s: &&Skill| ui.slottable(s.id) && !ui.quick.contains(&Some(s.id));
+        let last = hero.skills.iter().rfind(spare).unwrap().id;
         let cell = Vec2::splat(40.0);
         ui.hot = vec![
             (format!("spell {last}"), Vec2::ZERO, cell, false),
@@ -1670,8 +1675,9 @@ pub enum Hit {
     Gear,
     Potion(usize),
     Gesture(u32),
-    /// Clicking an XP skill icon on `CDlgXp` (`0-189`).
+    /// Clicking an XP skill icon on `CDlgXp` (`0-189`), or a skill on the item bar.
     XpSpell(u32),
+    Ride,
     Revive,
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, Travel),
@@ -1715,6 +1721,7 @@ pub struct Ui {
     chooser: Option<usize>,
     /// A spell under the mouse button, and the slot it was taken from.
     held: Option<(u32, Option<usize>)>,
+    pub bar: bar::Bar,
     controls: HashMap<String, Control>,
     pictures: tq::map::AniTable,
     icons: tq::map::AniTable,
@@ -1974,6 +1981,16 @@ impl Ui {
                 stacked: false,
             },
         );
+        controls.insert(
+            "0-items".into(),
+            Control {
+                pos: Vec2::ZERO,
+                size: bar::SIZE,
+                base: 0,
+                ani: None,
+                stacked: false,
+            },
+        );
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
@@ -2145,6 +2162,7 @@ impl Ui {
             quick: [None; QUICK],
             chooser: None,
             held: None,
+            bar: bar::Bar::default(),
             controls,
             pictures,
             icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
@@ -2262,6 +2280,9 @@ impl Ui {
             return Some(
                 self.row_home(group) + self.offsets.get(group).copied().unwrap_or_default(),
             );
+        }
+        if key == "0-items" {
+            return Some(self.bar_at());
         }
         if window != "0" {
             return Some(self.at(&format!("0-{window}"))? + c.pos);
@@ -2579,7 +2600,8 @@ impl Ui {
             }
         }
         self.skill_row(gfx, f, dpi, now);
-        self.xp_hud(gfx, f, hero, active_xp, xp_skills, now);
+        self.item_bar(gfx, f, dpi, now);
+        self.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
         // Over the rows.
         self.orbs.update(
             hero.hp as f32 / stats.max_hp.max(1) as f32,
@@ -2661,6 +2683,7 @@ impl Ui {
             }
         }
         self.chooser(gfx, f, &hero.skills);
+        self.bar_chooser(gfx, f, &hero.skills);
     }
 
     /// Moves what's being dragged to the mouse: a row (`row_offset`), both rows, or a window.
@@ -2725,7 +2748,10 @@ impl Ui {
     /// Where a row sits undragged: see `ROWS`.
     fn row_home(&self, group: &str) -> Vec2 {
         let lift = if group == "menu" { ROW_STEP } else { 0.0 };
-        let x = ((self.screen.x - self.size("0-menu").x) / 2.0).floor();
+        let width = self.size("0-menu").x;
+        // Where a narrow screen leaves the item bar no room by the mana orb, they all move left.
+        let last = self.bar_at().x - bar::ROW_GAP - width;
+        let x = ((self.screen.x - width) / 2.0).min(last).floor();
         Vec2::new(x, self.screen.y - ROWS_BOTTOM - MENU_H - lift)
     }
 
@@ -2848,12 +2874,34 @@ impl Ui {
         if listed.is_empty() {
             return;
         }
-        let cols = listed.len().min(CHOOSER_COLUMNS);
-        let rows = listed.len().div_ceil(cols);
+        let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
+        let size = Vec2::new(self.skill_slot.width as f32, MENU_H);
+        let cells = self.popup(gfx, f, (slot, size), listed.len());
+        for (skill, at) in listed.iter().zip(cells) {
+            let size = Vec2::splat(SKILL_ICON);
+            self.spell_art(gfx, f, skill.id, at, size, SPELL_ICON);
+            if self.quick[k] == Some(skill.id) {
+                kit::outline(gfx, f, at, size, kit::BRASS);
+            }
+            self.hot
+                .push((format!("choose {}", skill.id), at, size, true));
+        }
+    }
+
+    /// A chooser's box over a slot (its corner and size), or under it near the screen's top:
+    /// where its `count` cells go.
+    fn popup(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        (slot, slot_size): (Vec2, Vec2),
+        count: usize,
+    ) -> Vec<Vec2> {
+        let cols = count.min(CHOOSER_COLUMNS);
+        let rows = count.div_ceil(cols);
         let cell = SKILL_ICON;
         let size = Vec2::new(cols as f32, rows as f32) * cell + 2.0 * CHOOSER_PAD;
-        let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
-        let x = (slot.x + (self.skill_slot.width as f32 - size.x) / 2.0)
+        let x = (slot.x + (slot_size.x - size.x) / 2.0)
             .floor()
             .clamp(0.0, (self.screen.x - size.x).max(0.0));
         let up = slot.y >= size.y;
@@ -2862,31 +2910,31 @@ impl Ui {
             if up {
                 slot.y - size.y + 1.0
             } else {
-                slot.y + MENU_H - 1.0
+                slot.y + slot_size.y - 1.0
             },
         );
         kit::fill(gfx, f, at, size, kit::WELL);
         kit::outline(gfx, f, at, size, kit::BRASS_DARK);
         self.hot.push(("chooser".into(), at, size, false));
-        for (i, skill) in listed.iter().enumerate() {
-            let line = if up { rows - 1 - i / cols } else { i / cols };
-            let cell_at = at + CHOOSER_PAD + cell * Vec2::new((i % cols) as f32, line as f32);
-            self.spell_art(gfx, f, skill.id, cell_at, Vec2::splat(cell), SPELL_ICON);
-            if self.quick[k] == Some(skill.id) {
-                kit::outline(gfx, f, cell_at, Vec2::splat(cell), kit::BRASS);
-            }
-            self.hot.push((
-                format!("choose {}", skill.id),
-                cell_at,
-                Vec2::splat(cell),
-                true,
-            ));
-        }
+        (0..count)
+            .map(|i| {
+                let line = if up { rows - 1 - i / cols } else { i / cols };
+                at + CHOOSER_PAD + cell * Vec2::new((i % cols) as f32, line as f32)
+            })
+            .collect()
+    }
+
+    /// Whether the skill row takes spell `id`: not those about steeds, which have the G key
+    /// and the item bar.
+    pub(crate) fn slottable(&self, id: u32) -> bool {
+        id != crate::skill::RIDING_ID
+            && !crate::skill::DISMOUNTING.contains(&id)
+            && self.magics.get(&id).is_some_and(|m| !m.passive())
     }
 
     /// Puts spell `id` in slot `k`, swapping it with the slot it was in.
     fn set_slot(&mut self, k: usize, id: u32) {
-        if self.magics.get(&id).is_some_and(|m| m.passive()) {
+        if !self.slottable(id) {
             return;
         }
         match self.quick.iter().position(|s| *s == Some(id)) {
@@ -2897,6 +2945,7 @@ impl Ui {
 
     /// `CXpCounterDown::ShowBlock` and `CDlgXp` (`0-189`)
     /// floating 50 × 50 XP skill icons when `XPFULL` is active.
+    #[allow(clippy::too_many_arguments)]
     fn xp_hud(
         &mut self,
         gfx: &mut Gfx,
@@ -2904,6 +2953,7 @@ impl Ui {
         hero: &Hero,
         active_xp: Option<rules::status::ActiveXp>,
         xp_skills: &[u32],
+        dpi: f32,
         now: f64,
     ) {
         let ready = hero.xp_ready(now);
@@ -2973,37 +3023,33 @@ impl Ui {
             }
             self.hot.push(("0-xp".into(), at, size, false));
         }
-        // Compact mount button & vigor bar beside the left orb whenever a steed is equipped.
+        // The steed's button and vigor by the life orb, as the item bar is by the mana orb.
         if self.inv.steed().is_some() {
-            let btn = Vec2::splat(34.0);
-            let bar_h = 5.0;
+            let panel = Vec2::new(bar::STEED, bar::STEED + VIGOR_H + bar::LINE);
             let pos = Vec2::new(
-                kit::ORB_SHOWN.x + 6.0,
-                self.screen.y - XP_BAR_HEIGHT - btn.y - bar_h - 6.0,
+                kit::ORB_SHOWN.x + bar::ORB_GAP,
+                self.screen.y - ROWS_BOTTOM - panel.y,
             );
-            kit::fill(gfx, f, pos, btn, kit::WELL);
-            self.spell_icon(gfx, f, crate::skill::RIDING_ID, pos, btn);
-            let frame_color = if hero.mounted {
-                [0.95, 0.80, 0.25, 1.0]
-            } else {
-                kit::BRASS
-            };
-            kit::outline(gfx, f, pos, btn, frame_color);
-            let bar_pos = Vec2::new(pos.x, pos.y + btn.y + 2.0);
-            let bar_size = Vec2::new(btn.x, bar_h);
-            kit::fill(gfx, f, bar_pos, bar_size, [0.08, 0.08, 0.10, 0.85]);
-            let vigor_ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
-            if vigor_ratio > 0.0 {
-                let fill = Vec2::new((bar_size.x - 2.0) * vigor_ratio, bar_size.y - 2.0);
-                kit::fill(gfx, f, bar_pos + Vec2::ONE, fill, vigor_color(vigor_ratio));
+            bar::plate(gfx, f, pos, panel);
+            let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
+            kit::fill(gfx, f, at, btn, kit::WELL);
+            self.bar_spell(gfx, f, crate::skill::RIDING_ID, at, btn);
+            self.bar_key(gfx, f, "G", at, btn.y, KEY_CAP, KEY_PX, dpi);
+            let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
+            let vigor = Vec2::new(btn.x, VIGOR_H);
+            let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+            if ratio > 0.0 {
+                let fill = Vec2::new(vigor.x * ratio, vigor.y);
+                kit::fill(gfx, f, vigor_at, fill, vigor_color(ratio));
             }
-            kit::outline(gfx, f, bar_pos, bar_size, kit::BRASS);
+            let edge = if hero.mounted { RIDING } else { kit::BRASS };
+            bar::brass(gfx, f, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
             self.hot
-                .push((format!("xp {}", crate::skill::RIDING_ID), pos, btn, true));
+                .push((format!("xp {}", crate::skill::RIDING_ID), at, btn, true));
             self.hot.push((
                 "vigor".into(),
-                bar_pos - Vec2::Y * 2.0,
-                bar_size + Vec2::Y * 5.0,
+                vigor_at - Vec2::Y,
+                vigor + Vec2::Y * 3.0,
                 false,
             ));
         }
@@ -3064,9 +3110,19 @@ impl Ui {
         self.casts.insert(id, (now, ready));
     }
 
-    /// Slot `k` at `at` after its spell went off: see `COOL_COUNT_MS`.
-    fn cast_look(&mut self, gfx: &mut Gfx, f: &mut Frame, k: usize, at: Vec2, dpi: f32, now: f64) {
-        let Some(id) = self.quick[k] else { return };
+    /// A well (its corner and size) after its spell went off, seconds `px` tall: see
+    /// `COOL_COUNT_MS`.
+    #[allow(clippy::too_many_arguments)]
+    fn cast_look(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        id: u32,
+        (at, size): (Vec2, Vec2),
+        px: f32,
+        dpi: f32,
+        now: f64,
+    ) {
         let Some(&(since, ready)) = self.casts.get(&id) else {
             return;
         };
@@ -3074,32 +3130,42 @@ impl Ui {
             self.casts.remove(&id);
             return;
         }
-        let (top, size) = SKILL_WELL;
         let drained = (size.y * ((now - since) / (ready - since)) as f32).round();
         kit::fill(
             gfx,
             f,
-            at + top + Vec2::new(0.0, drained),
+            at + Vec2::new(0.0, drained),
             Vec2::new(size.x, size.y - drained),
             COOL_SHADE,
         );
         if ready - since >= COOL_COUNT_MS {
             let secs = ((ready - now) / 1000.0).ceil().to_string();
-            let middle = at + top + size / 2.0;
-            let x = (middle.x - self.title.width(&secs, COOL_PX) / 2.0).round();
-            let y = (middle.y - COOL_PX * 0.55).round();
-            self.title.draw(
-                gfx,
-                f,
-                &secs,
-                Vec2::new(x + 1.0, y + 1.0),
-                COOL_PX,
-                BLACK,
-                dpi,
-            );
+            let middle = at + size / 2.0;
+            let x = (middle.x - self.title.width(&secs, px) / 2.0).round();
+            let at = Vec2::new(x, (middle.y - px * 0.55).round());
             self.title
-                .draw(gfx, f, &secs, Vec2::new(x, y), COOL_PX, kit::CREAM, dpi);
+                .draw(gfx, f, &secs, at + Vec2::ONE, px, BLACK, dpi);
+            self.title.draw(gfx, f, &secs, at, px, kit::CREAM, dpi);
         }
+    }
+
+    /// A key's cap, `side` px a side.
+    #[allow(clippy::too_many_arguments)]
+    fn key_cap(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        label: &str,
+        at: Vec2,
+        side: f32,
+        px: f32,
+        dpi: f32,
+    ) {
+        kit::fill(gfx, f, at, Vec2::splat(side), kit::KEY_CAP);
+        kit::outline(gfx, f, at, Vec2::splat(side), kit::BRASS_DARK);
+        let x = at.x + ((side - self.title.width(label, px)) / 2.0).round();
+        let at = Vec2::new(x, at.y + KEY_RAISE);
+        self.title.draw(gfx, f, label, at, px, kit::BRASS, dpi);
     }
 
     /// The skill row: see `SKILL_ICON`.
@@ -3118,23 +3184,12 @@ impl Ui {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             f.quad("skill slot", at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
             if let Some(id) = self.quick[k] {
-                self.spell_art(gfx, f, id, at + SKILL_WELL.0, SKILL_WELL.1, SPELL_ICON);
+                let well = (at + SKILL_WELL.0, SKILL_WELL.1);
+                self.spell_art(gfx, f, id, well.0, well.1, SPELL_ICON);
+                self.cast_look(gfx, f, id, well, COOL_PX, dpi, now);
             }
-            self.cast_look(gfx, f, k, at, dpi, now);
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
-            kit::fill(gfx, f, cap, Vec2::splat(KEY_CAP), kit::KEY_CAP);
-            kit::outline(gfx, f, cap, Vec2::splat(KEY_CAP), kit::BRASS_DARK);
-            let label = SKILL_KEYS[k];
-            let x = cap.x + ((KEY_CAP - self.title.width(label, KEY_PX)) / 2.0).round();
-            self.title.draw(
-                gfx,
-                f,
-                label,
-                Vec2::new(x, cap.y + KEY_RAISE),
-                KEY_PX,
-                kit::BRASS,
-                dpi,
-            );
+            self.key_cap(gfx, f, SKILL_KEYS[k], cap, KEY_CAP, KEY_PX, dpi);
             let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
         }
@@ -3145,9 +3200,7 @@ impl Ui {
         skills
             .iter()
             .filter(|s| {
-                self.magics
-                    .get(&s.id)
-                    .is_some_and(|m| m.tab == tab && !m.passive())
+                self.slottable(s.id) && self.magics.get(&s.id).is_some_and(|m| m.tab == tab)
             })
             .collect()
     }
@@ -3190,6 +3243,7 @@ impl Ui {
     pub fn escape(&mut self) {
         if std::mem::take(&mut self.exit)
             || self.chooser.take().is_some()
+            || self.bar.chooser.take().is_some()
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
             || self.subclass_ask.take().is_some()
@@ -5889,16 +5943,22 @@ impl Ui {
     }
 
     pub fn dragging(&self) -> bool {
-        self.drag.is_some() || self.held.is_some() || self.bank_drag().is_some()
+        self.drag.is_some()
+            || self.held.is_some()
+            || self.bar.held.is_some()
+            || self.bank_drag().is_some()
     }
 
-    /// The spell under the mouse: on the skill row, the skill page or a slot's chooser.
+    /// The spell under the mouse: on the skill row, the item bar or a slot's chooser.
     fn spell_under_mouse(&self, hero: &Hero) -> Option<Skill> {
-        let key = self.hit(self.mouse)?;
-        let id = match key.split_once(' ')? {
-            ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
-            ("spell" | "choose" | "xp", id) => id.parse().ok()?,
-            _ => return None,
+        let id = if let Some(bar::Quick::Skill(id)) = self.bar_under_mouse() {
+            id
+        } else {
+            match self.hit(self.mouse)?.split_once(' ')? {
+                ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
+                ("spell" | "choose" | "xp", id) => id.parse().ok()?,
+                _ => return None,
+            }
         };
         hero.skills.iter().find(|s| s.id == id).copied()
     }
@@ -5959,6 +6019,14 @@ impl Ui {
             }
             return;
         }
+        if let Some(k) = self.bar.held {
+            if let Some(quick) = self.bar.slots[k]
+                && self.hit(self.mouse) != self.down.as_deref()
+            {
+                self.quick_art(gfx, f, quick, self.mouse - SKILL_ICON / 2.0, SKILL_ICON);
+            }
+            return;
+        }
         if let Some(stack) = self
             .bank_drag()
             .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
@@ -5997,6 +6065,19 @@ impl Ui {
         {
             self.text_tip(gfx, f, &[tip], dpi);
             return;
+        }
+        match self.bar_under_mouse() {
+            Some(bar::Quick::Item(id)) => {
+                if let Some(item) = data::get().item(id) {
+                    self.item_tip(gfx, f, hero, item, None, dpi);
+                }
+                return;
+            }
+            Some(bar::Quick::SwapGear) => {
+                self.text_tip(gfx, f, &[data::text("page_alternate").into()], dpi);
+                return;
+            }
+            _ => {}
         }
         if self.hit(self.mouse) == Some("vigor") {
             let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
@@ -6328,6 +6409,9 @@ impl Ui {
             self.held = self.quick[k].map(|id| (id, Some(k)));
             return Hit::Handled;
         }
+        if self.bar_press(&key) {
+            return Hit::Handled;
+        }
         if let Some(window) = key.strip_prefix("0-")
             && let Some(group) = self.group(window)
         {
@@ -6389,6 +6473,9 @@ impl Ui {
         if let Some((id, from)) = self.held.take() {
             return self.put_spell(id, from, down);
         }
+        if let Some(hit) = self.bar_release(down.as_deref()) {
+            return hit;
+        }
         // An empty slot opens its chooser as a full one does.
         if let Some(k) = down
             .as_deref()
@@ -6428,6 +6515,9 @@ impl Ui {
             if !t.agreed && t.offered.len() < TRADE_SLOTS {
                 self.trade_acts.push(TradeAct::Offer(i));
             }
+            return Hit::Handled;
+        }
+        if self.bar_drop(from) {
             return Hit::Handled;
         }
         if let Some(to) = self.drop_spot(from) {
@@ -6478,6 +6568,7 @@ impl Ui {
             b.drag = None;
         }
         self.held = None;
+        self.bar.held = None;
     }
 
     /// Where a held spell is let go: on its own place a click, which on a slot opens or shuts its
@@ -6540,12 +6631,33 @@ impl Ui {
         true
     }
 
-    /// A right click uses a bagged item or puts a worn one back in the bag.
+    /// Uses up one of bag slot `slot`'s `id`, if it's a potion or a city's scroll.
+    fn use_bagged(&mut self, slot: usize, id: u32) -> Option<Hit> {
+        if rules::gear::potion(id).is_some() {
+            return Some(Hit::Potion(slot));
+        }
+        data::get().item(id)?.teleport?;
+        self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
+        Some(Hit::Click)
+    }
+
+    /// Goes to the other set of gear (`CDlgSubWeapon::OnBtnChgEquipMode`).
+    fn swap_sets(&mut self) -> Hit {
+        self.inv.alt_on = !self.inv.alt_on;
+        self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));
+        Hit::Gear
+    }
+
+    /// A right click uses a bagged item or a slot of the item bar, or puts a worn item back in
+    /// the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
-        if let Some(key) = self.hit(self.mouse).map(str::to_owned)
-            && self.try_buy_shop(&key)
-        {
-            return Hit::Click;
+        if let Some(key) = self.hit(self.mouse).map(str::to_owned) {
+            if self.try_buy_shop(&key) {
+                return Hit::Click;
+            }
+            if let Some(k) = key.strip_prefix("bar ").and_then(|k| k.parse().ok()) {
+                return self.use_bar(k);
+            }
         }
         let Some(spot) = self.spot_at(self.mouse) else {
             return if self.hit(self.mouse).is_some() {
@@ -6560,18 +6672,10 @@ impl Ui {
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
             return Hit::Handled;
         };
-        if let Spot::Bag(slot) = spot {
-            if data::get()
-                .item(id)
-                .and_then(|item| item.teleport)
-                .is_some()
-            {
-                self.item_acts.push(ItemAct::Use(spot));
-                return Hit::Click;
-            }
-            if rules::gear::potion(id).is_some() {
-                return Hit::Potion(slot);
-            }
+        if let Spot::Bag(slot) = spot
+            && let Some(hit) = self.use_bagged(slot, id)
+        {
+            return hit;
         }
         let to = self
             .inv
@@ -6592,8 +6696,15 @@ impl Ui {
             self.chooser = None;
             return Hit::Click;
         }
+        if self.bar_choose(key) {
+            return Hit::Click;
+        }
         if let Some(id) = key.strip_prefix("xp ").and_then(|id| id.parse().ok()) {
-            return Hit::XpSpell(id);
+            return if id == crate::skill::RIDING_ID {
+                Hit::Ride
+            } else {
+                Hit::XpSpell(id)
+            };
         }
         if let Some(id) = key
             .strip_prefix("npc option ")
@@ -6795,12 +6906,7 @@ impl Ui {
             "131-3009" => self.toggle_subclass(),
             "131-1506" => self.sheet = Some(Page::Equipment),
             "131-1030" => self.sheet = Some(Page::Alternate),
-            // `CDlgSubWeapon::OnBtnChgEquipMode`.
-            "428-1681" => {
-                self.inv.alt_on = !self.inv.alt_on;
-                self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));
-                return Hit::Gear;
-            }
+            "428-1681" => return self.swap_sets(),
             "131-1028" => self.toggle_tree(),
             k if k.starts_with("tree-") => return self.tree_click(k),
             "131-1027" | "451-1180" => self.sheet = None,

@@ -112,7 +112,7 @@ fn args() -> Result<Args> {
             "--email" => a.email = value()?,
             "--password" => a.password = value()?,
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|q|w|e|r|t|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -475,10 +475,10 @@ fn hit_fx_ms(name: &str) -> f64 {
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
 /// whatever its pixels or inches.
-/// A screen too narrow for that shrinks it to stay `UI_MIN_WIDTH` units wide, the original
-/// client's smallest screen: narrower, the bottom rows run into the orbs and the steed button.
+/// A screen too narrow for that shrinks it to stay `UI_MIN_WIDTH` units wide: narrower, the
+/// bottom rows run into the item bar and the steed button.
 const UI_HEIGHT: f32 = 1060.0;
-const UI_MIN_WIDTH: f32 = 800.0;
+const UI_MIN_WIDTH: f32 = 850.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
 const WORLD_HEIGHT: f32 = 900.0;
 
@@ -553,19 +553,25 @@ const QUICK_KEYS: [KeyCode; ui::QUICK] = [
     KeyCode::KeyT,
 ];
 
-/// Gives the hero `skills`, each active non-XP skill put in the first free slot as
+const BAR_KEYS: [KeyCode; ui::bar::SLOTS] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
+];
+
+/// Gives the hero `skills`, each active non-XP skill the row takes put in the first free slot as
 /// `CHero::AddMagic` does.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
     hero.skills = skills;
-    ui.quick = [None; ui::QUICK];
-    let slotted = hero.skills.iter().filter(|s| {
-        ui.magics
-            .get(&s.id)
-            .is_some_and(|m| m.tab != skill::Tab::Xp && !m.passive())
-    });
-    for (slot, skill) in ui.quick.iter_mut().zip(slotted) {
-        *slot = Some(skill.id);
-    }
+    let mut slotted = hero
+        .skills
+        .iter()
+        .filter(|s| ui.slottable(s.id) && ui.magics[&s.id].tab != skill::Tab::Xp)
+        .map(|s| s.id);
+    ui.quick = std::array::from_fn(|_| slotted.next());
 }
 
 /// The client's files, read over by the pack's upscaled copies, until the game ships with its
@@ -691,6 +697,9 @@ impl Game {
             &rules::hero::look(&ui.inv.alternate(), hero.body),
         )?;
         let headless = args.shot.is_some() || args.frames.is_some();
+        if !headless && let Some(dir) = support_dir() {
+            ui.bar.keep_in(dir.join("item bars").join(&hero.name));
+        }
         let sound = Sound::load(&vfs, map, headless);
         let map_icons = tq::map::AniTable::parse(
             &vfs.read("ani/MapItemIcon.Ani")
@@ -1328,17 +1337,7 @@ impl Game {
     /// A right click: an item's use over the windows, or the active Continued XP skill on the world.
     fn right_click(&mut self, p: Vec2, now: f64) {
         let hit = self.ui.use_item(&self.hero);
-        if let Hit::Potion(slot) = hit {
-            if now >= self.status.no_potion_until
-                && !self.hero.dead()
-                && self.hero.hp > 0
-                && let Some((hp, mp)) = self.ui.drink_potion(slot)
-            {
-                let stats = self.hero.stats(self.ui.worn_items());
-                self.hero.hp = self.hero.hp.saturating_add(hp).min(stats.max_hp);
-                self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
-            }
-        } else if hit != Hit::Missed {
+        if hit != Hit::Missed {
             self.hit(hit, p, now);
         } else if let Some(id) = self.continued_xp(now) {
             self.aim_spell(id, p, now);
@@ -1390,7 +1389,6 @@ impl Game {
             | skill::WHIRLWIND_KICK
             | skill::DEFENDER
             | skill::CLONE
-            | skill::RIDING_SORT
             | skill::WARCRY_SORT => Aim::Hero,
             skill::SPOOK_SORT => {
                 let Some(peer) = friendly().filter(|p| !p.hero.dead()) else {
@@ -1551,9 +1549,6 @@ impl Game {
         // Passive skills trigger automatically on attacks/hits, never manually cast.
         if skill::passive(magic.sort) || (self.world.id.key() == "market" && !magic.market) {
             return false;
-        }
-        if magic.sort == skill::RIDING_SORT {
-            return self.hero.mounted || self.ui.inv.steed().is_some();
         }
         if matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
             return self.hero.mounted;
@@ -1722,25 +1717,6 @@ impl Game {
         let release_sound = art.sound.clone();
         let attacker_fx = art.caster_effect.clone();
         self.spell = None;
-        if sort == skill::RIDING_SORT {
-            if self.hero.mounted {
-                self.send_cast(id, net::Aim::Me);
-                self.hero.mounted = false;
-                self.refresh_model();
-                self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
-                return;
-            }
-            if self.ui.inv.steed().is_none() || self.hero.flying(now) {
-                return;
-            }
-            self.send_cast(id, net::Aim::Me);
-            self.hero.stop_gesture(now);
-            self.hero.mounted = true;
-            self.sync_steed();
-            self.refresh_model();
-            self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
-            return;
-        }
         if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
             if !self.hero.mounted {
                 return;
@@ -5201,6 +5177,7 @@ impl Game {
                             | skill::VORTEX
                             | skill::OBLIVION
                             | skill::ROAR_SORT
+                            | skill::WARCRY_SORT
                     ) || (m.sort == skill::STATUS
                         && m.target != 0
                         && m.target & skill::CORPSE_TARGET == 0)
@@ -5211,6 +5188,18 @@ impl Game {
                     self.aim_spell(id, self.hero.pos, now);
                 } else {
                     self.armed_xp = Some(id);
+                }
+            }
+            Hit::Ride => self.ride(now),
+            Hit::Potion(slot) => {
+                if now >= self.status.no_potion_until
+                    && !self.hero.dead()
+                    && self.hero.hp > 0
+                    && let Some((hp, mp)) = self.ui.drink_potion(slot)
+                {
+                    let stats = self.hero.stats(self.ui.worn_items());
+                    self.hero.hp = self.hero.hp.saturating_add(hp).min(stats.max_hp);
+                    self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
                 }
             }
             Hit::Walk(pos, travel) => {
@@ -5228,8 +5217,37 @@ impl Game {
             }
             Hit::Quit => self.quit = true,
             Hit::SwitchHero => self.switch_hero = true,
-            Hit::Missed | Hit::Handled | Hit::Potion(_) => {}
+            Hit::Missed | Hit::Handled => {}
         }
+    }
+
+    /// Gets on the steed or off it at once, going on where the hero was going.
+    fn ride(&mut self, now: f64) {
+        if self.hero.dead()
+            || self.hero.vortex(now)
+            || self.hero.flying(now)
+            || self.status.stunned(now)
+        {
+            return;
+        }
+        if !self.hero.mounted {
+            if self.ui.inv.steed().is_none() {
+                self.ui.notice("need_steed", "");
+                return;
+            }
+            self.hero.stop_gesture(now);
+            // The next blow would throw it off again.
+            if self.ui.inv.crop().is_none() {
+                self.target = None;
+                self.foe = None;
+                self.spell = None;
+            }
+        }
+        self.send_cast(skill::RIDING_ID, net::Aim::Me);
+        self.hero.mounted = !self.hero.mounted;
+        self.sync_steed();
+        self.refresh_model();
+        self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }
 
     fn gesture(&mut self, action: u32, now: f64) -> bool {
@@ -5281,6 +5299,13 @@ impl Game {
                     return false;
                 };
                 return self.aim_spell(id, p, now);
+            }
+            KeyCode::KeyG => Hit::Ride,
+            key if let Some(k) = BAR_KEYS.iter().position(|&b| b == key) => {
+                if let Some(ui::bar::Quick::Skill(id)) = self.ui.bar.slots[k] {
+                    return mouse.is_some_and(|p| self.aim_spell(id, p, now));
+                }
+                self.ui.use_bar(k)
             }
             _ => return false,
         };
@@ -5776,20 +5801,25 @@ struct Saved {
     session: Option<String>,
 }
 
+/// The client's own folder: in `Application Support` on a Mac, the configuration folder
+/// elsewhere.
+fn support_dir() -> Option<PathBuf> {
+    let dir = if cfg!(target_os = "macos") {
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
+    } else if let Some(appdata) = std::env::var_os("APPDATA") {
+        PathBuf::from(appdata)
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME").map_or_else(
+            || Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")),
+            |d| Some(PathBuf::from(d)),
+        )?
+    };
+    Some(dir.join(APP_NAME))
+}
+
 impl Saved {
-    /// `Application Support` on a Mac, the configuration folder elsewhere.
     fn file() -> Option<PathBuf> {
-        let dir = if cfg!(target_os = "macos") {
-            PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
-        } else if let Some(appdata) = std::env::var_os("APPDATA") {
-            PathBuf::from(appdata)
-        } else {
-            std::env::var_os("XDG_CONFIG_HOME").map_or_else(
-                || Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")),
-                |d| Some(PathBuf::from(d)),
-            )?
-        };
-        Some(dir.join(APP_NAME).join("account"))
+        Some(support_dir()?.join("account"))
     }
 
     fn load() -> Self {
@@ -6610,6 +6640,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "e" => KeyCode::KeyE,
                         "r" => KeyCode::KeyR,
                         "t" => KeyCode::KeyT,
+                        "g" => KeyCode::KeyG,
+                        "1" | "2" | "3" | "4" | "5" | "6" => {
+                            BAR_KEYS[usize::from(name.as_bytes()[0] - b'1')]
+                        }
                         "f12" => KeyCode::F12,
                         "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
                         "cmd-d" => KeyCode::KeyD,
@@ -6890,13 +6924,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.become_class(class, preset[target.y.clamp(0, 2) as usize]);
                 }
                 "slot" => {
-                    if game
-                        .ui
-                        .magics
-                        .get(&(target.y as u32))
-                        .is_some_and(|m| m.passive())
-                    {
-                        bail!("cannot slot a passive skill");
+                    if !game.ui.slottable(target.y as u32) {
+                        bail!("the skill row does not take {}", target.y);
                     }
                     let slot = game
                         .ui
@@ -7857,6 +7886,27 @@ fn a_steed_jumps_at_its_riders_pace_while_it_has_the_vigor() {
     let afoot = jump_ms(false, 0).expect("jumps on foot");
     assert_eq!(jump_ms(true, 1000), Some(afoot));
     assert_eq!(jump_ms(true, 0), None, "no jump without vigor");
+}
+
+#[test]
+fn riding_starts_and_ends_at_once_and_on_the_run() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.hit(Hit::Ride, Vec2::ZERO, 0.0);
+    assert!(!game.hero.mounted, "no steed, no ride");
+    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+        id: 300000,
+        amount: 1,
+    });
+    let goal = game.hero.cell + IVec2::new(0, 6);
+    game.hero.walk_to(&game.world, goal);
+    assert!(game.hero.busy());
+    assert!(!game.shortcut(KeyCode::KeyG, None, 0.0));
+    assert!(game.hero.mounted && game.hero.busy());
+    let hit = game.ui.activate("xp 7001");
+    game.hit(hit, Vec2::ZERO, 10.0);
+    assert!(!game.hero.mounted && game.hero.busy());
+    assert!(game.armed_xp.is_none());
 }
 
 #[test]
