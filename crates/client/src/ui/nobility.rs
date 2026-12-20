@@ -258,11 +258,6 @@ impl Ui {
             [0.023, 0.025, 0.977, 0.991],
             WHITE,
         );
-        let paper = [0.90, 0.63, 0.31, 0.38];
-        kit::fill(gfx, f, pos(60., 62.), Vec2::new(340., 377.), paper);
-        if !board {
-            kit::fill(gfx, f, pos(458., 197.), Vec2::new(210., 170.), paper);
-        }
         let ink = [0.024, 0.005, 0.001, 1.];
         let red = [0.15, 0.014, 0.003, 1.];
         let gold = [1., 0.70, 0.24, 1.];
@@ -357,13 +352,6 @@ impl Ui {
                 text(gfx, f, 199., y, 99., name, color);
                 text(gfx, f, 394., y, -94., &data::number(total), color);
             };
-            kit::fill(
-                gfx,
-                f,
-                pos(63., 85.),
-                Vec2::new(334., 24.),
-                [0.95, 0.72, 0.32, 0.42],
-            );
             row(gfx, f, 89., &n.place(), mine, woman, &self.me, n.total, red);
             rule(gfx, f, 109.);
             let start = (page - 1) * 10;
