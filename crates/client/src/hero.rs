@@ -583,9 +583,19 @@ impl Hero {
         self.route.iter().copied().chain(hops).collect()
     }
 
-    /// `CRole::Show` hangs `CSayHello` its `ZoomPercent` (100 for players) above the lifted feet.
+    /// Steady height above the lifted feet for overhead name and speech bubble, measured across
+    /// bodies 1..=4 so animations (quiver reach, mounted charge) never bounce the label.
     pub fn bubble_world_pos(&self) -> Vec2 {
-        self.pos - Vec2::new(0.0, self.lift + if self.mounted { 155.0 } else { 100.0 })
+        let height = match (self.mounted, &self.act) {
+            (true, Act::Jump { .. }) => 214.0,
+            (true, Act::Gesture { action: SIT, .. }) => 130.0,
+            (true, _) => 180.0,
+            (false, Act::Jump { .. }) => 150.0,
+            (false, Act::Gesture { action: SIT, .. }) => 85.0,
+            (false, Act::Gesture { action: 270 | 271, .. }) => 70.0,
+            (false, _) => 128.0,
+        };
+        self.pos - Vec2::new(0.0, self.lift + height)
     }
 
     pub fn dir(&self) -> u8 {
