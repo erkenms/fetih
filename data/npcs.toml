@@ -519,7 +519,7 @@ face = 15
 bank = true
 
 [phoenix_castle_bank]
-look = 21
+look = 8
 map = "phoenix_castle"
 at = [226, 244]
 dir = 7
@@ -535,7 +535,7 @@ face = 15
 bank = true
 
 [desert_city_bank]
-look = 20
+look = 8
 map = "desert_city"
 at = [470, 628]
 dir = 7
@@ -546,6 +546,14 @@ bank = true
 look = 8
 map = "bird_island"
 at = [716, 541]
+dir = 0
+face = 15
+bank = true
+
+[market_bank]
+look = 8
+map = "market"
+at = [214, 192]
 dir = 0
 face = 15
 bank = true
