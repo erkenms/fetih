@@ -297,6 +297,21 @@ impl World {
         Ok(world)
     }
 
+    /// Bridge sprites in draw order, each with its image path and offset from `tile_origin`.
+    pub fn minimap_bridges(&self) -> Vec<(String, Vec2)> {
+        let bridges: Vec<&Sprite> = self
+            .sprites
+            .iter()
+            .filter(|s| s.frames.first().is_some_and(|p| is_bridge(p)))
+            .collect();
+        let bases: Vec<Base> = bridges.iter().map(|s| s.base).collect();
+        order(&bases)
+            .into_iter()
+            .map(|i| bridges[i])
+            .map(|s| (s.frames[0].clone(), s.pos - self.tile_origin))
+            .collect()
+    }
+
     /// Replaces the map's exits and refreshes their "Exit" 3D effects.
     pub fn set_portals(&mut self, portals: Vec<Portal>) {
         self.effects.truncate(self.dmap_effects);
@@ -1009,21 +1024,35 @@ pub fn cells_between(a: Vec2, b: Vec2) -> f32 {
     cell_delta(b - a).length()
 }
 
-/// Box-filters the map's ground tiles into one whole-map image for the minimap.
+fn is_bridge(path: &str) -> bool {
+    path.rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(path)
+        .to_ascii_lowercase()
+        .contains("bridge")
+}
+
+/// Box-filters the map's ground tiles and bridge sprites into one whole-map image for the minimap.
 pub fn bake_minimap(
     vfs: &Vfs,
     tiles_w: i32,
     tiles_h: i32,
     tiles: &[Option<String>],
+    tile_px: f32,
+    bridges: &[(String, Vec2)],
 ) -> tq::tex::Rgba {
     let (tw, th) = (tiles_w.max(1) as u32, tiles_h.max(1) as u32);
     let s = (1024 / tw.max(th)).clamp(4, 32);
-    let mut unique: Vec<&str> = tiles.iter().filter_map(|t| t.as_deref()).collect();
+    let scale = s as f32 / tile_px.max(1.0);
+    let ground: std::collections::HashSet<&str> =
+        tiles.iter().filter_map(|t| t.as_deref()).collect();
+    let mut unique: Vec<&str> = ground.iter().copied().collect();
+    unique.extend(bridges.iter().map(|(p, _)| p.as_str()));
     unique.sort_unstable();
     unique.dedup();
 
     let jobs = std::sync::Mutex::new(unique.into_iter());
-    let decoded = std::sync::Mutex::new(HashMap::<&str, Vec<u8>>::new());
+    let decoded = std::sync::Mutex::new(HashMap::<&str, tq::tex::Rgba>::new());
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
@@ -1035,10 +1064,16 @@ pub fn bake_minimap(
                         && img.width > 0
                         && img.height > 0
                     {
+                        let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
+                        let (w, h) = if ground.contains(path) {
+                            (s, s)
+                        } else {
+                            (size(img.width), size(img.height))
+                        };
                         decoded
                             .lock()
                             .unwrap()
-                            .insert(path, downsample(&img, s, s).pixels);
+                            .insert(path, downsample(&img, w, h));
                     }
                 }
             });
@@ -1047,7 +1082,11 @@ pub fn bake_minimap(
     let decoded = decoded.into_inner().unwrap();
 
     let (w, h) = (tw * s, th * s);
-    let mut pixels = vec![0u8; (w * h * 4) as usize];
+    let mut out = tq::tex::Rgba {
+        width: w,
+        height: h,
+        pixels: vec![0u8; (w * h * 4) as usize],
+    };
     for ty in 0..th {
         for tx in 0..tw {
             let Some(path) = tiles[(ty * tw + tx) as usize].as_deref() else {
@@ -1059,16 +1098,18 @@ pub fn bake_minimap(
             for y in 0..s {
                 let dst = (((ty * s + y) * w + tx * s) * 4) as usize;
                 let src = (y * s * 4) as usize;
-                pixels[dst..dst + (s * 4) as usize]
-                    .copy_from_slice(&block[src..src + (s * 4) as usize]);
+                out.pixels[dst..dst + (s * 4) as usize]
+                    .copy_from_slice(&block.pixels[src..src + (s * 4) as usize]);
             }
         }
     }
-    tq::tex::Rgba {
-        width: w,
-        height: h,
-        pixels,
+    for (path, pos) in bridges {
+        if let Some(img) = decoded.get(path.as_str()) {
+            let at = (*pos * scale).round().as_ivec2();
+            lay(&mut out, img, at.x, at.y);
+        }
     }
+    out
 }
 
 /// What the whole map drawn small is made of.
@@ -1944,5 +1985,67 @@ pub(crate) mod tests {
         assert!(tc.effects.iter().any(|e| e.name == "Exit"));
         tc.set_portals(Vec::new());
         assert!(tc.effects.iter().all(|e| e.name != "Exit"));
+    }
+
+    #[test]
+    fn minimap_bridges_picks_bridge_sprites_in_order() {
+        assert!(is_bridge("data/map/mapobj/1-plain/plain/bridge06.dds"));
+        assert!(is_bridge("data/map/mapobj/1-canyon/cbridge04.dds"));
+        assert!(is_bridge("data/map/mapobj/woods/wbridge01.dds"));
+        assert!(!is_bridge("data/map/puzzle/seabed/bridge/pic0001.dds"));
+        assert!(!is_bridge("data/map/mapobj/1-plain/plain/tree01.dds"));
+
+        let mut w = flat_world(10);
+        w.tile_origin = Vec2::new(100.0, 50.0);
+        w.sprites = vec![
+            Sprite {
+                pos: Vec2::new(120.0, 70.0),
+                frames: vec!["data/map/mapobj/1-plain/plain/tree01.dds".into()],
+                interval: 0,
+                base: Base::new(1, 1, (1, 1)),
+                part: false,
+            },
+            Sprite {
+                pos: Vec2::new(140.0, 90.0),
+                frames: vec!["data/map/mapobj/1-canyon/cbridge05.dds".into()],
+                interval: 0,
+                base: Base::new(5, 5, (1, 1)),
+                part: false,
+            },
+            Sprite {
+                pos: Vec2::new(110.0, 60.0),
+                frames: vec!["data/map/mapobj/1-plain/plain/bridge06.dds".into()],
+                interval: 0,
+                base: Base::new(2, 2, (1, 1)),
+                part: true,
+            },
+        ];
+        assert_eq!(
+            w.minimap_bridges(),
+            vec![
+                (
+                    "data/map/mapobj/1-plain/plain/bridge06.dds".into(),
+                    Vec2::new(10.0, 10.0),
+                ),
+                (
+                    "data/map/mapobj/1-canyon/cbridge05.dds".into(),
+                    Vec2::new(40.0, 40.0),
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn minimap_bakes_bridges_over_ground() {
+        let vfs = tq::Vfs::open(&tq::client_dir()).unwrap();
+        let w = World::load(&vfs, MapId::by_key("twin_city").unwrap()).unwrap();
+        let bridges = w.minimap_bridges();
+        assert!(!bridges.is_empty());
+        let plain = bake_minimap(&vfs, w.tiles_w, w.tiles_h, &w.tiles, w.tile_px, &[]);
+        let with_bridges =
+            bake_minimap(&vfs, w.tiles_w, w.tiles_h, &w.tiles, w.tile_px, &bridges);
+        assert_eq!(plain.width, with_bridges.width);
+        assert_eq!(plain.height, with_bridges.height);
+        assert_ne!(plain.pixels, with_bridges.pixels);
     }
 }
