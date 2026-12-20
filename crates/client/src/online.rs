@@ -127,6 +127,14 @@ pub struct Npc {
     rng: u64,
     /// The world editor put it there; the hero is too far off for the server to show it.
     pub editor: bool,
+    /// Market booth number if this NPC is a booth flag.
+    pub booth: Option<u32>,
+    /// Current booth owner ID and hawk message when occupied.
+    pub booth_sign: Option<(u32, String)>,
+    /// When the booth's hawk chat bubble was last shown.
+    pub hawk_at: f64,
+    /// Floor carpet (`look = 40`) drawn east of the flag while occupied.
+    pub carpet: Option<(Model, Vec2, role::Hull)>,
 }
 
 impl Npc {
@@ -208,6 +216,10 @@ impl Npc {
             greet_hold_until: 0.0,
             rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
             editor: false,
+            booth: None,
+            booth_sign: None,
+            hawk_at: -15_000.0,
+            carpet: None,
         })
     }
 
@@ -219,6 +231,10 @@ impl Npc {
 
     pub fn covers(&self, p: Vec2) -> bool {
         self.hull.covers(p)
+            || self
+                .carpet
+                .as_ref()
+                .is_some_and(|(_, _, h)| h.covers(p))
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
@@ -760,6 +776,20 @@ impl Game {
                 p.bubble = None;
             }
         }
+        const HAWK_EVERY_MS: f64 = 15_000.0;
+        for n in &mut self.online.npcs {
+            if let Some((owner, hawk)) = &n.booth_sign
+                && !hawk.is_empty()
+                && now - n.hawk_at >= HAWK_EVERY_MS
+            {
+                n.hawk_at = now;
+                if *owner == self.online.id {
+                    self.ui.chat_bubble = Some((hawk.clone(), now));
+                } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == *owner) {
+                    p.bubble = Some((hawk.clone(), now));
+                }
+            }
+        }
     }
 
     /// Lightning on `target`, or the hero, if a messenger's blow is what struck it.
@@ -985,6 +1015,41 @@ impl Game {
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
             Down::BankUpdate(bank) => self.ui.update_bank(bank),
+            Down::BankClose => self.ui.close_bank(),
+            Down::BoothOpen(view) => {
+                if view.mine
+                    && let Some(npc) = o.npcs.iter().find(|n| n.id == view.npc)
+                {
+                    // Face away from the ShopFlag across the carpet toward buyers.
+                    let face_to = npc
+                        .carpet
+                        .as_ref()
+                        .map_or(self.world.cell_to_world(npc.cell + IVec2::new(4, 0)), |(_, pos, _)| *pos);
+                    self.hero.turn_to(face_to);
+                }
+                self.ui.open_booth(view);
+            }
+            Down::BoothClose => self.ui.close_booth(),
+            Down::BoothSign { npc, sign } => {
+                if let Some(n) = o.npcs.iter_mut().find(|n| n.id == npc) {
+                    if sign.is_some() && n.carpet.is_none() {
+                        let carpet_cell = n.cell + IVec2::new(3, 0);
+                        let carpet_pos = self.world.cell_to_world(carpet_cell);
+                        if let Ok(mut model) = Model::npc(&self.vfs, &self.db, 40) {
+                            model.frames(&self.vfs, &self.db, 100);
+                            n.carpet = Some((model, carpet_pos, role::Hull::default()));
+                        }
+                    } else if sign.is_none() {
+                        n.carpet = None;
+                    }
+                    if n.booth_sign.as_ref().map(|(_, h)| h.as_str())
+                        != sign.as_ref().map(|(_, h)| h.as_str())
+                    {
+                        n.hawk_at = now - 15_000.0;
+                    }
+                    n.booth_sign = sign;
+                }
+            }
             Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
             Down::FaceChanged { id, face } => {
                 if o.id == id {
@@ -1023,13 +1088,18 @@ impl Game {
                     return;
                 }
                 o.npcs.retain(|n| n.id != id);
+                let booth = data::get().npc(&key).and_then(|n| match n.job {
+                    Some(data::Job::Booth(num)) => Some(num),
+                    _ => None,
+                });
                 let name = name
                     .or_else(|| data::get().npc(&key).map(|n| n.name.clone()))
                     .unwrap_or(key);
                 let cell = IVec2::from_array(cell);
-                if let Some(npc) =
+                if let Some(mut npc) =
                     Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell)
                 {
+                    npc.booth = booth;
                     o.npcs.push(npc);
                 }
             }
@@ -1724,7 +1794,15 @@ impl Game {
                 }
             }
             Down::Gestured { id, action } => {
-                if let Some(p) = o.peer_mut(id) {
+                if id == o.id {
+                    if action == 0 {
+                        self.hero.stop_gesture(now);
+                    } else {
+                        self.hero
+                            .gesture(action, now, &self.vfs, &self.db, &mut self.model);
+                    }
+                    o.sent.gesture = action;
+                } else if let Some(p) = o.peer_mut(id) {
                     if action == 0 {
                         p.hero.stop_gesture(now);
                     } else {
@@ -1891,6 +1969,9 @@ impl Game {
         }
         for act in self.ui.bank_acts.drain(..) {
             o.send(Up::Bank(act));
+        }
+        for act in self.ui.booth_acts.drain(..) {
+            o.send(Up::Booth(act));
         }
         if let Some(face) = self.ui.face_pick.take() {
             o.send(Up::SetFace(face));

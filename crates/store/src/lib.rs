@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 10;
+const SCHEMA: i64 = 11;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -121,6 +121,7 @@ pub fn open(path: &Path) -> Result<Connection> {
             -- Its subclasses: key:level, comma separated.
             subclasses TEXT NOT NULL DEFAULT '',
             bank BLOB,
+            last_booth BLOB,
             study INTEGER NOT NULL DEFAULT 0,
             -- Which of the hero select screen's platforms it stands on, from the left.
             platform INTEGER NOT NULL DEFAULT 0,

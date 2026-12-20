@@ -2155,6 +2155,9 @@ impl World {
             if st.mounted {
                 self.players.get_mut(&id).unwrap().fight.status.mounted = false;
             } else {
+                if p.booth.is_some() {
+                    return;
+                }
                 if p.inv().steed().is_none() {
                     p.notice("need_steed");
                     return;

@@ -17,6 +17,14 @@ impl Ui {
     pub fn open_bank(&mut self, data: Bank) {
         let opened = self.npc_opens_bag();
         self.close_shop();
+        if self.booth.is_some()
+            && let Some(c) = self.controls.get_mut("0-bank")
+        {
+            c.pos = Vec2::new(582.0, 45.0);
+            self.offsets.remove("bank");
+        } else if let Some(c) = self.controls.get_mut("0-bank") {
+            c.pos = Vec2::new(32.0, 45.0);
+        }
         self.bank = Some(BankUi {
             data,
             tab: 0,
@@ -55,8 +63,11 @@ impl Ui {
             .is_some_and(|b| std::mem::take(&mut b.buying))
     }
 
-    pub(super) fn close_bank(&mut self) {
-        if self.bank.take().is_some() && std::mem::take(&mut self.shop_bag) {
+    pub fn close_bank(&mut self) {
+        if self.bank.take().is_some()
+            && self.booth.is_none()
+            && std::mem::take(&mut self.shop_bag)
+        {
             self.bag = false;
         }
         if matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver) {
@@ -224,6 +235,11 @@ impl Ui {
                 size,
                 !self.dragging() && self.hit(self.mouse) == Some(&key),
             );
+            if self.booth_locked(BankSlot::Tab(tab, i)) {
+                let (lp, ls) = grid_rect(f, pos, size);
+                kit::fill(gfx, f, lp, ls, [0.0, 0.0, 0.0, 0.45]);
+                kit::outline(gfx, f, lp, ls, kit::BRASS);
+            }
         }
         if let Some(stack) = self.bank_drag().or_else(|| match self.drag {
             Some(Spot::Bag(i)) => self.inv.bag[i],
@@ -342,7 +358,20 @@ impl Ui {
                 });
                 b.amount = TextInput::new(10);
             }
-            _ => b.drag = item,
+            _ => {
+                if let Some((i, _)) = item {
+                    let slot = BankSlot::Tab(b.tab, i);
+                    if self
+                        .booth
+                        .as_ref()
+                        .is_some_and(|bt| bt.data.mine && bt.data.locked.contains(&slot))
+                    {
+                        self.notice("booth_locked");
+                        return;
+                    }
+                }
+                b.drag = item;
+            }
         }
     }
 
@@ -359,6 +388,10 @@ impl Ui {
             .strip_prefix("bank-tab ")
             .and_then(|i| i.parse::<usize>().ok());
         let grid = hit == "bank-grid" || hit.starts_with("bank-item ");
+        let on_booth = hit == "booth-grid" || hit.starts_with("booth-item ");
+        if on_booth && drag.is_some() {
+            return false;
+        }
         let (from, stack) = if let Some((i, s)) = drag {
             (BankSlot::Tab(tab, i), s)
         } else if (grid || target.is_some())

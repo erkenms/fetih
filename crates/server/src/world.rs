@@ -15,6 +15,7 @@ use tq::map::DMap;
 
 use crate::db::Db;
 
+mod booth;
 mod edit;
 mod fight;
 mod guard;
@@ -520,6 +521,9 @@ struct Player {
     dirty: bool,
     fight: fight::Fighter,
     trade: Option<Trade>,
+    booth: Option<booth::Booth>,
+    /// Owner conn ID of the booth this hero is currently viewing.
+    viewing_booth: Option<u32>,
     /// The hero it asked to trade.
     asked: Option<u32>,
     team: Option<u32>,
@@ -599,6 +603,7 @@ impl Player {
         self.trade
             .as_ref()
             .is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
+            || self.booth_locks_bag(slot)
     }
 
     fn spot_offered(&self, spot: net::Spot) -> bool {
@@ -630,6 +635,8 @@ pub struct World {
     monster_blocks: Blocks,
     npcs: HashMap<u32, Npc>,
     npc_blocks: Blocks,
+    /// Occupied booth carpet NPC ID -> (owner connection ID, hawk message).
+    booth_by_npc: HashMap<u32, (u32, String)>,
     ground: HashMap<u32, GroundItem>,
     ground_blocks: Blocks,
     next_ground: u32,
@@ -713,6 +720,7 @@ impl World {
             monster_blocks: Blocks::default(),
             npcs: HashMap::new(),
             npc_blocks: Blocks::default(),
+            booth_by_npc: HashMap::new(),
             ground: HashMap::new(),
             ground_blocks: Blocks::default(),
             next_ground: 1,
@@ -1117,6 +1125,8 @@ impl World {
             dirty: false,
             fight: fight::Fighter::new(self.now()),
             trade: None,
+            booth: None,
+            viewing_booth: None,
             asked: None,
             team: None,
             team_rules: TeamRules::default(),
@@ -1184,6 +1194,7 @@ impl World {
             return;
         }
         self.cancel_trade(conn);
+        self.close_booth(conn);
         self.clear_marry_requests(conn);
         self.leave_team(conn, false);
         for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
@@ -1311,15 +1322,27 @@ impl World {
                     .then(|| monster_appear(&self.spawns, &self.monsters[&m], m, now))
             },
         );
+        let npcs_map = &self.npcs;
+        let booth_by_npc = &self.booth_by_npc;
         sync_seen(
             &mut p.npcs,
             &self.npc_blocks,
             map,
             cell,
             out,
-            |n| self.npcs[&n].map == map && far(self.npcs[&n].cell, cell) <= VIEW,
+            |n| npcs_map[&n].map == map && far(npcs_map[&n].cell, cell) <= VIEW,
             Down::NpcGone,
-            |n| Some(self.npcs[&n].appearance()),
+            |n| {
+                let msg = npcs_map[&n].appearance();
+                if let Some((owner, hawk)) = booth_by_npc.get(&n) {
+                    let _ = out.send(msg);
+                    return Some(Down::BoothSign {
+                        npc: n,
+                        sign: Some((*owner, hawk.clone())),
+                    });
+                }
+                Some(msg)
+            },
         );
         if let Some(npc_id) = p.talking_npc
             && self
@@ -2275,6 +2298,8 @@ impl World {
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.cancel_trade(id);
+        self.close_booth(id);
+        self.close_booth_view(id);
         self.clear_marry_requests(id);
         self.clear_team_requests(id);
         self.cancel_pending(id);
@@ -2329,6 +2354,9 @@ impl World {
             }
             Reply::OpenFace => {
                 self.players[&conn].tell(Down::FaceOpen);
+            }
+            Reply::OpenBooth => {
+                self.open_booth_npc(conn, npc_id);
             }
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
@@ -2960,6 +2988,18 @@ impl World {
                     *vigor = vigor.saturating_sub(vigor_cost);
                 }
                 self.cancel_trade_if_far(conn, to);
+                self.close_booth(conn);
+                if let Some(owner) = self.players[&conn].viewing_booth {
+                    let too_far = self
+                        .players
+                        .get(&owner)
+                        .and_then(|o| o.booth.as_ref())
+                        .and_then(|b| self.npcs.get(&b.npc))
+                        .is_none_or(|n| far(to, n.cell) > npc::TALK_REACH);
+                    if too_far {
+                        self.close_booth_view(conn);
+                    }
+                }
                 self.tell_watchers(
                     conn,
                     Down::Moved {
@@ -3011,10 +3051,12 @@ impl World {
                 self.relocate(conn, map, cell);
             }
             Up::Swing { target, action } => {
+                self.close_booth(conn);
                 self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
                 self.swing(conn, target, action);
             }
             Up::Cast { skill, aim } => {
+                self.close_booth(conn);
                 self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
                 self.cast(conn, skill, aim);
             }
@@ -3124,6 +3166,10 @@ impl World {
                 if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     return;
                 }
+                if npc.booth.is_some() {
+                    self.open_booth_npc(conn, npc_id);
+                    return;
+                }
                 if p.talking_npc != Some(npc_id)
                     && p.talking_npc
                         .and_then(|id| self.npcs.get(&id))
@@ -3162,12 +3208,14 @@ impl World {
             Up::Donate(amount) => self.donate(conn, amount),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
+                let at_bank = p
+                    .talking_npc
+                    .and_then(|id| self.npcs.get(&id))
+                    .is_some_and(|n| n.bank && n.in_reach(p.hero.map, p.cell()));
                 if p.dead()
                     || p.trade.is_some()
-                    || !p
-                        .talking_npc
-                        .and_then(|id| self.npcs.get(&id))
-                        .is_some_and(|n| n.bank && n.in_reach(p.hero.map, p.cell()))
+                    || (!at_bank && p.booth.is_none())
+                    || p.bank_action_locked(&action)
                 {
                     return;
                 }
@@ -3183,6 +3231,7 @@ impl World {
                     p.tell(Down::BankUpdate(p.hero.bank.clone()));
                 }
             }
+            Up::Booth(action) => self.booth_action(conn, action),
             Up::MarryReply { from, accept } => self.handle_marry_reply(conn, from, accept),
             Up::SetFace(face) => {
                 let p = &self.players[&conn];
@@ -3320,7 +3369,7 @@ impl World {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
                     return;
                 };
-                if p.trade.is_some() {
+                if p.trade.is_some() || p.booth.is_some() {
                     p.notice(TRADE_BUSY);
                     return;
                 }
@@ -3328,6 +3377,7 @@ impl World {
                     || p.dead()
                     || q.dead()
                     || q.trade.is_some()
+                    || q.booth.is_some()
                     || q.hero.map != p.hero.map
                     || far(q.cell(), p.cell()) > TRADE_REACH
                 {
@@ -7244,6 +7294,177 @@ mod tests {
         assert_eq!(world.players[&1].hero.map, desert_revive.map);
         assert_eq!(world.players[&1].hero.cell, desert_revive.at);
         assert_eq!(world.players[&1].market_from, None);
+    }
+
+    #[test]
+    fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
+        use net::{BankSlot::*, BoothAction::*};
+        let Some(mut w) = test_world() else { return };
+        let b1 = npc(&w, "market_booth_44");
+        let b2 = npc(&w, "market_booth_43");
+        let booths: Vec<_> = w
+            .npcs
+            .values()
+            .filter(|n| n.booth.is_some())
+            .map(|n| (n.key.clone(), n.map, n.cell))
+            .collect();
+        assert_eq!(booths.len(), 144);
+        for (key, map, cell) in booths {
+            assert!(w.map(map).unwrap().walkable(cell), "booth {key} blocked");
+        }
+
+        let seller_rx = join(&mut w, 1, "Vendor");
+        let buyer_rx = join(&mut w, 2, "Shopper");
+        let bag_item = [1088001, 1]; // Meteor (1x1)
+        let bank_item = [130009, 1]; // Armor (2x3)
+        {
+            let h = &mut w.players.get_mut(&1).unwrap().hero;
+            h.silver = 1000;
+            h.bag[0] = Some(bag_item);
+            h.bank.tabs[0].slots[0] = Some(bank_item);
+            let h2 = &mut w.players.get_mut(&2).unwrap().hero;
+            h2.silver = 5000;
+        }
+        stand_by(&mut w, "market_booth_44");
+        let b1_cell = w.npcs[&b1].cell.to_array();
+        w.place_player(2, map("market"), b1_cell);
+        w.refresh(1);
+        w.refresh(2);
+        let _ = seller_rx.try_iter().count();
+        let _ = buyer_rx.try_iter().count();
+
+        // Open booth 1 while mounted: dismounts automatically and sits.
+        w.players.get_mut(&1).unwrap().fight.status.mounted = true;
+        w.handle(1, Up::NpcTalk(b1));
+        assert!(!w.players[&1].fight.status.mounted);
+        assert_eq!(w.players[&1].gesture, rules::hero::SIT);
+        assert!(w.players[&1].booth.is_some());
+        // Emotes/actions (dance, cool, happy, etc.) do not close the booth.
+        w.handle(1, Up::Gesture(160));
+        assert_eq!(w.players[&1].gesture, 160);
+        assert!(w.players[&1].booth.is_some());
+        assert!(
+            buyer_rx
+                .try_iter()
+                .any(|m| matches!(m, Down::BoothSign { npc, sign: Some((1, _)) } if npc == b1))
+        );
+
+        // Open bank directly from booth without a bank NPC.
+        w.handle(1, Up::Booth(OpenBank));
+        assert!(
+            seller_rx
+                .try_iter()
+                .any(|m| matches!(m, Down::BankOpen(_)))
+        );
+
+        // List bag item at cell 0 for 1200 silver and bank item at cell 2 for 2500 silver.
+        w.handle(
+            1,
+            Up::Booth(Add {
+                cell: 0,
+                source: Bag(0),
+                stack: bag_item,
+                price: 1200,
+            }),
+        );
+        w.handle(
+            1,
+            Up::Booth(Add {
+                cell: 2,
+                source: Tab(0, 0),
+                stack: bank_item,
+                price: 2500,
+            }),
+        );
+        assert_eq!(w.players[&1].booth.as_ref().unwrap().items.len(), 2);
+
+        // Locked items cannot be dropped or moved via bank.
+        w.handle(
+            1,
+            Up::Drop {
+                slot: 0,
+                near: b1_cell,
+            },
+        );
+        assert_eq!(w.players[&1].hero.bag[0], Some(bag_item));
+        w.handle(
+            1,
+            Up::Bank(net::BankAction::Move {
+                from: Tab(0, 0),
+                to: Tab(0, 50),
+                stack: bank_item,
+            }),
+        );
+        assert_eq!(w.players[&1].hero.bank.tabs[0].slots[0], Some(bank_item));
+
+        // Overlapping placement is rejected.
+        w.handle(
+            1,
+            Up::Booth(Add {
+                cell: 3,
+                source: Bag(0),
+                stack: bag_item,
+                price: 500,
+            }),
+        );
+        assert_eq!(w.players[&1].booth.as_ref().unwrap().items.len(), 2);
+
+        // Set hawk message and verify sign broadcast.
+        let _ = buyer_rx.try_iter().count();
+        w.handle(1, Up::Booth(Hawk("Cheap Meteor!".into())));
+        assert!(buyer_rx.try_iter().any(|m| matches!(
+            m,
+            Down::BoothSign { npc, sign: Some((1, msg)) } if npc == b1 && msg == "Cheap Meteor!"
+        )));
+
+        // Reprice bank item to 2000 and move bag item to cell 1.
+        w.handle(1, Up::Booth(Move { from: 0, to: 1 }));
+        w.handle(
+            1,
+            Up::Booth(Reprice {
+                cell: 2,
+                price: 2000,
+            }),
+        );
+
+        // Buyer opens booth 1 and buys the bank item.
+        w.handle(2, Up::NpcTalk(b1));
+        w.handle(
+            2,
+            Up::Booth(Buy {
+                owner: 1,
+                cell: 2,
+                stack: bank_item,
+                price: 2000,
+            }),
+        );
+        assert_eq!(w.players[&1].hero.silver, 3000);
+        assert_eq!(w.players[&2].hero.silver, 3000);
+        assert_eq!(w.players[&1].hero.bank.tabs[0].slots[0], None);
+        assert!(
+            w.players[&2]
+                .hero
+                .bag
+                .iter()
+                .flatten()
+                .any(|&s| s == bank_item)
+        );
+        assert_eq!(w.players[&1].booth.as_ref().unwrap().items.len(), 1);
+        assert_eq!(w.players[&1].hero.last_booth.len(), 1);
+
+        // Persist seller, close booth, move to booth 2, and restore last setup.
+        w.save_all();
+        w.handle(1, Up::Booth(Close));
+        assert!(w.players[&1].booth.is_none());
+        let _ = seller_rx.try_iter().count();
+        stand_by(&mut w, "market_booth_43");
+        w.handle(1, Up::NpcTalk(b2));
+        w.handle(1, Up::Booth(RestoreLast));
+        let restored = &w.players[&1].booth.as_ref().unwrap().items;
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].cell, 1);
+        assert_eq!(restored[0].stack, bag_item);
+        assert_eq!(restored[0].price, 1200);
     }
 
     #[test]

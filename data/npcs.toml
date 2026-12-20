@@ -2,6 +2,7 @@
 # (`at`) and direction (`dir`, 0-7) it stands at, maybe a `face` (the client's portrait, shown
 # when it talks), and does at most one thing:
 # - `bank`, access to shared storage;
+# - `booth`, market booth carpet with its number;
 # - `beautician`, opens the avatar picker;
 # - `barber`, changes hairstyle and color;
 # - `matchmaker`, marries eligible couples;
@@ -617,3 +618,1011 @@ look = 633
 map = "twin_city"
 at = [260, 282]
 dir = 0
+
+[market_booth_1]
+look = 108
+map = "market"
+at = [269, 218]
+dir = 6
+booth = 1
+
+[market_booth_2]
+look = 108
+map = "market"
+at = [269, 214]
+dir = 6
+booth = 2
+
+[market_booth_3]
+look = 108
+map = "market"
+at = [269, 210]
+dir = 6
+booth = 3
+
+[market_booth_4]
+look = 108
+map = "market"
+at = [269, 206]
+dir = 6
+booth = 4
+
+[market_booth_5]
+look = 108
+map = "market"
+at = [269, 202]
+dir = 6
+booth = 5
+
+[market_booth_6]
+look = 108
+map = "market"
+at = [269, 198]
+dir = 6
+booth = 6
+
+[market_booth_7]
+look = 108
+map = "market"
+at = [269, 194]
+dir = 6
+booth = 7
+
+[market_booth_8]
+look = 108
+map = "market"
+at = [269, 190]
+dir = 6
+booth = 8
+
+[market_booth_9]
+look = 108
+map = "market"
+at = [269, 186]
+dir = 6
+booth = 9
+
+[market_booth_10]
+look = 108
+map = "market"
+at = [269, 182]
+dir = 6
+booth = 10
+
+[market_booth_11]
+look = 108
+map = "market"
+at = [269, 178]
+dir = 6
+booth = 11
+
+[market_booth_12]
+look = 108
+map = "market"
+at = [269, 174]
+dir = 6
+booth = 12
+
+[market_booth_13]
+look = 108
+map = "market"
+at = [262, 218]
+dir = 6
+booth = 13
+
+[market_booth_14]
+look = 108
+map = "market"
+at = [262, 214]
+dir = 6
+booth = 14
+
+[market_booth_15]
+look = 108
+map = "market"
+at = [262, 210]
+dir = 6
+booth = 15
+
+[market_booth_16]
+look = 108
+map = "market"
+at = [262, 206]
+dir = 6
+booth = 16
+
+[market_booth_17]
+look = 108
+map = "market"
+at = [262, 202]
+dir = 6
+booth = 17
+
+[market_booth_18]
+look = 108
+map = "market"
+at = [262, 198]
+dir = 6
+booth = 18
+
+[market_booth_19]
+look = 108
+map = "market"
+at = [262, 194]
+dir = 6
+booth = 19
+
+[market_booth_20]
+look = 108
+map = "market"
+at = [262, 190]
+dir = 6
+booth = 20
+
+[market_booth_21]
+look = 108
+map = "market"
+at = [262, 186]
+dir = 6
+booth = 21
+
+[market_booth_22]
+look = 108
+map = "market"
+at = [262, 182]
+dir = 6
+booth = 22
+
+[market_booth_23]
+look = 108
+map = "market"
+at = [262, 178]
+dir = 6
+booth = 23
+
+[market_booth_24]
+look = 108
+map = "market"
+at = [262, 174]
+dir = 6
+booth = 24
+
+[market_booth_25]
+look = 108
+map = "market"
+at = [237, 217]
+dir = 6
+booth = 25
+
+[market_booth_26]
+look = 108
+map = "market"
+at = [237, 213]
+dir = 6
+booth = 26
+
+[market_booth_27]
+look = 108
+map = "market"
+at = [237, 209]
+dir = 6
+booth = 27
+
+[market_booth_28]
+look = 108
+map = "market"
+at = [237, 205]
+dir = 6
+booth = 28
+
+[market_booth_29]
+look = 108
+map = "market"
+at = [237, 201]
+dir = 6
+booth = 29
+
+[market_booth_30]
+look = 108
+map = "market"
+at = [237, 197]
+dir = 6
+booth = 30
+
+[market_booth_31]
+look = 108
+map = "market"
+at = [237, 193]
+dir = 6
+booth = 31
+
+[market_booth_32]
+look = 108
+map = "market"
+at = [237, 189]
+dir = 6
+booth = 32
+
+[market_booth_33]
+look = 108
+map = "market"
+at = [237, 185]
+dir = 6
+booth = 33
+
+[market_booth_34]
+look = 108
+map = "market"
+at = [237, 181]
+dir = 6
+booth = 34
+
+[market_booth_35]
+look = 108
+map = "market"
+at = [237, 177]
+dir = 6
+booth = 35
+
+[market_booth_36]
+look = 108
+map = "market"
+at = [237, 173]
+dir = 6
+booth = 36
+
+[market_booth_37]
+look = 108
+map = "market"
+at = [230, 217]
+dir = 6
+booth = 37
+
+[market_booth_38]
+look = 108
+map = "market"
+at = [230, 213]
+dir = 6
+booth = 38
+
+[market_booth_39]
+look = 108
+map = "market"
+at = [230, 209]
+dir = 6
+booth = 39
+
+[market_booth_40]
+look = 108
+map = "market"
+at = [230, 205]
+dir = 6
+booth = 40
+
+[market_booth_41]
+look = 108
+map = "market"
+at = [230, 201]
+dir = 6
+booth = 41
+
+[market_booth_42]
+look = 108
+map = "market"
+at = [230, 197]
+dir = 6
+booth = 42
+
+[market_booth_43]
+look = 108
+map = "market"
+at = [230, 193]
+dir = 6
+booth = 43
+
+[market_booth_44]
+look = 108
+map = "market"
+at = [230, 189]
+dir = 6
+booth = 44
+
+[market_booth_45]
+look = 108
+map = "market"
+at = [230, 185]
+dir = 6
+booth = 45
+
+[market_booth_46]
+look = 108
+map = "market"
+at = [230, 181]
+dir = 6
+booth = 46
+
+[market_booth_47]
+look = 108
+map = "market"
+at = [230, 177]
+dir = 6
+booth = 47
+
+[market_booth_48]
+look = 108
+map = "market"
+at = [230, 173]
+dir = 6
+booth = 48
+
+[market_booth_49]
+look = 108
+map = "market"
+at = [217, 268]
+dir = 6
+booth = 49
+
+[market_booth_50]
+look = 108
+map = "market"
+at = [217, 263]
+dir = 6
+booth = 50
+
+[market_booth_51]
+look = 108
+map = "market"
+at = [217, 258]
+dir = 6
+booth = 51
+
+[market_booth_52]
+look = 108
+map = "market"
+at = [217, 253]
+dir = 6
+booth = 52
+
+[market_booth_53]
+look = 108
+map = "market"
+at = [217, 248]
+dir = 6
+booth = 53
+
+[market_booth_54]
+look = 108
+map = "market"
+at = [217, 243]
+dir = 6
+booth = 54
+
+[market_booth_55]
+look = 108
+map = "market"
+at = [210, 268]
+dir = 6
+booth = 55
+
+[market_booth_56]
+look = 108
+map = "market"
+at = [210, 263]
+dir = 6
+booth = 56
+
+[market_booth_57]
+look = 108
+map = "market"
+at = [210, 258]
+dir = 6
+booth = 57
+
+[market_booth_58]
+look = 108
+map = "market"
+at = [210, 253]
+dir = 6
+booth = 58
+
+[market_booth_59]
+look = 108
+map = "market"
+at = [210, 248]
+dir = 6
+booth = 59
+
+[market_booth_60]
+look = 108
+map = "market"
+at = [210, 243]
+dir = 6
+booth = 60
+
+[market_booth_61]
+look = 108
+map = "market"
+at = [185, 268]
+dir = 6
+booth = 61
+
+[market_booth_62]
+look = 108
+map = "market"
+at = [185, 263]
+dir = 6
+booth = 62
+
+[market_booth_63]
+look = 108
+map = "market"
+at = [185, 258]
+dir = 6
+booth = 63
+
+[market_booth_64]
+look = 108
+map = "market"
+at = [185, 253]
+dir = 6
+booth = 64
+
+[market_booth_65]
+look = 108
+map = "market"
+at = [185, 248]
+dir = 6
+booth = 65
+
+[market_booth_66]
+look = 108
+map = "market"
+at = [185, 243]
+dir = 6
+booth = 66
+
+[market_booth_67]
+look = 108
+map = "market"
+at = [178, 268]
+dir = 6
+booth = 67
+
+[market_booth_68]
+look = 108
+map = "market"
+at = [178, 263]
+dir = 6
+booth = 68
+
+[market_booth_69]
+look = 108
+map = "market"
+at = [178, 258]
+dir = 6
+booth = 69
+
+[market_booth_70]
+look = 108
+map = "market"
+at = [178, 253]
+dir = 6
+booth = 70
+
+[market_booth_71]
+look = 108
+map = "market"
+at = [178, 248]
+dir = 6
+booth = 71
+
+[market_booth_72]
+look = 108
+map = "market"
+at = [178, 243]
+dir = 6
+booth = 72
+
+[market_booth_73]
+look = 108
+map = "market"
+at = [205, 152]
+dir = 6
+booth = 73
+
+[market_booth_74]
+look = 108
+map = "market"
+at = [205, 147]
+dir = 6
+booth = 74
+
+[market_booth_75]
+look = 108
+map = "market"
+at = [205, 142]
+dir = 6
+booth = 75
+
+[market_booth_76]
+look = 108
+map = "market"
+at = [205, 137]
+dir = 6
+booth = 76
+
+[market_booth_77]
+look = 108
+map = "market"
+at = [205, 132]
+dir = 6
+booth = 77
+
+[market_booth_78]
+look = 108
+map = "market"
+at = [205, 127]
+dir = 6
+booth = 78
+
+[market_booth_79]
+look = 108
+map = "market"
+at = [198, 152]
+dir = 6
+booth = 79
+
+[market_booth_80]
+look = 108
+map = "market"
+at = [198, 147]
+dir = 6
+booth = 80
+
+[market_booth_81]
+look = 108
+map = "market"
+at = [198, 142]
+dir = 6
+booth = 81
+
+[market_booth_82]
+look = 108
+map = "market"
+at = [198, 137]
+dir = 6
+booth = 82
+
+[market_booth_83]
+look = 108
+map = "market"
+at = [198, 132]
+dir = 6
+booth = 83
+
+[market_booth_84]
+look = 108
+map = "market"
+at = [198, 127]
+dir = 6
+booth = 84
+
+[market_booth_85]
+look = 108
+map = "market"
+at = [173, 152]
+dir = 6
+booth = 85
+
+[market_booth_86]
+look = 108
+map = "market"
+at = [173, 147]
+dir = 6
+booth = 86
+
+[market_booth_87]
+look = 108
+map = "market"
+at = [173, 142]
+dir = 6
+booth = 87
+
+[market_booth_88]
+look = 108
+map = "market"
+at = [173, 137]
+dir = 6
+booth = 88
+
+[market_booth_89]
+look = 108
+map = "market"
+at = [173, 132]
+dir = 6
+booth = 89
+
+[market_booth_90]
+look = 108
+map = "market"
+at = [173, 127]
+dir = 6
+booth = 90
+
+[market_booth_91]
+look = 108
+map = "market"
+at = [166, 152]
+dir = 6
+booth = 91
+
+[market_booth_92]
+look = 108
+map = "market"
+at = [166, 147]
+dir = 6
+booth = 92
+
+[market_booth_93]
+look = 108
+map = "market"
+at = [166, 142]
+dir = 6
+booth = 93
+
+[market_booth_94]
+look = 108
+map = "market"
+at = [166, 137]
+dir = 6
+booth = 94
+
+[market_booth_95]
+look = 108
+map = "market"
+at = [166, 132]
+dir = 6
+booth = 95
+
+[market_booth_96]
+look = 108
+map = "market"
+at = [166, 127]
+dir = 6
+booth = 96
+
+[market_booth_97]
+look = 108
+map = "market"
+at = [157, 217]
+dir = 6
+booth = 97
+
+[market_booth_98]
+look = 108
+map = "market"
+at = [157, 213]
+dir = 6
+booth = 98
+
+[market_booth_99]
+look = 108
+map = "market"
+at = [157, 209]
+dir = 6
+booth = 99
+
+[market_booth_100]
+look = 108
+map = "market"
+at = [157, 205]
+dir = 6
+booth = 100
+
+[market_booth_101]
+look = 108
+map = "market"
+at = [157, 201]
+dir = 6
+booth = 101
+
+[market_booth_102]
+look = 108
+map = "market"
+at = [157, 197]
+dir = 6
+booth = 102
+
+[market_booth_103]
+look = 108
+map = "market"
+at = [157, 193]
+dir = 6
+booth = 103
+
+[market_booth_104]
+look = 108
+map = "market"
+at = [157, 189]
+dir = 6
+booth = 104
+
+[market_booth_105]
+look = 108
+map = "market"
+at = [157, 185]
+dir = 6
+booth = 105
+
+[market_booth_106]
+look = 108
+map = "market"
+at = [157, 181]
+dir = 6
+booth = 106
+
+[market_booth_107]
+look = 108
+map = "market"
+at = [157, 177]
+dir = 6
+booth = 107
+
+[market_booth_108]
+look = 108
+map = "market"
+at = [157, 173]
+dir = 6
+booth = 108
+
+[market_booth_109]
+look = 108
+map = "market"
+at = [150, 217]
+dir = 6
+booth = 109
+
+[market_booth_110]
+look = 108
+map = "market"
+at = [150, 213]
+dir = 6
+booth = 110
+
+[market_booth_111]
+look = 108
+map = "market"
+at = [150, 209]
+dir = 6
+booth = 111
+
+[market_booth_112]
+look = 108
+map = "market"
+at = [150, 205]
+dir = 6
+booth = 112
+
+[market_booth_113]
+look = 108
+map = "market"
+at = [150, 201]
+dir = 6
+booth = 113
+
+[market_booth_114]
+look = 108
+map = "market"
+at = [150, 197]
+dir = 6
+booth = 114
+
+[market_booth_115]
+look = 108
+map = "market"
+at = [150, 193]
+dir = 6
+booth = 115
+
+[market_booth_116]
+look = 108
+map = "market"
+at = [150, 189]
+dir = 6
+booth = 116
+
+[market_booth_117]
+look = 108
+map = "market"
+at = [150, 185]
+dir = 6
+booth = 117
+
+[market_booth_118]
+look = 108
+map = "market"
+at = [150, 181]
+dir = 6
+booth = 118
+
+[market_booth_119]
+look = 108
+map = "market"
+at = [150, 177]
+dir = 6
+booth = 119
+
+[market_booth_120]
+look = 108
+map = "market"
+at = [150, 173]
+dir = 6
+booth = 120
+
+[market_booth_121]
+look = 108
+map = "market"
+at = [125, 217]
+dir = 6
+booth = 121
+
+[market_booth_122]
+look = 108
+map = "market"
+at = [125, 213]
+dir = 6
+booth = 122
+
+[market_booth_123]
+look = 108
+map = "market"
+at = [125, 209]
+dir = 6
+booth = 123
+
+[market_booth_124]
+look = 108
+map = "market"
+at = [125, 205]
+dir = 6
+booth = 124
+
+[market_booth_125]
+look = 108
+map = "market"
+at = [125, 201]
+dir = 6
+booth = 125
+
+[market_booth_126]
+look = 108
+map = "market"
+at = [125, 197]
+dir = 6
+booth = 126
+
+[market_booth_127]
+look = 108
+map = "market"
+at = [125, 193]
+dir = 6
+booth = 127
+
+[market_booth_128]
+look = 108
+map = "market"
+at = [125, 189]
+dir = 6
+booth = 128
+
+[market_booth_129]
+look = 108
+map = "market"
+at = [125, 185]
+dir = 6
+booth = 129
+
+[market_booth_130]
+look = 108
+map = "market"
+at = [125, 181]
+dir = 6
+booth = 130
+
+[market_booth_131]
+look = 108
+map = "market"
+at = [125, 177]
+dir = 6
+booth = 131
+
+[market_booth_132]
+look = 108
+map = "market"
+at = [125, 173]
+dir = 6
+booth = 132
+
+[market_booth_133]
+look = 108
+map = "market"
+at = [118, 217]
+dir = 6
+booth = 133
+
+[market_booth_134]
+look = 108
+map = "market"
+at = [118, 213]
+dir = 6
+booth = 134
+
+[market_booth_135]
+look = 108
+map = "market"
+at = [118, 209]
+dir = 6
+booth = 135
+
+[market_booth_136]
+look = 108
+map = "market"
+at = [118, 205]
+dir = 6
+booth = 136
+
+[market_booth_137]
+look = 108
+map = "market"
+at = [118, 201]
+dir = 6
+booth = 137
+
+[market_booth_138]
+look = 108
+map = "market"
+at = [118, 197]
+dir = 6
+booth = 138
+
+[market_booth_139]
+look = 108
+map = "market"
+at = [118, 193]
+dir = 6
+booth = 139
+
+[market_booth_140]
+look = 108
+map = "market"
+at = [118, 189]
+dir = 6
+booth = 140
+
+[market_booth_141]
+look = 108
+map = "market"
+at = [118, 185]
+dir = 6
+booth = 141
+
+[market_booth_142]
+look = 108
+map = "market"
+at = [118, 181]
+dir = 6
+booth = 142
+
+[market_booth_143]
+look = 108
+map = "market"
+at = [118, 177]
+dir = 6
+booth = 143
+
+[market_booth_144]
+look = 108
+map = "market"
+at = [118, 173]
+dir = 6
+booth = 144

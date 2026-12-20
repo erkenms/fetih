@@ -419,6 +419,8 @@ struct Game {
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
+    /// Empty booth flag we are walking to: `(npc_id, seat_cell)`.
+    pending_booth: Option<(u32, IVec2)>,
     kinds: &'static HashMap<String, Kind>,
     monsters: Vec<Monster>,
     rng: Rng,
@@ -827,6 +829,7 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             pickup: None,
+            pending_booth: None,
             kinds,
             monsters: Vec::new(),
             rng: Rng(0x2537),
@@ -998,15 +1001,52 @@ impl Game {
                 self.foe = Some(id);
                 return true;
             }
+            if let Some(npc_id) = self
+                .online
+                .npcs
+                .iter()
+                .find(|n| n.booth_sign.as_ref().is_some_and(|(o, _)| *o == id))
+                .map(|n| n.id)
+            {
+                self.target = None;
+                self.pickup = None;
+                self.send_synced(net::Up::NpcTalk(npc_id));
+                return true;
+            }
         }
         if let Some(i) = self.online.npc_at(p) {
             let id = self.online.npcs[i].id;
-            self.online.npcs[i].greet(now, self.hero.pos);
+            let is_booth = self.online.npcs[i].booth.is_some();
+            let occupied = self.online.npcs[i].booth_sign.is_some();
+            let cell = self.online.npcs[i].cell;
+            if !is_booth {
+                self.online.npcs[i].greet(now, self.hero.pos);
+            }
             self.target = None;
             self.pickup = None;
-            self.send_synced(net::Up::NpcTalk(id));
+            self.pending_booth = None;
+            if is_booth && !occupied {
+                let seat = cell + IVec2::new(2, 0);
+                if self.hero.cell == seat {
+                    self.send_synced(net::Up::NpcTalk(id));
+                } else {
+                    self.pending_booth = Some((id, seat));
+                    self.hero.walk_to(&self.world, seat);
+                }
+            } else {
+                if is_booth
+                    && self.online.npcs[i]
+                        .booth_sign
+                        .as_ref()
+                        .is_some_and(|(o, _)| *o == self.online.id)
+                {
+                    self.ui.show_booth();
+                }
+                self.send_synced(net::Up::NpcTalk(id));
+            }
             return true;
         }
+        self.pending_booth = None;
         if !self.hero.vortex(now)
             && let Some(i) = self
                 .monster_at(p)
@@ -3524,6 +3564,14 @@ impl Game {
             self.sound.play(&self.vfs, "sound/KOflash.wav");
         }
         if !self.hero.busy()
+            && let Some((npc_id, seat)) = self.pending_booth
+        {
+            self.pending_booth = None;
+            if (self.hero.cell - seat).abs().max_element() <= 1 {
+                self.send_synced(net::Up::NpcTalk(npc_id));
+            }
+        }
+        if !self.hero.busy()
             && let Some(target) = self.pickup
         {
             self.pickup = None;
@@ -4474,6 +4522,23 @@ impl Game {
                 f.reflect_role(first, feet.y + 32.0);
             }
         };
+        // Draw occupied booth carpets underneath heroes and NPC flags.
+        for n in &mut self.online.npcs {
+            let ground = n.ground;
+            if let Some((carpet, pos, hull)) = &mut n.carpet {
+                let pose = Pose {
+                    feet: *pos,
+                    lift: 0.0,
+                    ground,
+                    facing_deg: 225.0,
+                    action: role::NPC_STANDBY,
+                    frame: 0.0,
+                    scale: role::ROLE_SCALE,
+                    r_weapon_scale: 1.0,
+                };
+                *hull = draw_model_hull(carpet, &pose, gfx, f).1;
+            }
+        }
         for i in order {
             if let Some(s) = visible.get(i) {
                 let at = if s.frames.len() > 1 && s.interval > 0 {
@@ -5297,16 +5362,91 @@ impl Game {
                     draw_monster_tag(gfx, &mut self.ui_frame, m);
                 }
             }
-            // NPC names always show above their heads in yellow.
+            // NPC names always show above their heads in yellow; booths show their number or hawk.
             for n in &self.online.npcs {
+                let (label, color) = if let Some(num) = n.booth {
+                    match &n.booth_sign {
+                        Some((_, hawk)) if !hawk.is_empty() => (hawk.clone(), argb(0xff00ffff)),
+                        Some((owner, _)) => {
+                            let owner_name = if *owner == self.online.id {
+                                self.hero.name.as_str()
+                            } else {
+                                self.online
+                                    .peers
+                                    .iter()
+                                    .find(|p| p.id == *owner)
+                                    .map_or("", |p| p.name.as_str())
+                            };
+                            (
+                                data::text("booth_title").replace("%s", owner_name),
+                                argb(0xffffff00),
+                            )
+                        }
+                        None => (
+                            data::text("booth_number").replace("%s", &num.to_string()),
+                            argb(0xffe0c070),
+                        ),
+                    }
+                } else {
+                    (n.name.clone(), argb(0xffffff00))
+                };
+                if label.is_empty() {
+                    continue;
+                }
+                if let Some(num) = n.booth {
+                    // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
+                    let bg_path = "data/interface/Style01/Stall/NumBG.dds";
+                    let at = to_screen(n.pos + Vec2::new(-25.0, -100.0 - n.ground));
+                    let s = camera.scale / dpi;
+                    if on_screen(at) && gfx.texture_size(bg_path).is_some() {
+                        self.ui_frame.quad(
+                            bg_path,
+                            at,
+                            Vec2::new(64.0, 64.0) * s,
+                            [0.0, 0.0, 1.0, 1.0],
+                            [1.0; 4],
+                        );
+                        let digits = num.to_string();
+                        let count = digits.len() as i32;
+                        let step_x = 12.0 * s;
+                        let step_y = -5.0 * s;
+                        let half = if count == 1 {
+                            0
+                        } else {
+                            let h = (count / 2) * 12;
+                            if count % 2 > 0 { h + 6 } else { h }
+                        } as f32;
+                        let (base_x, base_y) = if count == 1 { (13.0, 12.0) } else { (18.0, 15.0) };
+                        let mut dx = at.x + (base_x - half) * s;
+                        let mut dy = at.y + base_y * s;
+                        for ch in digits.bytes() {
+                            if ch.is_ascii_digit() {
+                                let dpath =
+                                    format!("data/interface/Style01/Stall/{}.dds", ch as char);
+                                if gfx.texture_size(&dpath).is_some() {
+                                    self.ui_frame.quad(
+                                        &dpath,
+                                        Vec2::new(dx, dy),
+                                        Vec2::new(16.0 * s, 32.0 * s),
+                                        [0.0, 0.0, 1.0, 1.0],
+                                        [1.0; 4],
+                                    );
+                                }
+                                dx += step_x;
+                                dy += step_y;
+                            }
+                        }
+                    }
+                    continue;
+                }
                 let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
                 if on_screen(head) {
                     let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
                     self.ui.role_name(
                         gfx,
                         &mut self.ui_frame,
-                        &n.name,
-                        argb(0xffffff00),
+                        &label,
+                        color,
                         argb(0xff000000),
                         top,
                         dpi,
@@ -5397,8 +5537,11 @@ impl Game {
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left);
         } else if !self.hero.dead() {
-            self.kills
-                .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
+            self.ui.booth_buttons(gfx, &mut self.hud_frame);
+            if !self.ui.booth_active() {
+                self.kills
+                    .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
+            }
         }
         self.ui.status_line(
             gfx,
@@ -7404,10 +7547,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         .online
                         .npcs
                         .iter()
-                        .position(|n| n.name == who || n.id.to_string() == who)
+                        .position(|n| {
+                            n.name == who
+                                || n.id.to_string() == who
+                                || n.booth.is_some_and(|b| format!("booth_{b}") == who)
+                        })
                         .with_context(|| format!("no NPC {who} in sight"))?;
                     let id = game.online.npcs[i].id;
-                    game.online.npcs[i].greet(now, game.hero.pos);
+                    if game.online.npcs[i].booth.is_none() {
+                        game.online.npcs[i].greet(now, game.hero.pos);
+                    }
                     game.send_synced(net::Up::NpcTalk(id));
                 }
                 "npc" => {

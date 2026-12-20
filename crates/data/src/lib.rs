@@ -311,6 +311,8 @@ pub enum Job {
     Bank,
     Beautician,
     Barber,
+    /// A market booth carpet with its displayed booth number.
+    Booth(u32),
     /// Performs marriage; `divorce` also grants divorce for 3 Meteors (Love Stone).
     Marriage {
         divorce: bool,
@@ -1590,6 +1592,7 @@ struct RawNpc {
     matchmaker: bool,
     #[serde(default)]
     love_stone: bool,
+    booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
     #[serde(default)]
@@ -1898,7 +1901,8 @@ fn load(lang: Lang) -> Result<Data, String> {
                     && !n.beautician
                     && !n.barber
                     && !n.matchmaker
-                    && !n.love_stone =>
+                    && !n.love_stone
+                    && n.booth.is_none() =>
             {
                 let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
                 Some(Job::Promotes(class.ok_or_else(|| {
@@ -1909,30 +1913,53 @@ fn load(lang: Lang) -> Result<Data, String> {
                 return Err(format!("{file}: a class master does nothing else"));
             }
             (None, true)
-                if n.bank && !n.beautician && !n.barber && !n.matchmaker && !n.love_stone =>
+                if n.bank
+                    && !n.beautician
+                    && !n.barber
+                    && !n.matchmaker
+                    && !n.love_stone
+                    && n.booth.is_none() =>
             {
                 Some(Job::Bank)
             }
             _ if n.bank => {
                 return Err(format!("{file}: a banker does nothing else"));
             }
-            (None, true) if n.beautician && !n.barber && !n.matchmaker && !n.love_stone => {
+            (None, true)
+                if n.beautician
+                    && !n.barber
+                    && !n.matchmaker
+                    && !n.love_stone
+                    && n.booth.is_none() =>
+            {
                 Some(Job::Beautician)
             }
             _ if n.beautician => {
                 return Err(format!("{file}: a beautician does nothing else"));
             }
-            (None, true) if n.barber && !n.matchmaker && !n.love_stone => Some(Job::Barber),
+            (None, true)
+                if n.barber && !n.matchmaker && !n.love_stone && n.booth.is_none() =>
+            {
+                Some(Job::Barber)
+            }
             _ if n.barber => {
                 return Err(format!("{file}: a barber does nothing else"));
             }
-            (None, true) if n.matchmaker && !n.love_stone => Some(Job::Marriage { divorce: false }),
+            (None, true) if n.matchmaker && !n.love_stone && n.booth.is_none() => {
+                Some(Job::Marriage { divorce: false })
+            }
             _ if n.matchmaker => {
                 return Err(format!("{file}: a matchmaker does nothing else"));
             }
-            (None, true) if n.love_stone => Some(Job::Marriage { divorce: true }),
+            (None, true) if n.love_stone && n.booth.is_none() => {
+                Some(Job::Marriage { divorce: true })
+            }
             _ if n.love_stone => {
                 return Err(format!("{file}: a love stone does nothing else"));
+            }
+            (None, true) if n.booth.is_some() => n.booth.map(Job::Booth),
+            _ if n.booth.is_some() => {
+                return Err(format!("{file}: a booth does nothing else"));
             }
             (Some(_), _) if n.face.is_some() => {
                 return Err(format!("{file}: a shop has no `face`"));
@@ -1971,8 +1998,13 @@ fn load(lang: Lang) -> Result<Data, String> {
             (None, true) => None,
             (Some(_), false) => return Err(format!("{file}: either `sells` or destinations")),
         };
+        let name = if n.booth.is_some() {
+            words.get(&key).unwrap_or_default()
+        } else {
+            words.get(&key)?
+        };
         npcs.push(Npc {
-            name: words.get(&key)?,
+            name,
             key,
             look: n.look,
             place: Place {

@@ -22,6 +22,7 @@ use crate::text::{Font, PX};
 use crate::world::World;
 
 mod bank;
+mod booth;
 pub mod bar;
 pub mod cards;
 mod face;
@@ -198,9 +199,10 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 12] = [
+const GROUPS: [(&str, &[&str]); 13] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
+    ("booth", &["booth"]),
     ("212", &["212"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("258", &["258"]),
@@ -1330,6 +1332,8 @@ enum ChatFocus {
     Whisper(usize),
     BankName,
     BankSilver,
+    BoothPrice,
+    BoothHawk,
     Donation,
     TradeSilver,
     NpcInput,
@@ -2067,10 +2071,12 @@ pub struct Ui {
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
     bank: Option<bank::BankUi>,
+    booth: Option<booth::BoothUi>,
     face: Option<face::FaceUi>,
     pub face_pick: Option<u16>,
     pub nobility: nobility::Nobility,
     pub bank_acts: Vec<net::BankAction>,
+    pub booth_acts: Vec<net::BoothAction>,
     shop: Option<ShopUi>,
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
@@ -2196,6 +2202,7 @@ impl Ui {
             }
         }
         Self::register_view_controls(&mut controls);
+        Self::register_booth_controls(&mut controls);
         for (key, x, y, w, h) in [
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
@@ -2517,10 +2524,12 @@ impl Ui {
             npc_dialog: None,
             npc_replies: Vec::new(),
             bank: None,
+            booth: None,
             face: None,
             face_pick: None,
             nobility: Default::default(),
             bank_acts: vec![],
+            booth_acts: vec![],
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
@@ -2999,6 +3008,7 @@ impl Ui {
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, dpi);
         self.bank_window(gfx, f, dpi, now);
+        self.booth_window(gfx, f, dpi, now);
         self.face_window(gfx, f, dpi);
         self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
@@ -3641,6 +3651,7 @@ impl Ui {
             || self.action_panel.take().is_some()
             || self.subclass_ask.take().is_some()
             || self.cancel_bank_buy()
+            || self.cancel_booth_prompt()
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
@@ -3657,6 +3668,8 @@ impl Ui {
             self.trade_acts.push(TradeAct::Cancel);
         } else if self.face_open() {
             self.close_face();
+        } else if self.booth_visible() {
+            self.dismiss_booth_window();
         } else if self.shop_open() {
             self.close_shop();
         } else if self.view_equip.take().is_some() {
@@ -3681,6 +3694,8 @@ impl Ui {
             self.subclass_click("452-ok");
         } else if self.bank_buying() {
             self.bank_click("bank-ok");
+        } else if self.booth_prompt_open() {
+            self.confirm_booth_prompt();
         } else if let Some(d) = &self.npc_dialog {
             if d.dialog.input.is_some() {
                 self.chat_focus = ChatFocus::NpcInput;
@@ -4032,6 +4047,8 @@ impl Ui {
             ChatFocus::BankName => self.bank.as_mut().map(|b| &mut b.name),
             ChatFocus::Donation => self.nobility.amount.as_mut(),
             ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
+            ChatFocus::BoothPrice => self.booth.as_mut().map(|b| &mut b.price),
+            ChatFocus::BoothHawk => self.booth.as_mut().map(|b| &mut b.hawk),
             ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
             ChatFocus::NpcInput => self.npc_dialog.as_mut().map(|d| &mut d.input),
             ChatFocus::TreeSearch => Some(&mut self.tree_search),
@@ -4042,7 +4059,10 @@ impl Ui {
     pub fn chat_text(&mut self, s: &str) {
         let digits_only = matches!(
             self.chat_focus,
-            ChatFocus::TradeSilver | ChatFocus::BankSilver | ChatFocus::Donation
+            ChatFocus::TradeSilver
+                | ChatFocus::BankSilver
+                | ChatFocus::BoothPrice
+                | ChatFocus::Donation
         );
         if let Some(input) = self.active_input() {
             if digits_only {
@@ -4084,6 +4104,14 @@ impl Ui {
                         "bank-deposit"
                     });
                     self.chat_focus = ChatFocus::None;
+                    true
+                }
+                ChatFocus::BoothPrice => {
+                    self.booth_click("booth-price-ok");
+                    true
+                }
+                ChatFocus::BoothHawk => {
+                    self.booth_click("booth-hawk-ok");
                     true
                 }
                 ChatFocus::Donation => {
@@ -6193,9 +6221,15 @@ impl Ui {
                 size,
                 !self.dragging() && hovered == Some(Spot::Bag(i)),
             );
+            if self.booth_locked(net::BankSlot::Bag(i)) {
+                let (lp, ls) = grid_rect(f, pos, size);
+                kit::fill(gfx, f, lp, ls, [0.0, 0.0, 0.0, 0.45]);
+                kit::outline(gfx, f, lp, ls, kit::BRASS);
+            }
         }
         if let Some(stack) = self
-            .bank_drag()
+            .booth_drag()
+            .or_else(|| self.bank_drag())
             .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
             && self.hit(self.mouse).is_some_and(|k| k.starts_with("bag "))
         {
@@ -6514,6 +6548,7 @@ impl Ui {
             || self.held.is_some()
             || self.bar.held.is_some()
             || self.bank_drag().is_some()
+            || self.booth_drag().is_some()
     }
 
     /// The spell under the mouse: on the skill row, the item bar or a slot's chooser.
@@ -6595,7 +6630,8 @@ impl Ui {
             return;
         }
         if let Some(stack) = self
-            .bank_drag()
+            .booth_drag()
+            .or_else(|| self.bank_drag())
             .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
         {
             let size = footprint(stack.id);
@@ -6673,6 +6709,11 @@ impl Ui {
         let (item, price_line) =
             if let Some(item) = self.view_item_under_mouse() {
                 (item, None)
+            } else if let Some((item, price)) = self.booth_item_under_mouse() {
+                (
+                    item,
+                    Some(data::text("tip_price").replace("%s", &data::number(price))),
+                )
             } else if let Some(stack) = self.bank_item().and_then(|(_, s)| data::get().item(s.id)) {
                 (stack, None)
             } else if let Some(item) = shop_item {
@@ -6933,6 +6974,10 @@ impl Ui {
         if key.starts_with("tree-") {
             return self.tree_press(key);
         }
+        if key.starts_with("booth-") {
+            self.booth_press(&key);
+            return Hit::Handled;
+        }
         if key.starts_with("bank-") {
             // Fields take focus and items are picked up on the press; buttons wait for release.
             if matches!(key.as_str(), "bank-name" | "bank-silver" | "bank-grid")
@@ -6975,6 +7020,10 @@ impl Ui {
                 return Hit::Click;
             }
             if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
+                if matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i))) {
+                    self.notice("booth_locked");
+                    return Hit::Handled;
+                }
                 self.drag = Some(spot);
             }
             return Hit::Handled;
@@ -7019,6 +7068,12 @@ impl Ui {
             self.moving.take()
         };
         self.whisper_moving = None;
+        if let Some(key) = down.as_deref().filter(|k| k.starts_with("booth-")) {
+            if self.hit(self.mouse) == Some(key) {
+                self.booth_click(key);
+            }
+            return Hit::Handled;
+        }
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("bank-")) {
             if self.hit(self.mouse) == Some(key) {
                 self.bank_click(key);
@@ -7081,6 +7136,9 @@ impl Ui {
             && self.hit(self.mouse) == Some(key)
         {
             return self.activate(key);
+        }
+        if self.booth_drop() {
+            return Hit::Handled;
         }
         if self.bank_drop() {
             return Hit::Handled;
@@ -7264,6 +7322,9 @@ impl Ui {
     /// A right click uses a bagged item or a slot of the item bar, or puts a worn item back in
     /// the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
+        if self.booth_right_click() {
+            return Hit::Click;
+        }
         if let Some(key) = self.hit(self.mouse).map(str::to_owned) {
             if self.try_buy_shop(&key) {
                 return Hit::Click;
@@ -7279,7 +7340,9 @@ impl Ui {
                 Hit::Missed
             };
         };
-        if self.spot_offered(spot) {
+        if self.spot_offered(spot)
+            || matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i)))
+        {
             return Hit::Handled;
         }
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
@@ -7303,6 +7366,10 @@ impl Ui {
     pub fn activate(&mut self, key: &str) -> Hit {
         if key.starts_with("noble-") {
             self.noble_click(key);
+            return Hit::Click;
+        }
+        if key.starts_with("booth-") {
+            self.booth_click(key);
             return Hit::Click;
         }
         if let (Some(k), Some(id)) = (

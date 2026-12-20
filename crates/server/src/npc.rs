@@ -90,6 +90,7 @@ pub enum Reply {
     OpenShop,
     OpenBank,
     OpenFace,
+    OpenBooth,
     ChangeHair(u32),
     Marriage(u8),
     /// Makes the hero this profession, for one of `item`.
@@ -121,6 +122,7 @@ pub struct Npc {
     pub barber: bool,
     pub marry: bool,
     pub divorce: bool,
+    pub booth: Option<u32>,
     handler: Handler,
 }
 
@@ -158,6 +160,7 @@ impl Npc {
             barber: false,
             marry: false,
             divorce: false,
+            booth: None,
             handler: std::sync::Arc::new(handler),
         }
     }
@@ -228,6 +231,10 @@ pub fn from_data() -> Vec<Npc> {
             barber: matches!(npc.job, Some(Job::Barber)),
             marry: matches!(npc.job, Some(Job::Marriage { .. })),
             divorce: matches!(npc.job, Some(Job::Marriage { divorce: true })),
+            booth: match npc.job {
+                Some(Job::Booth(n)) => Some(n),
+                _ => None,
+            },
             ..from(id, npc)
         })
         .collect()
@@ -247,6 +254,11 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         Some(Job::Bank) => {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
                 Reply::OpenBank
+            });
+        }
+        Some(Job::Booth(_)) => {
+            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
+                Reply::OpenBooth
             });
         }
         Some(Job::Beautician) => {

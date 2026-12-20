@@ -161,10 +161,106 @@ pub enum BankAction {
     },
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BankSlot {
     Bag(usize),
     Tab(usize, usize),
+}
+
+pub const BOOTH_COLS: usize = 12;
+pub const BOOTH_ROWS: usize = 8;
+pub const BOOTH_SLOTS: usize = BOOTH_COLS * BOOTH_ROWS;
+pub const BOOTH_HAWK_LIMIT: usize = 64;
+pub const MAX_BOOTH_PRICE: u32 = 2_000_000_000;
+
+/// One item listing in a player's booth, referencing its locked bag or bank slot.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoothEntry {
+    pub cell: usize,
+    pub source: BankSlot,
+    pub stack: Stack,
+    pub price: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BoothItemView {
+    pub cell: usize,
+    pub stack: Stack,
+    pub price: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct BoothView {
+    pub owner: u32,
+    pub owner_name: String,
+    pub npc: u32,
+    pub number: u32,
+    pub hawk: String,
+    pub mine: bool,
+    pub items: Vec<BoothItemView>,
+    pub locked: Vec<BankSlot>,
+    pub can_restore: bool,
+}
+
+impl BoothView {
+    pub fn fits(&self, cell: usize, id: u32, skip: Option<usize>) -> bool {
+        use rules::gear::footprint;
+        if cell >= BOOTH_SLOTS {
+            return false;
+        }
+        let Some(mut cells) = footprint(cell, id, BOOTH_COLS, BOOTH_ROWS) else {
+            return false;
+        };
+        let mut occupied = [false; BOOTH_SLOTS];
+        for item in &self.items {
+            if Some(item.cell) != skip {
+                let Some(area) = footprint(item.cell, item.stack[0], BOOTH_COLS, BOOTH_ROWS) else {
+                    return false;
+                };
+                for c in area {
+                    occupied[c] = true;
+                }
+            }
+        }
+        !cells.any(|c| occupied[c])
+    }
+
+    pub fn at_cell(&self, cell: usize) -> Option<&BoothItemView> {
+        use rules::gear::footprint;
+        self.items.iter().find(|item| {
+            footprint(item.cell, item.stack[0], BOOTH_COLS, BOOTH_ROWS)
+                .is_some_and(|mut area| area.any(|c| c == cell))
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum BoothAction {
+    Add {
+        cell: usize,
+        source: BankSlot,
+        stack: Stack,
+        price: u32,
+    },
+    Move {
+        from: usize,
+        to: usize,
+    },
+    Reprice {
+        cell: usize,
+        price: u32,
+    },
+    Remove(usize),
+    Hawk(String),
+    RestoreLast,
+    OpenBank,
+    Close,
+    Buy {
+        owner: u32,
+        cell: usize,
+        stack: Stack,
+        price: u32,
+    },
 }
 
 pub const MIN_DONATION: u32 = 30_000;
@@ -207,6 +303,8 @@ pub struct Hero {
     pub pk_mode: PkMode,
     #[serde(skip)]
     pub bank: Bank,
+    #[serde(skip)]
+    pub last_booth: Vec<BoothEntry>,
     /// Bag, main and alternate sets, in the client's order; empty for a hero that has yet to play.
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
@@ -682,6 +780,7 @@ pub enum Up {
     },
     Donate(u32),
     Bank(BankAction),
+    Booth(BoothAction),
     /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
     SetFace(u16),
     /// Accept or decline a marriage proposal from hero `from`.
@@ -1170,6 +1269,13 @@ pub enum Down {
     Donated(u32, u64),
     BankOpen(Bank),
     BankUpdate(Bank),
+    BankClose,
+    BoothOpen(BoothView),
+    BoothClose,
+    BoothSign {
+        npc: u32,
+        sign: Option<(u32, String)>,
+    },
     /// Open `CDlgNpcFace` to pick a new hero avatar.
     FaceOpen,
     /// Hero `id` changed its avatar to this `playerface` ID.
