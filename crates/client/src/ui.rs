@@ -725,12 +725,12 @@ mod inventory_tests {
         assert!(!ui.chat_menu);
         ui.activate("174-1184");
         ui.chat_key(KeyCode::Tab, "Hero", 4100.0);
-        assert_eq!(ui.outgoing_channel().label(), "Hayalet");
+        assert_eq!(ui.outgoing_channel().label(), "Ghost");
         assert!(!CHANNELS.iter().any(|(c, _)| *c == Channel::Ghost));
         ui.chat_text("selam");
         assert!(ui.submit_chat("Hero", 4100.0));
         assert_eq!(ui.said.last().unwrap().0, net::GHOST_CHAT);
-        assert_eq!(ui.chat_messages.last().unwrap().channel.tag(), "[Hayalet]");
+        assert_eq!(ui.chat_messages.last().unwrap().channel.tag(), "[Ghost]");
         ui.chat_text("@Other private");
         assert!(!ui.submit_chat("Hero", 4200.0));
         let i = ui.open_whisper("Other", None);
@@ -747,7 +747,7 @@ mod inventory_tests {
         assert!(game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
         assert_eq!(
             game.ui.chat_messages.last().unwrap().channel.tag(),
-            "[Hayalet]"
+            "[Ghost]"
         );
     }
 
@@ -1100,7 +1100,7 @@ mod inventory_tests {
         assert!(ui.release(hero) == Hit::Gear);
         assert_eq!(ui.inv.get(body), armor);
         assert_eq!(ui.inv.get(bag), coat);
-        assert_eq!(ui.profession_name(hero.profession), "Savaşçı Ustası");
+        assert_eq!(ui.profession_name(hero.profession), "WarriorMaster");
     }
 
     #[test]
@@ -3960,14 +3960,14 @@ impl Ui {
         matches!(channel, Channel::Talk | Channel::Ghost)
     }
 
-    /// A line of `data/text.toml` from the system, by its key, `%s` filled with `name`.
-    pub fn notice(&mut self, text: &str, name: &str) {
-        let body = data::try_text(text).unwrap_or(text).replacen("%s", name, 1);
+    /// A line from the system.
+    pub fn notice(&mut self, line: impl Into<net::Line>) {
+        let line = line.into();
         self.log(ChatMessage {
             channel: Channel::System,
             sender: String::new(),
             target: String::new(),
-            body,
+            body: line.say(),
         });
     }
 
@@ -4180,7 +4180,7 @@ impl Ui {
         } else {
             text.parse::<u32>()
         }) else {
-            self.notice("no_silver", "");
+            self.notice("no_silver");
             return true;
         };
         if amount == t.silver {
@@ -4494,7 +4494,7 @@ impl Ui {
 
         let mut text_lines = Vec::new();
         for line in &dlg.dialog.text {
-            text_lines.extend(self.font.wrap(line, text_w, PX));
+            text_lines.extend(self.font.wrap(&line.say(), text_w, PX));
         }
         let mut y = TEXT_Y + text_lines.len() as f32 * line_h;
         if face.is_some() {
@@ -4511,7 +4511,7 @@ impl Ui {
         for pair in dlg.dialog.options.chunks(2) {
             let mut row_h = 0.0f32;
             for (col, opt) in pair.iter().enumerate() {
-                let wrapped = self.font.wrap(&opt.text, LINK_W, PX);
+                let wrapped = self.font.wrap(&opt.text.say(), LINK_W, PX);
                 let w = wrapped
                     .iter()
                     .map(|l| self.font.width(l, PX))
@@ -4531,7 +4531,10 @@ impl Ui {
 
         let input_meta = dlg.dialog.input.as_ref().map(|i| {
             let width = W - 2.0 * LINK_X[0] - 8.0 - 150.0 - 6.0 - 20.0;
-            (self.font.wrap(&i.prompt, width, PX), dlg.input.clone())
+            (
+                self.font.wrap(&i.prompt.say(), width, PX),
+                dlg.input.clone(),
+            )
         });
         let input_y = y + 4.0;
         if let Some((rows, _)) = &input_meta {
@@ -6981,7 +6984,7 @@ impl Ui {
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;
                 if self.picking_trader {
-                    self.notice("pick_trader", "");
+                    self.notice("pick_trader");
                 }
             }
             "revive" => return Hit::Revive,

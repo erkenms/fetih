@@ -3334,6 +3334,7 @@ dependencies = [
  "rusqlite",
  "store",
  "tiny_http",
+ "toml",
 ]
 
 [[package]]

@@ -1,0 +1,157 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `cardshow.ini`.
+
+[COACH_EXP_FIN]
+Name = "Aydınlat"
+TXT = "Tamamen aydınlatıldın."
+
+[COACH]
+Name = "Genci Aydınlat"
+TXT = "Bir Gençle aydınlatma paylaş."
+
+[BE_COACH]
+Name = "Emektar seni aydınlattı"
+TXT = "Bir emektardan aydınlatıldın."
+
+[GET_COACH_CHANCE]
+Name = "Aydınlanma Puanı edin"
+TXT = "VIP,Asalet,TcrbTopu kullanma,EjderTopu(Tcrb kazanmak için) ve Tcrbİksiri ekstra puan kazandırır."
+
+[GET_EXTRA_COACH_CHANCE]
+Name = "Ekstra EP edin"
+TXT = "Seviye %d VIP -- %d ekstra Aydınlanma Puanı"
+
+[CARD_YOUAREGOODMAN]
+Name = "Reddedildi!"
+TXT = "Çok kötü! Belki bir dahaki sefere!"
+
+[CARD_AGREERIDE]
+Name = "Sürüşü kabul et"
+TXT = "Sürüş talebi kabul edildi."
+
+[CARD_AHOLDHAND]
+Name = "Hoşça elele tutuş"
+TXT = "Umarım bu an sonsuza dek sürer!"
+
+[CARD_KISSTIP]
+Name = "Hoşça öp"
+TXT = "Aşık olmaktan kendimi alamıyorum..."
+
+[CARD_FHUGWALK]
+Name = "Aşk Gezintisi Reddedildi!"
+TXT = "Talebin reddedildi."
+
+[CARD_SHUGWALK]
+Name = "Beraber Gez"
+TXT = "Oh,kusursuz bir an."
+
+[CARD_FEMBRACE]
+Name = "Kucaklaşma Reddedildi"
+TXT = "Talebin reddedildi."
+
+[CARD_SEMBRACE]
+Name = "Sıkıca kucaklaş"
+TXT = "Hoş bir his."
+
+[CARD_HOLDHANDTIP]
+Name = "Hoşça elele tutuş"
+TXT = "Umarım bu an sonsuza dek sürer."
+
+[CARD_HUGWALKTIP]
+Name = "Beraber Şirince Gez..."
+TXT = "Oh,kusursuz bir an."
+
+[CARD_EMBRACETIP]
+Name = "Şirince Kucaklaş..."
+TXT = "Hoş bir his."
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH_CITY]
+Name = "Şehirde sür"
+TXT = "Şehirde sürüş bineğinin Soy Seviyesi 4 olduğunda mümkün."
+
+[MOUNT_MOUNT_REGION_FORBID]
+Name = "Burada sürüş yok"
+TXT = "Burada sürüş yok!"
+
+[MOUNT_APPEND_APPENDLEV_NOT_MATCH]
+Name = "Soy Seviyesi arttırma başarısız"
+TXT = "Bu bineğin Soy Seviyesini arttırma başarısız!"
+
+[MOUNT_APPEND_APPENDLEV_TOO_HIGH]
+Name = "Soy Seviyesi arttırma başarısız"
+TXT = "Minörün seviyesi Majörünkinden düşük olmalı."
+
+[MOUNT_MOUNT_NO_EQUITMENT]
+Name = "Binek Yok"
+TXT = "Bineğin bulunmamakta!"
+
+[MOUNT_MOUNT_SP_NOT_ENOUGH]
+Name = "Binilmez!"
+TXT = "Bineğe binmek 20 Direnç tutar."
+
+[MOUNT_MOUNT_DEAD]
+Name = "Ölüyken sürüş olmaz."
+TXT = "Ölüyken sürüş olmaz!"
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH]
+Name = "Soy Seviyesi çok düşük"
+TXT = "Bineğini Şehirde Seviye 4’te ve Markette Seviye 6’da sürebilirsin."
+
+[MOUNT_APPEND_EMPTY]
+Name = "Soy Seviyesi arttırılamaz"
+TXT = "Arttırılacak Bineğin yok!"
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH_MARKET]
+Name = "Markette Sür"
+TXT = "Bineği Markette sürüş Soy Seviyesi 6’da mümkün."
+
+[MOUNT_APPEND_NOT_SAME_TYPE]
+Name = "Soy Seviyesi arttırma başarısız"
+TXT = "Soy Seviyesi artırımı aynı binekle mümkün."
+
+[MOUNT_APPEND_NOT_MOUNT]
+Name = "Soy Seviyesi arttırma başarısız"
+TXT = "Soy Seviyesi artırımı aynı binekle mümkün."
+
+[MOUNT_APPEND_NEED_CHOOSE]
+Name = "Soy Seviyesi arttırma başarısız"
+TXT = "Soy Seviyesini arttırdıktan sonra bineğinin neslini seçmedin!"
+
+[MOUNT_BROWBEAT_NO_EQUITMENT]
+Name = "Önce bineğine bin"
+TXT = "Hortlak sadece sürüş yaparken mevcuttur. Bineğini sürmek için 'Semere Bin' e sağ tıkla."
+
+[MOUNT_BROWBEAT_APPENDLEV_NOT_ENOUGH]
+Name = "Hortlak başarısız"
+TXT = "Hortlak Soy Seviyesi 3’te ve Savaş Çığlığı Soy Seviyesi 9’da kullanılabilir."
+
+[MOUNT_BROWBEAT_SP_NOT_ENOUGH]
+Name = "Hortlak başarısız"
+TXT = "Binek Gücü Düşük! Hortlak Başarısız!"
+
+[MOUNT_JUMP_HEIGHT_LIMIT]
+Name = "Zıplama başarısız"
+TXT = "Orası çok uzak!"
+
+[MOUNT_JUMP_MOVEPOINT_LIMIT]
+Name = "Düşük Binek Gücü"
+TXT = "Binek gücü düşük! Onu yapamazsın!"
+
+[PresentLimit]
+Name = "Hediyeler sadece hediyelere uygulanabilir."
+TXT = "Hediyeler sadece hediyelere uygulanabilir."
+
+[ItemTimeOut]
+Name = "Vadesi dolmuş item sistem tarafından geri çekildi."
+TXT = "Vadesi dolmuş item sistem tarafından geri çekildi."
+
+[NONSUCH_TIME_OUT]
+Name = "Vade"
+TXT = "Efektin vadesi doldu ve kayboldu."
+
+[CARD_DOUBLEDANCETIP]
+Name = "Kabul"
+TXT = "Partner Dansını Başlat."
+
+[CARD_DOUBLEDANCE_REJECT]
+Name = "Reddetme"
+TXT = "Talebin reddedildi."

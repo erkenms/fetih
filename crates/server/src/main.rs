@@ -146,14 +146,11 @@ fn serve(
     };
     let db = Db(store::connect(db)?);
     let Some(account) = store::redeem(&db.0, &ticket)? else {
-        net::send(
-            &mut writer,
-            &Down::Refused(data::text("ticket_expired").into()),
-        )?;
+        net::send(&mut writer, &Down::Refused("ticket_expired".into()))?;
         return Ok(());
     };
     if db.banned(account)? {
-        net::send(&mut writer, &Down::Refused(data::text("banned").into()))?;
+        net::send(&mut writer, &Down::Refused("banned".into()))?;
         return Ok(());
     }
     // Choosing or making a hero takes as long as the player likes; it holds no login slot.
@@ -165,7 +162,7 @@ fn serve(
         let chosen = match net::recv(&mut reader)? {
             Up::Enter { name } => db
                 .owned(name.trim(), account)?
-                .ok_or_else(|| data::text("cant_load_hero").to_string()),
+                .ok_or_else(|| "cant_load_hero".to_string()),
             Up::Create {
                 name,
                 profession,

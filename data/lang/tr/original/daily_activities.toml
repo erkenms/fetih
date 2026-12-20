@@ -1,0 +1,241 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `dailyactivity.ini`.
+
+[0]
+Name = "Dis Şehir"
+Text1 = "19:00-20:30 Dis Şehir"
+Text2 = "İkiz Şehirdeki [npc,AzizŞemsi,3215,1002,425,246,0xffff0000] 'yi bul ve Dis Şehire gir."
+
+[1]
+Name = "Dis Şehir"
+Text1 = "19:00-20:30 Dis Şehir"
+Text2 = "İkiz Şehirdeki [npc,AzizŞemsi,3215,1002,425,246,0xffff0000] 'yi bul ve Dis Şehire gir."
+
+[2]
+Name = "Dis Şehir"
+Text1 = "11:30-13:00 Dis Şehir"
+Text2 = "İkiz Şehirdeki [npc,AzizŞemsi,3215,1002,425,246,0xffff0000] 'yi bul ve Dis Şehire gir."
+
+[3]
+Name = "Dis Şehir"
+Text1 = "11:30-13:00 Dis Şehir"
+Text2 = "İkiz Şehirdeki [npc,AzizŞemsi,3215,1002,425,246,0xffff0000] 'yi bul ve Dis Şehire gir."
+
+[4]
+Name = "Haftalık OÖ Turnuvası"
+Text1 = "20:30-24:00 Haftalık OÖ Turnuvası"
+Text2 = "Alana girebilmek için İkiz Şehirdeki [npc,GeneralCesaret,31,1002,446,246,0xffff0000] 'i bul."
+
+[5]
+Name = "Aylık OÖ Turnuvası"
+Text1 = "20:30-24:00 Aylık OÖ Turnuvası"
+Text2 = "Alana girebilmek için İkiz Şehirdeki [npc,GeneralCesaret,31,1002,446,246,0xffff0000] 'i bul."
+
+[6]
+Name = "Güç Arenası"
+Text1 = "20:30-21:30 Güç Arenası"
+Text2 = "Katılmak için İkiz Şehirdeki [npc, ArenaYöneticisiWang,1881,1002,419,246,0xffff0000]'ı bul."
+
+[7]
+Name = "Güç Arenası"
+Text1 = "13:00-14:00 Güç Arenası"
+Text2 = "Katılmak için İkiz Şehirdeki [npc, ArenaYöneticisiWang,1881,1002,419,246,0xffff0000]'ı bul."
+
+[8]
+Name = "Truvan Savaşı"
+Text1 = "14:00-15:00 Sınıf OÖ Savaşı (Truvan)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[9]
+Name = "Savaşçı Savaşı"
+Text1 = "14:00-15:00 Sınıf OÖ Savaşı (Savaşı)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[10]
+Name = "Okçu Savaşı"
+Text1 = "14:00-15:00 Sınıf OÖ Savaşı (Okçu)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[11]
+Name = "Taoist Savaşı"
+Text1 = "14:00-15:00 Sınıf OÖ Savaşı (Taoist)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[12]
+Name = "Ninja Savaşı"
+Text1 = "14:00-15:00 Sınıf OÖ Savaşı (Savaşı)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[13]
+Name = "Çiftler OÖ Turnuvası"
+Text1 = "21:00-22:00 Çiftler OÖ Turnuvası"
+Text2 = "Savaşa katılmak için [npc, ÇiftlerOÖRehberi,5682,1002,434,246,0xffff0000]'ni bul."
+
+[14]
+Name = "At Yarışı"
+Text1 = "3:30-4:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[15]
+Name = "At Yarışı"
+Text1 = "5:30-6:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[16]
+Name = "At Yarışı"
+Text1 = "7:30-8:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[17]
+Name = "At Yarışı"
+Text1 = "9:30-10:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[18]
+Name = "At Yarışı"
+Text1 = "11:30-12:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[19]
+Name = "At Yarışı"
+Text1 = "13:30-14:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[20]
+Name = "At Yarışı"
+Text1 = "15:30-16:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[21]
+Name = "At Yarışı"
+Text1 = "19:30-20:00 At Yarışı"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[22]
+Name = "At Yarışı Yöneticisi"
+Text1 = "21:30-22:00 At Yarışı Yöneticisi"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[23]
+Name = "At Yarışı Yöneticisi"
+Text1 = "23:30-00:30 At Yarışı Yöneticisi"
+Text2 = "At Yarışına katılmak için Marketteki [npc,AtYarışıYöneticisi,6001,1002,416,246,0xffff0000]'ni bul."
+
+[24]
+Name = "Truvan Savaşı"
+Text1 = "22:00-23:00 Sınıf OÖ Savaşı (Truvan)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[25]
+Name = "Savaşçı Savaşı"
+Text1 = "22:00-23:00 Sınıf OÖ Savaşı (Savaşçı)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[26]
+Name = "Okçu Savaşı"
+Text1 = "22:00-23:00 Sınıf OÖ Savaşı (Okçu)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[27]
+Name = "Taoist Savaşı"
+Text1 = "22:00-23:00 Sınıf OÖ Savaşı (Taoist)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[28]
+Name = "Ninja Savaşı"
+Text1 = "22:00-23:00 Sınıf OÖ Savaşı (Ninja)"
+Text2 = "Kıran kırana geçen mücadeleye katılmak için [npc, SınıfOÖElçisi,662,1002,422,246,0xffff0000]'ni bul."
+
+[29]
+Name = "Elite OÖ Turnuvası"
+Text1 = "19:55-20:00 Elite OÖ Turnuvası"
+Text2 = "Elite OÖ Turnuvası'na katılmak için İkiz Şehirdeki [npc, ElitOÖElçisi,7879,1002,431,246,0xffff0000]'ni bul."
+
+[30]
+Name = "Takım OÖ Turnuvası"
+Text1 = "16:45-17:00 Takım OÖ Turnuvası"
+Text2 = "Takım OÖ Turnuvası'na katılmak için İkiz Şehirdeki [npc, TakımOÖYöneticisi,8158,1002,440,246,0xffff0000]'ni bul."
+
+[31]
+Name = "Bayrak Çekişme"
+Text1 = "21:00-22:00 Bayrak Çekişme"
+Text2 = "Bayrak Çekişme yarışmasına kaydolmak için [npc,LoncaKontrolörü,380,1002,350,337,0xffff0000]'nü bul."
+
+[32]
+Name = "Yetenek Takım OÖ Turnuvası"
+Text1 = "19:45-22:30 Yetenek Takım OÖ Turnuvası"
+Text2 = "Turnuvaya kaydolmak için [npc,YetenekTakımOÖYöneticisi,8592,1002,428,246,0xffff0000] ile konuş."
+
+[33]
+Name = "VIP Kabak Mobilya Dağıtımı"
+Text1 = "00:00-23:59 Enver"
+Text2 = "=Kendini dünyanın savunmasına ve savaş sanatlarına adadığın için, bugün İkiz Şehirde bulunan [npc,Enver,9344,1002,455,373,0xffff0000] minnettarlığını göstermek adına Seviye +70 İntibah VIP oyunculara kabak mobilya hediye edecektir."
+
+[34]
+Name = "VIP Silah Aksesuarı"
+Text1 = "00:00-23:59 VIP Silah Aksesuarı"
+Text2 = "VIP hediyesini almak için İkiz Şehirdeki [npc,VIPTemsilcisi,9381,1002,441,368,0xffff0000] 'ni bul."
+
+[35]
+Name = "Günlük Düello"
+Text1 = "İblis Mağarası"
+Text2 = "İblis Mağarasında [npc,İblisMühürleyen,100075,1300,430,330,0xffff0000]'i bul."
+
+[37]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[38]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[39]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[40]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[41]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[42]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[43]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[44]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[45]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[46]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[47]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "12:30-13:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."
+
+[48]
+Name = "Mavi Derinliklerdeki Hazine"
+Text1 = "20:30-21:30 Mavi Derinliklerdeki Hazine"
+Text2 = "Daha fazla detay için İkiz Şehirde bulunan [npc,Ahtapot,9534,1002,0463,0367,0xffff0000] ile konuş."

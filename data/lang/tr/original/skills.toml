@@ -1,0 +1,4944 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. Named effects, by `magiceffect.ini`.
+
+[10000]
+Name = "Şimşek"
+Desc = "Yükseltilebilir"
+DescEx = "Büyülü saldırı"
+
+[10001]
+Desc = "Svy 10'dan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10002]
+Desc = "Svy 20'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10003]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10004]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[10010]
+Name = "Ateş"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10011]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10012]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10013]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[10020]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10021]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10022]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[10023]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[10050]
+Name = "Şifa"
+Desc = "Yükseltilebilir"
+DescEx = "CP Tazeler"
+
+[10051]
+Desc = "Svy 10'dan sonra yükselt"
+DescEx = "CP Tazeler"
+
+[10052]
+Desc = "Svy 20'den sonra yükselt"
+DescEx = "CP Tazeler"
+
+[10053]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "CP Tazeler"
+
+[10054]
+Desc = "Sabit"
+DescEx = "CP Tazeler"
+
+[10100]
+Name = "Yıldırım"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[10150]
+Name = "İsabet"
+Desc = "Sabit"
+DescEx = "Vuruş oranını yükseltir"
+
+[10200]
+Name = "Kalkan"
+Desc = "Sabit"
+DescEx = "Savunmayı artırır"
+
+[10210]
+Name = "İstihkam"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[10250]
+Name = "Süpermen"
+Desc = "Sabit"
+DescEx = "EG yeteneği"
+
+[10300]
+Name = "Şimşek"
+Desc = "Yükseltilebilir"
+DescEx = "Büyülü saldırı"
+
+[10400]
+Name = "Kükreme"
+Desc = "Sabit"
+DescEx = "Bütün takım arkadaşlarının EG’sini artır"
+
+[10450]
+Name = "HızlıKılıç"
+Desc = "Svy 40'ta yükseltilebilir"
+DescEx = "Kullanmak için kılıç tut. 5 adım içindeki arka arkaya duran herbir hedefe %110 hasar yapar.Harcanım: 20 DP"
+
+[10451]
+Desc = "Svy 50'de yükseltilebilir"
+DescEx = "Kullanmak için kılıç tut. 6 adım içindeki arka arkaya duran herbir hedefe %115 hasar yapar.Harcanım: 20 DP"
+
+[10452]
+Desc = "Svy 60'ta yükseltilebilir"
+DescEx = "Kullanmak için kılıç tut. 7 adım içindeki arka arkaya duran herbir hedefe %120 hasar yapar.Harcanım: 20 DP"
+
+[10453]
+Desc = "Svy 70'te yükseltilebilir"
+DescEx = "Kullanmak için kılıç tut. 8 adım içindeki arka arkaya duran herbir hedefe %125 hasar yapar.Harcanım: 20 DP"
+
+[10454]
+Desc = "Sabit"
+DescEx = "Kullanmak için kılıç tut. 9 adım içindeki arka arkaya duran herbir hedefe %130 hasar yapar.Harcanım: 20 DP"
+
+[10460]
+Name = "UzunPala"
+Desc = "Svy 40'ta yükseltilebilir"
+DescEx = "Kullanmak için pala tut. 5 adım içindeki arka arkaya duran herbir hedefe %110 hasar yapar.Harcanım: 20 DP"
+
+[10461]
+Desc = "Svy 50'de yükseltilebilir"
+DescEx = "Kullanmak için pala tut. 6 adım içindeki arka arkaya duran herbir hedefe %115 hasar yapar.Harcanım: 20 DP"
+
+[10462]
+Desc = "Svy 60'ta yükseltilebilir"
+DescEx = "Kullanmak için pala tut. 7 adım içindeki arka arkaya duran herbir hedefe %120 hasar yapar.Harcanım: 20 DP"
+
+[10463]
+Desc = "Svy 70'te yükseltilebilir"
+DescEx = "Kullanmak için pala tut. 8 adım içindeki arka arkaya duran herbir hedefe %125 hasar yapar.Harcanım: 20 DP"
+
+[10464]
+Desc = "Sabit"
+DescEx = "Kullanmak için pala tut. 9 adım içindeki arka arkaya duran herbir hedefe %130 hasar yapar.Harcanım: 20 DP"
+
+[10500]
+Name = "Canlandır"
+Desc = "Sabit"
+DescEx = "Canlandır"
+
+[10510]
+Name = "Savur"
+Desc = "Sabit"
+DescEx = "Geri itme ve hedefe saldırma"
+
+[10550]
+Name = "ŞifaYağmuru"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Bütün takımdaşlarının CP’sini artırır"
+
+[10551]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "Bütün takımdaşlarının CP’sini artırır"
+
+[10552]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Bütün takımdaşlarının CP’sini artırır"
+
+[10553]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Bütün takımdaşlarının CP’sini artırır"
+
+[10554]
+Desc = "Sabit"
+DescEx = "Bütün takımdaşlarının CP’sini artırır"
+
+[10600]
+Name = "Çağırma"
+Desc = "Sabit"
+DescEx = "Takım arkadaşlarını çağırır"
+
+[10650]
+Name = "Defetme"
+Desc = "Sabit"
+
+[10700]
+Name = "GelişmişDefetme"
+Desc = "Sabit"
+
+[10750]
+Name = "Görünmezlik"
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "20 saniyeliğine görünmezsin"
+
+[10751]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "30 saniyeliğine görünmezsin"
+
+[10752]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "40 saniyeliğine görünmezsin"
+
+[10753]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "50 saniyeliğine görünmezsin"
+
+[10754]
+Desc = "Sabit"
+DescEx = "60 saniyeliğine görünmezsin"
+
+[10800]
+Name = "RasgeleIşınlanma"
+Desc = "Sabit"
+
+[10850]
+Name = "İsabetYıldızı"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "60 saniye İsabet yüzde 10 artırılır"
+
+[10851]
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "65 saniye İsabet yüzde 15 artırılır"
+
+[10852]
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "70 saniye İsabet yüzde 20 artırılır"
+
+[10853]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "75 saniye İsabet yüzde 25 artırılır"
+
+[10854]
+Desc = "Sabit"
+DescEx = "80 saniye İsabet yüzde 30 artırılır"
+
+[10900]
+Name = "SihirliKalkan"
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "60 saniye Savunma yüzde 10 artırılır"
+
+[10901]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "65 saniye Savunma yüzde 15 artırılır"
+
+[10902]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "70 saniye Savunma yüzde 20 artırılır"
+
+[10903]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "75 saniye Savunma yüzde 25 artırılır"
+
+[10904]
+Desc = "Sabit"
+DescEx = "80 saniye Savunma yüzde 30 artırılır"
+
+[10950]
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "60 saniye Saldırı yüzde 10 artırılır"
+
+[10951]
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "65 saniye Saldırı yüzde 15 artırılır"
+
+[10952]
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "=70 saniye Saldırı yüzde 20 artırılır"
+
+[10953]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "=75 saniye Saldırı yüzde 25 artırılır"
+
+[10954]
+Desc = "Sabit"
+DescEx = "=80 saniye Saldırı yüzde 30 artırılır"
+
+[11000]
+Name = "Dua"
+Desc = "Sabit"
+DescEx = "Bir takım arkadaşını canlandır"
+
+[11050]
+Name = "Yenileme"
+Desc = "Sabit"
+
+[11100]
+Name = "Kasırga"
+Desc = "Sabit"
+DescEx = "+Saldırı Yoğunluğu"
+
+[11150]
+Name = "Herkül"
+Desc = "Svy 40'ta yükseltilebilir"
+DescEx = "Kullanmak için iki elinde aynı silah olamlı. 3 adım içindeki herbir hedefe %85 hasar veirir. Harcanım: 30DP"
+
+[11151]
+Desc = "Svy 50'de yükseltilebilir"
+DescEx = "Kullanmak için iki elinde aynı silah olamlı. 4 adım içindeki herbir hedefe %85 hasar veirir. Harcanım: 30DP"
+
+[11152]
+Desc = "Svy 60'ta yükseltilebilir"
+DescEx = "Kullanmak için iki elinde aynı silah olamlı. 5 adım içindeki herbir hedefe %85 hasar veirir. Harcanım: 30DP"
+
+[11153]
+Desc = "Svy 70'te yükseltilebilir"
+DescEx = "Kullanmak için iki elinde aynı silah olamlı. 5 adım içindeki herbir hedefe %90 hasar veirir. Harcanım: 30DP"
+
+[11154]
+Desc = "Sabit"
+DescEx = "Kullanmak için iki elinde aynı silah olamlı. 6 adım içindeki herbir hedefe %90 hasar veirir. Harcanım: 30DP"
+
+[11200]
+Name = "AteşÇemberi"
+Desc = "Svy 65'te yükseltilebilir"
+DescEx = "Alan saldırısı"
+
+[11201]
+Name = "AteşArista"
+Desc = "Svy 75'te yükseltilebilir"
+DescEx = "Alan saldırısı"
+
+[11202]
+Name = "Alaz"
+Desc = "Svy 85'te yükseltilebilir"
+DescEx = "Alan saldırısı"
+
+[11203]
+Name = "İnferno"
+Desc = "Sabit"
+DescEx = "+Saldırı mesafesi"
+
+[11250]
+Name = "Volkan"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[11500]
+Name = "AteşYüzüğü"
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11501]
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11502]
+Desc = "Svy 75'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11503]
+Desc = "=FireBall"
+DescEx = "Büyülü saldırı"
+
+[11504]
+Name = "AteşTopu"
+Desc = "Svy 95'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11505]
+Name = "AteşTopu"
+Desc = "Svy 105'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11506]
+Name = "AteşTopu"
+Desc = "Svy 115'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11507]
+Name = "AteşTopu"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[11600]
+Name = "Bomba"
+Desc = "Svy 82'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11601]
+Desc = "Svy 102'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11602]
+Desc = "Svy 112'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11603]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[11650]
+Name = "CehennemAteşi"
+Desc = "Svy 84'en sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11651]
+Desc = "Svy 106'dan sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11652]
+Desc = "Svy 113'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11653]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[11700]
+Desc = "Svy 94'ten sonra yükselt"
+DescEx = "Takımdaşlarının CP’sini tazeler"
+
+[11701]
+Desc = "Takımdaşlarının CP’sini tazeler"
+DescEx = "Takımdaşlarının CP’sini tazeler"
+
+[11702]
+Desc = "Svy 114'ten sonra yükselt"
+DescEx = "Takımdaşlarının CP’sini tazeler"
+
+[11703]
+Desc = "Svy 118'den sonra yükselt"
+DescEx = "Takımdaşlarının CP’sini tazeler"
+
+[11704]
+Desc = "Sabit"
+DescEx = "Takımdaşlarının CP’sini tazeler"
+
+[11750]
+Name = "GelişmişŞifa:"
+Desc = "Yükseltilebilir"
+DescEx = "CP Tazeler"
+
+[11751]
+Desc = "Svy 91'den sonra yükselt"
+DescEx = "CP Tazeler"
+
+[11752]
+Desc = "Svy 101'den sonra yükselt"
+DescEx = "CP Tazeler"
+
+[11753]
+Desc = "Svy 111'den sonra yükselt"
+DescEx = "CP Tazeler"
+
+[11754]
+Desc = "Sabit"
+DescEx = "CP Tazeler"
+
+[11800]
+Name = "AteşMeteor"
+Desc = "Svy 52'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11801]
+Desc = "Svy 62'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11802]
+Desc = "Svy 72'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11803]
+Desc = "Svy 82'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11804]
+Desc = "Svy 92'den sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11805]
+Desc = "Svy 105'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11806]
+Desc = "Svy 115'ten sonra yükselt"
+DescEx = "Büyülü saldırı"
+
+[11807]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[11900]
+Name = "CanTazeleyici"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "CP Tazeler"
+
+[11901]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "CP Tazeler"
+
+[11902]
+Desc = "Sabit"
+DescEx = "CP Tazeler"
+
+[11950]
+Name = "Meditasyon"
+Desc = "Svy 44'ten sonra yükselt"
+DescEx = "MP Tazeler"
+
+[11951]
+Desc = "Svy 74'ten sonra yükselt"
+DescEx = "MP Tazeler"
+
+[11952]
+Desc = "Sabit"
+DescEx = "MP Tazeler"
+
+[12100]
+Name = "Gizlenme"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[12200]
+Name = "Afallatma"
+Desc = "Sabit"
+
+[12300]
+Name = "Darbe"
+Desc = "Sabit"
+
+[12500]
+Name = "GenişDarbe"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12501]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12502]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12503]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12504]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12505]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12506]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12507]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12508]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[12509]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[12600]
+Name = "HızlıSilah"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12601]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12602]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12603]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12604]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12605]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12606]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12607]
+Desc = "Svy 100'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12608]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12609]
+Desc = "Sabit"
+DescEx = "Pasif yetenek"
+
+[12700]
+Desc = "Svy 41'den sonra yükselt"
+
+[12701]
+Desc = "Svy 46'dan sonra yükselt"
+
+[12702]
+Desc = "Svy 51'den sonra yükselt"
+
+[12703]
+Desc = "Svy 61'den sonra yükselt"
+
+[12704]
+Desc = "Svy 71'den sonra yükselt"
+
+[12705]
+Desc = "Svy 81'den sonra yükselt"
+
+[12706]
+Desc = "Svy 91'den sonra yükselt"
+DescEx = "Dönüşme"
+
+[12707]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[12800]
+Name = "SuCini"
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[12801]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Dönüşme"
+
+[12802]
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[12803]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[12804]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Dönüşme"
+
+[12805]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Dönüşme"
+
+[12806]
+Desc = "Svy 100'dan sonra yükselt"
+DescEx = "Dönüşme"
+
+[12807]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Dönüşme"
+
+[12808]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[12900]
+Name = "Penetrasyon"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12901]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12902]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12903]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12904]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12905]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12906]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12907]
+Desc = "Svy 100'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12908]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Pasif yetenek"
+
+[12909]
+Desc = "Sabit"
+DescEx = "Pasif yetenek"
+
+[13000]
+Name = "Durdurma"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13001]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13002]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13003]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13004]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13005]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13006]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13007]
+Desc = "Svy 100'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13008]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[13009]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[13100]
+Name = "Bağlama"
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[13101]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[13102]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[13103]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[13104]
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[13200]
+Name = "UçanAy"
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "EG yeteneği, +Büyülü saldırı"
+
+[13201]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "EG yeteneği, +Büyülü saldırı"
+
+[13202]
+Desc = "Sabit"
+DescEx = "EG yeteneği, +Büyülü saldırı"
+
+[13500]
+Name = "KutsalTavşan"
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[13501]
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[13502]
+Desc = "Svy 75'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[13503]
+Desc = "Svy 85'ten sonra yükselt"
+DescEx = "Dönüşme"
+
+[13504]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[13600]
+Name = "GeceŞeytanı"
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Dönüşme"
+
+[13601]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Dönüşme"
+
+[13602]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Dönüşme"
+
+[13603]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Dönüşme"
+
+[13604]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[13800]
+Name = "Dans2"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[13850]
+Name = "Dans3"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[13900]
+Name = "Dans4"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[13950]
+Name = "Dans5"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[14000]
+Name = "Dans6"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[14050]
+Name = "Dans7"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[14100]
+Name = "Dans8"
+Desc = "Sabit"
+DescEx = "Dans"
+
+[14150]
+Name = "SavaşDansı"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14160]
+Name = "Zafer"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14170]
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14180]
+Name = "Ayışığı"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14190]
+Name = "KarRüzgarı"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14200]
+Name = "Anka"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14210]
+Name = "Melodi"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14220]
+Name = "Çakırkeyf"
+Desc = "Sabit"
+DescEx = "Özel Dans"
+
+[14230]
+Name = "Saadet"
+Desc = "Yok"
+DescEx = "Özel Dans."
+
+[30000]
+Name = "Ateş"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30010]
+Name = "KanatlıYılanUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30020]
+Name = "HaydutUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30030]
+Name = "HaydutUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30040]
+Name = "CinUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30050]
+Name = "MaymunUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30060]
+Name = "DevMaymunUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30070]
+Name = "GürleyenMaymunUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30080]
+Name = "YılanAdamUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30090]
+Name = "KumCanavarıUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30100]
+Name = "DağCanavarıUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30110]
+Name = "KayaCanavarıUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30120]
+Name = "HayaletKılıçUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30130]
+Name = "KuşadamUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30140]
+Name = "DoğanUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30150]
+Name = "HaydutUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30160]
+Name = "YarasaUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30170]
+Name = "KanlıYarasaUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30180]
+Name = "BoğaUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30190]
+Name = "ŞeytanUlak"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[30500]
+Name = "ZalimGölge"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Direnç harcayarak düşmana CP kaybettirir"
+
+[30501]
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Direnç harcayarak düşmana CP kaybettirir"
+
+[30502]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Direnç harcayarak düşmana CP kaybettirir"
+
+[30503]
+Desc = "Sabit"
+DescEx = "Direnç harcayarak düşmana CP kaybettirir"
+
+[30600]
+Name = "Yansıtma"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Gelen Hasar hedefe yansır"
+
+[30800]
+Name = "Sıyrılma"
+Desc = "Svy 70'ten sonra yükselt"
+
+[30801]
+Desc = "Svy 100'den sonra yükselt"
+
+[30802]
+Desc = "Sabit"
+DescEx = "+Sıyrılma"
+
+[30900]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[30901]
+Desc = "Svy 55'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[30902]
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[30903]
+Desc = "Svy 75'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[30904]
+Desc = "Svy 85'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[30905]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30910]
+Name = "İstila21"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30920]
+Name = "İstila22"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30930]
+Name = "İstila23"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30950]
+Name = "İstila31"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30960]
+Name = "İstila32"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30970]
+Name = "İstila33"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[30990]
+Name = "İstila41"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31000]
+Name = "İstila42"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31010]
+Name = "İstila43"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31030]
+Name = "İstila51"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31040]
+Name = "İstila52"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31050]
+Name = "İstila53"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31060]
+Name = "İstila24"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31070]
+Name = "İstila34"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31080]
+Name = "İstila44"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31090]
+Name = "İstila54"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31910]
+Name = "İstila1"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31920]
+Name = "İstila2"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[31930]
+Name = "İstila3"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[32060]
+Name = "İstila4"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[32910]
+Name = "İstila11"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[32920]
+Name = "İstila12"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[32930]
+Name = "İstila13"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[33060]
+Name = "İstila14"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[33100]
+Name = "TatlıTavşan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[33110]
+Name = "OyuncuTavşan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[33120]
+Name = "TatlıTavşan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[33130]
+Name = "KümesKraliçesi"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[33200]
+Name = "KungfuTavşan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[33210]
+Name = "Domuzcuk"
+Desc = "Sabit"
+DescEx = "Domuzcuk görünümünü alırsın. Sadece GM için"
+
+[40000]
+Name = "GelMuhafız"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için muhafız çağır"
+
+[40001]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Kendini korumak için muhafız çağır"
+
+[40002]
+Desc = "Svy 10'dan sonra yükselt5"
+DescEx = "Kendini korumak için muhafız çağır"
+
+[40003]
+Desc = "Sabit"
+DescEx = "Kendini korumak için muhafız çağır"
+
+[40100]
+Name = "GelYarasa"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için yarasa çağır"
+
+[40101]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Kendini korumak için yarasa çağır"
+
+[40102]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Kendini korumak için yarasa çağır"
+
+[40103]
+Desc = "Sabit"
+DescEx = "Kendini korumak için yarasa çağır"
+
+[40200]
+Name = "GelPatronYarasa"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için PatronYarasa çağır"
+
+[40201]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Kendini korumak için PatronYarasa çağır"
+
+[40202]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Kendini korumak için PatronYarasa çağır"
+
+[40203]
+Desc = "Sabit"
+DescEx = "Kendini korumak için PatronYarasa çağır"
+
+[40300]
+Name = "KorkulukYarasa"
+Desc = "Sabit"
+
+[40400]
+Name = "KanlıYarasa"
+Desc = "Sabit"
+DescEx = "Kendini korumak için KanlıYarasa çağır"
+
+[40500]
+Name = "KanlıYarasa"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için KanlıYarasa çağır"
+
+[40501]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Kendini korumak için KanlıYarasa çağır"
+
+[40502]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Kendini korumak için KanlıYarasa çağır"
+
+[40503]
+Desc = "Sabit"
+DescEx = "Kendini korumak için KanlıYarasa çağır"
+
+[40600]
+Name = "Ateşİblisi"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için Ateşİblisi çağır"
+
+[40601]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Kendini korumak için Ateşİblisi çağır"
+
+[40602]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Kendini korumak için Ateşİblisi çağır"
+
+[40603]
+Desc = "Sabit"
+DescEx = "Kendini korumak için Ateşİblisi çağır"
+
+[40700]
+Name = "İskelet"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Kendini korumak için İskelet çağır"
+
+[40701]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Kendini korumak için İskelet çağır"
+
+[40702]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Kendini korumak için İskelet çağır"
+
+[40703]
+Desc = "Sabit"
+DescEx = "Kendini korumak için İskelet çağır"
+
+[40750]
+Name = "CehennemBekçisi"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[40760]
+Name = "KorumaSireni"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[50000]
+Name = "DondurucuOk"
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[50010]
+Name = "HızlıŞimşek"
+Desc = "Sabit"
+DescEx = "EG yeteneği, alan saldırısı"
+
+[50020]
+Name = "ZehirliOk"
+Desc = "Sabit"
+DescEx = "Hedefi zehirler"
+
+[50100]
+Name = "Kar"
+Desc = "Svy 15 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50101]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50102]
+Desc = "Svy 45 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50103]
+Desc = "Svy 60 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50104]
+Desc = "Svy 70 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50105]
+Desc = "Svy 80 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50106]
+Desc = "Svy 90 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50107]
+Desc = "Svy 100 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50108]
+Desc = "Svy 110 sonrası yükselt"
+DescEx = "Alan saldırısı"
+
+[50109]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[50200]
+Name = "ÇaresizCanavar"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50201]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50202]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50203]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50204]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50205]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50206]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50207]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50208]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50209]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[50300]
+Desc = "S15 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 125% hasar yapma şansın 40% olacak, ve Canavar İçin 200% Hasar Verecek."
+
+[50301]
+Desc = "S30 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 128% hasar yapma şansın 45% olacak, ve Canavar İçin 210% Hasar Verecek."
+
+[50302]
+Desc = "S45 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 130% hasar yapma şansın 50% olacak, ve Canavar İçin 220% Hasar Verecek."
+
+[50303]
+Desc = "S60 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 133% hasar yapma şansın 55% olacak, ve Canavar İçin 230% Hasar Verecek."
+
+[50304]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 136% hasar yapma şansın 60% olacak, ve Canavar İçin 240% Hasar Verecek."
+
+[50305]
+Desc = "S80 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 139% hasar yapma şansın 65% olacak, ve Canavar İçin 250% Hasar Verecek."
+
+[50306]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 141% hasar yapma şansın 70% olacak, ve Canavar İçin 260% Hasar Verecek."
+
+[50307]
+Desc = "S100 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 144% hasar yapma şansın 75% olacak, ve Canavar İçin 270% Hasar Verecek."
+
+[50308]
+Desc = "S110 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 147% hasar yapma şansın 80% olacak, ve Canavar İçin 280% Hasar Verecek."
+
+[50309]
+Desc = "Sabit"
+DescEx = "Pasif yetenek. Pala ile kullanılmalı. Hedefe 150% hasar yapma şansın 85% olacak, ve Canavar İçin 300% Hasar Verecek."
+
+[50400]
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50401]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50402]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50403]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50404]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50405]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50406]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50407]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50408]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[50409]
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[50500]
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50501]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50502]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50503]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50504]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50505]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50506]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50507]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50508]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[50509]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[51000]
+Name = "DemirGömlek"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51010]
+Name = "DemirGömlek1"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51020]
+Name = "DemirGömlek2"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51030]
+Name = "DemirGömlek3"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51040]
+Name = "DemirGömlek4"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51050]
+Name = "DemirGömlek5"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51060]
+Name = "DemirGömlek6"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51070]
+Name = "DemirGömlek7"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51080]
+Name = "DemirGömlek8"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51090]
+Name = "DemirGömlek9"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51100]
+Name = "DemirGömlek10"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51110]
+Name = "DemirGömlek11"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51120]
+Name = "DemirGömlek12"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51130]
+Name = "DemirGömlek13"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51140]
+Name = "DemirGömlek14"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51150]
+Name = "DemirGömlek15"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51160]
+Name = "DemirGömlek16"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51170]
+Name = "DemirGömlek17"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51180]
+Name = "DemirGömlek18"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51190]
+Name = "DemirGömlek19"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51200]
+Name = "DemirGömlek20"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51210]
+Name = "DemirGömlek21"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51220]
+Name = "DemirGömlek22"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51230]
+Name = "DemirGömlek23"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51240]
+Name = "DemirGömlek24"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51250]
+Name = "DemirGömlek25"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51260]
+Name = "DemirGömlek26"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51270]
+Name = "DemirGömlek27"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51280]
+Name = "DemirGömlek28"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51290]
+Name = "DemirGömlek29"
+Desc = "Sabit"
+DescEx = "+Fiziksel Savunma"
+
+[51300]
+Name = "Dahi"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51301]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51302]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51303]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51310]
+Name = "YılanCin"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51311]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51312]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51313]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51320]
+Name = "YılanKral"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51321]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51322]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51323]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51330]
+Name = "YeşilYarasa"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51331]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51332]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51333]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51340]
+Name = "FareCin"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51341]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51342]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51343]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51350]
+Name = "Korsan"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51351]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51352]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51353]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51360]
+Name = "Kılıçİblis"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51361]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51362]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51363]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51370]
+Name = "KuşCin"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51371]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51372]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51373]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51380]
+Name = "Hırsız"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51381]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51382]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51383]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[51390]
+Name = "HayaletKılıç"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51391]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51392]
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[51393]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[53250]
+Name = "MaviÖtücü"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[53260]
+Name = "AteşRuhu"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[53270]
+Name = "KanatlıYılan"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[53280]
+Name = "KayaCanavarı"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[53290]
+Name = "Kızılgerdan"
+Desc = "Yükseltilebilir"
+DescEx = "Dönüşme"
+
+[60000]
+Name = "İkiliKılıç"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "1 sallamada çift vurur. Sadece 2 elde de Katana giyildiğinde etkilidir. Mesafe: 3. Etki: Normal hasardan %110 fazla. Direnç Harcanım: 30"
+
+[60001]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "1 sallamada çift vurur. Sadece 2 elde de Katana giyildiğinde etkilidir. Mesafe: 3. Etki: Normal hasardan %115 fazla. Direnç Harcanım: 30"
+
+[60002]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "1 sallamada çift vurur. Sadece 2 elde de Katana giyildiğinde etkilidir. Mesafe: 3. Etki: Normal hasardan %120 fazla. Direnç Harcanım: 30"
+
+[60003]
+Desc = "Svy 120'den sonra yükselt"
+DescEx = "1 sallamada çift vurur. Sadece 2 elde de Katana giyildiğinde etkilidir. Mesafe: 3. Etki: Normal hasardan %125 fazla. Direnç Harcanım: 30"
+
+[60004]
+Desc = "Sabit"
+DescEx = "1 sallamada çift vurur. Sadece 2 elde de Katana giyildiğinde etkilidir. Mesafe: 3. Etki: Normal hasardan %130 fazla. Direnç Harcanım: 30"
+
+[60010]
+Name = "ZehirliSis"
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Devamlı olarak hedefin mevcut CP’sini her seferinde %10 azaltır. 1 dakikada 20 kez. Hedefin CP’si 1 olduğunda etkisiz. Direnç Harcanım: 50. Savaş Gücün hedeften ne kadar düşükse ,o kadar az isabet olur."
+
+[60011]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Devamlı olarak hedefin mevcut CP’sini her seferinde %20 azaltır. 1 dakikada 20 kez. Hedefin CP’si 1 olduğunda etkisiz. Direnç Harcanım: 50. Savaş Gücün hedeften ne kadar düşükse ,o kadar az isabet olur."
+
+[60012]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Devamlı olarak hedefin mevcut CP’sini her seferinde %30 azaltır. 1 dakikada 20 kez. Hedefin CP’si 1 olduğunda etkisiz. Direnç Harcanım: 50. Savaş Gücün hedeften ne kadar düşükse ,o kadar az isabet olur."
+
+[60013]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Devamlı olarak hedefin mevcut CP’sini her seferinde %40 azaltır. 1 dakikada 20 kez. Hedefin CP’si 1 olduğunda etkisiz. Direnç Harcanım: 50. Savaş Gücün hedeften ne kadar düşükse ,o kadar az isabet olur."
+
+[60014]
+Desc = "Sabit"
+DescEx = "Devamlı olarak hedefin mevcut CP’sini her seferinde %50 azaltır. 1 dakikada 20 kez. Hedefin CP’si 1 olduğunda etkisiz. Direnç Harcanım: 50. Savaş Gücün hedeften ne kadar düşükse ,o kadar az isabet olur."
+
+[60020]
+Name = "ZehirYıldızı"
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "5 saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+
+[60021]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "10 saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+
+[60022]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "15 saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+
+[60023]
+Desc = "Svy 120'den sonra yükselt"
+DescEx = "20 saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+
+[60024]
+Desc = "Sabit"
+DescEx = "25 saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+
+[60030]
+Name = "Karşı-Ölüm"
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Aktif edildiğinde, saldırılardan korunmak için %30 oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %20’si kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+
+[60031]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Aktif edildiğinde, saldırılardan korunmak için %30 oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %28’i kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+
+[60032]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Aktif edildiğinde, saldırılardan korunmak için %30 oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %36’sı kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+
+[60033]
+Desc = "Svy 120'den sonra yükselt"
+DescEx = "Aktif edildiğinde, saldırılardan korunmak için %30 oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %42’si kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+
+[60034]
+Desc = "Sabit"
+DescEx = "Aktif edildiğinde, saldırılardan korunmak için %30 oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %50’si kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+
+[60040]
+Name = "OkçuKabusu"
+Desc = "Sabit"
+
+[60100]
+Name = "YıldızGirdabı"
+Desc = "Sabit"
+DescEx = "EG yeteneği. Ninja yıldızlar atarak hedeflerin arasında döner. Aynı zamanda, Ninjalara karşı olan bütün hasar 1de sabitlenir. 20 Saniye sürer. Ninja bunu kullandığında zıplayamaz."
+
+[60110]
+Name = "ÖlümcülVuruş"
+Desc = "Sabit"
+DescEx = "EG yeteneği. Aktive edildiğinde Ninja hedefin yanında belirir. Etki: Normal hasarın %500’ü, ve 30 saniye sürer. Sadece canavarlara karşı etkilidir."
+
+[70000]
+Name = "Tutucu"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70001]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70002]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70003]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70004]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70005]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70006]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70007]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70008]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[70009]
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[70010]
+Name = "Binme"
+DescEx = "Sabit. Binmek için sağ tıkla. 20 Direnç tutar."
+
+[70020]
+Name = "Hortlak"
+Desc = "Sabit"
+DescEx = "Hedefin Bineğinin soy seviyesi seninkiden düşükse Binekten indirmek için kullanılır. Binekteyken mevcuttur. Sakinleşme süresi: 15 saniye."
+
+[70030]
+Name = "SavaşÇığlığı"
+Desc = "Sabit"
+DescEx = "Hedefin Bineğinin soy seviyesi seninkiden düşükse Binekten indirmek için kullanılır. Binekteyken mevcuttur. Sakinleşme süresi: 60 saniye."
+
+[70100]
+Name = "Deprem"
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70101]
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70102]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70103]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70104]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70105]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70106]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70107]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70108]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Hedefi afallatır"
+
+[70109]
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[70110]
+Name = "KuyrukSallama"
+Desc = "KuyrukSallama"
+DescEx = "KuyrukSallama"
+
+[70120]
+Name = "Mahvetme"
+Desc = "Mahvet"
+DescEx = "Mahvet"
+
+[70130]
+Name = "AlevYağmuru"
+Desc = "AlevYağmuru"
+DescEx = "AlevYağmuru"
+
+[70140]
+Name = "EjderNefesi"
+Desc = "EjderNefesi"
+DescEx = "EjderNefesi"
+
+[70150]
+Name = "KorkuKükreme"
+Desc = "KorkuKükreme"
+DescEx = "KorkuKükreme"
+
+[70160]
+Name = "EjderAlazı"
+Desc = "Sabit"
+DescEx = "EjderAlazı"
+
+[70170]
+Name = "SisliAlev"
+Desc = "Sisli Alev"
+DescEx = "Sisli Alev"
+
+[70200]
+Name = "Gazap"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70201]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70202]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70203]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70204]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70205]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70206]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70207]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70208]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70209]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[70300]
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "+Saldırı gücü %10"
+
+[70301]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "+Saldırı gücü 12%"
+
+[70302]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "+Saldırı gücü 14%"
+
+[70303]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "+Saldırı gücü 16%"
+
+[70304]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "+Saldırı gücü 18%"
+
+[70305]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "+Saldırı gücü 20%"
+
+[70306]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "+Saldırı gücü 22%"
+
+[70307]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "+Saldırı gücü 24%"
+
+[70308]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "+Saldırı gücü 26%"
+
+[70309]
+Desc = "Sabit"
+DescEx = "+Saldırı gücü 28%"
+
+[70400]
+Name = "Serseri"
+Desc = "Svy 15'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70401]
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70402]
+Desc = "Svy 45'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70403]
+Desc = "Svy 60'tan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70404]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70405]
+Desc = "Svy 80'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70406]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70407]
+Desc = "Svy 100'den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70408]
+Desc = "Svy 110'dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[70409]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[71000]
+Name = "Tutucu0"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71010]
+Name = "Tutucu1"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71020]
+Name = "Tutucu2"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71030]
+Name = "Tutucu3"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71040]
+Name = "Tutucu4"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71050]
+Name = "Tutucu5"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71060]
+Name = "Tutucu6"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71070]
+Name = "Tutucu7"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71080]
+Name = "Tutucu8"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71090]
+Name = "Tutucu9"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[71300]
+Name = "Zehir10"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[71310]
+Name = "Zehir11"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[71320]
+Name = "Zehir12"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71330]
+Name = "Zehir13"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71340]
+Name = "Zehir14"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71350]
+Name = "Zehir15"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71360]
+Name = "Zehir16"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71370]
+Name = "Zehir17"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71380]
+Name = "Zehir18"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[71390]
+Name = "Zehir19"
+Desc = "Sabit"
+DescEx = "Bölgesel saldırı"
+
+[80000]
+Name = "HızlıAteş"
+Desc = "Svy 56’dan sonra yükselt"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80001]
+Desc = "Svy 68’den sonra yükselt"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80002]
+Desc = "Svy 78’den sonra yükselt"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80003]
+Desc = "Svy 88’den sonra yükselt"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80004]
+Desc = "Svy 98’den sonra yükselt"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80005]
+Desc = "Sabit"
+DescEx = "+Saldırı Yoğunluğu"
+
+[80010]
+Name = "ÇokluOk"
+Desc = "Svy 32’den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80011]
+Desc = "Svy 48’den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80012]
+Desc = "Svy 54’ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80013]
+Desc = "Svy 66’dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80014]
+Desc = "Svy 72’den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80015]
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[80020]
+Name = "TemelUçma"
+Desc = "Sabit"
+DescEx = "Uç ve fzk saldırıdan sıyrıl"
+
+[80030]
+Name = "Uçma"
+Desc = "Sabit"
+DescEx = "Uç ve fzk saldırıdan sıyrıl"
+
+[80031]
+Desc = "Sabit"
+DescEx = "Uç ve fzk saldırıdan sıyrıl"
+
+[80300]
+Name = "OkYağmuru"
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[80310]
+Name = "ÇokluOk2"
+Desc = "Svy 48’den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80320]
+Name = "ÇokluOk3"
+Desc = "Svy 54’ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80330]
+Name = "ÇokluOk4"
+Desc = "Svy 66’dan sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80340]
+Name = "ÇokluOk5"
+Desc = "Svy 72’den sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[80350]
+Name = "ÇokluOk6"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[80360]
+Name = "MuhafızBüyüsü"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[80400]
+Name = "Hindi"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80410]
+Name = "TaşCanavarr"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80420]
+Name = "AteşYılan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80430]
+Name = "KükreyenMaymun"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80440]
+Name = "KumCanavarı"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80460]
+Name = "BaştanÇıkarıcı"
+Desc = "Sabit"
+DescEx = "Baştan çıkarıcıya dönüş"
+
+[80470]
+Desc = "Sabit"
+DescEx = "Sirene dönüş"
+
+[80560]
+Name = "PaskalyaHorozu"
+Desc = "Sabit"
+DescEx = "Paskalya Horozuna dönüş."
+
+[80570]
+Name = "PaskalyaHorozu"
+Desc = "Sabit"
+DescEx = "Paskalya Horozuna dönüş."
+
+[80580]
+Name = "PaskalyaHorozu"
+Desc = "Sabit"
+DescEx = "Paskalya Horozuna dönüş."
+
+[80590]
+Name = "PaskalyaHorozu"
+Desc = "Sabit"
+DescEx = "Paskalya Horozuna dönüş."
+
+[80600]
+Name = "FareKral"
+Desc = "Sabit"
+
+[80610]
+Name = "FareKral"
+Desc = "Sabit"
+
+[80620]
+Name = "ZehirliFare"
+Desc = "Sabit"
+
+[80680]
+Name = "BalıkKadın"
+Desc = "Sabit"
+DescEx = "Balık Kadına dönüşebilirsin."
+
+[80800]
+Name = "Eydolon"
+Desc = "Sabit"
+DescEx = "Eydolona dönüşebilirsin."
+
+[80810]
+Name = "Eydolon"
+Desc = "Sabit"
+DescEx = "Eydolona dönüşebilirsin."
+
+[80820]
+Name = "MüfritKarahan"
+Desc = "Sabit"
+DescEx = "MüfritKarahan'a dönüşebilirsin."
+
+[80830]
+Name = "MüfritKarahan"
+Desc = "Sabit"
+DescEx = "MüfritKarahan'a dönüşebilirsin."
+
+[80840]
+Name = "Siren"
+Desc = "Sabit"
+DescEx = "Sirene dönüş"
+
+[80850]
+Name = "BaştanÇıkarıcı"
+Desc = "Sabit"
+DescEx = "BaştanÇıkarıcı'ya dönüş"
+
+[80860]
+Name = "FareKralA"
+Desc = "Sabit"
+DescEx = "Fare Kral A'ya dönüş"
+
+[80870]
+Name = "FareKralA"
+Desc = "Sabit"
+DescEx = "Fare Kral A'ya dönüş"
+
+[80880]
+Name = "Yağmacı"
+Desc = "Sabit"
+DescEx = "Yağmacı'ya dönüş"
+
+[80890]
+Name = "Yağmacı"
+Desc = "Sabit"
+DescEx = "Yağmacı'ya dönüş"
+
+[80900]
+Name = "Öfkeliİskelet"
+Desc = "Sabit"
+DescEx = "Öfkeliİskelet'e dönüş"
+
+[80910]
+Name = "Öfkeliİskelet"
+Desc = "Sabit"
+DescEx = "Öfkeliİskelet'e dönüş"
+
+[80960]
+Name = "CinKral"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80970]
+Name = "KanlıYarasa"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80980]
+Name = "DağCanavarıKral"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[80990]
+Name = "KuşKral"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81000]
+Name = "KanatlıYılanKral"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81010]
+Name = "MaviÖtücü"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81020]
+Name = "Tayf"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81030]
+Name = "Eydolon"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81100]
+Name = "BaştanÇıkarıcı"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81110]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81120]
+Name = "MaviKuşcuk"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81130]
+Name = "MacentaKuşcuk"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81140]
+Name = "BalıkA"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81150]
+Name = "KahveKuşcuk"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81160]
+Name = "Tayf"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81170]
+Name = "MorHoroz"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81180]
+Name = "KumCanavarı"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81190]
+Name = "KükreyenMaymun"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81200]
+Name = "Yağmacı"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81210]
+Name = "AteşYılan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81220]
+Name = "TaşCanavar"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81230]
+Name = "Hindi"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81240]
+Name = "YılanAdam"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81250]
+Name = "BoğaŞeytan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81260]
+Name = "BalıkB"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81270]
+Name = "Eydolon"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81290]
+Name = "KungFuTavşan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81300]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81310]
+Name = "Üveyik"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81320]
+Name = "Kızılgerdan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81330]
+Name = "Ceset"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81340]
+Name = "KanatlıYılan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81350]
+Name = "Haydut"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81360]
+Name = "Sıçan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[81370]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81380]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81390]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81400]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81410]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81420]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81430]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[81440]
+Name = "Vampir"
+Desc = "Sabit"
+DescEx = "Paskalya Horozunun görünümünü al"
+
+[82040]
+Name = "PembeDomuzcuk"
+Desc = "Sabit"
+DescEx = "Pembe Domuzcuğa dönüş"
+
+[82100]
+Name = "PembeDomuzcuk"
+Desc = "Sabit"
+DescEx = "Pembe Domuzcuğa dönüş"
+
+[82120]
+Name = "KanatlıYılan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82130]
+Name = "Dönüşme8"
+Desc = "Sabit"
+DescEx = "Hayduta dönüş."
+
+[82140]
+Name = "YılbaşıCini"
+Desc = "Sabit"
+DescEx = "Yılbaşı Cini'a dönüş."
+
+[82250]
+Name = "HuysuzDomuz"
+Desc = "Sabit"
+DescEx = "Huysuz Domuz’a dönüş"
+
+[82260]
+Name = "LavFaresi"
+Desc = "Sabit"
+DescEx = "Lav Faresi’ne dönüş"
+
+[82570]
+Name = "HaydutS95"
+Desc = "Sabit"
+DescEx = "Dönüştürebilir"
+
+[82580]
+Name = "TuhafKabak"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[82590]
+Name = "CinUlak"
+Desc = "Sabit"
+DescEx = "CinUlağa dönüş"
+
+[82600]
+Name = "KötüYılanUlak"
+Desc = "Sabit"
+DescEx = "Kötü Yılan Ulağa dönüş"
+
+[82610]
+Name = "HüccetCin"
+Desc = "Sabit"
+DescEx = "Hücce Cine dönüş"
+
+[82620]
+Name = "KanlıYarasa"
+Desc = "Sabit"
+DescEx = "Dönüşmee into Bloody Bat"
+
+[82700]
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82710]
+Name = "Üveyik"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82720]
+Name = "Kızılgerdan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82730]
+Name = "Ceset"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82740]
+Name = "KanatlıYılanKral"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82750]
+Name = "Haydut"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82760]
+Name = "Sıçan"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[82790]
+Desc = "Sabit"
+DescEx = "Babirusa’ya dönüş"
+
+[82800]
+Name = "Tavşan"
+Desc = "Sabit"
+DescEx = "Tavşan’a dönüş"
+
+[82820]
+Name = "BüyükCurcuna"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82830]
+Name = "KüçükCurcuna"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82840]
+Name = "BronzBaş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82850]
+Name = "DemirBaş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82860]
+Name = "BüyükCümbüş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82870]
+Name = "KüçükCümbüş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82880]
+Name = "MaviEjder"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82890]
+Name = "KırmızıEjder"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82900]
+Name = "Mutlu"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82910]
+Name = "ÇokMutlu"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82920]
+Name = "Sesli"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82930]
+Name = "ÇokSesli"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82940]
+Name = "BüyükKarga"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82950]
+Name = "KüçükKarga"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82960]
+Name = "ParlakKanat"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82970]
+Name = "KoyuKanat"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82980]
+Name = "İyiŞans"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[82990]
+Name = "DahaiyiUçuş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[83000]
+Name = "İyiUçuş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[83010]
+Name = "DahaiyiUçuş"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[83020]
+Name = "SarıÖküz"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[83030]
+Name = "CennetÖküzü"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83040]
+Name = "AltınÖküz"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83050]
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83070]
+Name = "MaviTilki1"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[83080]
+Name = "MaviTilki1"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[83090]
+Name = "MaviTilki2"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[83100]
+Name = "MaviTilki2"
+Desc = "Sabit"
+DescEx = "Dönüşme"
+
+[83110]
+Name = "Muhafız"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83120]
+Name = "Üveyik"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83130]
+Name = "Sıçan"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83140]
+Name = "KanatlıYılanKral"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83180]
+Name = "Dönüşme1"
+Desc = "Sabit"
+DescEx = "Cesete dönüş."
+
+[83190]
+Name = "Dönüşme2"
+Desc = "Sabit"
+DescEx = "YılanAdam'a dönüş.."
+
+[83200]
+Name = "Dönüşme3"
+Desc = "Sabit"
+DescEx = "Kükreyen Maymuna dönüş."
+
+[83210]
+Name = "Dönüşme4"
+Desc = "Sabit"
+DescEx = "Tavşana dönüş."
+
+[83220]
+Name = "Dönüşme5"
+Desc = "Sabit"
+DescEx = "Minik Domuz’a dönüş"
+
+[83230]
+Name = "Dönüşme6"
+Desc = "Sabit"
+DescEx = "Hayalet Kılıç’a dönüş"
+
+[83240]
+Name = "Dönüşme7"
+Desc = "Sabit"
+
+[83250]
+Name = "Minotor"
+Desc = "Sabit"
+DescEx = "Kendini kuvvetli bir Minotor’a dönüştür"
+
+[83260]
+Name = "ErkekHayalet1"
+Desc = "Sabit"
+DescEx = "Erkek Hayalet 1’e dönüş"
+
+[83270]
+Name = "KadınHayalet1"
+Desc = "Sabit"
+DescEx = "Kadın Hayalet 1’e dönüş"
+
+[83290]
+Name = "Domuzcuk"
+Desc = "Yükseltilebilir"
+DescEx = "Kendini sevimli bir Domuzcuğa dönüştür"
+
+[83300]
+Name = "Haydut1"
+Desc = "Sabit"
+DescEx = "Dönüşme to a Haydut"
+
+[83320]
+Name = "Haydut2"
+Desc = "Sabit"
+DescEx = "Haydut’a dönüş"
+
+[83330]
+Name = "GizemliCanavar2"
+Desc = "Sabit"
+DescEx = "Gizemli Canavar’a dönüş"
+
+[83340]
+Name = "SuCini2"
+Desc = "Sabit"
+DescEx = "Su Cini’ne dönüş"
+
+[83350]
+Name = "GizemliCanavar1"
+Desc = "Sabit"
+DescEx = "Gizemli Canavar’a dönüş"
+
+[83360]
+Name = "SuCini1"
+Desc = "Sabit"
+DescEx = "Su Cini’ne dönüş"
+
+[83370]
+Name = "Kabak1"
+Desc = "Sabit"
+DescEx = "Kabağa dönüş"
+
+[83380]
+Name = "Kabak2"
+Desc = "Sabit"
+DescEx = "Kabağa dönüş"
+
+[83390]
+Name = "Kabak3"
+Desc = "Sabit"
+DescEx = "Kabağa dönüş"
+
+[83410]
+Name = "PembeDomuzcuk"
+Desc = "Sabit"
+DescEx = "Pembe Domuzcuğa dönüş"
+
+[83420]
+Name = "KungfuTavşan"
+Desc = "Sabit"
+DescEx = "Kungfu Tavşan’a dönüş"
+
+[83430]
+Name = "GeceŞeytanı"
+Desc = "Sabit"
+DescEx = "GeceŞeytanı’na dönüş"
+
+[83440]
+Name = "DemirKafa"
+Desc = "Sabit"
+DescEx = "DemirKafa’ya dönüş"
+
+[83450]
+Name = "FareKralA"
+Desc = "Sabit"
+DescEx = "Fare Kral A’ya dönüş"
+
+[83500]
+Name = "CennetKaplanı"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83510]
+Name = "AltınKaplanr"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83520]
+Name = "GümüşKaplan"
+Desc = "Sabit"
+DescEx = "Dönüştürülemez"
+
+[83530]
+Name = "KükreyenKaplan"
+Desc = "Sabit"
+DescEx = "Dönüştürülebilir"
+
+[90000]
+Name = "Yoğunlaş"
+Desc = "Svy 83'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[90001]
+Desc = "Svy 93'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[90002]
+Desc = "Svy 104'ten sonra yükselt"
+DescEx = "+Saldırı gücü"
+
+[90003]
+Desc = "Sabit"
+DescEx = "+Saldırı gücü"
+
+[98760]
+Name = "Kutsanma"
+Desc = "Şans zamanı için dua et"
+DescEx = "Şans zamanı için dua et"
+
+[99650]
+Name = "PusluSallantı"
+Desc = "Puslu Sallantı"
+DescEx = "Puslu Sallantı"
+
+[99660]
+Name = "KükreyenKılıç"
+Desc = "Kükreyen Kılıç"
+DescEx = "Kükreyen Kılıç"
+
+[99670]
+Name = "Kavuruş"
+
+[99680]
+Name = "YayDarbesi"
+Desc = "Yay Darbesi"
+DescEx = "Yay Darbesi"
+
+[99690]
+Name = "AsuraDarbesi"
+Desc = "Asura Darbesi"
+DescEx = "Asura Darbesi"
+
+[99700]
+Name = "DespotÖlüm"
+Desc = "Despot Ölüm"
+DescEx = "Despot Ölüm"
+
+[99710]
+Name = "KumluYıkım"
+Desc = "Kumlu Yıkım"
+DescEx = "Kumlu Yıkım"
+
+[99720]
+Name = "KaderAteşi"
+Desc = "Kader Ateşi"
+DescEx = "Kader Ateşi"
+
+[99730]
+Name = "DokuzAlev"
+Desc = "Dokuz Alev"
+DescEx = "Dokuz Alev"
+
+[99740]
+Name = "KaderYıldırım"
+Desc = "Kader Yıldırım"
+DescEx = "Kader Yıldırım"
+
+[99750]
+Name = "CennetYıkım"
+Desc = "Cennet Yıkım"
+DescEx = "Cennet Yıkım"
+
+[99760]
+Name = "ÖlümDarbesi"
+Desc = "Ölüm Darbesi"
+DescEx = "Ölüm Darbesi"
+
+[99770]
+Name = "İnfernoİğnesi"
+Desc = "İnferno İğnesi"
+DescEx = "İnferno İğnesi"
+
+[99780]
+Name = "KırmızıÇekirge"
+Desc = "Kırmızı Çekirge"
+DescEx = "Kırmızı Çekirge"
+
+[99790]
+Name = "MaviÇekirge"
+Desc = "Mavi Çekirge"
+DescEx = "Mavi Çekirge"
+
+[99800]
+Name = "BeyazÇekirge"
+Desc = "Beyaz Çekirge"
+DescEx = "Beyaz Çekirge"
+
+[99810]
+Name = "AlSis"
+Desc = "Al Sis"
+DescEx = "Al Sis"
+
+[99820]
+Name = "BeyazMekik"
+Desc = "Beyaz Mekik"
+DescEx = "Beyaz Mekik"
+
+[99830]
+Name = "AteşYağmuru"
+Desc = "Ateş Yağmuru"
+DescEx = "Ateş Yağmuru"
+
+[99840]
+Name = "VahşiSaldırı"
+Desc = "Vahşi Saldırı"
+DescEx = "Vahşi Saldırı"
+
+[99850]
+Name = "MaviGölge"
+Desc = "Mavi Gölge"
+DescEx = "Mavi Gölge"
+
+[99860]
+Name = "MorGölge"
+Desc = "Mor Gölge"
+DescEx = "Mor Gölge"
+
+[99870]
+Name = "BağnazIsırık"
+Desc = "Bağnaz Isırık"
+DescEx = "Bağnaz Isırık"
+
+[99880]
+Name = "KorkuKükreme"
+Desc = "Korku Kükreme"
+DescEx = "Korku Kükreme"
+
+[99890]
+Name = "BuzluLanet"
+Desc = "Buzlu Lanet"
+DescEx = "Buzlu Lanet"
+
+[99900]
+Name = "CurcunaLanet"
+Desc = "Curcuna Lanet"
+DescEx = "Curcuna Lanet"
+
+[99910]
+Name = "KumIsırık"
+Desc = "Kum Isırık"
+DescEx = "Kum Isırık"
+
+[99920]
+Name = "UçanAlev"
+Desc = "Uçan Alev"
+DescEx = "Uçan Alev"
+
+[99930]
+Name = "AteşPatlaması"
+Desc = "Ateş Patlaması"
+DescEx = "Ateş Patlaması"
+
+[99940]
+Name = "KorkunçKavuruş"
+Desc = "Korkunç Kavuruş"
+DescEx = "Korkunç Kavuruş"
+
+[99950]
+Name = "AteşPenetrasyon"
+Desc = "Ateş Penetrasyon"
+DescEx = "Ateş Penetrasyon"
+
+[99960]
+Name = "HızlıAlaz"
+Desc = "Hızlı Alaz"
+DescEx = "Hızlı Alaz"
+
+[99970]
+Name = "KoyuGölge"
+Desc = "Koyu Gölge"
+DescEx = "Koyu Gölge"
+
+[99980]
+Name = "ZehirliTente"
+Desc = "Zehirli Tente"
+DescEx = "Zehirli Tente"
+
+[99990]
+Name = "Galeyan"
+Desc = "Galeyan"
+DescEx = "Galeyan"
+
+[100000]
+Name = "Katliam"
+Desc = "Katliam"
+DescEx = "Katliam"
+
+[100010]
+Name = "ÖfkeDarbesi"
+Desc = "Öfke Darbesi"
+DescEx = "Öfke Darbesi"
+
+[100020]
+Name = "PanikKükreme"
+Desc = "Panik Kükreme"
+DescEx = "Panik Kükreme"
+
+[100030]
+Name = "ZeminSallama"
+Desc = "Zemin Sallama"
+DescEx = "Zemin Sallama"
+
+[100040]
+Name = "LanetliPatlama"
+Desc = "Lanetli Patlama"
+DescEx = "Lanetli Patlama"
+
+[100050]
+Name = "AsitliSoluk"
+Desc = "Asitli Soluk"
+DescEx = "Asitli Soluk"
+
+[100100]
+Name = "Zehir0"
+Desc = "Sabit"
+DescEx = "Yelpaze biçimli bir alanda etkili."
+
+[100110]
+Name = "Zehir1"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[100120]
+Name = "Zehir2"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[100130]
+Name = "Zehir3"
+Desc = "Sabit"
+DescEx = "Alan saldırısı"
+
+[100159]
+Name = "BuzluOk0"
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[100169]
+Name = "BuzluOk1"
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[100179]
+Name = "BuzluOk2"
+Desc = "Sabit"
+DescEx = "Hedefi afallatır"
+
+[100200]
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100210]
+Name = "KısaOk1"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100220]
+Name = "KısaOk2"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100230]
+Name = "KısaOk3"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100300]
+Name = "KısaOk10"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100310]
+Name = "KısaOk11"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100320]
+Name = "KısaOk12"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100330]
+Name = "KısaOk13"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100400]
+Name = "KısaOk20"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100410]
+Name = "KısaOk21"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100420]
+Name = "KısaOk22"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100430]
+Name = "KısaOk23"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100500]
+Name = "OkFırtınası0"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100510]
+Name = "OkFırtınası11"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100520]
+Name = "OkFırtınası21"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100530]
+Name = "OkFırtınası31"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100600]
+Name = "OkFırtınası10"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100610]
+Name = "OkFırtınası11"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100620]
+Name = "OkFırtınası12"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100630]
+Name = "OkFırtınası13"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100700]
+Name = "OkFırtınası20"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100710]
+Name = "OkFırtınası21"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100720]
+Name = "OkFırtınası22"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100730]
+Name = "OkFırtınası23"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100800]
+Name = "OkFırtınası30"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100810]
+Name = "OkFırtınası31"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100820]
+Name = "OkFırtınası32"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[100830]
+Name = "OkFırtınası33"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101000]
+Name = "Roket0"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101010]
+Name = "Roket1"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101020]
+Name = "Roket2"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101030]
+Name = "Roket3"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101100]
+Name = "Roket10"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101110]
+Name = "Roket11"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101120]
+Name = "Roket12"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101130]
+Name = "Roket13"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101200]
+Name = "Roket20"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101210]
+Name = "Roket21"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101220]
+Name = "Roket22"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101230]
+Name = "Roket23"
+Desc = "Sabit"
+DescEx = "Büyülü saldırı"
+
+[101300]
+Name = "Roket30"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101310]
+Name = "Roket31"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101320]
+Name = "Roket32"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101330]
+Name = "Roket33"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101400]
+Name = "Roket40"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101410]
+Name = "Roket41"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101420]
+Name = "Roket42"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101430]
+Name = "Roket43"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101500]
+Name = "Roket50"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101510]
+Name = "Roket51"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101520]
+Name = "Roket52"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101530]
+Name = "Roket53"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101600]
+Name = "Roket60"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101610]
+Name = "Roket61"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101620]
+Name = "Roket62"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101630]
+Name = "Roket63"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101700]
+Name = "Roket70"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101710]
+Name = "Roket71"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101720]
+Name = "Roket72"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101730]
+Name = "Roket73"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101800]
+Name = "Roket80"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101810]
+Name = "Roket81"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101820]
+Name = "Roket82"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[101830]
+Name = "Roket83"
+Desc = "Svy 65'ten sonra yükselt"
+DescEx = "Alan saldırısı"
+
+[102000]
+Name = "Zehir"
+Desc = "Svy 30'dan sonra yükselt"
+DescEx = "Hedefi zehirler"
+
+[102010]
+Name = "Şifa"
+Desc = "Yükseltilebilir"
+DescEx = "CP Tazeler"
+
+[102020]
+Name = "Meditasyon"
+Desc = "Svy 44'ten sonra yükselt"
+DescEx = "MP Tazele"
+
+[102030]
+Desc = "Svy 40'tan sonra yükselt"
+
+[103040]
+Name = "RuhAyartma"
+Desc = "Ruh Ayartma"
+DescEx = "Ruh Ayartma"
+
+[103050]
+Name = "BerbatMühür"
+Desc = "Berbat Mühür"
+DescEx = "Berbat Mühür"
+
+[103060]
+Name = "BerbatRüzgar"
+Desc = "Berbat Rüzgar"
+DescEx = "Berbat Rüzgar"
+
+[103070]
+Name = "Buzluİğne"
+Desc = "Buzlu İğne"
+DescEx = "Buzlu İğne"
+
+[103080]
+Name = "Blokaj"
+Desc = "Blokaj"
+DescEx = "Blokaj"
+
+[103090]
+Name = "Zincir Çakımı"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "EG yeteneği. 30 saniye boyunca iki hedef üzerine yoğun yıldırım atabilir.+275 B-Sal. Oluşan Hsr her saniyede %20 azalacak."
+
+[103091]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "EG yeteneği. 30 saniye boyunca iki hedef üzerine yoğun yıldırım atabilir.+520 B-Sal. Oluşan Hsr her saniyede %20 azalacak."
+
+[103092]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "EG yeteneği. 30 saniye boyunca 3 hedef üzerine yoğun yıldırım atabilir.+740 B-Sal. Oluşan Hsr her saniyede %20 azalacak."
+
+[103093]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "EG yeteneği. 30 saniye boyunca 4 hedef üzerine yoğun yıldırım atabilir.+1105 B-Sal. Oluşan Hsr her saniyede %20 azalacak."
+
+[103094]
+Desc = "Sabit"
+DescEx = "EG yeteneği. 30 saniye boyunca 4 hedef üzerine yoğun yıldırım atabilir.+1625 B-Sal. Oluşan Hsr her saniyede %20 azalacak."
+
+[103100]
+Name = "CennetKılıcı"
+Desc = "S40 Sonrası Yükseltilebilir."
+DescEx = "Tek hedefe saldırmak için tayfsal pala çıkarır. +2500 B-Sal. 70% Vuruş Oranı. 100 BP ve 30 Direnç tutar."
+
+[103101]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "Tek hedefe saldırmak için tayfsal pala çıkarır. +3500 B-Sal. 70% Vuruş Oranı. 100 BP ve 30 Direnç tutar."
+
+[103102]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Tek hedefe saldırmak için tayfsal pala çıkarır. +5000 B-Sal. 70% Vuruş Oranı. 100 BP ve 30 Direnç tutar."
+
+[103103]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "Tek hedefe saldırmak için tayfsal pala çıkarır. +7000 B-Sal. 70% Vuruş Oranı. 100 BP ve 30 Direnç tutar."
+
+[103104]
+Desc = "Sabit"
+DescEx = "Tek hedefe saldırmak için tayfsal pala çıkarır. +10000 B-Sal. 70% Vuruş Oranı. 100 BP ve 30 Direnç tutar."
+
+[103110]
+Name = "Azim"
+Desc = "Sabit"
+DescEx = "Pasif yetenek. 2-elli silah ile kalkanı beraber giymene izin verir. 2-elli silahın Bonus SG'si katlanmıyor."
+
+[103130]
+Name = "YıldızOk"
+Desc = "Svy 40'tan sonra yükselt"
+DescEx = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe 15 içerisindeki hedefi deviriyor ve %100 normal hasar veriyor. 50 Direnç tutuyor."
+
+[103131]
+Desc = "Svy 50'den sonra yükselt"
+DescEx = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe 16 içerisindeki hedefi deviriyor ve %104 normal hasar veriyor. 50 Direnç tutuyor."
+
+[103132]
+Desc = "Svy 70'ten sonra yükselt"
+DescEx = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe 17 içerisindeki hedefi deviriyor ve %108 normal hasar veriyor. 50 Direnç tutuyor."
+
+[103133]
+Desc = "Svy 90'dan sonra yükselt"
+DescEx = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe 18 içerisindeki hedefi deviriyor ve %113 normal hasar veriyor. 50 Direnç tutuyor."
+
+[103134]
+Desc = "Sabit"
+DescEx = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe 20 içerisindeki hedefi deviriyor ve %120 normal hasar veriyor. 50 Direnç tutuyor."
+
+[103150]
+Name = "EjderGirdabı"
+Desc = "S40 Sonrası Yükseltilebilir."
+DescEx = "15 adım içindeki noktaya saldırabilir. Noktanın 3 adımlık dairesi içindeki hedeflere 105% hasar yapar. 30 Direnç tüketir."
+
+[103151]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "15 adım içindeki noktaya saldırabilir. Noktanın 3 adımlık dairesi içindeki hedeflere 110% hasar yapar. 30 Direnç tüketir."
+
+[103152]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "15 adım içindeki noktaya saldırabilir. Noktanın 4 adımlık dairesi içindeki hedeflere 110% hasar yapar. 30 Direnç tüketir."
+
+[103153]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "15 adım içindeki noktaya saldırabilir. Noktanın 4 adımlık dairesi içindeki hedeflere 115% hasar yapar. 30 Direnç tüketir."
+
+[103154]
+Desc = "Sabit"
+DescEx = "15 adım içindeki noktaya saldırabilir. Noktanın 5 adımlık dairesi içindeki hedeflere 115% hasar yapar. 30 Direnç tüketir."
+
+[103600]
+Name = "YerTitretme"
+Desc = "YerTitretme"
+DescEx = "YerTitretme"
+
+[103610]
+Name = "YerZımbası"
+Desc = "YerZımbası"
+DescEx = "YerZımbası"
+
+[103630]
+Name = "Haykırma"
+Desc = "Haykırma"
+DescEx = "Haykırma"
+
+[103640]
+Name = "Feryat"
+Desc = "Feryat"
+DescEx = "Feryat"
+
+[103690]
+Name = "Kamçı"
+Desc = "Kamçı"
+DescEx = "Kamçı"
+
+[103700]
+Name = "Restorasyon"
+Desc = "Restorasyon"
+DescEx = "Restorasyon"
+
+[103720]
+Name = "Metaplazi"
+Desc = "Metaplazi"
+DescEx = "Metaplazi"
+
+[103730]
+Name = "BuzPatlak"
+Desc = "BuzPatlak"
+DescEx = "BuzPatlak"
+
+[103740]
+Name = "Sağlatma"
+Desc = "Sağlatma"
+DescEx = "Sağlatma"
+
+[103810]
+Name = "IşıyanAvuç"
+Desc = "Seviye 40 olduğunda yükselt."
+DescEx = "kullanmak için Tespih takman gerekiyor. 4 adım içindeki arka arkaya duran hedeflere hasar yapar. %100 hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
+
+[103811]
+Desc = "Seviye 50 olduğunda yükselt."
+DescEx = "kullanmak için Tespih takman gerekiyor. 4 adım içindeki arka arkaya duran hedeflere hasar yapar. %105 hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
+
+[103812]
+Desc = "Seviye 70 olduğunda yükselt."
+DescEx = "kullanmak için Tespih takman gerekiyor. 4 adım içindeki arka arkaya duran hedeflere hasar yapar. %110 hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
+
+[103813]
+Desc = "Seviye 90 olduğunda yükselt."
+DescEx = "kullanmak için Tespih takman gerekiyor. 4 adım içindeki arka arkaya duran hedeflere hasar yapar. %115 hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
+
+[103814]
+DescEx = "kullanmak için Tespih takman gerekiyor. 4 adım içindeki arka arkaya duran hedeflere hasar yapar. %120 hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
+
+[104000]
+Name = "Merhamet"
+Desc = "Yükseltilemez"
+DescEx = "Fırlatıcının tüm olumsuz statü efektlerini giderir. Harcanım: 50 DP ve 50 MP. Sıklık: 3 saniye."
+
+[104250]
+Name = "Şefkat"
+Desc = "Geliştirilemez"
+DescEx = "Canlı yada ölü, hedefin üzerindeki bütün etkileri tersine çevir. Bedel: 25 DP and 100 MP. Süre: 3 seconds."
+
+[104350]
+Name = "BelaAvuç"
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için her iki elinde tespih olması gerekiyor. 10 adım içerisindeki tek hedefi yanına çeker, %50 şansla 2 saniyeliğine şoke eder. Harcanım: 40 Direnç. Sıklık: 0.8 saniye. Hedef zıplama mesafende olmadığında kullanılmaz."
+
+[104351]
+Desc = "Seviye 90 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için her iki elinde tespih olması gerekiyor. 12 adım içerisindeki tek hedefi yanına çeker, %50 şansla 2 saniyeliğine şoke eder. Harcanım: 40 Direnç. Sıklık: 0.8 saniye. Hedef zıplama mesafende olmadığında kullanılmaz."
+
+[104352]
+Desc = "Yükseltilemez"
+DescEx = "Kullanmak için her iki elinde tespih olması gerekiyor. 14 adım içerisindeki tek hedefi yanına çeker, %50 şansla 2 saniyeliğine şoke eder. Harcanım: 40 Direnç. Sıklık: 0.8 saniye. Hedef zıplama mesafende olmadığında kullanılmaz."
+
+[105000]
+Name = "AdaletKılıcı"
+Desc = "AdaletKılıcı"
+DescEx = "AdaletKılıcı"
+
+[104840]
+Name = "LetalDarbe"
+Desc = "LetalDarbe"
+DescEx = "LetalDarbe"
+
+[105020]
+Name = "KılıçFırtınası"
+Desc = "KılıçFırtınası"
+DescEx = "KılıçFırtınası"
+
+[105030]
+Name = "KılıçFırtınası"
+Desc = "KılıçFırtınası"
+DescEx = "KılıçFırtınası"
+
+[105040]
+Name = "PalaIşını"
+Desc = "PalaIşını"
+DescEx = "PalaIşını"
+
+[105050]
+Name = "KinDarbesi"
+Desc = "KinDarbesi"
+DescEx = "KinDarbesi"
+
+[105060]
+Name = "KılıçGirdabı"
+Desc = "KılıçGirdabı"
+DescEx = "KılıçGirdabı"
+
+[105260]
+Name = "AltınTavşan"
+Desc = "Sabit"
+DescEx = "Paskalya Tavşanına dönüştürür"
+
+[105270]
+Name = "GümüşTavşan"
+Desc = "Sabit"
+DescEx = "Paskalya Tavşanına dönüştürür"
+
+[105280]
+Desc = "Sabit"
+
+[300000]
+Name = "GökmavisiKalkan"
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "Hedef üzerine kalkan atar ve 30 saniye boyunca 1200 Hsr yok eder. 80 Mana ve 30 Direnç tutar."
+
+[300001]
+Desc = "Seviye 50 olduğunda yükseltebilirsin."
+DescEx = "Hedef üzerine kalkan atar ve 35 saniye boyunca 2800 Hsr yok eder. 123 Mana ve 30 Direnç tutar."
+
+[300002]
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "Hedef üzerine kalkan atar ve 40 saniye boyunca 5200 Hsr yok eder. 169 Mana ve 30 Direnç tutar."
+
+[300003]
+Desc = "Seviye 90 olduğunda yükseltebilirsin."
+DescEx = "Hedef üzerine kalkan atar ve 50 saniye boyunca 8000 Hsr yok eder. 280 Mana ve 30 Direnç tutar."
+
+[300004]
+Desc = "Sabit"
+DescEx = "Hedef üzerine kalkan atar ve 60 saniye boyunca 12000 Hsr yok eder. 405 Mana ve 30 Direnç tutar."
+
+[300100]
+Name = "BuzluSaldırı"
+Desc = "BuzluSaldırı"
+DescEx = "BuzluSaldırı"
+
+[300110]
+Name = "BuzDikeni"
+Desc = "BuzDikeni"
+DescEx = "BuzDikeni"
+
+[300120]
+Name = "Üşütme"
+Desc = "Üşütme"
+DescEx = "Üşütme"
+
+[300130]
+Name = "BuzluÇakım"
+Desc = "BuzluÇakım"
+DescEx = "BuzluÇakım"
+
+[300140]
+Name = "BuzPençe"
+Desc = "BuzPençe"
+DescEx = "BuzPençe"
+
+[83540]
+Name = "Maymun"
+Desc = "Sabit"
+DescEx = "Kendini maymuna dönüştürmek için kullan!"
+
+[104700]
+Name = "KalkanBlok"
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "Kalkan blok oranını %10 arttırır. Harcanım:50DP. Süre: 30 snaiye."
+
+[104701]
+Desc = "Seviye 50 olduğunda yükseltebilirsin."
+DescEx = "Kalkan blok oranını %15 arttırır. Harcanım:50DP. Süre: 30 snaiye.Bu yetenek aktive edildiğinde, hasar yarıya düşecek."
+
+[104702]
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "Kalkan blok oranını %20 arttırır. Harcanım:50DP. Süre: 40 snaiye.Bu yetenek aktive edildiğinde, hasar yarıya düşecek."
+
+[104703]
+Desc = "Seviye 90 olduğunda yükseltebilirsin."
+DescEx = "Kalkan blok oranını %25 arttırır. Harcanım:50DP. Süre: 50 snaiye.Bu yetenek aktive edildiğinde, hasar yarıya düşecek."
+
+[104704]
+Desc = "Yükseltilemez"
+DescEx = "Kalkan blok oranını %30 arttırır. Harcanım:60DP. Süre: 30 snaiye.Bu yetenek aktive edildiğinde, hasar yarıya düşecek."
+
+[104200]
+Name = "DoğalAura(Metal)"
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +30 Metal Direnci kazandırır. Harcanım: 50 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104201]
+Desc = "Seviye 105 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +35 Metal Direnci kazandırır. Harcanım: 100 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104202]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +40 Metal Direnci kazandırır. Harcanım: 150 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104203]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +45 Metal Direnci kazandırır. Harcanım: 200 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104204]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içerisindeki bütün takımdaşlara +50 Metal Direnci kazandırır. Harcanım: 250 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104210]
+Name = "DoğalAura(Ahşap)"
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +30 Ahşap Direnci kazandırır. Harcanım: 50 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104211]
+Desc = "Seviye 105 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +35 Ahşap Direnci kazandırır. Harcanım: 100 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104212]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +40 Ahşap Direnci kazandırır. Harcanım: 150 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104213]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +45 Ahşap Direnci kazandırır. Harcanım: 200 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104214]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içerisindeki bütün takımdaşlara +50 Ahşap Direnci kazandırır. Harcanım: 250 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104220]
+Name = "DoğalAura(Su)"
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +30 Su Direnci kazandırır. Harcanım: 50 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104221]
+Desc = "Seviye 105 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +35 Su Direnci kazandırır. Harcanım: 100 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104222]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +40 Su Direnci kazandırır. Harcanım: 150 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104223]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +45 Su Direnci kazandırır. Harcanım: 200 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104224]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içerisindeki bütün takımdaşlara +50 Su Direnci kazandırır. Harcanım: 250 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104230]
+Name = "DoğalAura(Ateş)"
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +30 Ateş Direnci kazandırır. Harcanım: 50 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104231]
+Desc = "Seviye 105 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +35 Ateş Direnci kazandırır. Harcanım: 100 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104232]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +40 Ateş Direnci kazandırır. Harcanım: 150 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104233]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +45 Ateş Direnci kazandırır. Harcanım: 200 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104234]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içerisindeki bütün takımdaşlara +50 Ateş Direnci kazandırır. Harcanım: 250 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104240]
+Name = "DoğalAura(Toprak)"
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +30 Toprak Direnci kazandırır. Harcanım: 50 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104241]
+Desc = "Seviye 105 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +35 Toprak Direnci kazandırır. Harcanım: 100 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104242]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +40 Toprak Direnci kazandırır. Harcanım: 150 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104243]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "30 adım içerisindeki bütün takımdaşlara +45 Toprak Direnci kazandırır. Harcanım: 200 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104244]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içerisindeki bütün takımdaşlara +50 Toprak Direnci kazandırır. Harcanım: 250 MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104150]
+Name = "KasırgaTekme"
+Desc = "Seviye 15 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile 3 adım mesafedeki hedeflere hasar verir. %65 hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
+
+[104151]
+Desc = "Seviye 30 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile 3 adım mesafedeki hedeflere hasar verir. %70 hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
+
+[104152]
+Desc = "Seviye 50 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile 4 adım mesafedeki hedeflere hasar verir. %75 hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
+
+[104153]
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile 3 adım mesafedeki hedeflere hasar verir. %80 hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
+
+[104154]
+Desc = "Yükseltilemez"
+DescEx = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile 5 adım mesafedeki hedeflere hasar verir. %85 hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
+
+[103950]
+Name = "TiranAura"
+Desc = "Seviye 20 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takımdaşlarına +30 puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: 50MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[103951]
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takımdaşlarına +35 puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: 100MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[103952]
+Desc = "Seviye 60 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takımdaşlarına +40 puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: 150MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[103953]
+Desc = "Seviye 80 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takımdaşlarına +45 puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: 200MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[103954]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içindeki tüm takımdaşlarına +50 puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: 250MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+
+[104300]
+Name = "Şefkat"
+Desc = "Yükseltilemez"
+DescEx = "20 adım içindeki bütün takım üyelerinin tüm olumsuz statü efektlerini (Ruh Prangası hariç) giderir. Harcanım: 75DP ve 250MP. Sıklık: 3sn."
+
+[104050]
+Name = "RuhPrangası"
+Desc = "Seviye 90 da geliştirilebilir"
+DescEx = "Ölü bir savaşçının ruhunu sabitleyerek dirilmesini 30 saniye engelleyebilirsiniz. Düşük Savaş Gücüne sahip hedefleri sabitlemede 100% başarı oranı vardır.. Hedefin senden her 1 Savaş Gücü puanı yüksek olduğunda başarı oranı %5 düşecektir."
+
+[104051]
+Desc = "Seviye 100 olduğunda yükseltebilirsin."
+DescEx = "Öldürülen savaşçıların ruhunu felce uğratıp, dirilmesini 45 saniye boyunca engeller. Savaş Gücü düşük olan hedefleri engellemede %100 başarır. Hedefin senden yüksek olan herbir puan Savaş Gücü, başarı oranını %5 azaltır."
+
+[104052]
+Desc = "Seviye 110 olduğunda yükseltebilirsin."
+DescEx = "Öldürülen savaşçıların ruhunu felce uğratıp, dirilmesini 60 saniye boyunca engeller. Savaş Gücü düşük olan hedefleri engellemede %100 başarır. Hedefin senden yüksek olan herbir puan Savaş Gücü, başarı oranını %5 azaltır."
+
+[104053]
+Desc = "Seviye 115 olduğunda yükseltebilirsin."
+DescEx = "Öldürülen savaşçıların ruhunu felce uğratıp, dirilmesini 75 saniye boyunca engeller. Savaş Gücü düşük olan hedefleri engellemede %100 başarır. Hedefin senden yüksek olan herbir puan Savaş Gücü, başarı oranını %5 azaltır."
+
+[104054]
+Desc = "Yükseltilemez"
+DescEx = "Öldürülen savaşçıların ruhunu felce uğratıp, dirilmesini 90 saniye boyunca engeller. Savaş Gücü düşük olan hedefleri engellemede %100 başarır. Hedefin senden yüksek olan herbir puan Savaş Gücü, başarı oranını %5 azaltır."
+
+[104100]
+Name = "KorucuAura"
+Desc = "Seviye 20 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takım arkadaşlarına 2 puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım: 50MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+
+[104101]
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takım arkadaşlarına 4 puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım:100MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+
+[104102]
+Desc = "Seviye 60 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takım arkadaşlarına 6 puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım: 150MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+
+[104103]
+Desc = "Seviye 80 olduğunda yükseltebilirsin."
+DescEx = "30 adım içindeki tüm takım arkadaşlarına 8 puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım: 200MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+
+[104104]
+Desc = "Yükseltilemez"
+DescEx = "30 adım içindeki tüm takım arkadaşlarına 10 puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım: 250MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+
+[103900]
+Name = "HafızaKayıp"
+Desc = "Yükseltilemez"
+DescEx = "EG yeteneği. Hareket hızını arttırır. Hedefe %200 hasar yapar. Yetenek aktive edildikten sonraki 30 saniye içinde öldürülen canavarlar için verilecek Tcrb %50 artacak. 32 adet Tespih Boncuğunun, 30 saniyede renk değiştirmesi, EG yeteneğinin sona yaklaştığını, maks Tcrb verildiğini belirtiyor."
+
+[104900]
+Name = "ÜçlüSaldırı"
+Desc = "Seviye 5 olduğunda yükseltebilirsin."
+DescEx = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %40. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+
+[104901]
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %44. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+
+[104902]
+Desc = "Seviye 48 olduğunda yükseltebilirsin."
+DescEx = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %48. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+
+[104903]
+Desc = "Seviye 60 olduğunda yükseltebilirsin."
+DescEx = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %52. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+
+[104904]
+Desc = "Yükseltilemez"
+DescEx = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %55. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+
+[105080]
+Name = "ÖlümcülÇarpışma"
+Desc = "ÖlümcülÇarpışma"
+DescEx = "ÖlümcülÇarpışma"
+
+[105090]
+Name = "BuzluTemas"
+Desc = "BuzluTemas"
+DescEx = "BuzluTemas"
+
+[105100]
+Name = "Tütsü"
+Desc = "Tütsü"
+DescEx = "Tütsü"
+
+[105110]
+Name = "GülBüyüsü"
+Desc = "GülBüyüsü"
+DescEx = "GülBüyüsü"
+
+[105120]
+Name = "RomantikDarbe"
+Desc = "RomantikDarbe"
+DescEx = "RomantikDarbe"
+
+[105130]
+Name = "Aguş"
+Desc = "Aguş"
+DescEx = "Aguş"
+
+[105220]
+Name = "KutsalTavşan"
+Desc = "Sabit"
+DescEx = "KutsalTavşan'a dönüştürür"
+
+[105230]
+Name = "AltınTavşan"
+Desc = "Sabit"
+DescEx = "AltınTavşan'a dönüştürür"
+
+[105240]
+Name = "GümüşTavşan"
+Desc = "Sabit"
+DescEx = "GümüşTavşan'a dönüştürür"
+
+[105250]
+Name = "MuhafızTavşan"
+Desc = "Sabit"
+DescEx = "MuhafızTavşan'a dönüştürür"
+
+[110100]
+Name = "KanatlıYılan1"
+Desc = "Sabit"
+
+[110110]
+Name = "Haydut1"
+Desc = "Sabit"
+
+[110120]
+Name = "Sıçan1"
+Desc = "Sabit"
+
+[110130]
+Name = "Şebek1"
+Desc = "Sabit"
+
+[110140]
+Name = "DevMaymun1"
+Desc = "Sabit"
+
+[110150]
+Name = "YılanAdam1"
+Desc = "Sabit"
+
+[110160]
+Name = "Kumadam1"
+Desc = "Sabit"
+
+[110170]
+Name = "KayaCanavarı1"
+Desc = "Sabit"
+
+[110180]
+Name = "HayaletKılıç1"
+Desc = "Sabit"
+
+[110000]
+Name = "Ejder Kuyruğu"
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "4 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %95 normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+
+[110001]
+Desc = "Seviye 50 olduğunda yükseltebilirsin."
+DescEx = "5 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %100 normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+
+[110002]
+Desc = "Seviye 60 olduğunda yükseltebilirsin."
+DescEx = "6 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %105 normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+
+[110003]
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "7 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %110 normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+
+[110004]
+Desc = "Yükseltilemez"
+DescEx = "8 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %115 normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+
+[110050]
+Name = "Zehirli Diş"
+Desc = "Seviye 40 olduğunda yükseltebilirsin."
+DescEx = "4 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %95 normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+
+[110051]
+Desc = "Seviye 50 olduğunda yükseltebilirsin."
+DescEx = "5 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %100 normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+
+[110052]
+Desc = "Seviye 60 olduğunda yükseltebilirsin."
+DescEx = "6 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %105 normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+
+[110053]
+Desc = "Seviye 70 olduğunda yükseltebilirsin."
+DescEx = "7 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %110 normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+
+[110054]
+Desc = "Yükseltilemez"
+DescEx = "8 adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %115 normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+
+[110190]
+Name = "Gümüş Tavşan"
+Desc = "Sabit"
+DescEx = "Paskalya Tavşanı kılığına bürün."
+
+[110220]
+Name = "ÖlümKamçısı"
+Desc = "Ölüm Kamçısı"
+DescEx = "Ölüm Kamçısı"
+
+[110240]
+Name = "CennetKamçısı"
+Desc = "CennetKamçısı"
+DescEx = "CennetKamçısı"
+
+[110250]
+Name = "YeryüzüKamçısı"
+Desc = "Yeryüzü Kamçısı"
+DescEx = "Yeryüzü Kamçısı"
+
+[110260]
+Name = "DonPatlaması"
+Desc = "Don Patlaması"
+DescEx = "Don Patlaması"
+
+[110270]
+Name = "NefesiToplamak"
+Desc = "Nefesi Toplamak"
+DescEx = "Nefesi Toplamak"
+
+[110280]
+Name = "SihirliTaşlar"
+Desc = "Sihirli Taşlar"
+DescEx = "Sihirli Taşlar"
+
+[82150]
+Name = "Domuz"
+Desc = "Geliştirilemez"
+DescEx = "Domuz a dönüş."
+
+[82160]
+Name = "AteşFaresi"
+Desc = "Geliştirilemez"
+DescEx = "Ateş Faresi ne dönüş."
+
+[82180]
+Name = "Yarasa"
+Desc = "Geliştirilemez"
+DescEx = "Yarasa ya dönüş."
+
+[82190]
+Name = "Vizon"
+Desc = "Geliştirilemez"
+DescEx = "Vizon a dönüş."
+
+[110200]
+Name = "Kabak"
+Desc = "Sabit"
+DescEx = "Kabağa dönüşmeni sağlar!"
+
+[110830]
+Name = "Ruh-BuzBüyüsü"
+Desc = "Ruh-BuzBüyüsü"
+DescEx = "Ruh-BuzBüyüsü"
+
+[110840]
+Name = "Ruh-BuzPençesi"
+Desc = "Ruh-BuzPençesi"
+DescEx = "Ruh-BuzPençesi"
+
+[110850]
+Name = "Ruh-BuzSersemletmesi"
+Desc = "Ruh-BuzSersemletmesi"
+DescEx = "Ruh-BuzSersemletmesi"
+
+[110860]
+Name = "Ruh-BuzYumruk"
+Desc = "Ruh-BuzYumruk"
+DescEx = "Ruh-BuzYumruk"
+
+[110870]
+Name = "Ruh-BuzOku"
+Desc = "Ruh-BuzOku"
+DescEx = "Ruh-BuzOku"
+
+[110880]
+Name = "Ruh-Dönüşüm"
+Desc = "Ruh-Dönüşüm"
+DescEx = "Ruh-Dönüşüm"
+
+[110890]
+Name = "Ruh-Dondurucu"
+Desc = "Soul-Dondurucu"
+DescEx = "Soul-Dondurucu"
+
+[111000]
+Name = "Kraken’in intikamı"
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "Sana 5 adım uzaklıkta ki 3 rakibine 8 saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+
+[111001]
+Desc = "Seviye 80 den sonra geliştirilebilir"
+DescEx = "Sana 5 adım uzaklıkta ki 3 rakibine 10 saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+
+[111002]
+Desc = "Seviye 90 den sonra geliştirilebilir"
+DescEx = "Sana 5 adım uzaklıkta ki 4 rakibine 10 saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+
+[111003]
+Desc = "Seviye 95 den sonra geliştirilebilir"
+DescEx = "Sana 5 adım uzaklıkta ki 4 rakibine 12 saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+
+[111004]
+Desc = "Sabit"
+DescEx = "Sana 5 adım uzaklıkta ki 5 rakibine 12 saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+
+[111100]
+Name = "Kılıç Fırtınası"
+Desc = "Seviye 15 den sonra geliştirilebilir"
+DescEx = "Normal saldırının %90'ı değerinde etki yapmak için 10 adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+
+[111101]
+Desc = "Seviye 30 dan sonra geliştirilebilir"
+DescEx = "Normal saldırının %95'i değerinde etki yapmak için 10 adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+
+[111102]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "Normal saldırının %100'ü değerinde etki yapmak için 10 adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+
+[111103]
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "Normal saldırının %105'i değerinde etki yapmak için 10 adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+
+[111104]
+Desc = "Sabit"
+DescEx = "Normal saldırının %110'u değerinde etki yapmak için 10 adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+
+[110300]
+Name = "Kartal Gözü"
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "Normal hasarın %28'i etki yapar ve bekleme süresi 20 saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+
+[110301]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "Normal hasarın %30'u değerinde etki yapar ve bekleme süresi 20 saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+
+[110302]
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "Normal hasarın %322'si değerinde yapar ve bekleme süresi 20 saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+
+[110303]
+Desc = "Seviye 90 dan sonra geliştirilebilir"
+DescEx = "Normal hasarın %34'ü değerinde etki yapar ve bekleme süresi 20 saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+
+[110304]
+Desc = "Sabit"
+DescEx = "Normal hasarın %36'sı değerinde etki yapar ve bekleme süresi 20 saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+
+[110400]
+Name = "Alçak Bomba"
+Desc = "Seviye 40 dan sonra geliştirilebilir"
+DescEx = "5 Adımlık rakibine %10 hasar ve 10 saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve 15 saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+
+[110401]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "5 Adımlık rakibine %12 hasar ve 10 saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve 15 saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+
+[110402]
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "5 Adımlık rakibine %14 hasar ve 12 saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve 15 saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+
+[110403]
+Desc = "Seviye 90 dan sonra geliştirilebilir"
+DescEx = "5 Adımlık rakibine %17 hasar ve 12 saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve 15 saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+
+[110404]
+Desc = "Sabit"
+DescEx = "5 Adımlık rakibine %20 hasar ve 15 saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve 15 saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+
+[110500]
+Name = "Top Yağmuru"
+Desc = "Sabit"
+DescEx = "EG yeteneği. Bütün canavarlar (Patronlar üstünde %100 hasar) üstünde %300 hasar bırak. Her 5 adım ve 2 saniyede oyuncular üzerinde %10 hasar bırak."
+
+[110600]
+Name = "Karasakal'ın Öfkesi"
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "EG yeteneği. En fazla 3 hedefe birden vur. Canavarlar üstünde normal hasarın %40'ı, oyuncular üzerinde %20 değerinde etki yapar. Tabanca giyili olmak zorundadır."
+
+[110601]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "EG yeteneği. En fazla 3 hedefe birden vur. Canavarlar üstünde normal hasarın %44'ı, oyuncular üzerinde %22 değerinde etki yapar. Tabanca giyili olmak zorundadır."
+
+[110602]
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "EG yeteneği. En fazla 4 hedefe birden vur. Canavarlar üstünde normal hasarın %48'i, oyuncular üzerinde %24 değerinde etki yapar. Tabanca giyili olmak zorundadır."
+
+[110603]
+Desc = "Seviye 90 dan sonra geliştirilebilir"
+DescEx = "EG yeteneği. En fazla 4 hedefe birden vur. Canavarlar üstünde normal hasarın %54'ü, oyuncular üzerinde %27 değerinde etki yapar. Tabanca giyili olmak zorundadır."
+
+[110604]
+Desc = "Sabit"
+DescEx = "EG yeteneği. En fazla 5 hedefe birden vur. Canavarlar üstünde normal hasarın %60'ı, oyuncular üzerinde %30 değerinde etki yapar. Tabanca giyili olmak zorundadır."
+
+[110700]
+Name = "FırtınaBombası"
+Desc = "Seviye 20 den sonra geliştirilebilir"
+DescEx = "5 adım uzaklıktaki 3 rakibe 20% hasar verir, ve onları 6 adım geri ittirir. 20 Direnç harcar ve bekleme süresi 6 saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+
+[110701]
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "5 adım uzaklıktaki 3 rakibe 22% hasar verir, ve onları 6 adım geri ittirir. 20 Direnç harcar ve bekleme süresi 6 saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+
+[110702]
+Desc = "Seviye 60 tan sonra geliştirilebilir"
+DescEx = "5 adım uzaklıktaki 3 rakibe 24% hasar verir, ve onları 6 adım geri ittirir. 20 Direnç harcar ve bekleme süresi 6 saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+
+[110703]
+Desc = "Seviye 80 den sonra geliştirilebilir"
+DescEx = "5 adım uzaklıktaki 3 rakibe 27% hasar verir, ve onları 6 adım geri ittirir. 20 Direnç harcar ve bekleme süresi 6 saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+
+[110704]
+Desc = "Sabit"
+DescEx = "5 adım uzaklıktaki 3 rakibe 30% hasar verir, ve onları 6 adım geri ittirir. 20 Direnç harcar ve bekleme süresi 6 saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+
+[111200]
+Name = "Kara Delik"
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "Pasif Yetenek. Rakiplerine hasar verdikten 8 saniye sonra %25 oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+
+[111201]
+Desc = "Seviye 60 dan sonra geliştirilebilir"
+DescEx = "Pasif Yetenek. Rakiplerine hasar verdikten 10 saniye sonra %27 oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+
+[111202]
+Desc = "Seviye 80 den sonra geliştirilebilir"
+DescEx = "Pasif Yetenek. Rakiplerine hasar verdikten 10 saniye sonra %29 oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+
+[111203]
+Desc = "Seviye 100 den sonra geliştirilebilir"
+DescEx = "Pasif Yetenek. Rakiplerine hasar verdikten 12 saniye sonra %32 oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+
+[111204]
+Desc = "Sabit"
+DescEx = "Pasif Yetenek. Rakiplerine hasar verdikten 12 saniye sonra %35 oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+
+[111300]
+Name = "Adrenalin"
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %25'dir."
+
+[111301]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %27'dir."
+
+[111302]
+Desc = "Seviye 70 den sonra geliştirilebilir"
+DescEx = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %29'dur."
+
+[111303]
+Desc = "Seviye 90 dan sonra geliştirilebilir"
+DescEx = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %32'dir."
+
+[111304]
+Desc = "Sabit"
+DescEx = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %35'dir."
+
+[111540]
+Name = "Geyik"
+Desc = "Geliştirilebilir"
+
+[111550]
+Name = "ZombiAsker"
+Desc = "Geliştirilemez"
+DescEx = "Zombi Askere dönüştürür."
+
+[111560]
+Name = "Hayalet"
+Desc = "Geliştirilemez"
+DescEx = "Hayalete dönüştürür"
+
+[111570]
+Desc = "Geliştirilemez"
+
+[111400]
+Name = "Fırtına"
+Desc = "Seviye 5 ten sonra geliştirilebilir"
+DescEx = "Sadece korsanlar için olan pasif bir yetenek. %45 kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+
+[111401]
+Desc = "Seviye 40 tan sonra geliştirilebilir"
+DescEx = "Sadece korsanlar için olan pasif bir yetenek. %48 kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+
+[111402]
+Desc = "Seviye 50 den sonra geliştirilebilir"
+DescEx = "Sadece korsanlar için olan pasif bir yetenek. %52 kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+
+[111403]
+Desc = "Seviye 60 dan sonra geliştirilebilir"
+DescEx = "Sadece korsanlar için olan pasif bir yetenek. %57 kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+
+[111404]
+Desc = "Sabit"
+DescEx = "Sadece korsanlar için olan pasif bir yetenek. %60 kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+
+[112100]
+Name = "AdaletinKılıcı"
+Desc = "AdaletinKılıcı"
+DescEx = "AdaletinKılıcı"
+
+[112110]
+Name = "KılıçKasırgası"
+Desc = "KılıçKasırgası"
+DescEx = "KılıçKasırgası"
+
+[112120]
+Name = "KılıçKasırgası"
+Desc = "KılıçKasırgası"
+DescEx = "KılıçKasırgası"
+
+[112130]
+Name = "IşınKılıcı"
+Desc = "IşınKılıcı"
+DescEx = "IşınKılıcı"
+
+[112140]
+Name = "İntikamVuruşu"
+Desc = "İntikamVuruşu"
+DescEx = "İntikamVuruşu"
+
+[112150]
+Name = "KılıçGirdabı"
+Desc = "KılıçGirdabı"
+DescEx = "KılıçGirdabı"
+
+[112160]
+Name = "Kesik"
+Desc = "Kesik"
+DescEx = "Kesik"
+
+[112170]
+Name = "İyileştir"
+Desc = "İyileştir"
+DescEx = "İyileştir"
+
+[105290]
+Name = "Don"
+
+[105300]
+Name = "Çıldırmak"
+
+[105310]
+Name = "Engel"
+
+[112220]
+Name = "Haydut"
+Desc = "Sabit"
+DescEx = "Haydut kılığına gir."
+
+[112230]
+Name = "BaşDönmesi"
+Desc = "Sabit"
+DescEx = "Yarım aylığına."
+
+[111600]
+Name = "SavunurDurum"
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Kalkansız yapılamaz. Savunma durumuna sokulacaksınız (zıplayamaz, koşamaz, binemezsiniz) ve 2 dakika boyunca 200% F-Savunma verektir. Bir daha kullanarak kaldırabilirsiniz. Klan savaşında geçersiz."
+
+[111601]
+Desc = "Sabit"
+DescEx = "Kalkansız yapılamaz. Savunma durumuna sokulacaksınız (zıplayamaz, koşamaz, binemezsiniz) ve 4 dakika boyunca 300% F-Savunma verektir. Bir daha kullanarak kaldırabilirsiniz. Klan savaşında geçersiz."
+
+[111700]
+Name = "KanlıTırpan"
+Desc = "S40 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. 4 adım içindeki tüm hedefe saldırır ve her birine 80% hasar yapar. 30 Direnç tüketir."
+
+[111701]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. 4 adım içindeki tüm hedefe saldırır ve her birine 85% hasar yapar. 30 Direnç tüketir."
+
+[111702]
+Desc = "S60 Sonrası Yükseltilebilir."
+
+[111703]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. 5 adım içindeki tüm hedefe saldırır ve her birine 90% hasar yapar. 30 Direnç tüketir."
+
+[111704]
+Desc = "Sabit"
+DescEx = "Tırnap tutulmalı. 6 adım içindeki tüm hedefe saldırır ve her birine 90% hasar yapar. 30 Direnç tüketir."
+
+[111800]
+Desc = "S20 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. Hedefi kancalayarak, arka tarafa 6 adım ötesine fırlatacak. Böylece 12% hasar yapar. 20 Direnç tüketir. Soğuma: 6 saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+
+[111801]
+Desc = "S40 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. Hedefi kancalayarak, arka tarafa 6 adım ötesine fırlatacak. Böylece 15% hasar yapar. 20 Direnç tüketir. Soğuma: 6 saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+
+[111802]
+Desc = "S60 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. Hedefi kancalayarak, arka tarafa 6 adım ötesine fırlatacak. Böylece 16% hasar yapar. 20 Direnç tüketir. Soğuma: 6 saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+
+[111803]
+Desc = "S80 Sonrası Yükseltilebilir."
+DescEx = "Tırnap tutulmalı. Hedefi kancalayarak, arka tarafa 6 adım ötesine fırlatacak. Böylece 22% hasar yapar. 20 Direnç tüketir. Soğuma: 5 saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+
+[111804]
+Desc = "Sabit"
+DescEx = "MTırnap tutulmalı. Hedefi kancalayarak, arka tarafa 6 adım ötesine fırlatacak. Böylece 25% hasar yapar. 20 Direnç tüketir. Soğuma: 5 saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+
+[111900]
+Name = "CezaiGirdap"
+Desc = "S30 Sonrası Yükseltilebilir."
+DescEx = "İki-Elli silah ve binekli olmak gerekiyor. 15 adım içindeki herhangi noktaya saldırabilir ve noktanın 3 adım dairesindeki tüm hedeflere 70% hasar yapar. 30 Direnç tüketir."
+
+[111901]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "İki-Elli silah ve binekli olmak gerekiyor. 15 adım içindeki herhangi noktaya saldırabilir ve noktanın 3 adım dairesindeki tüm hedeflere 75% hasar yapar. 30 Direnç tüketir."
+
+[111902]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "İki-Elli silah ve binekli olmak gerekiyor. 15 adım içindeki herhangi noktaya saldırabilir ve noktanın 3 adım dairesindeki tüm hedeflere 80% hasar yapar. 30 Direnç tüketir."
+
+[111903]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "İki-Elli silah ve binekli olmak gerekiyor. 15 adım içindeki herhangi noktaya saldırabilir ve noktanın 3 adım dairesindeki tüm hedeflere 85% hasar yapar. 30 Direnç tüketir."
+
+[111904]
+Desc = "Sabit"
+DescEx = "İki-Elli silah ve binekli olmak gerekiyor. 15 adım içindeki herhangi noktaya saldırabilir ve noktanın 3 adım dairesindeki tüm hedeflere 90% hasar yapar. 30 Direnç tüketir."
+
+[112000]
+Name = "BüyüKalkanı"
+Desc = "S40 Sonrası Yükseltilebilir."
+DescEx = "Kalkan kullanılmalı. 22 saniyeliğine vücudu saran bir kalkan duvar oluşturur. Eğer kalkan duvarı oluşturucu saldırıcıdan azında 20 SG yüksekse, duvar içindeki tüm takım arkadaşlar herhangi büyü saldırısından etkilenmeyecektir. Soğuma: 12 saniye."
+
+[112001]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "Kalkan kullanılmalı. 24 saniyeliğine vücudu saran bir kalkan duvar oluşturur. Eğer kalkan duvarı oluşturucu saldırıcıdan azında 20 SG yüksekse, duvar içindeki tüm takım arkadaşlar herhangi büyü saldırısından etkilenmeyecektir. Soğuma: 11 saniye."
+
+[112002]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Kalkan kullanılmalı. 26 saniyeliğine vücudu saran bir kalkan duvar oluşturur. Eğer kalkan duvarı oluşturucu saldırıcıdan azında 20 SG yüksekse, duvar içindeki tüm takım arkadaşlar herhangi büyü saldırısından etkilenmeyecektir. Soğuma: 10 saniye."
+
+[112003]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "Kalkan kullanılmalı. 28 saniyeliğine vücudu saran bir kalkan duvar oluşturur. Eğer kalkan duvarı oluşturucu saldırıcıdan azında 20 SG yüksekse, duvar içindeki tüm takım arkadaşlar herhangi büyü saldırısından etkilenmeyecektir. Soğuma: 9 saniye."
+
+[112004]
+Desc = "Sabit"
+DescEx = "Kalkan kullanılmalı. 30 saniyeliğine vücudu saran bir kalkan duvar oluşturur. Eğer kalkan duvarı oluşturucu saldırıcıdan azında 20 SG yüksekse, duvar içindeki tüm takım arkadaşlar herhangi büyü saldırısından etkilenmeyecektir. Soğuma: 8 saniye."
+
+[112300]
+Name = "YoğunHasar"
+Desc = "S1 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı 20% azaltmak için 30% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."
+
+[112301]
+Desc = "S50 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı 25% azaltmak için 30% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."
+
+[112302]
+Desc = "S70 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı 30% azaltmak için 30% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."
+
+[112303]
+Desc = "S90 Sonrası Yükseltilebilir."
+DescEx = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı 35% azaltmak için 30% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."
+
+[112304]
+Desc = "Sabit"
+DescEx = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı 40% azaltmak için 30% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."

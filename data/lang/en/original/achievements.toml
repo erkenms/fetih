@@ -1,0 +1,1193 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `achievement.dat`.
+
+[10000]
+name = "Good taste!"
+about = "Place a piece of furniture in your house."
+
+[10001]
+name = "You got a tent!"
+about = "Build a L1 House."
+
+[10002]
+name = "You got a hut!"
+about = "Build a L2 House."
+
+[10003]
+name = "You got a house!"
+about = "Build a L3 House."
+
+[10004]
+name = "You got a mansion!"
+about = "Build a L4 House."
+
+[10005]
+name = "Householder!"
+about = "Build a L5 House."
+
+[10006]
+name = "Millionaire!"
+about = "Have at least 3 million silver on hand."
+
+[10007]
+name = "Chasing the wind!"
+about = "Equip a mount."
+
+[10008]
+name = "As fast as lightning!"
+about = "Equip a Lineage Level 12 mount."
+
+[10010]
+name = "Make a wish!"
+about = "Use Virtue Points to exchange for a Meteor."
+
+[10012]
+name = "Circle of life!"
+about = "Breed a new mount."
+
+[10013]
+name = "New wave hairstyle!"
+about = "Dye your hair."
+
+[10014]
+name = "Trendsetter!"
+about = "Change your hair style."
+
+[10015]
+name = "New clothes!"
+about = "Change the color of your clothes."
+
+[10016]
+name = "Plastic surgery!"
+about = "Change your avatar."
+
+[10017]
+name = "A brave, new world!"
+about = "Used the guild portal."
+
+[10018]
+name = "Good luck!"
+about = "Receive a treasure from the Lottery."
+
+[10019]
+name = "Security!"
+about = "Summon a guard."
+
+[10020]
+name = "Genius!"
+about = "Answer at least 5 questions correctly in the Quiz Show."
+
+[10021]
+name = "Let's dance!"
+about = "Dance in the market."
+
+[10100]
+name = "You are not alone!"
+about = "Added a friend."
+
+[10101]
+name = "Good teacher!"
+about = "Added an Apprentice."
+
+[10102]
+name = "Good student!"
+about = "Added a Mentor."
+
+[10103]
+name = "Another client!"
+about = "Added a trade partner."
+
+[10104]
+name = "What a beautiful flower!"
+about = "Delivered/received a flower/kiss."
+
+[10105]
+name = "Pay the bill!"
+about = "Buy an item from a booth."
+
+[10106]
+name = "Tie the knot!"
+about = "Get married."
+
+[10107]
+name = "Romantic!"
+about = "Walk hand in hand with the opposite sex."
+
+[10108]
+name = "Good host!"
+about = "Invite a friend to your house."
+
+[10109]
+name = "The guest!"
+about = "Visit a friend's house."
+
+[10110]
+name = "You're welcome!"
+about = "Enlighten another person."
+
+[10112]
+name = "You got it!"
+about = "Receive enlightenment."
+
+[10300]
+name = "This is your home!"
+about = "Join a guild."
+
+[10301]
+name = "I'm the king!"
+about = "Become a guild leader."
+
+[10303]
+name = "It's an Honor!"
+about = "Appointed as an Honorary Officer."
+
+[10304]
+name = "No.2 in the guild!"
+about = "Become the Deputy Leader of a guild."
+
+[10305]
+name = "Respectable!"
+about = "Become the Manager of a guild."
+
+[10306]
+name = "Reverential!"
+about = "Become the Supervisor of a guild."
+
+[10307]
+name = "Feels good!"
+about = "Become the Steward of a guild."
+
+[10308]
+name = "Martial Arsenal!"
+about = "Inscribed your equipment in the Martial Arsenal."
+
+[10309]
+name = "Hero!"
+about = "Kill a member of an enemy guild."
+
+[10310]
+name = "Contributor!"
+about = "Receive guild rewards."
+
+[10312]
+name = "Stand forever!"
+about = "Plant a flag successfully in Capture the Flag."
+
+[10313]
+name = "Ruin the city!"
+about = "Use a Bomb on the castle gates."
+
+[10314]
+name = "Touch the pillar!"
+about = "Attack the pillar during a Guild War."
+
+[10315]
+name = "Owner of the flag!"
+about = "Win a round of Capture the Flag."
+
+[10316]
+name = "The arena is mine!"
+about = "Occupy the arena."
+
+[10317]
+name = "Beast killer!"
+about = "Killed the Guild Beast."
+
+[10400]
+name = "We are a family!"
+about = "Join a Clan."
+
+[10401]
+name = "Twin City is my home!"
+about = "Your Clan occupied Twin City."
+
+[10402]
+name = "Desert City is my home!"
+about = "Your Clan occupied Desert City."
+
+[10403]
+name = "Bird Island is my home!"
+about = "Your Clan occupied Bird Island."
+
+[10404]
+name = "Ape City is my home!"
+about = "Your Clan occupied Ape City."
+
+[10405]
+name = "Phoenix City is my home!"
+about = "Your Clan occupied Phoenix City."
+
+[20000]
+name = "Level 130!"
+about = "Upgraded to Level 130."
+
+[20001]
+name = "Level 140!"
+about = "Upgraded to Level 140."
+
+[20002]
+name = "Fighter!"
+about = "Battle Power reached 100."
+
+[20003]
+name = "Senior fighter!"
+about = "Battle Power reached 200."
+
+[20004]
+name = "Exellent fighter!"
+about = "Battle Power reached 300."
+
+[20005]
+name = "Reborn!"
+about = "First Rebirth."
+
+[20006]
+name = "New life!"
+about = "Second Rebirth."
+
+[20007]
+name = "Thanks a lot!"
+about = "Virtue Points reached 5,000."
+
+[20008]
+name = "You are a Noble!"
+about = "Received a Nobility Rank."
+
+[20009]
+name = "You are a good student!"
+about = "Received Study Points for the first time."
+
+[20010]
+name = "An honorable fighter!"
+about = "Received Honor Points for the first time."
+
+[20100]
+name = "Boxing master!"
+about = "Proficiency Level 12-Boxing."
+
+[20101]
+name = "Sword master!"
+about = "Proficiency Level 12-Sword."
+
+[20102]
+name = "Blade master!"
+about = "Proficiency Level 12-Blade."
+
+[20103]
+name = "Hammer master!"
+about = "Proficiency Level 12-Hammer."
+
+[20104]
+name = "Long Hammer master!"
+about = "Proficiency Level 12-Long Hammer."
+
+[20105]
+name = "Halbert master!"
+about = "Proficiency Level 12-Halbert."
+
+[20106]
+name = "Spear master!"
+about = "Proficiency Level 12-Spear."
+
+[20107]
+name = "Dagger master!"
+about = "Proficiency Level 12-Dagger."
+
+[20108]
+name = "Wand master!"
+about = "Proficiency Level 12-Wand."
+
+[20109]
+name = "Glaive master!"
+about = "Proficiency Level 12-Glaive."
+
+[20110]
+name = "Poleaxe master!"
+about = "Proficiency Level 12-Poleaxe."
+
+[20111]
+name = "Hook master!"
+about = "Proficiency Level 12-Hook."
+
+[20112]
+name = "Axe master!"
+about = "Proficiency Level 12-Axe."
+
+[20113]
+name = "Club master!"
+about = "Proficiency Level 12-Club."
+
+[20114]
+name = "Scepter master!"
+about = "Proficiency Level 12-Scepter."
+
+[20115]
+name = "Whip master!"
+about = "Proficiency Level 12-Whip."
+
+[20116]
+name = "Bow master!"
+about = "Proficiency Level 12-Bow."
+
+[20117]
+name = "Beads master!"
+about = "Proficiency Level 12-Beads."
+
+[20118]
+name = "Ninja Katana master!"
+about = "Proficiency Level 12-Ninja Katana."
+
+[20119]
+name = "Backsword master!"
+about = "Proficiency Level 12-Backsword."
+
+[20120]
+name = "Shield master!"
+about = "Proficiency Level 12-Shield."
+
+[20121]
+name = "Fight like a man!"
+about = "Proficiency of rapier reaches level 12."
+
+[20122]
+name = "Bang! Bang! Bang!"
+about = "Proficiency of pistol reaches level 12."
+
+[20123]
+name = "Scythe master!"
+about = "Proficiency Level 12-Scythe"
+
+[20124]
+name = "LegendaryKnife"
+about = "Upgrade the Throwing Knife's proficiency to Level 12."
+
+[20125]
+name = "Cleave the sky!"
+about = "Proficiency of Cross Saber reaches level 12"
+
+[20126]
+name = "Nobunaga Storm"
+about = "Increase the proficiency of Nobunaga's Claw to Level 12."
+
+[20200]
+name = "You have a Super item!"
+about = "Equip a Super quality item."
+
+[20201]
+name = "Full Unique equipment!"
+about = "Equip all Unique items."
+
+[20202]
+name = "Full Elite equipment!"
+about = "Equip all Elite items."
+
+[20203]
+name = "Full Super equipment!"
+about = "Equip all Super items."
+
+[20204]
+name = "Full +12 set!"
+about = "Equip all +12 items."
+
+[20205]
+name = "Defender!"
+about = "Equip all Damage -7% items."
+
+[20206]
+name = "So many sockets!"
+about = "All your equipment is socketed."
+
+[20207]
+name = "Enchanted equipment!"
+about = "All your equipment are Enchanted items."
+
+[20208]
+name = "King of the world!"
+about = "All your equipment is Super 2-Socket, +12, Damage -7%."
+
+[20209]
+name = "You have a Talisman!"
+about = "Equip a Talisman."
+
+[20210]
+name = "Fashion mogul!"
+about = "Equip a Garment."
+
+[20211]
+name = "The Meteor's Blessing!"
+about = "Successfully upgrade an item with a Meteor."
+
+[20212]
+name = "It was just a rock!"
+about = "Fail to upgrade an item with a Meteor."
+
+[20213]
+name = "Power of the Dragon Ball!"
+about = "Upgrade an item's level with a Dragon Ball."
+
+[20214]
+name = "The Dragon Ball's blessing!"
+about = "Successfully upgrade an item's quality with a Dragon Ball."
+
+[20215]
+name = "I think it was broken!"
+about = "Fail to upgrade an item's quality with a Dragon Ball."
+
+[20216]
+name = "Keep working!"
+about = "Open the 1st socket of an item."
+
+[20217]
+name = "Awesome!"
+about = "Open the 2nd socket of an item."
+
+[20219]
+name = "Shining!"
+about = "Equip with 12 high quality gems."
+
+[20220]
+name = "You made a socket!"
+about = "Equip with 1 1-socket equipment."
+
+[20221]
+name = "Improved your equipment!"
+about = "Equip with 1 Enchanted equipment."
+
+[20222]
+name = "Feeling refined!"
+about = "First Refinery."
+
+[20223]
+name = "Wonderful!"
+about = "Equip a set of Alternate Equipment."
+
+[20224]
+name = "Secret of the Dragon Soul"
+about = "Use a Dragon Soul."
+
+[20225]
+name = "Stabilize the Dragon Soul"
+about = "Stabilize a Dragon Soul."
+
+[20226]
+name = "Cool!"
+about = "Equip a Weapon Accessary for the first time."
+
+[20300]
+name = "Fast Blade!"
+about = "Upgraded Fast Blade to Fixed."
+
+[20301]
+name = "Scent Sword!"
+about = "Upgraded Scent Sword to Fixed."
+
+[20302]
+name = "Phoenix!"
+about = "Upgraded Phoenix to Fixed."
+
+[20303]
+name = "Boom!"
+about = "Upgraded Boom to Fixed."
+
+[20304]
+name = "Halt!"
+about = "Upgraded Halt to Fixed."
+
+[20305]
+name = "Stranded Monster!"
+about = "Upgraded Stranded Monster to Fixed."
+
+[20306]
+name = "Speed Gun!"
+about = "Upgraded Speed Gun to Fixed."
+
+[20307]
+name = "Penetration!"
+about = "Upgraded Penetration to Fixed."
+
+[20308]
+name = "Snow!"
+about = "Upgraded Snow to Fixed."
+
+[20309]
+name = "Wide Strike!"
+about = "Upgraded Wide Strike to Fixed."
+
+[20310]
+name = "Boreas!"
+about = "Upgraded Boreas to Fixed."
+
+[20311]
+name = "Seizer!"
+about = "Upgraded Seizer to Fixed."
+
+[20312]
+name = "Earthquake!"
+about = "Upgraded Earthquake to Fixed."
+
+[20313]
+name = "Rage!"
+about = "Upgraded Rage to Fixed."
+
+[20314]
+name = "Celestial!"
+about = "Upgraded Celestial to Fixed."
+
+[20315]
+name = "Roamer!"
+about = "Upgraded Roamer to Fixed."
+
+[30000]
+name = "10 KOs!"
+about = "Get 10 KOs while hunting monsters."
+
+[30001]
+name = "100 KOs!"
+about = "Get 100 KOs while hunting monsters."
+
+[30002]
+name = "300 KOs!"
+about = "Get 300 KOs while hunting monsters."
+
+[30003]
+name = "The dragon's blessing!"
+about = "Loot a Dragon Ball while hunting monsters."
+
+[30004]
+name = "Wish upon a star!"
+about = "Loot a Meteor while hunting monsters."
+
+[30005]
+name = "Fists of fury!"
+about = "Kill a Level 120+ monster without a weapon."
+
+[30006]
+name = "Dragon slayer!"
+about = "Kill the Terato Dragon."
+
+[30007]
+name = "Smells worse on the inside!"
+about = "Kill the Snow Banshee."
+
+[30008]
+name = "Your kung-fu is weak!"
+about = "Kill the Sword Master."
+
+[30009]
+name = "Call me, beastmaster!"
+about = "Kill the Thrilling Spook."
+
+[30100]
+name = "One good turn¡­"
+about = "Kill a blue named player."
+
+[30101]
+name = "Bounty Hunter!"
+about = "Kill a red named player."
+
+[30102]
+name = "For great justice!"
+about = "Kill a black named player."
+
+[30106]
+name = "Revenge is sweet!"
+about = "Kill a player on your Enemy list."
+
+[40000]
+name = "Twin City!"
+about = "Travel to Twin City."
+
+[40001]
+name = "Wind Plain!"
+about = "Travel to the Wind Plain."
+
+[40002]
+name = "Altar!"
+about = "Travel to the Altar."
+
+[40100]
+name = "Phoenix Castle!"
+about = "Travel to Phoenix Castle."
+
+[40101]
+name = "Maple Forest!"
+about = "Travel to the Maple Forest."
+
+[40102]
+name = "Oops! A village!"
+about = "Enter the village."
+
+[40103]
+name = "Tiger Cave!"
+about = "Travel to the Tiger Cave."
+
+[40104]
+name = "Kylin Cave!"
+about = "Travel to the Kylin Cave."
+
+[40105]
+name = "Dragon Pool!"
+about = "Travel to the Dragon Pool."
+
+[40200]
+name = "Ape City!"
+about = "Travel to Ape City."
+
+[40201]
+name = "Travel to the Love Canyon."
+about = "Love Canyon!"
+
+[40300]
+name = "Bird Island!"
+about = "Travel to Bird Island."
+
+[40302]
+name = "Around the Bird Island."
+about = "Walk around the Bird Island."
+
+[40400]
+name = "Desert City!"
+about = "Travel to the Desert City."
+
+[40401]
+name = "Desert!"
+about = "Travel to the Desert."
+
+[40402]
+name = "Mystic Cave!"
+about = "Travel to the Mystic Cave."
+
+[40500]
+name = "Globe Quest 5!"
+about = "Travel to the Globe Quest 5."
+
+[40501]
+name = "Globe Quest 2!"
+about = "Travel to the Globe Quest 2."
+
+[40502]
+name = "Globe Quest 1!"
+about = "Travel to the Globe Quest 1."
+
+[40503]
+name = "Globe Quest 4!"
+about = "Travel to the Globe Quest 4."
+
+[40504]
+name = "Globe Plain!"
+about = "Travel to the Globe Plain."
+
+[40505]
+name = "Globe Quest 7!"
+about = "Travel to the Globe Quest 7."
+
+[40506]
+name = "Globe Quest 8!"
+about = "Travel to the Globe Quest 8."
+
+[40507]
+name = "Globe Quest 10!"
+about = "Travel to the Globe Quest 10."
+
+[40508]
+name = "Globe Quest 11!"
+about = "Travel to the Globe Quest 11."
+
+[40509]
+name = "Globe Island!"
+about = "Travel to the Globe Island."
+
+[40510]
+name = "Globe Exit!"
+about = "Travel to the Globe Exit."
+
+[40511]
+name = "Joint Canyon!"
+about = "Travel to the Joint Canyon."
+
+[40512]
+name = "Globe Forest!"
+about = "Travel to the Globe Forest."
+
+[40513]
+name = "Globe Canyon!"
+about = "Travel to the Globe Canyon."
+
+[40600]
+name = "Devil is Coming..."
+about = "Deserted Wild"
+
+[40601]
+name = "Fight to the End!"
+about = "Flame Plain"
+
+[40602]
+name = "None Survives"
+about = "Death Cave"
+
+[40603]
+name = "Taste of Slaughter"
+about = "Asura Hell"
+
+[40604]
+name = "Dust to Dust"
+about = "Corpse Forest"
+
+[40610]
+name = "Frozen Grotto F1!"
+about = "Travel to the Frozen Grotto F1."
+
+[40611]
+name = "Frozen Grotto F2!"
+about = "Travel to the Frozen Grotto F2."
+
+[40612]
+name = "Frozen Grotto F3!"
+about = "Travel to the Frozen Grotto F3."
+
+[40613]
+name = "Frozen Grotto F4!"
+about = "Travel to the Frozen Grotto F4."
+
+[40614]
+name = "Frozen Grotto F5!"
+about = "Travel to the Frozen Grotto F5."
+
+[40615]
+name = "Frozen Grotto F6!"
+about = "Travel to the Frozen Grotto F6."
+
+[40700]
+name = "Training Ground!"
+about = "Travel to the Training Ground."
+
+[40701]
+name = "Orchid Garden!"
+about = "Travel to the Orchid Garden."
+
+[40702]
+name = "Moon Platform!"
+about = "Travel to the Moon Platform."
+
+[40703]
+name = "Guild Area!"
+about = "Travel to the Guild Area."
+
+[40706]
+name = "Market!"
+about = "Travel to the Market."
+
+[50000]
+name = "Warrior!"
+about = "Get promoted to a Warrior."
+
+[50001]
+name = "Brass Warrior!"
+about = "Get promoted to a Brass Warrior."
+
+[50002]
+name = "Silver Warrior!"
+about = "Get promoted to a Silver Warrior."
+
+[50003]
+name = "Gold Warrior!"
+about = "Get promoted to a Gold Warrior."
+
+[50004]
+name = "Warrior King!"
+about = "Get promoted to a Warrior King."
+
+[50100]
+name = "Trojan!"
+about = "Get promoted to a Trojan."
+
+[50101]
+name = "Veteran Trojan!"
+about = "Get promoted to a Veteran Trojan."
+
+[50102]
+name = "Tiger Trojan!"
+about = "Get promoted to a Tiger Trojan."
+
+[50103]
+name = "Dragon Trojan!"
+about = "Get promoted to a Dragon Trojan."
+
+[50104]
+name = "Trojan Master!"
+about = "Get promoted to a Trojan Master."
+
+[50200]
+name = "Taoist!"
+about = "Get promoted to a Taoist."
+
+[50201]
+name = "Fire Taoist!"
+about = "Get promoted to a Fire Taoist."
+
+[50202]
+name = "Fire Wizards!"
+about = "Get promoted to a Fire Wizards."
+
+[50203]
+name = "Fire Master!"
+about = "Get promoted to a Fire Master."
+
+[50204]
+name = "Fire Saint!"
+about = "Get promoted to a Fire Saint."
+
+[50300]
+name = "Taoist!"
+about = "Get promoted to a Taoist."
+
+[50301]
+name = "Water Taoist!"
+about = "Get promoted to a Water Taoist."
+
+[50302]
+name = "Water Wizards!"
+about = "Get promoted to a Water Wizards."
+
+[50303]
+name = "Water Master!"
+about = "Get promoted to a Water Master."
+
+[50304]
+name = "Water Saint!"
+about = "Get promoted to a Water Saint."
+
+[50305]
+name = "Saviour!"
+about = "Revive someone."
+
+[50400]
+name = "Archer!"
+about = "Get promoted to an Archer."
+
+[50401]
+name = "Eagle Archer!"
+about = "Get promoted to an Eagle Archer."
+
+[50402]
+name = "Tiger Archer!"
+about = "Get promoted to a Tiger Archer."
+
+[50403]
+name = "Dragon Archer!"
+about = "Get promoted to a Dragon Archer."
+
+[50404]
+name = "Archer Master!"
+about = "Get promoted to an Archer Master."
+
+[50500]
+name = "Ninja!"
+about = "Get promoted to a Ninja."
+
+[50501]
+name = "Middle Ninja!"
+about = "Get promoted to a Middle Ninja."
+
+[50502]
+name = "Dark Ninja!"
+about = "Get promoted to a Dark Ninja."
+
+[50503]
+name = "Mystic Ninja!"
+about = "Get promoted to a Mystic Ninja."
+
+[50504]
+name = "Ninja Master!"
+about = "Get promoted to a Ninja Master."
+
+[50600]
+name = "Buddhist!"
+about = "Get promoted to a Monk/Saint."
+
+[50601]
+name = "Dhyana!"
+about = "Get promoted to a Dhyana Monk/Saint."
+
+[50602]
+name = "Dharma!"
+about = "Get promoted to a Dharma Monk/Saint."
+
+[50603]
+name = "Prajna!"
+about = "Get promoted to a Prajna Monk/Saint."
+
+[50604]
+name = "Nirvana!"
+about = "Get promoted to a Nirvana Monk/Saint."
+
+[50606]
+name = "Aura maker!"
+about = "Create an Aura."
+
+[50700]
+name = "Set sail!"
+about = "Be a pirate."
+
+[50701]
+name = "I'm a gunner!"
+about = "Promoted to Pirate Gunner."
+
+[50702]
+name = "More than a master."
+about = "Promoted to Quartermaster."
+
+[50703]
+name = "Invincible!"
+about = "Promoted to Pirate Captain."
+
+[50704]
+name = "The world is mine."
+about = "Promoted to Pirate Lord."
+
+[50800]
+name = "Apothecary P1!"
+about = "Become an Apothecary P1."
+
+[50801]
+name = "Apothecary P9!"
+about = "Reach Apothecary P9."
+
+[50802]
+name = "Martial Artist P1!"
+about = "Become a Martial Artist P1."
+
+[50803]
+name = "Martial Artist P9!"
+about = "Reach Martial Artist P9."
+
+[50804]
+name = "Chi Master P1!"
+about = "Become a Chi Master P1."
+
+[50805]
+name = "Chi Master P9!"
+about = "Reach Chi Master P9."
+
+[50806]
+name = "Sage P1!"
+about = "Become a Sage P1."
+
+[50807]
+name = "Sage P9!"
+about = "Reach Sage P9."
+
+[50808]
+name = "Performer P1!"
+about = "Become a Performer P1."
+
+[50809]
+name = "Performer P9!"
+about = "Reach Performer P9."
+
+[50810]
+name = "Wrangler P1!"
+about = "Become a Wrangler P1."
+
+[50811]
+name = "Wrangler P9!"
+about = "Reach Wrangler P9."
+
+[50812]
+name = "Warlock P1!"
+about = "Become a Warlock P1."
+
+[50813]
+name = "Warlock P9!"
+about = "Reach Warlock P9."
+
+[60000]
+name = "Graduation day!"
+about = "Complete all the Newbie quests."
+
+[60100]
+name = "All decked out!"
+about = "Complete all the equipment bonus quests."
+
+[60200]
+name = "Dragon Slayer!"
+about = "Receive a Dragon Soul from the Dragon Slayer quest."
+
+[60201]
+name = "Fighting the good fight!"
+about = "Complete Demon Exterminators."
+
+[60202]
+name = "Dis City quest (1)!"
+about = "Complete Dis City (1)."
+
+[60203]
+name = "Dis City quest (2)!"
+about = "Complete Dis City (2)."
+
+[60204]
+name = "Dis City quest (3)!"
+about = "Complete Dis City (3)."
+
+[60205]
+name = "Dis City quest (4)!"
+about = "Complete Dis City (4)."
+
+[60210]
+name = "Legendary White Knight!"
+about = "Complete the Elimination quest."
+
+[60212]
+name = "Moment of silence¡­"
+about = "Complete Release the Souls."
+
+[60213]
+name = "Top floor!"
+about = "Pass the 7th floor of the Power Arena."
+
+[60214]
+name = "You are good at Refinery!"
+about = "Receive 12 Refinery Badges in the Power Arena."
+
+[60216]
+name = "Keeper of the flame!"
+about = "Found the Dragon Rune (Flame Lit Event)."
+
+[60301]
+name = "I hate snakes!"
+about = "Complete the Snake Islands quest."
+
+[60302]
+name = "Just do it!"
+about = "Complete the Sky Pass quest."
+
+[60303]
+name = "United we stand!"
+about = "Collected the Amulets (Ancient Devil)"
+
+[60305]
+name = "Time travel."
+about = "Receive the Moon Box (from the quest NPC)."
+
+[60310]
+name = "Dance, magic, dance!"
+about = "Receive the Ancestor Box from Simon."
+
+[60313]
+name = "First Rebirth!"
+about = "Complete the Reborn quest."
+
+[60314]
+name = "Second Rebirth!"
+about = "Complete the Second Rebirth quest."
+
+[60400]
+name = "Newbie in Arena!"
+about = "Joined the Arena for the first time."
+
+[60401]
+name = "Trojan killer!"
+about = "Defeat a Trojan in the tournament."
+
+[60402]
+name = "Warrior killer!"
+about = "Defeat a Warrior in the tournament."
+
+[60403]
+name = "Fire Taoist killer!"
+about = "Defeat a Fire Taoist in the tournament."
+
+[60404]
+name = "Water Taoist killer!"
+about = "Defeat a Water Taoist in the tournament."
+
+[60405]
+name = "Archer killer!"
+about = "Defeat an Archer in the tournament."
+
+[60406]
+name = "Ninja killer!"
+about = "Defeat a Ninja in the tournament."
+
+[60407]
+name = "Monk killer!"
+about = "Defeat a Monk in the tournament."
+
+[60408]
+name = "The curse of Poseidon."
+about = "Defeat a pirate in the Arena."
+
+[60411]
+name = "PK enthusiast!"
+about = "Joined 20 tournaments a day."
+
+[60412]
+name = "Shoo-in!"
+about = "Won the first 9 tournaments in a day."
+
+[60413]
+name = "Keep riding!"
+about = "Joined the Horse Racing and Complete the race."
+
+[60414]
+name = "BP PK War!"
+about = "Joined the BP PK War."
+
+[60415]
+name = "Couple PK Tournament!"
+about = "Joined the Couple PK Tournament."
+
+[60416]
+name = "Weekly PK War!"
+about = "Joined the Weekly PK War."
+
+[60417]
+name = "Monthly PK War!"
+about = "Joined the Monthly PK War."
+
+[70000]
+name = "Weekly PK War Winner!"
+about = "Win the Weekly PK War."
+
+[70001]
+name = "Monthly PK War Winner!"
+about = "Win the Monthly PK War."
+
+[70002]
+name = "You are the King!"
+about = "Win the 'King' title."
+
+[70003]
+name = "Couple PK Tournament Winner!"
+about = "Win the Couple PK Tournament."
+
+[70004]
+name = "Horse Racing Winner!"
+about = "Win the Horse Racing."
+
+[70005]
+name = "Champion!"
+about = "Receive the title of 'Champion'."
+
+[70006]
+name = "Rose Queen!"
+about = "Become the Rose Queen."
+
+[70007]
+name = "Orchid Queen!"
+about = "Become the Orchid Queen."
+
+[70008]
+name = "Tulip Queen!"
+about = "Become the Tulip Queen."
+
+[70009]
+name = "Lily Queen!"
+about = "Become the Lily Queen."
+
+[70010]
+name = "Wiseman!"
+about = "Win the Quiz Show."
+
+[70013]
+name = "Professional killer!"
+about = "Win the Class PK War."

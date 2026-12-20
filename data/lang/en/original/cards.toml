@@ -1,0 +1,157 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `cardshow.ini`.
+
+[COACH_EXP_FIN]
+Name = "Enlighten"
+TXT = "You've been totally enlightened."
+
+[COACH]
+Name = "Enlighten Junior"
+TXT = "Share enlightenment with a Junior."
+
+[BE_COACH]
+Name = "Enlightened by Senior"
+TXT = "Gain enlightenment from a Senior."
+
+[GET_COACH_CHANCE]
+Name = "Get Enlighten Points"
+TXT = "VIPs and nobility, using Exp Balls, Dragon Balls(to gain EXP), and Exp Potions can get extra points."
+
+[GET_EXTRA_COACH_CHANCE]
+Name = "Get extra EPs"
+TXT = "=%d Level VIP -- %d extra Enlighten Points"
+
+[CARD_YOUAREGOODMAN]
+Name = "Rejected!"
+TXT = "Too bad! Maybe next time!"
+
+[CARD_AGREERIDE]
+Name = "Agree to ride"
+TXT = "Agreed to a request to ride."
+
+[CARD_AHOLDHAND]
+Name = "Hold hands sweetly"
+TXT = "Hope this moment will last forever."
+
+[CARD_KISSTIP]
+Name = "Kiss sweetly"
+TXT = "Can't help falling in love..."
+
+[CARD_FHUGWALK]
+Name = "Love Stroll Rejected!"
+TXT = "Your request was rejected."
+
+[CARD_SHUGWALK]
+Name = "Stroll Together"
+TXT = "Oh, a perfect moment."
+
+[CARD_FEMBRACE]
+Name = "Hug rejected"
+TXT = "Your request was rejected."
+
+[CARD_SEMBRACE]
+Name = "Hug tightly"
+TXT = "Nice feeling."
+
+[CARD_HOLDHANDTIP]
+Name = "Hold hands sweetly"
+TXT = "Hope this moment will last forever."
+
+[CARD_HUGWALKTIP]
+Name = "Stroll Together Sweetly"
+TXT = "Oh, a perfect moment."
+
+[CARD_EMBRACETIP]
+Name = "Hug sweetly"
+TXT = "Nice feeling."
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH_CITY]
+Name = "Ride in the city"
+TXT = "Able to ride your mount in the city when the Lineage Level of your mount reaches Level 4."
+
+[MOUNT_MOUNT_REGION_FORBID]
+Name = "No riding here"
+TXT = "No riding here!"
+
+[MOUNT_APPEND_APPENDLEV_NOT_MATCH]
+Name = "Fail to increase the Lineage Level"
+TXT = "Failed to increase the Lineage Level of this mount!"
+
+[MOUNT_APPEND_APPENDLEV_TOO_HIGH]
+Name = "Unable to increase the Lineage Level"
+TXT = "The level of the Minor should be lower than the Major."
+
+[MOUNT_MOUNT_NO_EQUITMENT]
+Name = "No Mount"
+TXT = "You have no Mount with you!"
+
+[MOUNT_MOUNT_SP_NOT_ENOUGH]
+Name = "Unable to Ride!"
+TXT = "It costs 20 Stamina to mount your steed."
+
+[MOUNT_MOUNT_DEAD]
+Name = "Unable to ride while dead"
+TXT = "Unable to ride while dead!"
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH]
+Name = "The Lineage Level is too low"
+TXT = "Ride your mount in the city at Lineage Level 4 and in the Market at Lineage Level 6."
+
+[MOUNT_APPEND_EMPTY]
+Name = "Unable to increase the Lineage Level"
+TXT = "You have no Mount to be increased!"
+
+[MOUNT_MOUNT_APPENDLEV_NOT_ENOUGH_MARKET]
+Name = "Ride in the Market"
+TXT = "Able to ride the mount in the Market at Lineage Level 6."
+
+[MOUNT_APPEND_NOT_SAME_TYPE]
+Name = "Fail to increase the Lineage Level"
+TXT = "Able to increase the Lineage Level with the same mount."
+
+[MOUNT_APPEND_NOT_MOUNT]
+Name = "Fail to increase the Lineage Level"
+TXT = "You can only increase the Lineage Level with the same mount."
+
+[MOUNT_APPEND_NEED_CHOOSE]
+Name = "Unable to increase the Lineage Level"
+TXT = "You haven't chosen the breed of your mount after increasing the Lineage Level!"
+
+[MOUNT_BROWBEAT_NO_EQUITMENT]
+Name = "Ride on your mount first"
+TXT = "Spook is only available when riding. Right click \"Saddle up\" to ride your Mount."
+
+[MOUNT_BROWBEAT_APPENDLEV_NOT_ENOUGH]
+Name = "Unable to use Spook"
+TXT = "Able to use Spook at Lineage Level 3 and able to use War Cry at Lineage Level 9."
+
+[MOUNT_BROWBEAT_SP_NOT_ENOUGH]
+Name = "Failed to Spook"
+TXT = "Low Vigor! Unable to use Spook!"
+
+[MOUNT_JUMP_HEIGHT_LIMIT]
+Name = "Failed to jump"
+TXT = "That place is too high to jump to!"
+
+[MOUNT_JUMP_MOVEPOINT_LIMIT]
+Name = "Low Vigor"
+TXT = "Low Vigor! Unable to do that!"
+
+[PresentLimit]
+Name = "Gifts can only be applied on gifts."
+TXT = "Gifts can only be applied on gifts."
+
+[ItemTimeOut]
+Name = "Expired item has been retract by system."
+TXT = "Expired item has been retract by system."
+
+[NONSUCH_TIME_OUT]
+Name = "Expiration"
+TXT = "The effect has expired and disappeared."
+
+[CARD_DOUBLEDANCETIP]
+Name = "Acceptance"
+TXT = "Start the Partner Dance."
+
+[CARD_DOUBLEDANCE_REJECT]
+Name = "Rejection"
+TXT = "Your request was rejected."

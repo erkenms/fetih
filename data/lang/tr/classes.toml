@@ -1,0 +1,80 @@
+# The Turkish of `lang/en/classes.toml`. A line commented out has none yet: the game says its English.
+
+[trojan]
+name = "Truvan"
+intern_trojan = "StajyerTruvan"
+trojan = "Truvan"
+veteran_trojan = "KıdemliTruvan"
+tiger_trojan = "KaplanTruvan"
+dragon_trojan = "EjderTruvan"
+trojan_master = "TruvanUsta"
+
+[warrior]
+name = "Savaşçı"
+intern_warrior = "StajyerSavaşçı"
+warrior = "Savaşçı"
+brass_warrior = "RütbeliSavaşçı"
+silver_warrior = "GümüşSavaşçı"
+gold_warrior = "AltınSavaşçı"
+warrior_master = "SavaşçıUsta"
+
+[archer]
+name = "Okçu"
+intern_archer = "StajyerOkçu"
+archer = "Okçu"
+eagle_archer = "KartalOkçu"
+tiger_archer = "KaplanOkçu"
+dragon_archer = "EjderOkçu"
+archer_master = "OkçuUsta"
+
+[ninja]
+name = "Ninja"
+intern_ninja = "StajyerNinja"
+ninja = "Ninja"
+middle_ninja = "OrtaNinja"
+dark_ninja = "KoyuNinja"
+mystic_ninja = "MistikNinja"
+ninja_master = "NinjaUsta"
+
+[monk]
+name = "Rahip"
+intern_monk = "StajyerRahip"
+monk = "Rahip"
+dhyana_monk = "DayanaRahip"
+dharma_monk = "ErdemliRahip"
+prajna_monk = "PrajnaRahip"
+nirvana_monk = "NirvanaRahip"
+
+[pirate]
+name = "Korsan"
+intern_pirate = "StajerErkekKorsan"
+pirate = "ErkekKorsan"
+pirate_gunner = "TopçuKorsan"
+quartermaster = "Serdümen"
+pirate_captain = "KorsanKaptan"
+pirate_lord = "KorsanLord"
+
+[taoist]
+name = "Taoist"
+intern_taoist = "StajyerTaoist"
+taoist = "Taoist"
+# metal_taoist = "MetalTaoist"
+metal_wizard = "MetalBüyücü"
+metal_master = "MetalUstası"
+metal_saint = "MetalAzizi"
+wood_taoist = "AhşapTaoist"
+wood_wizard = "AhşapBüyücüsü"
+wood_master = "AhşapUstası"
+wood_saint = "AhşapAzizi"
+water_taoist = "SuTaoist"
+water_wizard = "SuBüyücüsü"
+water_master = "SuUstası"
+water_saint = "SuAzizi"
+fire_taoist = "AteşTaoist"
+fire_wizard = "AteşBüyücüsü"
+fire_master = "AteşUstası"
+fire_saint = "AteşAzizi"
+earth_taoist = "ToprakTaoist"
+earth_wizard = "ToprakBüyücüsü"
+earth_master = "ToprakUstası"
+earth_saint = "ToprakAzizi"

@@ -1,0 +1,293 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `statustips.ini`.
+
+[Place]
+ExpendBtnTip = "Click here to check more status icons."
+
+[18]
+Name = "%s times of EXP"
+Num = "Remaining time: %02u Hr, %02u Min, %02u Sec"
+Note = "You will receive %s times of EXP while killing monsters."
+
+[17]
+Name = "Heaven Blessing"
+Num = "Expired date: %04u/%02u/%02u/%02u"
+Note = "The player with Heaven Blessing can enjoy the following privileges: free Offline Training, stamina Increased By 50 Points, reviving wherever you are, extra 20% EXP gained from killing monsters, getting one hour of double EXP time from LoveStone in Market each day and not losing EXP when you are killed by non-blessed players."
+
+[20]
+Name = "Curse"
+Num = "Remaining time: %02uHr %02uMin %02uSec"
+Note = "You are cursed for killing blessed players. You cannot gain EXP from killing monsters or use city scrolls until the curse status is gone."
+
+[28]
+Name = "Lucky"
+Num = "Remaining time: %02uHr %02uMin %02uSec"
+Note = "The second rebirth character should use bless skill to store lucky time. Lucky time may enable you a double hit, damage immunity, XP soar etc. Furthermore, the lucky time will bring you good luck in improving or composing items."
+
+[31]
+Name = "Online Training"
+
+[44]
+Name = "Mentor Battle Power Shared"
+Num = "Mentor current Battle Power: %u, and you can share %u Battle Power from the Mentor."
+Note = "The Apprentice can share the Battle Power from their Mentor. Mentor must be online and have more Battle Power than the Apprentice.(If both the Mentor Battle Power and the Clan Battle Power exist, you'll share the higher value.)"
+
+[45]
+Name = "Send Flower"
+Note = "You have a flower. Click this icon and choose a female player whom you would like to send flower to."
+
+[46]
+Name = "Received Flowers"
+
+[50]
+Name = "Degree: Professor"
+Num = "Quiz Show Points: %d"
+Note = "You have reached the supreme level in the Quiz Show! Good job!"
+
+[51]
+Name = "Degree: Graduate"
+Num = "Quiz Show Points: %d"
+Note = "You need 901 Quiz Show points to be a Master. Keep up the good work!"
+
+[52]
+Name = "Degree: Master"
+Num = "Quiz Show Points: %d"
+Note = "You need 9001 Quiz Show points to be a Scholar. Keep up the good work!"
+
+[53]
+Name = "Degree: Scholar"
+Num = "Quiz Show Points: %d"
+Note = "You need 27001 Quiz Show points to be a Professor. Keep up the good work!"
+
+[54]
+Name = "Counter-Kill switch is on."
+
+[55]
+Name = "Enlighten Point"
+
+[56]
+Name = "Guild Enlighten Point"
+
+[57]
+Name = "Enlighten"
+
+[58]
+Name = "Mounting"
+
+[59]
+Name = "Clan Battle Power shared"
+
+[60]
+Name = "No Battle Power shared"
+
+[61]
+Name = "No Battle Power Target shared"
+
+[62]
+Name = "Arena Qualifier"
+Note = "You are waiting for the Arena Qualifier. The system will automatically find you an opponent whose Arena Points are closest to yours, then you can start the Qualifier."
+
+[63]
+Name = "Divine Shield"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Immne to all abnormal statue."
+
+[64]
+Name = "Stun"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Stun, unable to operate."
+
+[65]
+Name = "Dizzy"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Dizzy, all your operation is reversed."
+
+[66]
+Name = "Freezed"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Freezed, unable to move or action."
+
+[67]
+Name = "Sprint"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Move speed ceiling increased."
+
+[68]
+Name = "Accelerated"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Speed increased."
+
+[69]
+Name = "Decelerated"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Speed decreased."
+
+[70]
+Name = "Flustered"
+Num = "Remaining Time: %02u hour %02u min %02u sec"
+Note = "Flustered, lost control."
+
+[82]
+Name = "Warlock"
+Note = "Increases chance of casting spells with 2x Magical Attack."
+
+[83]
+Name = "Chi Master"
+Note = "Increases immunity rate against critical strikes."
+
+[84]
+Name = "Sage"
+Note = "Increases chance of reducing a target's Magical Defense."
+
+[85]
+Name = "Martial Artist"
+Note = "Increases chance of hitting for 1.5x Attack."
+
+[86]
+Name = "Performer"
+Note = "Able to learn unique dance styles to delight and amaze!"
+
+[87]
+Name = "Apothecary"
+Note = "Reduces Poison Damage received."
+
+[88]
+Name = "Contestant"
+
+[89]
+Name = "Azure Shield"
+Num = "Time Left: %02u hrs %02u mins %02u secs"
+Note = "Nullifies a certain amount of damage received."
+
+[90]
+Name = "Shield Block"
+Num = "Remaining time: %02uHr(s) %02uMin(s) %02uSec(s)"
+Note = "Block Rate +%d%%"
+
+[91]
+Name = "Elemental Aura-Metal"
+
+[92]
+Name = "Elemental Aura-Wood"
+
+[93]
+Name = "Elemental Aura-Water"
+
+[94]
+Name = "Elemental Aura-Fire"
+
+[95]
+Name = "Elemental Aura-Earth"
+
+[96]
+Name = "Tyrant Aura"
+
+[97]
+Name = "Fend Aura"
+
+[98]
+Name = "Soul Shackle"
+Num = "Unshackle in: %02u Hr(s) %02u Min(s) %02u Sec(s)"
+Note = "Soul is immobilized. Unable to move or revive."
+
+[99]
+Name = "Wrangler"
+
+[100]
+Name = "Fatigue"
+Num = "Time Left: %02u hr, %02u min, %02u sec"
+
+[101]
+Name = "Send Kiss"
+Note = "You have a kiss. Click this icon and choose a target whom you would like to kiss."
+
+[102]
+Name = "DefensiveStance"
+Num = "Duration: %02u hour %02u min %02u sec"
+Note = "Switches to the Defensive Stance."
+
+[103]
+Name = "Send Gift (Female)"
+Note = "You have a bunch of XXX. Click this icon and choose a target whom you would like to send the gift to."
+
+[104]
+Name = "Send Gift (Male)"
+
+[105]
+Name = "Magic Defender"
+Num = "Last for %02u:%02u:%02u"
+Note = "Immune to all magic attack, if the caster has 20 BPs more than the attacker."
+
+[133]
+Name = "Increase P-Strike"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase P-Strike"
+
+[134]
+Name = "Increase M-Strike"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase M-Strike"
+
+[135]
+Name = "Increase Immunity"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase Immunity"
+
+[136]
+Name = "Increase Break"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase Break"
+
+[137]
+Name = "Increase Anti-break"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase Anti-break"
+
+[138]
+Name = "Increase Max HP"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase Max HP"
+
+[139]
+Name = "Increase P-Attack"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase P-Attack"
+
+[140]
+Name = "Increase M-Attack"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "Increase M-Attack"
+
+[141]
+Name = "-Final P-Damage"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "-Final P-Damage"
+
+[142]
+Name = "-Final M-Damage"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "-Final M-Damage"
+
+[143]
+Name = "+Final P-Attack"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "+Final P-Attack"
+
+[144]
+Name = "+Final M-Attack"
+Num = "Duration: %02u hours %02u minutes %02u seconds"
+Note = "+Final M-Attack"
+
+[145]
+Name = "PathOfShadow"
+Num = "Last for %02u:%02u:%02u."
+Note = "Transform yourself into an Oriental Assassin, able to wield the Throwing Knife to deadly purpose. Click again to return to normal."
+
+[147]
+Name = "KineticSpark"
+Num = "Last for %02u:%02u:%02u."
+Note = "By focusing chi energy into their hands, the assassin has a chance to fragment upon impact and cause extra damage on enemies nearby. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[149]
+Name = "EXP Protection"
+Num = "Time Left: %02u:%02u:%02u (H:M:S)"
+Note = "If killed by someone, you'll lose no EXP, but 10 minutes of the protection time, and the killer will receive the EXP Care Pill Scrap."

@@ -1,0 +1,48 @@
+# The Turkish of `lang/en/subclasses.toml`. A line commented out has none yet: the game says its English.
+
+[martial_artist]
+name = "Savaş Ustası"
+about = "+%{gift} Kritik Darbe Şansı"
+
+[warlock]
+name = "Büyücü"
+about = "+%{gift} Yetenek Kritik Darbe Şansı"
+
+[chi_master]
+name = "Ki Ustası"
+about = "Kritik Darbelere Karşı +%{gift} Korunma Oranı"
+
+[sage]
+name = "Bilge"
+about = "+%{gift} Penetrasyon"
+
+[apothecary]
+name = "Şifacı"
+about = "%{gift} Zehir Hasarı Azaltma"
+
+[performer]
+name = "Artist"
+about = "Fiziksel Saldırı +{gift}\nBüyülü Saldırı +{gift}"
+dance_2 = "Dans 2"
+dance_3 = "Dans 3"
+dance_4 = "Dans 4"
+dance_5 = "Dans 5"
+dance_6 = "Dans 6"
+dance_7 = "Dans 7"
+dance_8 = "Dans 8"
+dance_9 = "Dans 9"
+dance_10 = "Dans 10"
+dance_11 = "Dans 11"
+battle_dance = "SavaşDansı"
+triumph = "Zafer"
+# step_stomp = "StepStomp"
+moonlight = "Ayışığı"
+snow_wind = "KarRüzgarı"
+phoenix = "Anka"
+melody = "Melodi"
+tipsy = "Çakırkeyf"
+felicity = "Saadet"
+
+[wrangler]
+name = "Terbiyeci"
+# about = "Max HP +{gift}, Steed Speed +{level}%"

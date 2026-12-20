@@ -1,0 +1,108 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `operateactivity.ini`.
+
+[1]
+Title = "New-server Credit Bonus"
+Desc = "From Mar. 20th - 31st, anyone who credits a certain amount of CPs in the new server will be rewarded with a wonderful gift! The more you credit, the better gift you'll receive, such as Super gems, Permanent Stones, Tough Drills, +7 Stones, precious garments, etc. Hurry and go credit!"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[2]
+Title = "Credit for Training Pills"
+Desc = "Credit a certain amount of CPs, you will be rewarded with abundant Favored and Senior Training Pills for Jiang Hu training! The more you credit, the more Training Pills will get you stronger!"
+Show1 = "Credit %d more CPs, you will be rewarded with a %s."
+Show2 = "You have reached the highest credit amount for this event and can claim all the Rebate Packs now!"
+
+[3]
+Title = "Weekly Credit Bonuses"
+Desc = "Players who credit 530 CPs, 1075 CPs, and 2,050 CPs between Feb. 3rd - 28th will be nicely rewareded!"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[4]
+Title = "Weekly Credit Bonuses"
+Desc = "Players who credit 530 CPs, 1075 CPs, and 2,050 CPs between Feb. 3rd - 28th will be nicely rewareded!"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[5]
+Title = "Weekly Credit Bonuses"
+Desc = "Players who credit 530 CPs, 1075 CPs, and 2,050 CPs between Feb. 3rd - 28th will be nicely rewareded!"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[6]
+Title = "Sweet Flowers for Beauties"
+Desc = "From Feb. 13th - March 17th, Merchant Pakku (TwinCity 321 288) will sell flowers at favorable prices. There are also limited Cogs of the Heart garments and Aladdin's Carpets (mount armor) available during that time!"
+Show1 = "From Feb. 13th - March 17th, Merchant Pakku (TwinCity 321 288) will sell flowers at favorable prices. There are also limited Cogs of the Heart garments and Aladdin's Carpets (mount armor) available during that time!"
+Show2 = "From Feb. 13th - March 17th, Merchant Pakku (TwinCity 321 288) will sell flowers at favorable prices. There are also limited Cogs of the Heart garments and Aladdin's Carpets (mount armor) available during that time!"
+
+[7]
+Title = "Credits of the Heart"
+Desc = "From Feb. 13th - March 13th, all players who credit a certain amount of CPs will receive rewards such as flowers, Upgrade Cert(C-5), Emcee Invitation, or even Aladdin's Carpets (mount armor)!"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[8]
+Title = "Vote for Ms. Conquer"
+Desc = "From Feb. 24th - Feb. 28th, all Level 100+ players can log on to the event page (http://event.co.99.com/msconquer/index.php ) to vote for your Ms. Conquer. All participants will be rewarded big, even with an iPhone 5s!"
+Show2 = "http://event.co.99.com/msconquer/index.php"
+
+[9]
+Title = "Magic Chi Bonus"
+Desc = "'Wrath of the Trojan' has arrived! From March 20th to April 3rd, the more you study the Chi, the more Chi Points you'll receive!"
+Show1 = "Consume %d Chi Points for Chi study to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[10]
+Title = "Great Wall Street"
+Desc = "Players who credit CPs from March 13th to 27th will receive a CP rebate pack which can be opened several times between April 1st - 30th."
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[11]
+Title = "Supreme Guild Summit"
+Desc = "To partake in PK tournaments of all kinds, or stay online will help collect materials needed for the competition. Once the requirement is met, there'll be prizes given to you! Meanwhile, guild leaders will receive heaps of CPs when the buildings upgrade. When the entire compound reaches Level 5, there'll be the exclusive Dragon Ball & CP shower! Will you be the Top Guild in the world of Conquer?"
+Show1 = "Credit %d CPs more to claim %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[12]
+Title = "Magic Chi Bonus"
+Desc = "From July 17th to July 30th, 2014, all level 110+ players of 1st rebirth will receive Chi Points Rebate Bags by consuming Chi Points, including the 500 Chi Points given by the system every day. The more you consume, the better rebate bag you'll receive!"
+Show1 = "Consume %d more Chi Points, you can claim a %s."
+Show2 = "You've consumed enough Chi Points and can claim all the rebate bags of this event."
+
+[13]
+Title = "New-server Credit Bonus"
+Desc = "From July. 17th - August. 15th, anyone who credits a certain amount of CPs in the new server will be rewarded with a wonderful gift! The more you credit, the better gift you'll receive, such as Exemption Token£¬Super gems, Permanent Stones, Tough Drills, +7 Stones, precious garments, etc. Hurry and go credit!"
+Show1 = "Credit %d CPs more to claim a %s."
+Show2 = "You've met the requirement to claim the reward."
+
+[14]
+Title = "Accumulative Training Reward"
+Desc = "Introduction"
+Show1 = "Get %d more points to claim a %s."
+Show2 = "You can now claim all packs of this event!"
+
+[15]
+Title = "Accumulative Consumption Reward"
+Desc = "(Note: Buying Arroyo Scrolls will not be counted)"
+Show1 = "Consume %d more CPs to claim a %s."
+Show2 = "You can now claim all packs of this event!"
+
+[16]
+Title = "Accumulative Training Reward"
+Desc = "Introduction"
+Show1 = "Get %d more points to claim a %s."
+Show2 = "You can now claim all packs of this event!"
+
+[17]
+Title = "Accumulative Training Reward"
+Desc = "7.17-7.30, players who train their Jiang Hu and consume a certain amount of Points can claim gift boxes by clicking the \"Rewards\" button!"
+Show1 = "Get %d more points to claim a %s."
+Show2 = "You can now claim all packs of this event!"
+
+[18]
+Title = "Credit to Earn Attribute Point Cards"
+Desc = "From July 29th to August 11th, players who credit a certain amount of CPs will be rewarded with Attribute Point Cards!"
+Show1 = "Credit %d more CPs, you will be rewarded with a %s."
+Show2 = "You have reached the highest credit amount for this event and can claim all the Rebate Packs now!"

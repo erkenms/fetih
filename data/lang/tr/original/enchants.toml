@@ -1,0 +1,1761 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `itemquenchtipinfo.ini`.
+
+[301]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[302]
+Name = "Final Hasar"
+Num = "Svy %d Final Hasar: -%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[303]
+Name = "Final Saldırı Bonusu"
+Num = "Svy %d Final Saldırı: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[304]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[305]
+Name = "Final Büyü Sal Bonusu"
+Num = "Svy %d Final Büyü Sal: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[306]
+Name = "Final Büyü-Hasar Azaltma"
+Num = "Svy %d Final Büyü-Hasar: -%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[307]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[308]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[309]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[310]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[311]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[312]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[313]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[314]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[315]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[316]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[317]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[318]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[319]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[721400]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721401]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721402]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721403]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721404]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721405]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721406]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721407]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721408]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721409]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721410]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721411]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721412]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721413]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721414]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721415]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721416]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721417]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721418]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721419]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721420]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721421]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721422]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721423]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721424]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721425]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721426]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721427]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721428]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721429]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721430]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721431]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721432]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721433]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721434]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721435]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721436]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721437]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721438]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721439]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721440]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721441]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721442]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721443]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721444]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721445]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721450]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721451]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721452]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721453]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721454]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721455]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721456]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721457]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721458]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721459]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721460]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721461]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721462]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721463]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721464]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721465]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721470]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721471]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721472]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721473]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721474]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721475]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721476]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721477]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721478]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721479]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721480]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721481]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721482]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721483]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721484]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721485]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721486]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721487]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721488]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721489]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721490]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721491]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721492]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721493]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721494]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721495]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721496]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721497]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721498]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721499]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721350]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721351]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721352]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721353]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721354]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721355]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721356]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721357]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721358]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721359]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721360]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721361]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721362]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721363]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721364]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721365]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721366]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721367]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721368]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721369]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721370]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721371]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721372]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721373]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721374]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721375]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721376]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721377]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721380]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721381]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721382]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721383]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721384]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721385]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721386]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721387]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721388]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721389]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721390]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721391]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721392]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721393]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[721394]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724400]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724401]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724402]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724403]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724404]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724405]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724406]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724407]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724408]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724409]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724410]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724411]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724412]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724413]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724414]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724415]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724416]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724417]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724418]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724419]
+Name = "Kritik Darbe"
+Num = "Svy %d Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724420]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724421]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724422]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724423]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724424]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724425]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724426]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724427]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724428]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724429]
+Name = "Yetenek Kritik Darbe"
+Num = "Svy %d Yetenek Kritik Darbe: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724430]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724431]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724432]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724433]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724434]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724435]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724436]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724437]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724438]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724439]
+Name = "Korunma"
+Num = "Svy %d Korunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724440]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724441]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724442]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724443]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724444]
+Name = "Yoğunlaşma"
+Num = "Svy %d Yoğunlaşma: +%d"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724445]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724450]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724451]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724452]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724453]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724454]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724455]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724456]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724457]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724458]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724459]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724460]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724461]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724462]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724463]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724464]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724465]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724470]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724471]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724472]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724473]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724474]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724475]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724476]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724477]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724478]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724479]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724480]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724481]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724482]
+Name = "KarşıEylem"
+Num = "Svy %d KarşıEylem: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724483]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724484]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724485]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724486]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724487]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724488]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724489]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724490]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724491]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724492]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724493]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724494]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724495]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724496]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724497]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724498]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724499]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724350]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724351]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724352]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724353]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724354]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724355]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724356]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724357]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724358]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724359]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724360]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724361]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724362]
+Name = "Blok"
+Num = "Svy %d Blok: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724363]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724364]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724365]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724366]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724367]
+Name = "Yarma"
+Num = "Svy %d Yarma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724368]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724369]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724370]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724371]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724372]
+Name = "KarşıEylem"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724373]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724374]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724375]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724376]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724377]
+Name = "Panzehirleme"
+Num = "Svy %d Panzehirleme: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724380]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724381]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724382]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724383]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724384]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724385]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724386]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724387]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724388]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724389]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724390]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724391]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724392]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724393]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724394]
+Name = "Penetrasyon"
+Num = "Svy %d Penetrasyon: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724500]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724501]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724502]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724503]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724504]
+Name = "Metal Direnci"
+Num = "Svy %d Metal Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724505]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724506]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724507]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724508]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724509]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724510]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724511]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724512]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724513]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724514]
+Name = "Su Direnci"
+Num = "Svy %d Su Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724515]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724516]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724517]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724518]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724519]
+Name = "Ateş Direnci"
+Num = "Svy %d Ateş Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724520]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724521]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724522]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724523]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[724524]
+Name = "Ahşap Direnci"
+Num = "Svy %d Ahşap Direnci: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usn"
+
+[725172]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725173]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725174]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725175]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725176]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725177]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725178]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725179]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725180]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725181]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725182]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725183]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725184]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725185]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725186]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725187]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725188]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725189]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725190]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725191]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725192]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725193]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725194]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725195]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725196]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725197]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725198]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725199]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725200]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725201]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725202]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725203]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725204]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725205]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725206]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725207]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725208]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725209]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725210]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"
+
+[725211]
+Name = "+Büyü Savunma"
+Num = "Svy%d B-Savunma: +%d%%"
+Note = "Kalan:%02ugün%02usaat%02udk%02usan"

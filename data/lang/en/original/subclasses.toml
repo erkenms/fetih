@@ -1,0 +1,288 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `subprofessioninfo.ini`.
+
+[1]
+title = "Martial Artist"
+intro = "Critical Strike +0%"
+
+[11]
+title = "Martial Artist"
+intro = "Critical Strike +1%"
+Promotion = "or 800 StudyPoints(Talk to Celestine (Wind Plain 365,092) for more details.)"
+
+[12]
+title = "Martial Artist"
+intro = "Critical Strike +2%"
+
+[13]
+title = "Martial Artist"
+intro = "Critical Strike +3%"
+
+[14]
+title = "Martial Artist"
+intro = "Critical Strike +4%"
+
+[15]
+title = "Martial Artist"
+intro = "Critical Strike +6%"
+
+[16]
+title = "Martial Artist"
+intro = "Critical Strike +8%"
+
+[17]
+title = "Martial Artist"
+intro = "Critical Strike +10%"
+
+[18]
+title = "Martial Artist"
+intro = "Critical Strike +12%"
+
+[19]
+title = "Martial Artist"
+intro = "Critical Strike +15%"
+
+[2]
+title = "Warlock"
+intro = "Skill Critical Strike +0%"
+
+[21]
+title = "Warlock"
+intro = "Skill Critical Strike +1%"
+Promotion = "or 800 StudyPoints(Talk to Norbert (Maple Forest, 810,458) for more details.)"
+
+[22]
+title = "Warlock"
+intro = "Skill Critical Strike +2%"
+
+[23]
+title = "Warlock"
+intro = "Skill Critical Strike +3%"
+
+[24]
+title = "Warlock"
+intro = "Skill Critical Strike +4%"
+
+[25]
+title = "Warlock"
+intro = "Skill Critical Strike +6%"
+
+[26]
+title = "Warlock"
+intro = "Skill Critical Strike +8%"
+
+[27]
+title = "Warlock"
+intro = "Skill Critical Strike +10%"
+
+[28]
+title = "Warlock"
+intro = "Skill Critical Strike +12%"
+
+[29]
+title = "Warlock"
+intro = "Skill Critical Strike +15%"
+
+[3]
+title = "Chi Master"
+intro = "Immunity +0%"
+
+[31]
+title = "Chi Master"
+intro = "Immunity +1%"
+Promotion = "or 800 StudyPoints(Pay 10,000 race pts to buy it from the Horse Race Manager (Market 279,249).)"
+
+[32]
+title = "Chi Master"
+intro = "Immunity +2%"
+
+[33]
+title = "Chi Master"
+intro = "Immunity +3%"
+
+[34]
+title = "Chi Master"
+intro = "Immunity +4%"
+
+[35]
+title = "Chi Master"
+intro = "Immunity +6%"
+
+[36]
+title = "Chi Master"
+intro = "Immunity +8%"
+
+[37]
+title = "Chi Master"
+intro = "Immunity +10%"
+
+[38]
+title = "Chi Master"
+intro = "Immunity +12%"
+
+[39]
+title = "Chi Master"
+intro = "Immunity +15%"
+
+[4]
+title = "Sage"
+intro = "Penetration +0%"
+
+[41]
+title = "Sage"
+intro = "Penetration +1%"
+Promotion = "or 800 StudyPoints(Earn it in the Dis City quest.)"
+
+[42]
+title = "Sage"
+intro = "Penetration +2%"
+
+[43]
+title = "Sage"
+intro = "Penetration +3%"
+
+[44]
+title = "Sage"
+intro = "Penetration +4%"
+
+[45]
+title = "Sage"
+intro = "Penetration +6%"
+
+[46]
+title = "Sage"
+intro = "Penetration +8%"
+
+[47]
+title = "Sage"
+intro = "Penetration +10%"
+
+[48]
+title = "Sage"
+intro = "Penetration +12%"
+
+[49]
+title = "Sage"
+intro = "Penetration +15%"
+
+[5]
+title = "Apothecary"
+intro = "Detoxication +0%"
+
+[51]
+title = "Apothecary"
+intro = "Detoxication +8%"
+Promotion = "or 800 StudyPoints(Get them by hunting monsters or buy them from NPC.)"
+
+[52]
+title = "Apothecary"
+intro = "Detoxication +16%"
+
+[53]
+title = "Apothecary"
+intro = "Detoxication +24%"
+
+[54]
+title = "Apothecary"
+intro = "Detoxication +32%"
+
+[55]
+title = "Apothecary"
+intro = "Detoxication +40%"
+
+[56]
+title = "Apothecary"
+intro = "Detoxication +48%"
+
+[57]
+title = "Apothecary"
+intro = "Detoxication +56%"
+
+[58]
+title = "Apothecary"
+intro = "Detoxication +64%"
+
+[59]
+title = "Apothecary"
+intro = "Detoxication +72%"
+
+[6]
+title = "Performer"
+intro = "Physical Attack +0; Magic Attack +0"
+
+[61]
+title = "Performer"
+intro = "Physical Attack +100; Magic Attack +100"
+Promotion = "or 800 StudyPoints(Hand in 15 Orchids to the Performer (39,33). Talk to the Daily Task Envoy (Market 230,180) for more details.)"
+
+[62]
+title = "Performer"
+intro = "Physical Attack +200; Magic Attack +200"
+
+[63]
+title = "Performer"
+intro = "Physical Attack +300; Magic Attack +300"
+
+[64]
+title = "Performer"
+intro = "Physical Attack +400; Magic Attack +400"
+
+[65]
+title = "Performer"
+intro = "Physical Attack +500; Magic Attack +500"
+
+[66]
+title = "Performer"
+intro = "Physical Attack +600; Magic Attack +600"
+
+[67]
+title = "Performer"
+intro = "Physical Attack +700; Magic Attack +700"
+
+[68]
+title = "Performer"
+intro = "Physical Attack +800; Magic Attack +800"
+
+[69]
+title = "Performer"
+intro = "Physical Attack +1000; Magic Attack +1000"
+
+[9]
+title = "Wrangler"
+intro = "Max HP +0"
+
+[91]
+title = "Wrangler"
+intro = "Max HP +100"
+Promotion = "or 800 StudyPoints(Can be obtained from the Cattle Thieves in Waterfall Cave.)"
+
+[92]
+title = "Wrangler"
+intro = "Max HP +200"
+
+[93]
+title = "Wrangler"
+intro = "Max HP +300"
+
+[94]
+title = "Wrangler"
+intro = "Max HP +400"
+
+[95]
+title = "Wrangler"
+intro = "Max HP +500"
+
+[96]
+title = "Wrangler"
+intro = "Max HP +600"
+
+[97]
+title = "Wrangler"
+intro = "Max HP +800"
+
+[98]
+title = "Wrangler"
+intro = "Max HP +1000"
+
+[99]
+title = "Wrangler"
+intro = "Max HP +1200"

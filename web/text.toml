@@ -1,0 +1,12 @@
+# What the account forms answer. The game has its own words, in `data/lang/`.
+no_account = "Bu e-posta adresiyle kayıtlı bir hesap yok."
+wrong_password = "Parola yanlış."
+banned = "Bu hesap men edildi."
+too_many_tries = "Çok fazla deneme yaptın. Bir dakika sonra yeniden dene."
+busy = "Sunucu şu an çok yoğun. Biraz sonra yeniden dene."
+bad_email = "Geçerli bir e-posta adresi gir."
+short_password = "Parola en az 8 karakter olmalı."
+passwords_differ = "Parolalar eşleşmiyor."
+email_taken = "Bu e-posta adresiyle kayıtlı bir hesap zaten var."
+wrong_current_password = "Mevcut parola yanlış."
+password_changed = "Parolan değiştirildi."

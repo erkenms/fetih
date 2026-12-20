@@ -1,0 +1,2018 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `itemquenchtipinfo.ini`.
+
+[301]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[302]
+Name = "Final Damage"
+Num = "Lvl %d Final Damage: -%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[303]
+Name = "Final Attack Bonus"
+Num = "Lvl %d Final Attack: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[304]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[305]
+Name = "Final Magic-Atk Bonus"
+Num = "Lvl %d Final Magic-Atk: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[306]
+Name = "Final Magic-Damage Reduction"
+Num = "Lvl %d Final Magic-Damage: -%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[307]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[308]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[309]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[310]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[311]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[312]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[313]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[314]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[315]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[316]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[317]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[318]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[319]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[320]
+Name = "M-Defense"
+Num = "Level %d M-Defense: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Damage: -%d"
+
+[321]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[322]
+Name = "Block"
+Num = "Level %d Block: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final P-Attack: +%d"
+
+[721400]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721401]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721402]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721403]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721404]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721405]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721406]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721407]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721408]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721409]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721410]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721411]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721412]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721413]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721414]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721415]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721416]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721417]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721418]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721419]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721420]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721421]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721422]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721423]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721424]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721425]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721426]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721427]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721428]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721429]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721430]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721431]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721432]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721433]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721434]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721435]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721436]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721437]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721438]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721439]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721440]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721441]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721442]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721443]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721444]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721445]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721450]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721451]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721452]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721453]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721454]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721455]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721456]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721457]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721458]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721459]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721460]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721461]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721462]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721463]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721464]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721465]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721470]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721471]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721472]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721473]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721474]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721475]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721476]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721477]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721478]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721479]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721480]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721481]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721482]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721483]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721484]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721485]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721486]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721487]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721488]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721489]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721490]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721491]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721492]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721493]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721494]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721495]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721496]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721497]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721498]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721499]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721350]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721351]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721352]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721353]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721354]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721355]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721356]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721357]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721358]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721359]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721360]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721361]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721362]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721363]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721364]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721365]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721366]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721367]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721368]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721369]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721370]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721371]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721372]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721373]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721374]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721375]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721376]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721377]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721380]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721381]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721382]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721383]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721384]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721385]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721386]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721387]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721388]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721389]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721390]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721391]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721392]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721393]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[721394]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724400]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724401]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724402]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724403]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724404]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724405]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724406]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724407]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724408]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724409]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724410]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724411]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724412]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724413]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724414]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724415]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724416]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724417]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724418]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724419]
+Name = "Critical Strike"
+Num = "Lvl %d Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724420]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724421]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724422]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724423]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724424]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724425]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724426]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724427]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724428]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724429]
+Name = "Skill Critical Strike"
+Num = "Lvl %d Skill Critical Strike: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724430]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724431]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724432]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724433]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724434]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724435]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724436]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724437]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724438]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724439]
+Name = "Immunity"
+Num = "Lvl %d Immunity: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724440]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724441]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724442]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724443]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724444]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724445]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724450]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724451]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724452]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724453]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724454]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724455]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724456]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724457]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724458]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724459]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724460]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724461]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724462]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724463]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724464]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724465]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724470]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724471]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724472]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724473]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724474]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724475]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724476]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724477]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724478]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724479]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724480]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724481]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724482]
+Name = "Counteraction"
+Num = "Lvl %d Counteraction: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724483]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724484]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724485]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724486]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724487]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724488]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724489]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724490]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724491]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724492]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724493]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724494]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724495]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724496]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724497]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724498]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724499]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724350]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724351]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724352]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724353]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724354]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724355]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724356]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724357]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724358]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724359]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724360]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724361]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724362]
+Name = "Block"
+Num = "Lvl %d Block: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724363]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724364]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724365]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724366]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724367]
+Name = "Breakthrough"
+Num = "Lvl %d Breakthrough: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724368]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724369]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724370]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724371]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724372]
+Name = "Counteraction"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724373]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724374]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724375]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724376]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724377]
+Name = "Detoxication"
+Num = "Lvl %d Detoxication: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724380]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724381]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724382]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724383]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724384]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724385]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724386]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724387]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724388]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724389]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724390]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724391]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724392]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724393]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724394]
+Name = "Penetration"
+Num = "Lvl %d Penetration: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[724500]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724501]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724502]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724503]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724504]
+Name = "Metal Resist"
+Num = "Lvl %d Metal Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724505]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724506]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724507]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724508]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724509]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724510]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724511]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724512]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724513]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724514]
+Name = "Water Resist"
+Num = "Lvl %d Water Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724515]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724516]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724517]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724518]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724519]
+Name = "Firer Resist"
+Num = "Lvl %d Firer Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724520]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724521]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724522]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724523]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[724524]
+Name = "Wood Resist"
+Num = "Lvl %d Wood Resist: +%d%%"
+Note = "Left:%02udays%02uhrs%02umins%02usecs"
+
+[725172]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725173]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725174]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725175]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725176]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725177]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725178]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725179]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725180]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725181]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725182]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725183]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725184]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725185]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725186]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725187]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725188]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725189]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725190]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725191]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725192]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725193]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725194]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725195]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725196]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725197]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725198]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725199]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725200]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725201]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725202]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725203]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725204]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725205]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725206]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725207]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725208]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725209]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725210]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[725211]
+Name = "+Magic Defense"
+Num = "L%d M-Defense: +%d%%"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[3004136]
+Name = "M-Defense"
+Num = "Level %d M-Defense: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Damage: -%d"
+
+[3004137]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004138]
+Name = "M-Strike"
+Num = "Level %d M-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004139]
+Name = "Immunity"
+Num = "Level %d Immunity: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004140]
+Name = "Intensification"
+Num = "Lvl %d Intensification: +%d"
+Note = "Remaining:%02udays%02uhrs%02umins%02usecs"
+
+[3004141]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004142]
+Name = "Anti-break"
+Num = "Level %d Anti-break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004143]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004144]
+Name = "Block"
+Num = "Level %d Block: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004145]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[3004146]
+Name = "M-Defense"
+Num = "Level %d M-Defense: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Damage: -%d"
+
+[3004147]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004148]
+Name = "M-Strike"
+Num = "Level %d M-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004149]
+Name = "Immunity"
+Num = "Level %d Immunity: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004150]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004151]
+Name = "Anti-break"
+Num = "Level %d Anti-break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004152]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004153]
+Name = "Block"
+Num = "Level %d Block: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004154]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[3004155]
+Name = "M-Defense"
+Num = "Level %d M-Defense: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Damage: -%d"
+
+[3004156]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004157]
+Name = "M-Defense"
+Num = "Level %d M-Defense: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Damage: -%d"
+
+[3004158]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004159]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004160]
+Name = "Anti-break"
+Num = "Level %d Anti-break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004161]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004162]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[3004163]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004164]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004165]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004166]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004282]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004292]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[3004294]
+Name = "Penetration"
+Num = "Level %d Penetration: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+AppendNum = "%s Final M-Attack: +%d"
+
+[3004295]
+Name = "M-Strike"
+Num = "Level %d M-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004284]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004288]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004281]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004286]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004290]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004287]
+Name = "Block"
+Num = "Level %d Block: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004283]
+Name = "P-Strike"
+Num = "Level %d P-Strike: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004285]
+Name = "Break"
+Num = "Level %d Break: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004289]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004291]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"
+
+[3004293]
+Name = "Detoxication"
+Num = "Level %d Detoxication: +%d%%"
+Note = "Remaining: %02u days %02u hours %02u minutes %02u seconds"

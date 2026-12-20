@@ -7,13 +7,11 @@
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
-# A name's comment is the map's English name.
 
 # Where a new hero starts: Twin City, by the start's monsters.
 start = { map = "twin_city", at = [300, 278] }
 
 [training_hall]
-name = "Antrenman Salonu"  # Training Hall
 art = "nhouse04"
 peaceful = true
 
@@ -23,7 +21,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [lottery_house]
-name = "Piyango Evi"  # Lottery House
 art = "arena-none"
 peaceful = true
 
@@ -33,7 +30,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [desert_city]
-name = "Çöl Şehri"  # Desert City
 art = "desert"
 sandstorm = { shelters = [
     [[400, 530], [547, 697]],  # inside the city walls
@@ -63,7 +59,6 @@ tracks = [
 delay = 5
 
 [mystic_castle]
-name = "Mistik Kale"  # Mystic Castle
 art = "d_antre01"
 revive = { map = "desert_city", at = [499, 650] }
 exits = [
@@ -80,7 +75,6 @@ tracks = [
 delay = 5
 
 [twin_city]
-name = "İkiz Şehir"  # Twin City
 art = "n-newplain"
 clouds = true
 peaceful = true
@@ -129,7 +123,6 @@ tracks = [{ track = "Shore", duration = 78 }]
 delay = 5
 
 [job_center]
-name = "Meslek Merkezi"  # Job Center
 art = "forum"
 peaceful = true
 exits = [
@@ -143,7 +136,6 @@ delay = 5
 
 # The client's subclass hall (map 6072) isn't in this client: it is the Job Center's art again.
 [subclass_center]
-name = "Alt Sınıf Merkezi"
 art = "forum"
 peaceful = true
 exits = [
@@ -156,7 +148,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [arena]
-name = "Arena"  # Arena
 art = "arena"
 
 [[arena.music]]
@@ -165,7 +156,6 @@ tracks = [{ track = "Snow", duration = 83 }]
 delay = 5
 
 [stable]
-name = "Ahır"  # Stable
 art = "horse"
 peaceful = true
 exits = [
@@ -178,7 +168,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [smithy]
-name = "Demirhane"  # Smithy
 art = "smith"
 
 [[smithy.music]]
@@ -187,7 +176,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [grocery]
-name = "Bakkal"  # Grocery
 art = "grocery"
 peaceful = true
 
@@ -197,7 +185,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [birth_village]
-name = "Doğuş Köyü"  # Birth Village
 art = "newbie"
 
 [[birth_village.music]]
@@ -206,7 +193,6 @@ tracks = [{ track = "Land-loop", duration = 67 }]
 delay = 5
 
 [phoenix_castle]
-name = "Anka Kalesi"  # Phoenix Castle
 art = "woods"
 clouds = true
 revive = { map = "phoenix_castle", at = [193, 266] }
@@ -240,7 +226,6 @@ tracks = [
 delay = 5
 
 [sky_pass]
-name = "Gök Geçidi"  # Sky Pass
 art = "sky"
 
 [[sky_pass.music]]
@@ -252,7 +237,6 @@ tracks = [
 delay = 5
 
 [tiger_cave]
-name = "Kaplan Mağarası"  # Tiger Cave
 art = "tiger"
 
 [[tiger_cave.music]]
@@ -261,7 +245,6 @@ tracks = [{ track = "DeadorHealth", duration = 83 }]
 delay = 5
 
 [dragon_cave]
-name = "Ejder Mağarası"  # Dragon Cave
 art = "dragon"
 
 [[dragon_cave.music]]
@@ -270,7 +253,6 @@ tracks = [{ track = "Mountain", duration = 92 }]
 delay = 5
 
 [bird_island]
-name = "Kuş Adası"  # Bird Island
 art = "island"
 clouds = true
 revive = { map = "bird_island", at = [717, 577] }
@@ -308,7 +290,6 @@ tracks = [{ track = "BigMap", duration = 67 }]
 delay = 5
 
 [kylin_cave]
-name = "Kilin Mağarası"  # Kylin Cave
 art = "qiling"
 
 [[kylin_cave.music]]
@@ -317,11 +298,9 @@ tracks = [{ track = "Desert", duration = 60 }]
 delay = 5
 
 [west_arena]
-name = "Batı Arenası"  # West Arena
 art = "w-arena"
 
 [team_arena]
-name = "Takım Arenası"  # Team Arena
 art = "p-arena"
 
 [[team_arena.music]]
@@ -329,7 +308,6 @@ tracks = [{ track = "DeadorHealth", duration = 92 }]
 delay = 5
 
 [ape_city]
-name = "Maymun Dağı"  # Ape City
 art = "canyon"
 clouds = true
 revive = { map = "ape_city", at = [566, 565] }
@@ -370,7 +348,6 @@ tracks = [
 delay = 5
 
 [mine]
-name = "Maden Mağarası"  # Mine
 art = "mine"
 
 [[mine.music]]
@@ -379,12 +356,10 @@ tracks = [{ track = "Snow", duration = 92 }]
 delay = 5
 
 [brave_hall]
-name = "Yiğitler Salonu"  # Brave Hall
 art = "brave"
 peaceful = true
 
 [market]
-name = "Market"  # Market
 art = "street"
 peaceful = true
 
@@ -397,7 +372,6 @@ tracks = [
 delay = 5
 
 [guild_arena]
-name = "Lonca Arenası"  # Guild Arena
 art = "faction"
 
 [[guild_arena.music]]
@@ -419,19 +393,15 @@ tracks = [{ track = "Shore", duration = 92 }]
 delay = 5
 
 [star_land]
-name = "Yıldız Diyarı"  # Star Land
 art = "star"
 
 [small_house]
-name = "Küçük Ev"  # Small House
 art = "house01"
 
 [big_house]
-name = "Büyük Ev"  # Big House
 art = "house03"
 
 [labyrinth]
-name = "Labirent"  # Labyrinth
 art = "s-task04"
 
 [[labyrinth.music]]
@@ -440,11 +410,9 @@ tracks = [{ track = "Jianan", duration = 60 }]
 delay = 5
 
 [glacier]
-name = "Buzul"  # Glacier
 art = "jokul01"
 
 [gulf]
-name = "Körfez"  # Gulf
 art = "gulf"
 
 [[gulf.music]]
@@ -457,83 +425,63 @@ tracks = [
 delay = 5
 
 [ice_crypt_1]
-name = "Buz Mahzeni 1"  # Ice Crypt 1
 art = "icecrypt-lev1"
 
 [ice_crypt_2]
-name = "Buz Mahzeni 2"  # Ice Crypt 2
 art = "icecrypt-lev2"
 
 [ice_crypt_3]
-name = "Buz Mahzeni 3"  # Ice Crypt 3
 art = "icecrypt-lev3"
 
 [ice_crypt_4]
-name = "Buz Mahzeni 4"  # Ice Crypt 4
 art = "icecrypt-lev4"
 
 [ice_crypt_5]
-name = "Buz Mahzeni 5"  # Ice Crypt 5
 art = "icecrypt-lev5"
 
 [ice_crypt_6]
-name = "Buz Mahzeni 6"  # Ice Crypt 6
 art = "icecrypt-lev6"
 
 [flower_garden]
-name = "Çiçek Bahçesi"  # Flower Garden
 art = "flower"
 
 [hallowmas]
-name = "Ruhlar Gecesi"  # Hallowmas
 art = "hallowmas"
 
 [maze_1]
-name = "Dolambaç 1"  # Maze 1
 art = "maze01"
 
 [maze_2]
-name = "Dolambaç 2"  # Maze 2
 art = "maze02"
 
 [maze_3]
-name = "Dolambaç 3"  # Maze 3
 art = "maze03"
 
 [maze_4]
-name = "Dolambaç 4"  # Maze 4
 art = "maze04"
 
 [maze_5]
-name = "Dolambaç 5"  # Maze 5
 art = "maze05"
 
 [maze_6]
-name = "Dolambaç 6"  # Maze 6
 art = "maze06"
 
 [maze_7]
-name = "Dolambaç 7"  # Maze 7
 art = "maze07"
 
 [maze_8]
-name = "Dolambaç 8"  # Maze 8
 art = "maze08"
 
 [maze_9]
-name = "Dolambaç 9"  # Maze 9
 art = "maze09"
 
 [christmas]
-name = "Noel Köyü"  # Christmas
 art = "09christmas01"
 
 [lost_city_gate]
-name = "Kayıp Şehir Kapısı"  # Lost City Gate
 art = "dgate"
 
 [lost_city_square]
-name = "Kayıp Şehir Meydanı"  # Lost City Square
 art = "dsquare"
 
 [[lost_city_square.music]]
@@ -542,7 +490,6 @@ tracks = [{ track = "Desert", duration = 92 }]
 delay = 5
 
 [lost_city_cloister]
-name = "Kayıp Şehir Manastırı"  # Lost City Cloister
 art = "dcloister"
 
 [[lost_city_cloister.music]]
@@ -551,7 +498,6 @@ tracks = [{ track = "Desert", duration = 92 }]
 delay = 5
 
 [lost_city_sigil]
-name = "Kayıp Şehir Mührü"  # Lost City Sigil
 art = "dsigil"
 
 [[lost_city_sigil.music]]
@@ -560,31 +506,24 @@ tracks = [{ track = "Desert", duration = 92 }]
 delay = 5
 
 [mansion]
-name = "Konak"  # Mansion
 art = "nhouse03"
 
 [family_hall]
-name = "Aile Salonu"  # Family Hall
 art = "family"
 
 [beach]
-name = "Sahil"  # Beach
 art = "beach"
 
 [seabed]
-name = "Deniz Dibi"  # Seabed
 art = "seabed01"
 
 [epic_quest]
-name = "Destan Diyarı"  # Epic Quest
 art = "epicmission"
 
 [holiday_island]
-name = "Tatil Adası"  # Holiday Island
 art = "2014vipholiday"
 
 [jail]
-name = "Hapishane"  # Jail
 art = "prison"
 revive = { map = "jail", at = [29, 72] }
 
@@ -594,9 +533,7 @@ tracks = [{ track = "BigMap", duration = 60 }]
 delay = 5
 
 [babel_tower]
-name = "Babil Kulesi"  # Babel Tower
 art = "babel"
 
 [new_arena]
-name = "Yeni Arena"  # New Arena
 art = "newarena"

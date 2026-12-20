@@ -72,6 +72,8 @@ struct Args {
     web: String,
     email: String,
     password: String,
+    /// The language played in, over the one kept.
+    lang: Option<data::Lang>,
 }
 
 fn args() -> Result<Args> {
@@ -90,6 +92,7 @@ fn args() -> Result<Args> {
         web: "http://127.0.0.1:8080".into(),
         email: std::env::var("FETIH_EMAIL").unwrap_or_default(),
         password: std::env::var("FETIH_PASSWORD").unwrap_or_default(),
+        lang: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -112,8 +115,13 @@ fn args() -> Result<Args> {
             "--web" => a.web = value()?,
             "--email" => a.email = value()?,
             "--password" => a.password = value()?,
+            "--lang" => {
+                let code = value()?;
+                let lang = data::Lang::by_code(&code);
+                a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
+            }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -5178,7 +5186,10 @@ impl Game {
             })
             .flatten();
         let on_screen = |head: Vec2| {
-            head.x >= -100.0 && head.x <= screen.x + 100.0 && head.y >= 0.0 && head.y <= screen.y + 40.0
+            head.x >= -100.0
+                && head.x <= screen.x + 100.0
+                && head.y >= 0.0
+                && head.y <= screen.y + 40.0
         };
         let draw_monster_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
@@ -5196,13 +5207,7 @@ impl Game {
             );
             kit::fill(gfx, ui_frame, at, size, argb(0x557f7f7f));
             let fill = snap(size.x * dpi * m.hp as f32 / m.kind.life as f32);
-            kit::fill(
-                gfx,
-                ui_frame,
-                at,
-                Vec2::new(fill, size.y),
-                argb(0xffb80303),
-            );
+            kit::fill(gfx, ui_frame, at, Vec2::new(fill, size.y), argb(0xffb80303));
             // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
             // gets a 0xaaaaaa shadow.
             let (hero, lv) = (self.hero.level, m.kind.level);
@@ -5244,17 +5249,9 @@ impl Game {
             }
             let top = Vec2::new(head.x, head.y - line);
             let (color, shadow) = name_colors(infamy, now);
+            self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
             self.ui
-                .noble_badge(gfx, ui_frame, name, donated, top, dpi);
-            self.ui.role_name(
-                gfx,
-                ui_frame,
-                name,
-                argb(color),
-                argb(shadow),
-                top,
-                dpi,
-            );
+                .role_name(gfx, ui_frame, name, argb(color), argb(shadow), top, dpi);
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); draw the hovered role last
         // so it stays readable when tags overlap.
@@ -5487,7 +5484,7 @@ impl Game {
         }
         if !self.hero.mounted {
             if self.ui.inv.steed().is_none() {
-                self.ui.notice("need_steed", "");
+                self.ui.notice("need_steed");
                 return;
             }
             self.hero.stop_gesture(now);
@@ -6098,7 +6095,10 @@ pub fn run() -> Result<()> {
     let mut args = args;
     let headless_run = args.shot.is_some() || args.frames.is_some();
     let vfs = open_vfs(&args)?;
-    // Scripted runs neither read nor keep the remembered account.
+    // Scripted runs neither read nor keep the remembered account and language.
+    if let Some(lang) = args.lang.or_else(|| saved_lang().filter(|_| !headless_run)) {
+        data::set_lang(lang);
+    }
     let mut front = Front::new(&args, vfs.clone(), !headless_run)?;
     let mut entered = None;
     if let Some(lobby) = front.lobby.take() {
@@ -6177,6 +6177,21 @@ fn support_dir() -> Option<PathBuf> {
         )?
     };
     Some(dir.join(APP_NAME))
+}
+
+/// The language the player chose, kept beside the account.
+fn saved_lang() -> Option<data::Lang> {
+    let code = std::fs::read_to_string(support_dir()?.join("language")).ok()?;
+    data::Lang::by_code(code.trim())
+}
+
+fn keep_lang() {
+    let Some(dir) = support_dir() else { return };
+    let written = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join("language"), data::lang().code()));
+    if let Err(e) = written {
+        eprintln!("keeping the language in {}: {e}", dir.display());
+    }
 }
 
 impl Saved {
@@ -6332,7 +6347,7 @@ impl Front {
             },
             Err(e) => {
                 // The website no longer knows it: the password is wanted again.
-                if e.to_string() == data::text("session_ended") {
+                if e.to_string() == "session_ended" {
                     self.session = None;
                     self.saved.session = None;
                     self.keep();
@@ -6480,6 +6495,13 @@ impl Front {
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
+            Decided::Select(select::Outcome::Language) => {
+                let next = (data::lang() as usize + 1) % data::Lang::ALL.len();
+                data::set_lang(data::Lang::ALL[next]);
+                if self.keep {
+                    keep_lang();
+                }
+            }
             Decided::Select(select::Outcome::SignOut) => {
                 self.forget();
                 self.saved.session = None;
@@ -6565,7 +6587,7 @@ impl Front {
             Answer::Dropped(e) => {
                 eprintln!("{e:#}");
                 self.forget_unsaved();
-                self.sign_out(data::text("cant_connect"));
+                self.sign_out("cant_connect");
                 self.resume(now);
             }
             Answer::Broken(e) => return Err(e),
@@ -8124,6 +8146,7 @@ fn test_game_on(server: String) -> Option<Game> {
             web: String::new(),
             email: String::new(),
             password: String::new(),
+            lang: None,
         })
         .unwrap(),
     )

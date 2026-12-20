@@ -1,0 +1,510 @@
+# What every skill is called and its tip, by its key in `skills.toml`. A `{field}` in a tip takes the
+# number of the skill's level; `skills.toml` names the fields.
+
+[cyclone]
+name = "Cyclone"
+about = "+Attack frequency"
+
+[accuracy]
+name = "Accuracy"
+about = "Increase hit rate"
+
+[hercules]
+name = "Hercules"
+about = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause {share}% damage on all targets within {range} paces. Cost: 30 Stamina."
+
+[spirit_healing]
+name = "SpiritHealing"
+about = "Recover HP"
+
+[fast_blade]
+name = "FastBlade"
+about = "Equip a blade or Trojan Epic Weapon to cast. Attack all targets within {range} paces in a row. Cause {share}% damage on each target. Cost: 20 Stamina."
+
+[scent_sword]
+name = "ScentSword"
+about = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within {range} paces in a row. Cause {share}% damage on each target. Cost: 20 Stamina."
+
+[cruel_shade]
+name = "CruelShade"
+about = "Cost stamina to make enemy lose HP"
+
+[super_cyclone]
+name = "SuperCyclone"
+about = "XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for {secs} seconds. Note: Cannot recover XP while in use."
+
+[fatal_cross]
+name = "FatalCross"
+about = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting {share}% of normal damage on all the targets within {range} paces along its attack path. Cost: 25 Stamina."
+
+[mortal_strike]
+name = "MortalStrike"
+about = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to cause {share}% of normal damage on human targets within a certain range. {share}% damage to monsters."
+
+[twilight_dance]
+name = "TwilightDance"
+about = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast {times} waves of blade cyclone in a row, inflicting more damage on all the targets within range with each wave. The cyclone vanishes if the caster dies. Cooldown: {cool} seconds. No Stamina cost."
+
+[phoenix]
+name = "Phoenix"
+about = "Passive Skill. Equip a sword to cast. Grants you a {percent}% chance of causing {share}% damage on a player, and {monsters}% damage on a monster."
+
+[penetration]
+name = "Penetration"
+about = "Passive skill. Must have a dagger equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+
+[rage]
+name = "Rage"
+about = "Passive skill. Must have a club equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within {range} paces."
+
+[seizer]
+name = "Seizer"
+about = "Passive skill. Must have a hook equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+
+[earthquake]
+name = "Earthquake"
+about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chance to cause your target unable to attack."
+
+[dragon_whirl]
+name = "DragonWhirl"
+about = "Attack a location within {distance} paces. Causes {share}% damage on all targets within {range} paces of the site. Costs 30 Stamina."
+
+[breath_focus]
+name = "BreathFocus"
+about = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a {percent}% chance to recover Stamina."
+
+[superman]
+name = "Superman"
+about = "XP skill. Increases the damage on monsters by 10 times while under XP status."
+
+[shield]
+name = "Shield"
+about = "Increase defense"
+
+[roar]
+name = "Roar"
+about = "Increase all teammates' XP"
+
+[dash]
+name = "Dash"
+about = "Knock back and attack the target"
+
+[flying_moon]
+name = "FlyingMoon"
+about = "XP skill, +magic attack"
+
+[iron_shirt]
+name = "IronShirt"
+about = "+Physical defense"
+
+[shield_block]
+name = "ShieldBlock"
+about = "Increase the shield block rate by {power}%. Cost: 50 SP. Duration: {secs} seconds."
+
+[defensive_stance]
+name = "DefensiveStance"
+about = "Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you {share}% P-Def for {secs} seconds. Use it again to cancel the effect. Can't be used in the clan war."
+
+[magic_defender]
+name = "MagicDefender"
+about = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: {cool} seconds."
+
+[charging_vortex]
+name = "ChargingVortex"
+about = "Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast. Generates a powerful storm within {distance} spaces, causing {share}% damage on all targets within {range} spaces. Cost: 30 SP."
+
+[speed_gun]
+name = "SpeedGun"
+about = "Passive skill"
+
+[wide_strike]
+name = "WideStrike"
+about = "Passive skill. Should have a Glaive equipped. Has a {percent}% chance to cause {share}% damage on the targets within the front sector."
+
+[halt]
+name = "Halt"
+about = "Passive skill. Should have a Long Hammer equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+
+[boreas]
+name = "Boreas"
+about = "Passive skill. Should have a Poleaxe equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+
+[stranded_monster]
+name = "StrandedMonster"
+about = "Area attack"
+
+[viper_fang]
+name = "ViperFang"
+about = "Equip a Spear to cast. Attack all targets within {range} paces in a row, inflicting {share}% normal damage. Cost: 20 SP."
+
+[perseverance]
+name = "Perseverance"
+about = "A passive skill. Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled."
+
+[reflect]
+name = "Reflect"
+about = "Reflect the damage on you"
+
+[scatter]
+name = "ScatterFire"
+about = "Requires a bow to be equipped. Inflict {share}% normal damage on targets within the range of {range}."
+
+[rapid_fire]
+name = "RapidFire"
+about = "Requires a bow to be equipped. Inflict {share}% normal damage."
+
+[arrow_rain]
+name = "ArrowRain"
+about = "XP skill. Requires a bow to be equipped. Cast powerful arrows to attack."
+
+[elementary_fly]
+name = "Fly"
+about = "XP skill. Fly for {secs} seconds and dodge physical damage."
+
+[intensify]
+name = "Intensify"
+about = "Requires a bow to be equipped. Inflict {share}% damage on a target."
+
+[path_of_shadow]
+name = "PathOfShadow"
+about = "Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal."
+
+[mortal_wound]
+name = "MortalWound"
+about = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting {share}% of damage. Cost: 15 Stamina."
+
+[spirit_focus]
+name = "SpiritFocus"
+about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[blistering_wave]
+name = "BlisteringWave"
+about = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict {share}% of normal damage on all targets within {range} spaces. Cost: 30 SP."
+
+[dagger_storm]
+name = "DaggerStorm"
+about = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict {share}% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: {cool} seconds."
+
+[kinetic_spark]
+name = "KineticSpark"
+about = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a {percent}% chance to fragment upon impact and cause extra damage on up to {times} nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[blade_flurry]
+name = "BladeFlurry"
+about = "XP skill. Exclusive for Oriental Assassins. Focus the inner energy for {secs} seconds to enhance the movement speed by 50%. The assassin is able to throw spinning blades in all directions, causing {share}% of damage to all monsters around the caster, while {close}% of normal damage on human targets."
+
+[fly]
+name = "Fly"
+about = "Requires a bow to be equipped. Fly for {secs} seconds and dodge physical damage. Cost 100 Stamina."
+
+[freezing_arrow]
+name = "FreezingArrow"
+about = "Stun the target"
+
+[poisonous_arrows]
+name = "PoisonousArrows"
+about = "Poison the target"
+
+[star_arrow]
+name = "StarArrow"
+about = "Requires a bow to be equipped. Knocks back a target within a range of {distance} and causes {share}% normal damage. Cost 50 Stamina."
+
+[twofold_blades]
+name = "TwofoldBlades"
+about = "Equip Katanas in both hands to cast. Double hits single target within {range} spaces, inflicting {share}% damage. Cost: 30 Stamina."
+
+[archer_bane]
+name = "ArcherBane"
+about = "This skill will disable the target's Fly skill. Effect: reduce {share}% of target's current HP. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[toxic_fog]
+name = "ToxicFog"
+about = "Poisons targets within {range} spaces, reducing {share}% of their current HP every {secs} seconds, {times} times. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[shuriken_vortex]
+name = "ShurikenVortex"
+about = "XP skill. The Ninja will swirl among targets while ejecting Shurikens. Meanwhile, all damage against Ninja will be fixed at 1. Last 20 seconds. Ninja will be unable to jump when using it."
+
+[fatal_strike]
+name = "FatalStrike"
+about = "XP Skill. The Ninja will appear near the target when it is activated. Effect: {share}% of normal damage, and last {secs} seconds. Effective against monsters only."
+
+[poison_star]
+name = "PoisonStar"
+about = "Make the target unable to use drugs for {secs} seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[gaping_wounds]
+name = "GapingWounds"
+about = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a {percent}% chance to decrease {share}% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[bloody_scythe]
+name = "BloodyScythe"
+about = "Equip a Scythe to cast. Attack all targets within {range} spaces in a row, inflicting {share}% damage. Cost: 20 Stamina."
+
+[mortal_drag]
+name = "MortalDrag"
+about = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them {distance} paces behind you, causing {share}% damage. Costs 20 Stamina. Cooldown: {cool} seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[counter_kill]
+name = "Counter-Kill"
+about = "When activated, you will have a {percent}% chance to summon a scapegoat to bear the attack and cause the opponent {share}% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[super_twofold_blade]
+name = "SuperTwofoldBlade"
+about = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: {distance} paces. Double hits single target within 3 spaces and inflicts {close}% of normal damage, while it drops to {share}% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[shadow_clone]
+name = "ShadowClone"
+about = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting {share}% of normal damage. Click again to deactivate."
+
+[fatal_spin]
+name = "FatalSpin"
+about = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to slay all targets within {distance} paces in a square, causing {share}% of normal damage on human targets. {share}% damage to monsters."
+
+[triple_attack]
+name = "TripleAttack"
+about = "Unique skill for Monks. {percent}% chance to attack monsters 3 times in a row. 1/3 chance to successfully attack players. Must have Prayer Beads equipped."
+
+[oblivion]
+name = "Oblivion"
+about = "XP skill. Move speed will increase. Inflict 200% damage on targets. For each monster killed within {secs} seconds after the XP skill is activated, the EXP awarded will be increased by 1/2. If all 32 Prayer Beads have changed color within {secs} seconds, the XP skill will end and maximum Exp awarded."
+
+[whirlwind_kick]
+name = "WhirlwindKick"
+about = "Equip Prayer Beads to cast. Kick all enemies within {range} paces to the air, inflicting {share}% damage. When being hit, the targets cannot move. Effective against flying targets. Cost: 20 SP. Interval: 1.5 seconds."
+
+[tyrant_aura]
+name = "TyrantAura"
+about = "Add +{power} Critical Strike & Skill Critical Strike to team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[fend_aura]
+name = "FendAura"
+about = "Add +{power} Critical Strike & Skill Critical Strike immunity to team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Aura at a time."
+
+[serenity]
+name = "Serenity"
+about = "Dispel all adverse status effects on the caster. Cost: 50 SP and {mana} MP. Interval: {cool} seconds."
+
+[radiant_palm]
+name = "RadiantPalm"
+about = "Equip Prayer Beads to cast. Attack all targets within {distance} paces in a row, inflicting normal damage. Cost: 20 SP."
+
+[tranquility]
+name = "Tranquility"
+about = "Dispel all adverse status effects on a target, living or dead. Cost: 25 SP and {mana} MP. Interval: {cool} seconds."
+
+[soul_shackle]
+name = "SoulShackle"
+about = "Immobilize the soul of a dead fighter and prevent reviving for {secs} seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[compassion]
+name = "Compassion"
+about = "Dispel all adverse status effects (except for Soul Shackle) on team members within {range} paces. Cost: 75 SP and {mana} MP. Interval: {cool} seconds."
+
+[metal_aura]
+name = "ElementalAuraMetal"
+about = "Add +{power} Metal Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[wood_aura]
+name = "ElementalAuraWood"
+about = "Add +{power} Wood Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[water_aura]
+name = "ElementalAuraWater"
+about = "Add +{power} Water Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[fire_aura]
+name = "ElementalAuraFire"
+about = "Add +{power} Fire Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[earth_aura]
+name = "ElementalAuraEarth"
+about = "Add +{power} Earth Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[celestial]
+name = "Celestial"
+about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+
+[crippling_palm]
+name = "CripplingPalm"
+about = "Need Prayer Beads in both hands to cast. Pull a single target within {distance} paces to your side, and {percent}% chance to stun them for {secs} seconds. Cost: 40 Stamina. Interval: {cool} seconds. It can't be casted if the target is not within your jump range."
+
+[windstorm]
+name = "Windstorm"
+about = "A passive skill for pirates only. You'll have a {percent}% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[blade_tempest]
+name = "BladeTempest"
+about = "Equip a Rapier to cast. Attack all targets within {close} spaces in a square to inflict {share}% damage and attach a Black Spot (must be learned), and cool down the Eagle Eye. Costs 20 SP."
+
+[cannon_barrage]
+name = "CannonBarrage"
+about = "XP skill - Inflict {share}% damage on all monsters or 20% normal damage on players within {range} paces, every second (100% damage to Bosses)."
+
+[gale_bomb]
+name = "GaleBomb"
+about = "Inflicts {share}% damage on 3 targets within {range} spaces, pushing them back {close} spaces. Cost: 20 SP. Cooldown: {cool} seconds. If the caster's BP is higher than the target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 BP difference (up to 20%)."
+
+[eagle_eye]
+name = "EagleEye"
+about = "Cause {share}% of normal damage, requiring {cool} seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[scurvy_bomb]
+name = "ScurvyBomb"
+about = "Inflict {share}% damage and {secs}-sec fatigue status (consume 5 more SPs to use skills) to opponents within {range} paces. Consume 20 SPs and need {cool} secs to cool down. If Battle Power is higher than the opponent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[black_spot]
+name = "BlackSpot"
+about = "Passive skill. Have a {percent}% chance to attach Black Spots on opponents for {secs} seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[adrenaline_rush]
+name = "AdrenalineRush"
+about = "Passive skill. When receiving damage, you have a {percent}% chance to end the cooldown of Eagle Eye."
+
+[blackbeards_rage]
+name = "Blackbeard'sRage"
+about = "XP skill. Hit {times} targets at most each time. Inflict {share}% of normal damage on monsters, {share}% of normal damage on players. Pistol should be equipped."
+
+[krakens_revenge]
+name = "Kraken'sRevenge"
+about = "Attach Black Spots on 3 opponents at most within {range} paces for {secs} seconds. Consume 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[roamer]
+name = "Roamer"
+about = "Passive skill. Must have a whip equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within the fan area in front of you."
+
+[boom]
+name = "Boom"
+about = "Stun the target"
+
+[meditation]
+name = "Meditation"
+about = "Recover MP"
+
+[thunder]
+name = "Thunder"
+about = "Magic attack"
+
+[cure]
+name = "Cure"
+about = "Recover HP"
+
+[lightning]
+name = "Lightning"
+about = "Magic attack"
+
+[fire]
+name = "Fire"
+about = "Magic attack"
+
+[speed_lightning]
+name = "SpeedLightning"
+about = "XP skill, area attack"
+
+[revive]
+name = "Revive"
+about = "Revive"
+
+[healing_rain]
+name = "HealingRain"
+about = "Recover all teammates' HP"
+
+[star_of_accuracy]
+name = "StarofAccuracy"
+about = "Accuracy increased by {bonus} percent in {secs} secs"
+
+[magic_shield]
+name = "MagicShield"
+about = "Defense increased by {bonus} percent in {secs} secs"
+
+[invisibility]
+name = "Invisibility"
+about = "Invisible for {secs} secs"
+
+[stigma]
+name = "Stigma"
+about = "Attack increased by {bonus} percent in {secs} secs"
+
+[pray]
+name = "Pray"
+about = "Revive a teammate"
+
+[advanced_cure]
+name = "AdvancedCure"
+about = "Recover HP"
+
+[nectar]
+name = "Nectar"
+about = "Recover teammates' HP"
+
+[volcano]
+name = "Volcano"
+about = "Magic attack"
+
+[fire_meteor]
+name = "FireMeteor"
+about = "Magic attack"
+
+[fire_ring]
+name = "FireRing"
+about = "Magic attack"
+
+[fire_circle]
+name = "FireCircle"
+about = "Area attack"
+
+[bomb]
+name = "Bomb"
+about = "Magic attack"
+
+[fire_of_hell]
+name = "FireofHell"
+about = "Attack all targets within {range} spaces, increasing M-Attack by {power}. Cost: {mana} MP."
+
+[tornado]
+name = "Tornado"
+about = "Attack single target. M-Attack: +{power}. Cost: {mana} MP."
+
+[restore]
+name = "Restore"
+about = "Revive"
+
+[snow]
+name = "Snow"
+about = "Passive Skill. Equip a wand to cast. Has a {percent}% chance of attacking all targets within {range} spaces, causing {share}% damage."
+
+[dragon_tail]
+name = "DragonTail"
+about = "Equip a wand to cast. Attack all targets within {range} paces in a row, inflicting {share}% normal damage. Cost: 20 SP."
+
+[heaven_blade]
+name = "HeavenBlade"
+about = "Summons a spectral sword to attack a single target. +{power} M-Atk. {percent}% Hit Rate. Costs {mana} MP and 30 Stamina."
+
+[pervade]
+name = "Pervade"
+about = "Area attack"
+
+[azure_shield]
+name = "AzureShield"
+about = "Casts a shield over the target and nullifies {power} Dmg for {secs} seconds. Costs {mana} MP and 30 SP."
+
+[dispel]
+name = "Dispel"
+about = "Dispel all adverse status effects on a target."
+
+[bless]
+name = "Bless"
+about = "Pray for lucky time"
+
+[riding]
+name = "Riding"
+about = "Fixed. Right click to mount your steed. Costs 20 Stamina."
+
+[spook]
+name = "Spook"
+about = "Used to cause target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: {cool} seconds."
+
+[warcry]
+name = "WarCry"
+about = "Used to cause targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: {cool} seconds."

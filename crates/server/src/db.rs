@@ -126,7 +126,7 @@ impl Db {
     }
 
     /// Makes `name` for `account`, of `profession`'s class at its first rank, in `body`, on
-    /// `platform` if free, else on the first free one.
+    /// `platform` if free, else on the first free one; or says why not, by a key of `text.toml`.
     pub fn create(
         &self,
         name: &str,
@@ -136,7 +136,7 @@ impl Db {
         platform: u8,
     ) -> Result<Result<String, String>> {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
-            return Ok(Err(data::text("name_rules").into()));
+            return Ok(Err("name_rules".into()));
         }
         if !(1..=4).contains(&body) {
             bail!("no body {body}");
@@ -161,7 +161,7 @@ impl Db {
             .filter(|p| *p < HEROES && !taken.contains(p))
             .or_else(|| (0..HEROES).find(|p| !taken.contains(p)));
         let Some(platform) = platform else {
-            return Ok(Err(data::text("hero_limit").into()));
+            return Ok(Err("hero_limit".into()));
         };
         let start = data::get().start;
         let made = tx.execute(
@@ -188,7 +188,7 @@ impl Db {
             Err(rusqlite::Error::SqliteFailure(e, _))
                 if e.code == rusqlite::ErrorCode::ConstraintViolation =>
             {
-                Err(data::text("name_taken").into())
+                Err("name_taken".into())
             }
             Err(e) => return Err(e.into()),
         })
@@ -375,12 +375,12 @@ mod account_tests {
             accounts.push(db.0.last_insert_rowid());
         }
         let create = |name, platform| db.create(name, accounts[0], 10, 4, platform).unwrap();
-        assert_eq!(create("", 0), Err(data::text("name_rules").into()));
+        assert_eq!(create("", 0), Err("name_rules".into()));
         // A platform taken or past the last gives the first free one.
         for (name, platform) in [("Bir", 2), ("Iki", 2), ("Uc", 9)] {
             assert_eq!(create(name, platform), Ok(name.to_string()));
         }
-        assert_eq!(create("Dort", 0), Err(data::text("hero_limit").into()));
+        assert_eq!(create("Dort", 0), Err("hero_limit".into()));
         assert_eq!(db.owned("bir", accounts[0])?, Some("Bir".to_string()));
         assert_eq!(db.owned("Bir", accounts[1])?, None);
         let names = |account| -> Result<Vec<Option<String>>> {
@@ -413,7 +413,7 @@ mod account_tests {
         );
         assert_eq!(
             db.create("Bir", db.0.last_insert_rowid(), 10, 4, 0)?,
-            Err(data::text("name_taken").into())
+            Err("name_taken".into())
         );
         assert!(!db.banned(accounts[0])?);
         store::set_role(&db.0, "one@example.org", net::Role::Banned)?;

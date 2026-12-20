@@ -1,0 +1,46 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `title.ini`.
+
+[11]
+title = "Golden Racer"
+intro = "Why are you running so fast? Someone is chasing you?"
+get = "Golden Racer"
+
+[12]
+title = "Elite PK Champion (Low)"
+intro = "The 1st Place winner of the lower-level Elite PK Tournament will receive the title of Elite PK Champion(Low)."
+get = "Elite PK Champion (Low)"
+
+[13]
+title = "Elite PK 2nd Place(Low)"
+intro = "The 2nd Place winner of the lower-level Elite PK Tournament will receive the title of Elite PK 2nd Place(Low)."
+get = "Elite PK 2nd Place(Low)"
+
+[14]
+title = "Elite PK 3rd Place(Low)"
+intro = "The 3rd Place winner of the lower-level Elite PK Tournament will receive the title of Elite PK 3rd Place(Low)."
+get = "Elite PK 3rd Place (Low)"
+
+[15]
+title = "Elite PK Top 8 (Low)"
+intro = "The Top 8 winners of the lower-level Elite PK Tournament will receive the title of Elite PK Top 8(Low)."
+get = "Elite PK Top 8 (Low)"
+
+[16]
+title = "Elite PK Champion(High)"
+intro = "The 1st Place winner of the higher-level Elite PK Tournament will receive the title of Elite PK Champion(High)."
+get = "Elite PK Champion (High)"
+
+[17]
+title = "Elite PK 2nd Place(High)"
+intro = "The 2nd Place winner of the higher-level Elite PK Tournament will receive the title of Elite PK 2nd Place(High)."
+get = "Elite PK 2nd Place(High)"
+
+[18]
+title = "Elite PK 3rd Place (High)"
+intro = "The 3rd Place winner of the higher-level Elite PK Tournament will receive the title of Elite PK 3rd Place(High)."
+get = "Elite PK 3rd Place (High)"
+
+[19]
+title = "Elite PK Top 8(High)"
+intro = "The Top 8 winners of the higher-level Elite PK Tournament will receive the title of Elite PK Top 8(High)."
+get = "Elite PK Top 8 (High)"

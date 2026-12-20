@@ -4,7 +4,7 @@ use std::io::Read;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -67,6 +67,7 @@ fn main() -> Result<()> {
         }
     }
     store::open(&site.db)?;
+    data::set_lang(data::Lang::Tr);
 
     let server = Server::http(addr).map_err(|e| anyhow::anyhow!("{e}"))?;
     eprintln!("web http://{}", server.server_addr());
@@ -84,6 +85,14 @@ fn main() -> Result<()> {
         }
     });
     Ok(())
+}
+
+/// A line of `web/text.toml`. The game client gets the bare key, and says it itself.
+fn say(key: &str) -> &'static str {
+    static WORDS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
+        toml::from_str(include_str!("../../../web/text.toml")).expect("web/text.toml")
+    });
+    WORDS.get(key).expect(key)
 }
 
 fn header(name: &str, value: &str) -> Header {
@@ -160,7 +169,7 @@ struct Shown {
 impl Shown {
     fn error(key: &str, typed: &str) -> Self {
         Self {
-            error: data::text(key),
+            error: say(key),
             typed: typed.into(),
             ..Self::default()
         }
@@ -287,9 +296,9 @@ impl Site {
         }
         if ticket && !remembered.is_empty() {
             return Ok(match store::session(c, remembered)? {
-                Some((_, _, Role::Banned)) => text(403, data::text("banned")),
+                Some((_, _, Role::Banned)) => text(403, "banned"),
                 Some((id, _, _)) => text(200, &store::new_ticket(c, id)?),
-                None => text(403, data::text("session_ended")),
+                None => text(403, "session_ended"),
             });
         }
         // The page each form is on, shown again with its error.
@@ -314,7 +323,7 @@ impl Site {
         let turn = refused.is_none().then(|| self.turn()).flatten();
         if let Some(key) = refused.or(turn.is_none().then_some("busy")) {
             return if ticket {
-                Ok(text(429, data::text(key)))
+                Ok(text(429, key))
             } else {
                 self.render(c, page, account, fail(key))
             };
@@ -331,7 +340,7 @@ impl Site {
                     return Ok(text(200, &reply));
                 }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
-                Err(why) if ticket => return Ok(text(403, data::text(why))),
+                Err(why) if ticket => return Ok(text(403, why)),
                 Err(why) => fail(why),
             },
             "/register" => {
@@ -369,7 +378,7 @@ impl Site {
                     )?;
                     store::end_other_sessions(c, *id, token)?;
                     Shown {
-                        notice: data::text("password_changed"),
+                        notice: say("password_changed"),
                         ..Shown::default()
                     }
                 }

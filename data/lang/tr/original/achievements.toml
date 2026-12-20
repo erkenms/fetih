@@ -1,0 +1,1145 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `achievement.dat`.
+
+[10000]
+name = "Zevkli!"
+about = "Evine bir parça mobilya yerlerştir."
+
+[10001]
+name = "Çadırın var!"
+about = "S1 Ev inşa et."
+
+[10002]
+name = "Kulüben var!"
+about = "S2 Ev inşa et."
+
+[10003]
+name = "Evin var!"
+about = "S3 Ev inşa et."
+
+[10004]
+name = "Konağın var!"
+about = "S4 Ev inşa et."
+
+[10005]
+name = "Ev Sahibi!"
+about = "S5 Ev inşa et."
+
+[10006]
+name = "Milyoner!"
+about = "En az 3 milyona sahip ol."
+
+[10007]
+name = "Rüzgarın peşinde!"
+about = "Bir binek giy."
+
+[10008]
+name = "Şimşek kadar hızlı!"
+about = "Soy Seviye 12 binek giy."
+
+[10010]
+name = "Bir dilek tut!"
+about = "Erdem Puanları kullanarak karşılığında Meteor al."
+
+[10012]
+name = "Yaşam döngüsü!"
+about = "Yeni bir cins binek üret."
+
+[10013]
+name = "Yeni moda saç stili!"
+about = "Saçını boya."
+
+[10014]
+name = "Modayı belirleyen!"
+about = "Saç stilini değiştir."
+
+[10015]
+name = "Yeni giysiler!"
+about = "Giysilerinin rengini değiştir."
+
+[10016]
+name = "Plastik cerrahi!"
+about = "Avatarını değiştir."
+
+[10017]
+name = "Yeni, cesur bir dünya!"
+about = "Lonca Portalını kullan."
+
+[10018]
+name = "İyi şanslar!"
+about = "Piyangodan hazine elde et."
+
+[10019]
+name = "Güvenlik!"
+about = "Muhafız çıkar."
+
+[10020]
+name = "Zeki!"
+about = "İmtihan şovda en az 5 soruya doğru yanıt ver."
+
+[10021]
+name = "Dans edelim!"
+about = "Markette dans et."
+
+[10100]
+name = "Yanlız değilsin!"
+about = "Arkadaş ekledin."
+
+[10101]
+name = "İyi öğretmen!"
+about = "Çırak ekledin."
+
+[10102]
+name = "İyi öğrenci!"
+about = "Usta ekledin."
+
+[10103]
+name = "Başka bir müşteri!"
+about = "Partner ekledin."
+
+[10104]
+name = "Ne güzel çiçekler!"
+about = "Bir öpücük sunuldu."
+
+[10105]
+name = "Faturayı öde!"
+about = "Tezgahtan bir item al."
+
+[10106]
+name = "Başını bağla!"
+about = "Evlen."
+
+[10107]
+name = "Romantik!"
+about = "Diğer cinsiyette biriyle el tutuşarak yürü."
+
+[10108]
+name = "İyi ev sahibi!"
+about = "Arkadaşını evine davet et."
+
+[10109]
+name = "Misafir!"
+about = "Arkadaşının evini ziyaret et."
+
+[10110]
+name = "Rica ederim!"
+about = "Başka birini aydınlat."
+
+[10112]
+name = "Anlaşıldı!"
+about = "Aydınlatıl."
+
+[10300]
+name = "Burası senin evin!"
+about = "Loncaya gir."
+
+[10301]
+name = "Kral benim!"
+about = "Lonca Lideri ol."
+
+[10303]
+name = "Bu bir onur!"
+about = "Onursal Memur olarak atan."
+
+[10304]
+name = "Loncanın iki numarası!"
+about = "Loncanın Başkan Vekili ol."
+
+[10305]
+name = "Saygı duyulan!"
+about = "Loncanın Yöneticisi ol."
+
+[10306]
+name = "Hürmetkar!"
+about = "Loncanın Amiri ol."
+
+[10307]
+name = "İyi hissediyorum!"
+about = "Loncanın idarecisi ol."
+
+[10308]
+name = "Cephaneci!"
+about = "Ekipmanını Cephaneliğe kaydet."
+
+[10309]
+name = "Kahraman!"
+about = "Düşman loncanın adamını öldür."
+
+[10310]
+name = "İştirakçi!"
+about = "Lonca ödülü elde et."
+
+[10312]
+name = "Sonsuza kadar ayakta kal!"
+about = "Bayrak Çekişmesinde başarılı bir şekilde bayrak yerleştir."
+
+[10313]
+name = "Şehri yok et!"
+about = "Kalenin kapılarında bomba patlat."
+
+[10314]
+name = "Sütuna dokun!"
+about = "Lonca Savaşı sırasında sütuna saldır."
+
+[10315]
+name = "Bayrak sahibi!"
+about = "Bayrak Çekişmesinde bir raund kazan."
+
+[10316]
+name = "Arena benim!"
+about = "Arenayı işgal et."
+
+[10317]
+name = "Canavar öldüren!"
+about = "Lonca canavarını öldür."
+
+[10400]
+name = "Biz bir aileyiz!"
+about = "Klana gir."
+
+[10401]
+name = "İkiz Şehir benim evim!"
+about = "Klanın İkiz Şehri işgal etti."
+
+[10402]
+name = "Çöl Şehir benim evim!"
+about = "Klanın Çöl Şehri işgal etti."
+
+[10403]
+name = "Kuş Adası benim evim!"
+about = "Klanın Kuş Adası işgal etti."
+
+[10404]
+name = "Maymun Şehir benim evim!"
+about = "Klanın Maymun Şehri işgal etti."
+
+[10405]
+name = "Anka Şehir benim evim!"
+about = "Klanın Anka Şehri işgal etti."
+
+[20000]
+name = "Seviye 130!"
+about = "Seviye 130 a ulaş."
+
+[20001]
+name = "Seviye 140!"
+about = "Seviye 140 a ulaş."
+
+[20002]
+about = "Savaş Gücü 100 e ulaştı."
+
+[20003]
+name = "Kıdemli dövüşçü!"
+about = "Savaş Gücü 200 e ulaştı."
+
+[20004]
+name = "Harika dövüşçü!"
+about = "Savaş Gücü 300 e ulaştı."
+
+[20005]
+name = "İntibah!"
+about = "İlk İntibah."
+
+[20006]
+name = "Yeni bir hayat!"
+about = "İkinci İntibah."
+
+[20007]
+name = "Çok teşekkürler!"
+about = "Erdem Puanı 5,000 e ulaştı."
+
+[20008]
+name = "Soylu birisin!"
+about = "Asalet sırası elde et."
+
+[20009]
+name = "İyi bir öğrencisin!"
+about = "İlk defa Öğrenim Puanı elde ettin."
+
+[20010]
+name = "Şerefli bir savaşçı!"
+about = "İlk defa İtibar Puanı elde ettin."
+
+[20100]
+name = "Boks ustası!"
+about = "Seviye 12 Boks Ustalığı."
+
+[20101]
+name = "Pala ustası!"
+about = "Seviye 12 Pala Ustalığı."
+
+[20102]
+name = "Kılıç ustası!"
+about = "Seviye 12 Kılıç Ustalığı."
+
+[20103]
+name = "Tokmak ustası!"
+about = "Seviye 12 Tokmak Ustalığı."
+
+[20104]
+name = "Uzun Tokmak ustası!"
+about = "Seviye 12 UzunTokmak Ustalığı."
+
+[20105]
+name = "Teber ustası!"
+about = "Seviye 12 Teber Ustalığı."
+
+[20106]
+name = "Mızrak ustası!"
+about = "Seviye 12 Mızrak Ustalığı."
+
+[20107]
+name = "Hançer ustası!"
+about = "Seviye 12 Hançer Ustalığı."
+
+[20108]
+name = "Asa ustası!"
+about = "Seviye 12 Asa Ustalığı."
+
+[20109]
+name = "KazıklıKılıç ustası!"
+about = "Seviye 12 KazıklıKılıç Ustalığı."
+
+[20110]
+name = "UzunBalta ustası!"
+about = "Seviye 12 UzunBalta Ustalığı."
+
+[20111]
+name = "Kanca ustası!"
+about = "Seviye 12 Kanca Ustalığı."
+
+[20112]
+name = "Balta ustası"
+about = "Seviye 12 Balta Ustalığı."
+
+[20113]
+name = "Gürz ustası!"
+about = "Seviye 12 Gürz Ustalığı."
+
+[20114]
+name = "KralAsası ustası!"
+about = "Seviye 12 KralAsası Ustalığı."
+
+[20115]
+name = "Kamçı ustası!"
+about = "Seviye 12 Kamçı Ustalığı."
+
+[20116]
+name = "Yay ustası!"
+about = "Seviye 12 Yay Ustalığı."
+
+[20117]
+name = "Tesbih ustası!"
+about = "Seviye 12 Tesbih Ustalığı."
+
+[20118]
+name = "Ninja Katana ustası!"
+about = "Seviye 12 Ninja Katana Ustalığı."
+
+[20119]
+name = "Meç ustası!"
+about = "Seviye 12 Meç Ustalığı."
+
+[20120]
+name = "Kalkan ustası!"
+about = "Seviye 12 Kalkan Ustalığı."
+
+[20121]
+name = "Adam gibi dövüş!"
+about = "Seviye 12 Flöre Ustalığı."
+
+[20122]
+about = "Seviye 12 Tabanca Ustalığı."
+
+[20123]
+name = "Tırpan ustası!"
+about = "Ustalık Seviyesi 12 Tırnap"
+
+[20200]
+name = "Süper iteme sahipsin!"
+about = "Süper item giy."
+
+[20201]
+name = "Full Yekta ekipman!"
+about = "Tamamen Yekta itemleri giy."
+
+[20202]
+name = "Full Elit ekipman!"
+about = "Tamamen Elit itemleri giy."
+
+[20203]
+name = "Full Süper ekipman!"
+about = "Tamamen Süper itemleri giy."
+
+[20204]
+about = "Tamamen +12 itemleri giy."
+
+[20205]
+name = "Savunmacı!"
+about = "Tamamen -%7 hasarlı itemleri giy."
+
+[20206]
+name = "Bir sürü soket!"
+about = "Bütün ekipmanların soketli."
+
+[20207]
+name = "Tılsımlı Ekipman!"
+about = "Bütün ekipmanların tılsımlı."
+
+[20208]
+name = "Dünyanın Kralı!"
+about = "Bütün itemlerin Süper 2 Soket, +12, -%7 Hasarlı."
+
+[20209]
+name = "Bir Tılsıma sahipsin!"
+about = "Tılsım giy."
+
+[20210]
+name = "Moda Kralı!"
+about = "Giysi giy."
+
+[20211]
+name = "Meteorun nimeti!"
+about = "İtemini Meteorla başarı ile yükselt."
+
+[20212]
+name = "Sadece bir taştı!"
+about = "İtemini Meteorla yükseltirken başarısız ol."
+
+[20213]
+name = "Ejder Topunun gücü!"
+about = "İtemin seviyesini Ejder Topu ile geliştir."
+
+[20214]
+name = "Ejder Topunun nimeti!"
+about = "İtemin kalitesini Ejder Topuyla başarı ile yükselt."
+
+[20215]
+name = "Sanıyorum kırıldı!"
+about = "İteminin kalitesini Ejder Topu ile yükseltmeye çalışırken başarısız ol."
+
+[20216]
+name = "Çalışmaya devam!"
+about = "İteme 1 soket aç."
+
+[20217]
+name = "Harika!"
+about = "İteme ikinci soketi aç."
+
+[20219]
+name = "Parlıyor!"
+about = "12 yüksek kaliteli cevherleri giy."
+
+[20220]
+name = "Soket açtın!"
+about = "Bir tane 1 soket ekipman giy."
+
+[20221]
+name = "Ekipmanını geliştir!"
+about = "Tılsımlı bir ekipman giy."
+
+[20222]
+name = "Rafine olmuş hisset!"
+about = "İlk Rafineri."
+
+[20223]
+name = "Şahane!"
+about = "Bir set alternatif ekipman giy."
+
+[20224]
+name = "Ejder Ruhunun gizemi"
+about = "Ejder Ruhu kullan."
+
+[20225]
+name = "Ejder Ruhunu Sabitleştir"
+about = "Ejder Ruhunu Sabitleştir."
+
+[20226]
+name = "Klas!"
+about = "İlk kez ekipman aksesuarı giy."
+
+[20300]
+name = "Hızlı Kılıç!"
+about = "Hızlı Kılıç ustalığını Seviye 12 ye yükselttin."
+
+[20301]
+name = "Uzun Pala!"
+about = "Uzun Pala ustalığını Seviye 12 ye yükselttin."
+
+[20302]
+name = "Anka!"
+about = "Anka ustalığını Seviye 12 ye yükselttin."
+
+[20303]
+name = "Bum!"
+about = "Bum ustalığını Seviye 12 ye yükselttin."
+
+[20304]
+name = "Durdurma!"
+about = "Durdurma ustalığını Seviye 12 ye yükselttin."
+
+[20305]
+name = "Çaresiz Canavar!"
+about = "Çaresiz Canavar ustalığını Seviye 12 ye yükselttin."
+
+[20306]
+name = "Hızlı Silah!"
+about = "Hızlı Silah ustalığını Seviye 12 ye yükselttin."
+
+[20307]
+name = "Penetrasyon!"
+about = "Penetrasyon ustalığını Seviye 12 ye yükselttin."
+
+[20308]
+name = "Kar!"
+about = "Kar ustalığını Seviye 12 ye yükselttin."
+
+[20309]
+name = "Geniş Vuruş!"
+about = "Geniş Vuruş ustalığını Seviye 12 ye yükselttin."
+
+[20310]
+about = "Boreas ustalığını Seviye 12 ye yükselttin."
+
+[20311]
+name = "Tutucu!"
+about = "Tutucu ustalığını Seviye 12 ye yükselttin."
+
+[20312]
+name = "Deprem!"
+about = "Deprem ustalığını Seviye 12 ye yükselttin."
+
+[20313]
+name = "Gazap!"
+about = "Gazap ustalığını Seviye 12 ye yükselttin."
+
+[20314]
+about = "Gökçe ustalığını Seviye 12 ye yükselttin."
+
+[20315]
+name = "Serseri!"
+about = "Serseri ustalığını Seviye 12 ye yükselttin."
+
+[30000]
+name = "10 KO!"
+about = "Canavarları öldürürken 10 KO yap."
+
+[30001]
+name = "100 KO!"
+about = "Canavarları öldürürken 100 KO yap."
+
+[30002]
+name = "300 KO!"
+about = "Canavarları öldürürken 300 KO yap."
+
+[30003]
+name = "Ejderin nimeti!"
+about = "Canavar avlarken Ejder Topu bul."
+
+[30004]
+name = "Bir dilek tut!"
+about = "Canavar avlarken Meteor bul."
+
+[30005]
+name = "Öfkenin yumrukları!"
+about = "Seviye 120+ canavarı silahsız şekilde öldür."
+
+[30006]
+name = "Ejder Avcısı!"
+about = "Terato Ejderini öldür."
+
+[30007]
+name = "İçi daha kötü kokuyor!"
+about = "Kar ÖlümPerisini öldür."
+
+[30008]
+name = "Kung fun yazıf!"
+about = "Pala Ustasını öldür."
+
+[30009]
+name = "Bana canavar ustası diyebilirsin!"
+about = "Titreten Hortlağı öldür."
+
+[30100]
+name = "Doğru yoldasın¡­"
+about = "Mavi isimli oyuncuyu öldür."
+
+[30101]
+name = "Kafatası Avcısı!"
+about = "Kırmızı isimli oyuncuyu öldür."
+
+[30102]
+name = "Adalet için!"
+about = "Siyah isimli oyuncuyu öldür."
+
+[30106]
+name = "İntikam tatlıdır!"
+about = "Düşman listende olan bir oyuncuyu öldür."
+
+[40000]
+name = "İkiz Şehir!"
+about = "İkiz Şehre git."
+
+[40001]
+name = "Rüzgar Ovası!"
+about = "Rüzgar Ovasına git."
+
+[40002]
+about = "Altara git."
+
+[40100]
+name = "Anka Kalesi!"
+about = "Anka Kalesine git."
+
+[40101]
+name = "Akçaağaç Ormanı!"
+about = "Akçaağaç Ormanına git."
+
+[40102]
+name = "Ops! Bir köy!"
+about = "Köye gir."
+
+[40103]
+name = "Kaplan Mağarası!"
+about = "Kaplan Mağarasına git."
+
+[40104]
+name = "Kylin Mağarası!"
+about = "Kylin Mağarasına git."
+
+[40105]
+name = "Ejder Havuzu!"
+about = "Ejder Havuzuna git."
+
+[40200]
+name = "Maymun Şehir!"
+about = "Maymun Şehre git."
+
+[40201]
+name = "Aşk Kanyonu."
+about = "Aşk Kanyonuna git!"
+
+[40300]
+name = "Kuş Adası!"
+about = "Kuş Adasına git."
+
+[40302]
+name = "Kuş Adasının etrafı."
+about = "Kuş Adasının etrafında dolaş."
+
+[40400]
+name = "Çöl Şehir!"
+about = "Çöl Şehre git."
+
+[40401]
+about = "Çöl Şehre git."
+
+[40402]
+name = "Mistik Mağara!"
+about = "Mistik Mağaraya git."
+
+[40500]
+name = "Küre Görevi 5!"
+about = "Küre Görevi 5 git."
+
+[40501]
+name = "Küre Görevi 2!"
+about = "Küre Görevi 2'e git."
+
+[40502]
+name = "Küre Görevi 1!"
+about = "Küre Görevi 1'e git."
+
+[40503]
+name = "Küre Görevi 4!"
+about = "Küre Görevi 4'e git."
+
+[40504]
+name = "Küre Ova!"
+about = "Küre Ovaya git."
+
+[40505]
+name = "Küre Görevi 7!"
+about = "Küre Görevi 7'e git."
+
+[40506]
+name = "Küre Görevi 8!"
+about = "Küre Görevi 8'e git."
+
+[40507]
+name = "Küre Görevi 10!"
+about = "Küre Görevi 10'e git."
+
+[40508]
+name = "Küre Görevi 11!"
+about = "Küre Görevi 11'e git."
+
+[40509]
+name = "Küre Ada!"
+about = "Küre Adaya git."
+
+[40510]
+name = "Küre Çıkışı!"
+about = "Küre Çıkışına git."
+
+[40511]
+name = "Ek Kanyon!"
+about = "Ek Kanyona git."
+
+[40512]
+name = "Küre Orman!"
+about = "Küre Ormana git."
+
+[40513]
+name = "Küre Kanyon!"
+about = "Küre Kanyona git."
+
+[40610]
+name = "Camit Mağara K1!"
+about = "Camit Mağara K1'e git."
+
+[40611]
+name = "Camit Mağara K2!"
+about = "Camit Mağara K2'ye git."
+
+[40612]
+name = "Camit Mağara K3!"
+about = "Camit Mağara K3'e git."
+
+[40613]
+name = "Camit Mağara K4!"
+about = "Camit Mağara K4'e git."
+
+[40614]
+name = "Camit Mağara K5!"
+about = "Camit Mağara K5'e git."
+
+[40615]
+name = "Camit Mağara K6!"
+about = "Camit Mağara K6'ya git."
+
+[40700]
+name = "Eğitim Sahası!"
+about = "Eğitim Sahasına git."
+
+[40701]
+name = "Orkide Bahçesi!"
+about = "Orkide Bahçesine git."
+
+[40702]
+name = "Ay Platformu!"
+about = "Ay Platformuna git."
+
+[40703]
+name = "Lonca Bölgesi!"
+about = "Lonca Bölgesine git."
+
+[40706]
+about = "Markete git."
+
+[50000]
+name = "Savaşçı!"
+about = "Savaşçıya terfi et."
+
+[50001]
+name = "Rütbeli Savaşçı!"
+about = "Rütbeli Savaşçılığa terfi et."
+
+[50002]
+name = "Gümüş Savaşçı!"
+about = "Gümüş Savaşçılığa terfi et."
+
+[50003]
+name = "Altın Savaşçı!"
+about = "Altın Savaşçılığa terfi et."
+
+[50004]
+name = "Savaşçı Kral!"
+about = "Savaşçı Krallığa terfi et."
+
+[50100]
+name = "Truvan!"
+about = "Truvanlığa terfi et."
+
+[50101]
+name = "Kıdemli Truvan!"
+about = "Kıdemli Truvanlığa terfi et."
+
+[50102]
+name = "Kaplan Truvan!"
+about = "Kaplan Truvanlığa terfi et."
+
+[50103]
+name = "Ejder Truvan!"
+about = "Ejder Truvanlığa terfi et."
+
+[50104]
+name = "Truvan Usta!"
+about = "Truvan Ustalığa terfi et."
+
+[50200]
+about = "Taoistliğe terfi et."
+
+[50201]
+name = "Ateş Taoisti!"
+about = "Ateş Taoistliğine terfi et."
+
+[50202]
+name = "Ateş Büyücüleri!"
+about = "Ateş Büyücülüğüne terfi et."
+
+[50203]
+name = "Ateş Ustası!"
+about = "Ateş Ustalığına terfi et."
+
+[50204]
+name = "Ateş Azizi!"
+about = "Ateş Azizliğine terfi et."
+
+[50300]
+about = "Taoistliğe terfi et."
+
+[50301]
+name = "Su Taoisti!"
+about = "Su Taoistliğine terfi et."
+
+[50302]
+name = "Su Büyücüleri!"
+about = "Su Büyücülüğüne terfi et."
+
+[50303]
+name = "Su Ustası!"
+about = "Su Ustalığına terfi et."
+
+[50304]
+name = "Su Azizi!"
+about = "Su Azizliğine terfi et."
+
+[50305]
+name = "Kurtarıcı!"
+about = "Birini canlandır."
+
+[50400]
+name = "Okçu!"
+about = "Okçuluğa terfi et."
+
+[50401]
+name = "Kartal Okçu!"
+about = "Kartal Okçuluğa terfi et."
+
+[50402]
+name = "Kartal Okçu!"
+about = "Kartal Okçuluğa terfi et."
+
+[50403]
+name = "Ejder Okçu!"
+about = "Ejder Okçuluğa terfi et."
+
+[50404]
+name = "Okçu Usta!"
+about = "Okçu Ustalığa terfi et."
+
+[50500]
+about = "Ninjalığa terfi et."
+
+[50501]
+name = "Orta Ninja!"
+about = "Orta Ninjalığa terfi et."
+
+[50502]
+name = "Koyu Ninja!"
+about = "Koyu Ninjalığa terfi et."
+
+[50503]
+name = "Mistik Ninja!"
+about = "Mistik Ninjalığa terfi et."
+
+[50504]
+name = "Ninja Usta!"
+about = "Ninja Ustalığa terfi et."
+
+[50600]
+name = "Budist!"
+about = "Rahip/Azizliğe terfi et."
+
+[50601]
+name = "Dayana!"
+about = "Dayana Rahip/Azizliğe terfi et."
+
+[50602]
+about = "Dharma Rahip/Azizliğe terfi et."
+
+[50603]
+about = "Prajna Rahip/Azizliğe terfi et."
+
+[50604]
+about = "Nirvana Rahip/Azizliğe terfi et."
+
+[50606]
+name = "Aura yapan!"
+about = "Aura oluştur."
+
+[50700]
+name = "Yelken aç!"
+about = "Korsan ol."
+
+[50701]
+name = "Ben bir topçuyum!"
+about = "Topçu Korsanlığa terfi et."
+
+[50702]
+name = "Ustadan daha fazlası."
+about = "Serdümenliğe terfi et."
+
+[50703]
+name = "Yenilmez!"
+about = "Kaptan Korsanlığa terfi et."
+
+[50704]
+name = "Dünya benim."
+about = "Korsan Lordluğa terfi et."
+
+[50800]
+name = "Şifacı E1!"
+about = "Şifacı E1 ol."
+
+[50801]
+name = "Şifacı E9!"
+about = "Şifacı E9'a ulaş."
+
+[50802]
+name = "Savaş Ustası E1!"
+about = "Savaş Ustası E1 ol."
+
+[50803]
+name = "Savaş Ustası E9!"
+about = "Savaş Ustası E9'a ulaş."
+
+[50804]
+name = "Ki Ustası E1!"
+about = "Ki Ustası E1 ol."
+
+[50805]
+name = "Ki Ustası E9!"
+about = "Ki Ustası E9'a ulaş."
+
+[50806]
+name = "Bilge E1!"
+about = "Bilge E1 ol."
+
+[50807]
+name = "Bilge E9!"
+about = "Bilge E9'a ulaş."
+
+[50808]
+name = "Artist E1!"
+about = "Artist E1 ol."
+
+[50809]
+name = "Artist E9!"
+about = "Artist E9'a ulaş."
+
+[50810]
+name = "Hayvan Terbiyecisi E1!"
+about = "Hayvan Terbiyecisi E1 ol."
+
+[50811]
+name = "Hayvan Terbiyecisi E9!"
+about = "Hayvan Terbiyecisi E9'a ulaş."
+
+[50812]
+about = "Büyücü E1 ol."
+
+[50813]
+about = "Büyücü E9'a ulaş."
+
+[60000]
+name = "Mezuniyet Günü!"
+about = "Bütün Acemi görevlerini bitir."
+
+[60100]
+name = "Bütün katlar çıkıldı!"
+about = "Bonus ekipman görevlerinin hepsini bitir."
+
+[60200]
+name = "Ejder katili!"
+about = "Ejder Avcısı görevinden Ejder Ruhu elde et."
+
+[60201]
+name = "Doğru yolda savaşmak!"
+about = "İblis Yokedici görevlerini tamamla."
+
+[60202]
+name = "Dis Şehir Görevi (1)!"
+about = "Dis Şehir (1) tamamla."
+
+[60203]
+name = "Dis Şehir Görevi (2)!"
+about = "Dis Şehir (2) tamamla."
+
+[60204]
+name = "Dis Şehir Görevi (3)!"
+about = "Dis Şehir (3) tamamla."
+
+[60205]
+name = "Dis Şehir Görevi (4)!"
+about = "Dis Şehir (4) tamamla."
+
+[60210]
+name = "Efsanevi Beyaz Atlı Şövalye!"
+about = "Tasfiye görevini tamamla."
+
+[60212]
+name = "Bir dakila sessizlik¡­"
+about = "Ruhları serbest bırak görevini tamamla."
+
+[60213]
+name = "En üst kat!"
+about = "Güç Arenasının 7. katından geç."
+
+[60214]
+name = "Rafineride başarılısın!"
+about = "Güç Arenasından 12 Rafineri Rozeti elde et."
+
+[60216]
+name = "Alevi taşıyan!"
+about = "Ejder Run'u bul (Meşale Etkinliği)."
+
+[60301]
+name = "Yılanlardan nefret ederim!"
+about = "Yılan Adası görevlerini tamamla."
+
+[60302]
+name = "Sadece yap!"
+about = "Gök Geçidi görevini tamamla."
+
+[60303]
+name = "Birbirimize bağlıyız!"
+about = "Tılsımları topla (Antik Şeytan)"
+
+[60305]
+name = "Zamanda yolculuk."
+about = "Ay Kutusunu elde et (NPC deki görevden)."
+
+[60310]
+name = "Dans, büyü, dans!"
+about = "Simon'dan Ata Kutuyu al."
+
+[60313]
+name = "İlk İntibah!"
+about = "İlk İntibah görevini tamamla."
+
+[60314]
+name = "İkinci İntibah!"
+about = "İkinci İntibah görevini tamamla."
+
+[60400]
+name = "Arenada bir acemi!"
+about = "İlk kez arenaya gir."
+
+[60401]
+name = "Truvan katili!"
+about = "Turnuvada Truvanı yen."
+
+[60402]
+name = "Savaşçı katili!"
+about = "Turnuvada Savaşçıyı yen."
+
+[60403]
+name = "Ateş Taoist katili!"
+about = "Turnuvada Ateş Taoistini yen."
+
+[60404]
+name = "Su Taoist katili!"
+about = "Turnuvada Su Taoistini yen."
+
+[60405]
+name = "Okçu katili!"
+about = "Turnuvada Okçuyu yen."
+
+[60406]
+name = "Ninja katili!"
+about = "Turnuvada Ninjayı yen."
+
+[60407]
+name = "Rahip katili!"
+about = "Turnuvada Rahibi yen."
+
+[60408]
+name = "Poseydonun laneti."
+about = "Turnuvada Korsanı yen."
+
+[60411]
+name = "OÖ Meraklısı!"
+about = "Gün içinde Turnuvaya 20 kez katıl."
+
+[60412]
+name = "Hoşt!"
+about = "Gün içinde ilk 9 galibiyeti al."
+
+[60413]
+name = "Sürmeye devam!"
+about = "At Yarışına katıl ve yarışı tamamla."
+
+[60414]
+name = "SG OÖ Savaşı!"
+about = "SG OÖ Savaşına katıl."
+
+[60415]
+name = "Çiftler OÖ Turnuvası!"
+about = "Çiftler OÖ Turnuvasına katıl."
+
+[60416]
+name = "Haftalık OÖ Turnuvası!"
+about = "Haftalık OÖ Turnuvasına katıl."
+
+[60417]
+name = "Aylık OÖ Turnuvası!"
+about = "Aylık OÖ Turnuvasına katıl."
+
+[70000]
+name = "Haftalık OÖ Savaşı Kazananı!"
+about = "Haftalık OÖ Savaşı Kazan."
+
+[70001]
+name = "Aylık OÖ Savaşı Kazananı!"
+about = "Aylık OÖ Savaşı Kazanan."
+
+[70002]
+name = "Kral sensin!"
+about = "Kral ünvanını al."
+
+[70003]
+name = "Çiftler OÖ Savaşı Kazananı!"
+about = "Çiftler OÖ Savaşı Kazan."
+
+[70004]
+name = "At Yarışı Kazananı!"
+about = "At Yarışı Kazan."
+
+[70005]
+name = "Şampiyon!"
+about = "Şampiyon ünvanını elde et."
+
+[70006]
+name = "Gül Kraliçesi!"
+about = "Gül Kraliçesi ol."
+
+[70007]
+name = "Orkide Kraliçesi!"
+about = "Orkid Kraliçesi ol."
+
+[70008]
+name = "Lale Kraliçesi!"
+about = "Lale Kraliçesi ol."
+
+[70009]
+name = "Zambak Kraliçesi!"
+about = "Zambak Kraliçesi ol."
+
+[70010]
+name = "Bilge!"
+about = "İmtihan Şovu kazan."
+
+[70013]
+name = "Profesyönel Katil!"
+about = "Sınıf OÖ Savaşını kazan."

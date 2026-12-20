@@ -1,0 +1,7312 @@
+# What every item is called and says about itself, by its key in `items.toml`.
+
+[iron_helmet]
+name = "IronHelmet"
+
+[bronze_helmet]
+name = "BronzeHelmet"
+
+[silver_helmet]
+name = "SilverHelmet"
+
+[shining_helmet]
+name = "ShiningHelmet"
+
+[syenitic_helmet]
+name = "SyeniticHelmet"
+
+[pearl_helmet]
+name = "PearlHelmet"
+
+[gold_helmet]
+name = "GoldHelmet"
+
+[dragon_helmet]
+name = "DragonHelmet"
+
+[violent_helmet]
+name = "ViolentHelmet"
+
+[phoenix_helmet]
+name = "PhoenixHelmet"
+
+[conquest_helmet]
+name = "ConquestHelmet"
+
+[wild_helmet_121]
+name = "WildHelmet"
+
+[wild_helmet_122]
+name = "WildHelmet"
+
+[wild_helmet_123]
+name = "WildHelmet"
+
+[wild_helmet_124]
+name = "WildHelmet"
+
+[wild_helmet_125]
+name = "WildHelmet"
+
+[kylin_helmet_126]
+name = "KylinHelmet"
+
+[kylin_helmet_127]
+name = "KylinHelmet"
+
+[kylin_helmet_128]
+name = "KylinHelmet"
+
+[kylin_helmet_129]
+name = "KylinHelmet"
+
+[kylin_helmet_130]
+name = "KylinHelmet"
+
+[fierce_helmet_131]
+name = "FierceHelmet"
+
+[fierce_helmet_132]
+name = "FierceHelmet"
+
+[fierce_helmet_133]
+name = "FierceHelmet"
+
+[fierce_helmet_134]
+name = "FierceHelmet"
+
+[fierce_helmet_135]
+name = "FierceHelmet"
+
+[steel_helmet_136]
+name = "SteelHelmet"
+
+[steel_helmet_137]
+name = "SteelHelmet"
+
+[steel_helmet_138]
+name = "SteelHelmet"
+
+[steel_helmet_139]
+name = "SteelHelmet"
+
+[steel_helmet_140]
+name = "SteelHelmet"
+
+[fortitude_veil]
+name = "FortitudeVeil"
+
+[crane_veil]
+name = "CraneVeil"
+
+[plume_veil]
+name = "PlumeVeil"
+
+[lotus_veil]
+name = "LotusVeil"
+
+[aster_veil]
+name = "AsterVeil"
+
+[flame_veil]
+name = "FlameVeil"
+
+[blood_veil]
+name = "BloodVeil"
+
+[stealth_veil]
+name = "StealthVeil"
+
+[condor_veil]
+name = "CondorVeil"
+
+[motive_veil]
+name = "MotiveVeil"
+
+[grudge_veil]
+name = "GrudgeVeil"
+
+[vigor_veil_121]
+name = "VigorVeil"
+
+[vigor_veil_122]
+name = "VigorVeil"
+
+[vigor_veil_123]
+name = "VigorVeil"
+
+[vigor_veil_124]
+name = "VigorVeil"
+
+[vigor_veil_125]
+name = "VigorVeil"
+
+[rage_veil_126]
+name = "RageVeil"
+
+[rage_veil_127]
+name = "RageVeil"
+
+[rage_veil_128]
+name = "RageVeil"
+
+[rage_veil_129]
+name = "RageVeil"
+
+[rage_veil_130]
+name = "RageVeil"
+
+[phantom_veil_131]
+name = "PhantomVeil"
+
+[phantom_veil_132]
+name = "PhantomVeil"
+
+[phantom_veil_133]
+name = "PhantomVeil"
+
+[phantom_veil_134]
+name = "PhantomVeil"
+
+[phantom_veil_135]
+name = "PhantomVeil"
+
+[ramble_veil_136]
+name = "RambleVeil"
+
+[ramble_veil_137]
+name = "RambleVeil"
+
+[ramble_veil_138]
+name = "RambleVeil"
+
+[ramble_veil_139]
+name = "RambleVeil"
+
+[ramble_veil_140]
+name = "RambleVeil"
+
+[badger_hat]
+name = "BadgerHat"
+
+[cat_hat]
+name = "CatHat"
+
+[jackal_hat]
+name = "JackalHat"
+
+[leopard_hat]
+name = "LeopardHat"
+
+[ape_hat]
+name = "ApeHat"
+
+[marten_hat]
+name = "MartenHat"
+
+[antler_hat]
+name = "AntlerHat"
+
+[rhinoceros_hat]
+name = "RhinocerosHat"
+
+[eagle_hat]
+name = "EagleHat"
+
+[shark_hat]
+name = "SharkHat"
+
+[phoenix_hat]
+name = "PhoenixHat"
+
+[sparrow_hat_121]
+name = "SparrowHat"
+
+[sparrow_hat_122]
+name = "SparrowHat"
+
+[sparrow_hat_123]
+name = "SparrowHat"
+
+[sparrow_hat_124]
+name = "SparrowHat"
+
+[sparrow_hat_125]
+name = "SparrowHat"
+
+[force_hat_126]
+name = "ForceHat"
+
+[force_hat_127]
+name = "ForceHat"
+
+[force_hat_128]
+name = "ForceHat"
+
+[force_hat_129]
+name = "ForceHat"
+
+[force_hat_130]
+name = "ForceHat"
+
+[keen_hat_131]
+name = "KeenHat"
+
+[keen_hat_132]
+name = "KeenHat"
+
+[keen_hat_133]
+name = "KeenHat"
+
+[keen_hat_134]
+name = "KeenHat"
+
+[keen_hat_135]
+name = "KeenHat"
+
+[white_tiger_hat_136]
+name = "WhiteTigerHat"
+
+[white_tiger_hat_137]
+name = "WhiteTigerHat"
+
+[white_tiger_hat_138]
+name = "WhiteTigerHat"
+
+[white_tiger_hat_139]
+name = "WhiteTigerHat"
+
+[white_tiger_hat_140]
+name = "WhiteTigerHat"
+
+[destiny_cap]
+name = "DestinyCap"
+
+[lacy_cap]
+name = "LacyCap"
+
+[vein_cap]
+name = "VeinCap"
+
+[stone_cap]
+name = "StoneCap"
+
+[cloud_cap]
+name = "CloudCap"
+
+[lotus_cap]
+name = "LotusCap"
+
+[shark_cap]
+name = "SharkCap"
+
+[dragon_cap]
+name = "DragonCap"
+
+[crane_cap]
+name = "CraneCap"
+
+[star_cap]
+name = "StarCap"
+
+[ultimate_cap]
+name = "UltimateCap"
+
+[nebula_cap_121]
+name = "NebulaCap"
+
+[nebula_cap_122]
+name = "NebulaCap"
+
+[nebula_cap_123]
+name = "NebulaCap"
+
+[nebula_cap_124]
+name = "NebulaCap"
+
+[nebula_cap_125]
+name = "NebulaCap"
+
+[moonlight_cap_126]
+name = "MoonlightCap"
+
+[moonlight_cap_127]
+name = "MoonlightCap"
+
+[moonlight_cap_128]
+name = "MoonlightCap"
+
+[moonlight_cap_129]
+name = "MoonlightCap"
+
+[moonlight_cap_130]
+name = "MoonlightCap"
+
+[imperial_cap_131]
+name = "ImperialCap"
+
+[imperial_cap_132]
+name = "ImperialCap"
+
+[imperial_cap_133]
+name = "ImperialCap"
+
+[imperial_cap_134]
+name = "ImperialCap"
+
+[imperial_cap_135]
+name = "ImperialCap"
+
+[distinct_cap_136]
+name = "DistinctCap"
+
+[distinct_cap_137]
+name = "DistinctCap"
+
+[distinct_cap_138]
+name = "DistinctCap"
+
+[distinct_cap_139]
+name = "DistinctCap"
+
+[distinct_cap_140]
+name = "DistinctCap"
+
+[christmas_cap]
+name = "ChristmasCap"
+about = "[Christmas Quest] Fixed"
+
+[gift_hat]
+name = "GiftHat"
+about = "[Christmas Quest] Fixed"
+
+[new_year_cap]
+name = "NewYearCap"
+about = "[Spring Festival] Fixed"
+
+[green_earring]
+name = "GreenEarring"
+
+[beryl_earring]
+name = "BerylEarring"
+
+[silver_earring]
+name = "SilverEarring"
+
+[meteor_earring]
+name = "MeteorEarring"
+
+[tassel_earring]
+name = "TasselEarring"
+
+[thread_earring]
+name = "ThreadEarring"
+
+[heartof_ocean]
+name = "HeartofOcean"
+
+[diamond_earring]
+name = "DiamondEarring"
+
+[jade_earring]
+name = "JadeEarring"
+
+[crystal_earring]
+name = "CrystalEarring"
+
+[sunset_earrings]
+name = "SunsetEarrings"
+
+[sunset_earrings_121]
+name = "SunsetEarrings"
+
+[sunset_earrings_122]
+name = "SunsetEarrings"
+
+[sunset_earrings_123]
+name = "SunsetEarrings"
+
+[sunset_earrings_124]
+name = "SunsetEarrings"
+
+[sunset_earrings_125]
+name = "SunsetEarrings"
+
+[mauve_earrings_126]
+name = "MauveEarrings"
+
+[mauve_earrings_127]
+name = "MauveEarrings"
+
+[mauve_earrings_128]
+name = "MauveEarrings"
+
+[mauve_earrings_129]
+name = "MauveEarrings"
+
+[mauve_earrings_130]
+name = "MauveEarrings"
+
+[dream_earrings_131]
+name = "DreamEarrings"
+
+[dream_earrings_132]
+name = "DreamEarrings"
+
+[dream_earrings_133]
+name = "DreamEarrings"
+
+[dream_earrings_134]
+name = "DreamEarrings"
+
+[dream_earrings_135]
+name = "DreamEarrings"
+
+[dream_earrings_136]
+name = "DreamEarrings"
+
+[dream_earrings_137]
+name = "DreamEarrings"
+
+[dream_earrings_138]
+name = "DreamEarrings"
+
+[dream_earrings_139]
+name = "DreamEarrings"
+
+[dream_earrings_140]
+name = "DreamEarrings"
+
+[guard_coronet]
+name = "GuardCoronet"
+
+[brass_coronet]
+name = "BrassCoronet"
+
+[copper_coronet]
+name = "CopperCoronet"
+
+[steel_coronet]
+name = "SteelCoronet"
+
+[jade_coronet]
+name = "JadeCoronet"
+
+[gold_coronet]
+name = "GoldCoronet"
+
+[war_coronet]
+name = "WarCoronet"
+
+[hercules_coronet]
+name = "HerculesCoronet"
+
+[monk_coronet]
+name = "MonkCoronet"
+
+[diamond_coronet]
+name = "DiamondCoronet"
+
+[magic_coronet]
+name = "MagicCoronet"
+
+[horn_coronet_121]
+name = "HornCoronet"
+
+[horn_coronet_122]
+name = "HornCoronet"
+
+[horn_coronet_123]
+name = "HornCoronet"
+
+[horn_coronet_124]
+name = "HornCoronet"
+
+[horn_coronet_125]
+name = "HornCoronet"
+
+[wraith_coronet_126]
+name = "WraithCoronet"
+
+[wraith_coronet_127]
+name = "WraithCoronet"
+
+[wraith_coronet_128]
+name = "WraithCoronet"
+
+[wraith_coronet_129]
+name = "WraithCoronet"
+
+[wraith_coronet_130]
+name = "WraithCoronet"
+
+[zephyr_coronet_131]
+name = "ZephyrCoronet"
+
+[zephyr_coronet_132]
+name = "ZephyrCoronet"
+
+[zephyr_coronet_133]
+name = "ZephyrCoronet"
+
+[zephyr_coronet_134]
+name = "ZephyrCoronet"
+
+[zephyr_coronet_135]
+name = "ZephyrCoronet"
+
+[peerless_coronet_136]
+name = "PeerlessCoronet"
+
+[peerless_coronet_137]
+name = "PeerlessCoronet"
+
+[peerless_coronet_138]
+name = "PeerlessCoronet"
+
+[peerless_coronet_139]
+name = "PeerlessCoronet"
+
+[peerless_coronet_140]
+name = "PeerlessCoronet"
+
+[light_necklace]
+name = "LightNecklace"
+
+[heart_necklace]
+name = "HeartNecklace"
+
+[thread_necklace]
+name = "ThreadNecklace"
+
+[jade_necklace]
+name = "JadeNecklace"
+
+[crystal_necklace]
+name = "CrystalNecklace"
+
+[gold_necklace]
+name = "GoldNecklace"
+
+[platina_necklace]
+name = "PlatinaNecklace"
+
+[basalt_necklace]
+name = "BasaltNecklace"
+
+[dragon_necklace]
+name = "DragonNecklace"
+
+[relics_necklace]
+name = "RelicsNecklace"
+
+[dark_necklace]
+name = "DarkNecklace"
+
+[dream]
+name = "Dream"
+
+[tornado_130]
+name = "Tornado"
+
+[rainbow_necklace]
+name = "RainbowNecklace"
+
+[florid_necklace]
+name = "FloridNecklace"
+
+[perfume_bag]
+name = "PerfumeBag"
+
+[flower_bag]
+name = "FlowerBag"
+
+[mask_bag]
+name = "MaskBag"
+
+[purple_bag]
+name = "PurpleBag"
+
+[blue_bag]
+name = "BlueBag"
+
+[bean_bag]
+name = "BeanBag"
+
+[ambergris_bag]
+name = "AmbergrisBag"
+
+[jade_bag]
+name = "JadeBag"
+
+[gold_bag]
+name = "GoldBag"
+
+[rosy_bag]
+name = "RosyBag"
+
+[fragrant_bag]
+name = "FragrantBag"
+
+[glory]
+name = "Glory"
+
+[sunshine]
+name = "Sunshine"
+
+[violet_bag]
+name = "VioletBag"
+
+[nifty_bag]
+name = "NiftyBag"
+
+[cotton_hood]
+name = "CottonHood"
+
+[bronze_hood]
+name = "BronzeHood"
+
+[scarlet_hood]
+name = "ScarletHood"
+
+[cyan_hood]
+name = "CyanHood"
+
+[wolf_hood]
+name = "WolfHood"
+
+[demon_hood]
+name = "DemonHood"
+
+[blaze_hood]
+name = "BlazeHood"
+
+[purple_hood]
+name = "PurpleHood"
+
+[evil_hood]
+name = "EvilHood"
+
+[ghost_hood]
+name = "GhostHood"
+
+[force_hood]
+name = "ForceHood"
+
+[mighty_hood_121]
+name = "MightyHood"
+
+[mighty_hood_122]
+name = "MightyHood"
+
+[mighty_hood_123]
+name = "MightyHood"
+
+[mighty_hood_124]
+name = "MightyHood"
+
+[mighty_hood_125]
+name = "MightyHood"
+
+[brilliant_hood_126]
+name = "BrilliantHood"
+
+[brilliant_hood_127]
+name = "BrilliantHood"
+
+[brilliant_hood_128]
+name = "BrilliantHood"
+
+[brilliant_hood_129]
+name = "BrilliantHood"
+
+[brilliant_hood_130]
+name = "BrilliantHood"
+
+[power_hood_131]
+name = "PowerHood"
+
+[power_hood_132]
+name = "PowerHood"
+
+[power_hood_133]
+name = "PowerHood"
+
+[power_hood_134]
+name = "PowerHood"
+
+[power_hood_135]
+name = "PowerHood"
+
+[nightmare_hood_136]
+name = "NightmareHood"
+
+[nightmare_hood_137]
+name = "NightmareHood"
+
+[nightmare_hood_138]
+name = "NightmareHood"
+
+[nightmare_hood_139]
+name = "NightmareHood"
+
+[nightmare_hood_140]
+name = "NightmareHood"
+
+[leather_armor]
+name = "LeatherArmor"
+
+[hard_armor]
+name = "HardArmor"
+
+[breast_plate]
+name = "BreastPlate"
+
+[gothic_plate]
+name = "GothicPlate"
+
+[dipper_armor]
+name = "DipperArmor"
+
+[demon_armor]
+name = "DemonArmor"
+
+[rage_armor]
+name = "RageArmor"
+
+[sacred_armor]
+name = "SacredArmor"
+
+[war_armor]
+name = "WarArmor"
+
+[dragon_armor]
+name = "DragonArmor"
+
+[conquest_armor]
+name = "ConquestArmor"
+
+[mist_armor_121]
+name = "MistArmor"
+
+[mist_armor_122]
+name = "MistArmor"
+
+[mist_armor_123]
+name = "MistArmor"
+
+[mist_armor_124]
+name = "MistArmor"
+
+[mist_armor_125]
+name = "MistArmor"
+
+[wolf_armor_126]
+name = "WolfArmor"
+
+[wolf_armor_127]
+name = "WolfArmor"
+
+[wolf_armor_128]
+name = "WolfArmor"
+
+[wolf_armor_129]
+name = "WolfArmor"
+
+[wolf_armor_130]
+name = "WolfArmor"
+
+[wonder_armor_131]
+name = "WonderArmor"
+
+[wonder_armor_132]
+name = "WonderArmor"
+
+[wonder_armor_133]
+name = "WonderArmor"
+
+[wonder_armor_134]
+name = "WonderArmor"
+
+[wonder_armor_135]
+name = "WonderArmor"
+
+[obsidian_armor_136]
+name = "ObsidianArmor"
+
+[obsidian_armor_137]
+name = "ObsidianArmor"
+
+[obsidian_armor_138]
+name = "ObsidianArmor"
+
+[obsidian_armor_139]
+name = "ObsidianArmor"
+
+[obsidian_armor_140]
+name = "ObsidianArmor"
+
+[oxhide_armor]
+name = "OxhideArmor"
+
+[iron_armor]
+name = "IronArmor"
+
+[bronze_armor]
+name = "BronzeArmor"
+
+[steel_armor]
+name = "SteelArmor"
+
+[bright_armor]
+name = "BrightArmor"
+
+[chained_armor]
+name = "ChainedArmor"
+
+[light_armor]
+name = "LightArmor"
+
+[lion_armor]
+name = "LionArmor"
+
+[basalt_armor]
+name = "BasaltArmor"
+
+[ancient_armor]
+name = "AncientArmor"
+
+[phoenix_armor]
+name = "PhoenixArmor"
+
+[seeker_armor_121]
+name = "SeekerArmor"
+
+[seeker_armor_122]
+name = "SeekerArmor"
+
+[seeker_armor_123]
+name = "SeekerArmor"
+
+[seeker_armor_124]
+name = "SeekerArmor"
+
+[seeker_armor_125]
+name = "SeekerArmor"
+
+[blaze_armor_126]
+name = "BlazeArmor"
+
+[blaze_armor_127]
+name = "BlazeArmor"
+
+[blaze_armor_128]
+name = "BlazeArmor"
+
+[blaze_armor_129]
+name = "BlazeArmor"
+
+[blaze_armor_130]
+name = "BlazeArmor"
+
+[kylin_armor_131]
+name = "KylinArmor"
+
+[kylin_armor_132]
+name = "KylinArmor"
+
+[kylin_armor_133]
+name = "KylinArmor"
+
+[kylin_armor_134]
+name = "KylinArmor"
+
+[kylin_armor_135]
+name = "KylinArmor"
+
+[imperious_armor_136]
+name = "ImperiousArmor"
+
+[imperious_armor_137]
+name = "ImperiousArmor"
+
+[imperious_armor_138]
+name = "ImperiousArmor"
+
+[imperious_armor_139]
+name = "ImperiousArmor"
+
+[imperious_armor_140]
+name = "ImperiousArmor"
+
+[coat]
+name = "Coat"
+
+[dress]
+name = "Dress"
+about = "This coat can't be composed."
+
+[intern_pirate_coat]
+name = "InternPirateCoat"
+about = "This coat can't be composed."
+
+[deerskin_coat]
+name = "DeerskinCoat"
+
+[fox_coat]
+name = "FoxCoat"
+
+[wolf_coat]
+name = "WolfCoat"
+
+[leopard_coat]
+name = "LeopardCoat"
+
+[ape_coat]
+name = "ApeCoat"
+
+[gambeson]
+name = "Gambeson"
+
+[shark_coat_87]
+name = "SharkCoat"
+
+[rhino_coat]
+name = "RhinoCoat"
+
+[eagle_coat]
+name = "EagleCoat"
+
+[dragon_coat]
+name = "DragonCoat"
+
+[phoenix_jerkin]
+name = "PhoenixJerkin"
+
+[blizzard_coat_121]
+name = "BlizzardCoat"
+
+[blizzard_coat_122]
+name = "BlizzardCoat"
+
+[blizzard_coat_123]
+name = "BlizzardCoat"
+
+[blizzard_coat_124]
+name = "BlizzardCoat"
+
+[blizzard_coat_125]
+name = "BlizzardCoat"
+
+[aureate_coat_126]
+name = "AureateCoat"
+
+[aureate_coat_127]
+name = "AureateCoat"
+
+[aureate_coat_128]
+name = "AureateCoat"
+
+[aureate_coat_129]
+name = "AureateCoat"
+
+[aureate_coat_130]
+name = "AureateCoat"
+
+[comfy_coat_131]
+name = "ComfyCoat"
+
+[comfy_coat_132]
+name = "ComfyCoat"
+
+[comfy_coat_133]
+name = "ComfyCoat"
+
+[comfy_coat_134]
+name = "ComfyCoat"
+
+[comfy_coat_135]
+name = "ComfyCoat"
+
+[welkin_coat_136]
+name = "WelkinCoat"
+
+[welkin_coat_137]
+name = "WelkinCoat"
+
+[welkin_coat_138]
+name = "WelkinCoat"
+
+[welkin_coat_139]
+name = "WelkinCoat"
+
+[welkin_coat_140]
+name = "WelkinCoat"
+
+[tao_robe]
+name = "TaoRobe"
+
+[mask_robe]
+name = "MaskRobe"
+
+[taiji_robe]
+name = "TaijiRobe"
+
+[star_robe]
+name = "StarRobe"
+
+[pure_gown]
+name = "PureGown"
+
+[power_gown]
+name = "PowerGown"
+
+[crane_vestment]
+name = "CraneVestment"
+
+[full_frock]
+name = "FullFrock"
+
+[royal_gown]
+name = "RoyalGown"
+
+[conquest_gown]
+name = "ConquestGown"
+
+[pine_robe]
+name = "PineRobe"
+
+[robe_of_illusion_121]
+name = "RobeOfIllusion"
+
+[robe_of_illusion_122]
+name = "RobeOfIllusion"
+
+[robe_of_illusion_123]
+name = "RobeOfIllusion"
+
+[robe_of_illusion_124]
+name = "RobeOfIllusion"
+
+[robe_of_illusion_125]
+name = "RobeOfIllusion"
+
+[honor_robe_126]
+name = "HonorRobe"
+
+[honor_robe_127]
+name = "HonorRobe"
+
+[honor_robe_128]
+name = "HonorRobe"
+
+[honor_robe_129]
+name = "HonorRobe"
+
+[honor_robe_130]
+name = "HonorRobe"
+
+[chaos_robe_131]
+name = "ChaosRobe"
+
+[chaos_robe_132]
+name = "ChaosRobe"
+
+[chaos_robe_133]
+name = "ChaosRobe"
+
+[chaos_robe_134]
+name = "ChaosRobe"
+
+[chaos_robe_135]
+name = "ChaosRobe"
+
+[eternal_robe_136]
+name = "EternalRobe"
+
+[eternal_robe_137]
+name = "EternalRobe"
+
+[eternal_robe_138]
+name = "EternalRobe"
+
+[eternal_robe_139]
+name = "EternalRobe"
+
+[eternal_robe_140]
+name = "EternalRobe"
+
+[lower_ninja_vest]
+name = "LowerNinjaVest"
+
+[middle_ninja_vest]
+name = "MiddleNinjaVest"
+
+[master_ninja_vest]
+name = "MasterNinjaVest"
+
+[chain_vest]
+name = "ChainVest"
+
+[myth_vest]
+name = "MythVest"
+
+[wolf_vest]
+name = "WolfVest"
+
+[tiger_vest]
+name = "TigerVest"
+
+[bear_vest]
+name = "BearVest"
+
+[moon_vest]
+name = "MoonVest"
+
+[condor_vest]
+name = "CondorVest"
+
+[owl_vest]
+name = "OwlVest"
+
+[stellar_vest_121]
+name = "StellarVest"
+
+[stellar_vest_122]
+name = "StellarVest"
+
+[stellar_vest_123]
+name = "StellarVest"
+
+[stellar_vest_124]
+name = "StellarVest"
+
+[stellar_vest_125]
+name = "StellarVest"
+
+[fury_vest_126]
+name = "FuryVest"
+
+[fury_vest_127]
+name = "FuryVest"
+
+[fury_vest_128]
+name = "FuryVest"
+
+[fury_vest_129]
+name = "FuryVest"
+
+[fury_vest_130]
+name = "FuryVest"
+
+[dusk_vest_131]
+name = "DuskVest"
+
+[dusk_vest_132]
+name = "DuskVest"
+
+[dusk_vest_133]
+name = "DuskVest"
+
+[dusk_vest_134]
+name = "DuskVest"
+
+[dusk_vest_135]
+name = "DuskVest"
+
+[nightmare_vest_136]
+name = "NightmareVest"
+
+[nightmare_vest_137]
+name = "NightmareVest"
+
+[nightmare_vest_138]
+name = "NightmareVest"
+
+[nightmare_vest_139]
+name = "NightmareVest"
+
+[nightmare_vest_140]
+name = "NightmareVest"
+
+[burlap_frock]
+name = "BurlapFrock"
+
+[cotton_frock]
+name = "CottonFrock"
+
+[spun_gold_frock]
+name = "SpunGoldFrock"
+
+[silk_frock]
+name = "SilkFrock"
+
+[radiant_frock]
+name = "RadiantFrock"
+about = "A traditional habit worn by Monks and Saints."
+
+[friar_s_frock]
+name = "Friar'sFrock"
+
+[cloud_frock]
+name = "CloudFrock"
+
+[tough_frock]
+name = "ToughFrock"
+
+[frock_of_ages]
+name = "FrockOfAges"
+
+[wrap_of_divine_justice]
+name = "WrapOfDivineJustice"
+
+[robe_of_the_buddha]
+name = "RobeOfTheBuddha"
+
+[asuras_frock_121]
+name = "Asura'sFrock"
+
+[asuras_frock_122]
+name = "Asura'sFrock"
+
+[asuras_frock_123]
+name = "Asura'sFrock"
+
+[asuras_frock_124]
+name = "Asura'sFrock"
+
+[asuras_frock_125]
+name = "Asura'sFrock"
+
+[frock_of_heavenly_bliss_126]
+name = "FrockOfHeavenlyBliss"
+
+[frock_of_heavenly_bliss_127]
+name = "FrockOfHeavenlyBliss"
+
+[frock_of_heavenly_bliss_128]
+name = "FrockOfHeavenlyBliss"
+
+[frock_of_heavenly_bliss_129]
+name = "FrockOfHeavenlyBliss"
+
+[frock_of_heavenly_bliss_130]
+name = "FrockOfHeavenlyBliss"
+
+[white_lotus_frock_131]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_132]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_133]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_134]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_135]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_136]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_137]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_138]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_139]
+name = "WhiteLotusFrock"
+
+[white_lotus_frock_140]
+name = "WhiteLotusFrock"
+
+[new_year_coat_0_coat]
+name = "NewYearCoat"
+about = "[Spring Festival] Fixed"
+
+[new_year_coat_0_clothes_2]
+name = "NewYearCoat"
+about = "[New Year Quest] Special clothes, which cannot be upgraded."
+
+[phoenix_dress]
+name = "PhoenixDress"
+about = "Special clothes, which cannot be upgraded."
+
+[elegant_dress]
+name = "ElegantDress"
+about = "Special clothes, which cannot be upgraded."
+
+[celestial_dress]
+name = "CelestialDress"
+about = "Special clothes, which cannot be upgraded."
+
+[wedding_dress]
+name = "WeddingDress"
+about = "Special clothes, which cannot be upgraded."
+
+[manchu_dress]
+name = "ManchuDress"
+about = "Special clothes, which cannot be upgraded."
+
+[dark_robe]
+name = "DarkRobe"
+about = "Special clothes, which cannot be upgraded."
+
+[recruit_coat]
+name = "RecruitCoat"
+
+[ripple_coat]
+name = "RippleCoat"
+
+[wave_coat]
+name = "WaveCoat"
+
+[billow_coat]
+name = "BillowCoat"
+
+[abyss_coat]
+name = "AbyssCoat"
+
+[hunting_coat]
+name = "HuntingCoat"
+
+[tide_coat]
+name = "TideCoat"
+
+[ocean_coat]
+name = "OceanCoat"
+
+[tuna_coat]
+name = "TunaCoat"
+
+[shark_coat_110]
+name = "SharkCoat"
+
+[whale_coat]
+name = "WhaleCoat"
+
+[black_dragon_coat_121]
+name = "BlackDragonCoat"
+
+[black_dragon_coat_122]
+name = "BlackDragonCoat"
+
+[black_dragon_coat_123]
+name = "BlackDragonCoat"
+
+[black_dragon_coat_124]
+name = "BlackDragonCoat"
+
+[black_dragon_coat_125]
+name = "BlackDragonCoat"
+
+[shadow_dragon_coat_126]
+name = "ShadowDragonCoat"
+
+[shadow_dragon_coat_127]
+name = "ShadowDragonCoat"
+
+[shadow_dragon_coat_128]
+name = "ShadowDragonCoat"
+
+[shadow_dragon_coat_129]
+name = "ShadowDragonCoat"
+
+[shadow_dragon_coat_130]
+name = "ShadowDragonCoat"
+
+[dark_dragon_coat_131]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_132]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_133]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_134]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_135]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_136]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_137]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_138]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_139]
+name = "DarkDragonCoat"
+
+[dark_dragon_coat_140]
+name = "DarkDragonCoat"
+
+[wooden_headband]
+name = "WoodenHeadband"
+
+[vine_headband]
+name = "VineHeadband"
+
+[twine_headband]
+name = "TwineHeadband"
+
+[rose_headband]
+name = "RoseHeadband"
+
+[pearl_headband]
+name = "PearlHeadband"
+
+[firesilk_band]
+name = "FiresilkBand"
+
+[maple_headband]
+name = "MapleHeadband"
+
+[orchid_headband]
+name = "OrchidHeadband"
+
+[frost_headband]
+name = "FrostHeadband"
+
+[golden_headband]
+name = "GoldenHeadband"
+
+[prism_headband]
+name = "PrismHeadband"
+
+[roaring_headband_121]
+name = "RoaringHeadband"
+
+[roaring_headband_122]
+name = "RoaringHeadband"
+
+[roaring_headband_123]
+name = "RoaringHeadband"
+
+[roaring_headband_124]
+name = "RoaringHeadband"
+
+[roaring_headband_125]
+name = "RoaringHeadband"
+
+[blessed_headband_126]
+name = "BlessedHeadband"
+
+[blessed_headband_127]
+name = "BlessedHeadband"
+
+[blessed_headband_128]
+name = "BlessedHeadband"
+
+[blessed_headband_129]
+name = "BlessedHeadband"
+
+[blessed_headband_130]
+name = "BlessedHeadband"
+
+[phoenix_headband_131]
+name = "PhoenixHeadband"
+
+[phoenix_headband_132]
+name = "PhoenixHeadband"
+
+[phoenix_headband_133]
+name = "PhoenixHeadband"
+
+[phoenix_headband_134]
+name = "PhoenixHeadband"
+
+[phoenix_headband_135]
+name = "PhoenixHeadband"
+
+[dragon_headband_136]
+name = "DragonHeadband"
+
+[dragon_headband_137]
+name = "DragonHeadband"
+
+[dragon_headband_138]
+name = "DragonHeadband"
+
+[dragon_headband_139]
+name = "DragonHeadband"
+
+[dragon_headband_140]
+name = "DragonHeadband"
+
+[feather_plume]
+name = "FeatherPlume"
+
+[emerald_plume]
+name = "EmeraldPlume"
+
+[violet_plume]
+name = "VioletPlume"
+
+[fire_plume]
+name = "FirePlume"
+
+[arctic_plume]
+name = "ArcticPlume"
+
+[royal_plume]
+name = "RoyalPlume"
+
+[swan_plume]
+name = "SwanPlume"
+
+[tassle_plume]
+name = "TasslePlume"
+
+[flower_plume]
+name = "FlowerPlume"
+
+[forest_plume]
+name = "ForestPlume"
+
+[phoenix_plume]
+name = "PhoenixPlume"
+
+[welkin_plume_121]
+name = "WelkinPlume"
+
+[welkin_plume_122]
+name = "WelkinPlume"
+
+[welkin_plume_123]
+name = "WelkinPlume"
+
+[welkin_plume_124]
+name = "WelkinPlume"
+
+[welkin_plume_125]
+name = "WelkinPlume"
+
+[luna_plume_126]
+name = "LunaPlume"
+
+[luna_plume_127]
+name = "LunaPlume"
+
+[luna_plume_128]
+name = "LunaPlume"
+
+[luna_plume_129]
+name = "LunaPlume"
+
+[luna_plume_130]
+name = "LunaPlume"
+
+[thunder_plume_131]
+name = "ThunderPlume"
+
+[thunder_plume_132]
+name = "ThunderPlume"
+
+[thunder_plume_133]
+name = "ThunderPlume"
+
+[thunder_plume_134]
+name = "ThunderPlume"
+
+[thunder_plume_135]
+name = "ThunderPlume"
+
+[heaven_plume_136]
+name = "HeavenPlume"
+
+[heaven_plume_137]
+name = "HeavenPlume"
+
+[heaven_plume_138]
+name = "HeavenPlume"
+
+[heaven_plume_139]
+name = "HeavenPlume"
+
+[heaven_plume_140]
+name = "HeavenPlume"
+
+[bronze_headband]
+name = "BronzeHeadband"
+
+[dharma_headband]
+name = "DharmaHeadband"
+
+[headband_of_wisdom]
+name = "HeadbandOfWisdom"
+
+[headband_of_obedience]
+name = "HeadbandOfObedience"
+
+[spiked_headband]
+name = "SpikedHeadband"
+about = "A traditional Headband worn by Monks and Saints."
+
+[pure_headband]
+name = "PureHeadband"
+
+[headband_of_repentance]
+name = "HeadbandOfRepentance"
+
+[martyr_s_headband]
+name = "Martyr'sHeadband"
+
+[headband_of_holy_light]
+name = "HeadbandOfHolyLight"
+
+[visionary_s_headband]
+name = "Visionary'sHeadband"
+
+[headband_of_the_buddha]
+name = "HeadbandOfTheBuddha"
+
+[pilgrims_cap_121]
+name = "Pilgrim'sCap"
+
+[pilgrims_cap_122]
+name = "Pilgrim'sCap"
+
+[pilgrims_cap_123]
+name = "Pilgrim'sCap"
+
+[pilgrims_cap_124]
+name = "Pilgrim'sCap"
+
+[pilgrims_cap_125]
+name = "Pilgrim'sCap"
+
+[cap_of_nirvana_126]
+name = "CapOfNirvana"
+
+[cap_of_nirvana_127]
+name = "CapOfNirvana"
+
+[cap_of_nirvana_128]
+name = "CapOfNirvana"
+
+[cap_of_nirvana_129]
+name = "CapOfNirvana"
+
+[cap_of_nirvana_130]
+name = "CapOfNirvana"
+
+[vimalakirti_cap_131]
+name = "VimalakirtiCap"
+
+[vimalakirti_cap_132]
+name = "VimalakirtiCap"
+
+[vimalakirti_cap_133]
+name = "VimalakirtiCap"
+
+[vimalakirti_cap_134]
+name = "VimalakirtiCap"
+
+[vimalakirti_cap_135]
+name = "VimalakirtiCap"
+
+[xumi_cap_136]
+name = "XumiCap"
+
+[xumi_cap_137]
+name = "XumiCap"
+
+[xumi_cap_138]
+name = "XumiCap"
+
+[xumi_cap_139]
+name = "XumiCap"
+
+[xumi_cap_140]
+name = "XumiCap"
+
+[patrol_headgear]
+name = "PatrolHeadgear"
+
+[seeker_headgear]
+name = "SeekerHeadgear"
+
+[guard_hat]
+name = "GuardHat"
+
+[wave_hat]
+name = "WaveHat"
+
+[billow_hat]
+name = "BillowHat"
+
+[tranquil_hat]
+name = "TranquilHat"
+
+[calm_hat]
+name = "CalmHat"
+
+[ocean_spirit_hat]
+name = "OceanSpiritHat"
+
+[cruelty_hat]
+name = "CrueltyHat"
+
+[wave_breaker_hat]
+name = "WaveBreakerHat"
+
+[cunning_hat]
+name = "CunningHat"
+
+[feather_hat_121]
+name = "FeatherHat"
+
+[feather_hat_122]
+name = "FeatherHat"
+
+[feather_hat_123]
+name = "FeatherHat"
+
+[feather_hat_124]
+name = "FeatherHat"
+
+[feather_hat_125]
+name = "FeatherHat"
+
+[blaze_hat_126]
+name = "BlazeHat"
+
+[blaze_hat_127]
+name = "BlazeHat"
+
+[blaze_hat_128]
+name = "BlazeHat"
+
+[blaze_hat_129]
+name = "BlazeHat"
+
+[blaze_hat_130]
+name = "BlazeHat"
+
+[rudder_hat_131]
+name = "RudderHat"
+
+[rudder_hat_132]
+name = "RudderHat"
+
+[rudder_hat_133]
+name = "RudderHat"
+
+[rudder_hat_134]
+name = "RudderHat"
+
+[rudder_hat_135]
+name = "RudderHat"
+
+[dominator_hat_136]
+name = "DominatorHat"
+
+[dominator_hat_137]
+name = "DominatorHat"
+
+[dominator_hat_138]
+name = "DominatorHat"
+
+[dominator_hat_139]
+name = "DominatorHat"
+
+[dominator_hat_140]
+name = "DominatorHat"
+
+[tidal_hood]
+name = "TidalHood"
+
+[sailing_hood]
+name = "SailingHood"
+
+[sailor_hood]
+name = "SailorHood"
+
+[cruise_hood]
+name = "CruiseHood"
+
+[boa_skin_hood]
+name = "Boa-skinHood"
+
+[blinding_hood]
+name = "BlindingHood"
+
+[viking_hood]
+name = "VikingHood"
+
+[cape_hood]
+name = "CapeHood"
+
+[surfer_hood]
+name = "SurferHood"
+
+[caribbean_hood]
+name = "CaribbeanHood"
+
+[waving_hood]
+name = "WavingHood"
+
+[vanquisher_hood_121]
+name = "VanquisherHood"
+
+[vanquisher_hood_122]
+name = "VanquisherHood"
+
+[vanquisher_hood_123]
+name = "VanquisherHood"
+
+[vanquisher_hood_124]
+name = "VanquisherHood"
+
+[vanquisher_hood_125]
+name = "VanquisherHood"
+
+[assassins_hood_126]
+name = "Assassin'sHood"
+
+[assassins_hood_127]
+name = "Assassin'sHood"
+
+[assassins_hood_128]
+name = "Assassin'sHood"
+
+[assassins_hood_129]
+name = "Assassin'sHood"
+
+[assassins_hood_130]
+name = "Assassin'sHood"
+
+[slavers_hood_131]
+name = "Slaver'sHood"
+
+[slavers_hood_132]
+name = "Slaver'sHood"
+
+[slavers_hood_133]
+name = "Slaver'sHood"
+
+[slavers_hood_134]
+name = "Slaver'sHood"
+
+[slavers_hood_135]
+name = "Slaver'sHood"
+
+[piece_rogers_hood_136]
+name = "PieceRoger'sHood"
+
+[piece_rogers_hood_137]
+name = "PieceRoger'sHood"
+
+[piece_rogers_hood_138]
+name = "PieceRoger'sHood"
+
+[piece_rogers_hood_139]
+name = "PieceRoger'sHood"
+
+[piece_rogers_hood_140]
+name = "PieceRoger'sHood"
+
+[iron_ring]
+name = "IronRing"
+
+[copper_ring]
+name = "CopperRing"
+
+[silver_ring]
+name = "SilverRing"
+
+[gold_ring]
+name = "GoldRing"
+
+[amethyst_ring]
+name = "AmethystRing"
+
+[ivory_ring]
+name = "IvoryRing"
+
+[jade_ring]
+name = "JadeRing"
+
+[pearl_ring]
+name = "PearlRing"
+
+[agate_ring]
+name = "AgateRing"
+
+[crystal_ring]
+name = "CrystalRing"
+
+[diamond_ring]
+name = "DiamondRing"
+
+[dragon_ring]
+name = "DragonRing"
+
+[crying_ring]
+name = "CryingRing"
+
+[honor]
+name = "Honor"
+
+[thunder_126]
+name = "Thunder"
+
+[chant_ring]
+name = "ChantRing"
+
+[crimson_ring]
+name = "CrimsonRing"
+
+[porcelain_ring]
+name = "PorcelainRing"
+
+[jade_heavy_ring]
+name = "JadeHeavyRing"
+
+[brass_heavy_ring]
+name = "BrassHeavyRing"
+
+[ivory_heavy_ring]
+name = "IvoryHeavyRing"
+
+[bone_heavy_ring]
+name = "BoneHeavyRing"
+
+[dark_heavy_ring]
+name = "DarkHeavyRing"
+
+[red_heavy_ring]
+name = "RedHeavyRing"
+
+[wavy_heavy_ring]
+name = "WavyHeavyRing"
+
+[jet_heavy_ring]
+name = "JetHeavyRing"
+
+[agate_heavy_ring]
+name = "AgateHeavyRing"
+
+[divine_heavy_ring]
+name = "DivineHeavyRing"
+
+[crying_heavy_ring]
+name = "CryingHeavyRing"
+
+[faith]
+name = "Faith"
+
+[volcano]
+name = "Volcano"
+
+[ripple_heavy_ring]
+name = "RippleHeavyRing"
+
+[vigorous_heavy_ring]
+name = "VigorousHeavyRing"
+
+[wood_bracelet]
+name = "WoodBracelet"
+
+[peach_bracelet]
+name = "PeachBracelet"
+
+[pure_bracelet]
+name = "PureBracelet"
+
+[brass_bracelet]
+name = "BrassBracelet"
+
+[gold_bracelet]
+name = "GoldBracelet"
+
+[violet_bracelet]
+name = "VioletBracelet"
+
+[bone_bracelet]
+name = "BoneBracelet"
+
+[cyanite_bracelet]
+name = "CyaniteBracelet"
+
+[jade_bracelet]
+name = "JadeBracelet"
+
+[blue_bracelet]
+name = "BlueBracelet"
+
+[dark_bracelet]
+name = "DarkBracelet"
+
+[diamond_bracelet]
+name = "DiamondBracelet"
+
+[shining_bracelet]
+name = "ShiningBracelet"
+
+[triumph]
+name = "Triumph"
+
+[lightning]
+name = "Lightning"
+
+[dragon_bracelet]
+name = "DragonBracelet"
+
+[wyvern_bracelet]
+name = "WyvernBracelet"
+
+[oxhide_boots]
+name = "OxhideBoots"
+
+[deerskin_boots]
+name = "DeerskinBoots"
+
+[soft_boots]
+name = "SoftBoots"
+
+[eagle_boots]
+name = "EagleBoots"
+
+[light_boots]
+name = "LightBoots"
+
+[crocodile_boots]
+name = "CrocodileBoots"
+
+[snakeskin_boots]
+name = "SnakeskinBoots"
+
+[tiger_boots]
+name = "TigerBoots"
+
+[leopard_boots]
+name = "LeopardBoots"
+
+[kylin_boots]
+name = "KylinBoots"
+
+[deft_boots]
+name = "DeftBoots"
+
+[magic_boots]
+name = "MagicBoots"
+
+[freedom]
+name = "Freedom"
+
+[blizzard]
+name = "Blizzard"
+
+[steel_blade]
+name = "SteelBlade"
+
+[leaf_blade]
+name = "LeafBlade"
+
+[demon_blade]
+name = "DemonBlade"
+
+[light_blade]
+name = "LightBlade"
+
+[falchion]
+name = "Falchion"
+
+[broad_sword]
+name = "BroadSword"
+
+[strange_blade]
+name = "StrangeBlade"
+
+[cutlass]
+name = "Cutlass"
+
+[amethyst_blade]
+name = "AmethystBlade"
+
+[moon_blade]
+name = "MoonBlade"
+
+[cold_blade]
+name = "ColdBlade"
+
+[ataghan]
+name = "Ataghan"
+
+[dear_blade]
+name = "DearBlade"
+
+[sparrow_blade]
+name = "SparrowBlade"
+
+[dragon_blade]
+name = "DragonBlade"
+
+[heavy_blade]
+name = "HeavyBlade"
+
+[tulwar]
+name = "Tulwar"
+
+[god_blade]
+name = "GodBlade"
+
+[sharp_blade]
+name = "SharpBlade"
+
+[rainbow_blade]
+name = "RainbowBlade"
+
+[sun_blade]
+name = "SunBlade"
+
+[mythic_blade]
+name = "MythicBlade"
+
+[conquest_blade]
+name = "ConquestBlade"
+
+[frost_blade_120]
+name = "FrostBlade"
+
+[frost_blade_121]
+name = "FrostBlade"
+
+[frost_blade_122]
+name = "FrostBlade"
+
+[frost_blade_123]
+name = "FrostBlade"
+
+[frost_blade_124]
+name = "FrostBlade"
+
+[burning_blade_125]
+name = "BurningBlade"
+
+[burning_blade_126]
+name = "BurningBlade"
+
+[lucky_blade]
+name = "LuckyBlade"
+about = "Specially for new players. Replace it with more powerful weapons when reaching level 5."
+
+[burning_blade_127]
+name = "BurningBlade"
+
+[burning_blade_128]
+name = "BurningBlade"
+
+[burning_blade_129]
+name = "BurningBlade"
+
+[buried_blade]
+name = "BuriedBlade"
+
+[asura_blade_131]
+name = "AsuraBlade"
+
+[asura_blade_132]
+name = "AsuraBlade"
+
+[asura_blade_133]
+name = "AsuraBlade"
+
+[asura_blade_134]
+name = "AsuraBlade"
+
+[asura_blade_135]
+name = "AsuraBlade"
+
+[sky_blade_136]
+name = "SkyBlade"
+
+[sky_blade_137]
+name = "SkyBlade"
+
+[sky_blade_138]
+name = "SkyBlade"
+
+[sky_blade_139]
+name = "SkyBlade"
+
+[sky_blade_140]
+name = "SkyBlade"
+
+[van_sword]
+name = "VanSword"
+
+[spring_sword]
+name = "SpringSword"
+
+[dark_sword]
+name = "DarkSword"
+
+[bright_sword]
+name = "BrightSword"
+
+[crystal_sword]
+name = "CrystalSword"
+
+[fire_sword]
+name = "FireSword"
+
+[basalt_sword]
+name = "BasaltSword"
+
+[mount_sword]
+name = "MountSword"
+
+[peace_sword]
+name = "PeaceSword"
+
+[fang_sword]
+name = "FangSword"
+
+[mirrored_sword]
+name = "MirroredSword"
+
+[claymore]
+name = "Claymore"
+
+[wanderer_sword]
+name = "WandererSword"
+
+[shark_sword]
+name = "SharkSword"
+
+[light_sword]
+name = "LightSword"
+
+[twin_sword]
+name = "TwinSword"
+
+[rainbow_sword]
+name = "RainbowSword"
+
+[long_sword]
+name = "LongSword"
+
+[dragon_sword]
+name = "DragonSword"
+
+[loyal_sword]
+name = "LoyalSword"
+
+[flying_sword]
+name = "FlyingSword"
+
+[pure_sword]
+name = "PureSword"
+
+[deep_sword]
+name = "DeepSword"
+
+[royal_sword_120]
+name = "RoyalSword"
+
+[royal_sword_121]
+name = "RoyalSword"
+
+[royal_sword_122]
+name = "RoyalSword"
+
+[royal_sword_123]
+name = "RoyalSword"
+
+[royal_sword_124]
+name = "RoyalSword"
+
+[sword_of_destroy_125]
+name = "SwordOfDestroy"
+
+[sword_of_destroy_126]
+name = "SwordOfDestroy"
+
+[sword_of_destroy_127]
+name = "SwordOfDestroy"
+
+[sword_of_destroy_128]
+name = "SwordOfDestroy"
+
+[sword_of_destroy_129]
+name = "SwordOfDestroy"
+
+[king_of_sword]
+name = "KingOfSword"
+
+[phantom_sword_131]
+name = "PhantomSword"
+
+[phantom_sword_132]
+name = "PhantomSword"
+
+[phantom_sword_133]
+name = "PhantomSword"
+
+[phantom_sword_134]
+name = "PhantomSword"
+
+[phantom_sword_135]
+name = "PhantomSword"
+
+[squall_sword_136]
+name = "SquallSword"
+
+[squall_sword_137]
+name = "SquallSword"
+
+[squall_sword_138]
+name = "SquallSword"
+
+[squall_sword_139]
+name = "SquallSword"
+
+[squall_sword_140]
+name = "SquallSword"
+
+[peach_backsword]
+name = "PeachBacksword"
+
+[spell_backsword]
+name = "SpellBacksword"
+
+[just_backsword]
+name = "JustBacksword"
+
+[lunar_backsword]
+name = "LunarBacksword"
+
+[rose_backsword]
+name = "RoseBacksword"
+
+[end_backsword]
+name = "EndBacksword"
+
+[iron_backsword]
+name = "IronBacksword"
+
+[copper_backsword]
+name = "CopperBacksword"
+
+[star_backsword]
+name = "StarBacksword"
+
+[great_backsword]
+name = "GreatBacksword"
+
+[light_backsword]
+name = "LightBacksword"
+
+[spring_backsword]
+name = "SpringBacksword"
+
+[sun_backsword]
+name = "SunBacksword"
+
+[war_backsword]
+name = "WarBacksword"
+
+[ori_backsword]
+name = "OriBacksword"
+
+[cloud_backsword]
+name = "CloudBacksword"
+
+[wind_backsword]
+name = "WindBacksword"
+
+[thun_backsword]
+name = "ThunBacksword"
+
+[con_backsword]
+name = "ConBacksword"
+
+[real_backsword_120]
+name = "RealBacksword"
+
+[real_backsword_121]
+name = "RealBacksword"
+
+[real_backsword_122]
+name = "RealBacksword"
+
+[real_backsword_123]
+name = "RealBacksword"
+
+[real_backsword_124]
+name = "RealBacksword"
+
+[godly_backsword_125]
+name = "GodlyBacksword"
+
+[godly_backsword_126]
+name = "GodlyBacksword"
+
+[lucky_backsword]
+name = "LuckyBacksword"
+about = "Specially for new players. Replace it with PeachBacksword when reaching level 5."
+
+[godly_backsword_127]
+name = "GodlyBacksword"
+
+[godly_backsword_128]
+name = "GodlyBacksword"
+
+[godly_backsword_129]
+name = "GodlyBacksword"
+
+[king_of_backsword]
+name = "KingOfBacksword"
+
+[bodhi_sword_131]
+name = "BodhiSword"
+
+[bodhi_sword_132]
+name = "BodhiSword"
+
+[bodhi_sword_133]
+name = "BodhiSword"
+
+[bodhi_sword_134]
+name = "BodhiSword"
+
+[bodhi_sword_135]
+name = "BodhiSword"
+
+[supreme_sword_136]
+name = "SupremeSword"
+
+[supreme_sword_137]
+name = "SupremeSword"
+
+[supreme_sword_138]
+name = "SupremeSword"
+
+[supreme_sword_139]
+name = "SupremeSword"
+
+[supreme_sword_140]
+name = "SupremeSword"
+
+[short_hook]
+name = "ShortHook"
+
+[bronze_hook]
+name = "BronzeHook"
+
+[iron_hook]
+name = "IronHook"
+
+[steel_hook]
+name = "SteelHook"
+
+[safe_hook]
+name = "SafeHook"
+
+[warrior_hook]
+name = "WarriorHook"
+
+[sharp_hook]
+name = "SharpHook"
+
+[crescent_hook]
+name = "CrescentHook"
+
+[phoenix_hook]
+name = "PhoenixHook"
+
+[antler_hook]
+name = "AntlerHook"
+
+[scorpion_hook]
+name = "ScorpionHook"
+
+[tiger_hook]
+name = "TigerHook"
+
+[centipede_hook]
+name = "CentipedeHook"
+
+[snake_hook]
+name = "SnakeHook"
+
+[gold_hook]
+name = "GoldHook"
+
+[passion_hook]
+name = "PassionHook"
+
+[sad_hook]
+name = "SadHook"
+
+[wish_hook]
+name = "WishHook"
+
+[peace_hook]
+name = "PeaceHook"
+
+[demon_hook]
+name = "DemonHook"
+
+[intoxicated_hook]
+name = "IntoxicatedHook"
+
+[king_hook]
+name = "KingHook"
+
+[magic_hook_115]
+name = "MagicHook"
+
+[magic_hook_120]
+name = "MagicHook"
+
+[magic_hook_121]
+name = "MagicHook"
+
+[magic_hook_122]
+name = "MagicHook"
+
+[magic_hook_123]
+name = "MagicHook"
+
+[magic_hook_124]
+name = "MagicHook"
+
+[magic_hook_125]
+name = "MagicHook"
+
+[magic_hook_126]
+name = "MagicHook"
+
+[magic_hook_127]
+name = "MagicHook"
+
+[magic_hook_128]
+name = "MagicHook"
+
+[magic_hook_129]
+name = "MagicHook"
+
+[magic_hook_130]
+name = "MagicHook"
+
+[empyrean_hook_131]
+name = "EmpyreanHook"
+
+[empyrean_hook_132]
+name = "EmpyreanHook"
+
+[empyrean_hook_133]
+name = "EmpyreanHook"
+
+[empyrean_hook_134]
+name = "EmpyreanHook"
+
+[empyrean_hook_135]
+name = "EmpyreanHook"
+
+[empyrean_hook_136]
+name = "EmpyreanHook"
+
+[empyrean_hook_137]
+name = "EmpyreanHook"
+
+[empyrean_hook_138]
+name = "EmpyreanHook"
+
+[empyrean_hook_139]
+name = "EmpyreanHook"
+
+[empyrean_hook_140]
+name = "EmpyreanHook"
+
+[thorn_whip]
+name = "ThornWhip"
+
+[nameless_whip]
+name = "NamelessWhip"
+
+[knurl_whip]
+name = "KnurlWhip"
+
+[iron_mace]
+name = "IronMace"
+
+[square_mace]
+name = "SquareMace"
+
+[round_mace]
+name = "RoundMace"
+
+[strong_whip]
+name = "StrongWhip"
+
+[bronze_whip]
+name = "BronzeWhip"
+
+[shaolin_mace]
+name = "ShaolinMace"
+
+[twin_whip]
+name = "TwinWhip"
+
+[leopard_whip]
+name = "LeopardWhip"
+
+[steel_whip]
+name = "SteelWhip"
+
+[general_whip]
+name = "GeneralWhip"
+
+[shining_whip]
+name = "ShiningWhip"
+
+[loyal_whip]
+name = "LoyalWhip"
+
+[silver_mace]
+name = "SilverMace"
+
+[tiger_whip]
+name = "TigerWhip"
+
+[fire_whip]
+name = "FireWhip"
+
+[silver_whip]
+name = "SilverWhip"
+
+[lightning_whip]
+name = "LightningWhip"
+
+[dragon_whip]
+name = "DragonWhip"
+
+[fearless_whip]
+name = "FearlessWhip"
+
+[lord_whip_115]
+name = "LordWhip"
+
+[lord_whip_120]
+name = "LordWhip"
+
+[lord_whip_121]
+name = "LordWhip"
+
+[lord_whip_122]
+name = "LordWhip"
+
+[lord_whip_123]
+name = "LordWhip"
+
+[lord_whip_124]
+name = "LordWhip"
+
+[lord_whip_125]
+name = "LordWhip"
+
+[lord_whip_126]
+name = "LordWhip"
+
+[lord_whip_127]
+name = "LordWhip"
+
+[lord_whip_128]
+name = "LordWhip"
+
+[lord_whip_129]
+name = "LordWhip"
+
+[lord_whip_130]
+name = "LordWhip"
+
+[thunder_whip_131]
+name = "ThunderWhip"
+
+[thunder_whip_132]
+name = "ThunderWhip"
+
+[thunder_whip_133]
+name = "ThunderWhip"
+
+[thunder_whip_134]
+name = "ThunderWhip"
+
+[thunder_whip_135]
+name = "ThunderWhip"
+
+[thunder_whip_136]
+name = "ThunderWhip"
+
+[thunder_whip_137]
+name = "ThunderWhip"
+
+[thunder_whip_138]
+name = "ThunderWhip"
+
+[thunder_whip_139]
+name = "ThunderWhip"
+
+[thunder_whip_140]
+name = "ThunderWhip"
+
+[sharp_axe]
+name = "SharpAxe"
+
+[heavy_axe]
+name = "HeavyAxe"
+
+[broad_axe]
+name = "BroadAxe"
+
+[bronze_axe]
+name = "BronzeAxe"
+
+[hand_axe]
+name = "HandAxe"
+
+[steel_axe]
+name = "SteelAxe"
+
+[phoenix_axe]
+name = "PhoenixAxe"
+
+[emei_axe]
+name = "EmeiAxe"
+
+[shaolin_axe]
+name = "ShaolinAxe"
+
+[peace_axe]
+name = "PeaceAxe"
+
+[war_axe]
+name = "WarAxe"
+
+[tornado_axe]
+name = "TornadoAxe"
+
+[lightning_axe]
+name = "LightningAxe"
+
+[leopard_axe]
+name = "LeopardAxe"
+
+[tiger_axe]
+name = "TigerAxe"
+
+[silver_axe]
+name = "SilverAxe"
+
+[striped_axe]
+name = "StripedAxe"
+
+[tusk_axe]
+name = "TuskAxe"
+
+[basalt_axe]
+name = "BasaltAxe"
+
+[gold_axe]
+name = "GoldAxe"
+
+[diamond_axe]
+name = "DiamondAxe"
+
+[hatchet]
+name = "Hatchet"
+
+[military_axe_115]
+name = "MilitaryAxe"
+
+[military_axe_120]
+name = "MilitaryAxe"
+
+[military_axe_121]
+name = "MilitaryAxe"
+
+[military_axe_122]
+name = "MilitaryAxe"
+
+[military_axe_123]
+name = "MilitaryAxe"
+
+[military_axe_124]
+name = "MilitaryAxe"
+
+[military_axe_125]
+name = "MilitaryAxe"
+
+[military_axe_126]
+name = "MilitaryAxe"
+
+[military_axe_127]
+name = "MilitaryAxe"
+
+[military_axe_128]
+name = "MilitaryAxe"
+
+[military_axe_129]
+name = "MilitaryAxe"
+
+[military_axe_130]
+name = "MilitaryAxe"
+
+[wyvern_axe_131]
+name = "WyvernAxe"
+
+[wyvern_axe_132]
+name = "WyvernAxe"
+
+[wyvern_axe_133]
+name = "WyvernAxe"
+
+[wyvern_axe_134]
+name = "WyvernAxe"
+
+[wyvern_axe_135]
+name = "WyvernAxe"
+
+[wyvern_axe_136]
+name = "WyvernAxe"
+
+[wyvern_axe_137]
+name = "WyvernAxe"
+
+[wyvern_axe_138]
+name = "WyvernAxe"
+
+[wyvern_axe_139]
+name = "WyvernAxe"
+
+[wyvern_axe_140]
+name = "WyvernAxe"
+
+[mini_hammer]
+name = "MiniHammer"
+
+[octo_hammer]
+name = "OctoHammer"
+
+[flower_hammer]
+name = "FlowerHammer"
+
+[short_hammer]
+name = "ShortHammer"
+
+[square_hammer]
+name = "SquareHammer"
+
+[dark_hammer]
+name = "DarkHammer"
+
+[copper_hammer]
+name = "CopperHammer"
+
+[bone_hammer]
+name = "BoneHammer"
+
+[war_hammer]
+name = "WarHammer"
+
+[melon_hammer]
+name = "MelonHammer"
+
+[iron_hammer]
+name = "IronHammer"
+
+[battle_hammer]
+name = "BattleHammer"
+
+[mount_hammer]
+name = "MountHammer"
+
+[skeleton_hammer]
+name = "SkeletonHammer"
+
+[thunder_hammer]
+name = "ThunderHammer"
+
+[roar_hammer]
+name = "RoarHammer"
+
+[carved_hammer]
+name = "CarvedHammer"
+
+[stream_hammer]
+name = "StreamHammer"
+
+[dragon_hammer]
+name = "DragonHammer"
+
+[shining_hammer]
+name = "ShiningHammer"
+
+[magic_hammer]
+name = "MagicHammer"
+
+[demon_hammer]
+name = "DemonHammer"
+
+[lightning_hammer_115]
+name = "LightningHammer"
+
+[lightning_hammer_120]
+name = "LightningHammer"
+
+[lightning_hammer_121]
+name = "LightningHammer"
+
+[lightning_hammer_122]
+name = "LightningHammer"
+
+[lightning_hammer_123]
+name = "LightningHammer"
+
+[lightning_hammer_124]
+name = "LightningHammer"
+
+[lightning_hammer_125]
+name = "LightningHammer"
+
+[lightning_hammer_126]
+name = "LightningHammer"
+
+[lightning_hammer_127]
+name = "LightningHammer"
+
+[lightning_hammer_128]
+name = "LightningHammer"
+
+[lightning_hammer_129]
+name = "LightningHammer"
+
+[lightning_hammer_130]
+name = "LightningHammer"
+
+[pilgrim_hammer_131]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_132]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_133]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_134]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_135]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_136]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_137]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_138]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_139]
+name = "PilgrimHammer"
+
+[pilgrim_hammer_140]
+name = "PilgrimHammer"
+
+[just_club]
+name = "JustClub"
+
+[rattan_club]
+name = "RattanClub"
+
+[short_club]
+name = "ShortClub"
+
+[truncheon]
+name = "Truncheon"
+
+[ironwood_club]
+name = "IronwoodClub"
+
+[hound_club]
+name = "HoundClub"
+
+[lathee]
+name = "Lathee"
+
+[iron_club]
+name = "IronClub"
+
+[unit_club]
+name = "UnitClub"
+
+[war_club]
+name = "WarClub"
+
+[battle_club]
+name = "BattleClub"
+
+[fanged_club]
+name = "FangedClub"
+
+[scorpion_club]
+name = "ScorpionClub"
+
+[bronze_club]
+name = "BronzeClub"
+
+[brass_club]
+name = "BrassClub"
+
+[wolf_club]
+name = "WolfClub"
+
+[tiger_club]
+name = "TigerClub"
+
+[skeleton_club]
+name = "SkeletonClub"
+
+[shark_club]
+name = "SharkClub"
+
+[snake_club]
+name = "SnakeClub"
+
+[dragon_club]
+name = "DragonClub"
+
+[conquest_club]
+name = "ConquestClub"
+
+[powerful_club]
+name = "PowerfulClub"
+
+[thunder_club_120]
+name = "ThunderClub"
+
+[thunder_club_121]
+name = "ThunderClub"
+
+[thunder_club_122]
+name = "ThunderClub"
+
+[thunder_club_123]
+name = "ThunderClub"
+
+[thunder_club_124]
+name = "ThunderClub"
+
+[club_of_destroy_125]
+name = "ClubOfDestroy"
+
+[club_of_destroy_126]
+name = "ClubOfDestroy"
+
+[club_of_destroy_127]
+name = "ClubOfDestroy"
+
+[club_of_destroy_128]
+name = "ClubOfDestroy"
+
+[club_of_destroy_129]
+name = "ClubOfDestroy"
+
+[kings_club]
+name = "KingsClub"
+
+[emperor_club_131]
+name = "EmperorClub"
+
+[emperor_club_132]
+name = "EmperorClub"
+
+[emperor_club_133]
+name = "EmperorClub"
+
+[emperor_club_134]
+name = "EmperorClub"
+
+[emperor_club_135]
+name = "EmperorClub"
+
+[nirvana_club_136]
+name = "NirvanaClub"
+
+[nirvana_club_137]
+name = "NirvanaClub"
+
+[nirvana_club_138]
+name = "NirvanaClub"
+
+[nirvana_club_139]
+name = "NirvanaClub"
+
+[nirvana_club_140]
+name = "NirvanaClub"
+
+[short_scepter]
+name = "ShortScepter"
+
+[anvil_scepter]
+name = "AnvilScepter"
+
+[iron_scepter]
+name = "IronScepter"
+
+[bronze_scepter]
+name = "BronzeScepter"
+
+[steel_scepter]
+name = "SteelScepter"
+
+[ghost_scepter]
+name = "GhostScepter"
+
+[dull_scepter]
+name = "DullScepter"
+
+[lightning_rod]
+name = "LightningRod"
+
+[lotus_scepter]
+name = "LotusScepter"
+
+[wish_scepter]
+name = "WishScepter"
+
+[gold_scepter]
+name = "GoldScepter"
+
+[violet_scepter]
+name = "VioletScepter"
+
+[magic_scepter]
+name = "MagicScepter"
+
+[monk_scepter]
+name = "MonkScepter"
+
+[war_scepter]
+name = "WarScepter"
+
+[monster_scepter]
+name = "MonsterScepter"
+
+[ethereal_scepter]
+name = "EtherealScepter"
+
+[universe_scepter]
+name = "UniverseScepter"
+
+[diamond_scepter]
+name = "DiamondScepter"
+
+[thunder_scepter]
+name = "ThunderScepter"
+
+[dragon_scepter]
+name = "DragonScepter"
+
+[mighty_scepter]
+name = "MightyScepter"
+
+[fire_scepter_115]
+name = "FireScepter"
+
+[fire_scepter_120]
+name = "FireScepter"
+
+[fire_scepter_121]
+name = "FireScepter"
+
+[fire_scepter_122]
+name = "FireScepter"
+
+[fire_scepter_123]
+name = "FireScepter"
+
+[fire_scepter_124]
+name = "FireScepter"
+
+[fire_scepter_125]
+name = "FireScepter"
+
+[fire_scepter_126]
+name = "FireScepter"
+
+[fire_scepter_127]
+name = "FireScepter"
+
+[fire_scepter_128]
+name = "FireScepter"
+
+[fire_scepter_129]
+name = "FireScepter"
+
+[fire_scepter_130]
+name = "FireScepter"
+
+[arcane_scepter_131]
+name = "ArcaneScepter"
+
+[arcane_scepter_132]
+name = "ArcaneScepter"
+
+[arcane_scepter_133]
+name = "ArcaneScepter"
+
+[arcane_scepter_134]
+name = "ArcaneScepter"
+
+[arcane_scepter_135]
+name = "ArcaneScepter"
+
+[arcane_scepter_136]
+name = "ArcaneScepter"
+
+[arcane_scepter_137]
+name = "ArcaneScepter"
+
+[arcane_scepter_138]
+name = "ArcaneScepter"
+
+[arcane_scepter_139]
+name = "ArcaneScepter"
+
+[arcane_scepter_140]
+name = "ArcaneScepter"
+
+[bronze_dagger]
+name = "BronzeDagger"
+
+[spind_dagger]
+name = "SpindDagger"
+
+[long_dagger]
+name = "LongDagger"
+
+[snake_dagger]
+name = "SnakeDagger"
+
+[flower_dagger]
+name = "FlowerDagger"
+
+[gentle_dagger]
+name = "GentleDagger"
+
+[knight_dagger]
+name = "KnightDagger"
+
+[star_dagger]
+name = "StarDagger"
+
+[dragon_dagger]
+name = "DragonDagger"
+
+[cao_dagger]
+name = "CaoDagger"
+
+[steel_dagger]
+name = "SteelDagger"
+
+[art_dagger]
+name = "ArtDagger"
+
+[horn_dagger]
+name = "HornDagger"
+
+[hex_dagger]
+name = "HexDagger"
+
+[sharp_dagger]
+name = "SharpDagger"
+
+[spike]
+name = "Spike"
+
+[odd_dagger]
+name = "OddDagger"
+
+[weep_dagger]
+name = "WeepDagger"
+
+[boning_knife]
+name = "BoningKnife"
+
+[rainbow_dagger]
+name = "RainbowDagger"
+
+[devil_dagger]
+name = "DevilDagger"
+
+[gold_dagger]
+name = "GoldDagger"
+
+[blood_dagger_115]
+name = "BloodDagger"
+
+[blood_dagger_120]
+name = "BloodDagger"
+
+[blood_dagger_121]
+name = "BloodDagger"
+
+[blood_dagger_122]
+name = "BloodDagger"
+
+[blood_dagger_123]
+name = "BloodDagger"
+
+[blood_dagger_124]
+name = "BloodDagger"
+
+[blood_dagger_125]
+name = "BloodDagger"
+
+[blood_dagger_126]
+name = "BloodDagger"
+
+[blood_dagger_127]
+name = "BloodDagger"
+
+[blood_dagger_128]
+name = "BloodDagger"
+
+[blood_dagger_129]
+name = "BloodDagger"
+
+[blood_dagger_130]
+name = "BloodDagger"
+
+[infernal_dagger_131]
+name = "InfernalDagger"
+
+[infernal_dagger_132]
+name = "InfernalDagger"
+
+[infernal_dagger_133]
+name = "InfernalDagger"
+
+[infernal_dagger_134]
+name = "InfernalDagger"
+
+[infernal_dagger_135]
+name = "InfernalDagger"
+
+[infernal_dagger_136]
+name = "InfernalDagger"
+
+[infernal_dagger_137]
+name = "InfernalDagger"
+
+[infernal_dagger_138]
+name = "InfernalDagger"
+
+[infernal_dagger_139]
+name = "InfernalDagger"
+
+[infernal_dagger_140]
+name = "InfernalDagger"
+
+[bamboo_bow]
+name = "BambooBow"
+
+[hunting_bow]
+name = "HuntingBow"
+
+[mulberry_bow]
+name = "MulberryBow"
+
+[pine_bow]
+name = "PineBow"
+
+[hard_bow]
+name = "HardBow"
+
+[speed_bow]
+name = "SpeedBow"
+
+[scarlet_bow]
+name = "ScarletBow"
+
+[horn_bow]
+name = "HornBow"
+
+[qin_bow]
+name = "QinBow"
+
+[long_bow]
+name = "LongBow"
+
+[herder_bow]
+name = "HerderBow"
+
+[iron_bow]
+name = "IronBow"
+
+[goose_bow]
+name = "GooseBow"
+
+[tiger_bow]
+name = "TigerBow"
+
+[hardwood_bow]
+name = "HardwoodBow"
+
+[carved_bow]
+name = "CarvedBow"
+
+[star_bow]
+name = "StarBow"
+
+[moon_bow]
+name = "MoonBow"
+
+[rosewood_bow]
+name = "RosewoodBow"
+
+[tight_bow]
+name = "TightBow"
+
+[ancient_bow]
+name = "AncientBow"
+
+[celestial_bow]
+name = "CelestialBow"
+
+[magic_bow_120]
+name = "MagicBow"
+
+[magic_bow_121]
+name = "MagicBow"
+
+[magic_bow_122]
+name = "MagicBow"
+
+[magic_bow_123]
+name = "MagicBow"
+
+[magic_bow_124]
+name = "MagicBow"
+
+[phoenix_bow_125]
+name = "PhoenixBow"
+
+[phoenix_bow_126]
+name = "PhoenixBow"
+
+[phoenix_bow_127]
+name = "PhoenixBow"
+
+[lucky_bow]
+name = "LuckyBow"
+about = "Specially for new players. Replace it with BambooBow when reaching level 8."
+
+[phoenix_bow_128]
+name = "PhoenixBow"
+
+[phoenix_bow_129]
+name = "PhoenixBow"
+
+[shadow_bow_130]
+name = "ShadowBow"
+
+[nimbus_bow_131]
+name = "NimbusBow"
+
+[nimbus_bow_132]
+name = "NimbusBow"
+
+[nimbus_bow_133]
+name = "NimbusBow"
+
+[nimbus_bow_134]
+name = "NimbusBow"
+
+[nimbus_bow_135]
+name = "NimbusBow"
+
+[heavenly_bow_136]
+name = "HeavenlyBow"
+
+[heavenly_bow_137]
+name = "HeavenlyBow"
+
+[heavenly_bow_138]
+name = "HeavenlyBow"
+
+[heavenly_bow_139]
+name = "HeavenlyBow"
+
+[heavenly_bow_140]
+name = "HeavenlyBow"
+
+[wood_glaive]
+name = "WoodGlaive"
+
+[long_glaive]
+name = "LongGlaive"
+
+[strange_glaive]
+name = "StrangeGlaive"
+
+[plain_glaive]
+name = "PlainGlaive"
+
+[scull_glaive]
+name = "ScullGlaive"
+
+[flower_glaive]
+name = "FlowerGlaive"
+
+[flake_glaive]
+name = "FlakeGlaive"
+
+[moon_glaive]
+name = "MoonGlaive"
+
+[rock_glaive]
+name = "RockGlaive"
+
+[union_glaive]
+name = "UnionGlaive"
+
+[sharp_glaive]
+name = "SharpGlaive"
+
+[age_glaive]
+name = "AgeGlaive"
+
+[heavy_glaive]
+name = "HeavyGlaive"
+
+[ring_glaive]
+name = "RingGlaive"
+
+[war_glaive]
+name = "WarGlaive"
+
+[iron_glaive]
+name = "IronGlaive"
+
+[twin_glaive]
+name = "TwinGlaive"
+
+[mount_glaive]
+name = "MountGlaive"
+
+[gold_glaive]
+name = "GoldGlaive"
+
+[tiger_glaive]
+name = "TigerGlaive"
+
+[carved_glaive]
+name = "CarvedGlaive"
+
+[amethyst_glaive]
+name = "AmethystGlaive"
+
+[dragon_glaive_115]
+name = "DragonGlaive"
+
+[dragon_glaive_120]
+name = "DragonGlaive"
+
+[dragon_glaive_121]
+name = "DragonGlaive"
+
+[dragon_glaive_122]
+name = "DragonGlaive"
+
+[dragon_glaive_123]
+name = "DragonGlaive"
+
+[dragon_glaive_124]
+name = "DragonGlaive"
+
+[dragon_glaive_125]
+name = "DragonGlaive"
+
+[dragon_glaive_126]
+name = "DragonGlaive"
+
+[dragon_glaive_127]
+name = "DragonGlaive"
+
+[dragon_glaive_128]
+name = "DragonGlaive"
+
+[dragon_glaive_129]
+name = "DragonGlaive"
+
+[dragon_glaive_130]
+name = "DragonGlaive"
+
+[vigor_glaive_131]
+name = "VigorGlaive"
+
+[vigor_glaive_132]
+name = "VigorGlaive"
+
+[vigor_glaive_133]
+name = "VigorGlaive"
+
+[vigor_glaive_134]
+name = "VigorGlaive"
+
+[vigor_glaive_135]
+name = "VigorGlaive"
+
+[vigor_glaive_136]
+name = "VigorGlaive"
+
+[vigor_glaive_137]
+name = "VigorGlaive"
+
+[vigor_glaive_138]
+name = "VigorGlaive"
+
+[vigor_glaive_139]
+name = "VigorGlaive"
+
+[vigor_glaive_140]
+name = "VigorGlaive"
+
+[wild_scythe]
+name = "WildScythe"
+
+[dark_scythe]
+name = "DarkScythe"
+
+[samurai_scythe]
+name = "SamuraiScythe"
+
+[vigor_scythe]
+name = "VigorScythe"
+
+[grudge_scythe]
+name = "GrudgeScythe"
+
+[gothic_scythe]
+name = "GothicScythe"
+
+[bloodstained_scythe]
+name = "BloodstainedScythe"
+
+[hatred_scythe]
+name = "HatredScythe"
+
+[demon_scythe]
+name = "DemonScythe"
+
+[evil_scythe]
+name = "EvilScythe"
+
+[fierce_scythe]
+name = "FierceScythe"
+
+[welkin_scythe]
+name = "WelkinScythe"
+
+[moon_scythe]
+name = "MoonScythe"
+
+[avenger_s_scythe]
+name = "Avenger'sScythe"
+
+[soul_scythe]
+name = "SoulScythe"
+
+[asura_scythe]
+name = "AsuraScythe"
+
+[punisher_s_scythe]
+name = "Punisher'sScythe"
+
+[abaddon_scythe]
+name = "AbaddonScythe"
+
+[fury_scythe]
+name = "FuryScythe"
+
+[exorcist_s_scythe]
+name = "Exorcist'sScythe"
+
+[wraith_scythe]
+name = "WraithScythe"
+
+[abyss_scythe]
+name = "AbyssScythe"
+
+[barbarian_scythe]
+name = "BarbarianScythe"
+
+[blaze_scythe_120]
+name = "BlazeScythe"
+
+[blaze_scythe_121]
+name = "BlazeScythe"
+
+[blaze_scythe_122]
+name = "BlazeScythe"
+
+[blaze_scythe_123]
+name = "BlazeScythe"
+
+[blaze_scythe_124]
+name = "BlazeScythe"
+
+[devourers_scythe_125]
+name = "Devourer'sScythe"
+
+[devourers_scythe_126]
+name = "Devourer'sScythe"
+
+[devourers_scythe_127]
+name = "Devourer'sScythe"
+
+[devourers_scythe_128]
+name = "Devourer'sScythe"
+
+[devourers_scythe_129]
+name = "Devourer'sScythe"
+
+[rippers_scythe]
+name = "Ripper'sScythe"
+
+[havoc_scythe_131]
+name = "HavocScythe"
+
+[havoc_scythe_132]
+name = "HavocScythe"
+
+[havoc_scythe_133]
+name = "HavocScythe"
+
+[havoc_scythe_134]
+name = "HavocScythe"
+
+[silence_scythe_135]
+name = "SilenceScythe"
+
+[silence_scythe_136]
+name = "SilenceScythe"
+
+[silence_scythe_137]
+name = "SilenceScythe"
+
+[silence_scythe_138]
+name = "SilenceScythe"
+
+[silence_scythe_139]
+name = "SilenceScythe"
+
+[silence_scythe_140]
+name = "SilenceScythe"
+
+[wood_poleaxe]
+name = "WoodPoleaxe"
+
+[stone_poleaxe]
+name = "StonePoleaxe"
+
+[iron_poleaxe]
+name = "IronPoleaxe"
+
+[bronze_poleaxe]
+name = "BronzePoleaxe"
+
+[steel_poleaxe]
+name = "SteelPoleaxe"
+
+[crescent_poleaxe]
+name = "CrescentPoleaxe"
+
+[spiky_poleaxe]
+name = "SpikyPoleaxe"
+
+[round_poleaxe]
+name = "RoundPoleaxe"
+
+[swallow_poleaxe]
+name = "SwallowPoleaxe"
+
+[twin_poleaxe]
+name = "TwinPoleaxe"
+
+[destiny_poleaxe]
+name = "DestinyPoleaxe"
+
+[flower_poleaxe]
+name = "FlowerPoleaxe"
+
+[anchor_poleaxe]
+name = "AnchorPoleaxe"
+
+[great_poleaxe]
+name = "GreatPoleaxe"
+
+[mongo_poleaxe]
+name = "MongoPoleaxe"
+
+[long_poleaxe]
+name = "LongPoleaxe"
+
+[silver_poleaxe]
+name = "SilverPoleaxe"
+
+[gold_poleaxe]
+name = "GoldPoleaxe"
+
+[giant_poleaxe]
+name = "GiantPoleaxe"
+
+[grim_poleaxe]
+name = "GrimPoleaxe"
+
+[moon_poleaxe]
+name = "MoonPoleaxe"
+
+[battle_poleaxe]
+name = "BattlePoleaxe"
+
+[conquest_poleaxe_115]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_120]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_121]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_122]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_123]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_124]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_125]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_126]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_127]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_128]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_129]
+name = "ConquestPoleaxe"
+
+[conquest_poleaxe_130]
+name = "ConquestPoleaxe"
+
+[hawk_poleaxe_131]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_132]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_133]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_134]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_135]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_136]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_137]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_138]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_139]
+name = "HawkPoleaxe"
+
+[hawk_poleaxe_140]
+name = "HawkPoleaxe"
+
+[ratan_longhammer]
+name = "RatanLonghammer"
+
+[stone_longhammer]
+name = "StoneLonghammer"
+
+[wood_long_hammer]
+name = "WoodLongHammer"
+
+[brass_long_hammer]
+name = "BrassLongHammer"
+
+[mongo_long_hammer]
+name = "MongoLongHammer"
+
+[monk_long_hammer]
+name = "MonkLongHammer"
+
+[gourd_long_hammer]
+name = "GourdLongHammer"
+
+[demon_long_hammer]
+name = "DemonLongHammer"
+
+[ghost_long_hammer]
+name = "GhostLongHammer"
+
+[great_long_hammer]
+name = "GreatLongHammer"
+
+[giant_long_hammer]
+name = "GiantLongHammer"
+
+[evil_long_hammer]
+name = "EvilLongHammer"
+
+[war_long_hammer]
+name = "WarLongHammer"
+
+[twin_long_hammer]
+name = "TwinLongHammer"
+
+[steel_long_hammer]
+name = "SteelLongHammer"
+
+[speed_long_hammer]
+name = "SpeedLongHammer"
+
+[shark_long_hammer]
+name = "SharkLongHammer"
+
+[gold_long_hammer]
+name = "GoldLongHammer"
+
+[arris_long_hammer]
+name = "ArrisLongHammer"
+
+[petal_long_hammer]
+name = "PetalLongHammer"
+
+[boom_long_hammer]
+name = "BoomLongHammer"
+
+[heavy_long_hammer]
+name = "HeavyLongHammer"
+
+[god_long_hammer_115]
+name = "GodLongHammer"
+
+[god_long_hammer_120]
+name = "GodLongHammer"
+
+[god_long_hammer_121]
+name = "GodLongHammer"
+
+[god_long_hammer_122]
+name = "GodLongHammer"
+
+[god_long_hammer_123]
+name = "GodLongHammer"
+
+[god_long_hammer_124]
+name = "GodLongHammer"
+
+[god_long_hammer_125]
+name = "GodLongHammer"
+
+[god_long_hammer_126]
+name = "GodLongHammer"
+
+[god_long_hammer_127]
+name = "GodLongHammer"
+
+[god_long_hammer_128]
+name = "GodLongHammer"
+
+[god_long_hammer_129]
+name = "GodLongHammer"
+
+[god_long_hammer_130]
+name = "GodLongHammer"
+
+[thunder_long_hammer_131]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_132]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_133]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_134]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_135]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_136]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_137]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_138]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_139]
+name = "ThunderLongHammer"
+
+[thunder_long_hammer_140]
+name = "ThunderLongHammer"
+
+[thorn_spear]
+name = "ThornSpear"
+
+[swirl_spear]
+name = "SwirlSpear"
+
+[tassel_spear]
+name = "TasselSpear"
+
+[scythe_spear]
+name = "ScytheSpear"
+
+[feather_spear]
+name = "FeatherSpear"
+
+[pike]
+name = "Pike"
+
+[steel_spear]
+name = "SteelSpear"
+
+[wind_spear]
+name = "WindSpear"
+
+[moon_spear]
+name = "MoonSpear"
+
+[luck_spear]
+name = "LuckSpear"
+
+[bend_spear]
+name = "BendSpear"
+
+[sharp_spear]
+name = "SharpSpear"
+
+[light_spear]
+name = "LightSpear"
+
+[leaf_spear]
+name = "LeafSpear"
+
+[heavy_spear]
+name = "HeavySpear"
+
+[war_spear]
+name = "WarSpear"
+
+[stern_spear]
+name = "SternSpear"
+
+[tiger_spear]
+name = "TigerSpear"
+
+[spring_spear]
+name = "SpringSpear"
+
+[lance]
+name = "Lance"
+
+[dragon_spear]
+name = "DragonSpear"
+
+[silver_spear]
+name = "SilverSpear"
+
+[battle_spear_115]
+name = "BattleSpear"
+
+[battle_spear_120]
+name = "BattleSpear"
+
+[battle_spear_121]
+name = "BattleSpear"
+
+[battle_spear_122]
+name = "BattleSpear"
+
+[battle_spear_123]
+name = "BattleSpear"
+
+[battle_spear_124]
+name = "BattleSpear"
+
+[battle_spear_125]
+name = "BattleSpear"
+
+[battle_spear_126]
+name = "BattleSpear"
+
+[battle_spear_127]
+name = "BattleSpear"
+
+[battle_spear_128]
+name = "BattleSpear"
+
+[battle_spear_129]
+name = "BattleSpear"
+
+[battle_spear_130]
+name = "BattleSpear"
+
+[leopard_spear_131]
+name = "LeopardSpear"
+
+[leopard_spear_132]
+name = "LeopardSpear"
+
+[leopard_spear_133]
+name = "LeopardSpear"
+
+[leopard_spear_134]
+name = "LeopardSpear"
+
+[leopard_spear_135]
+name = "LeopardSpear"
+
+[spear_of_wrath_136]
+name = "SpearOfWrath"
+
+[spear_of_wrath_137]
+name = "SpearOfWrath"
+
+[spear_of_wrath_138]
+name = "SpearOfWrath"
+
+[spear_of_wrath_139]
+name = "SpearOfWrath"
+
+[spear_of_wrath_140]
+name = "SpearOfWrath"
+
+[wood_wand]
+name = "WoodWand"
+
+[slant_wand]
+name = "SlantWand"
+
+[ironwood_wand]
+name = "IronwoodWand"
+
+[contend_wand_20]
+name = "ContendWand"
+
+[tyrant_wand]
+name = "TyrantWand"
+
+[monk_wand]
+name = "MonkWand"
+
+[unit_wand]
+name = "UnitWand"
+
+[tiger_wand]
+name = "TigerWand"
+
+[time_wand]
+name = "TimeWand"
+
+[shaolin_wand]
+name = "ShaolinWand"
+
+[spring_wand]
+name = "SpringWand"
+
+[contend_wand_60]
+name = "ContendWand"
+
+[peace_wand]
+name = "PeaceWand"
+
+[iron_wand]
+name = "IronWand"
+
+[brass_wand]
+name = "BrassWand"
+
+[mount_wand]
+name = "MountWand"
+
+[hound_wand]
+name = "HoundWand"
+
+[exorcising_wand]
+name = "ExorcisingWand"
+
+[tough_wand]
+name = "ToughWand"
+
+[copper_wand]
+name = "CopperWand"
+
+[silver_wand]
+name = "SilverWand"
+
+[dragon_wand]
+name = "DragonWand"
+
+[conquest_wand_115]
+name = "ConquestWand"
+
+[conquest_wand_120]
+name = "ConquestWand"
+
+[conquest_wand_121]
+name = "ConquestWand"
+
+[conquest_wand_122]
+name = "ConquestWand"
+
+[conquest_wand_123]
+name = "ConquestWand"
+
+[conquest_wand_124]
+name = "ConquestWand"
+
+[conquest_wand_125]
+name = "ConquestWand"
+
+[conquest_wand_126]
+name = "ConquestWand"
+
+[conquest_wand_127]
+name = "ConquestWand"
+
+[conquest_wand_128]
+name = "ConquestWand"
+
+[conquest_wand_129]
+name = "ConquestWand"
+
+[conquest_wand_130]
+name = "ConquestWand"
+
+[divine_wand_131]
+name = "DivineWand"
+
+[divine_wand_132]
+name = "DivineWand"
+
+[divine_wand_133]
+name = "DivineWand"
+
+[divine_wand_134]
+name = "DivineWand"
+
+[divine_wand_135]
+name = "DivineWand"
+
+[occult_wand_136]
+name = "OccultWand"
+
+[occult_wand_137]
+name = "OccultWand"
+
+[occult_wand_138]
+name = "OccultWand"
+
+[occult_wand_139]
+name = "OccultWand"
+
+[occult_wand_140]
+name = "OccultWand"
+
+[wood_halbert]
+name = "WoodHalbert"
+
+[dark_halbert]
+name = "DarkHalbert"
+
+[bronze_halbert]
+name = "BronzeHalbert"
+
+[iron_halbert]
+name = "IronHalbert"
+
+[cross_halbert]
+name = "CrossHalbert"
+
+[fanged_halbert]
+name = "FangedHalbert"
+
+[scythe_halbert]
+name = "ScytheHalbert"
+
+[steel_halbert]
+name = "SteelHalbert"
+
+[hawk_halbert]
+name = "HawkHalbert"
+
+[gold_halbert]
+name = "GoldHalbert"
+
+[star_halbert]
+name = "StarHalbert"
+
+[moon_halbert]
+name = "MoonHalbert"
+
+[bright_halbert]
+name = "BrightHalbert"
+
+[violet_halbert]
+name = "VioletHalbert"
+
+[phoenix_halbert]
+name = "PhoenixHalbert"
+
+[flying_halbert]
+name = "FlyingHalbert"
+
+[thorn_halbert]
+name = "ThornHalbert"
+
+[dragon_halbert]
+name = "DragonHalbert"
+
+[battle_halbert]
+name = "BattleHalbert"
+
+[silver_halbert]
+name = "SilverHalbert"
+
+[evil_halbert]
+name = "EvilHalbert"
+
+[conquest_halbert]
+name = "ConquestHalbert"
+
+[fast_halbert_115]
+name = "FastHalbert"
+
+[fast_halbert_120]
+name = "FastHalbert"
+
+[fast_halbert_121]
+name = "FastHalbert"
+
+[fast_halbert_122]
+name = "FastHalbert"
+
+[fast_halbert_123]
+name = "FastHalbert"
+
+[fast_halbert_124]
+name = "FastHalbert"
+
+[fast_halbert_125]
+name = "FastHalbert"
+
+[fast_halbert_126]
+name = "FastHalbert"
+
+[fast_halbert_127]
+name = "FastHalbert"
+
+[fast_halbert_128]
+name = "FastHalbert"
+
+[fast_halbert_129]
+name = "FastHalbert"
+
+[fast_halbert_130]
+name = "FastHalbert"
+
+[flame_halbert_131]
+name = "FlameHalbert"
+
+[flame_halbert_132]
+name = "FlameHalbert"
+
+[flame_halbert_133]
+name = "FlameHalbert"
+
+[flame_halbert_134]
+name = "FlameHalbert"
+
+[flame_halbert_135]
+name = "FlameHalbert"
+
+[flame_halbert_136]
+name = "FlameHalbert"
+
+[flame_halbert_137]
+name = "FlameHalbert"
+
+[flame_halbert_138]
+name = "FlameHalbert"
+
+[flame_halbert_139]
+name = "FlameHalbert"
+
+[flame_halbert_140]
+name = "FlameHalbert"
+
+[metal_katana]
+name = "MetalKatana"
+
+[iron_katana]
+name = "IronKatana"
+
+[steel_katana]
+name = "SteelKatana"
+
+[silver_katana]
+name = "SilverKatana"
+
+[tiger_katana]
+name = "TigerKatana"
+
+[dragon_katana]
+name = "DragonKatana"
+
+[sun_katana]
+name = "SunKatana"
+
+[moon_katana]
+name = "MoonKatana"
+
+[thunder_katana]
+name = "ThunderKatana"
+
+[fang_katana]
+name = "FangKatana"
+
+[night_katana]
+name = "NightKatana"
+
+[soul_katana]
+name = "SoulKatana"
+
+[tide_katana]
+name = "TideKatana"
+
+[rain_katana]
+name = "RainKatana"
+
+[lunar_katana]
+name = "LunarKatana"
+
+[maya_katana]
+name = "MayaKatana"
+
+[aster_katana]
+name = "AsterKatana"
+
+[ise_katana]
+name = "IseKatana"
+
+[chill_katana]
+name = "ChillKatana"
+
+[lord_katana]
+name = "LordKatana"
+
+[fog_katana]
+name = "FogKatana"
+
+[flame_katana]
+name = "FlameKatana"
+
+[myth_katana]
+name = "MythKatana"
+
+[crown_katana_120]
+name = "CrownKatana"
+
+[crown_katana_121]
+name = "CrownKatana"
+
+[crown_katana_122]
+name = "CrownKatana"
+
+[crown_katana_123]
+name = "CrownKatana"
+
+[crown_katana_124]
+name = "CrownKatana"
+
+[justice_katana_125]
+name = "JusticeKatana"
+
+[justice_katana_126]
+name = "JusticeKatana"
+
+[justice_katana_127]
+name = "JusticeKatana"
+
+[justice_katana_128]
+name = "JusticeKatana"
+
+[justice_katana_129]
+name = "JusticeKatana"
+
+[emperor_katana]
+name = "EmperorKatana"
+
+[spectre_katana_131]
+name = "SpectreKatana"
+
+[spectre_katana_132]
+name = "SpectreKatana"
+
+[spectre_katana_133]
+name = "SpectreKatana"
+
+[spectre_katana_134]
+name = "SpectreKatana"
+
+[spectre_katana_135]
+name = "SpectreKatana"
+
+[hanzo_katana_136]
+name = "HanzoKatana"
+
+[hanzo_katana_137]
+name = "HanzoKatana"
+
+[hanzo_katana_138]
+name = "HanzoKatana"
+
+[hanzo_katana_139]
+name = "HanzoKatana"
+
+[hanzo_katana_140]
+name = "HanzoKatana"
+
+[willow_prayer_beads]
+name = "WillowPrayerBeads"
+
+[bamboo_prayer_beads]
+name = "BambooPrayerBeads"
+
+[sandalwood_prayer_beads]
+name = "SandalwoodPrayerBeads"
+
+[ancient_prayer_beads]
+name = "AncientPrayerBeads"
+
+[oversized_prayer_beads]
+name = "OversizedPrayerBeads"
+
+[beads_of_purity]
+name = "BeadsOfPurity"
+
+[lotus_prayer_beads]
+name = "LotusPrayerBeads"
+
+[beads_of_wisdom]
+name = "BeadsOfWisdom"
+
+[polished_prayer_beads]
+name = "PolishedPrayerBeads"
+
+[jeweled_prayer_beads]
+name = "JeweledPrayerBeads"
+about = "A traditional weapon used by Monks and Saints."
+
+[beads_of_truth]
+name = "BeadsOfTruth"
+
+[beads_of_knowledge]
+name = "BeadsOfKnowledge"
+
+[dharma_prayer_beads]
+name = "DharmaPrayerBeads"
+
+[nirvana_prayer_beads]
+name = "NirvanaPrayerBeads"
+
+[sam_sara_prayer_beads]
+name = "SamSaraPrayerBeads"
+
+[blessed_prayer_beads]
+name = "BlessedPrayerBeads"
+
+[beads_of_second_sight]
+name = "BeadsOfSecondSight"
+
+[beads_of_eternity]
+name = "BeadsOfEternity"
+
+[beads_of_perseverance]
+name = "BeadsOfPerseverance"
+
+[beads_of_concentration]
+name = "BeadsOfConcentration"
+
+[beads_of_reflection]
+name = "BeadsOfReflection"
+
+[beads_of_consciousness]
+name = "BeadsOfConsciousness"
+
+[sangha_prayer_beads]
+name = "SanghaPrayerBeads"
+
+[arhat_prayer_beads_120]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_121]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_122]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_123]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_124]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_125]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_126]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_127]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_128]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_129]
+name = "ArhatPrayerBeads"
+
+[beads_of_the_buddhas]
+name = "BeadsOfTheBuddhas"
+
+[arhat_prayer_beads_131]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_132]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_133]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_134]
+name = "ArhatPrayerBeads"
+
+[arhat_prayer_beads_135]
+name = "ArhatPrayerBeads"
+
+[lazurite_prayer_beads_136]
+name = "LazuritePrayerBeads"
+
+[lazurite_prayer_beads_137]
+name = "LazuritePrayerBeads"
+
+[lazurite_prayer_beads_138]
+name = "LazuritePrayerBeads"
+
+[lazurite_prayer_beads_139]
+name = "LazuritePrayerBeads"
+
+[lazurite_prayer_beads_140]
+name = "LazuritePrayerBeads"
+
+[apprentice_rapier]
+name = "ApprenticeRapier"
+
+[recruit_rapier]
+name = "RecruitRapier"
+
+[valor_rapier]
+name = "ValorRapier"
+
+[rock_rapier]
+name = "RockRapier"
+
+[iron_rapier]
+name = "IronRapier"
+
+[steel_rapier]
+name = "SteelRapier"
+
+[medusa_rapier]
+name = "MedusaRapier"
+
+[siren_rapier]
+name = "SirenRapier"
+
+[wave_rapier]
+name = "WaveRapier"
+
+[stream_rapier]
+name = "StreamRapier"
+
+[melody_rapier]
+name = "MelodyRapier"
+
+[moon_rapier]
+name = "MoonRapier"
+
+[flame_rapier]
+name = "FlameRapier"
+
+[mystery_rapier]
+name = "MysteryRapier"
+
+[sailor_rapier]
+name = "SailorRapier"
+
+[storm_rapier]
+name = "StormRapier"
+
+[thrilling_rapier]
+name = "ThrillingRapier"
+
+[fate_rapier]
+name = "FateRapier"
+
+[warden_rapier]
+name = "WardenRapier"
+
+[blood_rapier]
+name = "BloodRapier"
+
+[pearl_rapier]
+name = "PearlRapier"
+
+[victor_rapier]
+name = "VictorRapier"
+
+[suffering_rapier]
+name = "SufferingRapier"
+
+[speed_rapier_120]
+name = "SpeedRapier"
+
+[speed_rapier_121]
+name = "SpeedRapier"
+
+[speed_rapier_122]
+name = "SpeedRapier"
+
+[speed_rapier_123]
+name = "SpeedRapier"
+
+[speed_rapier_124]
+name = "SpeedRapier"
+
+[dancing_rapier_125]
+name = "DancingRapier"
+
+[dancing_rapier_126]
+name = "DancingRapier"
+
+[dancing_rapier_127]
+name = "DancingRapier"
+
+[dancing_rapier_128]
+name = "DancingRapier"
+
+[dancing_rapier_129]
+name = "DancingRapier"
+
+[shark_rapier]
+name = "SharkRapier"
+
+[ocean_rapier_131]
+name = "OceanRapier"
+
+[ocean_rapier_132]
+name = "OceanRapier"
+
+[ocean_rapier_133]
+name = "OceanRapier"
+
+[ocean_rapier_134]
+name = "OceanRapier"
+
+[captain_rapier_135]
+name = "CaptainRapier"
+
+[captain_rapier_136]
+name = "CaptainRapier"
+
+[captain_rapier_137]
+name = "CaptainRapier"
+
+[captain_rapier_138]
+name = "CaptainRapier"
+
+[captain_rapier_139]
+name = "CaptainRapier"
+
+[captain_rapier_140]
+name = "CaptainRapier"
+
+[apprentice_pistol]
+name = "ApprenticePistol"
+
+[recruit_pistol]
+name = "RecruitPistol"
+
+[tide_pistol]
+name = "TidePistol"
+
+[senior_pistol]
+name = "SeniorPistol"
+
+[iron_pistol]
+name = "IronPistol"
+
+[leather_pistol]
+name = "LeatherPistol"
+
+[copper_pistol]
+name = "CopperPistol"
+
+[steel_pistol]
+name = "SteelPistol"
+
+[silver_pistol]
+name = "SilverPistol"
+
+[gold_pistol]
+name = "GoldPistol"
+
+[blood_pistol]
+name = "BloodPistol"
+
+[soul_pistol]
+name = "SoulPistol"
+
+[cloud_pistol]
+name = "CloudPistol"
+
+[glow_pistol]
+name = "GlowPistol"
+
+[carving_pistol]
+name = "CarvingPistol"
+
+[quartz_pistol]
+name = "QuartzPistol"
+
+[wave_pistol]
+name = "WavePistol"
+
+[axe_pistol]
+name = "AxePistol"
+
+[sorrow_pistol]
+name = "SorrowPistol"
+
+[wailing_pistol]
+name = "WailingPistol"
+
+[breaker_pistol]
+name = "BreakerPistol"
+
+[penetrator_pistol]
+name = "PenetratorPistol"
+
+[ocean_pistol]
+name = "OceanPistol"
+
+[slayer_pistol_120]
+name = "SlayerPistol"
+
+[slayer_pistol_121]
+name = "SlayerPistol"
+
+[slayer_pistol_122]
+name = "SlayerPistol"
+
+[slayer_pistol_123]
+name = "SlayerPistol"
+
+[slayer_pistol_124]
+name = "SlayerPistol"
+
+[blaze_pistol_125]
+name = "BlazePistol"
+
+[blaze_pistol_126]
+name = "BlazePistol"
+
+[blaze_pistol_127]
+name = "BlazePistol"
+
+[blaze_pistol_128]
+name = "BlazePistol"
+
+[blaze_pistol_129]
+name = "BlazePistol"
+
+[feather_pistol]
+name = "FeatherPistol"
+
+[noble_pistol_131]
+name = "NoblePistol"
+
+[noble_pistol_132]
+name = "NoblePistol"
+
+[noble_pistol_133]
+name = "NoblePistol"
+
+[noble_pistol_134]
+name = "NoblePistol"
+
+[noble_pistol_135]
+name = "NoblePistol"
+
+[lord_pistol_136]
+name = "LordPistol"
+
+[lord_pistol_137]
+name = "LordPistol"
+
+[lord_pistol_138]
+name = "LordPistol"
+
+[lord_pistol_139]
+name = "LordPistol"
+
+[lord_pistol_140]
+name = "LordPistol"
+
+[petal_knife]
+name = "PetalKnife"
+
+[spiked_knife]
+name = "SpikedKnife"
+
+[trailing_knife]
+name = "TrailingKnife"
+
+[leopard_knife]
+name = "LeopardKnife"
+
+[shark_knife]
+name = "SharkKnife"
+
+[snake_knife]
+name = "SnakeKnife"
+
+[nothosaur_knife]
+name = "NothosaurKnife"
+
+[secret_knife]
+name = "SecretKnife"
+
+[sparky_knife]
+name = "SparkyKnife"
+
+[solar_knife]
+name = "SolarKnife"
+
+[flame_knife]
+name = "FlameKnife"
+
+[hooked_knife]
+name = "HookedKnife"
+
+[shadow_flying_knife]
+name = "ShadowFlyingKnife"
+
+[cloud_knife]
+name = "CloudKnife"
+
+[mighty_knife]
+name = "MightyKnife"
+
+[thunder_knife]
+name = "ThunderKnife"
+
+[violet_torch]
+name = "VioletTorch"
+
+[peak_knife]
+name = "PeakKnife"
+
+[hades_knife]
+name = "HadesKnife"
+
+[justice_knife]
+name = "JusticeKnife"
+
+[frozen_knife]
+name = "FrozenKnife"
+
+[frosty_knife]
+name = "FrostyKnife"
+
+[polar_knife]
+name = "PolarKnife"
+
+[luna_knife]
+name = "LunaKnife"
+
+[luna_knife_122]
+name = "LunaKnife"
+
+[luna_knife_123]
+name = "LunaKnife"
+
+[luna_knife_124]
+name = "LunaKnife"
+
+[valiant_knife_125]
+name = "ValiantKnife"
+
+[valiant_knife_126]
+name = "ValiantKnife"
+
+[valiant_knife_127]
+name = "ValiantKnife"
+
+[valiant_knife_128]
+name = "ValiantKnife"
+
+[valiant_knife_129]
+name = "ValiantKnife"
+
+[royal_blood_knife_130]
+name = "RoyalBloodKnife"
+
+[royal_blood_knife_131]
+name = "RoyalBloodKnife"
+
+[royal_blood_knife_132]
+name = "RoyalBloodKnife"
+
+[royal_blood_knife_133]
+name = "RoyalBloodKnife"
+
+[royal_blood_knife_134]
+name = "RoyalBloodKnife"
+
+[fantasy_knife_135]
+name = "FantasyKnife"
+
+[fantasy_knife_136]
+name = "FantasyKnife"
+
+[fantasy_knife_137]
+name = "FantasyKnife"
+
+[fantasy_knife_138]
+name = "FantasyKnife"
+
+[fantasy_knife_139]
+name = "FantasyKnife"
+
+[fantasy_knife_140]
+name = "FantasyKnife"
+
+[night_edge]
+name = "NightEdge"
+
+[shadow_cross_saber_5]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_10]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_15]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_20]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_25]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_30]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_35]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_40]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_45]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_50]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_55]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_60]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_65]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_70]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_75]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_80]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_85]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_90]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_95]
+name = "ShadowCrossSaber"
+
+[shadow_cross_saber_100]
+name = "ShadowCrossSaber"
+
+[thunder_cross_saber_105]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_110]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_115]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_120]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_121]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_122]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_123]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_124]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_125]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_126]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_127]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_128]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_129]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_130]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_131]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_132]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_133]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_134]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_135]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_136]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_137]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_138]
+name = "ThunderCrossSaber"
+
+[thunder_cross_saber_139]
+name = "ThunderCrossSaber"
+
+[fang_cross_saber]
+name = "FangCrossSaber"
+
+[rice_paper]
+name = "RicePaper"
+about = "High quality paper, which can be widely used."
+
+[endless_love]
+name = "EndlessLove"
+about = "Firework"
+
+[my_wish]
+name = "MyWish"
+about = "Firework"
+
+[soft_shield]
+name = "SoftShield"
+
+[rattan_shield]
+name = "RattanShield"
+
+[octagonal_shield]
+name = "OctagonalShield"
+
+[steel_shield]
+name = "SteelShield"
+
+[wolf_shield]
+name = "WolfShield"
+
+[lion_shield]
+name = "LionShield"
+
+[turtle_shield]
+name = "TurtleShield"
+
+[solid_shield]
+name = "SolidShield"
+
+[thorn_shield]
+name = "ThornShield"
+
+[fire_shield]
+name = "FireShield"
+
+[dragon_shield]
+name = "DragonShield"
+
+[eidolon_shield_121]
+name = "EidolonShield"
+
+[eidolon_shield_122]
+name = "EidolonShield"
+
+[eidolon_shield_123]
+name = "EidolonShield"
+
+[eidolon_shield_124]
+name = "EidolonShield"
+
+[eidolon_shield_125]
+name = "EidolonShield"
+
+[rigid_shield_126]
+name = "RigidShield"
+
+[rigid_shield_127]
+name = "RigidShield"
+
+[rigid_shield_128]
+name = "RigidShield"
+
+[rigid_shield_129]
+name = "RigidShield"
+
+[rigid_shield_130]
+name = "RigidShield"
+
+[starry_shield_131]
+name = "StarryShield"
+
+[starry_shield_132]
+name = "StarryShield"
+
+[starry_shield_133]
+name = "StarryShield"
+
+[starry_shield_134]
+name = "StarryShield"
+
+[starry_shield_135]
+name = "StarryShield"
+
+[celestial_shield_136]
+name = "CelestialShield"
+
+[celestial_shield_137]
+name = "CelestialShield"
+
+[celestial_shield_138]
+name = "CelestialShield"
+
+[celestial_shield_139]
+name = "CelestialShield"
+
+[celestial_shield_140]
+name = "CelestialShield"
+
+[stancher]
+name = "Stancher"
+
+[resolutive]
+name = "Resolutive"
+
+[painkiller]
+name = "Painkiller"
+
+[amrita]
+name = "Amrita"
+
+[life_potion]
+name = "LifePotion"
+
+[agrypnotic]
+name = "Agrypnotic"
+
+[tonic]
+name = "Tonic"
+
+[pearl_ointment]
+name = "PearlOintment"
+
+[recovery_pill]
+name = "RecoveryPill"
+
+[soul_pill]
+name = "SoulPill"
+
+[panacea]
+name = "Panacea"
+
+[ginseng]
+name = "Ginseng"
+
+[vanilla]
+name = "Vanilla"
+
+[refreshing_pill]
+name = "RefreshingPill"
+
+[chant_pill]
+name = "ChantPill"
+
+[lucky_arrow]
+name = "LuckyArrow"
+
+[iron_arrow]
+name = "IronArrow"
+
+[speed_arrow]
+name = "SpeedArrow"
+
+[deft_arrow]
+name = "DeftArrow"
+about = "Penetrate heart"
+
+[thunder_arrow]
+name = "ThunderArrow"
+about = "Penetrate heart"
+
+[bomb_arrow]
+name = "BombArrow"
+about = "Penetrate heart"
+
+[mine_arrow]
+name = "MineArrow"
+about = "Penetrate heart"
+
+[fire_arrow]
+name = "FireArrow"
+about = "Call thunderbolt"
+
+[blaze_arrow]
+name = "BlazeArrow"
+about = "Call firebolt"
+
+[rocket_arrow]
+name = "RocketArrow"
+about = "Call firebolt"
+
+[powder_arrow]
+name = "PowderArrow"
+about = "Call firebolt"
+
+[poisonous_arrow]
+name = "PoisonousArrow"
+about = "Poison enemy"
+
+[cruel_arrow]
+name = "CruelArrow"
+about = "Poison enemy"
+
+[tracing_arrow]
+name = "TracingArrow"
+about = "Poison enemy"
+
+[fatal_arrow]
+name = "FatalArrow"
+about = "Poison enemy"
+
+[icy_arrow]
+name = "IcyArrow"
+about = "Freeze enemy stiff"
+
+[freezing_arrow]
+name = "FreezingArrow"
+about = "Freeze enemy stiff"
+
+[magic_arrow]
+name = "MagicArrow"
+about = "Freeze enemy stiff"
+
+[twin_city_gate]
+name = "TwinCityGate"
+about = "Right click on it to teleport yourself to Twin City"
+
+[desert_city_gate]
+name = "DesertCityGate"
+about = "Right click on it to teleport yourself to Desert City"
+
+[ape_city_gate]
+name = "ApeCityGate"
+about = "Right click on it to teleport yourself to Ape Mountain"
+
+[castle_gate]
+name = "CastleGate"
+about = "Right click on it to teleport yourself to Phoenix Castle"
+
+[bird_island_gate]
+name = "BirdIslandGate"
+about = "Right click on it to teleport yourself to Bird Island"
+
+[black_dye]
+name = "BlackDye"
+about = "Use it to dye your hair black"
+
+[violet_dye]
+name = "VioletDye"
+about = "Use it to dye your hair violet"
+
+[blue_dye]
+name = "BlueDye"
+about = "Use it to dye your hair blue"
+
+[green_dye]
+name = "GreenDye"
+about = "Use it to dye your hair green"
+
+[brown_dye]
+name = "BrownDye"
+about = "Use it to dye your hair brown"
+
+[red_dye]
+name = "RedDye"
+about = "Use it to dye your hair red"
+
+[white_dye]
+name = "WhiteDye"
+about = "Use it to dye your hair white"
+
+[dragon_ball]
+name = "DragonBall"
+about = "Used to upgrade quality of items on the Forging interface."
+
+[emerald]
+name = "Emerald"
+about = "[Lv.70 Promotion] This item is required to get promoted when you reach Level 70. Collect it from the Hill Monsters in Desert."
+
+[moon_box]
+name = "MoonBox"
+about = "Open to get a present. A required item to get promoted in lv 110"
+
+[meteor]
+name = "Meteor"
+about = "Used to upgrade level of items on the Forging interface."
+
+[silver_coins]
+name = "Silver"
+
+[silver_handful]
+name = "Sycee"
+
+[silver_pile]
+name = "Gold"
+
+[gold_coins]
+name = "GoldBullion"
+
+[gold_handful]
+name = "GoldBar"
+
+[gold_pile]
+name = "GoldBars"
+
+[maroon_steed]
+name = "MaroonSteed"
+
+[red_steed]
+name = "RedSteed"
+
+[golden_steed]
+name = "GoldenSteed"
+
+[snowy_steed]
+name = "SnowySteed"
+
+[black_steed]
+name = "BlackSteed"
+
+[riding_crop]
+name = "RidingCrop"
+about = "Equip it to enable fighting on horseback and reduce the rate of being knocked off your steed."
+
+[performer_suit]
+name = "PerformerSuit"
+
+[white_phoenix]
+name = "WhitePhoenix"
+
+[white_elegance]
+name = "WhiteElegance"
+
+[white_celestial]
+name = "WhiteCelestial"
+
+[wedding_gown_white]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_white]
+name = "ColorfulDress"
+
+[dark_wizard_white]
+name = "DarkWizard"
+
+[prairie_wind_white]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_white]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_white]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[ugly_duck]
+name = "UglyDuck"
+about = "Delicate and touching like blue or yellow daisy."
+
+[brown_phoenix]
+name = "BrownPhoenix"
+
+[brown_elegance]
+name = "BrownElegance"
+
+[brown_celestial]
+name = "BrownCelestial"
+
+[wedding_gown_brown]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_brown]
+name = "ColorfulDress"
+
+[dark_wizard_brown]
+name = "DarkWizard"
+
+[prairie_wind_brown]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_brown]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_brown]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[black_phoenix]
+name = "BlackPhoenix"
+
+[black_elegance]
+name = "BlackElegance"
+
+[black_celestial]
+name = "BlackCelestial"
+
+[wedding_gown_black]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_black]
+name = "ColorfulDress"
+
+[dark_wizard_black]
+name = "DarkWizard"
+
+[prairie_wind_black]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_black]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_black]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[red_phoenix]
+name = "RedPhoenix"
+
+[red_elegance]
+name = "RedElegance"
+
+[red_celestial]
+name = "RedCelestial"
+
+[wedding_gown_red]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_red]
+name = "ColorfulDress"
+
+[dark_wizard_red]
+name = "DarkWizard"
+
+[prairie_wind_red]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_red]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_red]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[green_phoenix]
+name = "GreenPhoenix"
+
+[green_elegance]
+name = "GreenElegance"
+
+[cyan_celestial]
+name = "CyanCelestial"
+
+[wedding_gown_green]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_green]
+name = "ColorfulDress"
+
+[dark_wizard_green]
+name = "DarkWizard"
+
+[prairie_wind_green]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_green]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_green]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[blue_phoenix]
+name = "BluePhoenix"
+
+[blue_elegance]
+name = "BlueElegance"
+
+[blue_celestial]
+name = "BlueCelestial"
+
+[wedding_gown_blue]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_blue]
+name = "ColorfulDress"
+
+[dark_wizard_blue]
+name = "DarkWizard"
+
+[prairie_wind_blue]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_blue]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_blue]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[purple_phoenix]
+name = "PurplePhoenix"
+
+[purple_elegance]
+name = "PurpleElegance"
+
+[purple_celestial]
+name = "PurpleCelestial"
+
+[wedding_gown_purple]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[colorful_dress_purple]
+name = "ColorfulDress"
+
+[dark_wizard_purple]
+name = "DarkWizard"
+
+[prairie_wind_purple]
+name = "PrairieWind"
+about = "Resplendent dress of the nomadic people in prairie grassland."
+
+[songof_tianshan_purple]
+name = "SongofTianshan"
+about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+
+[royal_dignity_purple]
+name = "RoyalDignity"
+about = "Official dress of the royals of the Ch'ing Dynasty."
+
+[southof_cloud_white]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_white]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_white]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_white]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_white]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[feather_dress]
+name = "FeatherDress"
+about = "Made of feathers. You will feel slim and graceful like flying feathers wearing it."
+
+[heaven_scent_white]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[cherry_blossom]
+name = "CherryBlossom"
+about = "Exquisite like the dance of cherry blossoms in the rain and snow."
+
+[dreamin_flowers_white]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_brown]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_brown]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_brown]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_brown]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_brown]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_brown]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_brown]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_black]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_black]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_black]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_black]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_black]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_black]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_black]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_red]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_red]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_red]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_red]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_red]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_red]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_red]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_green]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_green]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_green]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_green]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_green]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_green]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_green]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_blue]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_blue]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_blue]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_blue]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_blue]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_blue]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_blue]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[southof_cloud_purple]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_purple]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_purple]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_purple]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_purple]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[heaven_scent_purple]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[dreamin_flowers_purple]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[sand_raider]
+name = "SandRaider"
+
+[samurai_legacy]
+name = "SamuraiLegacy"
+about = "The legacy of the noble Samurai will endow you with both physical prowess AND good looks!"
+
+[dusk_romance]
+name = "DuskRomance"
+about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+
+[right_star_suit]
+name = "RightStarSuit"
+about = "This garment perfectly represents the spirit of justice."
+
+[taekwondo_uniform]
+name = "TaekwondoUniform"
+about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[party_dress_lady]
+name = "PartyDress(Lady)"
+about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!"
+
+[caribbean_pirate]
+name = "CaribbeanPirate"
+
+[doctors_jacket]
+name = "Doctor'sJacket"
+about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[delight_of_speed]
+name = "Delight of Speed"
+about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[nobody_suit]
+name = "NobodySuit"
+about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+
+[fancy_azure]
+name = "FancyAzure"
+about = "Embroidered with chinese traditional design, this blue garment shows the royal style."
+
+[christmas_suit]
+name = "ChristmasSuit"
+about = "A blue Santa Claus suit for male players, or a green warm jacket suit for female players."
+
+[flame_robe]
+name = "FlameRobe"
+about = "This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power."
+
+[charming_suit]
+name = "CharmingSuit"
+about = "Wear this suit to show your charm and attract your lover's eyes."
+
+[caribbean_pirate_2]
+name = "CaribbeanPirate"
+
+[fatal_allure]
+name = "FatalAllure"
+
+[christmas_costume]
+name = "ChristmasCostume"
+about = "A classic Santa Claus suit for male players, or a purple warm jacket suit for female players."
+
+[evernight]
+name = "Evernight"
+about = "A garment specially designed for Halloween! Its unique design makes it the most trendy costume for Halloween!"
+
+[punk_rocker]
+name = "PunkRocker"
+about = "This handmade clothing absolutely makes you special and unique."
+
+[beach_suit]
+name = "BeachSuit"
+about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+
+[evening_wear]
+name = "EveningWear"
+about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+
+[white_collar_suit]
+name = "WhiteCollarSuit"
+about = "It's specially designed for white-collar elites, and it shows your grace and wisdom."
+
+[spartans_pride]
+name = "Spartan'sPride"
+about = "The bronze armor of the ultimate ancient warriors, the defenders of Sparta!"
+
+[shanghai_blood_oath]
+name = "ShanghaiBloodOath"
+about = "It's the best time of Shanghai. It's the worst time of Shanghai."
+
+[spartans_pride_2]
+name = "Spartan'sPride"
+about = "The bronze armor of the ultimate ancient warriors, the defenders of Sparta!"
+
+[family_business]
+name = "FamilyBusiness"
+about = "It reminds people of the years when the many families competed for control of the underground."
+
+[phoenix_gown]
+name = "PhoenixGown"
+about = "A Phoenix Gown produced by high quality silk from the mountain and decorated with beautiful gems and jade."
+
+[swallowtail_gown]
+name = "SwallowtailGown"
+about = "A noble dancing dress of the palace. It's special design is sprung from the swallowtail butterfly."
+
+[white_celestial_2]
+name = "WhiteCelestial"
+
+[wedding_gown_2]
+name = "WeddingGown"
+about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[miao_dress]
+name = "MiaoDress"
+about = "A beautiful Miao style garment."
+
+[warlock_robe]
+name = "WarlockRobe"
+about = "A robe of the western warlock with an aura of mystery. Put it on, and you will be protected by a mystic power."
+
+[mongolian_dress]
+name = "MongolianDress"
+about = "A beautiful Mongolian style garment."
+
+[uyghur_dress]
+name = "UyghurDress"
+about = "A beautiful Uyghur style garment."
+
+[manchu_dress_garment]
+name = "ManchuDress"
+about = "A beautiful Manchu style garment."
+
+[korean_dress]
+name = "KoreanDress"
+about = "A beautiful Korean style garment."
+
+[brown_celestial_2]
+name = "BrownCelestial"
+
+[celetial_robe]
+name = "CeletialRobe"
+about = "A Celestial Robe left in the human world by an immortal! You will get above the common and free from vulgarity with it on."
+
+[red_phoenix_2]
+name = "RedPhoenix"
+
+[red_elegance_2]
+name = "RedElegance"
+
+[red_celestial_2]
+name = "RedCelestial"
+
+[green_phoenix_2]
+name = "GreenPhoenix"
+
+[green_elegance_2]
+name = "GreenElegance"
+
+[cyan_celestial_2]
+name = "CyanCelestial"
+
+[blue_celestial_2]
+name = "BlueCelestial"
+
+[phoenix_gown_2]
+name = "PhoenixGown"
+about = "Many beautiful pieces of jade are embroidered on this purple dress!"
+
+[swallow_robe]
+name = "SwallowRobe"
+about = "A splendid outfit that follows the design of the ancient royal dance garments!"
+
+[purple_celestial_2]
+name = "PurpleCelestial"
+
+[southof_cloud_2]
+name = "SouthofCloud"
+about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_2]
+name = "BonfireNight"
+about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_2]
+name = "AngelicalDress"
+about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_2]
+name = "BlueDream"
+about = "For pretty woman only, made of luxurious blue silk."
+
+[moon_orchid_2]
+name = "MoonOrchid"
+about = "Mystic and elegant like the orchid blooming in the moonlight."
+
+[feather_dress_2]
+name = "FeatherDress"
+about = "Made of feathers. You will feel slim and graceful like flying feathers wearing it."
+
+[heaven_scent_2]
+name = "HeavenScent"
+about = "The air is filled with fresh floral fragrance when you are wearing it."
+
+[cherry_blossom_2]
+name = "CherryBlossom"
+about = "Exquisite like the dance of cherry blossoms in the rain and snow."
+
+[dreamin_flowers_2]
+name = "DreaminFlowers"
+about = "It's the most romantic thing for a woman to dream in flowers with her beloved."
+
+[peking_general]
+name = "PekingGeneral"
+about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+
+[monkey_king_gown]
+name = "MonkeyKingGown"
+about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+
+[golden_storm]
+name = "GoldenStorm"
+about = "Limited edition. This is the garment that the Handsome Monkey King got while making havoc in the ocean palace."
+
+[featered_robe]
+name = "FeateredRobe"
+about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+
+[beach_suit_2]
+name = "BeachSuit"
+about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[pure_punk]
+name = "PurePunk"
+about = "Limited edition. This garment is made for those who have the courage to say NO."
+
+[armorof_holy_light]
+name = "ArmorofHolyLight"
+about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor]
+name = "WarriorArmor"
+about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor]
+name = "FighterArmor"
+about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[ancient_beauty]
+name = "AncientBeauty"
+about = "A beautiful garment for charming ladies."
+
+[ancient_general]
+name = "AncientGeneral"
+about = "A special garment for the man with invincible power."
+
+[blood_thirst]
+name = "BloodThirst"
+about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[christmas_garment]
+name = "ChristmasGarment"
+about = "Cute garment which is a necessity for Christmas."
+
+[anniversary_suit_female]
+name = "AnniversarySuit(Female)"
+about = "Limited edition. Specially made for 9th anniversary."
+
+[graceful_beauty]
+name = "GracefulBeauty"
+about = "This garment can fully show a lady's grace."
+
+[anniversary_suit_female_2]
+name = "AnniversarySuit(Female)"
+about = "Limited edition. Specially made for 9th anniversary."
+
+[sober_dark]
+name = "SoberDark"
+about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+
+[cherry_rose]
+name = "CherryRose"
+about = "An elegant suit for evening parties. You will attract enviable eyes, no matter where you go with it."
+
+[beach_suit_3]
+name = "BeachSuit"
+about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[fairy_garment]
+name = "FairyGarment"
+about = "A gorgeous looking fairy dress."
+
+[beach_suit_4]
+name = "BeachSuit"
+about = "Limited. Once wearing it, you will feel like enjoying the beautiful sea and the pleasant sunshine."
+
+[fairy_tale]
+name = "FairyTale"
+about = "A Fairy Tale garment for the most charming ladies."
+
+[unique_fairy_tale]
+name = "UniqueFairyTale"
+about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying on the sky."
+
+[splendid_fairy_tale]
+name = "SplendidFairyTale"
+about = "Presented to VIP6 heroes. Made of splendid feathers, this garment perfectly reveals the elegance of super heroes."
+
+[right_star_suit_2]
+name = "RightStarSuit"
+about = "This garment perfectly represents the spirit of justice."
+
+[blood_thirst_2]
+name = "BloodThirst"
+about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_3]
+name = "BloodThirst"
+about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_4]
+name = "BloodThirst"
+about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_5]
+name = "BloodThirst"
+about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[delightof_speed]
+name = "DelightofSpeed"
+about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[doctors_jacket_2]
+name = "Doctor'sJacket"
+about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[evening_wear_2]
+name = "EveningWear"
+about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+
+[party_dress_lady_2]
+name = "PartyDress(Lady)"
+about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+
+[taekwondo_uniform_2]
+name = "TaekwondoUniform"
+about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[beach_suit_5]
+name = "BeachSuit"
+about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+
+[delightof_speed_2]
+name = "DelightofSpeed"
+about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[doctors_jacket_3]
+name = "Doctor'sJacket"
+about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[evening_wear_3]
+name = "EveningWear"
+about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+
+[feather_dress_3]
+name = "FeatherDress"
+about = "Made of feathers. You will feel slim and graceful like flying feathers wearing it."
+
+[monkey_king_gown_2]
+name = "MonkeyKingGown"
+about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+
+[party_dress_lady_3]
+name = "PartyDress(Lady)"
+about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+
+[punk_rocker_2]
+name = "PunkRocker"
+about = "This handmade clothing absolutely makes you special and unique."
+
+[taekwondo_uniform_3]
+name = "TaekwondoUniform"
+about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[peking_general_2]
+name = "PekingGeneral"
+about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+
+[spartans_pride_3]
+name = "Spartan'sPride"
+about = "The bronze armor of the ultimate ancient warriors, the defenders of Sparta!"
+
+[beach_suit_6]
+name = "BeachSuit"
+about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+
+[holy_armor]
+name = "HolyArmor"
+about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor_2]
+name = "WarriorArmor"
+about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor_2]
+name = "FighterArmor"
+about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[beach_suit_7]
+name = "BeachSuit"
+about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[chinese_wedding_gown]
+name = "ChineseWeddingGown"
+about = "For wedding ceremony."
+
+[errantry_robe]
+name = "ErrantryRobe"
+about = "Made for knights-errant, which stands for justice."
+
+[matador_suit]
+name = "MatadorSuit"
+about = "Matador's favorite, which is made of denim."
+
+[ivory_robe]
+name = "IvoryRobe"
+about = "With delicate pattern, this robe in pure white is well tailored to show off the wearer's grace and dignity."
+
+[christmas_carnival]
+name = "ChristmasCarnival"
+
+[christmas_garment_2]
+name = "ChristmasGarment"
+about = "Cute garment which is a necessity for Christmas."
+
+[western_wedding_gown]
+name = "WesternWeddingGown"
+about = "For wedding ceremony."
+
+[police_uniform]
+name = "PoliceUniform"
+about = "A dark and neat uniform."
+
+[dream_garment]
+name = "DreamGarment"
+about = "Specially designed for you. Thank you for sharing CO with your friends."
+
+[dancing_dress]
+name = "DancingDress"
+about = "A casual dress with youthful vigor."
+
+[classy_suit]
+name = "ClassySuit"
+about = "Perfectly tailored, this formal suit uses classical black to show off the wearer's grace."
+
+[featered_robe_2]
+name = "FeateredRobe"
+about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+
+[nobody_suit_2]
+name = "NobodySuit"
+about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+
+[family_business_2]
+name = "FamilyBusiness"
+about = "It reminds people of the years when the many families competed for control of the underground."
+
+[pure_punk_2]
+name = "PurePunk"
+about = "Limited edition. This garment is made for those who have the courage to say NO."
+
+[fairy_tale_2]
+name = "FairyTale"
+about = "A Fairy Tale garment for the most charming ladies."
+
+[christmas_suit_2]
+name = "ChristmasSuit"
+about = "Cute garment which is a necessity for Christmas."
+
+[dark_wizard_2]
+name = "DarkWizard"
+
+[good_luck_2]
+name = "GoodLuck"
+
+[peking_general_3]
+name = "PekingGeneral"
+about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+
+[sand_raider_2]
+name = "SandRaider"
+
+[dusk_romance_2]
+name = "DuskRomance"
+about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+
+[punk_rocker_3]
+name = "PunkRocker"
+about = "This handmade clothing absolutely makes you special and unique."
+
+[supreme_fairy_tale]
+name = "SupremeFairyTale"
+about = "Presented to VIP7 heroes. This celestial garment delivers a sense of usual dignity."
+
+[indian_legend]
+name = "IndianLegend"
+about = "A special Indian-style garment."
+
+[wizard_robe]
+name = "WizardRobe"
+about = "A robe embroidered with ancient wizard spells."
+
+[golden_dream]
+name = "GoldenDream"
+about = "Made of rare materials, this garment in golden perfectly show the owner's elegance."
+
+[sober_dark_2]
+name = "SoberDark"
+about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+
+[holy_armor_2]
+name = "HolyArmor"
+about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor_3]
+name = "WarriorArmor"
+about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor_3]
+name = "FighterArmor"
+about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[good_luck_white]
+name = "GoodLuck"
+
+[divine_robe]
+name = "DivineRobe"
+
+[good_luck_black]
+name = "GoodLuck"
+
+[good_luck_red]
+name = "GoodLuck"
+
+[good_luck_green]
+name = "GoodLuck"
+
+[good_luck_blue]
+name = "GoodLuck"
+
+[good_luck_purple]
+name = "GoodLuck"
+
+[dreamy_fairy_suit]
+name = "DreamyFairySuit"
+about = "This rare garment was made from ancient fairy tales and the softest fabric. Wear it to start your own dream!"
+
+[dreamy_fairy_suit_2]
+name = "DreamyFairySuit"
+about = "This rare garment was made from ancient fairy tales and the softest fabric. Wear it to start your own dream!"
+
+[anniversary_suit_male]
+name = "AnniversarySuit(Male)"
+about = "Limited edition. Specially made for 9th anniversary."
+
+[assassin_suit]
+name = "AssassinSuit"
+about = "A cool garment that suits a merciless killer."
+
+[anniversary_suit_male_2]
+name = "AnniversarySuit(Male)"
+about = "Limited edition. Specially made for 9th anniversary."
+
+[beggars_rags]
+name = "Beggar'sRags"
+about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform]
+name = "SchoolUniform"
+about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[fairy_garment_2]
+name = "FairyGarment"
+about = "A gorgeous looking fairy dress."
+
+[beggars_rags_2]
+name = "Beggar'sRags"
+about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform_2]
+name = "SchoolUniform"
+about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[fairy_garment_3]
+name = "FairyGarment"
+about = "A gorgeous looking fairy dress."
+
+[fairy_garment_4]
+name = "FairyGarment"
+about = "A gorgeous looking fairy dress."
+
+[college_suit]
+name = "CollegeSuit"
+about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[wizard_robe_2]
+name = "WizardRobe"
+about = "A robe embroidered with ancient wizard spells."
+
+[frost_wizard]
+name = "FrostWizard"
+
+[wizard_robe_3]
+name = "WizardRobe"
+about = "A robe embroidered with ancient wizard spells."
+
+[fox_spirit]
+name = "FoxSpirit"
+
+[foxy_goblin]
+name = "FoxyGoblin"
+about = "To memorialize the beauty of a charming fox lady in the designer's dream, he spent a life time designing this garment."
+
+[frost_wizard_2]
+name = "FrostWizard"
+
+[college_suit_2]
+name = "CollegeSuit"
+about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[college_suit_3]
+name = "CollegeSuit"
+about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[color_of_wind]
+name = "ColorOfWind"
+about = "It's a special grament made for the anniversary. Thank you for everything."
+
+[cogsofthe_heart]
+name = "CogsoftheHeart"
+about = "It presents dignified love in black, speaking out the promise of never making the lover cry."
+
+[twin_bliss]
+name = "TwinBliss"
+about = "The classic will never fade away."
+
+[winner_take_all]
+name = "Winner-take-all"
+about = "It's a well-made garment for the honorable winners. Yes, winner takes all, always."
+
+[wizard_robe_4]
+name = "WizardRobe"
+about = "A robe embroidered with ancient wizard spells."
+
+[beggars_rags_3]
+name = "Beggar'sRags"
+about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform_3]
+name = "SchoolUniform"
+about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[broom]
+name = "Broom"
+about = "It's a common broom with a long handle."
+
+[blue_guitar]
+name = "BlueGuitar"
+about = "It's a blue guitar, a must for singers."
+
+[iron_will_flag]
+name = "IronWillFlag"
+about = "For people with an iron will."
+
+[dragon_bone]
+name = "DragonBone"
+about = "It's a dragon bone that is as hard as iron."
+
+[oar]
+name = "Oar"
+about = "It's an Oar made of first-class mahogony."
+
+[pipa]
+name = "Pipa"
+about = "A traditional music instrument of Twin City."
+
+[palm_leaf_fan]
+name = "PalmLeafFan"
+about = "A delicate and beautiful fan made of palm leaves."
+
+[iron_shovel]
+name = "IronShovel"
+about = "An iron shovel may come in handy in winter, when you need to shovel paths through snow."
+
+[frozen_tuna]
+name = "FrozenTuna"
+about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick]
+name = "IceStick"
+about = "A strange stick. Maybe you can play ice hockey with it."
+
+[broom_2]
+name = "Broom"
+about = "It's a common broom with a long handle."
+
+[blue_guitar_2]
+name = "BlueGuitar"
+about = "It's a blue guitar, a must for singers."
+
+[iron_will_flag_2]
+name = "IronWillFlag"
+about = "For people with an iron will."
+
+[dragon_bone_2]
+name = "DragonBone"
+about = "It's a dragon bone that is as hard as iron."
+
+[oar_2]
+name = "Oar"
+about = "It's an Oar made of first-class mahogony."
+
+[pipa_2]
+name = "Pipa"
+about = "A traditional music instrument of Twin City."
+
+[palm_leaf_fan_2]
+name = "PalmLeafFan"
+about = "A delicate and beautiful fan made of palm leaves."
+
+[iron_shovel_2]
+name = "IronShovel"
+about = "An iron shovel may come in handy in winter, when you need to shovel paths through snow."
+
+[frozen_tuna_2]
+name = "FrozenTuna"
+about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick_2]
+name = "IceStick"
+about = "A strange stick. Maybe you can play ice hockey with it."
+
+[broom_3]
+name = "Broom"
+about = "It's a common broom with a long handle."
+
+[blue_guitar_3]
+name = "BlueGuitar"
+about = "It's a blue guitar, a must for singers."
+
+[iron_will_flag_3]
+name = "IronWillFlag"
+about = "For people with an iron will."
+
+[dragon_bone_3]
+name = "DragonBone"
+about = "It's a dragon bone that is as hard as iron."
+
+[oar_3]
+name = "Oar"
+about = "It's an Oar made of first-class mahogony."
+
+[pipa_3]
+name = "Pipa"
+about = "A traditional music instrument of Twin City."
+
+[palm_leaf_fan_3]
+name = "PalmLeafFan"
+about = "A delicate and beautiful fan made of palm leaves."
+
+[iron_shovel_3]
+name = "IronShovel"
+about = "An iron shovel may come in handy in winter, when you need to shovel paths through snow."
+
+[frozen_tuna_3]
+name = "FrozenTuna"
+about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick_3]
+name = "IceStick"
+about = "A strange stick. Maybe you can play ice hockey with it."
+
+[vikings_flag]
+name = "Viking'sFlag"
+about = "It used to belong to the Vikings."
+
+[black_pearl_flag]
+name = "BlackPearlFlag"
+about = "It was the flag of the Black Pearl."
+
+[crazy_jacks_flag]
+name = "CrazyJack'sFlag"
+about = "Only a real pirate knows the power of it."
+
+[captain_kidds_flag]
+name = "CaptainKidd'sFlag"
+about = "The famous Captain Kidd once used this flag on his boat."
+
+[drakes_flag]
+name = "Drake'sFlag"
+about = "Drake used to own this flag and conquered the sea."
+
+[vikings_flag_2]
+name = "Viking'sFlag"
+about = "It used to belong to the Vikings."
+
+[black_pearl_flag_2]
+name = "BlackPearlFlag"
+about = "It was the flag of the Black Pearl."
+
+[crazy_jacks_flag_2]
+name = "CrazyJack'sFlag"
+about = "Only a real pirate knows the power of it."
+
+[captain_kidds_flag_2]
+name = "CaptainKidd'sFlag"
+about = "The famous Captain Kidd once used this flag on his boat."
+
+[drakes_flag_2]
+name = "Drake'sFlag"
+about = "Drake used to own this flag and conquered the sea."
+
+[broom_4]
+name = "Broom"
+about = "It's a common broom with a long handle."
+
+[palm_leaf_fan_4]
+name = "PalmLeafFan"
+about = "A delicate and beautiful fan made of palm leaves."
+
+[divine_gun]
+name = "DivineGun"
+about = "This powerful gun was designed for a team of ancient royal guards."
+
+[rodof_roses]
+name = "RodofRoses"
+about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+
+[floral_heart]
+name = "FloralHeart"
+about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+
+[carp_fish_pole]
+name = "CarpFishPole"
+
+[special_oar]
+name = "SpecialOar"
+
+[wrench]
+name = "Wrench"
+about = "It's a heavy wrench."
+
+[wooden_club]
+name = "WoodenClub"
+about = "This wooden club often gives off a sweet odor."
+
+[umbrella]
+name = "Umbrella"
+about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
+
+[blowfish]
+name = "Blowfish"
+about = "Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron."
+
+[feather_duster]
+name = "FeatherDuster"
+
+[spatula]
+name = "Spatula"
+
+[invincible_fist]
+name = "InvincibleFist"
+
+[fish_pole]
+name = "FishPole"
+
+[pan]
+name = "Pan"
+
+[handbag]
+name = "Handbag"
+
+[backpack]
+name = "Backpack"
+
+[sports_bag]
+name = "SportsBag"
+
+[bunny]
+name = "Bunny"
+
+[good_evening_bear]
+name = "GoodEveningBear"
+
+[rod]
+name = "Rod"
+
+[clap]
+name = "Clap"
+
+[heavy_hammer]
+name = "HeavyHammer"
+
+[light_saber]
+name = "LightSaber"
+about = "This shiny saber will help you catch people's eyes around you."
+
+[tennis_racket]
+name = "TennisRacket"
+
+[ape_city_ham]
+name = "ApeCityHam"
+
+[wrench_2]
+name = "Wrench"
+about = "It's a heavy wrench."
+
+[wooden_club_2]
+name = "WoodenClub"
+about = "This wooden club often gives off a sweet odor."
+
+[umbrella_2]
+name = "Umbrella"
+about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
+
+[blowfish_2]
+name = "Blowfish"
+about = "Dried in the bright sunlight over the Desert, the Mackerel makes a good weapon for it's as hard as iron."
+
+[feather_duster_2]
+name = "FeatherDuster"
+
+[spatula_2]
+name = "Spatula"
+
+[invincible_fist_2]
+name = "InvincibleFist"
+
+[fish_pole_2]
+name = "FishPole"
+
+[pan_2]
+name = "Pan"
+
+[handbag_2]
+name = "Handbag"
+
+[backpack_2]
+name = "Backpack"
+
+[sports_bag_2]
+name = "SportsBag"
+
+[bunny_2]
+name = "Bunny"
+
+[good_evening_bear_2]
+name = "GoodEveningBear"
+
+[rod_2]
+name = "Rod"
+
+[clap_2]
+name = "Clap"
+
+[heavy_hammer_2]
+name = "HeavyHammer"
+
+[light_saber_2]
+name = "LightSaber"
+
+[tennis_racket_2]
+name = "TennisRacket"
+
+[ape_city_ham_2]
+name = "ApeCityHam"
+
+[charming_rose]
+name = "CharmingRose"
+
+[fish_pole_3]
+name = "FishPole"
+
+[tennis_racket_3]
+name = "TennisRacket"
+
+[caribbean_flag]
+name = "CaribbeanFlag"
+about = "One of the most famous pirate flag."
+
+[blackbeards_flag]
+name = "Blackbeard'sFlag"
+about = "It used to belong to the evil Blackbeard."
+
+[pirate_kings_flag]
+name = "PirateKing'sFlag"
+about = "Only a real pirate knows the power of it."
+
+[captain_morgans_flag]
+name = "CaptainMorgan'sFlag"
+about = "The famous Captain Morgan once used this flag on his boat."
+
+[eriks_flag]
+name = "Erik'sFlag"
+about = "Eric the Red used to own this flag and conquered the sea."
+
+[wrench_3]
+name = "Wrench"
+about = "It's a heavy wrench."
+
+[wooden_club_3]
+name = "WoodenClub"
+about = "This wooden club often gives off a sweet odor."
+
+[umbrella_3]
+name = "Umbrella"
+about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
+
+[blowfish_3]
+name = "Blowfish"
+about = "Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron."
+
+[feather_duster_3]
+name = "FeatherDuster"
+
+[spatula_3]
+name = "Spatula"
+
+[invincible_fist_3]
+name = "InvincibleFist"
+
+[fish_pole_4]
+name = "FishPole"
+
+[pan_3]
+name = "Pan"
+
+[handbag_3]
+name = "Handbag"
+
+[backpack_3]
+name = "Backpack"
+
+[sports_bag_3]
+name = "SportsBag"
+
+[bunny_3]
+name = "Bunny"
+
+[good_evening_bear_3]
+name = "GoodEveningBear"
+
+[rod_3]
+name = "Rod"
+
+[clap_3]
+name = "Clap"
+
+[heavy_hammer_3]
+name = "HeavyHammer"
+
+[light_saber_3]
+name = "LightSaber"
+about = "This shiny saber will help you catch people's eyes around you."
+
+[tennis_racket_4]
+name = "TennisRacket"
+
+[ape_city_ham_3]
+name = "ApeCityHam"
+
+[caribbean_flag_2]
+name = "CaribbeanFlag"
+about = "One of the most famous pirate flag."
+
+[blackbeards_flag_2]
+name = "Blackbeard'sFlag"
+about = "It used to belong to the evil Blackbeard."
+
+[pirate_kings_flag_2]
+name = "PirateKing'sFlag"
+about = "Only a real pirate knows the power of it."
+
+[captain_morgans_flag_2]
+name = "CaptainMorgan'sFlag"
+about = "The famous Captain Morgan once used this flag on his boat."
+
+[eriks_flag_2]
+name = "Erik'sFlag"
+about = "Eric the Red used to own this flag and conquered the sea."
+
+[sports_bag_4]
+name = "SportsBag"
+about = "A colorful bag that is useful while hunting outside."
+
+[light_saber_4]
+name = "LightSaber"
+about = "This shiny saber will help you catch people's eyes around you."
+
+[cunning_spirit]
+name = "CunningSpirit"
+about = "It belonged to a cattle spirit in the heaven before."
+
+[cloud_dragon]
+name = "CloudDragon"
+about = "It was the dragon spirit's favorite."
+
+[love_confession]
+name = "LoveConfession"
+about = "Be brave to confess your love!"
+
+[love_blossom]
+name = "LoveBlossom"
+about = "Hope your passion never fade and the blossom of love never wither."
+
+[cloudy_dragon]
+name = "CloudyDragon"
+
+[golden_dragon_hammer]
+name = "GoldenDragonHammer"
+about = "By gathering the spirits of the Divine Dragons inside, this hammer can break any blocks into scrap."
+
+[rodof_roses_2]
+name = "RodofRoses"
+about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+
+[floral_heart_2]
+name = "FloralHeart"
+about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+
+[cucumber_hammer]
+name = "CucumberHammer"
+
+[cat_hammer]
+name = "CatHammer"
+
+[racoon_racket]
+name = "RacoonRacket"
+
+[ultra_racket]
+name = "UltraRacket"
+
+[wooden_bow]
+name = "WoodenBow"
+
+[love_bow]
+name = "LoveBow"
+
+[sea_horse]
+name = "SeaHorse"
+
+[harp]
+name = "Harp"
+about = "This is a delicate harp and also a sharp weapon."
+
+[force_bow]
+name = "ForceBow"
+
+[conqueror_bow]
+name = "ConquerorBow"
+about = "Wear it to stimulate the desire of conquest deeply in your mind."
+
+[wooden_bow_2]
+name = "WoodenBow"
+
+[love_bow_2]
+name = "LoveBow"
+
+[sea_horse_2]
+name = "SeaHorse"
+
+[harp_2]
+name = "Harp"
+
+[force_bow_2]
+name = "ForceBow"
+
+[sea_horse_3]
+name = "SeaHorse"
+
+[wooden_bow_3]
+name = "WoodenBow"
+
+[love_bow_3]
+name = "LoveBow"
+
+[harp_3]
+name = "Harp"
+about = "This is a delicate harp and also a sharp weapon."
+
+[force_bow_3]
+name = "ForceBow"
+
+[harp_4]
+name = "Harp"
+about = "This is a delicate harp and also a sharp weapon."
+
+[sea_horse_4]
+name = "SeaHorse"
+
+[wok]
+name = "Wok"
+
+[turtle_shell]
+name = "TurtleShell"
+
+[love_shield]
+name = "LoveShield"
+
+[sun_flower]
+name = "SunFlower"
+
+[wheel]
+name = "Wheel"
+
+[puzzle_shield]
+name = "PuzzleShield"
+about = "There is a confused face drawn on this wooden shield."
+
+[beard_mask]
+name = "BeardMask"
+about = "This mask gives a sense of righteousness, holding the function of exorcism."
+
+[wok_2]
+name = "Wok"
+
+[turtle_shell_2]
+name = "TurtleShell"
+
+[love_shield_2]
+name = "LoveShield"
+
+[sun_flower_2]
+name = "SunFlower"
+
+[wheel_2]
+name = "Wheel"
+
+[arcane_shield]
+name = "ArcaneShield"
+about = "A rough shield with a weird word on it."
+
+[turtle_shell_3]
+name = "TurtleShell"
+
+[love_shield_3]
+name = "LoveShield"
+
+[sun_flower_3]
+name = "SunFlower"
+
+[wheel_3]
+name = "Wheel"
+
+[puzzle_shield_2]
+name = "PuzzleShield"
+
+[frozen_tuna_4]
+name = "FrozenTuna"
+about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick_4]
+name = "IceStick"
+about = "A strange stick. Maybe you can play ice hockey with it."
+
+[wrench_4]
+name = "Wrench"
+about = "It's a heavy wrench."
+
+[wooden_club_4]
+name = "WoodenClub"
+about = "This wooden club often gives off a sweet odor."
+
+[harp_5]
+name = "Harp"
+
+[turtle_shell_4]
+name = "TurtleShell"
+
+[door_panel]
+name = "DoorPanel"
+about = "A rough door panel with a strange character on it."
+
+[wok_3]
+name = "Wok"
+
+[wheel_4]
+name = "Wheel"

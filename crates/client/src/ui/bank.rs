@@ -328,11 +328,11 @@ impl Ui {
                     return;
                 };
                 if amount == 0 {
-                    self.notice("bank_amount", "");
+                    self.notice("bank_amount");
                     return;
                 }
                 if amount > if deposit { self.silver } else { b.data.silver } {
-                    self.notice("no_silver", "");
+                    self.notice("no_silver");
                     return;
                 }
                 self.bank_acts.push(if deposit {
@@ -375,7 +375,7 @@ impl Ui {
                 return true;
             };
             let Some(cell) = (0..t.slots.len()).find(|&c| t.fits(c, stack.id, None)) else {
-                self.notice("bank_full", "");
+                self.notice("bank_full");
                 return true;
             };
             BankSlot::Tab(i, cell)

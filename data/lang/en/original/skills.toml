@@ -1,0 +1,5734 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. Named effects, by `magiceffect.ini`.
+
+[10000]
+Name = "Thunder"
+Desc = "Upgradable"
+DescEx = "Magic attack"
+
+[10001]
+Desc = "Upgrade after lvl 10"
+DescEx = "Magic attack"
+
+[10002]
+Desc = "Upgrade after lvl 20"
+DescEx = "Magic attack"
+
+[10003]
+Desc = "Upgrade after lvl 30"
+DescEx = "Magic attack"
+
+[10004]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[10010]
+Name = "Fire"
+Desc = "Upgrade after lvl 40"
+DescEx = "Magic attack"
+
+[10011]
+Desc = "Upgrade after lvl 60"
+DescEx = "Magic attack"
+
+[10012]
+Desc = "Upgrade after lvl 70"
+DescEx = "Magic attack"
+
+[10013]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[10020]
+Name = "Tornado"
+Desc = "Upgradable after Level 90."
+DescEx = "Attack single target. M-Attack: +505. Cost: 32 MP."
+
+[10021]
+Desc = "Upgrade after lvl 100"
+DescEx = "Magic attack"
+
+[10022]
+Desc = "Upgrade after lvl 110"
+DescEx = "Magic attack"
+
+[10023]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[10050]
+Name = "Cure"
+Desc = "Upgradable"
+DescEx = "Recover HP"
+
+[10051]
+Desc = "Upgrade after lvl 10"
+DescEx = "Recover HP"
+
+[10052]
+Desc = "Upgrade after lvl 20"
+DescEx = "Recover HP"
+
+[10053]
+Desc = "Upgrade after lvl 30"
+DescEx = "Recover HP"
+
+[10054]
+Desc = "Fixed"
+DescEx = "Recover HP"
+
+[10100]
+Name = "Lightning"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[10150]
+Name = "Accuracy"
+Desc = "Fixed"
+DescEx = "Increase hit rate"
+
+[10200]
+Name = "Shield"
+Desc = "Fixed"
+DescEx = "Increase defense"
+
+[10210]
+Name = "Fortress"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[10250]
+Name = "Superman"
+Desc = "Fixed"
+DescEx = "XP skill. Increases the damage on monsters by 10 times while under XP status."
+
+[10300]
+Name = "Thunder"
+Desc = "Upgradable"
+DescEx = "Magic attack"
+
+[10400]
+Name = "Roar"
+Desc = "Fixed"
+DescEx = "Increase all teammates' XP"
+
+[10450]
+Name = "FastBlade"
+Desc = "Upgradable at level 40"
+DescEx = "Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina."
+
+[10451]
+Desc = "Upgradable at level 50"
+DescEx = "DescEx=Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 5 paces in a row. Cause 115% damage on each target. Cost: 20 Stamina."
+
+[10452]
+Desc = "Upgradable at level 60"
+DescEx = "DescEx=Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 6 paces in a row. Cause 120% damage on each target. Cost: 20 Stamina."
+
+[10453]
+Desc = "Upgradable at level 70"
+DescEx = "DescEx=Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 7 paces in a row. Cause 125% damage on each target. Cost: 20 Stamina."
+
+[10454]
+Desc = "Not Upgradable"
+DescEx = "DescEx=Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 8 paces in a row. Cause 130% damage on each target. Cost: 20 Stamina."
+
+[10460]
+Name = "ScentSword"
+Desc = "Upgradable at level 40"
+DescEx = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina."
+
+[10461]
+Desc = "Upgradable at level 50"
+DescEx = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 5 paces in a row. Cause 115% damage on each target. Cost: 20 Stamina."
+
+[10462]
+Desc = "Upgradable at level 60"
+DescEx = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 6 paces in a row. Cause 120% damage on each target. Cost: 20 Stamina."
+
+[10463]
+Desc = "Upgradable at level 70"
+DescEx = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 7 paces in a row. Cause 125% damage on each target. Cost: 20 Stamina."
+
+[10464]
+Desc = "Not Upgradable"
+DescEx = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 8 paces in a row. Cause 130% damage on each target. Cost: 20 Stamina."
+
+[10500]
+Name = "Revive"
+Desc = "Fixed"
+DescEx = "Revive"
+
+[10510]
+Name = "Dash"
+Desc = "Fixed"
+DescEx = "Knock back and attack the target"
+
+[10550]
+Name = "HealingRain"
+Desc = "Upgrade after lvl 40"
+DescEx = "Recover all teammates' HP"
+
+[10551]
+Desc = "Upgrade after lvl 50"
+DescEx = "Recover all teammates' HP"
+
+[10552]
+Desc = "Upgrade after lvl 60"
+DescEx = "Recover all teammates' HP"
+
+[10553]
+Desc = "Upgrade after lvl 70"
+DescEx = "Recover all teammates' HP"
+
+[10554]
+Desc = "Fixed"
+DescEx = "Recover all teammates' HP"
+
+[10600]
+Name = "Summon"
+Desc = "Fixed"
+DescEx = "Summon your teammates"
+
+[10650]
+Name = "Dispel"
+Desc = "Fixed"
+
+[10700]
+Name = "AdvancedDispel"
+Desc = "Fixed"
+
+[10750]
+Name = "Invisibility"
+Desc = "Upgrade after lvl 60"
+DescEx = "Invisible for 20 secs"
+
+[10751]
+Desc = "Upgrade after lvl 70"
+DescEx = "Invisible for 30 secs"
+
+[10752]
+Desc = "Upgrade after lvl 80"
+DescEx = "Invisible for 40 secs"
+
+[10753]
+Desc = "Upgrade after lvl 90"
+DescEx = "Invisible for 50 secs"
+
+[10754]
+Desc = "Fixed"
+DescEx = "Invisible for 60 secs"
+
+[10800]
+Name = "RandomTeleport"
+Desc = "Fixed"
+
+[10850]
+Name = "StarofAccuracy"
+Desc = "Upgrade after lvl 40"
+DescEx = "Accuracy increased by 10 percent in 60 secs"
+
+[10851]
+Desc = "Upgrade after lvl 40"
+DescEx = "Accuracy increased by 15 percent in 65 secs"
+
+[10852]
+Desc = "Upgrade after lvl 40"
+DescEx = "Accuracy increased by 20 percent in 70 secs"
+
+[10853]
+Desc = "Upgrade after lvl 60"
+DescEx = "Accuracy increased by 25 percent in 75 secs"
+
+[10854]
+Desc = "Fixed"
+DescEx = "Accuracy increased by 30 percent in 80 secs"
+
+[10900]
+Name = "MagicShield"
+Desc = "Upgrade after lvl 50"
+DescEx = "Defense increased by 10 percent in 60 secs"
+
+[10901]
+Desc = "Upgrade after lvl 50"
+DescEx = "Defense increased by 15 percent in 65 secs"
+
+[10902]
+Desc = "Upgrade after lvl 50"
+DescEx = "Defense increased by 20 percent in 70 secs"
+
+[10903]
+Desc = "Upgrade after lvl 60"
+DescEx = "Defense increased by 25 percent in 75 secs"
+
+[10904]
+Desc = "Fixed"
+DescEx = "Defense increased by 30 percent in 80 secs"
+
+[10950]
+Name = "Stigma"
+Desc = "Upgrade after lvl 55"
+DescEx = "Attack increased by 10 percent in 60 secs"
+
+[10951]
+Desc = "Upgrade after lvl 55"
+DescEx = "Attack increased by 15 percent in 65 secs"
+
+[10952]
+Desc = "Upgrade after lvl 55"
+DescEx = "Attack increased by 20 percent in 70 secs"
+
+[10953]
+Desc = "Upgrade after lvl 60"
+DescEx = "Attack increased by 25 percent in 75 secs"
+
+[10954]
+Desc = "Fixed"
+DescEx = "Attack increased by 30 percent in 80 secs"
+
+[11000]
+Name = "Pray"
+Desc = "Fixed"
+DescEx = "Revive a teammate"
+
+[11050]
+Name = "Restore"
+Desc = "Fixed"
+DescEx = "Revive"
+
+[11100]
+Name = "Cyclone"
+Desc = "Fixed"
+DescEx = "+Attack frequency"
+
+[11150]
+Name = "Hercules"
+Desc = "Upgradable at level 40"
+DescEx = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 85% damage on all targets within 3 paces. Cost: 30 Stamina."
+
+[11151]
+Desc = "Upgradable at level 50"
+DescEx = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 85% damage on all targets within 4 paces. Cost: 30 Stamina."
+
+[11152]
+Desc = "Upgradable at level 60"
+DescEx = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 85% damage on all targets within 5 paces. Cost: 30 Stamina."
+
+[11153]
+Desc = "Upgradable at level 70"
+DescEx = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 90% damage on all targets within 5 paces. Cost: 30 Stamina."
+
+[11154]
+Desc = "Not Upgradable"
+DescEx = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 90% damage on all targets within 6 paces. Cost: 30 Stamina."
+
+[11200]
+Name = "FireCircle"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[11201]
+Name = "FireArista"
+Desc = "Upgrade after lvl 75"
+DescEx = "Area attack"
+
+[11202]
+Name = "Blaze"
+Desc = "Upgrade after lvl 85"
+DescEx = "Area attack"
+
+[11203]
+Name = "Inferno"
+Desc = "Fixed"
+DescEx = "+Attack range"
+
+[11250]
+Name = "Volcano"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[11500]
+Name = "FireRing"
+Desc = "Upgrade after lvl 55"
+DescEx = "Magic attack"
+
+[11501]
+Desc = "Upgrade after lvl 65"
+DescEx = "Magic attack"
+
+[11502]
+Desc = "Upgrade after lvl 75"
+DescEx = "Magic attack"
+
+[11503]
+Desc = "Upgrade after lvl 85"
+DescEx = "Magic attack"
+
+[11504]
+Name = "FireBall"
+Desc = "Upgrade after lvl 95"
+DescEx = "Magic attack"
+
+[11505]
+Name = "FireBall"
+Desc = "Upgrade after lvl 105"
+DescEx = "Magic attack"
+
+[11506]
+Name = "FireBall"
+Desc = "Upgrade after lvl 115"
+DescEx = "Magic attack"
+
+[11507]
+Name = "FireBall"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[11600]
+Name = "Bomb"
+Desc = "Upgrade after lvl 82"
+DescEx = "Magic attack"
+
+[11601]
+Desc = "Upgrade after lvl 102"
+DescEx = "Magic attack"
+
+[11602]
+Desc = "Upgrade after lvl 112"
+DescEx = "Magic attack"
+
+[11603]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[11650]
+Name = "FireofHell"
+Desc = "Upgradable after Level 84."
+DescEx = "Attack all targets within 3 spaces, increasing M-Attack by 180. Cost: 120 MP."
+
+[11651]
+Desc = "Upgrade after lvl 106"
+DescEx = "Magic attack"
+
+[11652]
+Desc = "Upgrade after lvl 113"
+DescEx = "Magic attack"
+
+[11653]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[11700]
+Name = "Nectar"
+Desc = "Upgrade after lvl 94"
+DescEx = "Recover teammates' HP"
+
+[11701]
+Desc = "Upgrade after lvl 104"
+DescEx = "Recover teammates' HP"
+
+[11702]
+Desc = "Upgrade after lvl 114"
+DescEx = "Recover teammates' HP"
+
+[11703]
+Desc = "Upgrade after lvl 118"
+DescEx = "Recover teammates' HP"
+
+[11704]
+Desc = "Fixed"
+DescEx = "Recover teammates' HP"
+
+[11750]
+Name = "AdvancedCure"
+Desc = "Upgradable"
+DescEx = "Recover HP"
+
+[11751]
+Desc = "Upgrade after lvl 91"
+DescEx = "Recover HP"
+
+[11752]
+Desc = "Upgrade after lvl 101"
+DescEx = "Recover HP"
+
+[11753]
+Desc = "Upgrade after lvl 111"
+DescEx = "Recover HP"
+
+[11754]
+Desc = "Fixed"
+DescEx = "Recover HP"
+
+[11800]
+Name = "FireMeteor"
+Desc = "Upgrade after lvl 52"
+DescEx = "Magic attack"
+
+[11801]
+Desc = "Upgrade after lvl 62"
+DescEx = "Magic attack"
+
+[11802]
+Desc = "Upgrade after lvl 72"
+DescEx = "Magic attack"
+
+[11803]
+Desc = "Upgrade after lvl 82"
+DescEx = "Magic attack"
+
+[11804]
+Desc = "Upgrade after lvl 92"
+DescEx = "Magic attack"
+
+[11805]
+Desc = "Upgrade after lvl 105"
+DescEx = "Magic attack"
+
+[11806]
+Desc = "Upgrade after lvl 115"
+DescEx = "Magic attack"
+
+[11807]
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[11900]
+Name = "SpiritHealing"
+Desc = "Upgrade after lvl 40"
+DescEx = "Recover HP"
+
+[11901]
+Desc = "Upgrade after lvl 70"
+DescEx = "Recover HP"
+
+[11902]
+Desc = "Fixed"
+DescEx = "Recover HP"
+
+[11950]
+Name = "Meditation"
+Desc = "Upgrade after lvl 44"
+DescEx = "Recover MP"
+
+[11951]
+Desc = "Upgrade after lvl 74"
+DescEx = "Recover MP"
+
+[11952]
+Desc = "Fixed"
+DescEx = "Recover MP"
+
+[12100]
+Name = "Disguise"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[12200]
+Name = "Stun"
+Desc = "Fixed"
+
+[12300]
+Name = "Strike"
+Desc = "Fixed"
+
+[12500]
+Name = "WideStrike"
+Desc = "Upgrade after lvl 15"
+DescEx = "Passive skill. Should have a Glaive equipped. Has a 20% chance to cause 100% damage on the targets within the front sector."
+
+[12501]
+Desc = "Upgrade after lvl 30"
+DescEx = "Passive skill. Should have a Glaive equipped. Has a 22% chance to cause 105% physical damage on the targets within the front sector."
+
+[12502]
+Desc = "Upgrade after lvl 45"
+DescEx = "Area attack"
+
+[12503]
+Desc = "Upgrade after lvl 60"
+DescEx = "Area attack"
+
+[12504]
+Desc = "Upgrade after lvl 70"
+DescEx = "Area attack"
+
+[12505]
+Desc = "Upgrade after lvl 80"
+DescEx = "Area attack"
+
+[12506]
+Desc = "Upgrade after lvl 90"
+DescEx = "Area attack"
+
+[12507]
+Desc = "Upgrade after lvl 100"
+DescEx = "Area attack"
+
+[12508]
+Desc = "Upgrade after lvl 110"
+DescEx = "Area attack"
+
+[12509]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[12600]
+Name = "SpeedGun"
+Desc = "Upgrade after lvl 15"
+DescEx = "Passive skill"
+
+[12601]
+Desc = "Upgrade after lvl 30"
+DescEx = "Passive skill"
+
+[12602]
+Desc = "Upgrade after lvl 45"
+DescEx = "Passive skill"
+
+[12603]
+Desc = "Upgrade after lvl 60"
+DescEx = "Passive skill"
+
+[12604]
+Desc = "Upgrade after lvl 70"
+DescEx = "Passive skill"
+
+[12605]
+Desc = "Upgrade after lvl 80"
+DescEx = "Passive skill"
+
+[12606]
+Desc = "Upgrade after lvl 90"
+DescEx = "Passive skill"
+
+[12607]
+Desc = "Upgrade after lvl 100"
+DescEx = "Passive skill"
+
+[12608]
+Desc = "Upgrade after lvl 110"
+DescEx = "Passive skill"
+
+[12609]
+Desc = "Fixed"
+DescEx = "Passive skill"
+
+[12700]
+Name = "Golem"
+Desc = "Upgrade after lvl 41"
+DescEx = "Transform"
+
+[12701]
+Desc = "Upgrade after lvl 46"
+DescEx = "Transform"
+
+[12702]
+Desc = "Upgrade after lvl 51"
+DescEx = "Transform"
+
+[12703]
+Desc = "Upgrade after lvl 61"
+DescEx = "Transform"
+
+[12704]
+Desc = "Upgrade after lvl 71"
+DescEx = "Transform"
+
+[12705]
+Desc = "Upgrade after lvl 81"
+DescEx = "Transform"
+
+[12706]
+Desc = "Upgrade after lvl 91"
+DescEx = "Transform"
+
+[12707]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[12800]
+Name = "WaterElf"
+Desc = "Upgrade after lvl 55"
+DescEx = "Transform"
+
+[12801]
+Desc = "Upgrade after lvl 60"
+DescEx = "Transform"
+
+[12802]
+Desc = "Upgrade after lvl 65"
+DescEx = "Transform"
+
+[12803]
+Desc = "Upgrade after lvl 70"
+DescEx = "Transform"
+
+[12804]
+Desc = "Upgrade after lvl 80"
+DescEx = "Transform"
+
+[12805]
+Desc = "Upgrade after lvl 90"
+DescEx = "Transform"
+
+[12806]
+Desc = "Upgrade after lvl 100"
+DescEx = "Transform"
+
+[12807]
+Desc = "Upgrade after lvl 110"
+DescEx = "Transform"
+
+[12808]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[12900]
+Name = "Penetration"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 26% chance to cause 195% damage to a target."
+
+[12901]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 27% chance to cause 200% damage to a target."
+
+[12902]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 28% chance to cause 205% damage to a target."
+
+[12903]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 29% chance to cause 210% damage to a target."
+
+[12904]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 30% chance to cause 215% damage to a target."
+
+[12905]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 31% chance to cause 220% damage to a target."
+
+[12906]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 32% chance to cause 225% damage to a target."
+
+[12907]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 33% chance to cause 230% damage to a target."
+
+[12908]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 34% chance to cause 235% damage to a target."
+
+[12909]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a dagger equipped. Grants you a 35% chance to cause 240% damage to a target."
+
+[13000]
+Name = "Halt"
+Desc = "Upgrade after lvl 15"
+DescEx = "Passive skill. Should have a Long Hammer equipped. Has a 20% chance to cause 100% physical damage on the targets within the front sector."
+
+[13001]
+Desc = "Upgrade after lvl 30"
+DescEx = "Passive skill. Should have a Long Hammer equipped. Has a 22% chance to cause 105% physical damage on the targets within the front sector."
+
+[13002]
+Desc = "Upgrade after lvl 45"
+DescEx = "Passive skill. Should have a Long Hammer equipped. Has a 24% chance to cause 110% physical damage on the targets within the front sector."
+
+[13003]
+Desc = "Upgrade after lvl 60"
+DescEx = "Area attack"
+
+[13004]
+Desc = "Upgrade after lvl 70"
+DescEx = "Area attack"
+
+[13005]
+Desc = "Upgrade after lvl 80"
+DescEx = "Area attack"
+
+[13006]
+Desc = "Upgrade after lvl 90"
+DescEx = "Area attack"
+
+[13007]
+Desc = "Upgrade after lvl 100"
+DescEx = "Area attack"
+
+[13008]
+Desc = "Upgrade after lvl 110"
+DescEx = "Area attack"
+
+[13009]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[13100]
+Name = "Binding"
+Desc = "Upgrade after lvl 80"
+DescEx = "Stun the target"
+
+[13101]
+Desc = "Upgrade after lvl 90"
+DescEx = "Stun the target"
+
+[13102]
+Desc = "Upgrade after lvl 100"
+DescEx = "Stun the target"
+
+[13103]
+Desc = "Upgrade after lvl 110"
+DescEx = "Stun the target"
+
+[13104]
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[13200]
+Name = "FlyingMoon"
+Desc = "Upgrade after lvl 70"
+DescEx = "XP skill, +magic attack"
+
+[13201]
+Desc = "Upgrade after lvl 100"
+DescEx = "XP skill, +magic attack"
+
+[13202]
+Desc = "Fixed"
+DescEx = "XP skill, +magic attack"
+
+[13500]
+Name = "DivineHare"
+Desc = "Upgrade after lvl 55"
+DescEx = "Transform"
+
+[13501]
+Desc = "Upgrade after lvl 65"
+DescEx = "Transform"
+
+[13502]
+Desc = "Upgrade after lvl 75"
+DescEx = "Transform"
+
+[13503]
+Desc = "Upgrade after lvl 85"
+DescEx = "Transform"
+
+[13504]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[13600]
+Name = "NightDevil"
+Desc = "Upgrade after lvl 80"
+DescEx = "Transform"
+
+[13601]
+Desc = "Upgrade after lvl 90"
+DescEx = "Transform"
+
+[13602]
+Desc = "Upgrade after lvl 100"
+DescEx = "Transform"
+
+[13603]
+Desc = "Upgrade after lvl 110"
+DescEx = "Transform"
+
+[13604]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[13800]
+Name = "Dance2"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[13850]
+Name = "Dance3"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[13900]
+Name = "Dance4"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[13950]
+Name = "Dance5"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[14000]
+Name = "Dance6"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[14050]
+Name = "Dance7"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[14100]
+Name = "Dance8"
+Desc = "Fixed"
+DescEx = "Dance"
+
+[14150]
+Name = "BattleDance"
+Desc = "Fix"
+DescEx = "Unique Dance"
+
+[14160]
+Name = "Triumph"
+Desc = "Fix"
+DescEx = "Unique Dance"
+
+[14170]
+Name = "StepStomp"
+Desc = "Fix"
+DescEx = "Unique Dance"
+
+[14180]
+Name = "Moonlight"
+Desc = "Fix"
+DescEx = "Unique Dance"
+
+[14190]
+Name = "SnowWind"
+Desc = "Fix"
+DescEx = "Unique Dance"
+
+[14200]
+Name = "Phoenix"
+Desc = "Fixed"
+DescEx = "Unique Dance"
+
+[14210]
+Name = "Melody"
+Desc = "Fixed"
+DescEx = "Unique Dance"
+
+[14220]
+Name = "Tipsy"
+Desc = "Fixed"
+DescEx = "Unique Dance"
+
+[14230]
+Name = "Felicity"
+Desc = "Unavailable"
+DescEx = "Unique Dance."
+
+[30000]
+Name = "Fire"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30010]
+Name = "WingedSnakeMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30020]
+Name = "BanditMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30030]
+Name = "BanditMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30040]
+Name = "ElfMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30050]
+Name = "MonkeyMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30060]
+Name = "GiantApeMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30070]
+Name = "ThunderApeMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30080]
+Name = "SnakemanMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30090]
+Name = "SandMonsterMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30100]
+Name = "HillMonsterMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30110]
+Name = "RockMonsterMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30120]
+Name = "BladeGhostMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30130]
+Name = "BirdmanMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30140]
+Name = "HawMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30150]
+Name = "BanditMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30160]
+Name = "BatMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30170]
+Name = "BloodyBatMsgr"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30180]
+Name = "BullMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30190]
+Name = "DevilMessenger"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[30500]
+Name = "CruelShade"
+Desc = "Upgrade after lvl 15"
+DescEx = "Cost stamina to make enemy lose HP"
+
+[30501]
+Desc = "Upgrade after lvl 40"
+DescEx = "Cost stamina to make enemy lose HP"
+
+[30502]
+Desc = "Upgrade after lvl 70"
+DescEx = "Cost stamina to make enemy lose HP"
+
+[30503]
+Desc = "Fixed"
+DescEx = "Cost stamina to make enemy lose HP"
+
+[30600]
+Name = "Reflect"
+Desc = "Upgrade afer lvl 15"
+DescEx = "Reflect the damage on you"
+
+[30800]
+Name = "Dodge"
+Desc = "Upgrade after lvl 70"
+
+[30801]
+Desc = "Upgrade after lvl 100"
+
+[30802]
+Desc = "Fixed"
+DescEx = "+Dodge"
+
+[30900]
+Name = "Pervade"
+Desc = "Upgrade afer lvl 45"
+DescEx = "Area attack"
+
+[30901]
+Desc = "Upgrade afer lvl 55"
+DescEx = "Area attack"
+
+[30902]
+Desc = "Upgrade afer lvl 65"
+DescEx = "Area attack"
+
+[30903]
+Desc = "Upgrade afer lvl 75"
+DescEx = "Area attack"
+
+[30904]
+Desc = "Upgrade afer lvl 85"
+DescEx = "Area attack"
+
+[30905]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30910]
+Name = "Pervade21"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30920]
+Name = "Pervade22"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30930]
+Name = "Pervade23"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30950]
+Name = "Pervade31"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30960]
+Name = "Pervade32"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30970]
+Name = "Pervade33"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[30990]
+Name = "Pervade41"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31000]
+Name = "Pervade42"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31010]
+Name = "Pervade43"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31030]
+Name = "Pervade51"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31040]
+Name = "Pervade52"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31050]
+Name = "Pervade53"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31060]
+Name = "Pervade24"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31070]
+Name = "Pervade34"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31080]
+Name = "Pervade44"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31090]
+Name = "Pervade54"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31910]
+Name = "Pervade1"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31920]
+Name = "Pervade2"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[31930]
+Name = "Pervade3"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[32060]
+Name = "Pervade4"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[32910]
+Name = "Pervade11"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[32920]
+Name = "Pervade12"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[32930]
+Name = "Pervade13"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[33060]
+Name = "Pervade14"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[33100]
+Name = "CuteBunny"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[33110]
+Name = "PlayfulBunny"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[33120]
+Name = "CuteBunny"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[33130]
+Name = "FowlEmpress"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[33200]
+Name = "tuzi"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[33210]
+Name = "Piglet"
+Desc = "Fixed"
+DescEx = "Take an appearance of a piglet. For GM only."
+
+[40000]
+Name = "SummonGuard"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon guard to protect yourself"
+
+[40001]
+Desc = "Upgrade after lvl 80"
+DescEx = "Summon guard to protect yourself"
+
+[40002]
+Desc = "Upgrade after lvl 105"
+DescEx = "Summon guard to protect yourself"
+
+[40003]
+Desc = "Fixed"
+DescEx = "Summon guard to protect yourself"
+
+[40100]
+Name = "SummonBat"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon bat to protect yourself"
+
+[40101]
+Desc = "Upgrade after lvl 70"
+DescEx = "Summon bat to protect yourself"
+
+[40102]
+Desc = "Upgrade after lvl 100"
+DescEx = "Summon bat to protect yourself"
+
+[40103]
+Desc = "Fixed"
+DescEx = "Summon bat to protect yourself"
+
+[40200]
+Name = "SummonBatBoss"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon BatBoss to protect yourself"
+
+[40201]
+Desc = "Upgrade after lvl 70"
+DescEx = "Summon BatBoss to protect yourself"
+
+[40202]
+Desc = "Upgrade after lvl 100"
+DescEx = "Summon BatBoss to protect yourself"
+
+[40203]
+Desc = "Fixed"
+DescEx = "Summon BatBoss to protect yourself"
+
+[40300]
+Name = "StandinBat"
+Desc = "Fixed"
+
+[40400]
+Name = "BloodyBat"
+Desc = "Fixed"
+DescEx = "Summon BloodyBat to protect yourself"
+
+[40500]
+Name = "BloodyBat"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon BloodyBat to protect yourself"
+
+[40501]
+Desc = "Upgrade after lvl 70"
+DescEx = "Summon BloodyBat to protect yourself"
+
+[40502]
+Desc = "Upgrade after lvl 100"
+DescEx = "Summon BloodyBat to protect yourself"
+
+[40503]
+Desc = "Fixed"
+DescEx = "Summon BloodyBat to protect yourself"
+
+[40600]
+Name = "FireEvil"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon FireEvil to protect yourself"
+
+[40601]
+Desc = "Upgrade after lvl 70"
+DescEx = "Summon FireEvil to protect yourself"
+
+[40602]
+Desc = "Upgrade after lvl 100"
+DescEx = "Summon FireEvil to protect yourself"
+
+[40603]
+Desc = "Fixed"
+DescEx = "Summon FireEvil to protect yourself"
+
+[40700]
+Name = "Skeleton"
+Desc = "Upgrade after lvl 40"
+DescEx = "Summon Skeleton to protect yourself"
+
+[40701]
+Desc = "Upgrade after lvl 70"
+DescEx = "Summon Skeleton to protect yourself"
+
+[40702]
+Desc = "Upgrade after lvl 100"
+DescEx = "Summon Skeleton to protect yourself"
+
+[40703]
+Desc = "Fixed"
+DescEx = "Summon Skeleton to protect yourself"
+
+[40750]
+Name = "HellGuardian"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[40760]
+Name = "GuardingSiren"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[50000]
+Name = "FreezingArrow"
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[50010]
+Name = "SpeedLightning"
+Desc = "Fixed"
+DescEx = "XP skill, area attack"
+
+[50020]
+Name = "PoisonousArrows"
+Desc = "Fixed"
+DescEx = "Poison the target"
+
+[50100]
+Name = "Snow"
+Desc = "Upgradable after Level 15."
+DescEx = "Passive Skill. Equip a wand to cast. Has a 20% chance of attacking all targets within 2 spaces, causing 110% damage."
+
+[50101]
+Desc = "Upgrade after lvl 30"
+DescEx = "Area attack"
+
+[50102]
+Desc = "Upgrade after lvl 45"
+DescEx = "Area attack"
+
+[50103]
+Desc = "Upgrade after lvl 60"
+DescEx = "Area attack"
+
+[50104]
+Desc = "Upgrade after lvl 70"
+DescEx = "Area attack"
+
+[50105]
+Desc = "Upgrade after lvl 80"
+DescEx = "Area attack"
+
+[50106]
+Desc = "Upgrade after lvl 90"
+DescEx = "Area attack"
+
+[50107]
+Desc = "Upgrade after lvl 100"
+DescEx = "Area attack"
+
+[50108]
+Desc = "Upgrade after lvl 110"
+DescEx = "Area attack"
+
+[50109]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[50200]
+Name = "StrandedMonster"
+Desc = "Upgrade after lvl 15"
+DescEx = "Area attack"
+
+[50201]
+Desc = "Upgrade after lvl 30"
+DescEx = "Area attack"
+
+[50202]
+Desc = "Upgrade after lvl 45"
+DescEx = "Area attack"
+
+[50203]
+Desc = "Upgrade after lvl 60"
+DescEx = "Area attack"
+
+[50204]
+Desc = "Upgrade after lvl 70"
+DescEx = "Area attack"
+
+[50205]
+Desc = "Upgrade after lvl 80"
+DescEx = "Area attack"
+
+[50206]
+Desc = "Upgrade after lvl 90"
+DescEx = "Area attack"
+
+[50207]
+Desc = "Upgrade after lvl 100"
+DescEx = "Area attack"
+
+[50208]
+Desc = "Upgrade after lvl 110"
+DescEx = "Area attack"
+
+[50209]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[50300]
+Name = "Phoenix"
+Desc = "Upgradable at Level 15."
+DescEx = "Passive Skill. Equip a sword to cast. Grants you a 40% chance of causing 125% damage on a player, and 200% damage on a monster."
+
+[50301]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 45% chance to cause 128% damage to a player, and 210% damage to a monster."
+
+[50302]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 50% chance to cause 130% damage to a player, and 220% damage to a monster."
+
+[50303]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 55% chance to cause 133% damage to a player, and 230% damage to a monster."
+
+[50304]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 60% chance to cause 136% damage to a player, and 240% damage to a monster."
+
+[50305]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 65% chance to cause 139% damage to a player, and 250% damage to a monster."
+
+[50306]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 70% chance to cause 141% damage to a player, and 260% damage to a monster."
+
+[50307]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 75% chance to cause 144% damage to a player, and 270% damage to a monster."
+
+[50308]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 80% chance to cause 147% damage to a player, and 280% damage to a monster."
+
+[50309]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a sword equipped. Grants you a 85% chance to cause 150% damage to a player, and 300% damage to a monster."
+
+[50400]
+Name = "Boom"
+Desc = "Upgrade after lvl 15"
+DescEx = "Stun the target"
+
+[50401]
+Desc = "Upgrade after lvl 30"
+DescEx = "Stun the target"
+
+[50402]
+Desc = "Upgrade after lvl 45"
+DescEx = "Stun the target"
+
+[50403]
+Desc = "Upgrade after lvl 60"
+DescEx = "Stun the target"
+
+[50404]
+Desc = "Upgrade after lvl 70"
+DescEx = "Stun the target"
+
+[50405]
+Desc = "Upgrade after lvl 80"
+DescEx = "Stun the target"
+
+[50406]
+Desc = "Upgrade after lvl 90"
+DescEx = "Stun the target"
+
+[50407]
+Desc = "Upgrade after lvl 100"
+DescEx = "Stun the target"
+
+[50408]
+Desc = "Upgrade after lvl 110"
+DescEx = "Stun the target"
+
+[50409]
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[50500]
+Name = "Boreas"
+Desc = "Upgrade after lvl 15"
+DescEx = "Passive skill. Should have a Poleaxe equipped. Has a 20% chance to cause 100% physical damage on the targets within the front sector."
+
+[50501]
+Desc = "Upgrade after lvl 30"
+DescEx = "Passive skill. Should have a Poleaxe equipped. Has a 22% chance to cause 105% physical damage on the targets within the front sector."
+
+[50502]
+Desc = "Upgrade after lvl 45"
+DescEx = "Passive skill. Should have a Poleaxe equipped. Has a 24% chance to cause 110% physical damage on the targets within the front sector."
+
+[50503]
+Desc = "Upgrade after lvl 60"
+DescEx = "Area attack"
+
+[50504]
+Desc = "Upgrade after lvl 70"
+DescEx = "Area attack"
+
+[50505]
+Desc = "Upgrade after lvl 80"
+DescEx = "Area attack"
+
+[50506]
+Desc = "Upgrade after lvl 90"
+DescEx = "Area attack"
+
+[50507]
+Desc = "Upgrade after lvl 100"
+DescEx = "Area attack"
+
+[50508]
+Desc = "Upgrade after lvl 110"
+DescEx = "Area attack"
+
+[50509]
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[51000]
+Name = "IronShirt"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51010]
+Name = "IronShirt1"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51020]
+Name = "IronShirt2"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51030]
+Name = "IronShirt3"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51040]
+Name = "IronShirt4"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51050]
+Name = "IronShirt5"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51060]
+Name = "IronShirt6"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51070]
+Name = "IronShirt7"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51080]
+Name = "IronShirt8"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51090]
+Name = "IronShirt9"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51100]
+Name = "IronShirt10"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51110]
+Name = "IronShirt11"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51120]
+Name = "IronShirt12"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51130]
+Name = "IronShirt13"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51140]
+Name = "IronShirt14"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51150]
+Name = "IronShirt15"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51160]
+Name = "IronShirt16"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51170]
+Name = "IronShirt17"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51180]
+Name = "IronShirt18"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51190]
+Name = "IronShirt19"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51200]
+Name = "IronShirt20"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51210]
+Name = "IronShirt21"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51220]
+Name = "IronShirt22"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51230]
+Name = "IronShirt23"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51240]
+Name = "IronShirt24"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51250]
+Name = "IronShirt25"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51260]
+Name = "IronShirt26"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51270]
+Name = "IronShirt27"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51280]
+Name = "IronShirt28"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51290]
+Name = "IronShirt29"
+Desc = "Fixed"
+DescEx = "+Physical defense"
+
+[51300]
+Name = "Genius"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51301]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51302]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51303]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51310]
+Name = "SnakeElf"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51311]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51312]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51313]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51320]
+Name = "SnakeKing"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51321]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51322]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51323]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51330]
+Name = "GreenBat"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51331]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51332]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51333]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51340]
+Name = "RatElf"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51341]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51342]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51343]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51350]
+Name = "Pirate"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51351]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51352]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51353]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51360]
+Name = "BladeDemon"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51361]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51362]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51363]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51370]
+Name = "BirdElf"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51371]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51372]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51373]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51380]
+Name = "Thief"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51381]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51382]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51383]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[51390]
+Name = "BladeGhost"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51391]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51392]
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[51393]
+Desc = "Fixed"
+DescEx = "Transform"
+
+[53250]
+Name = "BlueCooer"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[53260]
+Name = "FireSpirit"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[53270]
+Name = "WingedSnake"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[53280]
+Name = "RockMonster"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[53290]
+Name = "Robin"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[60000]
+Name = "TwofoldBlades"
+Desc = "Upgradable at Level 40"
+DescEx = "Equip Katanas in both hands to cast. Double hits single target within 3 spaces, inflicting 110% damage. Cost: 30 Stamina."
+
+[60001]
+Desc = "Upgrade after lvl 70"
+DescEx = "Double hits in 1 sway. Effective only when equipping Ninja Swords in both hands. Range: 3. Effect: 115% of normal damage. Stamina Cost: 30."
+
+[60002]
+Desc = "Upgrade after lvl 100"
+DescEx = "Double hits in 1 sway. Effective only when equipping Ninja Swords in both hands. Range: 3. Effect: 120% of normal damage. Stamina Cost: 30."
+
+[60003]
+Desc = "Upgrade after lvl 120"
+DescEx = "Double hits in 1 sway. Effective only when equipping Ninja Swords in both hands. Range: 3. Effect: 125% of normal damage. Stamina Cost: 30."
+
+[60004]
+Desc = "Fixed"
+DescEx = "Double hits in 1 sway. Effective only when equipping Ninja Swords in both hands. Range: 3. Effect: 130% of normal damage. Stamina Cost: 30."
+
+[60010]
+Name = "ToxicFog"
+Desc = "Upgradable at Level 70"
+DescEx = "Poisons targets within 4 spaces, reducing 10% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[60011]
+Desc = "Upgradable at Level 80"
+DescEx = "Poisons targets within 4 spaces, reducing 20% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[60012]
+Desc = "Upgradable at Level 90"
+DescEx = "Poisons targets within 4 spaces, reducing 30% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[60013]
+Desc = "Upgradable at Level 100"
+DescEx = "Poisons targets within 4 spaces, reducing 40% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[60014]
+Desc = "Not Upgradable"
+DescEx = "Poisons targets within 4 spaces, reducing 50% of their current HP within 1 minute. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+
+[60020]
+Name = "PoisonStar"
+Desc = "Upgradable at Level 70"
+DescEx = "Make the target unable to use drugs for 5 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60021]
+Desc = "Upgradable at Level 90"
+DescEx = "Make the target unable to use drugs for 10 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60022]
+Desc = "Upgradable at Level 100"
+DescEx = "Make the target unable to use drugs for 15 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60023]
+Desc = "Upgradable at Level 120"
+DescEx = "Make the target unable to use drugs for 20 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60024]
+Desc = "Not Upgradable"
+DescEx = "Make the target unable to use drugs for 25 seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60030]
+Name = "Counter-Kill"
+Desc = "Upgrade after lvl 70"
+DescEx = "When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 20% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[60031]
+Desc = "Upgrade after lvl 90"
+DescEx = "When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 28% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[60032]
+Desc = "Upgrade after lvl 110"
+DescEx = "When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 36% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[60033]
+Desc = "Upgrade after lvl 120"
+DescEx = "When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 42% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[60034]
+Desc = "Fixed"
+DescEx = "When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 50% damage of your normal attack. It can be cast only once in 15 seconds."
+
+[60040]
+Name = "ArcherBane"
+Desc = "Not Upgradable"
+DescEx = "This skill will disable the target's Fly skill. Effect: reduce 10% of target's current HP. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+
+[60100]
+Name = "ShurikenVortex"
+Desc = "Fixed"
+DescEx = "XP skill. The Ninja will swirl among targets while ejecting Shurikens. Meanwhile, all damage against Ninja will be fixed at 1. Last 20 seconds. Ninja will be unable to jump when using it."
+
+[60110]
+Name = "FatalStrike"
+Desc = "Fixed"
+DescEx = "XP Skill. The Ninja will appear near the target when it is activated. Effect: 500% of normal damage, and last 60 seconds. Effective against monsters only."
+
+[70000]
+Name = "Seizer"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 130% damage to a target."
+
+[70001]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 135% damage to a target."
+
+[70002]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 140% damage to a target."
+
+[70003]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 145% damage to a target."
+
+[70004]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 150% damage to a target."
+
+[70005]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 155% damage to a target."
+
+[70006]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 160% damage to a target."
+
+[70007]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 165% damage to a target."
+
+[70008]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 170% damage to a target."
+
+[70009]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a hook equipped. Grants you a 45% chance to cause 175% damage to a target."
+
+[70010]
+Name = "Riding"
+DescEx = "Fixed. Right click to mount your steed. Costs 20 Stamina."
+
+[70020]
+Name = "Spook"
+Desc = "Fixed"
+DescEx = "Used to cause target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 15 seconds."
+
+[70030]
+Name = "WarCry"
+Desc = "Fixed"
+DescEx = "Used to cause targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 60 seconds."
+
+[70100]
+Name = "Earthquake"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 26% chance to cause your target unable to attack."
+
+[70101]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 27% chance to cause your target unable to attack."
+
+[70102]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 28% chance to cause your target unable to attack."
+
+[70103]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 29% chance to cause your target unable to attack."
+
+[70104]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 30% chance to cause your target unable to attack."
+
+[70105]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 31% chance to cause your target unable to attack."
+
+[70106]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 32% chance to cause your target unable to attack."
+
+[70107]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 33% chance to cause your target unable to attack."
+
+[70108]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 34% chance to cause your target unable to attack."
+
+[70109]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have an axe equipped. Grants you a 35% chance to cause your target unable to attack."
+
+[70110]
+Name = "TailSweep"
+Desc = "TailSweep"
+DescEx = "TailSweep"
+
+[70120]
+Name = "Destroy"
+Desc = "Destroy"
+DescEx = "Destroy"
+
+[70130]
+Name = "FlameShower"
+Desc = "FlameShower"
+DescEx = "FlameShower"
+
+[70140]
+Name = "DragonBreath"
+Desc = "DragonBreath"
+DescEx = "DragonBreath"
+
+[70150]
+Name = "FearRoar"
+Desc = "FearRoar"
+DescEx = "FearRoar"
+
+[70160]
+Name = "DragonBlaze"
+Desc = "Fix"
+DescEx = "DragonBlaze"
+
+[70170]
+Name = "MistyFlame"
+Desc = "Misty Flame"
+DescEx = "Misty Flame"
+
+[70200]
+Name = "Rage"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 130% damage to all targets within 2 paces."
+
+[70201]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 135% damage to all targets within 2 paces."
+
+[70202]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 140% damage to all targets within 2 paces."
+
+[70203]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 145% damage to all targets within 2 paces."
+
+[70204]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 150% damage to all targets within 2 paces."
+
+[70205]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 155% damage to all targets within 2 paces."
+
+[70206]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 160% damage to all targets within 2 paces."
+
+[70207]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 165% damage to all targets within 2 paces."
+
+[70208]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 170% damage to all targets within 2 paces."
+
+[70209]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a club equipped. Grants you a 45% chance to cause 175% damage to all targets within 2 paces."
+
+[70300]
+Name = "Celestial"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 125% damage to a target."
+
+[70301]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 128% damage to a target."
+
+[70302]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 130% damage to a target."
+
+[70303]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 133% damage to a target."
+
+[70304]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 136% damage to a target."
+
+[70305]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 139% damage to a target."
+
+[70306]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 141% damage to a target."
+
+[70307]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 144% damage to a target."
+
+[70308]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 147% damage to a target."
+
+[70309]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a scepter equipped. Grants you a 45% chance to cause 150% damage to a target."
+
+[70400]
+Name = "Roamer"
+Desc = "Upgradable After Lv.15"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 130% damage to all targets within the fan area in front of you."
+
+[70401]
+Desc = "Upgradable After Lv.30"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 135% damage to all targets within the fan area in front of you."
+
+[70402]
+Desc = "Upgradable After Lv.45"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 140% damage to all targets within the fan area in front of you."
+
+[70403]
+Desc = "Upgradable After Lv.60"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 145% damage to all targets within the fan area in front of you."
+
+[70404]
+Desc = "Upgradable After Lv.70"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 150% damage to all targets within the fan area in front of you."
+
+[70405]
+Desc = "Upgradable After Lv.80"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 155% damage to all targets within the fan area in front of you."
+
+[70406]
+Desc = "Upgradable After Lv.90"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 160% damage to all targets within the fan area in front of you."
+
+[70407]
+Desc = "Upgradable After Lv.100"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 165% damage to all targets within the fan area in front of you."
+
+[70408]
+Desc = "Upgradable After Lv.110"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 170% damage to all targets within the fan area in front of you."
+
+[70409]
+Desc = "Fixed"
+DescEx = "Passive skill. Must have a whip equipped. Grants you a 45% chance to cause 175% damage to all targets within the fan area in front of you."
+
+[71000]
+Name = "Seizer0"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71010]
+Name = "Seizer1"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71020]
+Name = "Seizer2"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71030]
+Name = "Seizer3"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71040]
+Name = "Seizer4"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71050]
+Name = "Seizer5"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71060]
+Name = "Seizer6"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71070]
+Name = "Seizer7"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71080]
+Name = "Seizer8"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71090]
+Name = "Seizer9"
+Desc = "Fixed"
+DescEx = "+Attack power"
+
+[71300]
+Name = "Poison10"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[71310]
+Name = "Poison11"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[71320]
+Name = "Poison12"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71330]
+Name = "Poison13"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71340]
+Name = "Poison14"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71350]
+Name = "Poison15"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71360]
+Name = "Poison16"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71370]
+Name = "Poison17"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71380]
+Name = "Poison18"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[71390]
+Name = "Poison19"
+Desc = "Fixed"
+DescEx = "Sector attack"
+
+[80000]
+Name = "RapidFire"
+Desc = "Upgrade after lvl 56"
+DescEx = "Requires a bow to be equipped. Inflict 150% normal damage."
+
+[80001]
+Desc = "Upgrade after lvl 68"
+DescEx = "Requires a bow to be equipped. Inflict 180% normal damage."
+
+[80002]
+Desc = "Upgrade after lvl 78"
+DescEx = "Requires a bow to be equipped. Inflict 210% normal damage."
+
+[80003]
+Desc = "Upgrade after lvl 88"
+DescEx = "Requires a bow to be equipped. Inflict 240% normal damage."
+
+[80004]
+Desc = "Upgrade after lvl 98"
+DescEx = "Requires a bow to be equipped. Inflict 270% normal damage."
+
+[80005]
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Inflict 300% normal damage."
+
+[80010]
+Name = "Scatter"
+Desc = "Upgrade after lvl 32"
+DescEx = "Requires a bow to be equipped. Inflict 50% normal damage on targets within the range of 8."
+
+[80011]
+Desc = "Upgrade after lvl 48"
+DescEx = "Requires a bow to be equipped. Inflict 55% normal damage on targets within the range of 8."
+
+[80012]
+Desc = "Upgrade after lvl 54"
+DescEx = "Requires a bow to be equipped. Inflict 60% normal damage on targets within the range of 10."
+
+[80013]
+Desc = "Upgrade after lvl 66"
+DescEx = "Requires a bow to be equipped. Inflict 65% normal damage on targets within the range of 10."
+
+[80014]
+Desc = "Upgrade after lvl 72"
+DescEx = "Requires a bow to be equipped. Inflict 68% normal damage on targets within the range of 12."
+
+[80015]
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Inflict 72% normal damage on targets within the range of 8."
+
+[80020]
+Name = "ElementaryFly"
+Desc = "Fixed"
+DescEx = "XP skill. Fly for 40 seconds and dodge physical damage."
+
+[80030]
+Name = "Fly"
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Fly for 40 seconds and dodge physical damage. Cost 100 Stamina."
+
+[80031]
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Fly for 60 seconds and dodge physical damage. Cost 100 Stamina."
+
+[80300]
+Name = "ArrowRain"
+Desc = "Fixed"
+DescEx = "XP skill. Requires a bow to be equipped. Cast powerful arrows to attack."
+
+[80310]
+Name = "Scatter2"
+Desc = "Upgrade after lvl 48"
+DescEx = "Area attack"
+
+[80320]
+Name = "Scatter3"
+Desc = "Upgrade after lvl 54"
+DescEx = "Area attack"
+
+[80330]
+Name = "Scatter4"
+Desc = "Upgrade after lvl 66"
+DescEx = "Area attack"
+
+[80340]
+Name = "Scatter5"
+Desc = "Upgrade after lvl 72"
+DescEx = "Area attack"
+
+[80350]
+Name = "Scatter6"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[80360]
+Name = "Guard'sSpell"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[80400]
+Name = "Turkey"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80410]
+Name = "StoneMonster"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80420]
+Name = "FireSnake"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80430]
+Name = "RoaringApe"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80440]
+Name = "SandMonster"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80460]
+Name = "Temptress"
+Desc = "Fixed"
+DescEx = "Transform to Temptress"
+
+[80470]
+Name = "Siren"
+Desc = "Fixed"
+DescEx = "Transform to Siren"
+
+[80560]
+Name = "EasterRooster"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Rooster."
+
+[80570]
+Name = "EasterRooster"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Rooster."
+
+[80580]
+Name = "EasterRooster"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Rooster."
+
+[80590]
+Name = "EasterRooster"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Rooster."
+
+[80600]
+Name = "RatKing"
+Desc = "Fixed"
+DescEx = "Transformed"
+
+[80610]
+Name = "FireRat"
+Desc = "Fixed"
+DescEx = "Transformed"
+
+[80620]
+Name = "ToxicRat"
+Desc = "Fixed"
+DescEx = "Transformed"
+
+[80680]
+Name = "FishLady"
+Desc = "Fixed"
+DescEx = "You can be transformed to be a fish lady"
+
+[80800]
+Name = "Eidolon"
+Desc = "Fixed"
+DescEx = "Transform to Eidolon"
+
+[80810]
+Name = "Eidolon"
+Desc = "Fixed"
+DescEx = "Transform to Eidolon"
+
+[80820]
+Name = "UltimatePluto"
+Desc = "Fixed"
+DescEx = "Transform to Ultimate Pluto"
+
+[80830]
+Name = "UltimatePluto"
+Desc = "Fixed"
+DescEx = "Transform to Ultimate Pluto"
+
+[80840]
+Name = "Syren"
+Desc = "Fixed"
+DescEx = "Transform to Syren"
+
+[80850]
+Name = "Temptress"
+Desc = "Fixed"
+DescEx = "Transform to Temptress"
+
+[80860]
+Name = "FireRatA"
+Desc = "Fixed"
+DescEx = "Transform to FireRat A"
+
+[80870]
+Name = "FireRatA"
+Desc = "Fixed"
+DescEx = "Transform to FireRat A"
+
+[80880]
+Name = "Cateran"
+Desc = "Fixed"
+DescEx = "Transform to Cateran"
+
+[80890]
+Name = "Cateran"
+Desc = "Fixed"
+DescEx = "Transform to Cateran"
+
+[80900]
+Name = "FurySkeleton"
+Desc = "Fixed"
+DescEx = "Transform to Fury Skeleton"
+
+[80910]
+Name = "FurySkeleton"
+Desc = "Fixed"
+DescEx = "Transform to Fury Skeleton"
+
+[80960]
+Name = "ElfKing"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80970]
+Name = "BloodyBat"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80980]
+Name = "HillMonsterKing"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[80990]
+Name = "BirdKing"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81000]
+Name = "WingedSnakeKing"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81010]
+Name = "BlueCooer"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81020]
+Name = "Wraith"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81030]
+Name = "Eidolon"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81100]
+Name = "Temptress"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81110]
+Name = "Siren"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81120]
+Name = "BlueCock"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81130]
+Name = "MagentaCock"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81140]
+Name = "FishA"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81150]
+Name = "BrownCock"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81160]
+Name = "Wraith"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81170]
+Name = "PurpleRooster"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81180]
+Name = "SandMonster"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81190]
+Name = "RoaringApe"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81200]
+Name = "Cateran"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81210]
+Name = "FireSnake"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81220]
+Name = "StoneMonster"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81230]
+Name = "Turkey"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81240]
+Name = "Snakeman"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81250]
+Name = "BullDevil"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81260]
+Name = "FishB"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81270]
+Name = "Eidolon"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81290]
+Name = "KungFuBunny"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81300]
+Name = "Pheasant"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81310]
+Name = "TurtleDove"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81320]
+Name = "Robin"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81330]
+Name = "Apparition"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81340]
+Name = "WingedSnake"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81350]
+Name = "Bandit"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81360]
+Name = "Ratling"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[81370]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81380]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81390]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81400]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81410]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81420]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81430]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[81440]
+Name = "Vampire"
+Desc = "Fixed"
+DescEx = "Take an appearance of an Easter Temptress."
+
+[82040]
+Name = "PinkPiglet"
+Desc = "Fixed"
+DescEx = "Transform into a pink piglet."
+
+[82100]
+Name = "PinkPiglet"
+Desc = "Fixed"
+DescEx = "Transform into a pink piglet."
+
+[82120]
+Name = "yishe"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82130]
+Name = "Transform8"
+Desc = "Fixed"
+DescEx = "Transform to a Bandit."
+
+[82140]
+Name = "ChristmasElf"
+Desc = "Fixed"
+DescEx = "Take an appearance of a Christmas Elf."
+
+[82250]
+Name = "GrumPig"
+Desc = "Fixed"
+DescEx = "Transform into a Grum Pig"
+
+[82260]
+Name = "LavaRat"
+Desc = "Fixed"
+DescEx = "Transform into a Lava Rat"
+
+[82570]
+Name = "BanditsL95"
+Desc = "Fixed"
+DescEx = "Transfromable"
+
+[82580]
+Name = "WeirdPumpkin"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[82590]
+Name = "ElfMessenger"
+Desc = "Fixed"
+DescEx = "Transforme into Elf Messenger"
+
+[82600]
+Name = "EvilSnakeMsgr"
+Desc = "Fixed"
+DescEx = "Transforme into Evil Snake Messenger"
+
+[82610]
+Name = "ScriptElf"
+Desc = "Fixed"
+DescEx = "Transforme into Script Elf"
+
+[82620]
+Name = "BloodyBat"
+Desc = "Fixed"
+DescEx = "Transforme into Bloody Bat"
+
+[82700]
+Name = "Pheasant"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82710]
+Name = "Turtledove"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82720]
+Name = "Robin"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82730]
+Name = "Apparition"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82740]
+Name = "WingedSnake"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82750]
+Name = "Bandit"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82760]
+Name = "Ratling"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[82790]
+Name = "Babirusa"
+Desc = "Fixed"
+DescEx = "Transform into a Guinea Pig"
+
+[82800]
+Name = "Rabbit"
+Desc = "Fixed"
+DescEx = "Transform into a Rabbit"
+
+[82820]
+Name = "BigWhirl"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82830]
+Name = "LittleWhirl"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82840]
+Name = "BronzeHead"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82850]
+Name = "IronHead"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82860]
+Name = "BigLark"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82870]
+Name = "LittleLark"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82880]
+Name = "BlueDragon"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82890]
+Name = "RedDragon"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82900]
+Name = "Happy"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82910]
+Name = "VeryHappy"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82920]
+Name = "Loud"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82930]
+Name = "VeryLoud"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82940]
+Name = "BigJay"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82950]
+Name = "LittleJay"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82960]
+Name = "BrightWing"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82970]
+Name = "DarkWing"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82980]
+Name = "GoodLuck"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[82990]
+Name = "BetterLuck"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[83000]
+Name = "GoodFly"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[83010]
+Name = "BetterFly"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[83020]
+Name = "YellowOx"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[83030]
+Name = "HeavenOx"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83040]
+Name = "GoldenOx"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83050]
+Name = "SilverOx"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83070]
+Name = "RedFox1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[83080]
+Name = "BlueFox1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[83090]
+Name = "RedFox2"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[83100]
+Name = "BlueFox2"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[83110]
+Name = "Guard"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83120]
+Name = "TurtleDove"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83130]
+Name = "Ratling"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83140]
+Name = "WingedSnake"
+Desc = "Fixed"
+DescEx = "Untransformable"
+
+[83180]
+Name = "Transform1"
+Desc = "Fixed"
+DescEx = "Transform to an Apparition."
+
+[83190]
+Name = "Transform2"
+Desc = "Fixed"
+DescEx = "Transform to a Snakeman."
+
+[83200]
+Name = "Transform3"
+Desc = "Fixed"
+DescEx = "Transform to a Roaring Ape."
+
+[83210]
+Name = "Transform4"
+Desc = "Fixed"
+DescEx = "Transform to a Rabbit."
+
+[83220]
+Name = "Transform5"
+Desc = "Fixed"
+DescEx = "Transform to a Bit Pig."
+
+[83230]
+Name = "Transform6"
+Desc = "Fixed"
+DescEx = "Transform to a Blade Ghost."
+
+[83240]
+Name = "Transform7"
+Desc = "Fixed"
+DescEx = "Transform to a Cattle."
+
+[83250]
+Name = "Minotaur"
+Desc = "Fixed"
+DescEx = "Transform yourself into a mighty Minotaur."
+
+[83260]
+Name = "MaleGhost1"
+Desc = "Fixed"
+DescEx = "Transform to Male Ghost 1"
+
+[83270]
+Name = "FemaleGhost1"
+Desc = "Fixed"
+DescEx = "Transform to Female Ghost 1"
+
+[83290]
+Name = "Piggy"
+Desc = "Unupgradable"
+DescEx = "Transform yourself into a lovely Piggy."
+
+[83300]
+Name = "Bandit1"
+Desc = "Fixed"
+DescEx = "Transform to a Bandit"
+
+[83320]
+Name = "Bandit2"
+Desc = "Fixed"
+DescEx = "Transform to a Bandit"
+
+[83330]
+Name = "OccultBeast2"
+Desc = "Fixed"
+DescEx = "Transform to an Occult Beast"
+
+[83340]
+Name = "WaterElf2"
+Desc = "Fixed"
+DescEx = "Transform to a Water Elf"
+
+[83350]
+Name = "OccultBeast1"
+Desc = "Fixed"
+DescEx = "Transform to an Occult Beast"
+
+[83360]
+Name = "WaterElf1"
+Desc = "Fixed"
+DescEx = "Transform to a Water Elf"
+
+[83370]
+Name = "Pumpkin1"
+Desc = "Fixed"
+DescEx = "Transform to a Pumpkin"
+
+[83380]
+Name = "Pumpkin2"
+Desc = "Fixed"
+DescEx = "Transform to a Pumpkin"
+
+[83390]
+Name = "Pumpkin3"
+Desc = "Fixed"
+DescEx = "Transform to a Pumpkin"
+
+[83410]
+Name = "PinkPiglet"
+Desc = "Fixed"
+DescEx = "Transform into a PinkPiglet"
+
+[83420]
+Name = "KungFuBunny"
+Desc = "Fixed"
+DescEx = "Transform into a Kungfu Bunny"
+
+[83430]
+Name = "NightDevil"
+Desc = "Fixed"
+DescEx = "Transform into a NightDevil"
+
+[83440]
+Name = "IronHead"
+Desc = "Fixed"
+DescEx = "Transform into an IronHead"
+
+[83450]
+Name = "FireRatA"
+Desc = "Fixed"
+DescEx = "Transform into a Fire Rat A"
+
+[83500]
+Name = "HeavenTiger"
+Desc = "Fixed"
+DescEx = "Un-transformable"
+
+[83510]
+Name = "GoldenTiger"
+Desc = "Fixed"
+DescEx = "Un-transformable"
+
+[83520]
+Name = "SilverTiger"
+Desc = "Fixed"
+DescEx = "Un-transformable"
+
+[83530]
+Name = "TigerRoarer"
+Desc = "Fixed"
+DescEx = "Transformable"
+
+[90000]
+Name = "Intensify"
+Desc = "Upgrade after lvl 83"
+DescEx = "Requires a bow to be equipped. Inflict 200% damage on a target."
+
+[90001]
+Desc = "Upgrade after lvl 93"
+DescEx = "Requires a bow to be equipped. Inflict 250% damage on a target."
+
+[90002]
+Desc = "Upgrade after lvl 104"
+DescEx = "Requires a bow to be equipped. Inflict 300% damage on a target."
+
+[90003]
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Inflict 350% damage on a target."
+
+[98760]
+Name = "Bless"
+Desc = "Pray for Luck"
+DescEx = "Pray for lucky time"
+
+[99650]
+Name = "MistyQuake"
+Desc = "Misty Quake"
+DescEx = "Misty Quake"
+
+[99660]
+Name = "RoarBlade"
+Desc = "Roar Blade"
+DescEx = "Roar Blade"
+
+[99670]
+Name = "Scorch"
+Desc = "Scorch"
+DescEx = "Scorch"
+
+[99680]
+Name = "ArchChop"
+Desc = "Arch Chop"
+DescEx = "Arch Chop"
+
+[99690]
+Name = "AsuraChop"
+Desc = "Asura Chop"
+DescEx = "Asura Chop"
+
+[99700]
+Name = "DespotKill"
+Desc = "Despot Kill"
+DescEx = "Despot Kill"
+
+[99710]
+Name = "SandyShatter"
+Desc = "Sandy Shatter"
+DescEx = "Sandy Shatter"
+
+[99720]
+Name = "DestinyFire"
+Desc = "Destiny Fire"
+DescEx = "Destiny Fire"
+
+[99730]
+Name = "NineFlames"
+Desc = "Nine Flames"
+DescEx = "Nine Flames"
+
+[99740]
+Name = "DestinyThunder"
+Desc = "Destiny Thunder"
+DescEx = "Destiny Thunder"
+
+[99750]
+Name = "HeavenShatter"
+Desc = "Heaven Shatter"
+DescEx = "Heaven Shatter"
+
+[99760]
+Name = "DeathChop"
+Desc = "Death Chop"
+DescEx = "Death Chop"
+
+[99770]
+Name = "InfernoSting"
+Desc = "Inferno Sting"
+DescEx = "Inferno Sting"
+
+[99780]
+Name = "RedLocust"
+Desc = "Red Locust"
+DescEx = "Red Locust"
+
+[99790]
+Name = "BlueLocust"
+Desc = "Blue Locust"
+DescEx = "Blue Locust"
+
+[99800]
+Name = "WhiteLocust"
+Desc = "White Locust"
+DescEx = "White Locust"
+
+[99810]
+Name = "ScarletFog"
+Desc = "Scarlet Fog"
+DescEx = "Scarlet Fog"
+
+[99820]
+Name = "WhiteShuttle"
+Desc = "White Shuttle"
+DescEx = "White Shuttle"
+
+[99830]
+Name = "FireShower"
+Desc = "Fire Shower"
+DescEx = "Fire Shower"
+
+[99840]
+Name = "FeralAttack"
+Desc = "Feral Attack"
+DescEx = "Feral Attack"
+
+[99850]
+Name = "BlueShadow"
+Desc = "Blue Shadow"
+DescEx = "Blue Shadow"
+
+[99860]
+Name = "PurpleShadow"
+Desc = "Purple Shadow"
+DescEx = "Purple Shadow"
+
+[99870]
+Name = "FanaticBite"
+Desc = "Fanatic Bite"
+DescEx = "Fanatic Bite"
+
+[99880]
+Name = "FearRoar"
+Desc = "Fear Roar"
+DescEx = "Fear Roar"
+
+[99890]
+Name = "IcyCurse"
+Desc = "Icy Curse"
+DescEx = "Icy Curse"
+
+[99900]
+Name = "WhirlCurse"
+Desc = "Whirl Curse"
+DescEx = "Whirl Curse"
+
+[99910]
+Name = "SandBite"
+Desc = "SandBite"
+DescEx = "SandBite"
+
+[99920]
+Name = "FlyingFlame"
+Desc = "Flying Flame"
+DescEx = "Flying fFlame"
+
+[99930]
+Name = "FireImplosion"
+Desc = "Fire Implosion"
+DescEx = "Fire Implosion"
+
+[99940]
+Name = "DireScorch"
+Desc = "Dire Scorch"
+DescEx = "Dire Scorch"
+
+[99950]
+Name = "FirePenetration"
+Desc = "Fire Penetration"
+DescEx = "Fire Penetration"
+
+[99960]
+Name = "SwiftBlaze"
+Desc = "Swift Blaze"
+DescEx = "Swift Blaze"
+
+[99970]
+Name = "DarkShadow"
+Desc = "Dark Shadow"
+DescEx = "Dark Shadow"
+
+[99980]
+Name = "PoisonousAwn"
+Desc = "Poisonous Awn"
+DescEx = "Poisonous Awn"
+
+[99990]
+Name = "FeralBoil"
+Desc = "Feral Boil"
+DescEx = "Feral Boil"
+
+[100000]
+Name = "Slaughter"
+Desc = "Slaughter"
+DescEx = "Slaughter"
+
+[100010]
+Name = "AngerChop"
+Desc = "Anger Chop"
+DescEx = "Anger Chop"
+
+[100020]
+Name = "PanicRoar"
+Desc = "Panic Roar"
+DescEx = "Panic Roar"
+
+[100030]
+Name = "LandSweep"
+Desc = "Land Sweep"
+DescEx = "Land Sweep"
+
+[100040]
+Name = "UnholyImplosion"
+Desc = "Unholy Implosion"
+DescEx = "Unholy Implosion"
+
+[100050]
+Name = "AcidicBreath"
+Desc = "Acidic Breath"
+DescEx = "Acidic Breath"
+
+[100100]
+Name = "Poison0"
+Desc = "Fixed"
+DescEx = "Effective in a fan-shaped area."
+
+[100110]
+Name = "Poison1"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[100120]
+Name = "Poison2"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[100130]
+Name = "Poison3"
+Desc = "Fixed"
+DescEx = "Area attack"
+
+[100159]
+Name = "IcyArrow0"
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[100169]
+Name = "IcyArrow1"
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[100179]
+Name = "IcyArrow2"
+Desc = "Fixed"
+DescEx = "Stun the target"
+
+[100200]
+Name = "Bolt0"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100210]
+Name = "Bolt1"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100220]
+Name = "Bolt2"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100230]
+Name = "Bolt3"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100300]
+Name = "Bolt10"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100310]
+Name = "Bolt11"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100320]
+Name = "Bolt12"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100330]
+Name = "Bolt13"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100400]
+Name = "Bolt20"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100410]
+Name = "Bolt21"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100420]
+Name = "Bolt22"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100430]
+Name = "Bolt23"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100500]
+Name = "ArrowStorm0"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100510]
+Name = "ArrowStorm11"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100520]
+Name = "ArrowStorm21"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100530]
+Name = "ArrowStorm31"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100600]
+Name = "ArrowStorm10"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100610]
+Name = "ArrowStorm11"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100620]
+Name = "ArrowStorm12"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100630]
+Name = "ArrowStorm13"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100700]
+Name = "ArrowStorm20"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100710]
+Name = "ArrowStorm21"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100720]
+Name = "ArrowStorm22"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100730]
+Name = "ArrowStorm23"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100800]
+Name = "ArrowStorm30"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100810]
+Name = "ArrowStorm31"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100820]
+Name = "ArrowStorm32"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[100830]
+Name = "ArrowStorm33"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101000]
+Name = "Rocket0"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101010]
+Name = "Rocket1"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101020]
+Name = "Rocket2"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101030]
+Name = "Rocket3"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101100]
+Name = "Rocket10"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101110]
+Name = "Rocket11"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101120]
+Name = "Rocket12"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101130]
+Name = "Rocket13"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101200]
+Name = "Rocket20"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101210]
+Name = "Rocket21"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101220]
+Name = "Rocket22"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101230]
+Name = "Rocket23"
+Desc = "Fixed"
+DescEx = "Magic attack"
+
+[101300]
+Name = "Rocket30"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101310]
+Name = "Rocket31"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101320]
+Name = "Rocket32"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101330]
+Name = "Rocket33"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101400]
+Name = "Rocket40"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101410]
+Name = "Rocket41"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101420]
+Name = "Rocket42"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101430]
+Name = "Rocket43"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101500]
+Name = "Rocket50"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101510]
+Name = "Rocket51"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101520]
+Name = "Rocket52"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101530]
+Name = "Rocket53"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101600]
+Name = "Rocket60"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101610]
+Name = "Rocket61"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101620]
+Name = "Rocket62"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101630]
+Name = "Rocket63"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101700]
+Name = "Rocket70"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101710]
+Name = "Rocket71"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101720]
+Name = "Rocket72"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101730]
+Name = "Rocket73"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101800]
+Name = "Rocket80"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101810]
+Name = "Rocket81"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101820]
+Name = "Rocket82"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[101830]
+Name = "Rocket83"
+Desc = "Upgrade after lvl 65"
+DescEx = "Area attack"
+
+[102000]
+Name = "Poison"
+Desc = "Upgrade after lvl 30"
+DescEx = "Poison the target"
+
+[102010]
+Name = "Cure"
+Desc = "Upgradable"
+DescEx = "Recover HP"
+
+[102020]
+Name = "Meditation"
+Desc = "Upgrade after lvl 44"
+DescEx = "Recover MP"
+
+[102030]
+Name = "MagicShield"
+Desc = "Upgrade after lvl 40"
+DescEx = "+Magic defense"
+
+[103040]
+Name = "SoulEnticer"
+Desc = "Soul Enticer"
+DescEx = "Soul Enticer"
+
+[103050]
+Name = "AtrociousSeal"
+Desc = "Atrocious Seal"
+DescEx = "Atrocious Seal"
+
+[103060]
+Name = "AppalingWind"
+Desc = "Appaling Wind"
+DescEx = "Appaling Wind"
+
+[103070]
+Name = "IcySting"
+Desc = "Icy Sting"
+DescEx = "Icy Sting"
+
+[103080]
+Name = "Thwart"
+Desc = "Thwart"
+DescEx = "Thwart"
+
+[103090]
+Name = "ChainBolt"
+Desc = "Upgradeable After Char Lv.40"
+DescEx = "An XP skill. Throws bolts of chain lightning at up to 2 targets, for 30 seconds. +275 M-Atk. Dmg caused decreased by 20% each second."
+
+[103091]
+Desc = "Upgradeable After Lv.50"
+DescEx = "An XP skill. Throws bolts of chain lightning at up to 2 targets for 30 seconds. +520 M-Atk. Dmg caused decreased by 20% each second."
+
+[103092]
+Desc = "Upgradeable After Lv.70"
+DescEx = "An XP skill. Throws bolts of chain lightning at up to 3 targets for 30 seconds. +740 M-Atk. Dmg caused decreased by 20% each second."
+
+[103093]
+Desc = "Upgradeable After Lv.90"
+DescEx = "An XP skill. Throws bolts of chain lightning at up to 4 targets for 30 seconds. +1105 M-Atk. Dmg caused decreased by 20% each second."
+
+[103094]
+Desc = "Fixed"
+DescEx = "An XP skill. Throws bolts of chain lightning at up to 4 targets for 30 seconds. +1625 M-Atk. Dmg caused decreased by 20% each second."
+
+[103100]
+Name = "HeavenBlade"
+Desc = "Upgradable After Lv.40"
+DescEx = "Summons a spectral sword to attack a single target. +2,500 M-Atk. 70% Hit Rate. Costs 100 MP and 30 Stamina."
+
+[103101]
+Desc = "Upgradable After Lv.50"
+DescEx = "Summons a spectral sword to attack a single target. +3,500 M-Atk. 70% Hit Rate. Costs 100 MP and 30 Stamina."
+
+[103102]
+Desc = "70 Upgradable After Lv."
+DescEx = "Summons a spectral sword to attack a single target. +5.000 M-Atk. 70% Hit Rate. Costs 100 MP and 30 Stamina."
+
+[103103]
+Desc = "90 Upgradable After Lv."
+DescEx = "Summons a spectral sword to attack a single target. +7,000 M-Atk. 70% Hit Rate. Costs 100 MP and 30 Stamina."
+
+[103104]
+Desc = "Fixed"
+DescEx = "Summons a spectral sword to attack a single target. +10,000 M-Atk. 70% Hit Rate. Costs 100 MP and 30 Stamina."
+
+[103110]
+Name = "Perseverance"
+Desc = "Fixed"
+DescEx = "A passive skill. Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled."
+
+[103130]
+Name = "StarArrow"
+Desc = "Upgrade after Lv.40"
+DescEx = "Requires a bow to be equipped. Knocks back a target within a range of 15 and causes 100% normal damage. Cost 50 Stamina."
+
+[103131]
+Desc = "Upgrade after Lv.50"
+DescEx = "Requires a bow to be equipped. Knocks back a target within a range of 16 and causes 104% normal damage. Cost 50 Stamina."
+
+[103132]
+Desc = "Upgrade after Lv.70"
+DescEx = "Requires a bow to be equipped. Knocks back a target within a range of 17 and causes 108% normal damage. Cost 50 Stamina."
+
+[103133]
+Desc = "Upgrade after Lv.90"
+DescEx = "Requires a bow to be equipped. Knocks back a target within a range of 18 and causes 113% normal damage. Cost 50 Stamina."
+
+[103134]
+Desc = "Fixed"
+DescEx = "Requires a bow to be equipped. Knocks back a target within a range of 20 and causes 120% normal damage. Cost 50 Stamina."
+
+[103150]
+Name = "DragonWhirl"
+Desc = "Upgradable After Lv.40"
+DescEx = "Attack a location within 15 paces. Causes 105% damage on all targets within 3 paces of the site. Costs 30 Stamina."
+
+[103151]
+Desc = "Upgradable After Lv.50"
+DescEx = "Attack a location within 15 paces. Causes 110% damage on all targets within 3 paces of the site. Costs 30 Stamina."
+
+[103152]
+Desc = "Upgradable After Lv.70"
+DescEx = "Attack a location within 15 paces. Causes 110% damage on all targets within 4 paces of the site. Costs 30 Stamina."
+
+[103153]
+Desc = "Upgradable After Lv.90"
+DescEx = "Attack a location within 15 paces. Causes 115% damage on all targets within 4 paces of the site. Costs 30 Stamina."
+
+[103154]
+Desc = "Fixed"
+DescEx = "Attack a location within 15 paces. Causes 115% damage on all targets within 5 paces of the site. Costs 30 Stamina."
+
+[103600]
+Name = "EarthTremble"
+Desc = "EarthTremble"
+DescEx = "EarthTremble"
+
+[103610]
+Name = "EarthDrop"
+Desc = "EarthDrop"
+DescEx = "EarthDrop"
+
+[103620]
+Name = "Titan"
+Desc = "Titan"
+DescEx = "Titan"
+
+[103630]
+Name = "Spit"
+Desc = "Spit"
+DescEx = "Spit"
+
+[103640]
+Name = "Screech"
+Desc = "Screech"
+DescEx = "Screech"
+
+[103690]
+Name = "Slash"
+Desc = "Slash"
+DescEx = "Slash"
+
+[103700]
+Name = "Restoration"
+Desc = "Restoration"
+DescEx = "Restoration"
+
+[103720]
+Name = "Metaplasia"
+Desc = "Metaplasia"
+DescEx = "Metaplasia"
+
+[103730]
+Name = "IceBurst"
+Desc = "IceBurst"
+DescEx = "IceBurst"
+
+[103740]
+Name = "Heal"
+Desc = "Heal"
+DescEx = "Heal"
+
+[103810]
+Name = "RadiantPalm"
+Desc = "Upgradable after Level 40."
+DescEx = "Equip Prayer Beads to cast. Attack all targets within 4 paces in a row, inflicting normal damage. Cost: 20 SP."
+
+[103811]
+Desc = "Upgradable at level 50"
+DescEx = "Need to equip Prayer Beads to cast. Attack all targets within 4 paces in a row. Inflict 105% damage on each target. Cost: 20 SP."
+
+[103812]
+Desc = "Upgradable at level 70"
+DescEx = "Need to equip Prayer Beads to cast. Attack all targets within 4 paces in a row. Inflict 110% damage on each target. Cost: 20 SP."
+
+[103813]
+Desc = "Upgradable at level 90"
+DescEx = "Need to equip Prayer Beads to cast. Attack all targets within 4 paces in a row. Inflict 115% damage on each target. Cost: 20 SP."
+
+[103814]
+Desc = "Un-upgradable"
+DescEx = "Need to equip Prayer Beads to cast. Attack all targets within 4 paces in a row. Inflict 120% damage on each target. Cost: 20 SP."
+
+[104000]
+Name = "Serenity"
+Desc = "Un-upgradable"
+DescEx = "Dispel all adverse status effects on the caster. Cost: 50 SP and 50 MP. Interval: 3 seconds."
+
+[104250]
+Name = "Tranquility"
+Desc = "Un-upgradable"
+DescEx = "Dispel all adverse status effects on a target, living or dead. Cost: 25 SP and 100 MP. Interval: 3 seconds."
+
+[104350]
+Name = "Crippling Palm"
+Desc = "Upgradable at level 70"
+DescEx = "Need Prayer Beads in both hands to cast. Pull a single target within 10 paces to your side, and 50% chance to stun them for 2 seconds. Cost: 40 Stamina. Interval: 0.8 second. It can't be casted if the target is not within your jump range."
+
+[104351]
+Desc = "Upgradable at level 90"
+DescEx = "Need Prayer Beads in both hands to cast. Pull a single target within 12 paces to your side, and 50% chance to stun them for 2 seconds. Cost: 40 Stamina. Interval: 0.8 second. It can't be casted if the target is not within your jump range."
+
+[104352]
+Desc = "Un-upgradable"
+DescEx = "Need Prayer Beads in both hands to cast. Pull a single target within 14 paces to your side, and 50% chance to stun them for 2 seconds. Cost: 40 Stamina. Interval: 0.8 second. It can't be casted if the target is not within your jump range."
+
+[105000]
+Name = "BladeJustice"
+Desc = "BladeJustice"
+DescEx = "BladeJustice"
+
+[104840]
+Name = "Lethal Strike"
+Desc = "Lethal Strike"
+DescEx = "Lethal Strike"
+
+[105020]
+Name = "BladeStorm"
+Desc = "BladeStome"
+DescEx = "BladeStome"
+
+[105030]
+Name = "BladeStorm"
+Desc = "BladeStome"
+DescEx = "BladeStome"
+
+[105040]
+Name = "SwordBeam"
+Desc = "SwordBeam"
+DescEx = "SwordBeam"
+
+[105050]
+Name = "VindictiveStrike"
+Desc = "VindictiveStrike"
+DescEx = "VindictiveStrike"
+
+[105060]
+Name = "BladeVortex"
+Desc = "BladeVortex"
+DescEx = "BladeVortex"
+
+[105260]
+Name = "Gold Rabbit"
+Desc = "Fixed"
+DescEx = "Disguise yourself as an Easter Rabbit"
+
+[105270]
+Name = "Silver Rabbit"
+Desc = "Fixed"
+DescEx = "Disguise yourself as an Easter Rabbit"
+
+[105280]
+Name = "Pheasant"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[300000]
+Name = "AzureShield"
+Desc = "Upgradable after Level 40."
+DescEx = "Casts a shield over the target and nullifies 1,200 Dmg for 30 seconds. Costs 80 MP and 30 SP."
+
+[300001]
+Desc = "Upgradeable at Lv.50"
+DescEx = "Casts a shield over the target and nullifies 2800 Dmg for 35 seconds. Costs 123 Mana and 30 Stamina."
+
+[300002]
+Desc = "Upgradeable at Lv.70"
+DescEx = "Casts a shield over the target and nullifies 5200 Dmg for 40 seconds. Costs 169 Mana and 30 Stamina."
+
+[300003]
+Desc = "Upgradeable at Lv.90"
+DescEx = "Casts a shield over the target and nullifies 8000 Dmg for 50 seconds. Costs 280 Mana and 30 Stamina."
+
+[300004]
+Desc = "Fixed"
+DescEx = "Casts a shield over the target and nullifies 12000 Dmg for 60 seconds. Costs 405 Mana and 30 Stamina."
+
+[300100]
+Name = "IcyShot"
+Desc = "IcyShot"
+DescEx = "IcyShot"
+
+[300110]
+Name = "IcyThorn"
+Desc = "IcyThorn"
+DescEx = "IcyThorn"
+
+[300120]
+Name = "Chill"
+Desc = "Chill"
+DescEx = "Chill"
+
+[300130]
+Name = "IcyBolt"
+Desc = "IcyBolt"
+DescEx = "IcyBolt"
+
+[300140]
+Name = "IcyClaw"
+Desc = "IcyClaw"
+DescEx = "IcyClaw"
+
+[300150]
+Name = "IcyBolt"
+Desc = "IcyBolt"
+DescEx = "IcyBolt"
+
+[83540]
+Name = "Monkey"
+Desc = "Fixed"
+DescEx = "Use it to disguise yourself as a Monkey!"
+
+[104700]
+Name = "Shield Block"
+Desc = "Upgradable at level 40"
+DescEx = "Increase the shield block rate by 10%. Cost: 50 SP. Duration: 30 seconds."
+
+[104701]
+Desc = "Upgradable at level 50"
+DescEx = "Increase the shield block rate by 15%. Cost: 50 SP. Duration: 30 seconds. If this skill is activated, the damage will be decreased by half."
+
+[104702]
+Desc = "Upgradable at level 70"
+DescEx = "Increase the shield block rate by 20%. Cost: 50 SP. Duration: 40 seconds. If this skill is activated, the damage will be decreased by half."
+
+[104703]
+Desc = "Upgradable at level 90"
+DescEx = "Increase the shield block rate by 25%. Cost: 50 SP. Duration: 50 seconds. If this skill is activated, the damage will be decreased by half."
+
+[104704]
+Desc = "Un-upgradable"
+DescEx = "Increase the shield block rate by 30%. Cost: 50 SP. Duration: 60 seconds. If this skill is activated, the damage will be decreased by half."
+
+[104200]
+Name = "ElementalAura(Metal)"
+Desc = "Upgradable at level 100"
+DescEx = "Add +30 Metal Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104201]
+Desc = "Upgradable at level 105"
+DescEx = "Add +35 Metal Resistance to all team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104202]
+Desc = "Upgradable at level 110"
+DescEx = "Add +40 Metal Resistance to all team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104203]
+Desc = "Upgradable at level 115"
+DescEx = "Add +45 Metal Resistance to all team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104204]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Metal Resistance to all team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104210]
+Name = "ElementalAura(Wood)"
+Desc = "Upgradable at level 100"
+DescEx = "Add +30 Wood Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104211]
+Desc = "Upgradable at level 105"
+DescEx = "Add +35 Wood Resistance to all team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104212]
+Desc = "Upgradable at level 110"
+DescEx = "Add +40 Wood Resistance to all team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104213]
+Desc = "Upgradable at level 115"
+DescEx = "Add +45 Wood Resistance to all team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104214]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Wood Resistance to all team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104220]
+Name = "ElementalAura(Water)"
+Desc = "Upgradable at level 100"
+DescEx = "Add +30 Water Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104221]
+Desc = "Upgradable at level 105"
+DescEx = "Add +35 Water Resistance to all team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104222]
+Desc = "Upgradable at level 110"
+DescEx = "Add +40 Water Resistance to all team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104223]
+Desc = "Upgradable at level 115"
+DescEx = "Add +45 Water Resistance to all team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104224]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Water Resistance to all team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104230]
+Name = "ElementalAura(Fire)"
+Desc = "Upgradable at level 100"
+DescEx = "Add +30 Fire Resistance to all team members within 30 pacess. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104231]
+Desc = "Upgradable at level 105"
+DescEx = "Add +35 Fire Resistance to all team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104232]
+Desc = "Upgradable at level 110"
+DescEx = "Add +40 Fire Resistance to all team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104233]
+Desc = "Upgradable at level 115"
+DescEx = "Add +45 Fire Resistance to all team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104234]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Fire Resistance to all team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104240]
+Name = "ElementalAura(Earth)"
+Desc = "Upgradable at level 100"
+DescEx = "Add +30 Earth Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104241]
+Desc = "Upgradable at level 105"
+DescEx = "Add +35 Earth Resistance to all team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104242]
+Desc = "Upgradable at level 110"
+DescEx = "Add +40 Earth Resistance to all team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104243]
+Desc = "Upgradable at level 115"
+DescEx = "Add +45 Earth Resistance to all team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104244]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Earth Resistance to all team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104150]
+Name = "WhirlwindKick"
+Desc = "Upgradable after Level 15."
+DescEx = "Equip Prayer Beads to cast. Kick all enemies within 3 paces to the air, inflicting 65% damage. When being hit, the targets cannot move. Effective against flying targets. Cost: 20 SP. Interval: 1.5 seconds."
+
+[104151]
+Desc = "Upgradable at level 30"
+DescEx = "Need to equip Prayer Beads to cast. Send a spinning whirlwind outwards from the caster, to strike targets within 3 paces. Inflict 70% damage. Targets are not able to move when hit! Cost: 20 SP. Effective against flying targets. Interval: 1.5 seconds."
+
+[104152]
+Desc = "Upgradable at level 50"
+DescEx = "Need to equip Prayer Beads to cast. Send a spinning whirlwind outwards from the caster, to strike targets within 4 paces. Inflict 75% damage. Targets are not able to move when hit! Cost: 20 SP. Effective against flying targets. Interval: 1.5 seconds."
+
+[104153]
+Desc = "Upgradable at level 70"
+DescEx = "Need to equip Prayer Beads to cast. Send a spinning whirlwind outwards from the caster, to strike targets within 3 paces. Inflict 80% damage. Targets are not able to move when hit! Cost: 20 SP. Effective against flying targets. Interval: 1.5 seconds."
+
+[104154]
+Desc = "Un-upgradable"
+DescEx = "Need to equip Prayer Beads to cast. Send a spinning whirlwind outwards from the caster, to strike targets within 5 paces. Inflict 85% damage. Targets are not able to move when hit! Cost: 20 SP. Effective against flying targets. Interval: 1.5 seconds."
+
+[103950]
+Name = "TyrantAura"
+Desc = "Upgradable at level 20"
+DescEx = "Add +30 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[103951]
+Desc = "Upgradable at level 40"
+DescEx = "Add +35 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[103952]
+Desc = "Upgradable at level 60"
+DescEx = "Add +40 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[103953]
+Desc = "Upgradable at level 80"
+DescEx = "Add +45 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[103954]
+Desc = "Un-upgradable"
+DescEx = "Add +50 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Elemental Aura at a time."
+
+[104300]
+Name = "Compassion"
+Desc = "Un-upgradable"
+DescEx = "Dispel all adverse status effects (except for Soul Shackle) on team members within 20 paces. Cost: 75 SP and 250 MP. Interval: 3 seconds."
+
+[104050]
+Name = "SoulShackle"
+Desc = "Upgradable at level 90"
+DescEx = "Immobilize the soul of a dead fighter and prevent reviving for 30 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[104051]
+Desc = "Upgradable at level 100"
+DescEx = "Immobilize the soul of a dead fighter and prevent reviving for 45 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[104052]
+Desc = "Upgradable at level 110"
+DescEx = "Immobilize the soul of a dead fighter and prevent reviving for 60 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[104053]
+Desc = "Upgradable at level 115"
+DescEx = "Immobilize the soul of a dead fighter and prevent reviving for 75 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[104054]
+Desc = "Un-upgradable"
+DescEx = "Immobilize the soul of a dead fighter and prevent reviving for 90 seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
+
+[104100]
+Name = "FendAura"
+Desc = "Upgradable at level 20"
+DescEx = "Add +2 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Aura at a time."
+
+[104101]
+Desc = "Upgradable at level 40"
+DescEx = "Add +4 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 100 MP. Each Monk can only cast one type of Aura at a time."
+
+[104102]
+Desc = "Upgradable at level 60"
+DescEx = "Add +6 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 150 MP. Each Monk can only cast one type of Aura at a time."
+
+[104103]
+Desc = "Upgradable at level 80"
+DescEx = "Add +8 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 200 MP. Each Monk can only cast one type of Aura at a time."
+
+[104104]
+Desc = "Un-upgradable"
+DescEx = "Add +10 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 250 MP. Each Monk can only cast one type of Aura at a time."
+
+[103900]
+Name = "Oblivion"
+Desc = "Un-upgradable"
+DescEx = "XP skill. Move speed will increase. Inflict 200% damage on targets. For each monster killed within 30 seconds after the XP skill is activated, the EXP awarded will be increased by 1/2. If all 32 Prayer Beads have changed color within 30 seconds, the XP skill will end and maximum Exp awarded."
+
+[104900]
+Name = "TripleAttack"
+Desc = "Upgradable at level 5"
+DescEx = "Unique skill for Monks. 40% chance to attack monsters 3 times in a row. 1/3 chance to successfully attack players. Must have Prayer Beads equipped."
+
+[104901]
+Desc = "Upgradable at level 40"
+DescEx = "Unique skill for monks. 44% chance to cast this skill to attack 3 times in a row on monsters. 1/3 chance to activate this skill on players. Need to equip Prayer Beads to cast."
+
+[104902]
+Desc = "Upgradable at level 48"
+DescEx = "Unique skill for monks. 48% chance to cast this skill to attack 3 times in a row on monsters. 1/3 chance to activate this skill on players. Need to equip Prayer Beads to cast."
+
+[104903]
+Desc = "Upgradable at level 60"
+DescEx = "Unique skill for monks. 52% chance to cast this skill to attack 3 times in a row on monsters. 1/3 chance to activate this skill on players. Need to equip Prayer Beads to cast."
+
+[104904]
+Desc = "Un-upgradable"
+DescEx = "Unique skill for monks. 55% chance to cast this skill to attack 3 times in a row on monsters. 1/3 chance to activate this skill on players. Need to equip Prayer Beads to cast."
+
+[105080]
+Name = "FatalCrash"
+Desc = "FatalCrash"
+DescEx = "FatalCrash"
+
+[105090]
+Name = "IcyTouch"
+Desc = "IcyTouch"
+DescEx = "IcyTouch"
+
+[105100]
+Name = "Fumigate"
+Desc = "Fumigate"
+DescEx = "Fumigate"
+
+[105110]
+Name = "RosySpell"
+Desc = "RosySpell"
+DescEx = "RosySpell"
+
+[105120]
+Name = "RomanticStrike"
+Desc = "RomanticStrike"
+DescEx = "RomanticStrike"
+
+[105130]
+Name = "LoverHug"
+Desc = "LoverHug"
+DescEx = "LoverHug"
+
+[105140]
+Name = "Pheasant"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[105220]
+Name = "DivineHare"
+Desc = "Fixed"
+DescEx = "Transform to DivineHare"
+
+[105230]
+Name = "GoldenHare"
+Desc = "Fixed"
+DescEx = "Transform to GoldenHare"
+
+[105240]
+Name = "SilverHare"
+Desc = "Fixed"
+DescEx = "Transform to SilverHare"
+
+[105250]
+Name = "HareGuard"
+Desc = "Fixed"
+DescEx = "Transform to HareGuard"
+
+[110100]
+Name = "WingedSnake1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110110]
+Name = "Bandit1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110120]
+Name = "Ratling1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110130]
+Name = "Macaque1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110140]
+Name = "GiantApe1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110150]
+Name = "Snakeman1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110160]
+Name = "Sandman1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110170]
+Name = "Rockmonster1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110180]
+Name = "BladeGhost1"
+Desc = "Fixed"
+DescEx = "Transform"
+
+[110000]
+Name = "DragonTail"
+Desc = "Upgradable after Level 40."
+DescEx = "Equip a wand to cast. Attack all targets within 4 paces in a row, inflicting 95% normal damage. Cost: 20 SP."
+
+[110001]
+Desc = "Upgradable after Level 50."
+DescEx = "Equip a wand to cast. Attack all targets within 5 paces in a row, inflicting 100% normal damage. Cost: 20 SP."
+
+[110002]
+Desc = "Upgradable after Level 60."
+DescEx = "Equip a wand to cast. Attack all targets within 6 paces in a row, inflicting 105% normal damage. Cost: 20 SP."
+
+[110003]
+Desc = "Upgradable after Level 70."
+DescEx = "Equip a wand to cast. Attack all targets within 7 paces in a row, inflicting 110% normal damage. Cost: 20 SP."
+
+[110004]
+Desc = "Fixed"
+DescEx = "Equip a wand to cast. Attack all targets within 8 paces in a row, inflicting 115% normal damage. Cost: 20 SP."
+
+[110050]
+Name = "ViperFang"
+Desc = "Upgradable after Level 40."
+DescEx = "Equip a Spear to cast. Attack all targets within 4 paces in a row, inflicting 95% normal damage. Cost: 20 SP."
+
+[110051]
+Desc = "Upgradable after Level 50."
+DescEx = "Equip a Spear to cast. Attack all targets within 5 paces in a row, inflicting 100% normal damage. Cost: 20 SP."
+
+[110052]
+Desc = "Upgradable after Level 60."
+DescEx = "Equip a Spear to cast. Attack all targets within 6 paces in a row, inflicting 105% normal damage. Cost: 20 SP."
+
+[110053]
+Desc = "Upgradable at Level 70"
+DescEx = "Attack targets within 7 paces in a row. Inflicts 110% normal damage to the targets. Cost: 20 SP. Must have Spear equipped."
+
+[110054]
+Desc = "Un-upgradable"
+DescEx = "Attack targets within 8 paces in a row. Inflicts 115% normal damage to the targets. Cost: 20 SP. Must have Spear equipped."
+
+[110190]
+Name = "Silver Rabbit"
+Desc = "Fixed"
+DescEx = "Disguise yourself as an Easter Rabbit"
+
+[110220]
+Name = "DoomSlash"
+Desc = "Doom Slash"
+DescEx = "Doom Slash"
+
+[110240]
+Name = "HeavenSlash"
+Desc = "HeavenSlash"
+DescEx = "HeavenSlash"
+
+[110250]
+Name = "EarthSlash"
+Desc = "Earth Slash"
+DescEx = "Earth Slash"
+
+[110260]
+Name = "FrostBurst"
+Desc = "Frost Burst"
+DescEx = "Frost Burst"
+
+[110270]
+Name = "BreathRecovery"
+Desc = "Breath Recovery"
+DescEx = "Breath Recovery"
+
+[110280]
+Name = "MagicStones"
+Desc = "Magic Stones"
+DescEx = "Magic Stones"
+
+[82150]
+Name = "Pig"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Pig."
+
+[82160]
+Name = "FireRat"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Fire Rat."
+
+[82180]
+Name = "Bat"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Bat."
+
+[82190]
+Name = "Mink"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Mink."
+
+[110200]
+Name = "Pumpkin"
+Desc = "Fixed"
+DescEx = "Allows you to disguise yourself as a pumpkin!"
+
+[110210]
+Name = "PirateOctopus"
+Desc = "Fixed"
+DescEx = "Disguise yourself as a Pirate Octopus"
+
+[110830]
+Name = "Soul-IceSpell"
+Desc = "Soul-IceSpell"
+DescEx = "Soul-IceSpell"
+
+[110840]
+Name = "Soul-IcyClaw"
+Desc = "Soul-IcyClaw"
+DescEx = "Soul-IcyClaw"
+
+[110850]
+Name = "Soul-IcyStun"
+Desc = "Soul-IcyStun"
+DescEx = "Soul-IcyStun"
+
+[110860]
+Name = "Soul-IcyPunch"
+Desc = "Soul-IcyPunch"
+DescEx = "Soul-IcyPunch"
+
+[110870]
+Name = "Soul-IcyArrow"
+Desc = "Soul-IcyArrow"
+DescEx = "Soul-IcyArrow"
+
+[110880]
+Name = "Soul-Transform"
+Desc = "Soul-Transform"
+DescEx = "Soul-Transform"
+
+[110890]
+Name = "Soul-FreezingCall"
+Desc = "Soul-FreezingCall"
+DescEx = "Soul-FreezingCall"
+
+[111000]
+Name = "Kraken's Revenge"
+Desc = "Upgradable after level 70"
+DescEx = "Attach Black Spots on 3 opponents at most within 5 paces for 8 seconds. Consume 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[111001]
+Desc = "Upgradable after level 80"
+DescEx = "Attach Black Spots on 3 opponents at most within 5 paces for 10 seconds, consuming 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[111002]
+Desc = "Upgradable after level 90"
+DescEx = "Attach Black Spots on 4 opponents at most within 5 paces for 10 seconds, consuming 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[111003]
+Desc = "Upgradable after level 95"
+DescEx = "Attach Black Spots on 4 opponents at most within 5 paces for 12 seconds, consuming 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[111004]
+Desc = "Fixed"
+DescEx = "Attach Black Spots on 5 opponents at most within 5 paces for 12 seconds, consuming 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+
+[111100]
+Name = "BladeTempest"
+Desc = "Upgradable after Level 15."
+DescEx = "Equip a Rapier to cast. Attack all targets within 10 spaces in a square to inflict 95% damage and attach a Black Spot (must be learned), and cool down the Eagle Eye. Costs 20 SP."
+
+[111101]
+Desc = "Upgradable After Lv.30"
+DescEx = "Must have a rapier equipped. Attack all targets within 20 paces in a row. Causes 100% damage on each target and adds a Black Spot (must be learned), and cools down the Eagle Eye. Costs 20 Stamina."
+
+[111102]
+Desc = "Upgradable After Lv.50"
+DescEx = "Must have a rapier equipped. Attack all targets within 20 paces in a row. Causes 105% damage on each target and adds a Black Spot (must be learned), and cools down the Eagle Eye. Costs 20 Stamina."
+
+[111103]
+Desc = "Upgradable After Lv.70"
+DescEx = "Must have a rapier equipped. Attack all targets within 20 paces in a row. Causes 110% damage on each target and adds a Black Spot (must be learned), and cools down the Eagle Eye. Costs 20 Stamina."
+
+[111104]
+Desc = "Fixed"
+DescEx = "Must have a rapier equipped. Attack all targets within 20 paces in a row. Causes 115% damage on each target and adds a Black Spot (must be learned), and cools down the Eagle Eye. Costs 20 Stamina."
+
+[110300]
+Name = "Eagle Eye"
+Desc = "Upgradable after level 40"
+DescEx = "Cause 28% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[110301]
+Desc = "Upgradable after level 50"
+DescEx = "Cause 30% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[110302]
+Desc = "Upgradable after level 70"
+DescEx = "Cause 32% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[110303]
+Desc = "Upgradable after level 90"
+DescEx = "Cause 34% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[110304]
+Desc = "Fixed"
+DescEx = "Cause 36% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+
+[110400]
+Name = "Scurvy Bomb"
+Desc = "Upgradable after level 40"
+DescEx = "Inflict 10% damage and 10-sec fatigue status (consume 5 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[110401]
+Desc = "Upgradable after level 50"
+DescEx = "Inflict 12% damage and 10-sec fatigue status (consume 6 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[110402]
+Desc = "Upgradable after level 70"
+DescEx = "Inflict 14% damage and 12-sec fatigue status (consume 6 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[110403]
+Desc = "Upgradable after level 90"
+DescEx = "Inflict 17% damage and 12-sec fatigue status (consume 8 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[110404]
+Desc = "Fixed"
+DescEx = "Inflict 20% damage and 15-sec fatigue status (consume 8 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down. If Battle Power is higher than the oppnent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+
+[110500]
+Name = "Cannon Barrage"
+Desc = "Fixed"
+DescEx = "XP skill - Inflict 500% damage on all monsters or 20% normal damage on players within 5 paces, every second (100% damage to Bosses)."
+
+[110600]
+Name = "Blackbeard's Rage"
+Desc = "Upgradable after level 40"
+DescEx = "XP skill. Hit 3 targets at most each time. Inflict 40% of normal damage on monsters, 20% of normal damage on players. Pistol should be equipped."
+
+[110601]
+Desc = "Upgradable after level 50"
+DescEx = "XP skill. Hit 3 targets at most each time. Inflict 44% of normal damage on monsters, 22% of normal damage on players. Pistol should be equipped."
+
+[110602]
+Desc = "Upgradable after level 70"
+DescEx = "XP skill. Hit 4 targets at most each time. Inflict 48% of normal damage on monsters, 24% of normal damage on players. Pistol should be equipped."
+
+[110603]
+Desc = "Upgradable after level 90"
+DescEx = "XP skill. Hit 4 targets at most each time. Inflict 54% of normal damage on monsters, 27% of normal damage on players. Pistol should be equipped."
+
+[110604]
+Desc = "Fixed"
+DescEx = "XP skill. Hit 5 targets at most each time. Inflict 60% of normal damage on monsters, 30% of normal damage on players. Pistol should be equipped."
+
+[110700]
+Name = "GaleBomb"
+Desc = "Upgradable after Level 20."
+DescEx = "Inflicts 20% damage on 3 targets within 5 spaces, pushing them back 6 spaces. Cost: 20 SP. Cooldown: 6 seconds. If the caster's BP is higher than the target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 BP difference (up to 20%)."
+
+[110701]
+Desc = "Upgradable after level 40"
+DescEx = "Inflicts 22% damage on 3 opponents within 5 paces, pushing them back 6 paces. Costs 20 SPs and has a 6 second cool down. If the caster's Battle Power is higher than their target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (up to 20%)."
+
+[110702]
+Desc = "Upgradable after level 60"
+DescEx = "Inflicts 24% damage on 3 opponents within 5 paces, pushing them back 6 paces. Costs 20 SPs and has a 6 second cool down. If the caster's Battle Power is higher than their target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (up to 20%)."
+
+[110703]
+Desc = "Upgradable after level 80"
+DescEx = "Inflicts 27% damage on 3 opponents within 5 paces, pushing them back 6 paces. Costs 20 SPs and has a 6 second cool down. If the caster's Battle Power is higher than their target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (up to 20%)."
+
+[110704]
+Desc = "Fixed"
+DescEx = "Inflicts 30% damage on 3 opponents within 5 paces, pushing them back 6 paces. Costs 20 SPs and has a 6 second cool down. If the caster's Battle Power is higher than their target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (up to 20%)."
+
+[111200]
+Name = "Black Spot"
+Desc = "Upgradable after level 40"
+DescEx = "Passive skill. Have a 25% chance to attach Black Spots on opponents for 8 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[111201]
+Desc = "Upgradable after level 60"
+DescEx = "Passive skill. Have a 27% chance to attach Black Spots on opponents for 10 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[111202]
+Desc = "Upgradable after level 80"
+DescEx = "Passive skill. Have a 29% chance to attach Black Spots on opponents for 10 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[111203]
+Desc = "Upgradable after level 100"
+DescEx = "Passive skill. Have a 32% chance to attach Black Spots on opponents for 12 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[111204]
+Desc = "Fixed"
+DescEx = "Passive skill. Have a 35% chance to attach Black Spots on opponents for 12 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+
+[111300]
+Name = "Adrenaline Rush"
+Desc = "Upgradable after level 40"
+DescEx = "Passive skill. When receiving damage, you have a 25% chance to end the cooldown of Eagle Eye."
+
+[111301]
+Desc = "Upgradable after level 50"
+DescEx = "Passive skill. When receiving damage, you have a 27% chance to end the cooldown of Eagle Eye."
+
+[111302]
+Desc = "Upgradable after level 70"
+DescEx = "Passive skill. When receiving damage, you have a 29% chance to end the cooldown of Eagle Eye."
+
+[111303]
+Desc = "Upgradable after level 90"
+DescEx = "Passive skill. When receiving damage, you have a 32% chance to end the cooldown of Eagle Eye."
+
+[111304]
+Desc = "Fixed"
+DescEx = "Passive skill. When receiving damage, you have a 35% chance to end the cooldown of Eagle Eye."
+
+[111540]
+Name = "Deer"
+Desc = "Upgradable"
+DescEx = "Transform"
+
+[111550]
+Name = "UndeadSoldier"
+Desc = "Non-upgradable"
+DescEx = "Transform into an Undead Soldier."
+
+[111560]
+Name = "Phantom"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Phantom."
+
+[111570]
+Name = "Revenant"
+Desc = "Non-upgradable"
+DescEx = "Transform into a Revenant."
+
+[111400]
+Name = "Windstorm"
+Desc = "Upgradable after level 5"
+DescEx = "A passive skill for pirates only. You'll have a 45% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[111401]
+Desc = "Upgradable after level 40"
+DescEx = "A passive skill for pirates only. You'll have a 48% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[111402]
+Desc = "Upgradable after level 50"
+DescEx = "A passive skill for pirates only. You'll have a 52% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[111403]
+Desc = "Upgradable after level 60"
+DescEx = "A passive skill for pirates only. You'll have a 57% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[111404]
+Desc = "Fixed"
+DescEx = "A passive skill for pirates only. You'll have a 60% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+
+[112100]
+Name = "BladeJustice"
+Desc = "BladeJustice"
+DescEx = "BladeJustice"
+
+[112110]
+Name = "BladeStorm"
+Desc = "BladeStome"
+DescEx = "BladeStome"
+
+[112120]
+Name = "BladeStorm"
+Desc = "BladeStome"
+DescEx = "BladeStome"
+
+[112130]
+Name = "SwordBeam"
+Desc = "SwordBeam"
+DescEx = "SwordBeam"
+
+[112140]
+Name = "VindictiveStrike"
+Desc = "VindictiveStrike"
+DescEx = "VindictiveStrike"
+
+[112150]
+Name = "BladeVortex"
+Desc = "BladeVortex"
+DescEx = "BladeVortex"
+
+[112160]
+Name = "Slash"
+Desc = "Slash"
+DescEx = "Slash"
+
+[112170]
+Name = "Heal"
+Desc = "Heal"
+DescEx = "Heal"
+
+[105290]
+Name = "Freeze"
+Desc = "Givre"
+DescEx = "Givre"
+
+[105300]
+Name = "Frenzy"
+Desc = "Rage"
+DescEx = "Rage"
+
+[105310]
+Name = "Stunt"
+Desc = "Blocage"
+DescEx = "Blocage"
+
+[104850]
+Name = "Snakeman"
+Desc = "Fixed"
+DescEx = "Transform into the Heresy Snakeman"
+
+[104860]
+Name = "HeresySnakeman"
+Desc = "Fixed"
+DescEx = "Transform into the Heresy Snakeman"
+
+[104870]
+Name = "Macaque"
+Desc = "Fixed"
+DescEx = "Transform into the Macaque."
+
+[104880]
+Name = "Macaque"
+Desc = "Fixed"
+DescEx = "Transform into the Macaque."
+
+[105010]
+Name = "BladeGhostMessenger"
+Desc = "Fixed"
+DescEx = "Disguise yourself as a Blade Ghost Messenger"
+
+[33220]
+Name = "KungFuRabbit"
+Desc = "Non-upgradable"
+DescEx = "Transformation"
+
+[112220]
+Name = "Bandit"
+Desc = "Fixed"
+DescEx = "Disguise yourself as a bandit."
+
+[112230]
+Name = "Vertigo"
+Desc = "Fixed"
+DescEx = "For half of a month."
+
+[111600]
+Name = "DefensiveStance"
+Desc = "Upgradable After Lv.70"
+DescEx = "Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you 200% P-Def for 2 minutes. Use it again to cancel the effect. Can't be used in the clan war."
+
+[111601]
+Desc = "Fixed"
+DescEx = "Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you 300% P-Def for 4 minutes. Use it again to cancel the effect. Can't be used in the clan war."
+
+[111700]
+Name = "BloodyScythe"
+Desc = "Upgradable at Level 40"
+DescEx = "Equip a Scythe to cast. Attack all targets within 4 spaces in a row, inflicting 80% damage. Cost: 20 Stamina."
+
+[111701]
+Desc = "Upgradable at Level 50"
+DescEx = "Equip a Scythe to cast. Attack all targets within 4 spaces in a row, inflicting 85% damage. Cost: 20 Stamina."
+
+[111702]
+Desc = "Upgradable at Level 60"
+DescEx = "Equip a Scythe to cast. Attack all targets within 5 spaces in a row, inflicting 90% damage. Cost: 20 Stamina."
+
+[111703]
+Desc = "Upgradable at Level 70"
+DescEx = "Equip a Scythe to cast. Attack all targets within 5 spaces in a row, inflicting 95% damage. Cost: 20 Stamina."
+
+[111704]
+Desc = "Not Upgradable"
+DescEx = "Equip a Scythe to cast. Attack all targets within 6 spaces in a row, inflicting 105% damage. Cost: 20 Stamina."
+
+[111800]
+Name = "MortalDrag"
+Desc = "Upgradable at Level 20"
+DescEx = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 12% damage. Costs 20 Stamina. Cooldown: 6 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[111801]
+Desc = "Upgradable at Level 40"
+DescEx = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 15% damage. Costs 20 Stamina. Cooldown: 6 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[111802]
+Desc = "Upgradable at Level 60"
+DescEx = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 18% damage. Costs 20 Stamina. Cooldown: 6 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[111803]
+Desc = "Upgradable at Level 80"
+DescEx = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 22% damage. Costs 20 Stamina. Cooldown: 5 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[111804]
+Desc = "Fixed"
+DescEx = "Must have a scythe equipped. Hook a target and swing them 6 paces behind you, causing 25% damage. Costs 20 Stamina. Cooldown: 5 seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
+
+[111900]
+Name = "ChargingVortex"
+Desc = "Upgradable after Level 30."
+DescEx = "Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast. Generates a powerful storm within 20 spaces, causing 70% damage on all targets within 3 spaces. Cost: 30 SP."
+
+[111901]
+Desc = "Upgradable After Lv.50"
+DescEx = "Must be mounted with a two-handed weapon and a Riding Crop equipped. Attack a location within 20 paces, causing 75% damage on all targets within 3 paces. Costs 30 Stamina."
+
+[111902]
+Desc = "Upgradable After Lv.70"
+DescEx = "Must be mounted with a two-handed weapon and a Riding Crop equipped. Attack a location within 20 paces, causing 80% damage on all targets within 3 paces. Costs 30 Stamina."
+
+[111903]
+Desc = "Upgradable After Lv.90"
+DescEx = "Must be mounted with a two-handed weapon and a Riding Crop equipped. Attack a location within 20 paces, causing 85% damage on all targets within 3 paces. Costs 30 Stamina."
+
+[111904]
+Desc = "Fixed"
+DescEx = "Must be mounted with a two-handed weapon and a Riding Crop equipped. Attack a location within 20 paces, causing 90% damage on all targets within 3 paces. Costs 30 Stamina."
+
+[112000]
+Name = "MagicDefender"
+Desc = "Upgradable After Lv.40"
+DescEx = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 12 seconds."
+
+[112001]
+Desc = "Upgradable After Lv.50"
+DescEx = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 11 seconds."
+
+[112002]
+Desc = "Upgradable After Lv.70"
+DescEx = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 10 seconds."
+
+[112003]
+Desc = "Upgradable After Lv.90"
+DescEx = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 9 seconds."
+
+[112004]
+Desc = "Fixed"
+DescEx = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: 8 seconds."
+
+[112300]
+Name = "GapingWounds"
+Desc = "Upgradable at Level 1"
+DescEx = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 20% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[112301]
+Desc = "Upgradable at Level 50"
+DescEx = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 25% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[112302]
+Desc = "Upgradable at Level 70"
+DescEx = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 30% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[112303]
+Desc = "Upgradable at Level 90"
+DescEx = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 35% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[112304]
+Desc = "Not Upgradable"
+DescEx = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 40% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+
+[113090]
+Name = "SurgingShake"
+Desc = "SurgingShake"
+DescEx = "SurgingShake"
+
+[113100]
+Name = "BloodyBattle"
+Desc = "BloodyBattle"
+DescEx = "BloodyBattle"
+
+[113110]
+Name = "LightningCrash"
+Desc = "LightningCrash"
+DescEx = "LightningCrash"
+
+[113120]
+Name = "LightningCrash"
+Desc = "LightningCrash"
+DescEx = "LightningCrash"
+
+[113130]
+Name = "PiercingStrike"
+Desc = "PiercingStrike"
+DescEx = "PiercingStrike"
+
+[113140]
+Name = "Recovery"
+Desc = "Recovery"
+DescEx = "Recovery"
+
+[113150]
+Name = "SurgingShake"
+Desc = "SurgingShake"
+DescEx = "SurgingShake"
+
+[113160]
+Name = "BloodyBattle"
+Desc = "BloodyBattle"
+DescEx = "BloodyBattle"
+
+[113170]
+Name = "LightningCrash"
+Desc = "LightningCrash"
+DescEx = "LightningCrash"
+
+[113180]
+Name = "PiercingStrike"
+Desc = "PiercingStrike"
+DescEx = "PiercingStrike"
+
+[113190]
+Name = "Recovery"
+Desc = "Recovery"
+DescEx = "Recovery"
+
+[113200]
+Name = "Recovery"
+Desc = "Recovery"
+DescEx = "Recovery"
+
+[113210]
+Name = "SoaringLeap"
+Desc = "SoaringLeap"
+DescEx = "SoaringLeap"
+
+[113220]
+Name = "SurgingShake"
+Desc = "SurgingShake"
+DescEx = "SurgingShake"
+
+[115200]
+Name = "Fox"
+Desc = "Fixed"
+DescEx = "Disguise yourself as a fox"
+
+[115900]
+Name = "KineticSpark"
+Desc = "Upgradable after Level 50."
+DescEx = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 22% chance to fragment upon impact and cause extra damage on up to 4 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[115901]
+Desc = "Upgradable after Level 60."
+DescEx = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 24% chance to fragment upon impact and cause extra damage on up to 4 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[115902]
+Desc = "Upgradable after Level 70."
+DescEx = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 26% chance to fragment upon impact and cause extra damage on up to 5 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[115903]
+Desc = "Upgradable after Level 80."
+DescEx = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 28% chance to fragment upon impact and cause extra damage on up to 5 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[115904]
+Desc = "Fixed."
+DescEx = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 30% chance to fragment upon impact and cause extra damage on up to 6 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+
+[116000]
+Name = "DaggerStorm"
+Desc = "Upgradable after Level 100."
+DescEx = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 140% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds."
+
+[116001]
+Desc = "Upgradable after Level 105."
+DescEx = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 150% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds."
+
+[116002]
+Desc = "Upgradable after Level 110."
+DescEx = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 160% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds."
+
+[116003]
+Desc = "Upgradable after Level 115."
+DescEx = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 170% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds."
+
+[116004]
+Desc = "Fixed."
+DescEx = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 180% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds."
+
+[116100]
+Name = "BladeFlurry"
+Desc = "Fixed."
+DescEx = "XP skill. Exclusive for Oriental Assassins. Focus the inner energy for 45 seconds to enhance the movement speed by 50%. The assassin is able to throw spinning blades in all directions, causing 300% of damage to all monsters around the caster, while 200% of normal damage on human targets."
+
+[116200]
+Name = "PathOfShadow"
+Desc = "Fixed"
+DescEx = "Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal."
+
+[116600]
+Name = "MortalWound"
+Desc = "Upgradable after Level 40."
+DescEx = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 400% of damage. Cost: 15 Stamina."
+
+[116601]
+Desc = "Upgradable after Level 60."
+DescEx = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 430% of damage. Cost: 15 Stamina."
+
+[116602]
+Desc = "Upgradable after Level 80."
+DescEx = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 450% of damage. Cost: 15 Stamina."
+
+[116603]
+Desc = "Upgradable after Level 100."
+DescEx = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 480% of damage. Cost: 15 Stamina."
+
+[116604]
+Desc = "Fixed."
+DescEx = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 500% of damage. Cost: 15 Stamina."
+
+[116700]
+Name = "SpiritFocus"
+Desc = "Upgradable after Level 90."
+DescEx = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 250%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[116701]
+Desc = "Upgradable after Level 95."
+DescEx = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 260%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[116702]
+Desc = "Upgradable after Level 100."
+DescEx = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 280%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[116703]
+Desc = "Upgradable after Level 110."
+DescEx = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 300%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[116704]
+Desc = "Fixed."
+DescEx = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 320%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+
+[116500]
+Name = "BlisteringWave"
+Desc = "Upgradable after Level 70."
+DescEx = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 280% of normal damage on all targets within 12 spaces. Cost: 30 SP."
+
+[116501]
+Desc = "Upgradable after Level 80."
+DescEx = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 300% of normal damage on all targets within its attack range. Cost: 30 Stamina."
+
+[116502]
+Desc = "Upgradable after Level 90."
+DescEx = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 310% of normal damage on all targets within its attack range. Cost: 30 Stamina."
+
+[116503]
+Desc = "Upgradable after Level 100."
+DescEx = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 330% of normal damage on all targets within its attack range. Cost: 30 Stamina."
+
+[116504]
+Desc = "Fixed."
+DescEx = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 350% of normal damage on all targets within its attack range. Cost: 30 Stamina."
+
+[116850]
+Name = "BirdmanMsgr"
+Desc = "Fixed"
+DescEx = "M-Attack: 86"
+
+[116860]
+Name = "Snakeman"
+Desc = "Fixed"
+DescEx = "Transform into a Snakeman."
+
+[116870]
+Name = "BullDevil"
+Desc = "Fixed"
+DescEx = "Transform into a Bull Devil."
+
+[116880]
+Name = "RoaringApe"
+Desc = "Fixed"
+DescEx = "Transform into a Roaring Ape."
+
+[116890]
+Name = "PinkPiglet30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Pink Piglet"
+
+[116900]
+Name = "KungFuBunny30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Kung Fu Bunny"
+
+[116910]
+Name = "BloodyDevil30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Bloody Devil"
+
+[116920]
+Name = "Eidolon30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Eidolon"
+
+[116930]
+Name = "UltimatePluto30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Ultimate Pluto"
+
+[116940]
+Name = "FireRatA30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Fire Rat A"
+
+[116950]
+Name = "Siren30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Siren"
+
+[116960]
+Name = "Temptress30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Temptress"
+
+[116970]
+Name = "Cateran30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Cateran"
+
+[116980]
+Name = "FurySkeleton30s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Fury Skeleton"
+
+[116990]
+Name = "MaleGhost130s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Male Ghost 1"
+
+[117000]
+Name = "FemaleGhost130s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Female Ghost 1"
+
+[117010]
+Name = "BirdKing130s"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Bird King 1"
+
+[117040]
+Name = "Pheasant"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Pheasant"
+
+[117050]
+Name = "Robin"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Robin"
+
+[117060]
+Name = "Ratling"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Ratling"
+
+[117070]
+Name = "SandMonster"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Sand Monster"
+
+[117080]
+Name = "BladeGhost"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Blade Ghost"
+
+[117090]
+Name = "Birdman"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Birdman"
+
+[117100]
+Name = "BloodyDevil"
+Desc = "Can't continue to level up"
+DescEx = "Can turn into the Bloody Devil"
+
+[117160]
+Name = "Pheasant"
+Desc = "Fixed"
+DescEx = "Transform into a Pheasant."
+
+[117170]
+Name = "HawkDefender"
+Desc = "Fixed"
+DescEx = "Transform into a Hawk Defender."
+
+[117180]
+Name = "NightDevil"
+Desc = "Fixed"
+DescEx = "Transform into a Night Devil."
+
+[119300]
+Name = "RoaringApe"
+Desc = "Fixed"
+DescEx = "Transform into a Roaring Ape."
+
+[119400]
+Name = "RedFox"
+Desc = "Unable to level up."
+DescEx = "Can turn you into a Red Fox."
+
+[119600]
+Name = "BreathFocus"
+Desc = "Upgradable at level 15"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 5."
+
+[119601]
+Desc = "Upgradable at level 30"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 6."
+
+[119602]
+Desc = "Upgradable at level 45"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 7."
+
+[119603]
+Desc = "Upgradable at level 60"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 8."
+
+[119604]
+Desc = "Upgradable at level 70"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 9."
+
+[119605]
+Desc = "Upgradable at level 80"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 10."
+
+[119606]
+Desc = "Upgradable at level 90"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 11."
+
+[119607]
+Desc = "Upgradable at level 100"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 12."
+
+[119608]
+Desc = "Upgradable at level 110"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 14."
+
+[119609]
+Desc = "Not Upgradable"
+DescEx = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a 100% chance to recover Stamina by 20."
+
+[119700]
+Name = "SuperCyclone"
+Desc = "Not Upgradable"
+DescEx = "XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for 40 seconds. Note: Cannot recover XP while in use."
+
+[119800]
+Name = "FatalCross"
+Desc = "Upgradable at level 40"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 85% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119801]
+Desc = "Upgradable at level 70"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 90% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119802]
+Desc = "Upgradable at level 80"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 95% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119803]
+Desc = "Upgradable at level 90"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 100% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119804]
+Desc = "Upgradable at level 100"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 105% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119805]
+Desc = "Upgradable at level 110"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 110% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119806]
+Desc = "Not Upgradable"
+DescEx = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 115% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina."
+
+[119900]
+Name = "MortalStrike"
+Desc = "Upgradable at level 15"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 30% chance to cause 185% of normal damage on human targets within a certain range. 200% damage to monsters."
+
+[119901]
+Desc = "Upgradable at level 30"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 31% chance to cause 190% of normal damage on human targets within a certain range. 210% damage to monsters."
+
+[119902]
+Desc = "Upgradable at level 45"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 32% chance to cause 195% of normal damage on human targets within a certain range. 220% damage to monsters."
+
+[119903]
+Desc = "Upgradable at level 60"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 33% chance to cause 200% of normal damage on human targets within a certain range. 230% damage to monsters."
+
+[119904]
+Desc = "Upgradable at level 70"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 34% chance to cause 205% of normal damage on human targets within a certain range. 240% damage to monsters."
+
+[119905]
+Desc = "80 Upgradable at level"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 35% chance to cause 210% of normal damage on human targets within a certain range. 250% damage to monsters."
+
+[119906]
+Desc = "Upgradable at level 90"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 36% chance to cause 215% of normal damage on human targets within a certain range. 260% damage to monsters."
+
+[119907]
+Desc = "Upgradable at level 100"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 37% chance to cause 220% of normal damage on human targets within a certain range. 270% damage to monsters."
+
+[119908]
+Desc = "Upgradable at level 110"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 38% chance to cause 225% of normal damage on human targets within a certain range. 280% damage to monsters."
+
+[119909]
+Desc = "Not Upgradable"
+DescEx = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 42% chance to cause 230% of normal damage on human targets within a certain range. 300% damage to monsters."
+
+[120000]
+Name = "EasterRabbit"
+Desc = "Non-upgradable"
+DescEx = "Transform into an Easter Rabbit."
+
+[120010]
+Name = "EasterChicken"
+Desc = "Non-upgradable"
+DescEx = "Transform into an Easter Chicken"
+
+[120020]
+Name = "FlowerFairy"
+Desc = "Non-upgradable"
+DescEx = "Transform into the Flower Fairy."
+
+[120200]
+Name = "SummonFox"
+Desc = "Not Upgradable"
+DescEx = "Summon a Love Fox.Use the skill again to retrieve the pet."
+
+[120300]
+Name = "SummonCrane"
+Desc = "Upgrade by feeding the egg."
+DescEx = "Summon a Crane Princess.Use the skill again to retrieve the pet."
+
+[120301]
+Desc = "Not Upgradable"
+DescEx = "Summon a Fairy Sorceress.Use the skill again to retrieve the pet."
+
+[120400]
+Name = "SummonPanda"
+Desc = "Upgrade by feeding the egg."
+DescEx = "Summon a War Panda.Use the skill again to retrieve the pet."
+
+[120401]
+Desc = "Not Upgradable"
+DescEx = "Summon a Panda Battlemaster.Use the skill again to retrieve the pet."
+
+[120500]
+Name = "SummonVoltaicWarg"
+Desc = "Not Upgradable"
+DescEx = "Summon a Voltaic Warg.Use the skill again to retrieve the pet."
+
+[120600]
+Name = "CommonAttack"
+Desc = "Common Attack"
+DescEx = "Common Attack"
+
+[120610]
+Name = "SwordVerdict"
+Desc = "Sword Verdict"
+DescEx = "Sword Verdict"
+
+[120620]
+Name = "RagingFlame"
+Desc = "Raging Flame"
+DescEx = "Raging Flame"
+
+[120630]
+Name = "MeteorFlame"
+Desc = "Meteor Flame"
+DescEx = "Meteor Flame"
+
+[120640]
+Name = "DoomLeap"
+Desc = "Doom Leap"
+DescEx = "Doom Leap"
+
+[120650]
+Name = "TideTurner"
+Desc = "Tide Turner"
+DescEx = "Tide Turner"
+
+[120660]
+Name = "IceRaid"
+Desc = "Ice Raid"
+DescEx = "Ice Raid"
+
+[120700]
+Name = "TwilightDance"
+Desc = "Upgradable at Level 40"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 92% of normal damage on all the targets within range by the first wave, 102% by the second wave, and 120% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120701]
+Desc = "Upgradable at Level 70"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 96% of normal damage on all the targets within range by the first wave, 106% by the second wave, and 125% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120702]
+Desc = "Upgradable at Level 80"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 100% of normal damage on all the targets within range by the first wave, 110% by the second wave, and 130% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120703]
+Desc = "Upgradable at Level 90"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 104% of normal damage on all the targets within range by the first wave, 114% by the second wave, and 135% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120704]
+Desc = "Upgradable at Level 100"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 108% of normal damage on all the targets within range by the first wave, 120% by the second wave, and 140% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120705]
+Desc = "Upgradable at Level 110"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 112% of normal damage on all the targets within range by the first wave, 124% by the second wave, and 145% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120706]
+Desc = "Not Upgradable"
+DescEx = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 122% of normal damage on all the targets within range by the first wave, 134% by the second wave, and 155% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost."
+
+[120800]
+Name = "SuperTwofoldBlade"
+Desc = "Upgradable at Level 40"
+DescEx = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 112% of normal damage, while it drops to 85% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[120801]
+Desc = "Upgradable at Level 70"
+DescEx = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 117% of normal damage, while it drops to 88% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[120802]
+Desc = "Upgradable at Level 100"
+DescEx = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 122% of normal damage, while it drops to 90% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[120803]
+Desc = "Upgradable at Level 120"
+DescEx = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 127% of normal damage, while it drops to 92% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[120804]
+Desc = "Not Upgradable"
+DescEx = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 135% of normal damage, while it drops to 102% if the target is beyond 3 paces. Cost: 15 Stamina."
+
+[120900]
+Name = "ShadowClone"
+Desc = "Upgradable at Level 50"
+DescEx = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 55% of normal damage. Click again to deactivate."
+
+[120901]
+Desc = "Upgradable at Level 60"
+DescEx = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 60% of normal damage. Click again to deactivate."
+
+[120902]
+Desc = "Upgradable at Level 70"
+DescEx = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 65% of normal damage. Click again to deactivate."
+
+[120903]
+Desc = "Upgradable at Level 80"
+DescEx = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 70% of normal damage. Click again to deactivate."
+
+[120904]
+Desc = "Upgradable at Level 90"
+DescEx = "After casting a skill, Ninja summons 2 clones to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 75% of normal damage. Click again to deactivate."
+
+[120905]
+Desc = "Upgradable at Level 100"
+DescEx = "After casting a skill, Ninja summons 2 clones to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 80% of normal damage. Click again to deactivate."
+
+[120906]
+Desc = "Not Upgradable"
+DescEx = "After casting a skill, Ninja summons 2 clones to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 100% of normal damage. Click again to deactivate."
+
+[121010]
+Name = "Frozen"
+Desc = "Frozen"
+DescEx = "Frozen"
+
+[121020]
+Name = "Metaplasia"
+Desc = "Metaplasia"
+DescEx = "Metaplasia"
+
+[121030]
+Name = "IceClaw"
+Desc = "Ice Claw"
+DescEx = "Ice Claw"
+
+[121040]
+Name = "Icebound"
+Desc = "Icebound"
+DescEx = "Icebound"
+
+[121050]
+Name = "Ice Raid"
+Desc = "Ice Raid"
+DescEx = "Ice Raid"
+
+[121060]
+Name = "IceRain"
+Desc = "Ice Rain"
+DescEx = "Ice Rain"
+
+[121080]
+Name = "SwordVerdict"
+Desc = "Sword Verdict"
+DescEx = "Sword Verdict"
+
+[121100]
+Name = "FatalSpin"
+Desc = "Upgradable at Level 15"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 30% chance to slay all targets within 7 paces in a square, causing 185% of normal damage on human targets. 200% damage to monsters."
+
+[121101]
+Desc = "Upgradable at Level 30"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 31% chance to slay all targets within 7 paces in a square, causing 190% of normal damage on human targets. 210% damage to monsters."
+
+[121102]
+Desc = "Upgradable at Level 45"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 32% chance to slay all targets within 7 paces in a square, causing 195% of normal damage on human targets. 220% damage to monsters."
+
+[121103]
+Desc = "Upgradable at Level 60"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 33% chance to slay all targets within 7 paces in a square, causing 200% of normal damage on human targets. 230% damage to monsters."
+
+[121104]
+Desc = "Upgradable at Level 70"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 34% chance to slay all targets within 7 paces in a square, causing 205% of normal damage on human targets. 240% damage to monsters."
+
+[121105]
+Desc = "Upgradable at Level 80"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 35% chance to slay all targets within 7 paces in a square, causing 210% of normal damage on human targets. 250% damage to monsters."
+
+[121106]
+Desc = "Upgradable at Level 90"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 36% chance to slay all targets within 7 paces in a square, causing 215% of normal damage on human targets. 260% damage to monsters."
+
+[121107]
+Desc = "Upgradable at Level 100"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 37% chance to slay all targets within 7 paces in a square, causing 220% of normal damage on human targets. 270% damage to monsters."
+
+[121108]
+Desc = "Upgradable at Level 110"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 38% chance to slay all targets within 7 paces in a square, causing 225% of normal damage on human targets. 280% damage to monsters."
+
+[121109]
+Desc = "Not Upgradable"
+DescEx = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 42% chance to slay all targets within 7 paces in a square, causing 230% of normal damage on human targets. 300% damage to monsters."

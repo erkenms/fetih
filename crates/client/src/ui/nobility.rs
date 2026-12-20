@@ -150,14 +150,7 @@ impl Ui {
                 top.x - half_w - snap(side + 4.0),
                 top.y - snap((side - crate::text::PX) / 2.0),
             );
-            badge(
-                gfx,
-                f,
-                at,
-                side,
-                i,
-                donor.is_some_and(|(_, d)| d.woman),
-            );
+            badge(gfx, f, at, side, i, donor.is_some_and(|(_, d)| d.woman));
         }
     }
 
@@ -200,9 +193,9 @@ impl Ui {
                     input.text.parse::<u64>().unwrap_or(u64::MAX)
                 };
                 if amount < u64::from(net::MIN_DONATION) {
-                    self.notice("donation_min", "");
+                    self.notice("donation_min");
                 } else if amount > u64::from(self.silver) {
-                    self.notice("no_silver", "");
+                    self.notice("no_silver");
                 } else {
                     n.pending = Some(amount as u32);
                     n.amount = Some(TextInput::new(10));

@@ -1,0 +1,12 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `flashlogin.ini`.
+
+[tip]
+saveAccount = "Hesabı Kaydet"
+clearAccount = "Hesabı Temizle"
+popAccountList = "Hesaplar Listesi"
+enterGame = "Gir"
+register = "Kaydol"
+paid = "Fetih Puanı Satın al"
+help = "Yardım"
+leftPage = "Önceki"
+rightPage = "İleri"

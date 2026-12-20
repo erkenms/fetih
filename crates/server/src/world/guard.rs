@@ -743,9 +743,9 @@ impl World {
             return;
         }
         self.duty(id).hushed = now + HUSH_MS;
-        let lines: Vec<&str> = data::text(key).lines().collect();
-        let text = lines[self.below(lines.len() as u32) as usize].to_string();
-        self.tell_monster_watchers(id, Down::MonsterSay { id, text });
+        let pick = self.below(1000);
+        let key = key.into();
+        self.tell_monster_watchers(id, Down::MonsterSay { id, key, pick });
     }
 }
 

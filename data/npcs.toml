@@ -1,4 +1,4 @@
-# Who stands where. Every NPC has a `name`, a `look` (the client's NPC model), the `map`, cell
+# Who stands where. Every NPC has a `look` (the client's NPC model), the `map`, cell
 # (`at`) and direction (`dir`, 0-7) it stands at, maybe a `face` (the client's portrait, shown
 # when it talks), and does at most one thing:
 # - `bank`, access to shared storage;
@@ -6,90 +6,85 @@
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
+#   What is said is named by its key in `text.toml`.
 # The game master panel's NPC tab moves and changes them here.
 
 [twin_city_conductor]
-name = "Kondüktör"
 look = 28
 map = "twin_city"
 at = [307, 340]
 dir = 0
 face = 1
 fare = 100
-text = ["Nereye gidiyorsun? 100 gümüş karşılığında seni ışınlayabilirim."]
+text = ["conductor_offer"]
 destinations = [
-    { name = "Anka Kalesi", map = "twin_city", at = [958, 555] },
-    { name = "Çöl Şehri", map = "twin_city", at = [69, 473] },
-    { name = "Maymun Dağı", map = "twin_city", at = [555, 957] },
-    { name = "Kuş Adası", map = "twin_city", at = [232, 190] },
-    { name = "Maden Mağarası", map = "twin_city", at = [53, 399] },
-    { name = "Market", map = "market", at = [211, 196] },
+    { text = "to_phoenix_castle", map = "twin_city", at = [958, 555] },
+    { text = "to_desert_city", map = "twin_city", at = [69, 473] },
+    { text = "to_ape_mountain", map = "twin_city", at = [555, 957] },
+    { text = "to_bird_island", map = "twin_city", at = [232, 190] },
+    { text = "to_mine_cave", map = "twin_city", at = [53, 399] },
+    { text = "to_market", map = "market", at = [211, 196] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [desert_city_conductor]
-name = "Kondüktör"
 look = 28
 map = "desert_city"
 at = [477, 631]
 dir = 7
 face = 1
 fare = 100
-text = ["Nereye gidiyorsun? 100 gümüş karşılığında seni ışınlayabilirim."]
+text = ["conductor_offer"]
 destinations = [
-    { name = "İkiz Şehir", map = "desert_city", at = [971, 666] },
-    { name = "Mistik Kale", map = "desert_city", at = [85, 323] },
-    { name = "Market", map = "market", at = [211, 196] },
+    { text = "to_twin_city", map = "desert_city", at = [971, 666] },
+    { text = "to_mystic_castle", map = "desert_city", at = [85, 323] },
+    { text = "to_market", map = "market", at = [211, 196] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [phoenix_castle_conductor]
-name = "Kondüktör"
 look = 28
 map = "phoenix_castle"
 at = [227, 256]
 dir = 0
 face = 1
 fare = 100
-text = ["Nereye gidiyorsun? 100 gümüşe seni her yere ışınlayabilirim."]
+text = ["conductor_offer"]
 destinations = [
-    { name = "İkiz Şehir", map = "phoenix_castle", at = [11, 376] },
-    { name = "Market", map = "market", at = [211, 196] },
+    { text = "to_twin_city", map = "phoenix_castle", at = [11, 376] },
+    { text = "to_market", map = "market", at = [211, 196] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [ape_city_conductor]
-name = "Kondüktör"
 look = 28
 map = "ape_city"
 at = [566, 622]
 dir = 1
 face = 1
 fare = 100
-text = ["Yalnızca 100 gümüşe seni uzak bir yere ışınlayabilirim. Lütfen gideceğin yeri seç."]
+text = ["conductor_far"]
 destinations = [
-    { name = "İkiz Şehir", map = "ape_city", at = [381, 21] },
-    { name = "Market", map = "market", at = [211, 196] },
+    { text = "to_twin_city", map = "ape_city", at = [381, 21] },
+    { text = "to_market", map = "market", at = [211, 196] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [bird_island_conductor]
-name = "Kondüktör"
 look = 28
 map = "bird_island"
 at = [789, 566]
 dir = 0
 face = 1
 fare = 100
-text = ["Nereye gidiyorsun? 100 gümüşe seni her yere ışınlayabilirim."]
+text = ["conductor_offer"]
 destinations = [
-    { name = "İkiz Şehir", map = "bird_island", at = [1010, 710] },
-    { name = "Market", map = "market", at = [211, 196] },
+    { text = "to_twin_city", map = "bird_island", at = [1010, 710] },
+    { text = "to_market", map = "market", at = [211, 196] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [arena_guard]
-name = "ArenaMuhafızı"
 look = 26
 map = "twin_city"
 at = [331, 191]
@@ -97,16 +92,15 @@ dir = 7
 face = 7
 fare = 50
 text = [
-    "Arena açık. Başkalarına meydan okumaya buyur. Giriş ücreti yalnızca 50 gümüş.",
-    "Arenada diğer oyuncularla savaşırken tecrübe veya kuşanılmış eşya kazanmaz ya da kaybetmezsin. Öldüğün yerde canlanırsın.",
+    "arena_open",
+    "arena_rules",
 ]
 destinations = [
-    { name = "Arenaya gir.", map = "arena", at = [51, 71] },
+    { text = "arena_enter", map = "arena", at = [51, 71] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [captain_ali]
-name = "KaptanAli"
 look = 39
 map = "twin_city"
 at = [384, 251]
@@ -114,112 +108,104 @@ dir = 1
 face = 37
 fare = 1000
 pk_below = 30
-text = ["Senin için ne yapabilirim? 1000 gümüşe seni hapse ziyarete götürebilirim."]
+text = ["jail_offer"]
 destinations = [
-    { name = "Hapsi ziyaret et.", map = "jail", at = [29, 72] },
+    { text = "jail_visit", map = "jail", at = [29, 72] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [jail_warden]
-name = "Gardiyan"
 look = 29
 map = "jail"
 at = [35, 69]
 dir = 0
 face = 7
 pk_below = 100
-text = ["PK puanın 100'ün altındaysa seni salıveririm."]
+text = ["jail_rule"]
 destinations = [
-    { name = "Beni çıkar.", map = "twin_city", at = [384, 253] },
+    { text = "jail_leave", map = "twin_city", at = [384, 253] },
 ]
-leave = "Burada kalacağım."
+leave = "jail_stay"
 
 [market_controller]
-name = "MarketKontrolör"
 look = 41
 map = "market"
 at = [215, 220]
 dir = 7
 face = 156
 fare = 0
-text = ["Marketten çıkmak ister misin? Seni bedavaya ışınlayabilirim."]
+text = ["market_offer"]
 destinations = [
-    { name = "Evet, sağ ol.", map = "twin_city", at = [430, 380] },
+    { text = "market_leave", map = "twin_city", at = [430, 380] },
 ]
-leave = "Hayır, burada kalacağım."
+leave = "market_stay"
 
 [guild_gatekeeper]
-name = "LoncaKapısıBekçisi"
 look = 113
 map = "guild_arena"
 at = [354, 345]
 dir = 1
 face = 7
 fare = 0
-text = ["Buradan ayrılacak mısın?"]
+text = ["guild_offer"]
 destinations = [
-    { name = "Evet.", map = "twin_city", at = [430, 380] },
+    { text = "yes", map = "twin_city", at = [430, 380] },
 ]
-leave = "Hayır. Bir dakika bekle."
+leave = "guild_wait"
 
 [ice_crypt_guild_conductor]
-name = "LoncaKondüktörü4"
 look = 148
 map = "ice_crypt_4"
 at = [383, 454]
 dir = 7
 face = 130
 fare = 500
-text = ["İkiz Şehir'deki Lonca Arenası'na gitmek ister misin? 500 gümüşe seni oraya ışınlayabilirim."]
+text = ["guild_arena_offer"]
 destinations = [
-    { name = "Lütfen beni oraya ışınla.", map = "guild_arena", at = [350, 339] },
+    { text = "guild_arena_go", map = "guild_arena", at = [350, 339] },
 ]
-leave = "Sadece geçiyordum."
+leave = "passing_by"
 
 [barber]
-name = "Berber"
 look = 2
 map = "lottery_house"
 at = [37, 49]
 dir = 0
 face = 6
 fare = 0
-text = ["Ayrılmaya hazır mısın?"]
+text = ["barber_offer"]
 destinations = [
-    { name = "Evet.", map = "market", at = [205, 196] },
+    { text = "yes", map = "market", at = [205, 196] },
 ]
-leave = "Henüz değil!"
+leave = "not_yet"
 
 [village_gatekeeper]
-name = "KöyünBekçisi"
 look = 19
 map = "birth_village"
 at = [88, 31]
 dir = 0
 face = 6
 fare = 0
-text = ["Doğuş Köyü'nden ayrılıp İkiz Şehir'e gitmeye hazır mısın?"]
+text = ["village_offer"]
 destinations = [
-    { name = "Evet, beni İkiz Şehir'e gönder.", map = "twin_city", at = [430, 380] },
+    { text = "village_leave", map = "twin_city", at = [430, 380] },
 ]
-leave = "Henüz değil!"
+leave = "not_yet"
 
 [labyrinth_smith]
-name = "Demirci"
 look = 10
 map = "labyrinth"
 at = [901, 618]
 dir = 0
 face = 6
 fare = 0
-text = ["Burası Labirent'in son katı. İkiz Şehir'e dönmeye hazır mısın?"]
+text = ["labyrinth_offer"]
 destinations = [
-    { name = "Evet, lütfen.", map = "twin_city", at = [430, 378] },
+    { text = "labyrinth_leave", map = "twin_city", at = [430, 378] },
 ]
-leave = "Hazır değilim!"
+leave = "labyrinth_stay"
 
 [twin_city_pharmacist]
-name = "Eczacı"
 look = 3
 map = "twin_city"
 at = [338, 229]
@@ -227,7 +213,6 @@ dir = 7
 sells = "pharmacy"
 
 [twin_city_blacksmith]
-name = "Demirci"
 look = 5
 map = "twin_city"
 at = [319, 232]
@@ -235,7 +220,6 @@ dir = 7
 sells = "twin_city_weapons"
 
 [twin_city_armorer]
-name = "Zırhçı"
 look = 4
 map = "twin_city"
 at = [284, 266]
@@ -243,7 +227,6 @@ dir = 1
 sells = "twin_city_armor"
 
 [twin_city_accessories]
-name = "Aksesuarcı"
 look = 1
 map = "twin_city"
 at = [296, 251]
@@ -251,7 +234,6 @@ dir = 0
 sells = "twin_city_accessories"
 
 [phoenix_castle_pharmacist]
-name = "Eczacı"
 look = 3
 map = "phoenix_castle"
 at = [190, 252]
@@ -259,7 +241,6 @@ dir = 0
 sells = "pharmacy"
 
 [phoenix_castle_blacksmith]
-name = "Demirci"
 look = 5
 map = "phoenix_castle"
 at = [198, 227]
@@ -267,7 +248,6 @@ dir = 7
 sells = "phoenix_castle_weapons"
 
 [phoenix_castle_armorer]
-name = "Zırhçı"
 look = 11
 map = "phoenix_castle"
 at = [201, 241]
@@ -275,7 +255,6 @@ dir = 0
 sells = "phoenix_castle_armor"
 
 [phoenix_castle_accessories]
-name = "Aksesuarcı"
 look = 1
 map = "phoenix_castle"
 at = [168, 238]
@@ -283,7 +262,6 @@ dir = 7
 sells = "phoenix_castle_accessories"
 
 [ape_city_pharmacist]
-name = "Eczacı"
 look = 3
 map = "ape_city"
 at = [549, 542]
@@ -291,7 +269,6 @@ dir = 0
 sells = "pharmacy"
 
 [ape_city_blacksmith]
-name = "Demirci"
 look = 5
 map = "ape_city"
 at = [561, 510]
@@ -299,7 +276,6 @@ dir = 7
 sells = "ape_city_weapons"
 
 [ape_city_armorer]
-name = "Zırhçı"
 look = 4
 map = "ape_city"
 at = [557, 559]
@@ -307,7 +283,6 @@ dir = 7
 sells = "ape_city_armor"
 
 [ape_city_accessories]
-name = "Aksesuarcı"
 look = 1
 map = "ape_city"
 at = [530, 510]
@@ -315,7 +290,6 @@ dir = 0
 sells = "ape_city_accessories"
 
 [desert_city_pharmacist]
-name = "Eczacı"
 look = 3
 map = "desert_city"
 at = [512, 630]
@@ -323,7 +297,6 @@ dir = 7
 sells = "pharmacy"
 
 [desert_city_blacksmith]
-name = "Demirci"
 look = 989
 map = "desert_city"
 at = [486, 621]
@@ -331,7 +304,6 @@ dir = 0
 sells = "desert_city_weapons"
 
 [desert_city_blacksmith_2]
-name = "Demirci"
 look = 988
 map = "desert_city"
 at = [486, 623]
@@ -339,7 +311,6 @@ dir = 0
 sells = "desert_city_weapons_2"
 
 [desert_city_armorer]
-name = "Zırhçı"
 look = 990
 map = "desert_city"
 at = [493, 612]
@@ -347,7 +318,6 @@ dir = 1
 sells = "desert_city_armor"
 
 [desert_city_armorer_2]
-name = "Zırhçı"
 look = 991
 map = "desert_city"
 at = [493, 607]
@@ -355,7 +325,6 @@ dir = 1
 sells = "desert_city_armor_2"
 
 [desert_city_accessories]
-name = "Aksesuarcı"
 look = 992
 map = "desert_city"
 at = [467, 633]
@@ -363,7 +332,6 @@ dir = 1
 sells = "desert_city_accessories"
 
 [desert_city_accessories_2]
-name = "Aksesuarcı"
 look = 993
 map = "desert_city"
 at = [467, 635]
@@ -371,7 +339,6 @@ dir = 1
 sells = "desert_city_accessories_2"
 
 [bird_island_pharmacist]
-name = "Eczacı"
 look = 3
 map = "bird_island"
 at = [762, 542]
@@ -379,7 +346,6 @@ dir = 6
 sells = "pharmacy"
 
 [bird_island_blacksmith]
-name = "Demirci"
 look = 5
 map = "bird_island"
 at = [751, 543]
@@ -387,7 +353,6 @@ dir = 7
 sells = "bird_island_weapons"
 
 [bird_island_armorer]
-name = "Zırhçı"
 look = 4
 map = "bird_island"
 at = [756, 562]
@@ -395,7 +360,6 @@ dir = 1
 sells = "bird_island_armor"
 
 [bird_island_accessories]
-name = "Aksesuarcı"
 look = 1
 map = "bird_island"
 at = [721, 541]
@@ -403,7 +367,6 @@ dir = 0
 sells = "bird_island_accessories"
 
 [market_pharmacist]
-name = "Eczacı"
 look = 3
 map = "market"
 at = [198, 181]
@@ -411,7 +374,6 @@ dir = 2
 sells = "market_pharmacy"
 
 [trojan_star]
-name = "Truva Yıldızı"  # TrojanStar
 look = 5004
 map = "job_center"
 at = [44, 33]
@@ -420,7 +382,6 @@ face = 34
 promotes = "trojan"
 
 [warrior_god]
-name = "Savaş Tanrısı"  # WarriorGod
 look = 5000
 map = "job_center"
 at = [33, 65]
@@ -429,7 +390,6 @@ face = 24
 promotes = "warrior"
 
 [archer_god]
-name = "Okçu Tanrısı"  # ArcherGod
 look = 5001
 map = "job_center"
 at = [33, 53]
@@ -438,7 +398,6 @@ face = 41
 promotes = "archer"
 
 [wind_sage]
-name = "Rüzgâr Bilgesi"  # WindSage
 look = 5002
 map = "job_center"
 at = [33, 41]
@@ -447,7 +406,6 @@ face = 30
 promotes = "ninja"
 
 [taoist_moon]
-name = "Taoist Ay"  # TaoistMoon
 look = 5005
 map = "job_center"
 at = [56, 33]
@@ -456,7 +414,6 @@ face = 73
 promotes = "taoist"
 
 [head_abbot]
-name = "Başrahip"  # HeadAbbot
 look = 5003
 map = "job_center"
 at = [33, 33]
@@ -465,7 +422,6 @@ face = 25
 promotes = "monk"
 
 [pirate_lord]
-name = "Korsan Lordu"  # PirateLord
 look = 5007
 map = "job_center"
 at = [65, 33]
@@ -474,63 +430,54 @@ face = 64
 promotes = "pirate"
 
 [martial_artist_master]
-name = "Baş Dövüş Ustası"  # LeadMartialArtist
 look = 894
 map = "subclass_center"
 at = [33, 65]
 dir = 1
 
 [warlock_master]
-name = "Baş Büyücü"  # LeadWarlock
 look = 895
 map = "subclass_center"
 at = [33, 53]
 dir = 1
 
 [chi_master_master]
-name = "Baş Chi Ustası"  # LeadChiMaster
 look = 897
 map = "subclass_center"
 at = [33, 41]
 dir = 1
 
 [sage_master]
-name = "Baş Bilge"  # LeadSage
 look = 896
 map = "subclass_center"
 at = [33, 33]
 dir = 0
 
 [apothecary_master]
-name = "Baş Simyacı"  # LeadApothecary
 look = 893
 map = "subclass_center"
 at = [44, 33]
 dir = 7
 
 [performer_master]
-name = "Baş Sanatçı"  # LeadPerformer
 look = 892
 map = "subclass_center"
 at = [56, 33]
 dir = 7
 
 [wrangler_master]
-name = "Terbiyeci"  # Wrangler
 look = 1128
 map = "subclass_center"
 at = [65, 33]
 dir = 7
 
 [wrangler_mascot]
-name = "Maskot"
 look = 1217
 map = "subclass_center"
 at = [67, 33]
 dir = 7
 
 [twin_city_bank]
-name = "Bankacı"
 look = 8
 map = "twin_city"
 at = [281, 250]
@@ -539,7 +486,6 @@ face = 15
 bank = true
 
 [phoenix_castle_bank]
-name = "Bankacı"
 look = 21
 map = "phoenix_castle"
 at = [226, 244]
@@ -548,7 +494,6 @@ face = 15
 bank = true
 
 [ape_city_bank]
-name = "Bankacı"
 look = 8
 map = "ape_city"
 at = [576, 542]
@@ -557,7 +502,6 @@ face = 15
 bank = true
 
 [desert_city_bank]
-name = "Bankacı"
 look = 20
 map = "desert_city"
 at = [470, 628]
@@ -566,7 +510,6 @@ face = 15
 bank = true
 
 [bird_island_bank]
-name = "Bankacı"
 look = 8
 map = "bird_island"
 at = [716, 541]
@@ -575,70 +518,60 @@ face = 15
 bank = true
 
 [stable_keeper]
-name = "Seyis"
 look = 320
 map = "stable"
 at = [19, 27]
 dir = 1
 
 [stable_blazehoof]
-name = "Alev Toynak"
 look = 584
 map = "stable"
 at = [17, 34]
 dir = 3
 
 [stable_zebra]
-name = "Zebra"
 look = 585
 map = "stable"
 at = [17, 22]
 dir = 7
 
 [stable_agate_steed]
-name = "Akik Küheylan"
 look = 586
 map = "stable"
 at = [21, 34]
 dir = 3
 
 [stable_nightmare]
-name = "Kâbus"
 look = 763
 map = "stable"
 at = [24, 22]
 dir = 7
 
 [stable_red_steed]
-name = "Kızıl Küheylan"
 look = 764
 map = "stable"
 at = [25, 34]
 dir = 3
 
 [stable_black_steed]
-name = "Kara Küheylan"
 look = 765
 map = "stable"
 at = [32, 22]
 dir = 7
 
 [stable_tawny_steed]
-name = "Doru Küheylan"
 look = 766
 map = "stable"
 at = [33, 34]
 dir = 3
 
 [mount_trainer]
-name = "Binicilik Eğitmeni"
 look = 632
 map = "twin_city"
 at = [259, 284]
 dir = 1
 
 [mount_trainer_zebra]
-name = "Zebra"
 look = 633
 map = "twin_city"
 at = [260, 282]

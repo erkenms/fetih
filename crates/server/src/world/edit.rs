@@ -19,9 +19,15 @@ pub(super) struct History {
 }
 
 struct Edit {
+    files: Vec<Rewrite>,
+    change: Change,
+}
+
+/// A file of `data/`, as it was and as an edit leaves it.
+struct Rewrite {
+    file: String,
     before: String,
     after: String,
-    change: Change,
 }
 
 enum Change {
@@ -148,9 +154,13 @@ impl World {
         self.map(map)
             .and_then(|m| m.at(to))
             .context("outside map")?;
-        self.write(gm, Change::Npc(id, Some(self.npcs[&id].clone())), |doc| {
-            put_npc(doc, &old_key, &edit, map, cell)
-        })?;
+        self.write_npc(
+            gm,
+            Change::Npc(id, Some(self.npcs[&id].clone())),
+            &old_key,
+            Some(&edit),
+            |doc| put_npc(doc, &old_key, &edit, map, cell),
+        )?;
         let npc = self.npcs.get_mut(&id).unwrap();
         (npc.key, npc.name, npc.look, npc.dir, npc.face, npc.cell) = (
             edit.key,
@@ -188,7 +198,7 @@ impl World {
         edit.dir %= 8;
         let key = edit.key.clone();
         let id = self.npcs.keys().max().map_or(1, |id| id + 1);
-        self.write(gm, Change::Npc(id, None), |doc| {
+        self.write_npc(gm, Change::Npc(id, None), &key, Some(&edit), |doc| {
             put_npc(doc, &key, &edit, map, cell)
         })?;
         let mut npc = Npc::new(
@@ -218,7 +228,8 @@ impl World {
             .context("no such NPC here")?
             .key
             .clone();
-        self.write(gm, Change::Npc(id, Some(self.npcs[&id].clone())), |doc| {
+        let change = Change::Npc(id, Some(self.npcs[&id].clone()));
+        self.write_npc(gm, change, &key, None, |doc| {
             doc.remove(&key).with_context(|| format!("no [{key}]"))?;
             Ok(())
         })?;
@@ -616,33 +627,79 @@ impl World {
         change: Change,
         update: impl FnOnce(&mut DocumentMut) -> Result<()>,
     ) -> Result<()> {
-        let Some(dir) = &self.data_dir else {
-            return Ok(());
-        };
-        let file = change.file();
-        let path = dir.join(file);
-        let before = std::fs::read_to_string(&path).with_context(|| format!("read {file}"))?;
-        let mut doc: DocumentMut = before.parse().with_context(|| format!("parse {file}"))?;
-        update(&mut doc)?;
-        let after = doc.to_string();
-        if before == after {
+        if self.data_dir.is_none() {
             return Ok(());
         }
-        std::fs::write(&path, &after).with_context(|| format!("write {file}"))?;
+        let file = self.rewrite(change.file().into(), edit_toml(update))?;
+        self.save(gm, change, vec![file])
+    }
+
+    /// As `write`, with NPC `key`'s name in every language: `npc`'s, or none once it's gone.
+    fn write_npc(
+        &mut self,
+        gm: u32,
+        change: Change,
+        key: &str,
+        npc: Option<&NpcEdit>,
+        update: impl FnOnce(&mut DocumentMut) -> Result<()>,
+    ) -> Result<()> {
+        if self.data_dir.is_none() {
+            return Ok(());
+        }
+        let mut files = vec![self.rewrite(change.file().into(), edit_toml(update))?];
+        for lang in data::Lang::ALL {
+            let file = format!("lang/{}/npcs.toml", lang.code());
+            let name = npc.map(|n| (n.key.as_str(), n.name.trim()));
+            files.push(self.rewrite(file, |text| {
+                Ok(put_name(text, key, name, lang == data::Lang::En))
+            })?);
+        }
+        self.save(gm, change, files)
+    }
+
+    /// `file` as it is and as `update` would leave it.
+    fn rewrite(
+        &self,
+        file: String,
+        update: impl FnOnce(&str) -> Result<String>,
+    ) -> Result<Rewrite> {
+        let dir = self.data_dir.as_ref().context("No local data directory")?;
+        let before =
+            std::fs::read_to_string(dir.join(&file)).with_context(|| format!("read {file}"))?;
+        let after = update(&before).with_context(|| format!("edit {file}"))?;
+        Ok(Rewrite {
+            file,
+            before,
+            after,
+        })
+    }
+
+    /// Writes the files that differ, as one step of the game master's history.
+    fn save(&mut self, gm: u32, change: Change, mut files: Vec<Rewrite>) -> Result<()> {
+        files.retain(|f| f.before != f.after);
+        if files.is_empty() {
+            return Ok(());
+        }
+        let dir = self.data_dir.as_ref().context("No local data directory")?;
+        for f in &files {
+            std::fs::write(dir.join(&f.file), &f.after)
+                .with_context(|| format!("write {}", f.file))?;
+        }
         // A different editor's changes must never be rolled back with our own.
+        let apart = |e: &Edit| {
+            e.files
+                .iter()
+                .all(|old| files.iter().all(|new| new.file != old.file))
+        };
         for (&id, player) in &mut self.players {
             if id != gm {
-                player.history.undo.retain(|e| e.change.file() != file);
-                player.history.redo.retain(|e| e.change.file() != file);
+                player.history.undo.retain(apart);
+                player.history.redo.retain(apart);
             }
         }
         let history = &mut self.players.get_mut(&gm).unwrap().history;
         history.redo.clear();
-        history.undo.push_back(Edit {
-            before,
-            after,
-            change,
-        });
+        history.undo.push_back(Edit { files, change });
         if history.undo.len() > 64 {
             history.undo.pop_front();
         }
@@ -656,22 +713,24 @@ impl World {
         } else {
             history.undo.back().context("Nothing to undo")?
         };
-        let path = self
-            .data_dir
-            .as_ref()
-            .context("No local data directory")?
-            .join(edit.change.file());
-        ensure!(
-            std::fs::read_to_string(&path)? == edit.after,
-            "File changed outside the editor"
-        );
-        std::fs::write(path, &edit.before)?;
+        let dir = self.data_dir.as_ref().context("No local data directory")?;
+        for f in &edit.files {
+            ensure!(
+                std::fs::read_to_string(dir.join(&f.file))? == f.after,
+                "File changed outside the editor"
+            );
+        }
+        for f in &edit.files {
+            std::fs::write(dir.join(&f.file), &f.before)?;
+        }
         let mut edit = if redo {
             history.redo.pop().unwrap()
         } else {
             history.undo.pop_back().unwrap()
         };
-        swap(&mut edit.before, &mut edit.after);
+        for f in &mut edit.files {
+            swap(&mut f.before, &mut f.after);
+        }
         match &mut edit.change {
             Change::Cells(map, cells) => self.flip_cells(*map, cells),
             Change::Npc(id, saved) => {
@@ -723,6 +782,51 @@ fn cell(at: Cell) -> Value {
     Value::Array(Array::from_iter(at.map(i64::from)))
 }
 
+fn edit_toml(
+    update: impl FnOnce(&mut DocumentMut) -> Result<()>,
+) -> impl FnOnce(&str) -> Result<String> {
+    |text| {
+        let mut doc: DocumentMut = text.parse()?;
+        update(&mut doc)?;
+        Ok(doc.to_string())
+    }
+}
+
+/// A language's `npcs.toml` with the line of `old` made `to`'s key and name, added at the end if
+/// there was none, or dropped. Only English takes the name: a line translated keeps its own,
+/// and one commented out, not translated yet, shows the English.
+fn put_name(text: &str, old: &str, to: Option<(&str, &str)>, english: bool) -> String {
+    let mut out = String::new();
+    let mut to = to.map(|(key, name)| (key, Value::from(name).to_string()));
+    let line_of = |line: &str| {
+        let (open, rest) = match line.strip_prefix("# ") {
+            Some(rest) => (true, rest),
+            None => (false, line),
+        };
+        let said = rest.strip_prefix(old)?.strip_prefix(" = ")?;
+        Some((open, said.to_string()))
+    };
+    for line in text.lines() {
+        match line_of(line) {
+            None => out.push_str(line),
+            Some((open, said)) => {
+                let Some((key, name)) = to.take() else {
+                    continue;
+                };
+                let mark = if open { "# " } else { "" };
+                let name = if english || open { name } else { said };
+                out += &format!("{mark}{key} = {name}");
+            }
+        }
+        out.push('\n');
+    }
+    if let Some((key, name)) = to {
+        let mark = if english { "" } else { "# " };
+        out += &format!("{mark}{key} = {name}\n");
+    }
+    out
+}
+
 /// Sets `key` to `value`, keeping the spaces and comment around the old one.
 fn set(table: &mut dyn TableLike, key: &str, value: impl Into<Value>) {
     let mut value = value.into();
@@ -757,13 +861,11 @@ fn put_npc(
                     .max()
                     .map(|p| p + 1),
             );
-            t.insert("name", Item::None);
             t.insert("look", Item::None);
             t.insert("map", toml_edit::value(map.key()));
             t
         }
     };
-    set(&mut table, "name", npc.name.trim());
     set(&mut table, "look", i64::from(npc.look));
     set(&mut table, "at", cell(at));
     set(&mut table, "dir", i64::from(npc.dir % 8));
@@ -883,7 +985,7 @@ mod tests {
 
     #[test]
     fn npc_edits_keep_the_file_as_it_was_around_them() {
-        let mut doc: DocumentMut = "# Who.\n\n[a]\nname = \"A\" # first\nlook = 1\nmap = \"twin_city\"\nat = [1, 2]\ndir = 0\nface = 3\n\n[b]\nname = \"B\"\n".parse().unwrap();
+        let mut doc: DocumentMut = "# Who.\n\n[a]\nlook = 1 # first\nmap = \"twin_city\"\nat = [1, 2]\ndir = 0\nface = 3\n\n[b]\nlook = 5\n".parse().unwrap();
         let edit = NpcEdit {
             key: "c".into(),
             name: "C".into(),
@@ -895,7 +997,7 @@ mod tests {
         put_npc(&mut doc, "a", &edit, twin(), [5, 6]).unwrap();
         assert_eq!(
             doc.to_string(),
-            "# Who.\n\n[c]\nname = \"C\" # first\nlook = 7\nmap = \"twin_city\"\nat = [5, 6]\ndir = 1\n\n[b]\nname = \"B\"\n"
+            "# Who.\n\n[c]\nlook = 7 # first\nmap = \"twin_city\"\nat = [5, 6]\ndir = 1\n\n[b]\nlook = 5\n"
         );
         let edit = NpcEdit {
             key: "d".into(),
@@ -906,7 +1008,26 @@ mod tests {
             shop: false,
         };
         put_npc(&mut doc, "d", &edit, twin(), [7, 8]).unwrap();
-        assert!(doc.to_string().ends_with("[b]\nname = \"B\"\n\n[d]\nname = \"D\"\nlook = 2\nmap = \"twin_city\"\nat = [7, 8]\ndir = 3\nface = 4\n"), "{doc}");
+        assert!(doc.to_string().ends_with("[b]\nlook = 5\n\n[d]\nlook = 2\nmap = \"twin_city\"\nat = [7, 8]\ndir = 3\nface = 4\n"), "{doc}");
+    }
+
+    #[test]
+    fn npc_names_go_to_every_language() {
+        let en = "# Who.\na = \"A\"\nab = \"B\"\n";
+        let tr = "# a = \"A\"\nab = \"Be\"\n";
+        let to = Some(("c", "It \"C\""));
+        assert_eq!(
+            put_name(en, "a", to, true),
+            "# Who.\nc = 'It \"C\"'\nab = \"B\"\n"
+        );
+        assert_eq!(
+            put_name(tr, "a", to, false),
+            "# c = 'It \"C\"'\nab = \"Be\"\n"
+        );
+        let to = Some(("b", "New"));
+        assert_eq!(put_name(tr, "ab", to, false), "# a = \"A\"\nb = \"Be\"\n");
+        assert_eq!(put_name(tr, "ab", None, false), "# a = \"A\"\n");
+        assert_eq!(put_name("", "d", Some(("d", "D")), false), "# d = \"D\"\n");
     }
 
     #[test]
@@ -948,8 +1069,7 @@ mod tests {
 start = { map = \"twin_city\", at = [300, 278] }
 
 [twin_city]
-name = \"İkiz Şehir\" # Twin City
-art = \"n-newplain\"
+art = \"n-newplain\" # the plain
 revive = { map = \"twin_city\", at = [430, 380] }
 exits = [
     # Job center.
@@ -957,7 +1077,6 @@ exits = [
 ]
 
 [market]
-name = \"Market\"
 art = \"street\"
 "
         .parse()

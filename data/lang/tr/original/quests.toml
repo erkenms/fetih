@@ -1,0 +1,2212 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. Quests, by `questinfo.ini`.
+
+[TaskType]
+TypeName1 = "Acemi Görevi"
+TypeName2 = "Öğretici Görev"
+TypeName3 = "Günlük Görev"
+TypeName4 = "Bonus Ekipman"
+TypeName5 = "Etkinlik"
+TypeName6 = "Neja'nın Kavgası"
+TypeName7 = "Bölge Görevleri"
+
+[1]
+Name = "Zırhçı"
+Prize = "TCRB: 1000 [item 130007,0,0,0,3,0,0]"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[2]
+Name = "Ambarcı"
+Prize = "TCRB: 1000 [item 120006,0,0,0,3,0,0][item 150016,0,0,0,3,0,0][item 160016,0,0,0,3,0,0]"
+IntentionDesp = "Zırhçı sana zırh ile kafalığı tanıttı, şimdi senden Ambarcıyı ziyaret etmeni istiyor."
+Intention1 = "[npc Ambarcı,0001,1002,0415,0351]'ya uğra"
+Content = "Zırhçı sana zırh ile kafalığı tanıttı, şimdi senden Ambarcıyı ziyaret etmeni istiyor. O sana mevcut olan itemleri tanıtacak!"
+
+[3]
+Name = "Eczacı"
+Prize = "TCRB: 1000 Item: 3xDindirici [item 1000000,0,0,0,0,0,0]"
+IntentionDesp = "Ambarcı sana kendini tanıttı ve senden Eczacı ile konuşmanı istedi."
+Intention1 = "[npc Eczacı,0003,1002,0466,0327]'ya uğra."
+Content = "Ambarcı kendini ve dükkanını sana tanıttıktan sonra, Eczacıyı ziyaret etmeni istiyor. Senin işine yarayacak bir şeyleri olabilir!"
+
+[4]
+Name = "Silah"
+IntentionDesp = "Eczacı sana kendisini tanıttı ve Demirci ile konuşmanı istedi."
+Intention1 = "[npc Demirci,0005,1002,0452,0330]'ye uğra."
+Content = "Eczacıdan İkiz Şehir Sarmalları, Dindiriciler ve Agripnotik gibi işe yarayan şeyler alabilirsin. Şimdi Demirci ile tanışmanın zamanı."
+
+[5]
+Name = "Zırhçı"
+Prize = "TCRB: 1000 [item 131007,0,0,0,3,0,0]"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[6]
+Name = "Zırhçı"
+Prize = "TCRB: 1000 [item 133007,0,0,0,3,0,0]"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra"
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[7]
+Name = "Zırhçı"
+Prize = "TCRB: 1000 [item 135007,0,0,0,3,0,0]"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra"
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[8]
+Name = "Zırhçı"
+Prize = "TCRB: 1000 [item 134007,0,0,0,3,0,0]"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra"
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[9]
+Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Lonca Yöneticisine uğra ve Loncalar hakkında bilgi al."
+Intention1 = "[npc LoncaYöneticisi,10003,1002,0398,0392]ne uğra"
+Content = "Bütün acemiler için en iyisi bir loncaya girmektir, fakat öncelikle Lonca Liderinin aradığı özelliklere sahip olmalısın. Eğer seviye 90'a ulaşmış ve 1,000,000 gümüşe sahipsen kendi Loncanı kurabilirsin!"
+
+[10]
+Name = "Takas Market"
+Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "anıtıcı sana Market hakkında bir şey söyleyecek ve Marangozu ziyaret etmeni isteyecek."
+Intention1 = "¡¤Tantıcı sana [npc Marangoz,30159,1036,201,109]'u bulmanı istiyor"
+Content = "Marketteki Marangozu(168,99) ziyaret edin."
+
+[11]
+Name = "At Binme"
+Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Binicilik Eğitimcisi sana binekler hakkında bir kaç şey söyleyecek."
+Intention1 = "[npc BinekEğitimcisi,5600,1002,0388,0386] senden [npc BinekSatıcısı,5517,1006,0019,0029]nı ziyaret etmeni istiyor."
+Content = "Binek Satıcısına uğra ve sana binekler hakkında daha fazla bilgi versin."
+
+[12]
+Name = "Evlilik"
+Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Aşk Taşı sana evlilik hakkında bir şey söyleyecek."
+Intention1 = "[npc AşkTaşı,0390,1036,0192,0193] ile konuş."
+Content = "Evlenmek için bana veya Çöl Şehirde bulunan Çöpçatana (192,193) git. Ayrıca boşanmak için Markette bulunan Yıldızlıyı (116,196) bul."
+
+[13]
+Name = "İmtihan Şov"
+Prize = "TCRB: 2/15 veya 11/60 TCRB Topu değerinde tecrübe"
+IntentionDesp = "İmtihan Hamili sana İmtihan Şov ile ilgili bir şey söyleyecek."
+Intention1 = "[npc İmtihanHamili,6168,1036,316,246] ile konuş."
+Content = "Pazartesiden Cumaya kadar, 3:00, 9:00, 15:00, 21:00 saatleri arasında İmtihan Şov düzenliyoruz. Eğer doğru cevapları verirsen güzel ödüller alacaksın!"
+
+[14]
+Name = "FP ve Alışveriş Merkezi"
+Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Büyük Tüccar sana Alışveriş Merkezi hakkında bilgiler verecek. Onun sana verdiği Tecrübe İksirini kullandıktan sonra [npc BüyükTüccar,0432,1036,0212,0179,1,0xFFFFEE00] ile konuş"
+Intention1 = "TCRB İksirini aktive et[mob TCRBİksiri,1036,0285,0228][chk_quest 706,1,1,1]"
+Content = "YFP ile alışveriş merkezinden kullanışlı itemler satın alabilirsin. Bir Tcrb İksiri aldın. Bunu kullandıktan sonra,elde edeceğin Tcrb 10 dakika boyunca ikiye katlanacak! Aktive etmek için sağ tıkla ya da bana geri rapor et."
+
+[15]
+Name = "Piyango"
+Prize = "TCRB: 1/6 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Şanslı Kadın sana Piyango hakkında bir şey söyleyecek."
+Intention1 = "[npc ŞanslıKadın,0923,1036,0212,0188] ile konuş ve ona [item_t Hong'unHazinesi,1036,0212,0188][chk_item 710835,1] ver."
+Content = "Hergün 27 FP ödeyerek 10 kez piyango oynama hakkın vardır.Şimdi gidebilir ve hemen şansını deneyebilirsin!"
+
+[16]
+Name = "OÖ ve OÖ Turnuvası"
+Prize = "TCRB: 1/6 TCRB Topu değerinde Tecrübe"
+IntentionDesp = ". CesaretGenerali sana OÖ turnuvası hakkında bilgiler verecek ve daha fazla bilgi için SınıfOÖElçisi’ne gitmeni isteyecek."
+Intention1 = "Cesaret Generali senden [npc SınıfOÖElçisi,0662,1002,0422,0246] gitmeni istiyor"
+Content = "Biz her Cumartesi ve ayın ilk günü 20:00 ve 21:00 arasında OÖ turnuvası düzenleriz.Daha fazla bilgi için OÖ Sınıf Elçisi ve Cesaret General’ine git."
+
+[17]
+Name = "Asalet Sırası"
+Prize = "TCRB: 1/6 TCRB Topu değerinde Tecrübe"
+IntentionDesp = "Asalet Sırası hakkında bilgi edinmek için General Cudi'yi ziyaret et."
+Intention1 = "[npc GeneralCudi,1611,1002,0396,0233]'yi ziyaret et"
+Content = "Seviye 70’e ulaştığın zaman, senin savaş gücüne yükseltebilecek asalet sıran için krallığa para bağışlayabilirsin. Rütben yaptığın bağışa göre belirlenir."
+
+[18]
+Name = "Sınıf Tanıtımı"
+Prize = "TCRB: 5,000 TCRB"
+IntentionDesp = "Meslek Merkezine gir ve eğitimcini bul."
+Intention1 = "Meslek Merkezine gir ve [npc YıldızTruvan,10022,1004,0044,0033]'ı bul."
+Content = "Bilmelisin ki VuŞin Fırını oldukça kullanışlıdır. Şimdi, Meslek Merkezi'ne git ve Acemi Eğitimcisini bul."
+
+[19]
+Name = "Sınıf Tanıtımı"
+Prize = "TCRB: 5000 TCRB"
+IntentionDesp = "Meslek Merkezine gir ve Savaşçı Tanrı ile konuş."
+Intention1 = "Meslek Merkezine gir ve [npc SavaşçıTanrı,10022,1004,0044,0033]'yı bul."
+Content = "Bilmelisin ki VuŞin Fırını oldukça kullanışlıdır. Şimdi, Meslek Merkezi'ne git ve Acemi Eğitimcisini bul."
+
+[20]
+Name = "Sınıf Tanıtımı"
+Prize = "TCRB: 5,000 TCRB"
+IntentionDesp = "Meslek Merkezi’ne gir ve Acemi Eğitimcisini bul."
+Intention1 = "Meslek Merkezine gir ve [npc OkçuTanrı,400,1004,33,53]'yı bul"
+Content = "Bilmelisin ki VuŞin Fırını oldukça kullanışlıdır. Şimdi, Meslek Merkezi'ne git ve Acemi Eğitimcisini bul."
+
+[21]
+Name = "Sınıf Tanıtımı"
+Prize = "TCRB: 5,000 TCRB"
+IntentionDesp = "Meslek Merkezi’ne gir ve Acemi Eğitimcisini bul."
+Intention1 = "Meslek Merkezine gir ve [npc RüzgarBilge,4972,1004,33,41]'yi bul."
+Content = "Bilmelisin ki VuŞin Fırını oldukça kullanışlıdır. Şimdi, Meslek Merkezi'ne git ve Acemi Eğitimcisini bul."
+
+[22]
+Name = "Sınıf Tanıtımı"
+IntentionDesp = "Meslek Merkezi’ne gir ve Acemi Eğitimcisini bul."
+Intention1 = "Meslek Merkezine gir ve [npc AyTaoist,10000,1004,56,33]'i bul"
+Content = "Bilmelisin ki VuŞin Fırını oldukça kullanışlıdır. Şimdi, Meslek Merkezi'ne git ve Acemi Eğitimcisini bul."
+
+[23]
+Name = "Kungfu Çocuk ve Kız"
+Prize = "TCRB: 200"
+IntentionDesp = "KungfuÇocuk Kungfu Kız’ı çatıda bulmanı söyler."
+Intention1 = "[npc KungfuKız,5674,1002,407,324]¡£ ile konuş."
+Content = "Kungfu Çocuktan bir kaç şey öğrenebilirsin. Çatıya zıplayıp Kungfu Kızı bul ve ondan Yeşim Glifi al. Bu bir test olabilir!"
+
+[24]
+Name = "Yeşim Glif"
+Prize = "TCRB: 200"
+IntentionDesp = "Kungfu Kız sana Yeşim Glifi verdi. Bunu kardeşi, Kungfu Çocuğa götür."
+Intention1 = "[item_t YeşimGlif,1002,407,324][chk_item 710836,1] Kungfu Çocuğa götür."
+Content = "Kungfu Kız sana Yeşim Glifi verdi. Bunu kardeşi, Kungfu Çocuğa götür."
+
+[25]
+Name = "Canavar avla 1"
+IntentionDesp = "[npc KungfuBoy,5673,1002,398,323] sana yeni bir görev için İŞ Kaptan'ına gitmeni söyler."
+Intention1 = "[npc İşKaptan,2001,1002,435,438] ile konuş."
+Content = "Yeni bir görev için İŞ Kaptanı’nı bul. Sana gelecek için yol gösterecektir."
+
+[26]
+Name = "Canavar avla 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "[npc TCCaptain,2001,1002,435,438] senden 10 tane Sülün avlamanı ister."
+Intention1 = "[mob Sülün,1002,444,470][chk_quest 608,1,1,10] avla."
+Content = "10 Sülün avla ve İŞ Kaptan'ına geri git."
+
+[27]
+Name = "Ekipman yükseltme 1"
+Prize = "TCRB: 4000 [item 710837,0,0,0,0,0,0]"
+IntentionDesp = "Demirci senden Büyü Esnafını bulup onun silahını yükseltmeni ister."
+Intention1 = "Demircinin silahını geliştirmek için [npc BüyüEsnafı,9071,1036,178,199] bul."
+Content = "Ekipmanının kalitesini veya seviyesini Ejder Topu veya Meteor kullanarak geliştirebilirsin. Silahın kalitesini yükseltmek için markette bulunan Büyü Esnafını bul."
+
+[28]
+Name = "Ekipman yükseltme 2"
+Prize = "TCRB: 4000 [item 710837,0,0,0,0,0,0]"
+IntentionDesp = "[npc BüyüEsnafı,9071,1036,178,199] senden Rüzgar Esnafını bulup silahın seviyesini yükseltmeni istedi."
+Intention1 = "[npc RüzgarEsnafı,Market,10019,1002,0421,0352] ziyaret et."
+Content = "Meteorlar ekipmanların seviyesini yükseltmek için kullanılabilirler. Al sana Çelik Kılıç. Rüzgar Esnafını bul ve o silahı senin için yükseltsin!"
+
+[29]
+Name = "Ekipman yükseltme 3"
+Prize = "TCRB: 1/30 TCRB Topu değerinde TCRb Şu silahlardan biri: [item 610016,0,0,0,3,0,0][item 420016,0,0,0,3,0,0][item 500006,0,0,0,3,0,0][item 601016,0,0,0,3,0,0][item 421016,0,0,0,3,0,0]"
+IntentionDesp = "[npc RüzgarEsnafı,10019,1036,259,227] yükseltemedi. Lütfen silahı [npc Demirci,0005,1002,0452,0330]'ye geri götür."
+Intention1 = "[item_t Silah,1036,259,227][chk_item 710837,1] Demirci'ye geri götür"
+Content = "Rüzgar Esnafı silahını geliştiremedi. Silahı Demirci'ye geri götür."
+
+[30]
+Name = "Ekipman yükseltme 4"
+Prize = "TCRB: 4000"
+IntentionDesp = "Bileştirme için Tılsımcı'yı ziyaret et."
+Intention1 = "Markette bulunan [npc Tılsımcı,35015,1036,0178,0208] ile konuş."
+Content = "Bileştirme için Tılsımcı'yı ziyaret et."
+
+[31]
+Name = "Eczacı"
+Prize = "TCRB: 1000 TCRB İksir: 3xDindirici 3xAgripnotik [item 1000000,0,0,0,0,0,0][item 1001000,0,0,0,0,0,0]"
+IntentionDesp = "Ambarcı sana kendini tanıttı ve senden Eczacı ile konuşmanı istedi."
+Intention1 = "[npc Eczacı,0003,1002,0466,0327]'ya uğra."
+Content = "Ambarcı kendini ve dükkanını sana tanıttıktan sonra, Eczacıyı ziyaret etmeni istiyor. Senin işine yarayacak bir şeyleri olabilir!"
+
+[32]
+Name = "Turta Yapma"
+Prize = "Meteor\nAt"
+IntentionDesp = "Tarif Memuru'nu ziyaret et. Malzemeleri topla ve turta yap. Mükemmel Turtayı memurdan bir ödülle değiştirebilirsin."
+Intention1 = "Tarif Memuru ile konuş."
+Content = "Ocak 30-31 ve Şubat 6-7 boyunca,tarife göre içerikler topla ve turtalar yap! İçeriklerle ayrıca bir turtayı dizayn edebilirsin. Eğer bir Mükemmel Turta yaparsan, onu Tarif Memuru'ndan güzel bir ödül ile değiştirebilirsin!"
+
+[33]
+Name = "Turta Yapma"
+Prize = "Meteor\nAt"
+IntentionDesp = "Tarif Memuru'nu ziyaret et. Malzemeleri topla ve turta yap. Mükemmel Turtayı memurdan bir ödülle değiştirebilirsin."
+Intention1 = "Tarif Memuru ile konuş."
+Content = "Ocak 30-31 ve Şubat 6-7 boyunca,tarife göre içerikler topla ve turtalar yap! İçeriklerle ayrıca bir turtayı dizayn edebilirsin. Eğer bir Mükemmel Turta yaparsan, onu Tarif Memuru'ndan güzel bir ödül ile değiştirebilirsin!"
+
+[34]
+Name = "At Yarışı"
+Prize = "Puan karşılığında paketleri şunlarla değiştir:\nSüper Dürtü Paketi, Süper Kehribar Paketi, Süper Jadeit Paketi ve bunun gibi. [item 724212,0,0,0,0,0,0][item 724194,0,0,0,0,0,0][item 724200,0,0,0,0,0,0]"
+IntentionDesp = "10 raund vardır ve 3:30, 5:30, 7:30, 9:30, 11:30, 13:30, 15:30, 19:30, 21:30, 23:30’da başlamaktadır. 30 dakika süren At Yarışı’na iki dakika önceden [npc AtElçisi,6261,1036,279,249,0,0xFFFFEE00]'den kaydolabilirsin."
+Intention1 = "At Yarışına katılmak için [npc AtElçisi,6261,1036,178,198] ile konuş."
+Content = "At Yarışı 3:30, 5:30, 7:30, 9:30, 11:30, 13:30, 15:30, 19:30, 21:30 ve 23:30’da düzenlenir.Bir bineğin olduğu ve binek yeteneklerini bildiğin sürece,At Yarışı başlamadan 2 dakika önce kaydolup katılabilir ve rafineri paketleri ile değiştirilebilen ödüller kazanabilirsin!"
+
+[35]
+Name = "Güç Arenası [Günlük]"
+Prize = "TCRB veya Rafineri Rozetlerini şu paketlerle değiş:\nİlk Kemer Paketi,Orta Yay Dalı Paketi,Üst Levha Paketi ve benzeri. [item 724175,0,0,0,0,0,0][item 724167,0,0,0,0,0,0][item 724138,0,0,0,0,0,0]"
+IntentionDesp = "Her akşam saat 20:30'da [npc ArenaYöneticisiWang,1881,1002,419,246]'dan Güç Arenası’na girmek için kaydolabilirsin!O 21:30’a kadar devam eder."
+Intention1 = "Güç Arenasına katılmak için [npc ArenaYöneticisiWang,1881,1002,419,246] ile konuş."
+Content = "Gücünü ve yeteneklerini test etmek mi istiyorsun? Güç Arenası şimdi sana böyle bir şans sunuyor.20:30 ve 21:30 arasında Arena Yöneticisi Wang' gelerek düelloyu kabul et!"
+
+[36]
+Name = "Fener Karnavalı"
+Prize = "Fener Festivali Paketi"
+IntentionDesp = "Şubat 25 – Mart 2 arasında belirtilen saatlerin başında,Svy40+ oyuncular İkiz Şehir’deki Adem’le (371,412) konuşarak Fener Karnavalı’na kaydolabilir.Çıra ile birlikte rotayı takip ederek İkiz Şehrin dışındaki Kağıt Fenerleri tutuştur.Görevi tamamladıktan sonra çırayı Emel’e geri getir."
+Intention1 = "İkiz Şehrin dışındaki Kağıt Fenerleri tutuştur."
+Content = "Şubat 25 – Mart 2 arasında belirtilen saatlerin başında,Svy40+ oyuncular İkiz Şehir’deki Adem’le (371,412) konuşarak Fener Karnavalı’na kaydolabilir."
+
+[37]
+Name = "Çiftler OÖ"
+Prize = "Tcrb: 5 TCRB Topu değerinde Tecrübe Itemler: 3 Orkide (Sadece erkekler)"
+IntentionDesp = "Çiftler, Çiftler OÖ Turnuvasına [npc Couples PK Guide,5682,1002,434,246]'den her cuma kaydolabilirler."
+Intention1 = "Çiftler OÖ Turnuvasına [npc Çiftler OÖ Rehberi,5682,1002,434,246]'den kaydolabilirler."
+Content = "Çiftler Turnuva için her cuma saat 21:00-21:09 arası kaydolabilirler. Turnuva 22:00'ye kadar sürecektir. Sevgiliniz ile birlikte onur ve ödüller için savaşın!"
+
+[38]
+Name = "Fener Bilmecesi"
+Prize = "Her doğru cevaplanan bilmece için 3 saatlik kutsama elde edeceksin."
+IntentionDesp = "Fener Festivali boyunca fener bilmeceleri çözmek bir gelenektir. İkiz Şehirdeki [npc BilmeceKız,7750,1002,0373,0331]'ı ve bilmeceleri çöz."
+Intention1 = "İkiz Şehirdeki [npc BilmeceKız,7750,1002,0373,0331]'ı ve bilmeceleri çöz."
+Content = "Şubat 25 – Mart 2 arasında Svy 40+ oyuncular İkiz Şehir çayırlarındaki 7 Feneri bularak bilmeceleri çözebilir.Bilmeceleri günde bir kez çözebilirsin."
+
+[39]
+Name = "Festival Kutsamaları"
+Prize = "Fener Festivali Paketleri"
+IntentionDesp = "Mutlu Fener Festivali dilerim! İkiz Şehir’deki [npc ŞengDede,7758,1002,0383,0348] sana talihini söyleyecek!"
+Intention1 = "İkiz Şehirdeki [npc ŞengDede,7758,1002,0383,0348]'yi bul."
+Content = "Festival boyunca, Şeng Dede kahramanlara festival kartları getirir! Daha fazla detay öğrenmek için onu İkiz Şehir'de (383,348) bul!"
+
+[40]
+Name = "Mantı Yap"
+Prize = "Fener Kredisi"
+IntentionDesp = "Winni ile konuş ve Annesi için güzel mantılar yapmasına yardım et."
+Intention1 = "Winni ile konuş ve güzel mantılar yapmasına yardım et."
+Content = "Winni, tatlı Mantılar yapmak hariç mutfakta çok hünerlidir. Ama yaklaşan Fener Festivali için annesine tatlı Mantılar yapmak istiyor. Bunun için çok endişeleniyor, gidip ona yardım etsen iyi olur!"
+
+[41]
+Name = "Havaifişek Karnavalı"
+Prize = "Festival Havaifişeği yaktığın zaman, 1/60 TCRB Topu değerinde tecrübe elde edeceksin!"
+IntentionDesp = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
+Intention1 = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
+Content = "Havaifişek Karnavalına katılmak için Bülent’ten Fener Festivali Havaifişeklerini talep et!"
+
+[42]
+Name = "Mantı Yapma"
+Prize = "Fener Festivali Paketi"
+IntentionDesp = "Winni ile konuş ve ona annesi için tatlı mantılar yapmaya yardım et."
+Intention1 = "Winni ile konuş ve ona tatlı mantılar yapmaya yardım et."
+Content = "Winni, tatlı Mantılar yapmak hariç mutfakta çok hünerlidir. Ama yaklaşan Fener Festivali için annesine tatlı Mantılar yapmak istiyor. Bunun için çok endişeleniyor,gidip ona yardım etsen iyi olur!"
+
+[43]
+Name = "Havaifişek Karnavalı"
+Prize = "Festival Havaifişeği yaktığın zaman, 1/60 TCRB Topu değerinde tecrübe elde edeceksin!"
+IntentionDesp = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
+Intention1 = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
+Content = "Havaifişek Karnavalı’na katılmak için Bülent’ten Fener Festivali Havaifişeklerini talep et!!"
+
+[44]
+Name = "Ölümsüz Efsane"
+Prize = "AkıllıPaket"
+IntentionDesp = "Anka Kalesi'ne git ve Ölümsüz Efsane hakkındaki detayları Çu'dan öğren."
+Intention1 = "Anka Kalesi'ndeki Çu ile konuş."
+Content = "Mart 26 – Nisan 6 arasında, seviye 40+ oyuncular Anka Kalesindeki Çu (232,285) ile konuşarak Ölümsüz Efsane ile ilgili detayları öğrenebilir ve ÖlümsüzBay'ı bulabilir."
+
+[45]
+Name = "Paskalya Yumurtaları Ara"
+Prize = "Şanslı Kutu Paketi"
+IntentionDesp = "Her 4 saatte bir şehirlerde ve alt bölgelerde Paskalya Yumurtaları arayabilirsin."
+Intention1 = "Paskalya Yumurtaları Ara"
+Content = "Mart 26'dan Nisanın 6'sına kadar , her 4 saatte bir şehirlerde ve alt bölgelerde Paskalya Yumurtaları arayabilirsin.Paskalya Yumurtasını ilk bulan oyuncu bir ödül alacak."
+
+[46]
+Name = "Paskalya Yumurtaları Değiştir"
+Prize = "¡¤Paskalya Alev Paketi"
+IntentionDesp = "10 dakika içinde renkli yumurta ile değişmek için beyaz bir yumurta kullan."
+Intention1 = "Anka Kalesi'ndeki Teresa ile konuş."
+Content = "Mart 26 – Nisan 6 arasında, seviye 40+ oyuncular Anka Kalesi'ndeki Teresa'yı (190,271) bularak her 4 saatte bir beyaz bir yumurta kullanarak, 10 dakika içinde renkli bir yumurta alabilirler."
+
+[47]
+Name = "Şanslı Kutu"
+Prize = "Paskalya Altın Paketi \nPaskalya Gümüş Paketi\nPaskalya Bronz Paketi"
+IntentionDesp = "Her yarım saatte bir İkiz Şehir'deki Nisa'yı bularak Şanslı Kutu etkinliği için kaydolabilirsin."
+Intention1 = "İkiz Şehir'deki Nisa ile konuş."
+Content = "Mart 26 – Nisan 6 arası, seviye 40+ oyuncular İkiz Şehir'deki Nisa'yı (350,322) bularak her yarım saatte bir kaydolabilirler. 3 Şanslı Kutu aç ve 3 Paskalya Yumurtasının kombinasyonuna göre bir hediye elde edeceksin."
+
+[48]
+Prize = "TCRB Topu Parçaları, Dua Taşı (K) Parçaları, vb."
+
+[49]
+Prize = "TCRB Topu Parçaları, Dua Taşı (K) Parçaları vb."
+
+[50]
+Prize = "TCRB Topu Parçaları,Dua Taşı (K) Parçaları vb."
+
+[51]
+Prize = "Ödüller: \n¡¤10 Öğrenim Puanı\n¡¤30 dakikalık TCRB."
+
+[52]
+Prize = "Ödüller: \n¡¤10 Öğrenim Puanı\n¡¤30 dakikalık TCRB."
+
+[53]
+Prize = "Ödüller: \n¡¤10 Öğrenim Puanı\n¡¤30 dakikalık TCRB."
+
+[54]
+Prize = "¡¤10 Öğrenim Puanı\n¡¤30 dakikalık TCRB."
+
+[55]
+Prize = "¡¤30 dakikalık TCRB ve 10 Öğrenim Puanı."
+
+[56]
+Prize = "¡¤30 dakikalık TCRB ve 10 Öğrenim Puanı."
+
+[66]
+Prize = "Gold: 100"
+
+[67]
+Prize = "Gold: 100"
+
+[68]
+Prize = "Gold: 100"
+
+[69]
+Prize = "Gold: 100"
+
+[70]
+Prize = "Gold: 100"
+
+[71]
+Prize = "Gold: 100"
+
+[72]
+Prize = "Gold: 100"
+
+[73]
+Prize = "Gold: 100"
+
+[74]
+Prize = "Gold: 100"
+
+[75]
+Name = "Hazine Avı"
+Prize = "10 Öğrenim Puanı\n1/2 TCRB Topu değerinde tecrübe"
+Intention1 = "20'den fazla [item_t Antika,1020,527,499][chk_item 711043,20] topla."
+Content = "Maymun Şehrindeki KalınSes içinde birçok antikalar olan bazı Türbeler buldu.Onun için antikaları türbelerden toplayacak birine ihtiyacı var! Detaylar için KalınSes ile konuş! (Günlük, 19:30-20:30 saatleri arasında)"
+
+[76]
+Name = "Metin'i Kurtar"
+Prize = "1/2 TCRB Topu, 10 Öğrenim Puanı"
+Intention1 = "Semih Zen'i ziyaret et."
+Content = "Maymun Şehrindeki Semih Zen kardeşi Metin'i arıyor ve birileri Metin'i Aşk Kanyonu'nda görmüş.Daha fazla detay için Semih Zen ile konuş. (Günde bir kez tamamla)"
+
+[77]
+Name = "Ruhları Serbest Bırak"
+Prize = "1/2 TCRB Topu değerinde tecrübe, 10 Öğrenim Puanı"
+IntentionDesp = "Seviye 100 ilk İntibah oyuncular Çöl Şehirdeki [npc ÇölMuhafızı,301,1000,536,643] ile konuşarak bir görev alabilirler."
+Intention1 = "Çöldeki [mob AskerKalıntıları,0,0,0][chk_quest 6049,1,2,16] bul ve ruhlarını serbest bırak!"
+Content = "Çöldeki 16 Askerin Kalıntılarını bul ve ruhlarını serbest bırak! Çöl Muhafızı hizmetin için seni ödüllendirecek."
+
+[78]
+Name = "Conquer7 Avı"
+Prize = "Bir sürü ödül."
+IntentionDesp = "C O N Q U E R harflerini ve 7'yi topla, karşılığında İkiz Şehirde bulunan Judi'den(449,367) ödülünü al."
+Intention1 = "Judi ile konuş (İkiz Şehir 449,367)."
+Content = "Kutlama sırasında, seviye 30 oyuncular canavarları öldürüp C O N Q U E R harflerini ve 7 sayısını bulup İkiz Şehirde bulunan Judi'den (449,367) harika ödüller alabilir. Judi 7 harfi toplayan herkese ödül verecek ve CONQUER 7 bütün olarak toplayanlara çok özel bir ödül verecektir!"
+
+[79]
+Name = "Giysililer Karşılaşması"
+Prize = "Anniversary gift packs."
+IntentionDesp = "Uygun oyuncular belirtilen zaman içinde İkiz Şehirdeki Şahin'e gidip Giysililer Karşılaşması etkinliğine kayıt olabilir."
+Intention1 = "Şahin (İkiz Şehir 417,380) ile konuş."
+Content = "Her akşam, envanterinde Kara Büyücü veya İyi Şans Giysisi olan Seviye 30 üzeri oyuncular, saat 19:45 ve 19:50 arasında Şahina gidip kaydolabilir. Envanterinde Gölgeli Al veya Samuray Mirası giysisi olan Seviye 30 üzeri oyuncular ise saat 20:15 ve 20:20 arasında da kaydını yapabilir."
+
+[80]
+Name = "Çikolatalı Kek"
+Prize = "¡¤Pending"
+IntentionDesp = "10 ve 22 Haziran arasında, Seviye 30+ oyuncular İkiz Şehir (447,349) deki Şef Kara [npc ŞefKara,7935,1036,0201,0196]'yı bulup onun Çikolatalı Kek yapmasına yardım edebilir!"
+Intention1 = "İkiz Şehirde [npc ŞefKara,7935,1036,0201,0196]'yı bul ve çikolatalı Kek yapmasında yardımcı ol."
+Content = "10 ve 22 Haziran arasında, Seviye 30+ oyuncular İkiz Şehir (447,349) deki Şef Kara ile konuşarak onun Çikolatalı Kek yapmasına yardım edebilir. İkiz Şehir (447,349) 'deki Şef Kara, Kuş Adası (731,563) 'ndaki Şef Güler, Maymun Şehir (562,581) 'deki Şef Gölben, Kum Şehir (472,637) 'deki Şef Güler, Anka Kalesi (216,265) 'ndeki Şef Gelen sana iyi bir Çikolatalı Kek yapmanın adımlarını öğretebilir."
+
+[81]
+Name = "Şefkat Küpü"
+Prize = "¡¤Pending"
+IntentionDesp = "10 ve 22 Haziran arasında, Seviye 30+ oyuncular İkiz Şehir (473,239) [npc ÇırakAy,7951,1002,0473,0239]'ndan günde bir kez Şefkat Küpü talep edebilir."
+Intention1 = "İkiz Şehirde bulunan [npc ÇırakAy,7951,1002,0473,0239] Şefkat Küpü talep et (günde bir kez)."
+Content = "10 ve 22 Haziran arasında, Seviye 30+ oyuncular günde bir kez İkiz Şehir (473,239) ‘deki Çırak Ay ile konuşup Şefkat Küpü talep edebilir."
+
+[82]
+Name = "Dua Töreni"
+IntentionDesp = "10 ve 22 Haziran arasında, Seviye 30+ oyuncular İkiz Şehir (473,242) 'deki Sükunetçi Taoisti bulup dua törenini bitirmesine yardım edebilir."
+Intention1 = "[npc SükunetçiTaoist,7934,1002,461,233]'e yardım et"
+Content = "10 ve 22 Haziran arasında, Sükunetçi Taoist İkiz Şehir (438,352) 'de tüm babaların sağlığı ve saadeti için dua edecek. Seviye 30+ oyuncular onunla konuşup dua töreni hazırlamasına yardım edebilir."
+
+[83]
+Name = "Üvey Oğul"
+IntentionDesp = "<Tales> uzun zaman önce vazgeçtiği oğlunu arıyor. <DoktorMayer> onun oğlunun nerede olduğunu bilen tek kişidir. Onu Maymun Şehir’den bulabilirsin. <DoktorMayer> için 10 adet Yılan Safrası toplarsan sana küçük çocuğu evlatlık almış kimseyi anlatacak. <Donuk> ‘u bulup onun 30 Kılç Hayaleti ve 20 Svy85 Kılıç Hayaleti yenmesine yardım edersen, <Donuk> üvey oğlu <Doğan> ile ilgili gerçeği anlatmayi kabul edecek. <Doğan> ile konuş, o senden İkiz Şehir’deki öz babası <Tales>’e bir mektup götürmeni ister."
+Intention1 = "[npc Thales,7930,1002,350,347]'i ziyaret et"
+Content = "10 ve 22 Haziran arasında, <Tales> senden bir zamanlar vazgeçtiği oğlunu bulmanı ister. O sana oğlunun emniyeti için onu <DoktorMayer> 'e verdiğini söylemişti. <DoktorMayer> oğulun nerede olduğunu bilen tek kişidir. Maymun Şehirden onu bul. <DoktorMayer> için 10 adet Yılan Safrası toplarsan sana küçük çocuğu evlatlık almış kimseyi anlatacak. <Donuk> 'u bulup onun 30 Kılç Hayaleti ve 20 Svy85 Kılıç Hayaleti yenmesine yardım edersen, <Donuk> üvey oğlu <Doğan> ile ilgili gerçeği anlatmayi kabul edecek. <Doğan> ile konuş, o senden İkiz Şehir'deki öz babasına bir mektup götürmeni ister."
+
+[84]
+Name = "Yaz Avi"
+Prize = "Ödül Paketi"
+IntentionDesp = "CONQUER veya CONQUERS sözcüğünü oluşturup İkiz Şehirde bulunan Judi'nin (449,367) ödülüyle takas et!"
+Intention1 = "İkiz Şehir (449,367) bulunan Judi'ye uğra."
+Content = "Bu Yaz Tatili Etkinliği sırasında, Seviye 30+ oyuncular canavar öldürerek C O N Q U E R S harflarını toplayabilir. Eğer CONQUER veya CONQUERS olarak toplamış isen İkiz Şehirde bulunan Judi'nin (449,367) bir ödülüyle takas et!"
+
+[85]
+Name = "Tatlı Kutusu"
+Prize = "Paketler"
+IntentionDesp = "Seviye 30+ oyuncular her 30 dakikada bir, İkiz Şehir'deki VuŞin ile konuşarak Tatlı Kutusu etkinliğine katılabilir."
+Intention1 = "İkiz Şehirde bulunan Vuşin'i (362,318) ziyaret et."
+Content = "Seviye 30+ oyuncular her 30 dakikada bir, İkiz Şehir’deki VuŞin'i bulup Tatlı Kutusu etkinliğine katılabilir. 5 Tatlı Kutusunun 3'ünü seçip aç ve rasgele Tatlı Meyveler edin, sonra 3 Tatlı Meyveyi , İkiz Şehir (362,318)'deki VuŞin ile bir ödüle takas et!"
+
+[86]
+Name = "Artifakt ve Rafineri (1)"
+Prize = "5 Dakikalık TCRB"
+IntentionDesp = "Seviye 30 olduktan sonra Saflaştırma Sabitleştirici'yi (Market 199,212) bul ve Artifaktlar ve Sabitleştirme hakkında bilgi sahibi ol."
+Intention1 = "¡¤[npc SaflaştırmaSabitleştirici,7763,1036,0182,0199] ile konuş."
+Content = "Seviye 30 olduktan sonra Saflaştırma Sabitleştirici'yi (Market 199,212) bul ve Artifaktlar ve Sabitleştirme hakkında bilgi sahibi ol."
+
+[87]
+Name = "Artifakt ve Rafineri (2)"
+Prize = "SilahRuhPaketi [item 720913,0,0,0,3,0,0]"
+IntentionDesp = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Saflaştırma Sabitleştirici (199,212) öğrenip öğrenmediğini test edecek."
+Intention1 = "¡¤[npc SaflaştırmaSabitleştirici,7763,1036,0182,0199] ile konuş."
+Content = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Saflaştırma Sabitleştirici (199,212) sana öğrettikleri hakkında 3 soru soracak."
+
+[88]
+Name = "Artifakt ve Rafineri (3)"
+Prize = "5 Dakikalık TCRB"
+IntentionDesp = "Markette bulunan Saflaştırma Sabitleştirici (199,212), sana Markette bulunan Rafineri Sabitleştiricisini (262,223) ile konuşup Rafineri ve Sabitleştirme hakkında bilgi sahibi olmanı istedi."
+Intention1 = "¡¤[npc SaflaştırmaSabitleştirici,7763,1036,0182,0199] ile konuş."
+Content = "Markette bulunan Saflaştırma Sabitleştirici (199,212), sana Markette bulunan Rafineri Sabitleştiricisini (262,223) ile konuşup Rafineri ve Sabitleştirme hakkında bilgi sahibi olmanı istedi."
+
+[89]
+Name = "Artifakt ve Rafineri (4)"
+Prize = "YektaKritikDarbePaketi [item 720914,0,0,0,3,0,0]"
+IntentionDesp = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Rafineri Sabitleştiricisi (262,223) öğrenip öğrenmediğini test edecek."
+Intention1 = "¡¤[npc RafineriSabitleştiricisi,7538,1036,0186,0199] ile konuş."
+Content = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Rafineri Sabitleştiricisi (262,223) sana öğrettikleri hakkında 3 soru soracak."
+
+[90]
+Name = "Cadılar Bayramı"
+Prize = "HediyePaketleri"
+Intention1 = "İkiz Şehir'de bulunan Eren'i ziyaret et"
+Content = "Cadılar Bayramı ilgili daha fazla bilgi için İkiz Şehir'de bulunan Ereni'i 9-31 Ekim arasında ziyaret edebilirsin."
+
+[91]
+Name = "Şükran Günü"
+Prize = "Hediye Paketleri"
+Intention1 = "İkiz Şehir'de bulunan Lokman'ı ziyaret et"
+Content = "Kasım 13-29 arası Lokman'ı ziyaret et ve Şükran Günü etkinlikleri hakkında bilgi al."
+
+[92]
+Name = "Cin Çıkarma"
+Prize = "Öğrenim Puanı: 50 \nItem: Cin Çıkarma Tokeni (3 tane toplayınca Cin Çıkarma Paketi ile değiştir)[item 711211,0,0,0,0,0,0][item 720948,0,0,0,0,0,0]"
+IntentionDesp = "Karanlık Mağaraya Market (247,144) gir ve Toprak Ustası tarafından serbest bırakılan Titreten Hortlağı öldür!"
+Intention1 = "[mob TitretenHortlak,1036,247,144][chk_quest 6126,1,1,1] öldür"
+Content = "Yıllar önce, Titreten Hortlaklar her yere zarar veriyorlardı. Bu yüzden Gök Baba ve Toprak Ustası onları yakalayıp Karanlık Mağaraya hapsetti. Görünüşe göre onlar dünyevi metodlarla öldürülecek kadar güçsüz değillermiş."
+
+[93]
+Name = "Neja'nın kavgası 1"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Doğum Günü hediyesini ÇŞ Kaptana ver."
+Intention1 = "[npc ÇŞKaptanı,2004,1000,0476,0631] ile konuş."
+Content = "İŞ Bekçisi Neja'yı çok seviyor. Neja'nın doğum günü yaklaşıyor, onun için bir hediye hazırladı ve senden onu Neja'nın babasına götürmeni istiyor. Neja'ya verecek olan ÇŞ Kaptanı."
+
+[94]
+Name = "Neja'nın kavgası 2"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Neja'yı bul ve eve gitmesini söyle."
+Intention1 = "[npc Neja,8394,1000,507,725] ile konuş."
+Content = "Neja denize yakın bir yerde oyun oynuyor ve daha eve gelmedi. ÇŞ Kaptanı senden onu bulup eve getirmeni istiyor."
+
+[95]
+Name = "Neja'nın kavgası 3"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Denizi karıştırmak için Kırmızı Çember Kuşağı kullan ve sonrasında Neja ile konuş."
+Intention1 = "Kırmızı Çember Kuşağı kullan [mob DenizinYakınında,1000,0502,0723][chk_quest 1579,0,1,1]"
+Content = "Havayı kontrol eden Ejder Kral, yağmur yağdırmayı reddediyor ve bu da şehri susuz bırakıyor. Buna ek olarak, onun taraftarları, Yaksalar, sık sık çocuk çalıyorlarmış, Ejder Kral da görmezden geliyormuş! O yüzden, Ejder Kralı çıkartıp bir açıklamada bulunmasını talep etmeyi düşünüyorum! Böyle bir olayın tekrarlanmasına izin vermeyeceğim."
+
+[96]
+Name = "Neja'nın kavgası 4"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "3 Yaksa öldür ve sonrasında Neja ile konuş."
+Intention1 = "3 [mob Yaksa,1000,0505,0725][chk_quest 1580,1,1,3] öldür"
+Content = "Ejder Kral 3 Yaksağa Neja'nın geri çekilmesi için emir verdi. Git ve onları durdur!"
+
+[97]
+Name = "Neja'nın kavgası 5"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Küçük ejderi öldür ve sonrasında Neja ile konuş."
+Intention1 = "[mob Avbin,1000,0505,0725][chk_quest 1581,1,1,1] öldür."
+Content = "Ejder Kral Neja ile ilgilenmesi için küçük ejderi yolladı. Git ve onu öldür!"
+
+[98]
+Name = "Neja'nın kavgası 6"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Ejder Tendonunu ÇŞ Kaptana ver."
+Intention1 = "Ejder Tendonunu [npc ÇŞKaptan,2004,1000,0476,0631] ver."
+Content = "Öldürdüğün küçük ejder Ejder Kralın üçüncü çocuğu Avbin idi. Görünüşe göre Neja'nın başı büyük belada! Neja'nın Ejder Tendonunu ÇŞ Kaptana vermesine yardım et ve ÇŞ Kaptandan yardım iste."
+
+[99]
+Name = "Neja'nın kavgası 7"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Ejder Kral ile konuş. (Eğer haritayı yanlışlıkla terk edersen, tekrar girmek için Çöl Şehirde bulunan ÇŞ Kaptanı (476,631) bulabilir ve tekrar girebilirsin.)"
+Intention1 = "[npc EjderKral,8398,2092,494,698] ile konuş."
+Content = "Ejder Kral intikam almak için bizzat kendisi geldi! ÇŞ Kaptanı onunla gidip Ejder Kralı sakinleştirmen ve bu işi çözmeni istiyor."
+
+[100]
+Name = "Neja'nın kavgası 8"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "ÇŞ Kaptana Ejder Kralın kararını ilet. (Eğer haritayı yanlışlıkla terk edersen, tekrar girmek için Çöl Şehirde bulunan ÇŞ Kaptanı (476,631) bulabilir ve tekrar girebilirsin.)"
+Intention1 = "[npc ÇŞKaptan,8397,2092,494,691] ile konuş."
+Content = "Ejder Kral sana, eğer ÇŞ Kaptanı Neja'yı kurban etmezse Çöl Şehri sel götürecek ve herkesi yok edecek! ÇŞ Kaptanın alması gereken zor bir karar var..."
+
+[101]
+Name = "Neja'nın kavgası 9"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Neja'yı bul ve ne yapacağını gör. (Eğer haritayı yanlışlıkla terk edersen, tekrar girmek için Çöl Şehirde bulunan ÇŞ Kaptanı (476,631) bulabilir ve tekrar girebilirsin.)"
+Intention1 = "[npc Nezha,8395,2092,499,691] ile konuş."
+Content = "ÇŞ Kaptanı Çöl Şehirde yaşayanların korumak istiyor, fakat oğlunuda kurtarmak istiyor. Senden Neja ile konuşup ne yapmak istediğini sormanı istiyor."
+
+[102]
+Name = "Neja'nın kavgası 10"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Neja'nın ruhunu Evliya Tayyi'ye ver."
+Intention1 = "Neja'nın ruhunu [npc EvliyaTayyi,8396,1012,520,526]'ye ver"
+Content = "Ejder Kralın şehri rahat bırakması için Neja intihar etti. Acele et ve Neja'nın ruhunu Düş Diyarında bulunan Evliya Tayyi'ye ver!"
+
+[103]
+Name = "Neja'nın kavgası 11"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Kuş Adasında 5 tane Nilüfer topla ve onları Evliya Tayyi'ye ver."
+Intention1 = "[item_t Nilüfer,1015,700,649][chk_item 711397,5] topla"
+Content = "Evliya Tayyi Neja'yı diriltebilir fakat ritüeli tamamlamak için onun Kuş Adasından 5 tane Nilüfere ihtiyacı var."
+
+[104]
+Name = "Neja'nın kavgası 12"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Nilüfer Ruhunu Neja'nın vücuduna koy ve sonrasında dirilen Neja ile konuş."
+Intention1 = "Nilüfer Ruhunu [mob Neja'nınRuhu,1000,507,725][chk_quest 1588,0,1,1] koy."
+Content = "Evliya Tayyi Nilüfer Ruhunu rafine etti ve onu Neja'nın yattığı yerdeki ruhuna uydurdu. Neja'nın vücudunun olduğu deniz kenarı Çöl Şehre git. Neja dirildikten sonra onunla konuş."
+
+[105]
+Name = "Neja'nın kavgası 13"
+Prize = "Son Ödül:\nA EjderTopu [item 1088000,0,0,0,0,0,0]"
+IntentionDesp = "Ejder Kralı öldür ve Neja ile konuş."
+Intention1 = "[mob EjderKral,1000,0505,0725][chk_quest 1589,0,1,1] öldür."
+Content = "Neja senden bu kavgayı bitirmeni ve Ejder Kralı öldürmede yardımcı olmanı istiyor. Neja'ya Ejder Kralı öldürmesinde yardımcı ol ve sonrasında ödülünü Neja'dan al."
+
+[106]
+Name = "Zırhçı"
+Prize = "TCRB: 400\nAltın: 200\nİtem: Rafine Deri Zırh (Kısıtlı), Rafine Muhafız Taç (Kısıtlı) [item 136006,0,0,0,3,0,0][item 143006,0,0,0,3,0,0]"
+IntentionDesp = "[npc KungfuÇocuk,5673,1002,398,323] Zırhçıdan daha çok şeyler öğrenmeni istiyor."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Kungfu Çocuk Ki yeteneğinden nasıl yararlanmayi öğretti. Gidip zırhçıdan daha fazla öğren."
+
+[107]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 100,000\nAltın: 500"
+IntentionDesp = "[npc ÇırakLuo,4466,1002,447,331] Meslek Merkezinde terfi etmeni istiyor."
+Intention1 = "Meslek Merkezine gidip [npc BaşKeşiş,8314,1004,34,33]'i bul"
+Content = "Meslek Merkezinde terfi etme zamanın geldir."
+
+[108]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 100,000\nAltın: 500"
+IntentionDesp = "Eğitimcin 30 Ceset öldürmeni ve iş bittikten sonra [npc İŞKaptanı,2001,1002,435,438]'na rapor etmeni istiyor."
+Intention1 = "[mob Ceset,1002,356,606][chk_quest 0,1,1,30] öldür ve sonrasında İŞ Kaptanı ile konuş."
+Content = "Son günlerde, İkiz Şehirin dışındaki Cesetler her zaman yoldan geçenlere saldırıyor. Hemen gidip 30 Ceset öldür ve iş bittiğinde İŞ Kaptana rapor et! Güvenliğin için, önce biraz iksir ve İkiz Şehir Sarmalı satın almanı öneririm!"
+
+[109]
+Name = "Sınıf Tanıtımı"
+IntentionDesp = "Meslek Merkezine gir ve Baş Keşiş ile konuş."
+Intention1 = "Meslek Merkezine gir ve [npc BaşKeşiş,8314,1004,34,33]'i bul"
+Content = "Bilmelisin ki VuŞinFırını ekipmanını güçlendirmek için kullanışlıdır. Şimdi, Meslek Merkezi’ne gir ve eğitimcini bul."
+
+[110]
+Name = "Zırhçı"
+IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'yı ziyaret et."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[111]
+Name = "Message"
+Prize = "TCRB: 300"
+IntentionDesp = "Köydeki Acemi Ustası İkiz Şehirdeki Kungfu Çocuğa bir mesaj götürmeni istedi."
+Intention1 = "İkiz Şehirde bulunan [npc KungfuÇocuk,5673,1002,398,323]'a mesajı ilet."
+Content = "İkiz Şehirdeki Kungfu Çocuğa Acemi Ustası'ndan gelen mesajı ilet."
+
+[112]
+Name = "Takım Yarat"
+Prize = "TCRB: 200"
+IntentionDesp = "[npc GeneralZao,4488,1002,390,347] sana takım hakkında bir şey söyleyecek!"
+Intention1 = "[npc GeneralZao,4488,1002,390,347] ile konuş."
+Content = "General Zao ile konuş ve nasıl takım yaratılacağını ve takıma katılınılacağını öğren!"
+
+[113]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 130007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "-[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[114]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 131007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[115]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 133007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[116]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 135007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[117]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 136007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[118]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 134007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao senden ekipmanlar hakkında Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[119]
+Name = "Ambarcı"
+Prize = "TCRB: 400\nAltın: 200\nItem: Rafine Hafif Kolye (Kısıtlı), Rafine Bakır Yüzük (Kısıtlı), Rafine Öküzderisi Bot (Kısıtlı) [item 120006,0,0,0,3,0,0][item 150016,0,0,0,3,0,0][item 160016,0,0,0,3,0,0]"
+IntentionDesp = "[npc Zırhçı,0004,1002,0412,0366] sana zırhları ve miğferleri tanıttı. Şimdi Ambarcı ile konuşmanı istiyor."
+Intention1 = "-[npc Ambarcı,0001,1002,0415,0351] ile konuş."
+Content = "Zırhçı sana zırhları ve miğrefleri tanıttıktan sonra, Ambarcıyı ziyaret etmeni istedi. Sana satın alabileceğin itemleri tanıtacak!"
+
+[120]
+Name = "Eczacı"
+Prize = "TCRB: 400\nAltın: 200\nİtem: 3 Dindirici, 2 İkiz Şehir Sarmalı, bir Saldırı İksiri (30Dk) ve bir Savunma İksiri (30Dk)[item 1000000,0,0,0,0,0,0][item 1060020,0,0,0,0,0,0][item 721625,0,0,0,0,0,0][item 721626,0,0,0,0,0,0]"
+IntentionDesp = "[npc Storekeeper,0001,1002,0415,0351] sana kendini ve mağazasını tanıttı ve Eczacı ile konuşmanı istedi."
+Intention1 = "[npc Eczacı,0003,1002,0466,0327] ile konuş."
+Content = "Ambarcı sana kendini ve mağazasını tanıttıktan sonra Eczacı’ya uğra. Onda işine yarayacak şeyler olabilir!"
+
+[121]
+Name = "Eczacı"
+Prize = "TCRB: 1000 \nAltın: 200 \nItem: 3 Dindirici, 3 Agripnotik, 2 İkiz Şehir Sarmalı, bir Saldırı İksiri (30Dk) ve bir Savunma İksiri (30Dk)[item 1000000,0,0,0,0,0,0][item 1001000,0,0,0,0,0,0][item 1060020,0,0,0,0,0,0][item 721625,0,0,0,0,0,0][item 721626,0,0,0,0,0,0]"
+IntentionDesp = "[npc Ambarcı,0001,1002,0415,0351] sana kendini ve mağazasını tanıttı ve Eczacı ile konuşmanı istedi."
+Intention1 = "[npc Eczacı,0003,1002,0466,0327] ile konuş."
+Content = "Ambarcı sana kendini ve mağazasını tanıttıktan sonra Eczacı’ya uğra. Onda işine yarayacak şeyler olabilir!"
+
+[122]
+Name = "Berber"
+Prize = "TCRB: 1000"
+IntentionDesp = "[npc Eczacı,0003,1002,0466,0327] sana kendini ve mağazasını tanıttıktan sonra Berber ile konuş."
+Intention1 = "[npc Berber,10002,1002,412,376] ile konuş."
+Content = "Eczacı sana kendini ve mağazasını tanıttıktan sonra Berber ile konuş."
+
+[123]
+Name = "Bankacı"
+Prize = "TCRB: 1000"
+IntentionDesp = "[npc Bankacı,0008,1002,0409,0351], ile konuş, o sana Demirci ile konuşmanı söyleyecek."
+Intention1 = "[npc Bankacı,0008,1002,0409,0351] ile konuş."
+Content = "Değerli şeylerin Bankacı’da güvende! Şimdi Demirci ile konuş. O sana ekipmanların hakkında bir şeyler söyleyecek."
+
+[124]
+Name = "Ekipman Yükseltme 1"
+IntentionDesp = "[npc Bankacı,0008,1002,0409,0351] senden Demirci ile konuşmanı ve ondan ekipmanlar hakkında bir şeyler öğrenmeni önerdi."
+Intention1 = "[npc Demirci,0005,1002,0452,0330] ile konuş."
+Content = "Bankacı sana Demirci ile konuşmanı ve ondan ekipmanlar hakkında bir şeyler öğrenmeni önerdi."
+
+[125]
+Name = "İlk Atak 1"
+IntentionDesp = "İkiz Şehirdeki [npc İŞKaptanı,2001,1002,435,438,0,0xFFFFEE00] ile görüş."
+Intention1 = "[npc İŞKaptanı,2001,1002,435,438,0,0xFFFFEE00] ile görüş."
+Content = "Ekipman hakkında çok şey öğrendin! Şimdi İŞ Kaptanı ile konuşarak yapabileceğin bişey var mı öğren."
+
+[126]
+Name = "İlk Darbe 2"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] senden 10 Sülün öldürmeni istedi."
+Content = "İkiz Şehir’in dışındaki Sülünler her geçen gün daha da vahşileşiyorlar! İŞ Kaptanı onun için 10 Sülün öldürmeni istiyor."
+
+[127]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkez'ine uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezine gir ve [npc YıldızTruvan,10022,1004,0044,0033] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[128]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkezi'ne uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezi'ne gir ve [npc SavaşçıTanrı,10001,1004,33,65] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[129]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkezi'ne uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezi'ne gir ve [npc OkçuTanrı,400,1004,33,53] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[130]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkezi'ne uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezi'ne gir ve [npc RüzgarBilge,4972,1004,33,41] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[131]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkezi'ne uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezi'ne gir ve [npc BaşKeşiş,8314,1004,34,33] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[132]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438] Meslek Merkezi'ne uğramanı ve terfi etmeni istedi."
+Intention1 = "Meslek Merkezi'ne gir ve [npc AyTaoist,10000,1004,56,33] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[133]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonra [npc YıldızTruvan,10022,1004,0044,0033]'a rapor ver."
+Intention1 = "Meslek Merkezi'ne gir ve [npc YıldızTruvan,10022,1004,0044,0033] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[134]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonra [npc SavaşçıTanrı,10001,1004,33,65]'ya rapor ver."
+Intention1 = "Meslek Merkezi'ne gir ve [npc SavaşçıTanrı,10001,1004,33,65] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[135]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonra [npc OkçuTanrı,400,1004,33,53]'ya rapor ver."
+Intention1 = "Meslek Merkezi'ne gir ve [npc OkçuTanrı,400,1004,33,53] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[136]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonra [npc RüzgarBilge,4972,1004,33,41]'ye rapor ver."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[137]
+Name = "Meslek Merkezi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonrae [npc BaşKeşiş,8314,1004,34,33]'e rapor ver."
+Intention1 = "Meslek Merkezi'ne gir ve [npc BaşKeşiş,8314,1004,34,33] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[138]
+Name = "Meslek Terfi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaştıktan sonra [npc AyTaoist,10000,1004,56,33]'e rapor ver."
+Intention1 = "Meslek Merkezi'ne gir ve [npc AyTaoist,10000,1004,56,33] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[139]
+Name = "Eskort Görevi [Time Limit]"
+Prize = "TCRB ve Öğrenim Puanı"
+IntentionDesp = "Satıcıları gidecekleri yere kadar eşlik et."
+Intention1 = "[mob ,0,0,0][chk_quest 6074,0,2,1]"
+Content = "Satıcıları gidecekleri yere kadar eşlik et ve onlara herhangi bir zarar gelmesine izin verme."
+
+[140]
+Name = "Eskort Görevi [Günlük]"
+Prize = "TCRB ve Öğrenim Puanı"
+IntentionDesp = "Akçaağaç Ormanı haydutlarla kaynıyor! Oda Başkanı satıcıları koruyabilecek nitelikli kişiler arıyor!"
+Content = "Akçaağaç Ormanı haydutlarla kaynıyor! Oda Başkanı satıcılara eşlik edebilecek 120+ oyuncuları arıyor! (Günde bir kez)"
+
+[141]
+Name = "Paskalya Yumurtası Avı"
+IntentionDesp = "Şeytani canavarlar, Yeşim Paskalya Yumurtalarının olduğu haritayı çaldılar! Nisan 21-26 arası, senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış. Sonrasında hazine haritalarındaki ipuçlarını kullanarak Paskalya Yumurtası avına çık!"
+Intention1 = "Haritayı senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış."
+Content = "Şeytani canavarlar, Yeşim Paskalya Yumurtalarının olduğu haritayı çaldılar! Nisan 21-26 arası, senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış. Sonrasında hazine haritalarındaki ipuçlarını kullanarak Paskalya Yumurtası avına çık!"
+
+[142]
+Name = "Alev Yumurtalarını bulma"
+IntentionDesp = "Nisan 21-26 arası eğer seviye 40'a ulaştıysan gidip İkiz Şehrin dışındaki [npc Zuhal,8724,1002,0447,0439]'e Alevli Yumurta bulmasında yardım edebilirsin. Onları açınca özel hediyelere sahip olacaksın!"
+Intention1 = "Alevli Yumurta bulmasında [npc Zuhal,8724,1002,0447,0439]'e yardımcı ol."
+Content = "Nisan 21-26 arası eğer seviye 40'a ulaştıysan gidip İkiz Şehrin dışındaki [npc Zuhal,8724,1002,0447,0439]'e Alevli Yumurta bulmasında yardım edebilirsin. Onları açınca özel hediyelere sahip olacaksın!"
+
+[143]
+Name = "Tavuk mu Yumurta mı?"
+IntentionDesp = "[npc Cemil,8741,1011,0162,0261] ve [npc Rafet,8742,1011,152,244] Anka Kaleli kardeşler, ebedi bir soru üzerinde tartışıyorlar: Tavuk mu yumurtadan yoksa yumurta mı tavuktan çıktı? Onlara destek olabilecek güçlü savaşçılar arıyorlar. Nisan 21-26 arası Seviye 90+ oyuncular onlarla konuşabilir ve yardım edebilirler!"
+Content = "[npc Cemil,8741,1011,0162,0261] ve [npc Rafet,8742,1011,0152,0244] Anka Kaleli kardeşler, ebedi bir soru üzerinde tartışıyorlar: Tavuk mu yumurtadan yoksa yumurta mı tavuktan çıktı? Onlara destek olabilecek güçlü savaşçılar arıyorlar. Nisan 21-26 arası Seviye 90+ oyuncular onlarla konuşabilir ve yardım edebilirler!"
+
+[144]
+Name = "Dilek Ağacı"
+Prize = "[item 727387,0,0,0,3,0,0]"
+IntentionDesp = "Daha fazla öğrenmek için [npc DilekAğacı,100095,1002,438,387] ile konuş!"
+Intention1 = "Ağustos 6-7 arası eğer Seviye 40'a ulaştıysan canavarları avlarken Çiy bulma şansın olacak. Bu Çiy ile her seferinde Dilek Ağacını suladıktan sonra özel ödül kazanma şansın olacak!"
+Content = "Ağustos 6-7 arası Çiy'i kullanarak Dilek Ağacını sulayıp dilek dileyebilirsin. Daha fazla detay için Dilek Bahçıvan ile konuş."
+
+[145]
+Name = "Haftalık OÖ Savaşı"
+Prize = "Ejder Topu/500,000 Gümüş, 5 TCRB Topu, Haftalık OÖ Şampiyonu ünvanı"
+IntentionDesp = "Haftalık OÖ Savaşı haftada bir,cumartesi akşamları saat 20:30'den 24:00'e kadar, yapılacaktır. Haftalık OÖ Savaşına katılmak için İkiz Şehirdeki General Cesaret ile konuşarak kaydol."
+Intention1 = "İkiz Şehir'deki [npc GeneralCesaret,0031,1002,452,292] ile konuş."
+Content = "Halen iyi bir dövüş mü arıyorsun? Haftalık OÖ Savaşı haftada bir,cumartesi akşamları saat 20:30dan 24:00'a kadar. Haftalık OÖ Savaşına katılmak için İkiz Şehirdeki General Cesaret ile konuşarak kaydol. 4 Grupta bir çok yetenekli savaşçılarla yarışabilir: Seviye 1-99 Seviye 100-119 Seviye 120-129 Seviye 130 yada daha üstü. Her grupta sadece bir şampiyon olabilir! İyi şanslar!"
+
+[146]
+Name = "Aylık OÖ Savaşı"
+Prize = "Süper Ejder Cevheri/Süper Anka Cevheri/ 2,000,000 Gümüş, Power TCRB topuna eşit TCRB Puanı,5 TCRB Topu"
+IntentionDesp = "Aylık OÖ Savaşı ayda bir, saat 20:30'dan 24:00'e, her ayın ilk günü yapılır. Aylık OÖ Savaşına kaydolmak için İkiz Şehirde bulunan General Cesaret ile konuş ve kaydol."
+Intention1 = "İkiz Şehir'deki [npc GeneralCesaret,0031,1002,452,292] ile konuş."
+Content = "En iyi savaşçı ünvanını almaya hazırmısın? Aylık OÖ Savaşı ayda bir, saat 20:30'dan 24:00'e, her ayın ilk günü yapılır. Aylık OÖ Savaşına kaydolmak için İkiz Şehirde bulunan General Cesaret ile konuş ve kaydol. Rakipler 4 gruba ayrılır: Seviye 1-99 Seviye 100-119 Seviye 120-129 Seviye 130 ve üstü. Her grupta sadece bir şampiyon olabilir! İyi şanslar!"
+
+[147]
+Name = "Elit OÖ Turnuvası"
+Prize = "Elit OÖ Paketleri"
+IntentionDesp = "Elit OÖ Turnuvası haftada bir,cuma akşamları saat 20:00'de başlayacaktır . Kaydolmak için İkiz Şehirdeki Elit OÖ Temsilcisi ile konuş."
+Intention1 = "İkiz Şehir'deki [npc ElitOÖTemsilcisi,7879,1002,0431,0246] ile konuş."
+Content = "Elit OÖ Turnuvası haftada bir,cuma akşamları saat 20:00'de başlayacaktır. Yarışmacılar 4 gruba ayrılır: Seviye 1-99, 100-119, 120-129, 130 ve üstü. Her grubun en iyi 8'i harika ödüller kazanacak! Kaydolmak için İkiz Şehirdeki Elit OÖ Temsilcisi ile konuş! İyi Şanslar!"
+
+[148]
+Name = "Haftalık OÖ Savaşı"
+Prize = "Ejder Topu/500,000 Gümüş, 5 TCRB Topu, Haftalık OÖ Şampiyonu ünvanı"
+IntentionDesp = "Haftalık OÖ Savaşı haftada bir,cumartesi akşamları saat 20:30'dan 24:00'e kadar, yapılacaktır. Haftalık OÖ Savaşına katılmak için İkiz Şehirdeki General Cesaret ile konuşarak kaydol."
+Intention1 = "İkiz Şehir'deki [npc GeneralCesaret,0031,1002,0446,0246] ile konuş."
+Content = "Halen iyi bir dövüş mü arıyorsun? Haftalık OÖ Savaşı haftada bir,cumartesi akşamları saat 20:30dan 24:00'a kadar. Haftalık OÖ Savaşına katılmak için İkiz Şehirdeki General Cesaret ile konuşarak kaydol. 4 Grupta bir çok yetenekli savaşçılarla yarışabilir: Seviye 1-99 Seviye 100-119 Seviye 120-129 Seviye 130 yada daha üstü. Her grupta sadece bir şampiyon olabilir! İyi şanslar!"
+
+[149]
+Name = "Aylık OÖ Savaşı"
+Prize = "Süper Ejder Cevheri/Süper Anka Cevheri/ 2,000,000 Gümüş, Power TCRB topuna eşit TCRB Puanı,5 TCRB Topu"
+IntentionDesp = "Aylık OÖ Savaşı ayda bir, saat 20:30'dan 24:00'e, her ayın ilk günü yapılır. Aylık OÖ Savaşına kaydolmak için İkiz Şehirde bulunan General Cesaret ile konuş ve kaydol."
+Intention1 = "İkiz Şehir'deki [npc GeneralCesaret,0031,1002,0446,0246] ile konuş."
+Content = "En iyi savaşçı ünvanını almaya hazırmısın? Aylık OÖ Savaşı ayda bir, saat 20:30'dan 24:00'e, her ayın ilk günü yapılır. Aylık OÖ Savaşına kaydolmak için İkiz Şehirde bulunan General Cesaret ile konuş ve kaydol. Rakipler 4 gruba ayrılır: Seviye 1-99 Seviye 100-119 Seviye 120-129 Seviye 130 ve üstü. Her grupta sadece bir şampiyon olabilir! İyi şanslar!"
+
+[150]
+Name = "Elit OÖ Savaşı"
+Prize = "Elit OÖ Paketleri"
+IntentionDesp = "Elit OÖ Turnuvası haftada bir,cuma akşamları saat 20:00'de başlayacaktır . Kaydolmak için İkiz Şehirdeki Elit OÖ Temsilcisi ile konuş."
+Intention1 = "İkiz Şehir'deki [npc ElitOÖTemsilcisi,7879,1002,0431,0246] ile konuş."
+Content = "Elit OÖ Turnuvası haftada bir,cuma akşamları saat 20:00'de başlayacaktır. Yarışmacılar 4 gruba ayrılır: Seviye 1-99, 100-119, 120-129, 130 ve üstü. Her grubun en iyi 8'i harika ödüller kazanacak! Kaydolmak için İkiz Şehirdeki Elit OÖ Temsilcisi ile konuş! İyi Şanslar!"
+
+[151]
+Name = "Sınıf OÖ Savaşı"
+Prize = "TCRB Topu, Saygın Ünvan"
+IntentionDesp = "Sınıf OÖ Savaşı haftada bir kez ve her pazartesi yapılacaktır. Sınıf OÖ Savaşı 2 raund olacaktır. Elit OÖ Turnuvasına kaydolmak için İkiz Şehirdeki Sınıf OÖ Temsilcisi ile konuş."
+Intention1 = "İkiz Şehir'deki [npc SınıfOÖElçisi,0662,1002,0422,0246] ile konuş."
+Content = "Sınıf OÖ Savaşı haftada bir kez yapılacaktır . Sınıf OÖ Savaşı 2 raund olacaktır. Raund 1: 2:00 PM. Raund 2: 10:00 PM. Yarışmacılar sınıflarına göre 4 gruba ayrılır:Seviye 1-99,100-119,120-129, 130 ve üstü. Her grupta sadece bir kazanan olabilir! kaydolmak için İkiz Şehirdeki Sınıf OÖ Temsilcisi ile konuş! Sınıfında birinci ol."
+
+[152]
+Name = "Güç Arenası"
+Prize = "Tecrübe, Rafineri Rozeti"
+IntentionDesp = "Güç Arenası için, Arena Yöneticisi Wang’a saat 13:00 ve 14:00 yada 20:30 ve 21:30 arası gel."
+Intention1 = "İkiz Şehir'deki [npc ArenaYöneticisiWang,1881,1002,433,0373] ile konuş."
+Content = "Gücünü ve yeteneklerini bir savaşta denemek ister misin? Güç Arenası sana bu şansı verebilir! Arena Yöneticisi Wang ile saat 13:00 ve 14:00 ya da 20:30 ve 21:30 arası konuş ve kabul et! Güç Arenası 7 bölüme ayrılır. Rafineri Rozetlerini almak için, her bölümde ki muhafızları öldür ve onları Rafine Paketleri ile değiştirmek için, Arena Yöneticisi Wang'e ver!"
+
+[153]
+Name = "Klan Savaşı"
+Prize = "Klan Paketleri"
+IntentionDesp = "Hergün saat 20:00 önce, Klan Liderleri savaşacakları harita için,o haritanın bulunduğu yerdeki memura kaydolabilirler 21:00 sonra, ancak bir sonraki raunda girebilirsin.¡¡¡¡"
+Content = "Evim diyebileceğin bir yer istiyor musun? Hergün 20:00'den önce.Yakında olacak savaş için Klan Liderleri savaşacakları harita için,o haritanın bulunduğu yerdeki memura kaydolabilirler 21:00'dan sonra, ancak bir sonraki raunda girebilirsin. Klanın ile feth etmeye çalış ve oranın sahibi ol!"
+
+[154]
+Name = "Lonca Savaşı"
+Prize = "3,000 FP"
+IntentionDesp = "Lonca Savaşı cumadan pazara kadar sürer. Saat her hafta değişir. Lonca Savaşı başlayınca, İkiz Şehirdeki Lonca Kontrolörü ile konuşup Lonca Savaşı haritasına girebilirsi."
+Intention1 = "İkiz Şehir'deki [npc LoncaKontrolörü,0380,1002,350,337] ile konuş."
+Content = "Lonca Savaşı cumadan pazara kadar sürer. saat her hafta değişir. Lonca Savaşı başlayınca, İkiz Şehirdeki Lonca Kontrolörü ile konuşup Lonca Savaşı haritasına girebilirsin. Kendi Loncan için, Lonca Statüsünü yok ederek orayı işgal et!"
+
+[155]
+Name = "Takım OÖ Turnuvası"
+Prize = "Takım OÖ Paketleri"
+IntentionDesp = "Takım OÖ Turnuvası her cumartesi saat 17:00'de yapılacaktır. Turnuvaya katılmak için ,arkadaşlarınla takım oluştur ve Takım OÖ Yöneticisi ile konuş."
+Intention1 = "İkiz Şehir'deki [npc TakımOÖYöneticisi,8158,1002,440,0246] ile konuş."
+Content = "Takım OÖ Turnuvası her cumartesi saat 17:00'de yapılacaktır. Turnuvaya katılmak için ,arkadaşlarınla takım oluştur ve Takım OÖ Müdürü ile konuş. Yarışmacılar 4 gruba ayrılır: Seviye 1-99, 100-119, 120-129, 130 ve üstü. Her gruptaki en iyi 8 takım harika ödüller kazanacak! Şimdi arkadaşlarınla katıl ve şöhretini arttır!"
+
+[156]
+Name = "Yetenek Takım OÖ Turnuvası"
+Prize = "Mükemmel Paket, Seçkin Paket, Muhteşem Paket, Narin Paket"
+IntentionDesp = "Yetenek Takım OÖ Turnuvası her çarşamba saat 20:00'da yapılacak. Kaydolmak için Yetenek Takım OÖ Yöneticisi ile konuş!"
+Intention1 = "İkiz Şehir'deki [npc YetenekTakımOÖYöneticisi,8592,1002,428,246] ile konuş."
+Content = "Belli başlı kurallar ve kısıtlamalar olacak, yarışmacılar'ın seviye, ekipman , ve Savaş Gücü kısıtlanacak, yani oyuncunun savaştaki yeteneğine göre olacak. Her Çarşamba akşamı saat 20:00'de, kaydolmak için Yetenek Takım OÖ Müdürünü bul. Yarışmacılar 4 gruba ayrılacak: Seviye 1-99, 100-119, 120-129, 130 ve üstü. Her grubun en iyi 8 takımı harika ödüller kazanacak!"
+
+[157]
+Name = "Takım Nitelendiricisi"
+Prize = "İtibar Puanı, TCRB Topu"
+IntentionDesp = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, takım kurup Takım Nitelendiricisinde yarışabilir ve harika ödüller kazanabilirsin."
+Content = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, Seviye 70+ oyuncular takım kurup Takım Nitelendiricisinde yarışabilirsin! Kaydolduktan sonra sistem otomatik olarak sana bir rakip bulacaktır. Savaşları kazan Arena Puanı elde et ve o puanları kullanarak harika ödüller elde edebilirsin!"
+
+[158]
+Name = "Bayrak Çekişmesi"
+Prize = "3000 FP, 12,000,000 Gümüş"
+IntentionDesp = "Bayrak Çekişme yarışması her cumartesi, saat 21:00-22:00 arası yapılır. Kaydolmak için İkiz Şehirde bulunan LoncaKontrolörü ile konuş!"
+Intention1 = "İkiz Şehir'deki [npc LoncaKontrolörü,0380,1002,350,337] ile konuş."
+Content = "Bütün Lonca üyeleri Lonca Kontrolörü ile konuşup saat 21:00'dan 22:00'ye kadar BÇ arenasına girebilir ve savaşmaya başlayabilirler! Seviye sınırlaması yoktur."
+
+[159]
+Name = "VIP Giysi Etkinliği"
+Prize = "[item 183395,0,0,0,3,0,0]"
+IntentionDesp = "Mayısın 5'inde, Şık VIP’in, Seviye 70+ veya İntibah VIP oyuncular için yepyeni giysileri var!"
+Intention1 = "Şık VIP’den Seviye 70+ yada İntibah VIP oyuncular yepyeni bir giysi alabilirler!"
+Content = "Şık VIP’den Seviye 70+ yada İntibah VIP oyuncular yepyeni bir giysi alabilirler! Unutma bu giysiler sadece VIP'ler içindir, başkasına verilemez."
+
+[160]
+Name = "Father & Daughter I"
+Prize = "Biraz TCRB ve 300 Gümüş"
+IntentionDesp = "Tülin'e kızı Tülay'ı aramasında yardım et."
+Intention1 = "[npc Tülay,8267,1011,0013,0373] ile konuş."
+Content = "Tülay dışarı çıkalı birkaç saat oldu. Tülay'ı araması için annesine yardım et."
+
+[161]
+Name = "Baba ve Kızı II"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Kale Haydutlarını öldür."
+Intention1 = "[mob KaleHaydutları,1011,48,381][chk_quest 1103,1,1,10] öldür."
+Content = "Akşam babası eve gelirken Haydutlara rastlamasın diye , Tülay Haydutları öldürmeni istiyor."
+
+[162]
+Name = "Father&Daughter III"
+Prize = "Biraz TCRB ve 500 Gümüş [item 160057,0,0,0,3,0,0]"
+IntentionDesp = "Tülin'e kızının yakında eve döneceğini söyle."
+Intention1 = "[npc YuLin,7995,1011,212,255] ile konuş."
+Content = "Tülay biraz hava alması gerektiğini ve yakında eve döneceğini söylüyor."
+
+[163]
+Name = "Colored Beads"
+Prize = "Biraz TCRB ve 800 Gümüş [item 721692,0,0,0,0,0,0][item 120046,0,0,0,3,0,0][item 121046,0,0,0,3,0,0]"
+IntentionDesp = "Tülin'e Şelale Mağrasının dışında 5 farkı renkte Tespih bulması için yardım et."
+Intention1 = "[item_t RenkliTesbih-Kırmızı,1011,400,054][chk_item 711316,1]"
+Content = "Renkli Tespih kötü şansı teper ve iyi şans getirir deniyor. Tülin onun için 5 tane Renkli Tespih toplamanı istiyor."
+
+[164]
+Name = "Yılan Pulu"
+Prize = "Biraz TCRB ve 600 Gümüş, Seviye 40 Yekta Zırh (Kısıtlı) [item 1060023,0,0,0,0,0,0]"
+IntentionDesp = "Avcı Volkan'a 10 tane Yılan Pulu bulmasında yardım et."
+Intention1 = "Kanatlı Yılanları ve Kanatlı Yılan S28 öldür ve [item_t YılanPulu,1011,342,132][chk_item 711321,10] topla."
+Content = "Yılan Pulu hayvanların başını döndürüyor. Avcı Volkan senden, onun için toplamanı istiyo."
+
+[165]
+Name = "Letter Home"
+Prize = "Biraz TCRB ve 300 Gümüş"
+IntentionDesp = "Tülin'e kocasının öldürüldüğünü söyle."
+Intention1 = "Kanlı Mektubu [npc Tülin,7995,1011,0212,0255] ver."
+Content = "Hakan Usta sana mektubu Tülin'e götürmen için veriyor."
+
+[166]
+Name = "Paketleri geri al"
+Prize = "Biraz TCRB ve 500 Gümüş [item 723017,0,0,0,3,0,0][item 150057,0,0,0,3,0,0][item 152067,0,0,0,3,0,0]"
+IntentionDesp = "10 Paket Tahılı Haydutlardan geri al ve Ormanın Valisine götür."
+Intention1 = "Haydutlardan [item_t Tahıl,1011,221,358][chk_item 711322,10] geri al."
+Content = "Ordu kaynakları çalındı! Ormanın Valisi senden Haydutların çaldığı 10 paketi geri getirmeni istiyor."
+
+[167]
+Name = "Haydutların Komplosu I"
+Prize = "Biraz TCRB ve 800 Gümüş"
+IntentionDesp = "Seviye 33 Haydutları öldür ve Haydut Post'unu İstihbarat Ajanına götür."
+Intention1 = "Seviye 33 Haydutları öldür ve [item_t HaydutPostu,1011,243,332][chk_item 720837,1] elde et."
+Content = "İstihbarat Ajanı, bir tane Haydut Postu çalmanı istedi."
+
+[168]
+Name = "Haydutların Komplosu II"
+Prize = "Biraz TCRB, 1000 Gümüş ve 5 Nektar"
+IntentionDesp = "Haydut Post'unu giy ve Haydut Patronu ile konuş."
+Intention1 = "[mob Information,1011,227,404][chk_quest 1116,1,1,1]"
+Content = "İstihbarat Ajanı sana Haydut Post'unu giyip, Haydut Patronu ile tanışmanı istedi."
+
+[169]
+Name = "Haydut Komplosu III"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Mektubu Cem'e ver."
+Intention1 = "[npc Cem,8271,1011,230,254] ile konuş."
+Content = "Bir an önce mektubu Cem'e ver."
+
+[170]
+Name = "Haydutların Komplosu IV"
+Prize = "Biraz TCRB ve 1200 Gümüş [item 120067,0,0,0,3,0,0][item 121067,0,0,0,3,0,0]"
+IntentionDesp = "Haydut Lideri öldür ve Haydut Patron ile konuş"
+Intention1 = "[mob HaydutLideriÖldür,1011,227,404][chk_quest 1118,1,1,1]"
+Content = "Lideri kes çete çökecektir. Şimdi Haydut Patronu bul!"
+
+[171]
+Name = "Köyün Muhtarına yardım et"
+Prize = "Biraz TCRB ve 300 Gümüş, Seviye 35 Yekta Silah (Kısıtlı)"
+IntentionDesp = "Anka Kalesi Ormanının Köyün Muhtarını bul."
+Intention1 = "[npc KöyünMuhtarı,8273,1011,772,475] ile konuş"
+Content = "Anka Kalesi Karaağaç Ormanındaki köy ile iyi ilişkileri var. Yakın zamanda Köy fareler tarafından büyük hasar gördü. Cem sorunun çözülmesi için Köyün Muhtarına yardım edecektir."
+
+[172]
+Name = "10 Sıçan öldür"
+Prize = "60 Dakikalık TCRB, 800 Gümüş, Seviye 40 Elit Silah (Kısıtlı) [item 1060023,0,0,0,0,0,0]"
+IntentionDesp = "Cesur Çocuk için 10 Sıçan öldür."
+Intention1 = "[mob Sıçan,1011,624,435][chk_quest 1121,1,1,10]"
+Content = "Cesur Çocuk senden köyündeki 10 Sıçanı öldürmeni istiyor."
+
+[173]
+Name = "Sıçan Kürkü"
+Prize = "Biraz TCRB ve 500 Gümüş,Seviye 32 Yekta Zırhı (Kısıtlı)"
+IntentionDesp = "Kürkçü için 10 tane Sıçan Kürkü bul."
+Intention1 = "Sıçanları öldür ve [item_t SıçanKürkü,1011,624,435][chk_item 711325,10] elde et."
+Content = "Sıçanların güzel ve parlayan kürkleri var! Kürkçü sana onun için 10 tane Sıçan Kürkü yakalamanı istedi! Ona getireceğin kürkler için sana güzelce ödeme yapacak."
+
+[174]
+Name = "Sıçan Kral 1"
+Prize = "Biraz TCRB, 800 Gümüş, 3 Seviye 37 Yekta Miğfer (Kısıtlı) [item 720172,0,0,0,0,0,0]"
+IntentionDesp = "Köyün Muhtarı için Kanatlı Yılanlar'dan Yılan Eti getir."
+Intention1 = "Kanatlı Yılanları öldür ve [item_t YılanEti,1011,342,132][chk_item 711327,1] elde et."
+Content = "Sıçanlar kontrolden çıkmış! Dışarıda bir Sıçan Kral var. Sıçan Kralı öldür ve sıçanlar köyümüze saldırlarını keseceklerdir. Yılan Eti Sıçan Kralının en sevdiği yemektir! Onları Kanatlı Yılanlardan topla."
+
+[175]
+Name = "Sıçan Kral 2"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Köyün Muhtarı için, Karaağaç Ormanında bulunan Şarapçı'dan bir şişe Şarap al."
+Intention1 = "[item_t Şarap,1011,182,280][chk_item 711328,1]"
+Content = "Köyün Muhtarı, Sıçan Kralın saklandığı yerden çıktığına emin olmak istiyor. Karaağaç Ormanında Şarapçı'dan bir şişe Şarap almanı istiyor."
+
+[176]
+Name = "Sıçan Kral 3"
+Prize = "Biraz TCRB, 800 Gümüş ve 3 [item 720173,0,0,0,0,0,0]"
+IntentionDesp = "10 Sıçan öldür ve Köyün Muhtarına rapor et."
+Intention1 = "[mob AteşFareS38 veya Sıçan ,1011,624,435][chk_quest 1127,1,1,10]"
+Content = "Onları çekmesi zaman alıcak! Bu süre zarfı için neden Sıçan kesmiyorsun? Bu Sıçan gibi kokmanı sağlayıp ve Sıçan Kralın seni bulmasını zorlaştıracak!"
+
+[177]
+Name = "Sıçan Kral 4"
+Prize = "Biraz TCRB ve 800 Gümüş"
+IntentionDesp = "Buz Tokeni al ve Köyün Muhtarına ve."
+Intention1 = "Yağmacı öldür ve [item_t BuzToken,1011,405,380][chk_item 711329,1] elde et."
+Content = "Sıçan Kralın ateş saldırılarında üstünlüğü var. Buz Token'e ihtiyacın var. Bu sana ekstra savunma verecek, özellikle ateş'e karşı dayanıklılık!"
+
+[178]
+Name = "Sıçan Kral 5"
+Prize = "Biraz TCRB ve 2000 Gümüş [item 150076,0,0,0,3,0,0][item 152086,0,0,0,3,0,0][item 723700,0,0,0,3,0,0]"
+IntentionDesp = "Şarab'a batırılmış Yılanı kullan Sıçan Kralı dışarı çek ve öldür. İşin bitince Köyün Muhtarına rapor ver."
+Intention1 = "[mob SıçanKral,1011,648,441][chk_quest 1129,1,1,1]"
+Content = "Sıçan Kralın ateş saldırılarında üstünlüğü var. Bu Buz Token sana 5 dakikaya kadar ateşe ve ısıya karşı dayanıklılık verir. Şarab'a batırılmış Yılanı onu dışarı çekmek için kullan ve onu 5 dakika içerisinde öldür."
+
+[179]
+Name = "Askeriye"
+Prize = "Biraz Tcrb, 500 Gümüş ve 5 Nektar"
+IntentionDesp = "Köyün Muhtarının istediği gibi Yüzbaşıyı bul."
+Intention1 = "[npc Yüzbaşı,8277,1011,655,703] ile konuş."
+Content = "Köy'ün dışarısında bir kaç asker umutsuzca kötü Orman Ruhlarına karşı savaşıyor. Onlara yardım edebilirsin! Daha fazla bilgi için Yüzbaşıyı bul ve konuş."
+
+[180]
+Name = "Eve Mektup"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Mektubu Er Tugay'a ulaştır."
+Intention1 = "[npc ErTugay,8278,1011,656,698] ile konuş."
+Content = "Er Tugay evden iki aydır uzak kalmış! Karısı ve çocuğu onu çok özlemişler! Tugay'a bir mektup yazdılar ve bunu senin ona ulaştırmanı istiyorlar."
+
+[181]
+Name = "Water"
+Prize = "Biraz TCRB ve 600 Gümüş"
+IntentionDesp = "Er Ejder'e bir kova su götür."
+Intention1 = "Kovayı [item_t Su,1011,643,622][chk_item 711331,1] almak için kullan."
+Content = "Ateş Ruhlarının bölgesi çok sıcak. Er Ejder sana bir kova verdi ve senden onun için biraz su getirmeni istedi! Nöbet yerini bırakamaz!"
+
+[182]
+Name = "Alev Çekirdeği"
+Prize = "Biraz TCRB ve 600 Gümüş"
+IntentionDesp = "Alev Çekirdeğini Yüzbaşı'ya götür."
+Intention1 = "Ateş Ruhlarını öldür ve [item_t AlevÇekirdeği,1011,704,673][chk_item 720838,1] elde et."
+Content = "Alev Çekirdeği içinde yanan gücü hissedebiliyorsun! Bunu Yüzbaşı'ya göster."
+
+[183]
+Name = "Hediye"
+Prize = "60 dakikalık TCRB, 1,000, 5 Nektar, Seviye 45 Elit Silah (Kısıtlı)"
+IntentionDesp = "Er Tugay için Ateş Ruhlarından 10 tane Diş topla."
+Intention1 = "Ateş Ruhlarını öldür ve [item_t RuhDişi,1011,704,673][chk_item 711332,10] elde et."
+Content = "Er Tugay oğlu için bir kolye yapmak istiyor! Bunu bitirebilmesi için senden 10 tane Ruh Dişi istiyor."
+
+[184]
+Name = "Arkadaşlar"
+Prize = "Biraz TCRB ve 1000 Gümüş [item 1060023,0,0,0,0,0,0]"
+IntentionDesp = "Er Levent'i bul"
+Intention1 = "[npc ErLevent,8280,1011,636,566] ile konuş."
+Content = "Er Levent uzunca bir süre önce kayboldu! Onun partneri, Er Ejder, onun çok merak ediyor! Şimdi git ve onu bul!"
+
+[185]
+Name = "Ölülerin Öfkesi"
+Prize = "Biraz TCRB, 1,000 Gümüş ve 5 [item 720172,0,0,0,0,0,0]"
+IntentionDesp = "Er Levent için seviye 43 Ateş Ruhlarını öldür ve 5 tane Öfke Çekirdeği topla."
+Intention1 = "Seviye 43 Ateş Ruhlarını öldür ve [item_t ÖfkeÇekirdeği,1011,683,492][chk_item 711334,5] topla."
+Content = "Levent çok derin tehlikeli bi yere girdi ve Ateş Ruhları tarafından hapsedildi ve yaralandı. Kendi öfkeli ruhunu yatıştırmak için senden 5 Öfke Çekirdeği toplamanı istedi!"
+
+[186]
+Name = "Levent'in Künyesi"
+Prize = "Biraz TCRB, 500 Gümüş, 5 Nektar, Seviye 47 Elit Zırh (Kısıtlı)"
+IntentionDesp = "Levent'in Künyesini Yüzbaşı'ya gönder."
+Content = "Levent senden künyesini Yüzbaşı'ya geri götürmeni istedi. Asla bir asker olduğunu unutmayacak!"
+
+[187]
+Name = "Ateş Ruhları"
+Prize = "Biraz TCRB, 1,000 Gümüş, Seviye 40 Yekta Silah (Kısıtlı) ve 5 [item 720172,0,0,0,0,0,0]"
+IntentionDesp = "15 Ateş Ruh'u öldür ve Yüzbaşı'ya rapor et."
+Content = "Görev: Ateş Ruhu\nYer: Ateş Ruhları\nZorluk: 3\nVeren: Yüzbaşı"
+
+[188]
+Name = "Ateş Ruhu Seviye 43"
+Prize = "Biraz TCRB, 1,000 Gümüş, Seviye 40 Yekta Silah (Kısıtlı) ve 5 [item 720173,0,0,0,0,0,0]"
+IntentionDesp = "10 Ateş Ruhu (Seviye 43) öldür ve Yüzbaşıya rapor ver."
+Content = "Görev: Ateş Ruhu Seviye 43\nYer: Ateş Ruhları\nZorluk: 4\nVeren: Yüzbaşı"
+
+[189]
+Name = "Eidolon King"
+Prize = "Biraz TCRB, 2,000 Gümüş [item 160098,0,0,0,3,0,0]"
+IntentionDesp = "Eydolon Kralı öldür ve Yüzbaşıya rapor ver."
+Intention1 = "[mob EydolonKral,1011,545,815][chk_quest 1146,1,1,1]"
+Content = "Görev: EydolonKral\nYer: AteşRuhları\nZorluk: 5\nVeren: Yüzbaşı"
+
+[190]
+Name = "Mektup Dağıtımı 1"
+IntentionDesp = "[npc Bankacı,0008,1002,0409,0351] ile konuş."
+Intention1 = "[item_t AskerMektubu,1002,0409,0351][chk_item 711235,1] geri götür."
+Content = "[npc Üsteğmen,7991,1002,0511,0360] senden [npc Bankacı,0008,1002,0409,0351] için Asker Mektubunu geri almanı istedi."
+
+[191]
+Name = "Mektup Dağıtımı 2"
+Prize = "Biraz TCRB, 300 Gümüş ve 5 Direncil, İkiz Şehir Sarmalı"
+IntentionDesp = "Rüzgar Ovasında Üveyik öldür ve Üveyik Tüylerini Üsteğmen'e götür."
+Intention1 = "[item_t ÜveyikTüyü,1002,622,513][chk_item 711236,1] elde etmek için Üveyik öldür."
+Content = "[npc Üsteğmen,7991,1002,0511,0360] Mektubu işaretlemek için Üveyik Tüyüne ihtiyacı var. Üveyikleri avla ve ona Tüy bul."
+
+[192]
+Name = "Mektup Dağıtımı 3"
+Prize = "Biraz TCRB ve 500 Gümüş [item 721691,0,0,0,0,0,0]"
+IntentionDesp = "Üsteğmen senden Tüy Mektubunu [npc Kadir,7992,1002,604,688]'e götürmeni istedi."
+Intention1 = "[item_t TüyMektup,1002,604,688][chk_item 711237,1] teslim et."
+Content = "Acele et ve Tüy Mektubu Rüzgar Ovasında bulunan Kadir'e teslim et. Eğer Mektubu kaybedersen [npc Üsteğmen,7991,1002,0511,0360]'den başka bir tane alabilirsin."
+
+[193]
+Name = "Kızıl Gerdanları Yok Et"
+Prize = "Biraz TCRB, 500 Gümüş ve 3 [item 720173,0,0,0,0,0,0]"
+IntentionDesp = "10 KızılGerdan öldür ve [npc Kadir,7992,1002,604,688]'e rapor ver."
+Content = "Bu aralar birçok Kızıl Gerdan Rüzgar Ovasını işgal etti. Git 10 Kızıl Gerdan öldür ve onları kovala."
+
+[194]
+Name = "Tüy Koleksiyonu"
+IntentionDesp = "Kızıl Gerdanları Rüzgar Ovasında avla. 10 tane KızılGerdan Tüyü topla ve onları [npc EsnafLuo,4467,1002,603,672]'ya ver."
+Content = "[npc EsnafLuo,4467,1002,603,672] Ok yapmak için bir çok malzeme eksiği var. Git Kızıl Gerdan avla ve ona 10 Kızıl Gerdan Tüyü götür."
+
+[195]
+Name = "Aşk İtirafı 1"
+Prize = "Biraz TCRB ve 400 Gümüş"
+IntentionDesp = "[npc Kadir,7992,1002,604,688]'e Şeftali Ağaçlarının yanında, 5 Şeftali Çiçeği bulmasında yardımcı ol. Sonrasında onları [npc Kadir,7992,1002,604,688]'e ver."
+Intention1 = "[item_t ŞeftaliÇiçeği,1002,558,710][chk_item 711239,5] topla."
+Content = "[npc Kadir,7992,1002,604,688] uzun süredir Ülkü'ye aşıktı. Fakat ona açılmak için kendinde bu cesareti bulamıyordu. Git ve ona Şeftali Ağaçlarının yakınında, 5 Şeftali Çiçeği bulmasında yardımcı ol."
+
+[196]
+Name = "Aşk İtirafı 2"
+Prize = "Biraz TCRB ve 200 Gümüş"
+IntentionDesp = "[npc Kadir,7992,1002,604,688] Ülkü'ye olan aşkını göstermek istiyor. Lütfen ona Şeftali Çiçeği Buketini [npc Ülkü,7993,1002,336,735]'ye göndermesinde yardımcı ol."
+Intention1 = "Ülkü'ye [item_t ŞeftaliÇiçeğiBuketini,1002,336,735][chk_item 711240,1] ver."
+Content = "[npc Kadir,7992,1002,604,688] Ülkü için Şeftali Çiçeği Buketi yaptı. Onları göndermesinde yardımcı ol!"
+
+[197]
+Name = "Aşk İtirafı 3"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Rüzgar Ovasında Ceset öldür ve Ülkü'nün Mendilini geri al."
+Intention1 = "Cesetlerden [item_t Mendil,1002,355,581][chk_item 711241,1]'i geri al."
+Content = "[npc Ülkü,7993,1002,336,735] Kadir'e karşı boş değil. Oda ona vermek üzere Mendil yapıyordu fakat Cesetler tarafından çalındı! Mendili geri almasında yardımcı ol!"
+
+[198]
+Name = "Aşk İtirafı 4"
+Prize = "Biraz TCRB ve 300 Gümüş"
+IntentionDesp = "Ülkü Kadir'i kabul etti ve Mandalin Kokulu Mendili [npc Kadir,7992,1002,604,688]'e vermeni istedi."
+Intention1 = "[item_t MandalinKokuluMendil,1002,604,688][chk_item 711242,1]'i Kadir'e ver."
+Content = "[npc Ülkü,7993,1002,336,735] mendile çok güzel desenler işledi ve Kadir'e vermeni istedi."
+
+[199]
+Name = "Aşk İtirafı 5"
+Prize = "Biraz TCRB, 200 Gümüş [item 150036,0,0,0,3,0,0][item 152046,0,0,0,3,0,0]"
+IntentionDesp = "Kadir'in [npc Ülkü,7993,1002,336,735]'ye mesajı ulaştırmasında yardımcı ol. Akşam olunca onunla nehrin yanında buluşmasını söyle."
+Intention1 = "[npc Ülkü,7993,1002,336,735] ile konuş"
+Content = "[npc Kadir,7992,1002,604,688] duydu ki Ülkü'de onu seviyormuş! Onu nehrin yanındaki yerde randevuya çıkartmak istiyormuş, bu mesajı ona götür."
+
+[200]
+Name = "Ruh Yakala I"
+Prize = "Biraz TCRB ve 500 Gümüş"
+IntentionDesp = "Cesetleri öldür ve ruhlarını kurtar ve ruh kabında sakla."
+Intention1 = "Cesetleri öldür ve [mob Ruh,1002,339,574][chk_quest 1016,1,1,10] yakala."
+Content = "[npc Falcı,600050,1002,337,720] yıllardır ruhlar hakkında eğitim alıyormuş ve yakın zamanda Ruh Kabını icat etmiş. Cesetleri öldür ve ruhlarını Ruh Kabında sakla."
+
+[201]
+Name = "Ruh Yakala II"
+Prize = "Biraz Tcrb, 200 Gümüş ve bir Seviye 20 Rafine Silah (Kısıtlı)[item 721692,0,0,0,0,0,0]"
+IntentionDesp = "Cesetlerin Ruhları gizemli bir güç tarafından mühürlenmiş. Lütfen yardım için [npc HakanUsta,7994,1002,198,479]'yı bul."
+Intention1 = "[npc HakanUsta,7994,1002,198,479] ile konuş."
+Content = "[npc Falcı,600050,1002,337,720] bu gizemli mühürü kıramamış ve sana yardım için [npc HakanUsta,7994,1002,198,479]'yı bulmanı istiyor."
+
+[202]
+Name = "Ruhani Sırlar I"
+Prize = "Biraz TCRB, 400 Gümüş, 3 Seviye 20 Yekta Zırh (Kısıtlı) [item 720173,0,0,0,0,0,0]"
+IntentionDesp = "Öcüleri öldür"
+Intention1 = "Öcüleri öldür ve [item_t RuhTaşı,1002,97,446][chk_item 711244,1] elde et."
+Content = "Gizemli mühürü kırmak için, [npc HakanUsta,7994,1002,198,479] senden Öcü öldürüp Ruh Taşı toplamanı istiyor."
+
+[203]
+Name = "Ruhani Sırlar II"
+Prize = "Biraz TCRB, 400 Gümüş ve 5 Ağrı Kesici"
+IntentionDesp = "Hakan Usta senden [npc MadenAsistanı,4293,1002,045,395], ile konuşup günahsız hayaletleri nasıl teselli edebileceğini öğrenmeni istiyor."
+Intention1 = "[npc MadenAsistanı,4293,1002,045,395] ile konuş."
+Content = "Dehşet Verici Hayalet birçok masum insanı öldürdü ve Ruh Taşını kullanarak ruhlarını topladı. Bu günahsız hayaletler içerlediler ve sonunda intikam almak için Dehşet Verici Hayaleti daha güçlü yaptılar. Çabuk [npc MadenAsistanı,4293,1002,045,395]'nı bul ve günahsız hayaletleri nasıl teselli edebileceğini öğren."
+
+[204]
+Name = "Ruhani Sırlar III"
+Prize = "Biraz TCRB, 500 Gümüş, 5 Ağrı Kesici, Seviye 22 Yekta Miğfer (Kısıtlı)"
+IntentionDesp = "Ağır Hayaletleri veya Öcüleri öldür ve mezarlıktaki hayaletleri teselli etmek için Ruh Tesbihlerini al."
+Intention1 = "Öcüleri öldür ve [item_t RuhTesbihi,1002,173,460][chk_item 720776,5] topla."
+Content = "Ağır Hayaletleri veya Öcüleri öldür ve mezarlıktaki hayaletleri teselli etmek için Ruh Tespihlerini al. Teselli ettikten sonra Hakan Usta ile konuş."
+
+[205]
+Name = "Ruhani Sırlar IV"
+Prize = "Biraz TCRB, 1,000 Gümüş ve bir Kısıt Seviye 30 Elit Silah!"
+IntentionDesp = "Dehşet Verici Hayaleti öldür"
+Intention1 = "[mob DehşetVerici,1002,150,390][chk_quest 1021,1,1,1] öldür."
+Content = "[npc HakanUsta,7994,1002,198,479] senden Dehşet Verici Hayaleti öldürmeni istiyor. Saldırı en iyi savunmadır!"
+
+[206]
+Name = "Medge"
+Prize = "3 TCRB Topu Parçası, 3 Küçük Eğlence Taşı ve Boğa Paketi [item 722979,0,0,0,0,0,0][item 720172,0,0,0,0,0,0][item 720173,0,0,0,0,0,0]"
+IntentionDesp = "Madalya kazanmak için küçük görevleri bitir"
+Content = "Eğer Seviye 40'a geldiysen, İkiz Şehirdeki İzabella'dan (450,388), Temmuzun 2-7 arası görevi alabilirsin. Ödülü zamanında aldığına emin ol yoksa iptal edilecektir."
+
+[207]
+Name = "Boğa Güreşçisi"
+Prize = "2 tane Boğa Paketi [item 722979,0,0,0,0,0,0]"
+IntentionDesp = "5 tane CanavarBoğa öldür"
+Content = "Eğer Seviye 40'a geldiysen, İkiz Şehirde bulunan Puyol (453,367) ile konuşup Boş Araziye girebilirsin. Açılacağı saatler: 10:00-10:10, 15:00-15:10, 21:00-21:10 ve 04:00-04:10. Güzel bir ödül almak için canavarları 50 dakikada öldür!"
+
+[208]
+Name = "Serserileri Sakinleştir"
+Prize = "Boğa Paketi [item 722979,0,0,0,0,0,0]"
+IntentionDesp = "Tedirgin Boğaları sakinleştir."
+Content = "Eğer Seviye 40'a geldiysen, İkiz Şehirdeki Erman (443,348) ile konuşup göreve kaydol. Her saatin 19. dakikasında 4 tedirgin boğayı bul ve sakinleştirmek için onlara Yeşil Yonca yedir."
+
+[209]
+Name = "Havai Fişek Yarışması"
+Prize = "Sözlü Paket, Düş Paketi"
+IntentionDesp = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
+Intention1 = "Havai Fişekleri belirlenmiş yerde ateşle ve güzel ödüller kazan."
+Content = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
+
+[210]
+Name = "Havai Fişek Yarışması"
+Prize = "Sözlü Paket, Düş Paketi"
+IntentionDesp = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
+Intention1 = "Havai Fişekleri belirlenmiş yerde ateşle ve güzel ödüller kazan."
+Content = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
+
+[211]
+Name = "Alchemy Challenge"
+Prize = "Simya Paket[item 727959,0,0,0,0,0,0]\nGuild Alchemy Pack[item 727960,0,0,0,0,0,0]"
+IntentionDesp = "Yarışmaya katılmak için Lonca Başkanları Simyacı Bavar ile konuşabilirler."
+Intention1 = "[npc SimyacıBavar,100072,1002,440,369] ile konuş."
+Content = "En İyi Simyacı Ağustosun 1-2 arasında Simya Laboratuvarında düzenlenecek. Yarışmaya katılmak isteyen Lonca Başkanları Simyacı Bavar ile konuşabilirler. Hedefiniz kazanmak ise loncanızla takım çalışması yapmalısınız!"
+
+[212]
+Name = "Canavar Tasfiyesi"
+Prize = "1/2 TCRB Topu değerinde TCRB. İlk 20 oyuncu için ekstra ödül."
+IntentionDesp = "Canavarlar İkiz Şehir’e saldırmak için yola koyuldular! Usta Zen (İkiz Şehir 443,263) onları engellemek için yardımını bekliyor!"
+Intention1 = "Kill [mob Canavarlar,0,0,0][chk_quest 1962,1,3,500]"
+Content = "30 Temmuz tarihinden beri, canavarlar İkiz Şehre her 2 saatta bir kere sinsi bir taarruz uyguluyorlar. Senin her dalgada onlardan 500 adet ölürmen gerekiyor. Enerji bakımın için bu görevden günde en fazla 3 kez alabilirsin."
+
+[213]
+Name = "İblis Yumurtaları"
+Prize = "Biraz Gümüş ve TCRB"
+IntentionDesp = "İblis Yumurtalarını satın almak için İblis Yumurta Satıcısı ile konuş."
+Content = "Aralık 17-18 arası, Markette bulunan İblis Yumurta Satıcısından (297,225) İblis Yumurtalarını satın alabilirsin. İblis Yumurtalarının içinde mühürlü iblisleri serbest bırakmak için sağ tıklayın. Onu öldürün ve sakladığı gümüşe sahip olun!"
+
+[214]
+Name = "Kağıt Turnalar"
+IntentionDesp = "Değişik 2 çeşit Kağıt Turna topla"
+Content = "Ağustos 9-14 arası, seviye 40’a ulaşan kahramanlar canavarları öldürerek kağıt turna elde etme şansını bulacaklar. Erkekler Beyaz Kağıt Turna, Kadınlar ise Mavi Kağıt Turnalar elde edebilirler. Günde 5 kez yapmak koşulu ile bu iki değişik kağıt turnaları bir adet hediye paketi yapmakta kullanabilirsiniz."
+
+[215]
+Name = "Sevgililer Günü Kutlaması"
+Prize = "Çeşitli Paketler"
+IntentionDesp = "Ağustos 9-14 arası, Çin Sevgililer Günü Temsilcisi sana harika bir görev önerecek!"
+Intention1 = "[npc ÇinSevgililerGünüTemsilcisi,8617,1002,425,365]'ni bul."
+Content = "Ağustos 9-14 arası, seviye 40'a gelen kahramanlar Peri Lin (İkiz Şehir), Peri Can (Anka Kalesi), Peri Feng (Kuş Adası), Peri Zui ( Maymun Şehir) ve Peri Jale (Çöl Şehir) ile konuşup hepsinden birer tane Kutsama kartı alabilirler. Bütün kartları topladıktan sonra onları birleştirip büyük bir hediye paketi yapabilirsiniz!"
+
+[216]
+Name = "Sevgilinin Onayı"
+Prize = "Çeşitli Paketler"
+IntentionDesp = "Ağustos 9-14 arası, Çin Sevgililer Günü Temsilcisi sana harika bir görev önerecek!"
+Intention1 = "[npc ÇinSevgililerGünüTemsilcisi,8617,1002,425,365]'ni bul."
+Content = "Ağustos 9-14 arası, eğer her şehirdeki insanlara hediyeleri verirsen, ödülünü Çin Sevgililer Günü Temsilcisinden alabilirsin."
+
+[217]
+Name = "Konektör 1"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Rafine Kolye Paketi [item 728236,0,0,0,0,0,0]"
+IntentionDesp = "Hırsız Wong ile konuş"
+Intention1 = "[npc HırsızWong,4436,1002,474,332] ile konuş."
+Content = "Hırsız Wong acımasız arsa sahiplerinden bir kaç mücevher çalmış. Bunları Akçaağaç Ormanında yaşayan fakirlere vermek istiyor, fakat görünen o ki başı belaya girmiş. Git ve ona yardım et!"
+
+[218]
+Name = "The Connector 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Rafine Kolye Paketi [item 728236,0,0,0,0,0,0]"
+IntentionDesp = "Hırsız Wong'un, Hırsız Çen'i aramasında yardım et."
+Intention1 = "Hırsız Çen'i [npc SaklanmaYeriA,4437,1011,33,398], [npc SaklanmaYeriB,4437,1011,62,345], [npc SaklanmaYeriC,4437,1011,39,373] veya [npc SaklanmaYeriD,4437,1011,47,369] bulabilirsin."
+Content = "Hırsız Wong yaralı ve senin Hırsız Çen'e sağlık durumu açıklayan bir mesaj iletmeni istiyor."
+
+[219]
+Name = "Konektör 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Rafine Kolye Paketi [item 728236,0,0,0,0,0,0]"
+IntentionDesp = "Hırsız Çen ile konuş ve sonrasında Konektörün Mektubunu almak için 5 tane Haydut öldür."
+Intention1 = "[mob KaleHaydutu,1011,58,388][chk_quest 1720,1,1,5] öldür."
+Content = "Hırsız Çen sana inanmış görünmüyor. Onu kandırmaya çalışmadığını ispat etmek için 5 tane Haydut öldürmesinde yardımcı ol."
+
+[220]
+Name = "Konektör 4"
+Prize = "1,000 Gümüş ve 10 Dakikalık TCRB \n=======================================\nSon Ödül: \nItem: Rafine Kolye Paketi [item 728236,0,0,0,0,0,0]"
+IntentionDesp = "Konektörün Mektubunu [npc HırsızWong,4436,1002,474,332]'a ver."
+Intention1 = "[item_t KonektörünMektubu,1011,33,398][chk_item 729942,1][npc HırsızWong,4436,1002,474,332]'a ver."
+Content = "Hırsız Çen sana güvendi ve mektubu verdi.Bu mektubu Hırsız Wong'a götür."
+
+[221]
+Name = "Bükülü Altın Zırh 1"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Seviye 32 Yekta Zırh Paketi [item 728237,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Kıdemli Hong'a Bükülü Altın Zırhı geri alması için yardımcı olmanı istiyor."
+Intention1 = "[npc KıdemliHong,4464,1011,194,260] ile konuş."
+Content = "Kıdemli Hong Bükülü Altın Zırhını kaybetti ve onu geri alması için senin yardımına ihtiyacı var."
+
+[222]
+Name = "Bükülü Altın Zırh 2"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Seviye 32 Yekta Zırh Paketi [item 728237,0,0,0,0,0,0]"
+IntentionDesp = "Haydutlardan bir kaç ipucu elde et ve Davetiyeyi Kıdemli Hong'a götür."
+Intention1 = "Haydutları öldür ve [item_t Davetiye,1011,275,354][chk_item 729971,1]'yi al ve Kıdemli Hong'a götür."
+Content = "Kıdemli Hong Haydutlardan ipuçları toplamanı istedi. Eğer işine yarayan bir şey bulursan, bunu incelemesi için Kıdemli Hong'a götür."
+
+[223]
+Name = "Bükülü Altın Zırh 3"
+Prize = "1,000 Gümüş ve 10 Dakikalık TCRB \n=======================================\nSon Ödül: \nItem: Seviye 32 Yekta Zırh Paketi [item 728237,0,0,0,0,0,0]"
+IntentionDesp = "Davetiyeyi Kıdemli Hong'a ver. Seni güzellik abidesine dönüştürecek Zao Jian'a adakları götür. Şehvetli Bulut'un dışarı çıkmasını sağla ve Bükülü Altın Zırhı geri al ve [npc KıdemliHong,4464,1011,194,260]'a ver."
+Intention1 = "[npc ZaoJian,4465,1011,200,325][chk_quest 1725,0,1,1]'ı bul ve seni güzellik abidesine dönüştürsün."
+Content = "Bükülü Altın Zırh Şehvetli Bulut tarafından çalındı! Kıdemli Hong seni güzellik abidesine dönüştürebilecek olan Zao Jian'ı bulmanı istiyor. Acilen Bükülü Altın Zırhı geri al ve Kıdemli Hong'a götür!"
+
+[224]
+Name = "Bükülü Altın Zırh 4"
+Prize = "Item: Seviye 32 Yekta Zırh Paketi [item 728237,0,0,0,0,0,0]"
+IntentionDesp = "Ödülünü Görev Üstadı Can'dan al."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Bükülü Altın Zırh geri alındı! Ödülünü almak için Görev Üstadı Can'a git!"
+
+[225]
+Name = "Gökmavisi Hapı 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can, senden Bilgin Wu'yu bulmanı istiyor."
+Intention1 = "[npc BilginWu,4482,1011,0214,0231] ile konuş."
+Content = "Bilgin Wu çok hasta, ve yardımına ihtiyacı var!"
+
+[226]
+Name = "Azure Pill 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Bilgin Wu senden Eczacı Mumu ile tedavi hakkında konuşmanı istiyor."
+Intention1 = "[npc EczacıMuMu,4483,1011,0182,0241] ile konuş."
+Content = "Eczacı MuMu Bilgin Wu'yu belki iyileştirebilir. Eczacı MuMu'ya git ve mümkün olan tedavileri sor."
+
+[227]
+Name = "Gökmavisi Hapı 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Eczacı Mu Mu is senden Gökmavisi Hapı hazırlamakta kullanılan malzemeleri: 1 Sıçan Gözük, 3 Sıçan Eti ve 2 Bitki paketi toplamanı istiyor."
+Intention1 = "[item_t SıçanGöz,1011,0608,0335][chk_item 721695,1] topla."
+Content = "Bir tane Gökmavisi Hapı Bilgin Wu'nun hastalığını geçirebilir. Bir tane yapmak için, Seviye 38 Ateş Faresi öldürüp 1 Sıçan Gözü ve 3 Sıçan Eti elde etmen gerekir. Bitki Paketlerini İkiz Şehirde bulunan BienKing'den alabilirsin."
+
+[228]
+Name = "Gökmavisi Hapı 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Gökmavisi Hapı Eczacı MuMu'dan alabilmek için 2 dakika bekle."
+Intention1 = "[npc EczacıMuMu,4483,1011,0182,0241] ile konuş."
+Content = "Eczacı MuMu'ya malzemeleri verdin ve hapı yapması için 2 dakikaya ihtiyacı var."
+
+[229]
+Name = "Gökmavisi Hapı 5"
+Prize = "Gümüş: 1500 TCRB: 1/3 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Eczacı Mu Mu tarafından yapılan Gökmavisi Hapı Bilgin Wu'ya ver."
+Intention1 = "[item_t GökmavisiHapı,1011,0182,0241][chk_item 721698,1] [npc BilginWu,4482,1011,0214,0231]'ya ulaştır."
+Content = "Acele et ve Gökmavisi Hapı Bilgin Wu'ya ulaştır!"
+
+[230]
+Name = "Gökmavisi Hapı 6"
+Prize = "Item: Seviye 43 Yekta Yüzük Paketi [item 728238,0,0,0,0,0,0]"
+IntentionDesp = "Bilgin Wu sana teşekkür ediyor ve ödülünü Görev Üstadı Can'dan talep etmeni istiyor."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Bilgin Wu Gökmavisi Hapı yuttuktan sonra yavaş yavaş iyileşmeye başladı. Ödülünü Görev Üstadı Can'dan talep etmeni istiyor."
+
+[231]
+Name = "Esnaf'ın Tüyü 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 50 Yekta Silah Paketi [item 728239,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can Çırak Luo'yu ziyaret etmeni istedi."
+Intention1 = "[npc ÇırakLuo,4466,1002,447,331] ile konuş."
+Content = "Çırak Luo kendi kendine ağlıyor. Onunla konuş ve yapabileceğin bir şey varmı öğren."
+
+[232]
+Name = "Esnaf'ın Tüyü 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 50 Yekta Silah Paketi [item 728239,0,0,0,0,0,0]"
+IntentionDesp = "Çırak Luo senden babası Esnafı Luo'yu aramanı istiyor."
+Intention1 = "¡¤[npc EsnafLuo,4467,1002,603,672] ile konuş."
+Content = "Çırak Luo'nun babası uzun zamandır ortada yoktu. Senden babası Esnafı Luo'yu aramanı istiyor."
+
+[233]
+Name = "Esnaf'ın Tüyü 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 50 Yekta Silah Paketi [item 728239,0,0,0,0,0,0]"
+IntentionDesp = "Esnaf Luo yaralı ve senden onun için 100 tane tüy toplamanı istiyor."
+Intention1 = "Kızıl Gerdanları öldür ve [mob Tüy,1002,476,746][chk_quest 1735,1,1,100] topla."
+Content = "Esnaf Luo kötü bir şekilde yaralanmış ve senden bir iyilik yapmanı istiyor."
+
+[234]
+Name = "Esnaf'ın Tüyü 4"
+Prize = "Gümüş: 1500 TCRB: 1/3 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 50 Yekta Silah Paketi [item 728239,0,0,0,0,0,0]"
+IntentionDesp = "Esnaf Luo senden Aşk Kanyonuna gidip Akbabaları tüyleri için avlamanı istiyor."
+Intention1 = "Akbabaları öldür ve [item_t AkbabaTüyü,1020,767,697][chk_item 729976,1] topla."
+Content = "Esnaf Luo, ok yapmak için en iyi materyalin Akbaba tüyleri olduğunu söylüyor. Onun için biraz toplamanı istiyor."
+
+[235]
+Name = "Esnaf'ın Tüyü 5"
+Prize = "Item: Seviye 50 Yekta Silah Paketi [item 728239,0,0,0,0,0,0]"
+IntentionDesp = "Aferin! Git ve Görev Üstadı Can'a rapor ver."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Ödülünü Görev Üstadı Can'dan talep et."
+
+[236]
+Name = "Mistik Yüzük 1"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Ozan ile konuşup Antik Yüzük hakkında bilgi almanı istiyor."
+Intention1 = "[npc Ozan,4500,1011,184,282] ile konuş."
+Content = "Ozan Mistik Yüzüğü aramak için Anka Kalesine geldi. Ancak, onu bulabilmesi imkansızdı. Yardımcı olup olamayacağını öğren."
+
+[237]
+Name = "Mistik Yüzük 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Ozan köyünde sıkıntı olan Satıcı Şen'i ziyaret etmeni söyledi."
+Intention1 = "[npc SatıcıŞen,4501,1011,779,477] ile konuş."
+Content = "Satıcı Şen'in köyünde bir şeyler oluyor! Ozan oraya gitmeni ve yüzüğü geri alıp alamayacağını öğrenmeni istedi."
+
+[238]
+Name = "Mistik Yüzük 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Satıcı Şen'in ailesi hasta ve 12 adet Dindirici ve Agripnotiğe ihtiyaçları var."
+Intention1 = "[item_t Dindirici,1011,189,252][chk_item 1000000,12] topla."
+Content = "Satıcı Şen Mistik Yüzüğü sana, ona iyilik yapmadığın sürece vermeyecek. Öncelikle ona 12 adet Dindirici ve Agripnotik getirmen gerekiyor."
+
+[239]
+Name = "Mistik Yüzük 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Sıçanlar köyü rahatsız ediyor. Satıcı Şen senden 20 tane Sıçan öldürmeni istiyor."
+Intention1 = "[mob Sıçan,1011,610,429][chk_quest 1741,1,1,20] öldür."
+Content = "Satıcı Şen senden 20 tane Sıçan öldürmeni istedi."
+
+[240]
+Name = "Mistik Yüzük 5"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Satıcı Şen senden Kale Sarmalı alıp oğluna götürmeni istiyor."
+Intention1 = "Kale Sarmalını [npc KüçükŞen,4502,1011,920,552][chk_quest 1742,0,1,1]'e ver."
+Content = "Satıcı Şen, madende çalışan oğluna Kale Sarmalını götürmeni istiyor."
+
+[241]
+Name = "Mistik Yüzük 6"
+Prize = "Gümüş: 1500 TCRB: 1/3 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Satıcı Şen sana yardımın için teşekkür ediyor ve sana Antik Yüzüğü veriyor."
+Intention1 = "Antik Yüzüğü [mob MistikYüzük,1011,184,282][chk_quest 1743,1,1,1] ile değiştir."
+Content = "Küçük Şen sana Antik Yüzüğü verdi, bunu Ozan'a ulaştırman gerekiyor."
+
+[242]
+Name = "Mistik Yüzük 7"
+Prize = "Item: Seviye 52 Yekta Kafalık Paketi [item 728240,0,0,0,0,0,0]"
+IntentionDesp = "Ozan senden Görev Üstadı Can ile konuşmanı istiyor."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'a rapor ver."
+Content = "Görevi tamamladın! Acele et ve ödülünü Görev Üstadı Can'dan talep et."
+
+[243]
+Name = "Çılgın Maymunlar 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Memur Bao'ya yardım etmeni istiyor."
+Intention1 = "[npc MemurBao,4485,1020,553,584] ile konuş."
+Content = "Memur Bao'nun bazı sorunları var. Git ve ona yardım etmeye çalış."
+
+[244]
+Name = "Çılgın Maymunlar 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Memur Bao senden Şebek öldürmeni ve onların Çürümüş Kalplerini almanı istiyor."
+Intention1 = "Şebekleri öldür ve [item_t ÇürümüşKalp,1020,668,673][chk_item 721699,1] elde et."
+Content = "Memur Bao'ya bir Çürümüş Kalp elde etmesinde yardımcı ol."
+
+[245]
+Name = "Çılgın Maymunlar 3"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Memur Bao problemin ne olduğunu çözemedi ve senden yardım için Doktor Li'ye gitmeni istiyor."
+Intention1 = "[npc DoktorLi,4486,1002,424,343] ile konuş."
+Content = "Memur Bao problemin ne olduğunu çözemedi ve senden yardım için Doktor Li'ye gitmeni istiyor."
+
+[246]
+Name = "Çılgın Maymunlar 4"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Li zehiri yapar. Kılığını değiştirecek ve senden zehiri almanı isteyecek."
+Intention1 = "Doktor Li ile konuş ve kılığını değiştir ve zehiri al. 5 Tane [mob Canavar,0,0,0][chk_quest 1748,1,1,5] öldür."
+Content = "Doktor Li zehiri içip test etmeni istiyor."
+
+[247]
+Name = "Çılgın Maymunlar 5"
+Prize = "Gümüş: 3,000 TCRB: 1/2 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Li senden Metamorfik Viyali alıp Maymun Lideri öldürüp Şeytani Palayı almanı istiyor. Sonrasında ise onu [npc MemurBao,4485,1020,553,584]'ya vermeni istiyor."
+Intention1 = "Zehirli Maymunları öldür ve [item_t ŞeytaniPala,1020,795,471][chk_item 721702,1]'yı ele geçir."
+
+[248]
+Name = "Çılgın Maymunlar 6"
+Prize = "Item: Seviye 55 Elit Silah Paketi [item 728243,0,0,0,0,0,0]"
+IntentionDesp = "Memur Bao ödülünü Görev Üstadı Can'dan talep etmeni istiyor."
+Intention1 = "Report to [npc TaskmasterChang,8796,1004,0051,0049]."
+Content = "Görevi tamamladın. Acele et ve ödülünü Görev Üstadı Can'dan talep et."
+
+[249]
+Name = "Generalin Ruhu 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden General Amber ile konuşmanı istiyor."
+Intention1 = "[npc GeneralAmber,4487,1020,865,540] ile konuş.."
+Content = "General Amber 3 dileğini gerçekleştirebilecek birini arıyor."
+
+[250]
+Name = "Generalin Ruhu 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "General Amber'in General Zao'nın saçını elde etmesinde yardımcı ol."
+Intention1 = "General Zao'nun [item_t Saç,1002,390,347][chk_item 721703,1]'al ve onu General Amber'e ver."
+Content = "General Amber arkadaşının, General Zao'nun saçını arıyor."
+
+[251]
+Name = "Generalin Ruhu 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "General Amber sana İpek Paketi verdi ve senden Yılan Adam, Kaya Canavarları (Seviye 42) ve Dev Maymunların (Seviye 53) kokularını toplamanı istedi."
+Intention1 = "1 tane [mob YılanAdam,1020,219,505][chk_quest 1753,1,1,1] öldür ve kokuyu topla."
+Intention2 = "10 tane [mob KayaCanavarıS42,1025,100,100][chk_quest 1753,1,2,10] öldür ve kokuyu topla."
+Intention3 = "10 tane [mob DevMaymunS53,1020,620,367][chk_quest 1753,1,3,10] öldür ve kokuyu topla."
+Content = "General Amber senden 1 Yılan Adam, 10 Kaya Canavarı (Seviye 42) ve 10 tane Dev Maymun (Seviye 53) öldürmeni ve kokularını toplamanı istiyor."
+
+[252]
+Name = "Generalin Ruhu 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "General Amber senden Ressam Feng'den General Zao'nun portresini istemeni umuyor."
+Intention1 = "[item_t Portre,1020,556,571][chk_item 721705,1] General Amber'e ver."
+Content = "General Amber, Ressam Feng'den General Zao'nun bir portresini istemeni umuyor."
+
+[253]
+Name = "Generalin Ruhu 5"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "General Amber senden General Zao ve Muhafız Ali ile konuşmanı istiyor."
+Intention1 = "[npc GeneralZao,4488,1002,390,347][chk_quest 1755,0,1,1] ile konuş."
+Content = "General Amber çılgının biri! Geri dönüp General Zao'ya nedenini sorman gerekiyor."
+
+[254]
+Name = "Generalin Ruhu 6"
+Prize = "Gümüş: 4000 TCRB: 2/3 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "GMuhafız Ali senden Kağıt Figürü almak için General Amber kılığına girmiş Zümrüt Hayaleti öldürmeni istiyor."
+Intention1 = "Zümrüt Hayaletini öldür ve [item_t KağıtFigür,1020,865,540][chk_item 721706,1]'ü elde et."
+Content = "Zümrüt Hayalet General Amber'in kılığına girdi. Kağıt Figürü almak için onu öldürmelisin."
+
+[255]
+Name = "Generalin Ruhu 7"
+Prize = "Item: Seviye 60 Elit Bot Paketi [item 728244,0,0,0,0,0,0]"
+IntentionDesp = "General Zao ödülünü Görev Üstadı Can'dan talep etmeni istiyor."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'a rapor ver."
+Content = "Kağıt Figürünü alarak laneti bozdun. General Zao sana teşekkür ediyor ve ödülünü Görev Üstadı Can'dan talep etmeni istiyor."
+
+[256]
+Name = "Çılgın Adam"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Seviye 67 Elit Kafalık Paketi [item 728245,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can Du San ile konuşmanı istiyor."
+Intention1 = "[npc DuSan,4468,1020,552,601] ile konuş."
+Content = "Bu aralar Du San garip davranıyor. Nedenini öğrenmeye çalış."
+
+[257]
+Name = "Çılgın Adam 2"
+Prize = "100 Gümüş\n=======================================\nSon Ödül: \nItem: Seviye 67 Elit Kafalık Paketik [item 728245,0,0,0,0,0,0]"
+IntentionDesp = "Du San senden General Duman ile konuşmanı istiyor."
+Intention1 = "[npc GeneralDuman,1611,1002,396,233] ile konuş."
+Content = "Du San Kun Lun'a gittiğini söyledi. Potpuri çantası aynı General Duman'ınkine benziyordu. General Duman ile konuşacaksın."
+
+[258]
+Name = "Çılgın Adam 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 67 Elit Kafalık Paketi [item 728245,0,0,0,0,0,0]"
+IntentionDesp = "General Duman senden Yılan Adamları öldürmeni ve Zehirli Diş elde etmeni istiyorg."
+Intention1 = "Yılan Adamları öldür ve [item_t ZehirliDiş,1020,255,504][chk_item 729978,1] elde et."
+Content = "General Duman Du San'nın amcası. Du San Yılan Adamların yüzünden çıldırdı! Onları öldürüp dişlerini getirmeni istiyor!"
+
+[259]
+Name = "Çılgın Adam 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 67 Elit Kafalık Paketi [item 728245,0,0,0,0,0,0]"
+IntentionDesp = "General Duman senden Zehirli Dişleri Eczacı Dong'a ulaştırmanı istiyor."
+Intention1 = "[npc EczacıDong,4470,1002,386,377] ile konuş."
+Content = "Zehirli Dişi Eczacı Dong'a vereceksin. O belki onu iyileştirebilir."
+
+[260]
+Name = "Çılgın Adam 5"
+Prize = "Gümüş: 5000 TCRB: 5/6 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 67 Elit Kafalık Paketi [item 728245,0,0,0,0,0,0]"
+IntentionDesp = "Toksinleri düzgün bir şekilde karıştırıp Kun Lun'a girmen lazım. Gökkuşağı Tozu için 7 değişik tozu topla. Sonrasında bunu Du San'a ver."
+Intention1 = "[mob KırmızıToz,0,0,0][chk_quest 1785,1,1,1] topla."
+Content = "VZehirli Dişten 3 toksin elde ediliyor. Eczacı Dong senden bu toksini test etmeni istiyor. Doğru tarifi bulunca, Gökkuşağı Tozunu elde edebilmek için Kun Lun'a giriş yapabileceksin. Sonrasında bunu Du San'a ver."
+
+[261]
+Name = "Çılgın Adam 6"
+IntentionDesp = "Görevi tamamladın! Ödülünü Görev Üstadı Can'dan talep edebilirsin!"
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'ı bul."
+Content = "Du San hayatını kurtardığın için sana teşekkür ediyor."
+
+[262]
+Name = "Hayalet Şehir 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Zeynep Teyze ile konuşmanı istiyor."
+Intention1 = "[npc ZeynepTeyze,4503,1002,361,459] ile konuş."
+Content = "Zeynep Teyzenin oğlu Mo Mo kayıp! Zeynep Teyze çok endişeli ve yardımcı olman için sana yalvarıyor."
+
+[263]
+Name = "Hayalet Şehir 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Zeynep Teyze senden Ahmak Veng ile konuşmanı istiyor."
+Intention1 = "[npc AhmakVeng,4504,1002,479,338]¶Ô»° ile konuş."
+Content = "Mo Mo dün gece Ahmak Veng ile birlikteydi. Zeynep Teyze senden Ahmak Veng ile konuşup ipuçlarını değerlendirmeni istiyor."
+
+[264]
+Name = "Hayalet Şehir 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Ahmak Veng senden Havaifişekleri 3 şüpheli yerde ateşlemeni istiyor."
+Intention1 = "[mob HavaiFişek,1002,397,315][chk_quest 1789,1,1,1] ateşle."
+Content = "Ahmak Veng dikkatsizdi. Mo Mo 3 yerde ortaya çıkacak. Ahmak Veng oralarda havaifişekler ateşlemeni istiyor."
+
+[265]
+Name = "Hayalet Şehir 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Taoist Işıl'dan yardım iste."
+Intention1 = "[npc TaoistIşıl,4505,1002,373,358] ile konuş."
+Content = "Havaifişekleri ateşledin fakat Mo Mo'yu bulamadın. Ahmak Veng'e geri dönmek zorunda kaldın ve oda sana yardım için Taoist Işıl'a gitmeni söyledi."
+
+[266]
+Name = "Hayalet Şehir 5"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Taoist Işıl senden Hayalet Şehirde biraz Toz toplamanı istiyor. (Şehre girmek için Muskayı, [map Willow,1002,396,316], [map Köprü,1002,426,305] veya [map ŞehirDuvarı,1002,483,404] kullan)"
+Intention1 = "Biraz [item_t Toz,1779,160,215][chk_item 721712,1] topla."
+Content = "Taoist Işıl Muskası ile Hayalet Şehre girmeni istiyor. Mo Mo'yu bulacaksın fakat o sensiz gitmeyecek. Biraz Toz toplayıp onu Taoist Işıl'a ulaştırman gerekecek."
+
+[267]
+Name = "Hayalet Şehir 6"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Hayalet Şehre girmek için [map Willow,1002,396,316], [map Köprü,1002,426,305] veya [map ŞehirDuvarı,1002,483,404] git. Bezoar'ı elde etmek için Çocuk Avcısını öldür ve MoMo'ya onu almasını söyle."
+Intention1 = "Çocuk Avcısını öldür ve [item_t Bezoar,1780,160,215][chk_item 721714,1]'ı al."
+Content = "Çocuk Avcısıydı! Sonunda onu öldürdün ve Bezoar'ı aldın. Mo Mo'ya almasını söyle!"
+
+[268]
+Name = "Hayalet Şehir 7"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Zeynep Teyzeye Mo Mo'nun güvende olduğunu söyle!"
+Intention1 = "[npc ZeynepTeyze,4503,1002,361,459] ile konuş."
+Content = "Zeynep Teyze, çocuğunu kurtardığın için sana teşekkür ediyor."
+
+[269]
+Name = "Hayalet Şehir 8"
+Prize = "Item: Seviye 87 Elit Zırh Paketi [item 728246,0,0,0,0,0,0]"
+IntentionDesp = "Görevi tamamladın! Ödülünü Görev Üstadı Can'dan talep et!"
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'ı bul."
+Content = "Görevi tamamladın! Ödülünü Görev Üstadı Can'dan talep et!"
+
+[270]
+Name = "Erkek Fatma'nın Evliliği"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 82 Elit Kolye Paketi [item 728241,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Çöl Şehirde bulunan Çiftçi Lin'i bulmanı istiyor.."
+Intention1 = "[npc ÇiftçiLin,4718,1000,461,661] ile konuş."
+Content = "Çiftçi Lin kızı için endişeleniyor. Kızı 28 yaşında ve halen bekar."
+
+[271]
+Name = "Erkek Fatma'nın Evliliği 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 82 Elit Kolye Paketi [item 728241,0,0,0,0,0,0]"
+IntentionDesp = "Çiftçi Lin senden Kaya Canavarlarını öldürüp 10 tane Mermer toplamanı istiyor."
+Intention1 = "[item_t Mermer,1000,356,358][chk_item 710581,10] elde etmek için Kaya Canavarlarını öldür."
+Content = "Yapacağı evde kullanmak üzere, Çiftçi Lin senden 10 tane Mermer getirmeni istiyor."
+
+[272]
+Name = "Erkek Fatma'nın Evliliği 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 82 Elit Kolye Paketi [item 728241,0,0,0,0,0,0]"
+IntentionDesp = "Çiftçi Lin senden Seviye 78 Kaya Canavarlarını öldürüp özel taşlar toplamanı istiyor. Bunları Run, Ay ve Güneş Yeşimi yapımında kullanılır."
+Intention1 = "S78 Kaya Canavarlarını öldür ve [item_t RunYeşimi,1000,265,264][chk_item 710582,1]."
+Content = "Çiftçi Lin'nin halen 3 iteme ihtiyacı var: Run Yeşimi, Ay Yeşimi ve Güneş Yeşimi. Bunlar Okyanus, Taşı Yaprak Taşı ve Akçaağaç Taşı kullanarak yapılır ve Seviye 78 Kaya Canavarlarından düşer."
+
+[273]
+Name = "Erkek Fatma'nın Evliliği 4"
+Prize = "Gümüş: 3000 TCRB: 1/2 TCRB Topu değerinde TCRB \n=======================================\nSon Ödül: \nItem: Seviye 82 Elit Kolye Paketi [item 728241,0,0,0,0,0,0]"
+IntentionDesp = "Çiftçi Lin senden kızını ikna etmeni istiyor."
+Intention1 = "[npc Karolina,4719,1000,460,667]'yı ikna etmeye çalış."
+Content = "Çiftçi Lin senden kızını ikna etmeni istiyor."
+
+[274]
+Name = "Erkek Fatma'nın Evliliği 5"
+Prize = "Item: Seviye 82 Elit Kolye Paketi [item 728241,0,0,0,0,0,0]"
+IntentionDesp = "Karolina'yı ikna ettikten sonra, Görev Üstadı Can'a rapor ver."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Karolina'nın sorularına doğru cevap vermezsen sana güvenmeyecektir. Ondan sonra ödülünü Görev Üstadı Can'dan talep edebilirsin."
+
+[275]
+Name = "Çöl Kanı 1"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Hayri ile konuşmanı istiyor."
+Intention1 = "[npc Hayri,4621,1000,495,579] ile konuş."
+Content = "Hayri Meçhul Savaşçı hakkındaki sırrı biliyor. Söylenene göre onda Kutsal Pala varmış..."
+
+[276]
+Name = "Çöl Kanı 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "senden Seviye 83 Hayalet Kılıçlarını öldürüp Taş Büyüsünü elde etmeni istiyor. Sonrasında [npc TaşKolon,4622,1000,386,103]'u bul ve [npc MeçhulSavaşçı,4623,1801,48,51] konuş."
+Intention1 = "Seviye 83 Hayalet Kılıçlarını öldür ve [item_t TaşBüyüsü,1000,165,276][chk_item 721843,1] elde et."
+Content = "Seviye 83 Hayalet Kılıçlarını öldür ve Taş Büyüsü elde et. Taş Kolonlarıda seni gizemli bir yere gönderecek..."
+
+[277]
+Name = "Çöl Kanı 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Meçhul Savaşçıya 200 Hayalet Kılıcı öldürüp Kör Pala elde etmesinde yardımcı ol. [npc TaşKolonlar,4622,1000,386,103] sayesinde [npc MeçhulSavaşçı,4623,1801,48,51]'yı bulabilirsin."
+Intention1 = "[mob HayaletKılıç,1000,165,276][chk_quest 1802,1,1,200] öldür."
+Content = "Meçhul Savaşçı tam olarak burada, mağarada. Senden 200 Hayalet Kılıcı öldürmeni ve ona Palayı geri getirmeni istiyor."
+
+[278]
+Name = "Çöl Kanı 4"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Meçhul Savaşçıya 5 tane Hayalet Kılıç Uzundiş toplamasında yardımcı ol."
+Intention1 = "Seviye 83 Hayalet Kılıçlarını öldür ve [item_t HayaletKılıçUzundiş,1000,165,276][chk_item 721846,5]."
+Content = "Meçhul Savaşçı senden 5 tane Hayalet Kılıç Uzundiş getirmeni istiyor."
+
+[279]
+Name = "Çöl Kanı 5"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Hayri ile konuş."
+Intention1 = "[npc Hayri,4621,1000,495,579] ile konuş."
+Content = "Meçhul Savaşçının tarifine göre, Hayri ile konuşacaksın."
+
+[280]
+Name = "Çöl Kanı 6"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Hayri sana bir mektup verdi ve senden bunu Meçhul Savaşçıya ulaştırmanı istedi."
+Intention1 = "Meçhul Savaşçıyı [npc TaşKolonlar,4622,1000,386,103], sayesinde bul, Şeftali Çantası elde edeceksin."
+Content = "Hayri'nin mektubunu Meçhul Savaşçıya ulaştır. Meçhul Savaşçı sana Şeftali Çantası verecek ve bunuda Kuş Adasında bulunan Şeyma Teyzeye götüreceksin."
+
+[281]
+Name = "Çöl Kanı 7"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Şeftali Çantayı Şeyma Teyzeye ver. Eğer çantayı kaybedersen, tekrardan şansını denemek için [npc StoneColumn,4622,1000,386,103]'a gidebilirsin."
+Intention1 = "Şeftali Çantayı [npc ŞeymaTeyze,4633,1015,765,602]'ye ver."
+Content = "Şeftali Çantayı Şeyma Teyzeye verdin. Notu okudu ve üzüldü."
+
+[282]
+Name = "Çöl Kanı 8"
+Prize = "Item: Seviye 90 Elit Yüzük Paketi [item 728242,0,0,0,0,0,0]"
+IntentionDesp = "Görevi tamamladın. Acele et ve ödülünü Görev Üstadı Can'dan talep et."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Görevi tamamladın. Acele et ve ödülünü Görev Üstadı Can'dan talep et."
+
+[283]
+Name = "Kahramanın Kanatları 1"
+Prize = "=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Gariban Ziya için Doktor Çok Bilmiş'i ziyaret etmeni istiyor."
+Intention1 = "[npc GaribanZiya,4700,1015,725,541] ile konuş."
+Content = "Gariban Ziya'nın tuhaf bir hastalığı var. Onun için Doktor Çok Bilmiş'i ziyaret etmen için sana yalvarıyor."
+
+[284]
+Name = "Kahramanın Kanatları 2"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Gariban Ziya senden Doktor Çok Bilmiş'i ziyaret etmeni istiyor."
+Intention1 = "[npc DoktorÇokBilmiş,4701,1015,701,595] ile konuş."
+Content = "Gariban Ziya için Doktor Çok Bilmiş'i ziyaret edeceksin."
+
+[285]
+Name = "Kahramanın Kanatları 3"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş senden Gariban Ziya'ya mesajını iletmeni istiyor."
+Intention1 = "[npc GaripZiya,4700,1015,725,541] ile konuş."
+Content = "Doktor Çok Bilmiş'in meteora ihtiyacı var, şimdi Gariban Ziya'ya geri git."
+
+[286]
+Name = "Kahramanın Kanatları 4"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Garip Ziya'ya Meteor elde edip [npc DoktorÇokBilmiş,4701,1015,701,595]'e ulaştırmasında yardımcı ol."
+Intention1 = "[chk_item 1088001,1] ile konuş."
+Content = "Gariban Ziya'nın Meteoru yok ve senden bir ricada bulunuyor."
+
+[287]
+Name = "Kahramanın Kanatları 5"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş senden, KuşAdamlar ve Seviye 88 KuşAdamlardan 10 adet Kuş Kanı örneği toplamanı istiyor."
+Intention1 = "KuşAdam ve Seviye 88 KuşAdamları öldürerek [item_t KuşKanı,1015,768,659][chk_item 721906,10] topla."
+Content = "KuşAdamları ve Seviye 88 KuşAdamları öldür ve 10 adet Kuş Kanı topla sonrasında ise bunları Doktor Çok Bilmiş'e ulaştır."
+
+[288]
+Name = "Kahramanın Kanatları 6"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş sana Ginseng Haritası veriyor. Doğan Kralı öldür ve Safra Kesesini al. Ginseng Haritasındaki belirlenen yere ulaş ve Acı Ginseng elde etmek için Safra Kesesini kullan."
+Intention1 = "[item_t AcıGinseng,1015,441,698][chk_item 721908,1] topla."
+Content = "Doktor Çok Bilmiş sana Ginseng Haritası veriyor. Doğan Kralı öldür ve Safra Kesesini al. Ginseng Haritasındaki belirlenen yere ulaş ve Acı Ginseng elde etmek için Safra Kesesini kullan."
+
+[289]
+Name = "Kahramanın Kanatları 7"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş senden 5 tane Doğan Pençesi toplamanı istiyor. Bir dakika içerisinde 2 tane Seviye 93 Doğan öldürürsen bir tane elde edeceksin. Doktora ulaştır o Kabuk Hap yapacaktır."
+Intention1 = "Seviye 93 Doğanları öldür ve 5 tane [item_t DoğanPençesi,1015,451,676][chk_item 721910,5] topla."
+Content = "Doğan Pençesi elde edebilmek için Seviye 93 Doğanları öldüreceksin. Unutma ki eğer 1 dakika içinde 2 tane Seviye 93 Doğan öldüremezsen bir şey elde edemeyeceksin. Pençeleri Doktor Çok Bilmiş'e ver."
+
+[290]
+Name = "Kahramanın Kanatları 8"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş senden Kabuk Hapı Gariban Ziya'ya ulaştırmanı istiyor."
+Intention1 = "[npc DoktorÇokBilmiş,4700,1015,725,541] ile konuş."
+Content = "Doktor Çok Bilmiş Kabuk Hapı yaptı ve senden bu hapı Gariban Ziya'ya ulaştırmanı istiyor."
+
+[291]
+Name = "Kahramanın Kanatları 9"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Gariban Ziya Kabuk Hapı yuttu fakat tuhaf bir şeyler oldu! Yine Doktor Çok Bilmiş'i bulman gerek."
+Intention1 = "[npc DoktorÇokBilmiş,4701,1015,701,595] ile konuş."
+Content = "Gariban Ziya Kabuk Hapı almakta sabırsızlanıyordu. Fakat bir şeyler yanlış gitti! Acilen doktoru bulman gerekiyor!"
+
+[292]
+Name = "Kahramanın Kanatları 10"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Doktor Çok Bilmiş ne olduğuna dair bir fikri var ve Gariban Ziya'ya bundan bahsetmeni istiyor."
+Intention1 = "[npc GaribanZiya,4700,1015,725,541] ile konuş."
+Content = "Büyük Kahraman Generak Yu bir Altın Kaya’nın reenkarnasyonuydu. Gariban Ziya büyük ihtimalle onun soyundan!"
+
+[293]
+Name = "Kahramanın Kanatları 11"
+Prize = "Item: Süper Kafalık Paketi [item 728247,0,0,0,0,0,0]"
+IntentionDesp = "Görevi tamamladın. Acele et ve Görev Üstadı Can'dan ödülünü talep et."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Gariban Ziya heyecan içinde sana ödülünü Görev Üstadı Can'dan alabileceğini söylüyor."
+
+[294]
+Name = "Kan Davası (1)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Kuş Adasında bulunan Feliks'e yardım etmeni istiyor."
+Intention1 = "[npc Feliks,4705,1015,686,547] ile konuş."
+Content = "Feliks'in ailesi Komutan Keri tarafından öldürüldü. Ailesinin intikamını alabilecek birine ihtiyacı var."
+
+[295]
+Name = "Kan Davası (2)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Feliks senden, S97 Haydut Lider çıkana kadar 50 tane S97 Haydut (Kuş Adasının etrafında 486, 481) öldürmeni istiyor. Lideri öldürdükten sonra Kırmızı Token'i al."
+Intention1 = "50 tane [mob HaydutS97,1015,486,481] öldür."
+Content = "Feliks senden, S97 Haydut Lider çıkana kadar 50 tane S97 Haydut (Kuş Adasının etrafında 486, 481) öldürmeni istiyor. Lideri öldürdükten sonra Kırmızı Token'i al."
+
+[296]
+Name = "Kan Davası (3)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Feliks senden İndigo Tokeni bulana kadar S98 Haydutları(Kuş Adasının etrafında 455, 466) öldürmeni istiyor."
+Intention1 = "[item_t IndigoToken,0,0,0][chk_item 710563,1]'i bulana kadar S98 Haydutları(Kuş Adasının etrafında 455, 466) öldür."
+Content = "Feliks senden S98 Haydutlardan İndigo Tokeni bulmanı istiyor."
+
+[297]
+Name = "Kan Davası (4)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Feliks senden 10 tane Haydut (Kuş Adasının etrafında 316, 567) öldürüp Haydut Kuryeyi bulmanı istiyor."
+Intention1 = "Haydut Kuryeyi öldür ve [item_t SiyahToken,0,0,0][chk_item 710564,1]'i elde et."
+Content = "10 tane Haydut (Kuş Adasının etrafında 316, 567) öldür ve Haydut Kuryeyi bul. Sonrasında Haydut Kuryeyi öldür ve Siyah Tokeni al."
+
+[298]
+Name = "Kan Davası (5)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketik [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Feliks senden 10 tane Haydut Teslimatçı (431, 453) öldürüp Zift Tokeni almanı istiyor."
+Intention1 = "10 tane Haydut Teslimatçıyı (431, 453) öldür ve [item_t ZiftToken,0,0,0][chk_item 710565,1] elde et."
+Content = "10 tane Haydut Teslimatçıyı (431, 453) öldür ve Zift Tokeni al."
+
+[299]
+Name = "Kan Davası (6)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Feliks senden Kıdemli Haydutları (Kuş Adası, 317, 573) öldürmeni ve Al Tokeni elde et."
+Intention1 = "Kıdemli Haydutları (Kuş Adası, 317, 573) öldür ve [item_t AlToken,1015,317,573][chk_item 710566,1] elde et."
+Content = "Kıdemli Haydutları (Kuş Adası, 317, 573) öldür ve Al Tokeni elde et."
+
+[300]
+Name = "Kan Davası (7)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Felix gsana Altın Tokeni verdi ve seni Haydut kılığına soktu. 90 saniye içerisinde Tokeni ve Rehber Zeng'i getir."
+Intention1 = "[npc GuideZhang,4706,1015,636,656][chk_quest 1825,0,1,1] konuş ve odaya gir."
+Intention2 = "[npc KomutanKeri,4707,1818,56,55][chk_quest 1825,0,2,1] ile konuş ve 10 saniye içinde Labirent Bulmacasının 5 Gözünede adım at."
+Content = "Feliks sana Altın Tokeni verdi ve seni Haydut kılığına soktu. Haydut Odasına girebilmek için 90 saniye içerisinde tokeni ve Rehber Zeng'i getirmen gerekiyor."
+
+[301]
+Name = "Kan Davası (8)"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Rehber Zeng'in yardımı ile Komutan Keri hakkındaki gerçeği öğreniyorsun. Feliks'e geri dön."
+Intention1 = "[npc Feliks,4705,1015,686,547] ile konuş."
+Content = "Felikse geri dön ve ona Komutan Keri'den duyduğun sırrı söyle."
+
+[302]
+Name = "Kan Davası (9)"
+Prize = "Item: S97 Süper Kolye Paketi [item 728248,0,0,0,0,0,0]"
+IntentionDesp = "Şimdi ödülünü Görev Üstadı Can'dan talep edebilirsin."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'a rapor ver."
+Content = "Kan Davası görevini tamamladın. Şimdi ödülünü Görev Üstadı Can'dan talep edebilirsin."
+
+[303]
+Name = "Çöl Hazinesi (1)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Luiz ile konuşup Viyal Çıkartma hakkında daha fazla bilgi almanı istedi."
+Intention1 = "Detaylar için [npc Luiz,4651,1000,466,658] ile konuş."
+Content = "Luiz (Çöl Şehir 466,649) Budist Kutsal Kitabı, Zafer Portresi ve Buda Kalıntısını arıyor. Yardımına ihtiyacı var. İlki Zen Kutsal Kitabı. Ondan Viyal Çıkartabilirsin."
+
+[304]
+Name = "Çöl Hazinesi (2)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Luiz senden [map KutsalKitapKubbesi,1001,91,283] Viyal Çıkartmanı ve kompartmanı bulmanı istedi. Kabir Yarasalardan elde edeceğin anahtarı açmak için kullanabilirsin."
+Intention1 = "[mob Anahtar,1001,333,612][chk_quest 1829,1,1,1] elde etmek için Kabir Yarasaları öldür."
+Intention2 = "Kompartmanı açınca, Kutsal Kitap Kutusu elde edeceksin. [item_t BudistKutsalKitabı,1001,91,282][chk_item 721870,1] içindedir."
+Content = "Viyal Çıkartmayı Kutsal Kitap Kubbesinde kullan ve kompartmanı bul. Sonrasında Kabir Yarasalardan elde edeceğin anahtarı onu açmak için kullan."
+
+[305]
+Name = "Çöl Hazinesi (3)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Mistik Kale etrafında bulunan Üç Kağıtçı'yı bulup Zafer Portresi al."
+Content = "Mistik Kalede Üç Kağıtçı'yı bul ve Zafer Portresini ondan al."
+
+[306]
+Name = "Çöl Hazinesi (4)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Öğreniyorsun ki portre sadece basit bir kağıtmış. Üç Kağıtçıya geri dönüyorsun."
+Intention1 = "[npc ÜçKağıtçı,4652,1001,310,631] ile konuş."
+Content = "SÜç Kağıtçı Portrenin özellikle yapıldığını ve sadece Yarasa Esansı ile görüneceğini söyledi."
+
+[307]
+Name = "Çöl Hazinesi (5)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Yarasaları öldür ve portreyi gösteren 5 tane Yarasa Esansı elde et. Sonrasında bunu [npc Luiz,4651,1000,466,658]'e ver."
+Intention1 = "[mob YarasaEsansı,1001,339,439][chk_quest 1832,1,1,5] topla."
+Content = "Portreyi 1 dakikalığına açığa çıkaracak 5 tane Yarasa Esansı için Yarasaları öldür. Sonrasında ise bunu Luiz'e ver."
+
+[308]
+Name = "Çöl Hazinesi (6)"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Uğursuz Mezar Yarasasını (Mistik Kale 728, 676) öldür. Vücudu kaybolmadan önce Buda Kalıntısı almak için öldüğünde Saf Şişeye sağ tıklaman gerek."
+Intention1 = "[item_t BudaKalıntısı,1001,0725,0674][chk_item 721872,1] topla."
+Content = "Luiz'den aldığın Saf Şişeyi getir ve Uğursuz Mezar Yarasasını (Mistik Kale 728, 676) öldür. Vücudu kaybolmadan önce Buda Kalıntısı almak için öldüğünde Saf Şişeye sağ tıklaman gerek."
+
+[309]
+Name = "Çöl Hazinesi (7)"
+Prize = "Item: S100 Süper Bot Paketi [item 728249,0,0,0,0,0,0]"
+IntentionDesp = "Şimdi ödülünü Görev Üstadı Can'dan talep edebilirsin. Ayrıca Luiz'i bulup sorularına cevap verirsen ekstradan ödüller alabilirsin."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'ı bul."
+Content = "Şimdi Görev Üstadı Can'dan ödüllerini talep edebilirsin."
+
+[310]
+Name = "Çöl Yolculuğu"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \n Item: S110 Süper Yüzük Paketi [item 728250,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Çöl Şehirde bulunan Usta Mo Mo'yu bulmanı istedi."
+Intention1 = "[npc UstaMoMo,4702,1000,520,589] ile konuş."
+Content = "Usta Mo Mo barutu öğreniyor. Daha fazla öğrenmek için onunla konuşabilirsin."
+
+[311]
+Name = "Çöl Yolculuğu (2)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \n Item: S110 Süper Yüzük Paketi [item 728250,0,0,0,0,0,0]"
+IntentionDesp = "Coşkun Hapı alıp Mistik Kaleye git. Önce hapı kullan sonrasında Usta MoMo için 10 tane Yanık Boğa Boynuzu elde et."
+Intention1 = "Coşkun Hapı kullan ve Canavar Boğaları öldürüp [item_t YanıkBoğaboynuzu,1001,173,329][chk_item 710259,10]"
+Content = "Usta MoMo'dan aldığın Coşkun Hapı alıp Mistik Kaleye git. Önce hapı kullan sonrasında Usta MoMo için 10 tane Yanık Boğa Boynuzu elde et."
+
+[312]
+Name = "Çöl Yolculuğu (3)"
+IntentionDesp = "Mistik Kaleye girip Cennet Pınarında kullan ve Çılgın Boğaları oraya çekerek öldür. Hayalet Ayna onların hayaletlerini içine çekecek ve bir hayalet kristaline çevirecektir. Sadece 3 Boğa Hayaletine ihtiyacın var."
+Content = "Usta Mo Mo sana Hayalet Aynayı verdi. Onu Mistik Kalede 3 Boğa Hayaleti toplamakta kullanabilirsin."
+
+[313]
+Name = "Çöl Yolculuğu (4)"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \n Item: S110 Süper Yüzük Paketi [item 728250,0,0,0,0,0,0]"
+Content = "Usta Mo Mo hikayesini anlattı ve senden Çöl Şehirdeki Usta Boğayı öldürüp kalbini geri getirmeni istedi."
+
+[314]
+Name = "Çöl Yolculuğu (5)"
+IntentionDesp = "Şimdi ödülünü Görev Üstadı Can'dan talep edebilirsin."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049]'a rapor ver."
+Content = "Çöl Yolculuğu görevini tamamladın. Ödülünü Görev Üstadı Can'dan talep edebilirsin."
+
+[315]
+Name = "Güç Kitabı (1)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can senden Labirentin girişinde bulunan Yaşlı Dilenci ile konuşup bir tane Güç Kitabı almanı istiyor."
+Intention1 = "Daha fazla detay için [npc YaşlıDilenci,4704,1002,391,235][chk_quest 1840,0,1,1] ile konuş."
+Intention2 = "[npc YaşlıDilenci,4704,1002,391,235]'nin [item_t Meteor,0,0,0][chk_item 1088001,1]'a ihtiyacı var."
+
+[316]
+Name = "Güç Kitabı (2)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK1,0,0,0] 20 tane Atıcı öldür."
+Intention1 = "[mob Atıcı,0,0,0][chk_quest 1841,1,1,20] öldür."
+Content = "Adım1: Isınmaya başla! İyi bir başlangıç. Isın ve Labirent 1K da 20 tane Atıcı öldür."
+
+[317]
+Name = "Güç Kitabı (3)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK1,0,0,0] (217,304), (244,136) veya (314,213) çektikten sonra 10 tane Altın Hayaleti öldür."
+Intention1 = "[mob AltınHayalet,0,0,0][chk_quest 1842,1,1,10] öldür."
+Content = "Labirent K1 (217,304), (244,136) veya (314,213) çektikten sonra 10 tane Altın Hayalet öldür."
+
+[318]
+Name = "Güç Kitabı (4)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK1,0,0,0]'te de 15 tane Atıcı ve 15 tane Altın Hayaleti öldür."
+Intention1 = "[mob Atıcı,0,0,0][chk_quest 1843,1,1,15] öldür."
+Intention2 = "[mob AltınHayalet,0,0,0][chk_quest 1843,1,2,15] öldür."
+Content = "Şimdi 15 tane Atıcı ve 15 tane de Altın Hayaleti öldür. Hızlı bir şekilde!"
+
+[319]
+Name = "Güç Kitabı (5)"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK2,0,0,0]'ya gir ve 10 saniye içinde 2 tane Kılıçdarı öldür."
+Intention1 = "10 Saniye içinde [mob Kılıçdar,0,0,0][chk_quest 1844,1,1,2] öldür."
+Content = "Şimdi, 10 saniye içinde 2 Kılıçdar öldürmek için 2. kata girebilirsin."
+
+[320]
+Name = "Güç Kitabı (6)"
+Prize = "100 Silver \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK2,0,0,0]'da 1 tane Çevik Fare öldür ve 1 tane Çevik Fare Uzundişi topla. Diş izi kalıp kalmadığını anlamak için onu ısır."
+Intention1 = "[mob Dişİzi,0,0,0][chk_quest 1845,1,1,1] bırak."
+Content = "Git ve Labirent K2'da bir Çevik Fare öldür ve bir tane Çevik Fare Uzundişi topla. Diş izi kalıp kalmadığını anlamak için onu ısır. Ama dikkatli ol onu mahvetme."
+
+[321]
+Name = "Güç Kitabı (7)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Şimdi, [map Labyrinth2F,0,0,0]'de 10 tane Kılıçdar ve 10 tanede Çevik Fare öldür."
+Intention1 = "[mob Bladeling,0,0,0][chk_quest 1846,1,1,10] öldür."
+Content = "Labirent K2'da 10 tane Kılıçdar ve 10 tanede Çevik Fare öldür."
+
+[322]
+Name = "Güç Kitabı (8)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Şimdi, [map LabirentK3,0,0,0]'e gir ve 20 saniye içinde 2 tane Mavi Kuş öldür."
+Intention1 = "20 Saniye içinde [mob MaviKuş,0,0,0][chk_quest 1847,1,1,2] öldür."
+Content = "Şimdi, 20 saniye içinde 2 Mavi Kuşu öldürmek için 3. kata girebilirsin."
+
+[323]
+Name = "Güç Kitabı (9)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK3,0,0,0]'de İfrit Yarasa öldür ve İfrit Yarasa Kanadını (585,732) ateşe götür ve kızart. Sonrasında İfrit Yarasa Kanadını ye."
+Intention1 = "[mob KızarmışİfritYarasaKanadı,0,0,0][chk_quest 1848,1,1,1] ye."
+Content = "Labirent K3'de İfrit Yarasa öldür ve İfrit Yarasa Kanadını (585,732) ateşe götür ve kızart. Sonrasında Kızarmış İfrit Yarasa Kanadını ye."
+
+[324]
+Name = "Güç Kitabı (10)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paket [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "[map LabirentK3,0,0,0]'de 5 tane Mavi Kuş ve 5 tane İfrit Yarasa öldür."
+Intention1 = "[mob MaviKuş,0,0,0][chk_quest 1849,1,1,5] öldür."
+Content = "LabirentK3'de 5 tane Mavi Kuş ve 5 tane İfrit Yarasa öldür."
+
+[325]
+Name = "Güç Kitabı (11)"
+Prize = "100 Gümüş \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paket [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Labirent K3'de Mavi Kuş Tüyü elde et. Sonrasında [map LabirentK4,0,0,0]'te git ve S120 Minotor öldürdükten 3 saniye sonra cesedin yanına git ve sağ tıkla. 10 Ceset yakman gerekiyor."
+Intention1 = "[item_t MaviKuşKanadı,0,0,0][chk_item 721931,1] topla."
+Intention2 = "[mob S120MinotorCesedi,0,0,0][chk_quest 1850,1,1,10] yak."
+Content = "Labirent K3'de Mavi Kuş Tüyü elde et. Sonrasında LabirentK4'te S120 Minotor öldürdükten 3 saniye sonra cesedin yanına git ve sağ tıkla. 10 Ceset yakman gerekiyor."
+
+[326]
+Name = "Güç Kitabı (12)"
+Prize = "6,000 Gümüş ve 1 saatlik TCRB \n=======================================\nSon Ödül: \nItem: S120 Süper Giysi Paket [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Yaşlı Dilenci seni kandırdı. Bu sadece bir eğitimdi."
+Intention1 = "[npc YaşlıDilenci,4704,1002,391,235] ile konuş."
+Content = "Oh... son sayfa tamamen boş... Sorun ne? Çabuk ol, gidip Yaşlı Dilenciden sebebini öğren!"
+
+[327]
+Name = "Güç Kitabı (13)"
+Prize = "Item: S120 Süper Giysi Paketi [item 728251,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can seni gerçekten çok takdir etti. Şimdi ödülünü Görev Üstadı Can'dan talep edebilirsin."
+Intention1 = "Ödülünü [npc GörevÜstadıCan,8796,1004,0051,0049]'dan talep et."
+Content = "Güç Kitabı görevini tamamladın. Ödülünü Görev Üstadı Can'dan talep edebilirsin."
+
+[328]
+Name = "The Connector 5"
+Prize = "Item: Rafine Kolye Paketi [item 728236,0,0,0,0,0,0]"
+IntentionDesp = "Görev Üstadı Can ile konuş."
+Intention1 = "[npc GörevÜstadıCan,8796,1004,0051,0049] ile konuş."
+Content = "Ödülünü almak için Görev Üstadı Can ile konuş."
+
+[329]
+Name = "Zırhçı"
+Prize = "TCRB: 400 \nAltın: 200 [item 139007,0,0,0,3,0,0]"
+IntentionDesp = "General Zao ekipman hakkında bilgi alman için senden Zırhçı ile konuşmanı istedi."
+Intention1 = "[npc Zırhçı,0004,1002,0412,0366,0,0xFFFFEE00] ile konuş."
+Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
+
+[330]
+Name = "Meslek Terfi 1"
+Prize = "TCRB: 58000"
+IntentionDesp = "[npc İŞKaptanı,2001,1002,435,438,0,0xFFFFEE00] senden Meslek Merkezinde ziyaret edip terfi etmeni istedi."
+Intention1 = "Meslek Merkezine gir ve [npc KorsanLord,9391,1004,65,33,0,0xFFFFEE00] ile konuş."
+Content = "Türlü testlerden ve antremanlardan geçtikten sonra, terfi etmeye hazırsın. Şimdi, Meslek Merkezi'ne git ve terfi et."
+
+[331]
+Name = "Korsan Hazineleri"
+Prize = "Çeşitli Korsan Ekipmanları, Ejder Ruhları (E1-5) ve Savaşçı Ruhları."
+IntentionDesp = "Hazine Haritalar elde et ve hazineleri çıkart."
+Intention1 = "Hazine Haritalar elde et ve hazineleri çıkart."
+Content = "Aralık 22'den Ocak 12'ye kadar canavarları veya haydutları öldürerek Hazine Haritası elde etme şansını yakalayacaksın. Sonrasında bu haritada işaretli Korsan Hazineleri çıkartmak için Ambarcıdan Kürek alabilirsin."
+
+[332]
+Name = "Meslek Terfisi 2"
+Prize = "TCRB: 3000"
+IntentionDesp = "Seviye 15'e ulaşınca [npc KorsanLord,9391,1004,65,33]'a rapor ver."
+Intention1 = "Meslek Merkezine gir ve [npc KorsanLord,9391,1004,65,33] ile konuş."
+Content = "Terfi ettikten sonra, Fetih Dünyasına adım atmaya hazır ol."
+
+[333]
+Name = "Falcı"
+IntentionDesp = "[npc Falcı,9282,1002,437,332]'yı bul ve bir tane Fal Tokeni çek ve onu tokeni özel Yılbaşı Paketi ile değiştir!"
+Content = "Aralık 13'den Ocak 3'e kadar Seviye 40'a ulaşan kahramanlar Falcı'yı bulup Fal eğlencesine katılabilirler!"
+
+[334]
+Name = "Ölü Adamın Sandığı"
+Prize = "Rasim için Davy'nin kalplerini topla."
+Content = "Ocak 12-26 arası İkiz Şehirde bulunan Rasim ile konuşup etkinliğe katılabilirsin."
+
+[335]
+Name = "Gençlik Pınarı"
+IntentionDesp = "Müfit ile konuş ve Karasakalı bul, sonrasında Karasakal'a Gençlik Pınarını bulmasında yardım et."
+Intention1 = "Müfit ile konuş ve Karasakalı bul, sonrasında Karasakal'a Gençlik Pınarını bulmasında yardım et."
+Content = "Ocak 12-26 arası bütün Seviye 40+ kahramanlar Müfit ile konuşup ve Karasakalı bulabilir, sonrasında Karasakal'a Gençlik Pınarını bulmasında yardım edebilirler."
+
+[336]
+Name = "Mavi Derinliklerdeki Hazine (Pazartesi - Cumartesi)"
+Prize = "Küçük Piyango Bileti, Silah Aksesuarı (Rastgele), Binek Zırhı(Rastgele), Sabır Kitabı, Dua Taşı Parçası(K), TCRB Topu Parçası ve Meteor"
+IntentionDesp = "Yıllar önce, bir grup korsan gemileri eve dönerken öfkeli fırtına tarafından yutuldu. O gün bugündür hazine avcıları Gururlu Denize gelir. Ahtapot ve arkadaşları hergün 10:00-10:59 ve 20:59 arası bütün herkesi hazine bulmak için davet ediyor. İyi şanslar!"
+Intention1 = "Altın, Gümüş veya Bakır Sikkeleri topla."
+Intention2 = "Ödüller için [npc İhtirasTemsilcisi,9623,3070,0048,0069] ile değiştir."
+Content = "Mavi Derinliklerdeki Hazine etkinliği pazar hariç hergün 12:30-13:30 ve 20:30-21:30 yapılacaktır. Etkinlik süresi içinde, Seviye 80+ kahramanlar İkiz Şehirdeki [npc Ahtapot,9534,1002,0463,0367]'tan kaydolabilir."
+
+[337]
+Name = "Ekipman Yükseltme 2"
+Prize = "Tcrb: 2000 [item 710837,0,0,0,0,0,0]"
+IntentionDesp = "Demirci Rüzgar Esnafı bulup Palasını yükseltmeni istedi."
+Intention1 = "Marketteki [npc EkipmanDemircisi,9071,1036,178,199,0,0xFFFFEE00] ile görüşüp Demircinin palasını yükseltmesini rica et."
+Content = "Ekipman kalitesi ve seviyesini Ejder Topu ve Meteor ile yükseltebilirsin. Marketteki Sihirli Esnaf’ı bulup pala kalitesini yükselt."
+
+[338]
+Name = "Ekipman Yükseltme 3"
+Prize = "Tcrb: 3000 [item 710837,0,0,0,0,0,0]"
+IntentionDesp = "[npc EkipmanDemircisi,9071,1036,178,199,0,0xFFFFEE00] pala kalitesini yükseltti. Şimdi kalitesini yükseltmek için Rüzgar Esnafı bul."
+Intention1 = "[npc RüzgarEsnaf,10019,1002,0421,0352,0,0xFFFFEE00] ile görüş."
+Content = "Meteorlar ekipman seviyesini yükseltmek için kullanılabilir.İkiz Şehirdeki Rüzgar Esnafı bulup pala seviyesini yükselt!"
+
+[339]
+Name = "Ekipman Yükseltme 4"
+Prize = "EXP: 1/30 değerinde Tecrübe Topu ve sonraki silahlardan biri: [item 610016,0,0,0,3,0,0][item 420016,0,0,0,3,0,0][item 500006,0,0,0,3,0,0][item 601016,0,0,0,3,0,0][item 421016,0,0,0,3,0,0]"
+IntentionDesp = "[npc RüzgarEsnafı,10019,1002,0421,0352,0,0xFFFFEE00] silahını yükseltmede başarısız oldu. Bunu [npc Demirci,0005,1002,0452,0330,0,0xFFFFEE00]'ye geri götür."
+Intention1 = "[chk_item 710837,1,1,Pala,1002,0452,0330,0xFFFFEE00,0xFF00EE00,0xFFEE0000] Demirci'ye geri götür."
+Content = "Rüzgar Esnafı silahını yükseltmede başarısız oldu. Bu silahı Demirci’ye geri götür. Rüzgar bilge ekipmanlarını geliştirmek için fazla malzemeye ihtiyaç duymaz. Fakat bazen isteklerini yerine getiremez ve başarısız olur, tıpkı şuanda olduğu gibi."
+
+[340]
+Name = "Ekipman Yükseltme 5"
+Prize = "Tcrb: 2000"
+IntentionDesp = "Ekipman ve silahlarını bileştirerek bonus kazandırabilirsin. Ayrıntı için Marketteki KutsalUsta ile görüş."
+Intention1 = "Marketteki [npc KutsalUsta,35015,1036,0320,0228,0,0xFFFFEE00] ile görüş."
+Content = "Ekipman ve silahlarını bileştirerek bonus kazandırabilirsin. Demirci Marketteki KutsalUsta ile görüşmeni istedi."

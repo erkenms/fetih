@@ -1,96 +1,75 @@
-# The classes, by our own key. `professions` are its ranks: the number a hero's profession is
-# (its tens pick the class; any other is a taoist), our key for it, and its name. What a class
-# learns is the passive tree's (`tree.toml`), from where it starts there.
+# The classes, by our own key, each with its ranks: our key for one, and the number a hero's
+# profession is (its tens pick the class; any other is a taoist). What a class learns is the
+# passive tree's (`tree.toml`), from where it starts there.
 
 [trojan]
-name = "Truva"  # Trojan
-
-[trojan.professions]
-intern_trojan = { id = 10, name = "Çırak Truva" }  # InternTrojan
-trojan = { id = 11, name = "Truva" }  # Trojan
-veteran_trojan = { id = 12, name = "Kıdemli Truva" }  # VeteranTrojan
-tiger_trojan = { id = 13, name = "Kaplan Truva" }  # TigerTrojan
-dragon_trojan = { id = 14, name = "Ejder Truva" }  # DragonTrojan
-trojan_master = { id = 15, name = "Truva Ustası" }  # TrojanMaster
+intern_trojan = 10
+trojan = 11
+veteran_trojan = 12
+tiger_trojan = 13
+dragon_trojan = 14
+trojan_master = 15
 
 [warrior]
-name = "Savaşçı"  # Warrior
-
-[warrior.professions]
-intern_warrior = { id = 20, name = "Çırak Savaşçı" }  # InternWarrior
-warrior = { id = 21, name = "Savaşçı" }  # Warrior
-brass_warrior = { id = 22, name = "Pirinç Savaşçı" }  # BrassWarrior
-silver_warrior = { id = 23, name = "Gümüş Savaşçı" }  # SilverWarrior
-gold_warrior = { id = 24, name = "Altın Savaşçı" }  # GoldWarrior
-warrior_master = { id = 25, name = "Savaşçı Ustası" }  # WarriorMaster
+intern_warrior = 20
+warrior = 21
+brass_warrior = 22
+silver_warrior = 23
+gold_warrior = 24
+warrior_master = 25
 
 [archer]
-name = "Okçu"  # Archer
-
-[archer.professions]
-intern_archer = { id = 40, name = "Çırak Okçu" }  # InternArcher
-archer = { id = 41, name = "Okçu" }  # Archer
-eagle_archer = { id = 42, name = "Kartal Okçu" }  # EagleArcher
-tiger_archer = { id = 43, name = "Kaplan Okçu" }  # TigerArcher
-dragon_archer = { id = 44, name = "Ejder Okçu" }  # DragonArcher
-archer_master = { id = 45, name = "Okçu Ustası" }  # ArcherMaster
+intern_archer = 40
+archer = 41
+eagle_archer = 42
+tiger_archer = 43
+dragon_archer = 44
+archer_master = 45
 
 [ninja]
-name = "Ninja"  # Ninja
-
-[ninja.professions]
-intern_ninja = { id = 50, name = "Çırak Ninja" }  # InternNinja
-ninja = { id = 51, name = "Ninja" }  # Ninja
-middle_ninja = { id = 52, name = "Orta Ninja" }  # MiddleNinja
-dark_ninja = { id = 53, name = "Kara Ninja" }  # DarkNinja
-mystic_ninja = { id = 54, name = "Gizemli Ninja" }  # MysticNinja
-ninja_master = { id = 55, name = "Ninja Ustası" }  # NinjaMaster
+intern_ninja = 50
+ninja = 51
+middle_ninja = 52
+dark_ninja = 53
+mystic_ninja = 54
+ninja_master = 55
 
 [monk]
-name = "Keşiş"  # Monk
-
-[monk.professions]
-intern_monk = { id = 60, name = "Çırak Keşiş" }  # InternMonk
-monk = { id = 61, name = "Keşiş" }  # Monk
-dhyana_monk = { id = 62, name = "Dhyana Keşişi" }  # DhyanaMonk
-dharma_monk = { id = 63, name = "Dharma Keşişi" }  # DharmaMonk
-prajna_monk = { id = 64, name = "Prajna Keşişi" }  # PrajnaMonk
-nirvana_monk = { id = 65, name = "Nirvana Keşişi" }  # NirvanaMonk
+intern_monk = 60
+monk = 61
+dhyana_monk = 62
+dharma_monk = 63
+prajna_monk = 64
+nirvana_monk = 65
 
 [pirate]
-name = "Korsan"  # Pirate
-
-[pirate.professions]
-intern_pirate = { id = 70, name = "Çırak Korsan" }  # InternMalePirate
-pirate = { id = 71, name = "Korsan" }  # MalePirate
-pirate_gunner = { id = 72, name = "Korsan Topçu" }  # PirateGunner
-quartermaster = { id = 73, name = "Levazımcı" }  # Quartermaster
-pirate_captain = { id = 74, name = "Korsan Kaptan" }  # PirateCaptain
-pirate_lord = { id = 75, name = "Korsan Lordu" }  # PirateLord
+intern_pirate = 70
+pirate = 71
+pirate_gunner = 72
+quartermaster = 73
+pirate_captain = 74
+pirate_lord = 75
 
 [taoist]
-name = "Taocu"  # Taoist
-
-[taoist.professions]
-intern_taoist = { id = 100, name = "Çırak Taocu" }  # InternTaoist
-taoist = { id = 101, name = "Taocu" }  # Taoist
-metal_taoist = { id = 112, name = "Metal Taocu" }  # MetalTaoist
-metal_wizard = { id = 113, name = "Metal Büyücü" }  # MetalWizard
-metal_master = { id = 114, name = "Metal Ustası" }  # MetalMaster
-metal_saint = { id = 115, name = "Metal Ermişi" }  # MetalSaint
-wood_taoist = { id = 122, name = "Ağaç Taocu" }  # WoodTaoist
-wood_wizard = { id = 123, name = "Ağaç Büyücü" }  # WoodWizard
-wood_master = { id = 124, name = "Ağaç Ustası" }  # WoodMaster
-wood_saint = { id = 125, name = "Ağaç Ermişi" }  # WoodSaint
-water_taoist = { id = 132, name = "Su Taocu" }  # WaterTaoist
-water_wizard = { id = 133, name = "Su Büyücü" }  # WaterWizard
-water_master = { id = 134, name = "Su Ustası" }  # WaterMaster
-water_saint = { id = 135, name = "Su Ermişi" }  # WaterSaint
-fire_taoist = { id = 142, name = "Ateş Taocu" }  # FireTaoist
-fire_wizard = { id = 143, name = "Ateş Büyücü" }  # FireWizard
-fire_master = { id = 144, name = "Ateş Ustası" }  # FireMaster
-fire_saint = { id = 145, name = "Ateş Ermişi" }  # FireSaint
-earth_taoist = { id = 152, name = "Toprak Taocu" }  # EarthTaoist
-earth_wizard = { id = 153, name = "Toprak Büyücü" }  # EarthWizard
-earth_master = { id = 154, name = "Toprak Ustası" }  # EarthMaster
-earth_saint = { id = 155, name = "Toprak Ermişi" }  # EarthSaint
+intern_taoist = 100
+taoist = 101
+metal_taoist = 112
+metal_wizard = 113
+metal_master = 114
+metal_saint = 115
+wood_taoist = 122
+wood_wizard = 123
+wood_master = 124
+wood_saint = 125
+water_taoist = 132
+water_wizard = 133
+water_master = 134
+water_saint = 135
+fire_taoist = 142
+fire_wizard = 143
+fire_master = 144
+fire_saint = 145
+earth_taoist = 152
+earth_wizard = 153
+earth_master = 154
+earth_saint = 155

@@ -1,0 +1,80 @@
+# What every class and its ranks are called, by their keys in `classes.toml`.
+
+[trojan]
+name = "Trojan"
+intern_trojan = "InternTrojan"
+trojan = "Trojan"
+veteran_trojan = "VeteranTrojan"
+tiger_trojan = "TigerTrojan"
+dragon_trojan = "DragonTrojan"
+trojan_master = "TrojanMaster"
+
+[warrior]
+name = "Warrior"
+intern_warrior = "InternWarrior"
+warrior = "Warrior"
+brass_warrior = "BrassWarrior"
+silver_warrior = "SilverWarrior"
+gold_warrior = "GoldWarrior"
+warrior_master = "WarriorMaster"
+
+[archer]
+name = "Archer"
+intern_archer = "InternArcher"
+archer = "Archer"
+eagle_archer = "EagleArcher"
+tiger_archer = "TigerArcher"
+dragon_archer = "DragonArcher"
+archer_master = "ArcherMaster"
+
+[ninja]
+name = "Ninja"
+intern_ninja = "InternNinja"
+ninja = "Ninja"
+middle_ninja = "MiddleNinja"
+dark_ninja = "DarkNinja"
+mystic_ninja = "MysticNinja"
+ninja_master = "NinjaMaster"
+
+[monk]
+name = "Monk"
+intern_monk = "InternMonk"
+monk = "Monk"
+dhyana_monk = "DhyanaMonk"
+dharma_monk = "DharmaMonk"
+prajna_monk = "PrajnaMonk"
+nirvana_monk = "NirvanaMonk"
+
+[pirate]
+name = "Pirate"
+intern_pirate = "InternMalePirate"
+pirate = "MalePirate"
+pirate_gunner = "PirateGunner"
+quartermaster = "Quartermaster"
+pirate_captain = "PirateCaptain"
+pirate_lord = "PirateLord"
+
+[taoist]
+name = "Taoist"
+intern_taoist = "InternTaoist"
+taoist = "Taoist"
+metal_taoist = "MetalTaoist"
+metal_wizard = "MetalWizard"
+metal_master = "MetalMaster"
+metal_saint = "MetalSaint"
+wood_taoist = "WoodTaoist"
+wood_wizard = "WoodWizard"
+wood_master = "WoodMaster"
+wood_saint = "WoodSaint"
+water_taoist = "WaterTaoist"
+water_wizard = "WaterWizard"
+water_master = "WaterMaster"
+water_saint = "WaterSaint"
+fire_taoist = "FireTaoist"
+fire_wizard = "FireWizard"
+fire_master = "FireMaster"
+fire_saint = "FireSaint"
+earth_taoist = "EarthTaoist"
+earth_wizard = "EarthWizard"
+earth_master = "EarthMaster"
+earth_saint = "EarthSaint"

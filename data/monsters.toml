@@ -11,10 +11,8 @@
 # `king`: whose aide it is; every sixth of a king's aides to fall on a map brings the king there.
 # As in the client, a kind has an elite a level above it, a messenger, an aide and a king, and
 # every fifth level a boss, most with their own skins.
-# A name's comment is the client's English name for the monster.
 
 [stake]
-name = "Kazık"  # Stake
 look = 1563
 npc = true
 passive = true
@@ -25,8 +23,8 @@ attack = [0, 0]
 reach = 0
 sight = 0
 
+# A bandit to practise on.
 [dummy]
-name = "Talim Haydudu"  # Bandit, to practise on
 look = 201
 passive = true
 level = 1
@@ -36,8 +34,8 @@ attack = [0, 0]
 reach = 0
 sight = 0
 
+# Inside a city: the highest rank, red.
 [city_guard]
-name = "Muhafız"  # Guard, inside a city: the highest rank, red
 look = 900
 guard = true
 level = 140
@@ -48,8 +46,8 @@ defense = 700
 reach = 1
 sight = 18
 
+# At a city's doors: blue.
 [gate_guard]
-name = "Muhafız"  # Guard, at a city's doors: blue
 look = 920
 guard = true
 level = 140
@@ -60,8 +58,8 @@ defense = 600
 reach = 1
 sight = 18
 
+# Out of the cities: yellow.
 [road_guard]
-name = "Muhafız"  # Guard, out of the cities: yellow
 look = 910
 guard = true
 level = 140
@@ -73,7 +71,6 @@ reach = 1
 sight = 18
 
 [pheasant]
-name = "Sülün"  # Pheasant
 look = 104
 level = 1
 life = 144
@@ -83,7 +80,6 @@ reach = 1
 sight = 1
 
 [turtledove]
-name = "Kumru"  # Turtledove
 look = 304
 level = 7
 life = 179
@@ -93,7 +89,6 @@ reach = 1
 sight = 6
 
 [robin]
-name = "Kızılgerdan"  # Robin
 look = 132
 level = 12
 life = 208
@@ -103,7 +98,6 @@ reach = 1
 sight = 8
 
 [apparition]
-name = "Hortlak"  # Apparition
 look = 108
 level = 17
 life = 237
@@ -113,7 +107,6 @@ reach = 1
 sight = 8
 
 [poltergeist]
-name = "Gulyabani"  # Poltergeist
 look = 108
 level = 22
 life = 266
@@ -123,7 +116,6 @@ reach = 1
 sight = 8
 
 [winged_snake]
-name = "Kanatlı Yılan"  # WingedSnake
 look = 203
 level = 27
 life = 295
@@ -133,7 +125,6 @@ reach = 1
 sight = 8
 
 [bandit]
-name = "Haydut"  # Bandit
 look = 201
 level = 32
 life = 324
@@ -143,7 +134,6 @@ reach = 1
 sight = 8
 
 [ratling]
-name = "Sıçan Adam"  # Ratling
 look = 202
 level = 37
 life = 353
@@ -153,7 +143,6 @@ reach = 1
 sight = 8
 
 [fire_spirit]
-name = "Ateş Ruhu"  # FireSpirit
 look = 202
 level = 42
 life = 382
@@ -163,7 +152,6 @@ reach = 1
 sight = 8
 
 [macaque]
-name = "Makak"  # Macaque
 look = 156
 level = 47
 life = 411
@@ -173,7 +161,6 @@ reach = 1
 sight = 8
 
 [giant_ape]
-name = "Dev Maymun"  # GiantApe
 look = 156
 level = 52
 life = 440
@@ -183,7 +170,6 @@ reach = 1
 sight = 8
 
 [thunder_ape]
-name = "Şimşek Maymunu"  # ThunderApe
 look = 103
 level = 57
 life = 469
@@ -193,7 +179,6 @@ reach = 1
 sight = 8
 
 [snakeman]
-name = "Yılan Adam"  # Snakeman
 look = 204
 level = 62
 life = 498
@@ -203,7 +188,6 @@ reach = 1
 sight = 8
 
 [sand_monster]
-name = "Kum Canavarı"  # SandMonster
 look = 131
 level = 67
 life = 527
@@ -213,7 +197,6 @@ reach = 1
 sight = 8
 
 [hill_monster]
-name = "Tepe Canavarı"  # HillMonster
 look = 105
 level = 72
 life = 556
@@ -223,7 +206,6 @@ reach = 1
 sight = 8
 
 [rock_monster]
-name = "Kaya Canavarı"  # RockMonster
 look = 105
 level = 77
 life = 585
@@ -233,7 +215,6 @@ reach = 1
 sight = 8
 
 [blade_ghost]
-name = "Kılıç Hayaleti"  # BladeGhost
 look = 200
 level = 82
 life = 614
@@ -243,7 +224,6 @@ reach = 1
 sight = 12
 
 [birdman]
-name = "Kuş Adam"  # Birdman
 look = 205
 level = 87
 life = 643
@@ -253,7 +233,6 @@ reach = 1
 sight = 8
 
 [hawk_king]
-name = "Şahin Kral"  # HawKing
 look = 205
 level = 92
 life = 672
@@ -263,7 +242,6 @@ reach = 1
 sight = 10
 
 [tomb_bat]
-name = "Mezar Yarasası"  # TombBat
 look = 206
 level = 102
 life = 730
@@ -273,7 +251,6 @@ reach = 1
 sight = 10
 
 [flying_rooster]
-name = "Uçan Horoz"  # FlyingRooster
 look = 304
 level = 3
 life = 5501
@@ -284,7 +261,6 @@ reach = 9
 sight = 15
 
 [blue_cooer]
-name = "Mavi Kumru"  # BlueCooer
 look = 304
 level = 10
 life = 7640
@@ -295,7 +271,6 @@ reach = 9
 sight = 15
 
 [game_bird]
-name = "Av Kuşu"  # GameBird
 look = 332
 level = 15
 life = 14585
@@ -306,7 +281,6 @@ reach = 9
 sight = 15
 
 [war_ghost]
-name = "Savaş Hayaleti"  # WarGhost
 look = 308
 level = 20
 life = 21160
@@ -317,7 +291,6 @@ reach = 9
 sight = 15
 
 [battle_ghost]
-name = "Cenk Hayaleti"  # BattleGhost
 look = 308
 level = 25
 life = 22672
@@ -328,7 +301,6 @@ reach = 9
 sight = 15
 
 [heavy_ghost]
-name = "Ağır Hayalet S23"  # HeavyGhostL23
 look = 308
 level = 23
 life = 1087
@@ -338,7 +310,6 @@ reach = 1
 sight = 15
 
 [winged_snake_elite]
-name = "Kanatlı Yılan S28"  # WingedSnakeL28
 look = 603
 level = 28
 life = 1203
@@ -348,7 +319,6 @@ reach = 1
 sight = 15
 
 [bandit_elite]
-name = "Haydut S33"  # BanditL33
 look = 601
 level = 33
 life = 1319
@@ -358,7 +328,6 @@ reach = 1
 sight = 15
 
 [fire_rat]
-name = "Ateş Faresi S38"  # FireRatL38
 look = 602
 level = 38
 life = 1435
@@ -368,7 +337,6 @@ reach = 1
 sight = 15
 
 [fire_spirit_elite]
-name = "Ateş Ruhu S43"  # FireSpiritL43
 look = 602
 level = 43
 life = 1551
@@ -378,7 +346,6 @@ reach = 1
 sight = 15
 
 [macaque_elite]
-name = "Makak S48"  # MacaqueL48
 look = 556
 level = 48
 life = 1667
@@ -388,7 +355,6 @@ reach = 1
 sight = 15
 
 [giant_ape_elite]
-name = "Dev Maymun S53"  # GiantApeL53
 look = 556
 level = 53
 life = 1783
@@ -398,7 +364,6 @@ reach = 1
 sight = 15
 
 [thunder_ape_elite]
-name = "Şimşek Maymunu S58"  # ThunderApeL58
 look = 503
 level = 58
 life = 1899
@@ -408,7 +373,6 @@ reach = 1
 sight = 15
 
 [snakeman_elite]
-name = "Yılan Adam S63"  # SnakemanL63
 look = 604
 level = 63
 life = 2015
@@ -418,7 +382,6 @@ reach = 1
 sight = 15
 
 [sand_monster_elite]
-name = "Kum Canavarı S68"  # SandMonsterL68
 look = 531
 level = 68
 life = 2131
@@ -428,7 +391,6 @@ reach = 1
 sight = 15
 
 [hill_monster_elite]
-name = "Tepe Canavarı S73"  # HillMonsterL73
 look = 505
 level = 73
 life = 2247
@@ -438,7 +400,6 @@ reach = 1
 sight = 15
 
 [rock_monster_elite]
-name = "Kaya Canavarı S78"  # RockMonsterL78
 look = 505
 level = 78
 life = 2363
@@ -448,7 +409,6 @@ reach = 1
 sight = 15
 
 [blade_ghost_elite]
-name = "Kılıç Hayaleti S83"  # BladeGhostL83
 look = 240
 level = 83
 life = 2479
@@ -458,7 +418,6 @@ reach = 1
 sight = 15
 
 [birdman_elite]
-name = "Kuş Adam S88"  # BirdmanL88
 look = 605
 level = 88
 life = 2595
@@ -468,7 +427,6 @@ reach = 1
 sight = 15
 
 [hawk_king_elite]
-name = "Şahin S93"  # HawkL93
 look = 605
 level = 93
 life = 2711
@@ -478,7 +436,6 @@ reach = 1
 sight = 15
 
 [tomb_bat_elite]
-name = "Mezar Yarasası S103"  # TombBatL103
 look = 606
 level = 103
 life = 2943
@@ -488,7 +445,6 @@ reach = 1
 sight = 15
 
 [fire_snake]
-name = "Ateş Yılanı"  # FireSnake
 look = 403
 level = 30
 life = 24992
@@ -499,7 +455,6 @@ reach = 9
 sight = 15
 
 [cateran_boss]
-name = "Yağmacı Reisi"  # CateranBoss
 look = 401
 level = 35
 life = 27312
@@ -510,7 +465,6 @@ reach = 9
 sight = 15
 
 [blue_elf]
-name = "Mavi Cin"  # BlueElf
 look = 402
 level = 40
 life = 29632
@@ -521,7 +475,6 @@ reach = 9
 sight = 15
 
 [elf_king]
-name = "Cin Kralı"  # ElfKing
 look = 402
 level = 45
 life = 31952
@@ -532,7 +485,6 @@ reach = 9
 sight = 15
 
 [smart_monkey]
-name = "Akıllı Maymun"  # SmartMonkey
 look = 356
 level = 50
 life = 34272
@@ -543,7 +495,6 @@ reach = 9
 sight = 15
 
 [roaring_ape]
-name = "Kükreyen Maymun"  # RoaringApe
 look = 356
 level = 55
 life = 36592
@@ -554,7 +505,6 @@ reach = 9
 sight = 15
 
 [snow_ape]
-name = "Kar Maymunu"  # SnowApe
 look = 303
 level = 60
 life = 38912
@@ -565,7 +515,6 @@ reach = 9
 sight = 15
 
 [crazy_snake]
-name = "Çılgın Yılan"  # CrazySnake
 look = 404
 level = 65
 life = 41232
@@ -576,7 +525,6 @@ reach = 9
 sight = 15
 
 [sand_devil]
-name = "Kum Şeytanı"  # SandDevil
 look = 131
 level = 70
 life = 43552
@@ -587,7 +535,6 @@ reach = 9
 sight = 15
 
 [mount_monster]
-name = "Dağ Canavarı"  # MountMonster
 look = 305
 level = 75
 life = 45872
@@ -598,7 +545,6 @@ reach = 9
 sight = 15
 
 [stone_monster]
-name = "Taş Canavar"  # StoneMonster
 look = 305
 level = 80
 life = 48192
@@ -609,7 +555,6 @@ reach = 9
 sight = 15
 
 [blade_monster]
-name = "Kılıç Canavarı"  # BladeMonster
 look = 400
 level = 85
 life = 50512
@@ -620,7 +565,6 @@ reach = 9
 sight = 15
 
 [bird_king]
-name = "Kuş Kral"  # BirdKing
 look = 405
 level = 90
 life = 52832
@@ -631,7 +575,6 @@ reach = 9
 sight = 15
 
 [silver_hawk]
-name = "Gümüş Şahin"  # SilverHawk
 look = 405
 level = 95
 life = 55152
@@ -642,7 +585,6 @@ reach = 9
 sight = 15
 
 [bat_king]
-name = "Yarasa Kral"  # BatKing
 look = 246
 level = 102
 life = 58400
@@ -653,7 +595,6 @@ reach = 1
 sight = 15
 
 [robber]
-name = "Soyguncu"  # BanditL97
 look = 201
 level = 97
 life = 701
@@ -663,7 +604,6 @@ reach = 1
 sight = 8
 
 [robber_elite]
-name = "Soyguncu S98"  # BanditL98
 look = 601
 level = 98
 life = 2832
@@ -673,7 +613,6 @@ reach = 1
 sight = 15
 
 [human_messenger]
-name = "Öcü Ulak"  # HumanMessenger
 look = 108
 level = 22
 life = 532
@@ -684,7 +623,6 @@ reach = 9
 sight = 11
 
 [human_aide]
-name = "Öcü Yaver"  # HumanAide
 look = 108
 level = 22
 life = 931
@@ -696,7 +634,6 @@ reach = 1
 sight = 9
 
 [ghost_king]
-name = "Hayalet Kral"  # GhostKing
 look = 108
 level = 22
 life = 7980
@@ -708,7 +645,6 @@ reach = 2
 sight = 15
 
 [winged_snake_messenger]
-name = "Kanatlı Yılan Ulak"  # WingedSnakeMsgr
 look = 243
 level = 27
 life = 590
@@ -719,7 +655,6 @@ reach = 9
 sight = 11
 
 [winged_snake_aide]
-name = "Kanatlı Yılan Yaver"  # WingedSnakeAide
 look = 243
 level = 27
 life = 1032
@@ -731,7 +666,6 @@ reach = 1
 sight = 9
 
 [winged_snake_king]
-name = "Kanatlı Yılan Kral"  # WingedSnakeKing
 look = 443
 level = 27
 life = 8850
@@ -743,7 +677,6 @@ reach = 2
 sight = 15
 
 [bandit_messenger]
-name = "Haydut Ulak"  # BanditMessenger
 look = 241
 level = 32
 life = 648
@@ -754,7 +687,6 @@ reach = 9
 sight = 11
 
 [bandit_aide]
-name = "Haydut Yaver"  # BanditAide
 look = 241
 level = 32
 life = 1134
@@ -766,7 +698,6 @@ reach = 1
 sight = 9
 
 [bandit_king]
-name = "Haydut Kral"  # BanditKing
 look = 241
 level = 32
 life = 9720
@@ -778,7 +709,6 @@ reach = 2
 sight = 15
 
 [ratling_messenger]
-name = "Fare Ulak"  # RatMessenger
 look = 242
 level = 37
 life = 706
@@ -789,7 +719,6 @@ reach = 9
 sight = 11
 
 [ratling_aide]
-name = "Fare Yaver"  # RatAide
 look = 242
 level = 37
 life = 1236
@@ -801,7 +730,6 @@ reach = 1
 sight = 9
 
 [rat_king]
-name = "Fare Kral"  # RatKing
 look = 442
 level = 37
 life = 10590
@@ -813,7 +741,6 @@ reach = 2
 sight = 15
 
 [eidolon_messenger]
-name = "Cin Ulak"  # EidolonEnvoy
 look = 242
 level = 42
 life = 764
@@ -824,7 +751,6 @@ reach = 9
 sight = 11
 
 [eidolon_aide]
-name = "Cin Yaver"  # EidolonWarden
 look = 242
 level = 42
 life = 1337
@@ -836,7 +762,6 @@ reach = 1
 sight = 9
 
 [eidolon_king]
-name = "Cin Reisi"  # EidolonKing
 look = 442
 level = 42
 life = 11460
@@ -848,7 +773,6 @@ reach = 2
 sight = 15
 
 [macaque_messenger]
-name = "Makak Ulak"  # MonkeyMessenger
 look = 196
 level = 47
 life = 822
@@ -859,7 +783,6 @@ reach = 9
 sight = 11
 
 [macaque_aide]
-name = "Makak Yaver"  # MonkeyAide
 look = 196
 level = 47
 life = 1438
@@ -871,7 +794,6 @@ reach = 1
 sight = 9
 
 [monkey_king]
-name = "Maymun Kral"  # MonkeyKing
 look = 196
 level = 47
 life = 12330
@@ -883,7 +805,6 @@ reach = 2
 sight = 15
 
 [giant_ape_messenger]
-name = "Dev Maymun Ulak"  # GiantApeMsgr
 look = 196
 level = 52
 life = 880
@@ -894,7 +815,6 @@ reach = 9
 sight = 11
 
 [giant_ape_aide]
-name = "Dev Maymun Yaver"  # GiantApeAide
 look = 196
 level = 52
 life = 1540
@@ -906,7 +826,6 @@ reach = 1
 sight = 9
 
 [giant_ape_king]
-name = "Dev Maymun Kral"  # GiantApeKing
 look = 196
 level = 52
 life = 13200
@@ -918,7 +837,6 @@ reach = 2
 sight = 15
 
 [thunder_ape_messenger]
-name = "Şimşek Maymunu Ulak"  # ThunderApeMsgr
 look = 103
 level = 57
 life = 938
@@ -929,7 +847,6 @@ reach = 9
 sight = 11
 
 [thunder_ape_aide]
-name = "Şimşek Maymunu Yaver"  # ThunderApeAide
 look = 103
 level = 57
 life = 1642
@@ -941,7 +858,6 @@ reach = 1
 sight = 9
 
 [thunder_ape_king]
-name = "Şimşek Maymunu Kral"  # ThunderApeKing
 look = 103
 level = 57
 life = 14070
@@ -953,7 +869,6 @@ reach = 2
 sight = 15
 
 [snakeman_messenger]
-name = "Yılan Adam Ulak"  # SnakemanMsgr
 look = 244
 level = 62
 life = 996
@@ -964,7 +879,6 @@ reach = 9
 sight = 11
 
 [snakeman_aide]
-name = "Yılan Adam Yaver"  # SnakemanAide
 look = 244
 level = 62
 life = 1743
@@ -976,7 +890,6 @@ reach = 1
 sight = 9
 
 [snakeman_king]
-name = "Yılan Adam Kral"  # SnakemanKing
 look = 244
 level = 62
 life = 14940
@@ -988,7 +901,6 @@ reach = 2
 sight = 15
 
 [sand_monster_messenger]
-name = "Kum Canavarı Ulak"  # SandMonsterMsgr
 look = 171
 level = 67
 life = 1054
@@ -999,7 +911,6 @@ reach = 9
 sight = 11
 
 [sand_monster_aide]
-name = "Kum Canavarı Yaver"  # SandMonsterAide
 look = 171
 level = 67
 life = 1844
@@ -1011,7 +922,6 @@ reach = 1
 sight = 9
 
 [sand_monster_king]
-name = "Kum Canavarı Kral"  # SandMonsterKing
 look = 171
 level = 67
 life = 15810
@@ -1023,7 +933,6 @@ reach = 2
 sight = 15
 
 [hill_monster_messenger]
-name = "Tepe Canavarı Ulak"  # HillMonsterMsgr
 look = 145
 level = 72
 life = 1112
@@ -1034,7 +943,6 @@ reach = 9
 sight = 11
 
 [hill_monster_aide]
-name = "Tepe Canavarı Yaver"  # HillMonsterAide
 look = 145
 level = 72
 life = 1946
@@ -1046,7 +954,6 @@ reach = 1
 sight = 9
 
 [hill_monster_king]
-name = "Tepe Canavarı Kral"  # HillMonsterKing
 look = 145
 level = 72
 life = 16680
@@ -1058,7 +965,6 @@ reach = 2
 sight = 15
 
 [rock_monster_messenger]
-name = "Kaya Canavarı Ulak"  # RockMonsterMsgr
 look = 145
 level = 77
 life = 1170
@@ -1069,7 +975,6 @@ reach = 9
 sight = 11
 
 [rock_monster_aide]
-name = "Kaya Canavarı Yaver"  # RockMonsterAide
 look = 145
 level = 77
 life = 2048
@@ -1081,7 +986,6 @@ reach = 1
 sight = 9
 
 [rock_monster_king]
-name = "Kaya Canavarı Kral"  # RockMonsterKing
 look = 145
 level = 77
 life = 17550
@@ -1093,7 +997,6 @@ reach = 2
 sight = 15
 
 [blade_ghost_messenger]
-name = "Kılıç Hayaleti Ulak"  # BladeGhostMsgr
 look = 240
 level = 82
 life = 1228
@@ -1104,7 +1007,6 @@ reach = 9
 sight = 11
 
 [blade_ghost_aide]
-name = "Kılıç Hayaleti Yaver"  # BladeGhostAide
 look = 240
 level = 82
 life = 2149
@@ -1116,7 +1018,6 @@ reach = 1
 sight = 9
 
 [blade_ghost_king]
-name = "Kılıç Hayaleti Kral"  # BladeGhostKing
 look = 240
 level = 82
 life = 18420
@@ -1128,7 +1029,6 @@ reach = 2
 sight = 15
 
 [birdman_messenger]
-name = "Kuş Adam Ulak"  # BirdmanMsgr
 look = 245
 level = 87
 life = 1286
@@ -1139,7 +1039,6 @@ reach = 9
 sight = 11
 
 [birdman_aide]
-name = "Kuş Adam Yaver"  # BirdmanAide
 look = 245
 level = 87
 life = 2250
@@ -1151,7 +1050,6 @@ reach = 1
 sight = 9
 
 [birdman_king]
-name = "Kuş Adam Kral"  # BirdmanKing
 look = 245
 level = 87
 life = 19290
@@ -1163,7 +1061,6 @@ reach = 2
 sight = 15
 
 [hawk_messenger]
-name = "Şahin Ulak"  # HawkMessenger
 look = 245
 level = 92
 life = 1344
@@ -1174,7 +1071,6 @@ reach = 9
 sight = 11
 
 [hawk_aide]
-name = "Şahin Yaver"  # HawkAide
 look = 245
 level = 92
 life = 2352
@@ -1186,7 +1082,6 @@ reach = 1
 sight = 9
 
 [hawk_boss]
-name = "Şahin Reisi"  # HawkBoss
 look = 245
 level = 92
 life = 20160
@@ -1198,7 +1093,6 @@ reach = 2
 sight = 15
 
 [robber_messenger]
-name = "Soyguncu Ulak"  # RobberMessenger
 look = 241
 level = 97
 life = 1402
@@ -1209,7 +1103,6 @@ reach = 9
 sight = 11
 
 [robber_aide]
-name = "Soyguncu Yaver"  # RobberAide
 look = 241
 level = 97
 life = 2454
@@ -1221,7 +1114,6 @@ reach = 1
 sight = 9
 
 [robber_king]
-name = "Soyguncu Kral"  # RobberKing
 look = 241
 level = 97
 life = 21030
@@ -1233,7 +1125,6 @@ reach = 2
 sight = 15
 
 [bat_messenger]
-name = "Yarasa Ulak"  # BatMessenger
 look = 246
 level = 102
 life = 1460
@@ -1244,7 +1135,6 @@ reach = 9
 sight = 11
 
 [bat_aide]
-name = "Yarasa Yaver"  # BatAide
 look = 246
 level = 102
 life = 2555

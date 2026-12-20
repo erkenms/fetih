@@ -1,0 +1,148 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `activity.ini`.
+
+[t1]
+Name = "Horse Racing"
+Explain = "Horse Racing Points and others."
+TipDesc = "Sign up for Horse Racing"
+
+[t2]
+Name = "Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Team PK"
+
+[t3]
+Name = "Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Team PK"
+
+[t4]
+Name = "Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Team PK"
+
+[t5]
+Name = "Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Team PK"
+
+[t6]
+Name = "Dis City"
+Explain = "EXP Balls and others."
+TipDesc = "Sign up for Dis City"
+
+[t7]
+Name = "Elite PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Elite PK"
+
+[t8]
+Name = "Elite PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Elite PK"
+
+[t9]
+Name = "Elite PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Elite PK"
+
+[t10]
+Name = "Elite PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Elite PK"
+
+[t11]
+Name = "Weekly PK War(US)"
+Explain = "CPs, Silver and so on."
+TipDesc = "Sign up for Weekly PK War(US)"
+
+[t12]
+Name = "Capture the Flag"
+Explain = "(US: 21:00-22:00,EU: 20:00-21:00) Merit Points, Guild Fund, etc."
+TipDesc = "Sign up for Capture the Flag"
+
+[t13]
+Name = "Flame Lit"
+Explain = "(US: 13:00-15:00) EXP Ball"
+TipDesc = "Sign up for Flame Lit"
+
+[t14]
+Name = "Guild PK"
+Explain = "(US: 12:00-15:00) Exploits, Guild Fund."
+TipDesc = "Sign up for Guild PK"
+
+[t15]
+Name = "Skill Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Skill Team PK"
+
+[t16]
+Name = "Skill Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Skill Team PK"
+
+[t17]
+Name = "Skill Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Skill Team PK"
+
+[t18]
+Name = "Skill Team PK"
+Explain = "EXP, Honor Points and so on."
+TipDesc = "Sign up for Skill Team PK"
+
+[t19]
+Name = "Treasure in Blue"
+Explain = "Various treasures."
+TipDesc = "Sign up for Treasure in Blue"
+
+[t20]
+Name = "Father's Day"
+Explain = "You'll receive a variety of treasures!"
+TipDesc = "Sign up for Father's Day"
+
+[t21]
+Name = "Flame Lit"
+Explain = "(EU: 21:00-23:00) EXP Ball"
+TipDesc = "Sign up for Flame Lit"
+
+[t22]
+Name = "Guild PK"
+Explain = "(EU: 20:00-23:00) Exploits, Guild Fund."
+TipDesc = "Sign up for Guild PK"
+
+[t23]
+Name = "Weekly PK War(EU)"
+Explain = "CPs, Silver and so on."
+TipDesc = "Sign up for Weekly PK War(EU)"
+
+[t24]
+Name = "Battlefield Heroes"
+Explain = "Reward: Some EXP"
+TipDesc = "Sign up for Battlefield Heroes"
+
+[t25]
+Name = "Swap Rush"
+Explain = "-2 DrummerPanda and other rare items"
+
+[t26]
+Name = "Anniversary Shopping Rush"
+Explain = "All types of items, fabulous discounts!"
+
+[t27]
+Name = "Ancient Battlefield"
+Explain = "Sacred Token"
+
+[t28]
+Name = "Monthly PK"
+Explain = "CPs, Silver, etc."
+TipDesc = "Sign up for Monthly PK"
+
+[t29]
+Name = "Power Arena"
+Explain = "Reward: EXP, Refinery, etc."
+TipDesc = "Enter the Power Arena"
+
+[t30]
+Name = "Class PK War"
+Explain = "Reward: EXP, halo, etc."
+TipDesc = "Go for the Class PK War"

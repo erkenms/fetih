@@ -121,6 +121,8 @@ pub enum Outcome {
     },
     SignOut,
     Remember(bool),
+    /// The next language, please.
+    Language,
     Enter(String),
     Create,
     /// The heroes on two platforms traded places.
@@ -1037,6 +1039,7 @@ fn from_panel(outcome: crate::login::Outcome) -> Outcome {
         },
         crate::login::Outcome::SignOut => Outcome::SignOut,
         crate::login::Outcome::Remember(on) => Outcome::Remember(on),
+        crate::login::Outcome::Language => Outcome::Language,
     }
 }
 

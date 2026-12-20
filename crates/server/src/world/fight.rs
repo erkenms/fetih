@@ -2264,16 +2264,14 @@ impl World {
                             level,
                         },
                     );
-                    self.players[&q].tell(Down::Notice {
-                        text: "dismounted_by".into(),
-                        name: caster_name.clone(),
-                    });
+                    self.players[&q].tell(Down::Notice(
+                        net::Line::new("dismounted_by").with(net::Arg::Name(caster_name.clone())),
+                    ));
                 } else if s.sort == SPOOK_SORT {
                     self.missed(id, skill_id, level, aim);
-                    self.players[&id].tell(Down::Notice {
-                        text: "spook_resisted".into(),
-                        name: target_name,
-                    });
+                    self.players[&id].tell(Down::Notice(
+                        net::Line::new("spook_resisted").with(net::Arg::Name(target_name)),
+                    ));
                 }
             }
             self.send_me(id);

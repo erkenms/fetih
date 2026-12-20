@@ -1,15 +1,17 @@
 //! The game's own data, `data/*.toml`, built into every program that reads it, so a client and
 //! the server it plays on always agree. Everything is named by our own keys; checked as it
-//! loads: a name that points nowhere stops the program and says where.
+//! loads: a name that points nowhere stops the program and says where. What a player reads is
+//! apart, in `data/lang/`, once a language.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 13] = [
+const FILES: [(&str, &str); 12] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("gear.toml", include_str!("../../../data/gear.toml")),
@@ -28,8 +30,132 @@ const FILES: [(&str, &str); 13] = [
         include_str!("../../../data/promotions.toml"),
     ),
     ("tree.toml", include_str!("../../../data/tree.toml")),
-    ("text.toml", include_str!("../../../data/text.toml")),
 ];
+
+macro_rules! words {
+    ($($file:literal),*) => {
+        [$((
+            $file,
+            [
+                include_str!(concat!("../../../data/lang/en/", $file)),
+                include_str!(concat!("../../../data/lang/tr/", $file)),
+            ],
+        )),*]
+    };
+}
+
+/// What the game says, by file, in [`Lang::ALL`]'s order.
+const WORDS: [(&str, [&str; 2]); 9] = words![
+    "text.toml",
+    "maps.toml",
+    "items.toml",
+    "monsters.toml",
+    "npcs.toml",
+    "skills.toml",
+    "classes.toml",
+    "subclasses.toml",
+    "tree.toml"
+];
+
+/// A language the game speaks. English has every line; another's missing ones are said in it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lang {
+    En,
+    Tr,
+}
+
+impl Lang {
+    pub const ALL: [Self; 2] = [Self::En, Self::Tr];
+
+    /// Its folder in `data/lang/`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Tr => "tr",
+        }
+    }
+
+    /// What its speakers call it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::En => "English",
+            Self::Tr => "Türkçe",
+        }
+    }
+
+    pub fn by_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.code() == code)
+    }
+}
+
+static LANG: AtomicU8 = AtomicU8::new(0);
+
+/// The language [`get`] and all that's said from it are in.
+pub fn lang() -> Lang {
+    Lang::ALL[usize::from(LANG.load(Ordering::Relaxed))]
+}
+
+pub fn set_lang(lang: Lang) {
+    LANG.store(lang as u8, Ordering::Relaxed);
+}
+
+/// A file of `data/lang/` in one language, by dotted keys.
+struct Words {
+    file: &'static str,
+    lines: HashMap<String, String>,
+}
+
+impl Words {
+    fn load(lang: Lang, file: &'static str) -> Result<Self, String> {
+        let mut lines = Self::own(Lang::En, file)?;
+        if lang != Lang::En {
+            for (key, line) in Self::own(lang, file)? {
+                if lines.insert(key.clone(), line).is_none() {
+                    return Err(format!("lang/{}/{file}: no {key} in English", lang.code()));
+                }
+            }
+        }
+        Ok(Self { file, lines })
+    }
+
+    /// The lines `lang` itself has.
+    fn own(lang: Lang, file: &str) -> Result<HashMap<String, String>, String> {
+        fn walk(
+            at: &str,
+            table: toml::Table,
+            lines: &mut HashMap<String, String>,
+        ) -> Result<(), String> {
+            for (key, value) in table {
+                match value {
+                    toml::Value::String(line) => {
+                        lines.insert(format!("{at}{key}"), line);
+                    }
+                    toml::Value::Table(t) => walk(&format!("{at}{key}."), t, lines)?,
+                    _ => return Err(format!("{at}{key} is no line of text")),
+                }
+            }
+            Ok(())
+        }
+        let (_, texts) = WORDS
+            .iter()
+            .find(|(f, _)| *f == file)
+            .expect("a file of words");
+        let name = format!("lang/{}/{file}", lang.code());
+        let table = texts[lang as usize]
+            .parse()
+            .map_err(|e| format!("{name}: {e}"))?;
+        let mut lines = HashMap::new();
+        walk("", table, &mut lines).map_err(|e| format!("{name}: {e}"))?;
+        Ok(lines)
+    }
+
+    fn get(&self, key: &str) -> Result<String, String> {
+        self.lines
+            .get(key)
+            .cloned()
+            .ok_or_else(|| format!("lang/en/{}: no {key}", self.file))
+    }
+}
 
 pub type Cell = [i32; 2];
 
@@ -194,12 +320,13 @@ pub struct Teleporter {
     pub fare: u32,
     /// Only heroes with fewer PK points are taken.
     pub pk_below: Option<u32>,
+    /// These are keys of `text.toml`.
     pub text: Vec<String>,
     pub destinations: Vec<(String, Place)>,
     pub leave: String,
 }
 
-/// An item as one of its numbers has it: its grade's stats, and its text in Turkish.
+/// An item as one of its numbers has it: its grade's stats, and its text.
 #[derive(Clone, Debug)]
 pub struct Item {
     pub id: u32,
@@ -294,7 +421,6 @@ impl<T: Grow + Default> Graded<T> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawItem {
-    name: String,
     #[serde(rename = "type")]
     first: u32,
     #[serde(default = "one")]
@@ -313,7 +439,6 @@ struct RawItem {
     magic_attack: Option<Graded<u32>>,
     magic_defense: Option<Graded<u32>>,
     range: Option<Graded<u32>>,
-    about: Option<String>,
     hair: Option<u32>,
     teleport: Option<String>,
 }
@@ -369,12 +494,14 @@ const GRADES: [(&str, u32); 5] = [
 ];
 
 fn load_items(
+    lang: Lang,
     map: impl Fn(&str, &str) -> Result<MapId, String>,
     classes: &[Class],
     text: &HashMap<String, String>,
 ) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
     let gear: RawGear = parse("gear.toml")?;
+    let words = Words::load(lang, "items.toml")?;
     if let Some(kind) = gear
         .kinds
         .keys()
@@ -451,7 +578,8 @@ fn load_items(
             .as_deref()
             .map(|key| map("items.toml", key))
             .transpose()?;
-        let description = r.about.unwrap_or_default();
+        let called = words.get(&format!("{key}.name"))?;
+        let description = words.get(&format!("{key}.about")).unwrap_or_default();
         for grade in 0..grades {
             let (id, grade_key, name) = if steed {
                 let key = if grade == 0 {
@@ -459,14 +587,10 @@ fn load_items(
                 } else {
                     format!("{key}_plus_{grade}")
                 };
-                (
-                    r.first + grade as u32,
-                    key,
-                    format!("{} (+{grade})", r.name),
-                )
+                (r.first + grade as u32, key, format!("{called} (+{grade})"))
             } else {
                 let (suffix, past) = GRADES[grade];
-                (r.first + past, format!("{key}{suffix}"), r.name.clone())
+                (r.first + past, format!("{key}{suffix}"), called.clone())
             };
             let [min_attack, max_attack] = Graded::at(&r.attack, grade);
             let mut item = Item {
@@ -584,8 +708,6 @@ impl Rank {
 struct RawSkill {
     #[serde(rename = "type")]
     kind: u32,
-    name: String,
-    about: String,
     sort: u32,
     target: u32,
     tab: Tab,
@@ -621,7 +743,7 @@ struct RawSkill {
 }
 
 impl RawSkill {
-    fn into_skill(self, key: &str) -> Result<Skill, String> {
+    fn into_skill(self, key: &str, words: &Words) -> Result<Skill, String> {
         let n = self.levels;
         let fits = [
             &self.mana,
@@ -683,8 +805,8 @@ impl RawSkill {
             .collect();
         Ok(Skill {
             kind: self.kind,
-            name: self.name,
-            about: self.about,
+            name: words.get(&format!("{key}.name"))?,
+            about: words.get(&format!("{key}.about"))?,
             sort: self.sort,
             target: self.target,
             tab: self.tab,
@@ -701,20 +823,16 @@ impl RawSkill {
 }
 
 /// A class: its name and ranks.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub struct Class {
-    #[serde(skip)]
     pub key: String,
     pub name: String,
-    professions: BTreeMap<String, Profession>,
+    professions: Vec<Profession>,
 }
 
 /// A rank of a class: the number a hero's profession is, and its name.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub struct Profession {
-    #[serde(skip)]
     pub key: String,
     pub id: u8,
     pub name: String,
@@ -736,7 +854,7 @@ pub struct Promotion {
 
 impl Class {
     pub fn professions(&self) -> impl Iterator<Item = &Profession> {
-        self.professions.values()
+        self.professions.iter()
     }
 }
 
@@ -745,9 +863,11 @@ impl Class {
 #[serde(deny_unknown_fields)]
 pub struct Subclass {
     pub key: String,
+    #[serde(skip)]
     pub name: String,
     pub gift: Gift,
     /// With `{gift}` where the number goes.
+    #[serde(skip)]
     pub about: String,
     pub picture: String,
     /// The NPC that takes it on.
@@ -894,17 +1014,24 @@ impl Gift {
         )
     }
 
-    /// `+12 Can`, `-%30 Savunma`.
+    /// `+12 HP`, `-30% Defense`.
     pub fn line(self, amount: i32) -> String {
         let sign = if amount < 0 { '-' } else { '+' };
-        let percent = if self.percent() { "%" } else { "" };
-        format!("{sign}{percent}{} {}", amount.unsigned_abs(), self.label())
+        let n = amount.unsigned_abs();
+        let n = if self.percent() {
+            percent(n)
+        } else {
+            number(n)
+        };
+        format!("{sign}{n} {}", self.label())
     }
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dance {
+    pub key: String,
+    #[serde(skip)]
     pub name: String,
     pub action: u32,
     pub level: u8,
@@ -994,7 +1121,6 @@ impl Tree {
 struct RawNode {
     class: Option<String>,
     skill: Option<String>,
-    name: Option<String>,
     kind: Option<String>,
     weapons: Option<Vec<String>>,
     ranks: Option<u8>,
@@ -1008,6 +1134,7 @@ struct RawNode {
 }
 
 fn load_tree(
+    lang: Lang,
     skills: &HashMap<String, Skill>,
     classes: &[Class],
     items: &HashMap<u32, Item>,
@@ -1019,6 +1146,7 @@ fn load_tree(
         nodes: BTreeMap<String, RawNode>,
     }
     let raw: RawTree = parse("tree.toml")?;
+    let words = Words::load(lang, "tree.toml")?;
     let by_key: HashMap<String, usize> = raw
         .nodes
         .keys()
@@ -1059,14 +1187,11 @@ fn load_tree(
                     ));
                 }
             };
-            if kind != NodeKind::Plain && n.name.is_none() {
-                return Err(format!("{file}: needs a `name`"));
-            }
-            (
-                kind,
-                n.name.clone().unwrap_or_default(),
-                n.ranks.unwrap_or(1),
-            )
+            let name = match kind {
+                NodeKind::Plain => String::new(),
+                _ => words.get(key)?,
+            };
+            (kind, name, n.ranks.unwrap_or(1))
         };
         if ranks == 0
             || (n.ranks.is_some() && matches!(kind, NodeKind::Start(_) | NodeKind::Skill(_)))
@@ -1153,15 +1278,19 @@ pub struct Data {
     text: HashMap<String, String>,
 }
 
-/// The data, read the first time it's asked for.
+/// The data in the language set, read the first time it's asked for.
 pub fn get() -> &'static Data {
-    static DATA: OnceLock<Data> = OnceLock::new();
-    DATA.get_or_init(|| load().unwrap_or_else(|e| panic!("data/{e}")))
+    of(lang())
+}
+
+fn of(lang: Lang) -> &'static Data {
+    static DATA: [OnceLock<Data>; 2] = [OnceLock::new(), OnceLock::new()];
+    DATA[lang as usize].get_or_init(|| load(lang).unwrap_or_else(|e| panic!("data/{e}")))
 }
 
 /// A line of `text.toml`; every key the code says is checked by a test.
 pub fn text(key: &str) -> &'static str {
-    try_text(key).unwrap_or_else(|| panic!("no {key} in data/text.toml"))
+    try_text(key).unwrap_or_else(|| panic!("no {key} in data/lang/en/text.toml"))
 }
 
 /// A line of `text.toml`, for a key that comes from elsewhere (the server).
@@ -1169,28 +1298,44 @@ pub fn try_text(key: &str) -> Option<&'static str> {
     get().text.get(key).map(String::as_str)
 }
 
-/// A number as Turkish writes it, from anything that prints as one: `12.500`, `1,5`.
+/// A number as the language writes it, from anything that prints as one: `12,500`, `1.5`.
 pub fn number(n: impl std::fmt::Display) -> String {
+    number_in(lang(), n)
+}
+
+fn number_in(lang: Lang, n: impl std::fmt::Display) -> String {
+    let (group, point) = match lang {
+        Lang::En => (',', '.'),
+        Lang::Tr => ('.', ','),
+    };
     let s = n.to_string();
     let (int, frac) = s.split_once('.').unwrap_or((&s, ""));
     let (sign, digits) = int.split_at(usize::from(int.starts_with('-')));
     let mut out = sign.to_owned();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push('.');
+            out.push(group);
         }
         out.push(c);
     }
     if !frac.is_empty() {
-        out.push(',');
+        out.push(point);
         out.push_str(frac);
     }
     out
 }
 
-/// A percentage as Turkish writes it, `%` first: `%12,5`.
+/// A percentage as the language writes it: `12.5%`, or in Turkish `%12,5`.
 pub fn percent(n: impl std::fmt::Display) -> String {
-    format!("%{}", number(n))
+    percent_in(lang(), n)
+}
+
+fn percent_in(lang: Lang, n: impl std::fmt::Display) -> String {
+    let n = number_in(lang, n);
+    match lang {
+        Lang::En => format!("{n}%"),
+        Lang::Tr => format!("%{n}"),
+    }
 }
 
 impl Data {
@@ -1233,6 +1378,10 @@ impl Data {
             .iter()
             .find(tens)
             .unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
+    }
+
+    pub fn npc(&self, key: &str) -> Option<&Npc> {
+        self.npcs.iter().find(|n| n.key == key)
     }
 
     /// The name of the class `key`.
@@ -1336,7 +1485,6 @@ struct RawMaps {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawMap {
-    name: String,
     art: String,
     #[serde(default)]
     peaceful: bool,
@@ -1380,7 +1528,6 @@ struct RawExit {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawMonster {
-    name: String,
     look: u32,
     #[serde(default)]
     npc: bool,
@@ -1420,7 +1567,6 @@ struct RawSpawn {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawNpc {
-    name: String,
     look: u32,
     map: String,
     at: Cell,
@@ -1443,7 +1589,7 @@ struct RawNpc {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawDestination {
-    name: String,
+    text: String,
     map: String,
     at: Cell,
 }
@@ -1457,12 +1603,12 @@ fn parse<T: serde::de::DeserializeOwned>(name: &str) -> Result<T, String> {
 }
 
 impl RawMap {
-    fn cells(&self) -> Result<BTreeMap<Cell, bool>, String> {
+    fn cells(&self, key: &str) -> Result<BTreeMap<Cell, bool>, String> {
         let mut cells = BTreeMap::new();
         for (list, blocked) in [(&self.blocked, true), (&self.open, false)] {
             for &at in list {
                 if cells.insert(at, blocked).is_some() {
-                    return Err(format!("maps.toml: duplicate cell {at:?} in {}", self.name));
+                    return Err(format!("maps.toml: duplicate cell {at:?} in {key}"));
                 }
             }
         }
@@ -1476,12 +1622,12 @@ pub fn map_cells(text: &str) -> Result<HashMap<MapId, BTreeMap<Cell, bool>>, Str
         .into_iter()
         .map(|(key, m)| {
             let id = MapId::by_key(&key).ok_or_else(|| format!("unknown map {key}"))?;
-            Ok((id, m.cells()?))
+            Ok((id, m.cells(&key)?))
         })
         .collect()
 }
 
-fn load() -> Result<Data, String> {
+fn load(lang: Lang) -> Result<Data, String> {
     let raw: RawMaps = parse("maps.toml")?;
     let by_key: HashMap<String, MapId> = raw
         .maps
@@ -1501,6 +1647,7 @@ fn load() -> Result<Data, String> {
             at: p.at,
         })
     };
+    let words = Words::load(lang, "maps.toml")?;
     let mut maps = Vec::new();
     for (key, m) in &raw.maps {
         for (i, region) in m.music.iter().enumerate() {
@@ -1524,13 +1671,13 @@ fn load() -> Result<Data, String> {
         }
         maps.push(Map {
             key: key.clone(),
-            name: m.name.clone(),
+            name: words.get(key)?,
             art: m.art.clone(),
             peaceful: m.peaceful,
             clouds: m.clouds,
             sandstorm: m.sandstorm.clone(),
             music: m.music.clone(),
-            cells: m.cells()?,
+            cells: m.cells(key)?,
             air: m.air.clone(),
             revive: m
                 .revive
@@ -1558,10 +1705,11 @@ fn load() -> Result<Data, String> {
     let start = place("maps.toml", &raw.start)?;
 
     let raw: BTreeMap<String, RawSkill> = parse("skills.toml")?;
+    let words = Words::load(lang, "skills.toml")?;
     let mut skills = HashMap::new();
     let mut skill_by_kind = HashMap::new();
     for (key, raw) in raw {
-        let s = raw.into_skill(&key)?;
+        let s = raw.into_skill(&key, &words)?;
         let mut rest = s.about.as_str();
         while let Some(open) = rest.find('{') {
             let field = rest[open + 1..].split('}').next().unwrap_or_default();
@@ -1592,22 +1740,29 @@ fn load() -> Result<Data, String> {
             return Err(format!("skills.toml: {key}'s shake times are out of order"));
         }
     }
-    let raw: BTreeMap<String, Class> = parse("classes.toml")?;
+    let raw: BTreeMap<String, BTreeMap<String, u8>> = parse("classes.toml")?;
+    let words = Words::load(lang, "classes.toml")?;
     let mut classes = Vec::new();
-    for (key, mut class) in raw {
-        for (key, p) in &mut class.professions {
-            p.key = key.clone();
-        }
-        class.key = key;
-        classes.push(class);
+    for (class, professions) in raw {
+        classes.push(Class {
+            name: words.get(&format!("{class}.name"))?,
+            professions: professions
+                .into_iter()
+                .map(|(key, id)| {
+                    let name = words.get(&format!("{class}.{key}"))?;
+                    Ok(Profession { key, id, name })
+                })
+                .collect::<Result<_, String>>()?,
+            key: class,
+        });
     }
     if !classes.iter().any(|c| c.key == "taoist") {
         return Err("classes.toml: no taoist".into());
     }
 
-    let text: HashMap<String, String> = parse("text.toml")?;
+    let text = Words::load(lang, "text.toml")?.lines;
 
-    let (items, item_types) = load_items(map, &classes, &text)?;
+    let (items, item_types) = load_items(lang, map, &classes, &text)?;
     let item = |file: &str, key: &str| {
         items
             .get(key)
@@ -1616,6 +1771,7 @@ fn load() -> Result<Data, String> {
     };
 
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
+    let words = Words::load(lang, "monsters.toml")?;
     let mut monsters = HashMap::new();
     for (key, m) in raw {
         let mut drops = Vec::new();
@@ -1631,8 +1787,8 @@ fn load() -> Result<Data, String> {
         monsters.insert(
             key.clone(),
             Monster {
+                name: words.get(&key)?,
                 key,
-                name: m.name,
                 look: m.look,
                 npc: m.npc,
                 level: m.level,
@@ -1712,9 +1868,16 @@ fn load() -> Result<Data, String> {
 
     let stocks: HashMap<String, Vec<String>> = parse("shops.toml")?;
     let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
+    let words = Words::load(lang, "npcs.toml")?;
     let mut npcs = Vec::new();
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
+        if let Some(line) = (n.text.iter().chain(&n.leave))
+            .chain(n.destinations.iter().map(|d| &d.text))
+            .find(|&line| !text.contains_key(line))
+        {
+            return Err(format!("{file}: no {line} in lang/en/text.toml"));
+        }
         let job = match (n.sells, n.destinations.is_empty()) {
             (None, true) if n.promotes.is_some() && !n.bank => {
                 let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
@@ -1749,7 +1912,7 @@ fn load() -> Result<Data, String> {
                     .iter()
                     .map(|d| {
                         Ok((
-                            d.name.clone(),
+                            d.text.clone(),
                             Place {
                                 map: map(&file, &d.map)?,
                                 at: d.at,
@@ -1765,8 +1928,8 @@ fn load() -> Result<Data, String> {
             (Some(_), false) => return Err(format!("{file}: either `sells` or destinations")),
         };
         npcs.push(Npc {
+            name: words.get(&key)?,
             key,
-            name: n.name,
             look: n.look,
             place: Place {
                 map: map(&file, &n.map)?,
@@ -1783,9 +1946,15 @@ fn load() -> Result<Data, String> {
     struct RawSubclasses {
         subclass: Vec<Subclass>,
     }
-    let subclasses = parse::<RawSubclasses>("subclasses.toml")?.subclass;
+    let mut subclasses = parse::<RawSubclasses>("subclasses.toml")?.subclass;
+    let words = Words::load(lang, "subclasses.toml")?;
     let top = usize::from(SUBCLASS_TOP);
-    for s in &subclasses {
+    for s in &mut subclasses {
+        s.name = words.get(&format!("{}.name", s.key))?;
+        s.about = words.get(&format!("{}.about", s.key))?;
+        for d in &mut s.dances {
+            d.name = words.get(&format!("{}.{}", s.key, d.key))?;
+        }
         let file = format!("subclasses.toml {}", s.key);
         if s.gifts.len() != top || s.study.len() != top - 1 {
             return Err(format!("{file}: {top} gifts, {} study", top - 1));
@@ -1801,7 +1970,7 @@ fn load() -> Result<Data, String> {
         }
     }
 
-    let tree = load_tree(&skills, &classes, &item_types)?;
+    let tree = load_tree(lang, &skills, &classes, &item_types)?;
 
     Ok(Data {
         promotions,
@@ -1824,9 +1993,29 @@ fn load() -> Result<Data, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{FILES, Lang, WORDS, Words, number_in, of, percent_in};
+
+    /// Every language loads, and says nothing of things that aren't there.
     #[test]
     fn data_loads() {
-        let data = super::load().unwrap();
+        for lang in Lang::ALL {
+            super::load(lang).unwrap();
+        }
+        for (file, _) in WORDS {
+            let Some((_, things)) = FILES.iter().find(|(f, _)| *f == file) else {
+                continue;
+            };
+            let things: toml::Table = things.parse().unwrap();
+            let keys: Vec<&str> = match things.get("subclass").and_then(|s| s.as_array()) {
+                Some(list) => list.iter().filter_map(|s| s["key"].as_str()).collect(),
+                None => things.keys().map(String::as_str).collect(),
+            };
+            for line in Words::own(Lang::En, file).unwrap().keys() {
+                let key = line.split('.').next().unwrap();
+                assert!(keys.contains(&key), "lang/en/{file}: no such {line}");
+            }
+        }
+        let data = of(Lang::En);
         assert!(data.maps().count() > 50);
         assert_eq!(data.start.map.key(), "twin_city");
     }
@@ -1843,15 +2032,31 @@ mod tests {
     }
 
     #[test]
-    fn numbers_read_turkish() {
-        use super::{number, percent};
-        assert_eq!(number(0), "0");
-        assert_eq!(number(999), "999");
-        assert_eq!(number(1000), "1.000");
-        assert_eq!(number(-1234567), "-1.234.567");
-        assert_eq!(number(2.5), "2,5");
-        assert_eq!(number("12345.678"), "12.345,678");
-        assert_eq!(percent("12.5"), "%12,5");
+    fn numbers_read_as_the_language_writes_them() {
+        let number = |n: &str| Lang::ALL.map(|lang| number_in(lang, n));
+        assert_eq!(number("0"), ["0", "0"]);
+        assert_eq!(number("999"), ["999", "999"]);
+        assert_eq!(number("1000"), ["1,000", "1.000"]);
+        assert_eq!(number("-1234567"), ["-1,234,567", "-1.234.567"]);
+        assert_eq!(number("12345.678"), ["12,345.678", "12.345,678"]);
+        let percent = Lang::ALL.map(|lang| percent_in(lang, 12.5));
+        assert_eq!(percent, ["12.5%", "%12,5"]);
+    }
+
+    /// A translation has a blank for each of the English line's.
+    #[test]
+    fn translations_keep_the_blanks() {
+        for (file, _) in WORDS {
+            let english = Words::own(Lang::En, file).unwrap();
+            for (key, line) in Words::own(Lang::Tr, file).unwrap() {
+                let blanks = |s: &str| s.matches("%s").count();
+                assert_eq!(
+                    blanks(&line),
+                    blanks(&english[&key]),
+                    "lang/tr/{file}: {key}"
+                );
+            }
+        }
     }
 
     fn rs_sources() -> Vec<(String, String)> {
@@ -1879,12 +2084,16 @@ mod tests {
     /// Every line of text the code asks `data::text` for is there.
     #[test]
     fn every_text_the_code_says_is_there() {
-        let data = super::load().unwrap();
+        let data = of(Lang::En);
         let mut missing = Vec::new();
         for (crate_name, code) in rs_sources() {
             // Said directly, as a notice, or as the server's constant for one.
             let server = crate_name == "server";
-            let said = ["data::text(\"", "notice(\"", ": &str = \""]
+            // The website's own lines are in `web/text.toml`.
+            if crate_name == "web" {
+                continue;
+            }
+            let said = ["data::text(\"", "notice(\"", "Line::new(\"", ": &str = \""]
                 .iter()
                 .filter(|from| server || !from.starts_with(':'))
                 .flat_map(|from| {
@@ -1899,13 +2108,16 @@ mod tests {
                 }
             }
         }
-        assert!(missing.is_empty(), "not in data/text.toml: {missing:?}");
+        assert!(
+            missing.is_empty(),
+            "not in data/lang/en/text.toml: {missing:?}"
+        );
     }
 
     /// Gear grows with its level and quality, by `gear.toml`.
     #[test]
     fn gear_stats_follow_the_formula() {
-        let data = super::load().unwrap();
+        let data = of(Lang::En);
         let sword = |key: &str| &data.item_types[&data.items[key]];
         // Level 5: 24 * (20 + 4) / 20; level 45 super: 24 * (20 + 44) / 20 * 120%.
         // A sword strays 20% either side of its middle.
@@ -1921,7 +2133,7 @@ mod tests {
     /// Every item key the code names is in `items.toml`.
     #[test]
     fn every_item_the_code_says_is_there() {
-        let data = super::load().unwrap();
+        let data = of(Lang::En);
         let mut missing = Vec::new();
         for (_, code) in rs_sources() {
             let mut named: Vec<&str> = code

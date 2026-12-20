@@ -13,10 +13,13 @@ use crate::text::Font;
 const PANEL: Vec2 = Vec2::new(258.0, 606.0);
 const EMAIL: [f32; 4] = [468.0, 642.0, 148.0, 26.0];
 const PASSWORD: [f32; 4] = [468.0, 672.0, 148.0, 24.0];
+/// The labels' room.
+const LABEL_LEFT: f32 = 408.0;
 const LABEL_RIGHT: f32 = 464.0;
 /// `saveBtn` and `clearBtn` where the movie places them.
 const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
+const LANGUAGE: [f32; 4] = [656.0, 676.0, 60.0, 20.0];
 const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
 const EMAIL_LIMIT: usize = 254;
 const PASSWORD_LIMIT: usize = 64;
@@ -63,6 +66,7 @@ enum Hit {
     Password,
     Save,
     Clear,
+    Language,
 }
 
 /// What the player decided.
@@ -75,6 +79,8 @@ pub enum Outcome {
     SignOut,
     /// Signed in, whether the login is kept.
     Remember(bool),
+    /// The next language, please.
+    Language,
 }
 
 pub struct Panel {
@@ -85,6 +91,7 @@ pub struct Panel {
     /// Typing goes to the password, else to the e-mail.
     on_password: bool,
     remember: bool,
+    /// What went wrong, by its key in `text.toml`.
     note: String,
     /// The pointer on the movie's stage.
     mouse: Vec2,
@@ -141,7 +148,11 @@ impl Panel {
 
     fn hit(&self, p: Vec2) -> Option<Hit> {
         let fields = [(Hit::Email, EMAIL), (Hit::Password, PASSWORD)];
-        let buttons = [(Hit::Save, SAVE), (Hit::Clear, CLEAR)];
+        let buttons = [
+            (Hit::Save, SAVE),
+            (Hit::Clear, CLEAR),
+            (Hit::Language, LANGUAGE),
+        ];
         let shown = if self.signed_in { &[][..] } else { &fields[..] };
         shown
             .iter()
@@ -178,6 +189,10 @@ impl Panel {
                 if self.signed_in {
                     return Some(Outcome::Remember(self.remember));
                 }
+            }
+            Hit::Language => {
+                self.clicked = true;
+                return Some(Outcome::Language);
             }
             Hit::Clear if self.signed_in => {
                 self.clicked = true;
@@ -270,16 +285,11 @@ impl Panel {
             let label = data::text(key);
             let edge = low.point(Vec2::new(LABEL_RIGHT, 0.0)).x;
             let ly = y + h / 2.0 - 9.0 * k;
-            let lx = edge - font.width(label, size);
-            font.draw(
-                pen.gfx,
-                pen.f,
-                label,
-                Vec2::new(lx, ly),
-                size,
-                GOLD,
-                pen.dpi,
-            );
+            // A long one shrinks to stay in the panel.
+            let room = (LABEL_RIGHT - LABEL_LEFT) * k;
+            let fit = size * (room / font.width(label, size)).min(1.0);
+            let lx = edge - font.width(label, fit);
+            font.draw(pen.gfx, pen.f, label, Vec2::new(lx, ly), fit, GOLD, pen.dpi);
             // The end of what's typed, as much as fits.
             let mut shown = text;
             while font.width(shown, size) > w - 10.0 * k {
@@ -316,6 +326,18 @@ impl Panel {
                 pen.stretch(&art(&picture), [x, y, size.x * k, size.y * k], 1.0);
             }
         }
+        let [x, y, w, h] = at(LANGUAGE);
+        let name = data::lang().name();
+        let pos = Vec2::new(
+            x + (w - font.width(name, size)) / 2.0,
+            y + h / 2.0 - 9.0 * k,
+        );
+        let ink = if over == Some(Hit::Language) {
+            INK
+        } else {
+            GOLD
+        };
+        font.draw(pen.gfx, pen.f, name, pos, size, ink, pen.dpi);
         // The movie's tips for its two buttons, over them.
         let tip = match over {
             Some(Hit::Save) => Some((data::text("login_remember"), SAVE)),
@@ -339,7 +361,8 @@ impl Panel {
             );
         }
         if !self.note.is_empty() {
-            pen.paragraphs(font, &self.note, at(NOTE), TEXT * k, GOLD, true);
+            let note = net::Line::new(&*self.note).say();
+            pen.paragraphs(font, &note, at(NOTE), TEXT * k, GOLD, true);
         }
     }
 }
@@ -356,7 +379,7 @@ mod tests {
         ui.key(KeyCode::KeyA, Some("a@b.co"));
         assert!(ui.key(KeyCode::Enter, None).is_none());
         assert!(ui.on_password);
-        ui.key(KeyCode::KeyA, Some("gizli"));
+        ui.key(KeyCode::KeyA, Some("secret"));
         ui.key(KeyCode::Backspace, None);
         let Some(Outcome::SignIn {
             email,
@@ -366,9 +389,9 @@ mod tests {
         else {
             panic!("no login");
         };
-        assert_eq!((email.as_str(), password.as_str()), ("a@b.co", "gizl"));
+        assert_eq!((email.as_str(), password.as_str()), ("a@b.co", "secre"));
         assert!(remember);
-        ui.refused("Parola yanlış.");
+        ui.refused("wrong_password");
         assert!(ui.password.is_empty() && ui.on_password);
     }
 
@@ -382,7 +405,7 @@ mod tests {
     fn a_remembered_email_waits_for_the_password_and_clear_empties_both() {
         let mut ui = Panel::new("a@b.co", "");
         assert!(ui.on_password);
-        ui.key(KeyCode::KeyA, Some("gizli"));
+        ui.key(KeyCode::KeyA, Some("secret"));
         assert!(click(&mut ui, SAVE).is_none());
         assert!(click(&mut ui, CLEAR).is_none());
         assert!(!ui.remember);

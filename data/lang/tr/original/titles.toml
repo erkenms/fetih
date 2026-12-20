@@ -1,0 +1,46 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `title.ini`.
+
+[11]
+title = "Altın Yarışçı"
+intro = "Neden bu kadar hızlı koşuyorsun? Birisi mi kovalıyor?"
+get = "Altın Yarışçı"
+
+[12]
+title = "Elit OÖ Şampiyonu (Düşük)"
+intro = "Düşük seviye Elit OÖ Turnovasının Birincisi Elit OÖ Şampiyonu(düşük) rütbesini kazanacaktır."
+get = "Elit OÖ Şampiyonu (Düşük)"
+
+[13]
+title = "Elit OÖ 2ncisi(Düşük)"
+intro = "Düşük seviye Elit OÖ Turnovasının İkincisi Elit OÖ 2ncisi(Düşük) rütbesini kazanacaktır."
+get = "Elit OÖ 2ncisi(Düşük)"
+
+[14]
+title = "Elit OÖ 3üncüsü(Düşük)"
+intro = "Düşük seviye Elit OÖ Turnovasının Üçüncüsü Elit OÖ 3üncüsü(Düşük) rütbesini kazanacaktır."
+get = "Elit OÖ 3üncüsü (Düşük)"
+
+[15]
+title = "Elit OÖ İlk 8 (Düşük)"
+intro = "Düşük seviye Elit OÖ Turnovasının İlk 8 kazanıcısı Elit OÖ İlk 8(Düşük) rütbesini kazanacaktır."
+get = "Elit OÖ İlk 8 (Düşük)"
+
+[16]
+title = "Elit OÖ Şampiyonu(Yüksek)"
+intro = "Yüksek seviye Elit OÖ Turnovasının Birincisi Elit OÖ Şampiyonu(Yüksek) rütbesini kazanacaktır."
+get = "Elit OÖ Şampiyonu (Yüksek)"
+
+[17]
+title = "Elit OÖ 2ncisi(Yüksek)"
+intro = "Yüksek seviye Elit OÖ Turnovasının İkincisi Elit OÖ 2ncisi(Yüksek) rütbesini kazanacaktır."
+get = "Elit OÖ 2ncisi(Yüksek)"
+
+[18]
+title = "Elit OÖ 3üncüsü (Yüksek)"
+intro = "Yüksek seviye Elit OÖ Turnovasının Üçüncüsü Elit OÖ 3üncüsü(Yüksek) rütbesini kazanacaktır."
+get = "Elit OÖ 3üncüsü (Yüksek)"
+
+[19]
+title = "Elit OÖ İlk 8(Yüksek)"
+intro = "Yüksek seviye Elit OÖ Turnovasının İlk 8 kazanıcısı Elit OÖ İlk 8(Yüksek) rütbesini kazanacaktır."
+get = "Elit OÖ İlk 8 (Yüksek)"

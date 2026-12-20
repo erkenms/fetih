@@ -1,0 +1,215 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `statustips.ini`.
+
+[Place]
+ExpendBtnTip = "Daha fazla durum ikonlarını kontrol etmek için buraya tıkla."
+
+[18]
+Name = "%s katı TCRB"
+Num = "Kalan zaman: %02u S, %02u Dk, %02u Sn"
+Note = "Canavarları öldürürken %s katı TCRB kazanacaksın."
+
+[17]
+Name = "Cennet Kutsali"
+Num = "Sona Erme Süresi: %04u/%02u/%02u/%02u"
+Note = "Cennet Kutsalı olan oyuncu şu ayrıcalıkların tadını çıkarabilir: ücretsiz Çevrimdışı Eğitim, Direnç 50 Puan atar, olduğun yerde canlanla, canavalarları öldürmede ekstra %20 Tcrb kazanma, Market’teki AşkTaşı’ndan her gün bir saatlik duble Tcrb zamanı elde etme ve kutsanmamış oyuncular tarafından öldürüldüğünde Tcrb kaybetmeme."
+
+[20]
+Name = "Lanet"
+Num = "Kalan Süre: %02uSt %02uDk %02uSn"
+Note = "Kutsanmış oyuncuları öldürdüğünden dolayı lanetlendin. Lanet durumun gidene kadar öldürdüğün canavarlardan Tcrb kazanamayacak ve şehir sarmalları kullanamayacaksın."
+
+[28]
+Name = "ŞanslıZaman"
+Num = "Kalan Süre: %02uSt %02uDk %02uSn"
+Note = "İkinci intibah karakterler şanslı zaman toplamak için kutsama yeteneklerini kullanmalıdırlar. Şanslı zaman sana, duble vuruş, hasar korunması, EG artışı vb. imkanlar verir. Daha da ötesi, şanslı zaman sana item geliştirmede veya bileştirmede iyi şans getirecektir."
+
+[31]
+Name = "Çevrimiçi Eğitim"
+
+[44]
+Name = "Paylaşılan Usta Savaş Gücü"
+Num = "Usta mevcut Savaş Gücü: %u ve sen Ustandan : %u Savaş Gücü paylaşabilirsin."
+Note = "Çırak, Ustasının Savaş Gücünden paylaşabilir. Usta çevrimiçi olmalıdır ve Çıraktan daha fazla Savaş Gücü olmalıdır.(Eğer hem Usta Savaş Gücü, hem de Klan Savaş Gücü mevcutsa, yüksek değerde olanı paylaşırsın.)"
+
+[45]
+Name = "Çiçek Gönder"
+Note = "Bir çiçeğin var. Bu ikona tıkla ve çiçek göndermek istediğin bayan oyuncuyu seç."
+
+[46]
+Name = "Edinen Çiçekler"
+
+[50]
+Name = "Derece: Profesör"
+Num = "İmtihan Şov Puanı: %d"
+Note = "İmtihan Şov’daki en yüksek seviyeye ulaştın! Aferin!"
+
+[51]
+Name = "Derece: Mezun"
+Num = "İmtihan Şov Puanı: %d"
+Note = "Üstat olmak için 901 İmtihan Şov puanına ihtiyacın var.Aferin, bu şekilde devam et!"
+
+[52]
+Name = "Derece: Üstat"
+Num = "İmtihan Şov Puanı: %d"
+Note = "Bilgin olmak için 9001 İmtihan Şov puanına ihtiyacın var.Aferin, bu şekilde devam et!"
+
+[53]
+Name = "Derece: Bilgin"
+Num = "İmtihan Şov Puanı: %d"
+Note = "Profesör olmak için 27001 İmtihan Şov puanına ihtiyacın var.Aferin, bu şekilde devam et!"
+
+[54]
+Name = "Karşı-Ölüm tuşu açık."
+
+[55]
+Name = "Aydınlanma Puanı"
+
+[56]
+Name = "Lonca Aydınlanma Puanı"
+
+[57]
+Name = "Aydinlat"
+
+[58]
+Name = "Binek"
+
+[59]
+Name = "Paylaşılan Klan Savaş Gücü"
+
+[60]
+Name = "Paylaşılan Savaş Gücü yok"
+
+[61]
+Name = "Paylaşılan Savaş Gücü Hedefi yok"
+
+[62]
+Name = "Arena Nitelendirici"
+Note = "Arena Nitelendirici için beklemektesin. Sistem sana otomatikman Arena Puanları sana en yakın olan bir rakip bulacak, daha sonra Nitelendiriciye başlayabilirsin."
+
+[63]
+Name = "Kutsal Kalkan"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Tüm anormal durumlara karşı korunma."
+
+[64]
+Name = "Afallat"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Afallat, işlevsiz bırak."
+
+[65]
+Name = "BaşDöndür"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "BaşDöndür, bütün operasyonun tersine döner."
+
+[66]
+Name = "Dondurulma"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Donduruldu, haraket etme ya da kıpırdama yapılamaz."
+
+[67]
+Name = "Sürat"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Hareket hızı tavanı artırıldı."
+
+[68]
+Name = "Hızlandırılma"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Hız artırıldı."
+
+[69]
+Name = "HızAzaltılma"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Hız düşürüldü."
+
+[70]
+Name = "Telaşlandırma"
+Num = "Kalan Süre: %02u saat %02u dk %02u sn"
+Note = "Telaşlandırıldı, kontrol kaybedildi."
+
+[82]
+Note = "2x Büyü Saldırı ile büyü atma şansını artırır."
+
+[83]
+Name = "Ki Ustası"
+Note = "Kritik darbelere karşı korunma oranını artırır."
+
+[84]
+Name = "Bilge"
+Note = "Hedefin Büyü Savunmasını azaltma şansınıa artırır."
+
+[85]
+Name = "Savaş Ustası"
+Note = "1.5x Saldırı ile vurma şansını artırır."
+
+[86]
+Name = "Artist"
+Note = "Hayrette bırakacak özel dans stillerini öğrenme şansı verir!"
+
+[87]
+Name = "Şifacı"
+Note = "Alınan Zehir Hasarını azaltır."
+
+[88]
+Name = "Yarışmacı"
+
+[89]
+Name = "Gökmavisi Kalkan"
+Num = "Kalan Zaman: %02u saat %02u dk %02u san"
+Note = "Zararı belirli miktarda azaltır."
+
+[90]
+Name = "Kalkan Bloğu"
+Note = "Blok Oranı +%d%%"
+
+[91]
+Name = "Saf Işık-Metal"
+
+[92]
+Name = "Saf Işık-Tahta"
+
+[93]
+Name = "Saf Işık-Su"
+
+[94]
+Name = "Saf Işık-Ateş"
+
+[95]
+Name = "Saf Işık-Toprak"
+
+[96]
+Name = "Tiren Işık"
+
+[97]
+Name = "Korucu Işık"
+
+[98]
+Name = "Ruh Prangası"
+Num = "Kalan süre: %02uSa(s) %02uDk(s) %02uSn(s)"
+Note = "Ruh hareket edemez, canlandırma yapılamaz."
+
+[99]
+Name = "Terbiyeci"
+
+[100]
+Num = "Kalan Süre: %02u:%02u:%02u"
+
+[101]
+Name = "Öpücük Gönder"
+Note = "Bir öpücüğün var. Bu ikona tıkladıktan sonra öpmek istediğin hedefi seç."
+
+[102]
+Name = "Savunur Durum"
+Num = "Süre: %02u:%02u:%02u"
+Note = "Savunma durumu alacaksın."
+
+[103]
+Name = "Hediye Gönder (Kadın)"
+Note = "Bir grup XXX sahibisin. Bu ikona tıkladıktan sonra hediyeyi sunmak istediğin hedefi seç."
+
+[104]
+Name = "Hediye Gönder (Erkek)"
+
+[105]
+Name = "Büyü Kalkanı"
+Num = "%02u:%02u:%02u vaktine kadar."
+Note = "Kullanıcı saldırıcıdan 20 SG'den fazla yüksekse herhangi büyü saldırısından korunabilir."

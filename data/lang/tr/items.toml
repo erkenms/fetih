@@ -1,0 +1,7312 @@
+# The Turkish of `lang/en/items.toml`. A line commented out has none yet: the game says its English.
+
+[iron_helmet]
+name = "DemirMiğfer"
+
+[bronze_helmet]
+name = "BronzMiğfer"
+
+[silver_helmet]
+name = "GümüşMiğfer"
+
+[shining_helmet]
+name = "ParlakMiğfer"
+
+[syenitic_helmet]
+name = "SiyenitMiğfer"
+
+[pearl_helmet]
+name = "İnciMiğfer"
+
+[gold_helmet]
+name = "AltınMiğfer"
+
+[dragon_helmet]
+name = "EjderMiğfer"
+
+[violent_helmet]
+name = "SertMiğfer"
+
+[phoenix_helmet]
+name = "AnkaMiğfer"
+
+[conquest_helmet]
+name = "FetihMiğfer"
+
+[wild_helmet_121]
+name = "VahşiMiğfer"
+
+[wild_helmet_122]
+name = "VahşiMiğfer"
+
+[wild_helmet_123]
+name = "VahşiMiğfer"
+
+[wild_helmet_124]
+name = "VahşiMiğfer"
+
+[wild_helmet_125]
+name = "VahşiMiğfer"
+
+[kylin_helmet_126]
+name = "KylinMiğferi"
+
+[kylin_helmet_127]
+name = "KylinMiğferi"
+
+[kylin_helmet_128]
+name = "KylinMiğferi"
+
+[kylin_helmet_129]
+name = "KylinMiğferi"
+
+[kylin_helmet_130]
+name = "KylinMiğferi"
+
+[fierce_helmet_131]
+name = "AcımasızMiğfer"
+
+[fierce_helmet_132]
+name = "AcımasızMiğfer"
+
+[fierce_helmet_133]
+name = "AcımasızMiğfer"
+
+[fierce_helmet_134]
+name = "AcımasızMiğfer"
+
+[fierce_helmet_135]
+name = "AcımasızMiğfer"
+
+[steel_helmet_136]
+# name = "SteelHelmet"
+
+[steel_helmet_137]
+name = "ÇelikMiğfer"
+
+[steel_helmet_138]
+name = "ÇelikMiğfer"
+
+[steel_helmet_139]
+name = "ÇelikMiğfer"
+
+[steel_helmet_140]
+name = "ÇelikMiğfer"
+
+[fortitude_veil]
+name = "DayanıklıMaske"
+
+[crane_veil]
+name = "TurnaMaske"
+
+[plume_veil]
+name = "KuştüyüMaske"
+
+[lotus_veil]
+name = "NilüferMaske"
+
+[aster_veil]
+name = "AsterMaske"
+
+[flame_veil]
+name = "AlevMaske"
+
+[blood_veil]
+name = "KanMaske"
+
+[stealth_veil]
+name = "GizliMaske"
+
+[condor_veil]
+name = "AkbabaMaske"
+
+[motive_veil]
+name = "DürtüMaske"
+
+[grudge_veil]
+name = "GarazMaske"
+
+[vigor_veil_121]
+name = "GüçMaskesi"
+
+[vigor_veil_122]
+name = "GüçMaskesi"
+
+[vigor_veil_123]
+name = "GüçMaskesi"
+
+[vigor_veil_124]
+name = "GüçMaskesi"
+
+[vigor_veil_125]
+name = "GüçMaskesi"
+
+[rage_veil_126]
+name = "GazapMaskesi"
+
+[rage_veil_127]
+name = "GazapMaskesi"
+
+[rage_veil_128]
+name = "GazapMaskesi"
+
+[rage_veil_129]
+name = "GazapMaskesi"
+
+[rage_veil_130]
+name = "GazapMaskesi"
+
+[phantom_veil_131]
+name = "HayaletMaske"
+
+[phantom_veil_132]
+name = "HayaletMaske"
+
+[phantom_veil_133]
+name = "HayaletMaske"
+
+[phantom_veil_134]
+name = "HayaletMaske"
+
+[phantom_veil_135]
+name = "HayaletMaske"
+
+[ramble_veil_136]
+name = "GezintiMaskesi"
+
+[ramble_veil_137]
+name = "GezintiMaskesi"
+
+[ramble_veil_138]
+name = "GezintiMaskesi"
+
+[ramble_veil_139]
+name = "GezintiMaskesi"
+
+[ramble_veil_140]
+name = "GezintiMaskesi"
+
+[badger_hat]
+name = "PorsukŞapka"
+
+[cat_hat]
+name = "KediŞapka"
+
+[jackal_hat]
+name = "ÇakalŞapka"
+
+[leopard_hat]
+name = "LeoparŞapka"
+
+[ape_hat]
+name = "MaymunŞapka"
+
+[marten_hat]
+name = "SansarŞapka"
+
+[antler_hat]
+name = "BoynuzŞapka"
+
+[rhinoceros_hat]
+name = "GergedanŞapka"
+
+[eagle_hat]
+name = "KartalŞapka"
+
+[shark_hat]
+name = "KeskinŞapka"
+
+[phoenix_hat]
+name = "AnkaŞapka"
+
+[sparrow_hat_121]
+name = "SerçeŞapka"
+
+[sparrow_hat_122]
+name = "SerçeŞapka"
+
+[sparrow_hat_123]
+name = "SerçeŞapka"
+
+[sparrow_hat_124]
+name = "SerçeŞapka"
+
+[sparrow_hat_125]
+name = "SerçeŞapka"
+
+[force_hat_126]
+name = "GüçŞapkası"
+
+[force_hat_127]
+name = "GüçŞapkası"
+
+[force_hat_128]
+name = "GüçŞapkası"
+
+[force_hat_129]
+name = "GüçŞapkası"
+
+[force_hat_130]
+name = "GüçŞapkası"
+
+[keen_hat_131]
+name = "KeskinŞapka"
+
+[keen_hat_132]
+name = "KeskinŞapka"
+
+[keen_hat_133]
+name = "KeskinŞapka"
+
+[keen_hat_134]
+name = "KeskinŞapka"
+
+[keen_hat_135]
+name = "KeskinŞapka"
+
+[white_tiger_hat_136]
+name = "BeyazKaplanŞapka"
+
+[white_tiger_hat_137]
+name = "BeyazKaplanŞapka"
+
+[white_tiger_hat_138]
+name = "BeyazKaplanŞapka"
+
+[white_tiger_hat_139]
+name = "BeyazKaplanŞapka"
+
+[white_tiger_hat_140]
+name = "BeyazKaplanŞapka"
+
+[destiny_cap]
+name = "YazgıBaşlık"
+
+[lacy_cap]
+name = "DantelBaşlık"
+
+[vein_cap]
+name = "DamarlıBaşlık"
+
+[stone_cap]
+name = "TaşBaşlık"
+
+[cloud_cap]
+name = "BulutBaşlık"
+
+[lotus_cap]
+name = "NilüferBaşlık"
+
+[shark_cap]
+name = "KeskinBaşlık"
+
+[dragon_cap]
+name = "EjderBaşlık"
+
+[crane_cap]
+name = "TurnaBaşlık"
+
+[star_cap]
+name = "YıldızBaşlık"
+
+[ultimate_cap]
+name = "MüfritBaşlık"
+
+[nebula_cap_121]
+name = "NebulaBaşlık"
+
+[nebula_cap_122]
+name = "NebulaBaşlık"
+
+[nebula_cap_123]
+name = "NebulaBaşlık"
+
+[nebula_cap_124]
+name = "NebulaBaşlık"
+
+[nebula_cap_125]
+name = "NebulaBaşlık"
+
+[moonlight_cap_126]
+name = "AyışığıBaşlık"
+
+[moonlight_cap_127]
+name = "AyışığıBaşlık"
+
+[moonlight_cap_128]
+name = "AyışığıBaşlık"
+
+[moonlight_cap_129]
+name = "AyışığıBaşlık"
+
+[moonlight_cap_130]
+name = "AyışığıBaşlık"
+
+[imperial_cap_131]
+name = "ŞahaneBaşlık"
+
+[imperial_cap_132]
+name = "ŞahaneBaşlık"
+
+[imperial_cap_133]
+name = "ŞahaneBaşlık"
+
+[imperial_cap_134]
+name = "ŞahaneBaşlık"
+
+[imperial_cap_135]
+name = "ŞahaneBaşlık"
+
+[distinct_cap_136]
+# name = "DistinctCap"
+
+[distinct_cap_137]
+name = "BarizBaşlık"
+
+[distinct_cap_138]
+name = "BarizBaşlık"
+
+[distinct_cap_139]
+name = "BarizBaşlık"
+
+[distinct_cap_140]
+name = "BarizBaşlık"
+
+[christmas_cap]
+name = "YılbaşıTakkesi"
+about = "[Yılbaşı Görevi] Sabit"
+
+[gift_hat]
+name = "HediyeŞapka"
+about = "[Yılbaşı Görevi] Sabit"
+
+[new_year_cap]
+name = "YeniyılTakkesi"
+about = "[Bahar Festivali] Sabit"
+
+[green_earring]
+name = "YeşilKüpe"
+
+[beryl_earring]
+name = "BerilKüpe"
+
+[silver_earring]
+name = "GümüşKüpe"
+
+[meteor_earring]
+name = "MeteorKüpe"
+
+[tassel_earring]
+name = "PüsküllüKüpe"
+
+[thread_earring]
+name = "TelliKüpe"
+
+[heartof_ocean]
+name = "OkyanusunKalbi"
+
+[diamond_earring]
+name = "ElmasKüpe"
+
+[jade_earring]
+name = "YeşimKüpe"
+
+[crystal_earring]
+name = "KristalKüpe"
+
+[sunset_earrings]
+name = "GünbatımıKüpe"
+
+[sunset_earrings_121]
+name = "GünbatımıKüpe"
+
+[sunset_earrings_122]
+name = "GünbatımıKüpe"
+
+[sunset_earrings_123]
+name = "GünbatımıKüpe"
+
+[sunset_earrings_124]
+name = "GünbatımıKüpe"
+
+[sunset_earrings_125]
+name = "GünbatımıKüpe"
+
+[mauve_earrings_126]
+name = "LeylakKüpe"
+
+[mauve_earrings_127]
+name = "LeylakKüpe"
+
+[mauve_earrings_128]
+name = "LeylakKüpe"
+
+[mauve_earrings_129]
+name = "LeylakKüpe"
+
+[mauve_earrings_130]
+name = "LeylakKüpe"
+
+[dream_earrings_131]
+name = "DüşKüpesi"
+
+[dream_earrings_132]
+name = "DüşKüpesi"
+
+[dream_earrings_133]
+name = "DüşKüpesi"
+
+[dream_earrings_134]
+name = "DüşKüpesi"
+
+[dream_earrings_135]
+name = "DüşKüpesi"
+
+[dream_earrings_136]
+name = "DüşKüpesi"
+
+[dream_earrings_137]
+name = "DüşKüpesi"
+
+[dream_earrings_138]
+name = "DüşKüpesi"
+
+[dream_earrings_139]
+name = "DüşKüpesi"
+
+[dream_earrings_140]
+name = "DüşKüpesi"
+
+[guard_coronet]
+name = "MuhafızTaç"
+
+[brass_coronet]
+name = "PirinçTaç"
+
+[copper_coronet]
+name = "BakırTaç"
+
+[steel_coronet]
+name = "ÇelikTaç"
+
+[jade_coronet]
+name = "YeşimTaç"
+
+[gold_coronet]
+name = "AltınTaç"
+
+[war_coronet]
+name = "SavaşTaç"
+
+[hercules_coronet]
+name = "HerkülTaç"
+
+[monk_coronet]
+name = "KeşişTaç"
+
+[diamond_coronet]
+name = "ElmasTaç"
+
+[magic_coronet]
+name = "SihirliTaç"
+
+[horn_coronet_121]
+name = "BoynuzTaç"
+
+[horn_coronet_122]
+name = "BoynuzTaç"
+
+[horn_coronet_123]
+name = "BoynuzTaç"
+
+[horn_coronet_124]
+name = "BoynuzTaç"
+
+[horn_coronet_125]
+name = "BoynuzTaç"
+
+[wraith_coronet_126]
+name = "TayfTacı"
+
+[wraith_coronet_127]
+name = "TayfTacı"
+
+[wraith_coronet_128]
+name = "TayfTacı"
+
+[wraith_coronet_129]
+name = "TayfTacı"
+
+[wraith_coronet_130]
+name = "TayfTacı"
+
+[zephyr_coronet_131]
+name = "MeltemTaç"
+
+[zephyr_coronet_132]
+name = "MeltemTaç"
+
+[zephyr_coronet_133]
+name = "MeltemTaç"
+
+[zephyr_coronet_134]
+name = "MeltemTaç"
+
+[zephyr_coronet_135]
+name = "MeltemTaç"
+
+[peerless_coronet_136]
+name = "EşsizTaç"
+
+[peerless_coronet_137]
+name = "EşsizTaç"
+
+[peerless_coronet_138]
+name = "EşsizTaç"
+
+[peerless_coronet_139]
+name = "EşsizTaç"
+
+[peerless_coronet_140]
+name = "EşsizTaç"
+
+[light_necklace]
+name = "HafifKolye"
+
+[heart_necklace]
+name = "KalpKolye"
+
+[thread_necklace]
+name = "TelliKolye"
+
+[jade_necklace]
+name = "YeşimKolye"
+
+[crystal_necklace]
+name = "KristalKolye"
+
+[gold_necklace]
+name = "AltınKolye"
+
+[platina_necklace]
+name = "PlatinKolye"
+
+[basalt_necklace]
+name = "BazaltKolye"
+
+[dragon_necklace]
+name = "EjderKolye"
+
+[relics_necklace]
+name = "KalıntıKolye"
+
+[dark_necklace]
+name = "KoyuKolye"
+
+[dream]
+name = "Rüya"
+
+[tornado_130]
+name = "Tornado"
+
+[rainbow_necklace]
+name = "GökkuşağıKolye"
+
+[florid_necklace]
+name = "SüslüKolye"
+
+[perfume_bag]
+name = "ParfümÇantası"
+
+[flower_bag]
+name = "ÇiçekÇantası"
+
+[mask_bag]
+name = "MaskeÇanta"
+
+[purple_bag]
+name = "MorÇanta"
+
+[blue_bag]
+name = "MaviÇanta"
+
+[bean_bag]
+name = "FasulyeÇanta"
+
+[ambergris_bag]
+name = "AmberÇanta"
+
+[jade_bag]
+name = "YeşimÇanta"
+
+[gold_bag]
+name = "AltınÇanta"
+
+[rosy_bag]
+name = "GülÇanta"
+
+[fragrant_bag]
+name = "KokuluÇanta"
+
+[glory]
+name = "Şan"
+
+[sunshine]
+name = "Günışığı"
+
+[violet_bag]
+name = "MenekşeÇanta"
+
+[nifty_bag]
+name = "ŞıkÇanta"
+
+[cotton_hood]
+name = "PamukKapşon"
+
+[bronze_hood]
+name = "BronzKapşon"
+
+[scarlet_hood]
+name = "AlKapşon"
+
+[cyan_hood]
+name = "SiyanKapşon"
+
+[wolf_hood]
+name = "KurtKapşon"
+
+[demon_hood]
+name = "İblisKapşon"
+
+[blaze_hood]
+name = "AlevKapşon"
+
+[purple_hood]
+name = "MorKapşon"
+
+[evil_hood]
+name = "KemKapşon"
+
+[ghost_hood]
+name = "HayaletKapşon"
+
+[force_hood]
+name = "KuvvetKapşon"
+
+[mighty_hood_121]
+name = "KudretliKapşon"
+
+[mighty_hood_122]
+name = "KudretliKapşon"
+
+[mighty_hood_123]
+name = "KudretliKapşon"
+
+[mighty_hood_124]
+name = "KudretliKapşon"
+
+[mighty_hood_125]
+name = "KudretliKapşon"
+
+[brilliant_hood_126]
+# name = "BrilliantHood"
+
+[brilliant_hood_127]
+name = "GörkemliKapşon"
+
+[brilliant_hood_128]
+name = "GörkemliKapşon"
+
+[brilliant_hood_129]
+name = "GörkemliKapşon"
+
+[brilliant_hood_130]
+name = "GörkemliKapşon"
+
+[power_hood_131]
+name = "GüçKapşonu"
+
+[power_hood_132]
+name = "GüçKapşonu"
+
+[power_hood_133]
+name = "GüçKapşonu"
+
+[power_hood_134]
+name = "GüçKapşonu"
+
+[power_hood_135]
+name = "GüçKapşonu"
+
+[nightmare_hood_136]
+name = "KabusKapşon"
+
+[nightmare_hood_137]
+name = "KabusKapşon"
+
+[nightmare_hood_138]
+name = "KabusKapşon"
+
+[nightmare_hood_139]
+name = "KabusKapşon"
+
+[nightmare_hood_140]
+name = "KabusKapşon"
+
+[leather_armor]
+name = "DeriZırh"
+
+[hard_armor]
+name = "KatıZırh"
+
+[breast_plate]
+name = "GöğüsTabaka"
+
+[gothic_plate]
+name = "GotikTabaka"
+
+[dipper_armor]
+name = "DipçiZırh"
+
+[demon_armor]
+name = "İblisZırh"
+
+[rage_armor]
+name = "GazapZırh"
+
+[sacred_armor]
+name = "KutsalZırh"
+
+[war_armor]
+name = "SavaşZırh"
+
+[dragon_armor]
+name = "EjderZırh"
+
+[conquest_armor]
+name = "FetihZırh"
+
+[mist_armor_121]
+name = "SisZırh"
+
+[mist_armor_122]
+name = "SisZırh"
+
+[mist_armor_123]
+name = "SisZırh"
+
+[mist_armor_124]
+name = "SisZırh"
+
+[mist_armor_125]
+name = "SisZırh"
+
+[wolf_armor_126]
+name = "KurtZırh"
+
+[wolf_armor_127]
+name = "KurtZırh"
+
+[wolf_armor_128]
+name = "KurtZırh"
+
+[wolf_armor_129]
+name = "KurtZırh"
+
+[wolf_armor_130]
+name = "KurtZırh"
+
+[wonder_armor_131]
+name = "KerametZırh"
+
+[wonder_armor_132]
+name = "KerametZırh"
+
+[wonder_armor_133]
+name = "KerametZırh"
+
+[wonder_armor_134]
+name = "KerametZırh"
+
+[wonder_armor_135]
+name = "KerametZırh"
+
+[obsidian_armor_136]
+name = "ObsidiyenZırh"
+
+[obsidian_armor_137]
+name = "ObsidiyenZırh"
+
+[obsidian_armor_138]
+name = "ObsidiyenZırh"
+
+[obsidian_armor_139]
+name = "ObsidiyenZırh"
+
+[obsidian_armor_140]
+name = "ObsidiyenZırh"
+
+[oxhide_armor]
+name = "ÖküzderisiZırh"
+
+[iron_armor]
+name = "DemirZırh"
+
+[bronze_armor]
+name = "BronzZırh"
+
+[steel_armor]
+name = "ÇelikZırh"
+
+[bright_armor]
+name = "ParlakZırh"
+
+[chained_armor]
+name = "ZincirliZırh"
+
+[light_armor]
+name = "HafifZırh"
+
+[lion_armor]
+name = "AslanZırh"
+
+[basalt_armor]
+name = "BazaltZırh"
+
+[ancient_armor]
+name = "AntikZırh"
+
+[phoenix_armor]
+name = "AnkaZırh"
+
+[seeker_armor_121]
+name = "ArayıcıZırhı"
+
+[seeker_armor_122]
+name = "ArayıcıZırhı"
+
+[seeker_armor_123]
+name = "ArayıcıZırhı"
+
+[seeker_armor_124]
+name = "ArayıcıZırhı"
+
+[seeker_armor_125]
+name = "ArayıcıZırhı"
+
+[blaze_armor_126]
+name = "AlevZırh"
+
+[blaze_armor_127]
+name = "AlevZırh"
+
+[blaze_armor_128]
+name = "AlevZırh"
+
+[blaze_armor_129]
+name = "AlevZırh"
+
+[blaze_armor_130]
+name = "AlevZırh"
+
+[kylin_armor_131]
+name = "KylinZırh"
+
+[kylin_armor_132]
+name = "KylinZırh"
+
+[kylin_armor_133]
+name = "KylinZırh"
+
+[kylin_armor_134]
+name = "KylinZırh"
+
+[kylin_armor_135]
+name = "KylinZırh"
+
+[imperious_armor_136]
+name = "ZorbaZırh"
+
+[imperious_armor_137]
+name = "ZorbaZırh"
+
+[imperious_armor_138]
+name = "ZorbaZırh"
+
+[imperious_armor_139]
+name = "ZorbaZırh"
+
+[imperious_armor_140]
+name = "ZorbaZırh"
+
+[coat]
+name = "Post"
+
+[dress]
+name = "Elbise"
+about = "Bu palto birleştirilemez."
+
+[intern_pirate_coat]
+name = "StajerKorsanPalto"
+about = "Bu palto birleştirilemez."
+
+[deerskin_coat]
+name = "GeyikderisiPost"
+
+[fox_coat]
+name = "TilkiPost"
+
+[wolf_coat]
+name = "KurtPost"
+
+[leopard_coat]
+name = "LeoparPost"
+
+[ape_coat]
+name = "MaymunPost"
+
+[gambeson]
+name = "Aketon"
+
+[shark_coat_87]
+name = "KeskinPost"
+
+[rhino_coat]
+name = "GergedanPost"
+
+[eagle_coat]
+name = "KartalPost"
+
+[dragon_coat]
+name = "EjderPost"
+
+[phoenix_jerkin]
+name = "AnkaPost"
+
+[blizzard_coat_121]
+name = "FırtınaPost"
+
+[blizzard_coat_122]
+name = "FırtınaPost"
+
+[blizzard_coat_123]
+name = "FırtınaPost"
+
+[blizzard_coat_124]
+name = "FırtınaPost"
+
+[blizzard_coat_125]
+name = "FırtınaPost"
+
+[aureate_coat_126]
+name = "IşılPost"
+
+[aureate_coat_127]
+name = "IşılPost"
+
+[aureate_coat_128]
+name = "IşılPost"
+
+[aureate_coat_129]
+name = "IşılPost"
+
+[aureate_coat_130]
+name = "IşılPost"
+
+[comfy_coat_131]
+name = "RahatPost"
+
+[comfy_coat_132]
+name = "RahatPost"
+
+[comfy_coat_133]
+name = "RahatPost"
+
+[comfy_coat_134]
+name = "RahatPost"
+
+[comfy_coat_135]
+name = "RahatPost"
+
+[welkin_coat_136]
+name = "GökkubbePost"
+
+[welkin_coat_137]
+name = "GökkubbePost"
+
+[welkin_coat_138]
+name = "GökkubbePost"
+
+[welkin_coat_139]
+name = "GökkubbePost"
+
+[welkin_coat_140]
+name = "GökkubbePost"
+
+[tao_robe]
+name = "TaoKaftan"
+
+[mask_robe]
+name = "MaskeKaftan"
+
+[taiji_robe]
+name = "YüceKaftan"
+
+[star_robe]
+name = "YıldızKaftan"
+
+[pure_gown]
+name = "SafKaftan"
+
+[power_gown]
+name = "GüçKaftan"
+
+[crane_vestment]
+name = "TurnaCübbe"
+
+[full_frock]
+name = "TamFrak"
+
+[royal_gown]
+name = "AsilKaftan"
+
+[conquest_gown]
+name = "FetihKaftan"
+
+[pine_robe]
+name = "ÇamKaftan"
+
+[robe_of_illusion_121]
+name = "İlüzyonKaftan"
+
+[robe_of_illusion_122]
+name = "İlüzyonKaftan"
+
+[robe_of_illusion_123]
+name = "İlüzyonKaftan"
+
+[robe_of_illusion_124]
+name = "İlüzyonKaftan"
+
+[robe_of_illusion_125]
+name = "İlüzyonKaftan"
+
+[honor_robe_126]
+name = "ŞerefKaftanı"
+
+[honor_robe_127]
+name = "ŞerefKaftanı"
+
+[honor_robe_128]
+name = "ŞerefKaftanı"
+
+[honor_robe_129]
+name = "ŞerefKaftanı"
+
+[honor_robe_130]
+name = "ŞerefKaftanı"
+
+[chaos_robe_131]
+name = "KaosKaftanı"
+
+[chaos_robe_132]
+name = "KaosKaftanı"
+
+[chaos_robe_133]
+name = "KaosKaftanı"
+
+[chaos_robe_134]
+name = "KaosKaftanı"
+
+[chaos_robe_135]
+name = "KaosKaftanı"
+
+[eternal_robe_136]
+name = "EbediKaftan"
+
+[eternal_robe_137]
+name = "EbediKaftan"
+
+[eternal_robe_138]
+name = "EbediKaftan"
+
+[eternal_robe_139]
+name = "EbediKaftan"
+
+[eternal_robe_140]
+name = "EbediKaftan"
+
+[lower_ninja_vest]
+name = "DüşükNinjaYelek"
+
+[middle_ninja_vest]
+name = "OrtaNinjaYelek"
+
+[master_ninja_vest]
+name = "UstaNinjaYelek"
+
+[chain_vest]
+name = "ZincirYelek"
+
+[myth_vest]
+name = "EfsaneYelek"
+
+[wolf_vest]
+name = "KurtYelek"
+
+[tiger_vest]
+name = "KaplanYelek"
+
+[bear_vest]
+name = "AyıYelek"
+
+[moon_vest]
+name = "AyYelek"
+
+[condor_vest]
+name = "AkbabaYelek"
+
+[owl_vest]
+name = "BaykuşYelek"
+
+[stellar_vest_121]
+name = "YıldızlıYelek"
+
+[stellar_vest_122]
+name = "YıldızlıYelek"
+
+[stellar_vest_123]
+name = "YıldızlıYelek"
+
+[stellar_vest_124]
+name = "YıldızlıYelek"
+
+[stellar_vest_125]
+name = "YıldızlıYelek"
+
+[fury_vest_126]
+name = "ÖfkeliYelek"
+
+[fury_vest_127]
+name = "ÖfkeliYelek"
+
+[fury_vest_128]
+name = "ÖfkeliYelek"
+
+[fury_vest_129]
+name = "ÖfkeliYelek"
+
+[fury_vest_130]
+name = "ÖfkeliYelek"
+
+[dusk_vest_131]
+# name = "DuskVest"
+
+[dusk_vest_132]
+name = "GölgeliYelek"
+
+[dusk_vest_133]
+name = "GölgeliYelek"
+
+[dusk_vest_134]
+name = "GölgeliYelek"
+
+[dusk_vest_135]
+name = "GölgeliYelek"
+
+[nightmare_vest_136]
+name = "KabusYelek"
+
+[nightmare_vest_137]
+name = "KabusYelek"
+
+[nightmare_vest_138]
+name = "KabusYelek"
+
+[nightmare_vest_139]
+name = "KabusYelek"
+
+[nightmare_vest_140]
+name = "KabusYelek"
+
+[burlap_frock]
+name = "ÇuvalBeziFrak"
+
+[cotton_frock]
+name = "PamukFrak"
+
+[spun_gold_frock]
+name = "BükülüAltınFrak"
+
+[silk_frock]
+name = "İpekFrak"
+
+[radiant_frock]
+name = "IşıyanFrak"
+# about = "A traditional habit worn by Monks and Saints."
+
+[friar_s_frock]
+name = "RahipFrağı"
+
+[cloud_frock]
+name = "BulutFrak"
+
+[tough_frock]
+name = "SertFrak"
+
+[frock_of_ages]
+name = "KadimFrak"
+
+[wrap_of_divine_justice]
+name = "İlahiAdaletŞalı"
+
+[robe_of_the_buddha]
+name = "BudistKaftanı"
+
+[asuras_frock_121]
+name = "AsuraFrağı"
+
+[asuras_frock_122]
+name = "AsuraFrağı"
+
+[asuras_frock_123]
+name = "AsuraFrağı"
+
+[asuras_frock_124]
+name = "AsuraFrağı"
+
+[asuras_frock_125]
+name = "AsuraFrağı"
+
+[frock_of_heavenly_bliss_126]
+name = "SemaviSaadetFrağı"
+
+[frock_of_heavenly_bliss_127]
+name = "SemaviSaadetFrağı"
+
+[frock_of_heavenly_bliss_128]
+name = "SemaviSaadetFrağı"
+
+[frock_of_heavenly_bliss_129]
+name = "SemaviSaadetFrağı"
+
+[frock_of_heavenly_bliss_130]
+name = "SemaviSaadetFrağı"
+
+[white_lotus_frock_131]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_132]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_133]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_134]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_135]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_136]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_137]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_138]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_139]
+name = "BeyazNilüferFrak"
+
+[white_lotus_frock_140]
+name = "BeyazNilüferFrak"
+
+[new_year_coat_0_coat]
+name = "YeniyılPostu"
+about = "[Bahar Festivali] Sabit"
+
+[new_year_coat_0_clothes_2]
+name = "YeniyılPostu"
+about = "[Yeni Yıl Görevi] Yükseltme yapılamayan özel kıyafetler."
+
+[phoenix_dress]
+name = "AnkaElbise"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[elegant_dress]
+name = "ŞıkElbise"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[celestial_dress]
+name = "GökçeElbise"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[wedding_dress]
+name = "DüğünElbisesi"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[manchu_dress]
+name = "MançuElbisesi"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[dark_robe]
+name = "KoyuKaftan"
+about = "Yükseltme yapılamayan özel kıyafetler."
+
+[recruit_coat]
+name = "AcemiPalto"
+
+[ripple_coat]
+name = "KetenPalto"
+
+[wave_coat]
+name = "DalgaPalto"
+
+[billow_coat]
+name = "KasırgaPalto"
+
+[abyss_coat]
+name = "DerinPalto"
+
+[hunting_coat]
+name = "AvcıPalto"
+
+[tide_coat]
+name = "GelgitPalto"
+
+[ocean_coat]
+name = "OkyanusPalto"
+
+[tuna_coat]
+name = "TunaPalto"
+
+[shark_coat_110]
+name = "KöpekbalığıPalto"
+
+[whale_coat]
+name = "BalinaPalto"
+
+[black_dragon_coat_121]
+name = "SiyahEjderPalto"
+
+[black_dragon_coat_122]
+name = "SiyahEjderPalto"
+
+[black_dragon_coat_123]
+name = "SiyahEjderPalto"
+
+[black_dragon_coat_124]
+name = "SiyahEjderPalto"
+
+[black_dragon_coat_125]
+name = "SiyahEjderPalto"
+
+[shadow_dragon_coat_126]
+name = "GölgeEjderPalto"
+
+[shadow_dragon_coat_127]
+name = "GölgeEjderPalto"
+
+[shadow_dragon_coat_128]
+name = "GölgeEjderPalto"
+
+[shadow_dragon_coat_129]
+name = "GölgeEjderPalto"
+
+[shadow_dragon_coat_130]
+name = "GölgeEjderPalto"
+
+[dark_dragon_coat_131]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_132]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_133]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_134]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_135]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_136]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_137]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_138]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_139]
+name = "KoyuEjderPalto"
+
+[dark_dragon_coat_140]
+name = "KoyuEjderPalto"
+
+[wooden_headband]
+name = "AğaçSaçbandı"
+
+[vine_headband]
+name = "AsmaSaçmabandı"
+
+[twine_headband]
+name = "BükmeSaçbandı"
+
+[rose_headband]
+name = "GülSaçbandı"
+
+[pearl_headband]
+name = "İnciSaçbandı"
+
+[firesilk_band]
+name = "AteşipekBant"
+
+[maple_headband]
+name = "AkçaSaçbandı"
+
+[orchid_headband]
+name = "OrkideSaçbandı"
+
+[frost_headband]
+name = "DonukSaçbandı"
+
+[golden_headband]
+name = "AltınSaçbandı"
+
+[prism_headband]
+name = "PrizmaSaçbandı"
+
+[roaring_headband_121]
+name = "UğultuKafabandı"
+
+[roaring_headband_122]
+name = "UğultuKafabandı"
+
+[roaring_headband_123]
+name = "UğultuKafabandı"
+
+[roaring_headband_124]
+name = "UğultuKafabandı"
+
+[roaring_headband_125]
+name = "UğultuKafabandı"
+
+[blessed_headband_126]
+name = "KutsanmışKafabandı"
+
+[blessed_headband_127]
+name = "KutsanmışKafabandı"
+
+[blessed_headband_128]
+name = "KutsanmışKafabandı"
+
+[blessed_headband_129]
+name = "KutsanmışKafabandı"
+
+[blessed_headband_130]
+name = "KutsanmışKafabandı"
+
+[phoenix_headband_131]
+name = "AnkaKafabandı"
+
+[phoenix_headband_132]
+name = "AnkaKafabandı"
+
+[phoenix_headband_133]
+name = "AnkaKafabandı"
+
+[phoenix_headband_134]
+name = "AnkaKafabandı"
+
+[phoenix_headband_135]
+name = "AnkaKafabandı"
+
+[dragon_headband_136]
+name = "EjderKafabandı"
+
+[dragon_headband_137]
+name = "EjderKafabandı"
+
+[dragon_headband_138]
+name = "EjderKafabandı"
+
+[dragon_headband_139]
+name = "EjderKafabandı"
+
+[dragon_headband_140]
+name = "EjderKafabandı"
+
+[feather_plume]
+name = "KuşTüyü"
+
+[emerald_plume]
+name = "ZümrütKuştüyü"
+
+[violet_plume]
+name = "MenekşeKuştüyü"
+
+[fire_plume]
+name = "AteşKuştüyü"
+
+[arctic_plume]
+name = "KutupKuştüyü"
+
+[royal_plume]
+name = "AsilKuştüyü"
+
+[swan_plume]
+name = "KuğuTüyü"
+
+[tassle_plume]
+name = "PüskülKuştüyü"
+
+[flower_plume]
+name = "ÇiçekKuştüyü"
+
+[forest_plume]
+name = "OrmanKuştüyü"
+
+[phoenix_plume]
+name = "AnkaKuştüyü"
+
+[welkin_plume_121]
+name = "GökselKuştüyü"
+
+[welkin_plume_122]
+name = "GökselKuştüyü"
+
+[welkin_plume_123]
+name = "GökselKuştüyü"
+
+[welkin_plume_124]
+name = "GökselKuştüyü"
+
+[welkin_plume_125]
+name = "GökselKuştüyü"
+
+[luna_plume_126]
+name = "LunaKuştüyü"
+
+[luna_plume_127]
+name = "LunaKuştüyü"
+
+[luna_plume_128]
+name = "LunaKuştüyü"
+
+[luna_plume_129]
+name = "LunaKuştüyü"
+
+[luna_plume_130]
+name = "LunaKuştüyü"
+
+[thunder_plume_131]
+name = "ŞimşekKuştüyü"
+
+[thunder_plume_132]
+name = "ŞimşekKuştüyü"
+
+[thunder_plume_133]
+name = "ŞimşekKuştüyü"
+
+[thunder_plume_134]
+name = "ŞimşekKuştüyü"
+
+[thunder_plume_135]
+name = "ŞimşekKuştüyü"
+
+[heaven_plume_136]
+# name = "HeavenPlume"
+
+[heaven_plume_137]
+name = "CennetKuştüyü"
+
+[heaven_plume_138]
+name = "CennetKuştüyü"
+
+[heaven_plume_139]
+name = "CennetKuştüyü"
+
+[heaven_plume_140]
+name = "CennetKuştüyü"
+
+[bronze_headband]
+name = "BronzKafabandı"
+
+[dharma_headband]
+name = "ErdemKafabandı"
+
+[headband_of_wisdom]
+name = "BilgelikKafabandı"
+
+[headband_of_obedience]
+name = "İtaatKafabandı"
+
+[spiked_headband]
+name = "DikenliKafabandı"
+# about = "A traditional Headband worn by Monks and Saints."
+
+[pure_headband]
+name = "SaltKafabandı"
+
+[headband_of_repentance]
+name = "TövbeKafabandı"
+
+[martyr_s_headband]
+name = "ŞehitKafabandı"
+
+[headband_of_holy_light]
+name = "KutsalIşıklıKafabandı"
+
+[visionary_s_headband]
+name = "ÖnseziliKafabandı"
+
+[headband_of_the_buddha]
+name = "BudistKafabandı"
+
+[pilgrims_cap_121]
+name = "HacıBaşlığı"
+
+[pilgrims_cap_122]
+name = "HacıBaşlığı"
+
+[pilgrims_cap_123]
+name = "HacıBaşlığı"
+
+[pilgrims_cap_124]
+name = "HacıBaşlığı"
+
+[pilgrims_cap_125]
+name = "HacıBaşlığı"
+
+[cap_of_nirvana_126]
+name = "NirvanaBaşlığı"
+
+[cap_of_nirvana_127]
+name = "NirvanaBaşlığı"
+
+[cap_of_nirvana_128]
+name = "NirvanaBaşlığı"
+
+[cap_of_nirvana_129]
+name = "NirvanaBaşlığı"
+
+[cap_of_nirvana_130]
+name = "NirvanaBaşlığı"
+
+[vimalakirti_cap_131]
+name = "VimalakirtiBaşlığı"
+
+[vimalakirti_cap_132]
+name = "VimalakirtiBaşlığı"
+
+[vimalakirti_cap_133]
+name = "VimalakirtiBaşlığı"
+
+[vimalakirti_cap_134]
+name = "VimalakirtiBaşlığı"
+
+[vimalakirti_cap_135]
+name = "VimalakirtiBaşlığı"
+
+[xumi_cap_136]
+name = "ŞümiBaşlığı"
+
+[xumi_cap_137]
+name = "ŞümiBaşlığı"
+
+[xumi_cap_138]
+name = "ŞümiBaşlığı"
+
+[xumi_cap_139]
+name = "ŞümiBaşlığı"
+
+[xumi_cap_140]
+name = "ŞümiBaşlığı"
+
+[patrol_headgear]
+name = "DevriyeKafalık"
+
+[seeker_headgear]
+name = "AryanKafalık"
+
+[guard_hat]
+name = "MuhafızŞapka"
+
+[wave_hat]
+name = "DalgaŞapka"
+
+[billow_hat]
+name = "KasırgaŞapka"
+
+[tranquil_hat]
+name = "DurgunŞapka"
+
+[calm_hat]
+name = "SakinŞapka"
+
+[ocean_spirit_hat]
+name = "OkyanusRuhuŞapka"
+
+[cruelty_hat]
+name = "ZulümŞapka"
+
+[wave_breaker_hat]
+name = "DalgaKıranŞapka"
+
+[cunning_hat]
+name = "KurnazŞapka"
+
+[feather_hat_121]
+name = "TüyŞapka"
+
+[feather_hat_122]
+name = "TüyŞapka"
+
+[feather_hat_123]
+name = "TüyŞapka"
+
+[feather_hat_124]
+name = "TüyŞapka"
+
+[feather_hat_125]
+name = "TüyŞapka"
+
+[blaze_hat_126]
+name = "AlevŞapka"
+
+[blaze_hat_127]
+name = "AlevŞapka"
+
+[blaze_hat_128]
+name = "AlevŞapka"
+
+[blaze_hat_129]
+name = "AlevŞapka"
+
+[blaze_hat_130]
+name = "AlevŞapka"
+
+[rudder_hat_131]
+name = "DümenŞapka"
+
+[rudder_hat_132]
+name = "DümenŞapka"
+
+[rudder_hat_133]
+name = "DümenŞapka"
+
+[rudder_hat_134]
+name = "DümenŞapka"
+
+[rudder_hat_135]
+name = "DümenŞapka"
+
+[dominator_hat_136]
+name = "HakimŞapka"
+
+[dominator_hat_137]
+name = "HakimŞapka"
+
+[dominator_hat_138]
+name = "HakimŞapka"
+
+[dominator_hat_139]
+name = "HakimŞapka"
+
+[dominator_hat_140]
+name = "HakimŞapka"
+
+[tidal_hood]
+name = "GelgitKapşon"
+
+[sailing_hood]
+name = "YelkenKapşon"
+
+[sailor_hood]
+name = "YelkenKapşon"
+
+[cruise_hood]
+name = "DümenKapşon"
+
+[boa_skin_hood]
+name = "Yılan-DerisiKapşon"
+
+[blinding_hood]
+name = "KöredenKapşon"
+
+[viking_hood]
+name = "VikingKapşon"
+
+[cape_hood]
+name = "KapKapşon"
+
+[surfer_hood]
+name = "SörfçüKapşon"
+
+[caribbean_hood]
+name = "KarayipKapşon"
+
+[waving_hood]
+name = "DalgaKapşon"
+
+[vanquisher_hood_121]
+name = "GalipKapşon"
+
+[vanquisher_hood_122]
+name = "GalipKapşon"
+
+[vanquisher_hood_123]
+name = "GalipKapşon"
+
+[vanquisher_hood_124]
+name = "GalipKapşon"
+
+[vanquisher_hood_125]
+name = "GalipKapşon"
+
+[assassins_hood_126]
+name = "SuikastçıKapşonu"
+
+[assassins_hood_127]
+name = "SuikastçıKapşonu"
+
+[assassins_hood_128]
+name = "SuikastçıKapşonu"
+
+[assassins_hood_129]
+name = "SuikastçıKapşonu"
+
+[assassins_hood_130]
+name = "SuikastçıKapşonu"
+
+[slavers_hood_131]
+name = "KöleKapşonu"
+
+[slavers_hood_132]
+name = "KöleKapşonu"
+
+[slavers_hood_133]
+name = "KöleKapşonu"
+
+[slavers_hood_134]
+name = "KöleKapşonu"
+
+[slavers_hood_135]
+name = "KöleKapşonu"
+
+[piece_rogers_hood_136]
+name = "KorsanKralKapşonu"
+
+[piece_rogers_hood_137]
+name = "KorsanKralKapşonu"
+
+[piece_rogers_hood_138]
+name = "KorsanKralKapşonu"
+
+[piece_rogers_hood_139]
+name = "KorsanKralKapşonu"
+
+[piece_rogers_hood_140]
+name = "KorsanKralKapşonu"
+
+[iron_ring]
+name = "DemirYüzük"
+
+[copper_ring]
+name = "BakırYüzük"
+
+[silver_ring]
+name = "GümüşYüzük"
+
+[gold_ring]
+name = "AltınYüzük"
+
+[amethyst_ring]
+name = "AmetistYüzük"
+
+[ivory_ring]
+name = "FildişiYüzük"
+
+[jade_ring]
+name = "YeşimYüzük"
+
+[pearl_ring]
+name = "İnciYüzük"
+
+[agate_ring]
+name = "AkikYüzük"
+
+[crystal_ring]
+name = "KristalYüzük"
+
+[diamond_ring]
+name = "ElmasYüzük"
+
+[dragon_ring]
+name = "EjderYüzük"
+
+[crying_ring]
+name = "ÇığlıkYüzük"
+
+[honor]
+name = "Onur"
+
+[thunder_126]
+name = "Yıldırım"
+
+[chant_ring]
+name = "İlahiYüzük"
+
+[crimson_ring]
+name = "KoyukırmızıYüzük"
+
+[porcelain_ring]
+name = "PorselenYüzük"
+
+[jade_heavy_ring]
+name = "YeşimAğıryüzük"
+
+[brass_heavy_ring]
+name = "PirinçAğıryüzük"
+
+[ivory_heavy_ring]
+name = "FildişiAğıryüzük"
+
+[bone_heavy_ring]
+name = "KemikAğıryüzük"
+
+[dark_heavy_ring]
+name = "KoyuAğıryüzük"
+
+[red_heavy_ring]
+name = "KırmızıAğıryüzük"
+
+[wavy_heavy_ring]
+name = "DalgalıAğıryüzük"
+
+[jet_heavy_ring]
+name = "JetAğıryüzük"
+
+[agate_heavy_ring]
+name = "AkikAğırYüzük"
+
+[divine_heavy_ring]
+name = "KutsalAğıryüzük"
+
+[crying_heavy_ring]
+name = "ÇığlıkAğıryüzük"
+
+[faith]
+name = "İtikat"
+
+[volcano]
+name = "Volkan"
+
+[ripple_heavy_ring]
+name = "DalgacıkAğırYüzük"
+
+[vigorous_heavy_ring]
+name = "GüçlüAğırYüzük"
+
+[wood_bracelet]
+name = "Ağa?Bilezik"
+
+[peach_bracelet]
+name = "ŞeftaliBilezik"
+
+[pure_bracelet]
+name = "SafBilezik"
+
+[brass_bracelet]
+name = "PirinçBilezik"
+
+[gold_bracelet]
+name = "AltınBilezik"
+
+[violet_bracelet]
+name = "MenekşeBilezik"
+
+[bone_bracelet]
+name = "KemikBilezik"
+
+[cyanite_bracelet]
+name = "SiyanitBilezik"
+
+[jade_bracelet]
+name = "YeşimBilezik"
+
+[blue_bracelet]
+name = "MaviBilezik"
+
+[dark_bracelet]
+name = "KoyuBilezik"
+
+[diamond_bracelet]
+name = "ElmasBilezik"
+
+[shining_bracelet]
+name = "ParlakBilezik"
+
+[triumph]
+name = "Zafer"
+
+[lightning]
+name = "Şimşek"
+
+[dragon_bracelet]
+name = "EjderBilezik"
+
+[wyvern_bracelet]
+name = "KanatlıEjderBilezik"
+
+[oxhide_boots]
+name = "ÖküzderisiBot"
+
+[deerskin_boots]
+name = "GeyikderisiBot"
+
+[soft_boots]
+name = "YumuşakBot"
+
+[eagle_boots]
+name = "KartalBot"
+
+[light_boots]
+name = "HafifBot"
+
+[crocodile_boots]
+name = "TimsahBot"
+
+[snakeskin_boots]
+name = "YılanderisiBot"
+
+[tiger_boots]
+name = "KaplanBot"
+
+[leopard_boots]
+name = "LeoparBot"
+
+[kylin_boots]
+name = "KylinBot"
+
+[deft_boots]
+name = "UstaBot"
+
+[magic_boots]
+name = "SihirliBot"
+
+[freedom]
+name = "Özgürlük"
+
+[blizzard]
+name = "KarFırtınası"
+
+[steel_blade]
+name = "ÇelikKılıç"
+
+[leaf_blade]
+name = "YaprakKılıç"
+
+[demon_blade]
+name = "İblisKılıç"
+
+[light_blade]
+name = "HafifKılıç"
+
+[falchion]
+name = "OrakKılıç"
+
+[broad_sword]
+name = "GenişKılıç"
+
+[strange_blade]
+name = "GaripKılıç"
+
+[cutlass]
+name = "KıvrıkKılıç"
+
+[amethyst_blade]
+name = "AmetistKılıç"
+
+[moon_blade]
+name = "AyKılıç"
+
+[cold_blade]
+name = "SoğukKılıç"
+
+[ataghan]
+name = "Yatağan"
+
+[dear_blade]
+name = "DeğerliKılıç"
+
+[sparrow_blade]
+name = "SerçeKılıç"
+
+[dragon_blade]
+name = "EjderKılıç"
+
+[heavy_blade]
+name = "AğırKılıç"
+
+[tulwar]
+name = "HintKılıcı"
+
+[god_blade]
+name = "RabKılıcı"
+
+[sharp_blade]
+name = "KeskinKılıç"
+
+[rainbow_blade]
+name = "GökkuşağıKılıç"
+
+[sun_blade]
+name = "GüneşKılıç"
+
+[mythic_blade]
+name = "EfsaneKılıç"
+
+[conquest_blade]
+name = "FetihKılıç"
+
+[frost_blade_120]
+name = "AyazKılıç"
+
+[frost_blade_121]
+name = "AyazKılıç"
+
+[frost_blade_122]
+name = "AyazKılıç"
+
+[frost_blade_123]
+name = "AyazKılıç"
+
+[frost_blade_124]
+name = "AyazKılıç"
+
+[burning_blade_125]
+name = "YanarKılıç"
+
+[burning_blade_126]
+name = "YanarKılıç"
+
+[lucky_blade]
+name = "ŞanslıKılıç"
+about = "Özellikle yeni oyuncular için. Seviye 5 olduğunda daha güçlü silahlarla değiştir."
+
+[burning_blade_127]
+name = "YanarKılıç"
+
+[burning_blade_128]
+name = "YanarKılıç"
+
+[burning_blade_129]
+name = "YanarKılıç"
+
+[buried_blade]
+name = "GizliKılıç"
+
+[asura_blade_131]
+name = "AsuraKılıç"
+
+[asura_blade_132]
+name = "AsuraKılıç"
+
+[asura_blade_133]
+name = "AsuraKılıç"
+
+[asura_blade_134]
+name = "AsuraKılıç"
+
+[asura_blade_135]
+name = "AsuraKılıç"
+
+[sky_blade_136]
+name = "GökKılıç"
+
+[sky_blade_137]
+name = "GökKılıç"
+
+[sky_blade_138]
+name = "GökKılıç"
+
+[sky_blade_139]
+name = "GökKılıç"
+
+[sky_blade_140]
+name = "GökKılıç"
+
+[van_sword]
+name = "BaşPala"
+
+[spring_sword]
+name = "BaharPala"
+
+[dark_sword]
+name = "KoyuPala"
+
+[bright_sword]
+name = "ParlakPala"
+
+[crystal_sword]
+name = "KristalPala"
+
+[fire_sword]
+name = "AteşPala"
+
+[basalt_sword]
+name = "BazaltPala"
+
+[mount_sword]
+name = "DuraçPala"
+
+[peace_sword]
+name = "BarışPala"
+
+[fang_sword]
+name = "UzundişPala"
+
+[mirrored_sword]
+name = "AynalıPala"
+
+[claymore]
+name = "ÇiftliPala"
+
+[wanderer_sword]
+name = "AvarePala"
+
+[shark_sword]
+name = "KeskinPala"
+
+[light_sword]
+name = "HafifPala"
+
+[twin_sword]
+name = "İkizPala"
+
+[rainbow_sword]
+name = "GökkuşağıPala"
+
+[long_sword]
+name = "UzunPala"
+
+[dragon_sword]
+name = "UzunPala"
+
+[loyal_sword]
+name = "SadıkPala"
+
+[flying_sword]
+name = "UçanPala"
+
+[pure_sword]
+name = "SafPala"
+
+[deep_sword]
+name = "DerinPala"
+
+[royal_sword_120]
+name = "AsilPala"
+
+[royal_sword_121]
+name = "AsilPala"
+
+[royal_sword_122]
+name = "AsilPala"
+
+[royal_sword_123]
+name = "AsilPala"
+
+[royal_sword_124]
+name = "AsilPala"
+
+[sword_of_destroy_125]
+name = "YıkıcıPala"
+
+[sword_of_destroy_126]
+name = "YıkıcıPala"
+
+[sword_of_destroy_127]
+name = "YıkıcıPala"
+
+[sword_of_destroy_128]
+name = "YıkıcıPala"
+
+[sword_of_destroy_129]
+name = "YıkıcıPala"
+
+[king_of_sword]
+name = "KralPala"
+
+[phantom_sword_131]
+name = "FantomKılıç"
+
+[phantom_sword_132]
+name = "FantomKılıç"
+
+[phantom_sword_133]
+name = "FantomKılıç"
+
+[phantom_sword_134]
+name = "FantomKılıç"
+
+[phantom_sword_135]
+name = "FantomKılıç"
+
+[squall_sword_136]
+name = "KasırgaPala"
+
+[squall_sword_137]
+name = "KasırgaPala"
+
+[squall_sword_138]
+name = "KasırgaPala"
+
+[squall_sword_139]
+name = "KasırgaPala"
+
+[squall_sword_140]
+name = "KasırgaPala"
+
+[peach_backsword]
+name = "HoşMeç"
+
+[spell_backsword]
+name = "TılsımMeç"
+
+[just_backsword]
+name = "SadeceMeç"
+
+[lunar_backsword]
+name = "AyMeç"
+
+[rose_backsword]
+name = "GülMeç"
+
+[end_backsword]
+name = "SonMeç"
+
+[iron_backsword]
+name = "DemirMeç"
+
+[copper_backsword]
+name = "BakırMeç"
+
+[star_backsword]
+name = "YıldızMeç"
+
+[great_backsword]
+name = "HarikaMeç"
+
+[light_backsword]
+name = "HafifMeç"
+
+[spring_backsword]
+name = "BaharMeç"
+
+[sun_backsword]
+name = "GüneşMeç"
+
+[war_backsword]
+name = "SavaşMeç"
+
+[ori_backsword]
+name = "OriMeç"
+
+[cloud_backsword]
+name = "BulutMeç"
+
+[wind_backsword]
+name = "RüzgarMeç"
+
+[thun_backsword]
+name = "ŞimşekMeç"
+
+[con_backsword]
+name = "KazıkMeç"
+
+[real_backsword_120]
+name = "GerçekMeç"
+
+[real_backsword_121]
+name = "GerçekMeç"
+
+[real_backsword_122]
+name = "GerçekMeç"
+
+[real_backsword_123]
+name = "GerçekMeç"
+
+[real_backsword_124]
+name = "GerçekMeç"
+
+[godly_backsword_125]
+name = "RabbaniMeç"
+
+[godly_backsword_126]
+name = "RabbaniMeç"
+
+[lucky_backsword]
+name = "ŞanslıMeç"
+about = "Özellikle yeni oyuncular için. Seviye 5 olduğunda daha güçlü silahlarla değiştir."
+
+[godly_backsword_127]
+name = "RabbaniMeç"
+
+[godly_backsword_128]
+name = "RabbaniMeç"
+
+[godly_backsword_129]
+name = "RabbaniMeç"
+
+[king_of_backsword]
+name = "KralMeç"
+
+[bodhi_sword_131]
+name = "BudistPalası"
+
+[bodhi_sword_132]
+name = "BudistPalası"
+
+[bodhi_sword_133]
+name = "BudistPalası"
+
+[bodhi_sword_134]
+name = "BudistPalası"
+
+[bodhi_sword_135]
+name = "BudistPalası"
+
+[supreme_sword_136]
+name = "GüzelPala"
+
+[supreme_sword_137]
+name = "GüzelPala"
+
+[supreme_sword_138]
+name = "GüzelPala"
+
+[supreme_sword_139]
+name = "GüzelPala"
+
+[supreme_sword_140]
+name = "GüzelPala"
+
+[short_hook]
+name = "KısaKanca"
+
+[bronze_hook]
+name = "BronzKanca"
+
+[iron_hook]
+name = "DemirKanca"
+
+[steel_hook]
+name = "ÇelikKanca"
+
+[safe_hook]
+name = "GüvenliKanca"
+
+[warrior_hook]
+name = "SavaşçıKanca"
+
+[sharp_hook]
+name = "KeskinKanca"
+
+[crescent_hook]
+name = "AyçaKanca"
+
+[phoenix_hook]
+name = "AnkaKanca"
+
+[antler_hook]
+name = "BoynuzKanca"
+
+[scorpion_hook]
+name = "AkrepKanca"
+
+[tiger_hook]
+name = "KaplanKanca"
+
+[centipede_hook]
+name = "KırkayakKanca"
+
+[snake_hook]
+name = "YılanKanca"
+
+[gold_hook]
+name = "AltınKanca"
+
+[passion_hook]
+name = "TutkuKanca"
+
+[sad_hook]
+name = "MahzunKanca"
+
+[wish_hook]
+name = "DilekKanca"
+
+[peace_hook]
+name = "BarışKanca"
+
+[demon_hook]
+name = "İblisKanca"
+
+[intoxicated_hook]
+name = "AyyaşKanca"
+
+[king_hook]
+name = "KralKanca"
+
+[magic_hook_115]
+name = "SihirliKanca"
+
+[magic_hook_120]
+name = "SihirliKanca"
+
+[magic_hook_121]
+name = "SihirliKanca"
+
+[magic_hook_122]
+name = "SihirliKanca"
+
+[magic_hook_123]
+name = "SihirliKanca"
+
+[magic_hook_124]
+name = "SihirliKanca"
+
+[magic_hook_125]
+name = "SihirliKanca"
+
+[magic_hook_126]
+name = "SihirliKanca"
+
+[magic_hook_127]
+name = "SihirliKanca"
+
+[magic_hook_128]
+name = "SihirliKanca"
+
+[magic_hook_129]
+name = "SihirliKanca"
+
+[magic_hook_130]
+name = "SihirliKanca"
+
+[empyrean_hook_131]
+name = "GökKancası"
+
+[empyrean_hook_132]
+name = "GökKancası"
+
+[empyrean_hook_133]
+name = "GökKancası"
+
+[empyrean_hook_134]
+name = "GökKancası"
+
+[empyrean_hook_135]
+name = "GökKancası"
+
+[empyrean_hook_136]
+name = "GökKancası"
+
+[empyrean_hook_137]
+name = "GökKancası"
+
+[empyrean_hook_138]
+name = "GökKancası"
+
+[empyrean_hook_139]
+name = "GökKancası"
+
+[empyrean_hook_140]
+name = "GökKancası"
+
+[thorn_whip]
+name = "DikenliKamçı"
+
+[nameless_whip]
+name = "İsimsizKamçı"
+
+[knurl_whip]
+name = "ÇentikliKamçı"
+
+[iron_mace]
+name = "DemirTopuz"
+
+[square_mace]
+name = "KareTopuz"
+
+[round_mace]
+name = "YuvarlakTopuz"
+
+[strong_whip]
+name = "GüçlüKamçı"
+
+[bronze_whip]
+name = "BronzKamçı"
+
+[shaolin_mace]
+name = "ŞaolinTopuz"
+
+[twin_whip]
+name = "İkizKamçı"
+
+[leopard_whip]
+name = "LeoparKamçı"
+
+[steel_whip]
+name = "ÇelikKamçı"
+
+[general_whip]
+name = "GeneralKamçı"
+
+[shining_whip]
+name = "ParlakKamçı"
+
+[loyal_whip]
+name = "SadıkKamçı"
+
+[silver_mace]
+name = "GümüşTopuz"
+
+[tiger_whip]
+name = "KaplanKamçı"
+
+[fire_whip]
+name = "AteşKamçı"
+
+[silver_whip]
+name = "GümüşKamçı"
+
+[lightning_whip]
+name = "ŞimşekKamçı"
+
+[dragon_whip]
+name = "EjderKamçı"
+
+[fearless_whip]
+name = "KorkusuzKamçı"
+
+[lord_whip_115]
+name = "LordKamçı"
+
+[lord_whip_120]
+name = "LordKamçı"
+
+[lord_whip_121]
+name = "LordKamçı"
+
+[lord_whip_122]
+name = "LordKamçı"
+
+[lord_whip_123]
+name = "LordKamçı"
+
+[lord_whip_124]
+name = "LordKamçı"
+
+[lord_whip_125]
+name = "LordKamçı"
+
+[lord_whip_126]
+name = "LordKamçı"
+
+[lord_whip_127]
+name = "LordKamçı"
+
+[lord_whip_128]
+name = "LordKamçı"
+
+[lord_whip_129]
+name = "LordKamçı"
+
+[lord_whip_130]
+name = "LordKamçı"
+
+[thunder_whip_131]
+name = "GürleyenKamçı"
+
+[thunder_whip_132]
+name = "GürleyenKamçı"
+
+[thunder_whip_133]
+name = "GürleyenKamçı"
+
+[thunder_whip_134]
+name = "GürleyenKamçı"
+
+[thunder_whip_135]
+name = "GürleyenKamçı"
+
+[thunder_whip_136]
+name = "GürleyenKamçı"
+
+[thunder_whip_137]
+name = "GürleyenKamçı"
+
+[thunder_whip_138]
+name = "GürleyenKamçı"
+
+[thunder_whip_139]
+name = "GürleyenKamçı"
+
+[thunder_whip_140]
+name = "GürleyenKamçı"
+
+[sharp_axe]
+name = "KeskinBalta"
+
+[heavy_axe]
+name = "AğırBalta"
+
+[broad_axe]
+name = "GenişBalta"
+
+[bronze_axe]
+name = "BronzBalta"
+
+[hand_axe]
+name = "ElliBalta"
+
+[steel_axe]
+name = "ÇelikBalta"
+
+[phoenix_axe]
+name = "AnkaBalta"
+
+[emei_axe]
+name = "EmeiBalta"
+
+[shaolin_axe]
+name = "ŞaolinBalta"
+
+[peace_axe]
+name = "BarışBalta"
+
+[war_axe]
+name = "SavaşBalta"
+
+[tornado_axe]
+name = "TornadoBalta"
+
+[lightning_axe]
+name = "ŞimşekBalta"
+
+[leopard_axe]
+name = "LeoparBalta"
+
+[tiger_axe]
+name = "KaplanBalta"
+
+[silver_axe]
+name = "GümüşBalta"
+
+[striped_axe]
+name = "ŞeritliBalta"
+
+[tusk_axe]
+name = "FildişiBalta"
+
+[basalt_axe]
+name = "BazaltBalta"
+
+[gold_axe]
+name = "AltınBalta"
+
+[diamond_axe]
+name = "ElmasBalta"
+
+[hatchet]
+name = "KüçükBalta"
+
+[military_axe_115]
+name = "AskeriBalta"
+
+[military_axe_120]
+name = "AskeriBalta"
+
+[military_axe_121]
+name = "AskeriBalta"
+
+[military_axe_122]
+name = "AskeriBalta"
+
+[military_axe_123]
+name = "AskeriBalta"
+
+[military_axe_124]
+name = "AskeriBalta"
+
+[military_axe_125]
+name = "AskeriBalta"
+
+[military_axe_126]
+name = "AskeriBalta"
+
+[military_axe_127]
+name = "AskeriBalta"
+
+[military_axe_128]
+name = "AskeriBalta"
+
+[military_axe_129]
+name = "AskeriBalta"
+
+[military_axe_130]
+name = "AskeriBalta"
+
+[wyvern_axe_131]
+name = "EjderBalta"
+
+[wyvern_axe_132]
+name = "EjderBalta"
+
+[wyvern_axe_133]
+name = "EjderBalta"
+
+[wyvern_axe_134]
+name = "EjderBalta"
+
+[wyvern_axe_135]
+name = "EjderBalta"
+
+[wyvern_axe_136]
+name = "EjderBalta"
+
+[wyvern_axe_137]
+name = "EjderBalta"
+
+[wyvern_axe_138]
+name = "EjderBalta"
+
+[wyvern_axe_139]
+name = "EjderBalta"
+
+[wyvern_axe_140]
+name = "EjderBalta"
+
+[mini_hammer]
+name = "MiniTokmak"
+
+[octo_hammer]
+name = "SekizgenTokmak"
+
+[flower_hammer]
+name = "ÇiçekTokmak"
+
+[short_hammer]
+name = "KısaTokmak"
+
+[square_hammer]
+name = "KareTokmak"
+
+[dark_hammer]
+name = "KoyuTokmak"
+
+[copper_hammer]
+name = "BakırTokmak"
+
+[bone_hammer]
+name = "KemikTokmak"
+
+[war_hammer]
+name = "SavaşTokmak"
+
+[melon_hammer]
+name = "KavunTokmak"
+
+[iron_hammer]
+name = "DemirTokmak"
+
+[battle_hammer]
+name = "HarpTokmak"
+
+[mount_hammer]
+name = "DuraçTokmak"
+
+[skeleton_hammer]
+name = "İskeletTokmak"
+
+[thunder_hammer]
+name = "GürleyenTokmak"
+
+[roar_hammer]
+name = "KükreyenTokmak"
+
+[carved_hammer]
+name = "OyukTokmak"
+
+[stream_hammer]
+name = "AkanTokmak"
+
+[dragon_hammer]
+name = "EjderTokmak"
+
+[shining_hammer]
+name = "ParlayanTokmak"
+
+[magic_hammer]
+name = "SihirliTokmak"
+
+[demon_hammer]
+name = "İblisTokmak"
+
+[lightning_hammer_115]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_120]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_121]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_122]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_123]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_124]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_125]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_126]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_127]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_128]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_129]
+name = "ŞimşekTokmak"
+
+[lightning_hammer_130]
+name = "ŞimşekTokmak"
+
+[pilgrim_hammer_131]
+name = "HacıTokmak"
+
+[pilgrim_hammer_132]
+name = "HacıTokmak"
+
+[pilgrim_hammer_133]
+name = "HacıTokmak"
+
+[pilgrim_hammer_134]
+name = "HacıTokmak"
+
+[pilgrim_hammer_135]
+name = "HacıTokmak"
+
+[pilgrim_hammer_136]
+name = "HacıTokmak"
+
+[pilgrim_hammer_137]
+name = "HacıTokmak"
+
+[pilgrim_hammer_138]
+name = "HacıTokmak"
+
+[pilgrim_hammer_139]
+name = "HacıTokmak"
+
+[pilgrim_hammer_140]
+name = "HacıTokmak"
+
+[just_club]
+name = "SadeceGürz"
+
+[rattan_club]
+name = "HezarenGürz"
+
+[short_club]
+name = "KısaGürz"
+
+[truncheon]
+name = "Çomak"
+
+[ironwood_club]
+name = "DemirsopalıGürz"
+
+[hound_club]
+name = "TazıGürz"
+
+[lathee]
+name = "BambuGürz"
+
+[iron_club]
+name = "DemirGürz"
+
+[unit_club]
+name = "BütünGürz"
+
+[war_club]
+name = "SavaşGürz"
+
+[battle_club]
+name = "HarpGürz"
+
+[fanged_club]
+name = "DişliGürz"
+
+[scorpion_club]
+name = "AkrepGürz"
+
+[bronze_club]
+name = "BronzGürz"
+
+[brass_club]
+name = "PirinçGürz"
+
+[wolf_club]
+name = "KurtGürz"
+
+[tiger_club]
+name = "KaplanGürz"
+
+[skeleton_club]
+name = "İskeletGürz"
+
+[shark_club]
+name = "KeskinGürz"
+
+[snake_club]
+name = "YılanGürz"
+
+[dragon_club]
+name = "EjderGürz"
+
+[conquest_club]
+name = "FetihGürz"
+
+[powerful_club]
+name = "GüçlüGürz"
+
+[thunder_club_120]
+name = "ŞimşekGürz"
+
+[thunder_club_121]
+name = "ŞimşekGürz"
+
+[thunder_club_122]
+name = "ŞimşekGürz"
+
+[thunder_club_123]
+name = "ŞimşekGürz"
+
+[thunder_club_124]
+name = "ŞimşekGürz"
+
+[club_of_destroy_125]
+name = "YıkıcıGürz"
+
+[club_of_destroy_126]
+name = "YıkıcıGürz"
+
+[club_of_destroy_127]
+name = "YıkıcıGürz"
+
+[club_of_destroy_128]
+name = "YıkıcıGürz"
+
+[club_of_destroy_129]
+name = "YıkıcıGürz"
+
+[kings_club]
+name = "KralGürz"
+
+[emperor_club_131]
+name = "İmparatorGürzü"
+
+[emperor_club_132]
+name = "İmparatorGürzü"
+
+[emperor_club_133]
+name = "İmparatorGürzü"
+
+[emperor_club_134]
+name = "İmparatorGürzü"
+
+[emperor_club_135]
+name = "İmparatorGürzü"
+
+[nirvana_club_136]
+name = "NirvanaGürzü"
+
+[nirvana_club_137]
+name = "NirvanaGürzü"
+
+[nirvana_club_138]
+name = "NirvanaGürzü"
+
+[nirvana_club_139]
+name = "NirvanaGürzü"
+
+[nirvana_club_140]
+name = "NirvanaGürzü"
+
+[short_scepter]
+name = "KısaKralasası"
+
+[anvil_scepter]
+name = "ÖrsKralasası"
+
+[iron_scepter]
+name = "DemirKralasası"
+
+[bronze_scepter]
+name = "BronzKralasası"
+
+[steel_scepter]
+name = "ÇelikKralasası"
+
+[ghost_scepter]
+name = "HayaletKralasası"
+
+[dull_scepter]
+name = "DonukKralasası"
+
+[lightning_rod]
+name = "ŞimşekAsası"
+
+[lotus_scepter]
+name = "NilüferKralasası"
+
+[wish_scepter]
+name = "DilekKralasası"
+
+[gold_scepter]
+name = "AltınKralasası"
+
+[violet_scepter]
+name = "MenekşeKralasası"
+
+[magic_scepter]
+name = "SihirKralasası"
+
+[monk_scepter]
+name = "KeşişKralasası"
+
+[war_scepter]
+name = "SavaşKralasası"
+
+[monster_scepter]
+name = "CanavarKralasası"
+
+[ethereal_scepter]
+name = "TılsımcıKralasası"
+
+[universe_scepter]
+name = "EvrenselKralasası"
+
+[diamond_scepter]
+name = "ElmasKralasası"
+
+[thunder_scepter]
+name = "GürleyenKralasası"
+
+[dragon_scepter]
+name = "EjderKralasası"
+
+[mighty_scepter]
+name = "KudretliKralasası"
+
+[fire_scepter_115]
+name = "AteşKralasası"
+
+[fire_scepter_120]
+name = "AteşKralasası"
+
+[fire_scepter_121]
+name = "AteşKralasası"
+
+[fire_scepter_122]
+name = "AteşKralasası"
+
+[fire_scepter_123]
+name = "AteşKralasası"
+
+[fire_scepter_124]
+name = "AteşKralasası"
+
+[fire_scepter_125]
+name = "AteşKralasası"
+
+[fire_scepter_126]
+name = "AteşKralasası"
+
+[fire_scepter_127]
+name = "AteşKralasası"
+
+[fire_scepter_128]
+name = "AteşKralasası"
+
+[fire_scepter_129]
+name = "AteşKralasası"
+
+[fire_scepter_130]
+name = "AteşKralasası"
+
+[arcane_scepter_131]
+name = "GizemliKralasası"
+
+[arcane_scepter_132]
+name = "GizemliKralasası"
+
+[arcane_scepter_133]
+name = "GizemliKralasası"
+
+[arcane_scepter_134]
+name = "GizemliKralasası"
+
+[arcane_scepter_135]
+name = "GizemliKralasası"
+
+[arcane_scepter_136]
+name = "GizemliKralasası"
+
+[arcane_scepter_137]
+name = "GizemliKralasası"
+
+[arcane_scepter_138]
+name = "GizemliKralasası"
+
+[arcane_scepter_139]
+name = "GizemliKralasası"
+
+[arcane_scepter_140]
+name = "GizemliKralasası"
+
+[bronze_dagger]
+name = "BronzHançer"
+
+[spind_dagger]
+name = "DikenliHançer"
+
+[long_dagger]
+name = "UzunHançer"
+
+[snake_dagger]
+name = "YılanHançer"
+
+[flower_dagger]
+name = "ÇiçekHançer"
+
+[gentle_dagger]
+name = "KibarHançer"
+
+[knight_dagger]
+name = "ŞövalyeHançer"
+
+[star_dagger]
+name = "YıldızHançer"
+
+[dragon_dagger]
+name = "EjderHançer"
+
+[cao_dagger]
+name = "CaoHançer"
+
+[steel_dagger]
+name = "ÇelikHançer"
+
+[art_dagger]
+name = "SanatsalHançer"
+
+[horn_dagger]
+name = "BoynuzHançer"
+
+[hex_dagger]
+name = "HexHançer"
+
+[sharp_dagger]
+name = "KeskinHançer"
+
+[spike]
+name = "SivriHançer"
+
+[odd_dagger]
+name = "TuhafHançer"
+
+[weep_dagger]
+name = "AğlayanHançer"
+
+[boning_knife]
+name = "KemikliHançer"
+
+[rainbow_dagger]
+name = "GökkuşağıHançer"
+
+[devil_dagger]
+name = "İblisHançer"
+
+[gold_dagger]
+name = "AltınHançer"
+
+[blood_dagger_115]
+name = "KanHançer"
+
+[blood_dagger_120]
+name = "KanHançer"
+
+[blood_dagger_121]
+name = "KanHançer"
+
+[blood_dagger_122]
+name = "KanHançer"
+
+[blood_dagger_123]
+name = "KanHançer"
+
+[blood_dagger_124]
+name = "KanHançer"
+
+[blood_dagger_125]
+name = "KanHançer"
+
+[blood_dagger_126]
+name = "KanHançer"
+
+[blood_dagger_127]
+name = "KanHançer"
+
+[blood_dagger_128]
+name = "KanHançer"
+
+[blood_dagger_129]
+name = "KanHançer"
+
+[blood_dagger_130]
+name = "KanHançer"
+
+[infernal_dagger_131]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_132]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_133]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_134]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_135]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_136]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_137]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_138]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_139]
+name = "ŞeytaniHançer"
+
+[infernal_dagger_140]
+name = "ŞeytaniHançer"
+
+[bamboo_bow]
+name = "BambuYay"
+
+[hunting_bow]
+name = "AvcıYay"
+
+[mulberry_bow]
+name = "DutYay"
+
+[pine_bow]
+name = "ÇamYay"
+
+[hard_bow]
+name = "SertYay"
+
+[speed_bow]
+name = "HızlıYay"
+
+[scarlet_bow]
+name = "AlYay"
+
+[horn_bow]
+name = "BoynuzYay"
+
+[qin_bow]
+name = "KinYay"
+
+[long_bow]
+name = "UzunYay"
+
+[herder_bow]
+name = "ÇobanYay"
+
+[iron_bow]
+name = "DemirYay"
+
+[goose_bow]
+name = "KazYay"
+
+[tiger_bow]
+name = "KaplanYay"
+
+[hardwood_bow]
+name = "SertağaçYay"
+
+[carved_bow]
+name = "OyukYay"
+
+[star_bow]
+name = "YıldızYay"
+
+[moon_bow]
+name = "AyYay"
+
+[rosewood_bow]
+name = "GülağacıYay"
+
+[tight_bow]
+name = "SıkıYay"
+
+[ancient_bow]
+name = "AntikYay"
+
+[celestial_bow]
+name = "GökçeYay"
+
+[magic_bow_120]
+name = "SihirliYay"
+
+[magic_bow_121]
+name = "SihirliYay"
+
+[magic_bow_122]
+name = "SihirliYay"
+
+[magic_bow_123]
+name = "SihirliYay"
+
+[magic_bow_124]
+name = "SihirliYay"
+
+[phoenix_bow_125]
+name = "AnkaYay"
+
+[phoenix_bow_126]
+name = "AnkaYay"
+
+[phoenix_bow_127]
+name = "AnkaYay"
+
+[lucky_bow]
+name = "ŞanslıYay"
+about = "Özellikle yeni oyuncular için. Seviye 8 olduğunda daha güçlü silahlarla değiştir."
+
+[phoenix_bow_128]
+name = "AnkaYay"
+
+[phoenix_bow_129]
+name = "AnkaYay"
+
+[shadow_bow_130]
+name = "GölgeYay"
+
+[nimbus_bow_131]
+name = "NimbusYayı"
+
+[nimbus_bow_132]
+name = "NimbusYayı"
+
+[nimbus_bow_133]
+name = "NimbusYayı"
+
+[nimbus_bow_134]
+name = "NimbusYayı"
+
+[nimbus_bow_135]
+name = "NimbusYayı"
+
+[heavenly_bow_136]
+name = "KutsalYay"
+
+[heavenly_bow_137]
+name = "KutsalYay"
+
+[heavenly_bow_138]
+name = "KutsalYay"
+
+[heavenly_bow_139]
+name = "KutsalYay"
+
+[heavenly_bow_140]
+name = "KutsalYay"
+
+[wood_glaive]
+name = "TahtaKazıklıkılıç"
+
+[long_glaive]
+name = "UzunKazıklıkılıç"
+
+[strange_glaive]
+name = "TuhafKazıklıkılıç"
+
+[plain_glaive]
+name = "DüzKazıklıkılıç"
+
+[scull_glaive]
+name = "BoynaKazıklıkılıç"
+
+[flower_glaive]
+name = "ÇiçekKazıklıkılıç"
+
+[flake_glaive]
+name = "İnceKazıklıkılıç"
+
+[moon_glaive]
+name = "AyKazıklıkılıç"
+
+[rock_glaive]
+name = "KayaKazıklıkılıç"
+
+[union_glaive]
+name = "BirleşikKazıklıkılıç"
+
+[sharp_glaive]
+name = "KeskinKazıklıkılıç"
+
+[age_glaive]
+name = "YaşlıKazıklıkılıç"
+
+[heavy_glaive]
+name = "AğırKazıklıkılıç"
+
+[ring_glaive]
+name = "YüzükKazıklıkılıç"
+
+[war_glaive]
+name = "SavaşKazıklıkılıç"
+
+[iron_glaive]
+name = "DemirKazıklıkılıç"
+
+[twin_glaive]
+name = "İkizKazıklıkılıç"
+
+[mount_glaive]
+name = "DuraçKazıklıkılıç"
+
+[gold_glaive]
+name = "AltınKazıklıkılıç"
+
+[tiger_glaive]
+name = "KaplanKazıklıkılıç"
+
+[carved_glaive]
+name = "OyukKazıklıkılıç"
+
+[amethyst_glaive]
+name = "AmestistKazıklıkılıç"
+
+[dragon_glaive_115]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_120]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_121]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_122]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_123]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_124]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_125]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_126]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_127]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_128]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_129]
+name = "EjderKazıklıkılıç"
+
+[dragon_glaive_130]
+name = "EjderKazıklıkılıç"
+
+[vigor_glaive_131]
+name = "KuvvetKılıç"
+
+[vigor_glaive_132]
+name = "KuvvetKılıç"
+
+[vigor_glaive_133]
+name = "KuvvetKılıç"
+
+[vigor_glaive_134]
+name = "KuvvetKılıç"
+
+[vigor_glaive_135]
+name = "KuvvetKılıç"
+
+[vigor_glaive_136]
+name = "KuvvetKılıç"
+
+[vigor_glaive_137]
+name = "KuvvetKılıç"
+
+[vigor_glaive_138]
+name = "KuvvetKılıç"
+
+[vigor_glaive_139]
+name = "KuvvetKılıç"
+
+[vigor_glaive_140]
+name = "KuvvetKılıç"
+
+[wild_scythe]
+name = "VahşiTırpan"
+
+[dark_scythe]
+name = "KoyuTırpan"
+
+[samurai_scythe]
+name = "SamurayTırpanı"
+
+[vigor_scythe]
+name = "KuvvetTırpanı"
+
+[grudge_scythe]
+name = "GarazTırpan"
+
+[gothic_scythe]
+name = "GotikTırpan"
+
+[bloodstained_scythe]
+name = "KanlananTırpan"
+
+[hatred_scythe]
+name = "KinTırpanı"
+
+[demon_scythe]
+name = "İblisTırpanı"
+
+[evil_scythe]
+name = "KemTırpan"
+
+[fierce_scythe]
+name = "AzılıTırpan"
+
+[welkin_scythe]
+name = "GökselTırpan"
+
+[moon_scythe]
+name = "AyTırpan"
+
+[avenger_s_scythe]
+name = "İntikamTırpanı"
+
+[soul_scythe]
+name = "RuhTırpan"
+
+[asura_scythe]
+name = "AsuraTırpan"
+
+[punisher_s_scythe]
+name = "CezaTırpanı"
+
+[abaddon_scythe]
+name = "TamuTırpanı"
+
+[fury_scythe]
+name = "ÖfkeTırpan"
+
+[exorcist_s_scythe]
+name = "ÜfürükçüTırpanı"
+
+[wraith_scythe]
+name = "TayfTırpan"
+
+[abyss_scythe]
+name = "AbisTırpan"
+
+[barbarian_scythe]
+name = "BarbarTırpan"
+
+[blaze_scythe_120]
+name = "AlevTırpan"
+
+[blaze_scythe_121]
+name = "AlevTırpan"
+
+[blaze_scythe_122]
+name = "AlevTırpan"
+
+[blaze_scythe_123]
+name = "AlevTırpan"
+
+[blaze_scythe_124]
+name = "AlevTırpan"
+
+[devourers_scythe_125]
+name = "SusanTırpan"
+
+[devourers_scythe_126]
+name = "SusanTırpan"
+
+[devourers_scythe_127]
+name = "SusanTırpan"
+
+[devourers_scythe_128]
+name = "SusanTırpan"
+
+[devourers_scythe_129]
+name = "SusanTırpan"
+
+[rippers_scythe]
+name = "YırtıcıTırpan"
+
+[havoc_scythe_131]
+name = "YıkımTırpan"
+
+[havoc_scythe_132]
+name = "YıkımTırpan"
+
+[havoc_scythe_133]
+name = "YıkımTırpan"
+
+[havoc_scythe_134]
+name = "YıkımTırpan"
+
+[silence_scythe_135]
+name = "SağırTırpan"
+
+[silence_scythe_136]
+name = "SağırTırpan"
+
+[silence_scythe_137]
+name = "SağırTırpan"
+
+[silence_scythe_138]
+name = "SağırTırpan"
+
+[silence_scythe_139]
+name = "SağırTırpan"
+
+[silence_scythe_140]
+name = "SağırTırpan"
+
+[wood_poleaxe]
+name = "TahtaUzunbalta"
+
+[stone_poleaxe]
+name = "TaşUzunbalta"
+
+[iron_poleaxe]
+name = "DemirUzunbalta"
+
+[bronze_poleaxe]
+name = "BronzUzunbalta"
+
+[steel_poleaxe]
+name = "ÇelikUzunbalta"
+
+[crescent_poleaxe]
+name = "AyçaUzunbalta"
+
+[spiky_poleaxe]
+name = "ÇiviliUzunbalta"
+
+[round_poleaxe]
+name = "YuvarlakUzunbalta"
+
+[swallow_poleaxe]
+name = "KırlangıçUzunbalta"
+
+[twin_poleaxe]
+name = "İkizUzunbalta"
+
+[destiny_poleaxe]
+name = "KaderUzunbalta"
+
+[flower_poleaxe]
+name = "ÇiçekUzunbalta"
+
+[anchor_poleaxe]
+name = "ÇapaUzunbalta"
+
+[great_poleaxe]
+name = "HarikaUzunbalta"
+
+[mongo_poleaxe]
+name = "MongoUzunbalta"
+
+[long_poleaxe]
+name = "BüyükUzunbalta"
+
+[silver_poleaxe]
+name = "GümüşUzunbalta"
+
+[gold_poleaxe]
+name = "AltınUzunbalta"
+
+[giant_poleaxe]
+name = "DevUzunbalta"
+
+[grim_poleaxe]
+name = "SertUzunbalta"
+
+[moon_poleaxe]
+name = "AyUzunbalta"
+
+[battle_poleaxe]
+name = "HarpUzunbalta"
+
+[conquest_poleaxe_115]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_120]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_121]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_122]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_123]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_124]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_125]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_126]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_127]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_128]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_129]
+name = "FetihUzunbalta"
+
+[conquest_poleaxe_130]
+name = "FetihUzunbalta"
+
+[hawk_poleaxe_131]
+name = "DoğanBalta"
+
+[hawk_poleaxe_132]
+name = "DoğanBalta"
+
+[hawk_poleaxe_133]
+name = "DoğanBalta"
+
+[hawk_poleaxe_134]
+name = "DoğanBalta"
+
+[hawk_poleaxe_135]
+name = "DoğanBalta"
+
+[hawk_poleaxe_136]
+name = "DoğanBalta"
+
+[hawk_poleaxe_137]
+name = "DoğanBalta"
+
+[hawk_poleaxe_138]
+name = "DoğanBalta"
+
+[hawk_poleaxe_139]
+name = "DoğanBalta"
+
+[hawk_poleaxe_140]
+name = "DoğanBalta"
+
+[ratan_longhammer]
+name = "HezarenUzuntokmak"
+
+[stone_longhammer]
+name = "TaşUzuntokmak"
+
+[wood_long_hammer]
+name = "AğaçUzuntokmak"
+
+[brass_long_hammer]
+name = "PirinçUzuntokmak"
+
+[mongo_long_hammer]
+name = "MongoUzuntokmak"
+
+[monk_long_hammer]
+name = "KeşişUzuntokmak"
+
+[gourd_long_hammer]
+name = "KabakUzuntokmak"
+
+[demon_long_hammer]
+name = "İblisUzuntokmak"
+
+[ghost_long_hammer]
+name = "HayaletUzuntokmak"
+
+[great_long_hammer]
+name = "HarikaUzuntokmak"
+
+[giant_long_hammer]
+name = "DevUzuntokmak"
+
+[evil_long_hammer]
+name = "KemUzuntokmak"
+
+[war_long_hammer]
+name = "SavaşUzuntokmak"
+
+[twin_long_hammer]
+name = "İkizUzuntokmak"
+
+[steel_long_hammer]
+name = "ÇelikUzuntokmak"
+
+[speed_long_hammer]
+name = "HızlıUzuntokmak"
+
+[shark_long_hammer]
+name = "KeskinUzuntokmak"
+
+[gold_long_hammer]
+name = "AltınUzuntokmak"
+
+[arris_long_hammer]
+name = "SivriUzuntokmak"
+
+[petal_long_hammer]
+name = "PetalUzuntokmak"
+
+[boom_long_hammer]
+name = "SerenUzuntokmak"
+
+[heavy_long_hammer]
+name = "AğırUzuntokmak"
+
+[god_long_hammer_115]
+name = "HakUzuntokmak"
+
+[god_long_hammer_120]
+name = "HakUzuntokmak"
+
+[god_long_hammer_121]
+name = "HakUzuntokmak"
+
+[god_long_hammer_122]
+name = "HakUzuntokmak"
+
+[god_long_hammer_123]
+name = "HakUzuntokmak"
+
+[god_long_hammer_124]
+name = "HakUzuntokmak"
+
+[god_long_hammer_125]
+name = "HakUzuntokmak"
+
+[god_long_hammer_126]
+name = "HakUzuntokmak"
+
+[god_long_hammer_127]
+name = "HakUzuntokmak"
+
+[god_long_hammer_128]
+name = "HakUzuntokmak"
+
+[god_long_hammer_129]
+name = "HakUzuntokmak"
+
+[god_long_hammer_130]
+name = "HakUzuntokmak"
+
+[thunder_long_hammer_131]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_132]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_133]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_134]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_135]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_136]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_137]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_138]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_139]
+name = "ŞimşekliUzunTokmak"
+
+[thunder_long_hammer_140]
+name = "ŞimşekliUzunTokmak"
+
+[thorn_spear]
+name = "DikenliMızrak"
+
+[swirl_spear]
+name = "GirdapMızrak"
+
+[tassel_spear]
+name = "PüsküllüMızrak"
+
+[scythe_spear]
+name = "TırpanMızrak"
+
+[feather_spear]
+name = "DeriMızrak"
+
+[pike]
+name = "Kargı"
+
+[steel_spear]
+name = "ÇelikMızrak"
+
+[wind_spear]
+name = "RüzgarMızrak"
+
+[moon_spear]
+name = "AyMızrak"
+
+[luck_spear]
+name = "UğurMızrak"
+
+[bend_spear]
+name = "EğikMızrak"
+
+[sharp_spear]
+name = "KeskinMızrak"
+
+[light_spear]
+name = "HafifMızrak"
+
+[leaf_spear]
+name = "YaprakMızrak"
+
+[heavy_spear]
+name = "AğırMızrak"
+
+[war_spear]
+name = "SavaşMızrak"
+
+[stern_spear]
+name = "SertMızrak"
+
+[tiger_spear]
+name = "KaplanMızrak"
+
+[spring_spear]
+name = "BaharMızrak"
+
+[lance]
+name = "Zıpkın"
+
+[dragon_spear]
+name = "EjderMızrak"
+
+[silver_spear]
+name = "GümüşMızrak"
+
+[battle_spear_115]
+name = "HarpMızrak"
+
+[battle_spear_120]
+name = "HarpMızrak"
+
+[battle_spear_121]
+name = "HarpMızrak"
+
+[battle_spear_122]
+name = "HarpMızrak"
+
+[battle_spear_123]
+name = "HarpMızrak"
+
+[battle_spear_124]
+name = "HarpMızrak"
+
+[battle_spear_125]
+name = "HarpMızrak"
+
+[battle_spear_126]
+name = "HarpMızrak"
+
+[battle_spear_127]
+name = "HarpMızrak"
+
+[battle_spear_128]
+name = "HarpMızrak"
+
+[battle_spear_129]
+name = "HarpMızrak"
+
+[battle_spear_130]
+name = "HarpMızrak"
+
+[leopard_spear_131]
+name = "LeoparMızrak"
+
+[leopard_spear_132]
+name = "LeoparMızrak"
+
+[leopard_spear_133]
+name = "LeoparMızrak"
+
+[leopard_spear_134]
+name = "LeoparMızrak"
+
+[leopard_spear_135]
+name = "LeoparMızrak"
+
+[spear_of_wrath_136]
+name = "GazapMızrağı"
+
+[spear_of_wrath_137]
+name = "GazapMızrağı"
+
+[spear_of_wrath_138]
+name = "GazapMızrağı"
+
+[spear_of_wrath_139]
+name = "GazapMızrağı"
+
+[spear_of_wrath_140]
+name = "GazapMızrağı"
+
+[wood_wand]
+name = "TahtaAsa"
+
+[slant_wand]
+name = "EğikAsa"
+
+[ironwood_wand]
+name = "DemirsopalıAsa"
+
+[contend_wand_20]
+name = "SavaşçıAsa"
+
+[tyrant_wand]
+name = "TiranAsa"
+
+[monk_wand]
+name = "KesisAsa"
+
+[unit_wand]
+name = "BütünAsa"
+
+[tiger_wand]
+name = "KaplanAsa"
+
+[time_wand]
+name = "DevirAsa"
+
+[shaolin_wand]
+name = "ŞaolinAsa"
+
+[spring_wand]
+name = "BaharAsa"
+
+[contend_wand_60]
+name = "SavaşçıAsa"
+
+[peace_wand]
+name = "BarışAsa"
+
+[iron_wand]
+name = "DemirAsa"
+
+[brass_wand]
+name = "PirinçAsa"
+
+[mount_wand]
+name = "DuraçAsa"
+
+[hound_wand]
+name = "TazıAsa"
+
+[exorcising_wand]
+name = "DefediciAsa"
+
+[tough_wand]
+name = "SertAsa"
+
+[copper_wand]
+name = "BakırAsa"
+
+[silver_wand]
+name = "GümüşAsa"
+
+[dragon_wand]
+name = "EjderAsa"
+
+[conquest_wand_115]
+name = "FetihAsa"
+
+[conquest_wand_120]
+name = "FetihAsa"
+
+[conquest_wand_121]
+name = "FetihAsa"
+
+[conquest_wand_122]
+name = "FetihAsa"
+
+[conquest_wand_123]
+name = "FetihAsa"
+
+[conquest_wand_124]
+name = "FetihAsa"
+
+[conquest_wand_125]
+name = "FetihAsa"
+
+[conquest_wand_126]
+name = "FetihAsa"
+
+[conquest_wand_127]
+name = "FetihAsa"
+
+[conquest_wand_128]
+name = "FetihAsa"
+
+[conquest_wand_129]
+name = "FetihAsa"
+
+[conquest_wand_130]
+name = "FetihAsa"
+
+[divine_wand_131]
+name = "KutsalAsa"
+
+[divine_wand_132]
+name = "KutsalAsa"
+
+[divine_wand_133]
+name = "KutsalAsa"
+
+[divine_wand_134]
+name = "KutsalAsa"
+
+[divine_wand_135]
+name = "KutsalAsa"
+
+[occult_wand_136]
+name = "GizemliAsa"
+
+[occult_wand_137]
+name = "GizemliAsa"
+
+[occult_wand_138]
+name = "GizemliAsa"
+
+[occult_wand_139]
+name = "GizemliAsa"
+
+[occult_wand_140]
+name = "GizemliAsa"
+
+[wood_halbert]
+name = "TahtaTeber"
+
+[dark_halbert]
+name = "KoyuTeber"
+
+[bronze_halbert]
+name = "BronzTeber"
+
+[iron_halbert]
+name = "DemirTeber"
+
+[cross_halbert]
+name = "ÇarmıhTeber"
+
+[fanged_halbert]
+name = "DişliTeber"
+
+[scythe_halbert]
+name = "TırpanTeber"
+
+[steel_halbert]
+name = "ÇelikTeber"
+
+[hawk_halbert]
+name = "ŞahinTeber"
+
+[gold_halbert]
+name = "AltınTeber"
+
+[star_halbert]
+name = "YıldızTeber"
+
+[moon_halbert]
+name = "AyTeber"
+
+[bright_halbert]
+name = "ParlakTeber"
+
+[violet_halbert]
+name = "MenekşeTeber"
+
+[phoenix_halbert]
+name = "AnkaTeber"
+
+[flying_halbert]
+name = "UçanTeber"
+
+[thorn_halbert]
+name = "DikenliTeber"
+
+[dragon_halbert]
+name = "EjderTeber"
+
+[battle_halbert]
+name = "HarpTeber"
+
+[silver_halbert]
+name = "GümüşTeber"
+
+[evil_halbert]
+name = "KemTeber"
+
+[conquest_halbert]
+name = "FetihTeber"
+
+[fast_halbert_115]
+name = "HızlıTeber"
+
+[fast_halbert_120]
+name = "HızlıTeber"
+
+[fast_halbert_121]
+name = "HızlıTeber"
+
+[fast_halbert_122]
+name = "HızlıTeber"
+
+[fast_halbert_123]
+name = "HızlıTeber"
+
+[fast_halbert_124]
+name = "HızlıTeber"
+
+[fast_halbert_125]
+name = "HızlıTeber"
+
+[fast_halbert_126]
+name = "HızlıTeber"
+
+[fast_halbert_127]
+name = "HızlıTeber"
+
+[fast_halbert_128]
+name = "HızlıTeber"
+
+[fast_halbert_129]
+name = "HızlıTeber"
+
+[fast_halbert_130]
+name = "HızlıTeber"
+
+[flame_halbert_131]
+name = "AlevTeber"
+
+[flame_halbert_132]
+name = "AlevTeber"
+
+[flame_halbert_133]
+name = "AlevTeber"
+
+[flame_halbert_134]
+name = "AlevTeber"
+
+[flame_halbert_135]
+name = "AlevTeber"
+
+[flame_halbert_136]
+name = "AlevTeber"
+
+[flame_halbert_137]
+name = "AlevTeber"
+
+[flame_halbert_138]
+name = "AlevTeber"
+
+[flame_halbert_139]
+name = "AlevTeber"
+
+[flame_halbert_140]
+name = "AlevTeber"
+
+[metal_katana]
+# name = "MetalKatana"
+
+[iron_katana]
+name = "DemirKatana"
+
+[steel_katana]
+name = "ÇelikKatana"
+
+[silver_katana]
+name = "GümüşKatana"
+
+[tiger_katana]
+name = "KaplanKatana"
+
+[dragon_katana]
+name = "EjderKatana"
+
+[sun_katana]
+name = "GüneşKatana"
+
+[moon_katana]
+name = "AyKatana"
+
+[thunder_katana]
+name = "GürleyenKatana"
+
+[fang_katana]
+name = "UzundişKatana"
+
+[night_katana]
+name = "LeylKatana"
+
+[soul_katana]
+name = "CanKatana"
+
+[tide_katana]
+name = "AkınKatana"
+
+[rain_katana]
+name = "YağmurKatana"
+
+[lunar_katana]
+# name = "LunarKatana"
+
+[maya_katana]
+# name = "MayaKatana"
+
+[aster_katana]
+# name = "AsterKatana"
+
+[ise_katana]
+name = "İseKatana"
+
+[chill_katana]
+name = "ÜrpertiKatana"
+
+[lord_katana]
+# name = "LordKatana"
+
+[fog_katana]
+name = "SisKatana"
+
+[flame_katana]
+name = "AlevKatana"
+
+[myth_katana]
+name = "EfsaneKatana"
+
+[crown_katana_120]
+name = "DorukKatana"
+
+[crown_katana_121]
+name = "DorukKatana"
+
+[crown_katana_122]
+name = "DorukKatana"
+
+[crown_katana_123]
+name = "DorukKatana"
+
+[crown_katana_124]
+name = "DorukKatana"
+
+[justice_katana_125]
+name = "AdilKatana"
+
+[justice_katana_126]
+name = "AdilKatana"
+
+[justice_katana_127]
+name = "AdilKatana"
+
+[justice_katana_128]
+name = "AdilKatana"
+
+[justice_katana_129]
+name = "AdilKatana"
+
+[emperor_katana]
+name = "İmparatorKatana"
+
+[spectre_katana_131]
+name = "HayaletKatana"
+
+[spectre_katana_132]
+name = "HayaletKatana"
+
+[spectre_katana_133]
+name = "HayaletKatana"
+
+[spectre_katana_134]
+name = "HayaletKatana"
+
+[spectre_katana_135]
+name = "HayaletKatana"
+
+[hanzo_katana_136]
+# name = "HanzoKatana"
+
+[hanzo_katana_137]
+# name = "HanzoKatana"
+
+[hanzo_katana_138]
+# name = "HanzoKatana"
+
+[hanzo_katana_139]
+# name = "HanzoKatana"
+
+[hanzo_katana_140]
+# name = "HanzoKatana"
+
+[willow_prayer_beads]
+name = "GökçeağacıTespih"
+
+[bamboo_prayer_beads]
+name = "BambuTespih"
+
+[sandalwood_prayer_beads]
+name = "SandalağacıTespih"
+
+[ancient_prayer_beads]
+name = "AntikTespih"
+
+[oversized_prayer_beads]
+name = "BüyükTespih"
+
+[beads_of_purity]
+name = "SaflıkTespihi"
+
+[lotus_prayer_beads]
+name = "NilüferTespih"
+
+[beads_of_wisdom]
+name = "BilgelikTespihi"
+
+[polished_prayer_beads]
+name = "CilalıTespih"
+
+[jeweled_prayer_beads]
+name = "TaşSüslüTespih"
+# about = "A traditional weapon used by Monks and Saints."
+
+[beads_of_truth]
+name = "HakikatTespihi"
+
+[beads_of_knowledge]
+name = "BilgiTespihi"
+
+[dharma_prayer_beads]
+name = "ErdemTespihi"
+
+[nirvana_prayer_beads]
+name = "NirvanaTespihi"
+
+[sam_sara_prayer_beads]
+name = "SamsaraTespihi"
+
+[blessed_prayer_beads]
+name = "KutsalTespih"
+
+[beads_of_second_sight]
+name = "ÖnseziTespihi"
+
+[beads_of_eternity]
+name = "EbediyetTespihi"
+
+[beads_of_perseverance]
+name = "IsrarTespihi"
+
+[beads_of_concentration]
+name = "DerişimTespihi"
+
+[beads_of_reflection]
+name = "HayalTespihi"
+
+[beads_of_consciousness]
+name = "BilinçTespihi"
+
+[sangha_prayer_beads]
+name = "SangaTespihi"
+
+[arhat_prayer_beads_120]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_121]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_122]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_123]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_124]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_125]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_126]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_127]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_128]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_129]
+name = "ArhatTespihi"
+
+[beads_of_the_buddhas]
+name = "BudistTespihi"
+
+[arhat_prayer_beads_131]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_132]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_133]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_134]
+name = "ArhatTespihi"
+
+[arhat_prayer_beads_135]
+name = "ArhatTespihi"
+
+[lazurite_prayer_beads_136]
+name = "LazuritTespih"
+
+[lazurite_prayer_beads_137]
+name = "LazuritTespih"
+
+[lazurite_prayer_beads_138]
+name = "LazuritTespih"
+
+[lazurite_prayer_beads_139]
+name = "LazuritTespih"
+
+[lazurite_prayer_beads_140]
+name = "LazuritTespih"
+
+[apprentice_rapier]
+name = "ÇırakFlöre"
+
+[recruit_rapier]
+name = "AcemiFlöre"
+
+[valor_rapier]
+name = "DeğerliFlöre"
+
+[rock_rapier]
+name = "KayaFlöre"
+
+[iron_rapier]
+name = "DemirFlöre"
+
+[steel_rapier]
+name = "ÇelikFlöre"
+
+[medusa_rapier]
+name = "MedusaFlöre"
+
+[siren_rapier]
+name = "SirenFlöre"
+
+[wave_rapier]
+name = "DalgaFlöre"
+
+[stream_rapier]
+name = "AkıcıFlöre"
+
+[melody_rapier]
+name = "MelodiFlöre"
+
+[moon_rapier]
+name = "AyFlöre"
+
+[flame_rapier]
+name = "AlevFlöre"
+
+[mystery_rapier]
+name = "GizemliFlöre"
+
+[sailor_rapier]
+name = "DenizciFlöre"
+
+[storm_rapier]
+name = "FırtınaFlöre"
+
+[thrilling_rapier]
+name = "TitreyenFlöre"
+
+[fate_rapier]
+name = "KaderFlöre"
+
+[warden_rapier]
+name = "BekçiFlöre"
+
+[blood_rapier]
+name = "KanlıFlöre"
+
+[pearl_rapier]
+name = "İnciFlöre"
+
+[victor_rapier]
+name = "GalipFlöre"
+
+[suffering_rapier]
+name = "ÇilekeşFlöre"
+
+[speed_rapier_120]
+name = "ÇevikFlöre"
+
+[speed_rapier_121]
+name = "ÇevikFlöre"
+
+[speed_rapier_122]
+name = "ÇevikFlöre"
+
+[speed_rapier_123]
+name = "ÇevikFlöre"
+
+[speed_rapier_124]
+name = "ÇevikFlöre"
+
+[dancing_rapier_125]
+name = "DansFlöre"
+
+[dancing_rapier_126]
+name = "DansFlöre"
+
+[dancing_rapier_127]
+name = "DansFlöre"
+
+[dancing_rapier_128]
+name = "DansFlöre"
+
+[dancing_rapier_129]
+name = "DansFlöre"
+
+[shark_rapier]
+name = "KöpekbalığıFlöre"
+
+[ocean_rapier_131]
+name = "OkyanusFlöre"
+
+[ocean_rapier_132]
+name = "OkyanusFlöre"
+
+[ocean_rapier_133]
+name = "OkyanusFlöre"
+
+[ocean_rapier_134]
+name = "OkyanusFlöre"
+
+[captain_rapier_135]
+name = "KaptanFlöre"
+
+[captain_rapier_136]
+name = "KaptanFlöre"
+
+[captain_rapier_137]
+name = "KaptanFlöre"
+
+[captain_rapier_138]
+name = "KaptanFlöre"
+
+[captain_rapier_139]
+name = "KaptanFlöre"
+
+[captain_rapier_140]
+name = "KaptanFlöre"
+
+[apprentice_pistol]
+name = "ÇırakTabanca"
+
+[recruit_pistol]
+name = "AcemiTabanca"
+
+[tide_pistol]
+name = "AkıntıTabanca"
+
+[senior_pistol]
+name = "KıdemliTabanca"
+
+[iron_pistol]
+name = "DemirTabanca"
+
+[leather_pistol]
+name = "DeriTabanca"
+
+[copper_pistol]
+name = "BakırTabanca"
+
+[steel_pistol]
+name = "ÇelikTabanca"
+
+[silver_pistol]
+name = "GümüşTabanca"
+
+[gold_pistol]
+name = "AltınTabanca"
+
+[blood_pistol]
+name = "KanTabanca"
+
+[soul_pistol]
+name = "RuhTabanca"
+
+[cloud_pistol]
+name = "BulutTabanca"
+
+[glow_pistol]
+name = "ParlayanTabanca"
+
+[carving_pistol]
+name = "OyukTabanca"
+
+[quartz_pistol]
+name = "KuvarsTabanca"
+
+[wave_pistol]
+name = "DalgaTabanca"
+
+[axe_pistol]
+name = "BaltaTabanca"
+
+[sorrow_pistol]
+name = "DertliTabanca"
+
+[wailing_pistol]
+name = "AğıtTabanca"
+
+[breaker_pistol]
+name = "MancanaTabanca"
+
+[penetrator_pistol]
+name = "DeliciTabanca"
+
+[ocean_pistol]
+name = "OkyanusTabanca"
+
+[slayer_pistol_120]
+name = "KatilTabanca"
+
+[slayer_pistol_121]
+name = "KatilTabanca"
+
+[slayer_pistol_122]
+name = "KatilTabanca"
+
+[slayer_pistol_123]
+name = "KatilTabanca"
+
+[slayer_pistol_124]
+name = "KatilTabanca"
+
+[blaze_pistol_125]
+name = "AlevTabanca"
+
+[blaze_pistol_126]
+name = "AlevTabanca"
+
+[blaze_pistol_127]
+name = "AlevTabanca"
+
+[blaze_pistol_128]
+name = "AlevTabanca"
+
+[blaze_pistol_129]
+name = "AlevTabanca"
+
+[feather_pistol]
+name = "TüyTabanca"
+
+[noble_pistol_131]
+name = "AsilTabanca"
+
+[noble_pistol_132]
+name = "AsilTabanca"
+
+[noble_pistol_133]
+name = "AsilTabanca"
+
+[noble_pistol_134]
+name = "AsilTabanca"
+
+[noble_pistol_135]
+name = "AsilTabanca"
+
+[lord_pistol_136]
+name = "LordTabanca"
+
+[lord_pistol_137]
+name = "LordTabanca"
+
+[lord_pistol_138]
+name = "LordTabanca"
+
+[lord_pistol_139]
+name = "LordTabanca"
+
+[lord_pistol_140]
+name = "LordTabanca"
+
+[petal_knife]
+# name = "PetalKnife"
+
+[spiked_knife]
+# name = "SpikedKnife"
+
+[trailing_knife]
+# name = "TrailingKnife"
+
+[leopard_knife]
+# name = "LeopardKnife"
+
+[shark_knife]
+# name = "SharkKnife"
+
+[snake_knife]
+# name = "SnakeKnife"
+
+[nothosaur_knife]
+# name = "NothosaurKnife"
+
+[secret_knife]
+# name = "SecretKnife"
+
+[sparky_knife]
+# name = "SparkyKnife"
+
+[solar_knife]
+# name = "SolarKnife"
+
+[flame_knife]
+# name = "FlameKnife"
+
+[hooked_knife]
+# name = "HookedKnife"
+
+[shadow_flying_knife]
+# name = "ShadowFlyingKnife"
+
+[cloud_knife]
+# name = "CloudKnife"
+
+[mighty_knife]
+# name = "MightyKnife"
+
+[thunder_knife]
+# name = "ThunderKnife"
+
+[violet_torch]
+# name = "VioletTorch"
+
+[peak_knife]
+# name = "PeakKnife"
+
+[hades_knife]
+# name = "HadesKnife"
+
+[justice_knife]
+# name = "JusticeKnife"
+
+[frozen_knife]
+# name = "FrozenKnife"
+
+[frosty_knife]
+# name = "FrostyKnife"
+
+[polar_knife]
+# name = "PolarKnife"
+
+[luna_knife]
+# name = "LunaKnife"
+
+[luna_knife_122]
+# name = "LunaKnife"
+
+[luna_knife_123]
+# name = "LunaKnife"
+
+[luna_knife_124]
+# name = "LunaKnife"
+
+[valiant_knife_125]
+# name = "ValiantKnife"
+
+[valiant_knife_126]
+# name = "ValiantKnife"
+
+[valiant_knife_127]
+# name = "ValiantKnife"
+
+[valiant_knife_128]
+# name = "ValiantKnife"
+
+[valiant_knife_129]
+# name = "ValiantKnife"
+
+[royal_blood_knife_130]
+# name = "RoyalBloodKnife"
+
+[royal_blood_knife_131]
+# name = "RoyalBloodKnife"
+
+[royal_blood_knife_132]
+# name = "RoyalBloodKnife"
+
+[royal_blood_knife_133]
+# name = "RoyalBloodKnife"
+
+[royal_blood_knife_134]
+# name = "RoyalBloodKnife"
+
+[fantasy_knife_135]
+# name = "FantasyKnife"
+
+[fantasy_knife_136]
+# name = "FantasyKnife"
+
+[fantasy_knife_137]
+# name = "FantasyKnife"
+
+[fantasy_knife_138]
+# name = "FantasyKnife"
+
+[fantasy_knife_139]
+# name = "FantasyKnife"
+
+[fantasy_knife_140]
+# name = "FantasyKnife"
+
+[night_edge]
+# name = "NightEdge"
+
+[shadow_cross_saber_5]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_10]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_15]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_20]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_25]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_30]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_35]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_40]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_45]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_50]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_55]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_60]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_65]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_70]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_75]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_80]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_85]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_90]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_95]
+# name = "ShadowCrossSaber"
+
+[shadow_cross_saber_100]
+# name = "ShadowCrossSaber"
+
+[thunder_cross_saber_105]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_110]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_115]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_120]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_121]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_122]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_123]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_124]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_125]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_126]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_127]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_128]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_129]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_130]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_131]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_132]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_133]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_134]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_135]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_136]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_137]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_138]
+# name = "ThunderCrossSaber"
+
+[thunder_cross_saber_139]
+# name = "ThunderCrossSaber"
+
+[fang_cross_saber]
+# name = "FangCrossSaber"
+
+[rice_paper]
+# name = "RicePaper"
+# about = "High quality paper, which can be widely used."
+
+[endless_love]
+name = "SonsuzAşk"
+about = "Havaifişek"
+
+[my_wish]
+name = "Dileğim"
+about = "Havaifişek"
+
+[soft_shield]
+name = "YumuşakKalkan"
+
+[rattan_shield]
+name = "HezarenKalkan"
+
+[octagonal_shield]
+name = "SekizgenKalkan"
+
+[steel_shield]
+name = "ÇelikKalkan"
+
+[wolf_shield]
+name = "KurtKalkan"
+
+[lion_shield]
+name = "AslanKalkan"
+
+[turtle_shield]
+name = "KaplumbağaKalkan"
+
+[solid_shield]
+name = "SağlamKalkan"
+
+[thorn_shield]
+name = "DikenliKalkan"
+
+[fire_shield]
+name = "AteşKalkan"
+
+[dragon_shield]
+name = "EjderKalkan"
+
+[eidolon_shield_121]
+name = "EydolonKalkan"
+
+[eidolon_shield_122]
+name = "EydolonKalkan"
+
+[eidolon_shield_123]
+name = "EydolonKalkan"
+
+[eidolon_shield_124]
+name = "EydolonKalkan"
+
+[eidolon_shield_125]
+name = "EydolonKalkan"
+
+[rigid_shield_126]
+name = "EsnemezKalkan"
+
+[rigid_shield_127]
+name = "EsnemezKalkan"
+
+[rigid_shield_128]
+name = "EsnemezKalkan"
+
+[rigid_shield_129]
+name = "EsnemezKalkan"
+
+[rigid_shield_130]
+name = "EsnemezKalkan"
+
+[starry_shield_131]
+name = "YıldızlıKalkan"
+
+[starry_shield_132]
+name = "YıldızlıKalkan"
+
+[starry_shield_133]
+name = "YıldızlıKalkan"
+
+[starry_shield_134]
+name = "YıldızlıKalkan"
+
+[starry_shield_135]
+name = "YıldızlıKalkan"
+
+[celestial_shield_136]
+name = "GökçeKalkan"
+
+[celestial_shield_137]
+name = "GökçeKalkan"
+
+[celestial_shield_138]
+name = "GökçeKalkan"
+
+[celestial_shield_139]
+name = "GökçeKalkan"
+
+[celestial_shield_140]
+name = "GökçeKalkan"
+
+[stancher]
+name = "Dindirici"
+
+[resolutive]
+name = "Direncil"
+
+[painkiller]
+name = "AğrıKesici"
+
+[amrita]
+name = "Nektar"
+
+[life_potion]
+# name = "LifePotion"
+
+[agrypnotic]
+name = "Agripnotik"
+
+[tonic]
+name = "Tonik"
+
+[pearl_ointment]
+name = "İnciMerhem"
+
+[recovery_pill]
+name = "İyileşmeHapı"
+
+[soul_pill]
+name = "RuhHapı"
+
+[panacea]
+name = "Panase"
+
+[ginseng]
+name = "Ginseng"
+
+[vanilla]
+name = "Vanilya"
+
+[refreshing_pill]
+name = "TazelemeHapı"
+
+[chant_pill]
+name = "İlahiHap"
+
+[lucky_arrow]
+name = "ŞanslıOk"
+
+[iron_arrow]
+name = "DemirOk"
+
+[speed_arrow]
+name = "HızlıOk"
+
+[deft_arrow]
+name = "UstaOk"
+about = "Kalbi del"
+
+[thunder_arrow]
+name = "YıldırımOk"
+about = "Kalbi del"
+
+[bomb_arrow]
+name = "BombaOk"
+about = "Kalbi del"
+
+[mine_arrow]
+name = "MadenOk"
+about = "Kalbi del"
+
+[fire_arrow]
+name = "AteşOk"
+about = "Yıldırım çağır"
+
+[blaze_arrow]
+name = "AlevOk"
+about = "Ateş Çağır"
+
+[rocket_arrow]
+name = "RoketOk"
+about = "Ateş Çağır"
+
+[powder_arrow]
+name = "BarutOk"
+about = "Ateş Çağır"
+
+[poisonous_arrow]
+name = "ZehirliOk"
+about = "Düşmanı Zehirle"
+
+[cruel_arrow]
+name = "ZalimOk"
+about = "Düşmanı Zehirle"
+
+[tracing_arrow]
+name = "İzciOk"
+about = "Düşmanı Zehirle"
+
+[fatal_arrow]
+name = "ÖlümcülOk"
+about = "Düşmanı Zehirle"
+
+[icy_arrow]
+name = "BuzluOk"
+about = "Düşmanı dondur"
+
+[freezing_arrow]
+name = "DondurucuOk"
+about = "Düşmanı dondur"
+
+[magic_arrow]
+name = "SihirliOk"
+about = "Düşmanı dondur"
+
+[twin_city_gate]
+name = "İkizŞehirGirişi"
+about = "Kendini İkiz Şehire ışınlamak için sağ tıkla"
+
+[desert_city_gate]
+name = "ÇölŞehirGirişi"
+about = "Kendini Çöl Şehire ışınlamak için sağ tıkla"
+
+[ape_city_gate]
+name = "MaymunŞehirGirişi"
+about = "Kendini Maymun Dağına ışınlamak için sağ tıkla"
+
+[castle_gate]
+name = "KaleGirişi"
+about = "Kendini Anka Kalesine ışınlamak için sağ tıkla"
+
+[bird_island_gate]
+name = "KuşAdasıGirişi"
+about = "Kendini Kuş Adasına ışınlamak için sağ tıkla"
+
+[black_dye]
+name = "SiyahBoya"
+about = "Saçını siyaha boyamak için kullan"
+
+[violet_dye]
+name = "MenekşeBoya"
+about = "Saçlarını menekşe rengine boyamak için kullan"
+
+[blue_dye]
+name = "MaviBoya"
+about = "Saçlarını maviye boyamak için kullan"
+
+[green_dye]
+name = "YeşilBoya"
+about = "Saçlarını yeşile boyamak için kullan"
+
+[brown_dye]
+name = "KahveBoya"
+about = "Saçlarını kahverengiye boyamak için kullan"
+
+[red_dye]
+name = "KırmızıBoya"
+about = "Saçlarını kırmızıya boyamak için kullan"
+
+[white_dye]
+name = "BeyazBoya"
+about = "Saçlarını beyaza boyamak için kullan"
+
+[dragon_ball]
+name = "EjderTopu"
+# about = "Used to upgrade quality of items on the Forging interface."
+
+[emerald]
+name = "Zümrüt"
+# about = "[Lv.70 Promotion] This item is required to get promoted when you reach Level 70. Collect it from the Hill Monsters in Desert."
+
+[moon_box]
+name = "AyKutusu"
+about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli item"
+
+[meteor]
+name = "Meteor"
+# about = "Used to upgrade level of items on the Forging interface."
+
+[silver_coins]
+name = "Gümüş"
+
+[silver_handful]
+name = "KülçeGümüş"
+
+[silver_pile]
+name = "Altın"
+
+[gold_coins]
+name = "AltınKülçe"
+
+[gold_handful]
+name = "AltınBar"
+
+[gold_pile]
+name = "AltınBarlar"
+
+[maroon_steed]
+# name = "MaroonSteed"
+
+[red_steed]
+# name = "RedSteed"
+
+[golden_steed]
+# name = "GoldenSteed"
+
+[snowy_steed]
+# name = "SnowySteed"
+
+[black_steed]
+# name = "BlackSteed"
+
+[riding_crop]
+name = "Kırbaç"
+about = "At üzerinde savaşmak ve attan düşürülme şansını en aza indirmek için giy."
+
+[performer_suit]
+# name = "PerformerSuit"
+
+[white_phoenix]
+name = "BeyazAnka"
+
+[white_elegance]
+name = "BeyazZerafet"
+
+[white_celestial]
+name = "BeyazGökçe"
+
+[wedding_gown_white]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_white]
+name = "DüğünElbisesi"
+
+[dark_wizard_white]
+name = "KaraBüyücü"
+
+[prairie_wind_white]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_white]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_white]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[ugly_duck]
+name = "ÇirkinÖrdek"
+about = "Bir mavi ya da sarı papatya kadar narin ve hassas."
+
+[brown_phoenix]
+name = "KahverengiAnka"
+
+[brown_elegance]
+name = "KahverengiGökçe"
+
+[brown_celestial]
+name = "SiyahAnka"
+
+[wedding_gown_brown]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_brown]
+name = "RenkliElbise"
+
+[dark_wizard_brown]
+name = "KaraBüyücü"
+
+[prairie_wind_brown]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_brown]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_brown]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[black_phoenix]
+name = "SiyahAnka"
+
+[black_elegance]
+name = "SiyahZerafet"
+
+[black_celestial]
+name = "SiyahGökçe"
+
+[wedding_gown_black]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_black]
+name = "RenkliElbise"
+
+[dark_wizard_black]
+name = "KaraBüyücü"
+
+[prairie_wind_black]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_black]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_black]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[red_phoenix]
+name = "KırmızıAnka"
+
+[red_elegance]
+name = "KırmızıZerafet"
+
+[red_celestial]
+name = "KırmızıGökçe"
+
+[wedding_gown_red]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_red]
+name = "RenkliElbise"
+
+[dark_wizard_red]
+name = "KaraBüyücü"
+
+[prairie_wind_red]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_red]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_red]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[green_phoenix]
+name = "YeşilAnka"
+
+[green_elegance]
+name = "YeşilZerafet"
+
+[cyan_celestial]
+name = "SiyanGökçe"
+
+[wedding_gown_green]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_green]
+name = "RenkliElbise"
+
+[dark_wizard_green]
+name = "KaraBüyücü"
+
+[prairie_wind_green]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_green]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_green]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[blue_phoenix]
+name = "MaviAnka"
+
+[blue_elegance]
+name = "MaviZerafet"
+
+[blue_celestial]
+name = "MaviGökçe"
+
+[wedding_gown_blue]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_blue]
+name = "RenkliElbise"
+
+[dark_wizard_blue]
+name = "KaraBüyücü"
+
+[prairie_wind_blue]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_blue]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_blue]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[purple_phoenix]
+name = "MorAnka"
+
+[purple_elegance]
+name = "MorZerafet"
+
+[purple_celestial]
+name = "MorGökçe"
+
+[wedding_gown_purple]
+name = "DüğünElbisesi"
+about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+
+[colorful_dress_purple]
+name = "RenkliElbise"
+
+[dark_wizard_purple]
+name = "KaraBüyücü"
+
+[prairie_wind_purple]
+name = "BozkırRüzgarı"
+about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
+
+[songof_tianshan_purple]
+name = "TienşenŞarkısı"
+about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+
+[royal_dignity_purple]
+name = "AsilRütbe"
+about = "Qing Hanedanlığı mensuplarının resmi giysisi."
+
+[southof_cloud_white]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_white]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_white]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_white]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_white]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[feather_dress]
+name = "DeriElbise"
+about = "Kuştüyünden yapılmış. Bunu giydiğinde sanki uçan bir kuş gibi ince ve zarif hissedeceksin."
+
+[heaven_scent_white]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[cherry_blossom]
+name = "KirazÇiçeği"
+about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes"
+
+[dreamin_flowers_white]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_brown]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_brown]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_brown]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_brown]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_brown]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_brown]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_brown]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_black]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_black]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_black]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_black]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_black]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_black]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_black]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_red]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_red]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_red]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_red]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_red]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_red]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_red]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_green]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_green]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_green]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_green]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_green]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_green]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_green]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_blue]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_blue]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_blue]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_blue]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_blue]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_blue]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_blue]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[southof_cloud_purple]
+name = "GüneyBulut"
+about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+
+[bonfire_night_purple]
+name = "ŞenlikAteşi"
+about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+
+[angelical_dress_purple]
+name = "MelekotuElbise"
+about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
+
+[blue_dream_purple]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_purple]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[heaven_scent_purple]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[dreamin_flowers_purple]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[sand_raider]
+name = "KumAkıncısı"
+
+[samurai_legacy]
+name = "SamurayMirası"
+about = "Soylu Samurayın mirası sana hem fiziksel yiğitlik hem de iyi görünüm bahşedecek!"
+
+[dusk_romance]
+name = "GölgeliAşk"
+about = "Bu güneş ışınları gibi ışıl ışıl parlar! Dizayn ortaya çıkmak üzere olan romantik bir hikayeyi ima eder..."
+
+[right_star_suit]
+# name = "RightStarSuit"
+# about = "This garment perfectly represents the spirit of justice."
+
+[taekwondo_uniform]
+# name = "TaekwondoUniform"
+# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[party_dress_lady]
+# name = "PartyDress(Lady)"
+# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!"
+
+[caribbean_pirate]
+name = "KarayipKorsanı"
+
+[doctors_jacket]
+# name = "Doctor'sJacket"
+# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[delight_of_speed]
+# name = "Delight of Speed"
+# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[nobody_suit]
+# name = "NobodySuit"
+# about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+
+[fancy_azure]
+# name = "FancyAzure"
+# about = "Embroidered with chinese traditional design, this blue garment shows the royal style."
+
+[christmas_suit]
+# name = "ChristmasSuit"
+# about = "A blue Santa Claus suit for male players, or a green warm jacket suit for female players."
+
+[flame_robe]
+# name = "FlameRobe"
+# about = "This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power."
+
+[charming_suit]
+# name = "CharmingSuit"
+# about = "Wear this suit to show your charm and attract your lover's eyes."
+
+[caribbean_pirate_2]
+# name = "CaribbeanPirate"
+
+[fatal_allure]
+name = "ÖlümcülCazibe"
+
+[christmas_costume]
+# name = "ChristmasCostume"
+# about = "A classic Santa Claus suit for male players, or a purple warm jacket suit for female players."
+
+[evernight]
+name = "SonsuzGece"
+about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı bunu Cadılar Bayramının en moda kostümü yapmıştır!"
+
+[punk_rocker]
+# name = "PunkRocker"
+# about = "This handmade clothing absolutely makes you special and unique."
+
+[beach_suit]
+name = "PlajGiysisi"
+about = "Sınırlı. Giydiğinizde kendinizi güzel bir deniz kenarında güneşleniyormuş gibi rahatta hissedeceksiniz."
+
+[evening_wear]
+name = "GeceGiysisi"
+about = "Erkek ve kadın için. Romantik gece maceralarınızın tümü için uygun şık bir giysi. Yüzde yüzi bir daha baktırabilir!"
+
+[white_collar_suit]
+# name = "WhiteCollarSuit"
+# about = "It's specially designed for white-collar elites, and it shows your grace and wisdom."
+
+[spartans_pride]
+name = "SpartaGururu"
+about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı."
+
+[shanghai_blood_oath]
+# name = "ShanghaiBloodOath"
+# about = "It's the best time of Shanghai. It's the worst time of Shanghai."
+
+[spartans_pride_2]
+name = "SpartaGururu"
+about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı."
+
+[family_business]
+name = "ShanghaiÇetesiGiysisi"
+# about = "It reminds people of the years when the many families competed for control of the underground."
+
+[phoenix_gown]
+name = "AnkaKaftan"
+about = "Yüksek kaliteli dağ ipeklerinden yapılmış ve güzel cevher ve yeşimlerle süslü bir Anka Kaftan."
+
+[swallowtail_gown]
+name = "KırlangıçKaftan"
+about = "Saray dansçıları için özel kaftan. İlhamının kırlangıç-kuyruk kelebekten alındığı söylenir."
+
+[white_celestial_2]
+# name = "WhiteCelestial"
+
+[wedding_gown_2]
+# name = "WeddingGown"
+# about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+
+[miao_dress]
+name = "MiaoKıyafeti"
+about = "Miao stili güzel bir giysi."
+
+[warlock_robe]
+name = "BüyücüKaftanı"
+about = "Gizemli aurası olan batı büyücüleri kaftanı. Üzerinde giydiğin zaman mistik bir güç ile korunmaya başlayacaksın."
+
+[mongolian_dress]
+name = "MoğolKıyafeti"
+about = "Moğol stili güzel bir giysi."
+
+[uyghur_dress]
+# name = "UyghurDress"
+# about = "A beautiful Uyghur style garment."
+
+[manchu_dress_garment]
+name = "MancuKıyafeti"
+about = "Mancu stili güzel bir giysi."
+
+[korean_dress]
+name = "KoreceElibise"
+about = "Kore stili güzel bir giysi."
+
+[brown_celestial_2]
+# name = "BrownCelestial"
+
+[celetial_robe]
+name = "GökçeKaftan"
+about = "Bir kahramanın dünyaya bırakıp gittiği Gökçe Kaftan! Üzerindeyken sıradanlıktan kurtulup yüceliğe yükselirsin."
+
+[red_phoenix_2]
+# name = "RedPhoenix"
+
+[red_elegance_2]
+# name = "RedElegance"
+
+[red_celestial_2]
+# name = "RedCelestial"
+
+[green_phoenix_2]
+# name = "GreenPhoenix"
+
+[green_elegance_2]
+# name = "GreenElegance"
+
+[cyan_celestial_2]
+# name = "CyanCelestial"
+
+[blue_celestial_2]
+# name = "BlueCelestial"
+
+[phoenix_gown_2]
+# name = "PhoenixGown"
+# about = "Many beautiful pieces of jade are embroidered on this purple dress!"
+
+[swallow_robe]
+# name = "SwallowRobe"
+# about = "A splendid outfit that follows the design of the ancient royal dance garments!"
+
+[purple_celestial_2]
+# name = "PurpleCelestial"
+
+[southof_cloud_2]
+# name = "SouthofCloud"
+# about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+
+[bonfire_night_2]
+# name = "BonfireNight"
+# about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+
+[angelical_dress_2]
+# name = "AngelicalDress"
+# about = "This dress suits those sweet girl and lovely boy."
+
+[blue_dream_2]
+name = "MaviRüya"
+about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
+
+[moon_orchid_2]
+name = "AyOrkidesi"
+about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+
+[feather_dress_2]
+name = "DeriElbise"
+about = "Kuştüyünden yapılmış. Bunu giydiğinde sanki uçan bir kuş gibi ince ve zarif hissedeceksin."
+
+[heaven_scent_2]
+name = "CennetKokusu"
+about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
+
+[cherry_blossom_2]
+name = "KirazÇiçeği"
+about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes"
+
+[dreamin_flowers_2]
+name = "DüşÇiçekleri"
+about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
+
+[peking_general]
+name = "PekinGeneralı"
+about = "Pekin operasının en saygın generalı için özel görkemli kıyafet."
+
+[monkey_king_gown]
+# name = "MonkeyKingGown"
+# about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+
+[golden_storm]
+name = "AltınFırtına"
+about = "Sınırlı item. Güzel Maymun Kral, deniz altı sarayında kargaşa çıkardıktan sonra elde etmiş elde etmiş bir giysidir."
+
+[featered_robe]
+name = "ÖzelKaftan"
+about = "Sınırlı item. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
+
+[beach_suit_2]
+# name = "BeachSuit"
+# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[pure_punk]
+name = "SafPank"
+about = "Sınırlı item. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
+
+[armorof_holy_light]
+# name = "ArmorofHolyLight"
+# about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor]
+# name = "WarriorArmor"
+# about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor]
+# name = "FighterArmor"
+# about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[ancient_beauty]
+# name = "AncientBeauty"
+# about = "A beautiful garment for charming ladies."
+
+[ancient_general]
+# name = "AncientGeneral"
+# about = "A special garment for the man with invincible power."
+
+[blood_thirst]
+name = "Kana-susan"
+about = "Giydiğinizde zarafet, cazibe ve gizem duygusuna dalacaksınız."
+
+[christmas_garment]
+# name = "ChristmasGarment"
+# about = "Cute garment which is a necessity for Christmas."
+
+[anniversary_suit_female]
+# name = "AnniversarySuit(Female)"
+# about = "Limited edition. Specially made for 9th anniversary."
+
+[graceful_beauty]
+name = "NazlıGüzel"
+about = "Bu giysi kadınların nezaketini tamamıyla sergiler."
+
+[anniversary_suit_female_2]
+# name = "AnniversarySuit(Female)"
+# about = "Limited edition. Specially made for 9th anniversary."
+
+[sober_dark]
+# name = "SoberDark"
+# about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+
+[cherry_rose]
+# name = "CherryRose"
+# about = "An elegant suit for evening parties. You will attract enviable eyes, no matter where you go with it."
+
+[beach_suit_3]
+# name = "BeachSuit"
+# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[fairy_garment]
+# name = "FairyGarment"
+# about = "A gorgeous looking fairy dress."
+
+[beach_suit_4]
+# name = "BeachSuit"
+# about = "Limited. Once wearing it, you will feel like enjoying the beautiful sea and the pleasant sunshine."
+
+[fairy_tale]
+# name = "FairyTale"
+# about = "A Fairy Tale garment for the most charming ladies."
+
+[unique_fairy_tale]
+# name = "UniqueFairyTale"
+# about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying on the sky."
+
+[splendid_fairy_tale]
+# name = "SplendidFairyTale"
+# about = "Presented to VIP6 heroes. Made of splendid feathers, this garment perfectly reveals the elegance of super heroes."
+
+[right_star_suit_2]
+# name = "RightStarSuit"
+# about = "This garment perfectly represents the spirit of justice."
+
+[blood_thirst_2]
+# name = "BloodThirst"
+# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_3]
+# name = "BloodThirst"
+# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_4]
+# name = "BloodThirst"
+# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[blood_thirst_5]
+# name = "BloodThirst"
+# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+
+[delightof_speed]
+# name = "DelightofSpeed"
+# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[doctors_jacket_2]
+# name = "Doctor'sJacket"
+# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[evening_wear_2]
+# name = "EveningWear"
+# about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+
+[party_dress_lady_2]
+# name = "PartyDress(Lady)"
+# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+
+[taekwondo_uniform_2]
+# name = "TaekwondoUniform"
+# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[beach_suit_5]
+# name = "BeachSuit"
+# about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+
+[delightof_speed_2]
+# name = "DelightofSpeed"
+# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+
+[doctors_jacket_3]
+# name = "Doctor'sJacket"
+# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+
+[evening_wear_3]
+# name = "EveningWear"
+# about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+
+[feather_dress_3]
+# name = "FeatherDress"
+# about = "Made of feathers. You will feel slim and graceful like flying feathers wearing it."
+
+[monkey_king_gown_2]
+# name = "MonkeyKingGown"
+# about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+
+[party_dress_lady_3]
+# name = "PartyDress(Lady)"
+# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+
+[punk_rocker_2]
+# name = "PunkRocker"
+# about = "This handmade clothing absolutely makes you special and unique."
+
+[taekwondo_uniform_3]
+# name = "TaekwondoUniform"
+# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+
+[peking_general_2]
+# name = "PekingGeneral"
+# about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+
+[spartans_pride_3]
+# name = "Spartan'sPride"
+# about = "The bronze armor of the ultimate ancient warriors, the defenders of Sparta!"
+
+[beach_suit_6]
+# name = "BeachSuit"
+# about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+
+[holy_armor]
+# name = "HolyArmor"
+# about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor_2]
+# name = "WarriorArmor"
+# about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor_2]
+# name = "FighterArmor"
+# about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[beach_suit_7]
+# name = "BeachSuit"
+# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+
+[chinese_wedding_gown]
+# name = "ChineseWeddingGown"
+# about = "For wedding ceremony."
+
+[errantry_robe]
+# name = "ErrantryRobe"
+# about = "Made for knights-errant, which stands for justice."
+
+[matador_suit]
+# name = "MatadorSuit"
+# about = "Matador's favorite, which is made of denim."
+
+[ivory_robe]
+# name = "IvoryRobe"
+# about = "With delicate pattern, this robe in pure white is well tailored to show off the wearer's grace and dignity."
+
+[christmas_carnival]
+# name = "ChristmasCarnival"
+
+[christmas_garment_2]
+# name = "ChristmasGarment"
+# about = "Cute garment which is a necessity for Christmas."
+
+[western_wedding_gown]
+# name = "WesternWeddingGown"
+# about = "For wedding ceremony."
+
+[police_uniform]
+# name = "PoliceUniform"
+# about = "A dark and neat uniform."
+
+[dream_garment]
+# name = "DreamGarment"
+# about = "Specially designed for you. Thank you for sharing CO with your friends."
+
+[dancing_dress]
+# name = "DancingDress"
+# about = "A casual dress with youthful vigor."
+
+[classy_suit]
+# name = "ClassySuit"
+# about = "Perfectly tailored, this formal suit uses classical black to show off the wearer's grace."
+
+[featered_robe_2]
+# name = "FeateredRobe"
+# about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+
+[nobody_suit_2]
+# name = "NobodySuit"
+# about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+
+[family_business_2]
+# name = "FamilyBusiness"
+# about = "It reminds people of the years when the many families competed for control of the underground."
+
+[pure_punk_2]
+# name = "PurePunk"
+# about = "Limited edition. This garment is made for those who have the courage to say NO."
+
+[fairy_tale_2]
+# name = "FairyTale"
+# about = "A Fairy Tale garment for the most charming ladies."
+
+[christmas_suit_2]
+# name = "ChristmasSuit"
+# about = "Cute garment which is a necessity for Christmas."
+
+[dark_wizard_2]
+# name = "DarkWizard"
+
+[good_luck_2]
+# name = "GoodLuck"
+
+[peking_general_3]
+# name = "PekingGeneral"
+# about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+
+[sand_raider_2]
+# name = "SandRaider"
+
+[dusk_romance_2]
+# name = "DuskRomance"
+# about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+
+[punk_rocker_3]
+# name = "PunkRocker"
+# about = "This handmade clothing absolutely makes you special and unique."
+
+[supreme_fairy_tale]
+# name = "SupremeFairyTale"
+# about = "Presented to VIP7 heroes. This celestial garment delivers a sense of usual dignity."
+
+[indian_legend]
+# name = "IndianLegend"
+# about = "A special Indian-style garment."
+
+[wizard_robe]
+# name = "WizardRobe"
+# about = "A robe embroidered with ancient wizard spells."
+
+[golden_dream]
+# name = "GoldenDream"
+# about = "Made of rare materials, this garment in golden perfectly show the owner's elegance."
+
+[sober_dark_2]
+# name = "SoberDark"
+# about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+
+[holy_armor_2]
+# name = "HolyArmor"
+# about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
+
+[warrior_armor_3]
+# name = "WarriorArmor"
+# about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
+
+[fighter_armor_3]
+# name = "FighterArmor"
+# about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
+
+[good_luck_white]
+name = "İyiŞans"
+
+[divine_robe]
+name = "KutsalKaftan"
+
+[good_luck_black]
+name = "İyiŞans"
+
+[good_luck_red]
+name = "İyiŞans"
+
+[good_luck_green]
+name = "İyiŞans"
+
+[good_luck_blue]
+name = "İyiŞans"
+
+[good_luck_purple]
+name = "İyiŞans"
+
+[dreamy_fairy_suit]
+name = "HayalciPeri"
+about = "Bu nadir giysi, antik peri masallarında adı geçen antik kumaştan yapılmıştır. Hayalini gerçekleştirmek için giy!"
+
+[dreamy_fairy_suit_2]
+name = "HayalPerisiGiysisi"
+about = "Bu nadir giysi, antik peri masallarına göre ve en yumuşak kumaşlardan dikilmiştir. Giy ve hayallerini kur!"
+
+[anniversary_suit_male]
+# name = "AnniversarySuit(Male)"
+# about = "Limited edition. Specially made for 9th anniversary."
+
+[assassin_suit]
+name = "SuikastForması"
+about = "Acımasız katillere özel çekici bir giysi."
+
+[anniversary_suit_male_2]
+# name = "AnniversarySuit(Male)"
+# about = "Limited edition. Specially made for 9th anniversary."
+
+[beggars_rags]
+# name = "Beggar'sRags"
+# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform]
+# name = "SchoolUniform"
+# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[fairy_garment_2]
+# name = "FairyGarment"
+# about = "A gorgeous looking fairy dress."
+
+[beggars_rags_2]
+# name = "Beggar'sRags"
+# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform_2]
+# name = "SchoolUniform"
+# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[fairy_garment_3]
+# name = "FairyGarment"
+# about = "A gorgeous looking fairy dress."
+
+[fairy_garment_4]
+# name = "FairyGarment"
+# about = "A gorgeous looking fairy dress."
+
+[college_suit]
+# name = "CollegeSuit"
+# about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[wizard_robe_2]
+# name = "WizardRobe"
+# about = "A robe embroidered with ancient wizard spells."
+
+[frost_wizard]
+# name = "FrostWizard"
+
+[wizard_robe_3]
+# name = "WizardRobe"
+# about = "A robe embroidered with ancient wizard spells."
+
+[fox_spirit]
+# name = "FoxSpirit"
+
+[foxy_goblin]
+# name = "FoxyGoblin"
+# about = "To memorialize the beauty of a charming fox lady in the designer's dream, he spent a life time designing this garment."
+
+[frost_wizard_2]
+# name = "FrostWizard"
+
+[college_suit_2]
+# name = "CollegeSuit"
+# about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[college_suit_3]
+# name = "CollegeSuit"
+# about = "A neat suit with plaid pattern, which reminds you of the school days."
+
+[color_of_wind]
+# name = "ColorOfWind"
+# about = "It's a special grament made for the anniversary. Thank you for everything."
+
+[cogsofthe_heart]
+# name = "CogsoftheHeart"
+# about = "It presents dignified love in black, speaking out the promise of never making the lover cry."
+
+[twin_bliss]
+# name = "TwinBliss"
+# about = "The classic will never fade away."
+
+[winner_take_all]
+# name = "Winner-take-all"
+# about = "It's a well-made garment for the honorable winners. Yes, winner takes all, always."
+
+[wizard_robe_4]
+# name = "WizardRobe"
+# about = "A robe embroidered with ancient wizard spells."
+
+[beggars_rags_3]
+# name = "Beggar'sRags"
+# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+
+[school_uniform_3]
+# name = "SchoolUniform"
+# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+
+[broom]
+name = "Süpürge"
+about = "Uzun bir elliği olan normal bir süpürgedir."
+
+[blue_guitar]
+name = "MaviGitar"
+about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
+
+[iron_will_flag]
+# name = "IronWillFlag"
+# about = "For people with an iron will."
+
+[dragon_bone]
+name = "EjderKemiği"
+about = "Bir demir kadar sert olan bir ejder kemiği."
+
+[oar]
+name = "Kürek"
+about = "Birinci sınıf maundan yapılmış bir kürek."
+
+[pipa]
+name = "Pipa"
+about = "İkiz Şehrin bir geleneksel müzik enstrümanı."
+
+[palm_leaf_fan]
+name = "PalYapYelpaze"
+about = "Palmiye yapraklarından yapılmış narin ve güzel bir yelpaze."
+
+[iron_shovel]
+name = "DemirKürek"
+about = "Demir bir kürek kışın karların arasından yol açmanız gerektiğinde kullanışlı olabilir."
+
+[frozen_tuna]
+name = "DonmuşTonBalığı"
+about = "Kuş Adasından ilginç şekilli bir TonBalığı."
+
+[ice_stick]
+name = "BuzSopası"
+about = "İlginç bir çubuk. Belki bununla buz hokeyi oynarsın."
+
+[broom_2]
+name = "Süpürge"
+about = "Uzun bir elliği olan normal bir süpürgedir"
+
+[blue_guitar_2]
+name = "MaviGitar"
+about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
+
+[iron_will_flag_2]
+# name = "IronWillFlag"
+# about = "For people with an iron will."
+
+[dragon_bone_2]
+name = "EjderKemiği"
+about = "Bir demir kadar sert olan bir ejder kemiği."
+
+[oar_2]
+name = "Kürek"
+about = "Birinci sınıf maundan yapılmış bir kürek."
+
+[pipa_2]
+name = "Berbap"
+about = "İkiz Şehrin bir geleneksel müzik enstrümanı."
+
+[palm_leaf_fan_2]
+name = "PalYapYelpaze"
+about = "Palmiye yapraklarından yapılmış narin ve güzel bir yelpaze."
+
+[iron_shovel_2]
+name = "DemirKürek"
+about = "Demir bir kürek kışın karların arasından yol açmanız gerektiğinde kullanışlı olabilir."
+
+[frozen_tuna_2]
+name = "CamitTuna"
+about = "Kuş Adasından ilginç şekilli bir TonBalığ."
+
+[ice_stick_2]
+name = "BuzSopası"
+about = "İlginç bir çubuk. Belki bununla buz hokeyi oynarsın."
+
+[broom_3]
+# name = "Broom"
+# about = "It's a common broom with a long handle."
+
+[blue_guitar_3]
+# name = "BlueGuitar"
+# about = "It's a blue guitar, a must for singers."
+
+[iron_will_flag_3]
+# name = "IronWillFlag"
+# about = "For people with an iron will."
+
+[dragon_bone_3]
+# name = "DragonBone"
+# about = "It's a dragon bone that is as hard as iron."
+
+[oar_3]
+# name = "Oar"
+# about = "It's an Oar made of first-class mahogony."
+
+[pipa_3]
+# name = "Pipa"
+# about = "A traditional music instrument of Twin City."
+
+[palm_leaf_fan_3]
+# name = "PalmLeafFan"
+# about = "A delicate and beautiful fan made of palm leaves."
+
+[iron_shovel_3]
+# name = "IronShovel"
+# about = "An iron shovel may come in handy in winter, when you need to shovel paths through snow."
+
+[frozen_tuna_3]
+# name = "FrozenTuna"
+# about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick_3]
+# name = "IceStick"
+# about = "A strange stick. Maybe you can play ice hockey with it."
+
+[vikings_flag]
+name = "KorsanBayrağı"
+# about = "It used to belong to the Vikings."
+
+[black_pearl_flag]
+name = "SiyahİnciBayrağı"
+about = "Siyah İncilere ait bir bayraktır."
+
+[crazy_jacks_flag]
+name = "ÇılgınJakBayrağı"
+about = "Gücünü sadece gerçek korsanlar biliyor."
+
+[captain_kidds_flag]
+name = "KaptanKidBayrağı"
+about = "Meşhur Kaptan Kid bir zamanlar gemisinde kullanmış bayrak."
+
+[drakes_flag]
+name = "DrakeBayrağı"
+about = "Drake denizleri fethederken gemisinde işbu bayrak vardı."
+
+[vikings_flag_2]
+# name = "Viking'sFlag"
+# about = "It used to belong to the Vikings."
+
+[black_pearl_flag_2]
+# name = "BlackPearlFlag"
+# about = "It was the flag of the Black Pearl."
+
+[crazy_jacks_flag_2]
+# name = "CrazyJack'sFlag"
+# about = "Only a real pirate knows the power of it."
+
+[captain_kidds_flag_2]
+# name = "CaptainKidd'sFlag"
+# about = "The famous Captain Kidd once used this flag on his boat."
+
+[drakes_flag_2]
+# name = "Drake'sFlag"
+# about = "Drake used to own this flag and conquered the sea."
+
+[broom_4]
+# name = "Broom"
+# about = "It's a common broom with a long handle."
+
+[palm_leaf_fan_4]
+# name = "PalmLeafFan"
+# about = "A delicate and beautiful fan made of palm leaves."
+
+[divine_gun]
+# name = "DivineGun"
+# about = "This powerful gun was designed for a team of ancient royal guards."
+
+[rodof_roses]
+# name = "RodofRoses"
+# about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+
+[floral_heart]
+# name = "FloralHeart"
+# about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+
+[carp_fish_pole]
+# name = "CarpFishPole"
+
+[special_oar]
+# name = "SpecialOar"
+
+[wrench]
+name = "İngilizAnahtarı"
+about = "Ağır bir İngilizAnahtarı. Belki vurmak için kullanırsın."
+
+[wooden_club]
+name = "TahtaGürz"
+about = "Bu tahta gürz sıklıkla hoş bir koku salar."
+
+[umbrella]
+name = "Şemsiye"
+about = "Kırılmayan bir şemsiye aynı zamanda seni kuru da tutan gizli bir silahtır."
+
+[blowfish]
+name = "KirpiBalığı"
+about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığı bir demir kadar sert olduğu için iyi bir silah olabilir."
+
+[feather_duster]
+name = "DeriBez"
+
+[spatula]
+# name = "Spatula"
+
+[invincible_fist]
+name = "YenilmezYumruk"
+
+[fish_pole]
+name = "Olta"
+
+[pan]
+name = "Tava"
+
+[handbag]
+name = "Elçantası"
+
+[backpack]
+name = "SırtÇantası"
+
+[sports_bag]
+name = "SporÇanta"
+
+[bunny]
+name = "Tavşan"
+
+[good_evening_bear]
+name = "Ayıcık"
+
+[rod]
+name = "Dayakçı"
+
+[clap]
+name = "Şaplak"
+
+[heavy_hammer]
+name = "AğırTokmak"
+
+[light_saber]
+name = "İnceKılıç"
+# about = "This shiny saber will help you catch people's eyes around you."
+
+[tennis_racket]
+name = "TenisRaketi"
+
+[ape_city_ham]
+name = "MaymunŞehirButu"
+
+[wrench_2]
+name = "İngilizAnahtarı"
+about = "Ağır bir İngilizAnahtarı."
+
+[wooden_club_2]
+name = "TahtaGürz"
+about = "Bu tahta gürz sıklıkla hoş bir koku salar."
+
+[umbrella_2]
+name = "Şemsiye"
+about = "Kırılmayan bir şemsiye aynı zamanda seni kuru da tutan gizli bir silahtır."
+
+[blowfish_2]
+name = "KirpiBalığı"
+about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığı bir demir kadar sert olduğu için iyi bir silah olabilir."
+
+[feather_duster_2]
+name = "DeriBez"
+
+[spatula_2]
+# name = "Spatula"
+
+[invincible_fist_2]
+name = "YenilmezYumruk"
+
+[fish_pole_2]
+name = "Olta"
+
+[pan_2]
+name = "Tava"
+
+[handbag_2]
+name = "ElÇantası"
+
+[backpack_2]
+name = "SırtÇantası"
+
+[sports_bag_2]
+name = "SporÇanta"
+
+[bunny_2]
+name = "Tavşan"
+
+[good_evening_bear_2]
+name = "Ayıcık"
+
+[rod_2]
+name = "Dayakçı"
+
+[clap_2]
+name = "Şaplak"
+
+[heavy_hammer_2]
+name = "AğırTokmak"
+
+[light_saber_2]
+name = "İnceKılıç"
+
+[tennis_racket_2]
+name = "TenisRaketi"
+
+[ape_city_ham_2]
+name = "MaymunŞehirButu"
+
+[charming_rose]
+# name = "CharmingRose"
+
+[fish_pole_3]
+# name = "FishPole"
+
+[tennis_racket_3]
+# name = "TennisRacket"
+
+[caribbean_flag]
+name = "KarayipBayrağı"
+about = "Ünlü korsan bayraklarından biri."
+
+[blackbeards_flag]
+name = "SiyahbıyıkBayrağı"
+# about = "It used to belong to the evil Blackbeard."
+
+[pirate_kings_flag]
+name = "KralKorsanBayrağı"
+about = "Gücünü sadece gerçek korsanlar biliyor."
+
+[captain_morgans_flag]
+name = "KaptanMorganBayrağı"
+about = "Meşhur Kaptan Morgan bir zamanlar gemisinde kullanmış bayrak."
+
+[eriks_flag]
+name = "ErikBayrağı"
+about = "Kırmızı Erik denizleri fethederken gemisinde işbu bayrak vardı."
+
+[wrench_3]
+# name = "Wrench"
+# about = "It's a heavy wrench."
+
+[wooden_club_3]
+# name = "WoodenClub"
+# about = "This wooden club often gives off a sweet odor."
+
+[umbrella_3]
+# name = "Umbrella"
+# about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
+
+[blowfish_3]
+# name = "Blowfish"
+# about = "Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron."
+
+[feather_duster_3]
+# name = "FeatherDuster"
+
+[spatula_3]
+# name = "Spatula"
+
+[invincible_fist_3]
+# name = "InvincibleFist"
+
+[fish_pole_4]
+# name = "FishPole"
+
+[pan_3]
+# name = "Pan"
+
+[handbag_3]
+# name = "Handbag"
+
+[backpack_3]
+# name = "Backpack"
+
+[sports_bag_3]
+# name = "SportsBag"
+
+[bunny_3]
+# name = "Bunny"
+
+[good_evening_bear_3]
+# name = "GoodEveningBear"
+
+[rod_3]
+# name = "Rod"
+
+[clap_3]
+# name = "Clap"
+
+[heavy_hammer_3]
+# name = "HeavyHammer"
+
+[light_saber_3]
+# name = "LightSaber"
+# about = "This shiny saber will help you catch people's eyes around you."
+
+[tennis_racket_4]
+# name = "TennisRacket"
+
+[ape_city_ham_3]
+# name = "ApeCityHam"
+
+[caribbean_flag_2]
+# name = "CaribbeanFlag"
+# about = "One of the most famous pirate flag."
+
+[blackbeards_flag_2]
+# name = "Blackbeard'sFlag"
+# about = "It used to belong to the evil Blackbeard."
+
+[pirate_kings_flag_2]
+# name = "PirateKing'sFlag"
+# about = "Only a real pirate knows the power of it."
+
+[captain_morgans_flag_2]
+# name = "CaptainMorgan'sFlag"
+# about = "The famous Captain Morgan once used this flag on his boat."
+
+[eriks_flag_2]
+# name = "Erik'sFlag"
+# about = "Eric the Red used to own this flag and conquered the sea."
+
+[sports_bag_4]
+# name = "SportsBag"
+# about = "A colorful bag that is useful while hunting outside."
+
+[light_saber_4]
+# name = "LightSaber"
+# about = "This shiny saber will help you catch people's eyes around you."
+
+[cunning_spirit]
+# name = "CunningSpirit"
+# about = "It belonged to a cattle spirit in the heaven before."
+
+[cloud_dragon]
+# name = "CloudDragon"
+# about = "It was the dragon spirit's favorite."
+
+[love_confession]
+# name = "LoveConfession"
+# about = "Be brave to confess your love!"
+
+[love_blossom]
+# name = "LoveBlossom"
+# about = "Hope your passion never fade and the blossom of love never wither."
+
+[cloudy_dragon]
+# name = "CloudyDragon"
+
+[golden_dragon_hammer]
+# name = "GoldenDragonHammer"
+# about = "By gathering the spirits of the Divine Dragons inside, this hammer can break any blocks into scrap."
+
+[rodof_roses_2]
+# name = "RodofRoses"
+# about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+
+[floral_heart_2]
+# name = "FloralHeart"
+# about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+
+[cucumber_hammer]
+# name = "CucumberHammer"
+
+[cat_hammer]
+# name = "CatHammer"
+
+[racoon_racket]
+# name = "RacoonRacket"
+
+[ultra_racket]
+# name = "UltraRacket"
+
+[wooden_bow]
+name = "Sapan"
+
+[love_bow]
+name = "AşkYayı"
+
+[sea_horse]
+name = "DenizAtı"
+
+[harp]
+# name = "Harp"
+# about = "This is a delicate harp and also a sharp weapon."
+
+[force_bow]
+name = "GüçYayı"
+
+[conqueror_bow]
+# name = "ConquerorBow"
+# about = "Wear it to stimulate the desire of conquest deeply in your mind."
+
+[wooden_bow_2]
+name = "Sapan"
+
+[love_bow_2]
+name = "AşıkYayı"
+
+[sea_horse_2]
+name = "DenizAtı"
+
+[harp_2]
+# name = "Harp"
+
+[force_bow_2]
+name = "GüçYayı"
+
+[sea_horse_3]
+# name = "SeaHorse"
+
+[wooden_bow_3]
+# name = "WoodenBow"
+
+[love_bow_3]
+# name = "LoveBow"
+
+[harp_3]
+# name = "Harp"
+# about = "This is a delicate harp and also a sharp weapon."
+
+[force_bow_3]
+# name = "ForceBow"
+
+[harp_4]
+# name = "Harp"
+# about = "This is a delicate harp and also a sharp weapon."
+
+[sea_horse_4]
+# name = "SeaHorse"
+
+[wok]
+name = "DerinTava"
+
+[turtle_shell]
+name = "KaplumbağaKabuğu"
+
+[love_shield]
+name = "AşkKalkanı"
+
+[sun_flower]
+name = "AyÇiçeği"
+
+[wheel]
+name = "Dümen"
+
+[puzzle_shield]
+name = "HayretKalkan"
+about = "Göz yorucu bir yüz çizili tahta kalkan."
+
+[beard_mask]
+# name = "BeardMask"
+# about = "This mask gives a sense of righteousness, holding the function of exorcism."
+
+[wok_2]
+name = "DerinTava"
+
+[turtle_shell_2]
+name = "KaplumbağaKabuğu"
+
+[love_shield_2]
+name = "AşkKalkanı"
+
+[sun_flower_2]
+name = "AyÇiçeği"
+
+[wheel_2]
+name = "Dümen"
+
+[arcane_shield]
+# name = "ArcaneShield"
+# about = "A rough shield with a weird word on it."
+
+[turtle_shell_3]
+# name = "TurtleShell"
+
+[love_shield_3]
+# name = "LoveShield"
+
+[sun_flower_3]
+# name = "SunFlower"
+
+[wheel_3]
+# name = "Wheel"
+
+[puzzle_shield_2]
+# name = "PuzzleShield"
+
+[frozen_tuna_4]
+# name = "FrozenTuna"
+# about = "It's a strangely-shaped tuna from Bird Island."
+
+[ice_stick_4]
+# name = "IceStick"
+# about = "A strange stick. Maybe you can play ice hockey with it."
+
+[wrench_4]
+# name = "Wrench"
+# about = "It's a heavy wrench."
+
+[wooden_club_4]
+# name = "WoodenClub"
+# about = "This wooden club often gives off a sweet odor."
+
+[harp_5]
+# name = "Harp"
+
+[turtle_shell_4]
+# name = "TurtleShell"
+
+[door_panel]
+# name = "DoorPanel"
+# about = "A rough door panel with a strange character on it."
+
+[wok_3]
+# name = "Wok"
+
+[wheel_4]
+# name = "Wheel"

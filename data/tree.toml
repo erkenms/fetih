@@ -5,8 +5,8 @@
 # (either end may say it). A node is one of:
 # - a class's start: `class`, a `classes.toml` key; it is free and its class's own.
 # - a skill: `skill`, a `skills.toml` key; one rank a level of the skill.
-# - a passive: `give`, a bonus a rank; `name` and `kind` (notable or keystone, drawn larger)
-#   if it isn't a plain one; `ranks`, 1 unless said; `weapons`, item kinds (`items.toml`), if
+# - a passive: `give`, a bonus a rank; `kind` (notable or keystone, drawn larger) if it isn't
+#   a plain one, then named in `lang/*/tree.toml`; `ranks`, 1 unless said; `weapons`, item kinds (`items.toml`), if
 #   it gives only while one is held; `gate`, if its other links open only at its last rank.
 # A bonus: max_life, max_mana, physical_attack, magic_attack, defense, magic_defense, dodge,
 # reach and range (cells), life_regen and mana_regen (every 5 s) are flat; life_percent,
@@ -25,7 +25,7 @@
 # The points every hero has to spend; promotions earn more (`promotions.toml`).
 points = 100
 
-# Okçu.
+# Archer.
 
 [archer]
 class = "archer"
@@ -37,7 +37,6 @@ at = [-412, -856]
 links = ["archer"]
 
 [archer_in2]
-name = "Rüzgârı Okumak"
 kind = "notable"
 give = { accuracy = 8, dodge = 5 }
 at = [-351, -730]
@@ -59,14 +58,12 @@ at = [-394, -1312]
 links = ["archer"]
 
 [archer_mastery_w]
-name = "Avcı Ruhu"
 kind = "notable"
 give = { dodge = 6, move_speed = 3 }
 at = [-1005, -1167]
 links = ["archer_gate_w"]
 
 [archer_mastery_e]
-name = "Yay Ustalığı"
 weapons = ["bow"]
 ranks = 5
 gate = true
@@ -85,7 +82,6 @@ at = [-1309, -1322]
 links = ["archer_mw1"]
 
 [archer_me1]
-name = "Kartal Gözü"
 kind = "notable"
 give = { range = 1, critical_damage = 12 }
 at = [-258, -1680]
@@ -102,7 +98,6 @@ at = [-594, -1234]
 links = ["archer"]
 
 [archer_core2]
-name = "Keskin Nişan"
 kind = "notable"
 give = { accuracy = 8, critical_strike = 2 }
 at = [-664, -1378]
@@ -119,7 +114,6 @@ at = [-542, -1601]
 links = ["archer_core2"]
 
 [archer_c1]
-name = "Bıçak Ustalığı"
 weapons = ["throwing_knife"]
 ranks = 5
 gate = true
@@ -128,14 +122,12 @@ at = [-733, -1523]
 links = ["archer_core2"]
 
 [archer_l2]
-name = "Uzun Menzil"
 kind = "notable"
 give = { range = 1, accuracy = 6 }
 at = [-1061, -1503]
 links = ["scatter"]
 
 [archer_r2]
-name = "Hafif Ayak"
 kind = "notable"
 give = { move_speed = 5, dodge = 6 }
 at = [-514, -1767]
@@ -162,14 +154,12 @@ at = [-863, -1793]
 links = ["path_of_shadow"]
 
 [archer_l4]
-name = "Ok Fırtınası"
 kind = "notable"
 give = { physical_attack_percent = 8, attack_speed = 4 }
 at = [-1309, -1693]
 links = ["archer_l3", "monk_archer_outer_3"]
 
 [archer_r4]
-name = "Avcının Sabrı"
 kind = "notable"
 give = { critical_strike = 3, physical_attack = 12 }
 at = [-507, -2079]
@@ -196,14 +186,12 @@ at = [-994, -2063]
 links = ["mortal_wound"]
 
 [archer_l6]
-name = "Yağmur Çağıran"
 kind = "notable"
 give = { critical_damage = 10, accuracy = 6 }
 at = [-1476, -1943]
 links = ["archer_l5"]
 
 [archer_r6]
-name = "Gece Avcısı"
 kind = "notable"
 give = { dodge = 8, critical_damage = 8 }
 at = [-599, -2365]
@@ -245,14 +233,12 @@ at = [-1696, -1598]
 links = ["archer_l5"]
 
 [archer_rs5]
-name = "Sessiz Ok"
 kind = "notable"
 give = { execute = 4, critical_strike = 2 }
 at = [-191, -2322]
 links = ["archer_r5"]
 
 [archer_ls7]
-name = "Göz Kırpmadan"
 kind = "notable"
 give = { critical_strike = 3, range = 1 }
 at = [-1914, -1803]
@@ -269,7 +255,6 @@ at = [-1202, -2496]
 links = ["archer_l7", "archer_r7", "dagger_storm"]
 
 [archer_beyond]
-name = "Ölümcül Nişancı"
 kind = "notable"
 give = { critical_strike = 5, critical_damage = 25 }
 at = [-1271, -2640]
@@ -302,7 +287,6 @@ at = [412, -856]
 links = ["ninja"]
 
 [ninja_in2]
-name = "Gölge Adımı"
 kind = "notable"
 give = { dodge = 6, critical_strike = 2 }
 at = [351, -730]
@@ -324,7 +308,6 @@ at = [780, -1126]
 links = ["ninja"]
 
 [ninja_mastery_w]
-name = "Tırpan Ustalığı"
 weapons = ["scythe"]
 ranks = 5
 gate = true
@@ -333,7 +316,6 @@ at = [286, -1513]
 links = ["ninja_gate_w"]
 
 [ninja_mastery_e]
-name = "Katana Ustalığı"
 weapons = ["katana", "ninja_weapon"]
 ranks = 5
 gate = true
@@ -367,7 +349,6 @@ at = [594, -1234]
 links = ["ninja"]
 
 [ninja_core2]
-name = "Gizli Bıçak"
 kind = "notable"
 give = { armor_piercing = 4, physical_attack_percent = 4 }
 at = [664, -1378]
@@ -384,14 +365,12 @@ at = [913, -1422]
 links = ["ninja_core2"]
 
 [ninja_c1]
-name = "Sessiz Adım"
 kind = "notable"
 give = { move_speed = 4, dodge = 5 }
 at = [733, -1523]
 links = ["ninja_core2"]
 
 [ninja_l2]
-name = "Zehir Ustası"
 kind = "notable"
 give = { poison_power = 12, detoxication = 10 }
 at = [514, -1767]
@@ -418,7 +397,6 @@ at = [1190, -1595]
 links = ["counter_kill"]
 
 [ninja_c3]
-name = "Kan Kokusu"
 kind = "notable"
 give = { execute = 5, bleed = 4 }
 at = [863, -1793]
@@ -450,7 +428,6 @@ at = [599, -2365]
 links = ["ninja_l5"]
 
 [ninja_r6]
-name = "Ölüm Dansı"
 kind = "notable"
 give = { critical_strike = 4, physical_attack_percent = 6 }
 at = [1476, -1943]
@@ -472,14 +449,12 @@ at = [167, -2023]
 links = ["ninja_l3"]
 
 [ninja_rs3]
-name = "Karşılık"
 kind = "notable"
 give = { counter = 4, dodge = 4 }
 at = [1478, -1392]
 links = ["ninja_r3"]
 
 [ninja_ls5]
-name = "Zehirli Kan"
 kind = "notable"
 give = { detoxication = 20, life_leech = 2 }
 at = [191, -2322]
@@ -506,7 +481,6 @@ at = [1202, -2496]
 links = ["ninja_l7", "ninja_r7"]
 
 [ninja_beyond]
-name = "Gölge Dansı"
 kind = "keystone"
 give = { dodge = 25, defense_percent = -30, magic_defense_percent = -30 }
 at = [1271, -2640]
@@ -524,7 +498,6 @@ at = [926, -211]
 links = ["trojan"]
 
 [trojan_in2]
-name = "Savaş Coşkusu"
 kind = "notable"
 give = { life_percent = 6, physical_attack_percent = 4 }
 at = [790, -180]
@@ -546,7 +519,6 @@ at = [1367, -92]
 links = ["trojan"]
 
 [trojan_mastery_w]
-name = "Pala Ustalığı"
 weapons = ["blade"]
 ranks = 5
 gate = true
@@ -555,7 +527,6 @@ at = [1362, -720]
 links = ["trojan_gate_w"]
 
 [trojan_mastery_e]
-name = "Kılıç Ustalığı"
 weapons = ["sword"]
 ranks = 5
 gate = true
@@ -569,7 +540,6 @@ at = [1474, -846]
 links = ["trojan_mastery_w"]
 
 [trojan_mw2]
-name = "Pala Dansı"
 kind = "notable"
 give = { critical_damage = 15, attack_speed = 4 }
 at = [1580, -982]
@@ -581,7 +551,6 @@ at = [1696, 123]
 links = ["trojan_mastery_e"]
 
 [trojan_me2]
-name = "Kılıç Kalkanı"
 kind = "notable"
 give = { counter = 6, block = 3 }
 at = [1849, 199]
@@ -593,7 +562,6 @@ at = [1336, -305]
 links = ["trojan"]
 
 [trojan_core2]
-name = "Çifte Kılıç"
 kind = "notable"
 give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [1492, -340]
@@ -610,7 +578,6 @@ at = [1681, -172]
 links = ["trojan_core2"]
 
 [trojan_c1]
-name = "Destansı Silah Ustalığı"
 weapons = ["epic_weapon"]
 ranks = 5
 gate = true
@@ -669,14 +636,12 @@ at = [2290, -34]
 links = ["trojan_r4"]
 
 [trojan_l6]
-name = "Truva Öfkesi"
 kind = "notable"
 give = { physical_attack_percent = 8, life_leech = 2 }
 at = [2223, -1006]
 links = ["trojan_l5"]
 
 [trojan_r6]
-name = "Ölümsüz Ruh"
 kind = "notable"
 give = { life_percent = 8, max_life = 80 }
 at = [2439, -58]
@@ -693,7 +658,6 @@ at = [2587, -129]
 links = ["trojan_r6"]
 
 [trojan_ls3]
-name = "Kanca Ustalığı"
 weapons = ["hook"]
 ranks = 5
 gate = true
@@ -702,7 +666,6 @@ at = [1686, -1131]
 links = ["hercules"]
 
 [trojan_rs3]
-name = "Balta Ustalığı"
 weapons = ["axe"]
 ranks = 5
 gate = true
@@ -711,7 +674,6 @@ at = [2010, 288]
 links = ["spirit_healing"]
 
 [trojan_ls5]
-name = "Gürz Ustalığı"
 weapons = ["club"]
 ranks = 5
 gate = true
@@ -720,7 +682,6 @@ at = [1935, -1298]
 links = ["trojan_l5"]
 
 [trojan_rs5]
-name = "Hançer Ustalığı"
 weapons = ["dagger"]
 ranks = 5
 gate = true
@@ -744,7 +705,6 @@ at = [2701, -616]
 links = ["trojan_l7", "trojan_r7"]
 
 [trojan_beyond]
-name = "Gözü Dönmüş"
 kind = "keystone"
 give = { attack_speed = 15, physical_attack_percent = 15, defense_percent = -25, damage_reduction = -5 }
 at = [2857, -652]
@@ -785,7 +745,7 @@ skill = "dragon_whirl"
 at = [2087, -474]
 links = ["mortal_strike"]
 
-# Korsan.
+# Pirate.
 
 [pirate]
 class = "pirate"
@@ -797,7 +757,6 @@ at = [743, 592]
 links = ["pirate"]
 
 [pirate_in2]
-name = "Deniz Kurdu"
 kind = "notable"
 give = { physical_attack = 12, life_percent = 4 }
 at = [633, 505]
@@ -819,7 +778,6 @@ at = [924, 1011]
 links = ["pirate"]
 
 [pirate_mastery_w]
-name = "Meç Ustalığı"
 weapons = ["rapier"]
 ranks = 5
 gate = true
@@ -828,7 +786,6 @@ at = [1412, 616]
 links = ["pirate_gate_w"]
 
 [pirate_mastery_e]
-name = "Tabanca Ustalığı"
 weapons = ["pistol"]
 ranks = 5
 gate = true
@@ -842,7 +799,6 @@ at = [1581, 625]
 links = ["pirate_mastery_w"]
 
 [pirate_mw2]
-name = "Son Darbe"
 kind = "notable"
 give = { execute = 10, critical_damage = 10 }
 at = [1753, 623]
@@ -864,7 +820,6 @@ at = [1071, 854]
 links = ["pirate"]
 
 [pirate_core2]
-name = "Korsan Yasası"
 kind = "notable"
 give = { physical_attack_percent = 5, critical_strike = 2 }
 at = [1196, 954]
@@ -881,7 +836,6 @@ at = [1183, 1207]
 links = ["pirate_core2"]
 
 [pirate_c1]
-name = "Hazine Avcısı"
 kind = "notable"
 give = { life_leech = 2, critical_strike = 2 }
 at = [1321, 1054]
@@ -893,7 +847,6 @@ at = [1608, 894]
 links = ["gale_bomb"]
 
 [pirate_r2]
-name = "Güverte Savaşçısı"
 kind = "notable"
 give = { defense_percent = 6, max_life = 60 }
 at = [1229, 1369]
@@ -915,7 +868,6 @@ at = [1291, 1515]
 links = ["pirate_r2"]
 
 [pirate_c3]
-name = "Rom Şişesi"
 kind = "notable"
 give = { life_regen = 15, immunity = 4 }
 at = [1556, 1241]
@@ -947,7 +899,6 @@ at = [2173, 1110]
 links = ["scurvy_bomb"]
 
 [pirate_r6]
-name = "Kaptanın Gözü"
 kind = "notable"
 give = { accuracy = 10, critical_strike = 3 }
 at = [1566, 1871]
@@ -964,7 +915,6 @@ at = [1714, 1942]
 links = ["pirate_r6"]
 
 [pirate_ls3]
-name = "Kırbaç Ustalığı"
 weapons = ["whip"]
 ranks = 5
 gate = true
@@ -973,7 +923,6 @@ at = [1935, 613]
 links = ["adrenaline_rush"]
 
 [pirate_rs3]
-name = "Çekiç Ustalığı"
 weapons = ["hammer"]
 ranks = 5
 gate = true
@@ -982,7 +931,6 @@ at = [1028, 1750]
 links = ["pirate_r3"]
 
 [pirate_ls5]
-name = "Barut Kokusu"
 kind = "notable"
 give = { physical_attack_percent = 6, magic_attack_percent = 6 }
 at = [2221, 703]
@@ -1009,7 +957,6 @@ at = [2166, 1727]
 links = ["pirate_l7", "pirate_r7"]
 
 [pirate_beyond]
-name = "Yedi Denizin Hâkimi"
 kind = "notable"
 give = { physical_attack_percent = 10, accuracy = 10, move_speed = 5 }
 at = [2291, 1827]
@@ -1025,7 +972,7 @@ skill = "boom"
 at = [878, 1683]
 links = ["pirate_rs3"]
 
-# Savaşçı.
+# Warrior.
 
 [warrior]
 class = "warrior"
@@ -1037,7 +984,6 @@ at = [0, 950]
 links = ["warrior"]
 
 [warrior_in2]
-name = "Çelik Beden"
 kind = "notable"
 give = { defense_percent = 8, max_life = 60 }
 at = [0, 810]
@@ -1059,7 +1005,6 @@ at = [-214, 1353]
 links = ["warrior"]
 
 [warrior_mastery_w]
-name = "Kalkan Ustalığı"
 weapons = ["shield"]
 ranks = 5
 gate = true
@@ -1068,7 +1013,6 @@ at = [399, 1488]
 links = ["warrior_gate_w"]
 
 [warrior_mastery_e]
-name = "Uzun Pala Ustalığı"
 weapons = ["glaive"]
 ranks = 5
 gate = true
@@ -1087,14 +1031,12 @@ at = [606, 1759]
 links = ["shield_block"]
 
 [warrior_me1]
-name = "Geniş Savuruş"
 kind = "notable"
 give = { reach = 1, physical_attack_percent = 6 }
 at = [-497, 1626]
 links = ["warrior_mastery_e"]
 
 [warrior_me2]
-name = "Ağır El"
 kind = "notable"
 give = { critical_damage = 12, stun = 3 }
 at = [-606, 1759]
@@ -1106,7 +1048,6 @@ at = [0, 1370]
 links = ["warrior"]
 
 [warrior_core2]
-name = "Demir Deri"
 kind = "notable"
 give = { defense_percent = 8, block = 3 }
 at = [0, 1530]
@@ -1123,7 +1064,6 @@ at = [-206, 1677]
 links = ["warrior_core2"]
 
 [warrior_c1]
-name = "Kale"
 kind = "notable"
 give = { defense_percent = 12, magic_defense_percent = 6 }
 at = [0, 1690]
@@ -1140,7 +1080,6 @@ at = [-304, 1815]
 links = ["superman"]
 
 [warrior_c2]
-name = "Dağ Gibi"
 kind = "notable"
 give = { life_percent = 10, damage_reduction = 3 }
 at = [0, 1840]
@@ -1202,7 +1141,6 @@ at = [-450, 2551]
 links = ["warrior_r6"]
 
 [warrior_ls3]
-name = "Teber Ustalığı"
 weapons = ["halbert"]
 ranks = 5
 gate = true
@@ -1211,7 +1149,6 @@ at = [727, 1895]
 links = ["roar"]
 
 [warrior_rs3]
-name = "Uzun Çekiç Ustalığı"
 weapons = ["long_hammer"]
 ranks = 5
 gate = true
@@ -1220,7 +1157,6 @@ at = [-727, 1895]
 links = ["iron_shirt"]
 
 [warrior_ls5]
-name = "Balta-Mızrak Ustalığı"
 weapons = ["poleaxe"]
 ranks = 5
 gate = true
@@ -1229,7 +1165,6 @@ at = [835, 2175]
 links = ["charging_vortex"]
 
 [warrior_rs5]
-name = "Mızrak Ustalığı"
 weapons = ["spear"]
 ranks = 5
 gate = true
@@ -1248,14 +1183,12 @@ at = [-943, 2455]
 links = ["warrior_r7"]
 
 [warrior_crown]
-name = "Yıkılmaz"
 kind = "notable"
 give = { damage_reduction = 4, immunity = 6, detoxication = 15 }
 at = [0, 2770]
 links = ["warrior_l7", "warrior_r7"]
 
 [warrior_beyond]
-name = "Son Siper"
 kind = "notable"
 give = { thorns = 15, block = 6, max_life = 150 }
 at = [0, 2930]
@@ -1301,7 +1234,7 @@ skill = "reflect"
 at = [491, 1855]
 links = ["defensive_stance"]
 
-# Taocu.
+# Taoist.
 
 [taoist]
 class = "taoist"
@@ -1313,7 +1246,6 @@ at = [-743, 592]
 links = ["taoist"]
 
 [taoist_in2]
-name = "Ruh Akışı"
 kind = "notable"
 give = { max_mana = 60, mana_percent = 8 }
 at = [-633, 505]
@@ -1335,7 +1267,6 @@ at = [-1192, 676]
 links = ["taoist"]
 
 [taoist_mastery_w]
-name = "Değnek Ustalığı"
 weapons = ["wand"]
 ranks = 5
 gate = true
@@ -1344,7 +1275,6 @@ at = [-914, 1239]
 links = ["taoist_gate_w"]
 
 [taoist_mastery_e]
-name = "Taocu Kılıcı Ustalığı"
 weapons = ["backsword"]
 ranks = 5
 gate = true
@@ -1353,7 +1283,6 @@ at = [-1412, 616]
 links = ["taoist_gate_e"]
 
 [taoist_mw1]
-name = "Alev Değneği"
 kind = "notable"
 give = { magic_attack_percent = 8, penetration = 4 }
 at = [-961, 1402]
@@ -1365,14 +1294,12 @@ at = [-997, 1570]
 links = ["taoist_mw1"]
 
 [taoist_me1]
-name = "Su Kılıcı"
 kind = "notable"
 give = { healing_power = 10, defense_percent = 6 }
 at = [-1581, 625]
 links = ["taoist_mastery_e"]
 
 [taoist_me2]
-name = "Akıntı"
 kind = "notable"
 give = { mana_regen = 15, max_life = 80 }
 at = [-1753, 623]
@@ -1414,7 +1341,6 @@ at = [-1608, 894]
 links = ["healing_rain"]
 
 [taoist_c2]
-name = "Element Dengesi"
 kind = "notable"
 give = { magic_attack_percent = 4, healing_power = 4 }
 at = [-1439, 1147]
@@ -1446,14 +1372,12 @@ at = [-1914, 957]
 links = ["advanced_cure"]
 
 [taoist_c4]
-name = "Fırtına Gözü"
 kind = "notable"
 give = { skill_critical_strike = 3, penetration = 4 }
 at = [-1673, 1334]
 links = ["lightning"]
 
 [taoist_l5]
-name = "Alev Ruhu"
 kind = "notable"
 give = { magic_attack_percent = 8, skill_critical_strike = 2 }
 at = [-1454, 1769]
@@ -1475,14 +1399,12 @@ at = [-2173, 1110]
 links = ["stigma"]
 
 [taoist_l7]
-name = "Yanan Gök"
 kind = "notable"
 give = { magic_attack_percent = 10, skill_critical_strike = 3 }
 at = [-1714, 1942]
 links = ["fire_of_hell", "warrior_taoist_rim_5"]
 
 [taoist_r7]
-name = "Şifa Kaynağı"
 kind = "notable"
 give = { healing_power = 15, buff_duration = 10 }
 at = [-2275, 1239]
@@ -1509,7 +1431,6 @@ at = [-2221, 703]
 links = ["stigma"]
 
 [taoist_ls7]
-name = "Kül ve Duman"
 kind = "notable"
 give = { penetration = 8, cooldown_reduction = 4 }
 at = [-1332, 2268]
@@ -1560,7 +1481,7 @@ skill = "dispel"
 at = [-1494, 758]
 links = ["taoist_mastery_e"]
 
-# Keşiş.
+# Monk.
 
 [monk]
 class = "monk"
@@ -1572,7 +1493,6 @@ at = [-926, -211]
 links = ["monk"]
 
 [monk_in2]
-name = "Dinç Beden"
 kind = "notable"
 give = { max_life = 60, immunity = 4 }
 at = [-790, -180]
@@ -1594,7 +1514,6 @@ at = [-1272, -510]
 links = ["monk"]
 
 [monk_mastery_w]
-name = "Tespih Ustalığı"
 weapons = ["prayer_beads"]
 ranks = 5
 gate = true
@@ -1603,7 +1522,6 @@ at = [-1539, 58]
 links = ["monk_gate_w"]
 
 [monk_mastery_e]
-name = "Arınma"
 kind = "notable"
 give = { detoxication = 25, magic_defense_percent = 6 }
 at = [-1362, -720]
@@ -1615,21 +1533,18 @@ at = [-1696, 123]
 links = ["monk_mastery_w"]
 
 [monk_mw2]
-name = "Yüz Boncuk"
 kind = "notable"
 give = { attack_speed = 6, physical_attack_percent = 6 }
 at = [-1849, 199]
 links = ["radiant_palm"]
 
 [monk_me1]
-name = "Sükûnet"
 kind = "notable"
 give = { life_regen = 15, mana_regen = 10 }
 at = [-1474, -846]
 links = ["monk_mastery_e"]
 
 [monk_me2]
-name = "Kutlu Dua"
 kind = "notable"
 give = { buff_duration = 10, healing_power = 6 }
 at = [-1580, -982]
@@ -1641,7 +1556,6 @@ at = [-1336, -305]
 links = ["monk"]
 
 [monk_core2]
-name = "Avuç Ustası"
 kind = "notable"
 give = { physical_attack_percent = 5, immunity = 4 }
 at = [-1492, -340]
@@ -1658,7 +1572,6 @@ at = [-1590, -574]
 links = ["monk_core2"]
 
 [monk_c1]
-name = "Demir Avuç"
 kind = "notable"
 give = { physical_attack_percent = 6, stun = 2 }
 at = [-1648, -376]
@@ -1690,7 +1603,6 @@ at = [-1820, -805]
 links = ["fend_aura"]
 
 [monk_c3]
-name = "Bin Darbe"
 kind = "notable"
 give = { attack_speed = 6, critical_damage = 8 }
 at = [-1940, -443]
@@ -1717,14 +1629,12 @@ at = [-2078, -963]
 links = ["earth_aura"]
 
 [monk_l6]
-name = "Şefkat"
 kind = "notable"
 give = { healing_power = 10, buff_duration = 6 }
 at = [-2439, -58]
 links = ["water_aura"]
 
 [monk_r6]
-name = "Rüzgâr Ruhu"
 kind = "notable"
 give = { physical_attack_percent = 6, critical_strike = 3 }
 at = [-2223, -1006]
@@ -1761,7 +1671,6 @@ at = [-1935, -1298]
 links = ["monk_r5"]
 
 [monk_ls7]
-name = "Asa Ustalığı"
 weapons = ["scepter"]
 ranks = 5
 gate = true
@@ -1775,7 +1684,6 @@ at = [-2184, -1465]
 links = ["monk_r7"]
 
 [monk_crown]
-name = "Kasırga Yolu"
 kind = "notable"
 give = { physical_attack_percent = 8, dodge = 6 }
 at = [-2701, -616]
@@ -1796,7 +1704,7 @@ skill = "crippling_palm"
 at = [-1702, -14]
 links = ["monk_mastery_w"]
 
-# Köprüler.
+# Bridges.
 
 [archer_ninja_1]
 give = { max_life = 40 }
@@ -1809,7 +1717,6 @@ at = [-103, -1286]
 links = ["archer_ninja_1"]
 
 [archer_ninja_3]
-name = "Gölge Avcısı"
 kind = "notable"
 give = { critical_strike = 3, dodge = 5 }
 at = [0, -1290]
@@ -1831,7 +1738,6 @@ at = [-141, -2175]
 links = ["archer_r4"]
 
 [archer_ninja_outer_2]
-name = "Sessiz Ölüm"
 kind = "notable"
 give = { critical_strike = 4, armor_piercing = 4 }
 at = [0, -2180]
@@ -1855,7 +1761,6 @@ at = [-184, -2944]
 links = ["archer_ninja_rim_1"]
 
 [keystone_archer_ninja]
-name = "Avcı İçgüdüsü"
 kind = "keystone"
 give = { critical_strike = 10, critical_damage = 20, immunity = -15 }
 at = [0, -2950]
@@ -1884,7 +1789,6 @@ at = [941, -882]
 links = ["ninja_trojan_1"]
 
 [ninja_trojan_3]
-name = "Kan Dansı"
 kind = "notable"
 give = { physical_attack_percent = 5, life_leech = 2 }
 at = [1009, -804]
@@ -1906,7 +1810,6 @@ at = [1613, -1467]
 links = ["shadow_clone"]
 
 [ninja_trojan_outer_2]
-name = "Çelik Fırtına"
 kind = "notable"
 give = { physical_attack_percent = 8, attack_speed = 4 }
 at = [1704, -1359]
@@ -1930,7 +1833,6 @@ at = [2187, -1979]
 links = ["ninja_trojan_rim_1"]
 
 [keystone_ninja_trojan]
-name = "Kan Yemini"
 kind = "keystone"
 give = { life_leech = 6, defense_percent = -25 }
 at = [2306, -1839]
@@ -1959,7 +1861,6 @@ at = [1277, 186]
 links = ["trojan_pirate_1"]
 
 [trojan_pirate_3]
-name = "Barut ve Çelik"
 kind = "notable"
 give = { physical_attack_percent = 5, critical_damage = 8 }
 at = [1258, 287]
@@ -1981,7 +1882,6 @@ at = [2152, 346]
 links = ["trojan_r4"]
 
 [trojan_pirate_outer_2]
-name = "Yağma"
 kind = "notable"
 give = { life_leech = 3, execute = 4 }
 at = [2125, 485]
@@ -2005,7 +1905,6 @@ at = [2911, 476]
 links = ["trojan_pirate_rim_1"]
 
 [keystone_trojan_pirate]
-name = "Cam Top"
 kind = "keystone"
 give = { physical_attack_percent = 25, magic_attack_percent = 25, life_percent = -30 }
 at = [2876, 656]
@@ -2034,7 +1933,6 @@ at = [651, 1114]
 links = ["pirate_warrior_1"]
 
 [pirate_warrior_3]
-name = "Kılıç ve Kalkan"
 kind = "notable"
 give = { defense_percent = 8, physical_attack_percent = 5 }
 at = [560, 1162]
@@ -2056,7 +1954,6 @@ at = [1071, 1899]
 links = ["cannon_barrage"]
 
 [pirate_warrior_outer_2]
-name = "Ruh Zırhı"
 kind = "notable"
 give = { damage_reduction = 3, magic_damage_reduction = 3, immunity = 4 }
 at = [946, 1964]
@@ -2080,7 +1977,6 @@ at = [1443, 2573]
 links = ["pirate_warrior_rim_1"]
 
 [keystone_pirate_warrior]
-name = "Dikenli Zırh"
 kind = "keystone"
 give = { thorns = 20, block = 5, move_speed = -10 }
 at = [1280, 2658]
@@ -2109,7 +2005,6 @@ at = [-465, 1203]
 links = ["warrior_taoist_1"]
 
 [warrior_taoist_3]
-name = "Kutsal Kalkan"
 kind = "notable"
 give = { immunity = 5, magic_defense_percent = 8, defense_percent = 5 }
 at = [-560, 1162]
@@ -2131,7 +2026,6 @@ at = [-817, 2021]
 links = ["warrior_r4"]
 
 [warrior_taoist_outer_2]
-name = "Ateş ve Demir"
 kind = "notable"
 give = { magic_attack_percent = 6, defense_percent = 8 }
 at = [-946, 1964]
@@ -2155,7 +2049,6 @@ at = [-1112, 2732]
 links = ["warrior_taoist_rim_1"]
 
 [keystone_warrior_taoist]
-name = "Demir Kale"
 kind = "keystone"
 give = { defense_percent = 40, damage_reduction = 8, physical_attack_percent = -20, magic_attack_percent = -20 }
 at = [-1280, 2658]
@@ -2184,7 +2077,6 @@ at = [-1231, 386]
 links = ["taoist_monk_1"]
 
 [taoist_monk_3]
-name = "İç Huzur"
 kind = "notable"
 give = { mana_percent = 10, magic_defense_percent = 6, life_percent = 4 }
 at = [-1258, 287]
@@ -2206,7 +2098,6 @@ at = [-2089, 622]
 links = ["nectar"]
 
 [taoist_monk_outer_2]
-name = "Kutsal Işık"
 kind = "notable"
 give = { healing_power = 8, mana_percent = 10, life_percent = 5 }
 at = [-2125, 485]
@@ -2230,7 +2121,6 @@ at = [-2830, 834]
 links = ["taoist_monk_rim_1"]
 
 [keystone_taoist_monk]
-name = "Ruh Kuyusu"
 kind = "keystone"
 give = { mana_percent = 60, magic_attack_percent = 15, life_percent = -15 }
 at = [-2876, 656]
@@ -2259,7 +2149,6 @@ at = [-1069, -721]
 links = ["monk_archer_1"]
 
 [monk_archer_3]
-name = "Nişancı Keşiş"
 kind = "notable"
 give = { accuracy = 8, physical_attack_percent = 4 }
 at = [-1009, -804]
@@ -2281,7 +2170,6 @@ at = [-1789, -1246]
 links = ["earth_aura"]
 
 [monk_archer_outer_2]
-name = "Ölümcül Nişan"
 kind = "notable"
 give = { critical_strike = 4, accuracy = 10 }
 at = [-1704, -1359]
@@ -2305,7 +2193,6 @@ at = [-2416, -1692]
 links = ["monk_archer_rim_1"]
 
 [keystone_monk_archer]
-name = "Sarsılmaz"
 kind = "keystone"
 give = { immunity = 20, detoxication = 50, critical_strike = -10, skill_critical_strike = -10 }
 at = [-2306, -1839]
@@ -2323,7 +2210,7 @@ give = { magic_defense = 5 }
 at = [-2060, -2112]
 links = ["monk_archer_rim_4"]
 
-# Merkez.
+# Center.
 
 [hub_archer]
 give = { max_life = 40 }
@@ -2366,7 +2253,6 @@ at = [0, -540]
 links = ["hub_archer", "hub_ninja"]
 
 [heart_1]
-name = "Yaşam Ağacı"
 kind = "notable"
 give = { life_percent = 6, max_life = 60 }
 at = [0, -330]
@@ -2378,7 +2264,6 @@ at = [422, -337]
 links = ["hub_ninja", "hub_trojan"]
 
 [heart_2]
-name = "Savaşın Kalbi"
 kind = "notable"
 give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [258, -206]
@@ -2390,7 +2275,6 @@ at = [526, 120]
 links = ["hub_trojan", "hub_pirate"]
 
 [heart_3]
-name = "Rüzgâr Gibi"
 kind = "notable"
 give = { dodge = 8, move_speed = 4 }
 at = [322, 73]
@@ -2402,7 +2286,6 @@ at = [234, 487]
 links = ["hub_pirate", "hub_warrior"]
 
 [heart_4]
-name = "Kale Duvarı"
 kind = "notable"
 give = { defense_percent = 8, magic_defense_percent = 6 }
 at = [143, 297]
@@ -2414,7 +2297,6 @@ at = [-234, 487]
 links = ["hub_warrior", "hub_taoist"]
 
 [heart_5]
-name = "Büyünün Kalbi"
 kind = "notable"
 give = { magic_attack_percent = 6, skill_critical_strike = 2 }
 at = [-143, 297]
@@ -2426,7 +2308,6 @@ at = [-526, 120]
 links = ["hub_taoist", "hub_monk"]
 
 [heart_6]
-name = "Derin Kuyu"
 kind = "notable"
 give = { mana_percent = 10, mana_regen = 10 }
 at = [-322, 73]
@@ -2438,7 +2319,6 @@ at = [-422, -337]
 links = ["hub_monk", "hub_archer"]
 
 [heart_7]
-name = "Arınmış Kan"
 kind = "notable"
 give = { detoxication = 20, immunity = 4 }
 at = [-258, -206]

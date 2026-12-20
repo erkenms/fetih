@@ -1,0 +1,277 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `subprofessioninfo.ini`.
+
+[1]
+title = "Savaş Ustası"
+intro = "Savaş Ustalarının 1.5x Saldırı ile vurma şansları vardır.Evre 9 Savaş Ustasının 1.5x Saldırı ile vurma şansı %15 tir."
+
+[11]
+title = "E1 Savaş Ustası"
+intro = "+%1 Kritik Darbe Şansı"
+Promotion = "Gereksinim: \nKarakter Seviyesi: 70\nİtemler: 5 Gökçe Taşı(Elde etmek için Rüzgar Ovasındaki Selestin’i bul.)"
+
+[12]
+title = "E2 Savaş Ustası"
+intro = "+%2 Kritik Darbe Şansı"
+
+[13]
+title = "E3 Savaş Ustası"
+intro = "+%3 Kritik Darbe Şansı"
+
+[14]
+title = "E4 Savaş Ustası"
+intro = "+%4 Kritik Darbe Şansı"
+
+[15]
+title = "E5 Savaş Ustası"
+intro = "+%6 Kritik Darbe Şansı"
+
+[16]
+title = "E6 Savaş Ustası"
+intro = "+%8 Kritik Darbe Şansı"
+
+[17]
+title = "E7 Savaş Ustası"
+intro = "+%10 Kritik Darbe Şansı"
+
+[18]
+title = "E8 Savaş Ustası"
+intro = "+%12 Kritik Darbe Şansı"
+
+[19]
+title = "E9 Savaş Ustası"
+intro = "+%15 Kritik Darbe Şansı"
+
+[2]
+intro = "Büyücülerin 2x Büyü Saldırı ile büyü kullanma şansı vardır. Evre 9 Büyücünün 2x Büyü Saldırısı kullanma şansı %%15'tir."
+
+[21]
+intro = "+%1 Yetenek Kritik Darbe Şansı"
+Promotion = "Gereksinim: \nKarakter Seviyesi: 70\nİtemler: 10 Bomba (Onlardan elde etmek için Akçaağaç Ormanı’ndaki Norbert’i bul.)"
+
+[22]
+intro = "+%2 Yetenek Kritik Darbe Şansı"
+
+[23]
+intro = "+%3 Yetenek Kritik Darbe Şansı"
+
+[24]
+intro = "+%4 Yetenek Kritik Darbe Şansı"
+
+[25]
+intro = "+%6 Yetenek Kritik Darbe Şansı"
+
+[26]
+intro = "+%8 Yetenek Kritik Darbe Şansı"
+
+[27]
+intro = "+%10 Yetenek Kritik Darbe Şansı"
+
+[28]
+intro = "+%12 Yetenek Kritik Darbe Şansı"
+
+[29]
+intro = "+%15 Yetenek Kritik Darbe Şansı"
+
+[3]
+title = "Ki Ustası"
+
+[31]
+title = "E1 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%1 Korunma Oranı."
+Promotion = "Gereksinim: \nKarakter Seviyesi: 70\nİtemler: 1 Yin Yan Meyvesi. (At Yarışı Yöneticisi’nden 10,000 yarın puanı ödeyerek satın al.)"
+
+[32]
+title = "E2 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%2 Korunma Oranı."
+
+[33]
+title = "E3 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%3 Korunma Oranı."
+
+[34]
+title = "E4 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%4 Korunma Oranı."
+
+[35]
+title = "E5 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%6 Korunma Oranı."
+
+[36]
+title = "E6 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%8 Korunma Oranı."
+
+[37]
+title = "E7 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%10 Korunma Oranı."
+
+[38]
+title = "E8 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%12 Korunma Oranı."
+
+[39]
+title = "E9 Ki Ustası"
+intro = "Kritik Darbelere Karşı +%15 Korunma Oranı."
+
+[4]
+title = "Bilge"
+intro = "Bilgelerin bir hedefin Büyü Defansını azaltmak için daha yüksek Penetrasyon şansları vardır. Evre 9 Bilge’nin %%15 Penetrasyon şansı vardır."
+
+[41]
+title = "E1 Bilge"
+intro = "+%1 Penetrasyon."
+Promotion = "Gereksinim: \nKarakter Seviyesi: 70\nİtemler: 20 Şanlı Tılsım. (Dis Şehir görevinden kazan.)"
+
+[42]
+title = "E2 Bilge"
+intro = "+%2 Penetrasyon."
+
+[43]
+title = "E3 Bilge"
+intro = "+%3 Penetrasyon."
+
+[44]
+title = "E4 Bilge"
+intro = "+%4 Penetrasyon."
+
+[45]
+title = "E5 Bilge"
+intro = "+%6 Penetrasyon."
+
+[46]
+title = "E6 Bilge"
+intro = "+%8 Penetrasyon."
+
+[47]
+title = "E7 Bilge"
+intro = "+%10 Penetrasyon."
+
+[48]
+title = "E8 Bilge"
+intro = "+%12 Penetrasyon."
+
+[49]
+title = "E9 Bilge"
+intro = "+%15 Penetrasyon."
+
+[5]
+title = "Şifacı"
+intro = "Şifacılar bir düşmandan alınan Zehir Hasarını azaltabilir.Evre 9 Şifacı alınan Zehir Hasarını %72 azaltabilir."
+
+[51]
+title = "E1 Şifacı"
+intro = "%8 Zehir Hasarı Azaltma."
+Promotion = "Gereksinim: \nKarakter Seviyesi: 70\nİtemler: 10 Meteor Damlası. (Elde etmek için Akçaağaç Ormanı’ndaki Mili’yi (804,461) bul.)"
+
+[52]
+title = "E2 Şifacı"
+intro = "%16 Zehir Hasarı Azaltma."
+
+[53]
+title = "E3 Şifacı"
+intro = "%24 Zehir Hasarı Azaltma."
+
+[54]
+title = "E4 Şifacı"
+intro = "%32 Zehir Hasarı Azaltma."
+
+[55]
+title = "E5 Şifacı"
+intro = "%40 Zehir Hasarı Azaltma."
+
+[56]
+title = "E6 Şifacı"
+intro = "%48 Zehir Hasarı Azaltma."
+
+[57]
+title = "E7 Şifacı"
+intro = "%56 Zehir Hasarı Azaltma."
+
+[58]
+title = "E8 Şifacı"
+intro = "%64 Zehir Hasarı Azaltma."
+
+[59]
+title = "E9 Şifacı"
+intro = "%72 Zehir Hasarı Azaltma."
+
+[6]
+title = "Artist"
+intro = "İyi Artistler, fiziksel ve büyülü saldırılarını geliştirebilirler. Ayrıca, özel danslar öğrenebilirler."
+
+[61]
+title = "E1 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +100, Büyülü Saldırı +100\nÖzel Efekt: 1 özel dans öğrenme"
+Promotion = "Gereksinim: \nKarakter seviyesi: 70\nİtemler: 15 Orkide. (Temin etmek için\nİkiz Şehir’deki Orkide Tanrıçası’nı bul.)"
+
+[62]
+title = "E2 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +200, Büyülü Saldırı +200\nÖzel Efekt: 1 özel dans öğrenme"
+
+[63]
+title = "E3 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +300, Büyülü Saldırı +300\nÖzel Efekt: 2 özel dans öğrenme"
+
+[64]
+title = "E4 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +400, Büyülü Saldırı +400\nÖzel Efekt: 2 özel dans öğrenme"
+
+[65]
+title = "E5 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +500, Büyülü Saldırı +500\nÖzel Efekt: 3 özel dans öğrenme"
+
+[66]
+title = "E6 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +600, Büyülü Saldırı +600\nÖzel Efekt: 3 özel dans öğrenme"
+
+[67]
+title = "E7 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +700, Büyülü Saldırı +700\nÖzel Efekt: 4 özel dans öğrenme"
+
+[68]
+title = "E8 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +800, Büyülü Saldırı +800\nÖzel Efekt: 4 özel dans öğrenme"
+
+[69]
+title = "E9 Artist"
+intro = "Bonus Efekt: Fiziksel Saldırı +1,000, Büyülü Saldırı +1,000\nÖzel Efekt: 5 özel dans öğrenme"
+
+[9]
+title = "Terbiyeci"
+intro = "İyi Terbiyeciler, Maksimum CP’nı yükseltebilirler. Ayrıca, özel Binek Zırhları kullanabilirler."
+
+[91]
+title = "E1 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +100\nÖzel Efekt: Özel Binek Zırhı kullanma"
+Promotion = "Gereksinim: \nKarakter seviyesi: 70\nİtemler: 40 Semer (Şelale Mağarasındaki Sığır Hırsızları’ndan elde edilebilir.)"
+
+[92]
+title = "E2 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +200\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[93]
+title = "E3 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +300\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[94]
+title = "Ee Terbiyeci"
+intro = "Bonus Efekt: Azami CP +400\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[95]
+title = "E5 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +500\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[96]
+title = "E6 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +600\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[97]
+title = "E7 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +800\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[98]
+title = "E8 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +1,000\nÖzel Efekt: Özel Binek Zırhı kullanma"
+
+[99]
+title = "E9 Terbiyeci"
+intro = "Bonus Efekt: Azami CP +1,200\nÖzel Efekt: Özel Binek Zırhı kullanma"

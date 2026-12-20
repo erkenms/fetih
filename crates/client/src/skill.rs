@@ -403,10 +403,11 @@ fn spells_load_what_they_cast_with() {
         }
     }
     let thunder = &magics[&1000];
-    assert_eq!(thunder.name, "Şimşek");
-    assert_eq!(
-        thunder.ranks[1].desc_ex,
-        "Tek hedefe büyü saldırısı, büyü gücüne +20. Bedel: 10 mana."
+    assert_eq!(thunder.name, "Thunder");
+    assert!(
+        magics[&1045].ranks[1]
+            .desc_ex
+            .contains("within 7 paces in a row. Cause 115% damage")
     );
     assert_eq!(
         (
@@ -535,7 +536,7 @@ fn spells_load_what_they_cast_with() {
     assert_eq!(magics[&1002].ranks[4].art.target_effect, "zf2-e236");
     let spark = &magics[&11590].ranks[0];
     assert_eq!((spark.percent, spark.range), (15, 5));
-    assert!(magics[&8000].ranks[0].desc_ex.contains("%150"));
+    assert!(magics[&8000].ranks[0].desc_ex.contains("150%"));
     assert!(
         [10, 20, 40, 50, 60, 70, 100]
             .iter()

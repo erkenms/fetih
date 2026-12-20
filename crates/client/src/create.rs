@@ -146,6 +146,7 @@ pub struct Creation {
     sized_at: f64,
     name: TextInput,
     confirm: Option<f64>,
+    /// What went wrong, by its key in `text.toml`.
     note: String,
     /// A press: where, the button under it, and whether it has dragged.
     press: Option<(Vec2, Option<Button>, bool)>,
@@ -420,7 +421,7 @@ impl Creation {
             Button::Big => self.size(true, now),
             Button::Small => self.size(false, now),
             Button::Create if self.name.text.chars().count() < 2 => {
-                self.note = data::text("name_rules").into();
+                self.note = "name_rules".into();
             }
             Button::Create => {
                 self.note.clear();
@@ -579,7 +580,14 @@ impl Creation {
             ));
             pen.paragraphs(&self.font, info, [192., 694., 640., 68.], 14., GOLD, true);
         } else if !self.note.is_empty() {
-            pen.center(&self.font, &self.note, 512., 708., 16., GOLD);
+            pen.center(
+                &self.font,
+                &net::Line::new(&*self.note).say(),
+                512.,
+                708.,
+                16.,
+                GOLD,
+            );
         }
         let Some(asked) = self.confirm else {
             self.sizes = sizes;
@@ -957,7 +965,7 @@ mod tests {
         ui.update(2000.);
         ui.key(KeyCode::Enter, None, 2700.);
         assert!(ui.confirm.is_none());
-        assert_eq!(ui.note, data::text("name_rules"));
+        assert_eq!(ui.note, "name_rules");
         ui.key(KeyCode::KeyA, Some("Salih"), 2800.);
         assert!(ui.note.is_empty());
         ui.key(KeyCode::Enter, None, 2900.);

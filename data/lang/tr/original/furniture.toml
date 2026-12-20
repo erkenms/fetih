@@ -1,0 +1,7 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `terrainnpc.ini`.
+NpcType54 = "YılbaşıAğacı"
+NpcType55 = "SüslüAğaç"
+NpcType56 = "SevimliAğaç"
+NpcType57 = "YılbaşıÇelengi"
+NpcType58 = "FiyongÇelenk"
+NpcType61 = "KabakFener"

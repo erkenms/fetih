@@ -385,14 +385,14 @@ pub fn forget(web: &str, session: &str) -> Result<()> {
     post(web, "forget", &[("session", session)]).map(drop)
 }
 
-/// The website alone sees the password; what went wrong comes back in words for the player.
+/// The website alone sees the password; what went wrong comes back as a key of `text.toml`.
 fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     match ureq::post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
         Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
         Err(e) => {
             eprintln!("reaching {web}: {e}");
-            bail!("{}", data::text("cant_connect"))
+            bail!("cant_connect")
         }
     }
 }
@@ -412,7 +412,7 @@ impl Online {
         };
         let mut stream = TcpStream::connect(&addr).map_err(|e| {
             eprintln!("connecting to {addr}: {e}");
-            anyhow::anyhow!("{}", data::text("cant_connect"))
+            anyhow::anyhow!("cant_connect")
         })?;
         stream.set_nodelay(true)?;
         net::send(
@@ -978,6 +978,7 @@ impl Game {
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
                 id,
+                key,
                 name,
                 look,
                 dir,
@@ -987,6 +988,9 @@ impl Game {
                     return;
                 }
                 o.npcs.retain(|n| n.id != id);
+                let name = name
+                    .or_else(|| data::get().npc(&key).map(|n| n.name.clone()))
+                    .unwrap_or(key);
                 let cell = IVec2::from_array(cell);
                 if let Some(npc) =
                     Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell)
@@ -1062,11 +1066,12 @@ impl Game {
                 o.start = start;
                 self.gm.editor.arrived = true;
             }
-            Down::Notice { text, name } => self.ui.notice(&text, &name),
+            Down::Notice(line) => self.ui.notice(line),
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {
-                    self.ui.notice("trade_asked", &p.name.clone());
+                    let name = net::Arg::Name(p.name.clone());
+                    self.ui.notice(net::Line::new("trade_asked").with(name));
                 }
             }
             Down::TradeOpen {
@@ -1738,8 +1743,12 @@ impl Game {
                     self.monsters[i].rest(now, &self.vfs, &self.db);
                 }
             }
-            Down::MonsterSay { id, text } => {
-                if let Some(&i) = o.monsters.get(&id) {
+            Down::MonsterSay { id, key, pick } => {
+                let lines = data::try_text(&key).map_or(vec![], |s| s.lines().collect());
+                if let Some(&i) = o.monsters.get(&id)
+                    && !lines.is_empty()
+                {
+                    let text = lines[pick as usize % lines.len()].to_string();
                     self.monsters[i].bubble = Some((text, now));
                 }
             }

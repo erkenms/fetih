@@ -1,0 +1,88 @@
+# The client's own text, none of it read by the game: a line to use goes to the files above. By `activity.ini`.
+
+[t1]
+Name = "At Yarışı"
+Explain = "At Yarışı Puanı ve diğer."
+
+[t2]
+Name = "Takım OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t3]
+Name = "Takım OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t4]
+Name = "Takım OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t5]
+Name = "Takım OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t6]
+Name = "Güç Arenası"
+Explain = "Tcrb, Rafineri İtemi ve saire."
+
+[t7]
+Explain = "Tcrb, Onur Işığı ve saire."
+
+[t8]
+Name = "Dis Şehir"
+Explain = "Tcrb Topu ve diğer."
+
+[t9]
+Name = "Elit OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t10]
+Name = "Elit OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t11]
+Name = "Elit OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t12]
+Name = "Elit OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t13]
+Name = "Çiftler OÖ"
+Explain = "Tcrb, Rafineri İtemi ve saire."
+
+[t14]
+Name = "Haftalık OÖ"
+Explain = "Ejder Topu, Gümüş ve saire."
+
+[t15]
+Name = "Bayrak Çekişme"
+Explain = "Liyakat Puanı, Lonca Fonu ve saire."
+
+[t16]
+Name = "Meşale Etkinliği"
+Explain = "Tcrb Topu ve diğer."
+
+[t17]
+Name = "Lonca OÖ"
+Explain = "Liyakat Puanı, Lonca Fonu ve saire."
+
+[t18]
+Name = "Yetenek OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t19]
+Name = "Yetenek OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t20]
+Name = "Yetenek OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t21]
+Name = "Yetenek OÖ"
+Explain = "Tcrb, İtibar Puanı ve saire."
+
+[t22]
+Name = "Mavi Hazinesi"
+Explain = "Çeşitli hazineler."

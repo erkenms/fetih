@@ -1,10 +1,10 @@
 # Skills, by our own key.
 #
 # `type` is the client's magic type, which its art is still found by; `tree.toml` says where a
-# hero learns it. `about` is the skill's tip; a `{field}` in it takes the number of the skill's
+# hero learns it. A `{field}` in its tip (`lang/*/skills.toml`) takes the number of the skill's
 # level: mana, power, share (% of a normal blow), bonus (share - 100), monsters (% of a blow on
-# a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times, cool (seconds). The comment
-# over each is the client's English: its name and its first level's tip.
+# a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times,
+# cool (seconds).
 #
 # What a skill does: `sort` (how it works), `target` (flags of what it may be aimed at), `tab`
 # (kung_fu, magic or xp), `weapon` (what it needs held, by item number / 1000, several packed
@@ -17,11 +17,9 @@
 # left out is 0; `{ base = B, step = S }` is B at the first level and S more at each next.
 
 # Trojan.
-# Cyclone: +Attack frequency
+
 [cyclone]
 type = 1110
-name = "Kasırga"
-about = "XP yeteneği. {secs} saniye boyunca hareket ve saldırı hızın artar."
 sort = 6
 target = 2
 tab = "xp"
@@ -32,12 +30,9 @@ power = 30020
 percent = 100
 secs = 20
 
-# Accuracy: Increase hit rate
 [accuracy]
 type = 1015
 market = true
-name = "Keskin Göz"
-about = "XP yeteneği. {secs} saniye boyunca isabetin artar."
 sort = 6
 target = 2
 tab = "xp"
@@ -48,11 +43,8 @@ power = 30300
 percent = 100
 secs = 120
 
-# Hercules: Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause 85% damage on all targets within 3 paces. Cost: 30 Stamina.
 [hercules]
 type = 1115
-name = "Herkül"
-about = "İki elinde tek elli silah gerekir. {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 5
 target = 0
 tab = "kung_fu"
@@ -63,12 +55,9 @@ distance = 10
 range = [3, 4, 4, 5, 6]
 percent = 100
 
-# SpiritHealing: Recover HP
 [spirit_healing]
 type = 1190
 market = true
-name = "Ruh Şifası"
-about = "{power} can yeniler."
 sort = 2
 target = 2
 tab = "kung_fu"
@@ -79,11 +68,8 @@ power = { base = 320, step = 110 }
 distance = 5
 percent = 100
 
-# FastBlade: Equip a blade or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina.
 [fast_blade]
 type = 1045
-name = "Hızlı Pala"
-about = "Pala gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 14
 target = 4
 tab = "kung_fu"
@@ -96,11 +82,8 @@ range = { base = 6, step = 1 }
 percent = 100
 cooldown = 500
 
-# ScentSword: Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 4 paces in a row. Cause 110% damage on each target. Cost: 20 Stamina.
 [scent_sword]
 type = 1046
-name = "Kılıç Rüzgârı"
-about = "Kılıç gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 14
 target = 4
 tab = "kung_fu"
@@ -113,11 +96,8 @@ range = { base = 6, step = 1 }
 percent = 100
 cooldown = 500
 
-# CruelShade: Cost stamina to make enemy lose HP
 [cruel_shade]
 type = 3050
-name = "Zalim Gölge"
-about = "Hedefin canından %{share} oranında götürür."
 sort = 74
 target = 0
 tab = "kung_fu"
@@ -127,11 +107,8 @@ power = { base = 30010, step = 5 }
 distance = 5
 percent = 100
 
-# SuperCyclone: XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for 40 seconds. Note: Cannot recover XP while in use.
 [super_cyclone]
 type = 11970
-name = "Büyük Kasırga"
-about = "XP yeteneği. {secs} saniye boyunca yürüyüşün ve saldırın hızlanır. Bu sürede XP dolmaz."
 sort = 6
 target = 2
 tab = "xp"
@@ -142,11 +119,8 @@ power = 30020
 percent = 100
 secs = 40
 
-# FatalCross: Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting 85% of normal damage on all the targets within 2 paces along its attack path. Cost: 25 Stamina.
 [fatal_cross]
 type = 11980
-name = "Ölümcül Haç"
-about = "İki elinde Truva silahı gerekir. Haç kılıcını fırlatır; yolundaki {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 71
 target = 4
 tab = "magic"
@@ -160,11 +134,8 @@ range = 2
 percent = 100
 trace_delay = 231
 
-# MortalStrike: Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a 30% chance to cause 185% of normal damage on human targets within a certain range. 200% damage to monsters.
 [mortal_strike]
 type = 11990
-name = "Ölümcül Darbe"
-about = "Edilgen yetenek. İki elinde Truva silahı gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki oyunculara normal vuruşun %{share} oranında hasar verirsin."
 sort = 75
 target = 8
 tab = "magic"
@@ -176,11 +147,8 @@ close = 35
 range = 5
 percent = { base = 25, step = 5 }
 
-# TwilightDance: Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast 3 waves of blade cyclone in a row, inflicting 92% of normal damage on all the targets within range by the first wave, 102% by the second wave, and 120% by the third wave. The cyclone vanishes if the caster dies. Cooldown: 4 seconds. No Stamina cost.
 [twilight_dance]
 type = 12070
-name = "Alacakaranlık Dansı"
-about = "İki elinde Truva silahı gerekir. Art arda {times} dalga pala kasırgası salar; çevredeki tüm hedefleri her dalgada daha sert vurur. Bekleme: {cool} saniye."
 sort = 76
 target = 4
 tab = "magic"
@@ -194,11 +162,8 @@ times = 3
 cooldown = 4000
 trace_delay = 500
 
-# Phoenix: 40% chance of 125% damage on a player, 200% on a monster
 [phoenix]
 type = 5030
-name = "Anka"
-about = "Edilgen yetenek. Kılıç gerekir. Saldırırken %{percent} olasılıkla oyuncuya normal vuruşun %{share}, canavara %{monsters} oranında hasar verirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -209,11 +174,8 @@ power = { base = 30125, step = 5 }
 monsters = { base = 200, step = 10 }
 percent = { base = 40, step = 3 }
 
-# Penetration: 26% chance of 195% damage
 [penetration]
 type = 1290
-name = "Delip Geçme"
-about = "Edilgen yetenek. Hançer gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -223,11 +185,8 @@ levels = 5
 power = { base = 30195, step = 10 }
 percent = { base = 26, step = 2 }
 
-# Rage: 45% chance of 130% damage within 2 paces
 [rage]
 type = 7020
-name = "Hiddet"
-about = "Edilgen yetenek. Gürz gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 5
 target = 8
 tab = "kung_fu"
@@ -238,11 +197,8 @@ power = { base = 30130, step = 5 }
 range = 2
 percent = { base = 45, step = 2 }
 
-# Seizer: 45% chance of 130% damage
 [seizer]
 type = 7000
-name = "Yakalayan"
-about = "Edilgen yetenek. Kanca gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -252,11 +208,8 @@ levels = 5
 power = { base = 30130, step = 10 }
 percent = { base = 45, step = 3 }
 
-# Earthquake: 26% chance the target can't attack
 [earthquake]
 type = 7010
-name = "Deprem"
-about = "Edilgen yetenek. Balta gerekir. Saldırırken %{percent} olasılıkla hedef {secs} saniye saldıramaz."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -267,11 +220,8 @@ power = 30100
 secs = 2
 percent = { base = 26, step = 2 }
 
-# DragonWhirl: 105% damage within 3 paces of a place 15 paces away
 [dragon_whirl]
 type = 10315
-name = "Ejder Girdabı"
-about = "Gösterdiğin yere atılır, {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 40
 target = 4
 tab = "kung_fu"
@@ -283,11 +233,8 @@ range = [3, 3, 4, 4, 5]
 percent = 100
 cooldown = { base = 6000, step = -500 }
 
-# BreathFocus: a skill that misses gives 5 stamina back
 [breath_focus]
 type = 11960
-name = "Nefes Odağı"
-about = "Edilgen yetenek. Iskalayan yeteneğin manasının %{percent} kadarı geri gelir. Yeniden doğuş yetenekleri bunun dışındadır."
 sort = 70
 target = 8
 tab = "kung_fu"
@@ -296,11 +243,9 @@ levels = 3
 percent = { base = 50, step = 10 }
 
 # Warrior.
-# Superman: XP skill. Increases the damage on monsters by 10 times while under XP status.
+
 [superman]
 type = 1025
-name = "Süper Adam"
-about = "XP yeteneği. {secs} saniye boyunca canavarlara verdiğin hasar on katına çıkar."
 sort = 6
 target = 2
 tab = "xp"
@@ -311,12 +256,9 @@ power = 31000
 percent = 100
 secs = 20
 
-# Shield: Increase defense
 [shield]
 type = 1020
 market = true
-name = "Kalkan"
-about = "XP yeteneği. {secs} saniye boyunca savunman artar."
 sort = 6
 target = 2
 tab = "xp"
@@ -327,12 +269,9 @@ power = 30300
 percent = 100
 secs = 120
 
-# Roar: Increase all teammates' XP
 [roar]
 type = 1040
 market = true
-name = "Kükreme"
-about = "Takım arkadaşlarının XP'sini doldurur."
 sort = 11
 target = 2
 tab = "xp"
@@ -340,11 +279,8 @@ represent = 1
 levels = 1
 percent = 100
 
-# Dash: Knock back and attack the target
 [dash]
 type = 1051
-name = "Hamle"
-about = "Hedefe atılıp onu geri iter, normal vuruşun %{share} oranında hasar verir."
 sort = 12
 target = 0
 tab = "kung_fu"
@@ -356,11 +292,8 @@ close = 4
 distance = 1
 percent = 100
 
-# FlyingMoon: XP skill, +magic attack
 [flying_moon]
 type = 1320
-name = "Uçan Ay"
-about = "XP yeteneği. {distance} adıma kadar uzaktaki hedefe güçlü bir vuruş."
 sort = 1
 target = 0
 tab = "xp"
@@ -371,12 +304,9 @@ distance = [13, 14, 14, 14, 15]
 percent = 100
 trace = [100, 300]
 
-# IronShirt: +Physical defense
 [iron_shirt]
 type = 5100
 market = true
-name = "Demir Gömlek"
-about = "{secs} saniye boyunca fiziksel savunman artar."
 sort = 6
 target = 2
 tab = "xp"
@@ -388,11 +318,8 @@ percent = 100
 secs = 20
 cooldown = 5101
 
-# Shield Block: Increase the shield block rate by 10%. Cost: 50 SP. Duration: 30 seconds.
 [shield_block]
 type = 10470
-name = "Kalkan Bloğu"
-about = "{secs} saniye boyunca blok oranın %{power} artar."
 sort = 52
 target = 0
 tab = "magic"
@@ -405,11 +332,8 @@ percent = 100
 secs = { base = 30, step = 10 }
 cooldown = 500
 
-# DefensiveStance: Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you 200% P-Def for 2 minutes. Use it again to cancel the effect. Can't be used in the clan war.
 [defensive_stance]
 type = 11160
-name = "Savunma Duruşu"
-about = "Kalkan gerekir. Savunma duruşuna geçersin (zıplayamaz, koşamaz, binemezsin) ve fiziksel savunman %{share} olur. Yeniden kullanınca biter."
 sort = 6
 target = 2
 tab = "magic"
@@ -421,11 +345,8 @@ percent = 100
 secs = { base = 120, step = 30 }
 intone = 500
 
-# MagicDefender: Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Movement will disrupt the skill. Cooldown: 12 seconds.
 [magic_defender]
 type = 11200
-name = "Büyü Kalkanı"
-about = "Kalkan gerekir. Seni ve yanındaki takım arkadaşlarını büyüye karşı korur; kımıldarsan dağılır. Bekleme: {cool} saniye."
 sort = 77
 target = 0
 tab = "magic"
@@ -438,11 +359,8 @@ secs = { base = 22, step = 2 }
 cooldown = { base = 12000, step = -1000 }
 intone = 500
 
-# ChargingVortex: Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast. Generates a powerful storm within 20 spaces, causing 70% damage on all targets within 3 spaces. Cost: 30 SP.
 [charging_vortex]
 type = 11190
-name = "Atlı Girdap"
-about = "İki elli silah ve kamçıyla ata binmiş olmak gerekir. {distance} adım öteye bir fırtına salar; {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 64
 target = 4
 tab = "magic"
@@ -456,11 +374,8 @@ range = 3
 percent = 100
 wound_delay = 500
 
-# SpeedGun: 20% chance of 100% damage in a line
 [speed_gun]
 type = 1260
-name = "Yıldırım Mızrak"
-about = "Edilgen yetenek. Mızrak gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 14
 target = 8
 tab = "kung_fu"
@@ -471,11 +386,8 @@ power = { base = 30100, step = 10 }
 range = [4, 4, 5, 5, 6]
 percent = { base = 20, step = 4 }
 
-# WideStrike: 20% chance of 100% damage in the front sector
 [wide_strike]
 type = 1250
-name = "Geniş Vuruş"
-about = "Edilgen yetenek. Uzun pala gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 4
 target = 8
 tab = "kung_fu"
@@ -486,11 +398,8 @@ power = { base = 30100, step = 10 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 20, step = 4 }
 
-# Halt: 20% chance of 100% damage in the front sector
 [halt]
 type = 1300
-name = "Durduran"
-about = "Edilgen yetenek. Uzun çekiç gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 4
 target = 8
 tab = "kung_fu"
@@ -501,11 +410,8 @@ power = { base = 30100, step = 10 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 20, step = 4 }
 
-# Boreas: 20% chance of 100% damage in the front sector
 [boreas]
 type = 5050
-name = "Poyraz"
-about = "Edilgen yetenek. Balta-mızrak gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 4
 target = 8
 tab = "kung_fu"
@@ -516,11 +422,8 @@ power = { base = 30100, step = 10 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 20, step = 4 }
 
-# StrandedMonster: 20% chance of 130% damage in front
 [stranded_monster]
 type = 5020
-name = "Kıyıya Vuran Canavar"
-about = "Edilgen yetenek. Teber gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 4
 target = 8
 tab = "kung_fu"
@@ -531,11 +434,8 @@ power = { base = 30130, step = 5 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 20, step = 4 }
 
-# ViperFang: 95% damage in a line of 4 paces
 [viper_fang]
 type = 11005
-name = "Engerek Dişi"
-about = "Önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin. Mızrak gerekir."
 sort = 14
 target = 4
 tab = "kung_fu"
@@ -548,11 +448,8 @@ range = { base = 4, step = 1 }
 percent = 100
 cooldown = 500
 
-# Perseverance: a two-handed weapon and a shield together
 [perseverance]
 type = 10311
-name = "Azim"
-about = "Edilgen yetenek. İki elli silahın yanında kalkan taşırsın."
 sort = 41
 target = 8
 tab = "kung_fu"
@@ -560,11 +457,8 @@ represent = 1
 levels = 1
 percent = 100
 
-# Reflect: sends back the damage on you
 [reflect]
 type = 3060
-name = "Yansıtma"
-about = "{secs} saniye boyunca aldığın hasarın %{share} kadarı saldırana döner. Bedel: {mana} mana. Bekleme: {cool} sn."
 sort = 6
 target = 2
 tab = "kung_fu"
@@ -578,11 +472,9 @@ secs = 30
 cooldown = 60000
 
 # Archer.
-# Scatter: Requires a bow to be equipped. Inflict 50% normal damage on targets within the range of 8.
+
 [scatter]
 type = 8001
-name = "Saçma Ok"
-about = "Yay gerekir. {range} adım içindeki hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 4
 target = 4
 tab = "kung_fu"
@@ -595,11 +487,8 @@ range = [8, 9, 10, 12, 13]
 percent = 100
 cooldown = 1000
 
-# RapidFire: Requires a bow to be equipped. Inflict 150% normal damage.
 [rapid_fire]
 type = 8000
-name = "Seri Atış"
-about = "Yay gerekir. Normal vuruşun %{share} oranında hasar verir."
 sort = 1
 target = 0
 tab = "kung_fu"
@@ -610,11 +499,8 @@ power = { base = 30150, step = 40 }
 distance = [15, 16, 18, 19, 20]
 percent = 100
 
-# ArrowRain: XP skill. Requires a bow to be equipped. Cast powerful arrows to attack.
 [arrow_rain]
 type = 8030
-name = "Ok Yağmuru"
-about = "XP yeteneği. Yay gerekir. {range} adım içine ok yağdırır."
 sort = 5
 target = 0
 tab = "xp"
@@ -626,11 +512,8 @@ distance = 9
 range = 9
 percent = 100
 
-# ElementaryFly: XP skill. Fly for 40 seconds and dodge physical damage.
 [elementary_fly]
 type = 8002
-name = "Kanatlan"
-about = "XP yeteneği. {secs} saniye uçar, fiziksel saldırılardan kaçarsın."
 sort = 6
 target = 2
 tab = "xp"
@@ -643,11 +526,8 @@ distance = 9
 percent = 100
 secs = 40
 
-# Intensify: Requires a bow to be equipped. Inflict 200% damage on a target.
 [intensify]
 type = 9000
-name = "Gerilim"
-about = "Yay gerekir. Hedefe normal vuruşun %{share} oranında hasar verir."
 sort = 6
 target = 2
 tab = "kung_fu"
@@ -661,11 +541,8 @@ percent = 100
 secs = { base = 60, step = 15 }
 intone = 5000
 
-# PathOfShadow: Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal.
 [path_of_shadow]
 type = 11620
-name = "Gölge Yolu"
-about = "Doğu Suikastçısı'na dönüşür, fırlatma bıçaklarını kullanırsın; bu biçimde yay isteyen yetenekleri kullanamazsın. Yeniden tıklayınca dönersin."
 sort = 6
 target = 2
 tab = "magic"
@@ -675,11 +552,8 @@ status = 145
 levels = 1
 percent = 100
 
-# MortalWound: Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting 400% of damage. Cost: 15 Stamina.
 [mortal_wound]
 type = 11660
-name = "Ölümcül Yara"
-about = "Yalnız Doğu Suikastçısı. Tek hedefin can alıcı yerlerine bıçaklar fırlatıp normal vuruşun %{share} oranında hasar verir."
 sort = 1
 target = 0
 tab = "kung_fu"
@@ -691,11 +565,8 @@ power = { base = 30400, step = 25 }
 distance = 15
 percent = 100
 
-# SpiritFocus: Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to 250%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma.
 [spirit_focus]
 type = 11670
-name = "Ruh Odağı"
-about = "Yalnız Doğu Suikastçısı. Ruhunu toplar, saldırı gücünü %{share} düzeyine çıkarır; toplanırken kımıldayamazsın. Ölümcül Yara ile daha etkilidir."
 sort = 6
 target = 2
 tab = "kung_fu"
@@ -710,11 +581,8 @@ percent = 100
 secs = { base = 60, step = 20 }
 intone = 5000
 
-# BlisteringWave: Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict 280% of normal damage on all targets within 12 spaces. Cost: 30 SP.
 [blistering_wave]
 type = 11650
-name = "Kızgın Dalga"
-about = "Yalnız Doğu Suikastçısı. Bıçaklarını kızdırır, {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 69
 target = 4
 tab = "kung_fu"
@@ -729,11 +597,8 @@ range = 12
 percent = 100
 cooldown = 500
 
-# DaggerStorm: Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict 140% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: 20 seconds.
 [dagger_storm]
 type = 11600
-name = "Hançer Fırtınası"
-about = "Yalnız Doğu Suikastçısı. Bir alana hançer yağdırır, içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir. Bekleme: {cool} saniye."
 sort = 21
 target = 0
 tab = "magic"
@@ -748,11 +613,8 @@ range = 4
 percent = 100
 cooldown = 20000
 
-# KineticSpark: Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a 22% chance to fragment upon impact and cause extra damage on up to 4 nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate.
 [kinetic_spark]
 type = 11590
-name = "Kinetik Kıvılcım"
-about = "Yalnız Doğu Suikastçısı. Açıkken bıçakların %{percent} olasılıkla çarpınca parçalanır, yakındaki {times} düşmana daha hasar verir; her yeni hedefte hasar azalır. Yeniden tıklayınca kapanır."
 sort = 67
 target = 2
 tab = "magic"
@@ -769,11 +631,8 @@ times = [4, 4, 5, 6, 6]
 cooldown = 1000
 trace = [8, 2]
 
-# BladeFlurry: XP skill. Exclusive for Oriental Assassins. Focus the inner energy for 45 seconds to enhance the movement speed by 50%. The assassin is able to throw spinning blades in all directions, causing 300% of damage to all monsters around the caster, while 200% of normal damage on human targets.
 [blade_flurry]
 type = 11610
-name = "Bıçak Seli"
-about = "XP yeteneği. Yalnız Doğu Suikastçısı. {secs} saniye boyunca daha hızlı yürür, her yöne dönen bıçaklar fırlatırsın: canavarlara %{share}, oyunculara daha az hasar."
 sort = 68
 target = 0
 tab = "xp"
@@ -789,11 +648,8 @@ percent = 100
 secs = 45
 cooldown = 1000
 
-# Fly: Requires a bow to be equipped. Fly for 40 seconds and dodge physical damage. Cost 100 Stamina.
 [fly]
 type = 8003
-name = "Uçuş"
-about = "Yay gerekir. {secs} saniye uçar, fiziksel saldırılardan kaçarsın."
 sort = 6
 target = 2
 tab = "magic"
@@ -806,11 +662,8 @@ distance = 9
 percent = 100
 secs = { base = 40, step = 5 }
 
-# FreezingArrow: 5% chance to stun
 [freezing_arrow]
 type = 5000
-name = "Donduran Ok"
-about = "Edilgen yetenek. Yay gerekir. Saldırırken %{percent} olasılıkla hedefi {secs} saniye sersemletirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -820,11 +673,8 @@ levels = 5
 secs = 1
 percent = { base = 5, step = 1 }
 
-# PoisonousArrows: 10% chance to poison
 [poisonous_arrows]
 type = 5002
-name = "Zehirli Oklar"
-about = "Edilgen yetenek. Yay gerekir. Saldırırken %{percent} olasılıkla hedefi zehirlersin: {secs} saniyede bir canının %{share} kadarı, {times} kez."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -836,11 +686,8 @@ secs = 2
 times = { base = 7, step = 2 }
 percent = { base = 10, step = 2 }
 
-# StarArrow: 100% damage and a knockback within 15 paces
 [star_arrow]
 type = 10313
-name = "Yıldız Oku"
-about = "Tek düşmana normal vuruşun %{share} oranında hasar verir, onu geri savurursun. Yay ve bir ok gerekir. Bekleme: {cool} sn."
 sort = 38
 target = 0
 tab = "kung_fu"
@@ -855,11 +702,9 @@ intone = 500
 trace = [50, 0]
 
 # Ninja.
-# TwofoldBlades: Equip Katanas in both hands to cast. Double hits single target within 3 spaces, inflicting 110% damage. Cost: 30 Stamina.
+
 [twofold_blades]
 type = 6000
-name = "İkiz Kılıç"
-about = "İki elinde katana gerekir. {distance} adım içindeki tek hedefe iki kez vurur, normal vuruşun %{share} oranında hasar verir."
 sort = 1
 target = 0
 tab = "kung_fu"
@@ -871,11 +716,8 @@ distance = 3
 range = 3
 percent = 100
 
-# ArcherBane: This skill will disable the target's Fly skill. Effect: reduce 10% of target's current HP. Stamina Cost: 35.
 [archer_bane]
 type = 6004
-name = "Okçu Belası"
-about = "Hedefin uçuşunu bozar, canından %{share} oranında götürür."
 sort = 7
 target = 32
 tab = "kung_fu"
@@ -887,11 +729,8 @@ distance = 15
 percent = 80
 trace = [100, 300]
 
-# ToxicFog: Poisons targets within 4 spaces, reducing 10% of their current HP within 1 minute. Cost: 35 Stamina. Ineffective when the target's HP reaches 1.
 [toxic_fog]
 type = 6001
-name = "Zehirli Sis"
-about = "{range} adım içindeki hedefleri zehirler. Her {secs} saniyede bir, en fazla {times} kez, kalan canlarının %{share} kadarını götürür. Can 1'e inince durur."
 sort = 27
 target = 4
 tab = "kung_fu"
@@ -909,11 +748,8 @@ trace_delay = 300
 target_delay = 800
 wound_delay = 800
 
-# ShurikenVortex: XP skill. The Ninja will swirl among targets while ejecting Shurikens. Meanwhile, all damage against Ninja will be fixed at 1. Last 20 seconds. Ninja will be unable to jump when using it.
 [shuriken_vortex]
 type = 6010
-name = "Şuriken Girdabı"
-about = "XP yeteneği. Hedeflerin arasında dönerek şuriken saçarsın; bu sürede sana gelen her vuruş 1 hasar verir ve zıplayamazsın."
 sort = 28
 target = 2
 tab = "xp"
@@ -927,11 +763,8 @@ percent = 100
 secs = 2
 times = 10
 
-# FatalStrike: XP Skill. The Ninja will appear near the target when it is activated. Effect: 500% of normal damage, and last 60 seconds. Effective against monsters only.
 [fatal_strike]
 type = 6011
-name = "Ölüm Vuruşu"
-about = "XP yeteneği. {secs} saniye boyunca hedefin yanında belirir, normal vuruşun %{share} oranında hasar verirsin. Yalnız canavarlara işler."
 sort = 6
 target = 2
 tab = "xp"
@@ -945,11 +778,8 @@ percent = 100
 secs = 60
 cooldown = 45000
 
-# PoisonStar: Make the target unable to use drugs for 5 seconds. Stamina Cost: 35.
 [poison_star]
 type = 6002
-name = "Zehir Yıldızı"
-about = "Hedef {secs} saniye iksir içemez."
 sort = 6
 target = 0
 tab = "kung_fu"
@@ -964,11 +794,8 @@ secs = { base = 5, step = 5 }
 times = 1
 trace = [100, 1]
 
-# GapingWounds: Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a 30% chance to decrease 20% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces.
 [gaping_wounds]
 type = 11230
-name = "Derin Yaralar"
-about = "Edilgen yetenek. Normal ya da tek hedefli vuruşların %{percent} olasılıkla hedefin canından %{share} oranında götürür."
 sort = 26
 target = 8
 tab = "magic"
@@ -980,11 +807,8 @@ percent = 30
 cooldown = 500
 wound_delay = 500
 
-# BloodyScythe: Equip a Scythe to cast. Attack all targets within 4 spaces in a row, inflicting 80% damage. Cost: 20 Stamina.
 [bloody_scythe]
 type = 11170
-name = "Kanlı Tırpan"
-about = "Tırpan gerekir. Çevrendeki {range} adım içindeki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 5
 target = 0
 tab = "magic"
@@ -997,11 +821,8 @@ range = [4, 4, 5, 6, 6]
 percent = 100
 wound_delay = 500
 
-# MortalDrag: Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them 6 paces behind you, causing 12% damage. Costs 20 Stamina. Cooldown: 6 seconds.
 [mortal_drag]
 type = 11180
-name = "Ölüm Kancası"
-about = "Tırpan gerekir. Hedefi kancalayıp arkana savurur, normal vuruşun %{share} oranında hasar verir. Bekleme: {cool} saniye."
 sort = 65
 target = 0
 tab = "magic"
@@ -1014,11 +835,8 @@ distance = 6
 percent = 100
 cooldown = { base = 6000, step = -250 }
 
-# Counter-Kill: When activated, you will have a 30% chance to summon a scapegoat to bear the attack and cause the opponent 20% damage of your normal attack. It can be cast only once in 15 seconds.
 [counter_kill]
 type = 6003
-name = "Karşı Vuruş"
-about = "Açıkken %{percent} olasılıkla bir yem darbeyi üstlenir ve saldırana normal vuruş hasarının %{share} kadarını verirsin. En fazla 15 saniyede bir tetiklenir."
 sort = 29
 target = 16
 tab = "magic"
@@ -1028,11 +846,8 @@ power = { base = 30020, step = 10 }
 distance = 20
 percent = 30
 
-# SuperTwofoldBlade: Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: 5 paces. Double hits single target within 3 spaces and inflicts 112% of normal damage, while it drops to 85% if the target is beyond 3 paces. Cost: 15 Stamina.
 [super_twofold_blade]
 type = 12080
-name = "Büyük İkiz Kılıç"
-about = "İki elinde katana gerekir. {distance} adıma kadar tek hedefe iki kez vurur: yakındaysa normal vuruşun %{close}, uzaktaysa %{share} oranında hasar verir."
 sort = 1
 target = 0
 tab = "kung_fu"
@@ -1045,11 +860,8 @@ distance = 5
 percent = 100
 wound_delay = 300
 
-# ShadowClone: After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting 55% of normal damage. Click again to deactivate.
 [shadow_clone]
 type = 12090
-name = "Gölge Klon"
-about = "Bir yetenek kullandıktan sonra seninle yürüyüp düşmana saldıran bir klon çağırır. Yeniden tıklayınca kapanır."
 sort = 23
 target = 2
 tab = "kung_fu"
@@ -1061,11 +873,8 @@ distance = 15
 percent = 100
 secs = 9999999
 
-# FatalSpin: Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a 30% chance to slay all targets within 7 paces in a square, causing 185% of normal damage on human targets. 200% damage to monsters.
 [fatal_spin]
 type = 12110
-name = "Ölümcül Dönüş"
-about = "Edilgen yetenek. İki elinde ninja silahı gerekir. Saldırırken %{percent} olasılıkla çevrendeki tüm oyunculara normal vuruşun %{share} oranında hasar verirsin."
 sort = 73
 target = 4
 tab = "kung_fu"
@@ -1078,11 +887,9 @@ range = 1
 percent = { base = 25, step = 5 }
 
 # Monk.
-# TripleAttack: Unique skill for Monks. 40% chance to attack monsters 3 times in a row. 1/3 chance to successfully attack players. Must have Prayer Beads equipped.
+
 [triple_attack]
 type = 10490
-name = "Üçlü Saldırı"
-about = "Edilgen yetenek. Tespih gerekir. Canavarlara %{percent} olasılıkla art arda üç kez vurursun; oyunculara olasılık üçte birdir."
 sort = 55
 target = 8
 tab = "magic"
@@ -1094,11 +901,8 @@ percent = { base = 40, step = 5 }
 secs = 1000000
 trace_delay = 300
 
-# Oblivion: XP skill. Move speed will increase. Inflict 200% damage on targets.
 [oblivion]
 type = 10390
-name = "Nirvana"
-about = "XP yeteneği. {secs} saniye boyunca hızlanır, iki kat hasar verirsin."
 sort = 53
 target = 0
 tab = "xp"
@@ -1108,11 +912,8 @@ percent = 100
 secs = 30
 cooldown = 45000
 
-# WhirlwindKick: Equip Prayer Beads to cast. Kick all enemies within 3 paces to the air, inflicting 65% damage. When being hit, the targets cannot move. Effective against flying targets. Cost: 20 SP. Interval: 1.5 seconds.
 [whirlwind_kick]
 type = 10415
-name = "Kasırga Tekmesi"
-about = "Tespih gerekir. {range} adım içindeki düşmanları havaya tekmeler, normal vuruşun %{share} oranında hasar verir; vurulanlar kımıldayamaz."
 sort = 54
 target = 0
 tab = "magic"
@@ -1124,11 +925,8 @@ range = [3, 4, 4, 4, 5]
 percent = 100
 times = { base = 510, step = 75 }
 
-# TyrantAura: Add +30 Critical Strike & Skill Critical Strike to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [tyrant_aura]
 type = 10395
-name = "Zorba Havası"
-about = "{range} adım içindeki takım arkadaşlarının kritik vuruşunu artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1142,11 +940,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# FendAura: Add +2 Critical Strike & Skill Critical Strike immunity to team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Aura at a time.
 [fend_aura]
 type = 10410
-name = "Siper Havası"
-about = "{range} adım içindeki takım arkadaşlarının kritik vuruşa bağışıklığını {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1160,11 +955,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# Serenity: Dispel all adverse status effects on the caster. Cost: 50 SP and 50 MP. Interval: 3 seconds.
 [serenity]
 type = 10400
-name = "Dinginlik"
-about = "Senin üzerindeki tüm kötü etkileri siler. Bedel: {mana} mana. Bekleme: {cool} saniye."
 sort = 46
 target = 0
 tab = "magic"
@@ -1177,11 +969,8 @@ secs = 10
 cooldown = 3000
 intone = 500
 
-# RadiantPalm: Equip Prayer Beads to cast. Attack all targets within 4 paces in a row, inflicting normal damage. Cost: 20 SP.
 [radiant_palm]
 type = 10381
-name = "Işıyan Avuç"
-about = "Tespih gerekir. Önündeki {range} adımlık hattaki tüm hedeflere normal vuruşun %{share} oranında hasar verir."
 sort = 48
 target = 0
 tab = "magic"
@@ -1194,11 +983,8 @@ range = 5
 percent = 100
 intone = 500
 
-# Tranquility: Dispel all adverse status effects on a target, living or dead. Cost: 25 SP and 100 MP. Interval: 3 seconds.
 [tranquility]
 type = 10425
-name = "Huzur"
-about = "Bir hedefin, ölü de olsa, üzerindeki tüm kötü etkileri siler. Bedel: {mana} mana. Bekleme: {cool} saniye."
 sort = 47
 target = 0
 tab = "magic"
@@ -1211,11 +997,8 @@ secs = 2
 cooldown = 3000
 intone = 500
 
-# SoulShackle: Immobilize the soul of a dead fighter and prevent reviving for 30 seconds.
 [soul_shackle]
 type = 10405
-name = "Ruh Prangası"
-about = "Ölü bir savaşçının ruhunu bağlar, {secs} saniye dirilemez. Bekleme: {cool} saniye."
 sort = 6
 target = 64
 tab = "magic"
@@ -1227,11 +1010,8 @@ secs = { base = 30, step = 15 }
 cooldown = 10000
 intone = 500
 
-# Compassion: Dispel all adverse status effects (except for Soul Shackle) on team members within 20 paces. Cost: 75 SP and 250 MP. Interval: 3 seconds.
 [compassion]
 type = 10430
-name = "Merhamet"
-about = "{range} adım içindeki takım arkadaşlarının üzerindeki kötü etkileri (Ruh Prangası dışında) siler. Bedel: {mana} mana. Bekleme: {cool} saniye."
 sort = 50
 target = 2
 tab = "magic"
@@ -1244,11 +1024,8 @@ percent = 100
 cooldown = 3000
 intone = 500
 
-# ElementalAura(Metal): Add +30 Metal Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [metal_aura]
 type = 10420
-name = "Metal Havası"
-about = "{range} adım içindeki takım arkadaşlarının metale direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1262,11 +1039,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# ElementalAura(Wood): Add +30 Wood Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [wood_aura]
 type = 10421
-name = "Ağaç Havası"
-about = "{range} adım içindeki takım arkadaşlarının ağaca direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1280,11 +1054,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# ElementalAura(Water): Add +30 Water Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [water_aura]
 type = 10422
-name = "Su Havası"
-about = "{range} adım içindeki takım arkadaşlarının suya direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1298,11 +1069,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# ElementalAura(Fire): Add +30 Fire Resistance to all team members within 30 pacess. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [fire_aura]
 type = 10423
-name = "Ateş Havası"
-about = "{range} adım içindeki takım arkadaşlarının ateşe direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1316,11 +1084,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# ElementalAura(Earth): Add +30 Earth Resistance to all team members within 30 paces. Cost: 50 MP. Each Monk can only cast one type of Elemental Aura at a time.
 [earth_aura]
 type = 10424
-name = "Toprak Havası"
-about = "{range} adım içindeki takım arkadaşlarının toprağa direncini {power} artırır. Bedel: {mana} mana. Aynı anda tek hava açık kalır."
 sort = 51
 target = 0
 tab = "magic"
@@ -1334,11 +1099,8 @@ percent = 100
 secs = 1000000
 intone = 500
 
-# Celestial: 45% chance of 125% damage
 [celestial]
 type = 7030
-name = "Göksel"
-about = "Edilgen yetenek. Asa gerekir. Saldırırken %{percent} olasılıkla hedefe normal vuruşun %{share} oranında hasar verirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -1348,11 +1110,8 @@ levels = 5
 power = { base = 30125, step = 10 }
 percent = { base = 45, step = 3 }
 
-# Crippling Palm: pulls a target within 10 paces, 50% chance to stun it 2 seconds
 [crippling_palm]
 type = 10435
-name = "Sakatlayan Avuç"
-about = "{distance} adım içindeki tek düşmana normal vuruşun %{share} oranında hasar verip yanına çeker, %{percent} olasılıkla {secs} saniye sersemletirsin. İki elinde tespih gerekir. Bekleme: {cool} sn."
 sort = 49
 target = 0
 tab = "kung_fu"
@@ -1367,11 +1126,9 @@ cooldown = { base = 6000, step = -500 }
 target_delay = 500
 
 # Pirate.
-# Windstorm: A passive skill for pirates only. You'll have a 45% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped.
+
 [windstorm]
 type = 11140
-name = "Fırtına"
-about = "Edilgen yetenek. Meç gerekir. Canavarlara %{percent} olasılıkla seri vurursun; oyunculara olasılık üçte birdir."
 sort = 55
 target = 8
 tab = "magic"
@@ -1383,11 +1140,8 @@ percent = { base = 40, step = 5 }
 secs = 1000000
 trace_delay = 300
 
-# BladeTempest: Equip a Rapier to cast. Attack all targets within 10 spaces in a square to inflict 95% damage and attach a Black Spot (must be learned), and cool down the Eagle Eye. Costs 20 SP.
 [blade_tempest]
 type = 11110
-name = "Kılıç Tufanı"
-about = "Meç gerekir. Hedefe atılıp yolundakilere normal vuruşun %{share} oranında hasar verir, Kara Leke bırakır (öğrendiysen) ve Kartal Gözü'nü yeniler."
 sort = 61
 target = 4
 tab = "magic"
@@ -1401,11 +1155,8 @@ range = 1
 percent = 100
 secs = { base = 8, step = 1 }
 
-# Cannon Barrage: XP skill - Inflict 500% damage on all monsters or 20% normal damage on players within 5 paces, every second (100% damage to Bosses).
 [cannon_barrage]
 type = 11050
-name = "Top Ateşi"
-about = "XP yeteneği. {secs} saniye boyunca her saniye {range} adım içine top yağdırır; canavarlara %{share}, oyunculara çok daha az hasar."
 sort = 57
 target = 4
 tab = "xp"
@@ -1419,11 +1170,8 @@ percent = 100
 secs = 60
 cooldown = 1000
 
-# GaleBomb: Inflicts 20% damage on 3 targets within 5 spaces, pushing them back 6 spaces. Cost: 20 SP. Cooldown: 6 seconds.
 [gale_bomb]
 type = 11070
-name = "Bora Bombası"
-about = "{range} adım içindeki üç hedefe normal vuruşun %{share} oranında hasar verip geri iter. Bekleme: {cool} saniye."
 sort = 60
 target = 4
 tab = "magic"
@@ -1439,11 +1187,8 @@ cooldown = 6000
 trace = [2, 20]
 trace_delay = 250
 
-# Eagle Eye: Cause 28% of normal damage, requiring 20 seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped.
 [eagle_eye]
 type = 11030
-name = "Kartal Gözü"
-about = "Tabanca gerekir. Normal vuruşun %{share} oranında hasar verir; hedefte Kara Leke varsa beklemesi sıfırlanır. Bekleme: {cool} saniye."
 sort = 1
 target = 0
 tab = "magic"
@@ -1456,11 +1201,8 @@ percent = 100
 cooldown = 20000
 trace = [300, 300]
 
-# Scurvy Bomb: Inflict 10% damage and 10-sec fatigue status (consume 5 more SPs to use skills) to opponents within 5 paces. Consume 20 SPs and need 15 secs to cool down.
 [scurvy_bomb]
 type = 11040
-name = "İskorbüt Bombası"
-about = "{range} adım içindeki düşmanlara normal vuruşun %{share} oranında hasar verir. Bekleme: {cool} saniye."
 sort = 56
 target = 4
 tab = "magic"
@@ -1476,11 +1218,8 @@ cooldown = 15000
 trace = [2, 20]
 trace_delay = 250
 
-# Black Spot: Passive skill. Have a 25% chance to attach Black Spots on opponents for 8 seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed.
 [black_spot]
 type = 11120
-name = "Kara Leke"
-about = "Edilgen yetenek. Vurduğun düşmana %{percent} olasılıkla {secs} saniyelik Kara Leke bırakırsın; lekeliye Kartal Gözü atmak Adrenalin'i tetikler."
 sort = 58
 target = 0
 tab = "magic"
@@ -1490,11 +1229,8 @@ levels = 5
 percent = { base = 20, step = 5 }
 secs = { base = 8, step = 1 }
 
-# Adrenaline Rush: Passive skill. When receiving damage, you have a 25% chance to end the cooldown of Eagle Eye.
 [adrenaline_rush]
 type = 11130
-name = "Adrenalin"
-about = "Edilgen yetenek. Hasar alınca %{percent} olasılıkla Kartal Gözü'nün beklemesi biter."
 sort = 59
 target = 0
 tab = "magic"
@@ -1502,11 +1238,8 @@ represent = 1
 levels = 5
 percent = { base = 20, step = 5 }
 
-# Blackbeard`s Rage: XP skill. Hit 3 targets at most each time. Inflict 40% of normal damage on monsters, 20% of normal damage on players. Pistol should be equipped.
 [blackbeards_rage]
 type = 11060
-name = "Karasakal'ın Öfkesi"
-about = "XP yeteneği. Tabanca gerekir. Her atışta en çok {times} hedefe normal vuruşun %{share} oranında hasar verir."
 sort = 63
 target = 0
 tab = "xp"
@@ -1521,11 +1254,8 @@ secs = 60
 times = [3, 4, 4, 4, 5]
 trace = [8, 2]
 
-# Kraken`s Revenge: Attach Black Spots on 3 opponents at most within 5 paces for 8 seconds. Consume 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt).
 [krakens_revenge]
 type = 11100
-name = "Kraken'in İntikamı"
-about = "{range} adım içindeki birkaç düşmana {secs} saniyelik Kara Leke bırakır. Bekleme: {cool} saniye."
 sort = 62
 target = 1
 tab = "magic"
@@ -1540,11 +1270,8 @@ cooldown = 10000
 intone = 500
 trace = [1, 300]
 
-# Roamer: 45% chance of 130% damage in the front sector
 [roamer]
 type = 7040
-name = "Gezgin"
-about = "Edilgen yetenek. Kırbaç gerekir. Saldırırken %{percent} olasılıkla önündeki {range} adımlık yayda kalan tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 4
 target = 8
 tab = "kung_fu"
@@ -1555,11 +1282,8 @@ power = { base = 30130, step = 5 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 45, step = 2 }
 
-# Boom: 10% chance to stun
 [boom]
 type = 5040
-name = "Gümbürtü"
-about = "Edilgen yetenek. Çekiç gerekir. Saldırırken %{percent} olasılıkla hedefi {secs} saniye sersemletirsin."
 sort = 16
 target = 8
 tab = "kung_fu"
@@ -1571,12 +1295,10 @@ secs = 2
 percent = { base = 10, step = 3 }
 
 # Taoist.
-# Meditation: Recover MP
+
 [meditation]
 type = 1195
 market = true
-name = "Meditasyon"
-about = "{power} mana yeniler."
 sort = 20
 target = 2
 tab = "magic"
@@ -1587,11 +1309,8 @@ power = { base = 310, step = 180 }
 distance = 5
 percent = 100
 
-# Thunder: Magic attack
 [thunder]
 type = 1000
-name = "Şimşek"
-about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1605,12 +1324,9 @@ percent = 100
 intone = 500
 lead = 66
 
-# Cure: Recover HP
 [cure]
 type = 1005
 market = true
-name = "Şifa"
-about = "{power} can yeniler. Bedel: {mana} mana."
 sort = 2
 target = 1
 tab = "magic"
@@ -1623,11 +1339,8 @@ distance = [10, 10, 11, 12, 12]
 percent = 100
 intone = 1000
 
-# Lightning: Magic attack
 [lightning]
 type = 1010
-name = "Yıldırım"
-about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
 sort = 5
 target = 0
 tab = "xp"
@@ -1638,12 +1351,9 @@ distance = 9
 range = 9
 percent = 100
 
-# Fire: Magic attack
 [fire]
 type = 1001
 resisted_by = "fire_aura"
-name = "Ateş"
-about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1657,11 +1367,8 @@ percent = 100
 intone = 500
 lead = 66
 
-# SpeedLightning: XP skill, area attack
 [speed_lightning]
 type = 5001
-name = "Hızlı Yıldırım"
-about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
 sort = 5
 target = 0
 tab = "xp"
@@ -1672,12 +1379,9 @@ distance = 12
 range = 12
 percent = 100
 
-# Revive: Revive
 [revive]
 type = 1050
 market = true
-name = "Diriliş"
-about = "XP yeteneği. Ölü bir oyuncuyu diriltir."
 sort = 7
 target = 0
 tab = "xp"
@@ -1687,12 +1391,9 @@ levels = 1
 distance = 12
 percent = 100
 
-# HealingRain: Recover all teammates' HP
 [healing_rain]
 type = 1055
 market = true
-name = "Şifa Yağmuru"
-about = "Tüm takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
 sort = 2
 target = 1
 tab = "magic"
@@ -1703,12 +1404,9 @@ power = { base = 70, step = 55 }
 distance = 10
 percent = 100
 
-# StarofAccuracy: Accuracy increased by 10 percent in 60 secs
 [star_of_accuracy]
 type = 1085
 market = true
-name = "İsabet Yıldızı"
-about = "{secs} saniye boyunca isabeti %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
 target = 1
 tab = "magic"
@@ -1721,12 +1419,9 @@ distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
 
-# MagicShield: Defense increased by 10 percent in 60 secs
 [magic_shield]
 type = 1090
 market = true
-name = "Büyülü Kalkan"
-about = "{secs} saniye boyunca savunmayı %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
 target = 1
 tab = "magic"
@@ -1739,12 +1434,9 @@ distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
 
-# Invisibility: Invisible for 20 secs
 [invisibility]
 type = 1075
 market = true
-name = "Görünmezlik"
-about = "{secs} saniye görünmez kılar. Bedel: {mana} mana."
 sort = 6
 target = 1
 tab = "magic"
@@ -1757,12 +1449,9 @@ distance = 14
 percent = 100
 secs = { base = 20, step = 10 }
 
-# Stigma: Attack increased by 10 percent in 60 secs
 [stigma]
 type = 1095
 market = true
-name = "Damga"
-about = "{secs} saniye boyunca saldırıyı %{bonus} artırır. Bedel: {mana} mana."
 sort = 6
 target = 1
 tab = "magic"
@@ -1775,12 +1464,9 @@ distance = { base = 10, step = 1 }
 percent = 100
 secs = { base = 60, step = 5 }
 
-# Pray: Revive a teammate
 [pray]
 type = 1100
 market = true
-name = "Dua"
-about = "Ölü bir takım arkadaşını diriltir. Bedel: {mana} mana."
 sort = 7
 target = 0
 tab = "magic"
@@ -1790,12 +1476,9 @@ mana = 1000
 distance = 12
 percent = 100
 
-# AdvancedCure: Recover HP
 [advanced_cure]
 type = 1175
 market = true
-name = "Büyük Şifa"
-about = "{power} can yeniler. Bedel: {mana} mana."
 sort = 2
 target = 1
 tab = "magic"
@@ -1807,12 +1490,9 @@ distance = [10, 10, 11, 12, 12]
 percent = 100
 intone = 1000
 
-# Nectar: Recover teammates' HP
 [nectar]
 type = 1170
 market = true
-name = "Nektar"
-about = "Takım arkadaşlarına {power} can yeniler. Bedel: {mana} mana."
 sort = 2
 target = 1
 tab = "magic"
@@ -1823,12 +1503,9 @@ power = { base = 350, step = 55 }
 distance = 10
 percent = 100
 
-# Volcano: Magic attack
 [volcano]
 type = 1125
 resisted_by = "fire_aura"
-name = "Yanardağ"
-about = "XP yeteneği. {range} adım içindeki tüm hedeflere büyü saldırısı."
 sort = 5
 target = 0
 tab = "xp"
@@ -1839,12 +1516,9 @@ distance = 12
 range = 12
 percent = 100
 
-# FireMeteor: Magic attack
 [fire_meteor]
 type = 1180
 resisted_by = "fire_aura"
-name = "Ateş Meteoru"
-about = "Büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1858,12 +1532,9 @@ cooldown = 1500
 target_delay = 500
 wound_delay = 500
 
-# FireRing: Magic attack
 [fire_ring]
 type = 1150
 resisted_by = "fire_aura"
-name = "Ateş Halkası"
-about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1876,12 +1547,9 @@ percent = 80
 intone = 1500
 trace = [100, 300]
 
-# FireCircle: Area attack
 [fire_circle]
 type = 1120
 resisted_by = "fire_aura"
-name = "Ateş Çemberi"
-about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 5
 target = 4
 tab = "magic"
@@ -1894,11 +1562,8 @@ range = { base = 8, step = 1 }
 percent = 100
 intone = 1500
 
-# Bomb: Magic attack
 [bomb]
 type = 1160
-name = "Bomba"
-about = "Büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1911,12 +1576,9 @@ percent = 80
 intone = 2000
 trace = [100, 300]
 
-# FireofHell: Attack all targets within 3 spaces, increasing M-Attack by 180. Cost: 120 MP.
 [fire_of_hell]
 type = 1165
 resisted_by = "fire_aura"
-name = "Cehennem Ateşi"
-about = "{range} adım içindeki tüm hedeflere büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 5
 target = 0
 tab = "magic"
@@ -1929,11 +1591,8 @@ range = [3, 4, 4, 5, 6]
 percent = 100
 cooldown = 500
 
-# Tornado: Attack single target. M-Attack: +505. Cost: 32 MP.
 [tornado]
 type = 1002
-name = "Hortum"
-about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 1
 target = 0
 tab = "magic"
@@ -1945,12 +1604,9 @@ distance = [15, 16, 18, 20, 21]
 percent = 100
 intone = 500
 
-# Restore: Revive
 [restore]
 type = 1105
 market = true
-name = "Yeniden Doğuş"
-about = "Ölü bir oyuncuyu diriltir."
 sort = 2
 target = 2
 tab = "xp"
@@ -1959,11 +1615,8 @@ levels = 1
 distance = 12
 percent = 100
 
-# Snow: 20% chance of 110% damage within 2 paces
 [snow]
 type = 5010
-name = "Kar"
-about = "Edilgen yetenek. Değnek gerekir. Saldırırken %{percent} olasılıkla {range} adım içindeki tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin."
 sort = 5
 target = 8
 tab = "kung_fu"
@@ -1974,11 +1627,8 @@ power = { base = 30110, step = 10 }
 range = 2
 percent = { base = 20, step = 5 }
 
-# DragonTail: 95% damage in a line of 4 paces
 [dragon_tail]
 type = 11000
-name = "Ejder Kuyruğu"
-about = "Önündeki {range} adımlık hatta tüm düşmanlara normal vuruşun %{share} oranında hasar verirsin. Değnek gerekir."
 sort = 14
 target = 4
 tab = "kung_fu"
@@ -1991,11 +1641,8 @@ range = { base = 4, step = 1 }
 percent = 100
 cooldown = 500
 
-# HeavenBlade: a spectral sword on one target, +2500 magic attack, 70% hit rate
 [heaven_blade]
 type = 10310
-name = "Gök Kılıcı"
-about = "Tek hedefe büyü saldırısı, büyü gücüne +{power}. İsabet: %{percent}. Bedel: {mana} mana. Bekleme: {cool} sn."
 sort = 1
 target = 0
 tab = "magic"
@@ -2009,11 +1656,8 @@ cooldown = 3000
 target_delay = 800
 wound_delay = 800
 
-# Pervade: area attack
 [pervade]
 type = 3090
-name = "Yayılma"
-about = "Hedef yerin {range} adım çevresine büyü saldırısı, büyü gücüne +{power}. Bedel: {mana} mana."
 sort = 5
 target = 4
 tab = "magic"
@@ -2026,12 +1670,9 @@ range = 7
 percent = 100
 intone = 800
 
-# AzureShield: takes 1200 damage for 30 seconds
 [azure_shield]
 type = 30000
 market = true
-name = "Gök Mavisi Kalkan"
-about = "Seçtiğin oyuncuyu {secs} saniye boyunca {power} hasara kadar koruyan bir kalkanla sararsın. Bedel: {mana} mana. Bekleme: {cool} sn."
 sort = 6
 target = 1
 tab = "magic"
@@ -2045,12 +1686,9 @@ percent = 100
 secs = { base = 30, step = 5 }
 cooldown = 60000
 
-# Dispel: clears a target's ill statuses
 [dispel]
 type = 1065
 market = true
-name = "Arındırma"
-about = "Seçtiğin oyuncunun zehrini, sersemliğini ve diğer kötü etkilerini kaldırır. Bedel: {mana} mana."
 sort = 78
 target = 1
 tab = "magic"
@@ -2061,12 +1699,9 @@ distance = 12
 percent = 100
 cooldown = 3000
 
-# Bless: pray for Lucky Time
 [bless]
 type = 9876
 market = true
-name = "Şans Duası"
-about = "Kımıldamadan dua ettikçe Şans Vakti biriktirirsin; yanındakiler de biriktirir. Şans Vakti varken vuruşların arada iki kat hasar verir, aldığın vuruşlar arada boşa gider."
 sort = 6
 target = 2
 tab = "magic"
@@ -2075,12 +1710,9 @@ status = 25
 levels = 1
 percent = 100
 
-# Riding: Fixed. Right click to mount your steed. Costs 20 Stamina.
 [riding]
 type = 7001
 market = true
-name = "Binicilik"
-about = "Bineğine binmek ya da inmek için kullan."
 sort = 32
 target = 2
 tab = "kung_fu"
@@ -2088,12 +1720,9 @@ represent = 1
 levels = 1
 percent = 100
 
-# Spook: Used to cause target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 15 seconds.
 [spook]
 type = 7002
 market = true
-name = "Ürkütme"
-about = "Binek üzerindeyken, soyu senden düşük bir biniciyi {distance} adım öteden binekten indirir. Bekleme: {cool} sn."
 sort = 30
 target = 0
 tab = "kung_fu"
@@ -2104,12 +1733,9 @@ range = 10
 percent = 100
 cooldown = 15000
 
-# WarCry: Used to cause targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: 60 seconds.
 [warcry]
 type = 7003
 market = true
-name = "Savaş Narası"
-about = "Binek üzerindeyken, {range} adım içindeki soyu senden düşük tüm binicileri binekten indirir. Bekleme: {cool} sn."
 sort = 31
 target = 2
 tab = "kung_fu"

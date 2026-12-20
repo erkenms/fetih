@@ -531,11 +531,8 @@ impl Player {
         let _ = self.out.send(msg);
     }
 
-    fn notice(&self, text: &str) {
-        self.tell(Down::Notice {
-            text: text.into(),
-            name: String::new(),
-        });
+    fn notice(&self, key: &str) {
+        self.tell(Down::Notice(key.into()));
     }
 
     fn hurtable(&self, now: f64) -> bool {
@@ -916,10 +913,9 @@ impl World {
             .collect();
         for hero in heroes {
             self.refresh(hero);
-            self.players[&hero].tell(Down::Notice {
-                text: "king_came".into(),
-                name: self.kinds[king].name.clone(),
-            });
+            let king = net::Arg::Monster(king.into());
+            let came = net::Line::new("king_came").with(king);
+            self.players[&hero].tell(Down::Notice(came));
         }
         let cell = self.monsters[&id].cell.to_array();
         self.tell_monster_watchers(id, Down::MonsterBorn { id, cell });
@@ -1064,7 +1060,7 @@ impl World {
                 Ok(Some(hero)) => hero,
                 result => {
                     eprintln!("loading {name}: {result:?}");
-                    let _ = out.send(Down::Refused(data::text("cant_load_hero").into()));
+                    let _ = out.send(Down::Refused("cant_load_hero".into()));
                     return;
                 }
             }
@@ -3725,6 +3721,17 @@ mod tests {
         let original = include_str!("../../../data/maps.toml");
         std::fs::write(&path, original).unwrap();
         std::fs::write(dir.join("npcs.toml"), "").unwrap();
+        for lang in data::Lang::ALL {
+            let dir = dir.join("lang").join(lang.code());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("npcs.toml"), "").unwrap();
+        }
+        let names = || {
+            data::Lang::ALL.map(|lang| {
+                let file = dir.join("lang").join(lang.code()).join("npcs.toml");
+                std::fs::read_to_string(file).unwrap()
+            })
+        };
         world = world.with_data_dir(dir.clone()).unwrap();
         let gm = join_as(&mut world, 1, "Editor", net::Role::GameMaster);
         let player = join(&mut world, 2, "Observer");
@@ -3779,6 +3786,8 @@ mod tests {
         assert_eq!(npc.name, "Guide");
         // A copy can't share its key.
         let key = npc.key.clone();
+        let line = format!("{key} = \"Guide\"\n");
+        assert_eq!(names(), [line.clone(), format!("# {line}")]);
         let copy = net::NpcEdit {
             key: key.clone(),
             ..edit
@@ -3786,6 +3795,7 @@ mod tests {
         world.add_editor_npc(1, copy, cell).unwrap();
         assert_ne!(world.npcs[&(id + 1)].key, key);
         world.history(1, false).unwrap();
+        assert_eq!(names(), [line.clone(), format!("# {line}")]);
         let (_, edit, _) = gm
             .try_iter()
             .filter_map(|m| match m {
@@ -3800,7 +3810,9 @@ mod tests {
         let mut reloaded = test_world().unwrap().with_data_dir(dir.clone()).unwrap();
         assert!(!reloaded.walkable(map, near));
         world.remove_npc(1, id).unwrap();
+        assert_eq!(names(), ["", ""]);
         world.history(1, false).unwrap();
+        assert_eq!(names()[0], line);
         assert_eq!(world.npcs[&id].cell, near);
         world.history(1, false).unwrap();
         assert_eq!(world.npcs[&id].cell, at);
@@ -4662,7 +4674,7 @@ mod tests {
         assert!(
             inbox
                 .try_iter()
-                .any(|m| matches!(m, Down::Notice { text, .. } if text == "king_came"))
+                .any(|m| matches!(m, Down::Notice(line) if line.key == "king_came"))
         );
         // With no one to fight, it goes.
         let king = of(&world, "bandit_king")[0];
@@ -6248,7 +6260,7 @@ mod tests {
         let at = IVec2::from_array(start().at) + IVec2::new(2, 0);
         world.add_npc(Npc::new(
             9001,
-            "Rehber",
+            "Guide",
             28,
             0,
             start().map,
@@ -6257,23 +6269,23 @@ mod tests {
                 0 => Reply::Show(
                     npc::DialogBuilder::new()
                         .face(1)
-                        .text("Hoş geldin!")
+                        .text("Welcome!")
                         .option(1, "Bana soru sor.")
-                        .close("Hoşça kal.")
+                        .close("Goodbye.")
                         .build(),
                 ),
                 1 => Reply::Show(
                     npc::DialogBuilder::new()
                         .face(1)
-                        .text("Adını yaz:")
-                        .input(2, 16, "İsim")
-                        .close("Vazgeç")
+                        .text("Type your name:")
+                        .input(2, 16, "Name")
+                        .close("Cancel")
                         .build(),
                 ),
                 2 => Reply::Show(
                     npc::DialogBuilder::new()
                         .face(1)
-                        .text(format!("Merhaba, {input}!"))
+                        .text(net::Line::new(format!("Hello, {input}!")))
                         .close("Tamam.")
                         .build(),
                 ),
@@ -6284,7 +6296,7 @@ mod tests {
         let inbox = join(&mut world, 1, "Hero");
         let seen: Vec<_> = inbox.try_iter().collect();
         assert!(seen.iter().any(
-            |m| matches!(m, Down::NpcAppear { id: 9001, name, look: 28, .. } if name == "Rehber")
+            |m| matches!(m, Down::NpcAppear { id: 9001, name: Some(name), look: 28, .. } if name == "Guide")
         ));
 
         // Talk opens page 0.
@@ -6292,7 +6304,7 @@ mod tests {
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         assert!(matches!(
             inbox.try_recv().unwrap(),
-            Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Hoş geldin!"] && d.options.len() == 2
+            Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Welcome!".into()] && d.options.len() == 2
         ));
 
         // Option 1 opens page with text input.
@@ -6318,7 +6330,7 @@ mod tests {
         );
         assert!(matches!(
             inbox.try_recv().unwrap(),
-            Down::NpcDialog(d) if d.text == ["Merhaba, Ali!"]
+            Down::NpcDialog(d) if d.text == ["Hello, Ali!".into()]
         ));
 
         // Close option clears talking_npc and sends NpcDialogClose.
@@ -6463,7 +6475,7 @@ mod tests {
         let inbox = join(&mut world, 1, "Traveler");
         stand_by(&mut world, "twin_city_conductor");
         let seen: Vec<_> = inbox.try_iter().collect();
-        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id, name, .. } if *id == npc(&world, "twin_city_conductor") && name == "Kondüktör")));
+        assert!(seen.iter().any(|m| matches!(m, Down::NpcAppear { id, key, name: None, .. } if *id == npc(&world, "twin_city_conductor") && key == "twin_city_conductor")));
 
         // Talk to Conductor with 0 silver: picking Market (option 6) refuses and stays on map 1002.
         world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
@@ -6481,7 +6493,7 @@ mod tests {
         );
         assert!(matches!(
             inbox.try_recv().unwrap(),
-            Down::NpcDialog(d) if d.text.iter().any(|t| t.contains("100 gümüşün yok"))
+            Down::NpcDialog(d) if d.text[0].key == "fare_missing" && d.text[0].with == [net::Arg::Number(100)]
         ));
         assert_eq!(world.players[&1].hero.map, map("twin_city"));
 
@@ -6510,11 +6522,11 @@ mod tests {
             msgs.iter()
                 .any(|m| matches!(m, Down::Entered(m) if *m == map("market")))
         );
-        assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id, name, .. } if *id == npc(&world, "market_controller") && name == "MarketKontrolör")));
+        assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id, key, .. } if *id == npc(&world, "market_controller") && key == "market_controller")));
         assert_eq!(world.players[&1].hero.map, map("market"));
         assert_eq!(world.db.hero("Traveler").unwrap().unwrap().silver, 150);
 
-        // Walk near MarketKontrolör (45 at 215, 220) and return to Twin City (1002) for free.
+        // Walk near the market controller (45 at 215, 220) and return to Twin City (1002) for free.
         world.place_player(1, map("market"), [215, 218]);
         world.refresh(1);
         let _ = inbox.try_iter().count();
@@ -6584,7 +6596,7 @@ mod tests {
         w.handle(1, Up::Bank(Buy { number: 3 }));
         let h = &w.players[&1].hero;
         assert_eq!((h.silver, h.bank.silver), (50_000, 650_000));
-        w.handle(1, Up::Bank(Rename(1, "Zırh".into())));
+        w.handle(1, Up::Bank(Rename(1, "Armor".into())));
         w.handle(1, transfer(Bag(0), Tab(1, 79)));
         w.handle(1, transfer(Bag(0), Tab(3, 0)));
         assert_eq!(w.players[&1].hero.bag[0], Some(stack));
@@ -6600,7 +6612,7 @@ mod tests {
         let saved = w.db.hero("Saver").unwrap().unwrap();
         assert_eq!(saved.bag.first().copied().flatten(), None);
         assert_eq!(saved.bank.tabs[1].slots[67], Some(stack));
-        assert_eq!(saved.bank.tabs[1].name, "Zırh");
+        assert_eq!(saved.bank.tabs[1].name, "Armor");
         w.relocate(1, map("phoenix_castle"), [228, 246]);
         w.handle(1, transfer(Tab(1, 67), Bag(0)));
         assert_eq!(w.players[&1].hero.bag[0], None);
@@ -6672,9 +6684,7 @@ mod tests {
                 item: 1050000,
             },
         );
-        assert!(
-            matches!(inbox.try_recv().unwrap(), Down::Notice { text, .. } if text == NO_SILVER)
-        );
+        assert!(matches!(inbox.try_recv().unwrap(), Down::Notice(line) if line.key == NO_SILVER));
 
         // Give silver and buy arrows (pack of 500) and a ShadowCrossSaber (614003).
         let arrow_price = data::get().item(1050000).unwrap().price;

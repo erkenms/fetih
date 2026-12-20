@@ -1,0 +1,49 @@
+# What every subclass is called and gives, by its key in `subclasses.toml`, and its dances.
+# `{gift}` is the number its level gives, `{level}` the level.
+
+[martial_artist]
+name = "Martial Artist"
+about = "Critical Strike +{gift}%"
+
+[warlock]
+name = "Warlock"
+about = "Skill Critical Strike +{gift}%"
+
+[chi_master]
+name = "Chi Master"
+about = "Immunity +{gift}%"
+
+[sage]
+name = "Sage"
+about = "Penetration +{gift}%"
+
+[apothecary]
+name = "Apothecary"
+about = "Detoxication +{gift}%"
+
+[performer]
+name = "Performer"
+about = "Physical Attack +{gift}\nMagic Attack +{gift}"
+dance_2 = "Dance 2"
+dance_3 = "Dance 3"
+dance_4 = "Dance 4"
+dance_5 = "Dance 5"
+dance_6 = "Dance 6"
+dance_7 = "Dance 7"
+dance_8 = "Dance 8"
+dance_9 = "Dance 9"
+dance_10 = "Dance 10"
+dance_11 = "Dance 11"
+battle_dance = "BattleDance"
+triumph = "Triumph"
+step_stomp = "StepStomp"
+moonlight = "Moonlight"
+snow_wind = "SnowWind"
+phoenix = "Phoenix"
+melody = "Melody"
+tipsy = "Tipsy"
+felicity = "Felicity"
+
+[wrangler]
+name = "Wrangler"
+about = "Max HP +{gift}, Steed Speed +{level}%"

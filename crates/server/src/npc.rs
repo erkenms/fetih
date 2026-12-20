@@ -2,7 +2,7 @@
 
 use data::{Job, MapId};
 use glam::IVec2;
-use net::{Cell, DialogInput, DialogOption, Down, Hero, NpcDialog, NpcEdit};
+use net::{Arg, Cell, DialogInput, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
@@ -25,7 +25,7 @@ pub fn assassin_hours(epoch_ms: f64) -> bool {
 #[derive(Default)]
 pub struct DialogBuilder {
     face: Option<u16>,
-    text: Vec<String>,
+    text: Vec<Line>,
     options: Vec<DialogOption>,
     input: Option<DialogInput>,
 }
@@ -41,12 +41,12 @@ impl DialogBuilder {
         self
     }
 
-    pub fn text(mut self, line: impl Into<String>) -> Self {
+    pub fn text(mut self, line: impl Into<Line>) -> Self {
         self.text.push(line.into());
         self
     }
 
-    pub fn option(mut self, id: u8, text: impl Into<String>) -> Self {
+    pub fn option(mut self, id: u8, text: impl Into<Line>) -> Self {
         self.options.push(DialogOption {
             id,
             text: text.into(),
@@ -54,12 +54,12 @@ impl DialogBuilder {
         self
     }
 
-    pub fn close(self, text: impl Into<String>) -> Self {
+    pub fn close(self, text: impl Into<Line>) -> Self {
         self.option(CLOSE_OPTION, text)
     }
 
     #[cfg(test)]
-    pub fn input(mut self, id: u8, max_len: u16, prompt: impl Into<String>) -> Self {
+    pub fn input(mut self, id: u8, max_len: u16, prompt: impl Into<Line>) -> Self {
         self.input = Some(DialogInput {
             id,
             max_len,
@@ -164,9 +164,11 @@ impl Npc {
     }
 
     pub fn appearance(&self) -> Down {
+        let known = data::get().npc(&self.key).map(|n| &n.name) == Some(&self.name);
         Down::NpcAppear {
             id: self.id,
-            name: self.name.clone(),
+            key: self.key.clone(),
+            name: (!known).then(|| self.name.clone()),
             look: self.shown_look(),
             dir: self.dir,
             cell: self.cell.to_array(),
@@ -261,12 +263,12 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             if opt == 0 {
                 let mut dlg = DialogBuilder::new();
                 for line in &spec.text {
-                    dlg = dlg.text(line);
+                    dlg = dlg.text(line.as_str());
                 }
-                for (i, (name, _)) in spec.destinations.iter().enumerate() {
-                    dlg = dlg.option((i + 1) as u8, name);
+                for (i, (to, _)) in spec.destinations.iter().enumerate() {
+                    dlg = dlg.option((i + 1) as u8, to.as_str());
                 }
-                return Reply::Show(dlg.close(&spec.leave).build());
+                return Reply::Show(dlg.close(spec.leave.as_str()).build());
             }
             let Some((_, to)) = usize::from(opt)
                 .checked_sub(1)
@@ -277,16 +279,16 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
                 return Reply::Show(
                     DialogBuilder::new()
-                        .text(data::text("pk_too_high").replace("%s", &limit.to_string()))
-                        .close(data::text("understood"))
+                        .text(Line::new("pk_too_high").with(Arg::Number(limit)))
+                        .close(Line::new("understood"))
                         .build(),
                 );
             }
             if hero.silver < spec.fare {
                 return Reply::Show(
                     DialogBuilder::new()
-                        .text(data::text("fare_missing").replace("%s", &data::number(spec.fare)))
-                        .close(data::text("understood"))
+                        .text(Line::new("fare_missing").with(Arg::Number(spec.fare)))
+                        .close(Line::new("understood"))
                         .build(),
                 );
             }
@@ -305,18 +307,16 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let own = data.class(hero.profession);
     let understood =
-        |dialog: DialogBuilder| Reply::Show(dialog.close(data::text("understood")).build());
+        |dialog: DialogBuilder| Reply::Show(dialog.close(Line::new("understood")).build());
     if own.key != class {
-        let name = data.class_name(class);
-        return understood(
-            DialogBuilder::new().text(data::text("promote_other").replace("%s", name)),
-        );
+        let class = Arg::Class(class.into());
+        return understood(DialogBuilder::new().text(Line::new("promote_other").with(class)));
     }
-    let rank = data.profession(hero.profession).map_or("", |p| &p.name);
-    let dialog = DialogBuilder::new().text(data::text("promote_rank").replace("%s", rank));
+    let rank = Arg::Profession(hero.profession);
+    let dialog = DialogBuilder::new().text(Line::new("promote_rank").with(rank));
     let next = rules::hero::Profession(hero.profession).promotions();
     if next.is_empty() {
-        return understood(dialog.text(data::text("promote_top")));
+        return understood(dialog.text(Line::new("promote_top")));
     }
     let asks = data.promotions.ranks[usize::from(hero.profession % 10)];
     let carried = |item| hero.bag.iter().flatten().any(|&[id, _]| id == item);
@@ -329,37 +329,37 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         };
     }
     let mut dialog = if let [only] = next[..] {
-        dialog.text(data::text("promote_next").replace("%s", &only.name))
+        dialog.text(Line::new("promote_next").with(Arg::Profession(only.id)))
     } else {
-        dialog.text(data::text("promote_path"))
+        dialog.text(Line::new("promote_path"))
     };
     if low {
-        dialog = dialog.text(data::text("promote_level").replace("%s", &asks.level.to_string()));
+        dialog = dialog.text(Line::new("promote_level").with(Arg::Number(asks.level)));
     }
-    if let Some(item) = lacks.and_then(|item| data.item(item)) {
-        dialog = dialog.text(data::text("promote_item").replace("%s", &item.name));
+    if let Some(item) = lacks {
+        dialog = dialog.text(Line::new("promote_item").with(Arg::Item(item)));
     }
     if low || lacks.is_some() {
         return understood(dialog);
     }
-    dialog = dialog.text(data::text("promote_ready"));
+    dialog = dialog.text(Line::new("promote_ready"));
     for p in &next {
         let text = if next.len() == 1 {
-            data::text("promote_do").into()
+            Line::new("promote_do")
         } else {
-            data::text("promote_choose").replace("%s", &p.name)
+            Line::new("promote_choose").with(Arg::Profession(p.id))
         };
         dialog = dialog.option(p.id, text);
     }
-    Reply::Show(dialog.close(data::text("promote_later")).build())
+    Reply::Show(dialog.close(Line::new("promote_later")).build())
 }
 
 /// What a class master says to a hero it made `to`.
 pub fn promoted(to: &data::Profession) -> NpcDialog {
-    let points = data::get().promotions.points.to_string();
+    let points = Arg::Number(data::get().promotions.points);
     DialogBuilder::new()
-        .text(data::text("promote_done").replace("%s", &to.name))
-        .text(data::text("promote_points").replace("%s", &points))
-        .close(data::text("understood"))
+        .text(Line::new("promote_done").with(Arg::Profession(to.id)))
+        .text(Line::new("promote_points").with(points))
+        .close(Line::new("understood"))
         .build()
 }

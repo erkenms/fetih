@@ -282,10 +282,80 @@ pub struct TeamMember {
 }
 
 /// One clickable choice in an NPC dialog (`CDlgTask`).
+/// A line of `data/lang/*/text.toml`, by its key, and what fills its blanks: the server speaks
+/// no language, and each client says it in its own. A key no file has is said as it is.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub key: String,
+    pub with: Vec<Arg>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum Arg {
+    Name(String),
+    Number(u32),
+    /// An item, by its type.
+    Item(u32),
+    /// A class and a monster, by their keys.
+    Class(String),
+    Monster(String),
+    Profession(u8),
+}
+
+impl Line {
+    pub fn new(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            with: Vec::new(),
+        }
+    }
+
+    pub fn with(mut self, arg: Arg) -> Self {
+        self.with.push(arg);
+        self
+    }
+
+    /// The line in this program's language.
+    pub fn say(&self) -> String {
+        let line = data::try_text(&self.key).unwrap_or(&self.key);
+        let mut out = String::new();
+        let mut with = self.with.iter();
+        for (i, part) in line.split("%s").enumerate() {
+            if i > 0 {
+                out.push_str(&with.next().map_or("%s".into(), Arg::say));
+            }
+            out.push_str(part);
+        }
+        out
+    }
+}
+
+impl From<&str> for Line {
+    fn from(key: &str) -> Self {
+        Self::new(key)
+    }
+}
+
+impl Arg {
+    fn say(&self) -> String {
+        let data = data::get();
+        match self {
+            Self::Name(name) => name.clone(),
+            Self::Number(n) => data::number(n),
+            Self::Item(id) => data.item(*id).map_or(String::new(), |i| i.name.clone()),
+            Self::Class(key) => data.class_name(key).into(),
+            Self::Monster(key) => data.monsters.get(key).map_or(key, |m| &m.name).clone(),
+            Self::Profession(id) => data
+                .profession(*id)
+                .map_or(String::new(), |p| p.name.clone()),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct DialogOption {
     pub id: u8,
-    pub text: String,
+    pub text: Line,
 }
 
 /// Optional text input in an NPC dialog (`CDlgTask`).
@@ -293,14 +363,14 @@ pub struct DialogOption {
 pub struct DialogInput {
     pub id: u8,
     pub max_len: u16,
-    pub prompt: String,
+    pub prompt: Line,
 }
 
 /// A page of an NPC conversation (`CDlgTask`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct NpcDialog {
     pub face: Option<u16>,
-    pub text: Vec<String>,
+    pub text: Vec<Line>,
     pub options: Vec<DialogOption>,
     pub input: Option<DialogInput>,
 }
@@ -728,6 +798,7 @@ pub enum Down {
         hero: Hero,
         now_ms: u64,
     },
+    /// Why not, by its key in `text.toml`.
     Refused(String),
     /// The account's heroes on their platforms, from the left, and how many it may have.
     Roster {
@@ -831,9 +902,12 @@ pub enum Down {
     },
     /// It stretches where it stands.
     MonsterRest(u32),
+    /// It says a line of `key`'s in `text.toml`: the `pick`th, going round as many as a
+    /// language has.
     MonsterSay {
         id: u32,
-        text: String,
+        key: String,
+        pick: u32,
     },
     MonsterHealed {
         id: u32,
@@ -892,11 +966,7 @@ pub enum Down {
         by: u32,
         secs: u32,
     },
-    /// A line of `data/text.toml`, by its key, `%s` filled with `name`.
-    Notice {
-        text: String,
-        name: String,
-    },
+    Notice(Line),
     /// Hero `id` asks to trade.
     TradeAsked(u32),
     /// A trade with another hero begins.
@@ -1011,9 +1081,12 @@ pub enum Down {
     Profession(u8),
     /// The hero's subclasses changed.
     Subclasses(Subclasses),
+    /// `name` is for one a game master named since the data was built; any other's is its
+    /// key's.
     NpcAppear {
         id: u32,
-        name: String,
+        key: String,
+        name: Option<String>,
         look: u32,
         dir: u8,
         cell: Cell,
