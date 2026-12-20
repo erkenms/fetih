@@ -5106,9 +5106,6 @@ impl Game {
         }
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
-        if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
-            self.ui.arrow_count(gfx, &mut self.ui_frame, screen, dpi);
-        }
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);

@@ -1878,7 +1878,6 @@ pub struct Ui {
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
     card_pictures: HashMap<String, String>,
-    arrow_offset: Vec2,
     emotions: Vec<Vec<String>>,
     pub inv: Inventory,
     pub silver: u32,
@@ -2303,17 +2302,6 @@ impl Ui {
             .into_iter()
             .filter_map(|(key, frames)| Some((key, frames.into_iter().next()?)))
             .collect();
-        let info = vfs
-            .read("ini/Info.ini")
-            .map(|d| tq::ini(&d))
-            .unwrap_or_default();
-        let offset = |key, default| {
-            info.get("ArrowShowOffset")
-                .and_then(|s| s.get(key))
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(default)
-        };
-        let arrow_offset = Vec2::new(offset("offsetx", 100.0), offset("offsety", 126.0));
         let emotion_ani = vfs
             .read("ani/emotionico.ani")
             .map(|d| tq::map::ani(&d))
@@ -2336,7 +2324,6 @@ impl Ui {
             arrow_icon,
             cards: Vec::new(),
             card_pictures,
-            arrow_offset,
             emotions,
             silver: 0,
             inv: Inventory::default(),
@@ -2679,25 +2666,6 @@ impl Ui {
 
     pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
         self.inv.ready_arrows(hero.profession, hero.level)
-    }
-
-    pub fn arrow_count(&self, gfx: &mut Gfx, f: &mut Frame, screen: Vec2, dpi: f32) {
-        let Some(icon) = &self.arrow_icon else { return };
-        // CHero::ShowArrow uses the bottom-centred anchor on the standard client viewport.
-        let width = if screen.x >= 1024.0 && screen.y >= 768.0 {
-            1024.0
-        } else {
-            800.0
-        };
-        let at = Vec2::new(
-            self.arrow_offset.x + ((screen.x - width) / 2.0).floor(),
-            screen.y - self.arrow_offset.y - 36.0,
-        );
-        self.pic(gfx, f, icon, at);
-        let amount = self.inv.arrows().map_or(0, |s| s.amount).to_string();
-        self.font
-            .draw(gfx, f, &amount, at - Vec2::ONE, PX, BLACK, dpi);
-        self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
     /// The windows, under the figure and the tip.
@@ -3234,13 +3202,11 @@ impl Ui {
             }
             self.hot.push(("0-xp".into(), at, size, false));
         }
-        // The steed's button and vigor by the life orb, as the item bar is by the mana orb.
+        // The steed's button and vigor, then the quiver count, by the life orb.
+        let mut side_x = kit::ORB_SHOWN.x + bar::ORB_GAP;
         if self.inv.steed().is_some() {
             let panel = Vec2::new(bar::STEED, bar::STEED + VIGOR_H + bar::LINE);
-            let pos = Vec2::new(
-                kit::ORB_SHOWN.x + bar::ORB_GAP,
-                self.screen.y - ROWS_BOTTOM - panel.y,
-            );
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
             bar::plate(gfx, f, pos, panel);
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
             kit::fill(gfx, f, at, btn, kit::WELL);
@@ -3263,6 +3229,59 @@ impl Ui {
                 vigor + Vec2::Y * 3.0,
                 false,
             ));
+            side_x += panel.x + bar::ROW_GAP;
+        }
+        if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
+            && let Some(icon) = &self.arrow_icon
+        {
+            let panel = Vec2::splat(bar::STEED);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
+            bar::plate(gfx, f, pos, panel);
+            let (at, btn) = (pos + bar::LINE, panel - 2.0 * bar::LINE);
+            kit::fill(gfx, f, at, btn, kit::WELL);
+            let count = self.inv.arrows().map_or(0, |s| s.amount);
+            let amount = count.to_string();
+            let px = PX;
+            let text_w = self.font.width(&amount, px);
+            let (top, bottom) = self.font.figures(px);
+            let strip_h = (top + bottom + 4.0).round();
+            if let Some(tex) = gfx.texture_size(icon) {
+                let room = Vec2::new(btn.x - 4.0, (btn.y - strip_h + 1.0).max(8.0));
+                let scale = (room.x / tex.x).min(room.y / tex.y);
+                let draw = tex * scale;
+                let img_at = at
+                    + Vec2::new(
+                        ((btn.x - draw.x) * 0.5).floor(),
+                        ((btn.y - strip_h - draw.y) * 0.5).floor().max(1.0),
+                    );
+                f.quad(icon, img_at, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
+            }
+            let strip_at = Vec2::new(at.x, at.y + btn.y - strip_h);
+            kit::fill(
+                gfx,
+                f,
+                strip_at,
+                Vec2::new(btn.x, strip_h),
+                [0.0, 0.001, 0.003, 0.88],
+            );
+            let text_at = Vec2::new(
+                at.x + ((btn.x - text_w) * 0.5).round(),
+                strip_at.y + ((strip_h - top - bottom) * 0.5).round(),
+            );
+            let color = if count > 0 {
+                kit::CREAM
+            } else {
+                [1.0, 0.32, 0.25, 1.0]
+            };
+            self.font
+                .draw(gfx, f, &amount, text_at + Vec2::ONE, px, BLACK, dpi);
+            self.font.draw(gfx, f, &amount, text_at, px, color, dpi);
+            let edge = if count > 0 {
+                kit::BRASS
+            } else {
+                [0.9, 0.25, 0.2, 1.0]
+            };
+            bar::brass(gfx, f, (pos, panel), &[], &[], edge);
         }
         // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
         if !xp_skills.is_empty() {
