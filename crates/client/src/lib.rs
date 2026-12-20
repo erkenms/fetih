@@ -5110,7 +5110,11 @@ impl Game {
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);
-        let hero_head = to_screen(self.hero.bubble_world_pos());
+        let player_head = |hero: &Hero, model: &Model| match model.head_top() {
+            Some(h) => hero.pos - Vec2::new(0.0, hero.lift() + h),
+            None => hero.bubble_world_pos(),
+        };
+        let hero_head = to_screen(player_head(&self.hero, &self.model));
         self.ui.speech_bubble(
             gfx,
             &mut self.ui_frame,
@@ -5122,7 +5126,7 @@ impl Game {
             now,
         );
         for p in &self.online.peers {
-            let head = to_screen(p.hero.bubble_world_pos());
+            let head = to_screen(player_head(&p.hero, &p.model));
             self.ui.speech_bubble(
                 gfx,
                 &mut self.ui_frame,
@@ -5245,7 +5249,7 @@ impl Game {
             if !on_screen(head) {
                 return;
             }
-            let top = Vec2::new(head.x, head.y - line);
+            let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
             let (color, shadow) = name_colors(infamy, now);
             self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
             self.ui
@@ -5279,7 +5283,7 @@ impl Game {
                 draw_player_tag(
                     gfx,
                     &mut self.ui_frame,
-                    p.hero.bubble_world_pos(),
+                    player_head(&p.hero, &p.model),
                     &p.name,
                     p.hero.infamy,
                     p.donated,
@@ -5290,7 +5294,7 @@ impl Game {
             draw_player_tag(
                 gfx,
                 &mut self.ui_frame,
-                self.hero.bubble_world_pos(),
+                player_head(&self.hero, &self.model),
                 &self.hero.name,
                 self.hero.infamy,
                 self.ui.nobility.total,
@@ -5305,7 +5309,7 @@ impl Game {
                 draw_player_tag(
                     gfx,
                     &mut self.ui_frame,
-                    p.hero.bubble_world_pos(),
+                    player_head(&p.hero, &p.model),
                     &p.name,
                     p.hero.infamy,
                     p.donated,
@@ -5315,7 +5319,7 @@ impl Game {
                 draw_player_tag(
                     gfx,
                     &mut self.ui_frame,
-                    self.hero.bubble_world_pos(),
+                    player_head(&self.hero, &self.model),
                     &self.hero.name,
                     self.hero.infamy,
                     self.ui.nobility.total,
@@ -6011,7 +6015,8 @@ fn draw_model_alpha(
     alpha: f32,
     keep_shadow: bool,
 ) -> f32 {
-    draw_model_with(
+    let saved = (!keep_shadow).then(|| model.head_top());
+    let depth = draw_model_with(
         model,
         pose,
         gfx,
@@ -6020,7 +6025,11 @@ fn draw_model_alpha(
         keep_shadow,
         false,
     )
-    .0
+    .0;
+    if let Some(top) = saved {
+        model.set_head_top(top);
+    }
+    depth
 }
 
 #[allow(clippy::too_many_arguments)]
