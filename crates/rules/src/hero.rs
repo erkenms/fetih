@@ -223,6 +223,32 @@ impl Look {
         matches!(self.body, 98 | 99)
     }
 
+    pub const FACE_PRICE: u32 = 500;
+
+    pub fn is_female(body: u32) -> bool {
+        matches!(body, 1 | 2 | 99)
+    }
+
+    pub fn default_face(body: u32) -> u16 {
+        if Self::is_female(body) { 201 } else { 1 }
+    }
+
+    pub fn resolved_face(body: u32, face: u16) -> u16 {
+        if face == 0 {
+            Self::default_face(body)
+        } else {
+            face
+        }
+    }
+
+    pub fn valid_face(body: u32, face: u16) -> bool {
+        if Self::is_female(body) {
+            matches!(face, 201..=296 | 300..=305 | 320..=355 | 360..=363)
+        } else {
+            matches!(face, 1..=107 | 109..=113 | 129..=163)
+        }
+    }
+
     /// A monster's body, for a hero that took its form.
     pub fn monster(body: u32) -> Look {
         Look {

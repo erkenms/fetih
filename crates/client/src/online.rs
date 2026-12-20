@@ -76,6 +76,7 @@ pub struct Peer {
     pub donated: u64,
     pub id: u32,
     pub name: String,
+    pub face: u16,
     pub hero: Hero,
     pub model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
@@ -543,6 +544,15 @@ impl Online {
         nearest_at(&self.peers, p, |peer| peer.covers(p), |peer| peer.hero.pos)
     }
 
+    pub fn peer_hover_at(&self, p: Vec2) -> Option<usize> {
+        nearest_at(
+            &self.peers,
+            p,
+            |peer| peer.hull.covers_box(p),
+            |peer| peer.hero.pos,
+        )
+    }
+
     pub fn npc_at(&self, p: Vec2) -> Option<usize> {
         nearest_at(&self.npcs, p, |npc| npc.covers(p), |npc| npc.pos)
     }
@@ -580,6 +590,7 @@ impl Game {
         o.monsters.clear();
         self.ui.close_npc_dialog();
         self.ui.close_shop();
+        self.ui.close_face();
         o.sent.cell = self.hero.cell;
     }
 
@@ -973,6 +984,14 @@ impl Game {
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
             Down::BankUpdate(bank) => self.ui.update_bank(bank),
+            Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
+            Down::FaceChanged { id, face } => {
+                if o.id == id {
+                    self.hero.face = face;
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.face = face;
+                }
+            }
             Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
@@ -1540,6 +1559,7 @@ impl Game {
                 profession,
                 level,
                 look,
+                face,
                 cell,
                 gesture,
                 dead,
@@ -1578,6 +1598,7 @@ impl Game {
                     donated,
                     id,
                     name,
+                    face,
                     hero,
                     model,
                     hull: role::Hull::default(),
@@ -1840,6 +1861,9 @@ impl Game {
         for act in self.ui.bank_acts.drain(..) {
             o.send(Up::Bank(act));
         }
+        if let Some(face) = self.ui.face_pick.take() {
+            o.send(Up::SetFace(face));
+        }
         for act in self.ui.shop_acts.drain(..) {
             o.send(match act {
                 ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
@@ -1924,6 +1948,7 @@ mod tests {
                 profession: 10,
                 level: 1,
                 look: g.hero_look(),
+                face: 0,
                 cell: (origin + step).to_array(),
                 gesture: 0,
                 dead: false,
@@ -2073,6 +2098,7 @@ mod tests {
                 profession: 10,
                 level: 1,
                 look: game.hero_look(),
+                face: 0,
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,

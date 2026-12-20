@@ -199,7 +199,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body, tree, donated
+                    subclasses, study, bank, body, tree, donated, face
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -214,6 +214,7 @@ impl Db {
                         role: net::Role::from_number(r.get(13)?).unwrap_or_default(),
                         profession: r.get(1)?,
                         body: r.get(21)?,
+                        face: r.get(24)?,
                         level: r.get(2)?,
                         exp: r.get::<_, i64>(3)? as u64,
                         map,
@@ -318,12 +319,12 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20, tree = ?21, donated = ?22 WHERE name = ?1",
+                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

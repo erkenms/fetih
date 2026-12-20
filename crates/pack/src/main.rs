@@ -164,6 +164,18 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         })
         .chain((0..25).map(|coat| 30_000_000 + coat));
     paths.extend(keys.filter_map(|id| icons.get(&format!("item{id}"))?.first().cloned()));
+    // Player avatars shown in the beautician picker, team panel, and hover tags.
+    paths.extend(
+        (1..=107u16)
+            .chain(109..=113)
+            .chain(129..=163)
+            .chain(201..=296)
+            .chain(300..=305)
+            .chain(320..=355)
+            .chain(360..=363)
+            .map(|id| format!("data/playerface/{id}.dds"))
+            .filter(|p| vfs.exists(p)),
+    );
     let mut seen = HashSet::new();
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let mut textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();

@@ -1594,6 +1594,16 @@ impl Hull {
     }
 
     /// Whether a world point falls on a figure drawn as `self`'s triangles.
+    /// Bounding box check for forgiving hover hit-testing (avoids gaps between arms and torso).
+    pub fn covers_box(&self, p: Vec2) -> bool {
+        let p = p - self.offset;
+        !self.tris.is_empty()
+            && p.x >= self.min.x
+            && p.x <= self.max.x
+            && p.y >= self.min.y
+            && p.y <= self.max.y
+    }
+
     pub fn covers(&self, p: Vec2) -> bool {
         let p = p - self.offset;
         if self.tris.is_empty()

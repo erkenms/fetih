@@ -185,6 +185,8 @@ pub struct Hero {
     pub profession: u8,
     /// `Look::body`.
     pub body: u32,
+    /// Client `playerface` ID; 0 uses the default for `body`.
+    pub face: u16,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -281,6 +283,7 @@ pub struct TeamMember {
     pub id: u32,
     pub name: String,
     pub body: u32,
+    pub face: u16,
 }
 
 /// One clickable choice in an NPC dialog (`CDlgTask`).
@@ -672,6 +675,8 @@ pub enum Up {
     },
     Donate(u32),
     Bank(BankAction),
+    /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
+    SetFace(u16),
     /// Buy one stack of `item` from shop NPC `npc`.
     ShopBuy {
         npc: u32,
@@ -824,6 +829,7 @@ pub enum Down {
         profession: u8,
         level: u32,
         look: Look,
+        face: u16,
         cell: Cell,
         gesture: u32,
         dead: bool,
@@ -1122,6 +1128,13 @@ pub enum Down {
     Donated(u32, u64),
     BankOpen(Bank),
     BankUpdate(Bank),
+    /// Open `CDlgNpcFace` to pick a new hero avatar.
+    FaceOpen,
+    /// Hero `id` changed its avatar to this `playerface` ID.
+    FaceChanged {
+        id: u32,
+        face: u16,
+    },
     /// The portals on the map entered, and again whenever a game master changes them.
     Portals(Vec<PortalEdit>),
     /// For game masters: the NPCs, spawns, portals and spawn points of the map entered, by id;

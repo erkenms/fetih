@@ -748,6 +748,7 @@ impl Game {
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
         hero.body = saved.body;
+        hero.face = saved.face;
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -5179,10 +5180,10 @@ impl Game {
                 if let Some(i) = self.monster_at(world_mouse) {
                     consider(self.monsters[i].pos, Hovered::Monster(i));
                 }
-                if let Some(i) = self.online.peer_at(world_mouse) {
+                if let Some(i) = self.online.peer_hover_at(world_mouse) {
                     consider(self.online.peers[i].hero.pos, Hovered::Peer(i));
                 }
-                if self.hero_hull.covers(world_mouse) {
+                if self.hero_hull.covers_box(world_mouse) {
                     consider(self.hero.pos, Hovered::Hero);
                 }
                 best.map(|(_, h)| h)
@@ -5308,20 +5309,50 @@ impl Game {
                 }
                 Some(Hovered::Peer(i)) => {
                     let p = &self.online.peers[i];
+                    let anchor = p.hero.bubble_world_pos();
+                    let head = to_screen(anchor);
+                    if on_screen(head) {
+                        let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+                        self.ui.role_face(
+                            gfx,
+                            &mut self.ui_frame,
+                            &p.name,
+                            p.hero.body,
+                            p.face,
+                            top,
+                            camera.scale,
+                            dpi,
+                        );
+                    }
                     draw_player_tag(
                         gfx,
                         &mut self.ui_frame,
-                        p.hero.bubble_world_pos(),
+                        anchor,
                         &p.name,
                         p.hero.infamy,
                         p.donated,
                     );
                 }
                 Some(Hovered::Hero) => {
+                    let anchor = self.hero.bubble_world_pos();
+                    let head = to_screen(anchor);
+                    if on_screen(head) {
+                        let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+                        self.ui.role_face(
+                            gfx,
+                            &mut self.ui_frame,
+                            &self.hero.name,
+                            self.hero.body,
+                            self.hero.face,
+                            top,
+                            camera.scale,
+                            dpi,
+                        );
+                    }
                     draw_player_tag(
                         gfx,
                         &mut self.ui_frame,
-                        self.hero.bubble_world_pos(),
+                        anchor,
                         &self.hero.name,
                         self.hero.infamy,
                         self.ui.nobility.total,

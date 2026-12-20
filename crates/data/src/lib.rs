@@ -309,6 +309,7 @@ pub struct Npc {
 
 pub enum Job {
     Bank,
+    Beautician,
     /// Item types, in the order the shop shows them.
     Sells(Vec<u32>),
     /// The class, by key, whose heroes it raises in rank.
@@ -1576,6 +1577,8 @@ struct RawNpc {
     sells: Option<String>,
     #[serde(default)]
     bank: bool,
+    #[serde(default)]
+    beautician: bool,
     promotes: Option<String>,
     face: Option<u16>,
     #[serde(default)]
@@ -1878,7 +1881,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             return Err(format!("{file}: no {line} in lang/en/text.toml"));
         }
         let job = match (n.sells, n.destinations.is_empty()) {
-            (None, true) if n.promotes.is_some() && !n.bank => {
+            (None, true) if n.promotes.is_some() && !n.bank && !n.beautician => {
                 let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
                 Some(Job::Promotes(class.ok_or_else(|| {
                     format!("{file}: no such class to promote")
@@ -1887,8 +1890,14 @@ fn load(lang: Lang) -> Result<Data, String> {
             _ if n.promotes.is_some() => {
                 return Err(format!("{file}: a class master does nothing else"));
             }
-            (None, true) if n.bank => Some(Job::Bank),
-            _ if n.bank => return Err(format!("{file}: a banker cannot sell or teleport")),
+            (None, true) if n.bank && !n.beautician => Some(Job::Bank),
+            _ if n.bank => {
+                return Err(format!("{file}: a banker does nothing else"));
+            }
+            (None, true) if n.beautician => Some(Job::Beautician),
+            _ if n.beautician => {
+                return Err(format!("{file}: a beautician does nothing else"));
+            }
             (Some(_), _) if n.face.is_some() => {
                 return Err(format!("{file}: a shop has no `face`"));
             }

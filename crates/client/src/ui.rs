@@ -24,6 +24,7 @@ use crate::world::World;
 mod bank;
 pub mod bar;
 pub mod cards;
+mod face;
 mod nobility;
 pub mod profile;
 mod subclass;
@@ -2058,6 +2059,8 @@ pub struct Ui {
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
     bank: Option<bank::BankUi>,
+    face: Option<face::FaceUi>,
+    pub face_pick: Option<u16>,
     pub nobility: nobility::Nobility,
     pub bank_acts: Vec<net::BankAction>,
     shop: Option<ShopUi>,
@@ -2501,6 +2504,8 @@ impl Ui {
             npc_dialog: None,
             npc_replies: Vec::new(),
             bank: None,
+            face: None,
+            face_pick: None,
             nobility: Default::default(),
             bank_acts: vec![],
             shop: None,
@@ -2971,6 +2976,7 @@ impl Ui {
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, dpi);
         self.bank_window(gfx, f, dpi, now);
+        self.face_window(gfx, f);
         self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.subclass_window(gfx, f, dpi);
@@ -3625,6 +3631,8 @@ impl Ui {
         } else if self.trade.is_some() {
             self.close_trade();
             self.trade_acts.push(TradeAct::Cancel);
+        } else if self.face_open() {
+            self.close_face();
         } else if self.shop_open() {
             self.close_shop();
         } else if std::mem::take(&mut self.team_open) {
@@ -4913,9 +4921,9 @@ impl Ui {
                 let key = format!("141-{}", 1643 + i);
                 let Some(at) = self.at(&key) else { continue };
                 let size = self.size(&key);
-                let path = profile::face(member.body);
-                if gfx.texture_size(path).is_some() {
-                    f.sprite(path, at, size);
+                let path = profile::face(member.body, member.face);
+                if gfx.texture_size(&path).is_some() {
+                    f.sprite(&path, at, size);
                 }
                 if i == 0
                     && let Some(path) = self.picture("teamleaderflag", 0)
@@ -6405,6 +6413,29 @@ impl Ui {
         self.font.draw(gfx, f, text, at, PX, color, dpi);
     }
 
+    /// `CPlayer::ShowInfo`: player avatar to the left of the name when hovered (never NPCs).
+    pub fn role_face(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        text: &str,
+        body: u32,
+        face: u16,
+        top: Vec2,
+        scale: f32,
+        dpi: f32,
+    ) {
+        let path = profile::face(body, face);
+        if gfx.texture_size(&path).is_none() {
+            return;
+        }
+        let half = (self.font.width(text, PX) * dpi / 2.0).round() / dpi;
+        let size = (Vec2::splat(32.0) * scale).round() / dpi;
+        let gap = (4.0 * scale).round() / dpi;
+        let at = Vec2::new(top.x - half - gap - size.x, top.y - (size.y - PX) * 0.5);
+        f.sprite(&path, at, size);
+    }
+
     /// `C2DMapItem::Show` for the item under the mouse: its name in `0xffff00`, centred on `top`.
     pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
         let Some(item) = data::get().item(id) else {
@@ -6930,6 +6961,12 @@ impl Ui {
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("bank-")) {
             if self.hit(self.mouse) == Some(key) {
                 self.bank_click(key);
+            }
+            return Hit::Handled;
+        }
+        if let Some(key) = down.as_deref().filter(|k| k.starts_with("face-")) {
+            if self.hit(self.mouse) == Some(key) {
+                self.face_click(key);
             }
             return Hit::Handled;
         }

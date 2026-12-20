@@ -89,6 +89,7 @@ pub enum Reply {
     },
     OpenShop,
     OpenBank,
+    OpenFace,
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -114,6 +115,7 @@ pub struct Npc {
     pub cell: IVec2,
     pub shop: Vec<u32>,
     pub bank: bool,
+    pub beautician: bool,
     handler: Handler,
 }
 
@@ -147,6 +149,7 @@ impl Npc {
             cell,
             shop: Vec::new(),
             bank: false,
+            beautician: false,
             handler: std::sync::Arc::new(handler),
         }
     }
@@ -213,6 +216,7 @@ pub fn from_data() -> Vec<Npc> {
             key: npc.key.clone(),
             face: npc.face,
             bank: matches!(npc.job, Some(Job::Bank)),
+            beautician: matches!(npc.job, Some(Job::Beautician)),
             ..from(id, npc)
         })
         .collect()
@@ -232,6 +236,11 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         Some(Job::Bank) => {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
                 Reply::OpenBank
+            });
+        }
+        Some(Job::Beautician) => {
+            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
+                Reply::OpenFace
             });
         }
         Some(Job::Promotes(class)) => {

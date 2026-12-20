@@ -183,3 +183,12 @@ data/pic/Contribute/KnightIcon_hj.dds
 data/pic/Contribute/KnightIcon_gj.dds
 data/pic/Contribute/KnightIcon_w.dds
 data/pic/Contribute/KnightIcon_vw.dds
+data/main/CloseBtnS.dds
+data/main/CloseBtnSClick.dds
+data/main/DialogNpcFace.dds
+data/main/HotkeyChange.dds
+data/main/HotkeyChangeClick.dds
+data/main/NpcFaceBtnDown.dds
+data/main/NpcFaceBtnDownClick.dds
+data/main/NpcFaceBtnUp.dds
+data/main/NpcFaceBtnUpClick.dds

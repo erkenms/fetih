@@ -982,6 +982,7 @@ impl World {
             profession: p.hero.profession,
             level: p.hero.level,
             look: p.look,
+            face: p.hero.face,
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
@@ -1912,6 +1913,7 @@ impl World {
                     id,
                     name: p.hero.name.clone(),
                     body: p.look.body,
+                    face: p.hero.face,
                 }
             })
             .collect();
@@ -2294,6 +2296,9 @@ impl World {
             Reply::OpenBank => {
                 let p = &self.players[&conn];
                 p.tell(Down::BankOpen(p.hero.bank.clone()));
+            }
+            Reply::OpenFace => {
+                self.players[&conn].tell(Down::FaceOpen);
             }
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();
@@ -2754,6 +2759,38 @@ impl World {
                 if self.edit_items(conn, |hero| bank_action(hero, action)) {
                     let p = &self.players[&conn];
                     p.tell(Down::BankUpdate(p.hero.bank.clone()));
+                }
+            }
+            Up::SetFace(face) => {
+                let p = &self.players[&conn];
+                if p.dead()
+                    || !p
+                        .talking_npc
+                        .and_then(|id| self.npcs.get(&id))
+                        .is_some_and(|n| n.beautician && n.in_reach(p.hero.map, p.cell()))
+                    || !rules::hero::Look::valid_face(p.hero.body, face)
+                {
+                    return;
+                }
+                if rules::hero::Look::resolved_face(p.hero.body, p.hero.face) == face {
+                    return;
+                }
+                if p.hero.silver < rules::hero::Look::FACE_PRICE {
+                    p.notice(NO_SILVER);
+                    return;
+                }
+                if !self.edit_items(conn, |hero| {
+                    hero.silver -= rules::hero::Look::FACE_PRICE;
+                    true
+                }) {
+                    return;
+                }
+                let p = self.players.get_mut(&conn).unwrap();
+                p.hero.face = face;
+                let team = p.team;
+                self.tell_near(conn, Down::FaceChanged { id: conn, face });
+                if let Some(leader) = team {
+                    self.send_team(leader);
                 }
             }
             Up::ShopBuy {
@@ -6736,6 +6773,41 @@ mod tests {
         assert_eq!(saved.bank.tabs[1].slots[67], None);
         assert_eq!(saved.bag[0], Some(stack));
         assert_eq!((saved.silver, saved.bank.silver), (200_000, 0));
+    }
+
+    #[test]
+    fn beautician_changes_face_and_persists() {
+        let Some(mut w) = test_world() else { return };
+        let id = npc(&w, "beautician");
+        let n = &w.npcs[&id];
+        assert!(n.beautician);
+        let (map, cell) = (n.map, n.cell);
+        assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
+        let inbox = join(&mut w, 1, "Stylist");
+        stand_by(&mut w, "beautician");
+        w.handle(1, Up::SetFace(10));
+        assert_eq!(w.players[&1].hero.face, 0);
+        w.handle(1, Up::NpcTalk(id));
+        assert!(inbox.try_iter().any(|m| matches!(m, Down::FaceOpen)));
+        // Male hero cannot pick a female face or an invalid ID.
+        w.handle(1, Up::SetFace(201));
+        w.handle(1, Up::SetFace(0));
+        w.handle(1, Up::SetFace(108));
+        assert_eq!(w.players[&1].hero.face, 0);
+        // Changing face costs 500 silver.
+        w.handle(1, Up::SetFace(10));
+        assert_eq!(w.players[&1].hero.face, 0);
+        w.players.get_mut(&1).unwrap().hero.silver = 700;
+        w.handle(1, Up::SetFace(10));
+        assert_eq!(w.players[&1].hero.face, 10);
+        assert_eq!(w.players[&1].hero.silver, 200);
+        assert!(
+            inbox
+                .try_iter()
+                .any(|m| matches!(m, Down::FaceChanged { id: 1, face: 10 }))
+        );
+        w.db.save(&w.players[&1].hero).unwrap();
+        assert_eq!(w.db.hero("Stylist").unwrap().unwrap().face, 10);
     }
 
     #[test]

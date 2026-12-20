@@ -225,6 +225,8 @@ pub struct Hero {
     pub profession: Profession,
     /// `Look::body`.
     pub body: u32,
+    /// Client `playerface` ID; 0 uses the default for `body`.
+    pub face: u16,
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
@@ -331,6 +333,7 @@ impl Hero {
             name: "Hero".into(),
             profession,
             body: 3,
+            face: 0,
             level,
             hp: 0,
             mp: 0,

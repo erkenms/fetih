@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 7;
+const SCHEMA: i64 = 8;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -92,6 +92,8 @@ pub fn open(path: &Path) -> Result<Connection> {
             profession INTEGER NOT NULL,
             -- rules::hero::Look's body: 1 small and 2 big woman, 3 small and 4 big man.
             body INTEGER NOT NULL DEFAULT 3,
+            -- Client playerface ID; 0 means default for body (201 woman, 1 man).
+            face INTEGER NOT NULL DEFAULT 0,
             level INTEGER NOT NULL,
             exp INTEGER NOT NULL,
             map TEXT NOT NULL,

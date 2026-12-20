@@ -7,18 +7,17 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(super) fn face(body: u32) -> &'static str {
-    if matches!(body, 1 | 2 | 99) {
-        "data/playerface/201.dds"
-    } else {
-        "data/playerface/1.dds"
-    }
+pub(super) fn face(body: u32, face: u16) -> String {
+    format!(
+        "data/playerface/{}.dds",
+        rules::hero::Look::resolved_face(body, face)
+    )
 }
 
 pub fn portrait() -> Result<Vec<u8>> {
     let vfs = Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR));
-    let path = face(3);
-    let img = tq::tex::decode(&vfs.read(path).context(path)?)?;
+    let path = face(3, 0);
+    let img = tq::tex::decode(&vfs.read(&path).context(path)?)?;
     png(image::RgbaImage::from_raw(img.width, img.height, img.pixels).context("portrait size")?)
 }
 
