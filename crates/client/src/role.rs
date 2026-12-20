@@ -355,6 +355,8 @@ pub struct Model {
     heights: Vec<f32>,
     /// Degrees a guard's head is turned off its body.
     pub gaze: f32,
+    /// Height in world pixels of the body, head and mount above the lifted feet, from the last build.
+    head_top: Option<f32>,
 }
 
 impl Model {
@@ -415,6 +417,7 @@ impl Model {
             view_pos: Vec::new(),
             heights: Vec::new(),
             gaze: 0.0,
+            head_top: None,
         })
     }
 
@@ -497,11 +500,20 @@ impl Model {
             view_pos: Vec::new(),
             heights: Vec::new(),
             gaze: 0.0,
+            head_top: None,
         })
     }
 
     pub fn look(&self) -> u32 {
         self.look
+    }
+
+    pub fn head_top(&self) -> Option<f32> {
+        self.head_top
+    }
+
+    pub(crate) fn set_head_top(&mut self, top: Option<f32>) {
+        self.head_top = top;
     }
 
     pub fn stance(&self) -> u32 {
@@ -801,6 +813,7 @@ impl Model {
             ("r_weapon", &self.right, hand, clip.map(|c| &c.right)),
         ];
         let stowed = self.stows_weapon(pose.action);
+        let figure_groups = groups.len();
         for (part, list, root, tracks) in weapons.into_iter().filter(|_| !stowed) {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks
@@ -818,9 +831,10 @@ impl Model {
         }
         self.dummies = dummies;
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
-        let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
+        let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
             .iter()
-            .filter_map(|&(sm, motion, parent, depth_bias)| {
+            .enumerate()
+            .filter_map(|(gi, &(sm, motion, parent, depth_bias))| {
                 let texture = sm.texture.as_deref()?;
                 sample_skin(motion, pose.frame, sm.mesh.initial, &mut scratch);
                 if self.gaze != 0.0 {
@@ -832,17 +846,17 @@ impl Model {
                     .iter()
                     .map(|v| parent.transform_point3(skin(&scratch, sm.mesh.initial, v)))
                     .collect();
-                Some((sm, texture, depth_bias, world))
+                Some((sm, texture, depth_bias, gi < figure_groups, world))
             })
             .collect();
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
             let low = skinned
                 .iter()
-                .flat_map(|(_, _, _, w)| w.iter().map(|v| v.z))
+                .flat_map(|(_, _, _, _, w)| w.iter().map(|v| v.z))
                 .fold(f32::MIN, f32::max);
             if low > f32::MIN {
-                for (_, _, _, world) in &mut skinned {
+                for (_, _, _, _, world) in &mut skinned {
                     for v in world {
                         v.z -= low;
                     }
@@ -855,8 +869,9 @@ impl Model {
         let mut view_pos = std::mem::take(&mut self.view_pos);
         let mut heights = std::mem::take(&mut self.heights);
         let mut smooth_scratch = std::mem::take(&mut self.smooth_scratch);
+        let mut figure_top = f32::NEG_INFINITY;
         for shadow in [true, false] {
-            for (sm, texture, depth_bias, world_verts) in &skinned {
+            for (sm, texture, depth_bias, is_figure, world_verts) in &skinned {
                 view_pos.clear();
                 heights.clear();
                 for &world in world_verts {
@@ -871,7 +886,11 @@ impl Model {
                     } else {
                         world
                     };
-                    view_pos.push(view.transform_point3(w));
+                    let q = view.transform_point3(w);
+                    if !shadow && *is_figure {
+                        figure_top = figure_top.max(-q.z * pose.scale);
+                    }
+                    view_pos.push(q);
                 }
                 let lift = if shadow { pose.ground } else { pose.lift };
                 let bias = if shadow { 0.0 } else { *depth_bias };
@@ -926,6 +945,7 @@ impl Model {
         self.heights = heights;
         self.smooth_scratch = smooth_scratch;
         self.scratch = scratch;
+        self.head_top = figure_top.is_finite().then_some(figure_top);
     }
 }
 
