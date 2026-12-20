@@ -264,7 +264,7 @@ fn big_map_view(screen: Vec2, (min, size): (Vec2, Vec2)) -> MapView {
         scale,
     }
 }
-/// The bag and the character window open no higher than this, under the minimap at its
+/// The bag, shop, and character window open no higher than this, under the minimap at its
 /// largest and the top bars, unless that runs them into the orbs.
 const WINDOW_TOP: f32 = MINIMAP_MARGIN + MINIMAP_MAX + 2.0 * FRAME_EDGE + 8.0;
 /// The ground of `SmallwindowBG`, (30, 36, 57) on screen.
@@ -499,7 +499,9 @@ mod inventory_tests {
         let ui = &mut game.ui;
         ui.screen = Vec2::new(1280.0, 720.0);
         ui.open_shop(1, vec![data::get().items["stancher"]], Profession(10));
+        ui.open_lower("152");
         let start = ui.at("0-152").unwrap();
+        assert!(start.y >= WINDOW_TOP.floor());
         let close_start = ui.at("152-1104").unwrap();
         let size = ui.size("0-152");
         ui.hot.push(("0-152".into(), start, size, false));
@@ -515,6 +517,9 @@ mod inventory_tests {
         );
         ui.release(&game.hero);
         assert!(ui.moving.is_none());
+        assert_eq!(ui.at("0-152"), Some(start + Vec2::new(100.0, 80.0)));
+        // Dragged, it isn't pulled back to WINDOW_TOP.
+        ui.open_lower("152");
         assert_eq!(ui.at("0-152"), Some(start + Vec2::new(100.0, 80.0)));
     }
 
@@ -2831,6 +2836,9 @@ impl Ui {
         }
         if self.sheet.is_some() {
             self.open_lower("131");
+        }
+        if self.shop.is_some() {
+            self.open_lower("152");
         }
         if self.bag {
             self.open_lower("153");
