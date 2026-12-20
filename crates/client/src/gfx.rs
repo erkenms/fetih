@@ -762,13 +762,8 @@ pub struct Gfx {
     cloud_shade_pipeline: wgpu::RenderPipeline,
     water_sky: wgpu::TextureView,
     water_sky_pipeline: wgpu::RenderPipeline,
-    copy_ground: wgpu::RenderPipeline,
     prepare_water: wgpu::RenderPipeline,
-    prepare_water_quad: wgpu::RenderPipeline,
-    cached_water: wgpu::RenderPipeline,
-    cached_water_quad: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
-    water_quad: wgpu::RenderPipeline,
     water_quads: Vec<[f32; 2]>,
     water_quads_buf: wgpu::Buffer,
     /// Whether the current viewport overlaps any water cell.
@@ -777,8 +772,6 @@ pub struct Gfx {
     water_mask: Option<WaterMask>,
     /// Water's group: the mask and the noise.
     water_layout: wgpu::BindGroupLayout,
-    /// Group 0 for uncached water passes: ground, reflection, and sky LUT.
-    water_inputs_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
     noise_group: wgpu::BindGroup,
     /// One per stencil bit: each draws its share of a soft shadow once per pixel.
@@ -900,8 +893,7 @@ struct Targets {
     ground: wgpu::TextureView,
     reflection: wgpu::TextureView,
     prepared: Option<(wgpu::TextureView, wgpu::BindGroup)>,
-    prepared_valid: bool,
-    water_inputs: wgpu::BindGroup,
+    ground_group: wgpu::BindGroup,
 }
 
 /// A texture's levels, full size first, back to back, in its GPU format.
@@ -1377,10 +1369,6 @@ impl Gfx {
             label: None,
             entries: &[texture_entry(0), texture_entry(1)],
         });
-        let water_inputs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: None,
-            entries: &[texture_entry(0), texture_entry(1), texture_entry(2)],
-        });
         let noise = device
             .create_texture_with_data(
                 &queue,
@@ -1417,7 +1405,15 @@ impl Gfx {
             &water_layout,
             &sampler_layout,
         ];
-        let finish = screen_pass(&finish_src, &finish_layouts, SAMPLES, false, false, "fs", COLOR);
+        let finish = screen_pass(
+            &finish_src,
+            &finish_layouts,
+            SAMPLES,
+            false,
+            false,
+            "fs",
+            COLOR,
+        );
         let finish_1x = screen_pass(&finish_src, &finish_layouts, 1, false, false, "fs", COLOR);
         let cached_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -1451,7 +1447,7 @@ impl Gfx {
         let water_sky = make_lut("Water sky LUT", WATER_SKY_SIZE);
         let src = format!("{COMMON}{WATER}{CLOUDS}");
         let layouts = [
-            &water_inputs_layout,
+            &texture_layout,
             &camera_layout,
             &water_layout,
             &sampler_layout,
@@ -1462,7 +1458,12 @@ impl Gfx {
             &water_layout,
             &sampler_layout,
         ];
-        let sky_layouts = [&water_layout, &camera_layout, &water_layout, &sampler_layout];
+        let sky_layouts = [
+            &water_layout,
+            &camera_layout,
+            &water_layout,
+            &sampler_layout,
+        ];
         let cloud_shade_pipeline = screen_pass(
             &src,
             &sky_layouts,
@@ -1481,19 +1482,7 @@ impl Gfx {
             "sky_lut",
             wgpu::TextureFormat::R8Unorm,
         );
-        let copy_ground = screen_pass(&src, &layouts, SAMPLES, true, false, "copy_ground", COLOR);
-        let water = screen_pass(&src, &layouts, SAMPLES, true, false, "fs", COLOR);
-        let water_quad = screen_pass(&src, &layouts, SAMPLES, true, true, "fs", COLOR);
         let prepare_water = screen_pass(
-            &src,
-            &layouts,
-            1,
-            false,
-            false,
-            "prepare",
-            wgpu::TextureFormat::Rgba8Unorm,
-        );
-        let prepare_water_quad = screen_pass(
             &src,
             &layouts,
             1,
@@ -1502,9 +1491,7 @@ impl Gfx {
             "prepare",
             wgpu::TextureFormat::Rgba8Unorm,
         );
-        let cached_water = screen_pass(&src, &cached_layouts, SAMPLES, true, false, "cached", COLOR);
-        let cached_water_quad =
-            screen_pass(&src, &cached_layouts, SAMPLES, true, true, "cached", COLOR);
+        let water = screen_pass(&src, &cached_layouts, SAMPLES, true, false, "fs", COLOR);
         let water_quads_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: 4096,
@@ -1568,19 +1555,13 @@ impl Gfx {
             cloud_shade_pipeline,
             water_sky,
             water_sky_pipeline,
-            copy_ground,
             prepare_water,
-            prepare_water_quad,
-            cached_water,
-            cached_water_quad,
             water,
-            water_quad,
             water_quads: Vec::new(),
             water_quads_buf,
             water_in_view: true,
             water_mask: None,
             water_layout,
-            water_inputs_layout,
             noise,
             noise_group,
             shadows,
@@ -1978,31 +1959,20 @@ impl Gfx {
                     view_formats: &[],
                 })
                 .create_view(&Default::default());
-            let water_inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            let ground_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
-                layout: &self.water_inputs_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&ground),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&reflection),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&self.water_sky),
-                    },
-                ],
+                layout: &self.texture_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&ground),
+                }],
             });
             self.targets = Some(Targets {
                 cache: GroundCache::default(),
                 ground,
                 reflection,
                 prepared: None,
-                prepared_valid: false,
-                water_inputs,
+                ground_group,
                 size,
                 color: make_target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
                 depth: make_target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
@@ -2062,7 +2032,11 @@ impl Gfx {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
             let sharpen = if camera.scale > 1.0 { g.sharpen } else { 0.0 };
-            let has_reflections = if frame.reflections.is_empty() { 0.0 } else { 1.0 };
+            let has_reflections = if frame.reflections.is_empty() {
+                0.0
+            } else {
+                1.0
+            };
             let sky_min_x = camera.origin.x - WATER_SKY_PAD;
             let sky_min_y = camera.origin.y * 2.0 - 2400.0 - WATER_SKY_PAD;
             let sky_span_x = size.0 as f32 / camera.scale + 2.0 * WATER_SKY_PAD;
@@ -2159,30 +2133,8 @@ impl Gfx {
             // A layer by itself is a picture on nothing.
             let lone = layers.len() == 1;
             let world = n == 0 && !lone;
-            let mut water =
+            let water =
                 world && self.look.water > 0.0 && self.water_mask.is_some() && self.water_in_view;
-            let mut water_quads_count = 0u32;
-            let mut water_use_quads = false;
-            if water {
-                let mask = self.water_mask.as_ref().unwrap();
-                let cov = water_block_quads(mask, camera, size, &mut self.water_quads);
-                if self.water_quads.is_empty() {
-                    water = false;
-                } else if cov < 0.85 {
-                    water_use_quads = true;
-                    water_quads_count = self.water_quads.len() as u32;
-                    let bytes: &[u8] = bytemuck::cast_slice(&self.water_quads);
-                    if bytes.len() as u64 > self.water_quads_buf.size() {
-                        self.water_quads_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
-                            label: None,
-                            size: bytes.len().next_power_of_two() as u64,
-                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                            mapped_at_creation: false,
-                        });
-                    }
-                    self.queue.write_buffer(&self.water_quads_buf, 0, bytes);
-                }
-            }
             let finish = world && self.finish_on(camera);
             let ground = frame
                 .ground
@@ -2220,7 +2172,9 @@ impl Gfx {
                 pass.set_bind_group(1, &self.scene_group, &[]);
                 pass.set_bind_group(
                     2,
-                    self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.group),
+                    self.water_mask
+                        .as_ref()
+                        .map_or(&self.noise_group, |w| &w.group),
                     &[],
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
@@ -2344,68 +2298,6 @@ impl Gfx {
                     }
                 }
             }
-            // Only allocate the full-precision classification texture once the
-            // camera settles. While moving, classify directly in the water pass.
-            if water && !reuse {
-                targets.prepared_valid = false;
-            }
-            if reuse && !targets.prepared_valid {
-                let (view, _) = targets.prepared.get_or_insert_with(|| {
-                    let view = make_target(
-                        wgpu::TextureFormat::Rgba8Unorm,
-                        1,
-                        wgpu::TextureUsages::TEXTURE_BINDING,
-                    );
-                    let inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: None,
-                        layout: &self.cached_water.get_bind_group_layout(0),
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(&targets.ground),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::TextureView(&targets.reflection),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: wgpu::BindingResource::TextureView(&self.water_sky),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 3,
-                                resource: wgpu::BindingResource::TextureView(&view),
-                            },
-                        ],
-                    });
-                    (view, inputs)
-                });
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Water classification"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    ..Default::default()
-                });
-                pass.set_bind_group(0, &targets.water_inputs, &[]);
-                pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().group, &[]);
-                pass.set_bind_group(3, &self.repeat, &[]);
-                if water_use_quads {
-                    pass.set_pipeline(&self.prepare_water_quad);
-                    pass.set_vertex_buffer(0, self.water_quads_buf.slice(..));
-                    pass.draw(0..water_quads_count, 0..1);
-                } else {
-                    pass.set_pipeline(&self.prepare_water);
-                    pass.draw(0..3, 0..1);
-                }
-                targets.prepared_valid = true;
-            }
             let parts = if ground_2d {
                 [(ground..frame.draws.len(), false), (0..0, false)]
             } else {
@@ -2417,8 +2309,76 @@ impl Gfx {
             let part_count = if water && !ground_2d { 2 } else { 1 };
             let last_part = part_count - 1;
             for (i, (range, water_next)) in parts.into_iter().take(part_count).enumerate() {
-                let targets = self.targets.as_ref().unwrap();
                 let draw_water = water && i == last_part;
+                // Separate classification from animated shading even during motion. Combining
+                // both in one MSAA shader cost 8 ms on Bird Island at 2560×1600.
+                if draw_water && !reuse {
+                    let mask = self.water_mask.as_ref().unwrap();
+                    water_block_quads(mask, camera, size, &mut self.water_quads);
+                    let bytes: &[u8] = bytemuck::cast_slice(&self.water_quads);
+                    if bytes.len() as u64 > self.water_quads_buf.size() {
+                        self.water_quads_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                            label: None,
+                            size: bytes.len().next_power_of_two() as u64,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        });
+                    }
+                    if !bytes.is_empty() {
+                        self.queue.write_buffer(&self.water_quads_buf, 0, bytes);
+                    }
+                    let (view, _) = targets.prepared.get_or_insert_with(|| {
+                        let view = make_target(
+                            wgpu::TextureFormat::Rgba8Unorm,
+                            1,
+                            wgpu::TextureUsages::TEXTURE_BINDING,
+                        );
+                        let inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: None,
+                            layout: &self.water.get_bind_group_layout(0),
+                            entries: &[
+                                wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: wgpu::BindingResource::TextureView(&targets.ground),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 1,
+                                    resource: wgpu::BindingResource::TextureView(
+                                        &targets.reflection,
+                                    ),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 2,
+                                    resource: wgpu::BindingResource::TextureView(&self.water_sky),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 3,
+                                    resource: wgpu::BindingResource::TextureView(&view),
+                                },
+                            ],
+                        });
+                        (view, inputs)
+                    });
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("Water classification"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        ..Default::default()
+                    });
+                    pass.set_bind_group(0, &targets.ground_group, &[]);
+                    pass.set_bind_group(1, &self.scene_group, &[]);
+                    pass.set_bind_group(2, &mask.group, &[]);
+                    pass.set_bind_group(3, &self.repeat, &[]);
+                    pass.set_pipeline(&self.prepare_water);
+                    pass.set_vertex_buffer(0, self.water_quads_buf.slice(..));
+                    pass.draw(0..self.water_quads.len() as u32, 0..1);
+                }
                 let resolve = if water_next {
                     Some(&targets.ground)
                 } else if i == last_part && finish {
@@ -2467,29 +2427,9 @@ impl Gfx {
                     pass.set_bind_group(1, &self.scene_group, &[]);
                     pass.set_bind_group(2, mask_group, &[]);
                     pass.set_bind_group(3, &self.repeat, &[]);
-                    if water_use_quads {
-                        pass.set_pipeline(&self.copy_ground);
-                        pass.set_bind_group(0, &targets.water_inputs, &[]);
-                        pass.draw(0..3, 0..1);
-                        if let Some((_, inputs)) = targets.prepared.as_ref().filter(|_| reuse) {
-                            pass.set_pipeline(&self.cached_water_quad);
-                            pass.set_bind_group(0, inputs, &[]);
-                        } else {
-                            pass.set_pipeline(&self.water_quad);
-                            pass.set_bind_group(0, &targets.water_inputs, &[]);
-                        }
-                        pass.set_vertex_buffer(0, self.water_quads_buf.slice(..));
-                        pass.draw(0..water_quads_count, 0..1);
-                    } else {
-                        if let Some((_, inputs)) = targets.prepared.as_ref().filter(|_| reuse) {
-                            pass.set_pipeline(&self.cached_water);
-                            pass.set_bind_group(0, inputs, &[]);
-                        } else {
-                            pass.set_pipeline(&self.water);
-                            pass.set_bind_group(0, &targets.water_inputs, &[]);
-                        }
-                        pass.draw(0..3, 0..1);
-                    }
+                    pass.set_pipeline(&self.water);
+                    pass.set_bind_group(0, &targets.prepared.as_ref().unwrap().1, &[]);
+                    pass.draw(0..3, 0..1);
                 }
                 if !range.is_empty() {
                     let layer = &self.layers[n];
@@ -2578,7 +2518,9 @@ impl Gfx {
                     pass.set_bind_group(1, &self.scene_group, &[]);
                     pass.set_bind_group(
                         2,
-                        self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.group),
+                        self.water_mask
+                            .as_ref()
+                            .map_or(&self.noise_group, |w| &w.group),
                         &[],
                     );
                     pass.set_bind_group(3, &self.repeat, &[]);
@@ -2615,7 +2557,9 @@ impl Gfx {
                 pass.set_bind_group(1, &self.scene_group, &[]);
                 pass.set_bind_group(
                     2,
-                    self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.group),
+                    self.water_mask
+                        .as_ref()
+                        .map_or(&self.noise_group, |w| &w.group),
                     &[],
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
@@ -2795,7 +2739,7 @@ fn noise_texture() -> Vec<u8> {
 /// Expands a 2-channel `(coverage, shore)` water mask into RGBA8 with two shader-skip flags:
 /// B = 255 if a dry cell lies within the 6-step north-bank search footprint (skipping 6 texture
 /// fetches in open water), A = 255 if the cell carries the 192 enclosed-water tag. Also builds
-/// an 8x8 block occupancy grid for culling dry regions in water passes.
+/// a 4x4 block occupancy grid for culling dry regions in water passes.
 fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, Vec<bool>, u32, u32) {
     let (w, h) = (size.0 as usize, size.1 as usize);
     let blocks_w = size.0.div_ceil(WATER_BLOCK);
@@ -2846,14 +2790,8 @@ fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, Vec<bool>, u32, 
     (rgba, blocks, blocks_w, blocks_h)
 }
 
-/// Emits NDC triangles covering every 8x8 water block overlapping the viewport, padded by 1 cell
-/// for bilinear mask filtering. Returns an estimated viewport coverage fraction in `0.0..=1.0`.
-fn water_block_quads(
-    mask: &WaterMask,
-    camera: &Camera,
-    size: (u32, u32),
-    out: &mut Vec<[f32; 2]>,
-) -> f32 {
+/// Only wet blocks need classification. Cleared pixels elsewhere copy the ground unchanged.
+fn water_block_quads(mask: &WaterMask, camera: &Camera, size: (u32, u32), out: &mut Vec<[f32; 2]>) {
     water_block_quads_grid(
         mask.size,
         &mask.blocks,
@@ -2873,10 +2811,10 @@ fn water_block_quads_grid(
     camera: &Camera,
     size: (u32, u32),
     out: &mut Vec<[f32; 2]>,
-) -> f32 {
+) {
     out.clear();
     if size.0 == 0 || size.1 == 0 || mask_size.0 == 0 || mask_size.1 == 0 {
-        return 0.0;
+        return;
     }
     let map_w = mask_size.0 as f32;
     let inv_w = 2.0 / size.0 as f32;
@@ -2895,9 +2833,15 @@ fn water_block_quads_grid(
         world_to_cell(camera.origin.x + vw, camera.origin.y + vh),
     ];
     let min_cx = corners.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
-    let max_cx = corners.iter().map(|c| c.0).fold(f32::NEG_INFINITY, f32::max);
+    let max_cx = corners
+        .iter()
+        .map(|c| c.0)
+        .fold(f32::NEG_INFINITY, f32::max);
     let min_cy = corners.iter().map(|c| c.1).fold(f32::INFINITY, f32::min);
-    let max_cy = corners.iter().map(|c| c.1).fold(f32::NEG_INFINITY, f32::max);
+    let max_cy = corners
+        .iter()
+        .map(|c| c.1)
+        .fold(f32::NEG_INFINITY, f32::max);
     let bx0 = ((min_cx - 1.0) / WATER_BLOCK as f32).floor().max(0.0) as u32;
     let bx1 = ((max_cx + 1.0) / WATER_BLOCK as f32)
         .floor()
@@ -2907,7 +2851,7 @@ fn water_block_quads_grid(
         .floor()
         .min(blocks_h.saturating_sub(1) as f32);
     if bx1 < bx0 as f32 || by1 < by0 as f32 {
-        return 0.0;
+        return;
     }
     let bx1 = bx1 as u32;
     let by1 = by1 as u32;
@@ -2918,7 +2862,6 @@ fn water_block_quads_grid(
         let sy = (wy - camera.origin.y) * camera.scale;
         [sx * inv_w - 1.0, 1.0 - sy * inv_h]
     };
-    let mut cov = 0.0f32;
     for by in by0..=by1 {
         let row = (by * blocks_w) as usize;
         let y0 = if by == 0 {
@@ -2956,53 +2899,9 @@ fn water_block_quads_grid(
             let p1 = cell_to_ndc(x1, y0);
             let p2 = cell_to_ndc(x1, y1);
             let p3 = cell_to_ndc(x0, y1);
-            let quad_cov = clipped_ndc_quad_coverage([p0, p1, p2, p3]);
-            if quad_cov <= 0.0 {
-                continue;
-            }
             out.extend_from_slice(&[p0, p1, p2, p0, p2, p3]);
-            cov += quad_cov;
         }
     }
-    cov.min(1.0)
-}
-
-/// Exact fraction of the `[-1, 1]^2` NDC viewport covered by a convex 4-vertex quad.
-fn clipped_ndc_quad_coverage(quad: [[f32; 2]; 4]) -> f32 {
-    let mut poly = [quad[0], quad[1], quad[2], quad[3], [0.0; 2], [0.0; 2], [0.0; 2], [0.0; 2]];
-    let mut len = 4usize;
-    let mut next = [[0.0f32; 2]; 8];
-    // Clip against x >= -1, x <= 1, y >= -1, y <= 1 (Sutherland-Hodgman).
-    for (axis, sign, limit) in [(0, 1.0f32, -1.0f32), (0, -1.0, 1.0), (1, 1.0, -1.0), (1, -1.0, 1.0)] {
-        let mut nlen = 0usize;
-        for i in 0..len {
-            let a = poly[i];
-            let b = poly[(i + 1) % len];
-            let da = (a[axis] - limit) * sign;
-            let db = (b[axis] - limit) * sign;
-            if da >= 0.0 {
-                next[nlen] = a;
-                nlen += 1;
-            }
-            if (da >= 0.0) != (db >= 0.0) {
-                let t = da / (da - db);
-                next[nlen] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-                nlen += 1;
-            }
-        }
-        if nlen < 3 {
-            return 0.0;
-        }
-        poly[..nlen].copy_from_slice(&next[..nlen]);
-        len = nlen;
-    }
-    let mut area2 = 0.0f32;
-    for i in 0..len {
-        let a = poly[i];
-        let b = poly[(i + 1) % len];
-        area2 += a[0] * b[1] - b[0] * a[1];
-    }
-    (area2.abs() * 0.5) / 4.0
 }
 
 /// Cumulus blown over the world, for the finish's shadows and the water's sky. Both bind the
@@ -3484,33 +3383,19 @@ fn sky_lut(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn copy_ground(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return at(pos.xy);
-}
-
-@fragment
 fn prepare(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let w = world_at(pos.xy);
     return classify(pos, at(pos.xy), w, water_cells(w));
 }
 
 @fragment
-fn cached(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let w = world_at(pos.xy);
-    return shade(pos, at(pos.xy), w, water_cells(w), textureLoad(prepared, vec2<i32>(pos.xy), 0));
-}
-
-@fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let base = at(pos.xy);
+    let info = textureLoad(prepared, vec2<i32>(pos.xy), 0);
+    if info.x == 0.0 { return base; }
     let w = world_at(pos.xy);
     let cells = water_cells(w);
-    return shade(pos, base, w, cells, classify(pos, base, w, cells));
-}
-
-fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec4<f32>, info: vec4<f32>) -> vec4<f32> {
     let wet = info.x;
-    if wet <= 0.002 { return base; }
     let pond = info.y;
     let edge = info.z;
     let offset = round(info.w * 6.0) * 14.0;
@@ -4112,7 +3997,8 @@ mod water_tests {
                             || dy >= 28
                             || ((12..15).contains(&dx) && (12..15).contains(&dy));
                         if dry {
-                            let d = ((x as i32 - dx as i32).pow(2) + (y as i32 - dy as i32).pow(2)) as f32;
+                            let d = ((x as i32 - dx as i32).pow(2) + (y as i32 - dy as i32).pow(2))
+                                as f32;
                             dist = dist.min((d.sqrt() * 16.0).round() as u32);
                         }
                     }
@@ -4162,7 +4048,7 @@ mod water_tests {
     }
 
     #[test]
-    fn water_block_quads_culls_dry_views_and_clips_sparse_coverage() {
+    fn water_block_quads_cull_dry_views_and_dilate_at_block_edges() {
         let size = (64u32, 64u32);
         let mut raw = vec![0u8; (size.0 * size.1 * 2) as usize];
         // Put a single wet cell at (21, 21) (interior of 4x4 block (5, 5)).
@@ -4177,8 +4063,7 @@ mod water_tests {
             origin: Vec2::new(0.0, 0.0),
             scale: 1.0,
         };
-        let cov_dry = water_block_quads_grid(size, &blocks, bw, bh, &dry_cam, viewport, &mut verts);
-        assert_eq!(cov_dry, 0.0);
+        water_block_quads_grid(size, &blocks, bw, bh, &dry_cam, viewport, &mut verts);
         assert!(verts.is_empty());
 
         // Camera centered on cell (21, 21): wx = 32*64 = 2048, wy = 16 + 42*16 = 688.
@@ -4186,19 +4071,14 @@ mod water_tests {
             origin: Vec2::new(2048.0 - 640.0, 688.0 - 360.0),
             scale: 1.0,
         };
-        let cov_wet = water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
+        water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
         assert_eq!(verts.len(), 6);
-        assert!(cov_wet > 0.0 && cov_wet < 0.05);
-
-        // At 3x zoom, placing a sparse block barely touching the viewport corner must report
-        // its small clipped coverage rather than overflowing into full-screen shading.
-        let corner_cam = Camera {
-            origin: Vec2::new(2048.0 + 100.0, 688.0 + 10.0),
-            scale: 3.0,
-        };
-        let cov_corner =
-            water_block_quads_grid(size, &blocks, bw, bh, &corner_cam, viewport, &mut verts);
-        assert!(cov_corner < 0.25, "clipped corner coverage too large: {cov_corner}");
+        raw[idx] = 0;
+        raw[((20 * size.0 + 20) * 2) as usize] = 255;
+        let (_, blocks, bw, bh) = enrich_water_mask(size, &raw);
+        water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
+        // The filter reaches four blocks, merged into two disjoint runs.
+        assert_eq!(verts.len(), 12);
     }
 
     #[test]
@@ -4218,7 +4098,11 @@ mod water_tests {
             t * t * (3.0 - 2.0 * t)
         };
         let reference = |c: [f32; 3], pond: f32| -> f32 {
-            let s = [c[0].max(0.0).sqrt(), c[1].max(0.0).sqrt(), c[2].max(0.0).sqrt()];
+            let s = [
+                c[0].max(0.0).sqrt(),
+                c[1].max(0.0).sqrt(),
+                c[2].max(0.0).sqrt(),
+            ];
             let hi = s[0].max(s[1].max(s[2]));
             let span = hi - s[0].min(s[1].min(s[2]));
             if span < 0.02 {
@@ -4242,7 +4126,11 @@ mod water_tests {
             if c[0] >= c[1].max(c[2]) {
                 return 0.0;
             }
-            let s = [c[0].max(0.0).sqrt(), c[1].max(0.0).sqrt(), c[2].max(0.0).sqrt()];
+            let s = [
+                c[0].max(0.0).sqrt(),
+                c[1].max(0.0).sqrt(),
+                c[2].max(0.0).sqrt(),
+            ];
             let hi = s[1].max(s[2]);
             let span = hi - s[0].min(s[1].min(s[2]));
             if span < 0.02 {
