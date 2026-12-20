@@ -3434,8 +3434,10 @@ impl Game {
         }
         self.fight(now, bow, ammo, range);
         self.cast_spell(now);
-        // It casts in its stride.
-        if let Some((to, travel)) = onward.filter(|_| self.spell.is_none()) {
+        // It casts in its stride, unless the cast dashes.
+        if let Some((to, travel)) =
+            onward.filter(|_| self.spell.is_none() && self.hero.dash_dest().is_none())
+        {
             self.hero.travel_to(to, travel);
         }
         self.spells_land(now);
@@ -10531,6 +10533,29 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     }
     assert_eq!(game.hero.cell, end);
     assert_eq!(game.hero.lift(), game.world.stacked(end) as f32);
+}
+
+#[test]
+fn blade_tempest_cancels_a_walk_in_progress() {
+    let Some(mut game) = test_game() else { return };
+    place(&mut game, &[]);
+    game.become_class(5, gm::Preset::Skilled);
+    let blade_tempest = data::get().skills["blade_tempest"].kind;
+    let start = game.hero.cell;
+    let walk_to = start + IVec2::new(10, 0);
+    game.hero.walk_to(&game.world, walk_to);
+    game.update(0.0);
+    game.update(50.0);
+    assert!(game.hero.is_moving());
+    let aim = game.world.cell_to_world(game.hero.cell + IVec2::new(0, 6));
+    assert!(game.aim_spell(blade_tempest, aim, 50.0));
+    game.update(100.0);
+    let end = game.hero.dash_dest().expect("it dashes");
+    for t in 1..=40 {
+        game.update(100.0 + f64::from(t) * 20.0);
+    }
+    assert_eq!(game.hero.cell, end);
+    assert!(!game.hero.is_moving(), "hero must stop where the dash lands");
 }
 
 #[test]
