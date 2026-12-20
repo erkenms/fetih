@@ -197,9 +197,10 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 10] = [
+const GROUPS: [(&str, &[&str]); 11] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
+    ("212", &["212"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("152", &["152"]),
     ("153", &["153"]),
@@ -2976,7 +2977,7 @@ impl Ui {
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, dpi);
         self.bank_window(gfx, f, dpi, now);
-        self.face_window(gfx, f);
+        self.face_window(gfx, f, dpi);
         self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.subclass_window(gfx, f, dpi);

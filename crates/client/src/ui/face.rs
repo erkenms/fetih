@@ -71,6 +71,7 @@ impl Ui {
             selected: list.get(idx).copied(),
             list,
         });
+        self.open_lower("212");
     }
 
     pub fn close_face(&mut self) {
@@ -111,7 +112,7 @@ impl Ui {
         }
     }
 
-    pub(super) fn face_window(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+    pub(super) fn face_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         let Some(ui) = &self.face else { return };
         let origin = self.at("0-212").unwrap_or(Vec2::new(0.0, 65.0));
         // DDS textures are padded to powers of two (256x256 bg, 64x32 buttons, 16x16 close);
@@ -147,6 +148,19 @@ impl Ui {
                 f.sprite(path, at, tex);
             }
             self.hot.push((key.into(), at, hit, true));
+        }
+
+        let cost = data::text("face_cost")
+            .replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
+        let lines = self.font.wrap(&cost, SIZE.x - 24.0, PX);
+        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
+        let line_h = PX + 2.0;
+        let top_y = origin.y + 210.0;
+        for (i, line) in lines.iter().enumerate() {
+            let half = (self.font.width(line, PX) * dpi * 0.5).round() / dpi;
+            let at = Vec2::new(origin.x + SIZE.x * 0.5 - half, top_y + i as f32 * line_h);
+            self.font.draw(gfx, f, line, at + drop, PX, BLACK, dpi);
+            self.font.draw(gfx, f, line, at, PX, MSG_BODY, dpi);
         }
     }
 }
