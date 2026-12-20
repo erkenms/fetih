@@ -68,8 +68,8 @@ pub struct World {
     blocked: Vec<bool>,
     surface: Vec<u16>,
     water: Vec<u8>,
-    /// Coarse 16×16-cell water presence grid to skip the full-screen water pass off water.
-    water_blocks: Vec<bool>,
+    /// One bit per cell for the viewport and per-sprite reflection tests.
+    wet: Vec<u64>,
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
@@ -83,6 +83,19 @@ pub struct World {
     pub effects: Vec<MapEffect>,
     pub portals: Vec<Portal>,
     dmap_effects: usize,
+}
+
+fn wet_bits(water: &[u8]) -> Vec<u64> {
+    let mut wet = Vec::new();
+    for (i, &coverage) in water.iter().enumerate() {
+        if coverage != 0 {
+            if wet.is_empty() {
+                wet.resize(water.len().div_ceil(64), 0);
+            }
+            wet[i / 64] |= 1 << (i % 64);
+        }
+    }
+    wet
 }
 
 // Some maps use ground or vegetation footprints in the middle of painted water.
@@ -259,16 +272,6 @@ impl World {
 
         let surface: Vec<u16> = dmap.cells.iter().map(|c| c.surface).collect();
         let water = water_coverage(&id.get().art, width as usize, &dmap.cells);
-        let bw = (width + 15) / 16;
-        let bh = (height + 15) / 16;
-        let mut water_blocks = vec![false; (bw * bh) as usize];
-        for (i, &coverage) in water.iter().enumerate() {
-            if coverage != 0 {
-                let x = (i as i32 % width) / 16;
-                let y = (i as i32 / width) / 16;
-                water_blocks[(y * bw + x) as usize] = true;
-            }
-        }
         let mut world = Self {
             id,
             width,
@@ -276,8 +279,8 @@ impl World {
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface,
+            wet: wet_bits(&water),
             water,
-            water_blocks,
             ground,
             tile_px,
             tile_origin,
@@ -352,57 +355,35 @@ impl World {
 
     /// Whether any water cell can fall inside the world-pixel rectangle `[min, max]`.
     pub fn has_water_in(&self, min: Vec2, max: Vec2) -> bool {
-        let corners = [
-            self.cell_at(min),
-            self.cell_at(Vec2::new(max.x, min.y)),
-            self.cell_at(Vec2::new(min.x, max.y)),
-            self.cell_at(max),
-        ];
-        let mut lo = Vec2::splat(f32::INFINITY);
-        let mut hi = Vec2::splat(f32::NEG_INFINITY);
-        for c in corners {
-            lo = lo.min(c);
-            hi = hi.max(c);
-        }
-        let bw = (self.width + 15) / 16;
-        let bh = (self.height + 15) / 16;
-        let x0 = ((lo.x.floor() as i32 - 2).max(0) / 16).min(bw - 1);
-        let x1 = ((hi.x.ceil() as i32 + 2).min(self.width - 1).max(0) / 16).min(bw - 1);
-        let y0 = ((lo.y.floor() as i32 - 2).max(0) / 16).min(bh - 1);
-        let y1 = ((hi.y.ceil() as i32 + 2).min(self.height - 1).max(0) / 16).min(bh - 1);
-        if lo.x > self.width as f32 + 2.0
-            || hi.x < -2.0
-            || lo.y > self.height as f32 + 2.0
-            || hi.y < -2.0
-        {
+        if self.wet.is_empty() {
             return false;
         }
-        for y in y0..=y1 {
-            let row = (y * bw) as usize;
-            for x in x0..=x1 {
-                if !self.water_blocks[row + x as usize] {
-                    continue;
+        // Projected centres are (32 * (width + x - y), 16 * (1 + x + y)).
+        // Intersect the two diagonal strips on each map row, including the filter margin.
+        let left = ((min.x - 64.0) / 32.0).ceil() as i32 - self.width;
+        let right = ((max.x + 64.0) / 32.0).floor() as i32 - self.width;
+        let top = ((min.y - 32.0) / 16.0).ceil() as i32 - 1;
+        let bottom = ((max.y + 32.0) / 16.0).floor() as i32 - 1;
+        let first = ((top - right + 1) >> 1).max(0);
+        let last = ((bottom - left) >> 1).min(self.height - 1);
+        for y in first..=last {
+            let x0 = (left + y).max(top - y).max(0);
+            let x1 = (right + y).min(bottom - y).min(self.width - 1);
+            if x0 > x1 {
+                continue;
+            }
+            let start = (y * self.width + x0) as usize;
+            let end = (y * self.width + x1) as usize;
+            let mut mask = u64::MAX << (start % 64);
+            for word in start / 64..end / 64 {
+                if self.wet[word] & mask != 0 {
+                    return true;
                 }
-                let cy0 = y * 16;
-                let cy1 = (cy0 + 16).min(self.height);
-                let cx0 = x * 16;
-                let cx1 = (cx0 + 16).min(self.width);
-                for cy in cy0..cy1 {
-                    let srow = (cy * self.width) as usize;
-                    for cx in cx0..cx1 {
-                        let i = srow + cx as usize;
-                        if self.water[i] != 0 {
-                            let p = self.cell_to_world(IVec2::new(cx, cy));
-                            if p.x >= min.x - 64.0
-                                && p.x <= max.x + 64.0
-                                && p.y >= min.y - 32.0
-                                && p.y <= max.y + 32.0
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
+                mask = u64::MAX;
+            }
+            mask &= u64::MAX >> (63 - end % 64);
+            if self.wet[end / 64] & mask != 0 {
+                return true;
             }
         }
         false
@@ -1340,7 +1321,7 @@ pub(crate) mod tests {
             blocked: vec![false; cells],
             surface: vec![0; cells],
             water: vec![0; cells],
-            water_blocks: vec![false; (((n + 15) / 16) * ((n + 15) / 16)) as usize],
+            wet: vec![],
             altitude: vec![0; cells],
             ground: vec![0; cells],
             tile_px: 0.0,
@@ -1353,6 +1334,35 @@ pub(crate) mod tests {
             effects: vec![],
             portals: vec![],
             dmap_effects: 0,
+        }
+    }
+
+    #[test]
+    fn water_visibility_matches_projected_centres() {
+        let mut world = flat_world(37);
+        world.height = 29;
+        world.water.truncate(37 * 29);
+        let cells = [(0, 0), (36, 0), (0, 28), (36, 28), (15, 17), (20, 6)];
+        for (x, y) in cells {
+            world.water[y * 37 + x] = 192;
+        }
+        world.wet = wet_bits(&world.water);
+        for (x, y) in cells {
+            let centre = world.cell_to_world(IVec2::new(x as i32, y as i32));
+            for dx in [-128.25, -64.01, -64.0, 0.0, 64.0, 64.01, 96.5] {
+                for dy in [-320.0, -32.01, -32.0, 0.0, 32.0, 32.01] {
+                    let min = centre + Vec2::new(dx, dy);
+                    for span in [Vec2::ZERO, Vec2::new(96.0, 250.0), Vec2::new(1440.0, 900.0)] {
+                        let max = min + span;
+                        let margin = Vec2::new(64.0, 32.0);
+                        let expected = cells.iter().any(|&(x, y)| {
+                            let p = world.cell_to_world(IVec2::new(x as i32, y as i32));
+                            p.cmpge(min - margin).all() && p.cmple(max + margin).all()
+                        });
+                        assert_eq!(world.has_water_in(min, max), expected, "{min}..{max}");
+                    }
+                }
+            }
         }
     }
 

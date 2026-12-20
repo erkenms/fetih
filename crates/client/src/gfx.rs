@@ -758,13 +758,18 @@ pub struct Gfx {
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     finish_1x: wgpu::RenderPipeline,
+    cloud_shade: wgpu::TextureView,
+    cloud_shade_pipeline: wgpu::RenderPipeline,
+    water_sky: wgpu::TextureView,
+    water_sky_pipeline: wgpu::RenderPipeline,
     prepare_water: wgpu::RenderPipeline,
-    cached_water: wgpu::RenderPipeline,
     water: wgpu::RenderPipeline,
+    water_quads: Vec<[f32; 2]>,
+    water_quads_buf: wgpu::Buffer,
     /// Whether the current viewport overlaps any water cell.
     pub water_in_view: bool,
     /// The map whose water mask is up, and the mask.
-    water_mask: Option<(net::MapId, wgpu::BindGroup, (u32, u32))>,
+    water_mask: Option<WaterMask>,
     /// Water's group: the mask and the noise.
     water_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
@@ -793,6 +798,20 @@ pub struct Gfx {
 
 const ATLAS_SIZE: u32 = 1024;
 pub const GLYPH_ATLAS: &str = "glyph_atlas";
+const WATER_BLOCK: u32 = 4;
+const WATER_SKY_SIZE: u32 = 256;
+const WATER_SKY_PAD: f32 = 1800.0;
+const CLOUD_SHADE_SIZE: u32 = 512;
+
+struct WaterMask {
+    map: net::MapId,
+    group: wgpu::BindGroup,
+    size: (u32, u32),
+    /// 4x4 cell occupancy grid for skipping dry screen regions in water passes.
+    blocks: Vec<bool>,
+    blocks_w: u32,
+    blocks_h: u32,
+}
 
 struct GlyphAtlas {
     tex: wgpu::Texture,
@@ -874,8 +893,7 @@ struct Targets {
     ground: wgpu::TextureView,
     reflection: wgpu::TextureView,
     prepared: Option<(wgpu::TextureView, wgpu::BindGroup)>,
-    prepared_valid: bool,
-    water_inputs: wgpu::BindGroup,
+    ground_group: wgpu::BindGroup,
 }
 
 /// A texture's levels, full size first, back to back, in its GPU format.
@@ -1291,12 +1309,22 @@ impl Gfx {
             });
             pipelines_1x.insert(kind as u8, pipeline);
         }
-        let fullscreen = |source: &str,
-                          layouts: &[&wgpu::BindGroupLayout],
-                          samples: u32,
-                          depth: bool,
-                          entry: &str,
-                          format: wgpu::TextureFormat| {
+        let quad_layout = [wgpu::VertexBufferLayout {
+            array_stride: 8,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &[wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Float32x2,
+                offset: 0,
+                shader_location: 0,
+            }],
+        }];
+        let screen_pass = |source: &str,
+                           layouts: &[&wgpu::BindGroupLayout],
+                           samples: u32,
+                           depth: bool,
+                           quad: bool,
+                           entry: &str,
+                           format: wgpu::TextureFormat| {
             let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: None,
                 source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -1311,9 +1339,9 @@ impl Gfx {
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some("vs"),
+                    entry_point: Some(if quad { "vs_quad" } else { "vs" }),
                     compilation_options: Default::default(),
-                    buffers: &[],
+                    buffers: if quad { &quad_layout } else { &[] },
                 },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
@@ -1372,60 +1400,107 @@ impl Gfx {
         });
         let finish_src = format!("{COMMON}{FINISH}{CLOUDS}");
         let finish_layouts = [
-            &texture_layout,
+            &water_layout,
             &camera_layout,
             &water_layout,
             &sampler_layout,
         ];
-        let finish = fullscreen(&finish_src, &finish_layouts, SAMPLES, false, "fs", COLOR);
-        let finish_1x = fullscreen(&finish_src, &finish_layouts, 1, false, "fs", COLOR);
+        let finish = screen_pass(
+            &finish_src,
+            &finish_layouts,
+            SAMPLES,
+            false,
+            false,
+            "fs",
+            COLOR,
+        );
+        let finish_1x = screen_pass(&finish_src, &finish_layouts, 1, false, false, "fs", COLOR);
         let cached_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
                 texture_entry(0),
                 texture_entry(1),
-                wgpu::BindGroupLayoutEntry {
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    ..texture_entry(2)
-                },
+                texture_entry(2),
+                texture_entry(3),
             ],
         });
+        let make_lut = |label, dim| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d {
+                        width: dim,
+                        height: dim,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::R8Unorm,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
+        let cloud_shade = make_lut("Cloud shade LUT", CLOUD_SHADE_SIZE);
+        let water_sky = make_lut("Water sky LUT", WATER_SKY_SIZE);
         let src = format!("{COMMON}{WATER}{CLOUDS}");
         let layouts = [
+            &texture_layout,
+            &camera_layout,
+            &water_layout,
+            &sampler_layout,
+        ];
+        let cached_layouts = [
+            &cached_layout,
+            &camera_layout,
+            &water_layout,
+            &sampler_layout,
+        ];
+        let sky_layouts = [
             &water_layout,
             &camera_layout,
             &water_layout,
             &sampler_layout,
         ];
-        let water = fullscreen(&src, &layouts, SAMPLES, true, "fs", COLOR);
-        let prepare_water = fullscreen(
+        let cloud_shade_pipeline = screen_pass(
+            &src,
+            &sky_layouts,
+            1,
+            false,
+            false,
+            "cloud_lut",
+            wgpu::TextureFormat::R8Unorm,
+        );
+        let water_sky_pipeline = screen_pass(
+            &src,
+            &sky_layouts,
+            1,
+            false,
+            false,
+            "sky_lut",
+            wgpu::TextureFormat::R8Unorm,
+        );
+        let prepare_water = screen_pass(
             &src,
             &layouts,
             1,
             false,
-            "prepare",
-            wgpu::TextureFormat::Rgba32Float,
-        );
-        let cached_water = fullscreen(
-            &src,
-            &[
-                &cached_layout,
-                &camera_layout,
-                &water_layout,
-                &sampler_layout,
-            ],
-            SAMPLES,
             true,
-            "cached",
-            COLOR,
+            "prepare",
+            wgpu::TextureFormat::Rgba8Unorm,
         );
+        let water = screen_pass(&src, &cached_layouts, SAMPLES, true, false, "fs", COLOR);
+        let water_quads_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: 4096,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 64,
+            size: 80,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1476,9 +1551,14 @@ impl Gfx {
             targets: None,
             finish,
             finish_1x,
+            cloud_shade,
+            cloud_shade_pipeline,
+            water_sky,
+            water_sky_pipeline,
             prepare_water,
-            cached_water,
             water,
+            water_quads: Vec::new(),
+            water_quads_buf,
             water_in_view: true,
             water_mask: None,
             water_layout,
@@ -1689,9 +1769,10 @@ impl Gfx {
     /// Puts up the map's water: coverage and distance to shore. `mask` is only
     /// called for a map not already up.
     pub fn set_water(&mut self, map: net::MapId, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
-        if self.water_mask.as_ref().is_some_and(|w| w.0 == map) {
+        if self.water_mask.as_ref().is_some_and(|w| w.map == map) {
             return;
         }
+        let (rgba, blocks, blocks_w, blocks_h) = enrich_water_mask(size, &mask());
         let tex = self.device.create_texture_with_data(
             &self.queue,
             &wgpu::TextureDescriptor {
@@ -1704,12 +1785,12 @@ impl Gfx {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rg8Unorm,
+                format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            &mask(),
+            &rgba,
         );
         let view = tex.create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1726,7 +1807,14 @@ impl Gfx {
                 },
             ],
         });
-        self.water_mask = Some((map, group, size));
+        self.water_mask = Some(WaterMask {
+            map,
+            group,
+            size,
+            blocks,
+            blocks_w,
+            blocks_h,
+        });
     }
 
     fn finish_on(&self, camera: &Camera) -> bool {
@@ -1797,11 +1885,17 @@ impl Gfx {
             .create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
-            layout: &self.texture_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            }],
+            layout: &self.water_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&self.cloud_shade),
+                },
+            ],
         });
         (view, group)
     }
@@ -1846,28 +1940,39 @@ impl Gfx {
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             let (world, world_group) = self.world_target(size);
             let ground = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
-            let reflection = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
-            let water_inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            // Half-resolution reflections: wave distortion hides 2x upsampling and cuts fillrate 4x.
+            let reflection = self
+                .device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: None,
+                    size: wgpu::Extent3d {
+                        width: size.0.div_ceil(2),
+                        height: size.1.div_ceil(2),
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: COLOR,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default());
+            let ground_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
-                layout: &self.water_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&ground),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&reflection),
-                    },
-                ],
+                layout: &self.texture_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&ground),
+                }],
             });
             self.targets = Some(Targets {
                 cache: GroundCache::default(),
                 ground,
                 reflection,
                 prepared: None,
-                prepared_valid: false,
-                water_inputs,
+                ground_group,
                 size,
                 color: make_target(COLOR, SAMPLES, wgpu::TextureUsages::empty()),
                 depth: make_target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
@@ -1923,11 +2028,20 @@ impl Gfx {
                 .first()
                 .is_some_and(|(camera, _)| self.finish_on(camera));
         let [gathered, passed] = front.unwrap_or([0.0; 2]);
-        if let Some((camera, _)) = layers.first() {
-            let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.2);
+        if let Some((camera, frame)) = layers.first() {
+            let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
             let sharpen = if camera.scale > 1.0 { g.sharpen } else { 0.0 };
-            let scene: [f32; 16] = [
+            let has_reflections = if frame.reflections.is_empty() {
+                0.0
+            } else {
+                1.0
+            };
+            let sky_min_x = camera.origin.x - WATER_SKY_PAD;
+            let sky_min_y = camera.origin.y * 2.0 - 2400.0 - WATER_SKY_PAD;
+            let sky_span_x = size.0 as f32 / camera.scale + 2.0 * WATER_SKY_PAD;
+            let sky_span_y = (size.1 as f32 / camera.scale) * 2.0 + 2.0 * WATER_SKY_PAD;
+            let scene: [f32; 20] = [
                 camera.origin.x,
                 camera.origin.y,
                 camera.scale,
@@ -1943,7 +2057,11 @@ impl Gfx {
                 self.blur * camera.scale,
                 gathered,
                 passed,
-                0.0,
+                has_reflections,
+                sky_min_x,
+                sky_min_y,
+                1.0 / sky_span_x,
+                1.0 / sky_span_y,
             ];
             self.queue
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
@@ -2036,7 +2154,53 @@ impl Gfx {
                             | Kind::Rays
                     )
                 });
+            if finish && self.look.clouds > 0.0 {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Cloud shade LUT"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.cloud_shade,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&self.cloud_shade_pipeline);
+                pass.set_bind_group(0, &self.noise_group, &[]);
+                pass.set_bind_group(1, &self.scene_group, &[]);
+                pass.set_bind_group(
+                    2,
+                    self.water_mask
+                        .as_ref()
+                        .map_or(&self.noise_group, |w| &w.group),
+                    &[],
+                );
+                pass.set_bind_group(3, &self.repeat, &[]);
+                pass.draw(0..3, 0..1);
+            }
             if water {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Water sky LUT"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &self.water_sky,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&self.water_sky_pipeline);
+                pass.set_bind_group(0, &self.noise_group, &[]);
+                pass.set_bind_group(1, &self.scene_group, &[]);
+                pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().group, &[]);
+                pass.set_bind_group(3, &self.repeat, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            if water && !frame.reflections.is_empty() {
                 let targets = self.targets.as_ref().unwrap();
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("Reflections"),
@@ -2087,7 +2251,7 @@ impl Gfx {
                         origin: camera.origin,
                         scale: camera.scale,
                         filter: self.look.filter,
-                        map: self.water_mask.as_ref().unwrap().0,
+                        map: self.water_mask.as_ref().unwrap().map,
                         water: self.look.water,
                     },
                 );
@@ -2134,58 +2298,6 @@ impl Gfx {
                     }
                 }
             }
-            // Only allocate the full-precision classification texture once the
-            // camera settles. While moving, classify directly in the water pass.
-            if water && !reuse {
-                targets.prepared_valid = false;
-            }
-            if reuse && !targets.prepared_valid {
-                let (view, _) = targets.prepared.get_or_insert_with(|| {
-                    let view = make_target(
-                        wgpu::TextureFormat::Rgba32Float,
-                        1,
-                        wgpu::TextureUsages::TEXTURE_BINDING,
-                    );
-                    let inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: None,
-                        layout: &self.cached_water.get_bind_group_layout(0),
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(&targets.ground),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::TextureView(&targets.reflection),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 2,
-                                resource: wgpu::BindingResource::TextureView(&view),
-                            },
-                        ],
-                    });
-                    (view, inputs)
-                });
-                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("Water classification"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    ..Default::default()
-                });
-                pass.set_pipeline(&self.prepare_water);
-                pass.set_bind_group(0, &targets.water_inputs, &[]);
-                pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
-                pass.set_bind_group(3, &self.repeat, &[]);
-                pass.draw(0..3, 0..1);
-                targets.prepared_valid = true;
-            }
             let parts = if ground_2d {
                 [(ground..frame.draws.len(), false), (0..0, false)]
             } else {
@@ -2197,8 +2309,76 @@ impl Gfx {
             let part_count = if water && !ground_2d { 2 } else { 1 };
             let last_part = part_count - 1;
             for (i, (range, water_next)) in parts.into_iter().take(part_count).enumerate() {
-                let targets = self.targets.as_ref().unwrap();
                 let draw_water = water && i == last_part;
+                // Separate classification from animated shading even during motion. Combining
+                // both in one MSAA shader cost 8 ms on Bird Island at 2560×1600.
+                if draw_water && !reuse {
+                    let mask = self.water_mask.as_ref().unwrap();
+                    water_block_quads(mask, camera, size, &mut self.water_quads);
+                    let bytes: &[u8] = bytemuck::cast_slice(&self.water_quads);
+                    if bytes.len() as u64 > self.water_quads_buf.size() {
+                        self.water_quads_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+                            label: None,
+                            size: bytes.len().next_power_of_two() as u64,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                            mapped_at_creation: false,
+                        });
+                    }
+                    if !bytes.is_empty() {
+                        self.queue.write_buffer(&self.water_quads_buf, 0, bytes);
+                    }
+                    let (view, _) = targets.prepared.get_or_insert_with(|| {
+                        let view = make_target(
+                            wgpu::TextureFormat::Rgba8Unorm,
+                            1,
+                            wgpu::TextureUsages::TEXTURE_BINDING,
+                        );
+                        let inputs = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: None,
+                            layout: &self.water.get_bind_group_layout(0),
+                            entries: &[
+                                wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: wgpu::BindingResource::TextureView(&targets.ground),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 1,
+                                    resource: wgpu::BindingResource::TextureView(
+                                        &targets.reflection,
+                                    ),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 2,
+                                    resource: wgpu::BindingResource::TextureView(&self.water_sky),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 3,
+                                    resource: wgpu::BindingResource::TextureView(&view),
+                                },
+                            ],
+                        });
+                        (view, inputs)
+                    });
+                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("Water classification"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view,
+                            resolve_target: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        ..Default::default()
+                    });
+                    pass.set_bind_group(0, &targets.ground_group, &[]);
+                    pass.set_bind_group(1, &self.scene_group, &[]);
+                    pass.set_bind_group(2, &mask.group, &[]);
+                    pass.set_bind_group(3, &self.repeat, &[]);
+                    pass.set_pipeline(&self.prepare_water);
+                    pass.set_vertex_buffer(0, self.water_quads_buf.slice(..));
+                    pass.draw(0..self.water_quads.len() as u32, 0..1);
+                }
                 let resolve = if water_next {
                     Some(&targets.ground)
                 } else if i == last_part && finish {
@@ -2243,16 +2423,12 @@ impl Gfx {
                 });
                 // Keep the multisampled water on tile until the foreground resolves.
                 if draw_water {
-                    if let Some((_, inputs)) = targets.prepared.as_ref().filter(|_| reuse) {
-                        pass.set_pipeline(&self.cached_water);
-                        pass.set_bind_group(0, inputs, &[]);
-                    } else {
-                        pass.set_pipeline(&self.water);
-                        pass.set_bind_group(0, &targets.water_inputs, &[]);
-                    }
+                    let mask_group = &self.water_mask.as_ref().unwrap().group;
                     pass.set_bind_group(1, &self.scene_group, &[]);
-                    pass.set_bind_group(2, &self.water_mask.as_ref().unwrap().1, &[]);
+                    pass.set_bind_group(2, mask_group, &[]);
                     pass.set_bind_group(3, &self.repeat, &[]);
+                    pass.set_pipeline(&self.water);
+                    pass.set_bind_group(0, &targets.prepared.as_ref().unwrap().1, &[]);
                     pass.draw(0..3, 0..1);
                 }
                 if !range.is_empty() {
@@ -2342,7 +2518,9 @@ impl Gfx {
                     pass.set_bind_group(1, &self.scene_group, &[]);
                     pass.set_bind_group(
                         2,
-                        self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.1),
+                        self.water_mask
+                            .as_ref()
+                            .map_or(&self.noise_group, |w| &w.group),
                         &[],
                     );
                     pass.set_bind_group(3, &self.repeat, &[]);
@@ -2379,7 +2557,9 @@ impl Gfx {
                 pass.set_bind_group(1, &self.scene_group, &[]);
                 pass.set_bind_group(
                     2,
-                    self.water_mask.as_ref().map_or(&self.noise_group, |w| &w.1),
+                    self.water_mask
+                        .as_ref()
+                        .map_or(&self.noise_group, |w| &w.group),
                     &[],
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
@@ -2556,20 +2736,198 @@ fn noise_texture() -> Vec<u8> {
     out
 }
 
+/// Expands a 2-channel `(coverage, shore)` water mask into RGBA8 with two shader-skip flags:
+/// B = 255 if a dry cell lies within the 6-step north-bank search footprint (skipping 6 texture
+/// fetches in open water), A = 255 if the cell carries the 192 enclosed-water tag. Also builds
+/// a 4x4 block occupancy grid for culling dry regions in water passes.
+fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, Vec<bool>, u32, u32) {
+    let (w, h) = (size.0 as usize, size.1 as usize);
+    let blocks_w = size.0.div_ceil(WATER_BLOCK);
+    let blocks_h = size.1.div_ceil(WATER_BLOCK);
+    let mut blocks = vec![false; (blocks_w * blocks_h) as usize];
+    let mut rgba = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let idx = y * w + x;
+            let r = raw[idx * 2];
+            let g = raw[idx * 2 + 1];
+            if r != 0 {
+                // Dilate block occupancy by 1 cell so non-overlapping block quads cover
+                // the entire bilinear mask filter footprint with zero interior overdraw.
+                let bx0 = x.saturating_sub(1) / WATER_BLOCK as usize;
+                let bx1 = (x + 1).min(w - 1) / WATER_BLOCK as usize;
+                let by0 = y.saturating_sub(1) / WATER_BLOCK as usize;
+                let by1 = (y + 1).min(h - 1) / WATER_BLOCK as usize;
+                for by in by0..=by1 {
+                    for bx in bx0..=bx1 {
+                        blocks[by * blocks_w as usize + bx] = true;
+                    }
+                }
+            }
+            let mut near_north_bank = 0u8;
+            // Production samples `mask` with a repeating sampler, while `g` is a non-wrapping
+            // shore distance. Always check boundary cells using wrapped coordinates.
+            let near_edge = x <= 3 || y <= 3 || x + 1 >= w || y + 1 >= h;
+            if r != 0 && (g <= 96 || near_edge) {
+                'bank: for dy in -3i32..=1 {
+                    for dx in -3i32..=1 {
+                        if (dx - dy).abs() > 2 {
+                            continue;
+                        }
+                        let tx = (x as i32 + dx).rem_euclid(w as i32) as usize;
+                        let ty = (y as i32 + dy).rem_euclid(h as i32) as usize;
+                        if raw[(ty * w + tx) * 2] == 0 {
+                            near_north_bank = 255;
+                            break 'bank;
+                        }
+                    }
+                }
+            }
+            let is_192 = if r == 192 { 255 } else { 0 };
+            rgba[idx * 4..idx * 4 + 4].copy_from_slice(&[r, g, near_north_bank, is_192]);
+        }
+    }
+    (rgba, blocks, blocks_w, blocks_h)
+}
+
+/// Only wet blocks need classification. Cleared pixels elsewhere copy the ground unchanged.
+fn water_block_quads(mask: &WaterMask, camera: &Camera, size: (u32, u32), out: &mut Vec<[f32; 2]>) {
+    water_block_quads_grid(
+        mask.size,
+        &mask.blocks,
+        mask.blocks_w,
+        mask.blocks_h,
+        camera,
+        size,
+        out,
+    )
+}
+
+fn water_block_quads_grid(
+    mask_size: (u32, u32),
+    blocks: &[bool],
+    blocks_w: u32,
+    blocks_h: u32,
+    camera: &Camera,
+    size: (u32, u32),
+    out: &mut Vec<[f32; 2]>,
+) {
+    out.clear();
+    if size.0 == 0 || size.1 == 0 || mask_size.0 == 0 || mask_size.1 == 0 {
+        return;
+    }
+    let map_w = mask_size.0 as f32;
+    let inv_w = 2.0 / size.0 as f32;
+    let inv_h = 2.0 / size.1 as f32;
+    let world_to_cell = |wx: f32, wy: f32| -> (f32, f32) {
+        let px = wx - 32.0 * map_w;
+        let py = wy - 16.0;
+        (px / 64.0 + py / 32.0, py / 32.0 - px / 64.0)
+    };
+    let vw = size.0 as f32 / camera.scale;
+    let vh = size.1 as f32 / camera.scale;
+    let corners = [
+        world_to_cell(camera.origin.x, camera.origin.y),
+        world_to_cell(camera.origin.x + vw, camera.origin.y),
+        world_to_cell(camera.origin.x, camera.origin.y + vh),
+        world_to_cell(camera.origin.x + vw, camera.origin.y + vh),
+    ];
+    let min_cx = corners.iter().map(|c| c.0).fold(f32::INFINITY, f32::min);
+    let max_cx = corners
+        .iter()
+        .map(|c| c.0)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let min_cy = corners.iter().map(|c| c.1).fold(f32::INFINITY, f32::min);
+    let max_cy = corners
+        .iter()
+        .map(|c| c.1)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let bx0 = ((min_cx - 1.0) / WATER_BLOCK as f32).floor().max(0.0) as u32;
+    let bx1 = ((max_cx + 1.0) / WATER_BLOCK as f32)
+        .floor()
+        .min(blocks_w.saturating_sub(1) as f32);
+    let by0 = ((min_cy - 1.0) / WATER_BLOCK as f32).floor().max(0.0) as u32;
+    let by1 = ((max_cy + 1.0) / WATER_BLOCK as f32)
+        .floor()
+        .min(blocks_h.saturating_sub(1) as f32);
+    if bx1 < bx0 as f32 || by1 < by0 as f32 {
+        return;
+    }
+    let bx1 = bx1 as u32;
+    let by1 = by1 as u32;
+    let cell_to_ndc = |cx: f32, cy: f32| -> [f32; 2] {
+        let wx = 32.0 * map_w + (cx - cy) * 32.0;
+        let wy = 16.0 + (cx + cy) * 16.0;
+        let sx = (wx - camera.origin.x) * camera.scale;
+        let sy = (wy - camera.origin.y) * camera.scale;
+        [sx * inv_w - 1.0, 1.0 - sy * inv_h]
+    };
+    for by in by0..=by1 {
+        let row = (by * blocks_w) as usize;
+        let y0 = if by == 0 {
+            -1.0
+        } else {
+            (by * WATER_BLOCK) as f32
+        };
+        let y1 = if by + 1 == blocks_h {
+            ((by + 1) * WATER_BLOCK) as f32 + 1.0
+        } else {
+            ((by + 1) * WATER_BLOCK) as f32
+        };
+        let mut bx = bx0;
+        while bx <= bx1 {
+            if !blocks[row + bx as usize] {
+                bx += 1;
+                continue;
+            }
+            let run_start = bx;
+            while bx <= bx1 && blocks[row + bx as usize] {
+                bx += 1;
+            }
+            let run_end = bx;
+            let x0 = if run_start == 0 {
+                -1.0
+            } else {
+                (run_start * WATER_BLOCK) as f32
+            };
+            let x1 = if run_end == blocks_w {
+                (run_end * WATER_BLOCK) as f32 + 1.0
+            } else {
+                (run_end * WATER_BLOCK) as f32
+            };
+            let p0 = cell_to_ndc(x0, y0);
+            let p1 = cell_to_ndc(x1, y0);
+            let p2 = cell_to_ndc(x1, y1);
+            let p3 = cell_to_ndc(x0, y1);
+            out.extend_from_slice(&[p0, p1, p2, p0, p2, p3]);
+        }
+    }
+}
+
 /// Cumulus blown over the world, for the finish's shadows and the water's sky. Both bind the
 /// noise as `noise_tex`.
 const CLOUDS: &str = r#"
-/// The wind the clouds ride, ground px a second.
-const CLOUD_WIND = vec2<f32>(38.0, 15.0);
+// Precomputed `rot(turn) / size` and hourly drift `round(-(rot * (38, 15)) * speed * 3600 / size + drift)`
+// for each cumulus layer, avoiding per-pixel trig and matrix construction.
+const CLOUD_FRONT_M = mat2x2<f32>(1.3419610184e-05, 4.8985401065e-06, -4.8985401065e-06, 1.3419610184e-05);
+const CLOUD_FRONT_H = vec2<f32>(-1.0, -1.0);
+const CLOUD_WARP_X_M = mat2x2<f32>(3.9301695948e-05, 2.6887736828e-05, -2.6887736828e-05, 3.9301695948e-05);
+const CLOUD_WARP_X_H = vec2<f32>(-3.0, -6.0);
+const CLOUD_WARP_Y_M = mat2x2<f32>(-2.4040290695e-05, 4.1105207936e-05, -4.1105207936e-05, -2.4040290695e-05);
+const CLOUD_WARP_Y_H = vec2<f32>(6.0, -3.0);
+const CLOUD_BODY_0_M = mat2x2<f32>(1.0416666667e-04, 0.0, 0.0, 1.0416666667e-04);
+const CLOUD_BODY_0_H = vec2<f32>(-14.0, -6.0);
+const CLOUD_BODY_1_M = mat2x2<f32>(9.8607852484e-05, 1.9374073045e-04, -1.9374073045e-04, 9.8607852484e-05);
+const CLOUD_BODY_1_H = vec2<f32>(1.0, -34.0);
+const CLOUD_BODY_2_M = mat2x2<f32>(-3.0285273695e-04, 3.3895691463e-04, -3.3895691463e-04, -3.0285273695e-04);
+const CLOUD_BODY_2_H = vec2<f32>(56.0, -26.0);
+const CLOUD_PUFF_0_M = mat2x2<f32>(-5.0064296841e-04, -4.7432148909e-04, 4.7432148909e-04, -5.0064296841e-04);
+const CLOUD_PUFF_0_H = vec2<f32>(49.0, 94.0);
+const CLOUD_PUFF_1_M = mat2x2<f32>(7.8086111883e-04, -1.4724244262e-03, 1.4724244262e-03, 7.8086111883e-04);
+const CLOUD_PUFF_1_H = vec2<f32>(-192.0, 155.0);
 
-/// Cloud noise over a ground point: turned by `turn`, `size` ground px to a texture, carried at
-/// `speed` times the wind, and drifting about `drift` textures an hour more so shapes change as
-/// they go. Each layer moves a whole number of textures an hour, so the clock's hourly wrap
-/// doesn't make the sky jump.
-fn sky_layer(ground: vec2<f32>, t: f32, turn: f32, size: f32, speed: f32, drift: vec2<f32>) -> f32 {
-    let r = mat2x2<f32>(cos(turn), sin(turn), -sin(turn), cos(turn));
-    let hourly = round(-(r * CLOUD_WIND) * speed * 3600.0 / size + drift);
-    return textureSampleLevel(noise_tex, smp, r * ground / size + hourly * (t / 3600.0), 0.0).b;
+fn sky_sample(ground: vec2<f32>, m: mat2x2<f32>, hourly: vec2<f32>, th: f32) -> f32 {
+    return textureSampleLevel(noise_tex, smp, m * ground + hourly * th, 0.0).b;
 }
 
 /// How thick the cumulus is over a ground point: 0 in clear sky, about 1 in a cloud's heart.
@@ -2577,22 +2935,23 @@ fn sky_layer(ground: vec2<f32>, t: f32, turn: f32, size: f32, speed: f32, drift:
 /// outlines each cloud, and `detail` adds the puffs that tear its edges and lump its middle.
 /// Every layer is turned its own way, so neither the texture's grid nor its repeats show.
 fn cumulus(ground: vec2<f32>, t: f32, detail: f32) -> f32 {
-    let front = sky_layer(ground, t, 0.35, 70000.0, 0.5, vec2<f32>(0.0));
+    let th = t * (1.0 / 3600.0);
+    let front = sky_sample(ground, CLOUD_FRONT_M, CLOUD_FRONT_H, th);
     let cover = 0.25 + 0.4 * smoothstep(0.3, 0.7, front);
     let warp = vec2<f32>(
-        sky_layer(ground, t, 0.6, 21000.0, 1.0, vec2<f32>(1.0, 0.0)),
-        sky_layer(ground + 8000.0, t, 2.1, 21000.0, 1.0, vec2<f32>(0.0, 1.0))) - 0.5;
+        sky_sample(ground, CLOUD_WARP_X_M, CLOUD_WARP_X_H, th),
+        sky_sample(ground + 8000.0, CLOUD_WARP_Y_M, CLOUD_WARP_Y_H, th)) - 0.5;
     let q = ground + warp * 950.0;
-    let body = sky_layer(q, t, 0.0, 9600.0, 1.0, vec2<f32>(0.0)) * 0.5
-        + sky_layer(q, t, 1.1, 4600.0, 1.0, vec2<f32>(4.0, -2.0)) * 0.3
-        + sky_layer(q, t, 2.3, 2200.0, 1.0, vec2<f32>(-4.0, 4.0)) * 0.2;
+    let body = sky_sample(q, CLOUD_BODY_0_M, CLOUD_BODY_0_H, th) * 0.5
+        + sky_sample(q, CLOUD_BODY_1_M, CLOUD_BODY_1_H, th) * 0.3
+        + sky_sample(q, CLOUD_BODY_2_M, CLOUD_BODY_2_H, th) * 0.2;
     // The noise sits about 0.5 +- 0.12: the more cover, the lower a cloud starts.
     let d = (body - 0.5 - 0.26 * (0.5 - cover)) / 0.12;
     if d <= 0.0 || detail <= 0.0 {
         return max(d, 0.0);
     }
-    let puff = (1.0 - abs(sky_layer(q, t, 3.9, 1450.0, 1.0, vec2<f32>(6.0, 2.0)) * 2.0 - 1.0)) * 0.6
-        + (1.0 - abs(sky_layer(q, t, 5.2, 600.0, 1.0, vec2<f32>(-6.0, -4.0)) * 2.0 - 1.0)) * 0.4;
+    let puff = (1.0 - abs(sky_sample(q, CLOUD_PUFF_0_M, CLOUD_PUFF_0_H, th) * 2.0 - 1.0)) * 0.6
+        + (1.0 - abs(sky_sample(q, CLOUD_PUFF_1_M, CLOUD_PUFF_1_H, th) * 2.0 - 1.0)) * 0.4;
     let torn = 1.0 - puff;
     return max(d - 0.22 * detail * torn, 0.0) * (1.0 - 0.45 * detail * torn);
 }
@@ -2620,8 +2979,10 @@ struct Scene {
     map: vec4<f32>,
     /// Water, clouds, grade, sharpening.
     look: vec4<f32>,
-    /// Vertical motion blur (screen px), how far an arrival's gust has come and passed.
+    /// Vertical motion blur (screen px), arrival gust progress, and reflection presence (> 0.5).
     motion: vec4<f32>,
+    /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
+    sky: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
 
@@ -2629,6 +2990,11 @@ struct Scene {
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
     return vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@vertex
+fn vs_quad(@location(0) pos: vec2<f32>) -> @builtin(position) vec4<f32> {
+    return vec4<f32>(pos, 0.0, 1.0);
 }
 
 /// The world point under a screen pixel.
@@ -2646,6 +3012,7 @@ fn water_cell(w: vec2<f32>) -> vec2<f32> {
 /// never rings past its neighbours, then cloud shadows, a sandstorm's dust and the grade.
 const FINISH: &str = r#"
 @group(0) @binding(0) var world: texture_2d<f32>;
+@group(0) @binding(1) var cloud_shade: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
@@ -2835,14 +3202,23 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         c = sum / 9.0;
     }
 
-    // Clouds drift over the ground plane, which the view shows at half height.
-    let w = world_at(pos.xy);
-    let ground = vec2<f32>(w.x, w.y * 2.0);
-    let t = scene.view.w;
-    if scene.look.y > 0.0 {
-        c = overcast(c, ground, t, scene.look.y);
-    }
     let size = vec2<f32>(textureDimensions(world));
+    let w = world_at(pos.xy);
+    let t = scene.view.w;
+    // Cloud shadows are pre-evaluated once per frame into a 512x512 LUT.
+    if scene.look.y > 0.0 {
+        let shade = textureSampleLevel(
+            cloud_shade,
+            smp,
+            clamp(pos.xy / size, vec2<f32>(0.5 / 512.0), vec2<f32>(511.5 / 512.0)),
+            0.0,
+        ).r;
+        let k = shade * scene.look.y;
+        let sky = vec3<f32>(0.5, 0.55, 0.66);
+        let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let lit = mix(c * mix(vec3<f32>(1.0), sky, k), sky * luma, 0.2 * k);
+        c = lit * (1.0 + 0.06 * scene.look.y * (1.0 - shade));
+    }
     let uv = pos.xy / size * 2.0 - 1.0;
     let sand = scene.map.x;
     let come = scene.motion.y;
@@ -2878,47 +3254,60 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 const WATER: &str = r#"
 @group(0) @binding(0) var ground: texture_2d<f32>;
 @group(0) @binding(1) var reflection: texture_2d<f32>;
+@group(0) @binding(2) var water_sky: texture_2d<f32>;
+@group(0) @binding(3) var prepared: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
+
+const WATER_VIEW = vec3<f32>(0.0, 0.86601907, 0.50001103);
+const WATER_HALF = vec3<f32>(-0.11235341, 0.10711642, 0.98787791);
+const POND_DIRS = array<vec2<f32>, 8>(
+    vec2<f32>(1.00000000, 0.00000000),
+    vec2<f32>(0.70710690, 0.70710667),
+    vec2<f32>(0.00000033, 1.00000000),
+    vec2<f32>(-0.70710643, 0.70710713),
+    vec2<f32>(-1.00000000, 0.00000065),
+    vec2<f32>(-0.70710736, -0.70710620),
+    vec2<f32>(-0.00000098, -1.00000000),
+    vec2<f32>(0.70710597, -0.70710759),
+);
 
 fn swell(p: vec2<f32>) -> vec3<f32> {
     let s = textureSampleLevel(noise_tex, smp, p, 0.0);
     return vec3<f32>(s.rg - 0.5, s.b);
 }
 
-fn water_cells(w: vec2<f32>) -> vec2<f32> {
-    return textureSampleLevel(mask, smp, (water_cell(w) + 0.5) / scene.map.zw, 0.0).rg;
+fn water_cells(w: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(mask, smp, (water_cell(w) + 0.5) / scene.map.zw, 0.0);
 }
 
 fn watery(c: vec3<f32>, pond: f32) -> f32 {
+    if c.r >= max(c.g, c.b) {
+        return 0.0;
+    }
     let s = sqrt(max(c, vec3<f32>(0.0)));
-    let hi = max(s.r, max(s.g, s.b));
+    let hi = max(s.g, s.b);
     let span = hi - min(s.r, min(s.g, s.b));
     if span < 0.02 {
         return 0.0;
     }
-    var hue = 0.0;
-    if hi == s.r {
-        hue = 60.0 * (s.g - s.b) / span;
-    } else if hi == s.g {
-        hue = 60.0 * (2.0 + (s.b - s.r) / span);
-    } else {
-        hue = 60.0 * (4.0 + (s.r - s.g) / span);
-    }
-    hue = (hue + 360.0) % 360.0;
+    let hue = select(
+        60.0 * (4.0 + (s.r - s.g) / span),
+        60.0 * (2.0 + (s.b - s.r) / span),
+        hi == s.g,
+    );
     let saturation = span / max(hi, 1e-3);
     let start = mix(172.0, 143.0, pond);
     return smoothstep(start, start + 8.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
 }
-
 
 fn at(p: vec2<f32>) -> vec4<f32> {
     let hi = vec2<i32>(textureDimensions(ground)) - 1;
     return textureLoad(ground, clamp(vec2<i32>(p), vec2<i32>(0), hi), 0);
 }
 
-fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>) -> vec4<f32> {
+fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec4<f32>) -> vec4<f32> {
     let coverage = cells.x;
     let amount = scene.look.x * smoothstep(0.3, 0.7, coverage);
     if amount <= 0.002 {
@@ -2928,24 +3317,31 @@ fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>) -> 
     // Lily pads have teal highlights. Admit green water only where the surrounding
     // bed shares the cottage pond's green hue in several directions.
     var pond = 0.0;
-    if base.g > base.b && watery(base.rgb, 1.0) > 0.0 {
+    var w_base = -1.0;
+    if base.g > base.b {
+        let w1 = watery(base.rgb, 1.0);
+        if amount * w1 <= 0.002 {
+            return vec4<f32>(0.0);
+        }
         var green = 0.0;
         for (var i = 0; i < 8; i++) {
-            let angle = f32(i) * 0.785398;
-            let c = sqrt(at(pos.xy + vec2<f32>(cos(angle), sin(angle)) * 24.0 * s).rgb);
+            let c = sqrt(max(at(pos.xy + POND_DIRS[i] * 24.0 * s).rgb, vec3<f32>(0.0)));
             let ratio = (c.b - c.r) / max(c.g - c.r, 0.025);
             green += smoothstep(0.40, 0.52, ratio) * (1.0 - smoothstep(0.68, 0.82, ratio));
         }
         pond = smoothstep(3.0, 6.0, green);
+        if pond >= 1.0 {
+            w_base = w1;
+        }
     }
-    let wet = amount * watery(base.rgb, pond);
+    let wet = amount * select(w_base, watery(base.rgb, pond), w_base < 0.0);
     if wet <= 0.002 {
         return vec4<f32>(0.0);
     }
     // Blue fabric and roof tiles on blocked ground can pass the hue test.
     // Look beyond a doorway for a continuous expanse of blue.
     // Read the unfiltered tag so ordinary shore interpolation cannot trigger this.
-    if coverage < 1.0 && round(textureLoad(mask, vec2<i32>(round(water_cell(w))), 0).r * 255.0) == 192.0 {
+    if cells.w > 0.0 && coverage < 1.0 && round(textureLoad(mask, vec2<i32>(round(water_cell(w))), 0).r * 255.0) == 192.0 {
         let dx = vec2<f32>(112.0 * s, 0.0);
         let dy = vec2<f32>(0.0, 88.0 * s);
         let spread = watery(at(pos.xy + dx).rgb, 0.0) + watery(at(pos.xy - dx).rgb, 0.0)
@@ -2959,17 +3355,32 @@ fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>) -> 
     // Rocks and low banks are painted into the ground. Find their waterline above
     // this pixel and mirror the strip beyond it, fading before the top of the view.
     var bank = 0.0;
-    for (var i = 1; i <= 6; i++) {
-        let offset = f32(i) * 14.0;
-        if water_cells(w - vec2<f32>(0.0, offset)).x < 0.5 {
-            bank = offset;
-            break;
+    if cells.z > 0.0 {
+        for (var i = 1; i <= 6; i++) {
+            let offset = f32(i) * 14.0;
+            if water_cells(w - vec2<f32>(0.0, offset)).x < 0.5 {
+                bank = offset;
+                break;
+            }
         }
     }
-    return vec4<f32>(wet, pond, edge, bank);
+    return vec4<f32>(wet, pond, edge, bank * (1.0 / 84.0));
 }
 
-@group(0) @binding(2) var prepared: texture_2d<f32>;
+@fragment
+fn cloud_lut(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let span = vec2<f32>(1.0) / scene.sky.zw - 3600.0;
+    let ground = vec2<f32>(scene.view.x, scene.view.y * 2.0) + (pos.xy * (1.0 / 512.0)) * span;
+    let thick = cumulus(ground, scene.view.w, smoothstep(0.05, 0.15, scene.view.z));
+    return vec4<f32>(1.0 - exp(-1.8 * thick), 0.0, 0.0, 1.0);
+}
+
+@fragment
+fn sky_lut(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let g_sky = scene.sky.xy + (pos.xy * (1.0 / 256.0)) / scene.sky.zw;
+    let clouds = 1.0 - exp(-1.8 * cumulus(g_sky, scene.view.w, 0.0));
+    return vec4<f32>(clouds, 0.0, 0.0, 1.0);
+}
 
 @fragment
 fn prepare(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
@@ -2978,25 +3389,16 @@ fn prepare(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn cached(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let w = world_at(pos.xy);
-    return shade(pos, at(pos.xy), w, water_cells(w), textureLoad(prepared, vec2<i32>(pos.xy), 0));
-}
-
-@fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let base = at(pos.xy);
+    let info = textureLoad(prepared, vec2<i32>(pos.xy), 0);
+    if info.x == 0.0 { return base; }
     let w = world_at(pos.xy);
     let cells = water_cells(w);
-    return shade(pos, base, w, cells, classify(pos, base, w, cells));
-}
-
-fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>, info: vec4<f32>) -> vec4<f32> {
     let wet = info.x;
-    if wet <= 0.002 { return base; }
     let pond = info.y;
     let edge = info.z;
-    let offset = info.w;
+    let offset = round(info.w * 6.0) * 14.0;
     let t = scene.view.w;
     let s = scene.view.z;
     let g = vec2<f32>(w.x, w.y * 2.0);
@@ -3026,20 +3428,25 @@ fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>, info: 
         smoothstep(0.19, 0.84, basin.z + wind.z * 0.35 - 0.18));
     var col = mix(shallows, depths, deep * 0.94);
     col *= 0.72 + 0.50 * roll.z + 0.35 * (a.z - 0.5);
-    let net = 1.0 - abs(swell((p + b.xy * 22.0) / 330.0 + t * vec2<f32>(0.018, -0.026)).z * 2.0 - 1.0);
-    col *= 1.0 + pow(net, 6.0) * (1.0 - deep) * 0.48;
+    if deep < 0.999 {
+        let net = 1.0 - abs(swell((p + b.xy * 22.0) / 330.0 + t * vec2<f32>(0.018, -0.026)).z * 2.0 - 1.0);
+        let n2 = net * net;
+        col *= 1.0 + (n2 * n2 * n2) * (1.0 - deep) * 0.48;
+    }
 
-    let view = normalize(vec3<f32>(0.0, 0.866, 0.5));
-    let sun = normalize(vec3<f32>(-0.13, -0.73, 0.65));
-    let fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);
-    // The clouds whose shadows cross the land, seen up the view in the water.
-    let clouds = 1.0 - exp(-1.8 * cumulus(g + vec2<f32>(0.0, -2400.0) + n.xy * 1800.0, t, 0.0));
+    let f1 = 1.0 - saturate(dot(n, WATER_VIEW));
+    let f2 = f1 * f1;
+    let fresnel = 0.02 + 0.98 * (f2 * f2 * f1);
+    // The clouds whose shadows cross the land, pre-evaluated into a per-frame 256x256 LUT.
+    let sky_uv = clamp(
+        (g + vec2<f32>(0.0, -2400.0) + n.xy * 1800.0 - scene.sky.xy) * scene.sky.zw,
+        vec2<f32>(0.5 / 256.0),
+        vec2<f32>(255.5 / 256.0),
+    );
+    let clouds = textureSampleLevel(water_sky, smp, sky_uv, 0.0).r;
     let sky = mix(vec3<f32>(0.11, 0.39, 0.68), vec3<f32>(0.85, 0.94, 1.0), clouds);
     col = mix(col, sky, fresnel * 0.86);
-    let dims = vec2<f32>(textureDimensions(reflection));
     let distortion = n.xy * vec2<f32>(15.0, 24.0) * s;
-    let uv = clamp(pos.xy + distortion, vec2<f32>(0.5), dims - 0.5) / dims;
-    let mirror = textureSampleLevel(reflection, smp, uv, 0.0);
 
     // Keep the bank interpolation next to the distorted lookup. Rounding
     // the distance through a texture can shift a bank texel at the boundary.
@@ -3056,17 +3463,28 @@ fn shade(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec2<f32>, info: 
         col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank, pond)) * 0.40);
     }
     // Alpha blending into a transparent target leaves premultiplied colour.
-    col += (mirror.rgb * vec3<f32>(0.64, 0.84, 0.92) - col * mirror.a) * (0.38 + fresnel * 0.55);
-    let spec = saturate(dot(n, normalize(sun + view)));
-    let focus = mix(850.0, 1850.0, detail);
-    let light = smoothstep(0.31, 0.72, wind.z + 0.3 * (roll.z - 0.5));
-    col += vec3<f32>(1.0, 0.93, 0.76) * (0.05 + light * light) *
-        (pow(spec, 105.0) * 0.15 + pow(spec, focus) * (focus * 0.0009));
+    if scene.motion.w > 0.5 {
+        let gdims = vec2<f32>(textureDimensions(ground));
+        let rdims = vec2<f32>(textureDimensions(reflection));
+        let half_texel = vec2<f32>(0.5) / rdims;
+        let uv = clamp((pos.xy + distortion) / gdims, half_texel, vec2<f32>(1.0) - half_texel);
+        let mirror = textureSampleLevel(reflection, smp, uv, 0.0);
+        col += (mirror.rgb * vec3<f32>(0.64, 0.84, 0.92) - col * mirror.a) * (0.38 + fresnel * 0.55);
+    }
+    let spec = saturate(dot(n, WATER_HALF));
+    if spec > 0.85 {
+        let focus = mix(850.0, 1850.0, detail);
+        let light = smoothstep(0.31, 0.72, wind.z + 0.3 * (roll.z - 0.5));
+        col += vec3<f32>(1.0, 0.93, 0.76) * (0.05 + light * light) *
+            (pow(spec, 105.0) * 0.15 + pow(spec, focus) * (focus * 0.0009));
+    }
     // Compress and break the incoming crests as the water shoals.
-    let lace = swell((g + b.xy * 24.0) / 120.0 - vec2<f32>(0.03, 0.045) * t).z;
-    let crest = sin(shore * 3.6 + t * 2.1 + roll.z * 4.0 + a.z * 2.2 + lace * 1.6);
-    let wash = smoothstep(0.68, 1.0, crest) * (1.0 - smoothstep(0.1, 2.5, shore));
-    col += vec3<f32>(0.46, 0.76, 0.79) * wash * smoothstep(0.34, 0.73, b.z * 0.55 + lace * 0.45) * 0.56;
+    if shore < 2.5 {
+        let lace = swell((g + b.xy * 24.0) / 120.0 - vec2<f32>(0.03, 0.045) * t).z;
+        let crest = sin(shore * 3.6 + t * 2.1 + roll.z * 4.0 + a.z * 2.2 + lace * 1.6);
+        let wash = smoothstep(0.68, 1.0, crest) * (1.0 - smoothstep(0.1, 2.5, shore));
+        col += vec3<f32>(0.46, 0.76, 0.79) * wash * smoothstep(0.34, 0.73, b.z * 0.55 + lace * 0.45) * 0.56;
+    }
 
     if edge > 0.01 {
         let froth = smoothstep(0.45, 0.9, swell(g / 30.0 + t * vec2<f32>(0.06, -0.04)).z * swell(g / 70.0 - t * 0.03).z * 1.6);
@@ -3535,3 +3953,213 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     return vec4<f32>(light_sum * (1.0 - shadow) / max(alpha, 0.001), alpha);
 }
 "#;
+
+#[cfg(test)]
+mod water_tests {
+    use super::*;
+
+    fn bilinear_repeat(rgba: &[u8], w: usize, h: usize, cx: f32, cy: f32, ch: usize) -> f32 {
+        let fx = cx.floor();
+        let fy = cy.floor();
+        let tx = cx - fx;
+        let ty = cy - fy;
+        let sample = |x: i32, y: i32| -> f32 {
+            let x = x.rem_euclid(w as i32) as usize;
+            let y = y.rem_euclid(h as i32) as usize;
+            rgba[(y * w + x) * 4 + ch] as f32 / 255.0
+        };
+        let x0 = fx as i32;
+        let y0 = fy as i32;
+        let v00 = sample(x0, y0);
+        let v10 = sample(x0 + 1, y0);
+        let v01 = sample(x0, y0 + 1);
+        let v11 = sample(x0 + 1, y0 + 1);
+        let a = v00 + (v10 - v00) * tx;
+        let b = v01 + (v11 - v01) * tx;
+        a + (b - a) * ty
+    }
+
+    #[test]
+    fn enrich_water_mask_north_bank_flag_has_no_false_negatives() {
+        let (w, h) = (32usize, 32usize);
+        let mut raw = vec![0u8; w * h * 2];
+        // Pond reaching the top/left map edges (x=0, y=0) with an island and a 192-tagged corner,
+        // while the opposite edges (x=31, y=31) are dry to test repeating-sampler wrap.
+        for y in 0..28 {
+            for x in 0..28 {
+                if (12..15).contains(&x) && (12..15).contains(&y) {
+                    continue;
+                }
+                let mut dist = 255u32;
+                for dy in 0..h {
+                    for dx in 0..w {
+                        let dry = dx >= 28
+                            || dy >= 28
+                            || ((12..15).contains(&dx) && (12..15).contains(&dy));
+                        if dry {
+                            let d = ((x as i32 - dx as i32).pow(2) + (y as i32 - dy as i32).pow(2))
+                                as f32;
+                            dist = dist.min((d.sqrt() * 16.0).round() as u32);
+                        }
+                    }
+                }
+                let i = (y * w + x) * 2;
+                raw[i] = if x == 4 && y == 4 { 192 } else { 255 };
+                raw[i + 1] = dist.min(255) as u8;
+            }
+        }
+        // Verify the top-left edge cell has non-wrapped shore distance > 96.
+        assert!(raw[1] > 96);
+        let (rgba, blocks, bw, bh) = enrich_water_mask((w as u32, h as u32), &raw);
+        assert_eq!((bw, bh), (8, 8));
+        assert_eq!(rgba[(4 * w + 4) * 4 + 3], 255);
+        assert_eq!(rgba[(6 * w + 6) * 4 + 3], 0);
+        // Top-left boundary cell wraps onto dry bottom-right edge and must keep north-bank flag.
+        assert_eq!(rgba[2], 255);
+        // Deep open water away from both shores and wrapped edges clears the north-bank flag.
+        assert_eq!(rgba[(22 * w + 22) * 4 + 2], 0);
+        assert!(blocks[0]);
+
+        // Every sub-cell sample where the 6-step bank search finds a dry cell under repeating
+        // texture sampling must have cells.z > 0.
+        for sy in 0..(h * 4) {
+            for sx in 0..(w * 4) {
+                let cx = sx as f32 * 0.25;
+                let cy = sy as f32 * 0.25;
+                if bilinear_repeat(&rgba, w, h, cx, cy, 0) < 0.3 {
+                    continue;
+                }
+                let mut found_bank = false;
+                for step in 1..=6 {
+                    let d = (step as f32 * 14.0) / 32.0;
+                    if bilinear_repeat(&rgba, w, h, cx - d, cy - d, 0) < 0.5 {
+                        found_bank = true;
+                        break;
+                    }
+                }
+                if found_bank {
+                    assert!(
+                        bilinear_repeat(&rgba, w, h, cx, cy, 2) > 0.0,
+                        "false negative at ({cx}, {cy})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn water_block_quads_cull_dry_views_and_dilate_at_block_edges() {
+        let size = (64u32, 64u32);
+        let mut raw = vec![0u8; (size.0 * size.1 * 2) as usize];
+        // Put a single wet cell at (21, 21) (interior of 4x4 block (5, 5)).
+        let idx = (21 * size.0 + 21) as usize * 2;
+        raw[idx] = 255;
+        let (_, blocks, bw, bh) = enrich_water_mask(size, &raw);
+        let viewport = (1280, 720);
+        let mut verts = Vec::new();
+
+        // Dry viewport far from (21, 21).
+        let dry_cam = Camera {
+            origin: Vec2::new(0.0, 0.0),
+            scale: 1.0,
+        };
+        water_block_quads_grid(size, &blocks, bw, bh, &dry_cam, viewport, &mut verts);
+        assert!(verts.is_empty());
+
+        // Camera centered on cell (21, 21): wx = 32*64 = 2048, wy = 16 + 42*16 = 688.
+        let wet_cam = Camera {
+            origin: Vec2::new(2048.0 - 640.0, 688.0 - 360.0),
+            scale: 1.0,
+        };
+        water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
+        assert_eq!(verts.len(), 6);
+        raw[idx] = 0;
+        raw[((20 * size.0 + 20) * 2) as usize] = 255;
+        let (_, blocks, bw, bh) = enrich_water_mask(size, &raw);
+        water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
+        // The filter reaches four blocks, merged into two disjoint runs.
+        assert_eq!(verts.len(), 12);
+    }
+
+    #[test]
+    fn rgba8_bank_packing_is_exact() {
+        for step in 0..=6 {
+            let bank = (step * 14) as f32;
+            let quantized = ((bank / 84.0) * 255.0).round() / 255.0;
+            let decoded = (quantized * 6.0).round() * 14.0;
+            assert_eq!(decoded, bank);
+        }
+    }
+
+    #[test]
+    fn fast_watery_matches_reference() {
+        let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
+            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let reference = |c: [f32; 3], pond: f32| -> f32 {
+            let s = [
+                c[0].max(0.0).sqrt(),
+                c[1].max(0.0).sqrt(),
+                c[2].max(0.0).sqrt(),
+            ];
+            let hi = s[0].max(s[1].max(s[2]));
+            let span = hi - s[0].min(s[1].min(s[2]));
+            if span < 0.02 {
+                return 0.0;
+            }
+            let mut hue = if hi == s[0] {
+                60.0 * (s[1] - s[2]) / span
+            } else if hi == s[1] {
+                60.0 * (2.0 + (s[2] - s[0]) / span)
+            } else {
+                60.0 * (4.0 + (s[0] - s[1]) / span)
+            };
+            hue = (hue + 360.0) % 360.0;
+            let sat = span / hi.max(1e-3);
+            let start = 172.0 + (143.0 - 172.0) * pond;
+            smoothstep(start, start + 8.0, hue)
+                * (1.0 - smoothstep(250.0, 265.0, hue))
+                * smoothstep(0.15, 0.3, sat)
+        };
+        let fast = |c: [f32; 3], pond: f32| -> f32 {
+            if c[0] >= c[1].max(c[2]) {
+                return 0.0;
+            }
+            let s = [
+                c[0].max(0.0).sqrt(),
+                c[1].max(0.0).sqrt(),
+                c[2].max(0.0).sqrt(),
+            ];
+            let hi = s[1].max(s[2]);
+            let span = hi - s[0].min(s[1].min(s[2]));
+            if span < 0.02 {
+                return 0.0;
+            }
+            let hue = if hi == s[1] {
+                60.0 * (2.0 + (s[2] - s[0]) / span)
+            } else {
+                60.0 * (4.0 + (s[0] - s[1]) / span)
+            };
+            let sat = span / hi.max(1e-3);
+            let start = 172.0 + (143.0 - 172.0) * pond;
+            smoothstep(start, start + 8.0, hue)
+                * (1.0 - smoothstep(250.0, 265.0, hue))
+                * smoothstep(0.15, 0.3, sat)
+        };
+        for pond in [0.0, 0.5, 1.0] {
+            for r in (0..=10).map(|v| v as f32 / 10.0) {
+                for g in (0..=10).map(|v| v as f32 / 10.0) {
+                    for b in (0..=10).map(|v| v as f32 / 10.0) {
+                        let a = reference([r, g, b], pond);
+                        let f = fast([r, g, b], pond);
+                        assert!(
+                            (a - f).abs() < 1e-5,
+                            "mismatch at ({r},{g},{b}) pond={pond}: {a} vs {f}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
