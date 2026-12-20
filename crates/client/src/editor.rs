@@ -34,7 +34,6 @@ const NPC: [f32; 4] = [1.0, 0.85, 0.12, 1.0];
 const MONSTER: [f32; 4] = [1.0, 0.36, 0.1, 1.0];
 const PORTAL: [f32; 4] = [0.1, 0.72, 0.95, 1.0];
 const REVIVE: [f32; 4] = [0.3, 0.9, 0.35, 1.0];
-const START: [f32; 4] = [0.72, 0.36, 1.0, 1.0];
 const WHITE: [f32; 4] = [1.0; 4];
 const BLOCKED: [f32; 4] = [0.78, 0.05, 0.04, 0.42];
 
@@ -44,7 +43,6 @@ pub(crate) enum Thing {
     Spawn(u32),
     Portal(u32),
     Revive,
-    Start,
     Hero,
 }
 
@@ -55,7 +53,6 @@ impl Thing {
             Thing::Spawn(_) => MONSTER,
             Thing::Portal(_) => PORTAL,
             Thing::Revive => REVIVE,
-            Thing::Start => START,
             Thing::Hero => WHITE,
         }
     }
@@ -70,7 +67,6 @@ pub(crate) enum New {
     /// One monster, which doesn't come back.
     Monster(String),
     Revive,
-    Start,
     /// Where a portal on another map lands.
     Landing,
 }
@@ -442,7 +438,7 @@ impl Game {
     fn editor_news(&mut self) {
         if let Some(thing) = self.gm.editor.picked
             && self.cell_of(thing).is_none()
-            && !matches!(thing, Thing::Revive | Thing::Start)
+            && thing != Thing::Revive
         {
             self.gm.editor.picked = None;
         }
@@ -490,7 +486,6 @@ impl Game {
             Thing::Spawn(id) => self.edit_spawn(id).map(|s| IVec2::from_array(s.at)),
             Thing::Portal(id) => self.edit_portal(id).map(|p| IVec2::from_array(p.at)),
             Thing::Revive => self.online.revive.and_then(here),
-            Thing::Start => here(self.online.start),
             Thing::Hero => Some(self.hero.cell),
         }
     }
@@ -549,15 +544,10 @@ impl Game {
         self.send_command(net::Command::SetRevive(at));
     }
 
-    pub(crate) fn change_start(&mut self, map: net::MapId, cell: net::Cell) {
-        self.online.start = (map, cell);
-        self.send_command(net::Command::SetStart { map, cell });
-    }
-
     /// Puts `thing` on `cell`.
     pub(crate) fn move_thing(&mut self, thing: Thing, cell: IVec2, now: f64) -> Result<()> {
         ensure!(self.world.tile(cell).is_some(), "Outside the map");
-        if matches!(thing, Thing::Revive | Thing::Start | Thing::Hero) {
+        if matches!(thing, Thing::Revive | Thing::Hero) {
             ensure!(self.world.walkable(cell), "That cell is blocked");
         }
         let at = cell.to_array();
@@ -581,7 +571,6 @@ impl Game {
                 }
             }
             Thing::Revive => self.change_revive(Some((self.world.id, at))),
-            Thing::Start => self.change_start(self.world.id, at),
             Thing::Hero => self.gm_teleport(cell, now),
         }
         Ok(())
@@ -636,7 +625,7 @@ impl Game {
             // A portal's id is its place in the list, so the rest stay till the server's word.
             Thing::Portal(id) => self.send_command(net::Command::RemovePortal(id)),
             Thing::Revive => self.change_revive(None),
-            Thing::Start | Thing::Hero => return,
+            Thing::Hero => return,
         }
         self.pick(None);
     }
@@ -856,7 +845,6 @@ impl Game {
         };
         if e.layer(Layer::Portals) {
             try_one(Thing::Revive, wide);
-            try_one(Thing::Start, wide);
             for (id, _) in &self.online.edit_portals {
                 try_one(Thing::Portal(*id), wide);
             }
@@ -926,10 +914,7 @@ impl Game {
             return Ok(());
         };
         ensure!(self.world.tile(cell).is_some(), "Outside the map");
-        if matches!(
-            new,
-            New::Monster(_) | New::Revive | New::Start | New::Landing
-        ) {
+        if matches!(new, New::Monster(_) | New::Revive | New::Landing) {
             ensure!(self.world.walkable(cell), "That cell is blocked");
         }
         let at = cell.to_array();
@@ -963,7 +948,6 @@ impl Game {
                 return Ok(());
             }
             New::Revive => self.change_revive(Some((self.world.id, at))),
-            New::Start => self.change_start(self.world.id, at),
             New::Landing => return self.end_landing(Some(cell), now),
         }
         if let Some(kind) = kind {
@@ -1034,7 +1018,7 @@ impl Game {
                 ..
             }) => {
                 let to = match thing {
-                    Thing::Hero | Thing::Revive | Thing::Start => self.world.nearest_walkable(to),
+                    Thing::Hero | Thing::Revive => self.world.nearest_walkable(to),
                     _ => to,
                 };
                 let result = self.move_thing(thing, to, now);
@@ -1324,7 +1308,6 @@ impl Game {
                     things.push((Thing::Portal(*id), format!("→ {}", p.to.get().name)));
                 }
                 things.push((Thing::Revive, "Revive".into()));
-                things.push((Thing::Start, "New heroes".into()));
             }
             things.push((Thing::Hero, self.hero.name.clone()));
             for (thing, name) in things {
@@ -1368,7 +1351,7 @@ impl Game {
                 }
                 let rank = match thing {
                     _ if strong => 0,
-                    Thing::Revive | Thing::Start => 1,
+                    Thing::Revive => 1,
                     Thing::Portal(_) => 2,
                     Thing::Npc(_) => 3,
                     _ => 4,
@@ -1385,14 +1368,12 @@ impl Game {
                 New::Monster(_) => ring(&mut f, at, MONSTER, true),
                 New::Portal(_) | New::Landing => ring(&mut f, at, PORTAL, true),
                 New::Revive => ring(&mut f, at, REVIVE, true),
-                New::Start => ring(&mut f, at, START, true),
             }
             let color = match new {
                 New::Npc(_) => NPC,
                 New::Spawn(_) | New::Monster(_) => MONSTER,
                 New::Portal(_) | New::Landing => PORTAL,
                 New::Revive => REVIVE,
-                New::Start => START,
             };
             if far {
                 mark(&mut f, at, 7.0, color);
@@ -1403,7 +1384,6 @@ impl Game {
                 New::Monster(key) => monster_name(key).to_owned(),
                 New::Portal(to) => format!("→ {}", to.get().name),
                 New::Revive => "Revive".into(),
-                New::Start => "New heroes".into(),
                 New::Landing => "Portal lands here".into(),
             };
             names.push((0, at + Vec2::Y * (half.y.max(8.0) + 3.0), name, CREAM));

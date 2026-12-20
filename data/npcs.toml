@@ -136,7 +136,7 @@ face = 156
 fare = 0
 text = ["market_offer"]
 destinations = [
-    { text = "market_leave", map = "twin_city", at = [430, 380] },
+    { text = "market_leave", map = "twin_city", at = [310, 277] },
 ]
 leave = "market_stay"
 

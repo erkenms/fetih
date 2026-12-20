@@ -8,9 +8,6 @@
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
 
-# Where a new hero starts: Twin City, by the start's monsters.
-start = { map = "twin_city", at = [300, 278] }
-
 [training_hall]
 art = "nhouse04"
 peaceful = true

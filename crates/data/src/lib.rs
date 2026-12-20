@@ -1259,7 +1259,6 @@ const SKILL_FIELDS: [&str; 12] = [
 ];
 
 pub struct Data {
-    pub start: Place,
     maps: Vec<Map>,
     by_key: HashMap<String, MapId>,
     pub monsters: HashMap<String, Monster>,
@@ -1339,6 +1338,17 @@ fn percent_in(lang: Lang, n: impl std::fmt::Display) -> String {
 }
 
 impl Data {
+    /// Twin City's revive point: where new heroes start, fallback revives land, and scrolls go.
+    pub fn home(&self) -> Place {
+        let tc = *self
+            .by_key
+            .get("twin_city")
+            .expect("maps.toml: no twin_city");
+        self.maps[tc.0 as usize]
+            .revive
+            .expect("maps.toml: twin_city needs a revive point")
+    }
+
     pub fn map(&self, id: MapId) -> &Map {
         &self.maps[id.0 as usize]
     }
@@ -1477,7 +1487,6 @@ impl<'de> Deserialize<'de> for MapId {
 
 #[derive(Deserialize)]
 struct RawMaps {
-    start: RawPlace,
     #[serde(flatten)]
     maps: BTreeMap<String, RawMap>,
 }
@@ -1507,13 +1516,6 @@ struct RawMap {
 #[serde(deny_unknown_fields)]
 struct RawRevive {
     map: Option<String>,
-    at: Cell,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawPlace {
-    map: String,
     at: Cell,
 }
 
@@ -1641,12 +1643,6 @@ fn load(lang: Lang) -> Result<Data, String> {
             .copied()
             .ok_or_else(|| format!("{file}: no map {key}"))
     };
-    let place = |file: &str, p: &RawPlace| {
-        Ok::<_, String>(Place {
-            map: map(file, &p.map)?,
-            at: p.at,
-        })
-    };
     let words = Words::load(lang, "maps.toml")?;
     let mut maps = Vec::new();
     for (key, m) in &raw.maps {
@@ -1702,7 +1698,10 @@ fn load(lang: Lang) -> Result<Data, String> {
                 .collect::<Result<_, String>>()?,
         });
     }
-    let start = place("maps.toml", &raw.start)?;
+    let tc = map("maps.toml", "twin_city")?;
+    if maps[tc.0 as usize].revive.is_none() {
+        return Err("maps.toml: twin_city needs a revive point".into());
+    }
 
     let raw: BTreeMap<String, RawSkill> = parse("skills.toml")?;
     let words = Words::load(lang, "skills.toml")?;
@@ -1975,7 +1974,6 @@ fn load(lang: Lang) -> Result<Data, String> {
     Ok(Data {
         promotions,
         tree,
-        start,
         maps,
         by_key,
         monsters,
@@ -2017,7 +2015,7 @@ mod tests {
         }
         let data = of(Lang::En);
         assert!(data.maps().count() > 50);
-        assert_eq!(data.start.map.key(), "twin_city");
+        assert_eq!(data.home().map.key(), "twin_city");
     }
 
     #[test]

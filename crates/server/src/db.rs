@@ -163,7 +163,7 @@ impl Db {
         let Some(platform) = platform else {
             return Ok(Err("hero_limit".into()));
         };
-        let start = data::get().start;
+        let start = data::get().home();
         let made = tx.execute(
             "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform)
              VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9)",
@@ -204,7 +204,7 @@ impl Db {
                 [name],
                 |r| {
                     // A map no longer in the data puts the hero back at the start.
-                    let start = data::get().start;
+                    let start = data::get().home();
                     let (map, cell) = match net::MapId::by_key(&r.get::<_, String>(4)?) {
                         Some(map) => (map, [r.get(5)?, r.get(6)?]),
                         None => (start.map, start.at),

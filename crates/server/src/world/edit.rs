@@ -36,7 +36,6 @@ enum Change {
     Spawn(usize, Option<Spawn>),
     Portals(MapId, Vec<data::Exit>),
     Revive(MapId, Option<data::Place>),
-    Start(data::Place),
 }
 
 impl Change {
@@ -74,7 +73,6 @@ impl World {
         }
         if blocked {
             let protected = |p: &data::Place| p.map == map && cells.binary_search(&p.at).is_ok();
-            ensure!(!protected(&self.world_start), "Move the start first");
             ensure!(
                 !self.map_revives.values().flatten().any(protected),
                 "Move the revive point first"
@@ -473,29 +471,6 @@ impl World {
         Ok(())
     }
 
-    pub(super) fn set_start(&mut self, gm: u32, map: MapId, at: Cell) -> Result<()> {
-        ensure!(self.walkable(map, IVec2::from_array(at)), "not walkable");
-        self.write(gm, Change::Start(self.world_start), |doc| {
-            set(doc.as_table_mut(), "start", place_inline(map, at));
-            Ok(())
-        })?;
-        self.world_start = data::Place { map, at };
-        self.tell_start();
-        Ok(())
-    }
-
-    fn tell_start(&self) {
-        let maps: std::collections::HashSet<MapId> = self
-            .players
-            .values()
-            .filter(|p| p.hero.role.commands())
-            .map(|p| p.hero.map)
-            .collect();
-        for m in maps {
-            self.tell_editable(m);
-        }
-    }
-
     pub(super) fn remove_monster(&mut self, id: u32) {
         let m = self.monsters.remove(&id).unwrap();
         self.monster_blocks.remove(id, m.map, m.cell);
@@ -596,13 +571,11 @@ impl World {
             .copied()
             .flatten()
             .map(|p| (p.map, p.at));
-        let start = (self.world_start.map, self.world_start.at);
         Down::Editable {
             npcs,
             spawns,
             portals,
             revive,
-            start,
         }
     }
 
@@ -755,10 +728,6 @@ impl World {
             Change::Revive(map, point) => {
                 swap(self.map_revives.get_mut(map).unwrap(), point);
                 self.tell_editable(*map);
-            }
-            Change::Start(point) => {
-                swap(&mut self.world_start, point);
-                self.tell_start();
             }
         }
         let history = &mut self.players.get_mut(&gm).unwrap().history;
@@ -1092,13 +1061,8 @@ art = \"street\"
         put_portal(&mut doc, "market", 0, &p0).unwrap();
         remove_portal(&mut doc, "market", 0).unwrap();
         put_revive(&mut doc, "twin_city", None).unwrap();
-        set(doc.as_table_mut(), "start", place_inline(market, [50, 60]));
 
         let out = doc.to_string();
-        assert!(
-            out.contains("start = { map = \"market\", at = [50, 60] }"),
-            "{out}"
-        );
         assert!(out.contains("# Job center."), "{out}");
         assert!(!out.contains("revive ="), "{out}");
         assert!(!out.contains("art = \"street\"\nexits"), "{out}");

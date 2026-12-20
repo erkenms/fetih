@@ -76,7 +76,7 @@ impl Sound {
 
     /// The hero creation screens': `music.mp3` looped at `selectCharacter.ini`'s volume, 40.
     pub fn title(vfs: &Vfs, headless: bool) -> Self {
-        let mut sound = Self::load(vfs, data::get().start.map, true);
+        let mut sound = Self::load(vfs, data::get().home().map, true);
         if headless {
             return sound;
         }

@@ -527,11 +527,6 @@ pub enum Command {
     RemovePortal(u32),
     /// Sets or clears the hero's map's spawn/revive point, here and in `data/maps.toml`.
     SetRevive(Option<(MapId, Cell)>),
-    /// Sets where newly created heroes start, here and in `data/maps.toml`.
-    SetStart {
-        map: MapId,
-        cell: Cell,
-    },
     SetBlocked {
         map: MapId,
         cells: Vec<Cell>,
@@ -1127,7 +1122,6 @@ pub enum Down {
         spawns: Vec<(u32, SpawnArea)>,
         portals: Vec<(u32, PortalEdit)>,
         revive: Option<(MapId, Cell)>,
-        start: (MapId, Cell),
     },
     Cells {
         map: MapId,
