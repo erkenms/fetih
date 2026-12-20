@@ -3252,6 +3252,70 @@ impl World {
                 self.relocate(conn, map, to);
                 self.rise(conn, now);
             }
+            Up::ViewEquip { hero } => {
+                use rules::gear::Gear;
+                let now = self.now();
+                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
+                    return;
+                };
+                if hero == conn
+                    || q.hero.map != p.hero.map
+                    || far(q.cell(), p.cell()) > VIEW
+                {
+                    return;
+                }
+                if now < q.fight.status.invisible_until {
+                    p.notice("cannot_view_equip");
+                    return;
+                }
+                let inv = rules::gear::Inventory::from_stacks(
+                    &[],
+                    &q.hero.worn,
+                    &q.hero.alt,
+                    q.hero.alt_on,
+                );
+                let hands_alt = q.hero.alt_on
+                    && (q.hero
+                        .alt
+                        .get(Gear::Right as usize)
+                        .and_then(|s| *s)
+                        .is_some()
+                        || q.hero
+                            .alt
+                            .get(Gear::Left as usize)
+                            .and_then(|s| *s)
+                            .is_some());
+                let mut worn = Vec::with_capacity(net::WORN_SLOTS);
+                let mut worn_pos = Vec::with_capacity(net::WORN_SLOTS);
+                for g in Gear::ALL {
+                    let i = g as usize;
+                    let use_alt = if matches!(g, Gear::Right | Gear::Left) {
+                        hands_alt
+                    } else {
+                        q.hero.alt_on && q.hero.alt.get(i).and_then(|s| *s).is_some()
+                    };
+                    worn.push(inv.wearing(g).map(|s| [s.id, s.amount]));
+                    let pos = if use_alt {
+                        q.hero.alt_pos.get(i)
+                    } else {
+                        q.hero.worn_pos.get(i)
+                    };
+                    worn_pos.push(pos.copied().unwrap_or([0, 0]));
+                }
+                p.tell(Down::PeerEquip(net::PeerEquip {
+                    id: hero,
+                    name: q.hero.name.clone(),
+                    profession: q.hero.profession,
+                    level: q.hero.level,
+                    body: q.hero.body,
+                    face: q.hero.face,
+                    hair: q.hero.hair,
+                    spouse: q.hero.spouse.clone(),
+                    donated: q.hero.donated,
+                    worn,
+                    worn_pos,
+                }));
+            }
             Up::TradeAsk { hero } => {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
                     return;
@@ -4878,6 +4942,54 @@ mod tests {
         assert_eq!(donors.len(), 2);
         assert_eq!(donors[0].name, "Second");
         assert_eq!(donors[1].total, 300_000);
+    }
+
+    #[test]
+    fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let one = join(&mut world, 1, "Viewer");
+        let _two = join(&mut world, 2, "Target");
+        let now = world.now();
+        let target = world.players.get_mut(&2).unwrap();
+        target.hero.worn.resize(net::WORN_SLOTS, None);
+        target.hero.alt.resize(net::WORN_SLOTS, None);
+        target.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
+        target.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
+        let weapon = [410003, 1];
+        let alt_weapon = [420003, 1];
+        target.hero.worn[rules::gear::Gear::Right as usize] = Some(weapon);
+        target.hero.alt[rules::gear::Gear::Right as usize] = Some(alt_weapon);
+        target.hero.alt_pos[rules::gear::Gear::Right as usize] = [1, 2];
+        target.hero.alt_on = true;
+
+        // Invisible target is refused with `cannot_view_equip`.
+        target.fight.status.invisible_until = now + 5000.0;
+        world.handle(1, Up::ViewEquip { hero: 2 });
+        let mut saw_refusal = false;
+        while let Ok(msg) = one.try_recv() {
+            if let Down::Notice(line) = msg
+                && line.key == "cannot_view_equip"
+            {
+                saw_refusal = true;
+            }
+        }
+        assert!(saw_refusal);
+
+        // Visible target returns active (alternate) weapon and position.
+        world.players.get_mut(&2).unwrap().fight.status.invisible_until = 0.0;
+        world.handle(1, Up::ViewEquip { hero: 2 });
+        let mut got = None;
+        while let Ok(msg) = one.try_recv() {
+            if let Down::PeerEquip(info) = msg {
+                got = Some(info);
+            }
+        }
+        let info = got.expect("expected Down::PeerEquip");
+        assert_eq!(info.name, "Target");
+        assert_eq!(info.worn[rules::gear::Gear::Right as usize], Some(alt_weapon));
+        assert_eq!(info.worn_pos[rules::gear::Gear::Right as usize], [1, 2]);
     }
 
     #[test]

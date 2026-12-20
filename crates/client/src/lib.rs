@@ -364,25 +364,32 @@ enum Pointer {
     Attack,
     Pickup,
     Button,
+    View,
 }
 
-fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 4] {
-    // Cursor.ini maps the button command (12). The other three are loaded by name.
+fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 5] {
+    // Cursor.ini maps the button (12) and view-equipment (20) commands.
     let ini = vfs.read("ini/Cursor.ini").unwrap_or_default();
-    let button = String::from_utf8_lossy(&ini).lines().find_map(|line| {
-        let mut fields = line.split_ascii_whitespace();
-        let path = fields.next()?;
-        fields
-            .next()?
-            .split('-')
-            .any(|cmd| cmd == "12")
-            .then_some(path.to_owned())
-    });
+    let ini_text = String::from_utf8_lossy(&ini);
+    let find_cmd = |wanted: &str| {
+        ini_text.lines().find_map(|line| {
+            let mut fields = line.split_ascii_whitespace();
+            let path = fields.next()?;
+            fields
+                .next()?
+                .split('-')
+                .any(|cmd| cmd == wanted)
+                .then_some(path.to_owned())
+        })
+    };
+    let button = find_cmd("12");
+    let view = find_cmd("20");
     [
         "Data/Cursor/Normal.ani",
         "Data/Cursor/pk.ani",
         "Data/Cursor/pickup.ani",
         button.as_deref().unwrap_or("Data/Cursor/Button.cur"),
+        view.as_deref().unwrap_or("Data/Cursor/Descyr.cur"),
     ]
     .map(|path| {
         CursorArt::load(vfs, path)
@@ -392,7 +399,7 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 4] {
 }
 
 struct Game {
-    cursors: [Option<CursorArt>; 4],
+    cursors: [Option<CursorArt>; 5],
     pointer: (Pointer, f64),
     vfs: Arc<Vfs>,
     db: RoleDb,
@@ -404,6 +411,8 @@ struct Game {
     hero_hull: role::Hull,
     /// The alternate equipment page's figure, in that set alone.
     alt_model: Model,
+    /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
+    peer_model: Option<(u32, Model)>,
     ui: Ui,
     gm: gm::Gm,
     sound: Sound,
@@ -811,6 +820,7 @@ impl Game {
             model,
             hero_hull: role::Hull::default(),
             alt_model,
+            peer_model: None,
             ui,
             gm: gm::Gm::default(),
             sound,
@@ -939,6 +949,12 @@ impl Game {
 
     /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2, now: f64) -> bool {
+        if std::mem::take(&mut self.ui.picking_view) {
+            if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i]) {
+                self.send(net::Up::ViewEquip { hero: peer.id });
+            }
+            return true;
+        }
         if !self.hero.dead()
             && let Some(invite) = self.ui.picking_team
             && let Some(i) = self.online.peer_at(p)
@@ -1429,6 +1445,9 @@ impl Game {
 
     /// A right click: an item's use over the windows, or the active Continued XP skill on the world.
     fn right_click(&mut self, p: Vec2, now: f64) {
+        if std::mem::take(&mut self.ui.picking_view) {
+            return;
+        }
         let hit = self.ui.use_item(&self.hero);
         if hit != Hit::Missed {
             self.hit(hit, p, now);
@@ -5087,7 +5106,8 @@ impl Game {
         let hide_tags = self.front_strength(now) > 0.1;
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
-        let (model, alt_model) = (&mut self.model, &mut self.alt_model);
+        let (model, alt_model, peer_model) =
+            (&mut self.model, &mut self.alt_model, &mut self.peer_model);
         let cards = (!self.hero.dead()).then(|| ui::cards::of(&self.status, now));
         let figure = |gfx: &mut Gfx,
                       f: &mut Frame,
@@ -5097,6 +5117,12 @@ impl Game {
             let model = if alt { alt_model } else { model };
             sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
         };
+        let view_figure =
+            |gfx: &mut Gfx, f: &mut Frame, effects: &mut effect::EffectDb, feet: Vec2| {
+                if let Some((_, model)) = peer_model.as_mut() {
+                    sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
+                }
+            };
         self.ui.build(
             gfx,
             f,
@@ -5111,6 +5137,7 @@ impl Game {
             effects,
             (&self.vfs, &self.db),
             figure,
+            view_figure,
         );
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
@@ -5396,6 +5423,8 @@ impl Game {
             }
         } else if self.ui.dragging() {
             Pointer::Normal
+        } else if self.ui.picking_view && !self.ui.over_ui() {
+            Pointer::View
         } else if self.ui.over_button() {
             Pointer::Button
         } else if self.ui.over_ui() {
@@ -6654,7 +6683,7 @@ struct Launcher {
     front: Front,
     /// The title's music, which goes on under the bars into the game.
     sound: Option<Sound>,
-    cursors: [Option<CursorArt>; 4],
+    cursors: [Option<CursorArt>; 5],
     state: Option<WindowState>,
     start: Instant,
     frame: Frame,
@@ -7385,8 +7414,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let opt = n.first().copied().unwrap_or(net::CLOSE_OPTION as i32) as u8;
                     game.ui.activate(&format!("npc option {opt}"));
                 }
-                // As clicking another hero: to fight it, or after the Trade button.
-                "foe" | "trader" | "invite" | "join" => {
+                // As clicking another hero: to fight it, or after the Trade/View button.
+                "foe" | "trader" | "viewer" | "invite" | "join" => {
                     let who = text.as_deref().unwrap_or_default();
                     let id = game
                         .online
@@ -7399,6 +7428,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "foe" => game.foe = Some(id),
                         "invite" => game.send(net::Up::Team(net::TeamAction::Invite(id))),
                         "join" => game.send(net::Up::Team(net::TeamAction::Join(id))),
+                        "viewer" => game.send(net::Up::ViewEquip { hero: id }),
                         _ => game.send(net::Up::TradeAsk { hero: id }),
                     }
                 }
@@ -7561,7 +7591,7 @@ fn settle(
 fn open_window(
     el: &ActiveEventLoop,
     vfs: Arc<Vfs>,
-    cursor_art: &[Option<CursorArt>; 4],
+    cursor_art: &[Option<CursorArt>; 5],
 ) -> WindowState {
     let attributes = Window::default_attributes()
         .with_title(APP_NAME)
@@ -7647,7 +7677,7 @@ fn open_window(
 
 struct WindowState {
     adapter: wgpu::Adapter,
-    cursors: [Vec<CustomCursor>; 4],
+    cursors: [Vec<CustomCursor>; 5],
     cursor: Option<(usize, usize)>,
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,

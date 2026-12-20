@@ -1107,6 +1107,14 @@ impl Game {
                     self.ui.notice(net::Line::new("trade_asked").with(name));
                 }
             }
+            Down::PeerEquip(info) => {
+                let inv = crate::ui::Inventory::from_stacks(&[], &info.worn, &[], false);
+                let look = rules::hero::look(&inv, info.body, info.hair);
+                self.peer_model = Model::load(&self.vfs, &self.db, &look)
+                    .ok()
+                    .map(|m| (info.id, m));
+                self.ui.open_view_equip(info);
+            }
             Down::TradeOpen {
                 name,
                 level,

@@ -642,6 +642,10 @@ pub enum Up {
     TradeAsk {
         hero: u32,
     },
+    /// Asks to view hero `hero`'s worn equipment.
+    ViewEquip {
+        hero: u32,
+    },
     /// Puts the bag slot's stack in the trade.
     TradeOffer {
         slot: usize,
@@ -803,6 +807,22 @@ fn visible_status_follows_timers_and_cleanses() {
         }
     );
     assert_eq!(Effects::at(&st, 500.), Effects::default());
+}
+
+/// Another hero's worn equipment, sent for `CDlgNpcEquip` (window 258).
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PeerEquip {
+    pub id: u32,
+    pub name: String,
+    pub profession: u8,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+    pub hair: u32,
+    pub spouse: Option<String>,
+    pub donated: u64,
+    pub worn: Vec<Option<Stack>>,
+    pub worn_pos: Vec<[u8; 2]>,
 }
 
 /// Server to client.
@@ -986,6 +1006,8 @@ pub enum Down {
     Notice(Line),
     /// Hero `id` asks to trade.
     TradeAsked(u32),
+    /// Hero `info`'s worn equipment.
+    PeerEquip(PeerEquip),
     /// A trade with another hero begins.
     TradeOpen {
         name: String,

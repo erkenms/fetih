@@ -20,6 +20,7 @@ trade_full = "You can't trade any more."
 trade_busy = "Close the current trade interface before you open a new one."
 pick_trader = "Select a player to trade."
 trade_asked = "%s wants to trade with you."
+cannot_view_equip = "Failed to view other's information."
 # Under the asker's name in the team request window.
 team_invite = "invites you to the team."
 team_apply = "wants to join your team."

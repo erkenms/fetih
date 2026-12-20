@@ -192,3 +192,5 @@ data/main/NpcFaceBtnDown.dds
 data/main/NpcFaceBtnDownClick.dds
 data/main/NpcFaceBtnUp.dds
 data/main/NpcFaceBtnUpClick.dds
+data/main/NpcEquip.dds
+data/main/NpcEquipClick.dds

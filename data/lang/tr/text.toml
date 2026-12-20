@@ -21,6 +21,7 @@ trade_full = "Daha fazla takas edemezsin."
 trade_busy = "Yeni bir tane açmadan önce mevcut takas arayüzünü kapat."
 pick_trader = "Takas yapmak için bir oyuncu seç."
 trade_asked = "%s seninle takas etmek istiyor."
+cannot_view_equip = "Diğer oyuncunun bilgileri görüntülenemedi."
 # Under the asker's name in the team request window.
 team_invite = "seni takıma davet ediyor."
 team_apply = "takımına katılmak istiyor."

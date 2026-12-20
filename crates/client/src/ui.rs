@@ -29,6 +29,7 @@ mod nobility;
 pub mod profile;
 mod subclass;
 mod tree;
+mod view;
 
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
@@ -197,11 +198,12 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 11] = [
+const GROUPS: [(&str, &[&str]); 12] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("212", &["212"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
+    ("258", &["258"]),
     ("152", &["152"]),
     ("153", &["153"]),
     ("137", &["137"]),
@@ -2043,7 +2045,10 @@ pub struct Ui {
     pub trade_acts: Vec<TradeAct>,
     /// The Trade button is waiting for a hero to be clicked.
     pub picking_trader: bool,
+    /// The View button (`580-4168`) is waiting for a hero to be clicked.
+    pub picking_view: bool,
     pub picking_team: Option<bool>,
+    pub view_equip: Option<view::PeerEquipView>,
     pub team_acts: Vec<net::TeamAction>,
     team_open: bool,
     team_self: u32,
@@ -2190,6 +2195,7 @@ impl Ui {
                 );
             }
         }
+        Self::register_view_controls(&mut controls);
         for (key, x, y, w, h) in [
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
@@ -2492,7 +2498,9 @@ impl Ui {
             trade: None,
             trade_acts: Vec::new(),
             picking_trader: false,
+            picking_view: false,
             picking_team: None,
+            view_equip: None,
             team_acts: Vec::new(),
             team_open: false,
             team_self: 0,
@@ -2817,6 +2825,7 @@ impl Ui {
         effects: &mut crate::effect::EffectDb,
         models: (&Vfs, &RoleDb),
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
+        view_figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2),
     ) {
         self.screen = screen;
         self.scale = dpi;
@@ -2904,6 +2913,7 @@ impl Ui {
         }
         self.skill_row(gfx, f, dpi, now);
         self.item_bar(gfx, f, dpi, now);
+        self.view_button(gfx, f);
         self.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
         // Over the rows.
         self.orbs.update(
@@ -2960,10 +2970,14 @@ impl Ui {
         if self.bag {
             self.open_lower("153");
         }
+        if self.view_equip.is_some() {
+            self.open_lower("258");
+        }
 
         if self.bag
             || self.bank.is_some()
             || self.shop.is_some()
+            || self.view_equip.is_some()
             || matches!(self.sheet, Some(Page::Equipment | Page::Alternate))
         {
             self.load_meshes(gfx, models);
@@ -2971,6 +2985,10 @@ impl Ui {
         self.draw_sheet(gfx, f, hero, &stats, dpi);
         if let Some((feet, alt)) = self.figure() {
             figure(gfx, f, effects, feet, alt);
+        }
+        self.view_window(gfx, f, dpi);
+        if let Some(feet) = self.view_figure() {
+            view_figure(gfx, f, effects, feet);
         }
 
         if self.bag {
@@ -3624,6 +3642,7 @@ impl Ui {
             || self.subclass_ask.take().is_some()
             || self.cancel_bank_buy()
             || std::mem::take(&mut self.picking_trader)
+            || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
             || self.tree.take().is_some()
             || self.nobility.page.take().is_some()
@@ -3640,6 +3659,8 @@ impl Ui {
             self.close_face();
         } else if self.shop_open() {
             self.close_shop();
+        } else if self.view_equip.take().is_some() {
+            // Closes inspected player's equipment window.
         } else if std::mem::take(&mut self.team_open) {
             self.team_settings = false;
         } else {
@@ -5812,6 +5833,9 @@ impl Ui {
                     .iter()
                     .flat_map(|b| b.data.tabs[b.tab].slots.iter().flatten().map(|s| s[0])),
             )
+            .chain(self.view_equip.iter().flat_map(|v| {
+                v.inv.worn.iter().flatten().map(|s| s.id)
+            }))
             .chain(self.shop.iter().flat_map(|shop| {
                 shop.pages[shop.page]
                     .iter()
@@ -5907,6 +5931,25 @@ impl Ui {
         kit::outline(gfx, f, at, size, [r, g, b, 1.0]);
     }
 
+    fn draw_level_orb(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, level: u32) {
+        // CDlgQuery::ShowBattleLevel uses 64 px CountB quads at (0.3, 0.25).
+        // Narrow three digits to stay inside the badge's 34 px rim.
+        let level = level.to_string();
+        let scale = if level.len() == 3 { 0.275 } else { 0.33 };
+        let size = Vec2::new(64.0 * scale, 18.0);
+        let step = 40.0 * scale;
+        let centre = at + Vec2::new(30.0, 32.0);
+        let mut pos = centre - size / 2.0;
+        pos.x -= step * (level.len() - 1) as f32 / 2.0;
+        for digit in level.chars() {
+            let path = format!("c3/effect/countb/countb{digit}.dds");
+            if gfx.texture_size(&path).is_some() {
+                f.sprite(&path, pos, size);
+            }
+            pos.x += step;
+        }
+    }
+
     fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
         if let Some(page) = self.sheet {
             self.control(gfx, f, "0-131", false);
@@ -5917,22 +5960,7 @@ impl Ui {
                     Page::Alternate => data::text("page_alternate"),
                 };
                 self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
-                // CDlgQuery::ShowBattleLevel uses 64 px CountB quads at (0.3, 0.25).
-                // Narrow three digits to stay inside the badge's 34 px rim.
-                let level = hero.level.to_string();
-                let scale = if level.len() == 3 { 0.275 } else { 0.33 };
-                let size = Vec2::new(64.0 * scale, 18.0);
-                let step = 40.0 * scale;
-                let centre = at + Vec2::new(30.0, 32.0);
-                let mut pos = centre - size / 2.0;
-                pos.x -= step * (level.len() - 1) as f32 / 2.0;
-                for digit in level.chars() {
-                    let path = format!("c3/effect/countb/countb{digit}.dds");
-                    if gfx.texture_size(&path).is_some() {
-                        f.sprite(&path, pos, size);
-                    }
-                    pos.x += step;
-                }
+                self.draw_level_orb(gfx, f, at, hero.level);
             }
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
             self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
@@ -6643,7 +6671,9 @@ impl Ui {
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
         let (item, price_line) =
-            if let Some(stack) = self.bank_item().and_then(|(_, s)| data::get().item(s.id)) {
+            if let Some(item) = self.view_item_under_mouse() {
+                (item, None)
+            } else if let Some(stack) = self.bank_item().and_then(|(_, s)| data::get().item(s.id)) {
                 (stack, None)
             } else if let Some(item) = shop_item {
                 (
@@ -7372,9 +7402,17 @@ impl Ui {
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;
                 if self.picking_trader {
+                    self.picking_view = false;
                     self.notice("pick_trader");
                 }
             }
+            view::BTN_KEY => {
+                self.picking_view = !self.picking_view;
+                if self.picking_view {
+                    self.picking_trader = false;
+                }
+            }
+            view::CLOSE_KEY => self.close_view_equip(),
             "revive" => return Hit::Revive,
             "137-1145" => {
                 self.submit_trade_silver();
