@@ -289,7 +289,7 @@ impl Npc {
 
 /// A look whose model loads, the naked hero's if `look`'s won't.
 pub(crate) fn model(vfs: &Vfs, db: &RoleDb, look: net::Look) -> Option<Model> {
-    let naked = rules::hero::look(&rules::gear::Inventory::default(), look.body);
+    let naked = rules::hero::look(&rules::gear::Inventory::default(), look.body, 0);
     Model::load(vfs, db, &look)
         .or_else(|_| Model::load(vfs, db, &naked))
         .ok()
@@ -990,6 +990,12 @@ impl Game {
                     self.hero.face = face;
                 } else if let Some(p) = o.peer_mut(id) {
                     p.face = face;
+                }
+            }
+            Down::HairChanged { id, hair } => {
+                if o.id == id {
+                    self.hero.hair = hair;
+                    self.refresh_model();
                 }
             }
             Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),

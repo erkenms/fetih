@@ -308,6 +308,12 @@ bank_deposit = "Deposit"
 bank_withdraw = "Withdraw"
 bank_buy = "Are you sure you want to pay %s silver for one more tab?"
 face_cost = "It will cost you %s silver to change your avatar."
+barber_welcome = "I can change your hairstyle for %s silver. Choose a style."
+barber_style_n = "Style #%s"
+barber_next = "Next page."
+barber_prev = "Previous page."
+barber_leave = "Never mind."
+barber_done = "There you go! Enjoy your new look."
 
 # The hero creation screens. `\n` starts a paragraph.
 class_info_taoist = "The taoist is a master of abundant magic spells. They can choose to be fire taoists who are good at magic damage or water taoists who are great for buffing allies."

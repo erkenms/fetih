@@ -1060,7 +1060,7 @@ mod tests {
                     name: name.to_string(),
                     profession: 10,
                     level: 1,
-                    look: rules::hero::look(&Default::default(), 3),
+                    look: rules::hero::look(&Default::default(), 3, 0),
                 })
             })
             .collect();

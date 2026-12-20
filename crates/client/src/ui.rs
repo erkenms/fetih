@@ -7187,7 +7187,9 @@ impl Ui {
         if rules::gear::potion(id).is_some() {
             return Some(Hit::Potion(slot));
         }
-        data::get().item(id)?.teleport?;
+        if data::get().item(id)?.teleport.is_none() && rules::hero::Look::dye_color(id).is_none() {
+            return None;
+        }
         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
         Some(Hit::Click)
     }

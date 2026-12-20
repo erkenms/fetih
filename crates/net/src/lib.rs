@@ -187,6 +187,8 @@ pub struct Hero {
     pub body: u32,
     /// Client `playerface` ID; 0 uses the default for `body`.
     pub face: u16,
+    /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
+    pub hair: u32,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -1134,6 +1136,11 @@ pub enum Down {
     FaceChanged {
         id: u32,
         face: u16,
+    },
+    /// Hero `id` changed its hairstyle (`color * 100 + style`).
+    HairChanged {
+        id: u32,
+        hair: u32,
     },
     /// The portals on the map entered, and again whenever a game master changes them.
     Portals(Vec<PortalEdit>),

@@ -96,7 +96,7 @@ impl Renderer {
         ui.know_hero(hero.level, false, &hero.subclasses);
         ui.inv = Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on);
         let stats = hero.stats(ui.worn_items());
-        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv, ch.body))?;
+        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv, ch.body, 0))?;
         let origin = ui.at("0-131").context("equipment page")?;
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
         let size = ui.size("0-131").max(end - origin);

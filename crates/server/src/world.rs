@@ -2300,6 +2300,7 @@ impl World {
             Reply::OpenFace => {
                 self.players[&conn].tell(Down::FaceOpen);
             }
+            Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();
                 self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
@@ -2376,6 +2377,44 @@ impl World {
             ..npc::promoted(rank)
         }));
         self.send_me(conn);
+    }
+
+    fn change_hair(&mut self, conn: u32, npc_id: u32, hair: u32) {
+        use rules::hero::Look;
+        let p = &self.players[&conn];
+        if p.dead()
+            || !self
+                .npcs
+                .get(&npc_id)
+                .is_some_and(|n| n.barber && n.in_reach(p.hero.map, p.cell()))
+            || !Look::valid_hair(hair)
+        {
+            return;
+        }
+        if Look::resolved_hair(p.hero.hair) != hair {
+            if p.hero.silver < Look::HAIR_PRICE {
+                p.notice(NO_SILVER);
+                return;
+            }
+            if !self.edit_items(conn, |hero| {
+                hero.silver -= Look::HAIR_PRICE;
+                true
+            }) {
+                return;
+            }
+            self.players.get_mut(&conn).unwrap().hero.hair = hair;
+            self.refresh_look(conn);
+            self.players[&conn].tell(Down::HairChanged { id: conn, hair });
+        }
+        self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
+            face: self.npcs[&npc_id].face,
+            text: vec![net::Line::new("barber_done")],
+            options: vec![net::DialogOption {
+                id: npc::CLOSE_OPTION,
+                text: net::Line::new("understood"),
+            }],
+            input: None,
+        }));
     }
 
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
@@ -3071,6 +3110,22 @@ impl World {
             p.apply_inv(&inv);
             p.tell(Down::Place { map, cell: at });
             self.relocate(id, map, at);
+            return;
+        }
+        if let (Some(color), net::Spot::Bag(slot)) = (rules::hero::Look::dye_color(stack.id), spot)
+        {
+            let current = rules::hero::Look::resolved_hair(p.hero.hair);
+            let hair = color * 100 + (current % 100);
+            if hair == current || !rules::hero::Look::valid_hair(hair) {
+                p.inventory();
+                return;
+            }
+            inv.spend(slot);
+            let p = self.players.get_mut(&id).unwrap();
+            p.hero.hair = hair;
+            p.apply_inv(&inv);
+            self.refresh_look(id);
+            self.players[&id].tell(Down::HairChanged { id, hair });
             return;
         }
         if let (Some((hp, mp)), net::Spot::Bag(slot)) = (rules::gear::potion(stack.id), spot) {
@@ -6808,6 +6863,66 @@ mod tests {
         );
         w.db.save(&w.players[&1].hero).unwrap();
         assert_eq!(w.db.hero("Stylist").unwrap().unwrap().face, 10);
+    }
+
+    #[test]
+    fn barber_changes_hair_and_dyes_change_color() {
+        let Some(mut w) = test_world() else { return };
+        let id = npc(&w, "twin_city_barber");
+        let n = &w.npcs[&id];
+        assert!(n.barber);
+        let (map, cell) = (n.map, n.cell);
+        assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
+        let inbox = join(&mut w, 1, "Haircut");
+        stand_by(&mut w, "twin_city_barber");
+        w.handle(1, Up::NpcTalk(id));
+        // Main dialog opens directly on style page 0: 6 styles + Next + Leave = 8 options.
+        assert!(
+            inbox
+                .try_iter()
+                .any(|m| matches!(m, Down::NpcDialog(d) if d.options.len() == 8))
+        );
+        let reply = |w: &mut World, option: u8| {
+            w.handle(
+                1,
+                Up::NpcReply {
+                    option,
+                    input: String::new(),
+                },
+            );
+        };
+        // Pick style #42 (option 142): fails without 500 silver, then succeeds keeping black (3).
+        reply(&mut w, 142);
+        assert_eq!(w.players[&1].hero.hair, 0);
+        w.players.get_mut(&1).unwrap().hero.silver = 700;
+        reply(&mut w, 142);
+        assert_eq!(w.players[&1].hero.hair, 342);
+        assert_eq!(w.players[&1].hero.silver, 200);
+        assert_eq!(w.players[&1].look.head, 119_342);
+        assert!(
+            inbox
+                .try_iter()
+                .any(|m| matches!(m, Down::HairChanged { id: 1, hair: 342 }))
+        );
+        // Dye hair red (1060080 -> color digit 5), violet (1060040 -> 9), white (1060090 -> 4).
+        let p = w.players.get_mut(&1).unwrap();
+        p.hero.bag[0] = Some([1_060_080, 1]);
+        p.hero.bag[1] = Some([1_060_040, 1]);
+        p.hero.bag[2] = Some([1_060_090, 1]);
+        w.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(w.players[&1].hero.hair, 542);
+        assert_eq!(w.players[&1].hero.bag[0], None);
+        assert_eq!(w.players[&1].look.head, 119_542);
+        w.handle(1, Up::Use(net::Spot::Bag(1)));
+        assert_eq!(w.players[&1].hero.hair, 942);
+        w.handle(1, Up::Use(net::Spot::Bag(2)));
+        assert_eq!(w.players[&1].hero.hair, 442);
+        // Same color dye is not consumed.
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([1_060_090, 1]);
+        w.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(w.players[&1].hero.bag[0], Some([1_060_090, 1]));
+        w.db.save(&w.players[&1].hero).unwrap();
+        assert_eq!(w.db.hero("Haircut").unwrap().unwrap().hair, 442);
     }
 
     #[test]

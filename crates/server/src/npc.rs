@@ -90,6 +90,7 @@ pub enum Reply {
     OpenShop,
     OpenBank,
     OpenFace,
+    ChangeHair(u32),
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -116,6 +117,7 @@ pub struct Npc {
     pub shop: Vec<u32>,
     pub bank: bool,
     pub beautician: bool,
+    pub barber: bool,
     handler: Handler,
 }
 
@@ -150,6 +152,7 @@ impl Npc {
             shop: Vec::new(),
             bank: false,
             beautician: false,
+            barber: false,
             handler: std::sync::Arc::new(handler),
         }
     }
@@ -217,6 +220,7 @@ pub fn from_data() -> Vec<Npc> {
             face: npc.face,
             bank: matches!(npc.job, Some(Job::Bank)),
             beautician: matches!(npc.job, Some(Job::Beautician)),
+            barber: matches!(npc.job, Some(Job::Barber)),
             ..from(id, npc)
         })
         .collect()
@@ -242,6 +246,9 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
                 Reply::OpenFace
             });
+        }
+        Some(Job::Barber) => {
+            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, barber);
         }
         Some(Job::Promotes(class)) => {
             return Npc::new(
@@ -308,6 +315,55 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             }
         },
     )
+}
+
+/// The Twin City Barber: changes hairstyle through `CDlgTask`.
+/// Hair color is changed with consumable dye items sold by the Accessories NPCs.
+fn barber(hero: &Hero, option: u8, _input: &str) -> Reply {
+    use rules::hero::Look;
+    const PER_PAGE: usize = 6;
+    const PAGE_BASE: u8 = 20;
+    const STYLE_BASE: u8 = 100;
+
+    let price = Arg::Number(Look::HAIR_PRICE);
+    let current = Look::resolved_hair(hero.hair);
+
+    match option {
+        0 | PAGE_BASE..=29 => {
+            let pages = Look::HAIR_STYLES.len().div_ceil(PER_PAGE);
+            let page = if option == 0 {
+                0
+            } else {
+                usize::from(option - PAGE_BASE).min(pages - 1)
+            };
+            let start = page * PER_PAGE;
+            let end = (start + PER_PAGE).min(Look::HAIR_STYLES.len());
+            let mut dlg = DialogBuilder::new().text(Line::new("barber_welcome").with(price));
+            for &style in &Look::HAIR_STYLES[start..end] {
+                dlg = dlg.option(
+                    STYLE_BASE + style as u8,
+                    Line::new("barber_style_n").with(Arg::Number(style)),
+                );
+            }
+            if page > 0 {
+                dlg = dlg.option(PAGE_BASE + (page - 1) as u8, Line::new("barber_prev"));
+            }
+            if page + 1 < pages {
+                dlg = dlg.option(PAGE_BASE + (page + 1) as u8, Line::new("barber_next"));
+            }
+            Reply::Show(dlg.close(Line::new("barber_leave")).build())
+        }
+        STYLE_BASE..=199 => {
+            let style = u32::from(option - STYLE_BASE);
+            let hair = (current / 100) * 100 + style;
+            if Look::valid_hair(hair) {
+                Reply::ChangeHair(hair)
+            } else {
+                Reply::Close
+            }
+        }
+        _ => Reply::Close,
+    }
 }
 
 /// A class master's talk. An option is the profession it leads to, so one pressed twice can't

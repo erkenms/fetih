@@ -309,6 +309,12 @@ bank_balance = "Gümüş: %s"
 # bank_withdraw = "Withdraw"
 # bank_buy = "Are you sure you want to pay %s silver for one more tab?"
 face_cost = "Avatarını değiştirmek sana %s gümüşe mal olacak."
+barber_welcome = "Saç stilini %s gümüşe değiştirebilirim. Bir stil seç."
+barber_style_n = "Stil #%s"
+barber_next = "Sonraki sayfa."
+barber_prev = "Önceki sayfa."
+barber_leave = "Vazgeçtim."
+barber_done = "İşte hazır! Yeni görünümünün tadını çıkar."
 
 # The hero creation screens. `\n` starts a paragraph.
 class_info_taoist = "Taoist birçok büyü yeteneğinin ustasıdır.Onlar Büyü Hasarında iyi olan Ateş Taoist olmayı ya da ittifaklarına yardımda harika olan Su Taoist olmayı seçebilirler."

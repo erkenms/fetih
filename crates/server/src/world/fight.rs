@@ -295,6 +295,7 @@ impl Player {
         hero::effective_look(
             &inv,
             self.hero.body,
+            self.hero.hair,
             ghost,
             self.fight.status.shadow,
             self.fight.status.mounted,

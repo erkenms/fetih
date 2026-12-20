@@ -412,7 +412,7 @@ mod tests {
                 right.map(|id| rules::gear::Stack { id, amount: 1 });
             inv.worn[rules::gear::Gear::Left as usize] =
                 left.map(|id| rules::gear::Stack { id, amount: 1 });
-            rules::hero::look(&inv, 3).stance
+            rules::hero::look(&inv, 3, 0).stance
         };
         stances.insert(look_stance(None, None));
         stances.insert(look_stance(None, Some(900_000)));

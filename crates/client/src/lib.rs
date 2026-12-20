@@ -749,6 +749,7 @@ impl Game {
         hero.tree = saved.tree.clone();
         hero.body = saved.body;
         hero.face = saved.face;
+        hero.hair = saved.hair;
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -779,13 +780,13 @@ impl Game {
         let look = if hero.ghost {
             Look::ghost(hero.body)
         } else {
-            rules::hero::look(&ui.inv, hero.body)
+            rules::hero::look(&ui.inv, hero.body, hero.hair)
         };
         let model = Model::load(&vfs, &db, &look)?;
         let alt_model = Model::load(
             &vfs,
             &db,
-            &rules::hero::look(&ui.inv.alternate(), hero.body),
+            &rules::hero::look(&ui.inv.alternate(), hero.body, hero.hair),
         )?;
         let headless = args.shot.is_some() || args.frames.is_some();
         if !headless && let Some(dir) = support_dir() {
@@ -1319,6 +1320,7 @@ impl Game {
         rules::hero::effective_look(
             &self.ui.inv,
             self.hero.body,
+            self.hero.hair,
             self.hero.ghost,
             self.status.shadow,
             self.hero.mounted,
@@ -1334,7 +1336,7 @@ impl Game {
         match Model::load(
             &self.vfs,
             &self.db,
-            &rules::hero::look(&self.ui.inv.alternate(), self.hero.body),
+            &rules::hero::look(&self.ui.inv.alternate(), self.hero.body, self.hero.hair),
         ) {
             Ok(model) => self.alt_model = model,
             Err(err) => eprintln!("alternate set appearance: {err:#}"),
@@ -8107,7 +8109,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             name: "Hero".into(),
             profession: 100,
             level: 1,
-            look: rules::hero::look(&Default::default(), 3),
+            look: rules::hero::look(&Default::default(), 3, 0),
         };
         let roster = net::Down::Roster {
             heroes: vec![Some(brief)],
@@ -8619,7 +8621,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
-    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 
     let origin = game.hero.cell;
     let target = 0;
@@ -8704,7 +8706,7 @@ fn archer(game: &mut Game, arrows: u32) {
         id: 1050000,
         amount: arrows,
     });
-    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
 
 #[cfg(test)]
@@ -10356,7 +10358,7 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
 fn wield(game: &mut Game, id: u32) {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id, amount: 1 });
     game.ui.inv.worn[Gear::Left as usize] = None;
-    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3)).unwrap();
+    game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
 
 #[test]

@@ -224,6 +224,38 @@ impl Look {
     }
 
     pub const FACE_PRICE: u32 = 500;
+    pub const HAIR_PRICE: u32 = 500;
+    /// Client hair color digits (`c3/hair/00{body}119{color}{style}`):
+    /// 3 black, 4 white, 5 red, 6 brown, 7 green, 8 blue, 9 violet.
+    pub const HAIR_COLORS: [u32; 7] = [3, 4, 5, 6, 7, 8, 9];
+    /// Hair styles present in `ini/armet.dbc` for all four body types and all seven colors.
+    pub const HAIR_STYLES: &[u32] = &[
+        10, 11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+        40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 56, 70, 71, 72, 73, 74,
+    ];
+
+    /// Hair color digit for a dye item (`1060030`..=`1060090`).
+    /// The client texture digits run reversed from dye item IDs after black.
+    pub fn dye_color(item_id: u32) -> Option<u32> {
+        match item_id {
+            1_060_030 => Some(3), // black
+            1_060_040 => Some(9), // violet
+            1_060_050 => Some(8), // blue
+            1_060_060 => Some(7), // green
+            1_060_070 => Some(6), // brown
+            1_060_080 => Some(5), // red
+            1_060_090 => Some(4), // white
+            _ => None,
+        }
+    }
+
+    pub fn resolved_hair(hair: u32) -> u32 {
+        if hair == 0 { HAIR } else { hair }
+    }
+
+    pub fn valid_hair(hair: u32) -> bool {
+        Self::HAIR_COLORS.contains(&(hair / 100)) && Self::HAIR_STYLES.contains(&(hair % 100))
+    }
 
     pub fn is_female(body: u32) -> bool {
         matches!(body, 1 | 2 | 99)
@@ -282,19 +314,21 @@ pub fn stance(right: Option<u32>, left: Option<u32>) -> u32 {
     }
 }
 
-/// How a hero of `body` (`Look::body`) dressed in `inv` looks.
-pub fn look(inv: &Inventory, body: u32) -> Look {
+/// How a hero of `body` (`Look::body`) with `hair` dressed in `inv` looks.
+pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
     let right = inv.worn(Gear::Right);
     let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
     let garment = inv.worn(Gear::Garment);
-    let hair = garment.and_then(|id| data::get().item(id)?.hair);
+    let garment_hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
         body,
         armor: garment.or(inv.worn(Gear::Body)).map_or(0, round),
-        head: match hair {
-            Some(hair) => 119_000 + hair,
-            None => inv.worn(Gear::Head).map_or(119_000 + HAIR, round),
+        head: match garment_hair {
+            Some(h) => 119_000 + h,
+            None => inv
+                .worn(Gear::Head)
+                .map_or(119_000 + Look::resolved_hair(hair), round),
         },
         stance: stance(right, left),
         // An accessory shows instead of the kind of weapon it dresses.
@@ -321,11 +355,12 @@ fn shadow_look(mut look: Look) -> Look {
 pub fn effective_look(
     inv: &Inventory,
     body: u32,
+    hair: u32,
     ghost: bool,
     shadow: bool,
     mounted: bool,
 ) -> Look {
-    let dressed = look(inv, body);
+    let dressed = look(inv, body, hair);
     if ghost {
         return Look::ghost(dressed.body);
     }
@@ -421,8 +456,8 @@ mod tests {
                     amount: 1,
                 }),
             );
-            assert!(effective_look(&inv, 3, true, true, true).is_ghost());
-            let mounted_shadow = effective_look(&inv, 3, false, true, true);
+            assert!(effective_look(&inv, 3, 0, true, true, true).is_ghost());
+            let mounted_shadow = effective_look(&inv, 3, 0, false, true, true);
             assert!(mounted_shadow.mount.is_some());
             assert_eq!(mounted_shadow.armor, 899_050);
         }

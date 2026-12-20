@@ -3,6 +3,7 @@
 # when it talks), and does at most one thing:
 # - `bank`, access to shared storage;
 # - `beautician`, opens the avatar picker;
+# - `barber`, changes hairstyle and color;
 # - `sells`, a stock in shops.toml (a shop has no face);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
@@ -484,6 +485,14 @@ map = "twin_city"
 at = [288, 272]
 dir = 1
 beautician = true
+
+[twin_city_barber]
+look = 2
+map = "twin_city"
+at = [284, 276]
+dir = 1
+face = 6
+barber = true
 
 [twin_city_bank]
 look = 8
