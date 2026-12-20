@@ -3275,55 +3275,40 @@ impl Ui {
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
+            && let Some(tex) = gfx.texture_size(icon)
         {
-            let panel = Vec2::splat(bar::STEED);
-            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
-            bar::plate(gfx, f, pos, panel);
-            let (at, btn) = (pos + bar::LINE, panel - 2.0 * bar::LINE);
-            kit::fill(gfx, f, at, btn, kit::WELL);
+            let height = bar::STEED;
+            let draw = tex * (height / tex.y);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
+            f.quad(icon, pos, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
             let count = self.inv.arrows().map_or(0, |s| s.amount);
             let amount = count.to_string();
             let px = PX;
-            let text_w = self.font.width(&amount, px);
-            let (top, bottom) = self.font.figures(px);
-            let strip_h = (top + bottom + 4.0).round();
-            if let Some(tex) = gfx.texture_size(icon) {
-                let room = Vec2::new(btn.x - 4.0, (btn.y - strip_h + 1.0).max(8.0));
-                let scale = (room.x / tex.x).min(room.y / tex.y);
-                let draw = tex * scale;
-                let img_at = at
-                    + Vec2::new(
-                        ((btn.x - draw.x) * 0.5).floor(),
-                        ((btn.y - strip_h - draw.y) * 0.5).floor().max(1.0),
-                    );
-                f.quad(icon, img_at, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
-            }
-            let strip_at = Vec2::new(at.x, at.y + btn.y - strip_h);
-            kit::fill(
-                gfx,
-                f,
-                strip_at,
-                Vec2::new(btn.x, strip_h),
-                [0.0, 0.001, 0.003, 0.88],
-            );
+            let text_w = self.title.width(&amount, px);
+            let (_top, bottom) = self.title.figures(px);
             let text_at = Vec2::new(
-                at.x + ((btn.x - text_w) * 0.5).round(),
-                strip_at.y + ((strip_h - top - bottom) * 0.5).round(),
+                pos.x + ((draw.x - text_w) * 0.5).round(),
+                pos.y + draw.y - bottom - 2.0,
             );
+            for d in [
+                Vec2::new(-1.0, 0.0),
+                Vec2::new(1.0, 0.0),
+                Vec2::new(0.0, -1.0),
+                Vec2::new(0.0, 1.0),
+                Vec2::new(-1.0, -1.0),
+                Vec2::new(1.0, -1.0),
+                Vec2::new(-1.0, 1.0),
+                Vec2::new(1.0, 1.0),
+            ] {
+                self.title
+                    .draw(gfx, f, &amount, text_at + d, px, BLACK, dpi);
+            }
             let color = if count > 0 {
                 kit::CREAM
             } else {
                 [1.0, 0.32, 0.25, 1.0]
             };
-            self.font
-                .draw(gfx, f, &amount, text_at + Vec2::ONE, px, BLACK, dpi);
-            self.font.draw(gfx, f, &amount, text_at, px, color, dpi);
-            let edge = if count > 0 {
-                kit::BRASS
-            } else {
-                [0.9, 0.25, 0.2, 1.0]
-            };
-            bar::brass(gfx, f, (pos, panel), &[], &[], edge);
+            self.title.draw(gfx, f, &amount, text_at, px, color, dpi);
         }
         // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
         if !xp_skills.is_empty() {
