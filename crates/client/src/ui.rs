@@ -1911,6 +1911,7 @@ pub struct Ui {
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
     card_pictures: HashMap<String, String>,
+    lucky_finish: Option<f64>,
     emotions: Vec<Vec<String>>,
     pub inv: Inventory,
     pub silver: u32,
@@ -2357,6 +2358,7 @@ impl Ui {
             arrow_icon,
             cards: Vec::new(),
             card_pictures,
+            lucky_finish: None,
             emotions,
             silver: 0,
             inv: Inventory::default(),
@@ -2831,8 +2833,26 @@ impl Ui {
             .push(("0-orb".into(), self.screen - shown, shown, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
         if let Some(cards) = cards {
+            let has_luck = cards
+                .iter()
+                .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
             let lucky = self.show_cards(gfx, f, cards, hero.body <= 2);
-            effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
+            let animate = if has_luck {
+                self.lucky_finish = effects
+                    .period(models.0, "Lucky")
+                    .map(|p| now + p - (now % p));
+                true
+            } else if self.lucky_finish.is_some_and(|end| now < end) {
+                true
+            } else {
+                self.lucky_finish = None;
+                false
+            };
+            if animate {
+                effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
+            } else {
+                effects.draw_screen_still(models.0, gfx, f, "Lucky", lucky, 1.0);
+            }
         }
         if self.sheet.is_some() {
             self.open_lower("131");

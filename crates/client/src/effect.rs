@@ -349,6 +349,66 @@ impl EffectDb {
             true,
             0.0,
             alpha,
+            false,
+        );
+    }
+
+    /// The length of one loop of `name` in milliseconds.
+    pub fn period(&mut self, vfs: &Vfs, name: &str) -> Option<f64> {
+        let def = self.defs.get(&name.to_ascii_lowercase())?;
+        let interval = def.frame_interval.max(1) as f64;
+        let loop_gap = def.loop_interval as f64;
+        let mut active_ms = 0.0f64;
+        for part in &def.parts {
+            let c3 = self.cache.entry(part.effect).or_insert_with(|| {
+                let path = self.objects.get(&(part.effect as u64))?;
+                let bytes = vfs.read(path)?;
+                C3::parse(&bytes).ok()
+            });
+            let Some(c3) = c3.as_ref() else {
+                continue;
+            };
+            let frames = c3
+                .motions
+                .iter()
+                .map(|m| m.frames as usize)
+                .chain(c3.ptcls.iter().map(|p| p.frames.len()))
+                .chain(c3.shapes.iter().map(|s| s.frames.len()))
+                .max()
+                .unwrap_or(1)
+                .max(1);
+            active_ms = active_ms.max(frames as f64 * interval);
+        }
+        (active_ms > 0.0).then_some(active_ms + loop_gap)
+    }
+
+    /// Draws a screen-space effect's first frame, without additive shine parts.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_screen_still(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        center: Vec2,
+        scale: f32,
+    ) {
+        self.draw_parts(
+            vfs,
+            gfx,
+            f,
+            name,
+            Vec3::ONE,
+            Mat4::IDENTITY,
+            0.0,
+            center,
+            scale,
+            None,
+            0.0,
+            false,
+            0.0,
+            1.0,
+            true,
         );
     }
 
@@ -379,6 +439,7 @@ impl EffectDb {
             repeat,
             0.0,
             1.0,
+            false,
         );
     }
 
@@ -411,6 +472,7 @@ impl EffectDb {
             false,
             fade_ms,
             1.0,
+            false,
         );
     }
 
@@ -431,7 +493,7 @@ impl EffectDb {
     ) {
         self.draw_parts(
             vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now,
-            true, 0.0, 1.0,
+            true, 0.0, 1.0, false,
         );
     }
 
@@ -452,6 +514,7 @@ impl EffectDb {
         repeat: bool,
         fade_ms: f64,
         alpha: f32,
+        skip_additive: bool,
     ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
             return;
@@ -481,6 +544,11 @@ impl EffectDb {
             .any(|lucky| name.eq_ignore_ascii_case(lucky));
 
         for part in &def.parts {
+            // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
+            let additive = matches!(part.adb, 2 | 7);
+            if skip_additive && additive {
+                continue;
+            }
             // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
             let clamp_uv = name == "assassin" && part.effect != 18756;
             let Some(tex) = self.textures.get(&(part.texture as u64)) else {
@@ -520,8 +588,6 @@ impl EffectDb {
             } else {
                 1.0
             } * alpha;
-            // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
-            let additive = matches!(part.adb, 2 | 7);
             let blend = match (gamma, additive) {
                 (false, false) => Blend::Over,
                 (false, true) => Blend::Add,
