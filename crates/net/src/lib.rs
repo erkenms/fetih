@@ -167,6 +167,16 @@ pub enum BankSlot {
     Tab(usize, usize),
 }
 
+pub const MIN_DONATION: u32 = 30_000;
+pub const TOP_DONORS: usize = 50;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Donor {
+    pub name: String,
+    pub total: u64,
+    pub woman: bool,
+}
+
 /// A hero as the server keeps it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
@@ -183,6 +193,7 @@ pub struct Hero {
     pub hp: u32,
     pub mp: u32,
     pub silver: u32,
+    pub donated: u64,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -587,6 +598,7 @@ pub enum Up {
         option: u8,
         input: String,
     },
+    Donate(u32),
     Bank(BankAction),
     /// Buy one stack of `item` from shop NPC `npc`.
     ShopBuy {
@@ -733,6 +745,7 @@ pub enum Down {
     Entered(MapId),
     Appear {
         id: u32,
+        donated: u64,
         name: String,
         role: Role,
         profession: u8,
@@ -1022,6 +1035,12 @@ pub enum Down {
         items: Vec<u32>,
     },
     ShopClose,
+    Nobility {
+        top: Vec<Donor>,
+        rank: usize,
+        total: u64,
+    },
+    Donated(u32, u64),
     BankOpen(Bank),
     BankUpdate(Bank),
     /// The portals on the map entered, and again whenever a game master changes them.

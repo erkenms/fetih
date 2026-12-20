@@ -74,6 +74,7 @@ struct Sent {
 
 /// Another hero.
 pub struct Peer {
+    pub donated: u64,
     pub id: u32,
     pub name: String,
     pub hero: Hero,
@@ -965,6 +966,12 @@ impl Game {
             }
             Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
+            Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
+            Down::Donated(id, total) => {
+                if let Some(peer) = o.peer_mut(id) {
+                    peer.donated = total;
+                }
+            }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
             Down::BankUpdate(bank) => self.ui.update_bank(bank),
             Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
@@ -1521,6 +1528,7 @@ impl Game {
                 }
             }
             Down::Appear {
+                donated,
                 id,
                 name,
                 role,
@@ -1562,6 +1570,7 @@ impl Game {
                     hero.gesture(gesture, now, &self.vfs, &self.db, &mut model);
                 }
                 o.peers.push(Peer {
+                    donated,
                     id,
                     name,
                     hero,
@@ -1815,6 +1824,9 @@ impl Game {
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });
         }
+        if let Some(amount) = self.ui.nobility.pending.take() {
+            o.send(Up::Donate(amount));
+        }
         for act in self.ui.bank_acts.drain(..) {
             o.send(Up::Bank(act));
         }
@@ -1895,6 +1907,7 @@ mod tests {
         let step = glam::IVec2::new(1, -1);
         g.apply(
             net::Down::Appear {
+                donated: 0,
                 id: 2,
                 name: "Rival".into(),
                 role: net::Role::Player,
@@ -2043,6 +2056,7 @@ mod tests {
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(
             Down::Appear {
+                donated: 0,
                 id: 2,
                 name: "Rival".into(),
                 role: net::Role::Player,

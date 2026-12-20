@@ -14,6 +14,21 @@ impl Db {
         Ok(Self(store::open(path)?))
     }
 
+    pub fn donors(&self) -> Result<Vec<net::Donor>> {
+        let mut stmt = self.0.prepare(
+            "SELECT name, donated, body FROM hero WHERE donated > 0 ORDER BY donated DESC, name COLLATE BINARY"
+        )?;
+        Ok(stmt
+            .query_map([], |row| {
+                Ok(net::Donor {
+                    name: row.get(0)?,
+                    total: row.get(1)?,
+                    woman: row.get::<_, u32>(2)? <= 2,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn publish_status(&self, online: usize) -> Result<()> {
         self.0.execute(
             "INSERT OR REPLACE INTO game_status VALUES (1, ?, unixepoch())",
@@ -184,7 +199,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body, tree
+                    subclasses, study, bank, body, tree, donated
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -206,6 +221,7 @@ impl Db {
                         hp: r.get(7)?,
                         mp: r.get(8)?,
                         silver: r.get(9)?,
+                        donated: r.get(23)?,
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -287,12 +303,12 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20, tree = ?21 WHERE name = ?1",
+                study = ?19, bank = ?20, tree = ?21, donated = ?22 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree)],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

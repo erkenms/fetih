@@ -5089,7 +5089,7 @@ impl Game {
         );
         if !self.hero.dead() {
             let cards = ui::cards::of(&self.status, now);
-            let lucky = self.ui.show_cards(gfx, f, cards);
+            let lucky = self.ui.show_cards(gfx, f, cards, self.hero.body <= 2);
             self.effects
                 .draw_screen(&self.vfs, gfx, f, "Lucky", lucky, 1.0, now, true);
         }
@@ -5227,6 +5227,8 @@ impl Game {
             let head = to_screen(p.hero.bubble_world_pos());
             let top = Vec2::new(head.x, head.y - line);
             let (color, shadow) = name_colors(p.hero.infamy, now);
+            self.ui
+                .noble_badge(gfx, &mut self.ui_frame, &p.name, p.donated, top);
             self.ui.role_name(
                 gfx,
                 &mut self.ui_frame,
@@ -7963,6 +7965,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         net::send(&mut s, &roster).unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
+            donated: 0,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,

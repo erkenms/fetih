@@ -23,6 +23,7 @@ pub const PRAY: &str = "card pray";
 pub enum Face {
     /// Drawn by the game: its picture is an effect.
     Lucky,
+    Nobility,
     /// A section of `ani/effect.ani`.
     Picture(&'static str),
     Skill(u32),
@@ -39,11 +40,18 @@ pub struct Card {
 pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     use Face::*;
     let named = |id: u32| data::get().skill_of(id).map_or("", |s| &s.name).to_string();
-    let mut cards = vec![Card {
-        face: Lucky,
-        name: data::text("lucky_time").into(),
-        left: Some(st.luck.left(now)).filter(|&left| left > 0.0),
-    }];
+    let mut cards = vec![
+        Card {
+            face: Lucky,
+            name: data::text("lucky_time").into(),
+            left: Some(st.luck.left(now)).filter(|&left| left > 0.0),
+        },
+        Card {
+            face: Nobility,
+            name: data::text("nobility").into(),
+            left: None,
+        },
+    ];
     let mut add = |face, name: String, until: Option<f64>| {
         if until.is_none_or(|until| now < until) {
             cards.push(Card {
@@ -102,12 +110,19 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
 
 impl Ui {
     /// Draws `cards`, and says where the Lucky Time card's effect plays.
-    pub(crate) fn show_cards(&mut self, gfx: &mut Gfx, f: &mut Frame, cards: Vec<Card>) -> Vec2 {
+    pub(crate) fn show_cards(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        cards: Vec<Card>,
+        woman: bool,
+    ) -> Vec2 {
         let size = Vec2::splat(CELL);
         for (i, card) in cards.iter().enumerate() {
             let at = AT + STEP * Vec2::new((i % ACROSS) as f32, (i / ACROSS) as f32);
             let path = match card.face {
                 Face::Lucky => None,
+                Face::Nobility => self.card_pictures.get(self.nobility.card(woman)).cloned(),
                 Face::Picture(section) => self.card_pictures.get(section).cloned(),
                 Face::Skill(id) => self.picture(&Magic::icon(id), 0).map(str::to_owned),
             };
@@ -118,12 +133,19 @@ impl Ui {
                 };
                 super::draw_part(gfx, f, &path, at, size, part);
             }
-            let key = if card.face == Face::Lucky {
+            let key = if card.face == Face::Nobility {
+                "noble-open".into()
+            } else if card.face == Face::Lucky {
                 PRAY.into()
             } else {
                 format!("card {i}")
             };
-            self.hot.push((key, at, size, card.face == Face::Lucky));
+            self.hot.push((
+                key,
+                at,
+                size,
+                matches!(card.face, Face::Nobility | Face::Lucky),
+            ));
         }
         self.cards = cards;
         AT + size / 2.0 - LUCKY_OFF
@@ -172,10 +194,15 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 13);
+        assert_eq!(cards.len(), 14);
         for card in cards {
             let path = match card.face {
                 Face::Lucky => continue,
+                Face::Nobility => game
+                    .ui
+                    .card_pictures
+                    .get(game.ui.nobility.card(false))
+                    .cloned(),
                 Face::Picture(section) => game.ui.card_pictures.get(section).cloned(),
                 Face::Skill(id) => game.ui.picture(&Magic::icon(id), 0).map(str::to_owned),
             };
@@ -196,11 +223,11 @@ mod tests {
             ..Default::default()
         };
         let faces = |st: &_, now| of(st, now).iter().map(|c| c.face).collect::<Vec<_>>();
-        assert_eq!(faces(&st, 0.0).len(), 4);
-        assert_eq!(faces(&st, 1000.0).len(), 3);
-        assert_eq!(of(&st, 500.0)[1].left, Some(1500.0));
+        assert_eq!(faces(&st, 0.0).len(), 5);
+        assert_eq!(faces(&st, 1000.0).len(), 4);
+        assert_eq!(of(&st, 500.0)[2].left, Some(1500.0));
         st.counter_kill = false;
-        assert!(faces(&st, 2000.0) == [Face::Lucky]);
+        assert!(faces(&st, 2000.0) == [Face::Lucky, Face::Nobility]);
         assert_eq!(of(&st, 2000.0)[0].left, None);
         st.luck = rules::status::Luck::new(5000.0, 2000.0);
         assert_eq!(of(&st, 3000.0)[0].left, Some(4000.0));

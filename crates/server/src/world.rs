@@ -576,6 +576,7 @@ impl Player {
 pub struct World {
     vfs: Vfs,
     db: Db,
+    donors: Vec<net::Donor>,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
@@ -656,6 +657,7 @@ impl World {
         let map_revives = data::get().maps().map(|(id, m)| (id, m.revive)).collect();
         let mut world = Self {
             vfs,
+            donors: db.donors()?,
             db,
             kinds,
             spawns,
@@ -951,6 +953,7 @@ impl World {
         let p = &self.players[&id];
         Down::Appear {
             id,
+            donated: p.hero.donated,
             name: p.hero.name.clone(),
             role: p.hero.role,
             profession: p.hero.profession,
@@ -1124,6 +1127,7 @@ impl World {
         }
         player.tell(Down::Entered(map));
         player.tell(Down::Portals(self.portals(map)));
+        self.send_nobility(&player);
         if player.hero.role.commands() {
             player.tell(self.editable(map));
         }
@@ -1803,6 +1807,66 @@ impl World {
         let p = self.players.get_mut(&id).unwrap();
         (p.hero, p.dirty) = (hero, false);
         p.inventory();
+    }
+
+    // Equal totals sort by exact hero name, including after a restart.
+    fn donor_index(&self, hero: &net::Hero) -> usize {
+        self.donors.partition_point(|d| {
+            d.total > hero.donated || (d.total == hero.donated && d.name < hero.name)
+        })
+    }
+
+    fn send_nobility(&self, p: &Player) {
+        let rank = if p.hero.donated == 0 {
+            0
+        } else {
+            self.donor_index(&p.hero) + 1
+        };
+        p.tell(Down::Nobility {
+            top: self.donors.iter().take(net::TOP_DONORS).cloned().collect(),
+            rank,
+            total: p.hero.donated,
+        });
+    }
+
+    fn donate(&mut self, id: u32, amount: u32) {
+        let p = &self.players[&id];
+        if p.trade.is_some() || p.dead() {
+            return;
+        }
+        if amount < net::MIN_DONATION {
+            p.notice("donation_min");
+            return;
+        }
+        if amount > p.hero.silver {
+            p.notice(NO_SILVER);
+            return;
+        }
+        let previous = (p.hero.donated > 0).then(|| self.donor_index(&p.hero));
+        if !self.edit_items(id, |hero| {
+            hero.silver -= amount;
+            hero.donated += u64::from(amount);
+            true
+        }) {
+            return;
+        }
+        if let Some(i) = previous {
+            self.donors.remove(i);
+        }
+        let hero = &self.players[&id].hero;
+        let index = self.donor_index(hero);
+        self.donors.insert(
+            index,
+            net::Donor {
+                name: hero.name.clone(),
+                total: hero.donated,
+                woman: hero.body <= 2,
+            },
+        );
+        self.tell_watchers(id, Down::Donated(id, hero.donated));
+        for player in self.players.values() {
+            self.send_nobility(player);
+        }
     }
 
     fn team_members(&self, leader: u32) -> Vec<u32> {
@@ -2621,6 +2685,7 @@ impl World {
                     .collect();
                 self.run_npc(conn, npc_id, option, &clean);
             }
+            Up::Donate(amount) => self.donate(conn, amount),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
                 if p.dead()
@@ -4117,6 +4182,41 @@ mod tests {
         assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.len() == 1 && members[0].id == 2)));
         world.handle(2, Up::Team(TeamAction::Dismiss));
         assert_eq!(world.players[&2].team, None);
+    }
+
+    #[test]
+    fn donations_pay_once_and_rank_offline_heroes() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let first = join(&mut world, 1, "First");
+        let second = join(&mut world, 2, "Second");
+        world.players.get_mut(&1).unwrap().hero.silver = 300_000;
+        world.players.get_mut(&2).unwrap().hero.silver = 330_000;
+        for amount in [0, 29_999, 300_001] {
+            world.handle(1, Up::Donate(amount));
+        }
+        assert_eq!(world.players[&1].hero.silver, 300_000);
+        assert!(world.donors.is_empty());
+        world.handle(1, Up::Donate(30_000));
+        world.handle(1, Up::Donate(270_000));
+        world.handle(1, Up::Donate(30_000));
+        let saved = world.db.hero("First").unwrap().unwrap();
+        assert_eq!((saved.silver, saved.donated), (0, 300_000));
+        assert!(
+            second
+                .try_iter()
+                .any(|m| matches!(m, Down::Donated(1, 300_000)))
+        );
+        world.handle(2, Up::Donate(300_000));
+        assert_eq!(world.donors[0].name, "First");
+        world.handle(2, Up::Donate(30_000));
+        assert!(first.try_iter().any(|m| matches!(m, Down::Nobility {rank: 2, total: 300_000, top} if top[0].name == "Second")));
+        world.players.clear();
+        let donors = world.db.donors().unwrap();
+        assert_eq!(donors.len(), 2);
+        assert_eq!(donors[0].name, "Second");
+        assert_eq!(donors[1].total, 300_000);
     }
 
     #[test]

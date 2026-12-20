@@ -24,6 +24,7 @@ use crate::world::World;
 mod bank;
 pub mod bar;
 pub mod cards;
+mod nobility;
 pub mod profile;
 mod subclass;
 mod tree;
@@ -190,7 +191,8 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
+    ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("153", &["153"]),
@@ -1212,6 +1214,7 @@ enum ChatFocus {
     Whisper(usize),
     BankName,
     BankSilver,
+    Donation,
     TradeSilver,
     NpcInput,
     TreeSearch,
@@ -1935,6 +1938,7 @@ pub struct Ui {
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
     bank: Option<bank::BankUi>,
+    pub nobility: nobility::Nobility,
     pub bank_acts: Vec<net::BankAction>,
     shop: Option<ShopUi>,
     /// The shop or bank opened the bag, so the bag closes with it.
@@ -2061,6 +2065,8 @@ impl Ui {
             }
         }
         for (key, x, y, w, h) in [
+            ("0-noble", 100., 50., 684., 512.),
+            ("noble-amount", 106., 161., 105., 20.),
             ("0-bank", 32., 45., 462., 524.),
             ("bank-name", 0., 0., 103., 18.),
             ("bank-silver", 185., 0., 119., 22.),
@@ -2381,6 +2387,7 @@ impl Ui {
             npc_dialog: None,
             npc_replies: Vec::new(),
             bank: None,
+            nobility: Default::default(),
             bank_acts: vec![],
             shop: None,
             shop_bag: false,
@@ -2791,6 +2798,7 @@ impl Ui {
         self.trade_window(gfx, f, dpi, now);
         self.shop_window(gfx, f, dpi);
         self.bank_window(gfx, f, dpi, now);
+        self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
         self.subclass_window(gfx, f, dpi);
         self.tree_window(gfx, f, hero, dpi);
@@ -3398,6 +3406,7 @@ impl Ui {
             || std::mem::take(&mut self.picking_trader)
             || self.picking_team.take().is_some()
             || self.tree.take().is_some()
+            || self.nobility.page.take().is_some()
         {
             return;
         }
@@ -3777,6 +3786,7 @@ impl Ui {
             ChatFocus::Message => Some(&mut self.chat_input),
             ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
             ChatFocus::BankName => self.bank.as_mut().map(|b| &mut b.name),
+            ChatFocus::Donation => self.nobility.amount.as_mut(),
             ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
             ChatFocus::TradeSilver => self.trade.as_mut().map(|t| &mut t.silver_input),
             ChatFocus::NpcInput => self.npc_dialog.as_mut().map(|d| &mut d.input),
@@ -3788,7 +3798,7 @@ impl Ui {
     pub fn chat_text(&mut self, s: &str) {
         let digits_only = matches!(
             self.chat_focus,
-            ChatFocus::TradeSilver | ChatFocus::BankSilver
+            ChatFocus::TradeSilver | ChatFocus::BankSilver | ChatFocus::Donation
         );
         if let Some(input) = self.active_input() {
             if digits_only {
@@ -3830,6 +3840,10 @@ impl Ui {
                         "bank-deposit"
                     });
                     self.chat_focus = ChatFocus::None;
+                    true
+                }
+                ChatFocus::Donation => {
+                    self.noble_click("noble-give");
                     true
                 }
                 ChatFocus::TradeSilver => {
@@ -5272,7 +5286,10 @@ impl Ui {
             (data::text("role_spouse"), "—"),
             (data::text("role_guild"), "—"),
             (data::text("role_position"), "—"),
-            (data::text("role_title"), "—"),
+            (
+                data::text("role_title"),
+                self.nobility.title(hero.body <= 2),
+            ),
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
             kit::line(
@@ -6247,6 +6264,10 @@ impl Ui {
             }
             _ => {}
         }
+        if self.hit(self.mouse) == Some("noble-open") {
+            self.text_tip(gfx, f, &self.nobility.tip(hero.body <= 2), dpi);
+            return;
+        }
         if let Some(tip) = self.card_tip() {
             self.text_tip(gfx, f, &tip, dpi);
             return;
@@ -6860,6 +6881,10 @@ impl Ui {
 
     /// What clicking a control does; scripts call it by the control's GUI.ini name.
     pub fn activate(&mut self, key: &str) -> Hit {
+        if key.starts_with("noble-") {
+            self.noble_click(key);
+            return Hit::Click;
+        }
         if let (Some(k), Some(id)) = (
             self.chooser,
             key.strip_prefix("choose ").and_then(|id| id.parse().ok()),
