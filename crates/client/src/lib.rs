@@ -5177,23 +5177,28 @@ impl Game {
                 best.map(|(_, h)| h)
             })
             .flatten();
-        if let Some(Hovered::Monster(i)) = hovered_role {
-            let m = &self.monsters[i];
+        let on_screen = |head: Vec2| {
+            head.x >= -100.0 && head.x <= screen.x + 100.0 && head.y >= 0.0 && head.y <= screen.y + 40.0
+        };
+        let draw_monster_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
             // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
             // guards).
             let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
+            if !on_screen(head) {
+                return;
+            }
             let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
             let at = Vec2::new(
                 head.x - snap(size.x * dpi / 2.0),
                 head.y - snap(4.0 * dpi) - size.y,
             );
-            kit::fill(gfx, &mut self.ui_frame, at, size, argb(0x557f7f7f));
+            kit::fill(gfx, ui_frame, at, size, argb(0x557f7f7f));
             let fill = snap(size.x * dpi * m.hp as f32 / m.kind.life as f32);
             kit::fill(
                 gfx,
-                &mut self.ui_frame,
+                ui_frame,
                 at,
                 Vec2::new(fill, size.y),
                 argb(0xffb80303),
@@ -5219,22 +5224,49 @@ impl Game {
             let top = Vec2::new(head.x, at.y - snap((gap + text::PX) * dpi));
             self.ui.role_name(
                 gfx,
-                &mut self.ui_frame,
+                ui_frame,
                 &m.kind.name,
                 argb(color),
                 argb(shadow),
                 top,
                 dpi,
             );
+        };
+        let draw_player_tag = |gfx: &mut Gfx,
+                               ui_frame: &mut gfx::Frame,
+                               anchor: Vec2,
+                               name: &str,
+                               infamy: net::Infamy,
+                               donated: u64| {
+            let head = to_screen(anchor);
+            if !on_screen(head) {
+                return;
+            }
+            let top = Vec2::new(head.x, head.y - line);
+            let (color, shadow) = name_colors(infamy, now);
+            self.ui
+                .noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            self.ui.role_name(
+                gfx,
+                ui_frame,
+                name,
+                argb(color),
+                argb(shadow),
+                top,
+                dpi,
+            );
+        };
+        // Names are always on by default (like `CPlayer::s_bShowName`); draw the hovered role last
+        // so it stays readable when tags overlap.
+        for (i, m) in self.monsters.iter().enumerate() {
+            if m.alive() && !matches!(hovered_role, Some(Hovered::Monster(h)) if h == i) {
+                draw_monster_tag(gfx, &mut self.ui_frame, m);
+            }
         }
         // NPC names always show above their heads in yellow.
         for n in &self.online.npcs {
             let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
-            if head.x >= -100.0
-                && head.x <= screen.x + 100.0
-                && head.y >= 0.0
-                && head.y <= screen.y + 40.0
-            {
+            if on_screen(head) {
                 let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
                 self.ui.role_name(
                     gfx,
@@ -5247,40 +5279,54 @@ impl Game {
                 );
             }
         }
-        // A hovered player's name (peer or self), coloured by its crimes, with its nobility badge.
-        let player_tag = match hovered_role {
-            Some(Hovered::Peer(i)) => {
-                let p = &self.online.peers[i];
-                Some((
+        for (i, p) in self.online.peers.iter().enumerate() {
+            if !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i) {
+                draw_player_tag(
+                    gfx,
+                    &mut self.ui_frame,
                     p.hero.bubble_world_pos(),
-                    p.name.as_str(),
+                    &p.name,
                     p.hero.infamy,
                     p.donated,
-                ))
+                );
             }
-            Some(Hovered::Hero) => Some((
-                self.hero.bubble_world_pos(),
-                self.hero.name.as_str(),
-                self.hero.infamy,
-                self.ui.nobility.total,
-            )),
-            _ => None,
-        };
-        if let Some((anchor, name, infamy, donated)) = player_tag {
-            let head = to_screen(anchor);
-            let top = Vec2::new(head.x, head.y - line);
-            let (color, shadow) = name_colors(infamy, now);
-            self.ui
-                .noble_badge(gfx, &mut self.ui_frame, name, donated, top, dpi);
-            self.ui.role_name(
+        }
+        if !matches!(hovered_role, Some(Hovered::Hero)) {
+            draw_player_tag(
                 gfx,
                 &mut self.ui_frame,
-                name,
-                argb(color),
-                argb(shadow),
-                top,
-                dpi,
+                self.hero.bubble_world_pos(),
+                &self.hero.name,
+                self.hero.infamy,
+                self.ui.nobility.total,
             );
+        }
+        match hovered_role {
+            Some(Hovered::Monster(i)) => {
+                draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
+            }
+            Some(Hovered::Peer(i)) => {
+                let p = &self.online.peers[i];
+                draw_player_tag(
+                    gfx,
+                    &mut self.ui_frame,
+                    p.hero.bubble_world_pos(),
+                    &p.name,
+                    p.hero.infamy,
+                    p.donated,
+                );
+            }
+            Some(Hovered::Hero) => {
+                draw_player_tag(
+                    gfx,
+                    &mut self.ui_frame,
+                    self.hero.bubble_world_pos(),
+                    &self.hero.name,
+                    self.hero.infamy,
+                    self.ui.nobility.total,
+                );
+            }
+            None => {}
         }
         if let Some(left) = self.hero.revive_ms(now) {
             self.ui
