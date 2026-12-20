@@ -16,6 +16,9 @@ const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
 /// the low-poly back of the head on starter/naked bodies.
 const HEAD_DEPTH_BIAS: f32 = 1.2;
 
+/// The Ninja's scythe, a blade on a chain (`CRole::IsEquipHook`).
+const SCYTHE: u32 = 511;
+
 /// NPC action IDs loaded from `npc.ini` (`StandByMotion`, `RestMotion`, `BlazeMotion`).
 pub const NPC_STANDBY: u32 = 100;
 pub const NPC_REST: u32 = 101;
@@ -50,6 +53,8 @@ pub struct RoleDb {
     mount: HashMap<u32, Vec<Part>>,
     /// `BodyMotionTrans.ini *Look`: a body without motions of its own borrows another's.
     motion_looks: HashMap<u32, u32>,
+    /// `BodyMotionTrans.ini *WeaponMotion`: stance * 10000 + action, and what stands in for it.
+    motion_stances: HashMap<u32, u32>,
     /// `npc.ini` `[NpcType<look>]`: `SimpleObjID` + standby/rest/blaze motions.
     npcs: HashMap<u32, NpcSpec>,
     figures: HashMap<u32, NpcFigure>,
@@ -84,6 +89,7 @@ impl RoleDb {
 
     pub fn load(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
+        let trans = vfs.read("ini/BodyMotionTrans.ini").unwrap_or_default();
         Ok(Self {
             objects: dbc::PathTable::parse(read("ini/3DObj.dbc")?, false)?,
             textures: dbc::PathTable::parse(read("ini/3DTexture.dbc")?, false)?,
@@ -106,10 +112,8 @@ impl RoleDb {
                 .map(|data| dbc::parts(&data))
                 .transpose()?
                 .unwrap_or_default(),
-            motion_looks: vfs
-                .read("ini/BodyMotionTrans.ini")
-                .map(|d| motion_looks(&d))
-                .unwrap_or_default(),
+            motion_looks: motion_trans(&trans, "*Look"),
+            motion_stances: motion_trans(&trans, "*WeaponMotion"),
             npcs: vfs
                 .read("ini/npc.ini")
                 .map(|d| parse_npcs(&d))
@@ -174,6 +178,7 @@ impl RoleDb {
     // GetWeaponMotion uses the item and body, with 999 for a shared body and 9999 for a shared action.
     // It falls back to the item's quality-free id, never to another item: a bow with no motion
     // of its own (500330 and up) stays still, as 500000's would pull it off the hand.
+    // A rider's weapon looks among the mounted motions first.
     fn weapon_motion(
         &self,
         vfs: &Vfs,
@@ -181,27 +186,31 @@ impl RoleDb {
         id: Option<u32>,
         action: u32,
         partner: u32,
+        mounted: bool,
     ) -> Vec<Motion> {
         let Some(id) = id else { return Vec::new() };
         let body = (look % 1000) as u64 * 10_000;
-        for id in [id, id / 10 * 10] {
-            let base = id as u64 * 10_000_000;
-            for key in [
-                base + body + action as u64,
-                base + 999 * 10_000 + action as u64,
-                base + body + partner as u64,
-                base + 999 * 10_000 + partner as u64,
-                base + body + 9999,
-                base + 999 * 10_000 + 9999,
-            ] {
-                if let Some(c3) = self
-                    .weapon_motions
-                    .get(&key)
-                    .and_then(|path| vfs.read(path))
-                    .and_then(|data| C3::parse(&data).ok())
-                    && !c3.motions.is_empty()
-                {
-                    return c3.motions;
+        let riding = mounted.then_some(100_000_000_000_000);
+        for seat in riding.into_iter().chain([0]) {
+            for id in [id, id / 10 * 10] {
+                let base = seat + id as u64 * 10_000_000;
+                for key in [
+                    base + body + action as u64,
+                    base + 999 * 10_000 + action as u64,
+                    base + body + partner as u64,
+                    base + 999 * 10_000 + partner as u64,
+                    base + body + 9999,
+                    base + 999 * 10_000 + 9999,
+                ] {
+                    if let Some(c3) = self
+                        .weapon_motions
+                        .get(&key)
+                        .and_then(|path| vfs.read(path))
+                        .and_then(|data| C3::parse(&data).ok())
+                        && !c3.motions.is_empty()
+                    {
+                        return c3.motions;
+                    }
                 }
             }
         }
@@ -503,10 +512,22 @@ impl Model {
         self.armor
     }
 
-    pub fn glow_parts(&self) -> [(&'static str, Option<u32>); 3] {
+    /// `CRole::SetActionData` puts the scythe away in gestures: its chain has no motion for them.
+    fn stows_weapon(&self, action: u32) -> bool {
+        self.stance == SCYTHE
+            && matches!(
+                action,
+                1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | 270 | 271
+            )
+    }
+
+    pub fn glow_parts(&self, action: u32) -> [(&'static str, Option<u32>); 3] {
         [
             ("body", (self.armor != 0).then_some(self.armor)),
-            ("r_weapon", self.right_id),
+            (
+                "r_weapon",
+                self.right_id.filter(|_| !self.stows_weapon(action)),
+            ),
             ("l_weapon", self.left_id),
         ]
     }
@@ -569,10 +590,16 @@ impl Model {
 
     fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
         let (look, stance) = (self.look, self.stance);
+        // The scythe's chain only fits the body motion the client pairs it with.
+        let stand_in = (stance == SCYTHE)
+            .then(|| db.motion_stances.get(&(stance * 10_000 + action)))
+            .flatten()
+            .map(|key| (key / 10_000, key % 10_000));
         self.clips
             .entry(action)
             .or_insert_with(|| {
                 let partner = match (stance, action) {
+                    (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
                     (676 | 677, 404 | 620) => 401,
                     (676 | 677, 630) => 300,
                     (_, 110 | 120) => action + 1,
@@ -583,9 +610,9 @@ impl Model {
                 let fallback = match stance {
                     // 5939 keeps Twilight Dance and Shadow Clone only in 679.
                     678 if action == 951 => 679,
-                    672 | 511 if action == 953 => 679,
+                    672 if action == 953 => 679,
                     672 | 679 if matches!(action, 904 | 905) => 612,
-                    672 | 679 | 511 if matches!(action, 909 | 910) => 601,
+                    672 | 679 if matches!(action, 909 | 910) => 601,
                     400..=499 => 410,
                     // These weapons share the spear's body clips in 3dmotion.ini.
                     530 | 561 | 562 | 580 => 560,
@@ -596,6 +623,15 @@ impl Model {
                     _ => stance,
                 };
                 let find_body = |mount: Option<u32>| {
+                    let load = |s, a| {
+                        let path = db.motion_path(look, s, a, mount)?;
+                        C3::parse(&vfs.read(path)?).ok()
+                    };
+                    if let Some((s, a)) = stand_in
+                        && let Some(c3) = load(stance, action).or_else(|| load(s, a))
+                    {
+                        return Some(c3);
+                    }
                     let attacks = matches!(action, 401..=409);
                     let extra = if mount.is_some() && matches!(stance, 400..=499) {
                         422
@@ -608,10 +644,7 @@ impl Model {
                         } else {
                             [action, partner, action]
                         };
-                        acts.into_iter().find_map(|a| {
-                            let path = db.motion_path(look, s, a, mount)?;
-                            C3::parse(&vfs.read(path)?).ok()
-                        })
+                        acts.into_iter().find_map(|a| load(s, a))
                     })
                 };
                 // Never fall back to unmounted clips when mounted: an unmounted standing pose on
@@ -632,7 +665,8 @@ impl Model {
                 let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
                 // A strong steed's charge (713) has fewer frames than its rider's; the two end together.
                 mount.iter_mut().for_each(|m| m.stretch(frames));
-                let weapon = |id| db.weapon_motion(vfs, look, id, action, partner);
+                let weapon =
+                    |id| db.weapon_motion(vfs, look, id, action, partner, self.mount_id.is_some());
                 let mut clip = Clip {
                     frames,
                     tracks: c3.motions,
@@ -766,7 +800,8 @@ impl Model {
             ("l_weapon", &self.left, left, clip.map(|c| &c.left)),
             ("r_weapon", &self.right, hand, clip.map(|c| &c.right)),
         ];
-        for (part, list, root, tracks) in weapons {
+        let stowed = self.stows_weapon(pose.action);
+        for (part, list, root, tracks) in weapons.into_iter().filter(|_| !stowed) {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks
                     .and_then(|tracks| tracks.get(i))
@@ -1289,10 +1324,10 @@ fn smooth(
     indices.len() - start_indices
 }
 
-fn motion_looks(data: &[u8]) -> HashMap<u32, u32> {
+fn motion_trans(data: &[u8], section: &str) -> HashMap<u32, u32> {
     let text: String = data.iter().map(|&b| b as char).collect();
     text.lines()
-        .skip_while(|l| !l.starts_with("*Look"))
+        .skip_while(|l| !l.starts_with(section))
         .skip(1)
         .take_while(|l| !l.starts_with('*'))
         .filter_map(|l| {
@@ -1713,6 +1748,57 @@ fn melee_clips_stay_in_the_equipped_stance() {
             "511 missing weapon motion for action {action}"
         );
     }
+    // It's put away in gestures, but not while sitting.
+    let mut drawn = |action| {
+        let pose = Pose {
+            action,
+            frame: 0.0,
+            facing_deg: 0.0,
+            feet: Vec2::ZERO,
+            lift: 0.0,
+            ground: 0.0,
+            scale: ROLE_SCALE,
+            r_weapon_scale: 1.0,
+        };
+        scythe.clip(&vfs, &db, action).unwrap();
+        let mut batches = Vec::new();
+        scythe.build(
+            &pose,
+            &Graphics::default(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut batches,
+        );
+        batches.len()
+    };
+    let armed = drawn(100);
+    assert_eq!(drawn(250), armed);
+    assert!([1, 150, 190, 230, 270].iter().all(|&a| drawn(a) < armed));
+    // Riding, its chain has motions of its own, the charge's too.
+    let mut rider = Model::load(
+        &vfs,
+        &db,
+        &Look {
+            body: 3,
+            armor: 135300,
+            head: 0,
+            stance: 511,
+            right: Some(511309),
+            left: None,
+            mount: Some(rules::gear::steed_mount_id(300172)),
+        },
+    )
+    .unwrap();
+    for action in [100, 110, 120, 130, 250, 401, 713] {
+        let clip = rider.clip(&vfs, &db, action).unwrap();
+        assert!(!clip.right.is_empty(), "riding {action}");
+    }
+    let chain = |model: &mut Model| {
+        let mut pose = Vec::new();
+        model.clip(&vfs, &db, 100).unwrap().right[0].pose(0.0, &mut pose);
+        pose
+    };
+    assert_ne!(chain(&mut rider), chain(&mut scythe));
     // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
     let mut trojan = Model::load(
         &vfs,
