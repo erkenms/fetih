@@ -805,7 +805,7 @@ pub struct Gfx {
 
 const ATLAS_SIZE: u32 = 1024;
 pub const GLYPH_ATLAS: &str = "glyph_atlas";
-const WATER_BLOCK: u32 = 8;
+const WATER_BLOCK: u32 = 4;
 const WATER_SKY_SIZE: u32 = 256;
 const WATER_SKY_PAD: f32 = 1800.0;
 const CLOUD_SHADE_SIZE: u32 = 512;
@@ -814,7 +814,7 @@ struct WaterMask {
     map: net::MapId,
     group: wgpu::BindGroup,
     size: (u32, u32),
-    /// 8x8 cell occupancy grid for skipping dry screen regions in water passes.
+    /// 4x4 cell occupancy grid for skipping dry screen regions in water passes.
     blocks: Vec<bool>,
     blocks_w: u32,
     blocks_h: u32,
@@ -2821,20 +2821,18 @@ fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, Vec<bool>, u32, 
                 }
             }
             let mut near_north_bank = 0u8;
-            if r != 0 && g <= 96 {
+            // Production samples `mask` with a repeating sampler, while `g` is a non-wrapping
+            // shore distance. Always check boundary cells using wrapped coordinates.
+            let near_edge = x <= 3 || y <= 3 || x + 1 >= w || y + 1 >= h;
+            if r != 0 && (g <= 96 || near_edge) {
                 'bank: for dy in -3i32..=1 {
                     for dx in -3i32..=1 {
                         if (dx - dy).abs() > 2 {
                             continue;
                         }
-                        let tx = x as i32 + dx;
-                        let ty = y as i32 + dy;
-                        if tx < 0
-                            || ty < 0
-                            || tx >= w as i32
-                            || ty >= h as i32
-                            || raw[(ty as usize * w + tx as usize) * 2] == 0
-                        {
+                        let tx = (x as i32 + dx).rem_euclid(w as i32) as usize;
+                        let ty = (y as i32 + dy).rem_euclid(h as i32) as usize;
+                        if raw[(ty * w + tx) * 2] == 0 {
                             near_north_bank = 255;
                             break 'bank;
                         }
@@ -2920,8 +2918,6 @@ fn water_block_quads_grid(
         let sy = (wy - camera.origin.y) * camera.scale;
         [sx * inv_w - 1.0, 1.0 - sy * inv_h]
     };
-    let block_cov = (WATER_BLOCK * WATER_BLOCK) as f32 * 1024.0 * camera.scale * camera.scale
-        / (size.0 as f32 * size.1 as f32);
     let mut cov = 0.0f32;
     for by in by0..=by1 {
         let row = (by * blocks_w) as usize;
@@ -2960,18 +2956,53 @@ fn water_block_quads_grid(
             let p1 = cell_to_ndc(x1, y0);
             let p2 = cell_to_ndc(x1, y1);
             let p3 = cell_to_ndc(x0, y1);
-            let min_x = p0[0].min(p1[0]).min(p2[0]).min(p3[0]);
-            let max_x = p0[0].max(p1[0]).max(p2[0]).max(p3[0]);
-            let min_y = p0[1].min(p1[1]).min(p2[1]).min(p3[1]);
-            let max_y = p0[1].max(p1[1]).max(p2[1]).max(p3[1]);
-            if max_x < -1.0 || min_x > 1.0 || max_y < -1.0 || min_y > 1.0 {
+            let quad_cov = clipped_ndc_quad_coverage([p0, p1, p2, p3]);
+            if quad_cov <= 0.0 {
                 continue;
             }
             out.extend_from_slice(&[p0, p1, p2, p0, p2, p3]);
-            cov += block_cov * (run_end - run_start) as f32;
+            cov += quad_cov;
         }
     }
     cov.min(1.0)
+}
+
+/// Exact fraction of the `[-1, 1]^2` NDC viewport covered by a convex 4-vertex quad.
+fn clipped_ndc_quad_coverage(quad: [[f32; 2]; 4]) -> f32 {
+    let mut poly = [quad[0], quad[1], quad[2], quad[3], [0.0; 2], [0.0; 2], [0.0; 2], [0.0; 2]];
+    let mut len = 4usize;
+    let mut next = [[0.0f32; 2]; 8];
+    // Clip against x >= -1, x <= 1, y >= -1, y <= 1 (Sutherland-Hodgman).
+    for (axis, sign, limit) in [(0, 1.0f32, -1.0f32), (0, -1.0, 1.0), (1, 1.0, -1.0), (1, -1.0, 1.0)] {
+        let mut nlen = 0usize;
+        for i in 0..len {
+            let a = poly[i];
+            let b = poly[(i + 1) % len];
+            let da = (a[axis] - limit) * sign;
+            let db = (b[axis] - limit) * sign;
+            if da >= 0.0 {
+                next[nlen] = a;
+                nlen += 1;
+            }
+            if (da >= 0.0) != (db >= 0.0) {
+                let t = da / (da - db);
+                next[nlen] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                nlen += 1;
+            }
+        }
+        if nlen < 3 {
+            return 0.0;
+        }
+        poly[..nlen].copy_from_slice(&next[..nlen]);
+        len = nlen;
+    }
+    let mut area2 = 0.0f32;
+    for i in 0..len {
+        let a = poly[i];
+        let b = poly[(i + 1) % len];
+        area2 += a[0] * b[1] - b[0] * a[1];
+    }
+    (area2.abs() * 0.5) / 4.0
 }
 
 /// Cumulus blown over the world, for the finish's shadows and the water's sky. Both bind the
@@ -4042,14 +4073,14 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
 mod water_tests {
     use super::*;
 
-    fn bilinear(rgba: &[u8], w: usize, h: usize, cx: f32, cy: f32, ch: usize) -> f32 {
+    fn bilinear_repeat(rgba: &[u8], w: usize, h: usize, cx: f32, cy: f32, ch: usize) -> f32 {
         let fx = cx.floor();
         let fy = cy.floor();
         let tx = cx - fx;
         let ty = cy - fy;
         let sample = |x: i32, y: i32| -> f32 {
-            let x = x.clamp(0, w as i32 - 1) as usize;
-            let y = y.clamp(0, h as i32 - 1) as usize;
+            let x = x.rem_euclid(w as i32) as usize;
+            let y = y.rem_euclid(h as i32) as usize;
             rgba[(y * w + x) * 4 + ch] as f32 / 255.0
         };
         let x0 = fx as i32;
@@ -4067,17 +4098,18 @@ mod water_tests {
     fn enrich_water_mask_north_bank_flag_has_no_false_negatives() {
         let (w, h) = (32usize, 32usize);
         let mut raw = vec![0u8; w * h * 2];
-        // Pond with an island and a 192-tagged corner.
-        for y in 4..28 {
-            for x in 4..28 {
+        // Pond reaching the top/left map edges (x=0, y=0) with an island and a 192-tagged corner,
+        // while the opposite edges (x=31, y=31) are dry to test repeating-sampler wrap.
+        for y in 0..28 {
+            for x in 0..28 {
                 if (12..15).contains(&x) && (12..15).contains(&y) {
                     continue;
                 }
                 let mut dist = 255u32;
                 for dy in 0..h {
                     for dx in 0..w {
-                        let dry = !(4..28).contains(&dx)
-                            || !(4..28).contains(&dy)
+                        let dry = dx >= 28
+                            || dy >= 28
                             || ((12..15).contains(&dx) && (12..15).contains(&dy));
                         if dry {
                             let d = ((x as i32 - dx as i32).pow(2) + (y as i32 - dy as i32).pow(2)) as f32;
@@ -4090,33 +4122,38 @@ mod water_tests {
                 raw[i + 1] = dist.min(255) as u8;
             }
         }
+        // Verify the top-left edge cell has non-wrapped shore distance > 96.
+        assert!(raw[1] > 96);
         let (rgba, blocks, bw, bh) = enrich_water_mask((w as u32, h as u32), &raw);
-        assert_eq!((bw, bh), (4, 4));
+        assert_eq!((bw, bh), (8, 8));
         assert_eq!(rgba[(4 * w + 4) * 4 + 3], 255);
         assert_eq!(rgba[(6 * w + 6) * 4 + 3], 0);
-        // Deep open water should clear the north-bank flag so classify() skips the 6-tap loop.
+        // Top-left boundary cell wraps onto dry bottom-right edge and must keep north-bank flag.
+        assert_eq!(rgba[2], 255);
+        // Deep open water away from both shores and wrapped edges clears the north-bank flag.
         assert_eq!(rgba[(22 * w + 22) * 4 + 2], 0);
         assert!(blocks[0]);
 
-        // Every sub-cell sample where the 6-step bank search finds a dry cell must have cells.z > 0.
+        // Every sub-cell sample where the 6-step bank search finds a dry cell under repeating
+        // texture sampling must have cells.z > 0.
         for sy in 0..(h * 4) {
             for sx in 0..(w * 4) {
                 let cx = sx as f32 * 0.25;
                 let cy = sy as f32 * 0.25;
-                if bilinear(&rgba, w, h, cx, cy, 0) < 0.3 {
+                if bilinear_repeat(&rgba, w, h, cx, cy, 0) < 0.3 {
                     continue;
                 }
                 let mut found_bank = false;
                 for step in 1..=6 {
                     let d = (step as f32 * 14.0) / 32.0;
-                    if bilinear(&rgba, w, h, cx - d, cy - d, 0) < 0.5 {
+                    if bilinear_repeat(&rgba, w, h, cx - d, cy - d, 0) < 0.5 {
                         found_bank = true;
                         break;
                     }
                 }
                 if found_bank {
                     assert!(
-                        bilinear(&rgba, w, h, cx, cy, 2) > 0.0,
+                        bilinear_repeat(&rgba, w, h, cx, cy, 2) > 0.0,
                         "false negative at ({cx}, {cy})"
                     );
                 }
@@ -4125,17 +4162,17 @@ mod water_tests {
     }
 
     #[test]
-    fn water_block_quads_culls_dry_views_and_covers_wet_cells() {
+    fn water_block_quads_culls_dry_views_and_clips_sparse_coverage() {
         let size = (64u32, 64u32);
         let mut raw = vec![0u8; (size.0 * size.1 * 2) as usize];
-        // Put a single wet cell at (20, 20).
-        let idx = (20 * size.0 + 20) as usize * 2;
+        // Put a single wet cell at (21, 21) (interior of 4x4 block (5, 5)).
+        let idx = (21 * size.0 + 21) as usize * 2;
         raw[idx] = 255;
         let (_, blocks, bw, bh) = enrich_water_mask(size, &raw);
         let viewport = (1280, 720);
         let mut verts = Vec::new();
 
-        // Dry viewport far from (20, 20).
+        // Dry viewport far from (21, 21).
         let dry_cam = Camera {
             origin: Vec2::new(0.0, 0.0),
             scale: 1.0,
@@ -4144,14 +4181,24 @@ mod water_tests {
         assert_eq!(cov_dry, 0.0);
         assert!(verts.is_empty());
 
-        // Camera centered on cell (20, 20): wx = 32*64 + 0 = 2048, wy = 16 + 40*16 = 656.
+        // Camera centered on cell (21, 21): wx = 32*64 = 2048, wy = 16 + 42*16 = 688.
         let wet_cam = Camera {
-            origin: Vec2::new(2048.0 - 640.0, 656.0 - 360.0),
+            origin: Vec2::new(2048.0 - 640.0, 688.0 - 360.0),
             scale: 1.0,
         };
         let cov_wet = water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
         assert_eq!(verts.len(), 6);
-        assert!(cov_wet > 0.0 && cov_wet < 0.85);
+        assert!(cov_wet > 0.0 && cov_wet < 0.05);
+
+        // At 3x zoom, placing a sparse block barely touching the viewport corner must report
+        // its small clipped coverage rather than overflowing into full-screen shading.
+        let corner_cam = Camera {
+            origin: Vec2::new(2048.0 + 100.0, 688.0 + 10.0),
+            scale: 3.0,
+        };
+        let cov_corner =
+            water_block_quads_grid(size, &blocks, bw, bh, &corner_cam, viewport, &mut verts);
+        assert!(cov_corner < 0.25, "clipped corner coverage too large: {cov_corner}");
     }
 
     #[test]
