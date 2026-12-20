@@ -933,6 +933,31 @@ mod inventory_tests {
     }
 
     #[test]
+    fn closing_the_attributes_pane_keeps_the_status_window_open() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        ui.activate("131-1506");
+        assert!(ui.sheet == Some(Page::Equipment) && ui.attributes_open);
+
+        ui.activate("451-1180");
+        assert!(ui.sheet == Some(Page::Equipment) && !ui.attributes_open);
+
+        ui.activate("131-1030");
+        assert!(ui.sheet == Some(Page::Alternate) && ui.attributes_open);
+
+        ui.activate("451-1180");
+        assert!(ui.sheet == Some(Page::Alternate) && !ui.attributes_open);
+
+        ui.activate("131-1027");
+        assert!(ui.sheet.is_none());
+
+        ui.toggle_status();
+        assert!(ui.sheet == Some(Page::Role) && ui.attributes_open);
+    }
+
+    #[test]
     fn passive_skills_stay_learned_but_out_of_the_hotbar() {
         let Some(mut game) = crate::test_game() else {
             return;
@@ -1883,6 +1908,7 @@ pub struct Ui {
     big_map_view: MapView,
     bag: bool,
     sheet: Option<Page>,
+    attributes_open: bool,
     offsets: HashMap<&'static str, Vec2>,
     moving: Option<(&'static str, Vec2)>,
     /// The rows are moving together, by the right button.
@@ -2342,6 +2368,7 @@ impl Ui {
             big_map_view: MapView::default(),
             bag: false,
             sheet: None,
+            attributes_open: true,
             offsets: HashMap::new(),
             moving: None,
             together: false,
@@ -3455,6 +3482,7 @@ impl Ui {
         self.sheet = if self.sheet.is_some() {
             None
         } else {
+            self.attributes_open = true;
             Some(Page::Role)
         };
         Hit::Click
@@ -5703,7 +5731,7 @@ impl Ui {
                 self.subclass,
             );
             self.button(gfx, f, "131-1027", "public_closesignbtn");
-            if matches!(page, Page::Equipment | Page::Alternate) {
+            if self.attributes_open && matches!(page, Page::Equipment | Page::Alternate) {
                 self.attributes(gfx, f, stats, dpi);
             }
             match page {
@@ -6973,6 +7001,7 @@ impl Ui {
                 self.sheet = if self.sheet.is_some() {
                     None
                 } else {
+                    self.attributes_open = true;
                     Some(Page::Role)
                 }
             }
@@ -7107,12 +7136,19 @@ impl Ui {
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-3009" => self.toggle_subclass(),
-            "131-1506" => self.sheet = Some(Page::Equipment),
-            "131-1030" => self.sheet = Some(Page::Alternate),
+            "131-1506" => {
+                self.sheet = Some(Page::Equipment);
+                self.attributes_open = true;
+            }
+            "131-1030" => {
+                self.sheet = Some(Page::Alternate);
+                self.attributes_open = true;
+            }
             "428-1681" => return self.swap_sets(),
             "131-1028" => self.toggle_tree(),
             k if k.starts_with("tree-") => return self.tree_click(k),
-            "131-1027" | "451-1180" => self.sheet = None,
+            "131-1027" => self.sheet = None,
+            "451-1180" => self.attributes_open = false,
             "153-close" => {
                 self.bag = false;
                 self.shop_bag = false;
