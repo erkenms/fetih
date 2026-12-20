@@ -926,8 +926,9 @@ fn plus_rect(feet: Vec2, crop: [f32; 4]) -> (Vec2, Vec2) {
     (middle - size / 2.0, size)
 }
 
-/// How far the bars are from their places when shut, meeting in the middle.
-const SHUT: (f32, f32) = (384.0 / BARS - 116.0, -(384.0 / BARS - 140.0));
+/// How far the bars are from their places when shut, their solid edges meeting in the middle
+/// (past each gold border is a soft shadow: 25 px under the upper bar, 32 above the lower).
+const SHUT: (f32, f32) = (384.0 / BARS - 91.0, -(384.0 / BARS - 108.0));
 
 /// Where the upper bar's dragon is, the bar `up` from its place.
 fn dragon(up: f32) -> Vec2 {
