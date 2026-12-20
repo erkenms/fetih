@@ -177,6 +177,11 @@ const PK_MODES: [(net::PkMode, &str); 4] = [
 ];
 const PK_BUTTON: Vec2 = Vec2::new(50.0, 45.0);
 const PK_GAP: f32 = 5.0;
+/// `CDlgMain::Show` alternates the PK button between frames 0 and 1 every 500 ms:
+/// for 30 s on entering PK mode, and for 3 s when switching to another mode.
+const PK_FLASH_STEP_MS: f64 = 500.0;
+const PK_FLASH_FREE_MS: f64 = 30_000.0;
+const PK_FLASH_OTHER_MS: f64 = 3_000.0;
 const MENU_H: f32 = 49.0;
 /// The button row and the skill row start docked at the bottom centre, `ROWS_BOTTOM` above the
 /// edge, the buttons on the skills with the grips one over the other and the brass edge between
@@ -1942,6 +1947,9 @@ pub struct Ui {
     action_panel: Option<ActionPanel>,
     /// `CDlgPk`, the PK modes to choose from.
     pk_open: bool,
+    /// Last seen PK mode and active button flash `(start_ms, duration_ms)`.
+    pk_mode: Option<net::PkMode>,
+    pk_flash: Option<(f64, f64)>,
     exit: bool,
     pub trade: Option<Trade>,
     pub trade_acts: Vec<TradeAct>,
@@ -2395,6 +2403,8 @@ impl Ui {
             slider_grab: 0.0,
             action_panel: None,
             pk_open: false,
+            pk_mode: None,
+            pk_flash: None,
             exit: false,
             trade: None,
             trade_acts: Vec::new(),
@@ -2739,6 +2749,25 @@ impl Ui {
                 _ => false,
             };
             if key == "130-1006" {
+                if self.pk_mode != Some(hero.pk_mode) {
+                    let prev = self.pk_mode.replace(hero.pk_mode);
+                    self.pk_flash = if hero.pk_mode == net::PkMode::Pk {
+                        Some((now, PK_FLASH_FREE_MS))
+                    } else if prev.is_some() {
+                        Some((now, PK_FLASH_OTHER_MS))
+                    } else {
+                        None
+                    };
+                }
+                let mut flashing = false;
+                if let Some((start, dur)) = self.pk_flash {
+                    let elapsed = (now - start).max(0.0);
+                    if elapsed > dur {
+                        self.pk_flash = None;
+                    } else {
+                        flashing = ((elapsed / PK_FLASH_STEP_MS) as u64) % 2 == 1;
+                    }
+                }
                 let section = PK_MODES
                     .iter()
                     .find(|(m, _)| *m == hero.pk_mode)
@@ -2748,7 +2777,7 @@ impl Ui {
                     f,
                     key,
                     Some(section),
-                    self.down.as_deref() == Some(key),
+                    self.down.as_deref() == Some(key) || flashing,
                 );
             } else {
                 self.control(gfx, f, key, on);
