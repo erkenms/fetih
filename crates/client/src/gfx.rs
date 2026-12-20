@@ -786,8 +786,11 @@ pub struct Gfx {
     water_mask: Option<WaterMask>,
     /// Water's group: the mask and the noise.
     water_layout: wgpu::BindGroupLayout,
+    /// Water mask, noise, and precomputed sandstorm carried factor.
+    mask_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
     noise_group: wgpu::BindGroup,
+    mask_fallback: wgpu::BindGroup,
     /// One per stencil bit: each draws its share of a soft shadow once per pixel.
     shadows: Vec<wgpu::RenderPipeline>,
     scene: wgpu::Buffer,
@@ -1397,6 +1400,10 @@ impl Gfx {
             label: None,
             entries: &[texture_entry(0), texture_entry(1)],
         });
+        let mask_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[texture_entry(0), texture_entry(1), texture_entry(2)],
+        });
         let noise = device
             .create_texture_with_data(
                 &queue,
@@ -1418,6 +1425,27 @@ impl Gfx {
                 &noise_texture(),
             )
             .create_view(&Default::default());
+        let carried_one = device
+            .create_texture_with_data(
+                &queue,
+                &wgpu::TextureDescriptor {
+                    label: Some("Sand carried fallback"),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::R8Unorm,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::LayerMajor,
+                &[255],
+            )
+            .create_view(&Default::default());
         let noise_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &water_layout,
@@ -1426,11 +1454,29 @@ impl Gfx {
                 resource: wgpu::BindingResource::TextureView(&noise),
             }),
         });
+        let mask_fallback = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &mask_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&noise),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&noise),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&carried_one),
+                },
+            ],
+        });
         let finish_src = format!("{COMMON}{FINISH}{CLOUDS}");
         let finish_layouts = [
             &water_layout,
             &camera_layout,
-            &water_layout,
+            &mask_layout,
             &sampler_layout,
         ];
         let finish = screen_pass(
@@ -1477,19 +1523,19 @@ impl Gfx {
         let layouts = [
             &texture_layout,
             &camera_layout,
-            &water_layout,
+            &mask_layout,
             &sampler_layout,
         ];
         let cached_layouts = [
             &cached_layout,
             &camera_layout,
-            &water_layout,
+            &mask_layout,
             &sampler_layout,
         ];
         let sky_layouts = [
             &water_layout,
             &camera_layout,
-            &water_layout,
+            &mask_layout,
             &sampler_layout,
         ];
         let cloud_shade_pipeline = screen_pass(
@@ -1590,8 +1636,10 @@ impl Gfx {
             water_in_view: true,
             water_mask: None,
             water_layout,
+            mask_layout,
             noise,
             noise_group,
+            mask_fallback,
             shadows,
             scene,
             scene_group,
@@ -1801,6 +1849,7 @@ impl Gfx {
             return;
         }
         let (rgba, blocks, blocks_w, blocks_h) = enrich_water_mask(size, &mask());
+        let (carried, carried_w, carried_h) = build_carried_map(size, &rgba);
         let tex = self.device.create_texture_with_data(
             &self.queue,
             &wgpu::TextureDescriptor {
@@ -1821,9 +1870,31 @@ impl Gfx {
             &rgba,
         );
         let view = tex.create_view(&Default::default());
+        let carried_tex = self
+            .device
+            .create_texture_with_data(
+                &self.queue,
+                &wgpu::TextureDescriptor {
+                    label: Some("Sand carried LUT"),
+                    size: wgpu::Extent3d {
+                        width: carried_w,
+                        height: carried_h,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::R8Unorm,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::LayerMajor,
+                &carried,
+            )
+            .create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
-            layout: &self.water_layout,
+            layout: &self.mask_layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -1832,6 +1903,10 @@ impl Gfx {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: wgpu::BindingResource::TextureView(&self.noise),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&carried_tex),
                 },
             ],
         });
@@ -2202,7 +2277,7 @@ impl Gfx {
                     2,
                     self.water_mask
                         .as_ref()
-                        .map_or(&self.noise_group, |w| &w.group),
+                        .map_or(&self.mask_fallback, |w| &w.group),
                     &[],
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
@@ -2548,7 +2623,7 @@ impl Gfx {
                         2,
                         self.water_mask
                             .as_ref()
-                            .map_or(&self.noise_group, |w| &w.group),
+                            .map_or(&self.mask_fallback, |w| &w.group),
                         &[],
                     );
                     pass.set_bind_group(3, &self.repeat, &[]);
@@ -2587,7 +2662,7 @@ impl Gfx {
                     2,
                     self.water_mask
                         .as_ref()
-                        .map_or(&self.noise_group, |w| &w.group),
+                        .map_or(&self.mask_fallback, |w| &w.group),
                     &[],
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
@@ -2818,6 +2893,56 @@ fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, Vec<bool>, u32, 
     (rgba, blocks, blocks_w, blocks_h)
 }
 
+/// Precomputes `carried(w)` at half map resolution so the sandstorm pass uses 1 bilinear fetch
+/// instead of 22 scattered mask fetches per screen pixel.
+fn build_carried_map(size: (u32, u32), rgba: &[u8]) -> (Vec<u8>, u32, u32) {
+    let (w, h) = (size.0 as usize, size.1 as usize);
+    let cw = size.0.div_ceil(2).max(1);
+    let ch = size.1.div_ceil(2).max(1);
+    let mut out = vec![0u8; (cw * ch) as usize];
+    if w == 0 || h == 0 {
+        return (out, cw, ch);
+    }
+    let map_w = w as f32;
+    let along = (1.0f32 / (1.0f32 + 0.04f32).sqrt(), 0.2f32 / (1.0f32 + 0.04f32).sqrt());
+    let dry_at = |wx: f32, wy: f32| -> f32 {
+        let px = wx - 32.0 * map_w;
+        let py = wy - 16.0;
+        let cx = (px / 64.0 + py / 32.0).round().clamp(0.0, (w - 1) as f32) as usize;
+        let cy = (py / 32.0 - px / 64.0).round().clamp(0.0, (h - 1) as f32) as usize;
+        if rgba[(cy * w + cx) * 4] >= 26 { 0.0 } else { 1.0 }
+    };
+    let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
+        let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let disc: [(f32, f32); 12] = std::array::from_fn(|i| {
+        let a = i as f32 * 2.39996;
+        let r = 260.0 * ((i as f32 + 0.5) / 12.0).sqrt();
+        (a.cos() * r, a.sin() * 0.5 * r)
+    });
+    for oy in 0..ch {
+        for ox in 0..cw {
+            let cx = (ox as f32 * 2.0 + 0.5).min((w - 1) as f32);
+            let cy = (oy as f32 * 2.0 + 0.5).min((h - 1) as f32);
+            let wx = 32.0 * map_w + (cx - cy) * 32.0;
+            let wy = 16.0 + (cx + cy) * 16.0;
+            let mut land = 0.0;
+            for i in 0..10 {
+                let d = 150.0 * i as f32;
+                land += dry_at(wx - along.0 * d, wy - along.1 * d);
+            }
+            let mut here = 0.0;
+            for &(dx, dy) in &disc {
+                here += dry_at(wx + dx, wy + dy);
+            }
+            let v = smoothstep(0.2, 1.0, land / 10.0) * smoothstep(0.3, 1.0, here / 12.0);
+            out[(oy * cw + ox) as usize] = (v * 255.0 + 0.5) as u8;
+        }
+    }
+    (out, cw, ch)
+}
+
 /// Only wet blocks need classification. Cleared pixels elsewhere copy the ground unchanged.
 fn water_block_quads(mask: &WaterMask, camera: &Camera, size: (u32, u32), out: &mut Vec<[f32; 2]>) {
     water_block_quads_grid(
@@ -3043,6 +3168,7 @@ const FINISH: &str = r#"
 @group(0) @binding(1) var cloud_shade: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
+@group(2) @binding(2) var carried_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
 
 fn layer(p: vec2<f32>) -> f32 {
@@ -3067,20 +3193,10 @@ fn dry(w: vec2<f32>) -> f32 {
     return 1.0 - step(0.1, textureSampleLevel(mask, smp, uv, 0.0).r);
 }
 
-/// How much sand the wind has picked up by `w`: none over water or off the sea, all of it a way
-/// inland (`air::sand`).
+/// How much sand the wind has picked up by `w`: precomputed per map cell into `carried_tex`.
 fn carried(w: vec2<f32>) -> f32 {
-    let along = normalize(vec2<f32>(1.0, 0.2));
-    var land = 0.0;
-    for (var i = 0; i < 10; i++) {
-        land += dry(w - along * 150.0 * f32(i));
-    }
-    var here = 0.0;
-    for (var i = 0; i < 12; i++) {
-        let a = f32(i) * 2.39996;
-        here += dry(w + vec2<f32>(cos(a), sin(a) * 0.5) * 260.0 * sqrt((f32(i) + 0.5) / 12.0));
-    }
-    return smoothstep(0.2, 1.0, land / 10.0) * smoothstep(0.3, 1.0, here / 12.0);
+    let uv = clamp((water_cell(w) + 0.5) / scene.map.zw, vec2<f32>(0.0), vec2<f32>(1.0));
+    return textureSampleLevel(carried_tex, smp, uv, 0.0).r;
 }
 
 /// A sandstorm over the world: banks of dust rolling by nearer than the ground, wisps torn
@@ -3088,6 +3204,9 @@ fn carried(w: vec2<f32>) -> f32 {
 /// clear, and 1 at the corners.
 fn sandstorm(c: vec3<f32>, px: vec2<f32>, t: f32, storm: f32, edge: f32) -> vec3<f32> {
     let amount = storm * mix(0.05, 1.0, edge);
+    if amount <= 0.002 {
+        return c;
+    }
     let turn = downwind();
     let ground = turn * (scene.view.xy + px);
     let near = turn * (scene.view.xy * 1.3 + px);
@@ -3124,7 +3243,7 @@ fn billows(p: vec2<f32>) -> f32 {
     var q = p;
     var sum = (layer(q) - 0.5) * 0.45;
     var part = 0.24;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 3; i++) {
         q = turn * q + vec2<f32>(0.37, 0.71);
         sum += (abs(layer(q) - 0.5) - 0.085) * part;
         part *= 0.56;
@@ -3132,17 +3251,24 @@ fn billows(p: vec2<f32>) -> f32 {
     return sum;
 }
 
+/// Low-frequency dust density for directional sun lighting (2 octaves).
+fn billows_lit(p: vec2<f32>) -> f32 {
+    let turn = mat2x2<f32>(vec2<f32>(1.62, 1.22), vec2<f32>(-1.22, 1.62));
+    let q = turn * p + vec2<f32>(0.37, 0.71);
+    return (layer(p) - 0.5) * 0.45 + (abs(layer(q) - 0.5) - 0.085) * 0.24;
+}
+
 /// The world as a lens finds focus on it again: `k` 1 is close and soft, 0 sharp.
 fn focusing(px: vec2<f32>, size: vec2<f32>, k: f32) -> vec3<f32> {
     let at = (px / size - 0.5) * (1.0 - 0.07 * k) + 0.5;
     let spread = 0.011 * k * size.y / size;
     var sum = vec3<f32>(0.0);
-    for (var i = 0; i < 16; i++) {
+    for (var i = 0; i < 8; i++) {
         let a = f32(i) * 2.39996;
-        let o = vec2<f32>(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 16.0) * spread;
+        let o = vec2<f32>(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 8.0) * spread;
         sum += textureSampleLevel(world, smp, clamp(at + o, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
     }
-    return sum / 16.0;
+    return sum / 8.0;
 }
 
 /// The gust a hero arrives in: three depths of dust, far to near, each nearer one larger, faster
@@ -3167,18 +3293,23 @@ fn gust(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f
         let k = f32(i);
         let speed = 0.55 + 0.55 * k;
         let grain = 0.24 - 0.055 * k;
+        let late = 0.10 * k;
+        let front_base = come * 3.5 - across - 0.95 - late;
+        let tail_base = 0.95 + across - gone * (2.75 + late);
+        if min(front_base, tail_base) < -0.55 {
+            continue;
+        }
         var q = vec2<f32>((p.x - speed * t) * 0.82, p.y) * grain + vec2<f32>(0.31, 0.57) * k;
         // It rolls over itself as it goes.
         q += vec2<f32>(layer(q * 0.9 + t * 0.021), layer(q * 0.9 + 0.43 - t * 0.017)) * 0.07;
         let n = billows(q);
-        let late = 0.10 * k;
-        let front = come * 3.5 - across - 0.95 - late + n * 2.6;
-        let tail = 0.95 + across - gone * (2.75 + late) + n * 2.6;
+        let front = front_base + n * 2.6;
+        let tail = tail_base + n * 2.6;
         let thick = smoothstep(0.0, 0.75, min(front, tail));
-        if thick <= 0.0 {
+        if thick <= 0.004 {
             continue;
         }
-        let lit = clamp(0.45 + (n - billows(q + to_sun * 1.6)) * 5.0 + n * 1.5, 0.0, 1.0);
+        let lit = clamp(0.45 + (billows_lit(q) - billows_lit(q + to_sun * 1.6)) * 5.0 + n * 1.5, 0.0, 1.0);
         let near = 1.0 - 0.17 * k;
         var dust = mix(vec3<f32>(0.26, 0.135, 0.058), vec3<f32>(0.58, 0.36, 0.165), smoothstep(0.0, 0.6, lit)) * near;
         dust = mix(dust, vec3<f32>(0.90, 0.68, 0.41), smoothstep(0.45, 1.1, lit) * 0.8);
@@ -3214,7 +3345,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
     // The view left behind goes out of focus in an arrival's gust, the new one comes into it.
     let soft = smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
-    if soft > 0.002 {
+    if soft > 0.01 {
         c = focusing(pos.xy, vec2<f32>(textureDimensions(world)), soft);
     }
 
@@ -3286,6 +3417,7 @@ const WATER: &str = r#"
 @group(0) @binding(3) var prepared: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
+@group(2) @binding(2) var carried_tex: texture_2d<f32>;
 @group(3) @binding(0) var smp: sampler;
 
 const WATER_VIEW = vec3<f32>(0.0, 0.86601907, 0.50001103);
@@ -3327,12 +3459,19 @@ fn watery(c: vec3<f32>, pond: f32) -> f32 {
     );
     let saturation = span / max(hi, 1e-3);
     let start = mix(172.0, 143.0, pond);
-    return smoothstep(start, start + 8.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
+    return smoothstep(start, start + 12.0, hue) * (1.0 - smoothstep(250.0, 265.0, hue)) * smoothstep(0.15, 0.3, saturation);
 }
 
 fn at(p: vec2<f32>) -> vec4<f32> {
     let hi = vec2<i32>(textureDimensions(ground)) - 1;
     return textureLoad(ground, clamp(vec2<i32>(p), vec2<i32>(0), hi), 0);
+}
+
+fn at_linear(p: vec2<f32>) -> vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(ground));
+    let half_texel = vec2<f32>(0.5) / dims;
+    let uv = clamp(p / dims, half_texel, vec2<f32>(1.0) - half_texel);
+    return textureSampleLevel(ground, smp, uv, 0.0);
 }
 
 fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec4<f32>) -> vec4<f32> {
@@ -3362,7 +3501,14 @@ fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec4<f32>) -> 
             w_base = w1;
         }
     }
-    let wet = amount * select(w_base, watery(base.rgb, pond), w_base < 0.0);
+    let w_here = select(w_base, watery(base.rgb, pond), w_base < 0.0);
+    let e = 1.5 * s;
+    let w_soft = (w_here * 2.0
+        + watery(at_linear(pos.xy + vec2<f32>(e, 0.0)).rgb, pond)
+        + watery(at_linear(pos.xy - vec2<f32>(e, 0.0)).rgb, pond)
+        + watery(at_linear(pos.xy + vec2<f32>(0.0, e)).rgb, pond)
+        + watery(at_linear(pos.xy - vec2<f32>(0.0, e)).rgb, pond)) / 6.0;
+    let wet = amount * w_soft;
     if wet <= 0.002 {
         return vec4<f32>(0.0);
     }
@@ -3378,8 +3524,8 @@ fn classify(pos: vec4<f32>, base: vec4<f32>, w: vec2<f32>, cells: vec4<f32>) -> 
     }
     // Foam where the water meets something painted on it.
     let r = 4.0 * s;
-    let edge = 1.0 - min(min(watery(at(pos.xy + vec2<f32>(r, 0.0)).rgb, pond), watery(at(pos.xy - vec2<f32>(r, 0.0)).rgb, pond)),
-        min(watery(at(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb, pond), watery(at(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb, pond)));
+    let edge = 1.0 - min(min(watery(at_linear(pos.xy + vec2<f32>(r, 0.0)).rgb, pond), watery(at_linear(pos.xy - vec2<f32>(r, 0.0)).rgb, pond)),
+        min(watery(at_linear(pos.xy + vec2<f32>(0.0, r * 0.5)).rgb, pond), watery(at_linear(pos.xy - vec2<f32>(0.0, r * 0.5)).rgb, pond)));
     // Rocks and low banks are painted into the ground. Find their waterline above
     // this pixel and mirror the strip beyond it, fading before the top of the view.
     var bank = 0.0;
@@ -3449,7 +3595,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         + fine.xy * vec2<f32>(0.24, 0.48) * (0.35 + 0.65 * detail));
     let n = normalize(vec3<f32>(-slope, 1.0));
 
-    let bent = at(pos.xy + n.xy * vec2<f32>(9.0, 4.5) * s);
+    let bent = at_linear(pos.xy + n.xy * vec2<f32>(9.0, 4.5) * s);
     let bed = mix(base.rgb, bent.rgb, watery(bent.rgb, pond));
     let shallows = bed * vec3<f32>(0.8, 1.26, 1.12) + vec3<f32>(0.004, 0.055, 0.026);
     let depths = mix(vec3<f32>(0.004, 0.046, 0.115), vec3<f32>(0.006, 0.23, 0.275),
@@ -3486,7 +3632,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let sample_mask = water_cells(w - vec2<f32>(0.0, offset)).x;
         let dist = offset - 14.0 * (0.5 - sample_mask) / (previous - sample_mask);
         let source = pos.xy + distortion - vec2<f32>(0.0, 2.0 * dist * s);
-        let bank = at(source).rgb;
+        let bank = at_linear(source).rgb;
         let fade = (1.0 - smoothstep(8.0, 70.0, dist)) * smoothstep(0.0, 24.0 * s, source.y);
         col = mix(col, bank * vec3<f32>(0.48, 0.68, 0.74), fade * (1.0 - watery(bank, pond)) * 0.40);
     }

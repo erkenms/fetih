@@ -5078,6 +5078,7 @@ impl Game {
             Vec::new()
         };
         self.ui.me.clone_from(&self.hero.name);
+        let hide_tags = self.front_strength(now) > 0.1;
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model) = (&mut self.model, &mut self.alt_model);
@@ -5110,48 +5111,52 @@ impl Game {
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);
-        let hero_head = to_screen(self.hero.bubble_world_pos());
-        self.ui.speech_bubble(
-            gfx,
-            &mut self.ui_frame,
-            self.ui.chat_bubble.as_ref(),
-            hero_head,
-            self.hero.dir(),
-            screen,
-            dpi,
-            now,
-        );
-        for p in &self.online.peers {
-            let head = to_screen(p.hero.bubble_world_pos());
+        if !hide_tags {
+            let hero_head = to_screen(self.hero.bubble_world_pos());
             self.ui.speech_bubble(
                 gfx,
                 &mut self.ui_frame,
-                p.bubble.as_ref(),
-                head,
-                p.hero.dir(),
+                self.ui.chat_bubble.as_ref(),
+                hero_head,
+                self.hero.dir(),
                 screen,
                 dpi,
                 now,
             );
-        }
-        for m in &self.monsters {
-            let head = m.pos - Vec2::new(0.0, m.lift + m.height());
-            self.ui.speech_bubble(
-                gfx,
-                &mut self.ui_frame,
-                m.bubble.as_ref(),
-                to_screen(head),
-                m.dir(),
-                screen,
-                dpi,
-                now,
-            );
+            for p in &self.online.peers {
+                let head = to_screen(p.hero.bubble_world_pos());
+                self.ui.speech_bubble(
+                    gfx,
+                    &mut self.ui_frame,
+                    p.bubble.as_ref(),
+                    head,
+                    p.hero.dir(),
+                    screen,
+                    dpi,
+                    now,
+                );
+            }
+            for m in &self.monsters {
+                let head = m.pos - Vec2::new(0.0, m.lift + m.height());
+                self.ui.speech_bubble(
+                    gfx,
+                    &mut self.ui_frame,
+                    m.bubble.as_ref(),
+                    to_screen(head),
+                    m.dir(),
+                    screen,
+                    dpi,
+                    now,
+                );
+            }
         }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
         // `C2DMapItem::Show`: the name 32 px over the cell, which the zoom moves but doesn't size.
-        if let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten() {
+        if !hide_tags
+            && let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten()
+        {
             let g = &self.ground[i];
             let top = to_screen(self.world.cell_to_world(g.cell) - Vec2::new(0.0, 32.0));
             self.ui
@@ -5253,65 +5258,41 @@ impl Game {
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); draw the hovered role last
         // so it stays readable when tags overlap.
-        for (i, m) in self.monsters.iter().enumerate() {
-            if m.alive() && !matches!(hovered_role, Some(Hovered::Monster(h)) if h == i) {
-                draw_monster_tag(gfx, &mut self.ui_frame, m);
+        if !hide_tags {
+            for (i, m) in self.monsters.iter().enumerate() {
+                if m.alive() && !matches!(hovered_role, Some(Hovered::Monster(h)) if h == i) {
+                    draw_monster_tag(gfx, &mut self.ui_frame, m);
+                }
             }
-        }
-        // NPC names always show above their heads in yellow.
-        for n in &self.online.npcs {
-            let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
-            if on_screen(head) {
-                let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
-                self.ui.role_name(
-                    gfx,
-                    &mut self.ui_frame,
-                    &n.name,
-                    argb(0xffffff00),
-                    argb(0xff000000),
-                    top,
-                    dpi,
-                );
+            // NPC names always show above their heads in yellow.
+            for n in &self.online.npcs {
+                let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
+                if on_screen(head) {
+                    let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+                    self.ui.role_name(
+                        gfx,
+                        &mut self.ui_frame,
+                        &n.name,
+                        argb(0xffffff00),
+                        argb(0xff000000),
+                        top,
+                        dpi,
+                    );
+                }
             }
-        }
-        for (i, p) in self.online.peers.iter().enumerate() {
-            if !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i) {
-                draw_player_tag(
-                    gfx,
-                    &mut self.ui_frame,
-                    p.hero.bubble_world_pos(),
-                    &p.name,
-                    p.hero.infamy,
-                    p.donated,
-                );
+            for (i, p) in self.online.peers.iter().enumerate() {
+                if !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i) {
+                    draw_player_tag(
+                        gfx,
+                        &mut self.ui_frame,
+                        p.hero.bubble_world_pos(),
+                        &p.name,
+                        p.hero.infamy,
+                        p.donated,
+                    );
+                }
             }
-        }
-        if !matches!(hovered_role, Some(Hovered::Hero)) {
-            draw_player_tag(
-                gfx,
-                &mut self.ui_frame,
-                self.hero.bubble_world_pos(),
-                &self.hero.name,
-                self.hero.infamy,
-                self.ui.nobility.total,
-            );
-        }
-        match hovered_role {
-            Some(Hovered::Monster(i)) => {
-                draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
-            }
-            Some(Hovered::Peer(i)) => {
-                let p = &self.online.peers[i];
-                draw_player_tag(
-                    gfx,
-                    &mut self.ui_frame,
-                    p.hero.bubble_world_pos(),
-                    &p.name,
-                    p.hero.infamy,
-                    p.donated,
-                );
-            }
-            Some(Hovered::Hero) => {
+            if !matches!(hovered_role, Some(Hovered::Hero)) {
                 draw_player_tag(
                     gfx,
                     &mut self.ui_frame,
@@ -5321,7 +5302,33 @@ impl Game {
                     self.ui.nobility.total,
                 );
             }
-            None => {}
+            match hovered_role {
+                Some(Hovered::Monster(i)) => {
+                    draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
+                }
+                Some(Hovered::Peer(i)) => {
+                    let p = &self.online.peers[i];
+                    draw_player_tag(
+                        gfx,
+                        &mut self.ui_frame,
+                        p.hero.bubble_world_pos(),
+                        &p.name,
+                        p.hero.infamy,
+                        p.donated,
+                    );
+                }
+                Some(Hovered::Hero) => {
+                    draw_player_tag(
+                        gfx,
+                        &mut self.ui_frame,
+                        self.hero.bubble_world_pos(),
+                        &self.hero.name,
+                        self.hero.infamy,
+                        self.ui.nobility.total,
+                    );
+                }
+                None => {}
+            }
         }
         if let Some(left) = self.hero.revive_ms(now) {
             self.ui
