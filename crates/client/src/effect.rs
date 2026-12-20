@@ -6,7 +6,7 @@ use tq::Vfs;
 use tq::c3::C3;
 use tq::dbc::{self, EffectDef, EffectPart};
 
-use crate::gfx::{Frame, Gfx, Vertex};
+use crate::gfx::{Blend, Frame, Gfx, Vertex};
 
 const TILT_DEG: f32 = -30.0;
 
@@ -139,6 +139,7 @@ impl EffectDb {
                                 effect,
                                 texture,
                                 scale: 1.0,
+                                asb: 5,
                                 adb: 6,
                             })
                         })
@@ -474,6 +475,10 @@ impl EffectDb {
         };
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
+        // Lucky Time's art is too dim, and its knot too thin, for blending in linear light.
+        let gamma = ["lucky", "luckdiffuse", "luckabsorb"]
+            .iter()
+            .any(|lucky| name.eq_ignore_ascii_case(lucky));
 
         for part in &def.parts {
             // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
@@ -515,9 +520,21 @@ impl EffectDb {
             } else {
                 1.0
             } * alpha;
-            let color = [1.0, 1.0, 1.0, opacity];
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);
+            let blend = match (gamma, additive) {
+                (false, false) => Blend::Over,
+                (false, true) => Blend::Add,
+                (true, false) => Blend::GammaOver,
+                (true, true) => Blend::GammaAdd,
+            };
+            // `fs_gamma_add` reads the source blend from red.
+            let red = if blend == Blend::GammaAdd {
+                f32::from(part.asb)
+            } else {
+                1.0
+            };
+            let color = [red, 1.0, 1.0, opacity];
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
 
             // PHY meshes
@@ -530,7 +547,13 @@ impl EffectDb {
                 if alpha <= 0.005 {
                     continue;
                 }
-                let uv_off = mesh.tex_offset(frame);
+                // The original counts scroll steps on through every loop (`Phy_SetStepCount`).
+                let steps = if clamp_uv {
+                    frame
+                } else {
+                    (now / interval) as f32
+                };
+                let uv_off = mesh.tex_offset(frame, steps);
                 match c3.motions.get(i) {
                     Some(m) => {
                         m.pose(frame, &mut self.bones);
@@ -561,7 +584,7 @@ impl EffectDb {
                             q.y * role_scale,
                         ],
                         uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
-                        color: [1.0, 1.0, 1.0, alpha],
+                        color: [red, 1.0, 1.0, alpha],
                     });
                 }
                 for tri in mesh.indices.as_chunks::<3>().0 {
@@ -574,7 +597,7 @@ impl EffectDb {
                         self.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
-                f.effect(tex, additive, clamp_uv, depth, &self.verts, &self.tris);
+                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
             }
 
             // PTCL billboards
@@ -639,7 +662,7 @@ impl EffectDb {
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
-                f.effect(tex, additive, clamp_uv, depth, &self.verts, &self.tris);
+                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
             }
 
             // SHAP + SMOT ribbons
@@ -687,7 +710,7 @@ impl EffectDb {
                         }
                     }
                 }
-                f.effect(tex, additive, clamp_uv, depth, &self.verts, &self.tris);
+                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
             }
         }
     }

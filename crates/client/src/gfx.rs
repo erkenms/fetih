@@ -59,6 +59,8 @@ enum Kind {
     AlphaDepth,
     EffectAlpha,
     EffectAdd,
+    GammaOver,
+    GammaAdd,
     Soft,
     SoftAdd,
     Umbra,
@@ -69,6 +71,17 @@ enum Kind {
 
 /// The stencil bit [`Kind::Ground`] sets; the lower bits are shadow taps'.
 const GROUND_BIT: u32 = 0x80;
+
+/// How an effect meets what's under it. The gamma ones come out as the original's blending of
+/// sRGB values does, where linear light leaves dim or thin art too faint.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Blend {
+    Over,
+    Add,
+    GammaOver,
+    /// `color.r` is the source blend, as Direct3D numbers it.
+    GammaAdd,
+}
 
 /// How a soft quad (see [`Frame::soft`]) meets what's under it.
 #[derive(Clone, Copy, PartialEq)]
@@ -416,7 +429,7 @@ impl Frame {
     pub fn effect(
         &mut self,
         texture: &str,
-        additive: bool,
+        blend: Blend,
         clamp_uv: bool,
         depth: Option<f32>,
         verts: &[Vertex],
@@ -437,10 +450,11 @@ impl Frame {
         let (tex_start, tex_len) = self.push_tex(texture);
         self.draws.push(Draw {
             monster_base: None,
-            kind: if additive {
-                Kind::EffectAdd
-            } else {
-                Kind::EffectAlpha
+            kind: match blend {
+                Blend::Over => Kind::EffectAlpha,
+                Blend::Add => Kind::EffectAdd,
+                Blend::GammaOver => Kind::GammaOver,
+                Blend::GammaAdd => Kind::GammaAdd,
             },
             clamp_uv,
             tex_start,
@@ -583,7 +597,7 @@ fn clipped_effect_keeps_texture_aligned_at_the_wall() {
         uv,
         color: [1.; 4],
     });
-    frame.effect("exit", false, false, None, &verts, &[0, 1, 2]);
+    frame.effect("exit", Blend::Over, false, None, &verts, &[0, 1, 2]);
     frame.clip_effect(0, |p| 0.5 - p.x);
     assert_eq!(frame.draws[0].count, 6);
     for i in frame.indices {
@@ -1131,6 +1145,20 @@ impl Gfx {
             (
                 Kind::EffectAdd,
                 "fs_sprite",
+                additive,
+                false,
+                wgpu::CompareFunction::LessEqual,
+            ),
+            (
+                Kind::GammaOver,
+                "fs_gamma_over",
+                blend,
+                false,
+                wgpu::CompareFunction::LessEqual,
+            ),
+            (
+                Kind::GammaAdd,
+                "fs_gamma_add",
                 additive,
                 false,
                 wgpu::CompareFunction::LessEqual,
@@ -3663,6 +3691,30 @@ fn sample(uv: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
     return sample(i.uv) * i.color;
+}
+
+// Exact where the texture is dark or like what it covers.
+@fragment
+fn fs_gamma_over(i: Out) -> @location(0) vec4<f32> {
+    let c = sample(i.uv) * i.color;
+    return vec4<f32>(c.rgb, 1.0 - pow(1.0 - clamp(c.a, 0.0, 1.0), 2.2));
+}
+
+// Exact over mid-grey, about what the ground is.
+@fragment
+fn fs_gamma_add(i: Out) -> @location(0) vec4<f32> {
+    let under = 0.5;
+    let c = sample(i.uv);
+    var s = pow(max(c.rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
+    let source = round(i.color.r);
+    if source == 3.0 { // D3DBLEND_SRCCOLOR
+        s *= s;
+    } else if source == 9.0 { // D3DBLEND_DESTCOLOR
+        s *= under;
+    } else {
+        s *= c.a * i.color.a;
+    }
+    return vec4<f32>(pow(under + s, vec3<f32>(2.2)) - pow(under, 2.2), 1.0);
 }
 
 @fragment
