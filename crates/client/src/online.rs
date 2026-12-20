@@ -1005,7 +1005,7 @@ impl Game {
                     return;
                 };
                 let art = &self.ui.magics[&crate::skill::SHADOW_SKILL].ranks[0].art;
-                // The bow has no clip for the cast, and a model drawn without one falls apart.
+                // A model drawn without a clip for the cast falls apart.
                 for form in [&mut *npc, &mut next] {
                     form.shadow_at = Some(now);
                     if form.model.clip(&self.vfs, &self.db, art.action).is_some() {
