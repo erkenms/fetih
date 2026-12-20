@@ -3271,21 +3271,24 @@ impl Ui {
                 vigor + Vec2::Y * 3.0,
                 false,
             ));
-            side_x += panel.x + bar::ORB_GAP;
+            side_x += panel.x + bar::ROW_GAP;
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
             && let Some(tex) = gfx.texture_size(icon)
         {
-            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - tex.y);
-            f.sprite(icon, pos, tex);
+            let height = bar::STEED;
+            let draw = tex * (height / tex.y);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
+            f.quad(icon, pos, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
             let count = self.inv.arrows().map_or(0, |s| s.amount);
             let amount = count.to_string();
             let px = PX;
-            let ink = self.title.ink_center(&amount, px, dpi);
+            let text_w = self.title.width(&amount, px);
+            let (_top, bottom) = self.title.figures(px);
             let text_at = Vec2::new(
-                (pos.x + tex.x * 0.5 - ink.x).round(),
-                (pos.y + tex.y - 8.0 - ink.y).round(),
+                pos.x + ((draw.x - text_w) * 0.5).round(),
+                pos.y + draw.y - bottom - 2.0,
             );
             for d in [
                 Vec2::new(-1.0, 0.0),
