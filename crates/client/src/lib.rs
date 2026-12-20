@@ -392,6 +392,8 @@ struct Game {
     world: World,
     hero: Hero,
     model: Model,
+    /// The hero's triangles as last drawn, in world pixels, for mouse hover.
+    hero_hull: role::Hull,
     /// The alternate equipment page's figure, in that set alone.
     alt_model: Model,
     ui: Ui,
@@ -796,6 +798,7 @@ impl Game {
             world,
             hero,
             model,
+            hero_hull: role::Hull::default(),
             alt_model,
             ui,
             gm: gm::Gm::default(),
@@ -4553,7 +4556,7 @@ impl Game {
                                         eff,
                                         self.status.shackled_until,
                                         None,
-                                        None,
+                                        Some(&mut self.hero_hull),
                                         &[][..],
                                     )
                                 }
@@ -5148,11 +5151,38 @@ impl Game {
             self.ui
                 .ground_label(gfx, &mut self.ui_frame, g.type_id, top, dpi);
         }
-        let focus = free.then(|| self.monster_at(world_mouse)).flatten();
-        if let Some(m) = focus.map(|i| &self.monsters[i]) {
+        enum Hovered {
+            Monster(usize),
+            Peer(usize),
+            Hero,
+        }
+        let hovered_role = free
+            .then(|| {
+                let mut best: Option<(f32, Hovered)> = None;
+                let mut consider = |pos: Vec2, h: Hovered| {
+                    let d = pos.distance_squared(world_mouse);
+                    if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                        best = Some((d, h));
+                    }
+                };
+                if let Some(i) = self.monster_at(world_mouse) {
+                    consider(self.monsters[i].pos, Hovered::Monster(i));
+                }
+                if let Some(i) = self.online.peer_at(world_mouse) {
+                    consider(self.online.peers[i].hero.pos, Hovered::Peer(i));
+                }
+                if self.hero_hull.covers(world_mouse) {
+                    consider(self.hero.pos, Hovered::Hero);
+                }
+                best.map(|(_, h)| h)
+            })
+            .flatten();
+        if let Some(Hovered::Monster(i)) = hovered_role {
+            let m = &self.monsters[i];
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
-            // and colours, zoomed), then the name, each a few pixels clear of what's under it.
+            // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
+            // guards).
             let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
             let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
             let at = Vec2::new(
@@ -5185,7 +5215,8 @@ impl Game {
             } else {
                 0xff000000
             };
-            let top = Vec2::new(head.x, at.y - snap((2.0 + text::PX) * dpi));
+            let gap = if m.kind.guard { 5.0 } else { 7.0 };
+            let top = Vec2::new(head.x, at.y - snap((gap + text::PX) * dpi));
             self.ui.role_name(
                 gfx,
                 &mut self.ui_frame,
@@ -5204,7 +5235,7 @@ impl Game {
                 && head.y >= 0.0
                 && head.y <= screen.y + 40.0
             {
-                let top = Vec2::new(head.x, head.y - line);
+                let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
                 self.ui.role_name(
                     gfx,
                     &mut self.ui_frame,
@@ -5216,23 +5247,35 @@ impl Game {
                 );
             }
         }
-        // Another hero's name, coloured by its crimes.
-        if focus.is_none()
-            && free
-            && let Some(p) = self
-                .online
-                .peer_at(world_mouse)
-                .map(|i| &self.online.peers[i])
-        {
-            let head = to_screen(p.hero.bubble_world_pos());
+        // A hovered player's name (peer or self), coloured by its crimes, with its nobility badge.
+        let player_tag = match hovered_role {
+            Some(Hovered::Peer(i)) => {
+                let p = &self.online.peers[i];
+                Some((
+                    p.hero.bubble_world_pos(),
+                    p.name.as_str(),
+                    p.hero.infamy,
+                    p.donated,
+                ))
+            }
+            Some(Hovered::Hero) => Some((
+                self.hero.bubble_world_pos(),
+                self.hero.name.as_str(),
+                self.hero.infamy,
+                self.ui.nobility.total,
+            )),
+            _ => None,
+        };
+        if let Some((anchor, name, infamy, donated)) = player_tag {
+            let head = to_screen(anchor);
             let top = Vec2::new(head.x, head.y - line);
-            let (color, shadow) = name_colors(p.hero.infamy, now);
+            let (color, shadow) = name_colors(infamy, now);
             self.ui
-                .noble_badge(gfx, &mut self.ui_frame, &p.name, p.donated, top);
+                .noble_badge(gfx, &mut self.ui_frame, name, donated, top, dpi);
             self.ui.role_name(
                 gfx,
                 &mut self.ui_frame,
-                &p.name,
+                name,
                 argb(color),
                 argb(shadow),
                 top,

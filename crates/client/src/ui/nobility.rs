@@ -4,7 +4,7 @@ use super::*;
 pub struct Nobility {
     top: Vec<net::Donor>,
     rank: usize,
-    total: u64,
+    pub total: u64,
     pub(super) page: Option<usize>,
     pub(super) amount: Option<TextInput>,
     lookup: Option<usize>,
@@ -125,7 +125,16 @@ impl Nobility {
 }
 
 impl Ui {
-    pub fn noble_badge(&self, gfx: &mut Gfx, f: &mut Frame, name: &str, total: u64, top: Vec2) {
+    /// Draws the nobility badge to the left of the player's name (`CPlayer::ShowInfo`).
+    pub fn noble_badge(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        total: u64,
+        top: Vec2,
+        dpi: f32,
+    ) {
         let donor = self
             .nobility
             .top
@@ -134,11 +143,18 @@ impl Ui {
             .find(|(_, d)| d.name == name);
         let i = tier(total, donor.map_or(0, |(idx, _)| idx + 1));
         if i > 0 {
+            let side = 24.;
+            let snap = |v: f32| (v * dpi).round() / dpi;
+            let half_w = snap(self.font.width(name, crate::text::PX) / 2.0);
+            let at = Vec2::new(
+                top.x - half_w - snap(side + 4.0),
+                top.y - snap((side - crate::text::PX) / 2.0),
+            );
             badge(
                 gfx,
                 f,
-                top - Vec2::new(12., 25.),
-                24.,
+                at,
+                side,
                 i,
                 donor.is_some_and(|(_, d)| d.woman),
             );
