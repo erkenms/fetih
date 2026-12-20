@@ -496,6 +496,8 @@ struct Player {
     npcs: HashSet<u32>,
     ground: HashSet<u32>,
     talking_npc: Option<u32>,
+    /// The map this hero came to the market from, so MarketController can send it back.
+    market_from: Option<MapId>,
     displaced_until: f64,
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
@@ -604,7 +606,6 @@ pub struct World {
     exits: HashMap<MapId, Vec<data::Exit>>,
     cells: HashMap<MapId, BTreeMap<net::Cell, bool>>,
     map_revives: HashMap<MapId, Option<data::Place>>,
-    world_start: data::Place,
     maps: HashMap<MapId, Option<Map>>,
     players: HashMap<u32, Player>,
     /// Lucky Time left to heroes that went, ms, by name.
@@ -651,7 +652,6 @@ fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32, now: f64) -> Down {
 impl World {
     pub fn new(vfs: Vfs, db: Db) -> Result<Self> {
         let kinds = &data::get().monsters;
-        let start = data::get().start;
         let spawns = data::get()
             .spawns
             .iter()
@@ -690,7 +690,6 @@ impl World {
                 .map(|(id, m)| (id, m.cells.clone()))
                 .collect(),
             map_revives,
-            world_start: start,
             maps: HashMap::new(),
             players: HashMap::new(),
             luck: HashMap::new(),
@@ -1066,7 +1065,7 @@ impl World {
             }
         };
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
-            let start = self.world_start;
+            let start = self.home();
             (hero.map, hero.cell) = (start.map, start.at);
         }
         // Not into one who stands where it left off.
@@ -1090,6 +1089,7 @@ impl World {
             npcs: HashSet::new(),
             ground: HashSet::new(),
             talking_npc: None,
+            market_from: None,
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
@@ -2229,6 +2229,13 @@ impl World {
         p
     }
 
+    /// Twin City's revive point: where new heroes start, fallback revives land, and scrolls go.
+    fn home(&self) -> data::Place {
+        MapId::by_key("twin_city")
+            .and_then(|tc| self.map_revives.get(&tc).copied().flatten())
+            .expect("twin_city keeps a revive point")
+    }
+
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
@@ -2245,6 +2252,9 @@ impl World {
         p.npcs.clear();
         p.ground.clear();
         p.displaced_until = 0.0;
+        if map.key() != "market" {
+            p.market_from = None;
+        }
         let p = self.players.get_mut(&id).unwrap();
         Self::close_npc(&self.npcs, p);
         p.tell(Down::Entered(map));
@@ -2292,6 +2302,16 @@ impl World {
                 if p.dead() || p.shackled(now) || p.hero.silver < fare {
                     return;
                 }
+                let from = p.hero.map;
+                let (map, cell) = if self.npcs[&npc_id].key == "market_controller" {
+                    let back = p
+                        .market_from
+                        .and_then(|city| self.map_revives.get(&city).copied().flatten())
+                        .unwrap_or_else(|| self.home());
+                    (back.map, back.at)
+                } else {
+                    (map, cell)
+                };
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
                     return;
                 };
@@ -2303,6 +2323,9 @@ impl World {
                     })
                 {
                     return;
+                }
+                if map.key() == "market" && from.key() != "market" {
+                    self.players.get_mut(&conn).unwrap().market_from = Some(from);
                 }
                 let to = to.to_array();
                 self.players[&conn].tell(Down::Place { map, cell: to });
@@ -2743,9 +2766,7 @@ impl World {
                     p.notice(CANT_REVIVE);
                     return;
                 }
-                let fallback = MapId::by_key("twin_city")
-                    .and_then(|tc| self.map_revives.get(&tc).copied().flatten())
-                    .unwrap_or(self.world_start);
+                let fallback = self.home();
                 let rise = self
                     .map_revives
                     .get(&p.hero.map)
@@ -2755,7 +2776,7 @@ impl World {
                 let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) {
                     rise
                 } else {
-                    self.world_start
+                    fallback
                 };
                 let at = IVec2::from_array(rise.at);
                 let (map, to) = (
@@ -3268,7 +3289,6 @@ impl World {
                 cells,
                 blocked,
             } => self.edited(id, |w| w.set_blocked(id, map, cells, blocked)),
-            SetStart { map, cell } => self.edited(id, |w| w.set_start(id, map, cell)),
             Undo => self.edited(id, |w| w.history(id, false)),
             Redo => self.edited(id, |w| w.history(id, true)),
         }
@@ -3390,7 +3410,7 @@ mod tests {
     }
 
     fn start() -> data::Place {
-        data::get().start
+        data::get().home()
     }
 
     /// The id of the NPC `data/npcs.toml` names `key`.
@@ -3844,7 +3864,7 @@ mod tests {
         std::fs::write(dir.join("spawns.toml"), spawns).unwrap();
         world = world.with_data_dir(dir.clone()).unwrap();
         let _gm = join_as(&mut world, 1, "Mapper", net::Role::GameMaster);
-        let start = world.world_start;
+        let start = world.home();
         let map = start.map;
         let revive = world.map_revives[&map];
         let portals = world.portals(map);
@@ -3873,11 +3893,9 @@ mod tests {
             )
             .unwrap();
         world.set_revive(1, Some((to, land))).unwrap();
-        world.set_start(1, to, land).unwrap();
-        for _ in 0..4 {
+        for _ in 0..3 {
             world.history(1, false).unwrap();
         }
-        assert_eq!(world.world_start, start);
         assert_eq!(world.map_revives[&map], revive);
         assert_eq!(world.portals(map), portals);
         assert_eq!(world.spawns[first].toml, Some(0));
@@ -3890,14 +3908,13 @@ mod tests {
             std::fs::read_to_string(dir.join("maps.toml")).unwrap(),
             maps
         );
-        for _ in 0..4 {
+        for _ in 0..3 {
             world.history(1, true).unwrap();
         }
         assert_eq!(world.spawns[first].toml, None);
         assert_eq!(world.spawns[second].toml, Some(0));
         assert_eq!(world.portals(map).len(), portals.len() + 1);
-        assert_eq!(world.world_start.map, to);
-        assert_eq!(world.map_revives[&map], Some(world.world_start));
+        assert_eq!(world.map_revives[&map], Some(data::Place { map: to, at: land }));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -4026,19 +4043,9 @@ mod tests {
             1,
             Up::Command(net::Command::SetRevive(Some((dest, [51, 70])))),
         );
-        world.handle(
-            1,
-            Up::Command(net::Command::SetStart {
-                map: dest,
-                cell: [51, 70],
-            }),
-        );
         world.handle(1, Up::Command(net::Command::RemovePortal(portal_id)));
         let Some(Down::Editable {
-            portals,
-            revive,
-            start,
-            ..
+            portals, revive, ..
         }) = gm
             .try_iter()
             .filter(|m| matches!(m, Down::Editable { .. }))
@@ -4046,7 +4053,7 @@ mod tests {
         else {
             panic!("expected Editable");
         };
-        assert_eq!((revive, start), (Some((dest, [51, 70])), (dest, [51, 70])));
+        assert_eq!(revive, Some((dest, [51, 70])));
         assert!(portals.iter().all(|(id, _)| *id != portal_id));
     }
 
@@ -6541,12 +6548,49 @@ mod tests {
             },
         );
         let msgs: Vec<_> = inbox.try_iter().collect();
+        let home = world.home();
         assert!(
             msgs.iter()
-                .any(|m| matches!(m, Down::Place { map, .. } if *map == self::map("twin_city")))
+                .any(|m| matches!(m, Down::Place { map, cell } if *map == home.map && *cell == home.at))
         );
-        assert_eq!(world.players[&1].hero.map, map("twin_city"));
+        assert_eq!(world.players[&1].hero.map, self::map("twin_city"));
+        assert_eq!(world.players[&1].hero.cell, home.at);
         assert_eq!(world.players[&1].hero.silver, 150);
+
+        // Entering the market from Desert City returns to Desert City's revive point.
+        world.players.get_mut(&1).unwrap().hero.silver = 100;
+        stand_by(&mut world, "desert_city_conductor");
+        let _ = inbox.try_iter().count();
+        world.handle(1, Up::NpcTalk(npc(&world, "desert_city_conductor")));
+        let _ = inbox.try_iter().count();
+        world.handle(
+            1,
+            Up::NpcReply {
+                option: 3,
+                input: String::new(),
+            },
+        );
+        assert_eq!(world.players[&1].hero.map, self::map("market"));
+        assert_eq!(
+            world.players[&1].market_from,
+            Some(self::map("desert_city"))
+        );
+        world.place_player(1, map("market"), [215, 218]);
+        world.refresh(1);
+        let _ = inbox.try_iter().count();
+        world.handle(1, Up::NpcTalk(npc(&world, "market_controller")));
+        let _ = inbox.try_iter().count();
+        world.handle(
+            1,
+            Up::NpcReply {
+                option: 1,
+                input: String::new(),
+            },
+        );
+        let desert_revive = world.map_revives[&self::map("desert_city")].unwrap();
+        assert_eq!(world.players[&1].hero.map, desert_revive.map);
+        assert_eq!(world.players[&1].hero.cell, desert_revive.at);
+        assert_eq!(world.players[&1].market_from, None);
     }
 
     #[test]

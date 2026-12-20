@@ -46,7 +46,6 @@ pub struct Online {
     pub spawns: Vec<(u32, net::SpawnArea)>,
     pub edit_portals: Vec<(u32, net::PortalEdit)>,
     pub revive: Option<(net::MapId, net::Cell)>,
-    pub start: (net::MapId, net::Cell),
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
     sent: Sent,
@@ -465,7 +464,6 @@ impl Online {
             spawns: Vec::new(),
             edit_portals: Vec::new(),
             revive: None,
-            start: (data::get().start.map, data::get().start.at),
             monsters: HashMap::new(),
             sent,
             pinged: None,
@@ -1054,7 +1052,6 @@ impl Game {
                 spawns,
                 portals,
                 revive,
-                start,
             } => {
                 o.edit_npcs = npcs
                     .into_iter()
@@ -1063,7 +1060,6 @@ impl Game {
                 o.spawns = spawns;
                 o.edit_portals = portals;
                 o.revive = revive;
-                o.start = start;
                 self.gm.editor.arrived = true;
             }
             Down::Notice(line) => self.ui.notice(line),

@@ -225,7 +225,6 @@ pub(crate) enum Picker {
     Destination,
     /// The map of the picked revive point.
     ReviveMap,
-    StartMap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -865,16 +864,11 @@ impl Game {
             }
             (Field::Position, Some(thing)) => {
                 let at = cell()?;
-                // A revive or start point keeps the map it is on.
-                match (thing, self.online.revive, self.online.start) {
-                    (Thing::Revive, Some((map, old)), _) if map != self.world.id => {
+                // A revive point keeps the map it is on.
+                match (thing, self.online.revive) {
+                    (Thing::Revive, Some((map, old))) if map != self.world.id => {
                         if old != at.to_array() {
                             self.change_revive(Some((map, at.to_array())));
-                        }
-                    }
-                    (Thing::Start, _, (map, old)) if map != self.world.id => {
-                        if old != at.to_array() {
-                            self.change_start(map, at.to_array());
                         }
                     }
                     _ if self.cell_of(thing) != Some(at) => self.move_thing(thing, at, now)?,
@@ -893,7 +887,6 @@ impl Game {
         if let Some(thing) = self.gm.editor.picked {
             let place = match thing {
                 Thing::Revive => self.online.revive.map(|r| IVec2::from_array(r.1)),
-                Thing::Start => Some(IVec2::from_array(self.online.start.1)),
                 _ => self.cell_of(thing),
             };
             fields.push((Field::Position, at(place)));
@@ -1002,11 +995,9 @@ impl Game {
             Action::Duplicate => self.duplicate(),
             Action::Delete => self.delete_picked(),
             Action::PutPoint => {
-                let new = match self.gm.editor.picked {
-                    Some(Thing::Revive) => New::Revive,
-                    _ => New::Start,
-                };
-                self.take_up(Some(new));
+                if self.gm.editor.picked == Some(Thing::Revive) {
+                    self.take_up(Some(New::Revive));
+                }
             }
             Action::PickLanding => {
                 if let Some(Thing::Portal(id)) = self.gm.editor.picked {
@@ -1119,11 +1110,7 @@ impl Game {
             names.join(", ")
         };
         match picker {
-            Picker::Map
-            | Picker::NewPortal
-            | Picker::Destination
-            | Picker::ReviveMap
-            | Picker::StartMap => {
+            Picker::Map | Picker::NewPortal | Picker::Destination | Picker::ReviveMap => {
                 let mut maps: Vec<_> = data::get()
                     .maps()
                     .map(|(id, m)| choice(Value::Map(id), m.name.clone(), id.to_string()))
@@ -1197,7 +1184,6 @@ impl Game {
                 _ => None,
             },
             (Picker::ReviveMap, _) => self.online.revive.map(|r| Value::Map(r.0)),
-            (Picker::StartMap, _) => Some(Value::Map(self.online.start.0)),
             _ => None,
         }
     }
@@ -1278,11 +1264,6 @@ impl Game {
                 self.gm.picker = None;
                 let at = entry(self, map)?.to_array();
                 self.change_revive(Some((map, at)));
-            }
-            (Picker::StartMap, Value::Map(map)) => {
-                self.gm.picker = None;
-                let at = entry(self, map)?.to_array();
-                self.change_start(map, at);
             }
             _ => bail!("{name} can't go there"),
         }
@@ -2100,11 +2081,6 @@ impl Game {
                 vec![
                     (Thing::Hero, self.hero.name.clone(), String::new()),
                     (Thing::Revive, "Revive".into(), revive),
-                    (
-                        Thing::Start,
-                        "New heroes".into(),
-                        place(o.start.0, o.start.1),
-                    ),
                 ],
             ),
             (
@@ -2303,12 +2279,6 @@ impl Game {
                     ("Delete", Action::Delete),
                 ]));
                 ("Revive", rows)
-            }
-            Thing::Start => {
-                let map = self.online.start.0.get().name.clone();
-                let mut rows = point(map, Picker::StartMap);
-                rows.push(Row::Buttons(vec![("Put on this map", Action::PutPoint)]));
-                ("New heroes", rows)
             }
             Thing::Hero => return None,
         })
