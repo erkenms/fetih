@@ -283,8 +283,16 @@ impl Monster {
         }
     }
 
-    /// Comes into sight standing on `cell` with `hp` left.
-    pub fn appear(&mut self, world: &World, cell: IVec2, hp: u32, facing: f32, now: f64) {
+    /// Comes into sight with `hp` left, facing `facing`, on `cell` or walking there from `from`.
+    pub fn appear(
+        &mut self,
+        world: &World,
+        from: IVec2,
+        cell: IVec2,
+        hp: u32,
+        facing: f32,
+        now: f64,
+    ) {
         self.away = hp == 0;
         (self.facing, self.aim) = (facing, facing);
         self.hp = hp;
@@ -292,8 +300,11 @@ impl Monster {
         self.bubble = None;
         self.poison = None;
         self.black_spot_until = 0.0;
-        self.place(world, cell);
+        self.place(world, from);
         self.act = Act::Stand { since: now };
+        if from != cell {
+            self.walk_to(world, cell);
+        }
     }
 
     /// Is born again on `cell`.

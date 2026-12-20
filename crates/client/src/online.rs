@@ -1690,13 +1690,14 @@ impl Game {
             Down::MonsterAppear {
                 id,
                 kind,
+                from,
                 cell,
                 hp,
                 facing,
             } => {
-                let cell = IVec2::from_array(cell);
+                let (from, cell) = (IVec2::from_array(from), IVec2::from_array(cell));
                 if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].appear(&self.world, cell, hp, facing, now);
+                    self.monsters[i].appear(&self.world, from, cell, hp, facing, now);
                     return;
                 }
                 let Some(kind) = self.kinds.get(&kind) else {
@@ -1705,7 +1706,7 @@ impl Game {
                 match Monster::new(&self.vfs, &self.db, &self.world, kind, cell) {
                     Ok(mut m) => {
                         m.id = id;
-                        m.appear(&self.world, cell, hp, facing, now);
+                        m.appear(&self.world, from, cell, hp, facing, now);
                         o.monsters.insert(id, self.monsters.len());
                         self.monsters.push(m);
                     }
@@ -2188,6 +2189,7 @@ mod tests {
             Down::MonsterAppear {
                 id: 10,
                 kind: "pheasant".into(),
+                from: game.hero.cell.to_array(),
                 cell: game.hero.cell.to_array(),
                 hp: 8,
                 facing: 0.0,

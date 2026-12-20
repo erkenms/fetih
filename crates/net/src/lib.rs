@@ -799,9 +799,11 @@ pub enum Down {
         to: String,
         body: String,
     },
+    /// Walking in from `from` on its last step, or standing when that is `cell`.
     MonsterAppear {
         id: u32,
         kind: String,
+        from: Cell,
         cell: Cell,
         hp: u32,
         facing: f32,

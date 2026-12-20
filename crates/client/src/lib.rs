@@ -10078,7 +10078,7 @@ fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
     let cell_a = game.hero.cell + IVec2::new(2, 0);
     let cell_b = game.hero.cell + IVec2::new(-2, 0);
     for (i, cell) in [(pheasant, cell_a), (robin, cell_b)] {
-        game.monsters[i].appear(&game.world, cell, 10_000, 0.0, 0.0);
+        game.monsters[i].appear(&game.world, cell, cell, 10_000, 0.0, 0.0);
         game.monsters[i].hp = 10_000;
     }
     let hover = game.monsters[robin].hover();
