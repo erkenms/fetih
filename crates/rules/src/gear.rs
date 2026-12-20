@@ -117,6 +117,37 @@ pub fn size(id: u32) -> (usize, usize) {
     }
 }
 
+/// Grid size (columns, rows) of an equipment slot on the character page.
+pub fn slot_size(gear: Gear) -> (usize, usize) {
+    match gear {
+        Gear::Left | Gear::Right => (2, 4),
+        Gear::Body => (2, 3),
+        Gear::Head | Gear::Boots => (2, 2),
+        _ => (1, 1),
+    }
+}
+
+/// Default `(col, row)` inside `gear`'s grid when equipping `id`:
+/// far side for each hand, starting from the north.
+pub fn default_gear_pos(gear: Gear, id: u32) -> [u8; 2] {
+    let (sw, _) = slot_size(gear);
+    let (iw, _) = size(id);
+    let col = if gear == Gear::Right {
+        sw.saturating_sub(iw)
+    } else {
+        0
+    };
+    [col as u8, 0]
+}
+
+/// Clamps `(col, row)` so `id` fits inside `gear`'s slot grid.
+pub fn clamp_gear_pos(gear: Gear, id: u32, pos: [u8; 2]) -> [u8; 2] {
+    let (sw, sh) = slot_size(gear);
+    let (iw, ih) = size(id);
+    let (iw, ih) = (iw.min(sw), ih.min(sh));
+    [pos[0].min((sw - iw) as u8), pos[1].min((sh - ih) as u8)]
+}
+
 /// The cells an item covers when its top left is at `cell`, if it fits the grid.
 pub fn footprint(
     cell: usize,
@@ -1137,5 +1168,15 @@ mod tests {
         ] {
             assert_eq!(attack_range(id, None), reach, "{id:?}");
         }
+    }
+
+    #[test]
+    fn gear_positions_default_to_far_sides_from_north_and_clamp() {
+        assert_eq!(default_gear_pos(Gear::Left, 410009), [0, 0]);
+        assert_eq!(default_gear_pos(Gear::Right, 410009), [1, 0]);
+        assert_eq!(default_gear_pos(Gear::Right, 500009), [0, 0]);
+        assert_eq!(default_gear_pos(Gear::Left, 1050000), [0, 0]);
+        assert_eq!(default_gear_pos(Gear::Right, 613009), [1, 0]);
+        assert_eq!(clamp_gear_pos(Gear::Left, 900009, [1, 2]), [0, 1]);
     }
 }

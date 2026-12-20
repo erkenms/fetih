@@ -236,6 +236,8 @@ impl Db {
                         bag: Vec::new(),
                         worn: Vec::new(),
                         alt: Vec::new(),
+                        worn_pos: Vec::new(),
+                        alt_pos: Vec::new(),
                         alt_on: r.get(17)?,
                         skills: Vec::new(),
                         subclasses: store::subclasses(
@@ -264,21 +266,34 @@ impl Db {
             )
             .optional()?
             .map(|mut hero| -> Result<_> {
-                let mut items = self.0.prepare("SELECT worn, slot, type, amount FROM item WHERE hero = ?1")?;
-                let rows = items.query_map([name], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, usize>(1)?, [r.get(2)?, r.get(3)?])))?;
+                let mut items = self.0.prepare("SELECT worn, slot, type, amount, col, row FROM item WHERE hero = ?1")?;
+                let rows = items.query_map([name], |r| {
+                    Ok((
+                        r.get::<_, bool>(0)?,
+                        r.get::<_, usize>(1)?,
+                        [r.get(2)?, r.get(3)?],
+                        [r.get::<_, u8>(4)?, r.get::<_, u8>(5)?],
+                    ))
+                })?;
                 for row in rows {
-                    let (worn, slot, [id, amount]) = row?;
+                    let (worn, slot, [id, amount], pos) = row?;
                     let id = store::item_id(id);
                     let stack = [id, amount];
-                    let (slots, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
-                        (false, _) => (&mut hero.bag, slot),
-                        (true, None) => (&mut hero.worn, slot),
-                        (true, Some(alt)) => (&mut hero.alt, alt),
+                    let (slots, positions, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
+                        (false, _) => (&mut hero.bag, None, slot),
+                        (true, None) => (&mut hero.worn, Some(&mut hero.worn_pos), slot),
+                        (true, Some(alt)) => (&mut hero.alt, Some(&mut hero.alt_pos), alt),
                     };
                     if slots.len() <= slot {
                         slots.resize(slot + 1, None);
                     }
                     slots[slot] = Some(stack);
+                    if let Some(positions) = positions {
+                        if positions.len() <= slot {
+                            positions.resize(slot + 1, [0, 0]);
+                        }
+                        positions[slot] = pos;
+                    }
                 }
                 Ok(hero)
             })
@@ -314,16 +329,19 @@ impl Db {
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
             let mut add = tx.prepare_cached(
-                "INSERT INTO item (hero, worn, slot, type, amount) VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO item (hero, worn, slot, type, amount, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
-            for (worn, first, slots) in [
-                (false, 0, &hero.bag),
-                (true, 0, &hero.worn),
-                (true, net::WORN_SLOTS, &hero.alt),
+            for (worn, first, slots, positions) in [
+                (false, 0, &hero.bag, None),
+                (true, 0, &hero.worn, Some(&hero.worn_pos)),
+                (true, net::WORN_SLOTS, &hero.alt, Some(&hero.alt_pos)),
             ] {
                 for (slot, stack) in slots.iter().enumerate() {
                     if let Some([id, amount]) = stack {
-                        add.execute(params![hero.name, worn, first + slot, id, amount])?;
+                        let [col, row] = positions
+                            .and_then(|p| p.get(slot).copied())
+                            .unwrap_or([0, 0]);
+                        add.execute(params![hero.name, worn, first + slot, id, amount, col, row])?;
                     }
                 }
             }

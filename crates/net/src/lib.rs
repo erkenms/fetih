@@ -206,6 +206,8 @@ pub struct Hero {
     pub bag: Vec<Option<Stack>>,
     pub worn: Vec<Option<Stack>>,
     pub alt: Vec<Option<Stack>>,
+    pub worn_pos: Vec<[u8; 2]>,
+    pub alt_pos: Vec<[u8; 2]>,
     /// Whether it wears the alternate set.
     pub alt_on: bool,
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
@@ -645,6 +647,11 @@ pub enum Up {
         from: Spot,
         to: Spot,
     },
+    /// Places an equipped item at `(col, row)` inside its slot grid.
+    PlaceGear {
+        spot: Spot,
+        pos: [u8; 2],
+    },
     /// A right click on a place: drinks a potion, wears what's bagged, bags what's worn.
     Use(Spot),
     /// Puts on the alternate set, or the main.
@@ -995,6 +1002,8 @@ pub enum Down {
         bag: Vec<Option<Stack>>,
         worn: Vec<Option<Stack>>,
         alt: Vec<Option<Stack>>,
+        worn_pos: Vec<[u8; 2]>,
+        alt_pos: Vec<[u8; 2]>,
         alt_on: bool,
         silver: u32,
     },

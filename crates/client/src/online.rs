@@ -680,6 +680,7 @@ impl Game {
         for act in self.ui.item_acts.drain(..) {
             self.online.send(match act {
                 ItemAct::Swap { from, to } => Up::Swap { from, to },
+                ItemAct::PlaceGear { spot, pos } => Up::PlaceGear { spot, pos },
                 ItemAct::Use(spot) => Up::Use(spot),
                 ItemAct::WearAlt(on) => Up::WearAlt(on),
             });
@@ -1094,6 +1095,8 @@ impl Game {
                 bag,
                 worn,
                 alt,
+                worn_pos,
+                alt_pos,
                 alt_on,
                 silver,
             } => {
@@ -1103,6 +1106,7 @@ impl Game {
                 }
                 let before = (self.ui.inv.outfit(), self.ui.inv.alt);
                 self.ui.inv.restore(&bag, &worn, &alt, alt_on);
+                self.ui.restore_gear_pos(&worn_pos, &alt_pos);
                 if let Some(held) = self.held_arrows {
                     let quiver = self.ui.inv.quiver();
                     match quiver {

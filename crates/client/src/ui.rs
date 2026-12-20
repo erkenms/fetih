@@ -1205,6 +1205,55 @@ mod inventory_tests {
     }
 
     #[test]
+    fn small_weapons_move_freely_inside_equipment_slot_grid() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        let left = DOLL.iter().position(|&(g, _)| g == Gear::Left).unwrap();
+        let left_spot = Spot::Worn(Gear::Left);
+        let arrows = stack(1050000);
+        let shield = stack(900009);
+        assert_eq!(rules::gear::size(1050000), (1, 2));
+        assert_eq!(rules::gear::size(900009), (2, 3));
+
+        ui.sheet = Some(Page::Equipment);
+        let page = ui.at(gear_page(false)).unwrap();
+        let [x, y, sw, sh] = DOLL[left].1;
+        let slot_pos = page + Vec2::new(x, y);
+        let slot_size = Vec2::new(sw, sh) * DOLL_GRID;
+
+        ui.inv = rules::gear::Inventory::default();
+        ui.inv.set(left_spot, arrows);
+        ui.hot = vec![
+            (format!("gear-slot {left}"), slot_pos, slot_size, false),
+            (
+                format!("gear {left}"),
+                slot_pos,
+                Vec2::new(1.0, 2.0) * DOLL_GRID,
+                false,
+            ),
+        ];
+
+        // Empty cells in the 2x4 grid do not hover/pick the 1x2 item.
+        ui.mouse = slot_pos + Vec2::new(1.5, 3.0) * DOLL_GRID;
+        assert_eq!(ui.spot_at(ui.mouse), None);
+
+        // Pick up the 1x2 item and drop it at (1, 2) inside the same slot.
+        ui.mouse = slot_pos + Vec2::new(0.5, 1.0) * DOLL_GRID;
+        assert_eq!(ui.spot_at(ui.mouse), Some(left_spot));
+        assert!(ui.press() == Hit::Handled);
+        ui.mouse = slot_pos + Vec2::new(1.5, 3.0) * DOLL_GRID;
+        assert_eq!(ui.drop_spot(left_spot), Some(left_spot));
+        assert!(ui.release(hero) == Hit::Handled);
+        assert_eq!(ui.gear_cell(left, left_spot, 1050000), (1, 2));
+
+        // A larger 2x3 item clamps back inside the 2x4 grid.
+        ui.inv.set(left_spot, shield);
+        assert_eq!(ui.gear_cell(left, left_spot, 900009), (0, 1));
+    }
+
+    #[test]
     fn taoist_branches_share_general_gear_and_keep_branch_requirements() {
         // Gear for every taoist needs the class's first profession, `intern_taoist`.
         assert!(Profession(100).meets(100));
@@ -1291,6 +1340,7 @@ struct NpcDialogUi {
 /// What the hero asks the server to do with its things.
 pub enum ItemAct {
     Swap { from: Spot, to: Spot },
+    PlaceGear { spot: Spot, pos: [u8; 2] },
     Use(Spot),
     WearAlt(bool),
 }
@@ -1925,6 +1975,9 @@ pub struct Ui {
     icon_crops: HashMap<String, [f32; 4]>,
     /// The bag grid's top left, as last drawn.
     grid_at: Vec2,
+    /// Where each worn/alternate item sits inside its slot grid (col, row), indexed by `Gear`.
+    worn_pos: [[u8; 2]; net::WORN_SLOTS],
+    alt_pos: [[u8; 2]; net::WORN_SLOTS],
     pub(crate) font: Font,
     pub(crate) title: Font,
     pub(crate) pill: Pill,
@@ -2368,6 +2421,8 @@ impl Ui {
             clock: 0.0,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
+            worn_pos: [[0, 0]; net::WORN_SLOTS],
+            alt_pos: [[0, 0]; net::WORN_SLOTS],
             font: Font::text(vfs)?,
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
@@ -2683,13 +2738,45 @@ impl Ui {
         matches!(spot, Spot::Bag(i) if self.offered(i))
     }
 
+    pub(crate) fn restore_gear_pos(&mut self, worn: &[[u8; 2]], alt: &[[u8; 2]]) {
+        self.worn_pos = [[0, 0]; net::WORN_SLOTS];
+        self.alt_pos = [[0, 0]; net::WORN_SLOTS];
+        for (dst, src) in self.worn_pos.iter_mut().zip(worn) {
+            *dst = *src;
+        }
+        for (dst, src) in self.alt_pos.iter_mut().zip(alt) {
+            *dst = *src;
+        }
+    }
+
+    fn sync_gear_pos(&mut self, before_worn: [Option<u32>; net::WORN_SLOTS], before_alt: [Option<u32>; net::WORN_SLOTS]) {
+        for gear in Gear::ALL {
+            let i = gear as usize;
+            let new_worn = self.inv.worn[i].map(|s| s.id);
+            if new_worn != before_worn[i] {
+                self.worn_pos[i] = new_worn
+                    .map(|id| rules::gear::default_gear_pos(gear, id))
+                    .unwrap_or([0, 0]);
+            }
+            let new_alt = self.inv.alt[i].map(|s| s.id);
+            if new_alt != before_alt[i] {
+                self.alt_pos[i] = new_alt
+                    .map(|id| rules::gear::default_gear_pos(gear, id))
+                    .unwrap_or([0, 0]);
+            }
+        }
+    }
+
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
         if self.spot_offered(from) || self.spot_offered(to) {
             return false;
         }
+        let before_worn = self.inv.worn.map(|s| s.map(|s| s.id));
+        let before_alt = self.inv.alt.map(|s| s.map(|s| s.id));
         let swapped = self.inv.swap(hero.profession, hero.level, from, to);
         if swapped {
+            self.sync_gear_pos(before_worn, before_alt);
             self.item_acts.push(ItemAct::Swap { from, to });
         }
         swapped
@@ -5853,7 +5940,7 @@ impl Ui {
                 Spot::Worn(gear)
             };
             let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
-            self.hot.push((format!("gear {i}"), pos, size, false));
+            self.hot.push((format!("gear-slot {i}"), pos, size, false));
             let line = f.hairline();
             let (pos, size) = f.snap_rect(pos, size);
             let inner = size - line;
@@ -5870,8 +5957,19 @@ impl Ui {
             if self.drag != Some(spot)
                 && let Some(stack) = self.inv.get(spot)
             {
+                let (iw, ih) = rules::gear::size(stack.id);
+                let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
+                let (col, row) = self.gear_cell(i, spot, stack.id);
+                let (item_pos, item_size) = f.snap_rect(
+                    pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
+                    Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
+                );
+                let item_inner = item_size - line;
+                self.hot
+                    .push((format!("gear {i}"), item_pos, item_size, false));
                 let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
-                self.framed_item(gfx, f, stack, pos, inner, hovered);
+                self.item_well(gfx, f, item_pos, item_inner);
+                self.framed_item(gfx, f, stack, item_pos, item_inner, hovered);
             } else {
                 let key = engraving_key(gear);
                 let uv = [0., 0., 1., 1.];
@@ -5908,13 +6006,25 @@ impl Ui {
                 }
             }
             if let Some(from) = self.drag
-                && from != spot
-                && {
+                && let Some(stack) = self.inv.get(from)
+                && (from == spot || {
                     let mut next = self.inv;
                     next.swap(hero.profession, hero.level, from, spot)
-                }
+                })
             {
-                Self::drop_preview(gfx, f, pos, size, FITS);
+                if self.gear_slot_index_at(self.mouse) == Some(i) {
+                    let (iw, ih) = rules::gear::size(stack.id);
+                    let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
+                    let (col, row) =
+                        self.grid_cell_at(stack.id, pos, DOLL_GRID, w as usize, h as usize);
+                    let (drop_pos, drop_size) = f.snap_rect(
+                        pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
+                        Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
+                    );
+                    Self::drop_preview(gfx, f, drop_pos, drop_size, FITS);
+                } else if from != spot {
+                    Self::drop_preview(gfx, f, pos, size, FITS);
+                }
             }
         }
         if alt {
@@ -6169,12 +6279,68 @@ impl Ui {
         self.grid_drop(id, self.grid_at, COLUMNS, ROWS_BAG)
     }
 
-    fn grid_drop(&self, id: u32, grid: Vec2, cols: usize, rows: usize) -> usize {
+    fn grid_cell_at(
+        &self,
+        id: u32,
+        grid: Vec2,
+        step: f32,
+        cols: usize,
+        rows: usize,
+    ) -> (usize, usize) {
         let (w, h) = rules::gear::size(id);
-        let p = (self.mouse - grid) / GRID - Vec2::new(w as f32, h as f32) / 2.0 + 0.5;
+        let (w, h) = (w.min(cols), h.min(rows));
+        let p = (self.mouse - grid) / step - Vec2::new(w as f32, h as f32) / 2.0 + 0.5;
         let col = (p.x.floor().max(0.0) as usize).min(cols - w);
         let row = (p.y.floor().max(0.0) as usize).min(rows - h);
+        (col, row)
+    }
+
+    fn grid_drop(&self, id: u32, grid: Vec2, cols: usize, rows: usize) -> usize {
+        let (col, row) = self.grid_cell_at(id, grid, GRID, cols, rows);
         row * cols + col
+    }
+
+    fn gear_cell(&self, i: usize, spot: Spot, id: u32) -> (usize, usize) {
+        let Some(&(gear, _)) = DOLL.get(i) else {
+            return (0, 0);
+        };
+        let pos = match spot {
+            Spot::Alt(_) => self.alt_pos[gear as usize],
+            Spot::Worn(_) => self.worn_pos[gear as usize],
+            Spot::Bag(_) => [0, 0],
+        };
+        let [col, row] = rules::gear::clamp_gear_pos(gear, id, pos);
+        (col as usize, row as usize)
+    }
+
+    fn set_gear_cell(&mut self, spot: Spot, cell: (usize, usize)) {
+        let (arr, gear) = match spot {
+            Spot::Worn(g) => (&mut self.worn_pos, g),
+            Spot::Alt(g) => (&mut self.alt_pos, g),
+            Spot::Bag(_) => return,
+        };
+        arr[gear as usize] = [cell.0 as u8, cell.1 as u8];
+    }
+
+    fn gear_slot_index_at(&self, p: Vec2) -> Option<usize> {
+        let key = self.hit(p)?;
+        key.strip_prefix("gear ")
+            .or_else(|| key.strip_prefix("gear-slot "))?
+            .parse()
+            .ok()
+    }
+
+    fn gear_drop_cell(&self, i: usize, id: u32) -> Option<(usize, usize)> {
+        let alt = self.sheet == Some(Page::Alternate);
+        let page = self.at(gear_page(alt))?;
+        let &(_, [x, y, sw, sh]) = DOLL.get(i)?;
+        Some(self.grid_cell_at(
+            id,
+            page + Vec2::new(x, y),
+            DOLL_GRID,
+            sw as usize,
+            sh as usize,
+        ))
     }
 
     fn stack_count(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, bottom_right: Vec2) {
@@ -6625,7 +6791,13 @@ impl Ui {
             let stack = self.inv.get(from)?;
             return Some(Spot::Bag(self.drop_cell(stack.id)));
         }
-        self.spot_at(self.mouse)
+        let i = self.gear_slot_index_at(self.mouse)?;
+        let g = DOLL.get(i)?.0;
+        Some(if self.sheet == Some(Page::Alternate) {
+            Spot::Alt(g)
+        } else {
+            Spot::Worn(g)
+        })
     }
 
     pub(crate) fn bag_cell_under_cursor(&self) -> Option<usize> {
@@ -6840,8 +7012,30 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(to) = self.drop_spot(from) {
-            if self.swap(hero, from, to) && !matches!((from, to), (Spot::Bag(_), Spot::Bag(_))) {
-                return Hit::Gear;
+            let target_cell = if let (Some(i), Some(stack)) =
+                (self.gear_slot_index_at(self.mouse), self.inv.get(from))
+            {
+                self.gear_drop_cell(i, stack.id)
+            } else {
+                None
+            };
+            if from == to {
+                if let Some(cell) = target_cell {
+                    let pos = [cell.0 as u8, cell.1 as u8];
+                    self.set_gear_cell(to, cell);
+                    self.item_acts.push(ItemAct::PlaceGear { spot: to, pos });
+                }
+                return Hit::Handled;
+            }
+            if self.swap(hero, from, to) {
+                if let Some(cell) = target_cell {
+                    let pos = [cell.0 as u8, cell.1 as u8];
+                    self.set_gear_cell(to, cell);
+                    self.item_acts.push(ItemAct::PlaceGear { spot: to, pos });
+                }
+                if !matches!((from, to), (Spot::Bag(_), Spot::Bag(_))) {
+                    return Hit::Gear;
+                }
             }
             return Hit::Handled;
         }

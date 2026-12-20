@@ -570,6 +570,8 @@ impl Player {
             bag: self.hero.bag.clone(),
             worn: self.hero.worn.clone(),
             alt: self.hero.alt.clone(),
+            worn_pos: self.hero.worn_pos.clone(),
+            alt_pos: self.hero.alt_pos.clone(),
             alt_on: self.hero.alt_on,
             silver: self.hero.silver,
         });
@@ -1109,6 +1111,8 @@ impl World {
         };
         player.hero.worn.resize(net::WORN_SLOTS, None);
         player.hero.alt.resize(net::WORN_SLOTS, None);
+        player.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
+        player.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
         let inv = player.inv();
         player.hero.bag = inv.stacks().0;
         for (skill, level) in rules::skill::starter() {
@@ -2589,6 +2593,7 @@ impl World {
             }
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
+            Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
             Up::Use(spot) => self.use_item(conn, spot),
             Up::WearAlt(on) => self.wear_alt(conn, on),
             Up::PkMode(mode) => {
@@ -2932,6 +2937,65 @@ impl World {
         self.dressed(id, &inv);
     }
 
+    fn sync_gear_pos(&mut self, id: u32, inv: &rules::gear::Inventory) {
+        let p = self.players.get_mut(&id).unwrap();
+        p.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
+        p.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
+        for gear in rules::gear::Gear::ALL {
+            let i = gear as usize;
+            let old_worn = p.hero.worn.get(i).copied().flatten().map(|s| s[0]);
+            let new_worn = inv.worn[i].map(|s| s.id);
+            if new_worn != old_worn {
+                p.hero.worn_pos[i] = new_worn
+                    .map(|item_id| rules::gear::default_gear_pos(gear, item_id))
+                    .unwrap_or([0, 0]);
+            }
+            let old_alt = p.hero.alt.get(i).copied().flatten().map(|s| s[0]);
+            let new_alt = inv.alt[i].map(|s| s.id);
+            if new_alt != old_alt {
+                p.hero.alt_pos[i] = new_alt
+                    .map(|item_id| rules::gear::default_gear_pos(gear, item_id))
+                    .unwrap_or([0, 0]);
+            }
+        }
+    }
+
+    fn place_gear(&mut self, id: u32, spot: net::Spot, pos: [u8; 2]) {
+        let p = self.players.get_mut(&id).unwrap();
+        if p.dead() || p.spot_offered(spot) {
+            p.inventory();
+            return;
+        }
+        let Some((gear, stack, slot_pos)) = (match spot {
+            net::Spot::Worn(gear) => {
+                let i = gear as usize;
+                p.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
+                p.hero
+                    .worn
+                    .get(i)
+                    .copied()
+                    .flatten()
+                    .map(|s| (gear, s, &mut p.hero.worn_pos[i]))
+            }
+            net::Spot::Alt(gear) => {
+                let i = gear as usize;
+                p.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
+                p.hero
+                    .alt
+                    .get(i)
+                    .copied()
+                    .flatten()
+                    .map(|s| (gear, s, &mut p.hero.alt_pos[i]))
+            }
+            net::Spot::Bag(_) => None,
+        }) else {
+            return;
+        };
+        *slot_pos = rules::gear::clamp_gear_pos(gear, stack[0], pos);
+        p.dirty = true;
+        p.inventory();
+    }
+
     fn wear_alt(&mut self, id: u32, on: bool) {
         let p = &self.players[&id];
         let mut inv = p.inv();
@@ -2996,6 +3060,7 @@ impl World {
 
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
+        self.sync_gear_pos(id, inv);
         let p = self.players.get_mut(&id).unwrap();
         let prev_steed = p.worn_inv().steed();
         p.set_inv(inv);

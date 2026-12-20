@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 6;
+const SCHEMA: i64 = 7;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -127,6 +127,8 @@ pub fn open(path: &Path) -> Result<Connection> {
             slot INTEGER NOT NULL,
             type INTEGER NOT NULL,
             amount INTEGER NOT NULL,
+            col INTEGER NOT NULL DEFAULT 0,
+            row INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (hero, worn, slot)
         );
         CREATE INDEX IF NOT EXISTS hero_account ON hero(account);
