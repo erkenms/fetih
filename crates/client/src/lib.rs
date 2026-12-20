@@ -5736,14 +5736,18 @@ fn argb(c: u32) -> [f32; 4] {
 
 fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
     let (tx, rx) = std::sync::mpsc::channel();
-    let (vfs, tw, th, tiles) = (
+    let (vfs, tw, th, tiles, tile_px, bridges) = (
         vfs.clone(),
         world.tiles_w,
         world.tiles_h,
         world.tiles.clone(),
+        world.tile_px,
+        world.minimap_bridges(),
     );
     std::thread::spawn(move || {
-        let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles));
+        let _ = tx.send(world::bake_minimap(
+            &vfs, tw, th, &tiles, tile_px, &bridges,
+        ));
     });
     rx
 }
