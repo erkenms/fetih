@@ -14,7 +14,7 @@ const CELL: f32 = 35.0;
 /// The brass round the slots and between them.
 pub(super) const LINE: f32 = 1.0;
 const STEP: f32 = CELL + LINE;
-pub(super) const STEED: f32 = 45.0;
+pub(super) const STEED: f32 = 39.0;
 pub(super) const SIZE: Vec2 = Vec2::new(COLUMNS as f32 * STEP + LINE, 2.0 * STEP + LINE);
 pub(super) const ORB_GAP: f32 = 10.0;
 /// At least between the rows and the bar.
