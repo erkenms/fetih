@@ -5081,7 +5081,12 @@ impl Game {
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model) = (&mut self.model, &mut self.alt_model);
-        let figure = |gfx: &mut Gfx, f: &mut Frame, feet: Vec2, alt: bool| {
+        let cards = (!self.hero.dead()).then(|| ui::cards::of(&self.status, now));
+        let figure = |gfx: &mut Gfx,
+                      f: &mut Frame,
+                      effects: &mut effect::EffectDb,
+                      feet: Vec2,
+                      alt: bool| {
             let model = if alt { alt_model } else { model };
             sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
         };
@@ -5095,15 +5100,11 @@ impl Game {
             &self.hero,
             active_xp,
             &xp_skills,
+            cards,
+            effects,
             (&self.vfs, &self.db),
             figure,
         );
-        if !self.hero.dead() {
-            let cards = ui::cards::of(&self.status, now);
-            let lucky = self.ui.show_cards(gfx, f, cards, self.hero.body <= 2);
-            self.effects
-                .draw_screen(&self.vfs, gfx, f, "Lucky", lucky, 1.0, now, true);
-        }
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
         if self.ui.inv.worn(Gear::Right).is_some_and(is_bow) {
