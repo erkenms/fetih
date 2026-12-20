@@ -196,10 +196,11 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 10] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
+    ("152", &["152"]),
     ("153", &["153"]),
     ("137", &["137"]),
     ("2232", &["2232"]),
@@ -488,6 +489,33 @@ mod inventory_tests {
             filtered.sort_unstable();
             assert_eq!(filtered, (0..items.len()).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn shop_window_can_be_dragged() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        ui.screen = Vec2::new(1280.0, 720.0);
+        ui.open_shop(1, vec![data::get().items["stancher"]], Profession(10));
+        let start = ui.at("0-152").unwrap();
+        let close_start = ui.at("152-1104").unwrap();
+        let size = ui.size("0-152");
+        ui.hot.push(("0-152".into(), start, size, false));
+        ui.mouse = start + Vec2::new(4.0, 4.0);
+        ui.press();
+        assert!(ui.moving.is_some_and(|(g, _)| g == "152"));
+        ui.mouse += Vec2::new(100.0, 80.0);
+        ui.follow_mouse(0.016);
+        assert_eq!(ui.at("0-152"), Some(start + Vec2::new(100.0, 80.0)));
+        assert_eq!(
+            ui.at("152-1104"),
+            Some(close_start + Vec2::new(100.0, 80.0))
+        );
+        ui.release(&game.hero);
+        assert!(ui.moving.is_none());
+        assert_eq!(ui.at("0-152"), Some(start + Vec2::new(100.0, 80.0)));
     }
 
     #[test]
@@ -2681,8 +2709,10 @@ impl Ui {
         hero: &Hero,
         active_xp: Option<rules::status::ActiveXp>,
         xp_skills: &[u32],
+        cards: Option<Vec<cards::Card>>,
+        effects: &mut crate::effect::EffectDb,
         models: (&Vfs, &RoleDb),
-        figure: impl FnOnce(&mut Gfx, &mut Frame, Vec2, bool),
+        figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
     ) {
         self.screen = screen;
         self.scale = dpi;
@@ -2795,6 +2825,10 @@ impl Ui {
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
+        if let Some(cards) = cards {
+            let lucky = self.show_cards(gfx, f, cards, hero.body <= 2);
+            effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
+        }
         if self.sheet.is_some() {
             self.open_lower("131");
         }
@@ -2811,7 +2845,7 @@ impl Ui {
         }
         self.draw_sheet(gfx, f, hero, &stats, dpi);
         if let Some((feet, alt)) = self.figure() {
-            figure(gfx, f, feet, alt);
+            figure(gfx, f, effects, feet, alt);
         }
 
         if self.bag {
