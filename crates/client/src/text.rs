@@ -65,7 +65,12 @@ impl Font {
     }
 
     pub fn fit(&self, text: &str, width: f32, px: f32) -> f32 {
-        px * (width / self.width(text, px)).clamp(0.0, 1.0)
+        let w = self.width(text, px);
+        if w <= 0.0 {
+            px
+        } else {
+            px * (width / w).clamp(0.0, 1.0)
+        }
     }
 
     fn wrap_line(&self, s: &str, max: f32, px: f32) -> Vec<String> {
