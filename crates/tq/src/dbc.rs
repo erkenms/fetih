@@ -159,6 +159,8 @@ pub struct EffectPart {
     pub effect: u32,
     pub texture: u32,
     pub scale: f32,
+    /// D3DBLEND source factor.
+    pub asb: u8,
     /// D3DBLEND destination factor: 2 is additive, 6 is alpha blend.
     pub adb: u8,
 }
@@ -196,6 +198,7 @@ pub fn effects(data: &[u8]) -> Result<HashMap<String, EffectDef>> {
                 effect: u32_at(b, 0)?,
                 texture: u32_at(b, 4)?,
                 scale: f32::from_bits(u32_at(b, 8)?),
+                asb: b[12],
                 adb: b[13],
             });
             at += 16;
@@ -224,6 +227,7 @@ pub fn effects_ini(data: &[u8]) -> HashMap<String, EffectDef> {
                 effect: u(&format!("effectid{i}"), 0),
                 texture: u(&format!("textureid{i}"), 0),
                 scale: f(&format!("scale{i}"), 1.0),
+                asb: u(&format!("asb{i}"), 5) as u8,
                 adb: u(&format!("adb{i}"), 6) as u8,
             })
             .collect();

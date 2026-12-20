@@ -404,7 +404,14 @@ fn glyph(
             color,
         }
     });
-    f.effect(path, false, false, None, &verts, &[0, 1, 2, 0, 2, 3]);
+    f.effect(
+        path,
+        crate::gfx::Blend::Over,
+        false,
+        None,
+        &verts,
+        &[0, 1, 2, 0, 2, 3],
+    );
 }
 
 fn string(

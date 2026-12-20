@@ -315,7 +315,7 @@ impl Mesh {
             .is_none_or(|&(_, v)| v)
     }
 
-    pub fn tex_offset(&self, frame: f32) -> Vec2 {
+    pub fn tex_offset(&self, frame: f32, steps: f32) -> Vec2 {
         let grid = if self.tex_row > 1
             && let Some(&(_, cell)) = self.tex_keys.iter().rfind(|&&(f, _)| f <= frame)
         {
@@ -324,7 +324,7 @@ impl Mesh {
         } else {
             Vec2::ZERO
         };
-        grid + self.uv_step * frame
+        grid + self.uv_step * steps
     }
 }
 
