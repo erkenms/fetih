@@ -311,6 +311,10 @@ pub enum Job {
     Bank,
     Beautician,
     Barber,
+    /// Performs marriage; `divorce` also grants divorce for 3 Meteors (Love Stone).
+    Marriage {
+        divorce: bool,
+    },
     /// Item types, in the order the shop shows them.
     Sells(Vec<u32>),
     /// The class, by key, whose heroes it raises in rank.
@@ -1582,6 +1586,10 @@ struct RawNpc {
     beautician: bool,
     #[serde(default)]
     barber: bool,
+    #[serde(default)]
+    matchmaker: bool,
+    #[serde(default)]
+    love_stone: bool,
     promotes: Option<String>,
     face: Option<u16>,
     #[serde(default)]
@@ -1884,7 +1892,14 @@ fn load(lang: Lang) -> Result<Data, String> {
             return Err(format!("{file}: no {line} in lang/en/text.toml"));
         }
         let job = match (n.sells, n.destinations.is_empty()) {
-            (None, true) if n.promotes.is_some() && !n.bank && !n.beautician && !n.barber => {
+            (None, true)
+                if n.promotes.is_some()
+                    && !n.bank
+                    && !n.beautician
+                    && !n.barber
+                    && !n.matchmaker
+                    && !n.love_stone =>
+            {
                 let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
                 Some(Job::Promotes(class.ok_or_else(|| {
                     format!("{file}: no such class to promote")
@@ -1893,17 +1908,31 @@ fn load(lang: Lang) -> Result<Data, String> {
             _ if n.promotes.is_some() => {
                 return Err(format!("{file}: a class master does nothing else"));
             }
-            (None, true) if n.bank && !n.beautician && !n.barber => Some(Job::Bank),
+            (None, true)
+                if n.bank && !n.beautician && !n.barber && !n.matchmaker && !n.love_stone =>
+            {
+                Some(Job::Bank)
+            }
             _ if n.bank => {
                 return Err(format!("{file}: a banker does nothing else"));
             }
-            (None, true) if n.beautician && !n.barber => Some(Job::Beautician),
+            (None, true) if n.beautician && !n.barber && !n.matchmaker && !n.love_stone => {
+                Some(Job::Beautician)
+            }
             _ if n.beautician => {
                 return Err(format!("{file}: a beautician does nothing else"));
             }
-            (None, true) if n.barber => Some(Job::Barber),
+            (None, true) if n.barber && !n.matchmaker && !n.love_stone => Some(Job::Barber),
             _ if n.barber => {
                 return Err(format!("{file}: a barber does nothing else"));
+            }
+            (None, true) if n.matchmaker && !n.love_stone => Some(Job::Marriage { divorce: false }),
+            _ if n.matchmaker => {
+                return Err(format!("{file}: a matchmaker does nothing else"));
+            }
+            (None, true) if n.love_stone => Some(Job::Marriage { divorce: true }),
+            _ if n.love_stone => {
+                return Err(format!("{file}: a love stone does nothing else"));
             }
             (Some(_), _) if n.face.is_some() => {
                 return Err(format!("{file}: a shop has no `face`"));

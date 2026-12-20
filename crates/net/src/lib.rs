@@ -189,6 +189,7 @@ pub struct Hero {
     pub face: u16,
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
+    pub spouse: Option<String>,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -679,6 +680,11 @@ pub enum Up {
     Bank(BankAction),
     /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
     SetFace(u16),
+    /// Accept or decline a marriage proposal from hero `from`.
+    MarryReply {
+        from: u32,
+        accept: bool,
+    },
     /// Buy one stack of `item` from shop NPC `npc`.
     ShopBuy {
         npc: u32,
@@ -832,6 +838,7 @@ pub enum Down {
         level: u32,
         look: Look,
         face: u16,
+        spouse: Option<String>,
         cell: Cell,
         gesture: u32,
         dead: bool,
@@ -1025,6 +1032,17 @@ pub enum Down {
         invite: bool,
     },
     TeamRequestGone(u32),
+    /// Hero `from` proposed marriage.
+    MarryRequest {
+        from: u32,
+        name: String,
+    },
+    MarryRequestGone(u32),
+    /// Hero `id`'s spouse changed.
+    Spouse {
+        id: u32,
+        spouse: Option<String>,
+    },
     TradeSilver {
         mine: bool,
         amount: u32,

@@ -750,6 +750,7 @@ impl Game {
         hero.body = saved.body;
         hero.face = saved.face;
         hero.hair = saved.hair;
+        hero.spouse = saved.spouse.clone();
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -8126,6 +8127,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             role: net::Role::GameMaster,
             profession: 100,
             body: 3,
+            spouse: None,
             level: 1,
             exp: 0,
             map: data::get().start.map,

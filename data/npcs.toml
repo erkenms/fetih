@@ -4,6 +4,8 @@
 # - `bank`, access to shared storage;
 # - `beautician`, opens the avatar picker;
 # - `barber`, changes hairstyle and color;
+# - `matchmaker`, marries eligible couples;
+# - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
@@ -493,6 +495,20 @@ at = [284, 276]
 dir = 1
 face = 6
 barber = true
+
+[matchmaker]
+look = 603
+map = "desert_city"
+at = [462, 589]
+dir = 0
+matchmaker = true
+
+[love_stone]
+look = 160
+map = "market"
+at = [192, 193]
+dir = 0
+love_stone = true
 
 [twin_city_bank]
 look = 8

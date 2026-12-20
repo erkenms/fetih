@@ -76,6 +76,15 @@ const SHACKLE_SECS: u32 = 90;
 const TRADE_REACH: i32 = 18;
 const TEAM_SIZE: usize = 5;
 const TEAM_REQUEST_MS: f64 = 30_000.0;
+const MARRY_LEVEL: u32 = 20;
+const METEOR_ID: u32 = 1088001;
+const DIVORCE_METEORS: u32 = 3;
+const MARRY_REQUEST_MS: f64 = 30_000.0;
+const OPT_MARRY_ASK: u8 = 1;
+const OPT_DIVORCE_ASK: u8 = 2;
+const OPT_DIVORCE_YES: u8 = 3;
+const OPT_CANDIDATE_BASE: u8 = 10;
+const MAX_MARRY_CANDIDATES: usize = 10;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
@@ -517,6 +526,10 @@ struct Player {
     team_rules: TeamRules,
     /// One outgoing invitation or application, and when it expires.
     team_request: Option<(u32, f64)>,
+    /// One outgoing marriage proposal: target hero, officiating NPC, and expiry time.
+    marry_request: Option<(u32, u32, f64)>,
+    /// Candidates shown on the open marriage NPC dialog, matched by option index.
+    marry_candidates: Vec<u32>,
     /// Its name is blue until then.
     crime_until: f64,
     /// When it next loses PK points.
@@ -983,6 +996,7 @@ impl World {
             level: p.hero.level,
             look: p.look,
             face: p.hero.face,
+            spouse: p.hero.spouse.clone(),
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
@@ -1107,6 +1121,8 @@ impl World {
             team: None,
             team_rules: TeamRules::default(),
             team_request: None,
+            marry_request: None,
+            marry_candidates: Vec::new(),
             crime_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
@@ -1168,6 +1184,7 @@ impl World {
             return;
         }
         self.cancel_trade(conn);
+        self.clear_marry_requests(conn);
         self.leave_team(conn, false);
         for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
             p.asked = None;
@@ -1387,6 +1404,18 @@ impl World {
             .collect();
         for id in expired {
             self.clear_team_request(id);
+        }
+        let expired: Vec<_> = self
+            .players
+            .iter()
+            .filter_map(|(&id, p)| {
+                p.marry_request
+                    .filter(|&(_, _, until)| now >= until)
+                    .map(|_| id)
+            })
+            .collect();
+        for id in expired {
+            self.clear_marry_request(id);
         }
         let expired: Vec<_> = self
             .ground
@@ -2246,6 +2275,7 @@ impl World {
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.cancel_trade(id);
+        self.clear_marry_requests(id);
         self.clear_team_requests(id);
         self.cancel_pending(id);
         if map == jail().map {
@@ -2301,6 +2331,7 @@ impl World {
                 self.players[&conn].tell(Down::FaceOpen);
             }
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
+            Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();
                 self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
@@ -2415,6 +2446,358 @@ impl World {
             }],
             input: None,
         }));
+    }
+
+    fn clear_marry_requests(&mut self, id: u32) {
+        self.clear_marry_request(id);
+        let senders: Vec<u32> = self
+            .players
+            .iter_mut()
+            .filter_map(|(&from, p)| {
+                if p.marry_request.is_some_and(|(to, _, _)| to == id) {
+                    p.marry_request = None;
+                    Some(from)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if let Some(p) = self.players.get(&id) {
+            for from in senders {
+                p.tell(Down::MarryRequestGone(from));
+            }
+        }
+    }
+
+    fn clear_marry_request(&mut self, from: u32) {
+        if let Some((to, _, _)) = self.players.get_mut(&from).unwrap().marry_request.take()
+            && let Some(p) = self.players.get(&to)
+        {
+            p.tell(Down::MarryRequestGone(from));
+        }
+    }
+
+    fn can_marry_pair(&self, a: u32, b: u32, npc_id: u32) -> bool {
+        let Some(npc) = self.npcs.get(&npc_id).filter(|n| n.marry) else {
+            return false;
+        };
+        let (Some(pa), Some(pb)) = (self.players.get(&a), self.players.get(&b)) else {
+            return false;
+        };
+        a != b
+            && !pa.dead()
+            && !pb.dead()
+            && pa.trade.is_none()
+            && pb.trade.is_none()
+            && npc.in_reach(pa.hero.map, pa.cell())
+            && npc.in_reach(pb.hero.map, pb.cell())
+            && pa.hero.level >= MARRY_LEVEL
+            && pb.hero.level >= MARRY_LEVEL
+            && pa.hero.spouse.is_none()
+            && pb.hero.spouse.is_none()
+            && (pa.hero.body <= 2) != (pb.hero.body <= 2)
+    }
+
+    fn handle_marriage(&mut self, conn: u32, npc_id: u32, option: u8) {
+        use net::{Arg, DialogOption, Line};
+        let Some(npc) = self.npcs.get(&npc_id).filter(|n| n.marry) else {
+            return;
+        };
+        let (face, divorce_allowed) = (npc.face, npc.divorce);
+        let p = &self.players[&conn];
+        if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
+            return;
+        }
+        let show = |this: &Self, dlg: npc::DialogBuilder| {
+            let mut dialog = dlg.build();
+            dialog.face = face;
+            this.players[&conn].tell(Down::NpcDialog(dialog));
+        };
+        match option {
+            0 => {
+                self.players.get_mut(&conn).unwrap().marry_candidates.clear();
+                let mut dlg = npc::DialogBuilder::new();
+                if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
+                    dlg = dlg.text(Line::new("marry_already").with(Arg::Name(spouse)));
+                    if divorce_allowed {
+                        dlg = dlg.option(OPT_DIVORCE_ASK, Line::new("divorce_ask"));
+                    }
+                    dlg = dlg.close(Line::new("marry_leave"));
+                } else {
+                    let welcome = if divorce_allowed {
+                        Line::new("love_stone_welcome")
+                            .with(Arg::Number(MARRY_LEVEL))
+                            .with(Arg::Number(DIVORCE_METEORS))
+                    } else {
+                        Line::new("marry_welcome").with(Arg::Number(MARRY_LEVEL))
+                    };
+                    dlg = dlg
+                        .text(welcome)
+                        .option(OPT_MARRY_ASK, Line::new("marry_ask"))
+                        .close(Line::new("marry_leave"));
+                }
+                show(self, dlg);
+            }
+            OPT_MARRY_ASK => {
+                if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
+                    show(
+                        self,
+                        npc::DialogBuilder::new()
+                            .text(Line::new("marry_already").with(Arg::Name(spouse)))
+                            .close(Line::new("understood")),
+                    );
+                    return;
+                }
+                if self.players[&conn].hero.level < MARRY_LEVEL {
+                    show(
+                        self,
+                        npc::DialogBuilder::new()
+                            .text(Line::new("marry_level").with(Arg::Number(MARRY_LEVEL)))
+                            .close(Line::new("understood")),
+                    );
+                    return;
+                }
+                let mut candidates: Vec<(u32, String)> = self
+                    .players
+                    .keys()
+                    .copied()
+                    .filter(|&other| self.can_marry_pair(conn, other, npc_id))
+                    .map(|other| (other, self.players[&other].hero.name.clone()))
+                    .collect();
+                candidates.sort_by(|a, b| a.1.cmp(&b.1));
+                candidates.truncate(MAX_MARRY_CANDIDATES);
+                let ids: Vec<u32> = candidates.iter().map(|(id, _)| *id).collect();
+                self.players.get_mut(&conn).unwrap().marry_candidates = ids;
+                if candidates.is_empty() {
+                    show(
+                        self,
+                        npc::DialogBuilder::new()
+                            .text(Line::new("marry_none_near"))
+                            .close(Line::new("understood")),
+                    );
+                    return;
+                }
+                let mut dlg = npc::DialogBuilder::new().text(Line::new("marry_pick"));
+                for (i, (_, name)) in candidates.into_iter().enumerate() {
+                    dlg = dlg.option(
+                        OPT_CANDIDATE_BASE + i as u8,
+                        Line::new("marry_candidate").with(Arg::Name(name)),
+                    );
+                }
+                show(self, dlg.close(Line::new("marry_leave")));
+            }
+            opt if (OPT_CANDIDATE_BASE..OPT_CANDIDATE_BASE + MAX_MARRY_CANDIDATES as u8)
+                .contains(&opt) =>
+            {
+                let idx = usize::from(opt - OPT_CANDIDATE_BASE);
+                let Some(target) = self.players[&conn].marry_candidates.get(idx).copied() else {
+                    return;
+                };
+                self.players.get_mut(&conn).unwrap().marry_candidates.clear();
+                if !self.can_marry_pair(conn, target, npc_id) {
+                    show(
+                        self,
+                        npc::DialogBuilder::new()
+                            .text(Line::new("marry_failed"))
+                            .close(Line::new("understood")),
+                    );
+                    return;
+                }
+                self.clear_marry_request(conn);
+                let until = self.now() + MARRY_REQUEST_MS;
+                let (from_name, target_name) = (
+                    self.players[&conn].hero.name.clone(),
+                    self.players[&target].hero.name.clone(),
+                );
+                self.players.get_mut(&conn).unwrap().marry_request = Some((target, npc_id, until));
+                self.players[&target].tell(Down::MarryRequest {
+                    from: conn,
+                    name: from_name,
+                });
+                show(
+                    self,
+                    npc::DialogBuilder::new()
+                        .text(Line::new("marry_sent").with(Arg::Name(target_name)))
+                        .close(Line::new("understood")),
+                );
+            }
+            OPT_DIVORCE_ASK if divorce_allowed => {
+                let Some(spouse) = self.players[&conn].hero.spouse.clone() else {
+                    return;
+                };
+                show(
+                    self,
+                    npc::DialogBuilder::new()
+                        .text(
+                            Line::new("divorce_confirm")
+                                .with(Arg::Name(spouse))
+                                .with(Arg::Number(DIVORCE_METEORS)),
+                        )
+                        .option(OPT_DIVORCE_YES, Line::new("divorce_yes"))
+                        .close(Line::new("divorce_no")),
+                );
+            }
+            OPT_DIVORCE_YES if divorce_allowed => {
+                if self.players[&conn].trade.is_some() {
+                    return;
+                }
+                let Some(ex_name) = self.players[&conn].hero.spouse.clone() else {
+                    return;
+                };
+                let meteors: u32 = self.players[&conn]
+                    .hero
+                    .bag
+                    .iter()
+                    .flatten()
+                    .filter(|[id, _]| *id == METEOR_ID)
+                    .map(|[_, amt]| *amt)
+                    .sum();
+                if meteors < DIVORCE_METEORS {
+                    show(
+                        self,
+                        npc::DialogBuilder::new()
+                            .text(Line::new("divorce_meteors").with(Arg::Number(DIVORCE_METEORS)))
+                            .close(Line::new("understood")),
+                    );
+                    return;
+                }
+                let mut hero = self.players[&conn].hero.clone();
+                let mut left = DIVORCE_METEORS;
+                for slot in &mut hero.bag {
+                    if left == 0 {
+                        break;
+                    }
+                    if let Some([id, amount]) = slot
+                        && *id == METEOR_ID
+                    {
+                        let take = (*amount).min(left);
+                        left -= take;
+                        *amount -= take;
+                        if *amount == 0 {
+                            *slot = None;
+                        }
+                    }
+                }
+                hero.spouse = None;
+                let ex_conn = self
+                    .players
+                    .iter()
+                    .find(|(_, q)| q.hero.name.eq_ignore_ascii_case(&ex_name))
+                    .map(|(&id, _)| id);
+                let saved = if let Some(ex_id) = ex_conn {
+                    let mut ex_hero = self.players[&ex_id].hero.clone();
+                    ex_hero.spouse = None;
+                    let ok = self.save_items(&[&hero, &ex_hero]);
+                    if ok {
+                        let ex = self.players.get_mut(&ex_id).unwrap();
+                        (ex.hero.spouse, ex.dirty) = (None, false);
+                    }
+                    ok
+                } else {
+                    match self.db.save_divorce(&hero, &ex_name) {
+                        Ok(()) => true,
+                        Err(e) => {
+                            eprintln!("saving divorce: {e:#}");
+                            false
+                        }
+                    }
+                };
+                if !saved {
+                    return;
+                }
+                let my_name = hero.name.clone();
+                self.set_items(conn, hero);
+                self.tell_near(conn, Down::Spouse { id: conn, spouse: None });
+                if let Some(ex_id) = ex_conn {
+                    self.tell_near(
+                        ex_id,
+                        Down::Spouse {
+                            id: ex_id,
+                            spouse: None,
+                        },
+                    );
+                    self.players[&ex_id].tell(Down::Notice(
+                        Line::new("divorce_told").with(Arg::Name(my_name)),
+                    ));
+                }
+                self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
+                    face,
+                    text: vec![Line::new("divorce_done")],
+                    options: vec![DialogOption {
+                        id: npc::CLOSE_OPTION,
+                        text: Line::new("understood"),
+                    }],
+                    input: None,
+                }));
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
+        use net::{Arg, Line};
+        let Some((to, npc_id, until)) = self.players.get(&from).and_then(|p| p.marry_request)
+        else {
+            return;
+        };
+        if to != conn {
+            return;
+        }
+        self.clear_marry_request(from);
+        let now = self.now();
+        if !accept {
+            if now < until {
+                let name = self.players[&conn].hero.name.clone();
+                self.players[&from].tell(Down::Notice(
+                    Line::new("marry_declined").with(Arg::Name(name)),
+                ));
+            }
+            return;
+        }
+        if now >= until || !self.can_marry_pair(from, conn, npc_id) {
+            let line = Line::new("marry_failed");
+            self.players[&from].tell(Down::Notice(line.clone()));
+            self.players[&conn].tell(Down::Notice(line));
+            return;
+        }
+        let mut a = self.players[&from].hero.clone();
+        let mut b = self.players[&conn].hero.clone();
+        let (a_name, b_name) = (a.name.clone(), b.name.clone());
+        a.spouse = Some(b_name.clone());
+        b.spouse = Some(a_name.clone());
+        if !self.save_items(&[&a, &b]) {
+            return;
+        }
+        let pa = self.players.get_mut(&from).unwrap();
+        (pa.hero.spouse, pa.dirty) = (Some(b_name.clone()), false);
+        Self::close_npc(&self.npcs, pa);
+        let pb = self.players.get_mut(&conn).unwrap();
+        (pb.hero.spouse, pb.dirty) = (Some(a_name.clone()), false);
+        Self::close_npc(&self.npcs, pb);
+        self.clear_marry_requests(from);
+        self.clear_marry_requests(conn);
+        self.tell_near(
+            from,
+            Down::Spouse {
+                id: from,
+                spouse: Some(b_name.clone()),
+            },
+        );
+        self.tell_near(
+            conn,
+            Down::Spouse {
+                id: conn,
+                spouse: Some(a_name.clone()),
+            },
+        );
+        let note = Down::Notice(
+            Line::new("marry_done")
+                .with(Arg::Name(a_name))
+                .with(Arg::Name(b_name)),
+        );
+        for p in self.players.values() {
+            p.tell(note.clone());
+        }
     }
 
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
@@ -2800,6 +3183,7 @@ impl World {
                     p.tell(Down::BankUpdate(p.hero.bank.clone()));
                 }
             }
+            Up::MarryReply { from, accept } => self.handle_marry_reply(conn, from, accept),
             Up::SetFace(face) => {
                 let p = &self.players[&conn];
                 if p.dead()
@@ -6923,6 +7307,197 @@ mod tests {
         assert_eq!(w.players[&1].hero.bag[0], Some([1_060_090, 1]));
         w.db.save(&w.players[&1].hero).unwrap();
         assert_eq!(w.db.hero("Haircut").unwrap().unwrap().hair, 442);
+    }
+
+    #[test]
+    fn marriage_and_divorce_follow_rules_and_persist() {
+        let Some(mut w) = test_world() else {
+            return;
+        };
+        let mm = npc(&w, "matchmaker");
+        let ls = npc(&w, "love_stone");
+        assert!(w.npcs[&mm].marry && !w.npcs[&mm].divorce);
+        assert_eq!(w.npcs[&mm].map, map("desert_city"));
+        assert_eq!(w.npcs[&mm].cell, IVec2::new(462, 589));
+        assert!(w.npcs[&ls].marry && w.npcs[&ls].divorce);
+        assert_eq!(w.npcs[&ls].map, map("market"));
+        assert_eq!(w.npcs[&ls].cell, IVec2::new(192, 193));
+
+        let in1 = join(&mut w, 1, "Adam");
+        let in2 = join(&mut w, 2, "Eve");
+        let in3 = join(&mut w, 3, "Bob");
+        w.players.get_mut(&1).unwrap().hero.body = 3; // male
+        w.players.get_mut(&2).unwrap().hero.body = 1; // female
+        w.players.get_mut(&3).unwrap().hero.body = 4; // male
+        let reply = |w: &mut World, conn: u32, option: u8| {
+            w.handle(
+                conn,
+                Up::NpcReply {
+                    option,
+                    input: String::new(),
+                },
+            );
+        };
+        let last_dlg = |rx: &Receiver<Down>| {
+            rx.try_iter()
+                .filter_map(|m| match m {
+                    Down::NpcDialog(d) => Some(d),
+                    _ => None,
+                })
+                .last()
+                .expect("expected NpcDialog")
+        };
+
+        // Put all three beside Matchmaker (Desert City 462,589).
+        for id in [1, 2, 3] {
+            let at = w.npcs[&mm].cell.to_array();
+            w.relocate(id, map("desert_city"), at);
+        }
+        let _ = in1.try_iter().count();
+        let _ = in2.try_iter().count();
+        let _ = in3.try_iter().count();
+
+        // Level < 20 rejected.
+        w.handle(1, Up::NpcTalk(mm));
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        assert_eq!(last_dlg(&in1).text[0].key, "marry_level");
+
+        // At level 20, same-sex Bob is excluded, low-level Eve is excluded.
+        w.players.get_mut(&1).unwrap().hero.level = 20;
+        w.players.get_mut(&3).unwrap().hero.level = 20;
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        assert_eq!(last_dlg(&in1).text[0].key, "marry_none_near");
+
+        // Bring Eve to level 20; now Eve appears as candidate option 10.
+        w.players.get_mut(&2).unwrap().hero.level = 20;
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        let pick = last_dlg(&in1);
+        assert_eq!(pick.text[0].key, "marry_pick");
+        assert_eq!(pick.options.len(), 2); // Eve + leave
+        assert_eq!(pick.options[0].text.say(), "Eve");
+
+        // Propose and decline.
+        reply(&mut w, 1, OPT_CANDIDATE_BASE);
+        assert!(
+            in2.try_iter()
+                .any(|m| matches!(m, Down::MarryRequest { from: 1, .. }))
+        );
+        w.handle(
+            2,
+            Up::MarryReply {
+                from: 1,
+                accept: false,
+            },
+        );
+        assert!(
+            in1.try_iter()
+                .any(|m| matches!(m, Down::Notice(l) if l.key == "marry_declined"))
+        );
+        assert_eq!(w.players[&1].hero.spouse, None);
+        assert_eq!(w.players[&2].hero.spouse, None);
+
+        // Propose and expire.
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        reply(&mut w, 1, OPT_CANDIDATE_BASE);
+        w.tick(w.now() + MARRY_REQUEST_MS);
+        assert!(
+            in2.try_iter()
+                .any(|m| matches!(m, Down::MarryRequestGone(1)))
+        );
+        w.handle(
+            2,
+            Up::MarryReply {
+                from: 1,
+                accept: true,
+            },
+        );
+        assert_eq!(w.players[&1].hero.spouse, None);
+
+        // Propose and accept -> married and saved in DB!
+        let _ = in1.try_iter().count();
+        let _ = in2.try_iter().count();
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        reply(&mut w, 1, OPT_CANDIDATE_BASE);
+        w.handle(
+            2,
+            Up::MarryReply {
+                from: 1,
+                accept: true,
+            },
+        );
+        assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
+        assert_eq!(w.players[&2].hero.spouse.as_deref(), Some("Adam"));
+        assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse.as_deref(), Some("Eve"));
+        assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse.as_deref(), Some("Adam"));
+        assert!(
+            in1.try_iter()
+                .any(|m| matches!(m, Down::Spouse { id: 1, spouse: Some(ref s) } if s == "Eve"))
+        );
+        assert!(
+            in2.try_iter()
+                .any(|m| matches!(m, Down::Spouse { id: 2, spouse: Some(ref s) } if s == "Adam"))
+        );
+
+        // Matchmaker does NOT offer divorce.
+        w.handle(1, Up::NpcTalk(mm));
+        let dlg = last_dlg(&in1);
+        assert_eq!(dlg.text[0].key, "marry_already");
+        assert!(!dlg.options.iter().any(|o| o.id == OPT_DIVORCE_ASK));
+
+        // Love Stone offers divorce and requires 3 Meteors (here across separate/stacked slots).
+        w.relocate(1, map("market"), w.npcs[&ls].cell.to_array());
+        w.handle(1, Up::NpcTalk(ls));
+        let dlg = last_dlg(&in1);
+        assert!(dlg.options.iter().any(|o| o.id == OPT_DIVORCE_ASK));
+        reply(&mut w, 1, OPT_DIVORCE_ASK);
+        assert_eq!(last_dlg(&in1).text[0].key, "divorce_confirm");
+        reply(&mut w, 1, OPT_DIVORCE_YES);
+        assert_eq!(last_dlg(&in1).text[0].key, "divorce_meteors");
+        assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
+
+        // Give 2 Meteors: still not enough.
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 2]);
+        reply(&mut w, 1, OPT_DIVORCE_YES);
+        assert_eq!(last_dlg(&in1).text[0].key, "divorce_meteors");
+
+        // Give 1 more Meteor in a second slot, then divorce while Eve is online.
+        w.players.get_mut(&1).unwrap().hero.bag[1] = Some([METEOR_ID, 1]);
+        reply(&mut w, 1, OPT_DIVORCE_YES);
+        assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
+        assert_eq!(w.players[&1].hero.bag[0], None);
+        assert_eq!(w.players[&1].hero.bag[1], None);
+        assert_eq!(w.players[&1].hero.spouse, None);
+        assert_eq!(w.players[&2].hero.spouse, None);
+        assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse, None);
+        assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse, None);
+        assert!(
+            in2.try_iter()
+                .any(|m| matches!(m, Down::Notice(l) if l.key == "divorce_told"))
+        );
+
+        // Re-marry at Love Stone, log Eve out, divorce offline!
+        w.relocate(2, map("market"), w.npcs[&ls].cell.to_array());
+        w.handle(1, Up::NpcTalk(ls));
+        reply(&mut w, 1, OPT_MARRY_ASK);
+        reply(&mut w, 1, OPT_CANDIDATE_BASE);
+        w.handle(
+            2,
+            Up::MarryReply {
+                from: 1,
+                accept: true,
+            },
+        );
+        assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
+        w.left(2);
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 4]);
+        w.handle(1, Up::NpcTalk(ls));
+        reply(&mut w, 1, OPT_DIVORCE_ASK);
+        reply(&mut w, 1, OPT_DIVORCE_YES);
+        assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
+        assert_eq!(w.players[&1].hero.bag[0], Some([METEOR_ID, 1]));
+        assert_eq!(w.players[&1].hero.spouse, None);
+        assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse, None);
+        assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse, None);
     }
 
     #[test]

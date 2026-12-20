@@ -326,6 +326,21 @@ pub struct Clip {
     left: Vec<Motion>,
 }
 
+/// Mid-air dangling state applied over a hero's upright stand pose while held by the pointer.
+#[derive(Clone, Copy, Debug)]
+pub struct Dangle {
+    /// Seconds held.
+    pub time: f32,
+    /// Blend from standing pose into full dangle (0..=1).
+    pub blend: f32,
+    /// Side-to-side pendulum angle (rad); positive swings lower body to screen right (+X).
+    pub swing_x: f32,
+    /// Forward/back pendulum angle (rad); positive tilts lower body toward viewer (-Y).
+    pub swing_y: f32,
+    /// Agitation level (0..=1); spikes on pickup and fast swinging, decays to idle squirm.
+    pub panic: f32,
+}
+
 #[derive(Default)]
 struct SmoothScratch {
     faces: Vec<Vec3>,
@@ -348,6 +363,8 @@ pub struct Model {
     /// submesh's index within its part.
     mount: Vec<(usize, SubMesh)>,
     clips: HashMap<u32, Option<Clip>>,
+    /// Unarmed stand (stance 0, action 100) cached for dangling so crossed-arm stances open up.
+    hold_tracks: Option<Option<Vec<Motion>>>,
     dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
     smooth_scratch: SmoothScratch,
@@ -355,6 +372,8 @@ pub struct Model {
     heights: Vec<f32>,
     /// Degrees a guard's head is turned off its body.
     pub gaze: f32,
+    /// Active mid-air dangling state (select screen drag), if any.
+    pub dangle: Option<Dangle>,
 }
 
 impl Model {
@@ -409,12 +428,14 @@ impl Model {
             left: held(look.left),
             mount,
             clips: HashMap::new(),
+            hold_tracks: None,
             dummies: HashMap::new(),
             scratch: Vec::new(),
             smooth_scratch: SmoothScratch::default(),
             view_pos: Vec::new(),
             heights: Vec::new(),
             gaze: 0.0,
+            dangle: None,
         })
     }
 
@@ -491,12 +512,14 @@ impl Model {
             left: Vec::new(),
             mount: Vec::new(),
             clips,
+            hold_tracks: None,
             dummies: HashMap::new(),
             scratch: Vec::new(),
             smooth_scratch: SmoothScratch::default(),
             view_pos: Vec::new(),
             heights: Vec::new(),
             gaze: 0.0,
+            dangle: None,
         })
     }
 
@@ -696,6 +719,25 @@ impl Model {
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
     }
 
+    /// Loads the upright stand clip used while dangling: unarmed stance 0 keeps crossed-arm
+    /// stances (Pirate, Assassin) and raised spears open; the scythe keeps its own chain stand.
+    pub fn ensure_hold_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
+        self.clip(vfs, db, 100);
+        if self.hold_tracks.is_some() {
+            return;
+        }
+        let tracks = if self.stance == SCYTHE || self.stance == 0 || self.mount_id.is_some() {
+            None
+        } else {
+            db.motion_path(self.look, 0, 100, None)
+                .and_then(|p| vfs.read(p))
+                .and_then(|d| C3::parse(&d).ok())
+                .filter(|c| !c.motions.is_empty())
+                .map(|c| c.motions)
+        };
+        self.hold_tracks = Some(tracks);
+    }
+
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
         let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
         let i = self.body.iter().position(|sm| sm.lower == hand)?;
@@ -745,9 +787,20 @@ impl Model {
         let mut scratch = std::mem::take(&mut self.scratch);
 
         let stand = self.clips.get(&100).and_then(Option::as_ref);
+        let hold_tracks = self
+            .dangle
+            .is_some()
+            .then(|| self.hold_tracks.as_ref().and_then(Option::as_deref))
+            .flatten();
+        let body_clip = |i: usize| {
+            hold_tracks
+                .and_then(|t| t.get(i))
+                .or_else(|| clip.and_then(|c| c.tracks.get(i)))
+                .or_else(|| stand.and_then(|c| c.tracks.get(i)))
+        };
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4, f32)> = Vec::new();
+        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4, f32, bool)> = Vec::new();
         let body_root = if self.mount.is_empty() {
             Mat4::IDENTITY
         } else {
@@ -758,26 +811,57 @@ impl Model {
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, Mat4::IDENTITY, 0.0));
+                    groups.push((sm, motion, Mat4::IDENTITY, 0.0, false));
                 }
             }
             root
         };
+        let mut dangle_deltas: Option<Vec<Mat4>> = None;
         for (i, sm) in self.body.iter().enumerate() {
             if sm.dummy {
-                dummies.insert(
-                    sm.lower.clone(),
-                    body_root * dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch),
-                );
+                let m = if let Some(tracks) = hold_tracks {
+                    sample(tracks.get(i).or(sm.own_motion.as_ref()), 0.0, &mut scratch);
+                    scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
+                } else {
+                    dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch)
+                };
+                dummies.insert(sm.lower.clone(), body_root * m);
             } else {
                 groups.push((
                     sm,
-                    clip.and_then(|c| c.tracks.get(i))
-                        .or_else(|| stand.and_then(|c| c.tracks.get(i)))
-                        .or(sm.own_motion.as_ref()),
+                    body_clip(i).or(sm.own_motion.as_ref()),
                     body_root,
                     0.0,
+                    true,
                 ));
+            }
+        }
+        if let Some(dangle) = self.dangle
+            && self.mount.is_empty()
+            && let Some((bi, body_sm)) = self
+                .body
+                .iter()
+                .enumerate()
+                .find(|(_, sm)| !sm.dummy && sm.lower.starts_with("v_body"))
+        {
+            let motion = body_clip(bi).or(body_sm.own_motion.as_ref());
+            let sample_frame = if hold_tracks.is_some() {
+                0.0
+            } else {
+                pose.frame
+            };
+            sample_skin(motion, sample_frame, body_sm.mesh.initial, &mut scratch);
+            if let Some((rig, deltas)) = dangle_pose(body_sm, &scratch, pose.facing_deg, dangle) {
+                for (name, bone) in [
+                    ("v_armet", rig.head),
+                    ("v_l_weapon", rig.l_hand),
+                    ("v_r_weapon", rig.r_hand),
+                ] {
+                    if let (Some(d), Some(m)) = (deltas.get(bone), dummies.get_mut(name)) {
+                        *m = body_root * *d * body_root.inverse() * *m;
+                    }
+                }
+                dangle_deltas = Some(deltas);
             }
         }
         let armet = dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY);
@@ -785,7 +869,7 @@ impl Model {
             self.head
                 .iter()
                 .filter(|sm| !sm.dummy)
-                .map(|sm| (sm, sm.own_motion.as_ref(), armet, HEAD_DEPTH_BIAS)),
+                .map(|sm| (sm, sm.own_motion.as_ref(), armet, HEAD_DEPTH_BIAS, false)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -796,9 +880,20 @@ impl Model {
         } else {
             right
         };
+        let use_weapon_tracks = hold_tracks.is_none();
         let weapons = [
-            ("l_weapon", &self.left, left, clip.map(|c| &c.left)),
-            ("r_weapon", &self.right, hand, clip.map(|c| &c.right)),
+            (
+                "l_weapon",
+                &self.left,
+                left,
+                clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
+            ),
+            (
+                "r_weapon",
+                &self.right,
+                hand,
+                clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
+            ),
         ];
         let stowed = self.stows_weapon(pose.action);
         for (part, list, root, tracks) in weapons.into_iter().filter(|_| !stowed) {
@@ -807,7 +902,7 @@ impl Model {
                     .and_then(|tracks| tracks.get(i))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, root, 0.0));
+                    groups.push((sm, motion, root, 0.0, false));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
@@ -818,11 +913,22 @@ impl Model {
         }
         self.dummies = dummies;
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
+        let sample_frame = if hold_tracks.is_some() {
+            0.0
+        } else {
+            pose.frame
+        };
         let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
             .iter()
-            .filter_map(|&(sm, motion, parent, depth_bias)| {
+            .filter_map(|&(sm, motion, parent, depth_bias, is_body)| {
                 let texture = sm.texture.as_deref()?;
-                sample_skin(motion, pose.frame, sm.mesh.initial, &mut scratch);
+                let f = if is_body { sample_frame } else { pose.frame };
+                sample_skin(motion, f, sm.mesh.initial, &mut scratch);
+                if is_body && let Some(deltas) = &dangle_deltas {
+                    for (b, d) in scratch.iter_mut().zip(deltas) {
+                        *b = *d * *b;
+                    }
+                }
                 if self.gaze != 0.0 {
                     turn_head(sm, self.gaze, &mut scratch);
                 }
@@ -1487,6 +1593,435 @@ fn turn_head(sm: &SubMesh, deg: f32, bones: &mut [Mat4]) {
         bones[bone] =
             pivot * Mat4::from_rotation_z(deg.to_radians()) * pivot.inverse() * bones[bone];
     }
+}
+
+/// Bone layout shared across Conquer hero rigs (81-bone body 1; 84-bone bodies 2–4).
+struct Rig {
+    pelvis: usize,
+    pelvis_hi: usize,
+    spine: usize,
+    mid_spine: usize,
+    chest: usize,
+    neck: usize,
+    head: usize,
+    l_clav: usize,
+    l_upper: usize,
+    l_fore: usize,
+    l_hand: usize,
+    l_fingers: std::ops::RangeInclusive<usize>,
+    r_clav: usize,
+    r_upper: usize,
+    r_fore: usize,
+    r_hand: usize,
+    r_fingers: std::ops::RangeInclusive<usize>,
+    l_thigh: usize,
+    l_calf: usize,
+    l_foot: usize,
+    l_toes: std::ops::RangeInclusive<usize>,
+    r_thigh: usize,
+    r_calf: usize,
+    r_foot: usize,
+    r_toes: std::ops::RangeInclusive<usize>,
+    cape: std::ops::RangeInclusive<usize>,
+    skirt: std::ops::RangeInclusive<usize>,
+}
+
+impl Rig {
+    fn for_bone_count(n: usize) -> Option<Self> {
+        match n {
+            81 => Some(Self {
+                pelvis: 2,
+                pelvis_hi: 2,
+                spine: 3,
+                mid_spine: 4,
+                chest: 5,
+                neck: 6,
+                head: 7,
+                l_clav: 9,
+                l_upper: 10,
+                l_fore: 11,
+                l_hand: 12,
+                l_fingers: 13..=14,
+                r_clav: 15,
+                r_upper: 16,
+                r_fore: 17,
+                r_hand: 18,
+                r_fingers: 19..=20,
+                l_thigh: 39,
+                l_calf: 40,
+                l_foot: 41,
+                l_toes: 42..=43,
+                r_thigh: 44,
+                r_calf: 45,
+                r_foot: 46,
+                r_toes: 47..=48,
+                cape: 21..=35,
+                skirt: 49..=80,
+            }),
+            84 => Some(Self {
+                pelvis: 1,
+                pelvis_hi: 2,
+                spine: 3,
+                mid_spine: 3,
+                chest: 4,
+                neck: 5,
+                head: 6,
+                l_clav: 8,
+                l_upper: 9,
+                l_fore: 10,
+                l_hand: 11,
+                l_fingers: 12..=15,
+                r_clav: 16,
+                r_upper: 17,
+                r_fore: 18,
+                r_hand: 19,
+                r_fingers: 20..=23,
+                l_thigh: 42,
+                l_calf: 43,
+                l_foot: 44,
+                l_toes: 45..=46,
+                r_thigh: 47,
+                r_calf: 48,
+                r_foot: 49,
+                r_toes: 50..=51,
+                cape: 24..=38,
+                skirt: 52..=83,
+            }),
+            _ => None,
+        }
+    }
+}
+
+fn rot_around(pivot: Vec3, axis: Vec3, angle: f32) -> Mat4 {
+    if angle.abs() < 1e-5 {
+        return Mat4::IDENTITY;
+    }
+    let axis = axis.normalize_or_zero();
+    if axis.length_squared() < 0.5 {
+        return Mat4::IDENTITY;
+    }
+    Mat4::from_translation(pivot)
+        * Mat4::from_axis_angle(axis, angle)
+        * Mat4::from_translation(-pivot)
+}
+
+/// Computes world-space FK delta matrices per bone for a hero suspended by the collar in mid-air:
+/// pendulum swing from the grab point, supple spine counter-twist, expressive arm flailing,
+/// asynchronous backward-bending leg kicks, head look-around, and trailing cloth/cape sway.
+fn dangle_pose(
+    sm: &SubMesh,
+    bones: &[Mat4],
+    facing_deg: f32,
+    d: Dangle,
+) -> Option<(Rig, Vec<Mat4>)> {
+    let rig = Rig::for_bone_count(bones.len())?;
+    let n = bones.len();
+    let mut sum = vec![Vec3::ZERO; n];
+    let mut cnt = vec![0u32; n];
+    let mut lo = vec![Vec3::MAX; n];
+    let mut hi = vec![Vec3::MIN; n];
+    let mut links: HashMap<(usize, usize), (Vec3, u32)> = HashMap::new();
+
+    for v in &sm.mesh.vertices {
+        let p = skin(bones, sm.mesh.initial, v);
+        let b0 = v.bones[0] as usize;
+        if b0 < n {
+            sum[b0] += p;
+            cnt[b0] += 1;
+            lo[b0] = lo[b0].min(p);
+            hi[b0] = hi[b0].max(p);
+        }
+        if v.weights[1] > 0.0 {
+            let b1 = v.bones[1] as usize;
+            if b0 < n && b1 < n && b0 != b1 {
+                let key = (b0.min(b1), b0.max(b1));
+                let e = links.entry(key).or_insert((Vec3::ZERO, 0));
+                e.0 += p;
+                e.1 += 1;
+            }
+        }
+    }
+
+    let center = |b: usize| -> Option<Vec3> { (cnt.get(b).copied()? > 0).then(|| sum[b] / cnt[b] as f32) };
+    let link = |a: usize, b: usize| -> Option<Vec3> {
+        let &(s, c) = links.get(&(a.min(b), a.max(b)))?;
+        (c > 0).then(|| s / c as f32)
+    };
+    let top = |b: usize| -> Option<Vec3> {
+        (cnt.get(b).copied()? > 0).then(|| {
+            let c = sum[b] / cnt[b] as f32;
+            Vec3::new(c.x, c.y, lo[b].z)
+        })
+    };
+    let bot = |b: usize| -> Option<Vec3> {
+        (cnt.get(b).copied()? > 0).then(|| {
+            let c = sum[b] / cnt[b] as f32;
+            Vec3::new(c.x, c.y, hi[b].z)
+        })
+    };
+
+    let l_sh = link(rig.chest, rig.l_upper)
+        .or_else(|| link(rig.l_clav, rig.l_upper))
+        .or_else(|| top(rig.l_upper))?;
+    let r_sh = link(rig.chest, rig.r_upper)
+        .or_else(|| link(rig.r_clav, rig.r_upper))
+        .or_else(|| top(rig.r_upper))?;
+    let chest_c = center(rig.chest).unwrap_or((l_sh + r_sh) * 0.5);
+    let pelvis_c = center(rig.pelvis)
+        .or_else(|| center(rig.pelvis_hi))
+        .unwrap_or(chest_c + Vec3::new(0.0, 0.0, 38.0));
+
+    let neck_p = link(rig.chest, rig.neck)
+        .or_else(|| bot(rig.neck))
+        .or_else(|| bot(rig.head))
+        .unwrap_or(Vec3::new(chest_c.x, chest_c.y, chest_c.z - 10.0));
+    let head_p = link(rig.neck, rig.head)
+        .or_else(|| bot(rig.head))
+        .unwrap_or(neck_p + Vec3::new(0.0, 0.0, -5.0));
+    let collar_p = ((l_sh + r_sh) * 0.5).lerp(neck_p, 0.45);
+    let waist_p = pelvis_c.lerp(chest_c, 0.45);
+
+    let l_elbow = link(rig.l_upper, rig.l_fore)
+        .or_else(|| top(rig.l_fore))
+        .unwrap_or(l_sh + Vec3::new(4.0, 0.0, 24.0));
+    let r_elbow = link(rig.r_upper, rig.r_fore)
+        .or_else(|| top(rig.r_fore))
+        .unwrap_or(r_sh + Vec3::new(-4.0, 0.0, 24.0));
+    let l_wrist = link(rig.l_fore, rig.l_hand)
+        .or_else(|| top(rig.l_hand))
+        .unwrap_or(l_elbow + Vec3::new(3.0, 0.0, 22.0));
+    let r_wrist = link(rig.r_fore, rig.r_hand)
+        .or_else(|| top(rig.r_hand))
+        .unwrap_or(r_elbow + Vec3::new(-3.0, 0.0, 22.0));
+
+    let l_hip = link(rig.pelvis, rig.l_thigh)
+        .or_else(|| link(rig.pelvis_hi, rig.l_thigh))
+        .or_else(|| top(rig.l_thigh))
+        .unwrap_or(pelvis_c + Vec3::new(10.0, 0.0, 6.0));
+    let r_hip = link(rig.pelvis, rig.r_thigh)
+        .or_else(|| link(rig.pelvis_hi, rig.r_thigh))
+        .or_else(|| top(rig.r_thigh))
+        .unwrap_or(pelvis_c + Vec3::new(-10.0, 0.0, 6.0));
+    let l_knee = link(rig.l_thigh, rig.l_calf)
+        .or_else(|| top(rig.l_calf))
+        .unwrap_or(l_hip + Vec3::new(2.0, 0.0, 38.0));
+    let r_knee = link(rig.r_thigh, rig.r_calf)
+        .or_else(|| top(rig.r_calf))
+        .unwrap_or(r_hip + Vec3::new(-2.0, 0.0, 38.0));
+    let l_ankle = link(rig.l_calf, rig.l_foot)
+        .or_else(|| top(rig.l_foot))
+        .unwrap_or(l_knee + Vec3::new(1.0, 0.0, 42.0));
+    let r_ankle = link(rig.r_calf, rig.r_foot)
+        .or_else(|| top(rig.r_foot))
+        .unwrap_or(r_knee + Vec3::new(-1.0, 0.0, 42.0));
+
+    // Character anatomical frame (model Z points down; -Y faces the viewer).
+    let raw_side = Vec3::new(l_sh.x - r_sh.x, l_sh.y - r_sh.y, 0.0);
+    let side = raw_side.normalize_or_zero();
+    let side = if side.length_squared() > 0.5 {
+        side
+    } else {
+        Vec3::X
+    };
+    let up = Vec3::NEG_Z;
+    let back = side.cross(up).normalize_or_zero();
+
+    // Screen-plane pendulum axes so drag inertia always aligns with cursor direction.
+    let inv_face = Mat4::from_rotation_z(-facing_deg.to_radians());
+    let screen_side = inv_face.transform_vector3(Vec3::X);
+    let screen_back = inv_face.transform_vector3(Vec3::Y);
+
+    let b = d.blend.clamp(0.0, 1.0);
+    let p = d.panic.clamp(0.0, 1.0);
+    let t = d.time;
+    // Slight speedup when startled or shaken rapidly, always keeping a lively idle cadence.
+    let phase = t * (1.0 + 0.35 * p);
+    let sx = d.swing_x;
+    let sy = d.swing_y;
+
+    // Root pendulum swings around the collar grab point with subtle figure-8 yaw squirm.
+    let root_yaw = (phase * 1.9).sin() * (0.07 + 0.08 * p) * b;
+    let root_bob = (phase * 5.4).sin() * (1.5 + 2.2 * p) * b;
+    let m_root = Mat4::from_translation(Vec3::new(0.0, 0.0, root_bob))
+        * rot_around(collar_p, screen_back, sx * b)
+        * rot_around(collar_p, screen_side, sy * b)
+        * rot_around(collar_p, up, root_yaw);
+
+    // Upper chest: slight lean back/forth as they struggle.
+    let chest_pitch = (-0.06 + (phase * 2.8).sin() * (0.06 + 0.07 * p)) * b;
+    let m_chest = m_root * rot_around(collar_p, side, chest_pitch);
+
+    // Neck & head: look down slightly toward the platform, glancing left/right, lagging sway.
+    let head_pitch = (-0.16 + (phase * 2.3 + 0.7).sin() * (0.08 + 0.09 * p)) * b;
+    let head_yaw = ((phase * 1.4 + 0.4).sin() * (0.18 + 0.16 * p) - sx * 0.24) * b;
+    let head_roll = (-sx * 0.26 + (phase * 2.1).cos() * 0.07) * b;
+    let m_neck = m_chest
+        * rot_around(neck_p, side, head_pitch * 0.45)
+        * rot_around(neck_p, up, head_yaw * 0.45)
+        * rot_around(neck_p, back, head_roll * 0.45);
+    let m_head = m_neck
+        * rot_around(head_p, side, head_pitch * 0.65)
+        * rot_around(head_p, up, head_yaw * 0.65)
+        * rot_around(head_p, back, head_roll * 0.65);
+
+    // Lower spine & pelvis: gentle S-curve lag behind the collar plus counter-twist against arms.
+    let waist_lag_x = (sx * 0.22 + (phase * 2.7 + 1.1).sin() * (0.05 + 0.07 * p)) * b;
+    let waist_lag_y = (sy * 0.18 + (phase * 3.1 + 0.3).cos() * 0.04) * b;
+    let waist_yaw = (-(phase * 1.9).sin() * (0.12 + 0.10 * p)) * b;
+    let m_spine = m_chest
+        * rot_around(waist_p, screen_back, waist_lag_x * 0.55)
+        * rot_around(waist_p, screen_side, waist_lag_y * 0.55)
+        * rot_around(waist_p, up, waist_yaw * 0.55);
+    let m_pelvis = m_chest
+        * rot_around(waist_p, screen_back, waist_lag_x)
+        * rot_around(waist_p, screen_side, waist_lag_y)
+        * rot_around(waist_p, up, waist_yaw);
+
+    // Shoulders shrug up under the scruff lift; arms flare out wide and paddle asynchronously.
+    let shrug = (0.19 + 0.10 * p + (phase * 4.4).sin() * 0.04) * b;
+    let l_clav_p = l_sh.lerp(neck_p, 0.55);
+    let r_clav_p = r_sh.lerp(neck_p, 0.55);
+    let m_l_clav = m_chest * rot_around(l_clav_p, back, shrug);
+    let m_r_clav = m_chest * rot_around(r_clav_p, back, -shrug);
+
+    // Vertical drag lifts arms overhead when dropping quickly (low-G lag) and pulls down going up,
+    // keeping a floor so neither arm folds in front of the chest or face.
+    let arm_float = (sy * 0.95).clamp(-0.22, 0.52);
+    let l_raise = (0.98 + 0.36 * p + (phase * 4.9 + 0.3).sin() * (0.24 + 0.18 * p) + arm_float)
+        .clamp(0.62, 1.85)
+        * b;
+    let r_raise = (1.02 + 0.36 * p + (phase * 5.3 + 3.4).sin() * (0.24 + 0.18 * p) + arm_float)
+        .clamp(0.62, 1.85)
+        * b;
+    let l_arm_fwd = (0.16 + (phase * 4.2 + 1.2).sin() * (0.30 + 0.22 * p)) * b;
+    let r_arm_fwd = (0.14 + (phase * 4.6 + 4.3).sin() * (0.30 + 0.22 * p)) * b;
+    // Keep lateral arm lag gentle so the leading arm stays wide open instead of crossing the face.
+    let arm_lag_x = (sx * 0.14).clamp(-0.18, 0.18) * b;
+
+    let m_l_upper = m_l_clav
+        * rot_around(l_sh, screen_back, arm_lag_x)
+        * rot_around(l_sh, back, l_raise)
+        * rot_around(l_sh, side, l_arm_fwd);
+    let m_r_upper = m_r_clav
+        * rot_around(r_sh, screen_back, arm_lag_x)
+        * rot_around(r_sh, back, -r_raise)
+        * rot_around(r_sh, side, r_arm_fwd);
+
+    // Elbows bend forward/up with phase delay; gentle outward flare keeps weapons clear of torso.
+    let l_elb_bend = (0.44 + 0.20 * p + (phase * 4.9 - 0.5).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
+    let r_elb_bend = (0.46 + 0.20 * p + (phase * 5.3 + 2.6).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
+    let l_elb_open = (0.06 + (phase * 4.2 + 0.5).cos() * 0.14) * b;
+    let r_elb_open = (0.06 + (phase * 4.6 + 3.6).cos() * 0.14) * b;
+
+    let m_l_fore = m_l_upper
+        * rot_around(l_elbow, side, l_elb_bend)
+        * rot_around(l_elbow, back, l_elb_open);
+    let m_r_fore = m_r_upper
+        * rot_around(r_elbow, side, r_elb_bend)
+        * rot_around(r_elbow, back, -r_elb_open);
+
+    // Wrists flop gently, carrying held weapons with believable inertia.
+    let l_wrist_flop = ((phase * 5.6 - 0.9).sin() * (0.20 + 0.14 * p)) * b;
+    let r_wrist_flop = ((phase * 5.9 + 2.2).sin() * (0.20 + 0.14 * p)) * b;
+    let m_l_hand = m_l_fore * rot_around(l_wrist, side, l_wrist_flop);
+    let m_r_hand = m_r_fore * rot_around(r_wrist, side, r_wrist_flop);
+
+    // Legs: lively asynchronous air-treading / bicycling kicks with strictly backward knee bends.
+    let l_k = phase * 5.6;
+    let r_k = phase * 6.15 + std::f32::consts::PI * 0.92;
+    let l_kick = (0.36 + 0.14 * p + l_k.sin() * (0.42 + 0.26 * p)) * b;
+    let r_kick = (0.34 + 0.14 * p + r_k.sin() * (0.42 + 0.26 * p)) * b;
+    let l_splay = (0.16 + (l_k * 0.6 + 0.8).sin() * (0.11 + 0.08 * p)) * b;
+    let r_splay = (0.16 + (r_k * 0.6 + 2.9).sin() * (0.11 + 0.08 * p)) * b;
+    let leg_lag_x = (sx * 0.22).clamp(-0.28, 0.28) * b;
+
+    let m_l_thigh = m_pelvis
+        * rot_around(l_hip, screen_back, leg_lag_x)
+        * rot_around(l_hip, back, l_splay)
+        * rot_around(l_hip, side, l_kick);
+    let m_r_thigh = m_pelvis
+        * rot_around(r_hip, screen_back, leg_lag_x)
+        * rot_around(r_hip, back, -r_splay)
+        * rot_around(r_hip, side, r_kick);
+
+    // Negative rotation around `side` bends the hanging calf backward (anatomical knee bend only).
+    let l_knee_bend =
+        (0.62 + 0.22 * p + (l_k - 0.85).sin() * (0.40 + 0.24 * p)).clamp(0.12, 1.48) * b;
+    let r_knee_bend =
+        (0.60 + 0.22 * p + (r_k - 0.85).sin() * (0.40 + 0.24 * p)).clamp(0.12, 1.48) * b;
+    let m_l_calf = m_l_thigh * rot_around(l_knee, side, -l_knee_bend);
+    let m_r_calf = m_r_thigh * rot_around(r_knee, side, -r_knee_bend);
+
+    // Feet droop under gravity with a soft ankle whip.
+    let l_ankle_drop = (0.38 + (l_k - 1.5).sin() * (0.22 + 0.14 * p)) * b;
+    let r_ankle_drop = (0.38 + (r_k - 1.5).sin() * (0.22 + 0.14 * p)) * b;
+    let m_l_foot = m_l_calf * rot_around(l_ankle, side, -l_ankle_drop);
+    let m_r_foot = m_r_calf * rot_around(r_ankle, side, -r_ankle_drop);
+
+    // Trailing cloth: back cape billows off the chest, skirt follows pelvis + average kick sway.
+    let cape_billow = (0.16 + 0.16 * p + (phase * 7.2).sin() * (0.09 + 0.08 * p)) * b;
+    let m_cape = m_chest
+        * rot_around(
+            l_sh.lerp(r_sh, 0.5),
+            screen_back,
+            (sx * 0.45).clamp(-0.55, 0.55) * b,
+        )
+        * rot_around(l_sh.lerp(r_sh, 0.5), side, -cape_billow);
+    let skirt_kick = (l_kick + r_kick) * 0.42;
+    let m_skirt = m_pelvis
+        * rot_around(
+            pelvis_c,
+            screen_back,
+            (sx * 0.34).clamp(-0.40, 0.40) * b,
+        )
+        * rot_around(pelvis_c, side, skirt_kick);
+
+    let mut deltas = vec![m_pelvis; n];
+    let set = |deltas: &mut [Mat4], idx: usize, m: Mat4| {
+        if let Some(slot) = deltas.get_mut(idx) {
+            *slot = m;
+        }
+    };
+    set(&mut deltas, rig.pelvis, m_pelvis);
+    set(&mut deltas, rig.pelvis_hi, m_pelvis);
+    set(&mut deltas, rig.spine, m_spine);
+    set(&mut deltas, rig.mid_spine, m_spine);
+    set(&mut deltas, rig.chest, m_chest);
+    set(&mut deltas, rig.neck, m_neck);
+    set(&mut deltas, rig.head, m_head);
+    set(&mut deltas, rig.l_clav, m_l_clav);
+    set(&mut deltas, rig.l_upper, m_l_upper);
+    set(&mut deltas, rig.l_fore, m_l_fore);
+    set(&mut deltas, rig.l_hand, m_l_hand);
+    for i in rig.l_fingers.clone() {
+        set(&mut deltas, i, m_l_hand);
+    }
+    set(&mut deltas, rig.r_clav, m_r_clav);
+    set(&mut deltas, rig.r_upper, m_r_upper);
+    set(&mut deltas, rig.r_fore, m_r_fore);
+    set(&mut deltas, rig.r_hand, m_r_hand);
+    for i in rig.r_fingers.clone() {
+        set(&mut deltas, i, m_r_hand);
+    }
+    set(&mut deltas, rig.l_thigh, m_l_thigh);
+    set(&mut deltas, rig.l_calf, m_l_calf);
+    set(&mut deltas, rig.l_foot, m_l_foot);
+    for i in rig.l_toes.clone() {
+        set(&mut deltas, i, m_l_foot);
+    }
+    set(&mut deltas, rig.r_thigh, m_r_thigh);
+    set(&mut deltas, rig.r_calf, m_r_calf);
+    set(&mut deltas, rig.r_foot, m_r_foot);
+    for i in rig.r_toes.clone() {
+        set(&mut deltas, i, m_r_foot);
+    }
+    for i in rig.cape.clone() {
+        set(&mut deltas, i, m_cape);
+    }
+    for i in rig.skirt.clone() {
+        set(&mut deltas, i, m_skirt);
+    }
+    Some((rig, deltas))
 }
 
 fn skin(bones: &[Mat4], initial: Mat4, v: &tq::c3::Vertex) -> Vec3 {

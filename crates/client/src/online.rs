@@ -77,6 +77,7 @@ pub struct Peer {
     pub id: u32,
     pub name: String,
     pub face: u16,
+    pub spouse: Option<String>,
     pub hero: Hero,
     pub model: Model,
     /// Its triangles as last drawn, in world pixels, for the mouse.
@@ -998,6 +999,16 @@ impl Game {
                     self.refresh_model();
                 }
             }
+            Down::Spouse { id, spouse } => {
+                if o.id == id {
+                    self.hero.spouse = spouse;
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.hero.spouse = spouse.clone();
+                    p.spouse = spouse;
+                }
+            }
+            Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
+            Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
             Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
@@ -1566,6 +1577,7 @@ impl Game {
                 level,
                 look,
                 face,
+                spouse,
                 cell,
                 gesture,
                 dead,
@@ -1585,6 +1597,7 @@ impl Game {
                 );
                 hero.effects = effects;
                 hero.infamy = infamy;
+                hero.spouse = spouse.clone();
                 if effects.flying {
                     hero.fly_until = f64::INFINITY;
                 }
@@ -1605,6 +1618,7 @@ impl Game {
                     id,
                     name,
                     face,
+                    spouse,
                     hero,
                     model,
                     hull: role::Hull::default(),
@@ -1852,6 +1866,9 @@ impl Game {
         for action in self.ui.team_acts.drain(..) {
             o.send(Up::Team(action));
         }
+        for (from, accept) in self.ui.marry_acts.drain(..) {
+            o.send(Up::MarryReply { from, accept });
+        }
         for act in self.ui.subclass_acts.drain(..) {
             o.send(Up::Subclass(act));
         }
@@ -1955,6 +1972,7 @@ mod tests {
                 level: 1,
                 look: g.hero_look(),
                 face: 0,
+                spouse: None,
                 cell: (origin + step).to_array(),
                 gesture: 0,
                 dead: false,
@@ -2105,6 +2123,7 @@ mod tests {
                 level: 1,
                 look: game.hero_look(),
                 face: 0,
+                spouse: None,
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,

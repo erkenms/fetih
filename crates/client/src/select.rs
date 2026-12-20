@@ -68,13 +68,16 @@ const STAYING: [u32; 2] = [170, 160];
 const COOL: (u32, u32) = (230, 231);
 /// A hero picked up: how far the pointer goes before it lifts, how high and how fast.
 const PICK: f32 = 6.0;
-const HELD_LIFT: f32 = 14.0;
+const HELD_LIFT: f32 = 18.0;
 const HELD_MS: f64 = 120.0;
-/// Held, the hero plays its jump there and back, arms swinging; it turns a step to the side
-/// it is swung faster than `SWAY_TURN` units a ms, its speed settling over `SWAY_MS`.
-const SWAY_MS: f32 = 90.0;
-const SWAY_TURN: f32 = 0.3;
-const TURN_DEG_MS: f32 = 0.5;
+/// Held, the hero hangs from its collar on a damped spring pendulum: pointer motion drives the
+/// sway angle, shakes spike agitation (`panic`), and the pose blends in over `DANGLE_BLEND_MS`.
+const SWAY_MS: f32 = 65.0;
+const DANGLE_BLEND_MS: f64 = 170.0;
+const MAX_SWING_X: f32 = 0.46;
+const MAX_SWING_Y: f32 = 0.30;
+const TURN_MAX_DEG: f32 = 16.0;
+const TURN_DEG_MS: f32 = 0.22;
 /// The game's jump, `CRole`'s: the clip at a frame per 33 ms for each 300 world pixels
 /// covered. It rises a third of the way there, too high under the upper bar: here a fifth.
 const JUMP: u32 = 130;
@@ -129,17 +132,39 @@ pub enum Outcome {
     Swap(usize, usize),
 }
 
-/// A hero picked up off its platform: where the pointer holds it, and since when.
+/// A hero picked up off its platform: where the pointer holds it, since when, and its
+/// damped spring-pendulum state.
 struct Held {
     slot: usize,
     grab: Vec2,
     since: f64,
-    /// Its sideways speed, in units a ms, settling when the pointer stops; when last stepped;
-    /// and where the pointer was then.
-    sway: f32,
+    /// Smoothed pointer velocity (units/ms), pendulum angles (rad) and angular velocities,
+    /// agitation level (0..=1), when last stepped, last pointer position, and facing turn (deg).
+    vel: Vec2,
+    swing_x: f32,
+    swing_vx: f32,
+    swing_y: f32,
+    swing_vy: f32,
+    panic: f32,
     stepped: f64,
     last: Vec2,
     facing: f32,
+}
+
+impl Held {
+    fn dangle(&self, now: f64) -> crate::role::Dangle {
+        let elapsed = (now - self.since).max(0.0);
+        let raw = (elapsed / DANGLE_BLEND_MS).clamp(0.0, 1.0) as f32;
+        // Ease-out cubic with zero pop on pickup.
+        let blend = 1.0 - (1.0 - raw).powi(3);
+        crate::role::Dangle {
+            time: (elapsed / 1000.0) as f32,
+            blend,
+            swing_x: self.swing_x,
+            swing_y: self.swing_y,
+            panic: self.panic,
+        }
+    }
 }
 
 /// A hero jumping onto its platform: from where, since when, for how long and how high.
@@ -369,7 +394,13 @@ impl Select {
                 slot,
                 grab: feet - at,
                 since: now,
-                sway: 0.0,
+                vel: Vec2::ZERO,
+                swing_x: 0.0,
+                swing_vx: 0.0,
+                swing_y: 0.0,
+                swing_vy: 0.0,
+                // Startled kick burst right when lifted off the platform.
+                panic: 0.85,
                 stepped: now,
                 last: p,
                 facing: 0.0,
@@ -378,28 +409,42 @@ impl Select {
         self.sway(now);
     }
 
-    /// The held hero's speed follows the pointer's and settles, and it turns a step the way
-    /// it is swung.
+    /// Steps the held hero's damped spring pendulum and agitation from pointer motion.
     fn sway(&mut self, now: f64) {
         let mouse = self.mouse;
         let Some(held) = &mut self.held else {
             return;
         };
-        let dt = (now - held.stepped).max(0.0) as f32;
-        if dt <= 0.0 {
+        let dt_ms = ((now - held.stepped).max(0.0) as f32).min(500.0);
+        if dt_ms <= 0.0 {
             return;
         }
-        let speed = (mouse.x - held.last.x) / dt;
-        let keep = (-dt / SWAY_MS).exp();
-        held.sway = held.sway * keep + speed * (1.0 - keep);
+        let inst_vel = (mouse - held.last) / dt_ms;
+        let keep = (-dt_ms / SWAY_MS).exp();
+        held.vel = held.vel * keep + inst_vel * (1.0 - keep);
+        let speed = inst_vel.length();
+        // Fast dragging or shaking excites the struggle; holding still settles to idle squirm.
+        held.panic = (held.panic * (-dt_ms / 750.0).exp() + speed * 0.12).clamp(0.0, 1.0);
         held.last = mouse;
         held.stepped = now;
-        let toward = if held.sway.abs() < SWAY_TURN {
-            0.0
-        } else {
-            45.0 * held.sway.signum()
-        };
-        held.facing = crate::role::turn(held.facing, toward, TURN_DEG_MS * dt);
+
+        // Sub-step spring integration so low frame rates stay smooth and stable.
+        let target_x = (-held.vel.x * 0.58).clamp(-MAX_SWING_X, MAX_SWING_X);
+        let target_y = (held.vel.y * 0.30).clamp(-MAX_SWING_Y, MAX_SWING_Y);
+        let mut left = dt_ms / 1000.0;
+        while left > 0.0 {
+            let h = left.min(1.0 / 120.0);
+            let ax = (target_x - held.swing_x) * 48.0 - held.swing_vx * 5.6;
+            held.swing_vx += ax * h;
+            held.swing_x = (held.swing_x + held.swing_vx * h).clamp(-MAX_SWING_X, MAX_SWING_X);
+            let ay = (target_y - held.swing_y) * 42.0 - held.swing_vy * 6.4;
+            held.swing_vy += ay * h;
+            held.swing_y = (held.swing_y + held.swing_vy * h).clamp(-MAX_SWING_Y, MAX_SWING_Y);
+            left -= h;
+        }
+
+        let toward = (-held.swing_x / MAX_SWING_X * TURN_MAX_DEG).clamp(-TURN_MAX_DEG, TURN_MAX_DEG);
+        held.facing = crate::role::turn(held.facing, toward, TURN_DEG_MS * dt_ms);
     }
 
     pub fn mouse_down(&mut self, now: f64) {
@@ -763,15 +808,17 @@ impl Select {
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 let (action, frame, facing_deg) = match (held, jump) {
                     (Some(held), _) => {
-                        let last = (model.frames(&self.vfs, &self.db, JUMP) as f32 - 1.0).max(1.0);
-                        let t = ((now - held.since) / GESTURE_FRAME_MS) as f32 % (2.0 * last);
-                        (JUMP, last - (t - last).abs(), held.facing)
+                        model.ensure_hold_clip(&self.vfs, &self.db);
+                        model.dangle = Some(held.dangle(now));
+                        (STAND, 0.0, held.facing)
                     }
                     (None, Some((t, facing))) => {
+                        model.dangle = None;
                         let frames = model.frames(&self.vfs, &self.db, JUMP) as f32;
                         (JUMP, t * frames, facing)
                     }
                     (None, None) => {
+                        model.dangle = None;
                         let (action, frame) =
                             Self::action(model, &self.vfs, &self.db, gesture, now);
                         (action, frame, 0.0)
@@ -1212,9 +1259,11 @@ mod tests {
                 4010. + 10. * i as f64,
             );
         }
-        assert_eq!(facing(&ui), -45., "swung left, it turns a step left");
-        ui.sway(5000.);
-        assert_eq!(facing(&ui), 0., "still, it faces the front again");
+        assert!(facing(&ui) < -1.0, "swung left, it turns left");
+        for i in 1..=20 {
+            ui.sway(4110. + 50. * i as f64);
+        }
+        assert!(facing(&ui).abs() < 1.0, "still, it faces the front again");
         ui.mouse_move(FEET[0], 5050.);
         ui.key(KeyCode::Escape, None, 4060.);
         assert!(ui.mouse_up(4100.).is_none(), "Escape lets go where it was");

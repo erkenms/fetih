@@ -2052,6 +2052,8 @@ pub struct Ui {
     team_settings: bool,
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
+    marry_request: Option<(u32, String)>,
+    pub marry_acts: Vec<(u32, bool)>,
     whispers: Vec<Whisper>,
     /// The hero's name, for its own whispers.
     pub me: String,
@@ -2499,6 +2501,8 @@ impl Ui {
             team_settings: false,
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
+            marry_request: None,
+            marry_acts: Vec::new(),
             whispers: Vec::new(),
             me: String::new(),
             whisper_moving: None,
@@ -4690,7 +4694,7 @@ impl Ui {
     }
 
     /// `CDlgTask` (window 173, `Dialog23`): 544 px wide, top-centered, portrait at (10, 30) 64×64,
-    /// yellow text at x=84 (or 22 without face), 2-column white/red-hover links at x=22 and x=282.
+    /// yellow text at x=84 (wrap 420), 2-column white/red-hover links at x=22 and x=282 from y≥104.
     fn npc_dialog_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let Some(dlg) = self.npc_dialog.as_ref() else {
             return;
@@ -4698,25 +4702,30 @@ impl Ui {
         const W: f32 = 544.0;
         const FACE_POS: Vec2 = Vec2::new(10.0, 30.0);
         const FACE_SIZE: Vec2 = Vec2::splat(64.0);
+        const TEXT_X: f32 = 84.0;
         const TEXT_Y: f32 = 30.0;
+        const TEXT_W: f32 = 420.0;
         const LINKS_MIN_Y: f32 = 104.0;
         const LINK_X: [f32; 2] = [22.0, 282.0];
         const LINK_W: f32 = 210.0;
+        const BOTTOM_PAD: f32 = 10.0;
         const CLOSE_POS: Vec2 = Vec2::new(512.0, 8.0);
         const CLOSE_SIZE: Vec2 = Vec2::splat(20.0);
         const YELLOW: [f32; 4] = MSG_BODY;
 
         let line_h = PX + 4.0;
         let face = dlg.dialog.face;
-        let text_x = if face.is_some() { 84.0 } else { 22.0 };
-        let text_w = W - text_x - 24.0;
+        let text_x = TEXT_X;
+        let text_w = TEXT_W;
 
         let mut text_lines = Vec::new();
         for line in &dlg.dialog.text {
             text_lines.extend(self.font.wrap(&line.say(), text_w, PX));
         }
+        // `CDlgTask::InitTaskDialog` clamps to y >= 104 (0x68) before the first link or input,
+        // regardless of whether a face is shown.
         let mut y = TEXT_Y + text_lines.len() as f32 * line_h;
-        if face.is_some() {
+        if !dlg.dialog.options.is_empty() || dlg.dialog.input.is_some() {
             y = y.max(LINKS_MIN_Y);
         }
 
@@ -4745,7 +4754,7 @@ impl Ui {
                     lines: wrapped,
                 });
             }
-            y += row_h;
+            y += row_h + 1.0;
         }
 
         let input_meta = dlg.dialog.input.as_ref().map(|i| {
@@ -4759,7 +4768,7 @@ impl Ui {
         if let Some((rows, _)) = &input_meta {
             y += 28.0 + rows.len().saturating_sub(1) as f32 * line_h;
         }
-        let h = (y + 22.0).max(140.0);
+        let h = y + BOTTOM_PAD;
         let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
 
         if let Some(path) = self.picture("dialog23", 0).map(str::to_owned) {
@@ -4909,6 +4918,16 @@ impl Ui {
         self.team_requests.retain(|request| request.id != id);
     }
 
+    pub fn marry_request(&mut self, from: u32, name: String) {
+        self.marry_request = Some((from, name));
+    }
+
+    pub fn marry_request_gone(&mut self, from: u32) {
+        if self.marry_request.as_ref().is_some_and(|(id, _)| *id == from) {
+            self.marry_request = None;
+        }
+    }
+
     fn team_is_leader(&self) -> bool {
         self.team.first().is_some_and(|p| p.id == self.team_self)
     }
@@ -4990,7 +5009,15 @@ impl Ui {
             }
             self.button(gfx, f, "141-1642", "button5");
         }
-        if let Some(request) = self.team_requests.first() {
+        if let Some((_, name)) = &self.marry_request {
+            let line = data::text("marry_request").to_string();
+            let name = name.clone();
+            self.control_as(gfx, f, "0-456", Some("dialog15"), false);
+            self.text(gfx, f, "456-3023", &name, dpi);
+            self.text(gfx, f, "456-1458", &line, dpi);
+            self.button(gfx, f, "456-1665", "button8");
+            self.button(gfx, f, "456-1664", "button7");
+        } else if let Some(request) = self.team_requests.first() {
             let line = data::text(if request.invite {
                 "team_invite"
             } else {
@@ -5505,7 +5532,10 @@ impl Ui {
                 self.profession_name(hero.profession),
             ),
             (data::text("role_pk"), pk.as_str()),
-            (data::text("role_spouse"), "—"),
+            (
+                data::text("role_spouse"),
+                hero.spouse.as_deref().unwrap_or("—"),
+            ),
             (data::text("role_guild"), "—"),
             (data::text("role_position"), "—"),
             (
@@ -7412,7 +7442,9 @@ impl Ui {
                 }
             }
             "456-1665" | "456-1664" => {
-                if !self.team_requests.is_empty() {
+                if let Some((id, _)) = self.marry_request.take() {
+                    self.marry_acts.push((id, key == "456-1665"));
+                } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(if key == "456-1665" {
                         net::TeamAction::Accept(id)

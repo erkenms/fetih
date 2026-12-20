@@ -229,6 +229,7 @@ pub struct Hero {
     pub face: u16,
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
+    pub spouse: Option<String>,
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
@@ -337,6 +338,7 @@ impl Hero {
             body: 3,
             face: 0,
             hair: 0,
+            spouse: None,
             level,
             hp: 0,
             mp: 0,

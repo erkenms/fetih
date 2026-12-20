@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 9;
+const SCHEMA: i64 = 10;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -96,6 +96,7 @@ pub fn open(path: &Path) -> Result<Connection> {
             face INTEGER NOT NULL DEFAULT 0,
             -- Hair style (color * 100 + style); 0 means rules::hero::HAIR (321).
             hair INTEGER NOT NULL DEFAULT 0,
+            spouse TEXT NOT NULL DEFAULT '',
             level INTEGER NOT NULL,
             exp INTEGER NOT NULL,
             map TEXT NOT NULL,
