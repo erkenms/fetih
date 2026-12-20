@@ -3271,7 +3271,7 @@ impl Ui {
                 vigor + Vec2::Y * 3.0,
                 false,
             ));
-            side_x += panel.x + bar::ROW_GAP;
+            side_x += panel.x + bar::ORB_GAP;
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
