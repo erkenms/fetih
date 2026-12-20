@@ -14,8 +14,6 @@ const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
 const WALK: [u32; 2] = [110, 111];
 const RUN: [u32; 2] = [120, 121];
-/// `CRole::RideForward`: a steed's stride, left then right.
-const RIDE: [u32; 2] = [122, 123];
 const JUMP: u32 = 130;
 /// `CRole::Charge`: a mounted dash, looped while the charge is held.
 const CHARGE: u32 = 713;
@@ -954,6 +952,8 @@ impl Hero {
         self.halt();
         let (action, landing) = match motion {
             Knockup => (923, Some(924)),
+            // A rider's 482 is its idle.
+            _ if self.mounted => (HURT, None),
             Drag | Blast | Knockback => (482, None),
         };
         let action = if model.clip(vfs, db, action).is_some() {
@@ -1616,8 +1616,6 @@ impl Hero {
             [CHARGE; 2]
         } else if !run {
             WALK
-        } else if self.mounted && model.clip(vfs, db, RIDE[0]).is_some() {
-            RIDE
         } else {
             RUN
         }
@@ -1788,7 +1786,11 @@ impl Hero {
                     let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
                     let (action, frame_ms) = if flying && model.clip(vfs, db, 501).is_some() {
                         (501, STAND_MS)
-                    } else if battle && model.clip(vfs, db, BATTLE_STAND).is_some() {
+                    } else if battle
+                        // A rider's is its idle, which keeps its own pace.
+                        && !self.mounted
+                        && model.clip(vfs, db, BATTLE_STAND).is_some()
+                    {
                         (BATTLE_STAND, ATTACK_FRAME_MS)
                     } else {
                         (STAND, STAND_MS)
@@ -1840,10 +1842,8 @@ impl Hero {
                     pace,
                     ..
                 } => {
-                    let action = if flying
-                        && matches!(action, 401..=404)
-                        && model.clip(vfs, db, 520).is_some()
-                    {
+                    // Only a bow has a shot of its own in the air; the rest would stand still.
+                    let action = if flying && matches!(action, 401..=404) && model.stance() == 500 {
                         520
                     } else {
                         action

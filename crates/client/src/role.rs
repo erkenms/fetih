@@ -590,7 +590,7 @@ impl Model {
     }
 
     pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
-        if matches!(action, 110..=111 | 120..=123) && !self.clips.contains_key(&action) {
+        if matches!(action, 110..=111 | 120..=121) && !self.clips.contains_key(&action) {
             let other = action ^ 1;
             self.load_clip(vfs, db, action);
             self.load_clip(vfs, db, other);
@@ -613,11 +613,20 @@ impl Model {
 
     fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
         let (look, stance) = (self.look, self.stance);
-        // The scythe's chain only fits the body motion the client pairs it with.
-        let stand_in = (stance == SCYTHE)
-            .then(|| db.motion_stances.get(&(stance * 10_000 + action)))
-            .flatten()
-            .map(|key| (key / 10_000, key % 10_000));
+        // `C3DRoleDataX::GetBodyMotionTransIndex`: what stands in for a motion a weapon lacks.
+        // Bodies without weapons do without, so that a monster falls back to a motion it has.
+        let stand_in = match (stance, action) {
+            (0, _) => None,
+            // 5939 keeps Twilight Dance and Shadow Clone only in 679.
+            (678, 951) | (672, 953) => Some((679, action)),
+            // The table has throwing knives stand still for Rapid Fire and its like.
+            (676 | 677, 620) => Some((676, 401)),
+            (676 | 677, 630) => Some((676, 300)),
+            _ => db
+                .motion_stances
+                .get(&(stance * 10_000 + action))
+                .map(|key| (key / 10_000, key % 10_000)),
+        };
         self.clips
             .entry(action)
             .or_insert_with(|| {
@@ -630,45 +639,15 @@ impl Model {
                     (_, 404..=409) => 401 + (action - 401) % 3,
                     _ => action,
                 };
-                let fallback = match stance {
-                    // 5939 keeps Twilight Dance and Shadow Clone only in 679.
-                    678 if action == 951 => 679,
-                    672 if action == 953 => 679,
-                    672 | 679 if matches!(action, 904 | 905) => 612,
-                    672 | 679 if matches!(action, 909 | 910) => 601,
-                    400..=499 => 410,
-                    // These weapons share the spear's body clips in 3dmotion.ini.
-                    530 | 561 | 562 | 580 => 560,
-                    673 => 610,
-                    677 => 676,
-                    611..=699 if self.right_id.is_some() && self.left_id.is_some() => 611,
-                    741..=749 => 700,
-                    _ => stance,
-                };
                 let find_body = |mount: Option<u32>| {
-                    let load = |s, a| {
-                        let path = db.motion_path(look, s, a, mount)?;
-                        C3::parse(&vfs.read(path)?).ok()
-                    };
-                    if let Some((s, a)) = stand_in
-                        && let Some(c3) = load(stance, action).or_else(|| load(s, a))
-                    {
-                        return Some(c3);
-                    }
-                    let attacks = matches!(action, 401..=409);
-                    let extra = if mount.is_some() && matches!(stance, 400..=499) {
-                        422
-                    } else {
-                        stance
-                    };
-                    [stance, fallback, extra, 0].into_iter().find_map(|s| {
-                        let acts = if mount.is_some() && attacks {
-                            [action, partner, 401]
-                        } else {
-                            [action, partner, action]
-                        };
-                        acts.into_iter().find_map(|a| load(s, a))
-                    })
+                    [(stance, action)]
+                        .into_iter()
+                        .chain(stand_in)
+                        .chain([(0, action), (0, partner)])
+                        .find_map(|(s, a)| {
+                            let path = db.motion_path(look, s, a, mount)?;
+                            C3::parse(&vfs.read(path)?).ok()
+                        })
                 };
                 // Never fall back to unmounted clips when mounted: an unmounted standing pose on
                 // top of v_mount makes the rider stand upright on the saddle.
@@ -2891,11 +2870,36 @@ fn mounted_model_loads_and_builds() {
             );
         }
     }
-    // Battle-stand (300) has no mounted clip and must not fall back to an unmounted standing pose.
-    assert!(
-        model.clip(&vfs, &db, 300).is_none(),
-        "mounted model must not fall back to unmounted 300"
-    );
+    // Riders have no battle stand (300); the table has them sit idle.
+    let tracks = |model: &mut Model, action| {
+        let mut pose = Vec::new();
+        model.clip(&vfs, &db, action).unwrap().tracks[0].pose(0.0, &mut pose);
+        pose
+    };
+    assert_eq!(tracks(&mut model, 300), tracks(&mut model, 100));
+    // Weapons ride in the pose the table lends them, not bare-handed.
+    let mut idle = |stance, right| {
+        let look = Look {
+            body: 3,
+            armor: 130300,
+            head: 118260,
+            stance,
+            right,
+            left: None,
+            mount: Some(rules::gear::steed_mount_id(300172)),
+        };
+        tracks(&mut Model::load(&vfs, &db, &look).unwrap(), 100)
+    };
+    let (bare, sword, pole) = (idle(0, None), idle(410, Some(410439)), idle(611, None));
+    assert!(bare != sword && bare != pole);
+    for (id, pose) in [
+        (560309, &pole),
+        (615309, &pole),
+        (616309, &pole),
+        (601309, &sword),
+    ] {
+        assert!(idle(id / 1000, Some(id)) == *pose, "{id}");
+    }
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
