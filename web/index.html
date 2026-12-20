@@ -36,7 +36,7 @@
       {% call box("Hesabım" if email else "Hesap Girişi", "account") %}
       {% if email %}
       <form method="post" action="/logout">
-        <b>{{ email }}</b>
+        <b class="email" title="{{ email }}">{{ email }}</b>
         <div class="login-actions">
           <a href="/parola">Parola Değiştir</a>
           <button>Çıkış</button>
