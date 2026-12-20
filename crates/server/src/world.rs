@@ -421,6 +421,31 @@ struct Monster {
     duty: guard::Duty,
 }
 
+impl Monster {
+    /// Moves to `cell`, facing the way it went unless born there.
+    fn go(&mut self, cell: IVec2, gait: Gait, now: f64) {
+        if matches!(gait, Gait::Born) {
+            self.left = cell;
+        } else {
+            self.left = self.cell;
+            if cell != self.cell {
+                self.duty.facing = rules::geo::facing(self.cell, cell);
+            }
+        }
+        (self.cell, self.stepped) = (cell, now);
+    }
+
+    /// Where one who first sees it at `now` sees it walk from: still on its last step, or
+    /// standing.
+    fn seen_from(&self, now: f64) -> IVec2 {
+        if now - self.stepped < STEP_MS {
+            self.left
+        } else {
+            self.cell
+        }
+    }
+}
+
 /// How a monster gets to a cell.
 #[derive(Clone, Copy)]
 enum Gait {
@@ -615,10 +640,11 @@ fn jail() -> data::Place {
         .expect("maps.toml: the jail needs a revive point")
 }
 
-fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32) -> Down {
+fn monster_appear(spawns: &[Spawn], m: &Monster, id: u32, now: f64) -> Down {
     Down::MonsterAppear {
         id,
         kind: spawns[m.spawn].kind.clone(),
+        from: m.seen_from(now).to_array(),
         cell: m.cell.to_array(),
         hp: m.hp,
         facing: m.duty.facing,
@@ -969,7 +995,7 @@ impl World {
     }
 
     fn monster_appearance(&self, id: u32) -> Down {
-        monster_appear(&self.spawns, &self.monsters[&id], id)
+        monster_appear(&self.spawns, &self.monsters[&id], id, self.now())
     }
 
     /// Tells everyone who sees hero `id` (not the hero).
@@ -1251,6 +1277,7 @@ impl World {
                 }
             }
         }
+        let now = self.now();
         let p = self.players.get_mut(&id).unwrap();
         let out = &p.out;
         sync_seen(
@@ -1263,7 +1290,7 @@ impl World {
             Down::MonsterGone,
             |m| {
                 (self.monsters[&m].hp > 0)
-                    .then(|| monster_appear(&self.spawns, &self.monsters[&m], m))
+                    .then(|| monster_appear(&self.spawns, &self.monsters[&m], m, now))
             },
         );
         sync_seen(
@@ -1301,15 +1328,7 @@ impl World {
         let now = self.now();
         let m = self.monsters.get_mut(&id).unwrap();
         let (map, from) = (m.map, m.cell);
-        (m.cell, m.left, m.stepped) = (
-            cell,
-            if matches!(gait, Gait::Born) {
-                cell
-            } else {
-                from
-            },
-            now,
-        );
+        m.go(cell, gait, now);
         self.monster_blocks.move_role(id, (map, from), (map, cell));
         for hero in self.player_blocks.near(map, from, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
@@ -1323,7 +1342,7 @@ impl World {
                 continue;
             }
             let msg = if p.monsters.insert(id) {
-                monster_appear(&self.spawns, m, id)
+                monster_appear(&self.spawns, m, id, now)
             } else {
                 let cell = cell.to_array();
                 match gait {
@@ -1484,7 +1503,11 @@ impl World {
         let at = self.players[&hero].cell();
         if far(at, cell) <= reach {
             if now >= m.next_swing {
-                self.monsters.get_mut(&id).unwrap().next_swing = now + SWING_MS;
+                let m = self.monsters.get_mut(&id).unwrap();
+                m.next_swing = now + SWING_MS;
+                if at != cell {
+                    m.duty.facing = rules::geo::facing(cell, at);
+                }
                 self.monster_swings(id, net::Target::Hero(hero), rules::skill::BLOW_MS, now);
                 if kind.messenger {
                     self.send_one(id, hero, now);
@@ -3478,6 +3501,82 @@ mod tests {
         assert_eq!(map.monster_step(home, hero, 1, home, &HashSet::new()), None);
     }
 
+    fn lone_monster(cell: IVec2) -> (Vec<Spawn>, Monster) {
+        let spawn = Spawn {
+            map: start().map,
+            at: cell,
+            spread: 2,
+            amount: 1,
+            respawn_ms: 1000.0,
+            kind: "pheasant".into(),
+            dir: 0,
+            toml: None,
+            once: false,
+        };
+        let monster = Monster {
+            map: spawn.map,
+            spawn: 0,
+            life: 10,
+            hp: 10,
+            home: cell,
+            cell,
+            left: cell,
+            stepped: 0.0,
+            next_wander: 0.0,
+            died: 0.0,
+            target: None,
+            noticed: None,
+            decides: 0.0,
+            next_swing: 0.0,
+            next_step: 0.0,
+            returning: false,
+            leaves: f64::INFINITY,
+            marks: fight::Marks::default(),
+            duty: guard::Duty::facing(0),
+        };
+        (vec![spawn], monster)
+    }
+
+    fn shown(spawns: &[Spawn], m: &Monster, now: f64) -> ([i32; 2], [i32; 2], f32) {
+        match monster_appear(spawns, m, 7, now) {
+            Down::MonsterAppear {
+                from, cell, facing, ..
+            } => (from, cell, facing),
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn a_monster_comes_into_sight_facing_and_walking_the_way_it_went() {
+        let (spawns, mut m) = lone_monster(IVec2::new(10, 10));
+        let east = rules::geo::facing(IVec2::new(10, 10), IVec2::new(11, 10));
+        assert_ne!(east, 0.0);
+
+        m.go(IVec2::new(11, 10), Gait::Walk, 5_000.0);
+        assert_eq!(shown(&spawns, &m, 5_000.0), ([10, 10], [11, 10], east));
+        assert_eq!(
+            shown(&spawns, &m, 5_000.0 + STEP_MS - 1.0),
+            ([10, 10], [11, 10], east)
+        );
+        // Its step done, it stands where it got to, still facing that way.
+        assert_eq!(
+            shown(&spawns, &m, 5_000.0 + STEP_MS + 2_000.0),
+            ([11, 10], [11, 10], east)
+        );
+
+        m.go(IVec2::new(13, 12), Gait::Run(300.0), 9_000.0);
+        let (from, _, facing) = shown(&spawns, &m, 9_100.0);
+        assert_eq!(from, [11, 10]);
+        assert_eq!(
+            facing,
+            rules::geo::facing(IVec2::new(11, 10), IVec2::new(13, 12))
+        );
+
+        // Born again, it stands where it rose, facing as it was.
+        m.go(IVec2::new(10, 10), Gait::Born, 12_000.0);
+        assert_eq!(shown(&spawns, &m, 12_000.0).0, [10, 10]);
+    }
+
     fn open_map(width: i32, height: i32) -> Map {
         Map {
             width,
@@ -4025,10 +4124,12 @@ mod tests {
                 .any(|id| id == monster)
         );
         world.move_monster(monster, edge, Gait::Walk);
-        assert!(
-            one.try_iter()
-                .any(|msg| matches!(msg, Down::MonsterAppear { id, .. } if id == monster))
-        );
+        let west = rules::geo::facing(edge + IVec2::X * VIEW, edge);
+        assert!(one.try_iter().any(|msg| matches!(
+            msg,
+            Down::MonsterAppear { id, from, facing, .. }
+                if id == monster && from == (edge + IVec2::X * VIEW).to_array() && facing == west
+        )));
         world.move_monster(monster, edge, Gait::Born);
         assert!(
             one.try_iter()

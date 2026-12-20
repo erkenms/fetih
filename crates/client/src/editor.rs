@@ -1221,7 +1221,7 @@ impl Game {
                         continue;
                     };
                     let (hp, facing) = (m.hp, f32::from(dir) * 45.0);
-                    m.appear(&self.world, cell, hp, facing, 0.0);
+                    m.appear(&self.world, cell, cell, hp, facing, 0.0);
                     e.figures.insert(kind.clone(), m);
                 }
                 let pos = pos - Vec2::Y * self.world.stacked(cell) as f32;
