@@ -4116,11 +4116,18 @@ impl Game {
             .ceil()
             .as_ivec2()
             .min(IVec2::new(w.tiles_w, w.tiles_h));
+        // Tiles load on worker threads, so a tile asked for only once it is in view shows the
+        // clear colour for a frame or more. Ask a ring ahead; a cell is twice as wide as tall,
+        // so the view crosses tiles twice as fast sideways.
+        let r0 = (t0 - IVec2::new(2, 1)).max(IVec2::ZERO);
+        let r1 = (t1 + IVec2::new(2, 1)).min(IVec2::new(w.tiles_w, w.tiles_h));
         let mut ground = Vec::new();
-        for ty in t0.y..t1.y {
-            for tx in t0.x..t1.x {
+        for ty in r0.y..r1.y {
+            for tx in r0.x..r1.x {
                 if let Some(path) = &w.tiles[(ty * w.tiles_w + tx) as usize]
                     && let Some((_, uv)) = gfx.ground_tile(path)
+                    && (t0.x..t1.x).contains(&tx)
+                    && (t0.y..t1.y).contains(&ty)
                 {
                     let at = w.tile_origin + tile * Vec2::new(tx as f32, ty as f32);
                     ground.push((path.as_str(), at, tile, uv));
