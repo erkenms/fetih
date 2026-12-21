@@ -1856,8 +1856,14 @@ impl Game {
         } else {
             self.hero.cell
         };
+        let moving_cast = skill::casts_while_moving(id);
+        let busy = if moving_cast {
+            self.hero.busy_in_place()
+        } else {
+            self.hero.busy()
+        };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
-            || (self.hero.busy() && !airborne_throw && airborne_dash.is_none())
+            || (busy && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -2033,6 +2039,7 @@ impl Game {
         let hero_start_pos = self.hero.pos;
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
+        let in_motion = moving_cast && self.hero.is_moving();
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(sort, self.hero.cell, cell);
             dest = Some(dash.0);
@@ -2041,6 +2048,8 @@ impl Game {
                 .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model);
             root = root.max(f64::from(ms));
             ms
+        } else if in_motion {
+            0.0
         } else if action > 0 {
             self.hero
                 .cast(now, to, action, root, &self.vfs, &self.db, &mut self.model)
@@ -2054,7 +2063,7 @@ impl Game {
         }
 
         self.chanted(now, root);
-        if action > 0 {
+        if action > 0 && !in_motion {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
         self.sound.play(
@@ -3423,7 +3432,7 @@ impl Game {
                     chase = Some((cell, reach));
                 }
                 (true, Some(_), Some(_)) if self.aim_valid(aim) => {
-                    if now >= self.next_cast {
+                    if now >= self.next_cast && !skill::casts_while_moving(id) {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
@@ -4234,6 +4243,7 @@ impl Game {
                         (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
                             (art.caster_special.as_str(), cast.facing, 0.0)
                         }
+                        (skill::BLOODY_SCYTHE, _) => (art.caster_effect.as_str(), cast.facing, 0.0),
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
                     cast_fx.push((caster, effect, angle, age, false, fade));
@@ -5789,6 +5799,14 @@ impl Game {
         true
     }
 
+    fn is_skill_key(&self, key: KeyCode) -> bool {
+        QUICK_KEYS.contains(&key)
+            || BAR_KEYS
+                .iter()
+                .position(|&b| b == key)
+                .is_some_and(|k| matches!(self.ui.bar.slots[k], Some(ui::bar::Quick::Skill(_))))
+    }
+
     fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
         if self.ui.shortcuts_blocked()
             || (self.hero.dead() && !matches!(key, KeyCode::KeyI | KeyCode::KeyS | KeyCode::KeyM))
@@ -5805,12 +5823,13 @@ impl Game {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else {
                     return false;
                 };
-                return self.aim_spell(id, p, now);
+                return self.aim_spell(id, p, now) && !skill::casts_while_moving(id);
             }
             KeyCode::KeyG => Hit::Ride,
             key if let Some(k) = BAR_KEYS.iter().position(|&b| b == key) => {
                 if let Some(ui::bar::Quick::Skill(id)) = self.ui.bar.slots[k] {
-                    return mouse.is_some_and(|p| self.aim_spell(id, p, now));
+                    return mouse.is_some_and(|p| self.aim_spell(id, p, now))
+                        && !skill::casts_while_moving(id);
                 }
                 self.ui.use_bar(k)
             }
@@ -8178,7 +8197,7 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(code)
                             if !self.mods.control_key()
                                 && !self.mods.super_key()
-                                && !self.mods.alt_key()
+                                && (!self.mods.alt_key() || self.game.is_skill_key(code))
                                 && self.game.shortcut(code, self.cursor_world(), self.now()) =>
                         {
                             self.held = false;
@@ -9481,6 +9500,65 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     game.spell = Some((11180, Aim::Role(Target::Monster(1))));
     game.update(4000.0);
     assert!(game.casts.iter().all(|c| c.id != 11180 || c.start < 3000.0));
+}
+
+#[test]
+fn ninja_bloody_scythe_casts_while_moving_and_charging() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(3, gm::Preset::Skilled);
+    let scythe = game.ui.inv.bag[0]
+        .take()
+        .expect("Ninja preset carries a scythe");
+    assert_eq!(scythe.id / 1000, 511);
+    game.ui.inv.worn[Gear::Right as usize] = Some(scythe);
+    game.ui.inv.worn[Gear::Left as usize] = None;
+    // Equip a Riding Crop (203009) so mounted combat stays mounted.
+    game.ui.inv.worn[Gear::Crop as usize] = Some(Stack {
+        id: 203009,
+        amount: 1,
+    });
+    game.hero.mounted = true;
+    game.hero.run = true;
+    game.hero.vigor = 1000;
+    game.hero.max_vigor = 1000;
+    game.refresh_model();
+
+    let start = game.hero.cell;
+    let to = game.world.cell_to_world(start + IVec2::new(10, 0));
+    game.hero.charge_to_point(to);
+    game.update(0.0);
+    game.update(50.0);
+    assert!(game.hero.mounted && game.hero.is_moving() && game.hero.charging());
+
+    let pos_before = game.hero.pos;
+    assert!(game.aim_spell(skill::BLOODY_SCYTHE, game.hero.pos, 50.0));
+    game.update(100.0);
+    assert_eq!(game.casts.len(), 1);
+    assert!(
+        game.hero.mounted && game.hero.is_moving() && game.hero.charging(),
+        "Bloody Scythe must not halt or interrupt a mounted charge"
+    );
+    let east_facing = game.casts[0].facing;
+    game.update(150.0);
+    assert!(
+        game.hero.pos.distance(pos_before) > 1.0,
+        "hero must keep advancing right after casting"
+    );
+
+    // Turning West and casting records a distinct facing for the effect.
+    let west = game.world.cell_to_world(game.hero.cell + IVec2::new(-10, 0));
+    game.hero.walk_to_point(west);
+    for t in (200..=1200).step_by(50) {
+        game.update(f64::from(t));
+    }
+    assert!(game.aim_spell(skill::BLOODY_SCYTHE, game.hero.pos, 1200.0));
+    game.update(1250.0);
+    assert_eq!(game.casts.len(), 2);
+    let west_facing = game.casts[1].facing;
+    assert!(
+        (east_facing - west_facing).abs() > 90.0,
+        "expected distinct facing angles (east={east_facing}, west={west_facing})"
+    );
 }
 
 #[test]
