@@ -137,7 +137,6 @@ pub struct Status {
     pub xp_ready_until: f64,
     /// The next blow hits at this share of the weapon's (Intensify).
     pub charged: Timed,
-    pub stigma: Timed,
     /// Active XP damage multiplier (Superman, Oblivion).
     pub xp_buff: Timed,
     pub active_xp: Option<ActiveXp>,
@@ -149,8 +148,6 @@ pub struct Status {
     pub black_spot_until: f64,
     pub counter_kill: bool,
     pub counter_at: f64,
-    pub defense_buff: Timed,
-    pub accuracy_buff: Timed,
     pub invisible_until: f64,
     pub fatal_strike_until: f64,
     pub oblivion_until: f64,
@@ -193,7 +190,6 @@ impl Default for Status {
             xp: 0,
             xp_ready_until: 0.0,
             charged: None,
-            stigma: None,
             xp_buff: None,
             active_xp: None,
             accuracy_until: 0.0,
@@ -204,8 +200,6 @@ impl Default for Status {
             black_spot_until: 0.0,
             counter_kill: false,
             counter_at: 0.0,
-            defense_buff: None,
-            accuracy_buff: None,
             invisible_until: 0.0,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
@@ -248,7 +242,6 @@ impl Status {
             xp: self.xp,
             xp_ready_until: t(self.xp_ready_until),
             charged: timed(self.charged),
-            stigma: timed(self.stigma),
             xp_buff: timed(self.xp_buff),
             active_xp: self.active_xp.map(|x| ActiveXp {
                 start: x.start + by,
@@ -266,8 +259,6 @@ impl Status {
             black_spot_until: t(self.black_spot_until),
             counter_kill: self.counter_kill,
             counter_at: t(self.counter_at),
-            defense_buff: timed(self.defense_buff),
-            accuracy_buff: timed(self.accuracy_buff),
             invisible_until: t(self.invisible_until),
             fatal_strike_until: t(self.fatal_strike_until),
             oblivion_until: t(self.oblivion_until),
@@ -368,16 +359,11 @@ impl Status {
             .map(|xp| xp.id)
     }
 
-    /// `defense` with Shield / Iron Shirt, Magic Shield and Defensive Stance.
+    /// `defense` with Shield / Iron Shirt and Defensive Stance.
     pub fn defense(&self, defense: u32, now: f64) -> u32 {
         let boost = on(self.xp_defense, now).unwrap_or(100);
-        let boost = on(self.defense_buff, now).map_or(boost, |share| boost * share / 100);
         let stance = on(self.defensive_stance, now).unwrap_or(100);
         (defense.saturating_mul(boost) / 100).saturating_mul(stance) / 100
-    }
-
-    pub fn stigma(&self, now: f64) -> Option<u32> {
-        on(self.stigma, now)
     }
 
     pub fn xp_buff(&self, now: f64) -> Option<u32> {
@@ -421,10 +407,6 @@ impl Status {
         } else {
             1.0
         }
-    }
-
-    pub fn accuracy_buff(&self, now: f64) -> Option<u32> {
-        on(self.accuracy_buff, now)
     }
 
     /// Clears all that ails it (Serenity, Tranquility, Compassion, Dispel).
@@ -546,16 +528,10 @@ mod tests {
                 fatal_strike_until: t(&mut rng),
                 oblivion_until: t(&mut rng),
                 shackled_until: t(&mut rng),
-                stigma: (rng.usize(2) == 0)
-                    .then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
-                defense_buff: (rng.usize(2) == 0)
-                    .then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
                 xp_buff: (rng.usize(2) == 0)
                     .then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
                 shield_block: (rng.usize(2) == 0)
                     .then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
-                accuracy_buff: (rng.usize(2) == 0)
-                    .then(|| (rng.range(1, 50) as u32, t(&mut rng).max(1.0))),
                 defender_until: t(&mut rng),
                 defensive_stance: (rng.usize(2) == 0)
                     .then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
@@ -584,10 +560,8 @@ mod tests {
             assert_eq!(st.xp_ready(now), shifted.xp_ready(now2));
             assert_eq!(st.continued_xp(now), shifted.continued_xp(now2));
             assert_eq!(st.defense(500, now), shifted.defense(500, now2));
-            assert_eq!(st.stigma(now), shifted.stigma(now2));
             assert_eq!(st.xp_buff(now), shifted.xp_buff(now2));
             assert_eq!(st.shield_block(now), shifted.shield_block(now2));
-            assert_eq!(st.accuracy_buff(now), shifted.accuracy_buff(now2));
 
             let back = shifted.shifted(-shift);
             assert_eq!(back.fly_until == 0.0, st.fly_until == 0.0);
@@ -639,7 +613,7 @@ mod tests {
             assert!(st.defense(100, now) <= st.defense(200, now));
             let _ = st.defense(u32::MAX, now);
         }
-        st.stigma = Some((20, 999_999.0));
+        st.reflect = Some((20, 999_999.0));
         st.poison = Some(Poison {
             share: 10,
             every: 1000.0,
@@ -650,11 +624,11 @@ mod tests {
         st.black_spot_until = 999_999.0;
         st.cleanse();
         assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.black_spot_until == 0.0);
-        assert_eq!(st.stigma, Some((20, 999_999.0)));
+        assert_eq!(st.reflect, Some((20, 999_999.0)));
         let vig = st.vigor;
         st.reset();
         assert_eq!((st.vigor, st.xp, st.xp_ready_until), (vig, 0, 0.0));
-        assert_eq!(st.stigma, None);
+        assert_eq!(st.reflect, None);
 
         // KO extension decays strictly per kill and never exceeds XP_KO_CAP_MS.
         let mut xp = ActiveXp::new(skill::SUPERMAN, 1000.0, 20_000.0);

@@ -94,7 +94,7 @@ fn record_previews() -> Result<()> {
         let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
         let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
         let team = matches!(key,"roar"|"compassion"|"healing_rain"|"nectar");
-        let partner = incoming || dead || team || matches!(key,"tranquility"|"magic_shield"|"stigma"|"star_of_accuracy"|"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
+        let partner = incoming || dead || team || matches!(key,"tranquility"|"archer_bane"|"archer_bane_miss"|"poison_star"|"duel"|"adrenaline_rush");
         let shadow = key=="throwing_knife" || g.ui.magics.get(&id).is_some_and(|m|m.needs_status==skill::SHADOW);
         g.status.shadow=shadow;
         let follow = matches!(key,"cyclone"|"super_cyclone"|"shadow_clone"|"superman"|"fatal_strike"|"oblivion"|"intensify"|"kinetic_spark"|"blade_flurry"|"spirit_focus"|"accuracy");
@@ -111,7 +111,7 @@ fn record_previews() -> Result<()> {
             "mortal_drag"|"blade_tempest" => 4,
             _ if incoming || passive || follow || id==0 => 1,
             _ if dead => 2,
-            _ if team || matches!(key,"magic_shield"|"stigma"|"star_of_accuracy"|"tranquility"|"krakens_revenge"|"blackbeards_rage") => 2,
+            _ if team || matches!(key,"tranquility"|"krakens_revenge"|"blackbeards_rage") => 2,
             _ => g.ui.magics[&action].ranks.last().unwrap().distance.clamp(1,4)
         };
         let dest = start + IVec2::new(distance,-distance);

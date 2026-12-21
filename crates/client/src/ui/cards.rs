@@ -64,17 +64,6 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     for (timed, id, face) in [
         (st.barrier, skill::AZURE_SHIELD, Picture("bodycare")),
         (st.reflect, skill::REFLECT_ID, Skill(skill::REFLECT_ID)),
-        (st.stigma, skill::STIGMA, Skill(skill::STIGMA)),
-        (
-            st.defense_buff,
-            skill::MAGIC_SHIELD,
-            Skill(skill::MAGIC_SHIELD),
-        ),
-        (
-            st.accuracy_buff,
-            skill::STAR_ACCURACY,
-            Skill(skill::STAR_ACCURACY),
-        ),
         (
             st.defensive_stance,
             skill::DEFENSIVE_STANCE,
@@ -181,9 +170,6 @@ mod tests {
         let st = rules::status::Status {
             barrier: Some((1, 1000.0)),
             reflect: on,
-            stigma: on,
-            defense_buff: on,
-            accuracy_buff: on,
             defensive_stance: on,
             counter_kill: true,
             spark: Some(0),
@@ -194,7 +180,7 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 14);
+        assert_eq!(cards.len(), 11);
         for card in cards {
             let path = match card.face {
                 Face::Lucky => continue,

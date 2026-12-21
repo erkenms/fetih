@@ -111,9 +111,6 @@ pub const HEALING_RAIN: u32 = 1055;
 pub const NECTAR: u32 = 1170;
 pub const INVISIBILITY: u32 = 1075;
 pub const COUNTER_KILL_ID: u32 = 6003;
-pub const STAR_ACCURACY: u32 = 1085;
-pub const MAGIC_SHIELD: u32 = 1090;
-pub const STIGMA: u32 = 1095;
 pub const ACCURACY: u32 = 1015;
 pub const SHIELD: u32 = 1020;
 pub const DEFENSIVE_STANCE: u32 = 11160;
@@ -308,7 +305,7 @@ pub fn replaces_blow(s: &data::Skill) -> bool {
 
 /// What a skill gives a friend it is aimed at, or else its caster.
 pub fn for_friends(id: u32) -> bool {
-    matches!(id, STIGMA | MAGIC_SHIELD | STAR_ACCURACY | AZURE_SHIELD)
+    id == AZURE_SHIELD
 }
 
 pub fn directional(sort: u32) -> bool {

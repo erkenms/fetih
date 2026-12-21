@@ -1335,11 +1335,6 @@ skill = "fire_ring"
 at = [-1229, 1369]
 links = ["fire"]
 
-[star_of_accuracy]
-skill = "star_of_accuracy"
-at = [-1608, 894]
-links = ["healing_rain"]
-
 [taoist_c2]
 kind = "notable"
 give = { magic_attack_percent = 4, healing_power = 4 }
@@ -1354,7 +1349,7 @@ links = ["fire_ring"]
 [advanced_cure]
 skill = "advanced_cure"
 at = [-1764, 921]
-links = ["star_of_accuracy"]
+links = ["healing_rain"]
 
 [lightning]
 skill = "lightning"
@@ -1383,11 +1378,6 @@ give = { magic_attack_percent = 8, skill_critical_strike = 2 }
 at = [-1454, 1769]
 links = ["fire_circle"]
 
-[stigma]
-skill = "stigma"
-at = [-2048, 1024]
-links = ["nectar"]
-
 [fire_of_hell]
 skill = "fire_of_hell"
 at = [-1566, 1871]
@@ -1396,7 +1386,7 @@ links = ["taoist_l5"]
 [revive]
 skill = "revive"
 at = [-2173, 1110]
-links = ["stigma"]
+links = ["nectar"]
 
 [taoist_l7]
 kind = "notable"
@@ -1415,11 +1405,6 @@ skill = "fire_meteor"
 at = [-1028, 1750]
 links = ["bomb"]
 
-[magic_shield]
-skill = "magic_shield"
-at = [-1935, 613]
-links = ["advanced_cure"]
-
 [volcano]
 skill = "volcano"
 at = [-1180, 2009]
@@ -1428,7 +1413,7 @@ links = ["taoist_l5"]
 [invisibility]
 skill = "invisibility"
 at = [-2221, 703]
-links = ["stigma"]
+links = ["nectar"]
 
 [taoist_ls7]
 kind = "notable"
@@ -1474,7 +1459,7 @@ links = ["volcano"]
 [azure_shield]
 skill = "azure_shield"
 at = [-1971, 467]
-links = ["magic_shield"]
+links = ["advanced_cure"]
 
 [dispel]
 skill = "dispel"
