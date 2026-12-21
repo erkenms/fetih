@@ -266,10 +266,23 @@ pub struct Monster {
     pub size: u32,
     pub attack: (u32, u32),
     pub defense: u32,
-    /// Cells it hits from, and sees a hero from.
+    /// Cells it hits from, and sees a hero ahead of it from.
     pub reach: i32,
     pub sight: i32,
+    pub temper: Temper,
     pub drops: Vec<ItemDrop>,
+}
+
+/// How a monster takes to a hero it notices.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Temper {
+    /// Quick to decide, and goes for all it sees.
+    Fierce,
+    #[default]
+    Steady,
+    /// Watches long, and goes only for who comes close.
+    Wary,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1573,6 +1586,8 @@ struct RawMonster {
     reach: i32,
     sight: i32,
     #[serde(default)]
+    temper: Temper,
+    #[serde(default)]
     drops: BTreeMap<String, String>,
 }
 
@@ -1845,6 +1860,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 defense: m.defense,
                 reach: m.reach,
                 sight: m.sight,
+                temper: m.temper,
                 drops,
             },
         );
