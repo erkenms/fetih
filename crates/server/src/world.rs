@@ -20,6 +20,7 @@ mod broadcast;
 mod edit;
 mod fight;
 mod guard;
+mod sense;
 use crate::npc::{self, Npc, Reply};
 
 /// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
@@ -63,10 +64,9 @@ const NEIGHBORS: [IVec2; 8] = [
     IVec2::new(-1, 1),
     IVec2::NEG_X,
 ];
-/// fetih-legacy's monster brain: a monster watches a hero it sees for 400 to 900 ms before
-/// going for it, swings at most every 1.5 s, steps every 500 ms (`moveSpeed`), and gives up
-/// 20 cells from home or when its hero is out of sight.
-const REACTION_MS: (u32, u32) = (400, 900);
+/// fetih-legacy's monster brain: a monster swings at most every 1.5 s, steps every 500 ms
+/// (`moveSpeed`), and gives up 20 cells from home or when its hero is out of sight. How it
+/// notices one and how long it looks first is `sense`'s.
 const SWING_MS: f64 = 1500.0;
 const STEP_MS: f64 = 500.0;
 /// Just arrived, it takes a moment before it swings.
@@ -528,10 +528,13 @@ struct Monster {
     stepped: f64,
     next_wander: f64,
     died: f64,
-    /// The hero it's after, the one it's watching and when it makes up its mind.
+    /// The hero it's after, the one it's watching, when it turns to it and makes up its mind,
+    /// and the last it fought and until when it remembers.
     target: Option<u32>,
     noticed: Option<u32>,
+    turns_at: f64,
     decides: f64,
+    fought: Option<(u32, f64)>,
     next_swing: f64,
     next_step: f64,
     returning: bool,
@@ -687,6 +690,15 @@ impl Player {
             points: self.hero.pk_points,
             crime: now < self.crime_until,
         }
+    }
+
+    /// Whether it fought or jumped so lately that monsters hear it all round: its next blow or
+    /// spell comes a swing after its last.
+    fn noisy(&self, now: f64) -> bool {
+        let ready = self.fight.next_swing.max(self.fight.next_cast);
+        self.jump
+            .is_some_and(|(_, _, lands)| now - lands < sense::NOISE_MS)
+            || now - ready < sense::NOISE_MS / 2.0
     }
 
     fn shackled(&self, now: f64) -> bool {
@@ -1013,7 +1025,9 @@ impl World {
                 died: 0.0,
                 target: None,
                 noticed: None,
+                turns_at: 0.0,
                 decides: 0.0,
+                fought: None,
                 next_swing: 0.0,
                 next_step: 0.0,
                 returning: false,
@@ -1692,21 +1706,30 @@ impl World {
                     && far(p.cell(), home) <= LEASH + reach
             });
         if !keeps {
+            let (facing, fought) = (m.duty.facing, m.fought);
+            let bent = sense::bent(kind.temper);
+            let knows = |q: u32| fought.is_some_and(|(f, until)| f == q && now < until);
             let nearest = self
                 .player_blocks
-                .near(map, cell, sight)
+                .near(map, cell, sight + sense::NOISE_CELLS)
                 .filter_map(|id| {
                     let p = &self.players[&id];
                     let distance = far(p.cell(), cell);
+                    let noisy = p.noisy(now).then_some(bent.noise);
+                    // One it fought it looks out for all round.
+                    let range = if knows(id) {
+                        sight as f32
+                    } else {
+                        sense::range(sight, facing, cell, p.cell(), noisy)
+                    };
                     (p.hurtable(now)
                         && now >= p.fight.status.invisible_until
-                        && distance <= sight
+                        && distance as f32 <= range
                         && far(p.cell(), home) <= LEASH + reach)
                         .then_some((distance, id))
                 })
                 .min()
                 .map(|(_, id)| id);
-            let wait = REACTION_MS.0 + self.below(REACTION_MS.1 - REACTION_MS.0);
             let m = self.monsters.get_mut(&id).unwrap();
             m.target = None;
             let Some(q) = nearest else {
@@ -1714,13 +1737,38 @@ impl World {
                 m.returning = far(cell, home) > WANDER;
                 return m.returning;
             };
+            let at = self.players[&q].cell();
             if m.noticed != Some(q) {
-                (m.noticed, m.decides) = (Some(q), now + wait as f64);
+                // It starts at one behind it and turns, then looks it over; one it fought it
+                // goes for at once.
+                let mut wait = |(lo, hi): (u32, u32)| f64::from(lo + self.below(hi - lo));
+                let (startle, look) = if knows(q) {
+                    (0.0, 0.0)
+                } else if sense::behind(facing, cell, at) {
+                    (wait(sense::STARTLE_MS), wait(bent.look_ms))
+                } else {
+                    (0.0, wait(bent.look_ms))
+                };
+                let m = self.monsters.get_mut(&id).unwrap();
+                m.noticed = Some(q);
+                (m.turns_at, m.decides) = (now + startle, now + startle + look);
             }
-            if now < m.decides {
+            let m = &self.monsters[&id];
+            let (turns_at, decides, facing) = (m.turns_at, m.decides, m.duty.facing);
+            let way = rules::geo::facing(cell, at);
+            if now >= turns_at && at != cell && sense::off(facing, way).abs() > sense::TRACK_DEG {
+                self.turn(id, way);
+            }
+            if now < decides {
                 return true;
             }
-            m.target = Some(q);
+            // Who keeps its distance it only watches, a wary one longest.
+            let noisy = self.players[&q].noisy(now).then_some(bent.noise);
+            let range = sense::range(sight, way, cell, at, noisy);
+            if !knows(q) && far(at, cell) as f32 > bent.commit * range {
+                return true;
+            }
+            self.monsters.get_mut(&id).unwrap().target = Some(q);
         }
         let m = self.monsters.get_mut(&id).unwrap();
         m.leaves = m.leaves.max(now + KING_STAYS_MS);
@@ -1730,6 +1778,7 @@ impl World {
             if now >= m.next_swing {
                 let m = self.monsters.get_mut(&id).unwrap();
                 m.next_swing = now + SWING_MS;
+                m.fought = Some((hero, now + sense::FOUGHT_MS));
                 if at != cell {
                     m.duty.facing = rules::geo::facing(cell, at);
                 }
@@ -4667,7 +4716,9 @@ mod tests {
             died: 0.0,
             target: None,
             noticed: None,
+            turns_at: 0.0,
             decides: 0.0,
+            fought: None,
             next_swing: 0.0,
             next_step: 0.0,
             returning: false,

@@ -880,6 +880,7 @@ impl World {
         } else if !passive && m.target.is_none() && self.players.contains_key(&by) {
             // It turns on what hit it.
             (m.target, m.returning) = (Some(by), false);
+            m.fought = Some((by, now + super::sense::FOUGHT_MS));
         }
         let hp = m.hp;
         let width = self

@@ -753,7 +753,7 @@ impl World {
     }
 
     /// Turns its body, its head ahead.
-    fn turn(&mut self, id: u32, facing: f32) {
+    pub(super) fn turn(&mut self, id: u32, facing: f32) {
         let d = self.duty(id);
         (d.facing, d.gaze) = (facing, facing);
         self.tell_monster_watchers(id, Down::MonsterTurn { id, facing });
