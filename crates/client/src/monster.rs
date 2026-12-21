@@ -378,9 +378,10 @@ impl Monster {
         self.hull.clear();
     }
 
-    /// Whether a world point falls on the drawn figure (`CRole::IsMouseFocus` asks the model).
-    pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.covers(p)
+    /// The mouse on its drawn figure's box, and whether on the figure (`CRole::IsMouseFocus`
+    /// asks the model).
+    pub fn reach(&self, p: Vec2) -> Option<bool> {
+        self.hull.reach(p)
     }
 
     pub fn set_hull(&mut self, hull: impl Into<crate::role::Hull>) {

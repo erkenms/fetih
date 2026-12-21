@@ -93,12 +93,6 @@ pub struct Peer {
     pub shackled: f64,
 }
 
-impl Peer {
-    pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.covers(p)
-    }
-}
-
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
@@ -436,24 +430,22 @@ impl Npc {
     }
 
     pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.covers(p)
-            || self
-                .carpet
-                .as_ref()
-                .is_some_and(|(_, _, h)| h.covers(p))
+        self.reach(p) == Some(true)
     }
 
-    /// Anywhere on a booth: the box round its pole and flag, its carpet, and the number board
-    /// `CPlayer::ShowBoothNumber` hangs over it.
-    fn booth_covers(&self, p: Vec2) -> bool {
+    /// The mouse on its figure's box, its booth carpet's or the number board
+    /// `CPlayer::ShowBoothNumber` hangs over a booth, and whether on the figure or carpet itself.
+    pub fn reach(&self, p: Vec2) -> Option<bool> {
+        let carpet = self.carpet.as_ref().and_then(|(_, _, h)| h.reach(p));
         let board = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
-        self.booth.is_some()
-            && (self.hull.covers_box(p)
-                || self
-                    .carpet
-                    .as_ref()
-                    .is_some_and(|(_, _, h)| h.covers_box(p))
-                || (p.cmpge(board).all() && p.cmplt(board + Vec2::splat(64.0)).all()))
+        let on_board = self.booth.is_some()
+            && p.cmpge(board).all()
+            && p.cmplt(board + Vec2::splat(64.0)).all();
+        match (self.hull.reach(p), carpet) {
+            (Some(a), Some(b)) => Some(a || b),
+            (None, None) => on_board.then_some(false),
+            (a, b) => a.or(b),
+        }
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
@@ -782,32 +774,6 @@ impl Online {
             self.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos)
         }
     }
-
-    pub fn peer_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(&self.peers, p, |peer| peer.covers(p), |peer| peer.hero.pos)
-    }
-
-    pub fn peer_hover_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(
-            &self.peers,
-            p,
-            |peer| peer.hull.covers_box(p),
-            |peer| peer.hero.pos,
-        )
-    }
-
-    pub fn npc_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(&self.npcs, p, |npc| npc.covers(p), |npc| npc.pos)
-    }
-
-    /// The booth under `p`, its seller included.
-    pub fn booth_at(&self, p: Vec2) -> Option<usize> {
-        let seller = self.peer_at(p).map(|i| self.peers[i].id);
-        self.npcs
-            .iter()
-            .position(|n| matches!((&n.booth_sign, seller), (Some((o, _)), Some(s)) if *o == s))
-            .or_else(|| nearest_at(&self.npcs, p, |n| n.booth_covers(p), |n| n.pos))
-    }
 }
 
 pub(crate) fn nearest_at<T>(
@@ -954,7 +920,12 @@ impl Game {
     /// The hero swings at `target`: what comes of it the server says.
     pub(crate) fn send_swing(&mut self, target: crate::Target, action: u32) {
         if let Some(target) = self.net_target(target) {
-            self.send_synced(Up::Swing { target, action });
+            let guards = self.meant_guards;
+            self.send_synced(Up::Swing {
+                target,
+                action,
+                guards,
+            });
         }
     }
 
@@ -966,7 +937,8 @@ impl Game {
 
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
-        self.send_synced(Up::Cast { skill, aim });
+        let guards = self.spell_guards;
+        self.send_synced(Up::Cast { skill, aim, guards });
     }
 
     pub(crate) fn net_target(&self, target: crate::Target) -> Option<net::Target> {

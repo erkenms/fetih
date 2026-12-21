@@ -3110,14 +3110,22 @@ impl World {
                 }
                 self.relocate(conn, map, cell);
             }
-            Up::Swing { target, action } => {
+            Up::Swing {
+                target,
+                action,
+                guards,
+            } => {
                 self.close_booth(conn);
-                self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
+                let now = self.now();
+                let f = &mut self.players.get_mut(&conn).unwrap().fight;
+                (f.busy_at, f.guards) = (now, guards);
                 self.swing(conn, target, action);
             }
-            Up::Cast { skill, aim } => {
+            Up::Cast { skill, aim, guards } => {
                 self.close_booth(conn);
-                self.players.get_mut(&conn).unwrap().fight.busy_at = self.now();
+                let now = self.now();
+                let f = &mut self.players.get_mut(&conn).unwrap().fight;
+                (f.busy_at, f.guards) = (now, guards);
                 self.cast(conn, skill, aim);
             }
             Up::ParkSteed { facing } => {
@@ -5812,7 +5820,7 @@ mod tests {
         let desert = map("desert_city");
         let guard = lone_guard(&mut world, desert, DOOR);
         world.relocate(1, desert, (DOOR + IVec2::X).to_array());
-        let swing = |world: &mut World, mode| {
+        let swing = |world: &mut World, mode, guards| {
             let p = world.players.get_mut(&1).unwrap();
             (p.hero.pk_mode, p.fight.next_swing) = (mode, 0.0);
             world.handle(
@@ -5820,17 +5828,22 @@ mod tests {
                 Up::Swing {
                     target: net::Target::Monster(guard),
                     action: 0,
+                    guards,
                 },
             );
             world.fight_tick(world.now() + 1000.0);
             let crime = world.players[&1].infamy(world.now()).crime;
             (world.monsters[&guard].hp < 5000, crime)
         };
-        assert_eq!(swing(&mut world, net::PkMode::Capture), (false, false));
-        assert_eq!(swing(&mut world, net::PkMode::Pk), (true, true));
+        assert_eq!(
+            swing(&mut world, net::PkMode::Capture, true),
+            (false, false)
+        );
+        assert_eq!(swing(&mut world, net::PkMode::Pk, false), (false, false));
+        assert_eq!(swing(&mut world, net::PkMode::Pk, true), (true, true));
         assert_eq!(world.players[&1].hero.pk_points, 0);
         world.monsters.get_mut(&guard).unwrap().hp = 1;
-        swing(&mut world, net::PkMode::Pk);
+        swing(&mut world, net::PkMode::Pk, true);
         assert_eq!(world.monsters[&guard].hp, 0);
         assert_eq!(world.players[&1].hero.pk_points, rules::pk::GUARD_POINTS);
     }
@@ -5891,6 +5904,7 @@ mod tests {
                 Up::Swing {
                     target: net::Target::Hero(2),
                     action: 0,
+                    guards: false,
                 },
             );
             land(&mut world);
@@ -5958,6 +5972,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Hero(2),
                 action: 0,
+                guards: false,
             },
         );
         land(world);
@@ -5965,7 +5980,14 @@ mod tests {
 
     fn cast_at_two(world: &mut World, skill: u32) {
         let aim = net::Aim::Role(net::Target::Hero(2));
-        world.handle(1, Up::Cast { skill, aim });
+        world.handle(
+            1,
+            Up::Cast {
+                skill,
+                aim,
+                guards: false,
+            },
+        );
         land(world);
     }
 
@@ -6138,6 +6160,7 @@ mod tests {
             Up::Cast {
                 skill: BLESS,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         let now = world.now();
@@ -6176,6 +6199,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Hero(2),
                 action: 0,
+                guards: false,
             },
         );
         land(&mut world);
@@ -6200,10 +6224,24 @@ mod tests {
         let hp = world.players[&2].hero.hp;
         let aim = net::Aim::Role(net::Target::Hero(2));
         for skill in [11990, 12110] {
-            world.handle(1, Up::Cast { skill, aim });
+            world.handle(
+                1,
+                Up::Cast {
+                    skill,
+                    aim,
+                    guards: false,
+                },
+            );
             assert_eq!(world.players[&1].fight.next_swing, 0.0);
         }
-        world.handle(1, Up::Cast { skill: 3050, aim });
+        world.handle(
+            1,
+            Up::Cast {
+                skill: 3050,
+                aim,
+                guards: false,
+            },
+        );
         land(&mut world);
         assert_eq!(world.players[&2].hero.hp, hp - (hp / 10).max(1));
     }
@@ -6225,6 +6263,7 @@ mod tests {
                 Up::Cast {
                     skill: id,
                     aim: net::Aim::Me,
+                    guards: false,
                 },
             );
             land(&mut world);
@@ -6240,6 +6279,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Hero(2),
                 action: 401,
+                guards: false,
             },
         );
         land(&mut world);
@@ -6268,6 +6308,7 @@ mod tests {
             Up::Cast {
                 skill: 1120,
                 aim: net::Aim::Cell(at.to_array()),
+                guards: false,
             },
         );
         assert_eq!(world.players[&1].hero.mp, 500);
@@ -6276,6 +6317,7 @@ mod tests {
             Up::Cast {
                 skill: 1005,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&1].hero.mp < 500);
@@ -6292,6 +6334,7 @@ mod tests {
         let thunder = net::Up::Cast {
             skill: 1000,
             aim: net::Aim::Role(net::Target::Hero(2)),
+            guards: false,
         };
         // Where heroes may not fight, it hurts no one.
         world.handle(1, thunder.clone());
@@ -6354,6 +6397,7 @@ mod tests {
             net::Up::Cast {
                 skill: 1045,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                guards: false,
             },
         );
         land(&mut world);
@@ -6379,6 +6423,7 @@ mod tests {
             net::Up::Cast {
                 skill: 1005,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                guards: false,
             },
         );
         land(&mut world);
@@ -6465,6 +6510,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Monster(monster),
                 action: 0,
+                guards: false,
             },
         );
         land(&mut world);
@@ -6866,6 +6912,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Hero(2),
                 action: 401,
+                guards: false,
             },
         );
         let now = world.now() + 400.;
@@ -6914,6 +6961,7 @@ mod tests {
         let swing = Up::Swing {
             target: net::Target::Hero(2),
             action: 0,
+            guards: false,
         };
         world.handle(1, swing.clone());
         land(&mut world);
@@ -6966,6 +7014,7 @@ mod tests {
             Up::Cast {
                 skill: 10405,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                guards: false,
             },
         );
         let saved = world.db.hero("Second").unwrap().unwrap();
@@ -6987,6 +7036,7 @@ mod tests {
             Up::Cast {
                 skill: 1100,
                 aim: net::Aim::Role(net::Target::Hero(3)),
+                guards: false,
             },
         );
         world.handle(
@@ -7006,6 +7056,7 @@ mod tests {
             Up::Cast {
                 skill: 1100,
                 aim: net::Aim::Role(net::Target::Hero(3)),
+                guards: false,
             },
         );
         assert!(
@@ -7053,6 +7104,7 @@ mod tests {
                 Up::Swing {
                     target: net::Target::Hero(at),
                     action: 0,
+                    guards: false,
                 },
             );
             land(world);
@@ -7131,6 +7183,7 @@ mod tests {
                 Up::Swing {
                     target: net::Target::Hero(id),
                     action: 0,
+                    guards: false,
                 },
             );
             land(world);
@@ -7148,6 +7201,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Hero(2),
                 action: 0,
+                guards: false,
             },
         );
         land(&mut world);
@@ -8259,6 +8313,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(!world.players[&1].fight.status.mounted);
@@ -8280,6 +8335,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         world.handle(
@@ -8287,6 +8343,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&1].fight.status.mounted);
@@ -8356,6 +8413,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::SPOOK_ID,
                 aim: net::Aim::Role(net::Target::Hero(1)),
+                guards: false,
             },
         );
         assert!(world.players[&1].fight.status.mounted);
@@ -8366,6 +8424,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::SPOOK_ID,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                guards: false,
             },
         );
         assert!(!world.players[&2].fight.status.mounted);
@@ -8379,6 +8438,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(!world.players[&2].fight.status.mounted);
@@ -8390,6 +8450,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&2].fight.status.mounted);
@@ -8399,6 +8460,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::WARCRY_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(!world.players[&2].fight.status.mounted);
@@ -8423,6 +8485,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Monster(m_id),
                 action: 401,
+                guards: false,
             },
         );
         assert!(
@@ -8456,6 +8519,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&1].fight.status.mounted);
@@ -8465,6 +8529,7 @@ mod tests {
             Up::Swing {
                 target: net::Target::Monster(m_id),
                 action: 401,
+                guards: false,
             },
         );
         assert!(
@@ -8496,6 +8561,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&1].fight.status.mounted);
@@ -8538,6 +8604,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.players[&1].fight.status.mounted);
@@ -8564,6 +8631,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         assert!(world.steeds[&1].charging && !world.steeds[&1].sitting);
@@ -8590,6 +8658,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         let mut t = world.now();
@@ -8623,6 +8692,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                guards: false,
             },
         );
         world.handle(1, Up::ParkSteed { facing: 0.0 });
@@ -8845,6 +8915,7 @@ mod tests {
                 Up::Swing {
                     target: net::Target::Hero(2),
                     action: 401,
+                    guards: false,
                 },
             );
             let cast_passive = one
@@ -8888,6 +8959,7 @@ mod tests {
             Up::Cast {
                 skill: 12070,
                 aim: net::Aim::Cell((from + IVec2::new(12, 0)).to_array()),
+                guards: false,
             },
         );
         let t0 = world.now();
@@ -8926,6 +8998,7 @@ mod tests {
             Up::Cast {
                 skill: 11980,
                 aim: net::Aim::Cell((from + IVec2::new(20, 0)).to_array()),
+                guards: false,
             },
         );
         land(&mut world);
@@ -8961,7 +9034,14 @@ mod tests {
         let hp = [1, 2].map(|id| world.players[&id].hero.hp);
         for (id, foe) in [(1, 2), (2, 1)] {
             let target = net::Target::Hero(foe);
-            world.handle(id, Up::Swing { target, action: 0 });
+            world.handle(
+                id,
+                Up::Swing {
+                    target,
+                    action: 0,
+                    guards: false,
+                },
+            );
         }
         land(&mut world);
         for (id, hp) in [1, 2].into_iter().zip(hp) {

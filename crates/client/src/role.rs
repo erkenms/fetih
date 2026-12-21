@@ -2856,17 +2856,15 @@ impl Hull {
         }
     }
 
-    /// Whether a world point falls on a figure drawn as `self`'s triangles.
-    /// Bounding box check for forgiving hover hit-testing (avoids gaps between arms and torso).
-    pub fn covers_box(&self, p: Vec2) -> bool {
-        let p = p - self.offset;
-        !self.tris.is_empty()
-            && p.x >= self.min.x
-            && p.x <= self.max.x
-            && p.y >= self.min.y
-            && p.y <= self.max.y
+    /// Whether a world point falls in the box around the figure, and if so whether on the
+    /// figure itself: the mouse needn't find the mesh between legs or arms.
+    pub fn reach(&self, p: Vec2) -> Option<bool> {
+        let q = p - self.offset;
+        (!self.tris.is_empty() && q.cmpge(self.min).all() && q.cmple(self.max).all())
+            .then(|| self.covers(p))
     }
 
+    /// Whether a world point falls on a figure drawn as `self`'s triangles.
     pub fn covers(&self, p: Vec2) -> bool {
         let p = p - self.offset;
         if self.tris.is_empty()
@@ -2895,6 +2893,9 @@ fn shared_hulls_pick_independently() {
     assert!(!other.covers(Vec2::ZERO));
     assert!(other.covers(offset + Vec2::splat(0.25)));
     assert!(!other.covers(offset + Vec2::splat(0.75)));
+    assert_eq!(other.reach(offset + Vec2::splat(0.75)), Some(false));
+    assert_eq!(other.reach(offset + Vec2::splat(0.25)), Some(true));
+    assert_eq!(other.reach(offset - Vec2::splat(0.25)), None);
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half

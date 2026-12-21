@@ -173,6 +173,15 @@ enum Target {
     Peer(u32),
 }
 
+/// A role the mouse can point at on the map, by its place in its list this frame.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Unit {
+    Hero,
+    Peer(usize),
+    Npc(usize),
+    Monster(usize),
+}
+
 impl Target {
     fn point(self, monsters: &[Monster], peers: &[online::Peer]) -> Option<(Vec2, f32)> {
         match self {
@@ -555,6 +564,14 @@ struct Game {
     model: Model,
     /// The hero's triangles as last drawn, in world pixels, for mouse hover.
     hero_hull: role::Hull,
+    /// The role under the mouse this frame, outlined.
+    hovered: Option<Unit>,
+    /// Ctrl (or Cmd) is held: a guard may be attacked.
+    ctrl: bool,
+    /// Ctrl was held when the hero chose whom to swing at, or its spell's aim: guards are fair
+    /// game to them.
+    meant_guards: bool,
+    spell_guards: bool,
     /// The alternate equipment page's figure, in that set alone.
     alt_model: Model,
     /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
@@ -965,6 +982,10 @@ impl Game {
             hero,
             model,
             hero_hull: role::Hull::default(),
+            hovered: None,
+            ctrl: false,
+            meant_guards: false,
+            spell_guards: false,
             alt_model,
             peer_model: None,
             ui,
@@ -1095,14 +1116,102 @@ impl Game {
         self.combo_images.clear();
     }
 
-    /// The live monster drawn under a world point, nearest its feet.
-    fn monster_at(&self, p: Vec2) -> Option<usize> {
-        online::nearest_at(&self.monsters, p, |m| m.alive() && m.covers(p), |m| m.pos)
+    /// The role the mouse points at on the map that `fits`: one whose drawn figure's box holds
+    /// `p`, so the mouse needn't find the mesh between legs or arms. One the point is truly on
+    /// comes first, then the one whose feet are nearest. Hover, clicks and aimed spells all ask
+    /// this.
+    fn unit_at(&self, p: Vec2, fits: impl Fn(Unit) -> bool) -> Option<Unit> {
+        let hero = std::iter::once((Unit::Hero, self.hero_hull.reach(p), self.hero.pos));
+        let peers = (self.online.peers.iter().enumerate())
+            .map(|(i, x)| (Unit::Peer(i), x.hull.reach(p), x.hero.pos));
+        let npcs =
+            (self.online.npcs.iter().enumerate()).map(|(i, x)| (Unit::Npc(i), x.reach(p), x.pos));
+        let monsters = (self.monsters.iter().enumerate())
+            .filter(|(_, m)| m.alive())
+            .map(|(i, m)| (Unit::Monster(i), m.reach(p), m.pos));
+        hero.chain(peers)
+            .chain(npcs)
+            .chain(monsters)
+            .filter_map(|(u, on, pos)| Some((u, on?, pos.distance_squared(p))))
+            .filter(|&(u, ..)| fits(u))
+            .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
+            .map(|(u, ..)| u)
+    }
+
+    /// The other hero under a world point.
+    fn peer_at(&self, p: Vec2) -> Option<usize> {
+        match self.unit_at(p, |u| matches!(u, Unit::Peer(_)))? {
+            Unit::Peer(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The booth under `p`, its seller included.
+    fn booth_at(&self, p: Vec2) -> Option<usize> {
+        let sells = |id| {
+            (self.online.npcs.iter()).position(|n| matches!(n.booth_sign, Some((o, _)) if o == id))
+        };
+        let booth = |u| match u {
+            Unit::Npc(i) => self.online.npcs[i].booth.is_some().then_some(i),
+            Unit::Peer(i) => sells(self.online.peers[i].id),
+            Unit::Hero => sells(self.online.id),
+            Unit::Monster(_) => None,
+        };
+        self.unit_at(p, |u| booth(u).is_some()).and_then(booth)
+    }
+
+    /// Whether Ctrl is held over a guard the hero may attack: the click is for it, not a jump.
+    fn guard_at(&self, p: Vec2) -> bool {
+        self.ctrl
+            && matches!(
+                self.unit_at(p, |u| self.clickable(u, true)),
+                Some(Unit::Monster(i)) if self.monsters[i].kind.guard
+            )
+    }
+
+    /// The role under the mouse, where the mouse is on the map.
+    fn pointed(&self, camera: &Camera) -> Option<Unit> {
+        let p = self.game_mouse(camera)?;
+        if self.editing() || self.ui.over_ui() || self.ui.dragging() {
+            return None;
+        }
+        self.unit_at(p, |_| true)
+    }
+
+    /// Whether `u` is a foe, outlined red: what the hero's attacks may hit as its PK mode
+    /// stands, guards included in free PK mode, held Ctrl or not.
+    fn foe(&self, u: Unit) -> bool {
+        match u {
+            Unit::Hero | Unit::Npc(_) => false,
+            Unit::Peer(i) => self.may_attack(&self.online.peers[i]),
+            Unit::Monster(i) => {
+                rules::pk::may_attack_monster(self.hero.pk_mode, self.monsters[i].kind.guard, true)
+            }
+        }
+    }
+
+    /// What a click on `u` would do something with, `meant` if Ctrl is held: a hero to
+    /// trade with, view, invite, fight or buy from, an NPC, or a monster to fight.
+    fn clickable(&self, u: Unit, meant: bool) -> bool {
+        match u {
+            Unit::Hero => false,
+            Unit::Npc(_) => true,
+            Unit::Peer(i) => {
+                let peer = &self.online.peers[i];
+                self.ui.picking_view
+                    || self.ui.picking_trader
+                    || self.ui.picking_team.is_some()
+                    || !peer.hero.dead() && self.may_attack(peer)
+                    || (self.online.npcs.iter())
+                        .any(|n| n.booth_sign.as_ref().is_some_and(|(o, _)| *o == peer.id))
+            }
+            Unit::Monster(i) => self.may_attack_monster(&self.monsters[i], meant),
+        }
     }
 
     /// Vending, a click opens the occupied booth under it, ours too, without a step.
     fn open_booth_at(&mut self, p: Vec2) -> bool {
-        let Some(n) = self.online.booth_at(p).map(|i| &self.online.npcs[i]) else {
+        let Some(n) = self.booth_at(p).map(|i| &self.online.npcs[i]) else {
             return false;
         };
         let Some((owner, _)) = n.booth_sign else {
@@ -1118,16 +1227,17 @@ impl Game {
 
     /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2, now: f64) -> bool {
+        self.meant_guards = self.ctrl;
         self.ui.booth_ask = None;
         if std::mem::take(&mut self.ui.picking_view) {
-            if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i]) {
+            if let Some(peer) = self.peer_at(p).map(|i| &self.online.peers[i]) {
                 self.send(net::Up::ViewEquip { hero: peer.id });
             }
             return true;
         }
         if !self.hero.dead()
             && let Some(invite) = self.ui.picking_team
-            && let Some(i) = self.online.peer_at(p)
+            && let Some(i) = self.peer_at(p)
         {
             let id = self.online.peers[i].id;
             self.ui.picking_team = None;
@@ -1144,7 +1254,7 @@ impl Game {
             return true;
         }
         if self.continued_xp(now) == Some(skill::BLACKBEARDS_RAGE_ID)
-            && self.hostile_at(p).is_some()
+            && self.hostile_at(p, self.ctrl).is_some()
             && self.aim_spell(skill::BLACKBEARDS_RAGE_ID, p, now)
         {
             return true;
@@ -1156,7 +1266,10 @@ impl Game {
             self.target = None;
             return false;
         }
-        if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i]) {
+        let meant = self.meant_guards;
+        let unit = self.unit_at(p, |u| self.clickable(u, meant));
+        if let Some(Unit::Peer(i)) = unit {
+            let peer = &self.online.peers[i];
             let id = peer.id;
             if std::mem::take(&mut self.ui.picking_trader) {
                 self.send(net::Up::TradeAsk { hero: id });
@@ -1181,7 +1294,7 @@ impl Game {
                 return true;
             }
         }
-        if let Some(i) = self.online.npc_at(p).or_else(|| self.online.booth_at(p)) {
+        if let Some(Unit::Npc(i)) = unit {
             let id = self.online.npcs[i].id;
             let is_booth = self.online.npcs[i].booth.is_some();
             let occupied = self.online.npcs[i].booth_sign.is_some();
@@ -1208,9 +1321,7 @@ impl Game {
         }
         self.pending_booth = None;
         if !self.hero.vortex(now)
-            && let Some(i) = self
-                .monster_at(p)
-                .filter(|&i| self.may_attack_monster(&self.monsters[i]))
+            && let Some(Unit::Monster(i)) = unit
         {
             self.target = Some(i);
             self.pickup = None;
@@ -1474,27 +1585,30 @@ impl Game {
         }
     }
 
-    fn hostile_at(&self, p: Vec2) -> Option<Target> {
-        if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i])
-            && !peer.hero.dead()
-            && self.may_attack(peer)
-        {
-            return Some(Target::Peer(peer.id));
-        }
-        self.monster_at(p)
-            .filter(|&i| self.may_attack_monster(&self.monsters[i]))
-            .map(Target::Monster)
+    /// The foe under a world point that the hero may attack, guards if `meant`.
+    fn hostile_at(&self, p: Vec2, meant: bool) -> Option<Target> {
+        let hostile = |u| match u {
+            Unit::Peer(i) => {
+                let peer = &self.online.peers[i];
+                (!peer.hero.dead() && self.may_attack(peer)).then_some(Target::Peer(peer.id))
+            }
+            Unit::Monster(i) => self
+                .may_attack_monster(&self.monsters[i], meant)
+                .then_some(Target::Monster(i)),
+            Unit::Hero | Unit::Npc(_) => None,
+        };
+        self.unit_at(p, |u| hostile(u).is_some()).and_then(hostile)
     }
 
-    fn may_attack_monster(&self, m: &Monster) -> bool {
-        rules::pk::may_attack_monster(self.hero.pk_mode, m.kind.guard)
+    fn may_attack_monster(&self, m: &Monster, meant: bool) -> bool {
+        rules::pk::may_attack_monster(self.hero.pk_mode, m.kind.guard, meant)
     }
 
     fn hostiles(&self) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
         self.monsters
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.alive() && self.may_attack_monster(m))
+            .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.spell_guards))
             .map(|(i, m)| (Target::Monster(i), m.cell, m.pos))
             .chain(
                 self.online
@@ -1629,7 +1743,7 @@ impl Game {
             .monsters
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.alive() && self.may_attack_monster(m))
+            .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
             .filter_map(|(i, m)| {
                 let gap = m.cell - self.hero.cell;
                 (gap.abs().max_element() <= range).then_some((i, gap.length_squared()))
@@ -1685,7 +1799,6 @@ impl Game {
         }
         if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
             return self
-                .online
                 .peer_at(p)
                 .is_some_and(|i| self.on_the_dead(id, i, now));
         }
@@ -1700,7 +1813,8 @@ impl Game {
         {
             return false;
         }
-        let friendly = || self.online.peer_at(p).map(|i| &self.online.peers[i]);
+        let friendly = || self.peer_at(p).map(|i| &self.online.peers[i]);
+        let meant = self.ctrl;
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Aim::Hero,
             skill::HEAL => friendly()
@@ -1736,12 +1850,12 @@ impl Game {
             skill::DISPEL_FLY | skill::STATUS
                 if id == skill::POISON_STAR || id == skill::ARCHER_BANE =>
             {
-                let Some(target @ Target::Peer(_)) = self.hostile_at(p) else {
+                let Some(target @ Target::Peer(_)) = self.hostile_at(p, meant) else {
                     return false;
                 };
                 Aim::Role(target)
             }
-            skill::STATUS if magic.target == 0 => match self.hostile_at(p) {
+            skill::STATUS if magic.target == 0 => match self.hostile_at(p, meant) {
                 Some(target) => Aim::Role(target),
                 None => return false,
             },
@@ -1751,7 +1865,7 @@ impl Game {
                     return false;
                 }
                 // A role is aimed at as it is when cast; the ground from where the hero lands.
-                match self.hostile_at(p) {
+                match self.hostile_at(p, meant) {
                     Some(target) => Aim::Role(target),
                     None => match self.far_cell(self.hero.landing(), p) {
                         Some(cell) => Aim::Cell(cell),
@@ -1760,7 +1874,7 @@ impl Game {
                 }
             }
             skill::WAVE | skill::KRAKENS_REVENGE | skill::BLADE_TEMPEST => {
-                if let Some(target) = self.hostile_at(p) {
+                if let Some(target) = self.hostile_at(p, meant) {
                     Aim::Role(target)
                 } else {
                     let cell = self.world.world_to_cell(p);
@@ -1781,7 +1895,7 @@ impl Game {
                 let ground = self.world.world_to_cell(p);
                 let cell = match magic.sort {
                     skill::FAN => self
-                        .hostile_at(p)
+                        .hostile_at(p, meant)
                         .and_then(|target| self.target_cell(target))
                         .unwrap_or(ground),
                     _ => ground,
@@ -1802,7 +1916,7 @@ impl Game {
             | skill::MORTAL_DRAG
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
-            | skill::BLACKBEARDS_RAGE => match self.hostile_at(p) {
+            | skill::BLACKBEARDS_RAGE => match self.hostile_at(p, meant) {
                 Some(target) => Aim::Role(target),
                 None => return false,
             },
@@ -1811,6 +1925,7 @@ impl Game {
         self.landing_action = None;
         self.pickup = None;
         self.spell = Some((id, aim));
+        self.spell_guards = meant;
         self.spell_look = (id == skill::BLOODY_SCYTHE && p != self.hero.pos).then_some(p);
         true
     }
@@ -4147,6 +4262,7 @@ impl Game {
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
         let view_max = camera.origin + pixels / camera.scale;
         gfx.water_in_view = !far && w.has_water_in(camera.origin, view_max);
+        self.hovered = (!far).then(|| self.pointed(camera)).flatten();
         if far {
             self.draw_overview(gfx, camera);
         } else {
@@ -4163,6 +4279,7 @@ impl Game {
         let figures = self.editor_figures(camera);
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
+        let outline = self.hovered.map(|u| (u, self.foe(u)));
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
@@ -4848,6 +4965,13 @@ impl Game {
             .map(|(&slot, &(c, _))| (slot, c))
             .collect();
         wrap_roles(&mut order, &wraps, &role_cells);
+        let outline = |f: &mut gfx::Frame, first, unit| {
+            if let Some((hovered, foe)) = outline
+                && hovered == unit
+            {
+                f.outline(first, foe);
+            }
+        };
         let reflect = gfx.water_in_view && look.water > 0.0;
         let reflect_role = |f: &mut gfx::Frame, first, feet: Vec2| {
             if reflect && w.has_water_in(feet - Vec2::X * 48.0, feet + Vec2::new(48.0, 250.0)) {
@@ -5058,6 +5182,14 @@ impl Game {
                         } else {
                             draw_model(model, &pose, gfx, f)
                         };
+                        outline(
+                            f,
+                            first,
+                            match role {
+                                Role::Peer(i) => Unit::Peer(i),
+                                _ => Unit::Hero,
+                            },
+                        );
                         reflect_role(f, first, pose.feet);
                         let fx_pose = match pose.mount_offset {
                             Some(_) => Pose {
@@ -5177,6 +5309,7 @@ impl Game {
                             }
                             let first = f.counts().0;
                             f.monster(slot, m.pos, layer);
+                            outline(f, first, Unit::Monster(i));
                             reflect_role(f, first, m.pos);
                         }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
@@ -5328,6 +5461,7 @@ impl Game {
                         let pose = n.pose(now, &self.vfs, &self.db);
                         let first = f.counts().0;
                         let (layer, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
+                        outline(f, first, Unit::Npc(i));
                         reflect_role(f, first, n.pos);
                         n.hull = h;
                         if let Some(name) = &n.effect {
@@ -5730,32 +5864,7 @@ impl Game {
                 );
             }
         }
-        enum Hovered {
-            Monster(usize),
-            Peer(usize),
-            Hero,
-        }
-        let hovered_role = free
-            .then(|| {
-                let mut best: Option<(f32, Hovered)> = None;
-                let mut consider = |pos: Vec2, h: Hovered| {
-                    let d = pos.distance_squared(world_mouse);
-                    if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
-                        best = Some((d, h));
-                    }
-                };
-                if let Some(i) = self.monster_at(world_mouse) {
-                    consider(self.monsters[i].pos, Hovered::Monster(i));
-                }
-                if let Some(i) = self.online.peer_hover_at(world_mouse) {
-                    consider(self.online.peers[i].hero.pos, Hovered::Peer(i));
-                }
-                if self.hero_hull.covers_box(world_mouse) {
-                    consider(self.hero.pos, Hovered::Hero);
-                }
-                best.map(|(_, h)| h)
-            })
-            .flatten();
+        let hovered_role = self.hovered;
         let on_screen = |head: Vec2| {
             head.x >= -100.0
                 && head.x <= screen.x + 100.0
@@ -5831,7 +5940,7 @@ impl Game {
         // so it stays readable when tags overlap.
         if !hide_tags {
             for (i, m) in self.monsters.iter().enumerate() {
-                if m.alive() && !matches!(hovered_role, Some(Hovered::Monster(h)) if h == i) {
+                if m.alive() && !matches!(hovered_role, Some(Unit::Monster(h)) if h == i) {
                     draw_monster_tag(gfx, &mut self.ui_frame, m);
                 }
             }
@@ -5943,9 +6052,7 @@ impl Game {
                 }
             }
             for (i, p) in self.online.peers.iter().enumerate() {
-                if self.ui.prefs.players
-                    && !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i)
-                {
+                if self.ui.prefs.players && !matches!(hovered_role, Some(Unit::Peer(h)) if h == i) {
                     draw_player_tag(
                         gfx,
                         &mut self.ui_frame,
@@ -5956,7 +6063,7 @@ impl Game {
                     );
                 }
             }
-            if !matches!(hovered_role, Some(Hovered::Hero)) {
+            if !matches!(hovered_role, Some(Unit::Hero)) {
                 draw_player_tag(
                     gfx,
                     &mut self.ui_frame,
@@ -5967,10 +6074,10 @@ impl Game {
                 );
             }
             match hovered_role {
-                Some(Hovered::Monster(i)) => {
+                Some(Unit::Monster(i)) => {
                     draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
                 }
-                Some(Hovered::Peer(i)) => {
+                Some(Unit::Peer(i)) => {
                     let p = &self.online.peers[i];
                     let anchor = p.hero.bubble_world_pos();
                     let head = to_screen(anchor);
@@ -5996,7 +6103,7 @@ impl Game {
                         p.donated,
                     );
                 }
-                Some(Hovered::Hero) => {
+                Some(Unit::Hero) => {
                     let anchor = self.hero.bubble_world_pos();
                     let head = to_screen(anchor);
                     if on_screen(head) {
@@ -6021,7 +6128,7 @@ impl Game {
                         self.ui.nobility.total,
                     );
                 }
-                None => {}
+                Some(Unit::Npc(_)) | None => {}
             }
         }
         if let Some(left) = self.hero.revive_ms(now) {
@@ -6072,10 +6179,17 @@ impl Game {
             Pointer::Button
         } else if self.ui.over_ui() {
             Pointer::Normal
-        } else if self.online.npc_at(world_mouse).is_some() {
-            Pointer::Button
-        } else if self.hostile_at(world_mouse).is_some() {
-            Pointer::Attack
+        } else if let Some(u) = self.unit_at(world_mouse, |u| self.clickable(u, self.ctrl)) {
+            match u {
+                Unit::Monster(_) => Pointer::Attack,
+                Unit::Peer(i)
+                    if !self.online.peers[i].hero.dead()
+                        && self.may_attack(&self.online.peers[i]) =>
+                {
+                    Pointer::Attack
+                }
+                _ => Pointer::Button,
+            }
         } else if self.ground_at(world_mouse).is_some() {
             Pointer::Pickup
         } else {
@@ -6434,6 +6548,9 @@ impl Game {
     }
 
     fn perform_action(&mut self, action: LandingAction, now: f64) -> bool {
+        if matches!(action, LandingAction::Attack) {
+            self.meant_guards = self.ctrl;
+        }
         if self.hero.vortex(now) {
             return false;
         }
@@ -6489,6 +6606,7 @@ impl Game {
             (b.shift()
                 || matches!(action, Action::Step(_))
                 || (b.ctrl() && action == Action::Ride)
+                || (b.ctrl() && (action == Action::Attack || self.is_skill(action)))
                 || (b.alt() && self.is_skill(action)))
             .then_some(action)
         })
@@ -6599,7 +6717,7 @@ impl Game {
             }
             Move | Jump | Turn | Charge => {
                 let Some(pos) = mouse else { return false };
-                if (action == Move || action == Charge && !self.hero.mounted)
+                if (action == Move || action == Charge && !self.hero.mounted || self.guard_at(pos))
                     && self.click_world(pos, now)
                 {
                     return true;
@@ -8762,6 +8880,7 @@ impl App {
     fn lose_focus(&mut self) {
         self.let_go();
         self.mods = ModifiersState::empty();
+        self.game.ctrl = false;
         self.game.settings.cancel();
         self.game.arrow_keys.clear();
         self.game.ui.show_big_map(false);
@@ -8805,6 +8924,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.mods = m.state();
+                self.game.ctrl = self.mods.control_key() || self.mods.super_key();
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
