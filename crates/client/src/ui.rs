@@ -2019,6 +2019,8 @@ pub struct Ui {
     icons: tq::map::AniTable,
     slot_fx: HashMap<String, Vec<String>>,
     pub(crate) hero_icon: Option<String>,
+    /// Where the hero's parked or recalled steed is, for the maps.
+    pub(crate) steed_mark: Option<Vec2>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
@@ -2489,6 +2491,7 @@ impl Ui {
             icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
             slot_fx,
             hero_icon,
+            steed_mark: None,
             dialog_bubble,
             arrow_icon,
             cards: Vec::new(),
@@ -5652,7 +5655,7 @@ impl Ui {
         self.frame(gfx, f, outer_pos, outer_size);
     }
 
-    /// The map's ground, the hero's route and the hero in `view`, cut to its box.
+    /// The map's ground, the hero's route, its steed and the hero in `view`, cut to its box.
     fn draw_map(
         &self,
         gfx: &mut Gfx,
@@ -5713,6 +5716,15 @@ impl Ui {
                 let q = p.round();
                 kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.0, 0.0, 0.0, 0.8]);
                 kit::fill(gfx, f, q - 2.0, Vec2::splat(4.0), [1.0, 0.35, 0.15, 1.0]);
+            }
+        }
+
+        if let Some(at) = self.steed_mark {
+            let p = view.to_screen(at);
+            if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
+                let q = p.round();
+                kit::fill(gfx, f, q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
+                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.95, 0.95, 0.95, 1.0]);
             }
         }
 
