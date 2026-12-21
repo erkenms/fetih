@@ -9,7 +9,9 @@ use net::{Down, Target};
 use rules::geo::{self, paces};
 use rules::skill::BLOW_MS;
 
-use super::{Gait, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World, squeezes};
+use super::{
+    Gait, JUMP_FRAME_MS, JUMP_MS, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World, squeezes,
+};
 
 /// How far past its reach a guard's blow still lands: it lunges after who runs.
 pub(super) const LUNGE: i32 = 3;
@@ -19,17 +21,27 @@ const CHASE: i32 = 250;
 /// live by a city don't keep its doors unguarded.
 const CLEAR: i32 = 14;
 const CLEAR_POST: i32 = 8;
-/// How far its call carries.
+/// How far its call carries, and how often it calls again while who it's after gets away.
 const CALL: i32 = 28;
+const CALL_AGAIN_MS: f64 = 3000.0;
 /// A cell of its run: a hero on foot runs one in 100 ms.
 const RUN_MS: f64 = 110.0;
 /// Cells it runs between two looks at where it's going.
 const STRIDE: f32 = 2.0;
-/// A leap takes this long, and this much more for each cell: a hero's 16 cells take some 620.
-const LEAP_MS: f64 = 180.0;
-const LEAP_CELL_MS: f64 = 21.0;
+/// It leaps as far as a hero and takes as long (`leap_ms`), resting a little between leaps.
 const LEAP_RANGE: f32 = 16.0;
-const LEAP_REST_MS: (u32, u32) = (100, 350);
+const LEAP_REST_MS: (u32, u32) = (150, 400);
+/// With others after the same, it lands this many cells out on its own side of it.
+const FLANK: f32 = 2.0;
+/// Who comes in second runs this far ahead of where a steady runner is going, to cut it off.
+const CUT_OFF_MS: f64 = 1500.0;
+/// A blow this soon after a fellow's on the same target waits a beat, so they don't strike as
+/// one.
+const STAGGER_MS: f64 = 450.0;
+const STAGGER_WAIT_MS: (u32, u32) = (200, 450);
+/// Each guard is quicker or slower than the next: its reactions and swings take this share,
+/// in percent.
+const NERVE: (u32, u32) = (80, 130);
 /// Who jumps it sees come down this long after it took off; only then it knows where.
 const JUMP_SEEN_MS: f64 = 620.0;
 /// A blow out of a leap lands this soon.
@@ -37,8 +49,10 @@ const LEAP_BLOW_MS: f64 = 150.0;
 /// It runs nearer gaps, longer ones after a monster.
 const LEAP_OVER: i32 = 4;
 const LEAP_OVER_MONSTER: i32 = 9;
-const REACTION_MS: (u32, u32) = (150, 400);
-const ANSWER_MS: (u32, u32) = (350, 1000);
+/// It takes in a crime it sees, one against itself sooner, and a call later.
+const REACTION_MS: (u32, u32) = (450, 900);
+const DEFIED_MS: (u32, u32) = (300, 650);
+const ANSWER_MS: (u32, u32) = (700, 1400);
 const SWING_MS: (u32, u32) = (850, 1200);
 /// It stands this long as it swings.
 const PLANTED_MS: f64 = 300.0;
@@ -91,6 +105,12 @@ pub(super) struct Duty {
     watches: Option<(u32, f64)>,
     gaze: f32,
     pub facing: f32,
+    /// Its share of the usual reaction and swing times, in percent; 0 until drawn.
+    nerve: u32,
+    /// The cell by its target it means to stand on, when it last swung and last called.
+    spot: Option<IVec2>,
+    swung_at: f64,
+    called_at: f64,
 }
 
 impl Duty {
@@ -126,6 +146,29 @@ impl World {
 
     fn between(&mut self, (lo, hi): (u32, u32)) -> f64 {
         f64::from(lo + self.below(hi - lo))
+    }
+
+    /// A wait in `range`, as quick or slow as guard `id` is.
+    fn waits(&mut self, id: u32, range: (u32, u32)) -> f64 {
+        if self.duty(id).nerve == 0 {
+            let nerve = self.between(NERVE) as u32;
+            self.duty(id).nerve = nerve;
+        }
+        let nerve = f64::from(self.duty(id).nerve) / 100.0;
+        self.between(range) * nerve
+    }
+
+    /// The other guards after `target` near guard `id`: where each stands and means to stand,
+    /// and when it last swung.
+    fn fellows(&self, id: u32, target: Target) -> Vec<(IVec2, IVec2, f64)> {
+        let m = &self.monsters[&id];
+        self.monster_blocks
+            .near(m.map, m.cell, CALL)
+            .filter(|&g| g != id && self.is_guard(g))
+            .map(|g| &self.monsters[&g])
+            .filter(|g| g.duty.target == Some(target))
+            .map(|g| (g.cell, g.duty.spot.unwrap_or(g.cell), g.duty.swung_at))
+            .collect()
     }
 
     /// Guard `id`'s turn to think.
@@ -319,7 +362,7 @@ impl World {
     }
 
     fn go_for(&mut self, id: u32, target: Target, reaction: (u32, u32), now: f64) {
-        let wait = self.between(reaction);
+        let wait = self.waits(id, reaction);
         let Some(at) = self.target_cell(target) else {
             return;
         };
@@ -328,12 +371,13 @@ impl World {
         (d.reacts, d.roused) = (now + wait, true);
         (d.seen, d.airborne) = (Some((at, now)), None);
         (d.moving, d.pace) = (false, Vec2::ZERO);
-        (d.lost, d.stroll, d.watches) = (None, None, None);
+        (d.lost, d.stroll, d.watches, d.spot) = (None, None, None, None);
         self.face(id, at);
     }
 
     /// Has the guards in earshot of `id` go for hero `q` too.
     fn call(&mut self, id: u32, q: u32, now: f64) {
+        self.duty(id).called_at = now;
         let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
         let others: Vec<u32> = self
             .monster_blocks
@@ -368,7 +412,7 @@ impl World {
             && self.wanted(id, by, now)
             && self.sees(id, by, now)
         {
-            self.go_for(id, Target::Hero(by), REACTION_MS, now);
+            self.go_for(id, Target::Hero(by), DEFIED_MS, now);
             self.say(id, "guard_spot", 100, now);
             self.call(id, by, now);
         }
@@ -390,7 +434,7 @@ impl World {
         }
     }
 
-    /// Runs, leaps and strikes at its target.
+    /// Runs, leaps and strikes at its target, with the other guards after it from other sides.
     fn pursue(&mut self, id: u32, target: Target, now: f64) {
         let Some(real) = self.target_cell(target) else {
             return;
@@ -408,50 +452,92 @@ impl World {
             Target::Hero(q) => self.players[&q].fight.status.flying(now),
             Target::Monster(_) => false,
         };
+        let fellows = self.fellows(id, target);
         // It strikes at who runs from a pace farther, and lunges.
         let strikes = reach + i32::from(moving);
         if gap <= strikes && paces(real, cell) <= strikes && now >= next_swing && !flying {
-            let wait = self.between(SWING_MS);
+            // Two blows as one look rehearsed: the second waits a beat.
+            if fellows.iter().any(|&(_, _, at)| now - at < STAGGER_MS) {
+                let wait = self.waits(id, STAGGER_WAIT_MS);
+                self.monsters.get_mut(&id).unwrap().next_swing = now + wait;
+                return;
+            }
+            let wait = self.waits(id, SWING_MS);
             let m = self.monsters.get_mut(&id).unwrap();
             m.next_swing = now + wait;
             m.next_step = m.next_step.max(now + PLANTED_MS);
             m.duty.facing = geo::facing(cell, at);
             m.duty.gaze = m.duty.facing;
+            m.duty.swung_at = now;
             let soon = now - m.duty.lands < 150.0;
             let blow = if soon { LEAP_BLOW_MS } else { BLOW_MS };
             self.monster_swings(id, target, blow, now);
             return;
         }
+        // Who gets away has it call for more.
+        if let Target::Hero(q) = target
+            && gap > strikes
+            && now - self.monsters[&id].duty.called_at >= CALL_AGAIN_MS
+        {
+            self.call(id, q, now);
+        }
         if now < next_step || (gap <= reach && cell != at) {
             return;
         }
+        let spots: Vec<IVec2> = fellows.iter().map(|&(_, spot, _)| spot).collect();
+        let side = flank(cell, at, &spots) * FLANK;
         // Who walks off at its own pace it would never catch on foot.
         let over = match target {
             Target::Hero(_) if moving => strikes,
             Target::Hero(_) => LEAP_OVER,
             Target::Monster(_) => LEAP_OVER_MONSTER,
         };
-        if gap > over && now >= next_leap && self.leap(id, at, pace, now) {
+        if gap > over && now >= next_leap && self.leap(id, at, pace, side, now) {
             return;
         }
-        let near = self.beside(id, at);
-        if !self.go(id, near, STRIDE, now) && !self.leap(id, at, pace, now) {
+        let goal = self.cut_off(id, at, &fellows);
+        let near = self.beside(id, goal, &spots);
+        self.duty(id).spot = Some(near);
+        if !self.go(id, near, STRIDE, now) && !self.leap(id, at, pace, side, now) {
             self.monsters.get_mut(&id).unwrap().next_step = now + 400.0;
         }
     }
 
-    /// The cell by `at` nearest guard `id` where no one else stands, so they surround it.
-    fn beside(&self, id: u32, at: IVec2) -> IVec2 {
+    /// Where guard `id` runs for one at `at`: where a steady runner will be by the time it gets
+    /// there, when another guard is nearer it and will come from behind.
+    fn cut_off(&self, id: u32, at: IVec2, fellows: &[(IVec2, IVec2, f64)]) -> IVec2 {
+        let m = &self.monsters[&id];
+        let d = &m.duty;
+        let gap = paces(m.cell, at);
+        if !d.moving || !d.steady || !fellows.iter().any(|&(c, _, _)| paces(c, at) < gap) {
+            return at;
+        }
+        let eta = (f64::from(gap) * RUN_MS).min(CUT_OFF_MS) as f32;
+        let ahead = at + (d.pace * eta).round().as_ivec2();
+        let open = self
+            .maps
+            .get(&m.map)
+            .and_then(Option::as_ref)
+            .is_some_and(|map| map.walkable(ahead));
+        if open && paces(ahead, m.home) <= CHASE {
+            ahead
+        } else {
+            at
+        }
+    }
+
+    /// The cell by `at` where guard `id` stands to strike: near it, free, and away from where
+    /// the others after the same mean to stand, so they come at it from all sides.
+    fn beside(&self, id: u32, at: IVec2, spots: &[IVec2]) -> IVec2 {
         let m = &self.monsters[&id];
         let Some(Some(map)) = self.maps.get(&m.map) else {
             return at;
         };
-        NEIGHBORS
+        let free = NEIGHBORS
             .into_iter()
             .map(|d| at + d)
-            .filter(|&c| map.can_step(c, at) && !self.held(id, c))
-            .min_by_key(|&c| (c - m.cell).length_squared())
-            .unwrap_or(at)
+            .filter(|&c| map.can_step(c, at) && !self.held(id, c));
+        spread(m.cell, at, free, spots).unwrap_or(at)
     }
 
     /// Whether a role other than guard `id` stands on `cell` of its map, or it's a door.
@@ -460,9 +546,9 @@ impl World {
             .contains(&cell)
     }
 
-    /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, or as far
-    /// that way as it can.
-    fn leap(&mut self, id: u32, at: IVec2, pace: Vec2, now: f64) -> bool {
+    /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, `side`
+    /// off it, or as far that way as it can.
+    fn leap(&mut self, id: u32, at: IVec2, pace: Vec2, side: Vec2, now: f64) -> bool {
         let m = &self.monsters[&id];
         if now < m.duty.next_leap || now < m.next_step {
             return false;
@@ -471,13 +557,19 @@ impl World {
         let Some(Some(map)) = self.maps.get(&m.map) else {
             return false;
         };
-        let flight = |to: IVec2| LEAP_MS + LEAP_CELL_MS * f64::from(geo_cells(cell, to));
+        let flight = |to: IVec2| leap_ms(cell, to);
         let ahead = if m.duty.steady {
             at + (pace * flight(at) as f32).round().as_ivec2()
         } else {
             at
         };
-        let aim = if map.walkable(ahead) { ahead } else { at };
+        let ahead = if map.walkable(ahead) { ahead } else { at };
+        let flanked = ahead + side.round().as_ivec2();
+        let aim = if map.walkable(flanked) {
+            flanked
+        } else {
+            ahead
+        };
         let reach = LEAP_RANGE - 1.0;
         let way = (aim - cell).as_vec2();
         let aim = if way.length() > reach {
@@ -512,6 +604,7 @@ impl World {
         let rest = self.between(LEAP_REST_MS);
         let m = self.monsters.get_mut(&id).unwrap();
         (m.duty.lands, m.duty.next_leap) = (now + ms, now + ms + rest);
+        m.duty.spot = None;
         m.duty.facing = geo::facing(cell, to);
         m.duty.gaze = m.duty.facing;
         m.next_step = now + ms;
@@ -633,7 +726,7 @@ impl World {
         let stride = if paces(cell, home) > 12 { STRIDE } else { 1.0 };
         if self.go(id, home, stride, now) {
             self.duty(id).stuck = None;
-        } else if !self.leap(id, home, Vec2::ZERO, now) {
+        } else if !self.leap(id, home, Vec2::ZERO, Vec2::ZERO, now) {
             let since = *self.duty(id).stuck.get_or_insert(now);
             if now - since > 10_000.0 && !self.held(id, home) {
                 self.move_monster(id, home, Gait::Born);
@@ -776,6 +869,53 @@ fn off(from: f32, to: f32) -> f32 {
     (to - from + 180.0).rem_euclid(360.0) - 180.0
 }
 
+/// How long a guard's leap from `from` to `to` takes: as long as a hero's.
+fn leap_ms(from: IVec2, to: IVec2) -> f64 {
+    let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
+    f64::from(geo::JUMP_FRAMES * frame).max(JUMP_MS)
+}
+
+/// The way from `at` that one at `me` takes to come at it where the others (meaning to stand at
+/// `spots`) don't: a third of the way round from them, on its own side; none when alone.
+fn flank(me: IVec2, at: IVec2, spots: &[IVec2]) -> Vec2 {
+    let others: Vec2 = spots
+        .iter()
+        .map(|&s| (s - at).as_vec2().normalize_or_zero())
+        .sum();
+    let Some(others) = others.try_normalize() else {
+        return Vec2::ZERO;
+    };
+    let mine = (me - at).as_vec2().normalize_or_zero();
+    // Already on another side, it keeps to it.
+    if mine != Vec2::ZERO && mine.dot(others) < -0.2 {
+        return mine;
+    }
+    let turn = |deg: f32| Vec2::from_angle(deg.to_radians()).rotate(others);
+    let (a, b) = (turn(120.0), turn(-120.0));
+    if a.dot(mine) >= b.dot(mine) { a } else { b }
+}
+
+/// Of the `free` cells by `at`, the one where one at `me` strikes from: near it, at most
+/// `CROWD` cells farther than the nearest to stand away from where the others mean to.
+fn spread(
+    me: IVec2,
+    at: IVec2,
+    free: impl Iterator<Item = IVec2>,
+    spots: &[IVec2],
+) -> Option<IVec2> {
+    const CROWD: f32 = 3.0;
+    let score = |c: IVec2| {
+        let way = (c - at).as_vec2().normalize_or_zero();
+        let crowd: f32 = spots
+            .iter()
+            .map(|&s| (way.dot((s - at).as_vec2().normalize_or_zero()) + 1.0) / 2.0)
+            .sum();
+        (c - me).as_vec2().length() + CROWD * crowd
+    };
+    free.filter(|c| !spots.contains(c))
+        .min_by(|&a, &b| score(a).total_cmp(&score(b)))
+}
+
 /// Whether a move was a jump.
 fn hops(hop: IVec2) -> bool {
     hop.abs().max_element() > 4
@@ -834,4 +974,54 @@ fn way(map: &Map, from: IVec2, to: IVec2, taken: &HashSet<IVec2>) -> Option<Vec<
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_guard_leaps_no_quicker_than_a_hero_jumps() {
+        let from = IVec2::new(100, 100);
+        for to in [
+            IVec2::new(104, 100),
+            IVec2::new(115, 100),
+            IVec2::new(111, 111),
+        ] {
+            let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
+            let hero = f64::from(geo::JUMP_FRAMES * frame);
+            assert!(leap_ms(from, to) >= hero, "{to}");
+        }
+        assert!(leap_ms(from, IVec2::new(115, 100)) > leap_ms(from, IVec2::new(104, 100)));
+    }
+
+    #[test]
+    fn two_guards_take_different_sides_of_their_target() {
+        let at = IVec2::new(50, 50);
+        let ring = || NEIGHBORS.into_iter().map(move |d| at + d);
+        // Both come from the west; the first takes the nearest cell.
+        let first = spread(IVec2::new(40, 50), at, ring(), &[]).unwrap();
+        assert_eq!(first, at + IVec2::NEG_X);
+        let second = spread(IVec2::new(40, 51), at, ring(), &[first]).unwrap();
+        assert_ne!(second, first);
+        let (a, b) = ((first - at).as_vec2(), (second - at).as_vec2());
+        assert!(
+            a.normalize().dot(b.normalize()) <= 0.0,
+            "{second} is not round the side"
+        );
+        // Alone, it comes straight in.
+        assert_eq!(flank(IVec2::new(40, 50), at, &[]), Vec2::ZERO);
+    }
+
+    #[test]
+    fn the_second_guard_leaps_in_from_another_side() {
+        let at = IVec2::new(50, 50);
+        let me = IVec2::new(40, 52);
+        let side = flank(me, at, &[at + IVec2::NEG_X]);
+        assert!((side.length() - 1.0).abs() < 1e-3);
+        assert!(side.dot(Vec2::NEG_X) < -0.4, "{side} lands by the first");
+        // One already across stays there.
+        let across = flank(IVec2::new(60, 50), at, &[at + IVec2::NEG_X]);
+        assert!(across.dot(Vec2::X) > 0.9);
+    }
 }
