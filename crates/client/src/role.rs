@@ -798,9 +798,51 @@ impl Model {
                 .or_else(|| clip.and_then(|c| c.tracks.get(i)))
                 .or_else(|| stand.and_then(|c| c.tracks.get(i)))
         };
+        let upper = pose
+            .upper
+            .filter(|u| self.mount.is_empty() && u.weight > 0.0 && hold_tracks.is_none())
+            .and_then(|u| Some((u, self.clips.get(&u.action).and_then(Option::as_ref)?)));
+        let mut upper_scratch = Vec::new();
+        let (upper_rig, upper_shift, upper_pivots) = if let Some((u, uclip)) = upper
+            && let Some((bi, body_sm)) = self
+                .body
+                .iter()
+                .enumerate()
+                .find(|(_, sm)| !sm.dummy && sm.lower.starts_with("v_body"))
+        {
+            sample_skin(
+                body_clip(bi).or(body_sm.own_motion.as_ref()),
+                pose.frame,
+                body_sm.mesh.initial,
+                &mut scratch,
+            );
+            sample_skin(
+                uclip.tracks.get(bi).or(body_sm.own_motion.as_ref()),
+                u.frame,
+                body_sm.mesh.initial,
+                &mut upper_scratch,
+            );
+            let rig = Rig::for_bone_count(scratch.len())
+                .filter(|_| scratch.len() == upper_scratch.len());
+            let pivots = rig.as_ref().map(|_| bone_pivots(body_sm, scratch.len()));
+            let shift = rig
+                .as_ref()
+                .zip(pivots.as_deref())
+                .and_then(|(r, p)| {
+                    let pivot = p[r.spine].or(p[r.pelvis])?;
+                    let delta = scratch[r.spine].transform_point3(pivot)
+                        - upper_scratch[r.spine].transform_point3(pivot);
+                    delta.is_finite().then(|| Mat4::from_translation(delta))
+                })
+                .unwrap_or(Mat4::IDENTITY);
+            (rig, shift, pivots)
+        } else {
+            (None, Mat4::IDENTITY, None)
+        };
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(&SubMesh, Option<&Motion>, Mat4, f32, bool)> = Vec::new();
+        let mut groups: Vec<(&SubMesh, Option<&Motion>, Option<&Motion>, Mat4, f32, bool)> =
+            Vec::new();
         let body_root = if self.mount.is_empty() {
             Mat4::IDENTITY
         } else {
@@ -811,7 +853,7 @@ impl Model {
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, Mat4::IDENTITY, 0.0, false));
+                    groups.push((sm, motion, None, Mat4::IDENTITY, 0.0, false));
                 }
             }
             root
@@ -823,13 +865,24 @@ impl Model {
                     sample(tracks.get(i).or(sm.own_motion.as_ref()), 0.0, &mut scratch);
                     scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
                 } else {
-                    dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch)
+                    let lower_m = dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch);
+                    if let Some((u, uclip)) = upper {
+                        let upper_m =
+                            dummy_matrix(sm, Some(uclip), stand, i, u.frame, &mut scratch);
+                        blend_mat(lower_m, upper_shift * upper_m, u.weight, None)
+                    } else {
+                        lower_m
+                    }
                 };
                 dummies.insert(sm.lower.clone(), body_root * m);
             } else {
+                let upper_motion = upper
+                    .filter(|_| upper_rig.is_some())
+                    .and_then(|(_, uclip)| uclip.tracks.get(i).or(sm.own_motion.as_ref()));
                 groups.push((
                     sm,
                     body_clip(i).or(sm.own_motion.as_ref()),
+                    upper_motion,
                     body_root,
                     0.0,
                     true,
@@ -869,7 +922,7 @@ impl Model {
             self.head
                 .iter()
                 .filter(|sm| !sm.dummy)
-                .map(|sm| (sm, sm.own_motion.as_ref(), armet, HEAD_DEPTH_BIAS, false)),
+                .map(|sm| (sm, sm.own_motion.as_ref(), None, armet, HEAD_DEPTH_BIAS, false)),
         );
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -887,22 +940,27 @@ impl Model {
                 &self.left,
                 left,
                 clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
+                upper.map(|(_, c)| &c.left),
             ),
             (
                 "r_weapon",
                 &self.right,
                 hand,
                 clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
+                upper.map(|(_, c)| &c.right),
             ),
         ];
         let stowed = self.stows_weapon(pose.action);
-        for (part, list, root, tracks) in weapons.into_iter().filter(|_| !stowed) {
+        for (part, list, root, tracks, u_tracks) in weapons.into_iter().filter(|_| !stowed) {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks
                     .and_then(|tracks| tracks.get(i))
                     .or(sm.own_motion.as_ref());
+                let upper_motion = u_tracks
+                    .and_then(|tracks| tracks.get(i))
+                    .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, root, 0.0, false));
+                    groups.push((sm, motion, upper_motion, root, 0.0, false));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
@@ -920,10 +978,36 @@ impl Model {
         };
         let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
             .iter()
-            .filter_map(|&(sm, motion, parent, depth_bias, is_body)| {
+            .filter_map(|&(sm, motion, upper_motion, parent, depth_bias, is_body)| {
                 let texture = sm.texture.as_deref()?;
                 let f = if is_body { sample_frame } else { pose.frame };
                 sample_skin(motion, f, sm.mesh.initial, &mut scratch);
+                if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
+                    sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
+                    if scratch.len() == upper_scratch.len() {
+                        if is_body {
+                            if let Some(rig) = &upper_rig {
+                                for (b, (lb, ub)) in scratch
+                                    .iter_mut()
+                                    .zip(upper_scratch.iter())
+                                    .enumerate()
+                                {
+                                    let w = rig.upper_weight(b, u.weight);
+                                    if w > 0.0 {
+                                        let pivot = upper_pivots
+                                            .as_deref()
+                                            .and_then(|p| p.get(b).copied().flatten());
+                                        *lb = blend_mat(*lb, upper_shift * *ub, w, pivot);
+                                    }
+                                }
+                            }
+                        } else {
+                            for (lb, ub) in scratch.iter_mut().zip(upper_scratch.iter()) {
+                                *lb = blend_mat(*lb, *ub, u.weight, None);
+                            }
+                        }
+                    }
+                }
                 if is_body && let Some(deltas) = &dangle_deltas {
                     for (b, d) in scratch.iter_mut().zip(deltas) {
                         *b = *d * *b;
@@ -1572,6 +1656,55 @@ fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec
     }
 }
 
+fn bone_pivots(sm: &SubMesh, count: usize) -> Vec<Option<Vec3>> {
+    let mut sum = vec![Vec3::ZERO; count];
+    let mut n = vec![0.0f32; count];
+    for v in &sm.mesh.vertices {
+        let b = v.bones[0] as usize;
+        if b < count && v.weights[0] > 0.25 {
+            sum[b] += v.pos;
+            n[b] += 1.0;
+        }
+    }
+    sum.into_iter()
+        .zip(n)
+        .map(|(s, c)| (c > 0.0).then(|| s / c))
+        .collect()
+}
+
+fn blend_mat(a: Mat4, b: Mat4, w: f32, pivot: Option<Vec3>) -> Mat4 {
+    if w <= 0.0 {
+        return a;
+    }
+    if w >= 1.0 {
+        return b;
+    }
+    if !a.is_finite()
+        || !b.is_finite()
+        || a.determinant().abs() <= 1e-6
+        || b.determinant().abs() <= 1e-6
+    {
+        return if w < 0.5 { a } else { b };
+    }
+    let (sa, ra, ta) = a.to_scale_rotation_translation();
+    let (sb, rb, tb) = b.to_scale_rotation_translation();
+    if !ra.is_finite() || !rb.is_finite() {
+        return if w < 0.5 { a } else { b };
+    }
+    let rb = if ra.dot(rb) < 0.0 { -rb } else { rb };
+    let s = sa.lerp(sb, w);
+    let r = ra.slerp(rb, w);
+    let t = if let Some(p) = pivot {
+        let pa = a.transform_point3(p);
+        let pb = b.transform_point3(p);
+        let rs = Mat4::from_scale_rotation_translation(s, r, Vec3::ZERO);
+        pa.lerp(pb, w) - rs.transform_point3(p)
+    } else {
+        ta.lerp(tb, w)
+    };
+    Mat4::from_scale_rotation_translation(s, r, t)
+}
+
 /// The guards' neck and head bones.
 const NECK: usize = 5;
 const HEAD: usize = 6;
@@ -1688,6 +1821,19 @@ impl Rig {
                 skirt: 52..=83,
             }),
             _ => None,
+        }
+    }
+
+    /// Blend weight in `[0, w]` for upper-body cast overlays (0 = moving legs, 1 = cast torso/arms).
+    fn upper_weight(&self, bone: usize, w: f32) -> f32 {
+        if bone == self.spine {
+            0.55 * w
+        } else if bone == self.mid_spine {
+            0.8 * w
+        } else if bone >= self.chest && bone <= *self.cape.end() {
+            w
+        } else {
+            0.0
         }
     }
 }
@@ -2067,6 +2213,13 @@ fn dummy_matrix(
     matrix * mesh.mesh.initial
 }
 
+#[derive(Clone, Copy)]
+pub struct UpperPose {
+    pub action: u32,
+    pub frame: f32,
+    pub weight: f32,
+}
+
 pub struct Pose {
     pub action: u32,
     pub frame: f32,
@@ -2077,6 +2230,8 @@ pub struct Pose {
     pub ground: f32,
     pub scale: f32,
     pub r_weapon_scale: f32,
+    /// Optional upper-body clip blended over the lower-body movement clip (unmounted moving casts).
+    pub upper: Option<UpperPose>,
 }
 
 impl Pose {
@@ -2304,6 +2459,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             ground: 0.0,
             scale: ROLE_SCALE,
             r_weapon_scale: 1.0,
+            upper: None,
         };
         scythe.clip(&vfs, &db, action).unwrap();
         let mut batches = Vec::new();
@@ -2379,6 +2535,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             ground: 0.0,
             scale: 0.75,
             r_weapon_scale: 1.0,
+            upper: None,
         },
         &Graphics::default(),
         &mut verts,
@@ -2415,6 +2572,7 @@ fn npc_models_load_and_build() {
                 ground: 0.0,
                 scale: ROLE_SCALE,
                 r_weapon_scale: 1.0,
+                upper: None,
             },
             &Graphics::default(),
             &mut verts,
@@ -2523,6 +2681,7 @@ fn mounted_model_loads_and_builds() {
             ground: 0.0,
             scale: ROLE_SCALE,
             r_weapon_scale: 1.0,
+            upper: None,
         },
         &Graphics::default(),
         &mut verts,

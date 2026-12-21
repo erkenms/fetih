@@ -6,7 +6,7 @@ use glam::{IVec2, Vec2};
 use tq::Vfs;
 
 use crate::monster::Rng;
-use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, facing, turn};
+use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
 use crate::skill::Skill;
 use crate::world::{self, Body, GAP, JUMP_RANGE, World};
 
@@ -1742,6 +1742,7 @@ impl Hero {
     pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
         let vortex = self.vortex(now);
+        let mut upper = None;
         let (action, frame) = if vortex && !self.dead() && model.clip(vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(vfs, db, 912).max(1) as f32;
@@ -1749,11 +1750,38 @@ impl Hero {
                 912,
                 (((now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames)) as f32).max(0.0),
             )
-        } else if let Some((action, start, ms)) = self.cast_anim
+        } else if let Some((cast_action, start, ms)) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
             && now - start < f64::from(ms)
         {
-            (action, ((now - start) as f32 / ATTACK_FRAME_MS).max(0.0))
+            let elapsed = (now - start).max(0.0) as f32;
+            let cast_frame = elapsed / ATTACK_FRAME_MS;
+            if !self.mounted
+                && let Act::Move { frame, action } = self.act
+            {
+                // Keep the legs running while cross-fading the torso, arms, and scythe.
+                let smooth = |t: f32| {
+                    let x = t.clamp(0.0, 1.0);
+                    x * x * (3.0 - 2.0 * x)
+                };
+                let fade_in = (ms * 0.14).clamp(40.0, 90.0);
+                let fade_out = (ms * 0.30).clamp(120.0, 260.0);
+                let weight = if elapsed < fade_in {
+                    smooth(elapsed / fade_in)
+                } else if elapsed > ms - fade_out {
+                    smooth((ms - elapsed) / fade_out)
+                } else {
+                    1.0
+                };
+                upper = Some(UpperPose {
+                    action: cast_action,
+                    frame: cast_frame,
+                    weight,
+                });
+                (action, frame)
+            } else {
+                (cast_action, cast_frame)
+            }
         } else {
             match self.act {
                 Act::Stand { since } => {
@@ -1874,6 +1902,7 @@ impl Hero {
             ground: self.ground,
             scale: ROLE_SCALE,
             r_weapon_scale: self.r_weapon_scale,
+            upper,
         }
     }
 

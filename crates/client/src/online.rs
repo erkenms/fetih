@@ -177,6 +177,7 @@ impl Npc {
             frame: 0.0,
             scale: role::ROLE_SCALE * scale,
             r_weapon_scale: 1.0,
+            upper: None,
         };
         let mut verts = Vec::new();
         let mut idx = Vec::new();
@@ -300,6 +301,7 @@ impl Npc {
             frame,
             scale: role::ROLE_SCALE * self.scale,
             r_weapon_scale: 1.0,
+            upper: None,
         }
     }
 }

@@ -4695,6 +4695,7 @@ impl Game {
                     frame: 0.0,
                     scale: role::ROLE_SCALE,
                     r_weapon_scale: 1.0,
+                    upper: None,
                 };
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
@@ -6545,6 +6546,7 @@ fn sheet_figure(
         ground: 0.0,
         scale: 1.0,
         r_weapon_scale: 1.0,
+        upper: None,
     };
     let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
