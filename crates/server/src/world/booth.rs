@@ -8,7 +8,6 @@ use net::{
 use rules::gear::footprint;
 
 use super::{BAG_FULL, NO_SILVER, Player, World};
-use crate::npc::TALK_REACH;
 
 const BOOTH_RESTORED: &str = "booth_restored";
 const BOOTH_NONE_TO_RESTORE: &str = "booth_none_to_restore";
@@ -126,7 +125,7 @@ impl Player {
     fn booth_at_bank(&self, npcs: &std::collections::HashMap<u32, crate::npc::Npc>) -> bool {
         self.talking_npc
             .and_then(|id| npcs.get(&id))
-            .is_some_and(|n| n.bank && n.in_reach(self.hero.map, self.cell()))
+            .is_some_and(|n| n.bank && n.in_view(self.hero.map, self.cell()))
     }
 }
 
@@ -482,7 +481,7 @@ impl World {
         if buyer.dead()
             || buyer.trade.is_some()
             || buyer.hero.map != npc.map
-            || rules::geo::paces(buyer.cell(), npc.cell) > TALK_REACH
+            || !npc.in_view(buyer.hero.map, buyer.cell())
         {
             return;
         }

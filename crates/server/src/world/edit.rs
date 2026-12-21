@@ -10,7 +10,7 @@ use net::{Cell, Down, MapId, NpcEdit, PortalEdit, SpawnArea};
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
 use super::{Spawn, VIEW, World, far};
-use crate::npc::{Npc, Reply, TALK_REACH};
+use crate::npc::{Npc, Reply};
 
 #[derive(Default)]
 pub(super) struct History {
@@ -170,7 +170,7 @@ impl World {
         );
         self.npc_blocks.move_role(id, (map, from), (map, to));
         for p in self.players.values_mut() {
-            if p.talking_npc == Some(id) && (p.hero.map != map || far(p.cell(), to) > TALK_REACH) {
+            if p.talking_npc == Some(id) && (p.hero.map != map || far(p.cell(), to) > VIEW) {
                 Self::close_npc(&self.npcs, p);
             }
         }

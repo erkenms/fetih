@@ -10,7 +10,7 @@ use rules::geo::{self, paces};
 use rules::skill::BLOW_MS;
 
 use super::{
-    Gait, JUMP_FRAME_MS, JUMP_MS, Map, Monster, NEIGHBORS, STEP_MS, VIEW, World, squeezes,
+    Gait, JUMP_FRAME_MS, JUMP_MS, Map, Monster, NEIGHBORS, STEP_MS, KEEP_SIGHT, World, squeezes,
 };
 
 /// How far past its reach a guard's blow still lands: it lunges after who runs.
@@ -225,7 +225,7 @@ impl World {
     fn sees(&self, id: u32, q: u32, now: f64) -> bool {
         self.players.get(&q).is_some_and(|p| {
             now >= p.fight.status.invisible_until
-                && paces(p.cell(), self.monsters[&id].cell) <= VIEW
+                && paces(p.cell(), self.monsters[&id].cell) <= KEEP_SIGHT
         })
     }
 
