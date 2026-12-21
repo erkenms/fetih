@@ -372,6 +372,10 @@ pub struct Hero {
     last_update: f64,
     xp_tick: f64,
     pub xp_shown: f32,
+    /// The clip and frame shown at the last update.
+    shown: Option<(u32, f32)>,
+    /// The clip it left `(action, frame)`, when, and over how long (ms) it fades out.
+    fade: Option<(u32, f32, f64, f32)>,
 }
 
 impl Hero {
@@ -461,6 +465,8 @@ impl Hero {
             last_update: 0.0,
             xp_tick: 0.0,
             xp_shown: 0.0,
+            shown: None,
+            fade: None,
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
@@ -569,6 +575,7 @@ impl Hero {
         self.ground = h;
         self.last_update = now;
         self.last_mount_stride = None;
+        (self.shown, self.fade) = (None, None);
         self.clear_mount_state();
     }
 
@@ -1272,6 +1279,41 @@ impl Hero {
 
     /// Advances to `now`; returns the action of a clip that just began, for its sound.
     pub fn update(
+        &mut self,
+        now: f64,
+        world: &World,
+        chase: Option<(IVec2, i32)>,
+        vfs: &Vfs,
+        db: &RoleDb,
+        model: &mut Model,
+    ) -> Option<u32> {
+        let started = self.advance(now, world, chase, vfs, db, model);
+        self.note_clip(now, vfs, db, model);
+        started
+    }
+
+    /// Starts fading out the clip it shows if this update changed it.
+    fn note_clip(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+        let pose = self.pose(now, model, vfs, db);
+        let shown = (pose.action, pose.frame);
+        let action = matches!(
+            self.act,
+            Act::Attack { .. } | Act::Jump { .. } | Act::Dash { .. }
+        );
+        if let Some(was) = self.shown
+            && let Some((from, frame)) = role::fade_from(was, shown, action)
+        {
+            let ms = if action {
+                role::FADE_INTO_ACTION_MS
+            } else {
+                role::FADE_MS
+            };
+            self.fade = Some((from, frame, now, ms));
+        }
+        self.shown = Some(shown);
+    }
+
+    fn advance(
         &mut self,
         now: f64,
         world: &World,
@@ -2300,6 +2342,19 @@ impl Hero {
         if mount_offset.is_some_and(|m| m.unmounted_rider || m.rider_blend.is_some()) {
             model.ensure_air_jump_clip(vfs, db);
         }
+        let fade = self
+            .fade
+            .filter(|&(_, _, at, _)| now >= at && !vortex && upper.is_none())
+            .filter(|_| mount_offset.is_none())
+            .map(|(from, frame, at, ms)| (from, frame, role::fade_weight((now - at) as f32, ms)))
+            .filter(|&(_, _, w)| w > 0.0);
+        // A steed that strides with its rider fades with it.
+        if self.mounted && mount_pose.is_none() && mount_blend.is_none() {
+            mount_blend = fade;
+        }
+        if let Some((from, _, _)) = fade {
+            model.clip(vfs, db, from);
+        }
         let (hop_lift, body_tilt, hop_side) = if !self.mounted
             && let Some((hop, side_sign)) = self.dismount_hop
         {
@@ -2340,6 +2395,7 @@ impl Hero {
             mount_blend,
             body_tilt,
             mount_offset,
+            fade,
         }
     }
 
