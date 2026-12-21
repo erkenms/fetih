@@ -2139,11 +2139,9 @@ impl Game {
         let hero_start_pos = self.hero.pos;
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
-        let cast_facing = if id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos {
-            role::facing(cast_to - self.hero.pos)
-        } else {
-            self.hero.facing()
-        };
+        // A moving BloodyScythe faces the cursor without turning the hero, so take its aim now.
+        let look = (id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos)
+            .then(|| role::facing(cast_to - self.hero.pos));
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(sort, self.hero.cell, cell);
             dest = Some(dash.0);
@@ -2165,6 +2163,9 @@ impl Game {
         } else {
             0.0
         };
+        // Read the facing only after cast/dash has turned the hero toward the aim; read before,
+        // it is the last cast's direction and the effect plays the wrong way.
+        let cast_facing = look.unwrap_or_else(|| self.hero.facing());
         if sort == skill::MORTAL_DRAG {
             // Swing target up to 6 paces behind the Ninja.
             let back = (self.hero.cell - cell).as_vec2();
@@ -10127,6 +10128,34 @@ fn blocked_blade_tempest_still_faces_cursor() {
         (facing_west - facing_east).abs() > 1.0,
         "hero facing must change toward new cursor direction"
     );
+}
+
+#[test]
+fn directional_skill_effect_faces_this_cast_not_the_last() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, gm::Preset::Skilled);
+    let mut now = 0.0;
+    let mut facings = Vec::new();
+    for step in [IVec2::new(6, 0), IVec2::new(0, -6), IVec2::new(-6, 0)] {
+        let aim = game.world.cell_to_world(game.hero.cell + step);
+        let expected = role::facing(aim - game.hero.pos);
+        game.cooldowns.clear();
+        game.next_cast = 0.0;
+        assert!(game.aim_spell(11110, aim, now));
+        game.update(now + 50.0);
+        let cast = game.casts.last().expect("Blade Tempest cast");
+        assert!(
+            (cast.facing - expected).abs() < 1.0,
+            "effect must face this cast's aim {expected}, got {}",
+            cast.facing
+        );
+        facings.push(cast.facing);
+        for t in 1..=20 {
+            game.update(now + 50.0 + f64::from(t) * 100.0);
+        }
+        now += 2500.0;
+    }
+    assert!((facings[0] - facings[1]).abs() > 1.0 && (facings[1] - facings[2]).abs() > 1.0);
 }
 
 #[test]
