@@ -3433,98 +3433,81 @@ fn scatter(p: vec2<f32>) -> vec4<f32> {
     return fract((q.xxyz + q.yzzw) * q.zywx);
 }
 
-/// How deep `p` is inside a maple leaf 1 from its stalk to its tip, and how far off its veins:
-/// five toothed lobes, the hindmost short, and a notch at the stalk.
-fn maple(p: vec2<f32>) -> vec2<f32> {
-    let a = atan2(p.x, p.y);
-    let turn = a / 1.05;
-    let off = abs(turn - clamp(round(turn), -2.0, 2.0));
-    let long = 1.0 - 0.13 * smoothstep(0.5, 1.1, abs(a)) - 0.32 * smoothstep(1.4, 2.1, abs(a));
-    let teeth = 0.07 * abs(fract(off * 5.0) - 0.5) * smoothstep(0.05, 0.2, off);
-    let lobe = mix(1.0, 0.40, pow(min(off * 2.0, 1.0), 0.62)) + teeth;
-    let r = length(p);
-    return vec2<f32>(long * lobe * smoothstep(3.3, 2.5, abs(a)) - r, off * r);
+/// Gaps in the leaves far behind the lens's focus: discs of light `size` wide, a little
+/// brighter at the rim, most of them faint.
+fn gaps(p: vec2<f32>, size: f32, t: f32) -> f32 {
+    let q = p / size;
+    let home = floor(q);
+    var sum = 0.0;
+    for (var n = 0; n < 9; n++) {
+        let id = home + vec2<f32>(f32(n % 3) - 1.0, f32(n / 3) - 1.0);
+        let h = scatter(id + size * 531.0);
+        let r = 0.42 + 0.30 * h.z;
+        let d = length(q - id - h.xy) / r;
+        let twinkle = 0.7 + 0.3 * sin(t * (1.5 + 2.5 * h.x) + h.y * 6.28);
+        sum += smoothstep(1.0, 0.78, d) * (0.80 + 0.20 * smoothstep(0.4, 0.95, d)) * pow(h.w, 5.0) * twinkle;
+    }
+    return sum;
 }
 
-/// The leaves a hero arrives in: three depths of foliage, far to near, blow in from the sun's
-/// corner till they hide the view, the low sun shining through them, then blow on and leave
-/// its beams on the new one. `come` and `gone` as in `gust`.
+/// The wood a hero arrives through: sunlit mist and foliage too near to focus on roll over the
+/// view on the wind and off again, and the sun's shafts fall through all of it from the upper
+/// left, as in the map's own paint, onto the ground they leave behind. `come` and `gone` as in
+/// `gust`.
 fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
-    let p = px / size.y;
-    let wide = size.x / size.y;
-    let sun = vec2<f32>(0.80 * wide, -0.10);
-    let from_sun = p - sun;
-    let far = length(from_sun);
-    let glow = exp(-far * 1.5);
-    let wind = normalize(vec2<f32>(-1.0, 0.62));
-    // 0 at the corner the wind comes in at to 1 at the one it leaves by.
-    let reach = wide * -wind.x + wind.y;
+    let p = (px - size * 0.5) / size.y;
+    let wind = normalize(vec2<f32>(1.0, 0.34));
+    let across = dot(p, wind) / (size.x / size.y * wind.x + wind.y) + 0.5;
+    let fall = normalize(vec2<f32>(0.50, 0.87));
 
-    // Beams fan out from the sun, and shift as the leaves above them do.
-    let a = atan2(from_sun.x, from_sun.y);
-    let beams = smoothstep(0.44, 0.72, layer(vec2<f32>(a * 0.42 + t * 0.012, 0.31 + t * 0.008))) * 0.65
-        + smoothstep(0.46, 0.70, layer(vec2<f32>(a * 1.3 - t * 0.02, 0.77))) * 0.35;
-    let light = smoothstep(0.0, 1.0, come) * (1.0 - smoothstep(0.15, 1.0, gone));
-    var col = mix(c, c * vec3<f32>(1.12, 1.02, 0.70), light);
-    let shine = vec3<f32>(1.0, 0.75, 0.32) * light * (0.55 * glow + beams * exp(-far * 0.9) * 0.75);
-    col += shine * (1.0 - 0.4 * col);
+    // The sun is far off, so the shafts hardly spread.
+    let from_sun = p + fall * 3.4;
+    let side = dot(normalize(from_sun), vec2<f32>(fall.y, -fall.x)) * 3.4;
+    let down = dot(p, fall);
+    let slow = t * 0.016;
+    let shafts = smoothstep(0.40, 0.74, layer(vec2<f32>(side * 0.27 + slow, 0.13 + slow * 0.5))) * 0.42
+        + smoothstep(0.42, 0.72, layer(vec2<f32>(side * 0.62 - slow, 0.57 + slow))) * 0.36
+        + smoothstep(0.44, 0.70, layer(vec2<f32>(side * 1.7 + slow, 0.83))) * 0.22;
+    // They show where there's mist to catch them, and thin out on the way down.
+    let mist = 0.45 + 1.1 * smoothstep(0.30, 0.70, layer((p - wind * t * 0.05) * vec2<f32>(0.22, 0.30)));
+    let light = smoothstep(0.1, 1.0, come) * (1.0 - smoothstep(0.40, 1.0, gone));
+    let beam = shafts * mist * smoothstep(0.95, -0.55, down);
+    let gold = vec3<f32>(1.0, 0.76, 0.36);
 
-    // The deep of the wood behind the leaves, dappled.
-    let across = dot(p - vec2<f32>(wide, 0.0), wind) / reach;
-    let ragged = (layer(p * 0.35 + 0.2) - 0.5) * 0.9;
-    let shut = smoothstep(0.0, 0.5, come * 2.3 - across - 0.55 + ragged)
-        * smoothstep(0.0, 0.5, across + 0.8 - gone * 2.6 + ragged);
-    if shut > 0.0 {
-        let dapple = smoothstep(0.42, 0.68, layer((p - wind * t * 0.10) * 0.55));
-        var deep = mix(vec3<f32>(0.020, 0.045, 0.010), vec3<f32>(0.22, 0.28, 0.045), dapple * (0.35 + glow));
-        deep += shine * 0.45;
-        col = mix(col, deep, shut);
-    }
+    // On the ground the light lies in patches, warm, between cool shade.
+    let patches = smoothstep(0.36, 0.66, layer(p * vec2<f32>(0.34, 0.62) + slow)) * smoothstep(0.0, 0.5, shafts + 0.15);
+    var col = c * mix(vec3<f32>(1.0), mix(vec3<f32>(0.62, 0.70, 0.66), vec3<f32>(1.65, 1.42, 0.98), patches), light * 0.75);
 
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
-        let cell = 0.15 + 0.085 * k;
-        let blur = 0.09 + 0.09 * k;
-        let drift = wind * t * (0.30 + 0.26 * k);
-        let q = (p - drift) / cell + k * 17.3;
-        let home = floor(q);
-        for (var n = 0; n < 9; n++) {
-            let id = home + vec2<f32>(f32(n % 3) - 1.0, f32(n / 3) - 1.0);
-            let h = scatter(id + k * 71.0);
-            let at = id + 0.5 + (h.xy - 0.5) * 0.7;
-            // Where it is in the sweep: each one opens, and later folds away, by itself.
-            let mid = (at - k * 17.3) * cell + drift;
-            let along = dot(mid - vec2<f32>(wide, 0.0), wind) / reach + (h.z - 0.5) * 0.35;
-            let grown = smoothstep(0.0, 0.45, come * 2.1 - along - 0.35 - 0.12 * k)
-                * smoothstep(0.0, 0.45, along + 0.75 - gone * (2.3 + 0.15 * k));
-            if grown <= 0.01 {
-                continue;
-            }
-            let turn = h.w * 6.28 + t * (h.x - 0.5) * 2.4;
-            let s = vec2<f32>(sin(turn), cos(turn));
-            let o = q - at;
-            // Tipped towards us or away, it looks narrower.
-            let tip = 0.62 + 0.38 * sin(t * 2.0 * (0.5 + h.y) + h.z * 6.28);
-            let r = vec2<f32>(dot(o, vec2<f32>(s.y, -s.x)) / tip, dot(o, s)) / (1.25 * grown);
-            if dot(r, r) > 1.44 {
-                continue;
-            }
-            let leaf = maple(r);
-            let solid = smoothstep(-blur * 0.5, blur, leaf.x);
-            if solid <= 0.004 {
-                continue;
-            }
-            // The sun comes through the blade, less along its veins; the nearer leaves are in shade.
-            let near_sun = exp(-length(mid - sun) * 1.15);
-            let vein = smoothstep(0.0, 0.05 + blur * 0.4, leaf.y);
-            let through = (0.05 + 1.7 * near_sun * near_sun + 0.35 * near_sun) * (0.45 + 1.1 * h.y) * mix(0.6, 1.0, vein) * (1.0 - 0.27 * k);
-            var blade = mix(vec3<f32>(0.30, 0.42, 0.045), vec3<f32>(0.78, 0.56, 0.07), h.x);
-            blade = mix(blade, vec3<f32>(0.85, 0.20, 0.035), step(0.72, h.w));
-            col = mix(col, blade * through + vec3<f32>(0.008, 0.016, 0.004), solid * min(grown * 1.6, 1.0));
+        let late = 0.10 * k;
+        let front_base = come * 3.5 - across - 0.95 - late;
+        let tail_base = 0.95 + across - gone * (2.75 + late);
+        if min(front_base, tail_base) < -0.55 {
+            continue;
         }
+        let drift = p - wind * t * (0.26 + 0.22 * k);
+        var q = drift * (0.30 - 0.06 * k) + vec2<f32>(0.23, 0.61) * k;
+        q += vec2<f32>(layer(q * 0.9 + t * 0.015), layer(q * 0.9 + 0.43 - t * 0.012)) * 0.06;
+        let n = billows(q);
+        let thick = smoothstep(0.0, 0.8, min(front_base, tail_base) + n * 2.6);
+        if thick <= 0.004 {
+            continue;
+        }
+        // Shade in the hollows, moss where light gets in, and the sun through the thin of it.
+        let lit = clamp(0.42 + (billows_lit(q) - billows_lit(q - fall * 0.026)) * -4.6 + n * 1.4, 0.0, 1.0);
+        let sunny = smoothstep(0.75, -0.75, down + 0.25 * p.x);
+        var wood = mix(vec3<f32>(0.010, 0.020, 0.008), vec3<f32>(0.085, 0.125, 0.022), smoothstep(0.05, 0.6, lit));
+        wood = mix(wood, vec3<f32>(0.62, 0.50, 0.11), smoothstep(0.45, 1.05, lit) * (0.25 + 0.75 * sunny));
+        // Light between the leaves, thrown out of focus.
+        let open = smoothstep(0.40, 0.70, layer(drift * 0.42 + 0.37 * k)) * (0.35 + 0.65 * sunny);
+        let discs = gaps(drift + 0.31 * k, 0.075 + 0.055 * k, t);
+        wood += mix(vec3<f32>(0.42, 0.52, 0.12), vec3<f32>(1.05, 0.86, 0.42), open) * discs * open * (0.80 - 0.18 * k);
+        col = mix(col, wood * (1.0 - 0.14 * k), thick * (0.94 - 0.10 * k));
     }
-    // The beams fall past the leaves too.
-    return col + shine * shut * 0.16 * (1.0 - col);
+    // The shafts stand in front of it all.
+    let bright = beam * light * mix(0.66, 0.46, smoothstep(0.0, 0.6, gone));
+    return col + gold * bright * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
 @fragment
