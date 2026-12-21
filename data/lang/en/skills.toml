@@ -175,7 +175,7 @@ about = "Exclusive for Oriental Assassins. Quickly throws several knives at the 
 
 [spirit_focus]
 name = "SpiritFocus"
-about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound."
 
 [blistering_wave]
 name = "BlisteringWave"
@@ -409,21 +409,9 @@ about = "Revive"
 name = "HealingRain"
 about = "Recover all teammates' HP"
 
-[star_of_accuracy]
-name = "StarofAccuracy"
-about = "Accuracy increased by {bonus} percent in {secs} secs"
-
-[magic_shield]
-name = "MagicShield"
-about = "Defense increased by {bonus} percent in {secs} secs"
-
 [invisibility]
 name = "Invisibility"
 about = "Invisible for {secs} secs"
-
-[stigma]
-name = "Stigma"
-about = "Attack increased by {bonus} percent in {secs} secs"
 
 [pray]
 name = "Pray"

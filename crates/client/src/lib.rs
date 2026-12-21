@@ -2214,9 +2214,6 @@ impl Game {
             share += charge - 100;
         }
         let mut damage = self.rng.range(s.min_attack, s.max_attack) as u64 * u64::from(share) / 100;
-        if let Some((stigma, _)) = self.status.stigma.filter(|&(_, until)| now < until) {
-            damage = damage * u64::from(stigma) / 100;
-        }
         if let Some((xp, _)) = self.status.xp_buff.filter(|&(_, until)| now < until) {
             let xp = match (target, self.status.active_xp.map(|xp| xp.id)) {
                 (Target::Peer(_), Some(skill::SUPERMAN)) => 190,
@@ -3379,15 +3376,6 @@ impl Game {
                         if let Some(share) = share {
                             self.status.charged = Some((share, now + step));
                         }
-                    }
-                    (None, skill::STATUS) if id == skill::STIGMA => {
-                        self.status.stigma = share.map(|share| (share, now + step));
-                    }
-                    (None, skill::STATUS) if id == skill::MAGIC_SHIELD => {
-                        self.status.defense_buff = share.map(|share| (share, now + step));
-                    }
-                    (None, skill::STATUS) if id == skill::STAR_ACCURACY => {
-                        self.status.accuracy_buff = share.map(|share| (share, now + step));
                     }
                     (None, skill::STATUS) if id == skill::REFLECT_ID => {
                         self.status.reflect = share.map(|share| (share, now + step));
@@ -7347,9 +7335,6 @@ fn draw_status(
     now: f64,
 ) {
     for (active, name) in [
-        (effects.stigma, "attackfast40"),
-        (effects.shield, "zf2-e307"),
-        (effects.accuracy, "attackup40"),
         (effects.poisoned, "poisonstate"),
         (effects.marked, "die_paa_ass"),
         (effects.stunned, "Status_Stop_cyc"),

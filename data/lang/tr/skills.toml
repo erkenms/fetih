@@ -174,7 +174,7 @@ name = "Yoğunlaş"
 
 [spirit_focus]
 # name = "SpiritFocus"
-# about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound. Doesn't affect the use of Stigma."
+# about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound."
 
 [blistering_wave]
 # name = "BlisteringWave"
@@ -408,21 +408,9 @@ about = "Canlandır"
 name = "ŞifaYağmuru"
 about = "Bütün takımdaşlarının CP’sini artırır"
 
-[star_of_accuracy]
-name = "İsabetYıldızı"
-about = "{secs} saniye İsabet yüzde {bonus} artırılır"
-
-[magic_shield]
-name = "SihirliKalkan"
-about = "{secs} saniye Savunma yüzde {bonus} artırılır"
-
 [invisibility]
 name = "Görünmezlik"
 about = "{secs} saniyeliğine görünmezsin"
-
-[stigma]
-name = "Stigma"
-about = "{secs} saniye Saldırı yüzde {bonus} artırılır"
 
 [pray]
 name = "Dua"

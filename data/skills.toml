@@ -1404,36 +1404,6 @@ power = { base = 70, step = 55 }
 distance = 10
 percent = 100
 
-[star_of_accuracy]
-type = 1085
-market = true
-sort = 6
-target = 1
-tab = "magic"
-represent = 1
-status = 5
-levels = 5
-mana = { base = 200, step = 50 }
-power = { base = 30110, step = 5 }
-distance = { base = 10, step = 1 }
-percent = 100
-secs = { base = 60, step = 5 }
-
-[magic_shield]
-type = 1090
-market = true
-sort = 6
-target = 1
-tab = "magic"
-represent = 1
-status = 6
-levels = 5
-mana = { base = 200, step = 50 }
-power = { base = 30110, step = 5 }
-distance = { base = 10, step = 1 }
-percent = 100
-secs = { base = 60, step = 5 }
-
 [invisibility]
 type = 1075
 market = true
@@ -1448,21 +1418,6 @@ power = 1
 distance = 14
 percent = 100
 secs = { base = 20, step = 10 }
-
-[stigma]
-type = 1095
-market = true
-sort = 6
-target = 1
-tab = "magic"
-represent = 1
-status = 7
-levels = 5
-mana = { base = 200, step = 50 }
-power = { base = 30110, step = 5 }
-distance = { base = 10, step = 1 }
-percent = 100
-secs = { base = 60, step = 5 }
 
 [pray]
 type = 1100

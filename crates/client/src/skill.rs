@@ -544,7 +544,6 @@ fn spells_load_what_they_cast_with() {
             .all(|id| magics.contains_key(&id))
     );
     // Duplicate INI keys keep the first entry (GetPrivateProfileString), matching the client.
-    assert_eq!(magics[&STIGMA].status, 7);
     assert_eq!(magics[&11610].ranks[0].art.action, 949);
     // Scythe skills belong to Ninja (50), not Warrior (20).
     assert!(!class_skills(20).contains(&11170) && !class_skills(20).contains(&11180));

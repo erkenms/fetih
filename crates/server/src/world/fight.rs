@@ -615,11 +615,8 @@ impl World {
         {
             share += charge.saturating_sub(100);
         }
-        let (stigma, xp, active) = (st.stigma(now), st.xp_buff(now), st.active_xp.map(|x| x.id));
+        let (xp, active) = (st.xp_buff(now), st.active_xp.map(|x| x.id));
         let mut damage = u64::from(self.range(s.min_attack, s.max_attack)) * u64::from(share) / 100;
-        if let Some(stigma) = stigma {
-            damage = damage * u64::from(stigma) / 100;
-        }
         if let Some(xp) = xp {
             let xp = match (target, active) {
                 (Target::Hero(_), Some(SUPERMAN)) => 190,
@@ -1408,9 +1405,6 @@ impl World {
                 let st = &mut self.players.get_mut(&id).unwrap().fight.status;
                 let value = Some((share, until(secs.min(300))));
                 match spell.map(|(id, _)| id) {
-                    Some(STIGMA) => st.stigma = value,
-                    Some(MAGIC_SHIELD) => st.defense_buff = value,
-                    Some(STAR_ACCURACY) => st.accuracy_buff = value,
                     Some(AZURE_SHIELD) => st.barrier = value,
                     _ => return false,
                 }
@@ -1999,11 +1993,7 @@ impl World {
         }
         if let Target::Hero(q) = target {
             let st = &self.players[&by].fight.status;
-            let accuracy = if now < st.accuracy_until {
-                300
-            } else {
-                st.accuracy_buff(now).unwrap_or(100)
-            };
+            let accuracy = if now < st.accuracy_until { 300 } else { 100 };
             let accuracy =
                 (accuracy as i32 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
@@ -3296,13 +3286,6 @@ impl World {
                 if let Some(share) = share {
                     st.charged = Some((share, now + step));
                 }
-            }
-            STATUS if id == STIGMA => st.stigma = share.map(|share| (share, now + step)),
-            STATUS if id == MAGIC_SHIELD => {
-                st.defense_buff = share.map(|share| (share, now + step))
-            }
-            STATUS if id == STAR_ACCURACY => {
-                st.accuracy_buff = share.map(|share| (share, now + step))
             }
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => st.barrier = Some((rank.power, now + step)),
