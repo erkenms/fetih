@@ -53,6 +53,16 @@ const LOOK_MS: f64 = 150.0;
 /// Standing this deep in another role (cells) this long (ms), it steps off.
 const STACKED: f32 = 0.6;
 const STACKED_MS: f64 = 300.0;
+/// Another player's hero walks at its own pace only while it is this many cells or fewer
+/// behind where the server last saw it; further back, each cell more speeds it up by `CATCH_UP`
+/// of its pace, up to `CATCH_UP_MAX` times: a hero quicker than ours (the tree, haste) keeps up
+/// rather than falling further behind until it jumps there.
+const BEHIND: f32 = 1.5;
+const CATCH_UP: f32 = 0.5;
+const CATCH_UP_MAX: f32 = 2.5;
+/// Another player's hero that reaches its last cell keeps its stride this long (ms) for the next
+/// step to come in, rather than stopping and setting off again on each cell.
+const STRIDE_HOLD_MS: f64 = 120.0;
 
 /// What the roles round it did to a step.
 #[derive(Clone, Copy, PartialEq)]
@@ -289,6 +299,10 @@ pub struct Hero {
     /// What the tree and a slow make of its walking and running speed.
     pub pace: f32,
     pub mounted: bool,
+    /// Another player's, which goes where the server says it went.
+    pub remote: bool,
+    /// When it last went on along its way.
+    stepped_at: f64,
     /// Player asked to dismount while airborne; hold until touchdown.
     pub wait_dismount: bool,
     mount_drop: Option<MountDrop>,
@@ -406,6 +420,8 @@ impl Hero {
             haste_scale: 1.0,
             pace: 1.0,
             mounted: false,
+            remote: false,
+            stepped_at: 0.0,
             wait_dismount: false,
             mount_drop: None,
             dismount_hop: None,
@@ -529,11 +545,28 @@ impl Hero {
         }
     }
 
-    /// Haste and the steed bonus do not stack.
     pub fn speed_mult(&self, now: f64) -> f32 {
         if self.dead() {
             return 1.0;
         }
+        self.own_speed(now) * self.catch_up()
+    }
+
+    /// How much faster another player's hero goes to keep up with where it was last seen.
+    fn catch_up(&self) -> f32 {
+        if !self.remote {
+            return 1.0;
+        }
+        let left: f32 = std::iter::once(self.pos)
+            .chain(self.route.iter().copied())
+            .zip(self.route.iter().copied())
+            .map(|(a, b)| world::cells_between(a, b))
+            .sum();
+        (1.0 + (left - BEHIND).max(0.0) * CATCH_UP).min(CATCH_UP_MAX)
+    }
+
+    /// Haste and the steed bonus do not stack.
+    fn own_speed(&self, now: f64) -> f32 {
         if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
             self.haste(now)
                 .max(self.movement.steed.unwrap_or(self.mount_speed).max(1.0))
@@ -1488,7 +1521,8 @@ impl Hero {
         if self.route.is_empty() {
             self.charge = false;
             self.phasing = false;
-            if matches!(self.act, Act::Move { .. }) {
+            let holds = self.remote && now - self.stepped_at < STRIDE_HOLD_MS;
+            if matches!(self.act, Act::Move { .. }) && !holds {
                 self.act = Act::Stand { since: now };
             }
             if let Act::Gesture {
@@ -1508,6 +1542,7 @@ impl Hero {
         } else {
             let cells = dt * self.cells_per_ms(now, vfs, db, model);
             let from = self.pos;
+            self.stepped_at = now;
             let dir = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells);
             let bump = self.collide(world, from, now);
             if bump == Bump::Stuck {
@@ -2462,6 +2497,26 @@ mod tests {
             hero.collide(world, from, now);
         }
         hero.cell = world.world_to_cell(hero.pos);
+    }
+
+    #[test]
+    fn another_players_hero_far_behind_hurries_to_catch_up() {
+        let world = flat_world(160);
+        let mut hero = Hero::new(&world, IVec2::splat(80), Profession(10), 1);
+        let route_to = |hero: &mut Hero, cells: i32| {
+            let to = world.cell_to_world(IVec2::new(80 + cells, 80));
+            hero.walk_to_point(to);
+            let (to, range) = hero.goal.take().unwrap();
+            hero.plan(&world, to, range, 0.0);
+        };
+        route_to(&mut hero, 4);
+        assert_eq!(hero.catch_up(), 1.0, "our own goes at its own pace");
+        hero.remote = true;
+        assert!(hero.catch_up() > 1.0);
+        route_to(&mut hero, 1);
+        assert_eq!(hero.catch_up(), 1.0, "a step behind is its own pace");
+        route_to(&mut hero, 19);
+        assert_eq!(hero.catch_up(), CATCH_UP_MAX);
     }
 
     #[test]
