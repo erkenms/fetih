@@ -23,10 +23,15 @@ mod guard;
 mod sense;
 use crate::npc::{self, Npc, Reply};
 
-/// How far a hero sees, in cells either way. The client shows 900 world pixels top to bottom
+/// How far a hero sees, in cells either way: roles farther off leave its screen, and an NPC,
+/// booth or trade window it has open closes. The client shows 900 world pixels top to bottom
 /// at zoom 1 and 1440 across on a 16:10 screen, a cell being 64 × 32, so up to 25 cells off;
-/// the rest is room to zoom out and to walk without roles popping in at the edge.
-const VIEW: i32 = 36;
+/// the rest is room for big, sharp screens, to zoom out and to walk without roles popping in
+/// at the edge.
+pub(crate) const VIEW: i32 = 48;
+/// How far a guard or monster keeps after a hero it already sees: the view's old 36 cells,
+/// kept apart so a wider view doesn't change how they fight.
+pub(super) const KEEP_SIGHT: i32 = 36;
 /// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 18-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
@@ -82,6 +87,7 @@ const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
 const SHACKLE_SECS: u32 = 90;
+/// How near another hero must be to ask it to trade; the trade stays open while it's in view.
 const TRADE_REACH: i32 = 18;
 const TEAM_SIZE: usize = 5;
 const TEAM_REQUEST_MS: f64 = 30_000.0;
@@ -1215,7 +1221,7 @@ impl World {
 
     fn cancel_trade_if_far(&mut self, id: u32, at: IVec2) {
         if let Some(with) = self.players[&id].trade.as_ref().map(|trade| trade.with)
-            && far(at, self.players[&with].cell()) > TRADE_REACH
+            && far(at, self.players[&with].cell()) > VIEW
         {
             self.cancel_trade(id);
         }
@@ -1514,7 +1520,7 @@ impl World {
             && self
                 .npcs
                 .get(&npc_id)
-                .is_none_or(|n| !n.in_reach(map, cell))
+                .is_none_or(|n| !n.in_view(map, cell))
         {
             Self::close_npc(&self.npcs, p);
         }
@@ -1702,7 +1708,7 @@ impl World {
                 p.hero.map == map
                     && p.hurtable(now)
                     && now >= p.fight.status.invisible_until
-                    && far(p.cell(), cell) <= VIEW
+                    && far(p.cell(), cell) <= KEEP_SIGHT
                     && far(p.cell(), home) <= LEASH + reach
             });
         if !keeps {
@@ -2671,7 +2677,7 @@ impl World {
             || !self
                 .npcs
                 .get(&npc_id)
-                .is_some_and(|n| n.barber && n.in_reach(p.hero.map, p.cell()))
+                .is_some_and(|n| n.barber && n.in_view(p.hero.map, p.cell()))
             || !Look::valid_hair(hair)
         {
             return;
@@ -2759,7 +2765,7 @@ impl World {
         };
         let (face, divorce_allowed) = (npc.face, npc.divorce);
         let p = &self.players[&conn];
-        if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
+        if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
         let show = |this: &Self, dlg: npc::DialogBuilder| {
@@ -3059,7 +3065,7 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || !npc.in_reach(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
+        if p.dead() || !npc.in_view(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
             return;
         }
         let Some(price) = data::get()
@@ -3097,7 +3103,7 @@ impl World {
         if p.dead()
             || p.trade.is_some()
             || npc.shop.is_empty()
-            || !npc.in_reach(p.hero.map, p.cell())
+            || !npc.in_view(p.hero.map, p.cell())
         {
             return;
         }
@@ -3221,7 +3227,7 @@ impl World {
                         .get(&owner)
                         .and_then(|o| o.booth.as_ref())
                         .and_then(|b| self.npcs.get(&b.npc))
-                        .is_none_or(|n| far(to, n.cell) > npc::TALK_REACH);
+                        .is_none_or(|n| far(to, n.cell) > VIEW);
                     if too_far {
                         self.close_booth_view(conn);
                     }
@@ -3432,7 +3438,7 @@ impl World {
                     self.players.get_mut(&conn).unwrap().talking_npc = None;
                     return;
                 };
-                if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
+                if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
                     let p = self.players.get_mut(&conn).unwrap();
                     Self::close_npc(&self.npcs, p);
                     return;
@@ -3450,7 +3456,7 @@ impl World {
                 let at_bank = p
                     .talking_npc
                     .and_then(|id| self.npcs.get(&id))
-                    .is_some_and(|n| n.bank && n.in_reach(p.hero.map, p.cell()));
+                    .is_some_and(|n| n.bank && n.in_view(p.hero.map, p.cell()));
                 if p.dead()
                     || p.trade.is_some()
                     || (!at_bank && p.booth.is_none())
@@ -3478,7 +3484,7 @@ impl World {
                     || !p
                         .talking_npc
                         .and_then(|id| self.npcs.get(&id))
-                        .is_some_and(|n| n.beautician && n.in_reach(p.hero.map, p.cell()))
+                        .is_some_and(|n| n.beautician && n.in_view(p.hero.map, p.cell()))
                     || !rules::hero::Look::valid_face(p.hero.body, face)
                 {
                     return;
@@ -3714,7 +3720,7 @@ impl World {
                 let Some(trade) = &p.trade else { return };
                 let with = trade.with;
                 if revision != trade.revision
-                    || far(p.cell(), self.players[&with].cell()) > TRADE_REACH
+                    || far(p.cell(), self.players[&with].cell()) > VIEW
                 {
                     return;
                 }
@@ -7630,14 +7636,22 @@ mod tests {
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialogClose));
         assert!(world.players[&1].talking_npc.is_none());
 
-        // Moving out of TALK_REACH while dialog is open closes it automatically.
+        // Past TALK_REACH but in view, an open dialog stays open; out of view, it closes.
         world.handle(1, Up::NpcTalk(9001));
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         let _ = inbox.try_iter().count();
-        let far_cell = (1..=30)
-            .map(|dx| at + IVec2::new(dx, 0))
-            .find(|&c| far(c, at) > npc::TALK_REACH && world.walkable(start().map, c))
-            .unwrap();
+        let mut cell_where = |apart: &dyn Fn(i32) -> bool| {
+            (1..=VIEW + 12)
+                .map(|dx| at + IVec2::new(dx, 0))
+                .find(|&c| apart(far(c, at)) && world.walkable(start().map, c))
+                .unwrap()
+        };
+        let in_view = cell_where(&|d| d > npc::TALK_REACH && d <= VIEW);
+        let far_cell = cell_where(&|d| d > VIEW);
+        world.place_player(1, start().map, in_view.to_array());
+        world.refresh(1);
+        assert!(!inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
+        assert_eq!(world.players[&1].talking_npc, Some(9001));
         world.place_player(1, start().map, far_cell.to_array());
         world.refresh(1);
         assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
