@@ -2378,7 +2378,7 @@ mod tests {
     }
 
     #[test]
-    fn a_gust_hides_far_jumps_on_a_sandstorms_map_only() {
+    fn a_gust_hides_far_jumps_on_a_map_with_sand_or_leaves_only() {
         let Some(mut g) = crate::test_game() else {
             return;
         };
@@ -2394,6 +2394,11 @@ mod tests {
         g.apply(place(desert, [499, 650]), 0.);
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
+        let phoenix = net::MapId::by_key("phoenix_castle").unwrap();
+        g.apply(place(phoenix, [193, 266]), 0.);
+        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Leaves);
+        g.apply(place(twin, [310, 277]), 0.);
+        assert!(g.front.is_none());
     }
 
     #[test]

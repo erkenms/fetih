@@ -207,9 +207,19 @@ pub fn exposure(storm: &Sandstorm, cell: IVec2) -> f32 {
     0.18 + 0.82 * smooth(0.0, 40.0, off.fold(f32::MAX, f32::min))
 }
 
-/// The gust a hero arrives on a sandstorm's map in: it sweeps over the view left behind, and as
-/// it passes on downwind, the new one comes out of it.
+/// What a hero arrives in on a map that has it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Gust {
+    /// A sandstorm's dust.
+    Sand,
+    /// Sunlight and leaves.
+    Leaves,
+}
+
+/// The gust a hero arrives in: it sweeps over the view left behind, and as it passes on
+/// downwind, the new one comes out of it.
 pub struct Front {
+    pub gust: Gust,
     landed: f64,
     opens: f64,
     /// Whether the renderer has kept the view left behind.
@@ -217,14 +227,31 @@ pub struct Front {
 }
 
 impl Front {
-    const GATHER_MS: f64 = 420.0;
-    const WHOLE_MS: f64 = 1500.0;
+    /// The last leaves are still falling a while after the view has cleared.
+    const FALL_MS: f64 = 3200.0;
 
-    pub fn new(now: f64) -> Self {
-        Self {
+    pub fn new(gust: Gust, now: f64) -> Self {
+        let mut front = Self {
+            gust,
             landed: now,
-            opens: now + Self::GATHER_MS + 40.0,
+            opens: now,
             kept: false,
+        };
+        front.opens += front.gather_ms() + 40.0;
+        front
+    }
+
+    fn gather_ms(&self) -> f64 {
+        match self.gust {
+            Gust::Sand => 420.0,
+            Gust::Leaves => 480.0,
+        }
+    }
+
+    fn whole_ms(&self) -> f64 {
+        match self.gust {
+            Gust::Sand => 1500.0,
+            Gust::Leaves => 1900.0,
         }
     }
 
@@ -233,18 +260,86 @@ impl Front {
         if loading > 0 && now < self.landed + 700.0 {
             self.opens = self.opens.max(now);
         }
-        now < self.landed + Self::WHOLE_MS
+        let gone = match self.gust {
+            Gust::Sand => self.whole_ms(),
+            Gust::Leaves => Self::FALL_MS,
+        };
+        now < self.landed + gone
     }
 
     /// How far it has come over the view, and how far it has passed on, 0 to 1 each.
     pub fn sweep(&self, now: f64) -> [f32; 2] {
         let part = |from: f64, to: f64| ((now - from) / (to - from)).clamp(0.0, 1.0) as f32;
         [
-            part(self.landed, self.landed + Self::GATHER_MS),
-            part(self.opens, self.landed + Self::WHOLE_MS),
+            part(self.landed, self.landed + self.gather_ms()),
+            part(self.opens, self.landed + self.whole_ms()),
         ]
     }
+
+    /// Over the finished world, `view` big in the interface's units: the leaves of
+    /// `ani/weather.ani` race in with the light, then slow down and fall. The nearer, the
+    /// larger and faster.
+    pub fn leaves(&self, gfx: &mut Gfx, f: &mut Frame, view: Vec2, now: f64) {
+        if self.gust != Gust::Leaves {
+            return;
+        }
+        let t = ((now - self.landed) / 1000.0) as f32;
+        let end = (Self::FALL_MS / 1000.0) as f32;
+        const LEAVES: u32 = 130;
+        // Red and orange maple and green leaves (`Leaf1` to `Leaf3`), and their pictures' sizes.
+        const KINDS: [(u32, f32); 3] = [(1, 64.0), (2, 32.0), (3, 32.0)];
+        let picture = |kind: u32, n: u32| format!("data/weather/leaf/{kind:02}/{n}.dds");
+        // All of them from the start, so none is missing as a leaf tumbles.
+        for (kind, _) in KINDS {
+            for n in 1..=24 {
+                gfx.texture_size(&picture(kind, n));
+            }
+        }
+        // How far the wind has blown by `t`, in views' heights: hard at first, then hardly.
+        let blown = |t: f32| 1.5 * (1.0 - (-2.6 * t).exp()) + 0.05 * t;
+        for i in 0..LEAVES {
+            let h = |k| hash(i + 9000, k);
+            // Drawn from far to near, and few are near.
+            let near = (i as f32 / LEAVES as f32).powi(3);
+            // Each is at home, somewhere in the view, at its own time.
+            let home = Vec2::new(1.1 * h(1) - 0.05, 1.1 * h(2) - 0.05) * view;
+            let at_home = 0.12 + 1.5 * h(3);
+            let way = LEAF_WIND
+                .normalize()
+                .rotate(Vec2::from_angle(0.5 * h(4) - 0.25));
+            let speed = view.y * (0.9 + 0.5 * h(5) + 1.3 * near);
+            let swing = (t * (2.0 + 2.0 * h(6)) + 6.28 * h(7)).sin();
+            let at = home
+                + way * speed * (blown(t) - blown(at_home))
+                + Vec2::new(swing * 16.0, 60.0 * (t - at_home).max(0.0)) * (1.0 + near);
+            let (kind, px) = KINDS[(h(8) * 3.0) as usize];
+            // Four tumbles of six pictures each; the second is the largest.
+            let tumble = if near > 0.2 { 1 } else { (h(9) * 4.0) as u32 };
+            let step = ((t * (9.0 + 6.0 * h(10))) as u32 + (h(11) * 6.0) as u32) % 6;
+            let half = px * (32.0 / px).sqrt() * (0.7 + 0.45 * h(12) + 1.5 * near);
+            if at.cmplt(Vec2::splat(-half)).any() || at.cmpgt(view + half).any() {
+                continue;
+            }
+            let shown = 1.0 - smooth(end - 1.4 + 0.5 * h(13), end - 0.5 + 0.5 * h(13), t);
+            let turn = Vec2::from_angle(6.28 * h(14) + swing * 0.5);
+            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .map(|(x, y)| at + turn.rotate(Vec2::new(x, y)) * half);
+            // Some catch the light.
+            let lit = 0.8 + 0.4 * h(15);
+            f.soft(
+                &picture(kind, tumble * 6 + step + 1),
+                Soft::Over,
+                &quad(
+                    corners,
+                    [lit, lit * 0.97, lit * 0.85, shown * (1.0 - 0.25 * near)],
+                ),
+            );
+        }
+    }
 }
+
+/// Which way the wind blows leaves, in screen axes; `canopy` in `gfx::FINISH` too.
+const LEAF_WIND: Vec2 = Vec2::new(-1.0, 0.62);
 
 /// Over everything in the world: grains streaking by on the wind (`CSand::Show` draws each as a
 /// few short lines), the nearer ones larger, faster and moving more as the view does.

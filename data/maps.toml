@@ -3,7 +3,7 @@
 # hurt each other there. `revive`: where its dead rise, else in Twin City. `exits`: a
 # portal's cell, the map it leads to, and the cell it lands on. `air`: the haze (rgba) over its
 # back layers, how dark the ground's shadow falls on them, the sun's direction on screen, and
-# the cells where sunbeams break through.
+# the cells where sunbeams break through. `leaves`: heroes arrive in sunlight and blown leaves.
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
@@ -233,6 +233,7 @@ effect = "BirthVillage"
 [phoenix_castle]
 art = "woods"
 clouds = true
+leaves = true
 revive = { map = "phoenix_castle", at = [193, 266] }
 air = { haze = [0.8, 0.9, 0.7, 0.12], shade = 0.8, sun = [-0.35, 1.0], glades = [[155, 247]] }
 exits = [

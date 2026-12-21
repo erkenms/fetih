@@ -850,7 +850,7 @@ pub struct Gfx {
     pub blur: f32,
     /// The gust a hero arrives in: how far it has come over the view left behind, and how far
     /// it has passed on over the new one.
-    pub front: Option<[f32; 2]>,
+    pub front: Option<(crate::air::Gust, [f32; 2])>,
     /// Whether the last frame's world is still in its target, rather than drawn straight out.
     finished: bool,
     /// Role cut-outs without alpha to coverage.
@@ -1665,7 +1665,7 @@ impl Gfx {
         });
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 80,
+            size: 96,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -2211,17 +2211,18 @@ impl Gfx {
         }
         let mut front = self.front;
         let left = self.targets.as_mut().unwrap();
-        if front.is_none_or(|[gathered, _]| gathered >= 1.0) {
+        if front.is_none_or(|(_, [gathered, _])| gathered >= 1.0) {
             left.left = None;
         } else if left.left.is_none() {
             // Nothing to sweep over: it has come already.
-            front = front.map(|[_, passed]| [1.0, passed]);
+            front = front.map(|(gust, [_, passed])| (gust, [1.0, passed]));
         }
         self.finished = layers.len() > 1
             && layers
                 .first()
                 .is_some_and(|(camera, _)| self.finish_on(camera));
-        let [gathered, passed] = front.unwrap_or([0.0; 2]);
+        let [gathered, passed] = front.map_or([0.0; 2], |(_, sweep)| sweep);
+        let leaves = front.is_some_and(|(gust, _)| gust == crate::air::Gust::Leaves);
         if let Some((camera, frame)) = layers.first() {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
@@ -2235,7 +2236,7 @@ impl Gfx {
             let sky_min_y = camera.origin.y * 2.0 - 2400.0 - WATER_SKY_PAD;
             let sky_span_x = size.0 as f32 / camera.scale + 2.0 * WATER_SKY_PAD;
             let sky_span_y = (size.1 as f32 / camera.scale) * 2.0 + 2.0 * WATER_SKY_PAD;
-            let scene: [f32; 20] = [
+            let scene: [f32; 24] = [
                 camera.origin.x,
                 camera.origin.y,
                 camera.scale,
@@ -2256,6 +2257,10 @@ impl Gfx {
                 sky_min_y,
                 1.0 / sky_span_x,
                 1.0 / sky_span_y,
+                f32::from(leaves),
+                0.0,
+                0.0,
+                0.0,
             ];
             self.queue
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
@@ -3233,6 +3238,8 @@ struct Scene {
     motion: vec4<f32>,
     /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
     sky: vec4<f32>,
+    /// Whether the arrival is in leaves rather than dust (> 0.5).
+    arrival: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
 
@@ -3420,6 +3427,106 @@ fn gust(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f
     return mix(col, vec3<f32>(1.0, 0.82, 0.54), racing * thin * 0.35);
 }
 
+fn scatter(p: vec2<f32>) -> vec4<f32> {
+    var q = fract(p.xyxy * vec4<f32>(0.1031, 0.1030, 0.0973, 0.1099));
+    q += dot(q, q.wzxy + 33.33);
+    return fract((q.xxyz + q.yzzw) * q.zywx);
+}
+
+/// How deep `p` is inside a maple leaf 1 from its stalk to its tip, and how far off its veins:
+/// five toothed lobes, the hindmost short, and a notch at the stalk.
+fn maple(p: vec2<f32>) -> vec2<f32> {
+    let a = atan2(p.x, p.y);
+    let turn = a / 1.05;
+    let off = abs(turn - clamp(round(turn), -2.0, 2.0));
+    let long = 1.0 - 0.13 * smoothstep(0.5, 1.1, abs(a)) - 0.32 * smoothstep(1.4, 2.1, abs(a));
+    let teeth = 0.07 * abs(fract(off * 5.0) - 0.5) * smoothstep(0.05, 0.2, off);
+    let lobe = mix(1.0, 0.40, pow(min(off * 2.0, 1.0), 0.62)) + teeth;
+    let r = length(p);
+    return vec2<f32>(long * lobe * smoothstep(3.3, 2.5, abs(a)) - r, off * r);
+}
+
+/// The leaves a hero arrives in: three depths of foliage, far to near, blow in from the sun's
+/// corner till they hide the view, the low sun shining through them, then blow on and leave
+/// its beams on the new one. `come` and `gone` as in `gust`.
+fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+    let p = px / size.y;
+    let wide = size.x / size.y;
+    let sun = vec2<f32>(0.80 * wide, -0.10);
+    let from_sun = p - sun;
+    let far = length(from_sun);
+    let glow = exp(-far * 1.5);
+    let wind = normalize(vec2<f32>(-1.0, 0.62));
+    // 0 at the corner the wind comes in at to 1 at the one it leaves by.
+    let reach = wide * -wind.x + wind.y;
+
+    // Beams fan out from the sun, and shift as the leaves above them do.
+    let a = atan2(from_sun.x, from_sun.y);
+    let beams = smoothstep(0.44, 0.72, layer(vec2<f32>(a * 0.42 + t * 0.012, 0.31 + t * 0.008))) * 0.65
+        + smoothstep(0.46, 0.70, layer(vec2<f32>(a * 1.3 - t * 0.02, 0.77))) * 0.35;
+    let light = smoothstep(0.0, 1.0, come) * (1.0 - smoothstep(0.15, 1.0, gone));
+    var col = mix(c, c * vec3<f32>(1.12, 1.02, 0.70), light);
+    let shine = vec3<f32>(1.0, 0.75, 0.32) * light * (0.55 * glow + beams * exp(-far * 0.9) * 0.75);
+    col += shine * (1.0 - 0.4 * col);
+
+    // The deep of the wood behind the leaves, dappled.
+    let across = dot(p - vec2<f32>(wide, 0.0), wind) / reach;
+    let ragged = (layer(p * 0.35 + 0.2) - 0.5) * 0.9;
+    let shut = smoothstep(0.0, 0.5, come * 2.3 - across - 0.55 + ragged)
+        * smoothstep(0.0, 0.5, across + 0.8 - gone * 2.6 + ragged);
+    if shut > 0.0 {
+        let dapple = smoothstep(0.42, 0.68, layer((p - wind * t * 0.10) * 0.55));
+        var deep = mix(vec3<f32>(0.020, 0.045, 0.010), vec3<f32>(0.22, 0.28, 0.045), dapple * (0.35 + glow));
+        deep += shine * 0.45;
+        col = mix(col, deep, shut);
+    }
+
+    for (var i = 0; i < 3; i++) {
+        let k = f32(i);
+        let cell = 0.15 + 0.085 * k;
+        let blur = 0.09 + 0.09 * k;
+        let drift = wind * t * (0.30 + 0.26 * k);
+        let q = (p - drift) / cell + k * 17.3;
+        let home = floor(q);
+        for (var n = 0; n < 9; n++) {
+            let id = home + vec2<f32>(f32(n % 3) - 1.0, f32(n / 3) - 1.0);
+            let h = scatter(id + k * 71.0);
+            let at = id + 0.5 + (h.xy - 0.5) * 0.7;
+            // Where it is in the sweep: each one opens, and later folds away, by itself.
+            let mid = (at - k * 17.3) * cell + drift;
+            let along = dot(mid - vec2<f32>(wide, 0.0), wind) / reach + (h.z - 0.5) * 0.35;
+            let grown = smoothstep(0.0, 0.45, come * 2.1 - along - 0.35 - 0.12 * k)
+                * smoothstep(0.0, 0.45, along + 0.75 - gone * (2.3 + 0.15 * k));
+            if grown <= 0.01 {
+                continue;
+            }
+            let turn = h.w * 6.28 + t * (h.x - 0.5) * 2.4;
+            let s = vec2<f32>(sin(turn), cos(turn));
+            let o = q - at;
+            // Tipped towards us or away, it looks narrower.
+            let tip = 0.62 + 0.38 * sin(t * 2.0 * (0.5 + h.y) + h.z * 6.28);
+            let r = vec2<f32>(dot(o, vec2<f32>(s.y, -s.x)) / tip, dot(o, s)) / (1.25 * grown);
+            if dot(r, r) > 1.44 {
+                continue;
+            }
+            let leaf = maple(r);
+            let solid = smoothstep(-blur * 0.5, blur, leaf.x);
+            if solid <= 0.004 {
+                continue;
+            }
+            // The sun comes through the blade, less along its veins; the nearer leaves are in shade.
+            let near_sun = exp(-length(mid - sun) * 1.15);
+            let vein = smoothstep(0.0, 0.05 + blur * 0.4, leaf.y);
+            let through = (0.05 + 1.7 * near_sun * near_sun + 0.35 * near_sun) * (0.45 + 1.1 * h.y) * mix(0.6, 1.0, vein) * (1.0 - 0.27 * k);
+            var blade = mix(vec3<f32>(0.30, 0.42, 0.045), vec3<f32>(0.78, 0.56, 0.07), h.x);
+            blade = mix(blade, vec3<f32>(0.85, 0.20, 0.035), step(0.72, h.w));
+            col = mix(col, blade * through + vec3<f32>(0.008, 0.016, 0.004), solid * min(grown * 1.6, 1.0));
+        }
+    }
+    // The beams fall past the leaves too.
+    return col + shine * shut * 0.16 * (1.0 - col);
+}
+
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(pos.xy);
@@ -3483,7 +3590,11 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
     }
     if come > 0.0 {
-        c = gust(c, pos.xy, size, t, come, gone);
+        if scene.arrival.x > 0.5 {
+            c = canopy(c, pos.xy, size, t, come, gone);
+        } else {
+            c = gust(c, pos.xy, size, t, come, gone);
+        }
     }
 
     // The grade works on display values.

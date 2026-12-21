@@ -4083,8 +4083,12 @@ impl Game {
         if self.curtain.as_ref().is_none_or(select::Curtain::open) {
             self.sound.update(&self.vfs, self.hero.cell, now);
             self.region_title.update(self.hero.cell, now);
-            let storm = self.sandstorm(now).max(self.front_strength(now));
-            self.sound.storm(&self.vfs, storm);
+            let arriving = self.front_strength(now);
+            let (wind, strength) = match &self.front {
+                Some(front) if front.gust == air::Gust::Leaves => ("sound/wind.wav", arriving),
+                _ => ("sound/sand.wav", self.sandstorm(now).max(arriving)),
+            };
+            self.sound.wind(&self.vfs, wind, strength);
         }
         self.fight(now, bow, ammo, range);
         self.cast_spell(now);
@@ -4451,10 +4455,15 @@ impl Game {
         }
     }
 
-    /// The hero has come from afar: on a sandstorm's map, in a gust.
+    /// The hero has come from afar: in a gust, on a map with sandstorms or leaves.
     fn arrive(&mut self, now: f64) {
-        self.front = (self.world.id.get().sandstorm.is_some() && self.gm.graphics.sand > 0.0)
-            .then(|| air::Front::new(now));
+        let map = self.world.id.get();
+        let gust = if map.leaves {
+            Some(air::Gust::Leaves)
+        } else {
+            (map.sandstorm.is_some() && self.gm.graphics.sand > 0.0).then_some(air::Gust::Sand)
+        };
+        self.front = gust.map(|gust| air::Front::new(gust, now));
     }
 
     /// How strong the gust the hero arrives in is now, 0 to 1.
@@ -4484,7 +4493,7 @@ impl Game {
                 front.kept = true;
                 gfx.keep_view();
             }
-            gfx.front = Some(front.sweep(now));
+            gfx.front = Some((front.gust, front.sweep(now))).filter(|(_, [_, gone])| *gone < 1.0);
         }
         let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         let far = editing && self.gm.editor.far();
@@ -5776,7 +5785,10 @@ impl Game {
         let sand = gfx
             .look()
             .sand
-            .max(gfx.front.map_or(0.0, |[come, gone]| come * (1.0 - gone)));
+            .max(match gfx.front {
+                Some((air::Gust::Sand, [come, gone])) => come * (1.0 - gone),
+                _ => 0.0,
+            });
         air::sand(gfx, f, (view_min, view_max), now / 1000.0, sand, |p| {
             self.world.dry(p)
         });
@@ -6008,6 +6020,9 @@ impl Game {
         );
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
+        if let Some(front) = &self.front {
+            front.leaves(gfx, &mut self.ui_frame, screen, now);
+        }
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);

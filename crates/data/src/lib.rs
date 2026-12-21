@@ -171,6 +171,8 @@ pub struct Map {
     pub peaceful: bool,
     pub clouds: bool,
     pub sandstorm: Option<Sandstorm>,
+    /// Heroes arrive in sunlight and blown leaves.
+    pub leaves: bool,
     pub music: Vec<MusicRegion>,
     pub titles: Vec<TitleRegion>,
     pub revive: Option<Place>,
@@ -1534,6 +1536,8 @@ struct RawMap {
     clouds: bool,
     sandstorm: Option<Sandstorm>,
     #[serde(default)]
+    leaves: bool,
+    #[serde(default)]
     music: Vec<MusicRegion>,
     #[serde(default)]
     titles: Vec<TitleRegion>,
@@ -1729,6 +1733,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             peaceful: m.peaceful,
             clouds: m.clouds,
             sandstorm: m.sandstorm.clone(),
+            leaves: m.leaves,
             music: m.music.clone(),
             titles: m.titles.clone(),
             cells: m.cells(key)?,

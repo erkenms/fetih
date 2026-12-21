@@ -42,8 +42,8 @@ pub struct Sound {
     music_gain: f32,
     effects_gain: f32,
     playing: Vec<Player>,
-    /// A sandstorm's wind.
-    storm: Option<Player>,
+    /// The wind blowing, and its file.
+    wind: Option<(&'static str, Player)>,
     region: Option<usize>,
     track: Option<Track>,
     impacts: HashMap<String, f64>,
@@ -74,7 +74,7 @@ impl Sound {
             music_gain: 1.,
             effects_gain: 1.,
             playing: Vec::new(),
-            storm: None,
+            wind: None,
             region: None,
             track: None,
             impacts: HashMap::new(),
@@ -121,24 +121,26 @@ impl Sound {
         self.track = None;
     }
 
-    /// Loops a sandstorm's wind as loud as it blows, 0 to 1; `CSandSys` plays `sand.wav` at
+    /// Loops the wind in `path` as loud as it blows, 0 to 1; `CSandSys` plays `sand.wav` at
     /// 20 to 140 of 255.
-    pub fn storm(&mut self, vfs: &Vfs, strength: f32) {
+    pub fn wind(&mut self, vfs: &Vfs, path: &'static str, strength: f32) {
         let Some(sink) = &self.sink else { return };
         if strength <= 0.0 {
-            self.storm = None;
+            self.wind = None;
             return;
         }
         let volume = self.effects_gain * strength * 90.0 / 255.0;
-        if let Some(player) = &self.storm {
+        if let Some((playing, player)) = &self.wind
+            && *playing == path
+        {
             player.set_volume(volume);
-        } else if let Some(bytes) = vfs.read("sound/sand.wav")
+        } else if let Some(bytes) = vfs.read(path)
             && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
         {
             let player = Player::connect_new(sink.mixer());
             player.set_volume(volume);
             player.append(source);
-            self.storm = Some(player);
+            self.wind = Some((path, player));
         }
     }
 
