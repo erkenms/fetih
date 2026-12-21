@@ -432,6 +432,7 @@ noble_queen = "Queen"
 # Market booths.
 booth = "Booth"
 booth_title = "%s's Booth"
+booth_start = "Would you like to start vending?"
 booth_number = "#%s"
 booth_bank = "Bank"
 booth_last = "Last Setup"

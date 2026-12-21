@@ -240,6 +240,19 @@ impl Npc {
                 .is_some_and(|(_, _, h)| h.covers(p))
     }
 
+    /// Anywhere on a booth: the box round its pole and flag, its carpet, and the number board
+    /// `CPlayer::ShowBoothNumber` hangs over it.
+    fn booth_covers(&self, p: Vec2) -> bool {
+        let board = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
+        self.booth.is_some()
+            && (self.hull.covers_box(p)
+                || self
+                    .carpet
+                    .as_ref()
+                    .is_some_and(|(_, _, h)| h.covers_box(p))
+                || (p.cmpge(board).all() && p.cmplt(board + Vec2::splat(64.0)).all()))
+    }
+
     pub fn greet(&mut self, now: f64, toward: Vec2) {
         if self.turning.is_none()
             && self.action != role::NPC_BLAZE
@@ -579,6 +592,15 @@ impl Online {
     pub fn npc_at(&self, p: Vec2) -> Option<usize> {
         nearest_at(&self.npcs, p, |npc| npc.covers(p), |npc| npc.pos)
     }
+
+    /// The booth under `p`, its seller included.
+    pub fn booth_at(&self, p: Vec2) -> Option<usize> {
+        let seller = self.peer_at(p).map(|i| self.peers[i].id);
+        self.npcs
+            .iter()
+            .position(|n| matches!((&n.booth_sign, seller), (Some((o, _)), Some(s)) if *o == s))
+            .or_else(|| nearest_at(&self.npcs, p, |n| n.booth_covers(p), |n| n.pos))
+    }
 }
 
 pub(crate) fn nearest_at<T>(
@@ -614,6 +636,7 @@ impl Game {
         self.ui.close_npc_dialog();
         self.ui.close_shop();
         self.ui.close_face();
+        self.ui.booth_ask = None;
         o.sent.cell = self.hero.cell;
     }
 

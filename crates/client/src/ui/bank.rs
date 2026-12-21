@@ -261,6 +261,11 @@ impl Ui {
             );
         }
         for (key, input, focus) in fields.into_iter().skip(usize::from(!editing)) {
+            let input = if focus == ChatFocus::BankSilver {
+                input.grouped()
+            } else {
+                input
+            };
             kit::fill(gfx, f, self.at(key).unwrap(), self.size(key), BLACK);
             self.draw_field(
                 gfx,
