@@ -1303,6 +1303,9 @@ impl Game {
         (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
         let mounted_changed = h.mounted != st.mounted;
         h.mounted = st.mounted;
+        if !h.mounted {
+            h.clear_mount_state();
+        }
         if h.vigor != st.vigor {
             (h.vigor, h.vigor_at) = (st.vigor, now);
         }
@@ -1323,6 +1326,7 @@ impl Game {
             self.hero.vigor = self.hero.vigor.min(self.hero.max_vigor);
         } else {
             self.hero.mounted = false;
+            self.hero.clear_mount_state();
             self.hero.max_vigor = 1000;
             self.hero.mount_speed = 1.0;
         }
@@ -2009,6 +2013,7 @@ impl Game {
         if (skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none()) && self.hero.mounted
         {
             self.hero.mounted = false;
+            self.hero.clear_mount_state();
             self.refresh_model();
         }
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
@@ -3596,6 +3601,16 @@ impl Game {
         ) {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
+        if !self.hero.airborne() && self.hero.wait_dismount {
+            self.hero.wait_dismount = false;
+            if self.hero.mounted
+                && !self.hero.dead()
+                && !self.hero.vortex(now)
+                && !self.status.held(now)
+            {
+                self.dismount_now();
+            }
+        }
         if self.hero.cell != prev
             && !displaced
             && let Some(portal) = self.world.portal(prev, self.hero.cell)
@@ -4701,6 +4716,7 @@ impl Game {
                     r_weapon_scale: 1.0,
                     upper: None,
                     mount: None,
+                    mount_offset: None,
                 };
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
@@ -4887,9 +4903,16 @@ impl Game {
                             draw_model(model, &pose, gfx, f)
                         };
                         reflect_role(f, first, pose.feet);
+                        let fx_pose = match pose.mount_offset {
+                            Some(_) => Pose {
+                                lift: model.last_rider_lift(),
+                                ..pose
+                            },
+                            None => Pose { ..pose },
+                        };
                         draw_role_effects(
                             model,
-                            &pose,
+                            &fx_pose,
                             &mut self.effects,
                             &self.vfs,
                             gfx,
@@ -5948,7 +5971,9 @@ impl Game {
         }
     }
 
-    /// Gets on the steed or off it at once, going on where the hero was going.
+    /// Gets on the steed or off it, going on where the hero was going.
+    /// Dismounting in mid-air waits for touchdown; mounting in mid-air brings the horse along
+    /// the ground while the rider drops onto the saddle.
     fn ride(&mut self, now: f64) {
         if self.hero.dead()
             || self.hero.vortex(now)
@@ -5957,21 +5982,40 @@ impl Game {
         {
             return;
         }
-        if !self.hero.mounted {
-            if self.ui.inv.steed().is_none() {
-                self.ui.notice("need_steed");
+        if self.hero.mounted {
+            if self.hero.airborne() {
+                self.hero.wait_dismount = !self.hero.wait_dismount;
                 return;
             }
-            self.hero.stop_gesture(now);
-            // The next blow would throw it off again.
-            if self.ui.inv.crop().is_none() {
-                self.target = None;
-                self.foe = None;
-                self.spell = None;
-            }
+            self.dismount_now();
+            return;
+        }
+        if self.ui.inv.steed().is_none() {
+            self.ui.notice("need_steed");
+            return;
+        }
+        self.hero.stop_gesture(now);
+        // The next blow would throw it off again.
+        if self.ui.inv.crop().is_none() {
+            self.target = None;
+            self.foe = None;
+            self.spell = None;
         }
         self.send_cast(skill::RIDING_ID, net::Aim::Me);
-        self.hero.mounted = !self.hero.mounted;
+        self.hero.wait_dismount = false;
+        self.hero.mounted = true;
+        if self.hero.airborne() {
+            self.hero.begin_air_mount(now, &self.world);
+        }
+        self.sync_steed();
+        self.refresh_model();
+        self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+    }
+
+    fn dismount_now(&mut self) {
+        self.send_cast(skill::RIDING_ID, net::Aim::Me);
+        self.hero.mounted = false;
+        self.hero.clear_mount_state();
         self.sync_steed();
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
@@ -6061,8 +6105,11 @@ impl Game {
     fn resolve(&self, b: Binding) -> Option<Action> {
         self.ui.prefs.action(b).or_else(|| {
             let action = self.ui.prefs.action(b.plain())?;
-            (b.shift() || matches!(action, Action::Step(_)) || (b.alt() && self.is_skill(action)))
-                .then_some(action)
+            (b.shift()
+                || matches!(action, Action::Step(_))
+                || (b.ctrl() && action == Action::Ride)
+                || (b.alt() && self.is_skill(action)))
+            .then_some(action)
         })
     }
 
@@ -6103,8 +6150,16 @@ impl Game {
         if let (Some(button), Some(pos)) = (self.held, mouse)
             && let Some(action) = self.resolve(Binding::new(button, mods))
             && action != Action::Turn
-            && (action != Action::Jump || !self.hero.busy())
         {
+            if action == Action::Jump {
+                if self.hero.airborne() || self.hero.busy_in_place() {
+                    self.hero.clear_walk_order();
+                    return;
+                }
+                if self.hero.busy() && !self.hero.has_walk_order() {
+                    return;
+                }
+            }
             self.steer_to(action, pos);
         }
     }
@@ -6746,6 +6801,7 @@ fn sheet_figure(
         r_weapon_scale: 1.0,
         upper: None,
         mount: None,
+        mount_offset: None,
     };
     let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
@@ -8986,6 +9042,256 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.hit(hit, Vec2::ZERO, 10.0);
     assert!(!game.hero.mounted && game.hero.busy());
     assert!(game.armed_xp.is_none());
+}
+
+#[test]
+fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+        id: 300172,
+        amount: 1,
+    });
+    game.hero.vigor = 1000;
+    let start = IVec2::new(300, 290);
+    game.hero.blink(&game.world, start, 0.0);
+    let dir = rules::geo::screen(Vec2::new(16.0, 0.0));
+    let mods = ModifiersState::CONTROL;
+
+    // Hold Ctrl+Left jump, then press G with Ctrl still held to mount mid-air.
+    game.mouse_press(MouseButton::Left, mods, Some(game.hero.pos + dir), 0.0);
+    game.update(0.0);
+    assert!(game.hero.airborne());
+    assert_eq!(game.hero.jump_dest(), Some(start + IVec2::new(16, 0)));
+
+    game.press_binding(Binding::new(Button::Key(KeyCode::KeyG), mods), None, 200.0);
+    game.release_button(Button::Key(KeyCode::KeyG));
+    assert!(game.hero.mounted, "Ctrl+G must mount while holding jump");
+    assert_eq!(game.held, Some(Button::Mouse(MouseButton::Left)));
+
+    // Brief Ctrl release while holding Left must not trap the hero in a walk once Ctrl returns.
+    game.steer(ModifiersState::empty(), Some(game.hero.pos + dir));
+    assert!(game.hero.has_walk_order());
+    game.steer(mods, Some(game.hero.pos + dir));
+    assert!(!game.hero.has_walk_order());
+
+    // Continue holding Ctrl+Left past landing: next jump still launches right at touchdown.
+    let mut now = 200.0;
+    let mut second = None;
+    for _ in 0..160 {
+        now += 16.0;
+        game.steer(mods, Some(game.hero.pos + dir));
+        game.update(now);
+        if game.hero.cell != start
+            && let Some(dest) = game.hero.jump_dest()
+        {
+            second = Some((game.hero.cell, dest));
+            break;
+        }
+    }
+    let (from, to) = second.expect("should immediately chain next jump");
+    assert_eq!(from, start + IVec2::new(16, 0));
+    assert!((to - from).as_vec2().length() >= 12.0);
+}
+
+#[test]
+fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+        id: 300000,
+        amount: 1,
+    });
+    game.hero.vigor = 1000;
+    game.hit(Hit::Ride, Vec2::ZERO, 0.0);
+    assert!(game.hero.mounted);
+
+    let origin = game.hero.cell;
+    let landing = origin + IVec2::new(7, 0);
+    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
+    game.hero.jump_to(landing);
+    game.update(0.0);
+    assert!(game.hero.airborne());
+
+    // First G mid-air queues dismount; hero stays mounted until touchdown.
+    assert!(!game.shortcut(KeyCode::KeyG, None, 100.0));
+    assert!(game.hero.mounted && game.hero.wait_dismount);
+    game.update(200.0);
+    assert!(game.hero.airborne() && game.hero.mounted);
+
+    // Second G mid-air cancels the queued dismount.
+    assert!(!game.shortcut(KeyCode::KeyG, None, 210.0));
+    assert!(game.hero.mounted && !game.hero.wait_dismount);
+    game.update(2000.0);
+    assert!(!game.hero.airborne() && game.hero.cell == landing);
+    assert!(game.hero.mounted, "toggled G must keep the hero mounted");
+
+    // Jump again and queue dismount once: dismounts right at touchdown.
+    let next = landing + IVec2::new(7, 0);
+    game.hero.jump_to(next);
+    game.update(2000.0);
+    assert!(game.hero.airborne());
+    assert!(!game.shortcut(KeyCode::KeyG, None, 2100.0));
+    assert!(game.hero.mounted && game.hero.wait_dismount);
+    game.update(4000.0);
+    assert!(!game.hero.airborne() && game.hero.cell == next);
+    assert!(!game.hero.mounted && !game.hero.wait_dismount);
+}
+
+#[test]
+fn mounting_in_mid_air_keeps_horse_grounded_and_drops_rider_to_saddle() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+        id: 300172,
+        amount: 1,
+    });
+    game.hero.vigor = 1000;
+    let origin = game.hero.cell;
+    let landing = origin + IVec2::new(7, 0);
+    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
+    game.hero.jump_to(landing);
+    game.update(0.0);
+    assert!(game.hero.airborne());
+
+    // Advance near peak of the jump and press G.
+    game.update(220.0);
+    assert!(game.hero.airborne() && game.hero.lift() > game.world.stacked(origin) as f32);
+    assert!(!game.shortcut(KeyCode::KeyG, None, 220.0));
+    assert!(game.hero.mounted);
+
+    let pose0 = game
+        .hero
+        .pose(220.0, &mut game.model, &game.vfs, &game.db);
+    let m0 = pose0.mount_offset.expect("air mount starts MountOffset");
+    assert!(m0.feet.length() > 50.0, "horse starts behind on ground");
+    assert_eq!(m0.horse_lift, 0.0, "horse must stay on the ground");
+    assert!(m0.rider_lift > 10.0, "rider starts airborne above horse");
+    assert!(m0.unmounted_rider, "rider keeps unmounted jump clip in mid-air");
+    assert_eq!(m0.alpha, 0.0);
+    assert!(pose0.mount.is_some());
+
+    // Building at fade-in skips opaque mount batches; horse fades in.
+    let (mut v, mut i, mut b) = (Vec::new(), Vec::new(), Vec::new());
+    game.model
+        .build(&pose0, &gfx::Graphics::default(), &mut v, &mut i, &mut b);
+    assert!(b.iter().any(|batch| !batch.shadow && batch.opaque == 0));
+
+    // Mid-drop: horse moves closer, fades to full opacity, still grounded.
+    game.update(360.0);
+    let pose1 = game
+        .hero
+        .pose(360.0, &mut game.model, &game.vfs, &game.db);
+    let m1 = pose1.mount_offset.expect("still dropping");
+    assert!(m1.feet.length() < m0.feet.length());
+    assert_eq!(m1.alpha, 1.0);
+    assert_eq!(m1.horse_lift, 0.0);
+
+    // Touchdown settles with a subtle dip, then clears completely.
+    game.update(760.0);
+    let pose_settle = game
+        .hero
+        .pose(760.0, &mut game.model, &game.vfs, &game.db);
+    if let Some(ms) = pose_settle.mount_offset {
+        assert_eq!(ms.feet, Vec2::ZERO);
+        assert!(ms.rider_lift <= 0.0);
+    }
+    game.update(2000.0);
+    let pose_done = game
+        .hero
+        .pose(2000.0, &mut game.model, &game.vfs, &game.db);
+    assert!(!game.hero.airborne() && game.hero.cell == landing);
+    assert!(pose_done.mount_offset.is_none());
+    assert!(pose_done.mount.is_none());
+}
+
+#[test]
+fn somersault_classes_keep_exact_mid_air_body_pose_on_air_mount() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    let cases = [
+        ("ninja", 3, 130300, 601309, Some(601309)),
+        ("monk", 4, 136299, 610429, Some(610429)),
+        ("pirate", 3, 130300, 611309, None),
+    ];
+    for (name, body, armor, right, left) in cases {
+        game.hero.body = body;
+        game.hero.mounted = false;
+        game.hero.vigor = 1000;
+        game.ui.inv.worn[Gear::Body as usize] = Some(Stack {
+            id: armor,
+            amount: 1,
+        });
+        game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+            id: right,
+            amount: 1,
+        });
+        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack { id, amount: 1 });
+        game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+            id: 300172,
+            amount: 1,
+        });
+        let origin = IVec2::new(300, 290);
+        game.hero.blink(&game.world, origin, 0.0);
+        game.refresh_model();
+        let landing = origin + IVec2::new(8, 0);
+        game.hero.jump_to(landing);
+        game.update(0.0);
+        game.update(240.0);
+        assert!(game.hero.airborne(), "{name}");
+
+        let before_pose = game
+            .hero
+            .pose(240.0, &mut game.model, &game.vfs, &game.db);
+        let (mut bv, mut bi, mut bb) = (Vec::new(), Vec::new(), Vec::new());
+        game.model.build(
+            &before_pose,
+            &gfx::Graphics::default(),
+            &mut bv,
+            &mut bi,
+            &mut bb,
+        );
+        let before_lit: Vec<_> = bb.iter().filter(|b| !b.shadow).collect();
+        let before_lit_min_y = before_lit
+            .iter()
+            .flat_map(|b| &bi[b.first as usize..(b.first + b.count) as usize])
+            .map(|&idx| bv[idx as usize].pos[1])
+            .fold(f32::INFINITY, f32::min);
+        let before_label_y = game.hero.bubble_world_pos().y;
+
+        assert!(!game.shortcut(KeyCode::KeyG, None, 240.0), "{name}");
+        assert!(game.hero.mounted, "{name}");
+        let after_pose = game
+            .hero
+            .pose(240.0, &mut game.model, &game.vfs, &game.db);
+        let m = after_pose.mount_offset.expect("air mount offset");
+        assert!(m.unmounted_rider, "{name}");
+        let (mut av, mut ai, mut ab) = (Vec::new(), Vec::new(), Vec::new());
+        game.model.build(
+            &after_pose,
+            &gfx::Graphics::default(),
+            &mut av,
+            &mut ai,
+            &mut ab,
+        );
+        let after_label_y = game.hero.bubble_world_pos().y;
+        assert!(
+            (after_label_y - before_label_y).abs() < 0.01,
+            "{name} label moved: {before_label_y} -> {after_label_y}"
+        );
+        // The mount pushes its batches first; the trailing `before_lit.len()` lit batches are the rider.
+        let after_lit: Vec<_> = ab.iter().filter(|b| !b.shadow).collect();
+        let rider_batches = &after_lit[after_lit.len() - before_lit.len()..];
+        let after_lit_min_y = rider_batches
+            .iter()
+            .flat_map(|b| &ai[b.first as usize..(b.first + b.count) as usize])
+            .map(|&idx| av[idx as usize].pos[1])
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            (after_lit_min_y - before_lit_min_y).abs() < 0.01,
+            "{name} somersault shifted vertically: {before_lit_min_y} -> {after_lit_min_y}"
+        );
+    }
 }
 
 #[test]

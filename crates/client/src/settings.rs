@@ -88,6 +88,9 @@ impl Binding {
     pub fn alt(self) -> bool {
         self.modifier == Modifier::Alt
     }
+    pub fn ctrl(self) -> bool {
+        self.modifier == Modifier::Ctrl
+    }
 
     fn allowed(self) -> bool {
         match self.button {

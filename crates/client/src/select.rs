@@ -835,6 +835,7 @@ impl Select {
                     r_weapon_scale: 1.0,
                     upper: None,
                     mount: None,
+                    mount_offset: None,
                 };
                 let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, shown, false);
                 crate::draw_role_effects(

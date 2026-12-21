@@ -179,6 +179,7 @@ impl Npc {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_offset: None,
         };
         let mut verts = Vec::new();
         let mut idx = Vec::new();
@@ -304,6 +305,7 @@ impl Npc {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_offset: None,
         }
     }
 }
@@ -1652,7 +1654,13 @@ impl Game {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
+                    let was_mounted = p.hero.mounted;
                     p.hero.mounted = effects.mounted;
+                    if effects.mounted && !was_mounted && p.hero.airborne() {
+                        p.hero.begin_air_mount(now, &self.world);
+                    } else if !effects.mounted {
+                        p.hero.clear_mount_drop();
+                    }
                     p.hero.mount_speed = effects.mount_speed;
                 }
             }
@@ -1791,8 +1799,15 @@ impl Game {
                 if let Some(p) = o.peer_mut(id)
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
+                    let was_mounted = p.hero.mounted;
+                    let now_mounted = look.mount.is_some();
                     p.model = model;
-                    p.hero.mounted = look.mount.is_some();
+                    p.hero.mounted = now_mounted;
+                    if now_mounted && !was_mounted && p.hero.airborne() {
+                        p.hero.begin_air_mount(now, &self.world);
+                    } else if !now_mounted {
+                        p.hero.clear_mount_drop();
+                    }
                     if look.is_ghost() {
                         p.hero.haunt(now);
                     }

@@ -220,6 +220,28 @@ pub enum Travel {
     Charge,
 }
 
+/// Mid-air mount transition: the horse arrives along the ground while the rider drops onto the saddle.
+#[derive(Clone, Copy)]
+struct MountDrop {
+    /// Initial screen offset from the hero's ground position to the horse (behind along the jump).
+    lead: Vec2,
+    start: f64,
+    /// Duration of the horse gallop-in (matches remaining jump time, at least `MOUNT_DROP_MIN_MS`).
+    duration: f32,
+    /// Remaining jump time when mounting started.
+    jump_rem: f32,
+    /// Rider's height above ground when mounting started (used when `jump_rem < duration`).
+    start_arc: f32,
+    mount_action: u32,
+}
+
+const MOUNT_DROP_MIN_MS: f32 = 240.0;
+const MOUNT_DROP_FADE_MS: f32 = 90.0;
+const MOUNT_DROP_SETTLE_MS: f32 = 160.0;
+const MOUNT_DROP_SPEED: f32 = 0.44;
+const MOUNT_DROP_MIN_DIST: f32 = 110.0;
+const MOUNT_DROP_MAX_DIST: f32 = 220.0;
+
 pub struct Hero {
     pub name: String,
     pub profession: Profession,
@@ -249,6 +271,9 @@ pub struct Hero {
     /// What the tree and a slow make of its walking and running speed.
     pub pace: f32,
     pub mounted: bool,
+    /// Player asked to dismount while airborne; hold until touchdown.
+    pub wait_dismount: bool,
+    mount_drop: Option<MountDrop>,
     pub vigor: u32,
     /// When the server last changed `vigor`, when the hero last stepped, struck or cast, and
     /// the vigor the bar shows, which eases to the vigor there is.
@@ -361,6 +386,8 @@ impl Hero {
             haste_scale: 1.0,
             pace: 1.0,
             mounted: false,
+            wait_dismount: false,
+            mount_drop: None,
             vigor: 1000,
             vigor_at: 0.0,
             busy_at: 0.0,
@@ -521,6 +548,7 @@ impl Hero {
         self.ground = h;
         self.last_update = now;
         self.last_mount_stride = None;
+        self.clear_mount_state();
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -618,6 +646,62 @@ impl Hero {
         matches!(self.act, Act::Jump { .. })
     }
 
+    /// Starts the grounded horse arrival transition while the hero is mid-jump.
+    pub fn begin_air_mount(&mut self, now: f64, world: &World) {
+        let Act::Jump {
+            origin,
+            to,
+            start,
+            ms,
+            ..
+        } = self.act
+        else {
+            return;
+        };
+        let rem = ((start + f64::from(ms)) - now).max(0.0) as f32;
+        let duration = rem.max(MOUNT_DROP_MIN_MS);
+        let end = world.cell_to_world(to);
+        let delta = end - origin;
+        let dir = if delta.length_squared() > 1.0 {
+            delta.normalize()
+        } else {
+            let rad = self.facing.to_radians();
+            Vec2::new(rad.sin(), -rad.cos())
+        };
+        let dist = (duration * MOUNT_DROP_SPEED).clamp(MOUNT_DROP_MIN_DIST, MOUNT_DROP_MAX_DIST);
+        self.mount_drop = Some(MountDrop {
+            lead: -dir * dist,
+            start: now,
+            duration,
+            jump_rem: rem,
+            start_arc: (self.lift - self.ground).max(0.0),
+            mount_action: CHARGE,
+        });
+    }
+
+    pub fn clear_mount_drop(&mut self) {
+        self.mount_drop = None;
+    }
+
+    pub fn clear_mount_state(&mut self) {
+        self.wait_dismount = false;
+        self.mount_drop = None;
+    }
+
+    pub fn has_walk_order(&self) -> bool {
+        self.chasing.is_none() && (self.goal.is_some() || !self.route.is_empty())
+    }
+
+    pub fn clear_walk_order(&mut self) {
+        if self.chasing.is_none() {
+            self.goal = None;
+            self.route.clear();
+            self.planned = None;
+            self.searched = None;
+            self.charge = false;
+        }
+    }
+
     /// The points still to walk or jump through, the last one the goal.
     pub fn trail(&self, world: &World) -> Vec<Vec2> {
         let hops = self.hops.iter().map(|&c| world.cell_to_world(c));
@@ -627,7 +711,8 @@ impl Hero {
     /// Steady height above the lifted feet for overhead name and speech bubble, measured across
     /// bodies 1..=4 so animations (quiver reach, mounted charge) never bounce the label.
     pub fn bubble_world_pos(&self) -> Vec2 {
-        let height = match (self.mounted, &self.act) {
+        let mounted = self.mounted && !(self.airborne() && self.mount_drop.is_some());
+        let height = match (mounted, &self.act) {
             (true, Act::Jump { .. }) => 214.0,
             (true, Act::Gesture { action: SIT, .. }) => 130.0,
             (true, _) => 180.0,
@@ -754,6 +839,7 @@ impl Hero {
         self.halt();
         self.queued_turn = None;
         self.consume_xp(now);
+        self.clear_mount_state();
         (self.died, self.ghost) = (Some(now), false);
         self.act = Act::Dead { since: now };
     }
@@ -1161,6 +1247,11 @@ impl Hero {
             let predicted = self.xp_shown + step;
             predicted + (target - predicted) * (elapsed / 600.0).min(1.0)
         };
+        if let Some(drop) = self.mount_drop
+            && now - drop.start >= f64::from(drop.duration + MOUNT_DROP_SETTLE_MS)
+        {
+            self.mount_drop = None;
+        }
         if let Act::Dead { .. } = self.act {
             self.follow(now, world);
             return None;
@@ -1209,6 +1300,10 @@ impl Hero {
                 _ => None,
             };
             self.act = Act::Stand { since: now };
+            if self.wait_dismount {
+                self.follow(now, world);
+                return None;
+            }
             if let Some(action) = landing {
                 let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
                 self.act = Act::Attack {
@@ -1786,6 +1881,48 @@ impl Hero {
         let vortex = self.vortex(now);
         let mut upper = None;
         let mut mount_pose = None;
+        let mut mount_offset = None;
+        if self.mounted
+            && let Some(drop) = self.mount_drop
+        {
+            let elapsed = (now - drop.start).max(0.0) as f32;
+            if elapsed < drop.duration {
+                let s = (elapsed / drop.duration).clamp(0.0, 1.0);
+                let inv = 1.0 - s;
+                let ease = 1.0 - inv * inv * inv;
+                let fade = (elapsed / MOUNT_DROP_FADE_MS).clamp(0.0, 1.0);
+                let alpha = fade * fade * (3.0 - 2.0 * fade);
+                let arc_h = if self.airborne() && elapsed <= drop.jump_rem {
+                    (self.lift - self.ground).max(0.0)
+                } else {
+                    drop.start_arc.max(24.0) * (1.0 - s * s)
+                };
+                let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
+                mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
+                mount_offset = Some(role::MountOffset {
+                    feet: drop.lead * (1.0 - ease),
+                    alpha,
+                    horse_lift: 0.0,
+                    rider_lift: arc_h,
+                    unmounted_rider: self.airborne() && elapsed <= drop.jump_rem,
+                    drop_t: s,
+                });
+            } else {
+                let after = elapsed - drop.duration;
+                if after < MOUNT_DROP_SETTLE_MS {
+                    let b = (after / MOUNT_DROP_SETTLE_MS).clamp(0.0, 1.0);
+                    let settle = -6.0 * (PI * b).sin() * (1.0 - b * 0.55);
+                    mount_offset = Some(role::MountOffset {
+                        feet: Vec2::ZERO,
+                        alpha: 1.0,
+                        horse_lift: settle * 0.4,
+                        rider_lift: settle,
+                        unmounted_rider: false,
+                        drop_t: 1.0,
+                    });
+                }
+            }
+        }
         let (action, frame) = if vortex && !self.dead() && model.clip(vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(vfs, db, 912).max(1) as f32;
@@ -1951,6 +2088,12 @@ impl Hero {
             (action, frame)
         };
         model.clip(vfs, db, action);
+        if let Some((m_act, _)) = mount_pose {
+            model.clip(vfs, db, m_act);
+        }
+        if mount_offset.is_some_and(|m| m.unmounted_rider) {
+            model.ensure_air_jump_clip(vfs, db);
+        }
         Pose {
             action,
             frame,
@@ -1962,6 +2105,7 @@ impl Hero {
             r_weapon_scale: self.r_weapon_scale,
             upper,
             mount: mount_pose,
+            mount_offset,
         }
     }
 
@@ -1984,6 +2128,7 @@ impl Hero {
     /// Breaks off its jump over `cell`, still as high as it is, for a motion to carry on from.
     pub fn cut_jump(&mut self, cell: IVec2, now: f64) {
         self.halt();
+        self.mount_drop = None;
         self.cell = cell;
         self.act = Act::Stand { since: now };
     }

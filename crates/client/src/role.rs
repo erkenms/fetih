@@ -365,6 +365,8 @@ pub struct Model {
     clips: HashMap<u32, Option<Clip>>,
     /// Unarmed stand (stance 0, action 100) cached for dangling so crossed-arm stances open up.
     hold_tracks: Option<Option<Vec<Motion>>>,
+    /// Unmounted jump clip (action 130) used while a rider finishes a mid-air jump onto a horse.
+    air_jump_clip: Option<Option<Clip>>,
     dummies: HashMap<String, Mat4>,
     scratch: Vec<Mat4>,
     smooth_scratch: SmoothScratch,
@@ -374,6 +376,8 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
+    /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
+    last_rider_lift: f32,
 }
 
 impl Model {
@@ -429,6 +433,7 @@ impl Model {
             mount,
             clips: HashMap::new(),
             hold_tracks: None,
+            air_jump_clip: None,
             dummies: HashMap::new(),
             scratch: Vec::new(),
             smooth_scratch: SmoothScratch::default(),
@@ -436,6 +441,7 @@ impl Model {
             heights: Vec::new(),
             gaze: 0.0,
             dangle: None,
+            last_rider_lift: 0.0,
         })
     }
 
@@ -513,6 +519,7 @@ impl Model {
             mount: Vec::new(),
             clips,
             hold_tracks: None,
+            air_jump_clip: None,
             dummies: HashMap::new(),
             scratch: Vec::new(),
             smooth_scratch: SmoothScratch::default(),
@@ -520,6 +527,7 @@ impl Model {
             heights: Vec::new(),
             gaze: 0.0,
             dangle: None,
+            last_rider_lift: 0.0,
         })
     }
 
@@ -611,11 +619,11 @@ impl Model {
         self.load_clip(vfs, db, action)
     }
 
-    fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
-        let (look, stance) = (self.look, self.stance);
+    fn stand_in(&self, db: &RoleDb, action: u32) -> Option<(u32, u32)> {
+        let stance = self.stance;
         // `C3DRoleDataX::GetBodyMotionTransIndex`: what stands in for a motion a weapon lacks.
         // Bodies without weapons do without, so that a monster falls back to a motion it has.
-        let stand_in = match (stance, action) {
+        match (stance, action) {
             (0, _) => None,
             // 5939 keeps Twilight Dance and Shadow Clone only in 679.
             (678, 951) | (672, 953) => Some((679, action)),
@@ -626,7 +634,12 @@ impl Model {
                 .motion_stances
                 .get(&(stance * 10_000 + action))
                 .map(|key| (key / 10_000, key % 10_000)),
-        };
+        }
+    }
+
+    fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
+        let (look, stance) = (self.look, self.stance);
+        let stand_in = self.stand_in(db, action);
         self.clips
             .entry(action)
             .or_insert_with(|| {
@@ -723,6 +736,36 @@ impl Model {
         self.hold_tracks = Some(tracks);
     }
 
+    /// Loads the unmounted jump clip (130) so classes that somersault (ninja, monk, pirate)
+    /// finish their flip cleanly when mounting in mid-air.
+    pub fn ensure_air_jump_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
+        if self.mount_id.is_none() || self.air_jump_clip.is_some() {
+            return;
+        }
+        let (look, stance) = (self.look, self.stance);
+        let stand_in = self.stand_in(db, 130);
+        let clip = [(stance, 130)]
+            .into_iter()
+            .chain(stand_in)
+            .chain([(0, 130)])
+            .find_map(|(s, a)| {
+                let path = db.motion_path(look, s, a, None)?;
+                C3::parse(&vfs.read(path)?).ok()
+            })
+            .and_then(|c3| {
+                let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
+                let weapon = |id| db.weapon_motion(vfs, look, id, 130, 130, false);
+                Some(Clip {
+                    frames,
+                    tracks: c3.motions,
+                    mount: Vec::new(),
+                    right: weapon(self.right_id),
+                    left: weapon(self.left_id),
+                })
+            });
+        self.air_jump_clip = Some(clip);
+    }
+
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
         let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
         let i = self.body.iter().position(|sm| sm.lower == hand)?;
@@ -757,6 +800,10 @@ impl Model {
     }
 
     /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.
+    pub fn last_rider_lift(&self) -> f32 {
+        self.last_rider_lift
+    }
+
     pub fn build(
         &mut self,
         pose: &Pose,
@@ -769,6 +816,11 @@ impl Model {
         let light =
             Mat4::from_rotation_z(-pose.facing_deg.to_radians()).transform_point3(SHADOW_LIGHT);
         let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
+        let mount_offset = pose.mount_offset.filter(|_| !self.mount.is_empty());
+        let air_clip = mount_offset
+            .filter(|m| m.unmounted_rider)
+            .and_then(|_| self.air_jump_clip.as_ref().and_then(Option::as_ref));
+        let rider_clip = air_clip.or(clip);
         let mut scratch = std::mem::take(&mut self.scratch);
 
         let stand = self.clips.get(&100).and_then(Option::as_ref);
@@ -780,7 +832,7 @@ impl Model {
         let body_clip = |i: usize| {
             hold_tracks
                 .and_then(|t| t.get(i))
-                .or_else(|| clip.and_then(|c| c.tracks.get(i)))
+                .or_else(|| rider_clip.and_then(|c| c.tracks.get(i)))
                 .or_else(|| stand.and_then(|c| c.tracks.get(i)))
         };
         let upper = pose
@@ -887,15 +939,23 @@ impl Model {
         };
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(&SubMesh, Option<&Motion>, Option<&Motion>, Mat4, f32, f32, bool)> =
-            Vec::new();
+        let mut groups: Vec<(
+            &SubMesh,
+            Option<&Motion>,
+            Option<&Motion>,
+            Mat4,
+            f32,
+            f32,
+            bool,
+            bool,
+        )> = Vec::new();
         let sample_frame = if hold_tracks.is_some() {
             0.0
         } else {
             pose.frame
         };
-        let body_root = if self.mount.is_empty() {
-            Mat4::IDENTITY
+        let (body_root, saddle_px) = if self.mount.is_empty() {
+            (Mat4::IDENTITY, 0.0)
         } else {
             let (mount_clip, mount_frame) = match pose.mount {
                 Some((action, frame)) => (
@@ -904,18 +964,49 @@ impl Model {
                 ),
                 None => (clip, pose.frame),
             };
-            let root = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
+            let mroot = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
+            let saddle = if air_clip.is_some() {
+                let sw = view.transform_point3(mroot.w_axis.truncate());
+                (-sw.z * pose.scale).max(0.0)
+            } else {
+                0.0
+            };
+            let root = if air_clip.is_some() {
+                Mat4::IDENTITY
+            } else {
+                mroot
+            };
             for (local_i, sm) in &self.mount {
                 let motion = mount_clip
                     .and_then(|c| c.mount.get(*local_i))
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, None, Mat4::IDENTITY, 0.0, mount_frame, false));
+                    groups.push((
+                        sm,
+                        motion,
+                        None,
+                        Mat4::IDENTITY,
+                        0.0,
+                        mount_frame,
+                        false,
+                        true,
+                    ));
                 }
             }
-            root
+            (root, saddle)
         };
+        let rider_extra = match mount_offset {
+            Some(m) if air_clip.is_some() => {
+                // Keep the unmounted rider from sinking through the horse's belly on the final
+                // frames of descent; ramp the floor from 0 so there is zero pop when G is pressed.
+                let floor = saddle_px * 0.55 * m.drop_t * m.drop_t;
+                m.rider_lift.max(floor)
+            }
+            Some(m) => m.rider_lift,
+            None => 0.0,
+        };
+        self.last_rider_lift = pose.ground + rider_extra;
         let mut dangle_deltas: Option<Vec<Mat4>> = None;
         for (i, sm) in self.body.iter().enumerate() {
             if sm.dummy {
@@ -923,7 +1014,7 @@ impl Model {
                     sample(tracks.get(i).or(sm.own_motion.as_ref()), 0.0, &mut scratch);
                     scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
                 } else {
-                    let lower_m = dummy_matrix(sm, clip, stand, i, pose.frame, &mut scratch);
+                    let lower_m = dummy_matrix(sm, rider_clip, stand, i, pose.frame, &mut scratch);
                     if let Some((u, uclip)) = upper {
                         let upper_m =
                             dummy_matrix(sm, Some(uclip), stand, i, u.frame, &mut scratch);
@@ -945,6 +1036,7 @@ impl Model {
                     0.0,
                     sample_frame,
                     true,
+                    false,
                 ));
             }
         }
@@ -986,6 +1078,7 @@ impl Model {
                 HEAD_DEPTH_BIAS,
                 pose.frame,
                 false,
+                false,
             )
         }));
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -1003,14 +1096,14 @@ impl Model {
                 "l_weapon",
                 &self.left,
                 left,
-                clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
+                rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
                 upper.map(|(_, c)| &c.left),
             ),
             (
                 "r_weapon",
                 &self.right,
                 hand,
-                clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
+                rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
                 upper.map(|(_, c)| &c.right),
             ),
         ];
@@ -1024,7 +1117,16 @@ impl Model {
                     .and_then(|tracks| tracks.get(i))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, upper_motion, root, 0.0, pose.frame, false));
+                    groups.push((
+                        sm,
+                        motion,
+                        upper_motion,
+                        root,
+                        0.0,
+                        pose.frame,
+                        false,
+                        false,
+                    ));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
@@ -1035,74 +1137,76 @@ impl Model {
         }
         self.dummies = dummies;
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
-        let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
+        let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
             .iter()
-            .filter_map(|&(sm, motion, upper_motion, parent, depth_bias, f, is_body)| {
-                let texture = sm.texture.as_deref()?;
-                sample_skin(motion, f, sm.mesh.initial, &mut scratch);
-                if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
-                    sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
-                    if scratch.len() == upper_scratch.len() {
-                        if is_body {
-                            if let Some(rig) = &upper_rig {
-                                let lower_copy = hip_turn.as_ref().map(|_| scratch.clone());
-                                if let Some(ht) = &hip_turn {
-                                    // Rotate root, pelvis, waist, and skirt to follow the spin.
-                                    for (b, lb) in scratch.iter_mut().enumerate() {
-                                        if rig.is_hip_or_skirt(b) {
-                                            *lb = ht.rot * *lb;
+            .filter_map(
+                |&(sm, motion, upper_motion, parent, depth_bias, f, is_body, is_mount)| {
+                    let texture = sm.texture.as_deref()?;
+                    sample_skin(motion, f, sm.mesh.initial, &mut scratch);
+                    if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
+                        sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
+                        if scratch.len() == upper_scratch.len() {
+                            if is_body {
+                                if let Some(rig) = &upper_rig {
+                                    let lower_copy = hip_turn.as_ref().map(|_| scratch.clone());
+                                    if let Some(ht) = &hip_turn {
+                                        // Rotate root, pelvis, waist, and skirt to follow the spin.
+                                        for (b, lb) in scratch.iter_mut().enumerate() {
+                                            if rig.is_hip_or_skirt(b) {
+                                                *lb = ht.rot * *lb;
+                                            }
+                                        }
+                                        if let Some(lower) = &lower_copy {
+                                            ht.apply_legs(lower, &mut scratch);
                                         }
                                     }
-                                    if let Some(lower) = &lower_copy {
-                                        ht.apply_legs(lower, &mut scratch);
+                                    for (b, (lb, ub)) in scratch
+                                        .iter_mut()
+                                        .zip(upper_scratch.iter())
+                                        .enumerate()
+                                    {
+                                        let w = rig.upper_weight(b, u.weight);
+                                        if w > 0.0 {
+                                            let pivot = upper_pivots
+                                                .as_deref()
+                                                .and_then(|p| p.get(b).copied().flatten());
+                                            *lb = blend_mat(*lb, upper_shift * *ub, w, pivot);
+                                        }
                                     }
                                 }
-                                for (b, (lb, ub)) in scratch
-                                    .iter_mut()
-                                    .zip(upper_scratch.iter())
-                                    .enumerate()
-                                {
-                                    let w = rig.upper_weight(b, u.weight);
-                                    if w > 0.0 {
-                                        let pivot = upper_pivots
-                                            .as_deref()
-                                            .and_then(|p| p.get(b).copied().flatten());
-                                        *lb = blend_mat(*lb, upper_shift * *ub, w, pivot);
-                                    }
+                            } else {
+                                for (lb, ub) in scratch.iter_mut().zip(upper_scratch.iter()) {
+                                    *lb = blend_mat(*lb, *ub, u.weight, None);
                                 }
-                            }
-                        } else {
-                            for (lb, ub) in scratch.iter_mut().zip(upper_scratch.iter()) {
-                                *lb = blend_mat(*lb, *ub, u.weight, None);
                             }
                         }
                     }
-                }
-                if is_body && let Some(deltas) = &dangle_deltas {
-                    for (b, d) in scratch.iter_mut().zip(deltas) {
-                        *b = *d * *b;
+                    if is_body && let Some(deltas) = &dangle_deltas {
+                        for (b, d) in scratch.iter_mut().zip(deltas) {
+                            *b = *d * *b;
+                        }
                     }
-                }
-                if self.gaze != 0.0 {
-                    turn_head(sm, self.gaze, &mut scratch);
-                }
-                let world: Vec<Vec3> = sm
-                    .mesh
-                    .vertices
-                    .iter()
-                    .map(|v| parent.transform_point3(skin(&scratch, sm.mesh.initial, v)))
-                    .collect();
-                Some((sm, texture, depth_bias, world))
-            })
+                    if self.gaze != 0.0 {
+                        turn_head(sm, self.gaze, &mut scratch);
+                    }
+                    let world: Vec<Vec3> = sm
+                        .mesh
+                        .vertices
+                        .iter()
+                        .map(|v| parent.transform_point3(skin(&scratch, sm.mesh.initial, v)))
+                        .collect();
+                    Some((sm, texture, depth_bias, is_mount, world))
+                },
+            )
             .collect();
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
             let low = skinned
                 .iter()
-                .flat_map(|(_, _, _, w)| w.iter().map(|v| v.z))
+                .flat_map(|(_, _, _, _, w)| w.iter().map(|v| v.z))
                 .fold(f32::MIN, f32::max);
             if low > f32::MIN {
-                for (_, _, _, world) in &mut skinned {
+                for (_, _, _, _, world) in &mut skinned {
                     for v in world {
                         v.z -= low;
                     }
@@ -1116,7 +1220,40 @@ impl Model {
         let mut heights = std::mem::take(&mut self.heights);
         let mut smooth_scratch = std::mem::take(&mut self.smooth_scratch);
         for shadow in [true, false] {
-            for (sm, texture, depth_bias, world_verts) in &skinned {
+            for (sm, texture, depth_bias, is_mount, world_verts) in &skinned {
+                let (part_feet, part_lift, part_jump, part_slide, alpha) =
+                    if let Some(m) = mount_offset {
+                        if *is_mount {
+                            if shadow && m.alpha < 0.25 {
+                                continue;
+                            }
+                            let pj = m.horse_lift.max(0.0) / pose.scale;
+                            (
+                                pose.feet + m.feet,
+                                pose.ground + m.horse_lift,
+                                pj,
+                                Vec2::new(light.x, light.y) * (pj / light.z),
+                                m.alpha,
+                            )
+                        } else {
+                            let pj = rider_extra.max(0.0) / pose.scale;
+                            (
+                                pose.feet,
+                                pose.ground + rider_extra,
+                                pj,
+                                Vec2::new(light.x, light.y) * (pj / light.z),
+                                1.0,
+                            )
+                        }
+                    } else {
+                        (pose.feet, pose.lift, jump, slide, 1.0)
+                    };
+                let depth_delta = if mount_offset.is_some() {
+                    -(part_feet.y - pose.feet.y) * 3f32.sqrt()
+                        - (part_lift - pose.lift) / 3f32.sqrt()
+                } else {
+                    0.0
+                };
                 view_pos.clear();
                 heights.clear();
                 for &world in world_verts {
@@ -1124,25 +1261,26 @@ impl Model {
                         // Standing, the shadow is cast from the client's light 1000 up; lifted off
                         // the ground (a jump), it slides away as under the sun instead of swelling
                         // as that near light would make it.
-                        heights.push(((-world.z + jump) / 220.0).clamp(0.0, 1.0));
+                        heights.push(((-world.z + part_jump) / 220.0).clamp(0.0, 1.0));
                         let s = -light.z / (world.z - light.z).max(1.0);
                         let q = light + (world - light) * s;
-                        Vec3::new(q.x + slide.x, q.y + slide.y, 0.0)
+                        Vec3::new(q.x + part_slide.x, q.y + part_slide.y, 0.0)
                     } else {
                         world
                     };
                     view_pos.push(view.transform_point3(w));
                 }
-                let lift = if shadow { pose.ground } else { pose.lift };
+                let lift = if shadow { pose.ground } else { part_lift };
                 let bias = if shadow { 0.0 } else { *depth_bias };
+                let v_alpha = if shadow { 1.0 } else { alpha };
                 let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
                     pos: [
-                        pose.feet.x + q.x * pose.scale,
-                        pose.feet.y - lift + q.z * pose.scale,
-                        q.y * pose.scale - bias,
+                        part_feet.x + q.x * pose.scale,
+                        part_feet.y - lift + q.z * pose.scale,
+                        q.y * pose.scale - bias + depth_delta,
                     ],
                     uv: [uv.x, uv.y],
-                    color: [shade, shade, shade, 1.0],
+                    color: [shade, shade, shade, v_alpha],
                 };
                 let first = indices.len() as u32;
                 let tris = sm.mesh.indices.as_chunks::<3>().0;
@@ -1173,10 +1311,15 @@ impl Model {
                         indices,
                     )
                 };
+                let opaque = if !shadow && v_alpha < 0.999 {
+                    0
+                } else {
+                    count as u32
+                };
                 batches.push(Batch {
                     texture: (*texture).to_owned(),
                     first,
-                    opaque: count as u32,
+                    opaque,
                     count: count as u32,
                     shadow,
                 });
@@ -2445,6 +2588,23 @@ pub struct UpperPose {
     pub weight: f32,
 }
 
+/// Independent mount placement while a rider drops onto the saddle from mid-air.
+#[derive(Clone, Copy, Debug)]
+pub struct MountOffset {
+    /// Screen offset from `pose.feet` to the horse's ground feet.
+    pub feet: Vec2,
+    /// Horse opacity (0..=1) while arriving.
+    pub alpha: f32,
+    /// Vertical settle offset on the horse in screen pixels (positive = up, negative = dip).
+    pub horse_lift: f32,
+    /// Rider vertical offset above the saddle in screen pixels (0 = seated on `v_mount`).
+    pub rider_lift: f32,
+    /// Keep the unmounted jump clip (grounded root) so somersaults finish cleanly before seating.
+    pub unmounted_rider: bool,
+    /// Drop progress (0..=1) used to raise the descent floor up to the saddle without popping at start.
+    pub drop_t: f32,
+}
+
 pub struct Pose {
     pub action: u32,
     pub frame: f32,
@@ -2459,6 +2619,8 @@ pub struct Pose {
     pub upper: Option<UpperPose>,
     /// Optional independent mount animation `(action, frame)` to keep a mount's stride unbroken.
     pub mount: Option<(u32, f32)>,
+    /// Optional independent mount placement while a rider drops onto it from mid-air.
+    pub mount_offset: Option<MountOffset>,
 }
 
 impl Pose {
@@ -2688,6 +2850,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_offset: None,
         };
         scythe.clip(&vfs, &db, action).unwrap();
         let mut batches = Vec::new();
@@ -2765,6 +2928,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_offset: None,
         },
         &Graphics::default(),
         &mut verts,
@@ -2803,6 +2967,7 @@ fn npc_models_load_and_build() {
                 r_weapon_scale: 1.0,
                 upper: None,
                 mount: None,
+                mount_offset: None,
             },
             &Graphics::default(),
             &mut verts,
@@ -2938,6 +3103,7 @@ fn mounted_model_loads_and_builds() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_offset: None,
         },
         &Graphics::default(),
         &mut verts,
