@@ -741,17 +741,20 @@ pub enum Up {
         map: MapId,
         cell: Cell,
     },
-    /// A normal blow or shot at `target`, swung as `action`.
+    /// A normal blow or shot at `target`, swung as `action`; `guards` if the player held Ctrl
+    /// for it, which a guard needs.
     Swing {
         target: Target,
         action: u32,
+        guards: bool,
     },
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
     CutJump(Cell),
-    /// Casts skill `skill` (a magic type) at `aim`.
+    /// Casts skill `skill` (a magic type) at `aim`; `guards` as for `Swing`.
     Cast {
         skill: u32,
         aim: Aim,
+        guards: bool,
     },
     /// A gesture begun (sit, bow, …), or 0 for none.
     Gesture(u32),

@@ -91,12 +91,6 @@ pub struct Peer {
     pub shackled: f64,
 }
 
-impl Peer {
-    pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.covers(p)
-    }
-}
-
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
@@ -233,11 +227,16 @@ impl Npc {
     }
 
     pub fn covers(&self, p: Vec2) -> bool {
-        self.hull.covers(p)
-            || self
-                .carpet
-                .as_ref()
-                .is_some_and(|(_, _, h)| h.covers(p))
+        self.reach(p) == Some(true)
+    }
+
+    /// The mouse on its figure's box or its booth carpet's, and whether on either itself.
+    pub fn reach(&self, p: Vec2) -> Option<bool> {
+        let carpet = self.carpet.as_ref().and_then(|(_, _, h)| h.reach(p));
+        match (self.hull.reach(p), carpet) {
+            (Some(a), Some(b)) => Some(a || b),
+            (a, b) => a.or(b),
+        }
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
@@ -562,23 +561,6 @@ impl Online {
             self.peers.iter().find(|p| p.id == id).map(|p| p.hero.pos)
         }
     }
-
-    pub fn peer_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(&self.peers, p, |peer| peer.covers(p), |peer| peer.hero.pos)
-    }
-
-    pub fn peer_hover_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(
-            &self.peers,
-            p,
-            |peer| peer.hull.covers_box(p),
-            |peer| peer.hero.pos,
-        )
-    }
-
-    pub fn npc_at(&self, p: Vec2) -> Option<usize> {
-        nearest_at(&self.npcs, p, |npc| npc.covers(p), |npc| npc.pos)
-    }
 }
 
 pub(crate) fn nearest_at<T>(
@@ -724,7 +706,12 @@ impl Game {
     /// The hero swings at `target`: what comes of it the server says.
     pub(crate) fn send_swing(&mut self, target: crate::Target, action: u32) {
         if let Some(target) = self.net_target(target) {
-            self.send_synced(Up::Swing { target, action });
+            let guards = self.meant_guards;
+            self.send_synced(Up::Swing {
+                target,
+                action,
+                guards,
+            });
         }
     }
 
@@ -736,7 +723,8 @@ impl Game {
 
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
-        self.send_synced(Up::Cast { skill, aim });
+        let guards = self.spell_guards;
+        self.send_synced(Up::Cast { skill, aim, guards });
     }
 
     pub(crate) fn net_target(&self, target: crate::Target) -> Option<net::Target> {

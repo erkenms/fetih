@@ -88,9 +88,10 @@ pub fn may_attack(mode: Mode, ally: bool, target: Infamy) -> bool {
     }
 }
 
-/// Whether a hero in `mode` may attack a monster: city guards only in free PK mode.
-pub fn may_attack_monster(mode: Mode, guard: bool) -> bool {
-    !guard || mode == Mode::Pk
+/// Whether a hero in `mode` may attack a monster: guards only in free PK mode, and only when
+/// the player `meant` them (held Ctrl), so none is hit by a slip.
+pub fn may_attack_monster(mode: Mode, guard: bool, meant: bool) -> bool {
+    !guard || mode == Mode::Pk && meant
 }
 
 #[test]
@@ -116,6 +117,9 @@ fn names_follow_points_and_modes_pick_targets() {
         assert!(!may_attack(Mode::Team, true, target) && may_attack(Mode::Team, false, target));
         assert_eq!(may_attack(Mode::Capture, false, target), target != white);
     }
+    assert!(may_attack_monster(Mode::Peace, false, false));
+    assert!(!may_attack_monster(Mode::Pk, true, false) && may_attack_monster(Mode::Pk, true, true));
+    assert!(!may_attack_monster(Mode::Capture, true, true));
     let mut decaying = Infamy {
         points: 4,
         crime: false,

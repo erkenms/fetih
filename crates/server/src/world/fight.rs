@@ -118,6 +118,8 @@ pub(super) struct Fighter {
     pub steady_at: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
+    /// Its player held Ctrl for its last blow or spell: guards are fair game to it.
+    pub guards: bool,
     pub regen_at: f64,
     /// What its client was last told.
     pub sent: Option<(Status, [u64; 4])>,
@@ -168,6 +170,7 @@ impl Fighter {
             broken_until: 0.0,
             steady_at: 0.0,
             praying: false,
+            guards: false,
             regen_at: now,
             sent: None,
         }
@@ -374,6 +377,7 @@ impl World {
                             && rules::pk::may_attack_monster(
                                 p.hero.pk_mode,
                                 self.kinds[&self.spawns[m.spawn].kind].guard,
+                                p.fight.guards,
                             )
                     })
             }

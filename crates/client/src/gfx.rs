@@ -14,6 +14,8 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
 const SHADOW_TAPS: u32 = 8;
+/// Copies of a hovered role drawn round it for its outline: eight ways, at two widths.
+const OUTLINE_TAPS: u32 = 16;
 /// View-space units the world's depth range spans around `Frame::depth_origin`.
 const DEPTH_SPAN: f32 = 32768.0;
 
@@ -67,6 +69,9 @@ enum Kind {
     Rays,
     /// Marks the stencil where the ground is solid; roles' shadows fall only there.
     Ground,
+    /// The hovered role's outline, red for a foe, blue for a friend, drawn just under it.
+    OutlineFoe,
+    OutlineFriend,
 }
 
 /// The stencil bit [`Kind::Ground`] sets; the lower bits are shadow taps'.
@@ -98,6 +103,7 @@ pub enum Soft {
     Ground,
 }
 
+#[derive(Clone, Copy)]
 struct Draw {
     monster_base: Option<u32>,
     kind: Kind,
@@ -520,6 +526,34 @@ impl Frame {
                 }
             }
             draw.count = self.indices.len() as u32 - draw.first;
+        }
+    }
+
+    /// Outlines the role drawn from draw `from` on, as League of Legends marks what the mouse
+    /// is on: its copies, shifted round it in one colour, go after its shadow and before it, so
+    /// it covers them but for a rim.
+    pub fn outline(&mut self, from: usize, foe: bool) {
+        let kind = if foe {
+            Kind::OutlineFoe
+        } else {
+            Kind::OutlineFriend
+        };
+        let shells: Vec<Draw> = self.draws[from..]
+            .iter()
+            .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
+            .map(|d| Draw { kind, ..*d })
+            .collect();
+        let at = from
+            + self.draws[from..]
+                .iter()
+                .take_while(|d| d.kind == Kind::Shadow)
+                .count();
+        let n = shells.len();
+        self.draws.splice(at..at, shells);
+        for r in &mut self.reflections {
+            if r.0 >= at {
+                r.0 += n;
+            }
         }
     }
 
@@ -1219,6 +1253,20 @@ impl Gfx {
                 false,
                 wgpu::CompareFunction::Always,
             ),
+            (
+                Kind::OutlineFoe,
+                "fs_outline_foe",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
+            (
+                Kind::OutlineFriend,
+                "fs_outline_friend",
+                blend,
+                false,
+                wgpu::CompareFunction::Always,
+            ),
         ]
         .map(|(kind, fs, blend, depth_write, depth_cmp)| {
             (kind, fs, blend, depth_write, depth_cmp, None)
@@ -1264,7 +1312,13 @@ impl Gfx {
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
-                    entry_point: Some("vs"),
+                    entry_point: Some(
+                        if matches!(kind, Kind::OutlineFoe | Kind::OutlineFriend) {
+                            "vs_outline"
+                        } else {
+                            "vs"
+                        },
+                    ),
                     compilation_options: Default::default(),
                     buffers: &[wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
@@ -2613,7 +2667,11 @@ impl Gfx {
                             current = Some(state);
                         }
                         pass.set_bind_group(1, group, &[]);
-                        pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
+                        let copies = match d.kind {
+                            Kind::OutlineFoe | Kind::OutlineFriend => OUTLINE_TAPS,
+                            _ => 1,
+                        };
+                        pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..copies);
                     }
                 }
                 drop(pass);
@@ -3723,6 +3781,20 @@ fn vs(
     return o;
 }
 
+// An outline's copy of a role: eight ways round it, at one width or twice it in world pixels.
+@vertex
+fn vs_outline(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @builtin(instance_index) tap: u32,
+) -> Out {
+    let a = f32(tap % 8u) * 0.7853982;
+    let xy = p.xy + vec2<f32>(cos(a), sin(a)) * f32(tap / 8u + 1u) * 1.25;
+    let s = (xy - cam.origin) * cam.scale;
+    return Out(vec4<f32>(s.x - 1.0, 1.0 - s.y, p.z, 1.0), uv, color);
+}
+
 @vertex
 fn vs_reflect(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>, @builtin(instance_index) axis: u32) -> Out {
@@ -3918,6 +3990,22 @@ fn fs_opaque(i: Out) -> @location(0) vec4<f32> {
     let a = (c.a - 0.1) / max(fwidth(c.a), 1e-4) + 0.5;
     if (a <= 0.0) { discard; }
     return vec4<f32>(c.rgb * i.color.rgb, clamp(a, 0.0, 1.0));
+}
+
+// Sixteen overlapping copies at this alpha make a firm rim that fades at its edge.
+fn outline(uv: vec2<f32>, rgb: vec3<f32>) -> vec4<f32> {
+    if (textureSample(tex, smp, uv).a < 0.1) { discard; }
+    return vec4<f32>(rgb, 0.3);
+}
+
+@fragment
+fn fs_outline_foe(i: Out) -> @location(0) vec4<f32> {
+    return outline(i.uv, vec3<f32>(0.80, 0.05, 0.04));
+}
+
+@fragment
+fn fs_outline_friend(i: Out) -> @location(0) vec4<f32> {
+    return outline(i.uv, vec3<f32>(0.06, 0.36, 1.0));
 }
 
 @fragment
