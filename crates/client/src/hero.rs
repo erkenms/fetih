@@ -63,6 +63,9 @@ const CATCH_UP_MAX: f32 = 2.5;
 /// Another player's hero that reaches its last cell keeps its stride this long (ms) for the next
 /// step to come in, rather than stopping and setting off again on each cell.
 const STRIDE_HOLD_MS: f64 = 120.0;
+/// On the move, a change of pace (walk and run, gallop and charge, haste coming or going) eases
+/// in with this time constant (ms) rather than at once; setting off from still is at once.
+const PACE_EASE_MS: f32 = 80.0;
 
 /// What the roles round it did to a step.
 #[derive(Clone, Copy, PartialEq)]
@@ -301,8 +304,9 @@ pub struct Hero {
     pub mounted: bool,
     /// Another player's, which goes where the server says it went.
     pub remote: bool,
-    /// When it last went on along its way.
+    /// When it last went on along its way, and how fast (cells a ms).
     stepped_at: f64,
+    speed: f32,
     /// Player asked to dismount while airborne; hold until touchdown.
     pub wait_dismount: bool,
     mount_drop: Option<MountDrop>,
@@ -422,6 +426,7 @@ impl Hero {
             mounted: false,
             remote: false,
             stepped_at: 0.0,
+            speed: 0.0,
             wait_dismount: false,
             mount_drop: None,
             dismount_hop: None,
@@ -1540,7 +1545,13 @@ impl Hero {
             }
             self.step_off(world, now);
         } else {
-            let cells = dt * self.cells_per_ms(now, vfs, db, model);
+            let pace = self.cells_per_ms(now, vfs, db, model);
+            self.speed = if matches!(self.act, Act::Move { .. }) && self.speed > 0.0 {
+                self.speed + (pace - self.speed) * (1.0 - (-dt / PACE_EASE_MS).exp())
+            } else {
+                pace
+            };
+            let cells = dt * self.speed;
             let from = self.pos;
             self.stepped_at = now;
             let dir = world::advance(&mut self.pos, &mut self.leg, &mut self.route, cells);
@@ -1563,7 +1574,8 @@ impl Hero {
                 let next = match &mut self.act {
                     Act::Move { frame, action } if feet.contains(action) => {
                         let frames = model.frames(vfs, db, *action) as f32;
-                        *frame += dt / step_ms;
+                        // Its legs keep time with how fast it goes as the pace eases.
+                        *frame += dt / step_ms * (self.speed / pace).clamp(0.5, 2.0);
                         (*frame >= frames).then_some((None, *frame % frames))
                     }
                     _ => match resume_move.filter(|(a, _)| feet.contains(a)) {
