@@ -1100,8 +1100,25 @@ impl Game {
         online::nearest_at(&self.monsters, p, |m| m.alive() && m.covers(p), |m| m.pos)
     }
 
+    /// Vending, a click opens the occupied booth under it, ours too, without a step.
+    fn open_booth_at(&mut self, p: Vec2) -> bool {
+        let Some(n) = self.online.booth_at(p).map(|i| &self.online.npcs[i]) else {
+            return false;
+        };
+        let Some((owner, _)) = n.booth_sign else {
+            return false;
+        };
+        let id = n.id;
+        if owner == self.online.id {
+            self.ui.show_booth();
+        }
+        self.send(net::Up::NpcTalk(id));
+        true
+    }
+
     /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2, now: f64) -> bool {
+        self.ui.booth_ask = None;
         if std::mem::take(&mut self.ui.picking_view) {
             if let Some(peer) = self.online.peer_at(p).map(|i| &self.online.peers[i]) {
                 self.send(net::Up::ViewEquip { hero: peer.id });
@@ -1164,11 +1181,10 @@ impl Game {
                 return true;
             }
         }
-        if let Some(i) = self.online.npc_at(p) {
+        if let Some(i) = self.online.npc_at(p).or_else(|| self.online.booth_at(p)) {
             let id = self.online.npcs[i].id;
             let is_booth = self.online.npcs[i].booth.is_some();
             let occupied = self.online.npcs[i].booth_sign.is_some();
-            let cell = self.online.npcs[i].cell;
             if !is_booth {
                 self.online.npcs[i].greet(now, self.hero.pos);
             }
@@ -1176,13 +1192,7 @@ impl Game {
             self.pickup = None;
             self.pending_booth = None;
             if is_booth && !occupied {
-                let seat = cell + IVec2::new(2, 0);
-                if self.hero.cell == seat {
-                    self.send_synced(net::Up::NpcTalk(id));
-                } else {
-                    self.pending_booth = Some((id, seat));
-                    self.hero.walk_to(&self.world, seat);
-                }
+                self.ui.booth_ask = Some(id);
             } else {
                 if is_booth
                     && self.online.npcs[i]
@@ -3818,6 +3828,21 @@ impl Game {
         }
         if self.kills.update(now) {
             self.sound.play(&self.vfs, "sound/KOflash.wav");
+        }
+        if let Some(id) = self.ui.booth_go.take()
+            && let Some(n) = self
+                .online
+                .npcs
+                .iter()
+                .find(|n| n.id == id && n.booth_sign.is_none())
+        {
+            let seat = n.cell + IVec2::new(2, 0);
+            if self.hero.cell == seat {
+                self.send_synced(net::Up::NpcTalk(id));
+            } else {
+                self.pending_booth = Some((id, seat));
+                self.hero.walk_to(&self.world, seat);
+            }
         }
         if !self.hero.busy()
             && let Some((npc_id, seat)) = self.pending_booth
@@ -6562,9 +6587,15 @@ impl Game {
                 self.ui.show_big_map(true);
                 return false;
             }
+            // The server closes the booth on any step, so while vending only Quit Booth ends it.
             Step(dir) => {
-                self.arrow_keys.insert(dir);
+                if !self.ui.booth_active() {
+                    self.arrow_keys.insert(dir);
+                }
                 return false;
+            }
+            Move | Jump | Turn | Charge if self.ui.booth_active() => {
+                return action == Move && mouse.is_some_and(|pos| self.open_booth_at(pos));
             }
             Move | Jump | Turn | Charge => {
                 let Some(pos) = mouse else { return false };

@@ -1590,6 +1590,25 @@ impl TextInput {
         text[..i].char_indices().next_back().map_or(0, |(j, _)| j)
     }
 
+    /// Its digits grouped as the language writes numbers, the cursor after the same digit.
+    pub(crate) fn grouped(&self) -> Self {
+        let text = data::number(&self.text);
+        let before = self.text[..self.cursor]
+            .chars()
+            .filter(char::is_ascii_digit)
+            .count();
+        let cursor = text
+            .char_indices()
+            .filter(|(_, c)| c.is_ascii_digit())
+            .nth(before.wrapping_sub(1))
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        Self {
+            text,
+            cursor,
+            limit: self.limit,
+        }
+    }
+
     pub(crate) fn backspace(&mut self) {
         if self.cursor == 0 {
             return;
@@ -2115,6 +2134,10 @@ pub struct Ui {
     pub nobility: nobility::Nobility,
     pub bank_acts: Vec<net::BankAction>,
     pub booth_acts: Vec<net::BoothAction>,
+    /// The empty booth `CDlgMsgBox` asks about before vending starts there.
+    pub booth_ask: Option<u32>,
+    /// The empty booth the hero agreed to vend at.
+    pub booth_go: Option<u32>,
     shop: Option<ShopUi>,
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
@@ -2572,6 +2595,8 @@ impl Ui {
             nobility: Default::default(),
             bank_acts: vec![],
             booth_acts: vec![],
+            booth_ask: None,
+            booth_go: None,
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
@@ -3104,6 +3129,7 @@ impl Ui {
             self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
         }
 
+        self.booth_start_window(gfx, f, dpi);
         if self.exit
             && let Some(at) = self.at("0-454")
         {
@@ -3770,6 +3796,7 @@ impl Ui {
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
             || self.subclass_ask.take().is_some()
+            || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
             || std::mem::take(&mut self.picking_trader)
@@ -3817,6 +3844,8 @@ impl Ui {
         }
         if self.subclass_ask.is_some() {
             self.subclass_click("452-ok");
+        } else if self.booth_ask.is_some() {
+            self.booth_click("booth-start-ok");
         } else if self.bank_buying() {
             self.bank_click("bank-ok");
         } else if self.booth_prompt_open() {
