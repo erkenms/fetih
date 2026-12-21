@@ -2397,6 +2397,9 @@ mod tests {
         let phoenix = net::MapId::by_key("phoenix_castle").unwrap();
         g.apply(place(phoenix, [193, 266]), 0.);
         assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Leaves);
+        let island = net::MapId::by_key("bird_island").unwrap();
+        g.apply(place(island, [717, 577]), 0.);
+        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Feathers);
         let ape = net::MapId::by_key("ape_city").unwrap();
         g.apply(place(ape, [566, 565]), 0.);
         assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Chasm);
