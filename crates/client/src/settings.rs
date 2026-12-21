@@ -224,6 +224,11 @@ const CONTROLS: &[(Action, &str, Binding)] = {
     ]
 };
 
+/// Where `action` stands in `CONTROLS`.
+fn control(action: Action) -> usize {
+    CONTROLS.iter().position(|c| c.0 == action).unwrap()
+}
+
 fn action_name(i: usize) -> String {
     match CONTROLS[i].0 {
         Action::Skill(n) => text("bind_skill").replace("%s", &(n + 1).to_string()),
@@ -243,6 +248,8 @@ pub(crate) struct Preferences {
     pub monsters: bool,
     pub status: bool,
     pub kills: bool,
+    /// A skill's key shows where it lands while held, and casts it when let go.
+    pub hold_aim: bool,
     keys: std::collections::BTreeMap<String, Binding>,
 }
 
@@ -257,6 +264,7 @@ impl Default for Preferences {
             monsters: true,
             status: true,
             kills: true,
+            hold_aim: false,
             keys: Default::default(),
         }
     }
@@ -304,8 +312,7 @@ impl Preferences {
     }
 
     pub fn cap(&self, action: Action) -> String {
-        self.binding(CONTROLS.iter().position(|c| c.0 == action).unwrap())
-            .label(true)
+        self.binding(control(action)).label(true)
     }
 
     pub fn action(&self, b: Binding) -> Option<Action> {
@@ -348,6 +355,7 @@ enum Control {
     Monsters,
     Status,
     Kills,
+    HoldAim,
     Bind(usize),
     Reset,
     Confirm,
@@ -381,8 +389,8 @@ impl Window {
             506.,
             match self.tab {
                 Tab::General => 308.,
-                Tab::Controls => 416.,
-                Tab::Bars => 328.,
+                Tab::Controls => 445.,
+                Tab::Bars => 362.,
             },
         );
         let at = self
@@ -518,6 +526,7 @@ impl Game {
                     Monsters => &mut prefs.monsters,
                     Status => &mut prefs.status,
                     Kills => &mut prefs.kills,
+                    HoldAim => &mut prefs.hold_aim,
                     _ => unreachable!(),
                 };
                 *check = !*check;
@@ -646,11 +655,18 @@ impl Game {
         }
 
         let groups = if w.tab == Tab::Controls {
-            [("settings_movement", 0..8), ("settings_actions", 8..17)]
+            let actions = control(Action::Attack);
+            [
+                ("settings_movement", 0..actions),
+                ("settings_actions", actions..control(Action::Skill(0))),
+            ]
         } else {
             [
-                ("settings_skills", 17..22),
-                ("settings_items", 22..CONTROLS.len()),
+                (
+                    "settings_skills",
+                    control(Action::Skill(0))..control(Action::Item(0)),
+                ),
+                ("settings_items", control(Action::Item(0))..CONTROLS.len()),
             ]
         };
         for (column, (title, range)) in groups.into_iter().enumerate() {
@@ -679,6 +695,14 @@ impl Game {
                     active || swap,
                 );
             }
+        }
+        if w.tab == Tab::Bars {
+            p.check(
+                text("settings_hold_aim"),
+                Control::HoldAim,
+                content + Vec2::Y * 207.,
+                prefs.hold_aim,
+            );
         }
         let bottom = at + Vec2::new(24., size.y - 43.);
         match w.pending {

@@ -6735,6 +6735,18 @@ impl Ui {
         self.hit(self.mouse).is_some()
     }
 
+    /// The spell on the skill row or item bar key under the mouse.
+    pub fn hovered_spell(&self) -> Option<u32> {
+        let key = self.hit(self.mouse)?;
+        if let Some(k) = key.strip_prefix("quick ") {
+            return self.quick[k.parse::<usize>().ok()?];
+        }
+        match self.bar.slots[key.strip_prefix("bar ")?.parse::<usize>().ok()?] {
+            Some(bar::Quick::Skill(id)) => Some(id),
+            _ => None,
+        }
+    }
+
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
             || self.held.is_some()

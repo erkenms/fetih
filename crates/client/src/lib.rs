@@ -11,6 +11,7 @@ mod login;
 mod monster;
 mod online;
 mod panel;
+mod reach;
 mod role;
 mod select;
 mod settings;
@@ -123,7 +124,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -787,6 +788,8 @@ struct Game {
     drag_mark: Option<(Vec2, f32, bool)>,
     press_origin: Option<(Vec2, f64)>,
     drag_active: bool,
+    /// A spell whose key is held to aim it (`Preferences::hold_aim`), and that key.
+    aiming: Option<(u32, Button)>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
 }
@@ -1190,6 +1193,7 @@ impl Game {
             drag_mark: None,
             press_origin: None,
             drag_active: false,
+            aiming: None,
             foe: None,
         };
         game.gm.graphics.hd = args.hd;
@@ -1216,6 +1220,7 @@ impl Game {
         self.drag_mark = None;
         self.press_origin = None;
         self.drag_active = false;
+        self.aiming = None;
         self.cooldowns.clear();
         self.ui.casts.clear();
         (self.next_swing, self.next_cast) = (0.0, 0.0);
@@ -3827,6 +3832,7 @@ impl Game {
         self.drag_mark = None;
         self.press_origin = None;
         self.drag_active = false;
+        self.aiming = None;
         self.sound.set_map(map_id);
         self.region_title.set_map(map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
@@ -4499,6 +4505,7 @@ impl Game {
         let shooter = self.shooter();
         let outline = self.hovered.map(|u| (u, self.foe(u)));
         let live_mouse = self.game_mouse(camera);
+        let reach = self.reach_view(live_mouse);
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
@@ -4650,6 +4657,9 @@ impl Game {
             });
         if !editing && (!self.click_marks.is_empty() || shown_drag.is_some()) {
             draw_click_marks(&self.click_marks, shown_drag, gfx, f, now);
+        }
+        if !editing && let Some(view) = &reach {
+            view.draw(gfx, f, &self.world, now);
         }
 
         let margin = Vec2::splat(800.0);
@@ -6814,6 +6824,46 @@ impl Game {
         })
     }
 
+    /// A spell's key pressed with the mouse at `p`: aimed while held if it is to be, else cast.
+    fn spell_key(&mut self, id: u32, button: Button, p: Vec2, now: f64) -> bool {
+        if self.ui.prefs.hold_aim && self.reach_shape(id).is_some() {
+            self.aiming = Some((id, button));
+            return false;
+        }
+        self.aim_spell(id, p, now) && !skill::casts_while_moving(id)
+    }
+
+    /// The held spell's key let go: it is cast where the mouse is.
+    fn cast_aimed(&mut self, button: Button, mouse: Option<Vec2>, now: f64) {
+        if let Some((id, held)) = self.aiming
+            && held == button
+        {
+            self.aiming = None;
+            if let Some(p) = mouse {
+                self.aim_spell(id, p, now);
+            }
+        }
+    }
+
+    fn reach_shape(&self, id: u32) -> Option<reach::Shape> {
+        let (_, magic, rank) = self.spell_rank(id)?;
+        reach::shape(id, magic, rank)
+    }
+
+    /// The reach to draw: the spell aimed, else the one whose key is under the mouse.
+    fn reach_view(&self, mouse: Option<Vec2>) -> Option<reach::View> {
+        let (id, aim) = match self.aiming {
+            Some((id, _)) => (id, Some(self.world.cell_at(mouse?))),
+            None => (self.ui.hovered_spell()?, None),
+        };
+        Some(reach::View {
+            shape: self.reach_shape(id)?,
+            hero: self.world.cell_at(self.hero.pos),
+            aim,
+            lift: self.world.stacked(self.hero.cell) as f32,
+        })
+    }
+
     fn release_button(&mut self, button: Button) {
         if self.held == Some(button) {
             self.held = None;
@@ -6970,7 +7020,7 @@ impl Game {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else {
                     return false;
                 };
-                return self.aim_spell(id, p, now) && !skill::casts_while_moving(id);
+                return self.spell_key(id, button, p, now);
             }
             Ride => Hit::Ride,
             ParkSteed => {
@@ -6979,8 +7029,7 @@ impl Game {
             }
             Item(k) => {
                 if let Some(ui::bar::Quick::Skill(id)) = self.ui.bar.slots[k] {
-                    return mouse.is_some_and(|p| self.aim_spell(id, p, now))
-                        && !skill::casts_while_moving(id);
+                    return mouse.is_some_and(|p| self.spell_key(id, button, p, now));
                 }
                 self.ui.use_bar(k)
             }
@@ -7040,6 +7089,7 @@ impl Game {
     }
 
     fn mouse_release(&mut self, button: MouseButton, mouse: Option<Vec2>, now: f64) {
+        self.cast_aimed(Button::Mouse(button), mouse, now);
         self.release_button(Button::Mouse(button));
         if button == MouseButton::Left {
             if self.settings_release() || self.gm_release(mouse, now) {
@@ -8529,6 +8579,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     | "down"
                     | "up"
                     | "key"
+                    | "hold"
                     | "wait"
                     | "slot"
                     | "scroll"
@@ -8612,7 +8663,17 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     } else {
                         game.press_binding(binding, game.game_mouse(&camera), now);
                     }
+                    game.cast_aimed(binding.button, game.game_mouse(&camera), now);
                     game.release_button(binding.button);
+                }
+                // A key held down to the end, so `--shot` sees what it aims.
+                "hold" => {
+                    let name = text.as_deref().unwrap_or_default();
+                    let key = settings::script_key(name)
+                        .with_context(|| format!("unknown shortcut {name}"))?;
+                    game.ui.prefs.hold_aim = true;
+                    let binding = Binding::new(Button::Key(key), ModifiersState::empty());
+                    game.press_binding(binding, game.game_mouse(&camera), now);
                 }
                 "press" => {
                     let key = text.unwrap_or_default();
@@ -9305,7 +9366,11 @@ impl ApplicationHandler for App {
                     }
                 } else if !event.repeat {
                     match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Escape) => self.game.ui.escape(),
+                        PhysicalKey::Code(KeyCode::Escape) => {
+                            if self.game.aiming.take().is_none() {
+                                self.game.ui.escape()
+                            }
+                        }
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.enter();
                         }
@@ -9320,6 +9385,8 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     self.game.gm.editor.key_up(code);
+                    let (mouse, now) = (self.cursor_world(), self.now());
+                    self.game.cast_aimed(Button::Key(code), mouse, now);
                     self.game.release_button(Button::Key(code));
                 }
             }
