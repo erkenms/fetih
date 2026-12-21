@@ -6529,14 +6529,25 @@ impl Ui {
         f.sprite(&path, at, size);
     }
 
-    /// `C2DMapItem::Show` for the item under the mouse: its name in `0xffff00`, centred on `top`.
+    /// `C2DMapItem::Show`: its name centred on `top` in quality colour (`CItem::GetTipNameColor`)
+    /// or `0xffff00`, outlined 1 px in black so every rarity stays readable on bright floors.
     pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
         let Some(item) = data::get().item(id) else {
             return;
         };
+        let color = quality(id).map_or(MSG_BODY, |(_, color, _)| color);
         let half = (self.font.width(&item.name, PX) * dpi / 2.0).round() / dpi;
         let at = Vec2::new(top.x - half, top.y);
-        self.font.draw(gfx, f, &item.name, at, PX, MSG_BODY, dpi);
+        let px = dpi.round().max(1.0) / dpi;
+        for off in [
+            Vec2::new(-px, 0.0),
+            Vec2::new(px, 0.0),
+            Vec2::new(0.0, -px),
+            Vec2::new(0.0, px),
+        ] {
+            self.font.draw(gfx, f, &item.name, at + off, PX, BLACK, dpi);
+        }
+        self.font.draw(gfx, f, &item.name, at, PX, color, dpi);
     }
 
     pub fn over_ui(&self) -> bool {

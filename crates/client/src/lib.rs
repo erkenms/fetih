@@ -3670,8 +3670,39 @@ impl Game {
         true
     }
 
+    fn ground_item_section<'a>(
+        map_icons: &'a tq::map::AniTable,
+        key1: &'a str,
+        key2: &'a str,
+    ) -> Option<&'a str> {
+        if map_icons.len_of(key1) > 0 {
+            Some(key1)
+        } else if map_icons.len_of(key2) > 0 {
+            Some(key2)
+        } else if map_icons.len_of("default") > 0 {
+            Some("default")
+        } else {
+            None
+        }
+    }
+
+    /// Most `MapItemIcon` sprites are 32×32 and vanish into HD floors; enlarge smaller ones while
+    /// leaving 64×64+ ground sprites at their original size.
+    fn ground_item_draw_size(size: Vec2) -> Vec2 {
+        const MIN_GROUND_ICON: f32 = 52.0;
+        let longest = size.x.max(size.y);
+        if longest > 0.0 && longest < MIN_GROUND_ICON {
+            size * (MIN_GROUND_ICON / longest)
+        } else {
+            size
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn draw_ground_item(
         map_icons: &tq::map::AniTable,
+        effects: &mut effect::EffectDb,
+        vfs: &Vfs,
         world: &World,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -3680,26 +3711,29 @@ impl Game {
     ) {
         let key1 = g.type_id.to_string();
         let key2 = (3_000_000 + g.type_id).to_string();
-        let section = if map_icons.len_of(&key1) > 0 {
-            key1.as_str()
-        } else if map_icons.len_of(&key2) > 0 {
-            key2.as_str()
-        } else if map_icons.len_of("default") > 0 {
-            "default"
-        } else {
+        let Some(section) = Self::ground_item_section(map_icons, &key1, &key2) else {
             return;
         };
         let len = map_icons.len_of(section);
         let idx = (now as u64 / 100) as usize % len;
+        let center = world.cell_to_world(g.cell) - Vec2::new(0.0, world.stacked(g.cell) as f32);
         if let Some(path) = map_icons.get(section, idx)
             && let Some(size) = gfx.texture_size(path)
         {
-            let pos = (world.cell_to_world(g.cell)
-                - Vec2::new(0.0, world.stacked(g.cell) as f32)
-                - size / 2.0)
-                .round();
-            f.sprite(path, pos, size);
+            let drawn = Self::ground_item_draw_size(size);
+            let pos = (center - drawn / 2.0).round();
+            f.sprite(path, pos, drawn);
         }
+        // `C2DMapItem::C2DMapItem`: every drop plays `ItemFlash` on a staggered loop.
+        effects.draw(
+            vfs,
+            gfx,
+            f,
+            "ItemFlash",
+            center,
+            Some(gfx::ground_depth(center, 1.0)),
+            now + g.id as f64 * 473.0,
+        );
         for i in 0..len {
             if let Some(other) = map_icons.get(section, i) {
                 gfx.texture_size(other);
@@ -4577,7 +4611,16 @@ impl Game {
                 }
                 for &(h, g) in &hosted_items {
                     if h == i {
-                        Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                        Self::draw_ground_item(
+                            &self.map_icons,
+                            &mut self.effects,
+                            &self.vfs,
+                            w,
+                            gfx,
+                            f,
+                            g,
+                            now,
+                        );
                     }
                 }
             } else if i >= eff_start && i < item_start {
@@ -4631,7 +4674,16 @@ impl Game {
                 self.effects
                     .draw_once(&self.vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0);
             } else if i >= item_start && i < role_start {
-                Self::draw_ground_item(&self.map_icons, w, gfx, f, free_items[i - item_start], now);
+                Self::draw_ground_item(
+                    &self.map_icons,
+                    &mut self.effects,
+                    &self.vfs,
+                    w,
+                    gfx,
+                    f,
+                    free_items[i - item_start],
+                    now,
+                );
             }
             for (&slot, &(_, role)) in slots.iter().zip(&roles) {
                 if slot != i {
@@ -4643,7 +4695,16 @@ impl Game {
                             match role {
                                 Role::Hero => {
                                     for g in &hero_items {
-                                        Self::draw_ground_item(&self.map_icons, w, gfx, f, g, now);
+                                        Self::draw_ground_item(
+                                            &self.map_icons,
+                                            &mut self.effects,
+                                            &self.vfs,
+                                            w,
+                                            gfx,
+                                            f,
+                                            g,
+                                            now,
+                                        );
                                     }
                                     let mut eff = net::Effects::at(&self.status, now);
                                     eff.xp = self.status.active_xp.map(|xp| xp.id);
@@ -5251,14 +5312,53 @@ impl Game {
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
-        // `C2DMapItem::Show`: the name 32 px over the cell, which the zoom moves but doesn't size.
-        if !hide_tags
-            && let Some(i) = free.then(|| self.ground_at(world_mouse)).flatten()
-        {
-            let g = &self.ground[i];
-            let top = to_screen(self.world.cell_to_world(g.cell) - Vec2::new(0.0, 32.0));
-            self.ui
-                .ground_label(gfx, &mut self.ui_frame, g.type_id, top, dpi);
+        let hovered_ground = free.then(|| self.ground_at(world_mouse)).flatten();
+        // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
+        // Always shown (like role names) with the hovered item drawn last so it stays readable.
+        if !hide_tags {
+            let draw_item_tag =
+                |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, map_icons: &tq::map::AniTable, ui: &ui::Ui, world: &World, g: &GroundItem| {
+                    let key1 = g.type_id.to_string();
+                    let key2 = (3_000_000 + g.type_id).to_string();
+                    let icon_h = Self::ground_item_section(map_icons, &key1, &key2)
+                        .and_then(|s| map_icons.get(s, 0))
+                        .and_then(|p| gfx.texture_size(p))
+                        .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
+                    let anchor = world.cell_to_world(g.cell)
+                        - Vec2::new(0.0, world.stacked(g.cell) as f32 + icon_h * 0.5);
+                    let head = to_screen(anchor);
+                    if head.x < -100.0
+                        || head.x > screen.x + 100.0
+                        || head.y < 0.0
+                        || head.y > screen.y + 40.0
+                    {
+                        return;
+                    }
+                    let top = Vec2::new(head.x, head.y - line);
+                    ui.ground_label(gfx, ui_frame, g.type_id, top, dpi);
+                };
+            for (i, g) in self.ground.iter().enumerate() {
+                if hovered_ground != Some(i) {
+                    draw_item_tag(
+                        gfx,
+                        &mut self.ui_frame,
+                        &self.map_icons,
+                        &self.ui,
+                        &self.world,
+                        g,
+                    );
+                }
+            }
+            if let Some(i) = hovered_ground {
+                draw_item_tag(
+                    gfx,
+                    &mut self.ui_frame,
+                    &self.map_icons,
+                    &self.ui,
+                    &self.world,
+                    &self.ground[i],
+                );
+            }
         }
         enum Hovered {
             Monster(usize),
