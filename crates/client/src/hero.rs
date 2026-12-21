@@ -139,6 +139,8 @@ enum Act {
         start: f64,
         ms: f32,
         frame_ms: f32,
+        /// Ongoing mount stride `(action, start_frame, step_ms)` kept unbroken across the dash.
+        mount_stride: Option<(u32, f32, f32)>,
     },
     /// Fell at `since`, and lies there.
     Dead {
@@ -312,6 +314,9 @@ pub struct Hero {
     queued_turn: Option<f32>,
     /// Cast animation drawn over movement without stopping the hero (e.g. BloodyScythe).
     cast_anim: Option<(u32, f64, f32)>,
+    /// Most recent mounted stride `(action, frame, step_ms, at)` so a dash can carry it on
+    /// even after `halt()` drops `Act::Move` earlier in the same frame.
+    last_mount_stride: Option<(u32, f32, f32, f64)>,
     foot: usize,
     lift: f32,
     ground: f32,
@@ -399,6 +404,7 @@ impl Hero {
             charge: false,
             queued_turn: None,
             cast_anim: None,
+            last_mount_stride: None,
             foot: 0,
             lift: 0.0,
             ground: 0.0,
@@ -514,6 +520,7 @@ impl Hero {
         self.lift = h;
         self.ground = h;
         self.last_update = now;
+        self.last_mount_stride = None;
     }
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
@@ -993,6 +1000,18 @@ impl Hero {
         db: &RoleDb,
         model: &mut Model,
     ) -> f32 {
+        let mount_stride = if self.mounted {
+            match self.last_mount_stride {
+                Some((m_act, m_frame, m_step, at)) if now - at < 100.0 => Some((
+                    m_act,
+                    m_frame + (now - at).max(0.0) as f32 / m_step,
+                    m_step,
+                )),
+                _ => Some((CHARGE, 0.0, self.movement.frame_ms)),
+            }
+        } else {
+            None
+        };
         self.halt();
         if aim != self.pos {
             self.aim = facing(aim - self.pos);
@@ -1011,6 +1030,7 @@ impl Hero {
             start: now,
             ms,
             frame_ms: ATTACK_FRAME_MS,
+            mount_stride,
         };
         ms
     }
@@ -1171,7 +1191,16 @@ impl Hero {
             return None;
         }
         self.settle = None;
+        let mut resume_move = None;
         if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
+            if let Act::Dash {
+                start,
+                mount_stride: Some((m_act, m_frame, m_step)),
+                ..
+            } = self.act
+            {
+                resume_move = Some((m_act, m_frame + (now - start).max(0.0) as f32 / m_step));
+            }
             let from = self.cell;
             self.cell = to;
             self.pos = world.cell_to_world(to);
@@ -1331,21 +1360,36 @@ impl Hero {
                     Act::Move { frame, action } if feet.contains(action) => {
                         let frames = model.frames(vfs, db, *action) as f32;
                         *frame += dt / step_ms;
-                        (*frame >= frames).then_some(*frame % frames)
+                        (*frame >= frames).then_some((None, *frame % frames))
                     }
-                    _ => Some(0.0),
+                    _ => match resume_move.filter(|(a, _)| feet.contains(a)) {
+                        Some((action, frame)) => {
+                            let frames = model.frames(vfs, db, action).max(1) as f32;
+                            Some((Some(action), frame % frames))
+                        }
+                        None => Some((None, 0.0)),
+                    },
                 };
-                if let Some(frame) = next {
-                    if feet[0] != CHARGE {
-                        self.foot ^= 1;
-                    }
-                    let action = if model.clip(vfs, db, feet[self.foot]).is_some() {
-                        feet[self.foot]
+                if let Some((keep, frame)) = next {
+                    let action = if let Some(a) = keep {
+                        a
                     } else {
-                        feet[0]
+                        if feet[0] != CHARGE {
+                            self.foot ^= 1;
+                        }
+                        if model.clip(vfs, db, feet[self.foot]).is_some() {
+                            feet[self.foot]
+                        } else {
+                            feet[0]
+                        }
                     };
                     self.act = Act::Move { frame, action };
-                    started = Some(action);
+                    started = keep.is_none().then_some(action);
+                }
+                if self.mounted
+                    && let Act::Move { frame, action } = self.act
+                {
+                    self.last_mount_stride = Some((action, frame, step_ms, now));
                 }
             }
             self.cell = world.world_to_cell(self.pos);
@@ -1741,6 +1785,7 @@ impl Hero {
         let flying = self.flying(now);
         let vortex = self.vortex(now);
         let mut upper = None;
+        let mut mount_pose = None;
         let (action, frame) = if vortex && !self.dead() && model.clip(vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(vfs, db, 912).max(1) as f32;
@@ -1834,8 +1879,21 @@ impl Hero {
                     action,
                     start,
                     frame_ms,
+                    mount_stride,
                     ..
-                } => (action, (now - start) as f32 / frame_ms),
+                } => {
+                    if self.mounted
+                        && let Some((m_act, m_start, m_step)) = mount_stride
+                        && let Some(mc) = model.clip(vfs, db, m_act)
+                    {
+                        let frames = mc.frames.max(1) as f32;
+                        mount_pose = Some((
+                            m_act,
+                            ((m_start + (now - start).max(0.0) as f32 / m_step) % frames).max(0.0),
+                        ));
+                    }
+                    (action, (now - start) as f32 / frame_ms)
+                }
                 Act::Attack {
                     action,
                     start,
@@ -1903,6 +1961,7 @@ impl Hero {
             scale: ROLE_SCALE,
             r_weapon_scale: self.r_weapon_scale,
             upper,
+            mount: mount_pose,
         }
     }
 

@@ -828,6 +828,7 @@ impl Monster {
             scale: ROLE_SCALE * self.kind.size as f32 / 100.0,
             r_weapon_scale: 1.0,
             upper: None,
+            mount: None,
         }
     }
 
@@ -874,6 +875,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
                 scale,
                 r_weapon_scale: 1.0,
                 upper: None,
+                mount: None,
             };
             verts.clear();
             indices.clear();

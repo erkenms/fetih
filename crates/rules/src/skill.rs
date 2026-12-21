@@ -328,7 +328,7 @@ pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
         || matches!(
             sort,
-            VORTEX | DASH_HIT | WHIRLWIND_KICK | BLADE_TEMPEST | DRAGON_WHIRL | MORTAL_DRAG
+            VORTEX | DASH_HIT | WHIRLWIND_KICK | DRAGON_WHIRL | MORTAL_DRAG
         )
 }
 
@@ -545,6 +545,10 @@ mod tests {
             dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(25, 0)),
             DASH_MAX_PACES
         );
+        assert!(!dismounts_on_cast(
+            data::get().skills["blade_tempest"].kind,
+            BLADE_TEMPEST
+        ));
     }
 
     #[test]

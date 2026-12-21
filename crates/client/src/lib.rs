@@ -1943,7 +1943,7 @@ impl Game {
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
         let direction_only = skill::directional(sort);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
-        let airborne_dash = (sort == skill::BLADE_TEMPEST)
+        let airborne_dash = (sort == skill::BLADE_TEMPEST && !self.hero.mounted)
             .then(|| self.hero.below(&self.world))
             .flatten();
         let origin_cell = if airborne_throw {
@@ -3548,7 +3548,12 @@ impl Game {
                     chase = Some((cell, reach));
                 }
                 (true, Some(_), Some(_)) if self.aim_valid(aim) => {
-                    if now >= self.next_cast && !skill::casts_while_moving(id) {
+                    let wait_mounted_jump = self.hero.mounted
+                        && self.hero.airborne()
+                        && self
+                            .spell_rank(id)
+                            .is_some_and(|(_, magic, _)| magic.sort == skill::BLADE_TEMPEST);
+                    if now >= self.next_cast && !skill::casts_while_moving(id) && !wait_mounted_jump {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
@@ -4697,6 +4702,7 @@ impl Game {
                     scale: role::ROLE_SCALE,
                     r_weapon_scale: 1.0,
                     upper: None,
+                    mount: None,
                 };
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
@@ -6548,6 +6554,7 @@ fn sheet_figure(
         scale: 1.0,
         r_weapon_scale: 1.0,
         upper: None,
+        mount: None,
     };
     let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
@@ -7618,7 +7625,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     if key == KeyCode::KeyM {
                         game.ui.show_big_map(false);
                     }
-                    if taken || game.shortcut(key, game.game_mouse(&camera), now) {
+                    if taken
+                        || (game.shortcut(key, game.game_mouse(&camera), now)
+                            && !game.is_skill_key(key))
+                    {
                         held = false;
                     }
                 }
@@ -8431,7 +8441,9 @@ impl ApplicationHandler for App {
                                 && (!self.mods.alt_key() || self.game.is_skill_key(code))
                                 && self.game.shortcut(code, self.cursor_world(), self.now()) =>
                         {
-                            self.held = false;
+                            if !self.game.is_skill_key(code) {
+                                self.held = false;
+                            }
                         }
                         _ => {}
                     }

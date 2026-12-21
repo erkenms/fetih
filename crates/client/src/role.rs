@@ -655,7 +655,13 @@ impl Model {
                 let mut mount = self
                     .mount_id
                     .and_then(|m_id| {
-                        [action, partner, 100].into_iter().find_map(|a| {
+                        // Mounts lack a rush clip for Blade Tempest (928 maps to standing attack 401).
+                        let order = if action == 928 {
+                            [713, action, partner, 100]
+                        } else {
+                            [action, partner, 100, 100]
+                        };
+                        order.into_iter().find_map(|a| {
                             let path = db.mount_motion_path(m_id, a)?;
                             C3::parse(&vfs.read(path)?)
                                 .ok()
@@ -881,19 +887,31 @@ impl Model {
         };
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(&SubMesh, Option<&Motion>, Option<&Motion>, Mat4, f32, bool)> =
+        let mut groups: Vec<(&SubMesh, Option<&Motion>, Option<&Motion>, Mat4, f32, f32, bool)> =
             Vec::new();
+        let sample_frame = if hold_tracks.is_some() {
+            0.0
+        } else {
+            pose.frame
+        };
         let body_root = if self.mount.is_empty() {
             Mat4::IDENTITY
         } else {
-            let root = self.mount_root(clip, stand, pose.frame, &mut scratch);
+            let (mount_clip, mount_frame) = match pose.mount {
+                Some((action, frame)) => (
+                    self.clips.get(&action).and_then(Option::as_ref).or(clip),
+                    frame,
+                ),
+                None => (clip, pose.frame),
+            };
+            let root = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
             for (local_i, sm) in &self.mount {
-                let motion = clip
+                let motion = mount_clip
                     .and_then(|c| c.mount.get(*local_i))
                     .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, None, Mat4::IDENTITY, 0.0, false));
+                    groups.push((sm, motion, None, Mat4::IDENTITY, 0.0, mount_frame, false));
                 }
             }
             root
@@ -925,6 +943,7 @@ impl Model {
                     upper_motion,
                     body_root,
                     0.0,
+                    sample_frame,
                     true,
                 ));
             }
@@ -958,12 +977,17 @@ impl Model {
             }
         }
         let armet = dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY);
-        groups.extend(
-            self.head
-                .iter()
-                .filter(|sm| !sm.dummy)
-                .map(|sm| (sm, sm.own_motion.as_ref(), None, armet, HEAD_DEPTH_BIAS, false)),
-        );
+        groups.extend(self.head.iter().filter(|sm| !sm.dummy).map(|sm| {
+            (
+                sm,
+                sm.own_motion.as_ref(),
+                None,
+                armet,
+                HEAD_DEPTH_BIAS,
+                pose.frame,
+                false,
+            )
+        }));
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
         let hand = if self.stance == 500 {
@@ -1000,7 +1024,7 @@ impl Model {
                     .and_then(|tracks| tracks.get(i))
                     .or(sm.own_motion.as_ref());
                 if !sm.dummy {
-                    groups.push((sm, motion, upper_motion, root, 0.0, false));
+                    groups.push((sm, motion, upper_motion, root, 0.0, pose.frame, false));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
@@ -1011,16 +1035,10 @@ impl Model {
         }
         self.dummies = dummies;
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
-        let sample_frame = if hold_tracks.is_some() {
-            0.0
-        } else {
-            pose.frame
-        };
         let mut skinned: Vec<(&SubMesh, &str, f32, Vec<Vec3>)> = groups
             .iter()
-            .filter_map(|&(sm, motion, upper_motion, parent, depth_bias, is_body)| {
+            .filter_map(|&(sm, motion, upper_motion, parent, depth_bias, f, is_body)| {
                 let texture = sm.texture.as_deref()?;
-                let f = if is_body { sample_frame } else { pose.frame };
                 sample_skin(motion, f, sm.mesh.initial, &mut scratch);
                 if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
                     sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
@@ -2439,6 +2457,8 @@ pub struct Pose {
     pub r_weapon_scale: f32,
     /// Optional upper-body clip blended over the lower-body movement clip (unmounted moving casts).
     pub upper: Option<UpperPose>,
+    /// Optional independent mount animation `(action, frame)` to keep a mount's stride unbroken.
+    pub mount: Option<(u32, f32)>,
 }
 
 impl Pose {
@@ -2667,6 +2687,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             scale: ROLE_SCALE,
             r_weapon_scale: 1.0,
             upper: None,
+            mount: None,
         };
         scythe.clip(&vfs, &db, action).unwrap();
         let mut batches = Vec::new();
@@ -2743,6 +2764,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             scale: 0.75,
             r_weapon_scale: 1.0,
             upper: None,
+            mount: None,
         },
         &Graphics::default(),
         &mut verts,
@@ -2780,6 +2802,7 @@ fn npc_models_load_and_build() {
                 scale: ROLE_SCALE,
                 r_weapon_scale: 1.0,
                 upper: None,
+                mount: None,
             },
             &Graphics::default(),
             &mut verts,
@@ -2914,6 +2937,7 @@ fn mounted_model_loads_and_builds() {
             scale: ROLE_SCALE,
             r_weapon_scale: 1.0,
             upper: None,
+            mount: None,
         },
         &Graphics::default(),
         &mut verts,
