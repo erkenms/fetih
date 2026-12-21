@@ -555,15 +555,6 @@ impl Hero {
         acting || self.ordered()
     }
 
-    /// Whether the hero is held in an action that stops a moving cast (jumping, dashing, attacking).
-    pub fn busy_in_place(&self) -> bool {
-        match self.act {
-            Act::Stand { .. } | Act::Move { .. } => false,
-            Act::Gesture { action, .. } => gesture_loop(action).is_none(),
-            _ => self.held(self.last_update),
-        }
-    }
-
     /// Whether what it does won't let it go yet.
     fn held(&self, now: f64) -> bool {
         match self.act {

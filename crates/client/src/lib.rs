@@ -1947,14 +1947,8 @@ impl Game {
         } else {
             self.hero.cell
         };
-        let moving_cast = skill::casts_while_moving(id);
-        let busy = if moving_cast {
-            self.hero.busy_in_place()
-        } else {
-            self.hero.busy()
-        };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
-            || (busy && !airborne_throw && airborne_dash.is_none())
+            || (self.hero.busy() && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -2130,7 +2124,6 @@ impl Game {
         let hero_start_pos = self.hero.pos;
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
-        let in_motion = moving_cast && self.hero.is_moving();
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(sort, self.hero.cell, cell);
             dest = Some(dash.0);
@@ -2139,8 +2132,6 @@ impl Game {
                 .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model);
             root = root.max(f64::from(ms));
             ms
-        } else if in_motion {
-            0.0
         } else if action > 0 {
             self.hero
                 .cast(now, to, action, root, &self.vfs, &self.db, &mut self.model)
@@ -2154,7 +2145,7 @@ impl Game {
         }
 
         self.chanted(now, root);
-        if action > 0 && !in_motion {
+        if action > 0 {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
         self.sound.play(
@@ -3524,7 +3515,7 @@ impl Game {
                     chase = Some((cell, reach));
                 }
                 (true, Some(_), Some(_)) if self.aim_valid(aim) => {
-                    if now >= self.next_cast && !skill::casts_while_moving(id) {
+                    if now >= self.next_cast {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
