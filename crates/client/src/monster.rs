@@ -54,6 +54,10 @@ const DIP: f32 = 0.06;
 const HOVER_MIN: f32 = 5.0;
 /// Whirlwind Kick's blows on each target, the same on every client.
 const KICK_HITS: u32 = 4;
+/// Walk orders this close (ms) are one walk: it paces each step to end as the next comes in,
+/// down to `SLOWEST_STRIDE` of its walk's own pace, rather than stopping on every cell.
+const STEADY_MS: f64 = 1200.0;
+const SLOWEST_STRIDE: f32 = 0.5;
 /// xorshift32: blows only need to vary, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 
@@ -74,9 +78,9 @@ enum Act {
     Stand {
         since: f64,
     },
-    /// Walking along `route` since `since`.
+    /// Walking its route, `frame` into the walk's clip.
     Move {
-        since: f64,
+        frame: f32,
     },
     /// Running its route at `pace` cells a ms, `gone` cells so far.
     Run {
@@ -144,6 +148,9 @@ pub struct Monster {
     pub black_spot_until: f64,
     pub bubble: Option<(String, f64)>,
     ready_until: f64,
+    /// When the server last walked it, and when its next step should then come in.
+    walked_at: f64,
+    due: Option<f64>,
     /// Where its head points, if not ahead.
     gaze: Option<f32>,
     /// What it swings at once its leap lands.
@@ -190,6 +197,8 @@ impl Monster {
             black_spot_until: 0.0,
             bubble: None,
             ready_until: 0.0,
+            walked_at: f64::NEG_INFINITY,
+            due: None,
             gaze: None,
             swing: None,
             lunge: 0.0,
@@ -210,7 +219,9 @@ impl Monster {
     }
 
     /// The server's monster walks to `cell`.
-    pub fn walk_to(&mut self, world: &World, cell: IVec2) {
+    pub fn walk_to(&mut self, world: &World, cell: IVec2, now: f64) {
+        let gap = now - std::mem::replace(&mut self.walked_at, now);
+        self.due = (gap < STEADY_MS).then_some(now + gap);
         if self.alive() {
             self.route = world.route(self.pos, world.cell_to_world(cell), 0).into();
             self.gaze = None;
@@ -303,7 +314,7 @@ impl Monster {
         self.place(world, from);
         self.act = Act::Stand { since: now };
         if from != cell {
-            self.walk_to(world, cell);
+            self.walk_to(world, cell, now);
         }
     }
 
@@ -724,11 +735,28 @@ impl Monster {
                 *gone += dt * *pace;
                 dt * *pace
             } else {
-                if !matches!(self.act, Act::Move { .. }) {
-                    self.act = Act::Move { since: now };
-                }
                 let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
-                dt * CELLS_PER_CLIP / clip_ms
+                let full = CELLS_PER_CLIP / clip_ms;
+                let left: f32 = std::iter::once(self.pos)
+                    .chain(self.route.iter().copied())
+                    .zip(self.route.iter().copied())
+                    .map(|(a, b)| world::cells_between(a, b))
+                    .sum();
+                let pace = match self.due {
+                    Some(due) if due > now => {
+                        (left / (due - now) as f32).clamp(full * SLOWEST_STRIDE, full)
+                    }
+                    _ => full,
+                };
+                let frame = match self.act {
+                    Act::Move { frame } => frame,
+                    _ => 0.0,
+                };
+                // Its legs keep time with how fast it goes.
+                self.act = Act::Move {
+                    frame: frame + dt / FRAME_MS * pace / full,
+                };
+                dt * pace
             };
             if let Some(dir) = self.advance(world, cells) {
                 self.aim = facing(dir);
@@ -785,10 +813,10 @@ impl Monster {
                 start,
                 ..
             } => (REST, (now - start) as f32 / STAND_MS),
-            Act::Move { since } => {
+            Act::Move { frame } => {
                 // A walk loops its clip for as long as the route lasts.
                 let frames = self.model.frames(vfs, db, WALK) as f32;
-                (WALK, ((now - since) as f32 / FRAME_MS) % frames)
+                (WALK, frame % frames.max(1.0))
             }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
             Act::Displace {

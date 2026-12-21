@@ -2167,7 +2167,7 @@ impl Game {
             }
             Down::MonsterWalk { id, cell } => {
                 if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].walk_to(&self.world, IVec2::from_array(cell));
+                    self.monsters[i].walk_to(&self.world, IVec2::from_array(cell), now);
                 }
             }
             Down::MonsterRush { id, cell, ms, leap } => {
