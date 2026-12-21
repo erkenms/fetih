@@ -1356,7 +1356,7 @@ pub(crate) mod tests {
     pub(crate) fn flat_world(n: i32) -> World {
         let cells = (n * n) as usize;
         World {
-            id: data::get().start.map,
+            id: data::get().home().map,
             width: n,
             height: n,
             blocked: vec![false; cells],

@@ -47,7 +47,6 @@ const SKILL_WELL: (Vec2, Vec2) = (Vec2::new(4.0, 4.0), Vec2::new(43.0, 41.0));
 const SPELL_ICON: (f32, f32) = (0.0, 49.0);
 /// Each slot's key, on a cap in its well's bottom left corner; the letter's own top bearing
 /// sits it `KEY_RAISE` low.
-const SKILL_KEYS: [&str; QUICK] = ["Q", "W", "E", "R", "T"];
 const KEY_CAP: f32 = 14.0;
 const KEY_PX: f32 = 12.0;
 const KEY_RAISE: f32 = -1.0;
@@ -1911,6 +1910,7 @@ pub enum Hit {
     Handled,
     Click,
     ToggleRun,
+    Settings,
     Gear,
     Potion(usize),
     Gesture(u32),
@@ -1953,6 +1953,7 @@ struct Control {
 }
 
 pub struct Ui {
+    pub(crate) prefs: crate::settings::Preferences,
     pub magics: HashMap<u32, Magic>,
     /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
@@ -2422,6 +2423,7 @@ impl Ui {
             .collect();
         Ok(Self {
             magics: crate::skill::load(vfs)?,
+            prefs: Default::default(),
             quick: [None; QUICK],
             chooser: None,
             held: None,
@@ -3048,7 +3050,8 @@ impl Ui {
             for (key, label, offset) in [
                 ("454-1669", data::text("exit_game"), Vec2::new(-64., 50.)),
                 ("454-1672", data::text("exit_switch"), Vec2::new(64., 50.)),
-                ("454-1671", data::text("exit_resume"), Vec2::new(0., 83.)),
+                ("454-settings", data::text("settings"), Vec2::new(-64., 83.)),
+                ("454-1671", data::text("exit_resume"), Vec2::new(64., 83.)),
             ] {
                 let pos = center + offset;
                 let down = self.down.as_deref() == Some(key);
@@ -3408,7 +3411,16 @@ impl Ui {
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
             kit::fill(gfx, f, at, btn, kit::WELL);
             self.bar_spell(gfx, f, crate::skill::RIDING_ID, at, btn);
-            self.bar_key(gfx, f, "G", at, btn.y, KEY_CAP, KEY_PX, dpi);
+            self.bar_key(
+                gfx,
+                f,
+                &self.prefs.cap(crate::settings::Action::Ride),
+                at,
+                btn.y,
+                KEY_CAP,
+                KEY_PX,
+                dpi,
+            );
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
             let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
@@ -3573,9 +3585,11 @@ impl Ui {
         px: f32,
         dpi: f32,
     ) {
-        kit::fill(gfx, f, at, Vec2::splat(side), kit::KEY_CAP);
-        kit::outline(gfx, f, at, Vec2::splat(side), kit::BRASS_DARK);
-        let x = at.x + ((side - self.title.width(label, px)) / 2.0).round();
+        let px = self.title.fit(label, SKILL_WELL.1.x - 2., px);
+        let width = side.max(self.title.width(label, px).ceil() + 2.);
+        kit::fill(gfx, f, at, Vec2::new(width, side), kit::KEY_CAP);
+        kit::outline(gfx, f, at, Vec2::new(width, side), kit::BRASS_DARK);
+        let x = at.x + ((width - self.title.width(label, px)) / 2.0).round();
         let at = Vec2::new(x, at.y + KEY_RAISE);
         self.title.draw(gfx, f, label, at, px, kit::BRASS, dpi);
     }
@@ -3601,7 +3615,15 @@ impl Ui {
                 self.cast_look(gfx, f, id, well, COOL_PX, dpi, now);
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
-            self.key_cap(gfx, f, SKILL_KEYS[k], cap, KEY_CAP, KEY_PX, dpi);
+            self.key_cap(
+                gfx,
+                f,
+                &self.prefs.cap(crate::settings::Action::Skill(k)),
+                cap,
+                KEY_CAP,
+                KEY_PX,
+                dpi,
+            );
             let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
         }
@@ -7654,6 +7676,10 @@ impl Ui {
                 self.shop_bag = false;
             }
             "454-1669" => return Hit::Quit,
+            "454-settings" => {
+                self.exit = false;
+                return Hit::Settings;
+            }
             "454-1671" => self.exit = false,
             "454-1672" => return Hit::SwitchHero,
             "minimap-in" => self.minimap_zoom = (self.minimap_zoom + 1).min(MINIMAP_MAX_ZOOM),

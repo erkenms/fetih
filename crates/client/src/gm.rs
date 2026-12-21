@@ -808,7 +808,7 @@ impl Game {
     }
 
     /// Leaves the focused input; what was typed in it takes hold.
-    fn leave_field(&mut self, now: f64) {
+    pub(crate) fn leave_field(&mut self, now: f64) {
         if let Some(field) = self.gm.board.focus.take() {
             let result = self.commit(field, now);
             self.gm.report(result);

@@ -207,8 +207,10 @@ impl Ui {
         dpi: f32,
     ) {
         let at = at + Vec2::Y * (height - side);
-        kit::fill(gfx, f, at, Vec2::splat(side), GROUND);
-        let x = at.x + ((side - self.title.width(label, px)) / 2.0).round();
+        let px = self.title.fit(label, height - 2., px);
+        let width = side.max(self.title.width(label, px).ceil() + 2.);
+        kit::fill(gfx, f, at, Vec2::new(width, side), GROUND);
+        let x = at.x + ((width - self.title.width(label, px)) / 2.0).round();
         let (top, bottom) = self.title.figures(px);
         let at = Vec2::new(x, at.y + ((side - top - bottom) / 2.0).round());
         self.title.draw(gfx, f, label, at, px, kit::CREAM, dpi);
@@ -370,7 +372,16 @@ impl Ui {
                     Quick::SwapGear => {}
                 }
             }
-            self.bar_key(gfx, f, &(k + 1).to_string(), at, CELL, CAP, CAP_PX, dpi);
+            self.bar_key(
+                gfx,
+                f,
+                &self.prefs.cap(crate::settings::Action::Item(k)),
+                at,
+                CELL,
+                CAP,
+                CAP_PX,
+                dpi,
+            );
             self.hot.push((format!("bar {k}"), at, size, false));
         }
         brass(

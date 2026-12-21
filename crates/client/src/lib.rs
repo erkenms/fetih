@@ -13,6 +13,7 @@ mod online;
 mod panel;
 mod role;
 mod select;
+mod settings;
 mod skill;
 mod sound;
 mod text;
@@ -43,6 +44,7 @@ use hero::{Hero, Travel};
 use monster::{Kind, Monster, Poison, Rng};
 use net::Displacement;
 use role::{Look, Model, Pose, RoleDb};
+use settings::{Action, Binding, Button};
 use sound::Sound;
 use ui::{Gear, Hit, Stack, Ui};
 use world::World;
@@ -121,7 +123,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -502,6 +504,8 @@ struct Game {
     /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
     peer_model: Option<(u32, Model)>,
     ui: Ui,
+    settings: settings::Window,
+    held: Option<Button>,
     gm: gm::Gm,
     sound: Sound,
     region_title: RegionTitle,
@@ -736,23 +740,6 @@ fn quake(age: f64, times: Option<[f64; 3]>) -> f32 {
     }
 }
 
-const QUICK_KEYS: [KeyCode; ui::QUICK] = [
-    KeyCode::KeyQ,
-    KeyCode::KeyW,
-    KeyCode::KeyE,
-    KeyCode::KeyR,
-    KeyCode::KeyT,
-];
-
-const BAR_KEYS: [KeyCode; ui::bar::SLOTS] = [
-    KeyCode::Digit1,
-    KeyCode::Digit2,
-    KeyCode::Digit3,
-    KeyCode::Digit4,
-    KeyCode::Digit5,
-    KeyCode::Digit6,
-];
-
 /// Gives the hero `skills`, each active non-XP skill the row takes put in the first free slot as
 /// `CHero::AddMagic` does.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
@@ -895,7 +882,13 @@ impl Game {
         if !headless && let Some(dir) = support_dir() {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
         }
-        let sound = Sound::load(&vfs, map, headless);
+        let mut sound = Sound::load(&vfs, map, headless);
+        let mut settings = settings::Window::default();
+        if !headless {
+            ui.prefs = settings::Preferences::load();
+            settings.persist = true;
+            sound.levels(&ui.prefs);
+        }
         let region_title = RegionTitle::new(map);
         let map_icons = tq::map::AniTable::parse(
             &vfs.read("ani/MapItemIcon.Ani")
@@ -916,6 +909,8 @@ impl Game {
             alt_model,
             peer_model: None,
             ui,
+            settings,
+            held: None,
             gm: gm::Gm::default(),
             sound,
             region_title,
@@ -2654,6 +2649,9 @@ impl Game {
         // `CMagicEffect::TryEarthQuake` shakes only the caster's own view.
         let me = self.online.id;
         let shake = |at: f64| -> f32 {
+            if !self.ui.prefs.shake {
+                return 0.;
+            }
             self.casts
                 .iter()
                 .filter(|c| c.replay.is_none_or(|by| by == me))
@@ -5455,6 +5453,9 @@ impl Game {
                 );
             }
         }
+        if let Some((at, size)) = self.settings.bounds(screen) {
+            self.ui.cover(at, size);
+        }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
@@ -5555,6 +5556,9 @@ impl Game {
             kit::fill(gfx, ui_frame, at, size, argb(0x557f7f7f));
             let fill = snap(size.x * dpi * m.hp as f32 / m.kind.life as f32);
             kit::fill(gfx, ui_frame, at, Vec2::new(fill, size.y), argb(0xffb80303));
+            if !self.ui.prefs.monsters {
+                return;
+            }
             // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
             // gets a 0xaaaaaa shadow.
             let (hero, lv) = (self.hero.level, m.kind.level);
@@ -5700,7 +5704,9 @@ impl Game {
                 }
             }
             for (i, p) in self.online.peers.iter().enumerate() {
-                if !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i) {
+                if self.ui.prefs.players
+                    && !matches!(hovered_role, Some(Hovered::Peer(h)) if h == i)
+                {
                     draw_player_tag(
                         gfx,
                         &mut self.ui_frame,
@@ -5784,26 +5790,35 @@ impl Game {
                 .revival(gfx, &mut self.hud_frame, &self.effects, left);
         } else if !self.hero.dead() {
             self.ui.booth_buttons(gfx, &mut self.hud_frame);
-            if !self.ui.booth_active() {
+            if self.ui.prefs.kills && !self.ui.booth_active() {
                 self.kills
                     .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
             }
         }
-        self.ui.status_line(
-            gfx,
-            &mut self.ui_frame,
-            self.world.world_to_cell(self.hero.pos),
-            self.online.ping,
-            self.gm.frames.0,
-            dpi,
-        );
+        if self.ui.prefs.status {
+            self.ui.status_line(
+                gfx,
+                &mut self.ui_frame,
+                self.world.world_to_cell(self.hero.pos),
+                self.online.ping,
+                self.gm.frames.0,
+                dpi,
+            );
+        }
         self.draw_editor(gfx, camera, screen, dpi);
         self.build_gm(gfx, screen, dpi, now);
+        self.draw_settings(gfx, screen, dpi);
     }
 
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
         let world_mouse = self.game_mouse(camera)?;
-        let kind = if self.gm.open && (self.editing() || self.gm.board.over(self.ui.mouse)) {
+        let kind = if !self.editing() && self.settings.over(self.ui.mouse) {
+            if self.settings.over_control(self.ui.mouse) {
+                Pointer::Button
+            } else {
+                Pointer::Normal
+            }
+        } else if self.gm.open && (self.editing() || self.gm.board.over(self.ui.mouse)) {
             let mouse = self.ui.mouse;
             if self.gm.board.over_control(mouse) || self.editing() && self.editor_over() {
                 Pointer::Button
@@ -5841,6 +5856,7 @@ impl Game {
 
     fn hit(&mut self, hit: Hit, world_mouse: Vec2, now: f64) {
         match hit {
+            Hit::Settings => self.toggle_settings(),
             Hit::Click => self.sound.click(&self.vfs),
             Hit::ToggleRun => {
                 self.hero.run = !self.hero.run;
@@ -6010,7 +6026,6 @@ impl Game {
         }
     }
 
-    /// A key off the chat; `mouse` is where the mouse is in the world, if it's over it.
     /// Walks, or charges if mounted, the way the held arrow keys point while no text field
     /// has them, and stops where it is once they're let go.
     fn steer_by_keys(&mut self, charge: bool) -> bool {
@@ -6035,44 +6050,220 @@ impl Game {
         true
     }
 
-    fn is_skill_key(&self, key: KeyCode) -> bool {
-        QUICK_KEYS.contains(&key)
-            || BAR_KEYS
-                .iter()
-                .position(|&b| b == key)
-                .is_some_and(|k| matches!(self.ui.bar.slots[k], Some(ui::bar::Quick::Skill(_))))
+    fn is_skill(&self, action: Action) -> bool {
+        match action {
+            Action::Skill(_) => true,
+            Action::Item(k) => matches!(self.ui.bar.slots[k], Some(ui::bar::Quick::Skill(_))),
+            _ => false,
+        }
     }
 
+    fn resolve(&self, b: Binding) -> Option<Action> {
+        self.ui.prefs.action(b).or_else(|| {
+            let action = self.ui.prefs.action(b.plain())?;
+            (b.shift() || matches!(action, Action::Step(_)) || (b.alt() && self.is_skill(action)))
+                .then_some(action)
+        })
+    }
+
+    fn release_button(&mut self, button: Button) {
+        if self.held == Some(button) {
+            self.held = None;
+        }
+        self.arrow_keys
+            .retain(|&dir| !self.ui.prefs.uses(Action::Step(dir), button));
+        if self.ui.prefs.uses(Action::BigMap, button) {
+            self.ui.show_big_map(false)
+        }
+    }
+
+    fn press_binding(&mut self, b: Binding, mouse: Option<Vec2>, now: f64) {
+        let Some(action) = self.resolve(b) else {
+            return;
+        };
+        if self.run_action(action, b.button, mouse, now) && !self.is_skill(action) {
+            self.held = None;
+        }
+    }
+
+    fn steer_to(&mut self, action: Action, pos: Vec2) {
+        match action {
+            Action::Jump => self.hero.jump_to(self.world.world_to_cell(pos)),
+            Action::Turn => self.hero.turn_to(pos),
+            Action::Charge if self.hero.mounted => self.hero.charge_to_point(pos),
+            Action::Move | Action::Charge => self.hero.walk_to_point(pos),
+            _ => {}
+        }
+    }
+
+    fn steer(&mut self, mods: ModifiersState, mouse: Option<Vec2>) {
+        if self.steer_by_keys(mods.alt_key()) {
+            return;
+        }
+        if let (Some(button), Some(pos)) = (self.held, mouse)
+            && let Some(action) = self.resolve(Binding::new(button, mods))
+            && action != Action::Turn
+            && (action != Action::Jump || !self.hero.busy())
+        {
+            self.steer_to(action, pos);
+        }
+    }
+
+    #[cfg(test)]
     fn shortcut(&mut self, key: KeyCode, mouse: Option<Vec2>, now: f64) -> bool {
+        let button = Button::Key(key);
+        self.resolve(Binding::new(button, ModifiersState::empty()))
+            .is_some_and(|a| self.run_action(a, button, mouse, now))
+    }
+
+    fn run_action(
+        &mut self,
+        action: Action,
+        button: Button,
+        mouse: Option<Vec2>,
+        now: f64,
+    ) -> bool {
+        use Action::*;
         if self.ui.shortcuts_blocked()
-            || (self.hero.dead() && !matches!(key, KeyCode::KeyI | KeyCode::KeyS | KeyCode::KeyM))
+            || (self.hero.dead()
+                && !matches!(
+                    action,
+                    Inventory
+                        | Character
+                        | Map
+                        | BigMap
+                        | Settings
+                        | Move
+                        | Jump
+                        | Turn
+                        | Charge
+                        | Step(_)
+                ))
         {
             return false;
         }
-        let hit = match key {
-            KeyCode::KeyI => self.ui.activate("130-1007"),
-            KeyCode::KeyS => self.ui.toggle_status(),
-            KeyCode::KeyM => self.ui.toggle_minimap(),
-            KeyCode::Space => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
-            KeyCode::KeyA => return self.perform_action(LandingAction::Attack, now),
-            key if let Some(k) = QUICK_KEYS.iter().position(|&q| q == key) => {
+        let hit = match action {
+            Settings => Hit::Settings,
+            Inventory => self.ui.activate("130-1007"),
+            Character => self.ui.toggle_status(),
+            Map => self.ui.toggle_minimap(),
+            BigMap => {
+                self.ui.show_big_map(true);
+                return false;
+            }
+            Step(dir) => {
+                self.arrow_keys.insert(dir);
+                return false;
+            }
+            Move | Jump | Turn | Charge => {
+                let Some(pos) = mouse else { return false };
+                if (action == Move || action == Charge && !self.hero.mounted)
+                    && self.click_world(pos, now)
+                {
+                    return true;
+                }
+                self.pickup = None;
+                self.target = None;
+                self.landing_action = None;
+                self.held = Some(button);
+                self.steer_to(action, pos);
+                return false;
+            }
+            Secondary => {
+                if let Some(pos) = mouse {
+                    self.right_click(pos, now);
+                }
+                return false;
+            }
+            Sit => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
+            Attack => return self.perform_action(LandingAction::Attack, now),
+            Skill(k) => {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else {
                     return false;
                 };
                 return self.aim_spell(id, p, now) && !skill::casts_while_moving(id);
             }
-            KeyCode::KeyG => Hit::Ride,
-            key if let Some(k) = BAR_KEYS.iter().position(|&b| b == key) => {
+            Ride => Hit::Ride,
+            Item(k) => {
                 if let Some(ui::bar::Quick::Skill(id)) = self.ui.bar.slots[k] {
                     return mouse.is_some_and(|p| self.aim_spell(id, p, now))
                         && !skill::casts_while_moving(id);
                 }
                 self.ui.use_bar(k)
             }
-            _ => return false,
         };
         self.hit(hit, Vec2::ZERO, now);
         false
+    }
+
+    fn mouse_press(
+        &mut self,
+        button: MouseButton,
+        mods: ModifiersState,
+        mouse: Option<Vec2>,
+        now: f64,
+    ) {
+        let binding = Binding::new(Button::Mouse(button), mods);
+        if self.settings_press(binding, now) {
+            return;
+        }
+        if button == MouseButton::Left {
+            if self.gm_press(mods.shift_key(), now) {
+                self.held = None;
+                return;
+            }
+            let Some(pos) = mouse else { return };
+            let hit = self.ui.press();
+            if hit != Hit::Missed {
+                let hit = match hit {
+                    Hit::Walk(p, _) if mods.control_key() || mods.super_key() => {
+                        Hit::Walk(p, Travel::Leap)
+                    }
+                    Hit::Walk(p, _) if mods.alt_key() && self.hero.mounted => {
+                        Hit::Walk(p, Travel::Charge)
+                    }
+                    hit => hit,
+                };
+                self.hit(hit, pos, now);
+                return;
+            }
+        } else {
+            if self.gm_grab() {
+                return;
+            }
+            if button == MouseButton::Right {
+                if self.ui.press_rows() || self.ui.tree_right() {
+                    return;
+                }
+                if self.ui.over_ui() || self.ui.picking_view {
+                    if let Some(pos) = mouse {
+                        self.right_click(pos, now)
+                    }
+                    return;
+                }
+            }
+        }
+        self.press_binding(binding, mouse, now);
+    }
+
+    fn mouse_release(&mut self, button: MouseButton, mouse: Option<Vec2>, now: f64) {
+        self.release_button(Button::Mouse(button));
+        if button == MouseButton::Left {
+            if self.settings_release() || self.gm_release(mouse, now) {
+                return;
+            }
+            if let Some(pos) = mouse {
+                let hit = self.ui.release(&self.hero);
+                self.hit(hit, pos, now);
+            } else {
+                self.ui.cancel_pointer()
+            }
+        } else {
+            self.gm_let_go();
+            if button == MouseButton::Right {
+                self.ui.release_rows();
+            }
+        }
     }
 }
 
@@ -7514,7 +7705,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     let mut index = 0;
     let mut show_cursor = false;
     let mut mouse = Vec2::ZERO;
-    let mut held = false;
     let started = std::time::Instant::now();
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
@@ -7528,7 +7718,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             && game.spell.is_none()
             && game.casts.is_empty();
         if now >= wait_until && commands.is_empty() {
-            held = false;
+            game.held = None;
             if idle {
                 break;
             }
@@ -7570,39 +7760,28 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     .hero
                     .travel_to(game.world.cell_to_world(target), Travel::Charge),
                 "esc" => {
-                    if !game.gm_key(Some(KeyCode::Escape), None, false, false, false, now) {
+                    if (game.editing() || !game.settings.escape())
+                        && !game.gm_key(Some(KeyCode::Escape), None, false, false, false, now)
+                    {
                         game.ui.escape();
                     }
                 }
                 "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
                 "key" if text.as_deref() == Some("shift-m") => {
                     // Held until a later `key m`, so `--shot` sees it.
-                    game.ui.show_big_map(!game.ui.shortcuts_blocked());
+                    game.press_binding(
+                        Binding::new(Button::Key(KeyCode::KeyM), ModifiersState::SHIFT),
+                        game.game_mouse(&camera),
+                        now,
+                    );
                 }
                 "key" => {
                     let name = text.as_deref().unwrap_or_default();
                     let key = match name {
-                        "i" => KeyCode::KeyI,
-                        "s" => KeyCode::KeyS,
-                        "m" => KeyCode::KeyM,
                         "space" => KeyCode::Space,
-                        "a" => KeyCode::KeyA,
-                        "q" => KeyCode::KeyQ,
-                        "w" => KeyCode::KeyW,
-                        "e" => KeyCode::KeyE,
-                        "r" => KeyCode::KeyR,
-                        "t" => KeyCode::KeyT,
-                        "g" => KeyCode::KeyG,
-                        "1" | "2" | "3" | "4" | "5" | "6" => {
-                            BAR_KEYS[usize::from(name.as_bytes()[0] - b'1')]
-                        }
                         "f12" => KeyCode::F12,
                         "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
                         "cmd-d" => KeyCode::KeyD,
-                        "v" => KeyCode::KeyV,
-                        "b" => KeyCode::KeyB,
-                        "o" => KeyCode::KeyO,
-                        "f" => KeyCode::KeyF,
                         "tab" => KeyCode::Tab,
                         "home" => KeyCode::Home,
                         "delete" => KeyCode::Delete,
@@ -7611,26 +7790,28 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         "enter" => KeyCode::Enter,
                         "up" => KeyCode::ArrowUp,
                         "down" => KeyCode::ArrowDown,
-                        _ => bail!("unknown shortcut {name}"),
+                        "left" => KeyCode::ArrowLeft,
+                        "right" => KeyCode::ArrowRight,
+                        _ => settings::script_key(name)
+                            .with_context(|| format!("unknown shortcut {name}"))?,
                     };
-                    let taken = game.gm_key(
-                        Some(key),
-                        None,
-                        name.starts_with("cmd-"),
-                        name == "cmd-shift-z",
-                        false,
-                        now,
-                    );
+                    let binding = Binding::new(Button::Key(key), ModifiersState::empty());
+                    let taken = (!game.editing() && game.capture_binding(binding))
+                        || game.gm_key(
+                            Some(key),
+                            None,
+                            name.starts_with("cmd-"),
+                            name == "cmd-shift-z",
+                            false,
+                            now,
+                        );
                     game.gm.editor.key_up(key);
-                    if key == KeyCode::KeyM {
-                        game.ui.show_big_map(false);
+                    if taken {
+                        game.held = None;
+                    } else {
+                        game.press_binding(binding, game.game_mouse(&camera), now);
                     }
-                    if taken
-                        || (game.shortcut(key, game.game_mouse(&camera), now)
-                            && !game.is_skill_key(key))
-                    {
-                        held = false;
-                    }
+                    game.release_button(binding.button);
                 }
                 "press" => {
                     let key = text.unwrap_or_default();
@@ -7662,6 +7843,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     };
                     game.set_mouse(mouse, args.size);
                     game.gm_move();
+                    game.settings_move();
                     show_cursor = true;
                     game.build_view(&mut gfx, &camera, args.size, now);
                     game.pointer_frame(&camera, now);
@@ -7706,45 +7888,20 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.press_rows();
                 }
                 "rup" => game.ui.release_rows(),
-                "rclick" => {
-                    if let Some(pos) = game.game_mouse(&camera) {
-                        game.build_view(&mut gfx, &camera, args.size, now);
-                        if !game.ui.press_rows() && !game.ui.tree_right() {
-                            game.right_click(pos, now);
-                        }
-                    }
-                }
-                "down" | "up" | "click" => {
+                "rclick" | "down" | "up" | "click" => {
                     let world_mouse = game.game_mouse(&camera);
                     game.build_view(&mut gfx, &camera, args.size, now);
+                    let button = if name == "rclick" {
+                        MouseButton::Right
+                    } else {
+                        MouseButton::Left
+                    };
                     if name != "up" {
-                        if game.gm_press(false, now) {
-                            held = false;
-                        } else if let Some(pos) = world_mouse {
-                            let hit = game.ui.press();
-                            if hit == Hit::Missed {
-                                if !game.click_world(pos, now) {
-                                    game.pickup = None;
-                                    game.target = None;
-                                    game.hero.walk_to_point(pos);
-                                    held = name == "down";
-                                }
-                            } else {
-                                game.hit(hit, pos, now);
-                            }
-                        }
+                        game.mouse_press(button, ModifiersState::empty(), world_mouse, now);
                     }
                     if name != "down" {
-                        held = false;
-                        if !game.gm_release(world_mouse, now) {
-                            if let Some(pos) = world_mouse {
-                                game.build_view(&mut gfx, &camera, args.size, now);
-                                let hit = game.ui.release(&game.hero);
-                                game.hit(hit, pos, now);
-                            } else {
-                                game.ui.cancel_pointer();
-                            }
-                        }
+                        game.build_view(&mut gfx, &camera, args.size, now);
+                        game.mouse_release(button, world_mouse, now);
                     }
                     if show_cursor {
                         game.pointer_frame(&camera, now);
@@ -7903,9 +8060,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             }
         }
         game.set_mouse(mouse, args.size);
-        if held && let Some(pos) = game.game_mouse(&game.camera(args.size)) {
-            game.hero.walk_to_point(pos);
-        }
+        game.steer(
+            ModifiersState::empty(),
+            game.game_mouse(&game.camera(args.size)),
+        );
         game.update(now);
         gfx.receive();
         game.lift_curtain(&gfx, now);
@@ -8006,7 +8164,12 @@ fn open_window(
         .with_title(APP_NAME)
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
         .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
-        .with_maximized(true);
+        .with_maximized(true)
+        .with_fullscreen(
+            settings::Preferences::load()
+                .fullscreen
+                .then_some(winit::window::Fullscreen::Borderless(None)),
+        );
     // On a Mac the Dock and Cmd-Tab draw the bundle's icon (`launch_macos_bundle`).
     #[cfg(not(target_os = "macos"))]
     let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
@@ -8100,7 +8263,6 @@ struct App {
     occluded: bool,
     start: Instant,
     mouse: Vec2,
-    held: bool,
     mods: ModifiersState,
 }
 
@@ -8112,7 +8274,6 @@ impl App {
             occluded: false,
             start: Instant::now(),
             mouse: Vec2::ZERO,
-            held: false,
             mods: ModifiersState::empty(),
         }
     }
@@ -8135,28 +8296,10 @@ impl App {
         }
     }
 
-    fn click(&mut self) {
-        let Some(pos) = self.cursor_world() else {
-            return;
-        };
-        let g = &mut self.game;
-        g.pickup = None;
-        g.target = None;
-        g.landing_action = None;
-        if self.mods.shift_key() {
-            g.hero.turn_to(pos);
-        } else if self.mods.alt_key() && g.hero.mounted {
-            g.hero.charge_to_point(pos);
-        } else if self.mods.control_key() || self.mods.super_key() {
-            g.hero.jump_to(g.world.world_to_cell(pos));
-        } else {
-            g.hero.walk_to_point(pos);
-        }
-    }
-
     fn let_go(&mut self) {
         self.mouse = -Vec2::ONE;
-        self.held = false;
+        self.game.held = None;
+        self.game.settings_release();
         self.game.ui.cancel_pointer();
     }
 
@@ -8164,26 +8307,10 @@ impl App {
     fn lose_focus(&mut self) {
         self.let_go();
         self.mods = ModifiersState::empty();
+        self.game.settings.cancel();
         self.game.arrow_keys.clear();
         self.game.ui.show_big_map(false);
         self.game.gm_let_go();
-    }
-
-    fn steer(&mut self) {
-        if self.game.steer_by_keys(self.mods.alt_key()) || !self.held || self.mods.shift_key() {
-            return;
-        }
-        if self.mods.control_key() || self.mods.super_key() {
-            if !self.game.hero.busy() {
-                self.click();
-            }
-        } else if let Some(pos) = self.cursor_world() {
-            if self.mods.alt_key() && self.game.hero.mounted {
-                self.game.hero.charge_to_point(pos);
-            } else {
-                self.game.hero.walk_to_point(pos);
-            }
-        }
     }
 }
 
@@ -8201,7 +8328,8 @@ impl ApplicationHandler for App {
         let shut = self.game.curtain.as_ref().is_some_and(|c| !c.open());
         // Keys let go behind the curtain still count, or the hero walks on after it lifts.
         let input = match &event {
-            WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } => true,
+            WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
+            WindowEvent::MouseWheel { .. } => true,
             WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
             _ => false,
         };
@@ -8213,6 +8341,7 @@ impl ApplicationHandler for App {
             WindowEvent::Resized(size) => {
                 // macOS reports a passing size far past any texture while it goes full screen.
                 if let Some(s) = &mut self.state {
+                    self.game.ui.prefs.fullscreen = s.window.fullscreen().is_some();
                     let max = s.gfx.device.limits().max_texture_dimension_2d;
                     s.config.width = size.width.clamp(1, max);
                     s.config.height = size.height.clamp(1, max);
@@ -8226,102 +8355,35 @@ impl ApplicationHandler for App {
                 self.mouse = Vec2::new(position.x as f32, position.y as f32);
                 self.place_mouse();
                 self.game.gm_move();
+                self.game.settings_move();
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),
             WindowEvent::Focused(false) => self.lose_focus(),
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } => {
-                let now = self.now();
+            WindowEvent::MouseInput { state, button, .. } => {
                 self.place_mouse();
-                let world_mouse = self.cursor_world();
-                if state == ElementState::Pressed {
-                    if self.game.gm_press(self.mods.shift_key(), now) {
-                        self.held = false;
-                        return;
-                    }
-                    let Some(world_mouse) = world_mouse else {
-                        return;
-                    };
-                    let hit = self.game.ui.press();
-                    if hit == Hit::Missed {
-                        let plain = !self.mods.shift_key()
-                            && !self.mods.control_key()
-                            && !self.mods.super_key()
-                            && !(self.mods.alt_key() && self.game.hero.mounted);
-                        if plain && self.game.click_world(world_mouse, now) {
-                            self.held = false;
-                        } else {
-                            self.held = true;
-                            self.click();
-                        }
-                    } else {
-                        self.held = false;
-                        let hit = match hit {
-                            Hit::Walk(p, _) if self.mods.control_key() || self.mods.super_key() => {
-                                Hit::Walk(p, Travel::Leap)
-                            }
-                            Hit::Walk(p, _) if self.mods.alt_key() && self.game.hero.mounted => {
-                                Hit::Walk(p, Travel::Charge)
-                            }
-                            hit => hit,
-                        };
-                        self.game.hit(hit, world_mouse, now);
-                    }
-                } else {
-                    self.held = false;
-                    if self.game.gm_release(world_mouse, now) {
-                        return;
-                    }
-                    if let Some(world_mouse) = world_mouse {
-                        let hit = self.game.ui.release(&self.game.hero);
-                        self.game.hit(hit, world_mouse, now);
-                    } else {
-                        self.game.ui.cancel_pointer();
-                    }
-                }
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Right,
-                ..
-            } => {
-                if self.game.gm_grab() {
-                    return;
-                }
+                let mouse = self.cursor_world();
                 let now = self.now();
-                let Some(world_mouse) = self.cursor_world() else {
-                    return;
-                };
-                if !self.game.ui.press_rows() && !self.game.ui.tree_right() {
-                    self.game.right_click(world_mouse, now);
-                }
-            }
-            WindowEvent::MouseInput {
-                state: ElementState::Released,
-                button: MouseButton::Right,
-                ..
-            } => {
-                self.game.gm_let_go();
-                self.game.ui.release_rows();
-            }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Middle,
-                ..
-            } => {
                 if state == ElementState::Pressed {
-                    self.game.gm_grab();
+                    let full = self.game.ui.prefs.fullscreen;
+                    self.game.mouse_press(button, self.mods, mouse, now);
+                    if self.game.ui.prefs.fullscreen != full
+                        && let Some(s) = &self.state
+                    {
+                        s.window.set_fullscreen(
+                            (!full).then_some(winit::window::Fullscreen::Borderless(None)),
+                        );
+                    }
                 } else {
-                    self.game.gm_let_go();
+                    self.game.mouse_release(button, mouse, now);
                 }
             }
             WindowEvent::PinchGesture { delta, .. } if self.game.editing() => {
                 self.game.editor_zoom((delta as f32).exp(), true);
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                if !self.game.editing() && self.game.settings.over(self.game.ui.mouse) {
+                    return;
+                }
                 let (notches, pixels) = match delta {
                     MouseScrollDelta::LineDelta(_, y) => (y, None),
                     MouseScrollDelta::PixelDelta(p) => {
@@ -8361,11 +8423,32 @@ impl ApplicationHandler for App {
                     PhysicalKey::Code(code) => Some(code),
                     _ => None,
                 };
+                if !self.game.editing()
+                    && !self.game.ui.chat_focused()
+                    && self.game.gm.board.focus.is_none()
+                    && let Some(k) = code
+                {
+                    if !event.repeat
+                        && !self.mods.super_key()
+                        && self
+                            .game
+                            .capture_binding(Binding::new(Button::Key(k), self.mods))
+                    {
+                        return;
+                    }
+                    if k == KeyCode::Escape && self.game.settings.open {
+                        if !event.repeat {
+                            self.game.settings_release();
+                            self.game.settings.escape();
+                        }
+                        return;
+                    }
+                }
                 if code == Some(KeyCode::KeyI) && self.mods.super_key() && self.mods.alt_key() {
                     if !event.repeat {
                         self.game.toggle_gm();
                     }
-                    self.held = false;
+                    self.game.held = None;
                     return;
                 }
                 let select = self.mods.control_key() || self.mods.super_key();
@@ -8380,7 +8463,7 @@ impl ApplicationHandler for App {
                     event.repeat,
                     self.now(),
                 ) {
-                    self.held = false;
+                    self.game.held = None;
                     return;
                 }
                 if self.game.ui.chat_focused() {
@@ -8418,32 +8501,9 @@ impl ApplicationHandler for App {
                         PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.enter();
                         }
-                        PhysicalKey::Code(
-                            code @ (KeyCode::ArrowUp
-                            | KeyCode::ArrowDown
-                            | KeyCode::ArrowLeft
-                            | KeyCode::ArrowRight),
-                        ) => {
-                            self.game.arrow_keys.insert(code);
-                        }
-                        PhysicalKey::Code(KeyCode::KeyM)
-                            if self.mods.shift_key()
-                                && !self.mods.control_key()
-                                && !self.mods.super_key()
-                                && !self.mods.alt_key()
-                                && !self.game.ui.shortcuts_blocked() =>
-                        {
-                            self.game.ui.show_big_map(true);
-                        }
-                        PhysicalKey::Code(code)
-                            if !self.mods.control_key()
-                                && !self.mods.super_key()
-                                && (!self.mods.alt_key() || self.game.is_skill_key(code))
-                                && self.game.shortcut(code, self.cursor_world(), self.now()) =>
-                        {
-                            if !self.game.is_skill_key(code) {
-                                self.held = false;
-                            }
+                        PhysicalKey::Code(code) if !self.mods.super_key() => {
+                            let b = Binding::new(Button::Key(code), self.mods);
+                            self.game.press_binding(b, self.cursor_world(), self.now());
                         }
                         _ => {}
                     }
@@ -8452,10 +8512,7 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     self.game.gm.editor.key_up(code);
-                    self.game.arrow_keys.remove(&code);
-                    if code == KeyCode::KeyM {
-                        self.game.ui.show_big_map(false);
-                    }
+                    self.game.release_button(Button::Key(code));
                 }
             }
             WindowEvent::Occluded(hidden) => self.occluded = hidden,
@@ -8502,7 +8559,7 @@ impl App {
             return;
         };
         let now = self.now();
-        self.steer();
+        self.game.steer(self.mods, self.cursor_world());
         self.game.update(now);
         let Some(s) = &mut self.state else { return };
         s.gfx.receive();
@@ -8562,6 +8619,11 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         net::send(&mut s, &roster).unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let hero = net::Hero {
+            face: 0,
+            hair: 0,
+            last_booth: Vec::new(),
+            worn_pos: Vec::new(),
+            alt_pos: Vec::new(),
             donated: 0,
             bank: Default::default(),
             name: "Hero".into(),
@@ -8571,8 +8633,8 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             spouse: None,
             level: 1,
             exp: 0,
-            map: data::get().start.map,
-            cell: data::get().start.at,
+            map: data::get().home().map,
+            cell: data::get().home().at,
             hp: 0,
             mp: 0,
             silver: 0,
@@ -8599,7 +8661,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
                 hero,
                 now_ms: 0,
             },
-            net::Down::Entered(data::get().start.map),
+            net::Down::Entered(data::get().home().map),
         ]
         .into_iter()
         .chain(then)
@@ -8679,10 +8741,10 @@ fn losing_focus_lets_go_of_held_modifiers() {
     let Some(game) = test_game() else { return };
     let mut app = App::new(game, None);
     app.mods = ModifiersState::SHIFT | ModifiersState::ALT | ModifiersState::SUPER;
-    app.held = true;
+    app.game.held = Some(Button::Mouse(MouseButton::Left));
     app.lose_focus();
     assert!(app.mods.is_empty());
-    assert!(!app.held);
+    assert!(app.game.held.is_none());
 }
 
 #[test]

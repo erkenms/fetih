@@ -1,4 +1,4 @@
-//! The game master's windows: rows of controls drawn with the client's own art.
+//! Game windows: rows of controls drawn with the client's own art.
 
 use std::ops::Range;
 
@@ -124,10 +124,10 @@ impl Row<'_> {
     }
 }
 
-struct Control {
+struct Control<A> {
     /// Which of the windows it is on.
     window: usize,
-    action: Action,
+    action: A,
     at: Vec2,
     size: Vec2,
 }
@@ -141,8 +141,8 @@ struct Scroll {
 }
 
 /// What is on the windows between frames.
-pub(crate) struct Board {
-    controls: Vec<Control>,
+pub(crate) struct Board<A = Action> {
+    controls: Vec<Control<A>>,
     /// Where each window is, back to front.
     pub windows: Vec<(Vec2, Vec2)>,
     /// Last frame's, to know what a window covers.
@@ -153,10 +153,10 @@ pub(crate) struct Board {
     pub focus: Option<Field>,
     pub select_all: bool,
     /// The control the button went down on.
-    pub pressed: Option<Action>,
+    pub pressed: Option<A>,
 }
 
-impl Default for Board {
+impl<A> Default for Board<A> {
     fn default() -> Self {
         Self {
             controls: Vec::new(),
@@ -176,7 +176,7 @@ fn inside(p: Vec2, at: Vec2, size: Vec2) -> bool {
     p.cmpge(at).all() && p.cmplt(at + size).all()
 }
 
-impl Board {
+impl<A: Copy + PartialEq> Board<A> {
     pub fn begin(&mut self) {
         self.controls.clear();
         self.scrolls.clear();
@@ -192,7 +192,7 @@ impl Board {
     }
 
     /// The control under `p`, on the front window there.
-    pub fn control_at(&self, p: Vec2) -> Option<Action> {
+    pub fn control_at(&self, p: Vec2) -> Option<A> {
         let window = self
             .windows
             .iter()
@@ -203,7 +203,9 @@ impl Board {
             .find(|c| c.window == window && inside(p, c.at, c.size))
             .map(|c| c.action)
     }
+}
 
+impl Board {
     pub fn value(&self, field: Field) -> &str {
         self.inputs[field as usize].text.trim()
     }
@@ -286,9 +288,11 @@ impl Board {
             *offset = offset.saturating_add_signed(by);
         }
     }
+}
 
+impl<A: Copy + PartialEq> Board<A> {
     /// How far along the slider `action` is `p`.
-    pub fn slide(&self, action: Action, p: Vec2) -> Option<f32> {
+    pub fn slide(&self, action: A, p: Vec2) -> Option<f32> {
         let c = self.controls.iter().find(|c| c.action == action)?;
         let track = c.size.x - KNOB;
         Some(((p.x - c.at.x - KNOB / 2.0) / track).clamp(0.0, 1.0))
@@ -297,15 +301,15 @@ impl Board {
 
 const KNOB: f32 = 15.0;
 
-pub(crate) struct Panel<'a> {
+pub(crate) struct Panel<'a, A = Action> {
     pub ui: &'a Ui,
     pub gfx: &'a mut Gfx,
     pub f: &'a mut Frame,
-    pub board: &'a mut Board,
+    pub board: &'a mut Board<A>,
     pub dpi: f32,
 }
 
-impl Panel<'_> {
+impl<A: Copy + PartialEq> Panel<'_, A> {
     pub fn text(&mut self, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
         let font = &self.ui.font;
         font.draw(self.gfx, self.f, s, at + Vec2::ONE, px, BLACK, self.dpi);
@@ -336,7 +340,7 @@ impl Panel<'_> {
     }
 
     /// Takes clicks, and whether the mouse is over it.
-    fn control(&mut self, action: Action, at: Vec2, size: Vec2) -> bool {
+    pub fn control(&mut self, action: A, at: Vec2, size: Vec2) -> bool {
         self.board.controls.push(Control {
             window: self.board.windows.len().saturating_sub(1),
             action,
@@ -377,7 +381,9 @@ impl Panel<'_> {
             }
         }
     }
+}
 
+impl Panel<'_> {
     /// A window of `rows` under its title, moved by `grip`; its size.
     pub fn rows(
         &mut self,
@@ -423,12 +429,16 @@ impl Panel<'_> {
         }
         size
     }
+}
 
-    pub fn close(&mut self, action: Action, at: Vec2) {
+impl<A: Copy + PartialEq> Panel<'_, A> {
+    pub fn close(&mut self, action: A, at: Vec2) {
         let over = self.control(action, at - 3.0, Vec2::splat(21.0));
         self.picture("button5", over as usize, at);
     }
+}
 
+impl Panel<'_> {
     fn row(&mut self, row: Row, at: Vec2, width: f32) {
         let text = at + Vec2::Y * 5.0;
         let right = at + Vec2::X * LABEL;
@@ -649,9 +659,10 @@ impl Panel<'_> {
         let label = self.cut(e.label, note - x - 6.0);
         self.text(&label, at + Vec2::new(x, 3.0), PX, CREAM);
     }
+}
 
-    /// A button; how wide it is.
-    pub fn pill(&mut self, label: &str, action: Action, at: Vec2, width: f32, on: bool) -> f32 {
+impl<A: Copy + PartialEq> Panel<'_, A> {
+    pub fn pill(&mut self, label: &str, action: A, at: Vec2, width: f32, on: bool) -> f32 {
         let width = if width > 0.0 {
             width
         } else {
@@ -671,24 +682,24 @@ impl Panel<'_> {
         width
     }
 
-    fn arrow(&mut self, action: Action, section: &str, at: Vec2) {
+    fn arrow(&mut self, action: A, section: &str, at: Vec2) {
         let over = self.control(action, at - Vec2::new(3.0, 3.0), Vec2::new(17.0, 22.0));
         let down = over && self.board.pressed == Some(action);
         self.picture(section, 0, at + Vec2::Y * f32::from(down));
     }
 
     /// A picture that is a button, its second frame under the mouse.
-    pub fn icon(&mut self, section: &str, action: Action, at: Vec2, size: Vec2) {
+    pub fn icon(&mut self, section: &str, action: A, at: Vec2, size: Vec2) {
         let over = self.control(action, at, size);
         self.picture(section, over as usize, at);
     }
 
     /// `label` after its button; how wide both are.
-    pub fn radio(&mut self, label: &str, action: Action, at: Vec2, on: bool) -> f32 {
+    pub fn radio(&mut self, label: &str, action: A, at: Vec2, on: bool) -> f32 {
         self.option("faction_radio_buttonpic", 15.0, label, action, at, on)
     }
 
-    pub fn check(&mut self, label: &str, action: Action, at: Vec2, on: bool) -> f32 {
+    pub fn check(&mut self, label: &str, action: A, at: Vec2, on: bool) -> f32 {
         self.option("metempsy_checkpic", 12.0, label, action, at, on)
     }
 
@@ -697,7 +708,7 @@ impl Panel<'_> {
         section: &str,
         box_size: f32,
         label: &str,
-        action: Action,
+        action: A,
         at: Vec2,
         on: bool,
     ) -> f32 {
@@ -711,7 +722,7 @@ impl Panel<'_> {
     }
 
     /// The crystal on its track, `along` of `width`.
-    pub fn slider(&mut self, action: Action, at: Vec2, width: f32, along: f32) {
+    pub fn slider(&mut self, action: A, at: Vec2, width: f32, along: f32) {
         let over = self.control(action, at, Vec2::new(width, ROW));
         // The track's two ends (it is 1..111 × 7), and the glow between them drawn out.
         if let Some(path) = self.ui.picture("am_sliderbg", 0)
@@ -732,7 +743,9 @@ impl Panel<'_> {
         let x = (along.clamp(0.0, 1.0) * (width - KNOB)).round();
         self.picture("am_slider", frame, at + Vec2::new(x - 3.0, 0.0));
     }
+}
 
+impl Panel<'_> {
     fn input(&mut self, field: Field, at: Vec2, width: f32) {
         let size = Vec2::new(width, 22.0);
         let over = self.control(Action::Edit(field), at, size);

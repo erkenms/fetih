@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
+use crate::settings::Preferences;
 use glam::IVec2;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 use tq::Vfs;
@@ -38,6 +39,9 @@ pub struct Sound {
     cache: HashMap<String, Option<Arc<[u8]>>>,
     regions: &'static [data::MusicRegion],
     music: Option<Player>,
+    music_gain: f32,
+    effects_gain: f32,
+    playing: Vec<Player>,
     /// A sandstorm's wind.
     storm: Option<Player>,
     region: Option<usize>,
@@ -67,6 +71,9 @@ impl Sound {
             cache: HashMap::new(),
             regions: &map.get().music,
             music: None,
+            music_gain: 1.,
+            effects_gain: 1.,
+            playing: Vec::new(),
             storm: None,
             region: None,
             track: None,
@@ -80,6 +87,7 @@ impl Sound {
         if headless {
             return sound;
         }
+        sound.levels(&Preferences::load());
         sound.sink = DeviceSinkBuilder::open_default_sink().ok().map(|mut s| {
             s.log_on_drop(false);
             s
@@ -91,11 +99,19 @@ impl Sound {
             && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
         {
             let player = Player::connect_new(sink.mixer());
-            player.set_volume(0.4);
+            player.set_volume(0.4 * sound.music_gain);
             player.append(source);
             sound.music = Some(player);
         }
         sound
+    }
+
+    pub fn levels(&mut self, prefs: &Preferences) {
+        self.music_gain = f32::from(prefs.music) / 100.;
+        self.effects_gain = f32::from(prefs.effects) / 100.;
+        for player in &self.playing {
+            player.set_volume(self.effects_gain);
+        }
     }
 
     pub fn set_map(&mut self, map: net::MapId) {
@@ -113,7 +129,7 @@ impl Sound {
             self.storm = None;
             return;
         }
-        let volume = strength * 90.0 / 255.0;
+        let volume = self.effects_gain * strength * 90.0 / 255.0;
         if let Some(player) = &self.storm {
             player.set_volume(volume);
         } else if let Some(bytes) = vfs.read("sound/sand.wav")
@@ -138,7 +154,11 @@ impl Sound {
             return;
         };
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
-            sink.mixer().add(source);
+            self.playing.retain(|p| !p.empty());
+            let player = Player::connect_new(sink.mixer());
+            player.set_volume(self.effects_gain);
+            player.append(source);
+            self.playing.push(player);
         }
     }
 
@@ -217,7 +237,7 @@ impl Sound {
                 } else if let Some(player) = &self.music {
                     let fade_in = (elapsed / FADE_S).clamp(0.0, 1.0);
                     let fade_out = ((duration - elapsed) / FADE_S).clamp(0.0, 1.0);
-                    player.set_volume(MUSIC_VOL * fade_in.min(fade_out) as f32);
+                    player.set_volume(self.music_gain * MUSIC_VOL * fade_in.min(fade_out) as f32);
                 }
             }
             Some(Track::Waiting { until, next }) if now_s >= until => {
