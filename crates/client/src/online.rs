@@ -291,6 +291,7 @@ impl Steed {
             mount_blend,
             body_tilt: None,
             mount_offset,
+            fade: None,
         };
         (pose, alpha)
     }
@@ -377,6 +378,7 @@ impl Npc {
             mount_blend: None,
             body_tilt: None,
             mount_offset: None,
+            fade: None,
         };
         let mut verts = Vec::new();
         let mut idx = Vec::new();
@@ -516,6 +518,7 @@ impl Npc {
             mount_blend: None,
             body_tilt: None,
             mount_offset: None,
+            fade: None,
         }
     }
 }

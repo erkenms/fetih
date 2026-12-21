@@ -5242,6 +5242,7 @@ impl Game {
                     mount_blend: None,
                     body_tilt: None,
                     mount_offset: None,
+                    fade: None,
                 };
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
@@ -7587,6 +7588,7 @@ fn sheet_figure(
         mount_blend: None,
         body_tilt: None,
         mount_offset: None,
+        fade: None,
     };
     let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);

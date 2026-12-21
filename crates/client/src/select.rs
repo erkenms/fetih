@@ -838,6 +838,7 @@ impl Select {
                     mount_blend: None,
                     body_tilt: None,
                     mount_offset: None,
+                    fade: None,
                 };
                 let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, shown, false);
                 crate::draw_role_effects(

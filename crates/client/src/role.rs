@@ -889,6 +889,13 @@ impl Model {
             .and_then(|_| self.air_jump_clip.as_ref().and_then(Option::as_ref));
         let rider_clip = air_clip.or(clip);
         let mut scratch = std::mem::take(&mut self.scratch);
+        // Mount drops and held figures pose themselves; a cast overlay already blends.
+        let fade_clip = pose
+            .fade
+            .filter(|&(_, _, w)| {
+                w > 0.001 && mount_offset.is_none() && self.dangle.is_none() && pose.upper.is_none()
+            })
+            .and_then(|(act, f, w)| Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w)));
 
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let hold_tracks = self
@@ -1015,6 +1022,7 @@ impl Model {
             f32,
             bool,
             Option<usize>,
+            Option<&Motion>,
         )> = Vec::new();
         let sample_frame = if hold_tracks.is_some() {
             0.0
@@ -1065,6 +1073,7 @@ impl Model {
                         mount_frame,
                         false,
                         Some(*local_i),
+                        None,
                     ));
                 }
             }
@@ -1088,7 +1097,12 @@ impl Model {
                     sample(tracks.get(i).or(sm.own_motion.as_ref()), 0.0, &mut scratch);
                     scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
                 } else {
-                    let lower_m = dummy_matrix(sm, rider_clip, stand, i, pose.frame, &mut scratch);
+                    let mut lower_m =
+                        dummy_matrix(sm, rider_clip, stand, i, pose.frame, &mut scratch);
+                    if let Some((fc, ff, w)) = fade_clip {
+                        let from_m = dummy_matrix(sm, Some(fc), stand, i, ff, &mut scratch);
+                        lower_m = blend_mat(lower_m, from_m, w, None);
+                    }
                     if let Some((u, uclip)) = upper {
                         let upper_m =
                             dummy_matrix(sm, Some(uclip), stand, i, u.frame, &mut scratch);
@@ -1111,6 +1125,7 @@ impl Model {
                     sample_frame,
                     true,
                     None,
+                    fade_clip.and_then(|(fc, _, _)| fc.tracks.get(i)),
                 ));
             }
         }
@@ -1153,6 +1168,7 @@ impl Model {
                 pose.frame,
                 false,
                 None,
+                None,
             )
         }));
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -1172,6 +1188,7 @@ impl Model {
                 left,
                 rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
                 upper.map(|(_, c)| &c.left),
+                fade_clip.map(|(c, _, _)| &c.left),
             ),
             (
                 "r_weapon",
@@ -1179,10 +1196,13 @@ impl Model {
                 hand,
                 rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
                 upper.map(|(_, c)| &c.right),
+                fade_clip.map(|(c, _, _)| &c.right),
             ),
         ];
         let stowed = self.stows_weapon(pose.action);
-        for (part, list, root, tracks, u_tracks) in weapons.into_iter().filter(|_| !stowed) {
+        for (part, list, root, tracks, u_tracks, f_tracks) in
+            weapons.into_iter().filter(|_| !stowed)
+        {
             for (i, sm) in list.iter().enumerate() {
                 let motion = tracks
                     .and_then(|tracks| tracks.get(i))
@@ -1190,6 +1210,7 @@ impl Model {
                 let upper_motion = u_tracks
                     .and_then(|tracks| tracks.get(i))
                     .or(sm.own_motion.as_ref());
+                let fade_motion = f_tracks.and_then(|tracks| tracks.get(i));
                 if !sm.dummy {
                     groups.push((
                         sm,
@@ -1200,11 +1221,17 @@ impl Model {
                         pose.frame,
                         false,
                         None,
+                        fade_motion,
                     ));
                 }
                 if sm.lower.starts_with("v_") {
                     sample(motion, pose.frame, &mut scratch);
-                    let m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                    let mut m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                    if let (Some(fm), Some((_, ff, w))) = (fade_motion, fade_clip) {
+                        sample(Some(fm), ff, &mut scratch);
+                        let from = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+                        m = blend_mat(m, from, w, None);
+                    }
                     dummies.insert(format!("{part}:{}", sm.lower), root * m * sm.mesh.initial);
                 }
             }
@@ -1259,10 +1286,28 @@ impl Model {
         let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
             .iter()
             .filter_map(
-                |&(sm, motion, upper_motion, parent, depth_bias, f, is_body, mount_idx)| {
+                |&(
+                    sm,
+                    motion,
+                    upper_motion,
+                    parent,
+                    depth_bias,
+                    f,
+                    is_body,
+                    mount_idx,
+                    fade_motion,
+                )| {
                     let is_mount = mount_idx.is_some();
                     let texture = sm.texture.as_deref()?;
                     sample_skin(motion, f, sm.mesh.initial, &mut scratch);
+                    if let (Some(fm), Some((_, ff, w))) = (fade_motion, fade_clip) {
+                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
+                        if scratch.len() == upper_scratch.len() {
+                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
+                                *lb = blend_mat(*lb, *fb, w, None);
+                            }
+                        }
+                    }
                     if let (Some(local_i), Some((fc, ff, w))) = (mount_idx, mount_from_clip)
                         && let Some(fm) = fc.mount.get(local_i)
                     {
@@ -2785,6 +2830,31 @@ impl Default for MountOffset {
     }
 }
 
+/// How long (ms) the clip a role leaves fades into the next, so a change of motion (setting off,
+/// stopping, a blow ending) never pops.
+pub const FADE_MS: f32 = 120.0;
+/// A blow, jump or dash takes over quicker, so it still reads at once.
+pub const FADE_INTO_ACTION_MS: f32 = 60.0;
+
+/// How much of the clip a role left still shows `ms` into a fade of `span` ms.
+pub fn fade_weight(ms: f32, span: f32) -> f32 {
+    let t = (ms / span.max(1.0)).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+/// Whether clip `b` after `a` is only the next stride, on the other foot, which flows on.
+pub fn next_foot(a: u32, b: u32) -> bool {
+    matches!((a, b), (110 | 111, 110 | 111) | (120 | 121, 120 | 121))
+}
+
+/// What fade starts when the clip shown goes from `was` to `now` (actions and frames): none
+/// for the same clip going on or the next stride, else from where the old one was.
+pub fn fade_from(was: (u32, f32), now: (u32, f32), restart: bool) -> Option<(u32, f32)> {
+    let changed = was.0 != now.0 && !next_foot(was.0, now.0);
+    let replayed = restart && was.0 == now.0 && now.1 + 1.0 < was.1;
+    (changed || replayed).then_some(was)
+}
+
 pub struct Pose {
     pub action: u32,
     pub frame: f32,
@@ -2805,6 +2875,9 @@ pub struct Pose {
     pub body_tilt: Option<(f32, f32)>,
     /// Optional independent mount placement while a rider drops onto it from mid-air.
     pub mount_offset: Option<MountOffset>,
+    /// The clip it just left `(action, frame, weight)`, faded out over the new one so a change
+    /// of motion never pops.
+    pub fade: Option<(u32, f32, f32)>,
 }
 
 impl Pose {
@@ -3038,6 +3111,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             mount_blend: None,
             body_tilt: None,
             mount_offset: None,
+            fade: None,
         };
         scythe.clip(&vfs, &db, action).unwrap();
         let mut batches = Vec::new();
@@ -3118,6 +3192,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
             mount_blend: None,
             body_tilt: None,
             mount_offset: None,
+            fade: None,
         },
         &Graphics::default(),
         &mut verts,
@@ -3159,6 +3234,7 @@ fn npc_models_load_and_build() {
                 mount_blend: None,
                 body_tilt: None,
                 mount_offset: None,
+                fade: None,
             },
             &Graphics::default(),
             &mut verts,
@@ -3297,6 +3373,7 @@ fn mounted_model_loads_and_builds() {
             mount_blend: None,
             body_tilt: None,
             mount_offset: None,
+            fade: None,
         },
         &Graphics::default(),
         &mut verts,
@@ -3383,4 +3460,30 @@ fn alternating_strides_meet_at_the_boundary() {
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_change_of_clip_fades_but_a_stride_flows_on() {
+    // Setting off, stopping and changing gait fade from where the old clip was.
+    assert_eq!(fade_from((100, 7.0), (110, 0.0), false), Some((100, 7.0)));
+    assert_eq!(fade_from((120, 3.5), (100, 0.0), false), Some((120, 3.5)));
+    assert_eq!(fade_from((110, 4.0), (120, 0.0), false), Some((110, 4.0)));
+    // The next stride on the other foot, or the same clip going on or looping, doesn't.
+    assert_eq!(fade_from((110, 11.0), (111, 0.0), false), None);
+    assert_eq!(fade_from((121, 9.0), (120, 0.2), false), None);
+    assert_eq!(fade_from((100, 3.0), (100, 3.5), false), None);
+    assert_eq!(fade_from((100, 30.0), (100, 0.5), false), None);
+    // A blow struck again from its start does.
+    assert_eq!(fade_from((401, 20.0), (401, 0.0), true), Some((401, 20.0)));
+    assert_eq!(fade_from((401, 2.0), (401, 2.5), true), None);
+}
+
+#[cfg(test)]
+#[test]
+fn a_fade_eases_the_old_clip_out() {
+    assert_eq!(fade_weight(0.0, FADE_MS), 1.0);
+    assert_eq!(fade_weight(FADE_MS, FADE_MS), 0.0);
+    assert!((fade_weight(FADE_MS / 2.0, FADE_MS) - 0.5).abs() < 1e-6);
+    assert!(fade_weight(10.0, FADE_MS) > fade_weight(20.0, FADE_MS));
 }

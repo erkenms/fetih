@@ -152,6 +152,10 @@ pub struct Monster {
     lunge: f32,
     /// Out of the hero's sight, by the server's say.
     away: bool,
+    /// The clip and frame shown at the last update.
+    shown: Option<(u32, f32)>,
+    /// The clip it left `(action, frame)`, when, and over how long (ms) it fades out.
+    fade: Option<(u32, f32, f64, f32)>,
 }
 
 impl Monster {
@@ -194,6 +198,8 @@ impl Monster {
             swing: None,
             lunge: 0.0,
             away: false,
+            shown: None,
+            fade: None,
         })
     }
 
@@ -376,6 +382,7 @@ impl Monster {
         self.swing = None;
         self.gaze = None;
         self.hull.clear();
+        (self.shown, self.fade) = (None, None);
     }
 
     /// The mouse on its drawn figure's box, and whether on the figure (`CRole::IsMouseFocus`
@@ -600,6 +607,23 @@ impl Monster {
     }
 
     pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
+        self.advance_to(now, world, vfs, db);
+        let shown = self.clip_at(now, vfs, db);
+        let action = matches!(self.act, Act::Once { .. } | Act::Leap { .. });
+        if let Some(was) = self.shown
+            && let Some((from, frame)) = crate::role::fade_from(was, shown, action)
+        {
+            let ms = if action {
+                crate::role::FADE_INTO_ACTION_MS
+            } else {
+                crate::role::FADE_MS
+            };
+            self.fade = Some((from, frame, now, ms));
+        }
+        self.shown = Some(shown);
+    }
+
+    fn advance_to(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
         if self.kind.guard && self.alive() {
@@ -760,6 +784,37 @@ impl Monster {
     }
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> Pose {
+        let (action, frame) = self.clip_at(now, vfs, db);
+        let fade = self
+            .fade
+            .filter(|&(_, _, at, _)| now >= at)
+            .map(|(from, frame, at, ms)| {
+                (from, frame, crate::role::fade_weight((now - at) as f32, ms))
+            })
+            .filter(|&(_, _, w)| w > 0.0);
+        if let Some((from, _, _)) = fade {
+            self.model.clip(vfs, db, from);
+        }
+        Pose {
+            action,
+            frame: frame.max(0.0),
+            facing_deg: self.facing,
+            feet: self.pos,
+            lift: self.lift,
+            ground: self.ground,
+            scale: ROLE_SCALE * self.kind.size as f32 / 100.0,
+            r_weapon_scale: 1.0,
+            upper: None,
+            mount: None,
+            mount_blend: None,
+            body_tilt: None,
+            mount_offset: None,
+            fade,
+        }
+    }
+
+    /// The clip it plays at `now`, and the frame.
+    fn clip_at(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> (u32, f32) {
         let (action, frame) = match self.act {
             Act::Stand { since } => {
                 let stand = if self.kind.guard && now < self.ready_until {
@@ -825,21 +880,7 @@ impl Monster {
             Act::Dead { since } => (DIE, (now - since) as f32 / FRAME_MS),
         };
         self.model.clip(vfs, db, action);
-        Pose {
-            action,
-            frame: frame.max(0.0),
-            facing_deg: self.facing,
-            feet: self.pos,
-            lift: self.lift,
-            ground: self.ground,
-            scale: ROLE_SCALE * self.kind.size as f32 / 100.0,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-        }
+        (action, frame.max(0.0))
     }
 
     pub fn model(&mut self) -> &mut Model {
@@ -889,6 +930,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
                 mount_blend: None,
                 body_tilt: None,
                 mount_offset: None,
+                fade: None,
             };
             verts.clear();
             indices.clear();
