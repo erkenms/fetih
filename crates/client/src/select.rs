@@ -218,6 +218,8 @@ pub struct Select {
     /// When the bars start to part; the opening plays just before, if still to.
     opened: f64,
     opening: bool,
+    /// Its frames have begun: whatever loads after, it plays on to its end.
+    playing: bool,
     born: f64,
     /// Since when the shut bars part into the game.
     revealed: Option<f64>,
@@ -250,6 +252,7 @@ impl Select {
             chosen: 0,
             opened: now + OPENING as f64 * TICK,
             opening: true,
+            playing: false,
             born: now,
             revealed: None,
             signed_at: now,
@@ -671,14 +674,11 @@ impl Select {
             .filter(|f| pen.size(f).is_none())
             .count()
             == 0;
-        let loaded = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
-        let start = self.opened - OPENING as f64 * TICK;
-        if !loaded && now >= start {
-            self.opened = now + OPENING as f64 * TICK;
-            return Some(String::new());
+        let ready = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
+        match opening_index(&mut self.opened, &mut self.playing, ready, now) {
+            Some(i) => frames.into_iter().nth(i),
+            None => Some(String::new()),
         }
-        let i = (((now - start) / TICK).max(0.0) as usize).min(OPENING - 1);
-        frames.into_iter().nth(i)
     }
 
     /// A frame of the opening, its dragon on the shut bars' and its edges drawn out sideways
@@ -978,6 +978,21 @@ fn plus_rect(feet: Vec2, crop: [f32; 4]) -> (Vec2, Vec2) {
 /// (past each gold border is a soft shadow: 25 px under the upper bar, 32 above the lower).
 const SHUT: (f32, f32) = (384.0 / BARS - 91.0, -(384.0 / BARS - 108.0));
 
+/// The opening's frame at `now`, `None` while it waits, dark, for the first screen to load:
+/// till then it starts over each frame, `opened` a whole opening on. `pen.gfx.loading()`
+/// counts every texture, the sky's and heroes' under the opening too, so once its frames have
+/// begun `playing` holds and it plays on to its end, else a texture asked for halfway would
+/// start it again.
+fn opening_index(opened: &mut f64, playing: &mut bool, ready: bool, now: f64) -> Option<usize> {
+    *playing |= ready;
+    let start = *opened - OPENING as f64 * TICK;
+    if !*playing && now >= start {
+        *opened = now + OPENING as f64 * TICK;
+        return None;
+    }
+    Some((((now - start) / TICK).max(0.0) as usize).min(OPENING - 1))
+}
+
 /// Where the upper bar's dragon is, the bar `up` from its place.
 fn dragon(up: f32) -> Vec2 {
     Vec2::new(512.0 + (DRAGON.x - 512.0) * BARS, (DRAGON.y + up) * BARS)
@@ -1160,6 +1175,36 @@ mod tests {
         assert!(
             ui.opened == 9000. && !ui.shut(9000.),
             "the shut bars part again"
+        );
+    }
+
+    #[test]
+    fn the_opening_plays_once_whatever_loads_after_it_begins() {
+        let (mut opened, mut playing) = (OPENING as f64 * TICK, false);
+        // Waiting, dark, for its frames: it starts over each time.
+        assert_eq!(opening_index(&mut opened, &mut playing, false, 0.0), None);
+        assert_eq!(opening_index(&mut opened, &mut playing, false, 100.0), None);
+        // Loaded: it plays from where the last wait left it.
+        let start = 100.0;
+        assert_eq!(
+            opening_index(&mut opened, &mut playing, true, 110.0),
+            Some(0)
+        );
+        let half = start + (OPENING / 2) as f64 * TICK + 1.0;
+        assert_eq!(
+            opening_index(&mut opened, &mut playing, true, half),
+            Some(OPENING / 2)
+        );
+        // A hero's or the sky's texture asked for halfway: it plays on, not from the start.
+        let later = half + TICK;
+        assert_eq!(
+            opening_index(&mut opened, &mut playing, false, later),
+            Some(OPENING / 2 + 1)
+        );
+        assert_eq!(
+            opened,
+            start + OPENING as f64 * TICK,
+            "the bars part when it ends"
         );
     }
 
