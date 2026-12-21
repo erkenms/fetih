@@ -61,8 +61,7 @@ enum Kind {
     AlphaDepth,
     EffectAlpha,
     EffectAdd,
-    GammaOver,
-    GammaAdd,
+    EffectRaw,
     Soft,
     SoftAdd,
     Umbra,
@@ -77,15 +76,14 @@ enum Kind {
 /// The stencil bit [`Kind::Ground`] sets; the lower bits are shadow taps'.
 const GROUND_BIT: u32 = 0x80;
 
-/// How an effect meets what's under it. The gamma ones come out as the original's blending of
-/// sRGB values does, where linear light leaves dim or thin art too faint.
+/// How an effect meets what's under it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Blend {
     Over,
     Add,
-    GammaOver,
-    /// `color.r` is the source blend, as Direct3D numbers it.
-    GammaAdd,
+    /// As the original blends sRGB values, where linear light leaves dim or thin art too faint:
+    /// `color.r` and `color.g` are the source and destination blends, as Direct3D numbers them.
+    Raw,
 }
 
 /// How a soft quad (see [`Frame::soft`]) meets what's under it.
@@ -477,8 +475,7 @@ impl Frame {
             kind: match blend {
                 Blend::Over => Kind::EffectAlpha,
                 Blend::Add => Kind::EffectAdd,
-                Blend::GammaOver => Kind::GammaOver,
-                Blend::GammaAdd => Kind::GammaAdd,
+                Blend::Raw => Kind::EffectRaw,
             },
             clamp_uv,
             tex_start,
@@ -1137,6 +1134,25 @@ impl Gfx {
             },
             alpha: wgpu::BlendComponent::OVER,
         });
+        // What `fs_raw` leaves to blending: its colour plus what's under it times its factor.
+        let raw = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
+        let raw_dual = Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::Src1,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent::OVER,
+        });
+        let dual = device
+            .features()
+            .contains(wgpu::Features::DUAL_SOURCE_BLENDING)
+            .then(|| {
+                device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: None,
+                    source: wgpu::ShaderSource::Wgsl([SHADER, DUAL_SHADER].concat().into()),
+                })
+            });
         let mut pipelines = HashMap::new();
         let mut opaque_cut = None;
         let mut shadows = Vec::new();
@@ -1204,20 +1220,23 @@ impl Gfx {
                 false,
                 wgpu::CompareFunction::LessEqual,
             ),
-            (
-                Kind::GammaOver,
-                "fs_gamma_over",
-                blend,
-                false,
-                wgpu::CompareFunction::LessEqual,
-            ),
-            (
-                Kind::GammaAdd,
-                "fs_gamma_add",
-                additive,
-                false,
-                wgpu::CompareFunction::LessEqual,
-            ),
+            if dual.is_some() {
+                (
+                    Kind::EffectRaw,
+                    "fs_raw_dual",
+                    raw_dual,
+                    false,
+                    wgpu::CompareFunction::LessEqual,
+                )
+            } else {
+                (
+                    Kind::EffectRaw,
+                    "fs_raw",
+                    raw,
+                    false,
+                    wgpu::CompareFunction::LessEqual,
+                )
+            },
             (
                 Kind::Soft,
                 "fs_soft",
@@ -1327,7 +1346,7 @@ impl Gfx {
                     }],
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &shader,
+                    module: dual.as_ref().filter(|_| fs == "fs_raw_dual").unwrap_or(&shader),
                     entry_point: Some(fs),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
@@ -2854,9 +2873,11 @@ impl Gfx {
     }
 }
 
-/// The device, with BC textures where the GPU has them, for the pack's upscaled copies.
+/// The device, with BC textures where the GPU has them, for the pack's upscaled copies, and
+/// dual-source blending for effects.
 pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
-    let features = adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC;
+    let features = adapter.features()
+        & (wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::DUAL_SOURCE_BLENDING);
     let desc = wgpu::DeviceDescriptor {
         required_features: features,
         ..Default::default()
@@ -3929,28 +3950,62 @@ fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
     return sample(i.uv) * i.color;
 }
 
-// Exact where the texture is dark or like what it covers.
-@fragment
-fn fs_gamma_over(i: Out) -> @location(0) vec4<f32> {
-    let c = sample(i.uv) * i.color;
-    return vec4<f32>(c.rgb, 1.0 - pow(1.0 - clamp(c.a, 0.0, 1.0), 2.2));
+fn to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let c1 = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(1.055 * pow(c1, vec3<f32>(1.0 / 2.4)) - 0.055, c1 * 12.92, c1 <= vec3<f32>(0.0031308));
 }
 
-// Exact over mid-grey, about what the ground is.
-@fragment
-fn fs_gamma_add(i: Out) -> @location(0) vec4<f32> {
-    let under = 0.5;
-    let c = sample(i.uv);
-    var s = pow(max(c.rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
-    let source = round(i.color.r);
-    if source == 3.0 { // D3DBLEND_SRCCOLOR
-        s *= s;
-    } else if source == 9.0 { // D3DBLEND_DESTCOLOR
-        s *= under;
-    } else {
-        s *= c.a * i.color.a;
+fn to_linear(c: vec3<f32>) -> vec3<f32> {
+    let c1 = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(pow((c1 + 0.055) / 1.055, vec3<f32>(2.4)), c1 / 12.92, c1 <= vec3<f32>(0.04045));
+}
+
+// A D3DBLEND factor for source `s` with alpha `a` over `d`, on a target with no alpha.
+fn d3d_factor(blend: f32, s: vec3<f32>, a: f32, d: f32) -> vec3<f32> {
+    switch i32(round(blend)) {
+        case 1, 8, 11: { return vec3<f32>(0.0); }
+        case 2, 7: { return vec3<f32>(1.0); }
+        case 3: { return s; }
+        case 4: { return 1.0 - s; }
+        case 6: { return vec3<f32>(1.0 - a); }
+        case 9: { return vec3<f32>(d); }
+        case 10: { return vec3<f32>(1.0 - d); }
+        default: { return vec3<f32>(a); }
     }
-    return vec4<f32>(pow(under + s, vec3<f32>(2.2)) - pow(under, 2.2), 1.0);
+}
+
+// The original's blend over grey `d`, in sRGB values, faded towards `d`, in linear light.
+fn raw_over(s: vec3<f32>, a: f32, blends: vec2<f32>, fade: f32, d: f32) -> vec3<f32> {
+    let r = s * d3d_factor(blends.x, s, a, d) + d * d3d_factor(blends.y, s, a, d);
+    return to_linear(mix(vec3<f32>(d), clamp(r, vec3<f32>(0.0), vec3<f32>(1.0)), fade));
+}
+
+// The target only adds a colour to what's under it times a factor, so both are fitted to the
+// original's result over grey ground, dark to bright. Where the original brightens faster than
+// that allows, as when adding, they fit its middle.
+struct Raw { add: vec3<f32>, keep: vec3<f32> };
+
+fn raw(i: Out, per_channel: bool) -> Raw {
+    let c = sample(i.uv);
+    let s = to_srgb(c.rgb);
+    let grey = vec3<f32>(0.25, 0.4, 0.7);
+    let under = to_linear(grey);
+    let y0 = raw_over(s, c.a, i.color.rg, i.color.a, grey.x);
+    let y1 = raw_over(s, c.a, i.color.rg, i.color.a, grey.y);
+    let y2 = raw_over(s, c.a, i.color.rg, i.color.a, grey.z);
+    var keep = clamp((y2 - y0) / (under.z - under.x), vec3<f32>(0.0), vec3<f32>(1.0));
+    if !per_channel {
+        keep = vec3<f32>(min(keep.r, min(keep.g, keep.b)));
+    }
+    let add = (y0 + y1 + y2 - keep * (under.x + under.y + under.z)) / 3.0;
+    return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep);
+}
+
+// Without a second colour output, one factor serves all channels: the least of theirs.
+@fragment
+fn fs_raw(i: Out) -> @location(0) vec4<f32> {
+    let f = raw(i, false);
+    return vec4<f32>(f.add, 1.0 - f.keep.r);
 }
 
 @fragment
@@ -4258,6 +4313,20 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
 }
 "#;
 
+/// `fs_raw` with a factor for each channel, where the GPU blends with a second colour.
+const DUAL_SHADER: &str = r#"
+struct RawOut {
+    @location(0) add: vec4<f32>,
+    @location(0) @second_blend_source keep: vec4<f32>,
+};
+
+@fragment
+fn fs_raw_dual(i: Out) -> RawOut {
+    let f = raw(i, true);
+    return RawOut(vec4<f32>(f.add, 1.0 - dot(f.keep, vec3<f32>(1.0 / 3.0))), vec4<f32>(f.keep, 0.0));
+}
+"#;
+
 #[cfg(test)]
 mod water_tests {
     use super::*;
@@ -4462,6 +4531,122 @@ mod water_tests {
                             "mismatch at ({r},{g},{b}) pond={pond}: {a} vs {f}"
                         );
                     }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod effect_tests {
+    use super::*;
+
+    /// Effects drawn over grey and coloured ground come out about as the original's blending of
+    /// the same sRGB values does, where a GPU is at hand.
+    #[test]
+    fn raw_effects_blend_like_the_original() {
+        let instance = wgpu::Instance::default();
+        let Some(adapter) = pollster::block_on(instance.request_adapter(&Default::default()))
+        else {
+            return;
+        };
+        let (device, queue) = device(&adapter).unwrap();
+        let dual = device
+            .features()
+            .contains(wgpu::Features::DUAL_SOURCE_BLENDING);
+        let root = std::env::temp_dir().join(format!("fetih-raw-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for name in ["c3.wdf", "data.wdf"] {
+            let empty = [*b"PFDW", 0u32.to_le_bytes(), 12u32.to_le_bytes()].concat();
+            std::fs::write(root.join(name), empty).unwrap();
+        }
+        let vfs = Vfs::open(&root).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let mut gfx = Gfx::new(device, queue, Arc::new(vfs));
+        // Art in sRGB values with alpha, its source and destination blends, and how far off
+        // it may come out. Adding can't be matched over both dark and bright ground.
+        let effects: [([f32; 4], u8, u8, f32); 5] = [
+            ([0.9, 0.6, 0.2, 0.5], 5, 6, if dual { 0.03 } else { 0.08 }),
+            ([0.15, 0.1, 0.3, 0.7], 5, 6, if dual { 0.03 } else { 0.08 }),
+            ([0.3, 0.5, 0.8, 0.6], 5, 7, 0.14),
+            ([0.5, 0.4, 0.2, 1.0], 3, 7, 0.14),
+            ([0.4, 0.7, 0.2, 1.0], 8, 4, if dual { 0.03 } else { 0.2 }),
+        ];
+        let grounds = [
+            [0.25, 0.25, 0.25],
+            [0.5, 0.5, 0.5],
+            [0.7, 0.7, 0.7],
+            [0.45, 0.55, 0.3],
+            [0.6, 0.45, 0.35],
+        ];
+        let to_linear = |c: f32| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let cell = 8.0;
+        let mut frame = Frame::default();
+        for (g, ground) in grounds.iter().enumerate() {
+            let [r, gr, b] = ground.map(to_linear);
+            let at = Vec2::new(0.0, g as f32 * cell);
+            let size = Vec2::new(effects.len() as f32 * cell, cell);
+            frame.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], [r, gr, b, 1.0]);
+        }
+        for (e, &(art, asb, adb, _)) in effects.iter().enumerate() {
+            let pixels = art.map(|c| (c * 255.0).round() as u8).to_vec();
+            let art_key = format!("art{e}");
+            gfx.upload(
+                &art_key,
+                &tq::tex::Rgba {
+                    width: 1,
+                    height: 1,
+                    pixels,
+                },
+            );
+            for g in 0..grounds.len() {
+                let at = Vec2::new(e as f32, g as f32) * cell;
+                let verts = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]].map(|uv| Vertex {
+                    pos: [at.x + uv[0] * cell, at.y + uv[1] * cell, 0.0],
+                    uv,
+                    color: [f32::from(asb), f32::from(adb), 1.0, 1.0],
+                });
+                frame.effect(
+                    &art_key,
+                    Blend::Raw,
+                    true,
+                    None,
+                    &verts,
+                    &[0, 1, 2, 2, 1, 3],
+                );
+            }
+        }
+        let size = (
+            (effects.len() as f32 * cell) as u32,
+            (grounds.len() as f32 * cell) as u32,
+        );
+        let camera = Camera {
+            origin: Vec2::ZERO,
+            scale: 1.0,
+        };
+        let img = gfx.screenshot(size, &[(&camera, &frame)]).unwrap();
+        for (g, ground) in grounds.iter().enumerate() {
+            for (e, &(art, asb, adb, within)) in effects.iter().enumerate() {
+                let got = img.get_pixel(e as u32 * 8 + 4, g as u32 * 8 + 4);
+                for ch in 0..3 {
+                    let (s, a, d) = (art[ch], art[3], ground[ch]);
+                    let factor = |blend| match blend {
+                        3 => s,
+                        4 => 1.0 - s,
+                        5 => a,
+                        6 => 1.0 - a,
+                        7 => 1.0,
+                        _ => 0.0,
+                    };
+                    let want = (s * factor(asb) + d * factor(adb)).clamp(0.0, 1.0);
+                    let off = (f32::from(got[ch]) / 255.0 - want).abs();
+                    assert!(off <= within, "effect {e} over ground {g}: {off} off");
                 }
             }
         }

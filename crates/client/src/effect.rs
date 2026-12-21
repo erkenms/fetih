@@ -558,10 +558,6 @@ impl EffectDb {
         };
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
-        // Lucky Time's art is too dim, and its knot too thin, for blending in linear light.
-        let gamma = ["lucky", "luckdiffuse", "luckabsorb"]
-            .iter()
-            .any(|lucky| name.eq_ignore_ascii_case(lucky));
 
         for part in &def.parts {
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
@@ -608,19 +604,19 @@ impl EffectDb {
             } else {
                 1.0
             } * alpha;
-            let blend = match (gamma, additive) {
-                (false, false) => Blend::Over,
-                (false, true) => Blend::Add,
-                (true, false) => Blend::GammaOver,
-                (true, true) => Blend::GammaAdd,
+            // The exit portal's strength was set by eye in linear light.
+            let blend = match (portal, additive) {
+                (false, _) => Blend::Raw,
+                (true, false) => Blend::Over,
+                (true, true) => Blend::Add,
             };
-            // `fs_gamma_add` reads the source blend from red.
-            let red = if blend == Blend::GammaAdd {
-                f32::from(part.asb)
+            // `fs_raw` reads the source and destination blends from red and green.
+            let (red, green) = if blend == Blend::Raw {
+                (f32::from(part.asb), f32::from(part.adb))
             } else {
-                1.0
+                (1.0, 1.0)
             };
-            let color = [red, 1.0, 1.0, opacity];
+            let color = [red, green, 1.0, opacity];
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
 
             // PHY meshes
@@ -670,7 +666,7 @@ impl EffectDb {
                             q.y * role_scale,
                         ],
                         uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
-                        color: [red, 1.0, 1.0, alpha],
+                        color: [red, green, 1.0, alpha],
                     });
                 }
                 for tri in mesh.indices.as_chunks::<3>().0 {
