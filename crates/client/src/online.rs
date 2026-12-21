@@ -1828,13 +1828,12 @@ impl Game {
                     return;
                 }
                 let talk = self.ui.hear(channel, &from, &to, &body);
-                if let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
-                    if talk {
-                        p.bubble = Some((body, now));
-                    } else if channel == net::WHISPER_CHAT {
-                        self.ui.open_whisper(&from, Some(p.hero.level));
-                    }
+                if talk && let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
+                    p.bubble = Some((body, now));
                 }
+            }
+            Down::WhisperDetails(details) => {
+                self.ui.apply_whisper_details(details);
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
@@ -2294,6 +2293,12 @@ impl Game {
         let o = &mut self.online;
         for (channel, to, body) in said {
             o.send(Up::Say { channel, to, body });
+        }
+        for name in self.ui.pm.detail_queries.drain(..) {
+            o.send(Up::WhisperDetails { name });
+        }
+        for hero in self.ui.pm.equip_views.drain(..) {
+            o.send(Up::ViewEquip { hero });
         }
         for action in self.ui.team_acts.drain(..) {
             o.send(Up::Team(action));

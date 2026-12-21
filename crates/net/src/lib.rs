@@ -764,6 +764,10 @@ pub enum Up {
         to: String,
         body: String,
     },
+    /// Asks for an online hero's details for the private message window (`MsgName` action 26).
+    WhisperDetails {
+        name: String,
+    },
     Broadcast(BroadcastAct),
     /// Rise at the map’s revive point.
     Revive,
@@ -951,6 +955,20 @@ pub struct PeerEquip {
     pub worn_pos: Vec<[u8; 2]>,
 }
 
+/// Another hero's details for a private message window (`MsgName` action 26).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct WhisperDetails {
+    pub id: u32,
+    pub name: String,
+    pub online: bool,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+    pub spouse: Option<String>,
+    pub donated: u64,
+    pub nobility_rank: usize,
+}
+
 /// Server to client.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Down {
@@ -1033,6 +1051,7 @@ pub enum Down {
         to: String,
         body: String,
     },
+    WhisperDetails(WhisperDetails),
     /// Walking in from `from` on its last step, or standing when that is `cell`.
     MonsterAppear {
         id: u32,

@@ -148,6 +148,7 @@ pub(crate) enum Action {
     Character,
     Map,
     BigMap,
+    UnreadPm,
     Settings,
     Skill(usize),
     Item(usize),
@@ -209,6 +210,7 @@ const CONTROLS: &[(Action, &str, Binding)] = {
                 ..key(KeyM)
             },
         ),
+        (UnreadPm, "bind_unread_pm", key(KeyZ)),
         (Settings, "settings", key(KeyO)),
         (Skill(0), "skill1", key(KeyQ)),
         (Skill(1), "skill2", key(KeyW)),

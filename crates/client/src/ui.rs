@@ -28,6 +28,7 @@ pub mod bar;
 pub mod cards;
 mod face;
 mod nobility;
+mod pm;
 pub mod profile;
 mod subclass;
 mod tree;
@@ -199,7 +200,7 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 14] = [
+const GROUPS: [(&str, &[&str]); 17] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("booth", &["booth"]),
@@ -211,6 +212,9 @@ const GROUPS: [(&str, &[&str]); 14] = [
     ("153", &["153"]),
     ("137", &["137"]),
     ("2232", &["2232"]),
+    ("2002", &["2002"]),
+    ("239", &["239"]),
+    ("218", &["218"]),
     ("594", &["594"]),
     ("menu", &["menu"]),
     ("skills", &["skills"]),
@@ -293,7 +297,7 @@ const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
-const CHAT_LINE: f32 = PX + 2.0;
+const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
 /// `CDlgGameMsgPrefix` (window 357), standing on the bar: its `Slider0` handle runs 300 px down
 /// from the window's top, and the messages show `(300 - handle) / (font size + 2) + 1` lines;
@@ -308,6 +312,9 @@ const WHISPER_KEPT: usize = 16;
 /// `TimeGet() / 300`. A row spreads over the dialog's width, `(width / 8 - 20) / 2` px either
 /// side of each icon.
 const EMOTION: f32 = 20.0;
+/// Inline emotes drawn inside chat and PM lines fit within `CHAT_LINE` without clipping
+/// adjacent lines.
+const INLINE_EMOTION: f32 = 15.0;
 const EMOTION_PAGE: usize = 48;
 /// `Action_DialogActBG`'s picture (227 × 152 of its texture) sits 20 px under the tabs,
 /// stretched 30 px wider (`CDlgEmotionAndAct::ShowBg`) to take all four. GUI.ini's 226 px
@@ -782,7 +789,8 @@ mod inventory_tests {
         ui.focus_chat();
         ui.chat_text("selam");
         assert!(ui.chat_key(KeyCode::Enter, "Hero", 0.0));
-        assert!(ui.chat_focused());
+        assert!(!ui.chat_focused());
+        ui.focus_chat();
         assert!(!ui.chat_key(KeyCode::Enter, "Hero", 0.0));
         assert!(!ui.chat_focused());
     }
@@ -812,10 +820,10 @@ mod inventory_tests {
         ui.chat_text("@Other private");
         assert!(!ui.submit_chat("Hero", 4200.0));
         let i = ui.open_whisper("Other", None);
-        ui.whispers[i].input.insert("private");
+        ui.pm.sessions[i].input.insert("private");
         ui.send_whisper(i);
         assert_eq!(ui.said.len(), 1);
-        assert_eq!(ui.whispers[i].input.text, "private");
+        assert_eq!(ui.pm.sessions[i].input.text, "private");
         ui.chat_input.clear();
         game.revive(25000.0);
         assert!(game.ui.outgoing_channel() == Channel::World);
@@ -891,7 +899,7 @@ mod inventory_tests {
         ui.mouse = grip;
         assert!(ui.press_rows());
         ui.cancel_pointer();
-        assert!(!ui.together && ui.whisper_moving.is_none());
+        assert!(!ui.together && ui.pm.moving.is_none());
 
         assert!(ui.press() == Hit::Handled);
         assert!(ui.moving.is_some());
@@ -1358,12 +1366,13 @@ impl Channel {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum ChatFocus {
     None,
     Message,
     /// A whisper window's line.
     Whisper(usize),
+    Blacklist,
     BankName,
     BankSilver,
     BoothPrice,
@@ -1540,16 +1549,6 @@ struct TeamRequest {
     id: u32,
     name: String,
     invite: bool,
-}
-
-/// A `Chat.dll` whisper window (`CHATGUI.ini` window 2232) with one hero.
-struct Whisper {
-    name: String,
-    level: Option<u32>,
-    /// Who said what, oldest first.
-    lines: Vec<(String, String)>,
-    input: TextInput,
-    offset: Vec2,
 }
 
 #[derive(Clone)]
@@ -2122,11 +2121,11 @@ pub struct Ui {
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
     pub marry_acts: Vec<(u32, bool)>,
-    whispers: Vec<Whisper>,
-    /// The hero's name, for its own whispers.
+    pub(crate) pm: pm::PmUi,
+    /// The hero's name and appearance, for its own whispers.
     pub me: String,
-    /// The whisper window being dragged.
-    whisper_moving: Option<usize>,
+    me_body: u32,
+    me_face: u16,
     npc_dialog: Option<NpcDialogUi>,
     pub npc_replies: Vec<(u8, String)>,
     bank: Option<bank::BankUi>,
@@ -2267,6 +2266,7 @@ impl Ui {
         Self::register_view_controls(&mut controls);
         Self::register_booth_controls(&mut controls);
         Self::register_broadcast_controls(&mut controls);
+        Self::register_pm_controls(&mut controls);
         for (key, x, y, w, h) in [
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
@@ -2586,9 +2586,10 @@ impl Ui {
             team_requests: Vec::new(),
             marry_request: None,
             marry_acts: Vec::new(),
-            whispers: Vec::new(),
+            pm: pm::PmUi::new(),
             me: String::new(),
-            whisper_moving: None,
+            me_body: 3,
+            me_face: 0,
             npc_dialog: None,
             npc_replies: Vec::new(),
             bank: None,
@@ -3127,7 +3128,7 @@ impl Ui {
             self.subclass_window(gfx, f, dpi);
         });
         self.tree_window(gfx, f, hero, dpi);
-        self.whisper_windows(gfx, f, dpi, now);
+        self.pm_windows(gfx, f, dpi, now);
         if self.big_map {
             self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
         }
@@ -3204,8 +3205,8 @@ impl Ui {
                 (shown, self.gliding) = (target, false);
             }
             self.offsets.insert(group, shown);
-        } else if let (Some((_, grab)), Some(w)) = (self.moving, self.whisper_moving) {
-            if let Some(w) = self.whispers.get_mut(w) {
+        } else if let (Some((_, grab)), Some(w)) = (self.moving, self.pm.moving) {
+            if let Some(w) = self.pm.sessions.get_mut(w) {
                 w.offset = self.mouse - grab;
             }
         } else if let Some((group, grab)) = self.moving {
@@ -3834,7 +3835,7 @@ impl Ui {
         } else {
             self.exit = !(std::mem::take(&mut self.subclass)
                 || std::mem::take(&mut self.pk_open)
-                || self.whispers.pop().is_some()
+                || self.close_top_pm()
                 || self.sheet.take().is_some()
                 || std::mem::take(&mut self.bag));
         }
@@ -4131,7 +4132,7 @@ impl Ui {
         s.chars()
             .map(|c| {
                 if self.emote_index(c).is_some() {
-                    EMOTION
+                    INLINE_EMOTION
                 } else {
                     self.font.width(c.encode_utf8(&mut buf), PX)
                 }
@@ -4200,7 +4201,8 @@ impl Ui {
     fn active_input(&mut self) -> Option<&mut TextInput> {
         match self.chat_focus {
             ChatFocus::Message => Some(&mut self.chat_input),
-            ChatFocus::Whisper(i) => self.whispers.get_mut(i).map(|w| &mut w.input),
+            ChatFocus::Whisper(i) => self.pm.sessions.get_mut(i).map(|w| &mut w.input),
+            ChatFocus::Blacklist => Some(&mut self.pm.blacklist_input),
             ChatFocus::BankName => self.bank.as_mut().map(|b| &mut b.name),
             ChatFocus::Donation => self.nobility.amount.as_mut(),
             ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
@@ -4246,13 +4248,16 @@ impl Ui {
                     self.send_whisper(i);
                     true
                 }
+                ChatFocus::Blacklist => {
+                    self.blacklist_add_current();
+                    true
+                }
                 ChatFocus::Message => {
-                    if self.submit_chat(sender, now) {
-                        true
-                    } else {
-                        self.chat_focus = ChatFocus::None;
-                        false
-                    }
+                    let sent = self.submit_chat(sender, now);
+                    self.chat_focus = ChatFocus::None;
+                    self.chat_menu = false;
+                    self.action_panel = None;
+                    sent
                 }
                 ChatFocus::BankName | ChatFocus::BankSilver => {
                     self.bank_click(if self.chat_focus == ChatFocus::BankName {
@@ -4336,13 +4341,7 @@ impl Ui {
                 }
                 let (name, said) = (name.to_string(), said.trim().to_string());
                 self.remember_whisper(&name);
-                if let Some(w) = self
-                    .whispers
-                    .iter_mut()
-                    .find(|w| w.name.eq_ignore_ascii_case(&name))
-                {
-                    w.lines.push((sender.to_string(), said.clone()));
-                }
+                self.record_chat_bar_whisper(sender, &name, &said);
                 (Channel::Whisper, name, said)
             }
             None => (self.outgoing_channel(), String::new(), body.to_string()),
@@ -4373,6 +4372,9 @@ impl Ui {
 
     /// What someone else said; false for a channel there's no such of.
     pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
+        if self.pm.is_blacklisted(sender) {
+            return false;
+        }
         let channel = match channel {
             net::GHOST_CHAT => Channel::Ghost,
             id => match CHANNELS.get(id as usize) {
@@ -4387,9 +4389,7 @@ impl Ui {
             body: body.into(),
         });
         if channel == Channel::Whisper {
-            // A whisper opens its window, which takes nothing from what's focused.
-            let i = self.open_whisper(sender, None);
-            self.whispers[i].lines.push((sender.into(), body.into()));
+            self.receive_whisper(sender, body, None);
         }
         matches!(channel, Channel::Talk | Channel::Ghost)
     }
@@ -4403,134 +4403,6 @@ impl Ui {
             target: String::new(),
             body: line.say(),
         });
-    }
-
-    /// `name`'s whisper window, opened if it isn't; `level` when known.
-    pub fn open_whisper(&mut self, name: &str, level: Option<u32>) -> usize {
-        if let Some(i) = self
-            .whispers
-            .iter()
-            .position(|w| w.name.eq_ignore_ascii_case(name))
-        {
-            if level.is_some() {
-                self.whispers[i].level = level;
-            }
-            return i;
-        }
-        let offset = self
-            .whispers
-            .last()
-            .map_or(Vec2::ZERO, |w| w.offset + WHISPER_STEP);
-        self.whispers.push(Whisper {
-            name: name.into(),
-            level,
-            lines: Vec::new(),
-            input: TextInput::new(CHAT_MSG_LIMIT),
-            offset,
-        });
-        self.whispers.len() - 1
-    }
-
-    /// Sends what's typed in whisper window `i`.
-    fn send_whisper(&mut self, i: usize) {
-        if self.dead {
-            return;
-        }
-        let Some(w) = self.whispers.get_mut(i) else {
-            return;
-        };
-        let body = w.input.text.trim().to_string();
-        if body.is_empty() {
-            return;
-        }
-        w.input.clear();
-        let name = w.name.clone();
-        let me = self.me.clone();
-        w.lines.push((me.clone(), body.clone()));
-        let index = CHANNELS
-            .iter()
-            .position(|(c, _)| *c == Channel::Whisper)
-            .unwrap_or(1) as u8;
-        self.said.push((index, name.clone(), body.clone()));
-        self.remember_whisper(&name);
-        self.log(ChatMessage {
-            channel: Channel::Whisper,
-            sender: me,
-            target: name,
-            body,
-        });
-    }
-
-    /// A whisper window's key: which window, and the `CHATGUI.ini` control.
-    fn whisper_key(key: &str) -> Option<(usize, &str)> {
-        let (control, i) = key.split_once('#')?;
-        Some((i.parse().ok()?, control))
-    }
-
-    /// The whisper windows, the last on top; each control's key ends `#` and its window.
-    fn whisper_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
-        let Some(home) = self.at("0-2232") else {
-            return;
-        };
-        let limit = (self.screen - home - self.size("0-2232")).max(-home);
-        for i in 0..self.whispers.len() {
-            let w = &mut self.whispers[i];
-            w.offset = w.offset.clamp(-home, limit);
-            let first = self.hot.len();
-            self.offsets.insert("2232", self.whispers[i].offset);
-            let prev = self.at("0-2232").and_then(|at| f.set_snap_origin(at));
-            self.control_as(gfx, f, "0-2232", Some("csbottombg"), false);
-            for (key, section) in [
-                ("2232-2234", "cssend"),
-                ("2232-2336", "csclose"),
-                ("2232-2334", "cscloseico"),
-            ] {
-                let held = self.down.as_deref() == Some(&format!("{key}#{i}"));
-                self.control_as(gfx, f, key, Some(section), held);
-            }
-            let w = &self.whispers[i];
-            let (name, level) = (w.name.clone(), w.level);
-            self.text(gfx, f, "2232-2008", &name, dpi);
-            if let Some(level) = level {
-                self.control_as(gfx, f, "2232-2012", Some("cschatgrade"), false);
-                self.text(gfx, f, "2232-2013", &level.to_string(), dpi);
-            }
-            // The log, newest at the bottom, as many lines as fit.
-            if let Some(at) = self.at("2232-2005") {
-                let size = self.size("2232-2005");
-                let rows = (size.y / CHAT_LINE) as usize;
-                let lines = &self.whispers[i].lines;
-                let mut wrapped = Vec::new();
-                for (who, body) in lines.iter().skip(lines.len().saturating_sub(rows)) {
-                    self.wrap_chat(
-                        &[(MSG_SELF, who), (MSG_LINK, ": "), (MSG_BODY, body)],
-                        size.x - 8.0,
-                        &mut wrapped,
-                    );
-                }
-                let skip = wrapped.len().saturating_sub(rows);
-                for (r, row) in wrapped[skip..].iter().enumerate() {
-                    self.rich(
-                        gfx,
-                        f,
-                        row,
-                        at + Vec2::new(4.0, r as f32 * CHAT_LINE),
-                        dpi,
-                        now,
-                    );
-                }
-            }
-            let focused = self.chat_focus == ChatFocus::Whisper(i);
-            let input = self.whispers[i].input.clone();
-            self.draw_field(gfx, f, "2232-2007", Some(&input), focused, dpi, now);
-            let lines = &mut self.whispers[i].lines;
-            lines.drain(..lines.len().saturating_sub(WHISPER_LINES));
-            for (key, ..) in &mut self.hot[first..] {
-                key.push_str(&format!("#{i}"));
-            }
-            f.restore_snap_origin(prev);
-        }
-        self.offsets.remove("2232");
     }
 
     pub fn revival(
@@ -5320,11 +5192,11 @@ impl Ui {
     fn piece_width(&self, p: &Piece) -> f32 {
         match p {
             Piece::Text(_, s) => self.font.width(s, PX),
-            Piece::Emotion(_) => EMOTION,
+            Piece::Emotion(_) => INLINE_EMOTION,
         }
     }
 
-    /// A line of pieces, black-shadowed, emotions centred on the text.
+    /// A line of pieces, black-shadowed, inline emotions sized and centred within `CHAT_LINE`.
     fn rich(&self, gfx: &mut Gfx, f: &mut Frame, pieces: &[Piece], at: Vec2, dpi: f32, now: f64) {
         let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
         let mut x = at.x;
@@ -5336,8 +5208,8 @@ impl Ui {
                     self.font.draw(gfx, f, text, p, PX, *color, dpi);
                 }
                 Piece::Emotion(n) => {
-                    let p = Vec2::new(x, at.y + ((PX - EMOTION) / 2.0).floor());
-                    self.emotion(gfx, f, *n, p, now);
+                    let p = Vec2::new(x, at.y);
+                    self.emotion_sized(gfx, f, *n, p, INLINE_EMOTION, now);
                 }
             }
             x += self.piece_width(p);
@@ -5345,6 +5217,18 @@ impl Ui {
     }
 
     fn emotion(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, now: f64) {
+        self.emotion_sized(gfx, f, n, at, EMOTION, now);
+    }
+
+    fn emotion_sized(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        n: usize,
+        at: Vec2,
+        size: f32,
+        now: f64,
+    ) {
         let Some(frames) = self.emotions.get(n) else {
             return;
         };
@@ -5352,7 +5236,7 @@ impl Ui {
             f.quad(
                 path,
                 at,
-                Vec2::splat(EMOTION),
+                Vec2::splat(size),
                 [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0],
                 WHITE,
             );
@@ -5430,6 +5314,9 @@ impl Ui {
     }
 
     pub fn scroll_chat(&mut self, delta: i32) -> bool {
+        if self.scroll_pm(delta) {
+            return true;
+        }
         let Some((at, size)) = self.chat_log_rect else {
             return false;
         };
@@ -6890,6 +6777,10 @@ impl Ui {
             self.text_tip(gfx, f, &self.nobility.tip(hero.body <= 2), dpi);
             return;
         }
+        if let Some(tip) = self.pm_tip().or_else(|| self.broadcast_tip()) {
+            self.text_tip(gfx, f, &[tip], dpi);
+            return;
+        }
         if let Some(tip) = self.card_tip() {
             self.text_tip(gfx, f, &tip, dpi);
             return;
@@ -7156,23 +7047,7 @@ impl Ui {
         {
             self.chat_focus = ChatFocus::None;
         }
-        if let Some((i, control)) = Self::whisper_key(&key) {
-            match control {
-                "2232-2007" => self.chat_focus = ChatFocus::Whisper(i),
-                "0-2232" => {
-                    if i < self.whispers.len() {
-                        let offset = self.whispers[i].offset;
-                        // The one moved comes to the front.
-                        let w = self.whispers.remove(i);
-                        self.whispers.push(w);
-                        (self.moving, self.whisper_moving) = (
-                            Some(("2232", self.mouse - offset)),
-                            Some(self.whispers.len() - 1),
-                        );
-                    }
-                }
-                _ => self.down = Some(key.clone()),
-            }
+        if self.pm_press(&key) {
             return Hit::Handled;
         }
         if key.starts_with("tree-") {
@@ -7271,7 +7146,7 @@ impl Ui {
         } else {
             self.moving.take()
         };
-        self.whisper_moving = None;
+        self.pm.moving = None;
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("booth-")) {
             if self.hit(self.mouse) == Some(key) {
                 self.booth_click(key);
@@ -7293,20 +7168,8 @@ impl Ui {
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("tree-")) {
             return self.tree_release(key);
         }
-        if let Some((i, control)) = down.as_deref().and_then(Self::whisper_key)
-            && self.hit(self.mouse) == down.as_deref()
-        {
-            match control {
-                "2232-2234" => self.send_whisper(i),
-                "2232-2336" | "2232-2334" => {
-                    if i < self.whispers.len() {
-                        self.whispers.remove(i);
-                    }
-                    self.chat_focus = ChatFocus::None;
-                }
-                _ => return Hit::Handled,
-            }
-            return Hit::Click;
+        if let Some(hit) = self.pm_release(down.as_deref()) {
+            return hit;
         }
         if let Some((group, _)) = moving
             && ROWS.contains(&group)
@@ -7435,7 +7298,7 @@ impl Ui {
         self.down = None;
         self.moving = None;
         self.together = false;
-        self.whisper_moving = None;
+        self.pm.moving = None;
         self.drag = None;
         if let Some(b) = &mut self.bank {
             b.drag = None;
@@ -7579,6 +7442,9 @@ impl Ui {
         if key.starts_with("broadcast-") {
             self.broadcast_click(key);
             return Hit::Click;
+        }
+        if let Some(hit) = self.pm_activate(key) {
+            return hit;
         }
         if let (Some(k), Some(id)) = (
             self.chooser,

@@ -21,7 +21,7 @@ const TITLES: [(&str, &str, &str); 7] = [
     ("noble_king", "noble_queen", "infante"),
 ];
 
-fn tier(total: u64, rank: usize) -> usize {
+pub(super) fn tier(total: u64, rank: usize) -> usize {
     match (total, rank) {
         (2_000_001.., 1..=3) => 6,
         (2_000_001.., 4..=15) => 5,
@@ -33,14 +33,14 @@ fn tier(total: u64, rank: usize) -> usize {
     }
 }
 
-fn title(i: usize, woman: bool) -> &'static str {
+pub(super) fn title(i: usize, woman: bool) -> &'static str {
     if i == 0 {
         return "—";
     }
     data::text(if woman { TITLES[i].1 } else { TITLES[i].0 })
 }
 
-fn badge(gfx: &mut Gfx, f: &mut Frame, at: Vec2, side: f32, i: usize, woman: bool) {
+pub(super) fn badge(gfx: &mut Gfx, f: &mut Frame, at: Vec2, side: f32, i: usize, woman: bool) {
     if i == 0 {
         return;
     }

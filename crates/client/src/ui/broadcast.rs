@@ -132,6 +132,9 @@ impl Ui {
     }
 
     pub fn broadcast_receive(&mut self, sender: &str, body: &str, now: f64) {
+        if self.pm.is_blacklisted(sender) {
+            return;
+        }
         self.broadcast.received.insert(
             0,
             ReceivedBroadcast {
@@ -341,6 +344,23 @@ impl Ui {
         out
     }
 
+    /// Top-left position of the broadcast strip (`CDlgShowPigeon`, dialog `295`),
+    /// above the chat slider thumb.
+    pub(super) fn broadcast_banner_at(&self) -> Vec2 {
+        self.at("357-1198").map_or_else(
+            || Vec2::new(8.0, (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0)),
+            |base| {
+                let thumb = base + Vec2::new(0.0, self.chat_slider);
+                Vec2::new(8.0, (thumb.y - BANNER_BTN_SIZE.y - 10.0).floor())
+            },
+        )
+    }
+
+    pub(super) fn broadcast_tip(&self) -> Option<String> {
+        (self.hit(self.mouse) == Some("broadcast-query"))
+            .then(|| data::text("broadcast_query_tip").to_string())
+    }
+
     /// Top-of-screen broadcast strip (`CDlgShowPigeon`, dialog `295`).
     pub(super) fn broadcast_banner(
         &mut self,
@@ -353,14 +373,7 @@ impl Ui {
     ) {
         // Original `CMyShellDlg` (`0x6b171f..0x6b1751`): place `CDlgShowPigeon` at
         // `(slider.left, slider.top - slider.width)` using `CDlgGameMsgPrefix` (`357-1198`).
-        let banner_at = self.at("357-1198").map_or_else(
-            || Vec2::new(CHAT_X, (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0)),
-            |base| {
-                let thumb = base + Vec2::new(0.0, self.chat_slider);
-                let width = self.size("357-1198").x;
-                Vec2::new(thumb.x, (thumb.y - width).floor())
-            },
-        );
+        let banner_at = self.broadcast_banner_at();
         let held = self.down.as_deref() == Some("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
         if let Some(ts) = gfx.texture_size(tex) {
@@ -387,10 +400,6 @@ impl Ui {
             BANNER_BTN_SIZE,
             true,
         ));
-        if self.hit(self.mouse) == Some("broadcast-query") {
-            let tip = [(data::text("broadcast_query_tip").to_string(), WHITE)];
-            self.tip(gfx, f, 0, &tip, dpi);
-        }
 
         let Some((sender, body, started)) = self.broadcast.banner.clone() else {
             return;

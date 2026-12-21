@@ -1096,8 +1096,14 @@ impl Game {
             &rules::hero::look(&ui.inv.alternate(), hero.body, hero.hair),
         )?;
         let headless = args.shot.is_some() || args.frames.is_some();
+        ui.me = hero.name.clone();
+        ui.set_self_portrait(hero.body, hero.face);
         if !headless && let Some(dir) = support_dir() {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
+            ui.keep_pm_in(
+                dir.join("blacklists").join(&hero.name),
+                dir.join("chat logs").join(&hero.name),
+            );
         }
         let mut sound = Sound::load(&vfs, map, headless);
         let mut settings = settings::Window::default();
@@ -5963,6 +5969,7 @@ impl Game {
             Vec::new()
         };
         self.ui.me.clone_from(&self.hero.name);
+        self.ui.set_self_portrait(self.hero.body, self.hero.face);
         let hide_tags = self.front_strength(now) > 0.1;
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
@@ -6981,6 +6988,10 @@ impl Game {
                 self.ui.show_big_map(true);
                 return false;
             }
+            UnreadPm => {
+                self.ui.open_unread_pm(now);
+                return false;
+            }
             // The server closes the booth on any step, so while vending only Quit Booth ends it.
             Step(dir) => {
                 if !self.ui.booth_active() {
@@ -6993,6 +7004,23 @@ impl Game {
             }
             Move | Jump | Turn | Charge => {
                 let Some(pos) = mouse else { return false };
+                if action == Turn
+                    && let Some(i) = self.peer_at(pos)
+                {
+                    let p = &self.online.peers[i];
+                    let (id, name, level, body, face, spouse, donated) = (
+                        p.id,
+                        p.name.clone(),
+                        p.hero.level,
+                        p.hero.body,
+                        p.face,
+                        p.spouse.clone(),
+                        p.donated,
+                    );
+                    self.ui
+                        .open_pm_with(id, &name, level, body, face, spouse, donated);
+                    return true;
+                }
                 if (action == Move || action == Charge && !self.hero.mounted || self.guard_at(pos))
                     && self.click_world(pos, now)
                 {

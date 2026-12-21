@@ -2132,6 +2132,40 @@ impl World {
         });
     }
 
+    fn whisper_details(&self, id: u32) -> net::WhisperDetails {
+        let p = &self.players[&id];
+        let nobility_rank = if p.hero.donated == 0 {
+            0
+        } else {
+            self.donor_index(&p.hero) + 1
+        };
+        net::WhisperDetails {
+            id,
+            name: p.hero.name.clone(),
+            online: true,
+            level: p.hero.level,
+            body: p.hero.body,
+            face: p.hero.face,
+            spouse: p.hero.spouse.clone(),
+            donated: p.hero.donated,
+            nobility_rank,
+        }
+    }
+
+    fn offline_whisper_details(name: String) -> net::WhisperDetails {
+        net::WhisperDetails {
+            id: 0,
+            name,
+            online: false,
+            level: 0,
+            body: 0,
+            face: 0,
+            spouse: None,
+            donated: 0,
+            nobility_rank: 0,
+        }
+    }
+
     fn donate(&mut self, id: u32, amount: u32) {
         let p = &self.players[&id];
         if p.trade.is_some() || p.dead() {
@@ -3375,12 +3409,26 @@ impl World {
                         }
                     }
                     net::WHISPER_CHAT => {
-                        if let Some((_, q)) = self
+                        if let Some((&q_id, q)) = self
                             .players
                             .iter()
                             .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&to))
                         {
+                            let mut said = said;
+                            if let Down::Said { ref mut to, .. } = said {
+                                *to = q.hero.name.clone();
+                            }
                             q.tell(said);
+                            q.tell(Down::WhisperDetails(self.whisper_details(conn)));
+                            p.tell(Down::WhisperDetails(self.whisper_details(q_id)));
+                        } else {
+                            p.tell(Down::WhisperDetails(Self::offline_whisper_details(
+                                to.clone(),
+                            )));
+                            p.tell(Down::Notice(
+                                net::Line::new("whisper_offline")
+                                    .with(net::Arg::Name(to)),
+                            ));
                         }
                     }
                     net::WORLD_CHAT => {
@@ -3400,6 +3448,18 @@ impl World {
                         }
                     }
                     _ => {}
+                }
+            }
+            Up::WhisperDetails { name } => {
+                if let Some((&q_id, _)) = self
+                    .players
+                    .iter()
+                    .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&name))
+                {
+                    self.players[&conn].tell(Down::WhisperDetails(self.whisper_details(q_id)));
+                } else {
+                    self.players[&conn]
+                        .tell(Down::WhisperDetails(Self::offline_whisper_details(name)));
                 }
             }
             Up::Broadcast(act) => self.handle_broadcast(conn, act),
@@ -3552,10 +3612,7 @@ impl World {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
                     return;
                 };
-                if hero == conn
-                    || q.hero.map != p.hero.map
-                    || far(q.cell(), p.cell()) > VIEW
-                {
+                if hero == conn {
                     return;
                 }
                 if now < q.fight.status.invisible_until {
@@ -7102,6 +7159,89 @@ mod tests {
         assert!(!heard(&living) && !heard(&ghost) && !heard(&monk) && !heard(&tao));
         world.handle(1, say(net::TALK_CHAT, ""));
         assert!(heard(&living));
+    }
+
+    #[test]
+    fn whispers_report_offline_targets_and_exchange_details_across_maps() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let alice = join(&mut world, 1, "Alice");
+        let bob = join(&mut world, 2, "Bob");
+        let other_map = data::get()
+            .maps()
+            .map(|(id, _)| id)
+            .find(|&m| m != world.players[&1].hero.map)
+            .unwrap();
+        {
+            let b = world.players.get_mut(&2).unwrap();
+            b.hero.level = 85;
+            b.hero.face = 12;
+            b.hero.spouse = Some("Alice".into());
+            b.hero.donated = 2_500_000;
+            b.hero.map = other_map;
+        }
+        world.donors.push(net::Donor {
+            name: "Bob".into(),
+            total: 2_500_000,
+            woman: false,
+        });
+
+        // Whispering an offline hero sends an offline notice.
+        world.handle(
+            1,
+            Up::Say {
+                channel: net::WHISPER_CHAT,
+                to: "GhostNobody".into(),
+                body: "hello".into(),
+            },
+        );
+        let offline_msgs: Vec<_> = alice.try_iter().collect();
+        assert!(offline_msgs.iter().any(|m| matches!(
+            m,
+            Down::Notice(line) if line.key == "whisper_offline"
+        )));
+        assert!(offline_msgs.iter().any(|m| matches!(
+            m,
+            Down::WhisperDetails(d) if d.name == "GhostNobody" && !d.online
+        )));
+
+        // Whispering an online hero delivers the message and exchanges details.
+        world.handle(
+            1,
+            Up::Say {
+                channel: net::WHISPER_CHAT,
+                to: "bob".into(),
+                body: "hi".into(),
+            },
+        );
+        let mut alice_details = None;
+        for msg in alice.try_iter() {
+            if let Down::WhisperDetails(d) = msg {
+                alice_details = Some(d);
+            }
+        }
+        let d = alice_details.expect("sender receives target whisper details");
+        assert!(d.online);
+        assert_eq!((d.id, d.name.as_str(), d.level, d.face, d.nobility_rank), (2, "Bob", 85, 12, 1));
+        assert_eq!(d.spouse.as_deref(), Some("Alice"));
+        let mut bob_said = None;
+        let mut bob_details = None;
+        for msg in bob.try_iter() {
+            match msg {
+                Down::Said { channel: net::WHISPER_CHAT, from, to, body } => {
+                    bob_said = Some((from, to, body));
+                }
+                Down::WhisperDetails(d) => bob_details = Some(d),
+                _ => {}
+            }
+        }
+        assert_eq!(bob_said, Some(("Alice".into(), "Bob".into(), "hi".into())));
+        assert_eq!(bob_details.map(|d| d.name), Some("Alice".into()));
+
+        // Cross-map ViewEquip succeeds for online heroes.
+        world.handle(1, Up::ViewEquip { hero: 2 });
+        assert!(alice.try_iter().any(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob")));
     }
 
     #[test]
