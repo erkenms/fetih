@@ -1982,6 +1982,7 @@ impl Game {
                     Profession(profession),
                     level,
                 );
+                hero.remote = true;
                 hero.effects = effects;
                 hero.infamy = infamy;
                 hero.spouse = spouse.clone();
