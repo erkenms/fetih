@@ -4085,7 +4085,7 @@ impl Game {
             self.region_title.update(self.hero.cell, now);
             let arriving = self.front_strength(now);
             let (wind, strength) = match &self.front {
-                Some(front) if front.gust == air::Gust::Leaves => ("sound/wind.wav", arriving),
+                Some(front) if front.gust != air::Gust::Sand => ("sound/wind.wav", arriving),
                 _ => ("sound/sand.wav", self.sandstorm(now).max(arriving)),
             };
             self.sound.wind(&self.vfs, wind, strength);
@@ -4455,11 +4455,14 @@ impl Game {
         }
     }
 
-    /// The hero has come from afar: in a gust, on a map with sandstorms or leaves.
+    /// The hero has come from afar: in a gust, on a map that has one.
     fn arrive(&mut self, now: f64) {
         let map = self.world.id.get();
         let gust = if map.leaves {
             Some(air::Gust::Leaves)
+        } else if map.feathers {
+            self.sound.play(&self.vfs, "sound/bird.wav");
+            Some(air::Gust::Feathers)
         } else {
             (map.sandstorm.is_some() && self.gm.graphics.sand > 0.0).then_some(air::Gust::Sand)
         };
@@ -6021,7 +6024,7 @@ impl Game {
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
         if let Some(front) = &self.front {
-            front.leaves(gfx, &mut self.ui_frame, screen, now);
+            front.draw(gfx, &mut self.ui_frame, screen, now);
         }
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;

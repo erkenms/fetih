@@ -2378,7 +2378,7 @@ mod tests {
     }
 
     #[test]
-    fn a_gust_hides_far_jumps_on_a_map_with_sand_or_leaves_only() {
+    fn a_gust_hides_far_jumps_on_a_map_that_has_one_only() {
         let Some(mut g) = crate::test_game() else {
             return;
         };
@@ -2397,6 +2397,9 @@ mod tests {
         let phoenix = net::MapId::by_key("phoenix_castle").unwrap();
         g.apply(place(phoenix, [193, 266]), 0.);
         assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Leaves);
+        let island = net::MapId::by_key("bird_island").unwrap();
+        g.apply(place(island, [717, 577]), 0.);
+        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Feathers);
         g.apply(place(twin, [310, 277]), 0.);
         assert!(g.front.is_none());
     }

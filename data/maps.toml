@@ -4,6 +4,7 @@
 # portal's cell, the map it leads to, and the cell it lands on. `air`: the haze (rgba) over its
 # back layers, how dark the ground's shadow falls on them, the sun's direction on screen, and
 # the cells where sunbeams break through. `leaves`: heroes arrive in sunlight and blown leaves.
+# `feathers`: they arrive through high cloud and falling feathers.
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
@@ -311,6 +312,7 @@ effect = "DragonPool"
 [bird_island]
 art = "island"
 clouds = true
+feathers = true
 revive = { map = "bird_island", at = [717, 577] }
 exits = [
     { at = [1014, 706], to = "twin_city", land = [526, 330] },

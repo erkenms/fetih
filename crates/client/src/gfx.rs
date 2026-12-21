@@ -1564,12 +1564,7 @@ impl Gfx {
             ],
         });
         let finish_src = format!("{COMMON}{FINISH}{CLOUDS}");
-        let finish_layouts = [
-            &water_layout,
-            &camera_layout,
-            &mask_layout,
-            &sampler_layout,
-        ];
+        let finish_layouts = [&water_layout, &camera_layout, &mask_layout, &sampler_layout];
         let finish = screen_pass(
             &finish_src,
             &finish_layouts,
@@ -1623,12 +1618,7 @@ impl Gfx {
             &mask_layout,
             &sampler_layout,
         ];
-        let sky_layouts = [
-            &water_layout,
-            &camera_layout,
-            &mask_layout,
-            &sampler_layout,
-        ];
+        let sky_layouts = [&water_layout, &camera_layout, &mask_layout, &sampler_layout];
         let cloud_shade_pipeline = screen_pass(
             &src,
             &sky_layouts,
@@ -2222,7 +2212,11 @@ impl Gfx {
                 .first()
                 .is_some_and(|(camera, _)| self.finish_on(camera));
         let [gathered, passed] = front.map_or([0.0; 2], |(_, sweep)| sweep);
-        let leaves = front.is_some_and(|(gust, _)| gust == crate::air::Gust::Leaves);
+        let arrival = front.map_or(0.0, |(gust, _)| match gust {
+            crate::air::Gust::Sand => 0.0,
+            crate::air::Gust::Leaves => 1.0,
+            crate::air::Gust::Feathers => 2.0,
+        });
         if let Some((camera, frame)) = layers.first() {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
@@ -2257,7 +2251,7 @@ impl Gfx {
                 sky_min_y,
                 1.0 / sky_span_x,
                 1.0 / sky_span_y,
-                f32::from(leaves),
+                arrival,
                 0.0,
                 0.0,
                 0.0,
@@ -3006,13 +3000,20 @@ fn build_carried_map(size: (u32, u32), rgba: &[u8]) -> (Vec<u8>, u32, u32) {
         return (out, cw, ch);
     }
     let map_w = w as f32;
-    let along = (1.0f32 / (1.0f32 + 0.04f32).sqrt(), 0.2f32 / (1.0f32 + 0.04f32).sqrt());
+    let along = (
+        1.0f32 / (1.0f32 + 0.04f32).sqrt(),
+        0.2f32 / (1.0f32 + 0.04f32).sqrt(),
+    );
     let dry_at = |wx: f32, wy: f32| -> f32 {
         let px = wx - 32.0 * map_w;
         let py = wy - 16.0;
         let cx = (px / 64.0 + py / 32.0).round().clamp(0.0, (w - 1) as f32) as usize;
         let cy = (py / 32.0 - px / 64.0).round().clamp(0.0, (h - 1) as f32) as usize;
-        if rgba[(cy * w + cx) * 4] >= 26 { 0.0 } else { 1.0 }
+        if rgba[(cy * w + cx) * 4] >= 26 {
+            0.0
+        } else {
+            1.0
+        }
     };
     let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
         let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
@@ -3238,7 +3239,7 @@ struct Scene {
     motion: vec4<f32>,
     /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
     sky: vec4<f32>,
-    /// Whether the arrival is in leaves rather than dust (> 0.5).
+    /// What the arrival is in: 0 dust, 1 leaves, 2 feathers.
     arrival: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
@@ -3510,6 +3511,63 @@ fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone:
     return col + gold * bright * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
+/// The sky a hero arrives through: up into turquoise air and sunlit cloud, then down out
+/// of it over a lake that glitters. The clouds climb the way the feathers fly, `air::FLIGHT`. `come` and `gone` as in `gust`.
+fn heights(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+    let p = (px - size * 0.5) / size.y;
+    let wind = normalize(vec2<f32>(1.0, -0.42));
+    let across = dot(p, wind) / (size.x / size.y * wind.x - wind.y) + 0.5;
+    let sun = vec2<f32>(-0.42, -0.62);
+    let far = length(p - sun);
+    let to_sun = (sun - p) / (far + 0.3);
+    let glow = exp(-far * 1.7);
+    let light = smoothstep(0.1, 1.0, come) * (1.0 - smoothstep(0.45, 1.0, gone));
+
+    // The lake's light plays on everything as the hero comes down to it.
+    let ripple = 1.0 - abs(layer(p * vec2<f32>(0.55, 1.0) + vec2<f32>(t * 0.02, -t * 0.013))
+        + layer(p * vec2<f32>(0.62, 1.1) - vec2<f32>(t * 0.017, 0.4 - t * 0.015)) - 1.0) * 2.0;
+    var col = c * (1.0 + light * vec3<f32>(0.30, 0.42, 0.45) * pow(clamp(ripple, 0.0, 1.0), 9.0));
+
+    // Clear air, deep below and bright by the sun.
+    let front = come * 3.5 - across - 0.95;
+    let tail = 0.95 + across - gone * 2.75;
+    let open = smoothstep(-0.25, 0.55, min(front, tail) + (layer(p * 0.4 - wind * t * 0.05) - 0.5) * 1.2);
+    let deep = smoothstep(-0.55, 0.65, p.y - 0.22 * p.x);
+    var air = mix(vec3<f32>(0.045, 0.38, 0.50), vec3<f32>(0.002, 0.13, 0.20), deep);
+    air += vec3<f32>(0.95, 0.70, 0.36) * glow * glow * 1.3;
+    let glints = gaps(p - wind * t * 0.16, 0.085, t) * smoothstep(0.42, 0.68, layer(p * 0.4 + 0.2 - wind * t * 0.04));
+    air += vec3<f32>(0.50, 0.85, 0.80) * glints * 0.30;
+    col = mix(col, air, open * 0.97);
+
+    for (var i = 0; i < 3; i++) {
+        let k = f32(i);
+        let late = 0.10 * k;
+        let front_base = come * 3.5 - across - 0.95 - late;
+        let tail_base = 0.95 + across - gone * (2.75 + late);
+        if min(front_base, tail_base) < -0.55 {
+            continue;
+        }
+        let drift = p - wind * t * (0.20 + 0.24 * k);
+        var q = drift * vec2<f32>(0.25, 0.36) * (1.0 - 0.2 * k) + vec2<f32>(0.47, 0.19) * k;
+        q += vec2<f32>(layer(q * 0.9 + t * 0.013), layer(q * 0.9 + 0.43 - t * 0.011)) * 0.06;
+        let n = billows(q);
+        // Banks with air between them, not a wall.
+        let bank = smoothstep(-0.03, 0.17, n - 0.02 - 0.012 * k);
+        let thick = bank * smoothstep(0.0, 0.8, min(front_base, tail_base) + n * 2.6);
+        if thick <= 0.004 {
+            continue;
+        }
+        let lit = clamp(0.50 + (billows_lit(q) - billows_lit(q + to_sun * 0.030)) * 5.0 + n * 0.9, 0.0, 1.0);
+        var cloud = mix(vec3<f32>(0.015, 0.17, 0.26), vec3<f32>(0.13, 0.43, 0.50), smoothstep(0.05, 0.60, lit));
+        cloud = mix(cloud, vec3<f32>(0.95, 0.80, 0.58), smoothstep(0.50, 1.05, lit) * (0.35 + 0.65 * glow));
+        // The sun shines through where they're thin.
+        cloud += vec3<f32>(1.0, 0.78, 0.48) * glow * (0.15 + 0.6 * (1.0 - bank));
+        col = mix(col, cloud, thick * (0.90 - 0.14 * k));
+    }
+    let shine = light * glow * glow * 0.75;
+    return col + vec3<f32>(1.0, 0.86, 0.62) * shine * (1.0 - 0.6 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+}
+
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(pos.xy);
@@ -3573,7 +3631,9 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
     }
     if come > 0.0 {
-        if scene.arrival.x > 0.5 {
+        if scene.arrival.x > 1.5 {
+            c = heights(c, pos.xy, size, t, come, gone);
+        } else if scene.arrival.x > 0.5 {
             c = canopy(c, pos.xy, size, t, come, gone);
         } else {
             c = gust(c, pos.xy, size, t, come, gone);
