@@ -326,10 +326,7 @@ pub fn casts_while_moving(id: u32) -> bool {
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
-        || matches!(
-            sort,
-            VORTEX | DASH_HIT | WHIRLWIND_KICK | DRAGON_WHIRL | MORTAL_DRAG
-        )
+        || matches!(sort, VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG)
 }
 
 pub fn combo_chance(chance: u32, player: bool) -> u32 {
@@ -549,6 +546,13 @@ mod tests {
             data::get().skills["blade_tempest"].kind,
             BLADE_TEMPEST
         ));
+        assert!(!dismounts_on_cast(WHIRLWIND_KICK_ID, WHIRLWIND_KICK));
+        assert!(
+            data::get().skills["whirlwind_kick"]
+                .ranks
+                .iter()
+                .all(|r| r.range == 5)
+        );
     }
 
     #[test]

@@ -921,7 +921,7 @@ weapon = 610
 represent = 107
 levels = 5
 power = { base = 30065, step = 5 }
-range = [3, 4, 4, 4, 5]
+range = 5
 percent = 100
 times = { base = 510, step = 75 }
 

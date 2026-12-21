@@ -560,8 +560,9 @@ impl Displacement {
             Self::Drag => 55.0,
             Self::Knockback => 12.0,
             Self::Blast => 18.0,
-            // Matches Monk action 921's peak vertical lift (frames 15..=19: ~236 px above standing feet).
-            Self::Knockup => 236.0,
+            // Places humanoid targets (923, body mid ~56 px) around Monk 921's kicking feet
+            // (~349 px unmounted, ~368 px mounted) instead of its upside-down head (~218-238 px).
+            Self::Knockup => 300.0,
         }
     }
 

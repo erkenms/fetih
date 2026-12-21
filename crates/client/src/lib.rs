@@ -9892,7 +9892,13 @@ fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
             && game.monsters[2].hp == 10_000
     );
 
-    // Whirlwind Kick hits within 3 paces (front + back), knocks targets airborne, and respects 1.5 s cd.
+    // Whirlwind Kick hits within fixed 5 paces (front + back), knocks targets airborne, and respects 1.5 s cd.
+    assert!(
+        game.ui.magics[&10415]
+            .ranks
+            .iter()
+            .all(|r| r.range == 5)
+    );
     let hp0 = game.monsters[0].hp;
     game.spell = Some((10415, Aim::Hero));
     game.update(1500.0);
@@ -10862,12 +10868,14 @@ fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
         100
     );
 
-    // At 363 ms (mid-rise, caster ~159 px high): both rise together at the same visual height.
+    // At 363 ms (mid-rise): pheasant's flat-body center offset aligns it with robin's hover height.
     game.update(363.0);
+    let flat_mid = (-7.5 + 122.0) * 0.5;
     let vis_p = game.monsters[pheasant].lift - g_p;
     let vis_r = game.monsters[robin].lift - g_r + hover;
     assert!(
-        (vis_p - vis_r).abs() < 2.0,
+        (vis_p - (vis_r + flat_mid * rules::skill::knockup_arc((363.0 - 132.0) / 792.0))).abs()
+            < 2.0,
         "mid-rise visual heights must match: ground={vis_p} hover={vis_r}"
     );
     assert_eq!(
@@ -10875,16 +10883,21 @@ fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
         320
     );
 
-    // At 540 ms (peak, caster ~236 px high): both reach the same ~236 px peak as action 921.
+    // At 540 ms (peak): targets rise to Monk 921's kicking feet (~300 px + flat body offset).
     game.update(540.0);
     let peak_p = game.monsters[pheasant].lift - g_p;
     let peak_r = game.monsters[robin].lift - g_r + hover;
     assert!(
-        peak_p > 210.0,
-        "peak should match action 921 (~236 px), got {peak_p}"
+        peak_p > 330.0,
+        "flat DIE peak should align with kicking feet (~357 px), got {peak_p}"
     );
     assert!(
-        (peak_p - peak_r).abs() < 2.0,
+        peak_r > 280.0,
+        "hovering peak should align with kicking feet (~300 px), got {peak_r}"
+    );
+    assert!(
+        (peak_p - (peak_r + flat_mid * rules::skill::knockup_arc((540.0 - 132.0) / 792.0))).abs()
+            < 2.0,
         "peak visual heights must match: ground={peak_p} hover={peak_r}"
     );
 

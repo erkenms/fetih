@@ -632,11 +632,17 @@ impl Monster {
                 self.cell = world.world_to_cell(self.pos);
                 self.ground = world.stacked(self.cell) as f32;
                 let lift = if knockup {
-                    // Follow Monk action 921's exact vertical trajectory; hovering monsters stay at
-                    // their natural hover height until the caster reaches them, then rise together.
-                    let caster_h = peak_lift * rules::skill::knockup_arc(t);
+                    // Follow Monk action 921's vertical arc up to its kicking plane; ground
+                    // monsters falling back to DIE lie flat near y=0 instead of 923's body mid,
+                    // so raise them by HERO_BODY's midpoint to align with the kicking legs.
+                    let flat_mid = if action == DIE {
+                        (HERO_BODY.0 + HERO_BODY.1) * 0.5
+                    } else {
+                        0.0
+                    };
+                    let target_h = (peak_lift + flat_mid) * rules::skill::knockup_arc(t);
                     let hover = self.hover();
-                    let extra = (caster_h - hover).max(0.0);
+                    let extra = (target_h - hover).max(0.0);
                     if extra > 0.0
                         && hits > 0
                         && now < still
