@@ -1560,13 +1560,15 @@ const GARMENT_REACH: f32 = 0.4;
 impl ItemMesh {
     pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
         use rules::gear::Gear;
-        let garment = match Gear::of(id)? {
+        let gear = Gear::of(id)?;
+        let garment = match gear {
             // Every arrow shares one plain model; the icon tells them apart.
             _ if rules::gear::is_arrow(id) => return None,
             Gear::Right | Gear::Left => false,
             Gear::Garment => true,
             _ => return None,
         };
+        let shield = gear == Gear::Left;
         let list = if garment {
             db.armor.get(&(GARMENT_BODY * 1_000_000 + id / 10 * 10))?
         } else {
@@ -1611,9 +1613,12 @@ impl ItemMesh {
         let mut axes = [0, 1, 2];
         axes.sort_by(|&a, &b| extent[b].total_cmp(&extent[a]));
         let unit = |i: usize| Vec3::AXES[i];
-        // The tip is the end farther from the grip, the model's origin.
+        // Weapons have their tip at the end farther from the grip (the model's origin).
+        // Shields have +Y up, except ThornShield whose horns run along -X.
         let long = axes[0];
-        let up = if hi[long].abs() > lo[long].abs() {
+        let up = if shield && long == 1 {
+            -1.0
+        } else if hi[long].abs() > lo[long].abs() {
             -1.0
         } else {
             1.0
@@ -3418,6 +3423,41 @@ fn item_meshes_fill_their_box() {
         );
         assert!(batches.iter().any(|b| b.count > 0), "{id} drew nothing");
     }
+}
+
+#[test]
+fn shields_stand_upright() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    // In ItemMesh view space, z increases downward. These shields extend farther along -Y
+    // than +Y in model space; with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
+    for id in [900040, 900050, 900103, 900113, 900213, 900263] {
+        let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
+        let (min_z, max_z) = mesh
+            .places
+            .iter()
+            .flatten()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
+        assert!(
+            max_z > min_z.abs(),
+            "shield {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
+        );
+    }
+    // ThornShield's horns run along -X (lo.x = -77.3, hi.x = 52.9), so up stays +1.0.
+    let thorn = ItemMesh::load(&vfs, &db, 900080).unwrap();
+    let (min_z, max_z) = thorn
+        .places
+        .iter()
+        .flatten()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
+    assert!(
+        min_z.abs() > max_z,
+        "ThornShield (900080) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
+    );
 }
 
 #[test]
