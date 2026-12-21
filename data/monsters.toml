@@ -47,7 +47,7 @@ size = 100
 attack = [1200, 1600]
 defense = 700
 reach = 1
-sight = 18
+sight = 32
 
 # At a city's doors: blue.
 [gate_guard]
@@ -59,7 +59,7 @@ size = 100
 attack = [900, 1200]
 defense = 600
 reach = 1
-sight = 18
+sight = 32
 
 # Out of the cities: yellow.
 [road_guard]
@@ -71,7 +71,7 @@ size = 100
 attack = [600, 900]
 defense = 500
 reach = 1
-sight = 18
+sight = 32
 
 [pheasant]
 look = 104
@@ -80,7 +80,7 @@ life = 144
 size = 70
 attack = [24, 26]
 reach = 1
-sight = 2
+sight = 3
 temper = "wary"
 
 [turtledove]
@@ -90,7 +90,7 @@ life = 179
 size = 80
 attack = [32, 36]
 reach = 1
-sight = 8
+sight = 12
 temper = "wary"
 
 [robin]
@@ -100,7 +100,7 @@ life = 208
 size = 70
 attack = [40, 44]
 reach = 1
-sight = 10
+sight = 15
 temper = "wary"
 
 [apparition]
@@ -110,7 +110,7 @@ life = 237
 size = 100
 attack = [48, 53]
 reach = 1
-sight = 10
+sight = 15
 
 [poltergeist]
 look = 108
@@ -119,7 +119,7 @@ life = 266
 size = 100
 attack = [57, 63]
 reach = 1
-sight = 10
+sight = 15
 
 [winged_snake]
 look = 203
@@ -128,7 +128,7 @@ life = 295
 size = 100
 attack = [66, 73]
 reach = 1
-sight = 10
+sight = 15
 
 [bandit]
 look = 201
@@ -137,7 +137,7 @@ life = 324
 size = 100
 attack = [76, 83]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [ratling]
@@ -147,7 +147,7 @@ life = 353
 size = 80
 attack = [86, 95]
 reach = 1
-sight = 10
+sight = 15
 
 [fire_spirit]
 look = 202
@@ -156,7 +156,7 @@ life = 382
 size = 120
 attack = [96, 106]
 reach = 1
-sight = 10
+sight = 15
 
 [macaque]
 look = 156
@@ -165,7 +165,7 @@ life = 411
 size = 80
 attack = [107, 118]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [giant_ape]
@@ -175,7 +175,7 @@ life = 440
 size = 100
 attack = [119, 131]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [thunder_ape]
@@ -185,7 +185,7 @@ life = 469
 size = 100
 attack = [131, 144]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [snakeman]
@@ -195,7 +195,7 @@ life = 498
 size = 100
 attack = [143, 158]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [sand_monster]
@@ -205,7 +205,7 @@ life = 527
 size = 80
 attack = [156, 172]
 reach = 1
-sight = 10
+sight = 15
 
 [hill_monster]
 look = 105
@@ -214,7 +214,7 @@ life = 556
 size = 100
 attack = [169, 187]
 reach = 1
-sight = 10
+sight = 15
 
 [rock_monster]
 look = 105
@@ -223,7 +223,7 @@ life = 585
 size = 110
 attack = [183, 202]
 reach = 1
-sight = 10
+sight = 15
 
 [blade_ghost]
 look = 200
@@ -232,7 +232,7 @@ life = 614
 size = 120
 attack = [197, 218]
 reach = 1
-sight = 15
+sight = 22
 
 [birdman]
 look = 205
@@ -241,7 +241,7 @@ life = 643
 size = 100
 attack = [212, 235]
 reach = 1
-sight = 10
+sight = 15
 
 [hawk_king]
 look = 205
@@ -250,7 +250,7 @@ life = 672
 size = 120
 attack = [227, 251]
 reach = 1
-sight = 12
+sight = 18
 
 [tomb_bat]
 look = 206
@@ -259,7 +259,7 @@ life = 730
 size = 60
 attack = [259, 287]
 reach = 1
-sight = 12
+sight = 18
 
 [flying_rooster]
 look = 304
@@ -269,7 +269,7 @@ boss = true
 size = 80
 attack = [26, 28]
 reach = 9
-sight = 19
+sight = 28
 temper = "wary"
 
 [blue_cooer]
@@ -280,7 +280,7 @@ boss = true
 size = 100
 attack = [29, 33]
 reach = 9
-sight = 19
+sight = 28
 temper = "wary"
 
 [game_bird]
@@ -291,7 +291,7 @@ boss = true
 size = 90
 attack = [47, 52]
 reach = 9
-sight = 19
+sight = 28
 temper = "wary"
 
 [war_ghost]
@@ -302,7 +302,7 @@ boss = true
 size = 90
 attack = [58, 64]
 reach = 9
-sight = 19
+sight = 28
 
 [battle_ghost]
 look = 308
@@ -312,7 +312,7 @@ boss = true
 size = 120
 attack = [62, 69]
 reach = 9
-sight = 19
+sight = 28
 
 [heavy_ghost]
 look = 308
@@ -321,7 +321,7 @@ life = 1087
 size = 90
 attack = [65, 72]
 reach = 1
-sight = 19
+sight = 28
 
 [winged_snake_elite]
 look = 603
@@ -330,7 +330,7 @@ life = 1203
 size = 90
 attack = [75, 82]
 reach = 1
-sight = 19
+sight = 28
 
 [bandit_elite]
 look = 601
@@ -339,7 +339,7 @@ life = 1319
 size = 90
 attack = [86, 94]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [fire_rat]
@@ -349,7 +349,7 @@ life = 1435
 size = 90
 attack = [97, 107]
 reach = 1
-sight = 19
+sight = 28
 
 [fire_spirit_elite]
 look = 602
@@ -358,7 +358,7 @@ life = 1551
 size = 90
 attack = [108, 119]
 reach = 1
-sight = 19
+sight = 28
 
 [macaque_elite]
 look = 556
@@ -367,7 +367,7 @@ life = 1667
 size = 90
 attack = [120, 133]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [giant_ape_elite]
@@ -377,7 +377,7 @@ life = 1783
 size = 90
 attack = [134, 147]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [thunder_ape_elite]
@@ -387,7 +387,7 @@ life = 1899
 size = 90
 attack = [147, 161]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [snakeman_elite]
@@ -397,7 +397,7 @@ life = 2015
 size = 90
 attack = [160, 177]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [sand_monster_elite]
@@ -407,7 +407,7 @@ life = 2131
 size = 90
 attack = [174, 193]
 reach = 1
-sight = 19
+sight = 28
 
 [hill_monster_elite]
 look = 505
@@ -416,7 +416,7 @@ life = 2247
 size = 90
 attack = [189, 209]
 reach = 1
-sight = 19
+sight = 28
 
 [rock_monster_elite]
 look = 505
@@ -425,7 +425,7 @@ life = 2363
 size = 90
 attack = [204, 226]
 reach = 1
-sight = 19
+sight = 28
 
 [blade_ghost_elite]
 look = 240
@@ -434,7 +434,7 @@ life = 2479
 size = 90
 attack = [220, 244]
 reach = 1
-sight = 19
+sight = 28
 
 [birdman_elite]
 look = 605
@@ -443,7 +443,7 @@ life = 2595
 size = 90
 attack = [237, 262]
 reach = 1
-sight = 19
+sight = 28
 
 [hawk_king_elite]
 look = 605
@@ -452,7 +452,7 @@ life = 2711
 size = 90
 attack = [253, 280]
 reach = 1
-sight = 19
+sight = 28
 
 [tomb_bat_elite]
 look = 606
@@ -461,7 +461,7 @@ life = 2943
 size = 90
 attack = [288, 320]
 reach = 1
-sight = 19
+sight = 28
 
 [fire_snake]
 look = 403
@@ -471,7 +471,7 @@ boss = true
 size = 120
 attack = [79, 87]
 reach = 9
-sight = 19
+sight = 28
 
 [cateran_boss]
 look = 401
@@ -481,7 +481,7 @@ boss = true
 size = 120
 attack = [90, 99]
 reach = 9
-sight = 21
+sight = 32
 temper = "fierce"
 
 [blue_elf]
@@ -492,7 +492,7 @@ boss = true
 size = 100
 attack = [101, 112]
 reach = 9
-sight = 19
+sight = 28
 
 [elf_king]
 look = 402
@@ -502,7 +502,7 @@ boss = true
 size = 130
 attack = [113, 125]
 reach = 9
-sight = 19
+sight = 28
 
 [smart_monkey]
 look = 356
@@ -512,7 +512,7 @@ boss = true
 size = 100
 attack = [126, 138]
 reach = 9
-sight = 21
+sight = 32
 temper = "fierce"
 
 [roaring_ape]
@@ -523,7 +523,7 @@ boss = true
 size = 120
 attack = [139, 153]
 reach = 9
-sight = 21
+sight = 32
 temper = "fierce"
 
 [snow_ape]
@@ -534,7 +534,7 @@ boss = true
 size = 80
 attack = [152, 168]
 reach = 9
-sight = 21
+sight = 32
 temper = "fierce"
 
 [crazy_snake]
@@ -545,7 +545,7 @@ boss = true
 size = 120
 attack = [166, 183]
 reach = 9
-sight = 19
+sight = 28
 
 [sand_devil]
 look = 131
@@ -555,7 +555,7 @@ boss = true
 size = 70
 attack = [180, 199]
 reach = 9
-sight = 19
+sight = 28
 
 [mount_monster]
 look = 305
@@ -565,7 +565,7 @@ boss = true
 size = 110
 attack = [195, 216]
 reach = 9
-sight = 19
+sight = 28
 
 [stone_monster]
 look = 305
@@ -575,7 +575,7 @@ boss = true
 size = 120
 attack = [211, 233]
 reach = 9
-sight = 19
+sight = 28
 
 [blade_monster]
 look = 400
@@ -585,7 +585,7 @@ boss = true
 size = 150
 attack = [227, 251]
 reach = 9
-sight = 19
+sight = 28
 
 [bird_king]
 look = 405
@@ -595,7 +595,7 @@ boss = true
 size = 120
 attack = [243, 269]
 reach = 9
-sight = 19
+sight = 28
 
 [silver_hawk]
 look = 405
@@ -605,7 +605,7 @@ boss = true
 size = 130
 attack = [260, 288]
 reach = 9
-sight = 19
+sight = 28
 
 [bat_king]
 look = 246
@@ -615,7 +615,7 @@ boss = true
 size = 150
 attack = [363, 402]
 reach = 1
-sight = 19
+sight = 28
 
 [robber]
 look = 201
@@ -624,7 +624,7 @@ life = 701
 size = 100
 attack = [243, 269]
 reach = 1
-sight = 12
+sight = 18
 temper = "fierce"
 
 [robber_elite]
@@ -634,7 +634,7 @@ life = 2832
 size = 90
 attack = [270, 299]
 reach = 1
-sight = 21
+sight = 32
 temper = "fierce"
 
 [human_messenger]
@@ -645,7 +645,7 @@ messenger = true
 size = 100
 attack = [51, 57]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [human_aide]
@@ -657,7 +657,7 @@ size = 100
 attack = [63, 69]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [ghost_king]
@@ -669,7 +669,7 @@ size = 150
 attack = [86, 94]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [winged_snake_messenger]
 look = 243
@@ -679,7 +679,7 @@ messenger = true
 size = 100
 attack = [59, 66]
 reach = 9
-sight = 14
+sight = 21
 
 [winged_snake_aide]
 look = 243
@@ -690,7 +690,7 @@ size = 100
 attack = [73, 80]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [winged_snake_king]
 look = 443
@@ -701,7 +701,7 @@ size = 150
 attack = [99, 110]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [bandit_messenger]
 look = 241
@@ -711,7 +711,7 @@ messenger = true
 size = 100
 attack = [68, 75]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [bandit_aide]
@@ -723,7 +723,7 @@ size = 100
 attack = [84, 91]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [bandit_king]
@@ -735,7 +735,7 @@ size = 150
 attack = [114, 124]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [ratling_messenger]
@@ -746,7 +746,7 @@ messenger = true
 size = 80
 attack = [77, 86]
 reach = 9
-sight = 14
+sight = 21
 
 [ratling_aide]
 look = 242
@@ -757,7 +757,7 @@ size = 80
 attack = [95, 105]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [rat_king]
 look = 442
@@ -768,7 +768,7 @@ size = 150
 attack = [129, 142]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [eidolon_messenger]
 look = 242
@@ -778,7 +778,7 @@ messenger = true
 size = 120
 attack = [86, 95]
 reach = 9
-sight = 14
+sight = 21
 
 [eidolon_aide]
 look = 242
@@ -789,7 +789,7 @@ size = 120
 attack = [106, 117]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [eidolon_king]
 look = 442
@@ -800,7 +800,7 @@ size = 150
 attack = [144, 159]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [macaque_messenger]
 look = 196
@@ -810,7 +810,7 @@ messenger = true
 size = 80
 attack = [96, 106]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [macaque_aide]
@@ -822,7 +822,7 @@ size = 80
 attack = [118, 130]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [monkey_king]
@@ -834,7 +834,7 @@ size = 150
 attack = [160, 177]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [giant_ape_messenger]
@@ -845,7 +845,7 @@ messenger = true
 size = 100
 attack = [107, 118]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [giant_ape_aide]
@@ -857,7 +857,7 @@ size = 100
 attack = [131, 144]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [giant_ape_king]
@@ -869,7 +869,7 @@ size = 150
 attack = [178, 196]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [thunder_ape_messenger]
@@ -880,7 +880,7 @@ messenger = true
 size = 100
 attack = [118, 130]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [thunder_ape_aide]
@@ -892,7 +892,7 @@ size = 100
 attack = [144, 158]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [thunder_ape_king]
@@ -904,7 +904,7 @@ size = 150
 attack = [196, 216]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [snakeman_messenger]
@@ -915,7 +915,7 @@ messenger = true
 size = 100
 attack = [129, 142]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [snakeman_aide]
@@ -927,7 +927,7 @@ size = 100
 attack = [157, 174]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [snakeman_king]
@@ -939,7 +939,7 @@ size = 150
 attack = [214, 237]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [sand_monster_messenger]
@@ -950,7 +950,7 @@ messenger = true
 size = 80
 attack = [140, 155]
 reach = 9
-sight = 14
+sight = 21
 
 [sand_monster_aide]
 look = 171
@@ -961,7 +961,7 @@ size = 80
 attack = [172, 189]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [sand_monster_king]
 look = 171
@@ -972,7 +972,7 @@ size = 150
 attack = [234, 258]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [hill_monster_messenger]
 look = 145
@@ -982,7 +982,7 @@ messenger = true
 size = 100
 attack = [152, 168]
 reach = 9
-sight = 14
+sight = 21
 
 [hill_monster_aide]
 look = 145
@@ -993,7 +993,7 @@ size = 100
 attack = [186, 206]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [hill_monster_king]
 look = 145
@@ -1004,7 +1004,7 @@ size = 150
 attack = [254, 280]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [rock_monster_messenger]
 look = 145
@@ -1014,7 +1014,7 @@ messenger = true
 size = 110
 attack = [165, 182]
 reach = 9
-sight = 14
+sight = 21
 
 [rock_monster_aide]
 look = 145
@@ -1025,7 +1025,7 @@ size = 110
 attack = [201, 222]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [rock_monster_king]
 look = 145
@@ -1036,7 +1036,7 @@ size = 150
 attack = [274, 303]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [blade_ghost_messenger]
 look = 240
@@ -1046,7 +1046,7 @@ messenger = true
 size = 120
 attack = [177, 196]
 reach = 9
-sight = 14
+sight = 21
 
 [blade_ghost_aide]
 look = 240
@@ -1057,7 +1057,7 @@ size = 120
 attack = [217, 240]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [blade_ghost_king]
 look = 240
@@ -1068,7 +1068,7 @@ size = 150
 attack = [296, 327]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [birdman_messenger]
 look = 245
@@ -1078,7 +1078,7 @@ messenger = true
 size = 100
 attack = [191, 212]
 reach = 9
-sight = 14
+sight = 21
 
 [birdman_aide]
 look = 245
@@ -1089,7 +1089,7 @@ size = 100
 attack = [233, 258]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [birdman_king]
 look = 245
@@ -1100,7 +1100,7 @@ size = 150
 attack = [318, 352]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [hawk_messenger]
 look = 245
@@ -1110,7 +1110,7 @@ messenger = true
 size = 120
 attack = [204, 226]
 reach = 9
-sight = 14
+sight = 21
 
 [hawk_aide]
 look = 245
@@ -1121,7 +1121,7 @@ size = 120
 attack = [250, 276]
 defense = 30
 reach = 1
-sight = 11
+sight = 16
 
 [hawk_boss]
 look = 245
@@ -1132,7 +1132,7 @@ size = 150
 attack = [340, 376]
 defense = 50
 reach = 2
-sight = 19
+sight = 28
 
 [robber_messenger]
 look = 241
@@ -1142,7 +1142,7 @@ messenger = true
 size = 110
 attack = [219, 242]
 reach = 9
-sight = 16
+sight = 24
 temper = "fierce"
 
 [robber_aide]
@@ -1154,7 +1154,7 @@ size = 110
 attack = [267, 296]
 defense = 30
 reach = 1
-sight = 13
+sight = 20
 temper = "fierce"
 
 [robber_king]
@@ -1166,7 +1166,7 @@ size = 150
 attack = [364, 404]
 defense = 50
 reach = 2
-sight = 21
+sight = 32
 temper = "fierce"
 
 [bat_messenger]
@@ -1177,7 +1177,7 @@ messenger = true
 size = 60
 attack = [233, 258]
 reach = 9
-sight = 14
+sight = 21
 
 [bat_aide]
 look = 246
@@ -1187,4 +1187,4 @@ size = 60
 attack = [285, 316]
 defense = 30
 reach = 1
-sight = 11
+sight = 16

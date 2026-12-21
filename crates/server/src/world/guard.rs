@@ -22,15 +22,23 @@ const CHASE: i32 = 250;
 const CLEAR: i32 = 14;
 const CLEAR_POST: i32 = 8;
 /// How far its call carries, and how often it calls again while who it's after gets away.
+/// Guards that hear it from farther than they see run to cut the hero off, looking for it.
 const CALL: i32 = 28;
+const FAR_CALL: i32 = 72;
 const CALL_AGAIN_MS: f64 = 3000.0;
+/// How long a far guard runs and looks for one it was called to, at most.
+const INTERCEPT_MS: f64 = 12_000.0;
 /// A cell of its run: a hero on foot runs one in 100 ms.
 const RUN_MS: f64 = 110.0;
+/// After a hero, or called to cut one off, it runs and leaps this much quicker, or no one would
+/// ever be caught.
+const HASTE: f64 = 1.3;
 /// Cells it runs between two looks at where it's going.
 const STRIDE: f32 = 2.0;
 /// It leaps as far as a hero and takes as long (`leap_ms`), resting a little between leaps.
 const LEAP_RANGE: f32 = 16.0;
 const LEAP_REST_MS: (u32, u32) = (150, 400);
+const HASTY_REST_MS: (u32, u32) = (60, 200);
 /// With others after the same, it lands this many cells out on its own side of it.
 const FLANK: f32 = 2.0;
 /// Who comes in second runs this far ahead of where a steady runner is going, to cut it off.
@@ -329,7 +337,10 @@ impl World {
         if let Some((d, q)) = nearest {
             // It leaves the one it's after only for one much nearer.
             if current.is_none_or(|c| d + 8 < c) {
-                self.go_for(id, Target::Hero(q), REACTION_MS, now);
+                // Called out to look for it, it knows it at once.
+                let alerted = self.monsters[&id].duty.lost.is_some();
+                let reaction = if alerted { DEFIED_MS } else { REACTION_MS };
+                self.go_for(id, Target::Hero(q), reaction, now);
                 self.say(id, "guard_spot", 100, now);
                 self.call(id, q, now);
             }
@@ -375,26 +386,74 @@ impl World {
         self.face(id, at);
     }
 
-    /// Has the guards in earshot of `id` go for hero `q` too.
+    /// Has the guards in earshot of `id` go for hero `q` too, and those farther off run to
+    /// where it's heading, to cut it off.
     fn call(&mut self, id: u32, q: u32, now: f64) {
         self.duty(id).called_at = now;
         let (map, cell) = (self.monsters[&id].map, self.monsters[&id].cell);
-        let others: Vec<u32> = self
+        let d = &self.monsters[&id].duty;
+        let (pace, steady) = (d.pace, d.moving && d.steady);
+        let Some(at) = d
+            .seen
+            .map(|(at, _)| at)
+            .or_else(|| self.target_cell(Target::Hero(q)))
+        else {
+            return;
+        };
+        let others: Vec<(u32, bool)> = self
             .monster_blocks
-            .near(map, cell, CALL)
+            .near(map, cell, FAR_CALL)
             .filter(|&g| {
                 g != id
                     && self.is_guard(g)
-                    && paces(self.monsters[&g].cell, cell) <= CALL
+                    && paces(self.monsters[&g].cell, cell) <= FAR_CALL
                     && !matches!(self.monsters[&g].duty.target, Some(Target::Hero(_)))
                     && self.wanted(g, q, now)
-                    && self.sees(g, q, now)
+            })
+            .map(|g| {
+                let near = paces(self.monsters[&g].cell, cell) <= CALL && self.sees(g, q, now);
+                (g, near)
             })
             .collect();
-        for g in others {
-            self.go_for(g, Target::Hero(q), ANSWER_MS, now);
+        for (g, near) in others {
+            if near {
+                self.go_for(g, Target::Hero(q), ANSWER_MS, now);
+            } else {
+                let to = self.head_off(g, at, if steady { pace } else { Vec2::ZERO });
+                let d = self.duty(g);
+                (d.lost, d.roused, d.stroll, d.watches) =
+                    (Some((to, now + INTERCEPT_MS)), true, None, None);
+                d.route.clear();
+            }
             self.say(g, "guard_answer", 40, now);
         }
+    }
+
+    /// Where guard `id` runs to meet one at `at` going `pace`: where it will be by the time the
+    /// guard gets there, on open ground within its chase.
+    fn head_off(&self, id: u32, at: IVec2, pace: Vec2) -> IVec2 {
+        let m = &self.monsters[&id];
+        let eta = f64::from(paces(m.cell, at)) * RUN_MS / HASTE;
+        let ahead = at
+            + (pace * eta.min(INTERCEPT_MS / 3.0) as f32)
+                .round()
+                .as_ivec2();
+        let open = self
+            .maps
+            .get(&m.map)
+            .and_then(Option::as_ref)
+            .is_some_and(|map| map.walkable(ahead));
+        if open && paces(ahead, m.home) <= CHASE {
+            ahead
+        } else {
+            at
+        }
+    }
+
+    /// Whether guard `id` is after a hero or out to cut one off, and so in a hurry.
+    fn hasty(&self, id: u32) -> bool {
+        let d = &self.monsters[&id].duty;
+        matches!(d.target, Some(Target::Hero(_))) || d.lost.is_some()
     }
 
     /// Hero `by` hit monster `id`: if a guard, that's a crime it answers at once.
@@ -557,7 +616,8 @@ impl World {
         let Some(Some(map)) = self.maps.get(&m.map) else {
             return false;
         };
-        let flight = |to: IVec2| leap_ms(cell, to);
+        let haste = if self.hasty(id) { HASTE } else { 1.0 };
+        let flight = |to: IVec2| leap_ms(cell, to) / haste;
         let ahead = if m.duty.steady {
             at + (pace * flight(at) as f32).round().as_ivec2()
         } else {
@@ -601,7 +661,11 @@ impl World {
             return false;
         };
         let ms = flight(to);
-        let rest = self.between(LEAP_REST_MS);
+        let rest = self.between(if haste > 1.0 {
+            HASTY_REST_MS
+        } else {
+            LEAP_REST_MS
+        });
         let m = self.monsters.get_mut(&id).unwrap();
         (m.duty.lands, m.duty.next_leap) = (now + ms, now + ms + rest);
         m.duty.spot = None;
@@ -672,9 +736,10 @@ impl World {
         } else {
             1.0
         };
+        let haste = if self.hasty(id) { HASTE } else { 1.0 };
         let ms = slow
             * if run {
-                RUN_MS * f64::from(cells)
+                RUN_MS * f64::from(cells) / haste
             } else {
                 STEP_MS
             };
@@ -981,7 +1046,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_guard_leaps_no_quicker_than_a_hero_jumps() {
+    fn a_guard_at_ease_leaps_no_quicker_than_a_hero_jumps() {
         let from = IVec2::new(100, 100);
         for to in [
             IVec2::new(104, 100),
@@ -993,6 +1058,16 @@ mod tests {
             assert!(leap_ms(from, to) >= hero, "{to}");
         }
         assert!(leap_ms(from, IVec2::new(115, 100)) > leap_ms(from, IVec2::new(104, 100)));
+    }
+
+    #[test]
+    fn a_hasty_guard_outleaps_a_jumping_hero_and_outruns_a_running_one() {
+        let (from, to) = (IVec2::new(100, 100), IVec2::new(115, 100));
+        let hero = leap_ms(from, to) + 16.0;
+        let guard = leap_ms(from, to) / HASTE + f64::from(HASTY_REST_MS.1);
+        // Cells a ms: the hero jumps 16, the guard leaps 15.
+        assert!(15.0 / guard > 16.0 / hero, "{guard} vs {hero}");
+        assert!(RUN_MS / HASTE < 100.0);
     }
 
     #[test]
