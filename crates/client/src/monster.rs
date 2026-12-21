@@ -835,6 +835,8 @@ impl Monster {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         }
     }
@@ -883,6 +885,8 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
                 r_weapon_scale: 1.0,
                 upper: None,
                 mount: None,
+                mount_blend: None,
+                body_tilt: None,
                 mount_offset: None,
             };
             verts.clear();

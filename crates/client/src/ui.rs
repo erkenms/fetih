@@ -3485,6 +3485,7 @@ impl Ui {
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
             kit::fill(gfx, f, at, btn, kit::WELL);
             self.bar_spell(gfx, f, crate::skill::RIDING_ID, at, btn);
+            self.cast_look(gfx, f, crate::skill::RIDING_ID, (at, btn), COOL_PX, dpi, now);
             self.bar_key(
                 gfx,
                 f,
@@ -3605,6 +3606,20 @@ impl Ui {
     /// Spell `id` has gone off, and can go again at `ready`.
     pub fn cast(&mut self, id: u32, now: f64, ready: f64) {
         self.casts.retain(|_, &mut (_, ready)| now < ready);
+        self.casts.insert(id, (now, ready));
+    }
+
+    /// Syncs a server-driven cooldown overlay without resetting its start time when unchanged.
+    pub fn sync_cast(&mut self, id: u32, now: f64, ready: f64) {
+        if ready <= now {
+            self.casts.remove(&id);
+            return;
+        }
+        if let Some(&(_, prev)) = self.casts.get(&id)
+            && (prev - ready).abs() < 200.0
+        {
+            return;
+        }
         self.casts.insert(id, (now, ready));
     }
 
