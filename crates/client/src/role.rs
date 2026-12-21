@@ -1613,12 +1613,12 @@ impl ItemMesh {
         let mut axes = [0, 1, 2];
         axes.sort_by(|&a, &b| extent[b].total_cmp(&extent[a]));
         let unit = |i: usize| Vec3::AXES[i];
-        // Weapons have their tip at the end farther from the grip (the model's origin).
-        // Shields have +Y up, except ThornShield whose horns run along -X.
+        // One-handed weapons and bows have their tip at the end farther from the grip (the origin).
+        // Shields and two-handed polearms (510..=599) have +Y up when Y is the long axis;
+        // ThornShield (900080) and scythes (511xxx) lie along X (long == 0) and keep the heuristic.
         let long = axes[0];
-        let up = if shield && long == 1 {
-            -1.0
-        } else if hi[long].abs() > lo[long].abs() {
+        let fixed_y_up = (shield || rules::gear::is_two_handed(id)) && long == 1;
+        let up = if fixed_y_up || hi[long].abs() > lo[long].abs() {
             -1.0
         } else {
             1.0
@@ -3454,9 +3454,44 @@ fn shields_stand_upright() {
         .iter()
         .flatten()
         .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-    assert!(
+        assert!(
         min_z.abs() > max_z,
         "ThornShield (900080) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
+    );
+}
+
+#[test]
+fn polearms_stand_upright() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    // These polearms extend farther below the grip (-Y, butt ≈ -125) than above (+Y, head);
+    // with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
+    for id in [510000, 530003, 540000, 560000, 562000, 580000] {
+        let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
+        let (min_z, max_z) = mesh
+            .places
+            .iter()
+            .flatten()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
+        assert!(
+            max_z > min_z.abs(),
+            "polearm {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
+        );
+    }
+    // Scythes (511xxx) lie along X (lo.x ≈ -300, hi.x ≈ 100), so up stays +1.0.
+    let scythe = ItemMesh::load(&vfs, &db, 511000).unwrap();
+    let (min_z, max_z) = scythe
+        .places
+        .iter()
+        .flatten()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
+    assert!(
+        min_z.abs() > max_z,
+        "scythe (511000) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
     );
 }
 
