@@ -227,9 +227,15 @@ impl World {
             self.players[&conn].notice(BOOTH_TAKEN);
             return;
         }
+        let now = self.now();
         let was_mounted = {
             let p = self.players.get_mut(&conn).unwrap();
             let mounted = std::mem::replace(&mut p.fight.status.mounted, false);
+            if mounted {
+                p.fight
+                    .status
+                    .cool(rules::skill::RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
+            }
             p.viewing_booth = None;
             p.gesture = rules::hero::SIT;
             p.booth = Some(Booth {

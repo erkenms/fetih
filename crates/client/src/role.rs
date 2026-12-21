@@ -380,7 +380,57 @@ pub struct Model {
     last_rider_lift: f32,
 }
 
+fn load_mount_parts(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Vec<(usize, SubMesh)> {
+    let mut mount = Vec::new();
+    if let Some(list) = db
+        .mount
+        .get(&mount_id)
+        .or_else(|| db.mount.get(&(mount_id / 100 * 100)))
+    {
+        for p in list {
+            if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)]) {
+                for (local_i, sm) in submeshes.into_iter().enumerate() {
+                    mount.push((local_i, sm));
+                }
+            }
+        }
+    }
+    mount
+}
+
 impl Model {
+    /// Loads a standalone steed (horse + saddle) without a rider.
+    pub fn steed(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Result<Self> {
+        let mount = load_mount_parts(vfs, db, mount_id);
+        if mount.is_empty() {
+            anyhow::bail!("no mount parts for {mount_id}");
+        }
+        Ok(Self {
+            look: 0,
+            stance: 0,
+            armor: 0,
+            right_id: None,
+            left_id: None,
+            mount_id: Some(mount_id),
+            body: Vec::new(),
+            head: Vec::new(),
+            right: Vec::new(),
+            left: Vec::new(),
+            mount,
+            clips: HashMap::new(),
+            hold_tracks: None,
+            air_jump_clip: None,
+            dummies: HashMap::new(),
+            scratch: Vec::new(),
+            smooth_scratch: SmoothScratch::default(),
+            view_pos: Vec::new(),
+            heights: Vec::new(),
+            gaze: 0.0,
+            dangle: None,
+            last_rider_lift: 0.0,
+        })
+    }
+
     pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
         let parts = |table: &HashMap<u32, Vec<Part>>, key: u32| -> Result<Vec<SubMesh>> {
             let list = table
@@ -403,22 +453,10 @@ impl Model {
             })
             .unwrap_or_default()
         };
-        let mut mount = Vec::new();
-        if let Some(m_id) = look.mount
-            && let Some(list) = db
-                .mount
-                .get(&m_id)
-                .or_else(|| db.mount.get(&(m_id / 100 * 100)))
-        {
-            for p in list {
-                if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)])
-                {
-                    for (local_i, sm) in submeshes.into_iter().enumerate() {
-                        mount.push((local_i, sm));
-                    }
-                }
-            }
-        }
+        let mount = look
+            .mount
+            .map(|m_id| load_mount_parts(vfs, db, m_id))
+            .unwrap_or_default();
         Ok(Self {
             look: look.body,
             stance: look.stance,
@@ -643,6 +681,35 @@ impl Model {
         self.clips
             .entry(action)
             .or_insert_with(|| {
+                if self.body.is_empty()
+                    && let Some(m_id) = self.mount_id
+                {
+                    let partner = match action {
+                        110 | 120 => action + 1,
+                        111 | 121 => action - 1,
+                        _ => action,
+                    };
+                    let mut mount = [action, partner, 250, 100, 713].into_iter().find_map(|a| {
+                        let path = db.mount_motion_path(m_id, a)?;
+                        C3::parse(&vfs.read(path)?)
+                            .ok()
+                            .filter(|c| !c.motions.is_empty())
+                            .map(|c| c.motions)
+                    })?;
+                    let frames = mount.iter().map(|m| m.frames).max()?.max(1);
+                    if action == 713 {
+                        for track in &mut mount {
+                            track.close_loop();
+                        }
+                    }
+                    return Some(Clip {
+                        frames,
+                        tracks: Vec::new(),
+                        mount,
+                        right: Vec::new(),
+                        left: Vec::new(),
+                    });
+                }
                 let partner = match (stance, action) {
                     (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
                     (676 | 677, 404 | 620) => 401,
@@ -947,7 +1014,7 @@ impl Model {
             f32,
             f32,
             bool,
-            bool,
+            Option<usize>,
         )> = Vec::new();
         let sample_frame = if hold_tracks.is_some() {
             0.0
@@ -964,7 +1031,14 @@ impl Model {
                 ),
                 None => (clip, pose.frame),
             };
-            let mroot = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
+            let mut mroot = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
+            if let Some((from_act, from_f, w)) = pose.mount_blend
+                && w > 0.001
+                && let Some(from_clip) = self.clips.get(&from_act).and_then(Option::as_ref)
+            {
+                let from_root = self.mount_root(Some(from_clip), stand, from_f, &mut scratch);
+                mroot = blend_mat(mroot, from_root, w, None);
+            }
             let saddle = if air_clip.is_some() {
                 let sw = view.transform_point3(mroot.w_axis.truncate());
                 (-sw.z * pose.scale).max(0.0)
@@ -990,7 +1064,7 @@ impl Model {
                         0.0,
                         mount_frame,
                         false,
-                        true,
+                        Some(*local_i),
                     ));
                 }
             }
@@ -1036,7 +1110,7 @@ impl Model {
                     0.0,
                     sample_frame,
                     true,
-                    false,
+                    None,
                 ));
             }
         }
@@ -1078,7 +1152,7 @@ impl Model {
                 HEAD_DEPTH_BIAS,
                 pose.frame,
                 false,
-                false,
+                None,
             )
         }));
         let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
@@ -1125,7 +1199,7 @@ impl Model {
                         0.0,
                         pose.frame,
                         false,
-                        false,
+                        None,
                     ));
                 }
                 if sm.lower.starts_with("v_") {
@@ -1136,13 +1210,84 @@ impl Model {
             }
         }
         self.dummies = dummies;
+        let horse_rot = mount_offset
+            .filter(|m| m.horse_pitch.abs() > 0.01)
+            .map(|m| {
+                Mat4::from_translation(Vec3::new(0.0, 0.0, -38.0))
+                    * Mat4::from_rotation_x(-m.horse_pitch.to_radians())
+                    * Mat4::from_translation(Vec3::new(0.0, 0.0, 38.0))
+            });
+        let rider_rot = mount_offset
+            .filter(|m| m.rider_pitch.abs() > 0.01 || m.rider_roll.abs() > 0.01)
+            .map(|m| (m.rider_pitch, m.rider_roll))
+            .or_else(|| {
+                self.mount
+                    .is_empty()
+                    .then_some(pose.body_tilt)
+                    .flatten()
+                    .filter(|(p, r)| p.abs() > 0.01 || r.abs() > 0.01)
+            })
+            .map(|(pitch, roll)| {
+                Mat4::from_translation(Vec3::new(0.0, 0.0, -42.0))
+                    * Mat4::from_rotation_y(roll.to_radians())
+                    * Mat4::from_rotation_x(-pitch.to_radians())
+                    * Mat4::from_translation(Vec3::new(0.0, 0.0, 42.0))
+            });
+        let mount_from_clip = pose.mount_blend.and_then(|(act, f, w)| {
+            if w <= 0.001 {
+                return None;
+            }
+            Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w))
+        });
+        let rider_from_clip = mount_offset
+            .and_then(|m| m.rider_blend)
+            .and_then(|(act, f, w)| {
+                if w <= 0.001 {
+                    return None;
+                }
+                let c = if act == 130 {
+                    self.air_jump_clip
+                        .as_ref()
+                        .and_then(Option::as_ref)
+                        .or_else(|| self.clips.get(&act).and_then(Option::as_ref))?
+                } else {
+                    self.clips.get(&act).and_then(Option::as_ref)?
+                };
+                Some((c, f, w))
+            });
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
         let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
             .iter()
             .filter_map(
-                |&(sm, motion, upper_motion, parent, depth_bias, f, is_body, is_mount)| {
+                |&(sm, motion, upper_motion, parent, depth_bias, f, is_body, mount_idx)| {
+                    let is_mount = mount_idx.is_some();
                     let texture = sm.texture.as_deref()?;
                     sample_skin(motion, f, sm.mesh.initial, &mut scratch);
+                    if let (Some(local_i), Some((fc, ff, w))) = (mount_idx, mount_from_clip)
+                        && let Some(fm) = fc.mount.get(local_i)
+                    {
+                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
+                        if scratch.len() == upper_scratch.len() {
+                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
+                                *lb = blend_mat(*lb, *fb, w, None);
+                            }
+                        }
+                    }
+                    if is_body
+                        && let Some((fc, ff, w)) = rider_from_clip
+                        && let Some(fm) = self
+                            .body
+                            .iter()
+                            .position(|b| std::ptr::eq(b, sm))
+                            .and_then(|bi| fc.tracks.get(bi))
+                    {
+                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
+                        if scratch.len() == upper_scratch.len() {
+                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
+                                *lb = blend_mat(*lb, *fb, w, None);
+                            }
+                        }
+                    }
                     if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
                         sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
                         if scratch.len() == upper_scratch.len() {
@@ -1189,11 +1334,18 @@ impl Model {
                     if self.gaze != 0.0 {
                         turn_head(sm, self.gaze, &mut scratch);
                     }
+                    let tilt = if is_mount { horse_rot } else { rider_rot };
                     let world: Vec<Vec3> = sm
                         .mesh
                         .vertices
                         .iter()
-                        .map(|v| parent.transform_point3(skin(&scratch, sm.mesh.initial, v)))
+                        .map(|v| {
+                            let p = parent.transform_point3(skin(&scratch, sm.mesh.initial, v));
+                            match tilt {
+                                Some(m) => m.transform_point3(p),
+                                None => p,
+                            }
+                        })
                         .collect();
                     Some((sm, texture, depth_bias, is_mount, world))
                 },
@@ -1238,7 +1390,7 @@ impl Model {
                         } else {
                             let pj = rider_extra.max(0.0) / pose.scale;
                             (
-                                pose.feet,
+                                pose.feet + m.rider_feet,
                                 pose.ground + rider_extra,
                                 pj,
                                 Vec2::new(light.x, light.y) * (pj / light.z),
@@ -2588,21 +2740,49 @@ pub struct UpperPose {
     pub weight: f32,
 }
 
-/// Independent mount placement while a rider drops onto the saddle from mid-air.
+/// Independent mount/rider placement during mount transitions (air drop, ground summon, vault).
 #[derive(Clone, Copy, Debug)]
 pub struct MountOffset {
     /// Screen offset from `pose.feet` to the horse's ground feet.
     pub feet: Vec2,
+    /// Screen offset from `pose.feet` to the rider's ground feet (used when vaulting onto a parked steed).
+    pub rider_feet: Vec2,
     /// Horse opacity (0..=1) while arriving.
     pub alpha: f32,
     /// Vertical settle offset on the horse in screen pixels (positive = up, negative = dip).
     pub horse_lift: f32,
+    /// Horse nose-up/down pitch in degrees (positive = rear up, negative = dip/brake).
+    pub horse_pitch: f32,
     /// Rider vertical offset above the saddle in screen pixels (0 = seated on `v_mount`).
     pub rider_lift: f32,
+    /// Rider forward/back lean in degrees (positive = lean forward).
+    pub rider_pitch: f32,
+    /// Rider side tilt in degrees.
+    pub rider_roll: f32,
+    /// Optional full-body rider skeletal cross-fade: `(from_action, from_frame, weight)`.
+    pub rider_blend: Option<(u32, f32, f32)>,
     /// Keep the unmounted jump clip (grounded root) so somersaults finish cleanly before seating.
     pub unmounted_rider: bool,
     /// Drop progress (0..=1) used to raise the descent floor up to the saddle without popping at start.
     pub drop_t: f32,
+}
+
+impl Default for MountOffset {
+    fn default() -> Self {
+        Self {
+            feet: Vec2::ZERO,
+            rider_feet: Vec2::ZERO,
+            alpha: 1.0,
+            horse_lift: 0.0,
+            horse_pitch: 0.0,
+            rider_lift: 0.0,
+            rider_pitch: 0.0,
+            rider_roll: 0.0,
+            rider_blend: None,
+            unmounted_rider: false,
+            drop_t: 1.0,
+        }
+    }
 }
 
 pub struct Pose {
@@ -2619,6 +2799,10 @@ pub struct Pose {
     pub upper: Option<UpperPose>,
     /// Optional independent mount animation `(action, frame)` to keep a mount's stride unbroken.
     pub mount: Option<(u32, f32)>,
+    /// Optional mount skeletal cross-fade: `(from_action, from_frame, weight)`.
+    pub mount_blend: Option<(u32, f32, f32)>,
+    /// Optional unmounted body tilt `(pitch_deg, roll_deg)` for weighty dismount landings.
+    pub body_tilt: Option<(f32, f32)>,
     /// Optional independent mount placement while a rider drops onto it from mid-air.
     pub mount_offset: Option<MountOffset>,
 }
@@ -2851,6 +3035,8 @@ fn melee_clips_stay_in_the_equipped_stance() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         };
         scythe.clip(&vfs, &db, action).unwrap();
@@ -2929,6 +3115,8 @@ fn melee_clips_stay_in_the_equipped_stance() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         },
         &Graphics::default(),
@@ -2968,6 +3156,8 @@ fn npc_models_load_and_build() {
                 r_weapon_scale: 1.0,
                 upper: None,
                 mount: None,
+                mount_blend: None,
+                body_tilt: None,
                 mount_offset: None,
             },
             &Graphics::default(),
@@ -3104,6 +3294,8 @@ fn mounted_model_loads_and_builds() {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         },
         &Graphics::default(),

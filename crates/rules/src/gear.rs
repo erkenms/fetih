@@ -99,6 +99,16 @@ pub fn can_charge(vigor: u32, max_vigor: u32) -> bool {
 
 /// How long a rider does nothing (no step, blow or spell) before its steed regains vigor.
 pub const REST_MS: f64 = 1000.0;
+/// How long a parked steed waits on the map before disappearing.
+pub const STEED_PARK_MS: f64 = 60_000.0;
+/// Within this many cells, mounting a parked steed keeps it in place and vaults the rider on.
+pub const STEED_VAULT_CELLS: i32 = 3;
+/// Pace of a parked steed charging back to its owner on recall.
+pub const STEED_CHARGE_CELL_MS: f64 = 75.0;
+/// Distance at which a charging steed unites with its owner.
+pub const STEED_UNITE_CELLS: i32 = 1;
+/// Cooldown applied to Riding (`7001`) when dismissing or being knocked off a steed.
+pub const RIDING_COOLDOWN_MS: f64 = 60_000.0;
 
 /// Vigor a steed regains a second: standing under its rider, or unridden or its rider sitting.
 pub fn vigor_regen(eased: bool) -> u32 {

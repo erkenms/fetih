@@ -506,6 +506,7 @@ struct Player {
     monsters: HashSet<u32>,
     npcs: HashSet<u32>,
     ground: HashSet<u32>,
+    steeds: HashSet<u32>,
     talking_npc: Option<u32>,
     /// The map this hero came to the market from, so MarketController can send it back.
     market_from: Option<MapId>,
@@ -618,6 +619,34 @@ impl Player {
     }
 }
 
+/// A dismounted steed left waiting on a map by `Shift + G`.
+#[derive(Clone)]
+struct ParkedSteed {
+    owner: u32,
+    name: String,
+    map: MapId,
+    cell: IVec2,
+    mount: u32,
+    facing: f32,
+    sitting: bool,
+    charging: bool,
+    next_step_at: f64,
+    expires_at: f64,
+}
+
+impl ParkedSteed {
+    fn appearance(&self) -> Down {
+        Down::SteedAppear {
+            owner: self.owner,
+            name: self.name.clone(),
+            mount: self.mount,
+            cell: self.cell.to_array(),
+            facing: self.facing,
+            sitting: self.sitting,
+        }
+    }
+}
+
 pub struct World {
     vfs: Vfs,
     db: Db,
@@ -641,6 +670,8 @@ pub struct World {
     booth_by_npc: HashMap<u32, (u32, String)>,
     ground: HashMap<u32, GroundItem>,
     ground_blocks: Blocks,
+    steeds: HashMap<u32, ParkedSteed>,
+    steed_blocks: Blocks,
     next_ground: u32,
     trade_revision: u64,
     next_monster: u32,
@@ -726,6 +757,8 @@ impl World {
             booth_by_npc: HashMap::new(),
             ground: HashMap::new(),
             ground_blocks: Blocks::default(),
+            steeds: HashMap::new(),
+            steed_blocks: Blocks::default(),
             next_ground: 1,
             trade_revision: 0,
             next_monster: 1,
@@ -1116,6 +1149,7 @@ impl World {
             monsters: HashSet::new(),
             npcs: HashSet::new(),
             ground: HashSet::new(),
+            steeds: HashSet::new(),
             talking_npc: None,
             market_from: None,
             displaced_until: 0.0,
@@ -1211,6 +1245,7 @@ impl World {
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
+        self.remove_steed(conn, false);
         self.tell_watchers(conn, Down::Gone(conn));
         let p = self.players.remove(&conn).expect("checked above");
         self.player_blocks.remove(conn, p.hero.map, p.cell());
@@ -1367,6 +1402,20 @@ impl World {
             Down::GroundGone,
             |g| Some(self.ground[&g].appearance(g)),
         );
+        let steeds_map = &self.steeds;
+        sync_seen(
+            &mut p.steeds,
+            &self.steed_blocks,
+            map,
+            cell,
+            out,
+            |s| steeds_map.get(&s).is_some_and(|st| st.map == map && far(st.cell, cell) <= VIEW),
+            |s| Down::SteedGone {
+                owner: s,
+                mounted: false,
+            },
+            |s| steeds_map.get(&s).map(ParkedSteed::appearance),
+        );
     }
 
     fn move_monster(&mut self, id: u32, cell: IVec2, gait: Gait) {
@@ -1420,6 +1469,7 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
+        self.tick_steeds(now);
         self.tick_broadcasts(now);
         let expired: Vec<_> = self
             .players
@@ -2312,11 +2362,16 @@ impl World {
             self.leave_team(id, false);
         }
         self.tell_watchers(id, Down::Gone(id));
+        let old_map = self.players[&id].hero.map;
+        if old_map != map {
+            self.remove_steed(id, false);
+        }
         let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.monsters.clear();
         p.npcs.clear();
         p.ground.clear();
+        p.steeds.clear();
         p.displaced_until = 0.0;
         if map.key() != "market" {
             p.market_from = None;
@@ -3073,6 +3128,10 @@ impl World {
                 (f.busy_at, f.guards) = (now, guards);
                 self.cast(conn, skill, aim);
             }
+            Up::ParkSteed { facing } => {
+                self.close_booth(conn);
+                self.park_steed(conn, facing);
+            }
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
@@ -3672,6 +3731,7 @@ impl World {
         if steed.is_none() {
             p.fight.status.mounted = false;
         }
+        let drop_parked = steed.is_none();
         let max_vigor = inv.max_vigor().max(rules::gear::BASE_VIGOR);
         if steed != prev_steed {
             p.fight.status.vigor = max_vigor;
@@ -3683,6 +3743,199 @@ impl World {
         p.inventory();
         self.refresh_look(id);
         self.send_me(id);
+        if drop_parked {
+            self.remove_steed(id, false);
+        }
+    }
+
+    fn tell_steed_watchers(&self, owner: u32, msg: Down) {
+        for p in self.players.values().filter(|p| p.steeds.contains(&owner)) {
+            p.tell(msg.clone());
+        }
+    }
+
+    fn remove_steed(&mut self, owner: u32, mounted: bool) -> Option<ParkedSteed> {
+        let steed = self.steeds.remove(&owner)?;
+        self.steed_blocks.remove(owner, steed.map, steed.cell);
+        for p in self.players.values_mut() {
+            if p.steeds.remove(&owner) {
+                p.tell(Down::SteedGone { owner, mounted });
+            }
+        }
+        Some(steed)
+    }
+
+    fn park_steed(&mut self, id: u32, facing: f32) {
+        let now = self.now();
+        let Some(p) = self.players.get(&id) else {
+            return;
+        };
+        if p.dead() || p.booth.is_some() || p.fight.status.held(now) || p.fight.status.flying(now) {
+            return;
+        }
+        if p.fight.status.mounted {
+            let Some(steed_item) = p.inv().steed() else {
+                return;
+            };
+            let steed = ParkedSteed {
+                owner: id,
+                name: p.hero.name.clone(),
+                map: p.hero.map,
+                cell: p.cell(),
+                mount: rules::gear::steed_mount_id(steed_item),
+                facing,
+                sitting: true,
+                charging: false,
+                next_step_at: now,
+                expires_at: now + rules::gear::STEED_PARK_MS,
+            };
+            self.remove_steed(id, false);
+            let p = self.players.get_mut(&id).unwrap();
+            p.fight.status.mounted = false;
+            p.gesture = 0;
+            let (map, cell) = (steed.map, steed.cell);
+            let appear = steed.appearance();
+            self.steed_blocks.insert(id, map, cell);
+            self.steeds.insert(id, steed);
+            for viewer in self.player_blocks.near(map, cell, VIEW) {
+                let vp = self.players.get_mut(&viewer).unwrap();
+                if vp.hero.map == map && far(vp.cell(), cell) <= VIEW {
+                    vp.steeds.insert(id);
+                    vp.tell(appear.clone());
+                }
+            }
+            self.refresh_look(id);
+            self.send_me(id);
+            return;
+        }
+        if let Some(steed) = self.steeds.get_mut(&id)
+            && steed.charging
+        {
+            steed.charging = false;
+            steed.sitting = true;
+            self.tell_steed_watchers(
+                id,
+                Down::SteedSit {
+                    owner: id,
+                    sitting: true,
+                },
+            );
+        }
+    }
+
+    fn step_steed_toward(&mut self, owner: u32, to: IVec2, now: f64) {
+        let Some(st) = self.steeds.get(&owner) else {
+            return;
+        };
+        let (map, from) = (st.map, st.cell);
+        let dir = (to - from).signum();
+        if dir == IVec2::ZERO {
+            return;
+        }
+        let next = self
+            .map(map)
+            .and_then(|grid| {
+                if grid.can_step(from, from + dir) {
+                    return Some(from + dir);
+                }
+                NEIGHBORS
+                    .into_iter()
+                    .map(|d| from + d)
+                    .filter(|&c| far(c, to) < far(from, to) && grid.can_step(from, c))
+                    .min_by_key(|&c| (c - to).length_squared())
+            })
+            .unwrap_or(from + dir);
+        let facing = rules::geo::facing(from, next);
+        let appear = {
+            let st = self.steeds.get_mut(&owner).unwrap();
+            st.cell = next;
+            st.facing = facing;
+            st.next_step_at = now + rules::gear::STEED_CHARGE_CELL_MS;
+            st.appearance()
+        };
+        self.steed_blocks.move_role(owner, (map, from), (map, next));
+        let ms = rules::gear::STEED_CHARGE_CELL_MS as u32;
+        for viewer in self.player_blocks.near(map, from, VIEW) {
+            let p = self.players.get_mut(&viewer).unwrap();
+            if far(p.cell(), next) > VIEW && p.steeds.remove(&owner) {
+                p.tell(Down::SteedGone {
+                    owner,
+                    mounted: false,
+                });
+            }
+        }
+        for viewer in self.player_blocks.near(map, next, VIEW) {
+            let p = self.players.get_mut(&viewer).unwrap();
+            if p.hero.map != map || far(p.cell(), next) > VIEW {
+                continue;
+            }
+            if p.steeds.insert(owner) {
+                p.tell(appear.clone());
+            } else {
+                p.tell(Down::SteedMove {
+                    owner,
+                    cell: next.to_array(),
+                    ms,
+                });
+            }
+        }
+    }
+
+    fn tick_steeds(&mut self, now: f64) {
+        let owners: Vec<u32> = self.steeds.keys().copied().collect();
+        for owner in owners {
+            let Some(steed) = self.steeds.get(&owner) else {
+                continue;
+            };
+            let (steed_map, steed_cell, charging, next_step_at, expires_at) = (
+                steed.map,
+                steed.cell,
+                steed.charging,
+                steed.next_step_at,
+                steed.expires_at,
+            );
+            let Some(p) = self.players.get(&owner) else {
+                self.remove_steed(owner, false);
+                continue;
+            };
+            if p.dead()
+                || p.hero.map != steed_map
+                || p.inv().steed().is_none()
+                || p.fight.status.mounted
+            {
+                self.remove_steed(owner, false);
+                continue;
+            }
+            if !charging {
+                if now >= expires_at {
+                    self.remove_steed(owner, false);
+                }
+                continue;
+            }
+            if now < next_step_at {
+                continue;
+            }
+            let target = p.cell();
+            if far(steed_cell, target) <= rules::gear::STEED_UNITE_CELLS {
+                self.remove_steed(owner, true);
+                let p = self.players.get_mut(&owner).unwrap();
+                p.gesture = 0;
+                p.fight.status.mounted = true;
+                self.tell_watchers(
+                    owner,
+                    Down::Cast {
+                        by: owner,
+                        skill: rules::skill::RIDING_ID,
+                        level: 0,
+                        aim: net::Aim::Me,
+                    },
+                );
+                self.refresh_look(owner);
+                self.send_me(owner);
+            } else {
+                self.step_steed_toward(owner, target, now);
+            }
+        }
     }
 
     /// `CMsgSubPro`: what the subclass window asks.
@@ -8177,7 +8430,21 @@ mod tests {
         assert!(!world.players[&2].fight.status.mounted);
         assert_eq!(world.players[&2].look.mount, None);
 
-        // Rival remounts, then Rider uses WarCry to dismount Rival in AoE.
+        // Rival is now on the 60 s riding cooldown after being Spooked off.
+        let now = world.now();
+        assert!(world.players[&2].fight.status.cooldown(rules::skill::RIDING_ID) > now);
+        world.handle(
+            2,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        assert!(!world.players[&2].fight.status.mounted);
+
+        // Once the cooldown ends, Rival remounts, then Rider uses WarCry to dismount Rival in AoE.
+        world.players.get_mut(&2).unwrap().fight.status.cooldowns.clear();
         world.handle(
             2,
             Up::Cast {
@@ -8245,6 +8512,8 @@ mod tests {
         assert_eq!(world.players[&1].inv().max_vigor(), 4000);
         world.handle(1, Up::Command(net::Command::Refill));
         assert_eq!(world.players[&1].fight.status.vigor, 4000);
+        // Attacking without a crop put Riding on cooldown; clear it to test mounted combat.
+        world.players.get_mut(&1).unwrap().fight.status.cooldowns.clear();
         world.handle(
             1,
             Up::Cast {
@@ -8272,6 +8541,165 @@ mod tests {
         world.handle(1, Up::Use(net::Spot::Worn(net::Gear::Steed)));
         assert!(!world.players[&1].fight.status.mounted);
         assert_eq!(world.players[&1].look.mount, None);
+    }
+
+    #[test]
+    fn parked_steed_lifecycle() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+        let rx2 = join_as(&mut world, 2, "Watcher", net::Role::Player);
+        let map = start().map;
+        let at = start().at;
+        world.place_player(2, map, [at[0] + 2, at[1]]);
+        world.refresh(2);
+        world.handle(1, Up::Command(net::Command::Give([300000, 1])));
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        world.handle(
+            1,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        assert!(world.players[&1].fight.status.mounted);
+
+        // Shift+G parks the steed sitting on the map with no riding cooldown.
+        world.handle(1, Up::ParkSteed { facing: 90.0 });
+        assert!(!world.players[&1].fight.status.mounted);
+        assert!(world.steeds.contains_key(&1));
+        assert!(world.steeds[&1].sitting && !world.steeds[&1].charging);
+        assert!(
+            world.players[&1]
+                .fight
+                .status
+                .cooldown(rules::skill::RIDING_ID)
+                <= world.now()
+        );
+        let drain = |rx: &Receiver<Down>| {
+            let mut out = Vec::new();
+            while let Ok(m) = rx.try_recv() {
+                out.push(m);
+            }
+            out
+        };
+        assert!(drain(&rx2).iter().any(|m| matches!(
+            m,
+            Down::SteedAppear {
+                owner: 1,
+                sitting: true,
+                ..
+            }
+        )));
+        let _ = drain(&rx1);
+
+        // Close recall (within 3 cells): rider vaults onto the parked steed's cell.
+        let steed_cell = world.steeds[&1].cell;
+        let near = [steed_cell.x + 2, steed_cell.y];
+        world.place_player(1, map, near);
+        world.handle(
+            1,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        assert!(world.players[&1].fight.status.mounted);
+        assert!(!world.steeds.contains_key(&1));
+        if world.walkable(map, steed_cell) {
+            assert_eq!(world.players[&1].cell(), steed_cell);
+        }
+        assert!(drain(&rx1).iter().any(|m| matches!(
+            m,
+            Down::SteedGone {
+                owner: 1,
+                mounted: true
+            }
+        )));
+
+        // Park again and walk far away; recall starts charging; Shift+G cancels recall.
+        world.handle(1, Up::ParkSteed { facing: 0.0 });
+        let parked_at = world.steeds[&1].cell;
+        let far_cell = [parked_at.x + 8, parked_at.y];
+        world.place_player(1, map, far_cell);
+        let _ = drain(&rx1);
+        world.handle(
+            1,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        assert!(world.steeds[&1].charging && !world.steeds[&1].sitting);
+        assert!(drain(&rx1).iter().any(|m| matches!(
+            m,
+            Down::SteedSit {
+                owner: 1,
+                sitting: false
+            }
+        )));
+        world.handle(1, Up::ParkSteed { facing: 0.0 });
+        assert!(!world.steeds[&1].charging && world.steeds[&1].sitting);
+        assert!(drain(&rx1).iter().any(|m| matches!(
+            m,
+            Down::SteedSit {
+                owner: 1,
+                sitting: true
+            }
+        )));
+
+        // Recall again and tick forward until the charging steed unites with its owner.
+        world.handle(
+            1,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        let mut t = world.now();
+        for _ in 0..20 {
+            t += rules::gear::STEED_CHARGE_CELL_MS + 1.0;
+            world.tick_steeds(t);
+            if !world.steeds.contains_key(&1) {
+                break;
+            }
+        }
+        assert!(world.players[&1].fight.status.mounted);
+        assert!(!world.steeds.contains_key(&1));
+
+        // 60 s expiry removes an un-recalled parked steed normally (mounted: false).
+        world.handle(1, Up::ParkSteed { facing: 0.0 });
+        let _ = drain(&rx1);
+        let expire = world.steeds[&1].expires_at + 1.0;
+        world.tick_steeds(expire);
+        assert!(!world.steeds.contains_key(&1));
+        assert!(drain(&rx1).iter().any(|m| matches!(
+            m,
+            Down::SteedGone {
+                owner: 1,
+                mounted: false
+            }
+        )));
+
+        // Changing maps removes a parked steed normally.
+        world.handle(
+            1,
+            Up::Cast {
+                skill: rules::skill::RIDING_ID,
+                aim: net::Aim::Me,
+                guards: false,
+            },
+        );
+        world.handle(1, Up::ParkSteed { facing: 0.0 });
+        assert!(world.steeds.contains_key(&1));
+        let other = MapId::by_key("phoenix_castle").unwrap();
+        world.relocate(1, other, [200, 200]);
+        assert!(!world.steeds.contains_key(&1));
     }
 
     #[test]

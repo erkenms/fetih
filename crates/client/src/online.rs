@@ -41,6 +41,8 @@ pub struct Online {
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
+    pub steeds: Vec<Steed>,
+    pub fading_steeds: Vec<Steed>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -94,6 +96,205 @@ pub struct Peer {
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
+
+/// A parked steed sitting or charging on the map, or fading out after dismissal/expiry.
+pub struct Steed {
+    pub owner: u32,
+    pub name: String,
+    pub cell: IVec2,
+    pub pos: Vec2,
+    pub facing: f32,
+    pub visual_facing: f32,
+    pub sitting: bool,
+    pub charging: bool,
+    pub state_at: f64,
+    /// Outgoing clip `(action, frame)` cross-faded smoothly into the new state.
+    pub prev_action: Option<(u32, f32)>,
+    pub blend_ms: f64,
+    /// Expressive transition pitch impulse (`+` = rear up, `-` = dip/brake).
+    pub pitch_impulse: f32,
+    pub move_from: Vec2,
+    pub move_to: Vec2,
+    pub move_start: f64,
+    pub move_ms: f32,
+    pub gone_at: Option<f64>,
+    pub last_dust: f64,
+    pub model: Model,
+}
+
+const STEED_FADE_MS: f64 = 420.0;
+const STEED_FRAME_MS: f64 = 33.0;
+const STEED_BLEND_MS: f64 = 320.0;
+const STEED_TURN_DEG_MS: f32 = 0.42;
+
+impl Steed {
+    pub fn spawn(
+        vfs: &Vfs,
+        db: &RoleDb,
+        world: &World,
+        owner: u32,
+        name: String,
+        mount: u32,
+        cell: IVec2,
+        facing: f32,
+        sitting: bool,
+        now: f64,
+    ) -> Option<Self> {
+        let model = Model::steed(vfs, db, mount).ok()?;
+        let pos = world.cell_to_world(cell);
+        Some(Self {
+            owner,
+            name,
+            cell,
+            pos,
+            facing,
+            visual_facing: facing,
+            sitting,
+            charging: false,
+            state_at: now,
+            prev_action: None,
+            blend_ms: STEED_BLEND_MS,
+            pitch_impulse: 0.0,
+            move_from: pos,
+            move_to: pos,
+            move_start: now,
+            move_ms: 0.0,
+            gone_at: None,
+            last_dust: now,
+            model,
+        })
+    }
+
+    pub fn current_action(&self) -> u32 {
+        if self.charging {
+            713
+        } else if self.sitting {
+            250
+        } else {
+            100
+        }
+    }
+
+    pub fn begin_transition(
+        &mut self,
+        sitting: bool,
+        charging: bool,
+        now: f64,
+        pitch: f32,
+        blend_ms: f64,
+    ) {
+        let prev = self.current_action();
+        let prev_frame = ((now - self.state_at).max(0.0) / STEED_FRAME_MS) as f32;
+        self.prev_action = Some((prev, prev_frame));
+        self.blend_ms = blend_ms;
+        self.pitch_impulse = pitch;
+        self.sitting = sitting;
+        self.charging = charging;
+        self.state_at = now;
+    }
+
+    pub fn start_sit_from_stand(&mut self, now: f64) {
+        self.prev_action = Some((100, 0.0));
+        self.blend_ms = 380.0;
+        self.pitch_impulse = -6.0;
+        self.sitting = true;
+        self.charging = false;
+        self.state_at = now;
+    }
+
+    pub fn update(&mut self, now: f64, dt_ms: f32) -> bool {
+        if self.move_ms > 0.0 {
+            let t = ((now - self.move_start) / f64::from(self.move_ms)).clamp(0.0, 1.0) as f32;
+            self.pos = self.move_from.lerp(self.move_to, t);
+            if t >= 1.0 {
+                self.move_ms = 0.0;
+            }
+        }
+        let delta = (self.facing - self.visual_facing + 540.0).rem_euclid(360.0) - 180.0;
+        let step = (dt_ms * STEED_TURN_DEG_MS).max(0.0);
+        if delta.abs() <= step {
+            self.visual_facing = self.facing;
+        } else {
+            self.visual_facing = (self.visual_facing + delta.signum() * step).rem_euclid(360.0);
+        }
+        self.gone_at.is_none_or(|t| now - t < STEED_FADE_MS)
+    }
+
+    pub fn alpha(&self, now: f64) -> f32 {
+        match self.gone_at {
+            Some(t) => {
+                let s = ((now - t) / STEED_FADE_MS).clamp(0.0, 1.0) as f32;
+                let inv = 1.0 - s;
+                inv * inv
+            }
+            None => 1.0,
+        }
+    }
+
+    pub fn bubble_world_pos(&self, world: &World) -> Vec2 {
+        let ground = world.stacked(self.cell) as f32;
+        let height = if self.sitting { 136.0 } else { 160.0 };
+        self.pos - Vec2::new(0.0, ground + height)
+    }
+
+    pub fn pose(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) -> (role::Pose, f32) {
+        let action = self.current_action();
+        let frames = self.model.frames(vfs, db, action).max(1) as f32;
+        let elapsed = (now - self.state_at).max(0.0);
+        let frame = if action == 250 {
+            ((elapsed / STEED_FRAME_MS) as f32).min(frames - 1.0)
+        } else {
+            ((elapsed / STEED_FRAME_MS) as f32) % frames
+        };
+        let mount_blend = self.prev_action.and_then(|(pa, pf)| {
+            let t = (elapsed / self.blend_ms).clamp(0.0, 1.0) as f32;
+            if t >= 1.0 {
+                return None;
+            }
+            let pf_max = self.model.frames(vfs, db, pa).max(1) as f32;
+            let smooth = t * t * (3.0 - 2.0 * t);
+            let f_clamped = if pa == 250 {
+                pf.min(pf_max - 1.0)
+            } else {
+                pf % pf_max
+            };
+            Some((pa, f_clamped, 1.0 - smooth))
+        });
+        let pitch_t = (elapsed / self.blend_ms).clamp(0.0, 1.0) as f32;
+        let horse_pitch = if pitch_t < 1.0 && self.pitch_impulse.abs() > 0.01 {
+            self.pitch_impulse * (std::f32::consts::PI * pitch_t).sin() * (1.0 - pitch_t * 0.4)
+        } else {
+            0.0
+        };
+        let ground = world.stacked(self.cell) as f32;
+        let alpha = self.alpha(now);
+        let sink = if self.gone_at.is_some() {
+            -12.0 * (1.0 - alpha)
+        } else {
+            0.0
+        };
+        let mount_offset = (horse_pitch.abs() > 0.01).then_some(role::MountOffset {
+            horse_pitch,
+            ..Default::default()
+        });
+        let pose = role::Pose {
+            action,
+            frame,
+            facing_deg: self.visual_facing,
+            feet: self.pos,
+            lift: ground + sink,
+            ground,
+            scale: role::ROLE_SCALE,
+            r_weapon_scale: 1.0,
+            upper: None,
+            mount: None,
+            mount_blend,
+            body_tilt: None,
+            mount_offset,
+        };
+        (pose, alpha)
+    }
+}
 
 /// An NPC standing on the map.
 pub struct Npc {
@@ -173,6 +374,8 @@ impl Npc {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         };
         let mut verts = Vec::new();
@@ -230,11 +433,17 @@ impl Npc {
         self.reach(p) == Some(true)
     }
 
-    /// The mouse on its figure's box or its booth carpet's, and whether on either itself.
+    /// The mouse on its figure's box, its booth carpet's or the number board
+    /// `CPlayer::ShowBoothNumber` hangs over a booth, and whether on the figure or carpet itself.
     pub fn reach(&self, p: Vec2) -> Option<bool> {
         let carpet = self.carpet.as_ref().and_then(|(_, _, h)| h.reach(p));
+        let board = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
+        let on_board = self.booth.is_some()
+            && p.cmpge(board).all()
+            && p.cmplt(board + Vec2::splat(64.0)).all();
         match (self.hull.reach(p), carpet) {
             (Some(a), Some(b)) => Some(a || b),
+            (None, None) => on_board.then_some(false),
             (a, b) => a.or(b),
         }
     }
@@ -304,6 +513,8 @@ impl Npc {
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
+            mount_blend: None,
+            body_tilt: None,
             mount_offset: None,
         }
     }
@@ -483,6 +694,8 @@ impl Online {
             cells: HashMap::new(),
             peers: Vec::new(),
             npcs: Vec::new(),
+            steeds: Vec::new(),
+            fading_steeds: Vec::new(),
             edit_npcs: Vec::new(),
             spawns: Vec::new(),
             edit_portals: Vec::new(),
@@ -596,6 +809,7 @@ impl Game {
         self.ui.close_npc_dialog();
         self.ui.close_shop();
         self.ui.close_face();
+        self.ui.booth_ask = None;
         o.sent.cell = self.hero.cell;
     }
 
@@ -995,6 +1209,8 @@ impl Game {
                 if reset {
                     o.peers.clear();
                     o.npcs.clear();
+                    o.steeds.clear();
+                    o.fading_steeds.clear();
                     o.monsters.clear();
                     self.forget_monsters();
                 }
@@ -1638,14 +1854,91 @@ impl Game {
                     p.fx.push((crate::SHACKLE_CAST, now));
                 }
             }
+            Down::SteedAppear {
+                owner,
+                name,
+                mount,
+                cell,
+                facing,
+                sitting,
+            } => {
+                o.steeds.retain(|s| s.owner != owner);
+                if let Some(steed) = Steed::spawn(
+                    &self.vfs,
+                    &self.db,
+                    &self.world,
+                    owner,
+                    name,
+                    mount,
+                    IVec2::from_array(cell),
+                    facing,
+                    sitting,
+                    now,
+                ) {
+                    o.steeds.push(steed);
+                }
+            }
+            Down::SteedMove { owner, cell, ms } => {
+                if let Some(s) = o.steeds.iter_mut().find(|s| s.owner == owner) {
+                    let target = IVec2::from_array(cell);
+                    let to = self.world.cell_to_world(target);
+                    if target != s.cell {
+                        s.facing = rules::geo::facing(s.cell, target);
+                    }
+                    s.cell = target;
+                    s.move_from = s.pos;
+                    s.move_to = to;
+                    s.move_start = now;
+                    s.move_ms = ms as f32;
+                    if !s.charging {
+                        s.begin_transition(false, true, now, 10.0, 280.0);
+                    }
+                }
+            }
+            Down::SteedSit { owner, sitting } => {
+                if let Some(s) = o.steeds.iter_mut().find(|s| s.owner == owner) {
+                    if sitting {
+                        let pitch = if s.charging { -9.0 } else { -5.0 };
+                        s.begin_transition(true, false, now, pitch, 340.0);
+                        s.move_ms = 0.0;
+                        let pos = s.pos;
+                        self.spawn_dust_burst(pos, 5, 22.0, now);
+                    } else if !s.charging {
+                        s.begin_transition(false, true, now, 10.0, 280.0);
+                        let pos = s.pos;
+                        self.spawn_dust_burst(pos, 6, 28.0, now);
+                    }
+                }
+            }
+            Down::SteedGone { owner, mounted } => {
+                if let Some(i) = o.steeds.iter().position(|s| s.owner == owner) {
+                    let mut steed = o.steeds.remove(i);
+                    let pos = steed.pos;
+                    if !mounted {
+                        steed.gone_at = Some(now);
+                        steed.begin_transition(true, false, now, -6.0, 380.0);
+                        o.fading_steeds.push(steed);
+                        self.spawn_dust_burst(pos, 7, 26.0, now);
+                    } else {
+                        self.spawn_dust_burst(pos, 5, 20.0, now);
+                    }
+                }
+            }
             Down::Effects { id, effects } => {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
                     let was_mounted = p.hero.mounted;
                     p.hero.mounted = effects.mounted;
-                    if effects.mounted && !was_mounted && p.hero.airborne() {
-                        p.hero.begin_air_mount(now, &self.world);
+                    if effects.mounted && !was_mounted {
+                        if p.hero.airborne() {
+                            p.hero.begin_air_mount(now, &self.world);
+                        } else {
+                            p.hero.begin_ground_mount(now);
+                        }
+                    } else if !effects.mounted && was_mounted {
+                        p.hero.begin_dismount_hop(now);
+                        p.hero.clear_mount_drop();
                     } else if !effects.mounted {
                         p.hero.clear_mount_drop();
                     }
@@ -1791,8 +2084,15 @@ impl Game {
                     let now_mounted = look.mount.is_some();
                     p.model = model;
                     p.hero.mounted = now_mounted;
-                    if now_mounted && !was_mounted && p.hero.airborne() {
-                        p.hero.begin_air_mount(now, &self.world);
+                    if now_mounted && !was_mounted {
+                        if p.hero.airborne() {
+                            p.hero.begin_air_mount(now, &self.world);
+                        } else {
+                            p.hero.begin_ground_mount(now);
+                        }
+                    } else if !now_mounted && was_mounted {
+                        p.hero.begin_dismount_hop(now);
+                        p.hero.clear_mount_drop();
                     } else if !now_mounted {
                         p.hero.clear_mount_drop();
                     }

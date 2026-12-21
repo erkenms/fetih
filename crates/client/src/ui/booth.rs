@@ -2,6 +2,9 @@ use super::*;
 use net::{BOOTH_COLS as COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS as ROWS, BankSlot, BoothAction, BoothView};
 
 pub(super) const WINDOW_KEY: &str = "0-booth";
+/// `CDlgMsgBox` asking to start vending, centred on the screen.
+const ASK_KEY: &str = "0-boothask";
+const ASK_SIZE: Vec2 = Vec2::new(290.0, 108.0);
 const PAD: f32 = 26.0;
 const HEADER_H: f32 = 38.0;
 const FOOTER_H: f32 = 46.0;
@@ -48,19 +51,19 @@ fn short_silver(n: u32) -> String {
         if b.fract() < 0.05 {
             format!("{}B", b as u32)
         } else {
-            format!("{b:.1}B")
+            format!("{}B", data::number(format!("{b:.1}")))
         }
     } else if n >= 1_000_000 {
         let m = n as f64 / 1_000_000.0;
         if m.fract() < 0.05 {
             format!("{}M", m as u32)
         } else {
-            format!("{m:.1}M")
+            format!("{}M", data::number(format!("{m:.1}")))
         }
     } else if n >= 10_000 {
         format!("{}K", n / 1_000)
     } else {
-        n.to_string()
+        data::number(n)
     }
 }
 
@@ -72,6 +75,16 @@ impl Ui {
                 pos: Vec2::new(24.0, 96.0),
                 size: WINDOW_SIZE,
                 base: 0,
+                ani: None,
+                stacked: false,
+            },
+        );
+        controls.insert(
+            ASK_KEY.into(),
+            Control {
+                pos: ((Vec2::new(1024.0, 768.0) - ASK_SIZE) / 2.0).floor(),
+                size: ASK_SIZE,
+                base: 5,
                 ani: None,
                 stacked: false,
             },
@@ -124,6 +137,13 @@ impl Ui {
             prompt: None,
             grid: Vec2::ZERO,
         });
+    }
+
+    pub(super) fn booth_start_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        if self.booth_ask.is_some() {
+            let ask = data::text("booth_start");
+            self.confirm(gfx, f, dpi, ASK_KEY, ask, ["booth-start-ok", "booth-start-cancel"]);
+        }
     }
 
     pub(super) fn booth_visible(&self) -> bool {
@@ -504,7 +524,7 @@ impl Ui {
                     gfx,
                     f,
                     "booth-price",
-                    Some(&price_input),
+                    Some(&price_input.grouped()),
                     self.chat_focus == ChatFocus::BoothPrice,
                     dpi,
                     now,
@@ -592,6 +612,10 @@ impl Ui {
     }
 
     pub(super) fn booth_press(&mut self, key: &str) -> bool {
+        if key.starts_with("booth-start-") {
+            self.down = Some(key.to_owned());
+            return true;
+        }
         let Some(b) = &mut self.booth else {
             return false;
         };
@@ -636,6 +660,11 @@ impl Ui {
     }
 
     pub(super) fn booth_click(&mut self, key: &str) {
+        match key {
+            "booth-start-ok" => self.booth_go = self.booth_ask.take(),
+            "booth-start-cancel" => self.booth_ask = None,
+            _ => {}
+        }
         let Some(b) = &mut self.booth else { return };
         match key {
             "booth-close" => self.dismiss_booth_window(),
