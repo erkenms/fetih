@@ -1472,6 +1472,7 @@ impl World {
     }
 
     fn dismount(&mut self, id: u32) -> bool {
+        let now = self.now();
         let Some(p) = self.players.get_mut(&id) else {
             return false;
         };
@@ -1479,6 +1480,9 @@ impl World {
             return false;
         }
         p.fight.status.mounted = false;
+        p.fight
+            .status
+            .cool(rules::skill::RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
         self.refresh_look(id);
         self.send_me(id);
         true
@@ -2153,22 +2157,87 @@ impl World {
         };
         if s.sort == RIDING_SORT {
             if st.mounted {
-                self.players.get_mut(&id).unwrap().fight.status.mounted = false;
-            } else {
-                if p.booth.is_some() {
-                    return;
-                }
-                if p.inv().steed().is_none() {
-                    p.notice("need_steed");
-                    return;
-                }
-                if st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
-                    return;
-                }
-                let p = self.players.get_mut(&id).unwrap();
-                p.gesture = 0;
-                p.fight.status.mounted = true;
+                self.dismount(id);
+                self.tell_watchers(
+                    id,
+                    Down::Cast {
+                        by: id,
+                        skill: skill_id,
+                        level,
+                        aim: Aim::Me,
+                    },
+                );
+                return;
             }
+            if p.booth.is_some() {
+                return;
+            }
+            if p.inv().steed().is_none() {
+                p.notice("need_steed");
+                return;
+            }
+            if st.flying(now) {
+                return;
+            }
+            if let Some(steed) = self
+                .steeds
+                .get(&id)
+                .filter(|s| s.map == p.hero.map)
+                .cloned()
+            {
+                if paces(steed.cell, p.cell()) <= rules::gear::STEED_VAULT_CELLS {
+                    let move_owner =
+                        steed.cell != p.cell() && self.walkable(steed.map, steed.cell);
+                    self.remove_steed(id, true);
+                    if move_owner {
+                        let cell = steed.cell.to_array();
+                        self.place_player(id, steed.map, cell);
+                        self.tell_watchers(
+                            id,
+                            Down::Moved {
+                                id,
+                                cell,
+                                step: net::Step::Jump,
+                            },
+                        );
+                        self.refresh(id);
+                    }
+                    let p = self.players.get_mut(&id).unwrap();
+                    p.gesture = 0;
+                    p.fight.status.mounted = true;
+                    self.tell_watchers(
+                        id,
+                        Down::Cast {
+                            by: id,
+                            skill: skill_id,
+                            level,
+                            aim: Aim::Me,
+                        },
+                    );
+                    self.refresh_look(id);
+                    self.send_me(id);
+                } else {
+                    if let Some(st) = self.steeds.get_mut(&id) {
+                        st.charging = true;
+                        st.sitting = false;
+                        st.next_step_at = now;
+                    }
+                    self.tell_steed_watchers(
+                        id,
+                        Down::SteedSit {
+                            owner: id,
+                            sitting: false,
+                        },
+                    );
+                }
+                return;
+            }
+            if now + SLACK_MS < st.cooldown(skill_id) {
+                return;
+            }
+            let p = self.players.get_mut(&id).unwrap();
+            p.gesture = 0;
+            p.fight.status.mounted = true;
             self.tell_watchers(
                 id,
                 Down::Cast {
@@ -2349,8 +2418,9 @@ impl World {
         p.fight
             .chanted(now, root_ms(skill_id, s.sort, s.represent, rank));
         let st = &mut p.fight.status;
-        if dismounts_on_cast(skill_id, s.sort) || !has_crop {
+        if (dismounts_on_cast(skill_id, s.sort) || !has_crop) && st.mounted {
             st.mounted = false;
+            st.cool(RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
         }
         if is_xp && !continued {
             st.consume_xp();

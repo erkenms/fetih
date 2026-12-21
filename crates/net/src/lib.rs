@@ -830,6 +830,10 @@ pub enum Up {
     PkMode(PkMode),
     Subclass(SubclassAct),
     Tree(TreeAct),
+    /// Dismounts leaving the steed parked on the map, or cancels a recall charge.
+    ParkSteed {
+        facing: f32,
+    },
     /// Only game masters are heard.
     Command(Command),
     /// Times the round trip.
@@ -1306,6 +1310,31 @@ pub enum Down {
     },
     /// Open `CDlgNpcFace` to pick a new hero avatar.
     FaceOpen,
+    /// A parked steed belonging to hero `owner`.
+    SteedAppear {
+        owner: u32,
+        name: String,
+        mount: u32,
+        cell: Cell,
+        facing: f32,
+        sitting: bool,
+    },
+    /// A recalled parked steed charging one step to `cell` over `ms`.
+    SteedMove {
+        owner: u32,
+        cell: Cell,
+        ms: u32,
+    },
+    /// A parked steed sat down to rest or stood up to charge.
+    SteedSit {
+        owner: u32,
+        sitting: bool,
+    },
+    /// A parked steed left the map; `mounted` is true when it united with its owner.
+    SteedGone {
+        owner: u32,
+        mounted: bool,
+    },
     /// Hero `id` changed its avatar to this `playerface` ID.
     FaceChanged {
         id: u32,
