@@ -2899,7 +2899,14 @@ impl World {
                 around(self, dance_wave_cell(from, centre, wave, reach), geo::MOST)
             }
             (DANCE, None) => around(self, from, geo::MOST),
-            (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(self, from, geo::MOST),
+            (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => {
+                let at = if id == BLOODY_SCYTHE {
+                    self.players[&by].cell()
+                } else {
+                    from
+                };
+                around(self, at, geo::MOST)
+            }
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB, Some(centre)) => {
                 around(self, centre, geo::MOST)
             }

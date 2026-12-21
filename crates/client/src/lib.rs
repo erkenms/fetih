@@ -2905,7 +2905,12 @@ impl Game {
                     }
                     (skill::DANCE, None) => around(self.world.world_to_cell(from), 28),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => {
-                        around(self.world.world_to_cell(from), 28)
+                        let centre = if id == skill::BLOODY_SCYTHE {
+                            self.hero.cell
+                        } else {
+                            self.world.world_to_cell(from)
+                        };
+                        around(centre, 28)
                     }
                     (
                         skill::AREA
