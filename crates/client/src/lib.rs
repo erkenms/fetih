@@ -398,6 +398,94 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 5] {
     })
 }
 
+/// Plays the original `region.ini` 3D map and area entrance title effects (`CGameMap::ProcessRegion`).
+struct RegionTitle {
+    regions: &'static [data::TitleRegion],
+    entered: bool,
+    current: Option<&'static str>,
+    /// `(region index + effect name, or None to clear current)` and start timestamp.
+    pending: Option<(Option<(usize, &'static str)>, f64)>,
+    /// Last time each region actually played (10 min cooldown, `0x927c1` ms).
+    shown_at: Vec<Option<f64>>,
+    playing: Option<(&'static str, f64)>,
+}
+
+impl RegionTitle {
+    const DEBOUNCE_MS: f64 = 3001.0;
+    const COOLDOWN_MS: f64 = 600_001.0;
+
+    fn new(map: net::MapId) -> Self {
+        let regions = map.get().titles.as_slice();
+        Self {
+            regions,
+            entered: true,
+            current: None,
+            pending: None,
+            shown_at: vec![None; regions.len()],
+            playing: None,
+        }
+    }
+
+    fn set_map(&mut self, map: net::MapId) {
+        *self = Self::new(map);
+    }
+
+    fn rect_at(&self, cell: IVec2, now: f64) -> Option<(usize, &'static str)> {
+        self.regions.iter().enumerate().find_map(|(i, r)| {
+            if r.areas.is_empty() {
+                return None;
+            }
+            let inside = r.areas.iter().any(|&[[x, y], [right, bottom]]| {
+                x <= cell.x && cell.x <= right && y <= cell.y && cell.y <= bottom
+            });
+            if !inside {
+                return None;
+            }
+            if self.shown_at[i].is_some_and(|t| now - t < Self::COOLDOWN_MS) {
+                return None;
+            }
+            Some((i, r.effect.as_str()))
+        })
+    }
+
+    fn update(&mut self, cell: IVec2, now: f64) {
+        let target = self.rect_at(cell, now);
+        if self.entered {
+            self.entered = false;
+            if let Some(hit) = target {
+                self.pending = Some((Some(hit), now));
+            } else if let Some(r) = self.regions.iter().find(|r| r.areas.is_empty()) {
+                let name = r.effect.as_str();
+                self.current = Some(name);
+                self.playing = Some((name, now));
+            }
+            return;
+        }
+        let target_name = target.map(|(_, n)| n);
+        if target_name == self.current {
+            self.pending = None;
+            return;
+        }
+        match self.pending {
+            Some((p, start)) if p.map(|(_, n)| n) == target_name => {
+                if now - start >= Self::DEBOUNCE_MS {
+                    self.pending = None;
+                    if let Some((i, name)) = p {
+                        self.current = Some(name);
+                        self.playing = Some((name, now));
+                        self.shown_at[i] = Some(now);
+                    } else {
+                        self.current = None;
+                    }
+                }
+            }
+            _ => {
+                self.pending = Some((target, now));
+            }
+        }
+    }
+}
+
 struct Game {
     cursors: [Option<CursorArt>; 5],
     pointer: (Pointer, f64),
@@ -416,6 +504,7 @@ struct Game {
     ui: Ui,
     gm: gm::Gm,
     sound: Sound,
+    region_title: RegionTitle,
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
@@ -805,6 +894,7 @@ impl Game {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
         }
         let sound = Sound::load(&vfs, map, headless);
+        let region_title = RegionTitle::new(map);
         let map_icons = tq::map::AniTable::parse(
             &vfs.read("ani/MapItemIcon.Ani")
                 .context("no ani/MapItemIcon.Ani")?,
@@ -826,6 +916,7 @@ impl Game {
             ui,
             gm: gm::Gm::default(),
             sound,
+            region_title,
             map_icons,
             ground: Vec::new(),
             pickup: None,
@@ -3344,6 +3435,7 @@ impl Game {
         self.ground.clear();
         self.pickup = None;
         self.sound.set_map(map_id);
+        self.region_title.set_map(map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();
@@ -3489,6 +3581,7 @@ impl Game {
         // The game's music starts as the bars part.
         if self.curtain.as_ref().is_none_or(select::Curtain::open) {
             self.sound.update(&self.vfs, self.hero.cell, now);
+            self.region_title.update(self.hero.cell, now);
             let storm = self.sandstorm(now).max(self.front_strength(now));
             self.sound.storm(&self.vfs, storm);
         }
@@ -5103,6 +5196,18 @@ impl Game {
                 1.0 / camera.scale,
                 age,
                 repeat,
+            );
+        }
+        if let Some((effect, start)) = self.region_title.playing {
+            self.effects.draw_screen(
+                &self.vfs,
+                gfx,
+                f,
+                effect,
+                screen_center,
+                1.0 / camera.scale,
+                now - start,
+                false,
             );
         }
         if now < self.status.oblivion_until {

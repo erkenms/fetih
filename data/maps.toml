@@ -55,6 +55,21 @@ tracks = [
 ]
 delay = 5
 
+[[desert_city.titles]]
+effect = "DesertCity"
+areas = [[[445, 528], [546, 698]]]
+
+[[desert_city.titles]]
+effect = "MoonSpring"
+areas = [[[239, 410], [329, 496]]]
+
+[[desert_city.titles]]
+effect = "AncientCity"
+areas = [[[0, 270], [90, 392]]]
+
+[[desert_city.titles]]
+effect = "Desert"
+
 [mystic_castle]
 art = "d_antre01"
 revive = { map = "desert_city", at = [499, 650] }
@@ -70,6 +85,9 @@ tracks = [
     { track = "Desert", duration = 83 },
 ]
 delay = 5
+
+[[mystic_castle.titles]]
+effect = "AncientMaze"
 
 [twin_city]
 art = "n-newplain"
@@ -118,6 +136,26 @@ delay = 5
 areas = [[[96, 277], [342, 756]]]
 tracks = [{ track = "Shore", duration = 78 }]
 delay = 5
+
+[[twin_city.titles]]
+effect = "TwinCity"
+areas = [
+    [[250, 109], [350, 219]],
+    [[220, 209], [369, 299]],
+    [[307, 298], [313, 333]],
+    [[247, 299], [281, 307]],
+    [[279, 307], [294, 321]],
+    [[321, 302], [336, 323]],
+    [[336, 304], [359, 307]],
+    [[355, 253], [380, 260]],
+]
+
+[[twin_city.titles]]
+effect = "Altar"
+areas = [[[543, 772], [596, 825]]]
+
+[[twin_city.titles]]
+effect = "WindPlain"
 
 [job_center]
 art = "forum"
@@ -189,6 +227,9 @@ areas = [[[2, 3], [127, 122]]]
 tracks = [{ track = "Land-loop", duration = 67 }]
 delay = 5
 
+[[birth_village.titles]]
+effect = "BirthVillage"
+
 [phoenix_castle]
 art = "woods"
 clouds = true
@@ -222,6 +263,17 @@ tracks = [
 ]
 delay = 5
 
+[[phoenix_castle.titles]]
+effect = "PhoenixCity"
+areas = [[[111, 111], [255, 259]]]
+
+[[phoenix_castle.titles]]
+effect = "WaterfallCave"
+areas = [[[329, 0], [435, 97]]]
+
+[[phoenix_castle.titles]]
+effect = "MapleForest"
+
 [sky_pass]
 art = "sky"
 
@@ -241,6 +293,9 @@ areas = [[[11, 10], [93, 91]]]
 tracks = [{ track = "DeadorHealth", duration = 83 }]
 delay = 5
 
+[[tiger_cave.titles]]
+effect = "Wonderland"
+
 [dragon_cave]
 art = "dragon"
 
@@ -248,6 +303,9 @@ art = "dragon"
 areas = [[[12, 14], [163, 153]]]
 tracks = [{ track = "Mountain", duration = 92 }]
 delay = 5
+
+[[dragon_cave.titles]]
+effect = "DragonPool"
 
 [bird_island]
 art = "island"
@@ -286,6 +344,13 @@ areas = [[[164, 166], [235, 223]]]
 tracks = [{ track = "BigMap", duration = 67 }]
 delay = 5
 
+[[bird_island.titles]]
+effect = "BirdIsland"
+areas = [[[682, 494], [784, 618]]]
+
+[[bird_island.titles]]
+effect = "ReedIsland"
+
 [kylin_cave]
 art = "qiling"
 
@@ -293,6 +358,9 @@ art = "qiling"
 areas = [[[3, 7], [93, 92]]]
 tracks = [{ track = "Desert", duration = 60 }]
 delay = 5
+
+[[kylin_cave.titles]]
+effect = "KylinCave"
 
 [west_arena]
 art = "w-arena"
@@ -344,6 +412,13 @@ tracks = [
 ]
 delay = 5
 
+[[ape_city.titles]]
+effect = "ApeCity"
+areas = [[[515, 477], [594, 615]]]
+
+[[ape_city.titles]]
+effect = "LoveCanyon"
+
 [mine]
 art = "mine"
 
@@ -367,6 +442,9 @@ tracks = [
     { track = "Jianan", duration = 83 },
 ]
 delay = 5
+
+[[market.titles]]
+effect = "Market"
 
 [guild_arena]
 art = "faction"

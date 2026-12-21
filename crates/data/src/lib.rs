@@ -172,6 +172,7 @@ pub struct Map {
     pub clouds: bool,
     pub sandstorm: Option<Sandstorm>,
     pub music: Vec<MusicRegion>,
+    pub titles: Vec<TitleRegion>,
     pub revive: Option<Place>,
     pub exits: Vec<Exit>,
     /// Overrides to the map file, true for blocked and false for open.
@@ -194,6 +195,17 @@ pub struct MusicRegion {
 pub struct MusicTrack {
     pub track: String,
     pub duration: u32,
+}
+
+/// A 3D region entrance title (`region.ini` types 4 and 5).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TitleRegion {
+    /// The `3DEffect.ini` effect name (e.g. `"TwinCity"`, `"WindPlain"`).
+    pub effect: String,
+    /// Inclusive `[min, max]` cell rects. Empty means the whole map (type 5).
+    #[serde(default)]
+    pub areas: Vec<[Cell; 2]>,
 }
 
 /// Sandstorms that come and go over a map.
@@ -1510,6 +1522,8 @@ struct RawMap {
     sandstorm: Option<Sandstorm>,
     #[serde(default)]
     music: Vec<MusicRegion>,
+    #[serde(default)]
+    titles: Vec<TitleRegion>,
     revive: Option<RawRevive>,
     #[serde(default)]
     exits: Vec<RawExit>,
@@ -1682,6 +1696,17 @@ fn load(lang: Lang) -> Result<Data, String> {
                 }
             }
         }
+        for (i, region) in m.titles.iter().enumerate() {
+            let at = format!("maps.toml: {key}.titles region {}", i + 1);
+            if region.effect.is_empty() {
+                return Err(format!("{at}: empty effect"));
+            }
+            for &[[x, y], [right, bottom]] in &region.areas {
+                if x > right || y > bottom {
+                    return Err(format!("{at}: reversed area corners"));
+                }
+            }
+        }
         maps.push(Map {
             key: key.clone(),
             name: words.get(key)?,
@@ -1690,6 +1715,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             clouds: m.clouds,
             sandstorm: m.sandstorm.clone(),
             music: m.music.clone(),
+            titles: m.titles.clone(),
             cells: m.cells(key)?,
             air: m.air.clone(),
             revive: m
