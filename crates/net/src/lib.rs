@@ -1320,11 +1320,12 @@ pub enum Down {
         facing: f32,
         sitting: bool,
     },
-    /// A recalled parked steed charging one step to `cell` over `ms`.
+    /// A recalled parked steed charging one step, or jumping, to `cell` over `ms`.
     SteedMove {
         owner: u32,
         cell: Cell,
         ms: u32,
+        jump: bool,
     },
     /// A parked steed sat down to rest or stood up to charge.
     SteedSit {

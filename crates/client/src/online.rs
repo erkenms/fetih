@@ -42,7 +42,6 @@ pub struct Online {
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
     pub steeds: Vec<Steed>,
-    pub fading_steeds: Vec<Steed>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -99,7 +98,7 @@ pub struct Peer {
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
 
-/// A parked steed sitting or charging on the map, or fading out after dismissal/expiry.
+/// A parked steed sitting or charging on the map.
 pub struct Steed {
     pub owner: u32,
     pub name: String,
@@ -119,12 +118,12 @@ pub struct Steed {
     pub move_to: Vec2,
     pub move_start: f64,
     pub move_ms: f32,
-    pub gone_at: Option<f64>,
+    /// Ground heights where a jump left and lands, and its peak.
+    pub jump: Option<[f32; 3]>,
     pub last_dust: f64,
     pub model: Model,
 }
 
-const STEED_FADE_MS: f64 = 420.0;
 const STEED_FRAME_MS: f64 = 33.0;
 const STEED_BLEND_MS: f64 = 320.0;
 const STEED_TURN_DEG_MS: f32 = 0.42;
@@ -161,14 +160,16 @@ impl Steed {
             move_to: pos,
             move_start: now,
             move_ms: 0.0,
-            gone_at: None,
+            jump: None,
             last_dust: now,
             model,
         })
     }
 
     pub fn current_action(&self) -> u32 {
-        if self.charging {
+        if self.jump.is_some() {
+            crate::hero::JUMP
+        } else if self.charging {
             713
         } else if self.sitting {
             250
@@ -204,12 +205,15 @@ impl Steed {
         self.state_at = now;
     }
 
-    pub fn update(&mut self, now: f64, dt_ms: f32) -> bool {
+    pub fn update(&mut self, now: f64, dt_ms: f32) {
         if self.move_ms > 0.0 {
-            let t = ((now - self.move_start) / f64::from(self.move_ms)).clamp(0.0, 1.0) as f32;
+            let t = self.move_t(now);
             self.pos = self.move_from.lerp(self.move_to, t);
             if t >= 1.0 {
                 self.move_ms = 0.0;
+                if self.jump.take().is_some() {
+                    self.state_at = now;
+                }
             }
         }
         let delta = (self.facing - self.visual_facing + 540.0).rem_euclid(360.0) - 180.0;
@@ -219,18 +223,32 @@ impl Steed {
         } else {
             self.visual_facing = (self.visual_facing + delta.signum() * step).rem_euclid(360.0);
         }
-        self.gone_at.is_none_or(|t| now - t < STEED_FADE_MS)
     }
 
-    pub fn alpha(&self, now: f64) -> f32 {
-        match self.gone_at {
-            Some(t) => {
-                let s = ((now - t) / STEED_FADE_MS).clamp(0.0, 1.0) as f32;
-                let inv = 1.0 - s;
-                inv * inv
-            }
-            None => 1.0,
+    fn move_t(&self, now: f64) -> f32 {
+        ((now - self.move_start) / f64::from(self.move_ms.max(1.0))).clamp(0.0, 1.0) as f32
+    }
+
+    /// Moves to `target` over `ms`, leaping there when `jump`, as a hero's jump arcs.
+    pub fn go(&mut self, world: &World, target: IVec2, ms: u32, jump: bool, now: f64) {
+        if target != self.cell {
+            self.facing = rules::geo::facing(self.cell, target);
         }
+        let to = world.cell_to_world(target);
+        self.jump = jump.then(|| {
+            let h = |c| world.stacked(c) as f32;
+            let peak =
+                (h(world.highest(self.cell, target)) + self.pos.distance(to) / 3.0).trunc() + 20.0;
+            [h(self.cell), h(target), peak]
+        });
+        if jump {
+            self.state_at = now;
+        }
+        self.cell = target;
+        self.move_from = self.pos;
+        self.move_to = to;
+        self.move_start = now;
+        self.move_ms = ms as f32;
     }
 
     pub fn bubble_world_pos(&self, world: &World) -> Vec2 {
@@ -239,11 +257,13 @@ impl Steed {
         self.pos - Vec2::new(0.0, ground + height)
     }
 
-    pub fn pose(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) -> (role::Pose, f32) {
+    pub fn pose(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) -> role::Pose {
         let action = self.current_action();
         let frames = self.model.frames(vfs, db, action).max(1) as f32;
         let elapsed = (now - self.state_at).max(0.0);
-        let frame = if action == 250 {
+        let frame = if self.jump.is_some() {
+            (self.move_t(now) * frames).min(frames - 1.0)
+        } else if action == 250 {
             ((elapsed / STEED_FRAME_MS) as f32).min(frames - 1.0)
         } else {
             ((elapsed / STEED_FRAME_MS) as f32) % frames
@@ -269,23 +289,28 @@ impl Steed {
             0.0
         };
         let ground = world.stacked(self.cell) as f32;
-        let alpha = self.alpha(now);
-        let sink = if self.gone_at.is_some() {
-            -12.0 * (1.0 - alpha)
-        } else {
-            0.0
+        let lift = match self.jump {
+            Some([start, end, peak]) => {
+                let t = self.move_t(now);
+                if t <= 0.5 {
+                    start + (peak - start) * (std::f32::consts::PI * t).sin()
+                } else {
+                    end + (peak - end) * (std::f32::consts::PI * (1.0 - t)).sin()
+                }
+            }
+            None => ground,
         };
         let mount_offset = (horse_pitch.abs() > 0.01).then_some(role::MountOffset {
             horse_pitch,
             ..Default::default()
         });
-        let pose = role::Pose {
+        role::Pose {
             action,
             frame,
             facing_deg: self.visual_facing,
             feet: self.pos,
-            lift: ground + sink,
-            ground,
+            lift,
+            ground: ground.min(lift),
             scale: role::ROLE_SCALE,
             r_weapon_scale: 1.0,
             upper: None,
@@ -294,8 +319,7 @@ impl Steed {
             body_tilt: None,
             mount_offset,
             fade: None,
-        };
-        (pose, alpha)
+        }
     }
 }
 
@@ -700,7 +724,6 @@ impl Online {
             peers: Vec::new(),
             npcs: Vec::new(),
             steeds: Vec::new(),
-            fading_steeds: Vec::new(),
             edit_npcs: Vec::new(),
             spawns: Vec::new(),
             edit_portals: Vec::new(),
@@ -1217,7 +1240,6 @@ impl Game {
                     o.peers.clear();
                     o.npcs.clear();
                     o.steeds.clear();
-                    o.fading_steeds.clear();
                     o.monsters.clear();
                     o.chasers.clear();
                     self.forget_monsters();
@@ -1886,18 +1908,14 @@ impl Game {
                     o.steeds.push(steed);
                 }
             }
-            Down::SteedMove { owner, cell, ms } => {
+            Down::SteedMove {
+                owner,
+                cell,
+                ms,
+                jump,
+            } => {
                 if let Some(s) = o.steeds.iter_mut().find(|s| s.owner == owner) {
-                    let target = IVec2::from_array(cell);
-                    let to = self.world.cell_to_world(target);
-                    if target != s.cell {
-                        s.facing = rules::geo::facing(s.cell, target);
-                    }
-                    s.cell = target;
-                    s.move_from = s.pos;
-                    s.move_to = to;
-                    s.move_start = now;
-                    s.move_ms = ms as f32;
+                    s.go(&self.world, IVec2::from_array(cell), ms, jump, now);
                     if !s.charging {
                         s.begin_transition(false, true, now, 10.0, 280.0);
                     }
@@ -1920,15 +1938,11 @@ impl Game {
             }
             Down::SteedGone { owner, mounted } => {
                 if let Some(i) = o.steeds.iter().position(|s| s.owner == owner) {
-                    let mut steed = o.steeds.remove(i);
-                    let pos = steed.pos;
-                    if !mounted {
-                        steed.gone_at = Some(now);
-                        steed.begin_transition(true, false, now, -6.0, 380.0);
-                        o.fading_steeds.push(steed);
-                        self.spawn_dust_burst(pos, 7, 26.0, now);
-                    } else {
+                    let pos = o.steeds.remove(i).pos;
+                    if mounted {
                         self.spawn_dust_burst(pos, 5, 20.0, now);
+                    } else {
+                        self.spawn_dust_burst(pos, 7, 26.0, now);
                     }
                 }
             }
@@ -1941,8 +1955,6 @@ impl Game {
                     if effects.mounted && !was_mounted {
                         if p.hero.airborne() {
                             p.hero.begin_air_mount(now, &self.world);
-                        } else {
-                            p.hero.begin_ground_mount(now);
                         }
                     } else if !effects.mounted && was_mounted {
                         p.hero.begin_dismount_hop(now);
@@ -2102,8 +2114,6 @@ impl Game {
                     if now_mounted && !was_mounted {
                         if p.hero.airborne() {
                             p.hero.begin_air_mount(now, &self.world);
-                        } else {
-                            p.hero.begin_ground_mount(now);
                         }
                     } else if !now_mounted && was_mounted {
                         p.hero.begin_dismount_hop(now);

@@ -350,7 +350,6 @@ enum Role {
     Peer(usize),
     Npc(usize),
     Steed(usize),
-    FadeSteed(usize),
     /// A spawn's figure in the world editor, which monster mesh it is and its cell.
     Figure(usize, IVec2),
     Decoy(usize),
@@ -1642,8 +1641,6 @@ impl Game {
         if st.mounted && !was_mounted {
             if h.airborne() {
                 h.begin_air_mount(now, &self.world);
-            } else if !self.online.steeds.iter().any(|s| s.owner == self.online.id) {
-                h.begin_ground_mount(now);
             }
         } else if knocked_off {
             h.begin_dismount_hop(now);
@@ -1662,7 +1659,7 @@ impl Game {
         self.ui.sync_cast(skill::RIDING_ID, now, riding_ready);
         self.sync_steed();
         if knocked_off {
-            self.spawn_fading_steed(now);
+            self.steed_leaves(now);
         }
         if transformed || mounted_changed {
             self.refresh_model();
@@ -2365,7 +2362,7 @@ impl Game {
         }
         if (skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none()) && self.hero.mounted
         {
-            self.spawn_fading_steed(now);
+            self.steed_leaves(now);
             self.hero.mounted = false;
             self.hero.begin_dismount_hop(now);
             self.hero.clear_mount_state();
@@ -3734,7 +3731,7 @@ impl Game {
             return;
         }
         if self.hero.mounted && self.ui.inv.crop().is_none() {
-            self.spawn_fading_steed(now);
+            self.steed_leaves(now);
             self.hero.mounted = false;
             self.hero.begin_dismount_hop(now);
             self.hero.clear_mount_state();
@@ -3867,22 +3864,24 @@ impl Game {
         };
         self.dust_at = now;
         let mut charge_dust = Vec::new();
-        self.online.steeds.retain_mut(|s| {
-            let keep = s.update(now, dt_steed);
-            if keep && s.charging && now - s.last_dust >= 85.0 {
+        for s in &mut self.online.steeds {
+            s.update(now, dt_steed);
+            if s.charging && s.jump.is_none() && now - s.last_dust >= 85.0 {
                 s.last_dust = now;
                 let rad = s.visual_facing.to_radians();
                 let back = Vec2::new(-rad.sin(), rad.cos()) * 22.0;
                 charge_dust.push(s.pos + back);
             }
-            keep
-        });
+        }
+        self.ui.steed_mark = self
+            .online
+            .steeds
+            .iter()
+            .find(|s| s.owner == self.online.id)
+            .map(|s| s.pos);
         for pos in charge_dust {
             self.spawn_dust_burst(pos, 2, 16.0, now);
         }
-        self.online
-            .fading_steeds
-            .retain_mut(|s| s.update(now, dt_steed));
         self.dust.retain(|d| now - d.start < d.life);
         self.refresh_shadow();
         if self
@@ -4729,11 +4728,6 @@ impl Game {
         for (i, s) in self.online.steeds.iter().enumerate() {
             if in_view(s.pos) {
                 roles.push((s.cell, Role::Steed(i)));
-            }
-        }
-        for (i, s) in self.online.fading_steeds.iter().enumerate() {
-            if in_view(s.pos) {
-                roles.push((s.cell, Role::FadeSteed(i)));
             }
         }
         for (i, c) in self.counters.iter().enumerate() {
@@ -5680,16 +5674,9 @@ impl Game {
                     }
                     Role::Steed(i) => {
                         let s = &mut self.online.steeds[i];
-                        let (pose, alpha) = s.pose(now, w, &self.vfs, &self.db);
+                        let pose = s.pose(now, w, &self.vfs, &self.db);
                         let first = f.counts().0;
-                        draw_model_alpha(&mut s.model, &pose, gfx, f, alpha, true);
-                        reflect_role(f, first, s.pos);
-                    }
-                    Role::FadeSteed(i) => {
-                        let s = &mut self.online.fading_steeds[i];
-                        let (pose, alpha) = s.pose(now, w, &self.vfs, &self.db);
-                        let first = f.counts().0;
-                        draw_model_alpha(&mut s.model, &pose, gfx, f, alpha, true);
+                        draw_model_alpha(&mut s.model, &pose, gfx, f, 1.0, true);
                         reflect_role(f, first, s.pos);
                     }
                     Role::Npc(i) => {
@@ -6560,31 +6547,9 @@ impl Game {
         }
     }
 
-    fn spawn_fading_steed(&mut self, now: f64) {
-        let Some(steed_item) = self.ui.inv.steed() else {
-            return;
-        };
-        let mount = rules::gear::steed_mount_id(steed_item);
-        if let Some(mut s) = online::Steed::spawn(
-            &self.vfs,
-            &self.db,
-            &self.world,
-            self.online.id,
-            self.hero.name.clone(),
-            mount,
-            self.hero.cell,
-            self.hero.facing(),
-            true,
-            now,
-        ) {
-            s.pos = self.hero.pos;
-            s.move_from = self.hero.pos;
-            s.move_to = self.hero.pos;
-            s.start_sit_from_stand(now);
-            s.gone_at = Some(now);
-            self.online.fading_steeds.push(s);
-            self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
-        }
+    /// The steed goes the moment its rider leaves it, in a puff of dust.
+    fn steed_leaves(&mut self, now: f64) {
+        self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
     }
 
     /// Gets on the steed or off it, going on where the hero was going.
@@ -6667,7 +6632,6 @@ impl Game {
         if self.hero.airborne() {
             self.hero.begin_air_mount(now, &self.world);
         } else {
-            self.hero.begin_ground_mount(now);
             self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
         }
         self.sync_steed();
@@ -6677,7 +6641,7 @@ impl Game {
 
     fn dismount_now(&mut self, now: f64) {
         self.send_cast(skill::RIDING_ID, net::Aim::Me);
-        self.spawn_fading_steed(now);
+        self.steed_leaves(now);
         self.hero.mounted = false;
         self.hero.begin_dismount_hop(now);
         self.hero.clear_mount_state();
@@ -9921,7 +9885,8 @@ fn park_steed_vault_and_smooth_mount_animations() {
     );
     assert!(!game.online.steeds[0].charging && game.online.steeds[0].sitting);
 
-    // Dismissing via G fades the steed out and sets the 60 s riding cooldown.
+    // Dismissing via G sends the steed off, leaving none on the map, and sets the 60 s riding
+    // cooldown.
     game.online.steeds.clear();
     game.press_binding(
         Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
@@ -9935,7 +9900,7 @@ fn park_steed_vault_and_smooth_mount_animations() {
         1900.0,
     );
     assert!(!game.hero.mounted);
-    assert_eq!(game.online.fading_steeds.len(), 1);
+    assert!(game.online.steeds.is_empty());
     assert!(
         game.cooldowns
             .get(&skill::RIDING_ID)

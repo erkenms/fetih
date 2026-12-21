@@ -103,8 +103,6 @@ pub const REST_MS: f64 = 1000.0;
 pub const STEED_PARK_MS: f64 = 60_000.0;
 /// Within this many cells, mounting a parked steed keeps it in place and vaults the rider on.
 pub const STEED_VAULT_CELLS: i32 = 3;
-/// Pace of a parked steed charging back to its owner on recall.
-pub const STEED_CHARGE_CELL_MS: f64 = 75.0;
 /// Distance at which a charging steed unites with its owner.
 pub const STEED_UNITE_CELLS: i32 = 1;
 /// Cooldown applied to Riding (`7001`) when dismissing or being knocked off a steed.

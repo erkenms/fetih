@@ -237,13 +237,11 @@ pub enum Travel {
 enum MountAnim {
     /// Mid-air mount: horse gallops in underneath while rider drops from jump arc onto saddle.
     Air,
-    /// Ground mount: horse smoothly materializes/rises as rider vaults up into the saddle.
-    Ground,
     /// Vault onto a parked steed: horse stays planted while rider leaps onto its back.
     Vault,
 }
 
-/// Smooth mount transition state (air drop, ground summon, or vault onto a parked steed).
+/// Smooth mount transition state (air drop or vault onto a parked steed).
 #[derive(Clone, Copy)]
 struct MountDrop {
     kind: MountAnim,
@@ -262,14 +260,10 @@ struct MountDrop {
 }
 
 const MOUNT_DROP_MIN_MS: f32 = 240.0;
-const MOUNT_DROP_FADE_MS: f32 = 90.0;
 const MOUNT_DROP_SETTLE_MS: f32 = 200.0;
 const MOUNT_DROP_SPEED: f32 = 0.44;
 const MOUNT_DROP_MIN_DIST: f32 = 110.0;
 const MOUNT_DROP_MAX_DIST: f32 = 220.0;
-const GROUND_MOUNT_MS: f32 = 420.0;
-const GROUND_MOUNT_FADE_MS: f32 = 135.0;
-const GROUND_MOUNT_LEAD: f32 = 72.0;
 const VAULT_MOUNT_MS: f32 = 380.0;
 const DISMOUNT_HOP_MS: f32 = 340.0;
 
@@ -744,29 +738,6 @@ impl Hero {
             jump_rem: rem,
             start_arc: (self.lift - self.ground).max(0.0),
             mount_action: CHARGE,
-        });
-        self.dismount_hop = None;
-    }
-
-    /// Starts a smooth ground mount transition (horse fades in / rises while rider mounts up).
-    pub fn begin_ground_mount(&mut self, now: f64) {
-        let moving = matches!(self.act, Act::Move { .. });
-        let rad = self.facing.to_radians();
-        let dir = Vec2::new(rad.sin(), -rad.cos());
-        let lead = if moving {
-            -dir * GROUND_MOUNT_LEAD
-        } else {
-            Vec2::ZERO
-        };
-        self.mount_drop = Some(MountDrop {
-            kind: MountAnim::Ground,
-            lead,
-            rider_lead: Vec2::ZERO,
-            start: now,
-            duration: GROUND_MOUNT_MS,
-            jump_rem: 0.0,
-            start_arc: 0.0,
-            mount_action: if moving { CHARGE } else { STAND },
         });
         self.dismount_hop = None;
     }
@@ -2060,8 +2031,6 @@ impl Hero {
                 };
                 match drop.kind {
                     MountAnim::Air => {
-                        let fade = (elapsed / MOUNT_DROP_FADE_MS).clamp(0.0, 1.0);
-                        let alpha = smooth(fade);
                         let arc_h = if self.airborne() && elapsed <= drop.jump_rem {
                             (self.lift - self.ground).max(0.0)
                         } else {
@@ -2078,7 +2047,7 @@ impl Hero {
                         mount_offset = Some(role::MountOffset {
                             feet: drop.lead * (1.0 - ease),
                             rider_feet: Vec2::ZERO,
-                            alpha,
+                            alpha: 1.0,
                             horse_lift: 0.0,
                             horse_pitch: -3.5 * s * s,
                             rider_lift: arc_h,
@@ -2086,49 +2055,6 @@ impl Hero {
                             rider_roll: 0.0,
                             rider_blend: None,
                             unmounted_rider: air_rider,
-                            drop_t: s,
-                        });
-                    }
-                    MountAnim::Ground => {
-                        let fade = (elapsed / GROUND_MOUNT_FADE_MS).clamp(0.0, 1.0);
-                        let alpha = smooth(fade);
-                        let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
-                        mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
-                        // Horse rises smoothly from sitting crouch (250) into standing/charge via skeletal blend.
-                        let sit_w = 1.0 - smooth(s / 0.68);
-                        if sit_w > 0.01 {
-                            let sit_frames = model.frames(vfs, db, SIT).max(1) as f32;
-                            mount_blend = Some((SIT, (sit_frames - 1.0).max(0.0), sit_w));
-                        }
-                        // Weighty rearing flourish as horse springs up, then dip when rider lands on saddle.
-                        let horse_pitch = if s < 0.58 {
-                            8.0 * (PI * (s / 0.58)).sin()
-                        } else {
-                            -6.5 * (PI * ((s - 0.58) / 0.42)).sin()
-                        };
-                        // Rider swings smoothly up from beside the flank onto the saddle with zero diving snap.
-                        let rad = self.facing.to_radians();
-                        let side = Vec2::new(rad.cos(), rad.sin()) * 20.0;
-                        let side_off = side * (1.0 - smooth((s - 0.1) / 0.72));
-                        let rider_arc = 36.0 * (4.0 * s * (1.0 - s));
-                        let rider_lift = rider_arc - 20.0 * (1.0 - ease);
-                        let rider_pitch = if s < 0.55 {
-                            15.0 * (PI * (s / 0.55)).sin()
-                        } else {
-                            -8.0 * (PI * ((s - 0.55) / 0.45)).sin()
-                        };
-                        let rider_roll = 16.0 * (PI * s).sin() * (1.0 - s * 0.35);
-                        mount_offset = Some(role::MountOffset {
-                            feet: drop.lead * (1.0 - ease),
-                            rider_feet: side_off,
-                            alpha,
-                            horse_lift: -5.0 * (PI * ((s - 0.55).max(0.0) / 0.45)).sin(),
-                            horse_pitch,
-                            rider_lift,
-                            rider_pitch,
-                            rider_roll,
-                            rider_blend: None,
-                            unmounted_rider: false,
                             drop_t: s,
                         });
                     }
