@@ -1752,7 +1752,9 @@ impl Game {
         self.unit_at(p, |u| hostile(u).is_some()).and_then(hostile)
     }
 
+    /// Whether the hero may attack `m`, a guard if `meant` or already after it.
     fn may_attack_monster(&self, m: &Monster, meant: bool) -> bool {
+        let meant = meant || self.online.chasers.contains(&m.id);
         rules::pk::may_attack_monster(self.hero.pk_mode, m.kind.guard, meant)
     }
 

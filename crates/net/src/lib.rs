@@ -1105,6 +1105,12 @@ pub enum Down {
         id: u32,
         target: Target,
     },
+    /// Guard `id` goes for the hero, or lets it be: while it does, the hero fights it back
+    /// without holding Ctrl.
+    GuardChase {
+        id: u32,
+        on: bool,
+    },
     FatalStrike {
         id: u32,
         cell: Cell,

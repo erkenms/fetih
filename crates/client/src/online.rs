@@ -1,6 +1,6 @@
 //! Playing on a server: the connection, the other heroes, and the server's monsters.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, Write};
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -50,6 +50,8 @@ pub struct Online {
     pub revive: Option<(net::MapId, net::Cell)>,
     /// The server's monster ids, to where they are in `Game::monsters`.
     monsters: HashMap<u32, usize>,
+    /// The guards after the hero, by the server's ids: it fights them back without Ctrl.
+    pub chasers: HashSet<u32>,
     sent: Sent,
     /// When the unanswered ping went, or the last one did.
     pinged: Option<f64>,
@@ -701,6 +703,7 @@ impl Online {
             edit_portals: Vec::new(),
             revive: None,
             monsters: HashMap::new(),
+            chasers: HashSet::new(),
             sent,
             pinged: None,
             waiting: false,
@@ -806,6 +809,7 @@ impl Game {
         o.edit_portals.clear();
         o.revive = None;
         o.monsters.clear();
+        o.chasers.clear();
         self.ui.close_npc_dialog();
         self.ui.close_shop();
         self.ui.close_face();
@@ -1212,6 +1216,7 @@ impl Game {
                     o.steeds.clear();
                     o.fading_steeds.clear();
                     o.monsters.clear();
+                    o.chasers.clear();
                     self.forget_monsters();
                 }
             }
@@ -2012,6 +2017,12 @@ impl Game {
                     shackled: now + f64::from(shackle_ms),
                 });
             }
+            Down::GuardChase { id, on: true } => {
+                o.chasers.insert(id);
+            }
+            Down::GuardChase { id, on: false } => {
+                o.chasers.remove(&id);
+            }
             Down::MonsterAttack { id, target } => {
                 let Some(&i) = o.monsters.get(&id) else {
                     return;
@@ -2239,6 +2250,7 @@ impl Game {
                 }
             }
             Down::MonsterBorn { id, cell } => {
+                o.chasers.remove(&id);
                 if let Some(&i) = o.monsters.get(&id) {
                     self.monsters[i].born(
                         &self.world,
