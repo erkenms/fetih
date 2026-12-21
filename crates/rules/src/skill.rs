@@ -105,6 +105,7 @@ pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
+pub const BLOODY_SCYTHE: u32 = 11170;
 pub const TRANQUILITY_ID: u32 = 10425;
 pub const HEALING_RAIN: u32 = 1055;
 pub const NECTAR: u32 = 1170;
@@ -315,6 +316,11 @@ pub fn directional(sort: u32) -> bool {
         sort,
         FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE
     )
+}
+
+/// Skills that can be cast while moving or charging without stopping the caster.
+pub fn casts_while_moving(id: u32) -> bool {
+    id == BLOODY_SCYTHE
 }
 
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
