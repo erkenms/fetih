@@ -14,7 +14,7 @@ const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
 const WALK: [u32; 2] = [110, 111];
 const RUN: [u32; 2] = [120, 121];
-const JUMP: u32 = 130;
+pub const JUMP: u32 = 130;
 /// `CRole::Charge`: a mounted dash, looped while the charge is held.
 const CHARGE: u32 = 713;
 const PICK: u32 = 280;

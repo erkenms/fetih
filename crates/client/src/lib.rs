@@ -411,6 +411,139 @@ fn ensure_dust_texture(gfx: &mut Gfx) {
     );
 }
 
+/// Single sculpted brass ring on the floor showing where a click aims, a drag steers, or a jump lands.
+struct ClickMark {
+    pos: Vec2,
+    ground: f32,
+    start: f64,
+    jump_cell: Option<IVec2>,
+    landed_at: Option<f64>,
+}
+
+const CLICK_RING_TEX: &str = "click ring";
+/// Radius of the ring center in texture UV space (0..=0.5), leaving margin for its rim and mips.
+const CLICK_RING_UV_RADIUS: f32 = 0.40;
+const CLICK_WALK_MS: f64 = 520.0;
+const CLICK_LAND_MS: f64 = 260.0;
+/// Warm Chinese golden brass (#D6A638) in linear RGB for `fs_soft`.
+const CLICK_BRASS: [f32; 3] = [0.672, 0.381, 0.040];
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn ensure_click_textures(gfx: &mut Gfx) {
+    if gfx.has(CLICK_RING_TEX) {
+        return;
+    }
+    let n = 128u32;
+    let mut pixels = vec![0u8; (n * n * 4) as usize];
+    for y in 0..n {
+        for x in 0..n {
+            let u = (x as f32 + 0.5) / n as f32;
+            let v = (y as f32 + 0.5) / n as f32;
+            let d = ((u - 0.5).hypot(v - 0.5) - CLICK_RING_UV_RADIUS).abs();
+            let core = smoothstep(0.036, 0.016, d);
+            // Deep antique-bronze rim behind the stroke keeps brass legible on bright stone.
+            let rim = smoothstep(0.072, 0.030, d) * 0.56;
+            let alpha = core + rim * (1.0 - core);
+            let lum = if alpha > 0.0 {
+                (0.10 + 0.90 * (core / alpha)).powf(1.0 / 2.2)
+            } else {
+                0.0
+            };
+            let byte = (lum * 255.0).round() as u8;
+            let i = ((y * n + x) * 4) as usize;
+            pixels[i] = byte;
+            pixels[i + 1] = byte;
+            pixels[i + 2] = byte;
+            pixels[i + 3] = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+    }
+    gfx.upload(
+        CLICK_RING_TEX,
+        &tq::tex::Rgba {
+            width: n,
+            height: n,
+            pixels,
+        },
+    );
+}
+
+fn push_ellipse_quad(verts: &mut Vec<gfx::Vertex>, center: Vec2, rx: f32, a: f32) {
+    if a <= 0.01 || rx <= 0.5 {
+        return;
+    }
+    // 2:1 isometric ellipse matching the 64x32 floor diamond.
+    let ry = rx * 0.5;
+    let c = [CLICK_BRASS[0], CLICK_BRASS[1], CLICK_BRASS[2], a.clamp(0.0, 1.0)];
+    verts.extend([
+        gfx::Vertex {
+            pos: [center.x - rx, center.y - ry, 0.0],
+            uv: [0.0, 0.0],
+            color: c,
+        },
+        gfx::Vertex {
+            pos: [center.x + rx, center.y - ry, 0.0],
+            uv: [1.0, 0.0],
+            color: c,
+        },
+        gfx::Vertex {
+            pos: [center.x + rx, center.y + ry, 0.0],
+            uv: [1.0, 1.0],
+            color: c,
+        },
+        gfx::Vertex {
+            pos: [center.x - rx, center.y + ry, 0.0],
+            uv: [0.0, 1.0],
+            color: c,
+        },
+    ]);
+}
+
+fn draw_click_marks(
+    marks: &[ClickMark],
+    drag: Option<(Vec2, f32, bool)>,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    now: f64,
+) {
+    ensure_click_textures(gfx);
+    let mut rings = Vec::with_capacity((marks.len() + usize::from(drag.is_some())) * 4);
+    let ring_scale = 0.5 / CLICK_RING_UV_RADIUS;
+    for m in marks {
+        let center = m.pos - Vec2::new(0.0, m.ground);
+        let age = (now - m.start).max(0.0);
+        if m.jump_cell.is_some() {
+            if let Some(landed) = m.landed_at {
+                let u = ((now - landed) / CLICK_LAND_MS).clamp(0.0, 1.0) as f32;
+                let inv = 1.0 - u;
+                let r = (26.0 + 10.0 * (1.0 - inv * inv)) * ring_scale;
+                push_ellipse_quad(&mut rings, center, r, inv.powf(1.3) * 0.95);
+            } else {
+                let fade_in = (age as f32 / 60.0).min(1.0);
+                let pulse = (age as f32 * 0.008).sin() * 1.4;
+                push_ellipse_quad(&mut rings, center, (26.0 + pulse) * ring_scale, fade_in * 0.98);
+            }
+        } else {
+            let t = (age / CLICK_WALK_MS).clamp(0.0, 1.0) as f32;
+            let fade_in = (age as f32 / 50.0).min(1.0);
+            let ease = 1.0 - (1.0 - t).powi(3);
+            let r = (34.0 - 14.0 * ease) * ring_scale;
+            push_ellipse_quad(&mut rings, center, r, fade_in * (1.0 - t).powf(1.25));
+        }
+    }
+    if let Some((pos, ground, is_jump)) = drag {
+        // Keep a single calm brass ring under the cursor while dragging without spawning a trail.
+        let center = pos - Vec2::new(0.0, ground);
+        let breath = (now as f32 * 0.008).sin() * 1.3;
+        let r = if is_jump { 26.0 } else { 24.0 } + breath;
+        push_ellipse_quad(&mut rings, center, r * ring_scale, 0.96);
+    }
+    f.soft(CLICK_RING_TEX, gfx::Soft::Over, &rings);
+}
+
 struct Counter {
     by: u32,
     start: f64,
@@ -649,6 +782,12 @@ struct Game {
     /// Hoof and boot dust puffs for mounts, dismounts, vaults, and recall charges.
     dust: Vec<DustPuff>,
     dust_at: f64,
+    /// Golden brass floor circle for clicks, drags, and jump landings.
+    click_marks: Vec<ClickMark>,
+    pending_jump_mark: Option<Vec2>,
+    drag_mark: Option<(Vec2, f32, bool)>,
+    press_origin: Option<(Vec2, f64)>,
+    drag_active: bool,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
 }
@@ -1047,6 +1186,11 @@ impl Game {
             hero_numbers: Vec::new(),
             dust: Vec::new(),
             dust_at: 0.0,
+            click_marks: Vec::new(),
+            pending_jump_mark: None,
+            drag_mark: None,
+            press_origin: None,
+            drag_active: false,
             foe: None,
         };
         game.gm.graphics.hd = args.hd;
@@ -1069,6 +1213,10 @@ impl Game {
         self.casts.clear();
         self.hit_fx.clear();
         self.counters.clear();
+        self.pending_jump_mark = None;
+        self.drag_mark = None;
+        self.press_origin = None;
+        self.drag_active = false;
         self.cooldowns.clear();
         self.ui.casts.clear();
         (self.next_swing, self.next_cast) = (0.0, 0.0);
@@ -1113,6 +1261,10 @@ impl Game {
         }
         self.hit_fx.clear();
         self.counters.clear();
+        self.pending_jump_mark = None;
+        self.drag_mark = None;
+        self.press_origin = None;
+        self.drag_active = false;
         self.combo_images.clear();
     }
 
@@ -1328,7 +1480,7 @@ impl Game {
             return true;
         }
         self.target = None;
-        self.click_ground(p)
+        self.click_ground(p, now)
     }
 
     /// A blow lands on the hero.
@@ -3683,6 +3835,11 @@ impl Game {
         self.world = world;
         self.ground.clear();
         self.pickup = None;
+        self.click_marks.clear();
+        self.pending_jump_mark = None;
+        self.drag_mark = None;
+        self.press_origin = None;
+        self.drag_active = false;
         self.sound.set_map(map_id);
         self.region_title.set_map(map_id);
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
@@ -3828,16 +3985,71 @@ impl Game {
         let displaced = self.hero.displaced();
         self.hero.bodies = self.bodies(now);
         self.hero.seed = self.online.id;
-        if let Some(action) = self.hero.update(
+        let jumped = self.hero.update(
             now,
             &self.world,
             chase,
             &self.vfs,
             &self.db,
             &mut self.model,
-        ) {
+        );
+        if let Some(action) = jumped {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
+        let jump_dest = self.hero.jump_dest();
+        for m in &mut self.click_marks {
+            if let Some(cell) = m.jump_cell
+                && m.landed_at.is_none()
+                && jump_dest != Some(cell)
+            {
+                m.landed_at = Some(now);
+            }
+        }
+        if let Some(aim) = self.pending_jump_mark {
+            if jumped == Some(hero::JUMP)
+                && let Some(dest) = jump_dest
+            {
+                self.pending_jump_mark = None;
+                if !self
+                    .click_marks
+                    .iter()
+                    .any(|m| m.jump_cell == Some(dest) && m.landed_at.is_none())
+                {
+                    let pos = if self.world.world_to_cell(aim) == dest {
+                        aim
+                    } else {
+                        self.world.cell_to_world(dest)
+                    };
+                    self.click_marks.push(ClickMark {
+                        pos,
+                        ground: self.world.stacked(dest) as f32,
+                        start: now,
+                        jump_cell: Some(dest),
+                        landed_at: None,
+                    });
+                }
+            } else if !self.hero.busy() || self.hero.dead() {
+                self.pending_jump_mark = None;
+            }
+        }
+        if let Some((pos, _, false)) = self.drag_mark {
+            if !self.drag_active
+                && let Some((origin, started)) = self.press_origin
+                && (pos.distance(origin) > 12.0 || now - started >= 350.0)
+            {
+                self.drag_active = true;
+            }
+        } else {
+            self.drag_active = false;
+            self.press_origin = None;
+        }
+        self.click_marks.retain(|m| {
+            if m.jump_cell.is_some() {
+                m.landed_at.is_none_or(|t| now - t < CLICK_LAND_MS)
+            } else {
+                now - m.start < CLICK_WALK_MS
+            }
+        });
         if !self.hero.airborne() && self.hero.wait_dismount {
             self.hero.wait_dismount = false;
             if self.hero.mounted
@@ -4052,7 +4264,23 @@ impl Game {
         }
     }
 
-    fn click_ground(&mut self, world_pos: Vec2) -> bool {
+    fn mark_walk(&mut self, pos: Vec2, now: f64) {
+        if self.editing() {
+            return;
+        }
+        let ground = self.world.stacked(self.world.world_to_cell(pos)) as f32;
+        self.click_marks.push(ClickMark {
+            pos,
+            ground,
+            start: now,
+            jump_cell: None,
+            landed_at: None,
+        });
+        self.press_origin = Some((pos, now));
+        self.drag_active = false;
+    }
+
+    fn click_ground(&mut self, world_pos: Vec2, now: f64) -> bool {
         let Some(i) = self.ground_at(world_pos) else {
             return false;
         };
@@ -4060,6 +4288,7 @@ impl Game {
         self.pickup = Some(self.ground[i].id);
         if self.hero.cell != cell {
             self.hero.walk_to(&self.world, cell);
+            self.mark_walk(self.world.cell_to_world(cell), now);
         } else {
             self.hero.halt();
         }
@@ -4280,6 +4509,7 @@ impl Game {
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
         let outline = self.hovered.map(|u| (u, self.foe(u)));
+        let live_mouse = self.game_mouse(camera);
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
@@ -4416,6 +4646,21 @@ impl Game {
                     &air::tile_quad(air::rect(at, size), uv, [1.0; 4]),
                 );
             }
+        }
+
+        let shown_drag = self
+            .drag_mark
+            .filter(|&(_, _, is_jump)| is_jump || self.drag_active)
+            .map(|(fallback_pos, fallback_ground, is_jump)| {
+                // Reproject using the current frame's camera so the ring never lags behind the cursor
+                // while the hero runs or the camera scrolls.
+                match live_mouse {
+                    Some(p) => (p, self.world.stacked(self.world.world_to_cell(p)) as f32, is_jump),
+                    None => (fallback_pos, fallback_ground, is_jump),
+                }
+            });
+        if !editing && (!self.click_marks.is_empty() || shown_drag.is_some()) {
+            draw_click_marks(&self.click_marks, shown_drag, gfx, f, now);
         }
 
         let margin = Vec2::splat(800.0);
@@ -6288,7 +6533,9 @@ impl Game {
                 self.foe = None;
                 self.spell = None;
                 self.landing_action = None;
+                self.pending_jump_mark = None;
                 self.hero.travel_to(pos, travel);
+                self.mark_walk(pos, now);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
             Hit::Revive => {
@@ -6634,23 +6881,39 @@ impl Game {
 
     fn steer_to(&mut self, action: Action, pos: Vec2) {
         match action {
-            Action::Jump => self.hero.jump_to(self.world.world_to_cell(pos)),
-            Action::Turn => self.hero.turn_to(pos),
-            Action::Charge if self.hero.mounted => self.hero.charge_to_point(pos),
-            Action::Move | Action::Charge => self.hero.walk_to_point(pos),
+            Action::Jump => {
+                self.hero.jump_to(self.world.world_to_cell(pos));
+                self.pending_jump_mark = Some(pos);
+            }
+            Action::Turn => {
+                self.pending_jump_mark = None;
+                self.hero.turn_to(pos);
+            }
+            Action::Charge if self.hero.mounted => {
+                self.pending_jump_mark = None;
+                self.hero.charge_to_point(pos);
+            }
+            Action::Move | Action::Charge => {
+                self.pending_jump_mark = None;
+                self.hero.walk_to_point(pos);
+            }
             _ => {}
         }
     }
 
     fn steer(&mut self, mods: ModifiersState, mouse: Option<Vec2>) {
         if self.steer_by_keys(mods.alt_key()) {
+            self.drag_mark = None;
             return;
         }
         if let (Some(button), Some(pos)) = (self.held, mouse)
+            && !self.editing()
             && let Some(action) = self.resolve(Binding::new(button, mods))
             && action != Action::Turn
         {
             if action == Action::Jump {
+                let ground = self.world.stacked(self.world.world_to_cell(pos)) as f32;
+                self.drag_mark = Some((pos, ground, true));
                 if self.hero.airborne() || self.hero.busy_in_place() {
                     self.hero.clear_walk_order();
                     return;
@@ -6658,8 +6921,16 @@ impl Game {
                 if self.hero.busy() && !self.hero.has_walk_order() {
                     return;
                 }
+            } else if matches!(action, Action::Move | Action::Charge) {
+                let ground = self.world.stacked(self.world.world_to_cell(pos)) as f32;
+                self.drag_mark = Some((pos, ground, false));
+            } else {
+                self.drag_mark = None;
+                return;
             }
             self.steer_to(action, pos);
+        } else {
+            self.drag_mark = None;
         }
     }
 
@@ -6727,6 +6998,9 @@ impl Game {
                 self.landing_action = None;
                 self.held = Some(button);
                 self.steer_to(action, pos);
+                if matches!(action, Move | Charge) {
+                    self.mark_walk(pos, now);
+                }
                 return false;
             }
             Secondary => {
@@ -8298,6 +8572,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     | "aim"
                     | "devtext"
                     | "click"
+                    | "ctrl-click"
                     | "down"
                     | "up"
                     | "key"
@@ -8461,7 +8736,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.press_rows();
                 }
                 "rup" => game.ui.release_rows(),
-                "rclick" | "down" | "up" | "click" => {
+                "rclick" | "down" | "up" | "click" | "ctrl-click" => {
                     let world_mouse = game.game_mouse(&camera);
                     game.build_view(&mut gfx, &camera, args.size, now);
                     let button = if name == "rclick" {
@@ -8469,8 +8744,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     } else {
                         MouseButton::Left
                     };
+                    let mods = if name == "ctrl-click" {
+                        ModifiersState::CONTROL
+                    } else {
+                        ModifiersState::empty()
+                    };
                     if name != "up" {
-                        game.mouse_press(button, ModifiersState::empty(), world_mouse, now);
+                        game.mouse_press(button, mods, world_mouse, now);
                     }
                     if name != "down" {
                         game.build_view(&mut gfx, &camera, args.size, now);
@@ -8590,7 +8870,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 ])),
                 "pickup" => {
                     anyhow::ensure!(
-                        game.click_ground(game.ground_pos(target)),
+                        game.click_ground(game.ground_pos(target), now),
                         "no ground item at {target}"
                     );
                 }
@@ -9733,6 +10013,78 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     let (from, to) = second.expect("should immediately chain next jump");
     assert_eq!(from, start + IVec2::new(16, 0));
     assert!((to - from).as_vec2().length() >= 12.0);
+}
+
+#[test]
+fn floor_click_marks_walk_and_jump_landings() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    let start = game.hero.cell;
+    let walk_to = game.world.cell_to_world(start + IVec2::new(3, 0));
+    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(walk_to), 0.0);
+    assert_eq!(game.click_marks.len(), 1);
+    assert_eq!(game.click_marks[0].jump_cell, None);
+    assert_eq!(game.click_marks[0].pos, walk_to);
+
+    // Holding still briefly does not activate the drag ring (no pop-in on slow clicks).
+    game.steer(ModifiersState::empty(), Some(walk_to + Vec2::X * 4.0));
+    game.update(150.0);
+    assert_eq!(game.click_marks.len(), 1);
+    assert!(!game.drag_active);
+
+    // Dragging past the threshold activates the single live brass ring without emitting a trail.
+    let dragged = walk_to + Vec2::X * 80.0;
+    game.steer(ModifiersState::empty(), Some(dragged));
+    game.update(160.0);
+    assert_eq!(game.click_marks.len(), 1);
+    assert!(game.drag_active);
+    assert_eq!(game.drag_mark.map(|(p, _, j)| (p, j)), Some((dragged, false)));
+    game.mouse_release(MouseButton::Left, Some(dragged), 170.0);
+    game.steer(ModifiersState::empty(), Some(dragged));
+    game.update(CLICK_WALK_MS + 200.0);
+    assert!(game.click_marks.is_empty());
+    assert!(game.drag_mark.is_none());
+
+    // Rapid clicks keep all active rings visible until each fades out.
+    let p2 = walk_to + Vec2::new(60.0, 20.0);
+    let p3 = walk_to + Vec2::new(110.0, -10.0);
+    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(p2), 170.0);
+    game.mouse_release(MouseButton::Left, Some(p2), 180.0);
+    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(p3), 240.0);
+    game.mouse_release(MouseButton::Left, Some(p3), 250.0);
+    game.update(260.0);
+    assert_eq!(game.click_marks.len(), 2);
+    game.update(CLICK_WALK_MS + 300.0);
+    assert!(game.click_marks.is_empty());
+    assert!(game.drag_mark.is_none());
+
+    // Ctrl+Click places a jump landing mark on the resolved landing cell and fades it after touchdown.
+    let here = game.hero.cell;
+    let far = game.world.cell_to_world(here + IVec2::new(16, 0));
+    let t0 = CLICK_WALK_MS + 310.0;
+    game.mouse_press(MouseButton::Left, ModifiersState::CONTROL, Some(far), t0);
+    game.update(t0);
+    let dest = game.hero.jump_dest().expect("hero should be jumping");
+    assert_eq!(game.click_marks.len(), 1);
+    assert_eq!(game.click_marks[0].jump_cell, Some(dest));
+    assert_eq!(game.click_marks[0].pos, game.world.cell_to_world(dest));
+    assert_eq!(game.click_marks[0].landed_at, None);
+
+    let mut now = t0;
+    let mut landed_at = None;
+    for _ in 0..200 {
+        now += 16.0;
+        game.update(now);
+        if game.hero.jump_dest().is_none() {
+            landed_at = Some(now);
+            break;
+        }
+        assert_eq!(game.click_marks[0].landed_at, None);
+    }
+    let landed_at = landed_at.expect("hero should land");
+    assert!(game.click_marks[0].landed_at.is_some());
+    game.update(landed_at + CLICK_LAND_MS + 1.0);
+    assert!(game.click_marks.is_empty());
 }
 
 #[test]
