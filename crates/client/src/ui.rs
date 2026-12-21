@@ -394,8 +394,9 @@ mod inventory_tests {
     fn grid_separators_and_bevels_keep_their_pixel_width() {
         let mut f = Frame::default();
         for step in 10..=80 {
-            f.snap = step as f32 / 20.0;
-            let pixels = |v: Vec2| (v * f.snap).round();
+            let snap = step as f32 / 20.0;
+            f.snap = snap;
+            let pixels = |v: Vec2| (v * snap).round();
             let line = Vec2::splat(f.snap.round());
             for origin in [Vec2::new(59., 112.), Vec2::new(1554.25, 28.5)] {
                 for i in 0..12 {
@@ -406,6 +407,38 @@ mod inventory_tests {
                     assert_eq!(pixels(next) - pixels(at + size), line);
                     assert_eq!(pixels(at + f.hairline()) - pixels(at), line);
                     assert_eq!(pixels(at + size) - pixels(at + (size - f.hairline())), line);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dragged_grid_cells_keep_constant_size_and_lockstep() {
+        let mut f = Frame::default();
+        let grid_offset = Vec2::new(GRID_AT.x, 66.0);
+        for step in 10..=80 {
+            let snap = step as f32 / 20.0;
+            f.snap = snap;
+            let pixels = |v: Vec2| (v * snap).round();
+            let mut expected: Option<Vec<(Vec2, Vec2)>> = None;
+            for k in 0..40 {
+                let raw = Vec2::new(59.0 + k as f32 * 0.37, 112.0 + k as f32 * 0.29);
+                let prev = f.set_snap_origin(raw);
+                let origin = f.snap_point(raw);
+                let origin_px = pixels(origin);
+                let mut layout = Vec::with_capacity(SHOP_COLS * SHOP_ROWS);
+                for row in 0..SHOP_ROWS {
+                    for col in 0..SHOP_COLS {
+                        let pos = raw + grid_offset + Vec2::new(col as f32, row as f32) * GRID;
+                        let (at, size) = grid_rect(&f, pos, Vec2::splat(GRID));
+                        layout.push((pixels(at) - origin_px, pixels(size)));
+                    }
+                }
+                f.restore_snap_origin(prev);
+                if let Some(ref want) = expected {
+                    assert_eq!(&layout, want, "cell layout shifted at snap={} step={k}", f.snap);
+                } else {
+                    expected = Some(layout);
                 }
             }
         }
@@ -3000,30 +3033,71 @@ impl Ui {
         {
             self.load_meshes(gfx, models);
         }
-        self.draw_sheet(gfx, f, hero, &stats, dpi);
+        let snap_window = |f: &mut Frame, at: Option<Vec2>, draw: &mut dyn FnMut(&mut Frame)| {
+            let prev = at.and_then(|p| f.set_snap_origin(p));
+            draw(f);
+            f.restore_snap_origin(prev);
+        };
+        let sheet_at = self.at("0-131");
+        snap_window(f, sheet_at, &mut |f| {
+            self.draw_sheet(gfx, f, hero, &stats, dpi);
+        });
         if let Some((feet, alt)) = self.figure() {
             figure(gfx, f, effects, feet, alt);
         }
-        self.view_window(gfx, f, dpi);
+        let view_at = self.at("0-258");
+        snap_window(f, view_at, &mut |f| {
+            self.view_window(gfx, f, dpi);
+        });
         if let Some(feet) = self.view_figure() {
             view_figure(gfx, f, effects, feet);
         }
 
         if self.bag {
-            self.bag_window(gfx, f, hero, dpi);
+            let bag_at = self.at("0-153");
+            snap_window(f, bag_at, &mut |f| {
+                self.bag_window(gfx, f, hero, dpi);
+            });
         }
 
-        self.team_window(gfx, f, dpi);
-        self.trade_window(gfx, f, dpi, now);
-        self.shop_window(gfx, f, dpi);
-        self.bank_window(gfx, f, dpi, now);
-        self.booth_window(gfx, f, dpi, now);
+        let team_at = self.at("0-141");
+        snap_window(f, team_at, &mut |f| {
+            self.team_window(gfx, f, dpi);
+        });
+        let trade_at = self.at("0-137");
+        snap_window(f, trade_at, &mut |f| {
+            self.trade_window(gfx, f, dpi, now);
+        });
+        let shop_at = self.at("0-152");
+        snap_window(f, shop_at, &mut |f| {
+            self.shop_window(gfx, f, dpi);
+        });
+        let bank_at = self.at("0-bank");
+        snap_window(f, bank_at, &mut |f| {
+            self.bank_window(gfx, f, dpi, now);
+        });
+        let booth_at = self.at("0-booth");
+        snap_window(f, booth_at, &mut |f| {
+            self.booth_window(gfx, f, dpi, now);
+        });
         self.broadcast_banner(gfx, f, effects, models.0, dpi, now);
-        self.broadcast_window(gfx, f, dpi, now);
-        self.face_window(gfx, f, dpi);
-        self.noble_window(gfx, f, hero.body <= 2, dpi, now);
+        let broadcast_at = self.at("0-broadcast");
+        snap_window(f, broadcast_at, &mut |f| {
+            self.broadcast_window(gfx, f, dpi, now);
+        });
+        let face_at = self.at("0-212");
+        snap_window(f, face_at, &mut |f| {
+            self.face_window(gfx, f, dpi);
+        });
+        let noble_at = self.at("0-noble");
+        snap_window(f, noble_at, &mut |f| {
+            self.noble_window(gfx, f, hero.body <= 2, dpi, now);
+        });
         self.npc_dialog_window(gfx, f, dpi, now);
-        self.subclass_window(gfx, f, dpi);
+        let sub_at = self.at("0-594");
+        snap_window(f, sub_at, &mut |f| {
+            self.subclass_window(gfx, f, dpi);
+        });
         self.tree_window(gfx, f, hero, dpi);
         self.whisper_windows(gfx, f, dpi, now);
         if self.big_map {
@@ -4357,6 +4431,7 @@ impl Ui {
             w.offset = w.offset.clamp(-home, limit);
             let first = self.hot.len();
             self.offsets.insert("2232", self.whispers[i].offset);
+            let prev = self.at("0-2232").and_then(|at| f.set_snap_origin(at));
             self.control_as(gfx, f, "0-2232", Some("csbottombg"), false);
             for (key, section) in [
                 ("2232-2234", "cssend"),
@@ -4406,6 +4481,7 @@ impl Ui {
             for (key, ..) in &mut self.hot[first..] {
                 key.push_str(&format!("#{i}"));
             }
+            f.restore_snap_origin(prev);
         }
         self.offsets.remove("2232");
     }
@@ -4859,7 +4935,8 @@ impl Ui {
             y += 28.0 + rows.len().saturating_sub(1) as f32 * line_h;
         }
         let h = y + BOTTOM_PAD;
-        let origin = Vec2::new(((self.screen.x - W) * 0.5).round(), 0.0);
+        let origin = Vec2::new((self.screen.x - W) * 0.5, 0.0);
+        let prev = f.set_snap_origin(origin);
 
         if let Some(path) = self.picture("dialog23", 0).map(str::to_owned) {
             // Keep the ends of CDlgTask's 544×200 source rectangle at their native size.
@@ -4983,6 +5060,7 @@ impl Ui {
                 self.down.as_deref() == Some("173-1549"),
             );
         }
+        f.restore_snap_origin(prev);
     }
 
     pub fn team_roster(&mut self, roster: Vec<net::TeamMember>, rules: net::TeamRules, me: u32) {
@@ -6374,7 +6452,13 @@ impl Ui {
         let room = size - 2.0 * ITEM_PAD;
         if is_arrow(id) {
             let shown = room - Vec2::new(0.0, 2.0 * ARROW_MARGIN);
-            f.quad(path, (at + (size - shown) / 2.0).round(), shown, uv, WHITE);
+            f.quad(
+                path,
+                f.snap_point(at + (size - shown) / 2.0),
+                shown,
+                uv,
+                WHITE,
+            );
             return;
         }
         let fit = room / picture;
@@ -6390,7 +6474,7 @@ impl Ui {
         let shown = picture * fit[long] * zoom;
         let mut seen = shown;
         seen[long] = shown[long].min(room[long]);
-        let pos = (at + (size - seen) / 2.0).round();
+        let pos = f.snap_point(at + (size - seen) / 2.0);
         let kept = seen[long] / shown[long];
         let (u0, u1) = (
             uv[long] + (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0,
@@ -6691,7 +6775,7 @@ impl Ui {
                 gfx,
                 f,
                 stack.id,
-                self.mouse - size / 2.0,
+                f.snap_point(self.mouse - size / 2.0),
                 size,
                 -DRAGGED_NEARER,
             );

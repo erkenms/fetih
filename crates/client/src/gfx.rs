@@ -153,6 +153,9 @@ pub struct Frame {
     pub role: RoleMesh,
     /// Pixels to a unit, if quads are to start and end on whole pixels.
     pub snap: f32,
+    /// Active window origin `(logical, physical)`. Rounding relative to it keeps
+    /// internal cell sizes, borders, and item boxes constant while dragging.
+    snap_origin: Option<(Vec2, Vec2)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -185,6 +188,7 @@ impl Frame {
         self.tex_buf.clear();
         self.has_3d = false;
         self.ground = None;
+        self.snap_origin = None;
     }
 
     #[inline]
@@ -251,12 +255,26 @@ impl Frame {
         self.quad(texture, pos, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
     }
 
+    /// Locks pixel snapping relative to `at` (snapped to a whole pixel), returning the previous origin.
+    pub fn set_snap_origin(&mut self, at: Vec2) -> Option<(Vec2, Vec2)> {
+        let prev = self.snap_origin;
+        self.snap_origin = (self.snap > 0.0).then(|| (at, (at * self.snap).round()));
+        prev
+    }
+
+    pub fn restore_snap_origin(&mut self, prev: Option<(Vec2, Vec2)>) {
+        self.snap_origin = prev;
+    }
+
     pub fn snap_point(&self, p: Vec2) -> Vec2 {
-        if self.snap > 0.0 {
-            (p * self.snap).round() / self.snap
-        } else {
-            p
+        if self.snap <= 0.0 {
+            return p;
         }
+        let px = match self.snap_origin {
+            Some((logical, origin_px)) => origin_px + ((p - logical) * self.snap + 1e-3).round(),
+            None => (p * self.snap).round(),
+        };
+        px / self.snap
     }
 
     pub fn snap_rect(&self, pos: Vec2, size: Vec2) -> (Vec2, Vec2) {

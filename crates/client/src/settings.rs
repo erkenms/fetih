@@ -379,8 +379,7 @@ impl Window {
         let at = self
             .at
             .unwrap_or((screen - size) / 2.)
-            .clamp(Vec2::ZERO, (screen - size).max(Vec2::ZERO))
-            .round();
+            .clamp(Vec2::ZERO, (screen - size).max(Vec2::ZERO));
         Some((at, size))
     }
 
@@ -559,6 +558,7 @@ impl Game {
         let Some((at, size)) = w.bounds(screen) else {
             return;
         };
+        let prev = self.hud_frame.set_snap_origin(at);
         w.board.begin();
         w.at = Some(at);
         let mut p = Panel {
@@ -720,6 +720,7 @@ impl Game {
                 );
             }
         }
+        self.hud_frame.restore_snap_origin(prev);
     }
 }
 

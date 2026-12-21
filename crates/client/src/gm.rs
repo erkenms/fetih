@@ -1767,6 +1767,7 @@ impl Game {
                 Vec2::new(60.0 - WINDOW, 0.0),
                 (screen - 40.0).max(Vec2::splat(60.0)),
             );
+            let prev = f.set_snap_origin(at);
             let mut p = Panel {
                 ui: &self.ui,
                 gfx,
@@ -1781,6 +1782,7 @@ impl Game {
                 WINDOW
             };
             p.rows(WINS[n].1, at, width, rows, close, grip);
+            f.restore_snap_origin(prev);
         }
         self.gm.choices = choices;
         if self.gm.picker == Some(Picker::Map) {

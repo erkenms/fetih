@@ -234,6 +234,7 @@ impl Ui {
         if at != origin {
             *self.offsets.entry("noble").or_default() += at - origin;
         }
+        f.set_snap_origin(at);
         let pos = |x, y| at + Vec2::new(x, y);
         self.controls.get_mut("0-noble").unwrap().size = size;
         self.hot
