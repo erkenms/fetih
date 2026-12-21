@@ -312,6 +312,8 @@ pub struct Hero {
     /// Charges rather than gallops while mounted with vigor.
     charge: bool,
     queued_turn: Option<f32>,
+    /// Cast animation drawn over movement without stopping the hero (e.g. BloodyScythe).
+    cast_anim: Option<(u32, f64, f32)>,
     foot: usize,
     lift: f32,
     ground: f32,
@@ -398,6 +400,7 @@ impl Hero {
             queued_jump: None,
             charge: false,
             queued_turn: None,
+            cast_anim: None,
             foot: 0,
             lift: 0.0,
             ground: 0.0,
@@ -553,6 +556,31 @@ impl Hero {
             _ => self.held(self.last_update),
         };
         acting || self.ordered()
+    }
+
+    /// Whether the hero is held in an action that stops a moving cast (jumping, dashing, attacking).
+    pub fn busy_in_place(&self) -> bool {
+        match self.act {
+            Act::Stand { .. } | Act::Move { .. } => false,
+            Act::Gesture { action, .. } => gesture_loop(action).is_none(),
+            _ => self.held(self.last_update),
+        }
+    }
+
+    /// Plays a cast animation over movement without stopping the hero.
+    pub fn cast_overlay(
+        &mut self,
+        now: f64,
+        action: u32,
+        vfs: &Vfs,
+        db: &RoleDb,
+        model: &mut Model,
+    ) -> f32 {
+        self.last_battle = Some(now);
+        let frames = model.frames(vfs, db, action) as f32;
+        let ms = frames * ATTACK_FRAME_MS;
+        self.cast_anim = Some((action, now, ms));
+        ms
     }
 
     /// Whether what it does won't let it go yet.
@@ -1721,6 +1749,11 @@ impl Hero {
                 912,
                 (((now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames)) as f32).max(0.0),
             )
+        } else if let Some((action, start, ms)) = self.cast_anim
+            && matches!(self.act, Act::Move { .. })
+            && now - start < f64::from(ms)
+        {
+            (action, ((now - start) as f32 / ATTACK_FRAME_MS).max(0.0))
         } else {
             match self.act {
                 Act::Stand { since } => {

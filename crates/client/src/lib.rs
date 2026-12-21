@@ -1951,8 +1951,14 @@ impl Game {
         } else {
             self.hero.cell
         };
+        let moving_cast = skill::casts_while_moving(id);
+        let busy = if moving_cast {
+            self.hero.busy_in_place()
+        } else {
+            self.hero.busy()
+        };
         if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
-            || (self.hero.busy() && !airborne_throw && airborne_dash.is_none())
+            || (busy && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
             || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
@@ -2133,6 +2139,11 @@ impl Game {
         let hero_start_pos = self.hero.pos;
         let hero_start_lift = self.hero.lift();
         let mut dest = None;
+        let cast_facing = if id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos {
+            role::facing(cast_to - self.hero.pos)
+        } else {
+            self.hero.facing()
+        };
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(sort, self.hero.cell, cell);
             dest = Some(dash.0);
@@ -2141,6 +2152,13 @@ impl Game {
                 .dash(now, to, dash, action, &self.vfs, &self.db, &mut self.model);
             root = root.max(f64::from(ms));
             ms
+        } else if moving_cast && self.hero.is_moving() {
+            if action > 0 {
+                self.hero
+                    .cast_overlay(now, action, &self.vfs, &self.db, &mut self.model)
+            } else {
+                0.0
+            }
         } else if action > 0 {
             self.hero
                 .cast(now, cast_to, action, root, &self.vfs, &self.db, &mut self.model)
@@ -2256,7 +2274,7 @@ impl Game {
             aim,
             from: hero_start_pos,
             lift: hero_start_lift,
-            facing: self.hero.facing(),
+            facing: cast_facing,
             start: now,
             flight,
             land,
@@ -3529,7 +3547,7 @@ impl Game {
                     chase = Some((cell, reach));
                 }
                 (true, Some(_), Some(_)) if self.aim_valid(aim) => {
-                    if now >= self.next_cast {
+                    if now >= self.next_cast && !skill::casts_while_moving(id) {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
@@ -9745,11 +9763,19 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_east, 50.0));
     game.update(100.0);
     assert_eq!(game.casts.len(), 1);
-    assert!(game.hero.mounted);
+    assert!(
+        game.hero.mounted && game.hero.is_moving() && game.hero.charging(),
+        "Bloody Scythe must not halt or interrupt a mounted charge"
+    );
     let east_facing = game.casts[0].facing;
     assert!(
         (east_facing - role::facing(aim_east - pos_before)).abs() < 1.0,
         "expected mouse-aimed facing (got {east_facing})"
+    );
+    game.update(150.0);
+    assert!(
+        game.hero.pos.distance(pos_before) > 1.0,
+        "hero must keep advancing right after casting"
     );
 
     // Wait for cast to finish and aim West with the mouse without moving West first.
