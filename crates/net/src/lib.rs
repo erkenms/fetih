@@ -337,6 +337,32 @@ pub const WORLD_CHAT: u8 = 6;
 pub const GHOST_CHAT: u8 = 7;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
+/// Broadcast queue rules: silver costs, queue paging, length limit, and release interval.
+pub const BROADCAST_COST: u32 = 10_000;
+pub const BROADCAST_URGENT_COST: u32 = 10_000;
+pub const BROADCAST_TOP_COST: u32 = 30_000;
+pub const BROADCAST_URGENT_ADVANCE: usize = 5;
+pub const BROADCAST_PAGE_SIZE: usize = 10;
+pub const BROADCAST_MAX_CHARS: usize = 80;
+pub const BROADCAST_INTERVAL_MS: f64 = 60_000.0;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct BroadcastEntry {
+    pub id: u32,
+    pub position: u32,
+    pub sender: String,
+    pub addition: u32,
+    pub body: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum BroadcastAct {
+    QueryAll { page: u32 },
+    QueryMine { page: u32 },
+    Send { body: String },
+    Urgent { id: u32 },
+    UrgentTop { id: u32 },
+}
 /// `CDlgTrade`'s grid: 4 × 5.
 pub const TRADE_SLOTS: usize = 20;
 /// NPC dialog option id that closes the dialog.
@@ -734,6 +760,7 @@ pub enum Up {
         to: String,
         body: String,
     },
+    Broadcast(BroadcastAct),
     /// Rise at the map’s revive point.
     Revive,
     /// Asks hero `hero` to trade, or agrees to its asking.
@@ -1301,6 +1328,23 @@ pub enum Down {
     Cells {
         map: MapId,
         changes: Vec<(Cell, bool)>,
+    },
+    BroadcastPage {
+        mine: bool,
+        page: u32,
+        total: u32,
+        entries: Vec<BroadcastEntry>,
+    },
+    BroadcastQueued {
+        rank: u32,
+    },
+    BroadcastPromoted {
+        rank: u32,
+        top: bool,
+    },
+    BroadcastLast {
+        from: String,
+        body: String,
     },
     EditError(String),
 }

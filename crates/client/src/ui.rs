@@ -23,6 +23,7 @@ use crate::world::World;
 
 mod bank;
 mod booth;
+mod broadcast;
 pub mod bar;
 pub mod cards;
 mod face;
@@ -199,10 +200,11 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 13] = [
+const GROUPS: [(&str, &[&str]); 14] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("booth", &["booth"]),
+    ("broadcast", &["broadcast"]),
     ("212", &["212"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("258", &["258"]),
@@ -2047,6 +2049,8 @@ pub struct Ui {
     exit: bool,
     pub trade: Option<Trade>,
     pub trade_acts: Vec<TradeAct>,
+    broadcast: broadcast::BroadcastUi,
+    pub broadcast_acts: Vec<net::BroadcastAct>,
     /// The Trade button is waiting for a hero to be clicked.
     pub picking_trader: bool,
     /// The View button (`580-4168`) is waiting for a hero to be clicked.
@@ -2203,6 +2207,7 @@ impl Ui {
         }
         Self::register_view_controls(&mut controls);
         Self::register_booth_controls(&mut controls);
+        Self::register_broadcast_controls(&mut controls);
         for (key, x, y, w, h) in [
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
@@ -2504,6 +2509,8 @@ impl Ui {
             exit: false,
             trade: None,
             trade_acts: Vec::new(),
+            broadcast: Default::default(),
+            broadcast_acts: Vec::new(),
             picking_trader: false,
             picking_view: false,
             picking_team: None,
@@ -3009,6 +3016,8 @@ impl Ui {
         self.shop_window(gfx, f, dpi);
         self.bank_window(gfx, f, dpi, now);
         self.booth_window(gfx, f, dpi, now);
+        self.broadcast_banner(gfx, f, effects, models.0, dpi, now);
+        self.broadcast_window(gfx, f, dpi, now);
         self.face_window(gfx, f, dpi);
         self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         self.npc_dialog_window(gfx, f, dpi, now);
@@ -3660,6 +3669,9 @@ impl Ui {
         {
             return;
         }
+        if self.close_broadcast_confirm() {
+            return;
+        }
         if self.npc_dialog.is_some() {
             self.close_npc_dialog();
             self.npc_replies.push((net::CLOSE_OPTION, String::new()));
@@ -3670,6 +3682,8 @@ impl Ui {
             self.close_face();
         } else if self.booth_visible() {
             self.dismiss_booth_window();
+        } else if self.broadcast_open() {
+            self.close_broadcast();
         } else if self.shop_open() {
             self.close_shop();
         } else if self.view_equip.take().is_some() {
@@ -4190,6 +4204,11 @@ impl Ui {
             }
             None => (self.outgoing_channel(), String::new(), body.to_string()),
         };
+        if channel == Channel::Broadcast {
+            self.prompt_broadcast_send(&body);
+            self.chat_input.clear();
+            return true;
+        }
         if channel != Channel::Whisper {
             self.chat_bubble = Some((body.clone(), now));
         }
@@ -7381,6 +7400,10 @@ impl Ui {
         }
         if key.starts_with("booth-") {
             self.booth_click(key);
+            return Hit::Click;
+        }
+        if key.starts_with("broadcast-") {
+            self.broadcast_click(key);
             return Hit::Click;
         }
         if let (Some(k), Some(id)) = (

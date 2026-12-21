@@ -16,6 +16,7 @@ use tq::map::DMap;
 use crate::db::Db;
 
 mod booth;
+mod broadcast;
 mod edit;
 mod fight;
 mod guard;
@@ -621,6 +622,7 @@ pub struct World {
     vfs: Vfs,
     db: Db,
     donors: Vec<net::Donor>,
+    broadcasts: broadcast::Broadcasts,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
@@ -703,6 +705,7 @@ impl World {
         let mut world = Self {
             vfs,
             donors: db.donors()?,
+            broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
             db,
             kinds,
             spawns,
@@ -1181,6 +1184,7 @@ impl World {
         player.tell(Down::Entered(map));
         player.tell(Down::Portals(self.portals(map)));
         self.send_nobility(&player);
+        self.send_last_broadcast(&player);
         if player.hero.role.commands() {
             player.tell(self.editable(map));
         }
@@ -1416,6 +1420,7 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
+        self.tick_broadcasts(now);
         let expired: Vec<_> = self
             .players
             .iter()
@@ -3139,7 +3144,7 @@ impl World {
                             q.tell(said);
                         }
                     }
-                    net::BROADCAST_CHAT | net::WORLD_CHAT => {
+                    net::WORLD_CHAT => {
                         for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
                             q.tell(said.clone());
                         }
@@ -3158,6 +3163,7 @@ impl World {
                     _ => {}
                 }
             }
+            Up::Broadcast(act) => self.handle_broadcast(conn, act),
             Up::NpcTalk(npc_id) => {
                 let Some(npc) = self.npcs.get(&npc_id) else {
                     return;
@@ -8575,5 +8581,112 @@ mod tests {
         world.handle(1, Up::Move { cell, step });
         world.players.get_mut(&1).unwrap().jump.as_mut().unwrap().2 = 0.0;
         assert_eq!(cut(&mut world, from + way * 3), to);
+    }
+
+    #[test]
+    fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let alice = join(&mut world, 1, "Alice");
+        let bob = join(&mut world, 2, "Bob");
+        world.players.get_mut(&1).unwrap().hero.silver = 100_000;
+        world.players.get_mut(&2).unwrap().hero.silver = 100_000;
+        // No level restriction: level 1 hero can broadcast immediately.
+        world.players.get_mut(&1).unwrap().hero.level = 1;
+
+        for i in 0..7 {
+            world.handle(
+                2,
+                Up::Broadcast(net::BroadcastAct::Send {
+                    body: format!("Bob {i}"),
+                }),
+            );
+        }
+        world.handle(
+            1,
+            Up::Broadcast(net::BroadcastAct::Send {
+                body: "Alice msg".into(),
+            }),
+        );
+        assert_eq!(world.players[&1].hero.silver, 90_000);
+        let (_, total, page) = world.broadcasts.page(0, None);
+        assert_eq!(total, 8);
+        let alice_id = page[7].id;
+        assert_eq!(page[7].position, 7);
+
+        let persisted = world.db.broadcasts().unwrap();
+        assert_eq!(persisted.len(), 8);
+        assert_eq!(persisted[7].body, "Alice msg");
+
+        // Urgent +5 moves from rank 8 (pos 7) to rank 3 (pos 2) for 10,000 silver.
+        world.handle(1, Up::Broadcast(net::BroadcastAct::Urgent { id: alice_id }));
+        assert_eq!(world.players[&1].hero.silver, 80_000);
+        let (_, _, page) = world.broadcasts.page(0, None);
+        assert_eq!(page[2].id, alice_id);
+        assert_eq!(page[2].addition, 10_000);
+
+        // Urgent top moves to rank 1 (pos 0) for 30,000 silver.
+        world.handle(
+            1,
+            Up::Broadcast(net::BroadcastAct::UrgentTop { id: alice_id }),
+        );
+        assert_eq!(world.players[&1].hero.silver, 50_000);
+        let (_, _, page) = world.broadcasts.page(0, None);
+        assert_eq!(page[0].id, alice_id);
+        assert_eq!(page[0].addition, 40_000);
+
+        // Non-owner cannot promote Alice's broadcast.
+        world.handle(
+            2,
+            Up::Broadcast(net::BroadcastAct::UrgentTop { id: alice_id }),
+        );
+        assert_eq!(world.players[&2].hero.silver, 30_000);
+
+        // First tick releases Alice's message to everyone.
+        world.tick_broadcasts(1_000.0);
+        for rx in [&alice, &bob] {
+            assert!(rx.try_iter().any(|m| matches!(
+                m,
+                Down::Said {
+                    channel: net::BROADCAST_CHAT,
+                    from,
+                    body,
+                    ..
+                } if from == "Alice" && body == "Alice msg"
+            )));
+        }
+
+        // Next release waits 60s.
+        world.tick_broadcasts(59_000.0);
+        assert_eq!(world.broadcasts.page(0, None).1, 7);
+        world.tick_broadcasts(61_000.0);
+        assert_eq!(world.broadcasts.page(0, None).1, 6);
+    }
+
+    #[test]
+    fn broadcast_rejects_empty_too_long_and_poor() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let rx = join(&mut world, 1, "Hero");
+        world.players.get_mut(&1).unwrap().hero.silver = 9_999;
+        world.handle(
+            1,
+            Up::Broadcast(net::BroadcastAct::Send { body: "   ".into() }),
+        );
+        world.handle(
+            1,
+            Up::Broadcast(net::BroadcastAct::Send {
+                body: "x".repeat(net::BROADCAST_MAX_CHARS + 1),
+            }),
+        );
+        world.handle(
+            1,
+            Up::Broadcast(net::BroadcastAct::Send { body: "Hi".into() }),
+        );
+        assert_eq!(world.broadcasts.page(0, None).1, 0);
+        assert_eq!(world.players[&1].hero.silver, 9_999);
+        assert!(rx.try_iter().any(|m| matches!(m, Down::Notice(_))));
     }
 }

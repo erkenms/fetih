@@ -1008,6 +1008,15 @@ impl Game {
                 }
             }
             Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
+            Down::BroadcastPage {
+                mine,
+                page,
+                total,
+                entries,
+            } => self.ui.broadcast_page(mine, page, total, entries),
+            Down::BroadcastQueued { rank } => self.ui.broadcast_queued(rank),
+            Down::BroadcastPromoted { rank, top } => self.ui.broadcast_promoted(rank, top),
+            Down::BroadcastLast { from, body } => self.ui.broadcast_last(&from, &body),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
             Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
             Down::Donated(id, total) => {
@@ -1576,6 +1585,10 @@ impl Game {
                 to,
                 body,
             } => {
+                if channel == net::BROADCAST_CHAT {
+                    self.ui.broadcast_receive(&from, &body, now);
+                    return;
+                }
                 let talk = self.ui.hear(channel, &from, &to, &body);
                 if let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
                     if talk {
@@ -1974,6 +1987,9 @@ impl Game {
         }
         for act in self.ui.booth_acts.drain(..) {
             o.send(Up::Booth(act));
+        }
+        for act in self.ui.broadcast_acts.drain(..) {
+            o.send(Up::Broadcast(act));
         }
         if let Some(face) = self.ui.face_pick.take() {
             o.send(Up::SetFace(face));

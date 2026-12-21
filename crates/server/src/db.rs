@@ -29,6 +29,44 @@ impl Db {
             .collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
+        let mut stmt = self.0.prepare(
+            "SELECT id, position, sender, addition, body FROM broadcast ORDER BY position ASC",
+        )?;
+        Ok(stmt
+            .query_map([], |row| {
+                Ok(net::BroadcastEntry {
+                    id: row.get(0)?,
+                    position: row.get(1)?,
+                    sender: row.get(2)?,
+                    addition: row.get(3)?,
+                    body: row.get(4)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn replace_broadcasts(&self, rows: &[net::BroadcastEntry]) -> Result<()> {
+        let tx = self.0.unchecked_transaction()?;
+        tx.execute("DELETE FROM broadcast", [])?;
+        {
+            let mut insert = tx.prepare_cached(
+                "INSERT INTO broadcast (id, position, sender, body, addition) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for (pos, entry) in rows.iter().enumerate() {
+                insert.execute(params![
+                    entry.id,
+                    pos as u32,
+                    entry.sender,
+                    entry.body,
+                    entry.addition
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn publish_status(&self, online: usize) -> Result<()> {
         self.0.execute(
             "INSERT OR REPLACE INTO game_status VALUES (1, ?, unixepoch())",

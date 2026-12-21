@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 11;
+const SCHEMA: i64 = 12;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -142,6 +142,13 @@ pub fn open(path: &Path) -> Result<Connection> {
             id INTEGER PRIMARY KEY CHECK(id=1),
             online INTEGER NOT NULL,
             updated INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS broadcast (
+            id INTEGER PRIMARY KEY,
+            position INTEGER NOT NULL,
+            sender TEXT NOT NULL,
+            body TEXT NOT NULL,
+            addition INTEGER NOT NULL DEFAULT 0
         );
         PRAGMA user_version = {SCHEMA};"
     ))?;
