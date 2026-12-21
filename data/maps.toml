@@ -4,6 +4,7 @@
 # portal's cell, the map it leads to, and the cell it lands on. `air`: the haze (rgba) over its
 # back layers, how dark the ground's shadow falls on them, the sun's direction on screen, and
 # the cells where sunbeams break through. `leaves`: heroes arrive in sunlight and blown leaves.
+# `chasm`: the ground breaks up over the void as they arrive, and the map's own rises.
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
@@ -376,6 +377,7 @@ delay = 5
 [ape_city]
 art = "canyon"
 clouds = true
+chasm = true
 revive = { map = "ape_city", at = [566, 565] }
 exits = [
     { at = [376, 8], to = "twin_city", land = [524, 807] },

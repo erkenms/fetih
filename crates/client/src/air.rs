@@ -7,7 +7,8 @@ use data::{Air, Sandstorm};
 use glam::{DVec2, IVec2, Quat, Vec2, Vec3};
 use tq::tex::Rgba;
 
-use crate::gfx::{Frame, Gfx, Soft, Vertex};
+use crate::chasm::{self, Slabs};
+use crate::gfx::{Camera, Frame, Gfx, Soft, Vertex};
 
 const HAZE: &str = "air haze";
 const MOTE: &str = "air mote";
@@ -216,14 +217,20 @@ pub enum Gust {
     Sand,
     /// Sunlight and leaves.
     Leaves,
+    /// The void the ground breaks up over.
+    Chasm,
 }
 
 /// The gust a hero arrives in: it sweeps over the view left behind, and as it passes on
-/// downwind, the new one comes out of it.
+/// downwind, the new one comes out of it. In a chasm, `chasm.rs` draws both.
 pub struct Front {
     pub gust: Gust,
     landed: f64,
     opens: f64,
+    /// Where the hero landed, in the world.
+    at: Vec2,
+    /// How the view left behind is cut up.
+    cut: Option<chasm::Cut>,
     /// Whether the renderer has kept the view left behind.
     pub kept: bool,
 }
@@ -232,9 +239,11 @@ impl Front {
     /// The last leaves are still falling a while after the view has cleared.
     const FALL_MS: f64 = 3400.0;
 
-    pub fn new(gust: Gust, now: f64) -> Self {
+    pub fn new(gust: Gust, at: Vec2, now: f64) -> Self {
         let mut front = Self {
             gust,
+            at,
+            cut: None,
             landed: now,
             opens: now,
             kept: false,
@@ -247,6 +256,7 @@ impl Front {
         match self.gust {
             Gust::Sand => 420.0,
             Gust::Leaves => 480.0,
+            Gust::Chasm => 900.0,
         }
     }
 
@@ -254,6 +264,7 @@ impl Front {
         match self.gust {
             Gust::Sand => 1500.0,
             Gust::Leaves => 2100.0,
+            Gust::Chasm => 2480.0,
         }
     }
 
@@ -263,7 +274,7 @@ impl Front {
             self.opens = self.opens.max(now);
         }
         let gone = match self.gust {
-            Gust::Sand => self.whole_ms(),
+            Gust::Sand | Gust::Chasm => self.whole_ms(),
             Gust::Leaves => Self::FALL_MS,
         };
         now < self.landed + gone
@@ -276,6 +287,33 @@ impl Front {
             part(self.landed, self.landed + self.gather_ms()),
             part(self.opens, self.landed + self.whole_ms()),
         ]
+    }
+
+    /// The ground in slabs over the void, on a screen `size` px big, for a hero at `hero` in
+    /// the world; `hold` as in `chasm::slabs`.
+    pub fn slabs(
+        &mut self,
+        camera: &Camera,
+        size: Vec2,
+        hero: Vec2,
+        hold: bool,
+        now: f64,
+    ) -> Option<Slabs> {
+        if self.gust != Gust::Chasm {
+            return None;
+        }
+        let on_screen = |p: Vec2| (p - camera.origin) * camera.scale;
+        let cut = chasm::Cut {
+            land: on_screen(self.at),
+            // Room for a hero, and few across a view zoomed out.
+            unit: (size.y * 0.2).max(150.0 * camera.scale),
+        };
+        let old = *self.cut.get_or_insert(cut);
+        let times = chasm::Times {
+            now: now - self.landed,
+            opens: self.opens - self.landed,
+        };
+        Some(chasm::slabs(size, old, cut, on_screen(hero), times, hold))
     }
 
     /// Over the finished world, `view` big in the interface's units: maple leaves tumble by on
@@ -501,13 +539,13 @@ fn tint(c: [f32; 3], a: f32) -> [f32; 4] {
     [c[0], c[1], c[2], a]
 }
 
-fn smooth(from: f32, to: f32, x: f32) -> f32 {
+pub fn smooth(from: f32, to: f32, x: f32) -> f32 {
     let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// A steady random number in `0..1` for `(i, k)`.
-fn hash(i: u32, k: u32) -> f32 {
+pub fn hash(i: u32, k: u32) -> f32 {
     let mut x = i.wrapping_mul(0x9E37_79B9) ^ k.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 16;
     x = x.wrapping_mul(0x7FEB_352D);

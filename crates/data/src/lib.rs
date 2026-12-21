@@ -173,6 +173,8 @@ pub struct Map {
     pub sandstorm: Option<Sandstorm>,
     /// Heroes arrive in sunlight and blown leaves.
     pub leaves: bool,
+    /// Heroes arrive over the void, as the ground breaks up and the map's own rises.
+    pub chasm: bool,
     pub music: Vec<MusicRegion>,
     pub titles: Vec<TitleRegion>,
     pub revive: Option<Place>,
@@ -1538,6 +1540,8 @@ struct RawMap {
     #[serde(default)]
     leaves: bool,
     #[serde(default)]
+    chasm: bool,
+    #[serde(default)]
     music: Vec<MusicRegion>,
     #[serde(default)]
     titles: Vec<TitleRegion>,
@@ -1734,6 +1738,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             clouds: m.clouds,
             sandstorm: m.sandstorm.clone(),
             leaves: m.leaves,
+            chasm: m.chasm,
             music: m.music.clone(),
             titles: m.titles.clone(),
             cells: m.cells(key)?,

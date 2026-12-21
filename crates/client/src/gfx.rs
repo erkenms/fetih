@@ -9,6 +9,9 @@ use glam::Vec2;
 use tq::Vfs;
 use wgpu::util::DeviceExt;
 
+use crate::air::Gust;
+use crate::chasm::{Corner, Slabs};
+
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
@@ -821,6 +824,9 @@ pub struct Gfx {
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     finish_1x: wgpu::RenderPipeline,
+    slab: wgpu::RenderPipeline,
+    slab_1x: wgpu::RenderPipeline,
+    slab_corners: wgpu::Buffer,
     cloud_shade: wgpu::TextureView,
     cloud_shade_pipeline: wgpu::RenderPipeline,
     water_sky: wgpu::TextureView,
@@ -850,7 +856,9 @@ pub struct Gfx {
     pub blur: f32,
     /// The gust a hero arrives in: how far it has come over the view left behind, and how far
     /// it has passed on over the new one.
-    pub front: Option<(crate::air::Gust, [f32; 2])>,
+    pub front: Option<(Gust, [f32; 2])>,
+    /// The ground in slabs, in an arrival over a chasm.
+    pub slabs: Option<Slabs>,
     /// Whether the last frame's world is still in its target, rather than drawn straight out.
     finished: bool,
     /// Role cut-outs without alpha to coverage.
@@ -1580,6 +1588,58 @@ impl Gfx {
             COLOR,
         );
         let finish_1x = screen_pass(&finish_src, &finish_layouts, 1, false, false, "fs", COLOR);
+        let slab_pass = |samples| {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Slabs"),
+                source: wgpu::ShaderSource::Wgsl(finish_src.as_str().into()),
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: None,
+                bind_group_layouts: &finish_layouts,
+                push_constant_ranges: &[],
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("Slabs"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_slab"),
+                    compilation_options: Default::default(),
+                    buffers: &[wgpu::VertexBufferLayout {
+                        array_stride: size_of::<Corner>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Float32x2, 2 => Float32x4, 3 => Float32
+                        ],
+                    }],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_slab"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: COLOR,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState {
+                    count: samples,
+                    ..Default::default()
+                },
+                multiview: None,
+                cache: None,
+            })
+        };
+        let (slab, slab_1x) = (slab_pass(SAMPLES), slab_pass(1));
+        let slab_corners = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Slabs"),
+            size: 16,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let cached_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -1716,6 +1776,9 @@ impl Gfx {
             targets: None,
             finish,
             finish_1x,
+            slab,
+            slab_1x,
+            slab_corners,
             cloud_shade,
             cloud_shade_pipeline,
             water_sky,
@@ -1737,6 +1800,7 @@ impl Gfx {
             now: 0.0,
             blur: 0.0,
             front: None,
+            slabs: None,
             finished: false,
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
@@ -2106,6 +2170,36 @@ impl Gfx {
         targets.left = self.finished.then_some(left);
     }
 
+    /// Whether the view left behind is still to be seen.
+    pub fn keeps_view(&self) -> bool {
+        self.targets.as_ref().is_some_and(|t| t.left.is_some())
+    }
+
+    /// The world's last touch, over the whole of `pass`.
+    fn draw_finish(&self, pass: &mut wgpu::RenderPass, targets: &Targets, one: bool) {
+        let left = targets.left.as_ref();
+        pass.set_pipeline(if one { &self.finish_1x } else { &self.finish });
+        pass.set_bind_group(0, left.unwrap_or(&targets.world_group), &[]);
+        pass.set_bind_group(1, &self.scene_group, &[]);
+        pass.set_bind_group(
+            2,
+            self.water_mask
+                .as_ref()
+                .map_or(&self.mask_fallback, |w| &w.group),
+            &[],
+        );
+        pass.set_bind_group(3, &self.repeat, &[]);
+        pass.draw(0..3, 0..1);
+        let Some(slabs) = &self.slabs else { return };
+        pass.set_pipeline(if one { &self.slab_1x } else { &self.slab });
+        pass.set_vertex_buffer(0, self.slab_corners.slice(..));
+        if left.is_some() {
+            pass.draw(0..slabs.left, 0..1);
+        }
+        pass.set_bind_group(0, &targets.world_group, &[]);
+        pass.draw(slabs.left..slabs.corners.len() as u32, 0..1);
+    }
+
     pub fn render(
         &mut self,
         target: &wgpu::TextureView,
@@ -2211,7 +2305,11 @@ impl Gfx {
         }
         let mut front = self.front;
         let left = self.targets.as_mut().unwrap();
-        if front.is_none_or(|(_, [gathered, _])| gathered >= 1.0) {
+        if front.is_none_or(|(gust, [gathered, passed])| match gust {
+            // The new ground starts under the old.
+            Gust::Chasm => passed > 0.2,
+            _ => gathered >= 1.0,
+        }) {
             left.left = None;
         } else if left.left.is_none() {
             // Nothing to sweep over: it has come already.
@@ -2222,7 +2320,23 @@ impl Gfx {
                 .first()
                 .is_some_and(|(camera, _)| self.finish_on(camera));
         let [gathered, passed] = front.map_or([0.0; 2], |(_, sweep)| sweep);
-        let leaves = front.is_some_and(|(gust, _)| gust == crate::air::Gust::Leaves);
+        let arrival = front.map_or(0.0, |(gust, _)| match gust {
+            Gust::Sand => 0.0,
+            Gust::Leaves => 1.0,
+            Gust::Chasm => 2.0,
+        });
+        if let Some(slabs) = &self.slabs {
+            let bytes: &[u8] = bytemuck::cast_slice(&slabs.corners);
+            if bytes.len() as u64 > self.slab_corners.size() {
+                self.slab_corners = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("Slabs"),
+                    size: bytes.len().next_power_of_two() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+            }
+            self.queue.write_buffer(&self.slab_corners, 0, bytes);
+        }
         if let Some((camera, frame)) = layers.first() {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
@@ -2257,7 +2371,7 @@ impl Gfx {
                 sky_min_y,
                 1.0 / sky_span_x,
                 1.0 / sky_span_y,
-                f32::from(leaves),
+                arrival,
                 0.0,
                 0.0,
                 0.0,
@@ -2699,36 +2813,22 @@ impl Gfx {
                     }
                 }
                 drop(pass);
-                if i == last_part && finish && !overlay_1x {
-                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: None,
-                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &targets.color,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                store: wgpu::StoreOp::Store,
-                            },
-                        })],
-                        ..Default::default()
-                    });
-                    pass.set_pipeline(&self.finish);
-                    pass.set_bind_group(
-                        0,
-                        targets.left.as_ref().unwrap_or(&targets.world_group),
-                        &[],
-                    );
-                    pass.set_bind_group(1, &self.scene_group, &[]);
-                    pass.set_bind_group(
-                        2,
-                        self.water_mask
-                            .as_ref()
-                            .map_or(&self.mask_fallback, |w| &w.group),
-                        &[],
-                    );
-                    pass.set_bind_group(3, &self.repeat, &[]);
-                    pass.draw(0..3, 0..1);
-                }
+            }
+            if finish && !overlay_1x {
+                let targets = self.targets.as_ref().unwrap();
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.color,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                self.draw_finish(&mut pass, targets, false);
             }
         }
         if overlay_1x {
@@ -2751,22 +2851,7 @@ impl Gfx {
                 ..Default::default()
             });
             if finish {
-                pass.set_pipeline(&self.finish_1x);
-                pass.set_bind_group(
-                    0,
-                    targets.left.as_ref().unwrap_or(&targets.world_group),
-                    &[],
-                );
-                pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_bind_group(
-                    2,
-                    self.water_mask
-                        .as_ref()
-                        .map_or(&self.mask_fallback, |w| &w.group),
-                    &[],
-                );
-                pass.set_bind_group(3, &self.repeat, &[]);
-                pass.draw(0..3, 0..1);
+                self.draw_finish(&mut pass, targets, true);
             }
             for (n, (_, frame)) in layers.iter().enumerate().skip(1) {
                 if frame.draws.is_empty() {
@@ -3238,7 +3323,7 @@ struct Scene {
     motion: vec4<f32>,
     /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
     sky: vec4<f32>,
-    /// Whether the arrival is in leaves rather than dust (> 0.5).
+    /// What the arrival is in: 0 dust, 1 leaves, 2 a chasm.
     arrival: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
@@ -3510,11 +3595,77 @@ fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone:
     return col + gold * bright * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
-@fragment
-fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let p = vec2<i32>(pos.xy);
+/// The light far down a chasm: cold mist, brightest at the bottom.
+fn mist(px: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let p = (px - size * vec2<f32>(0.5, 0.56)) / size.y;
+    let r = length(p * vec2<f32>(0.80, 1.10));
+    return mix(vec3<f32>(0.004, 0.003, 0.010), vec3<f32>(0.115, 0.095, 0.27), exp(-r * r * 9.0))
+        + vec3<f32>(0.42, 0.25, 0.24) * exp(-r * r * 30.0);
+}
+
+/// The void Ape City's canyons stand over, seen as one falls down it: cliffs racing up past on
+/// every side, sunk in ever more mist to a glow at the bottom, clouds of it rushing by, and
+/// shafts of light coming up.
+fn chasm(px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
+    let p = (px - size * vec2<f32>(0.5, 0.56)) / size.y;
+    let a = atan2(p.y, p.x) / 6.2831853;
+    let flat = length(p * vec2<f32>(0.80, 1.10));
+    let glow = mist(px, size);
+    var c = glow;
+    // Ledge after ledge of cliff, each a ragged ring that widens as it comes up past, the
+    // farthest first.
+    let dive = t * 2.6;
+    let whole = floor(dive);
+    for (var i = 0; i < 7; i++) {
+        let id = whole - f32(i);
+        let k = (f32(i) + fract(dive)) / 7.0;
+        let wide = 0.10 * exp2(k * 4.2);
+        let h = scatter(vec2<f32>(id, id * 0.37 + 3.0));
+        let ragged = (layer(vec2<f32>(a + h.x, h.y)) - 0.5) * 1.1
+            + (abs(layer(vec2<f32>(a * 3.0 + h.z, h.w)) - 0.5) - 0.1) * 0.9
+            + (layer(vec2<f32>(a * 9.0 + h.y, h.x)) - 0.5) * 0.16;
+        let up = flat / wide - 1.0 - ragged;
+        if up <= 0.0 {
+            continue;
+        }
+        let q = vec2<f32>(a * 5.0 + h.x, up * 0.34 + h.z);
+        let clefts = 1.0 - abs(layer(vec2<f32>(a * 7.0 + h.w + up * 0.05, up * 0.06 + h.y)) * 2.0 - 1.0);
+        let tone = clamp(0.45 + (layer(q) - 0.5) * 2.2 + (layer(q * vec2<f32>(3.0, 4.0)) - 0.5) * 1.1, 0.0, 1.0);
+        // The bottom's light reaches a ledge's edge and fades on the way up.
+        let lit = exp(-up * 1.5);
+        var rock = mix(vec3<f32>(0.010, 0.006, 0.008), vec3<f32>(0.21, 0.120, 0.062), tone * tone) * (0.30 + 0.9 * lit);
+        rock += vec3<f32>(0.115, 0.075, 0.20) * tone * lit * (1.0 - 0.75 * k);
+        rock += mix(vec3<f32>(0.20, 0.13, 0.22), vec3<f32>(0.20, 0.115, 0.065), k) * exp(-up * 16.0) * (0.3 + tone);
+        rock *= 1.0 - 0.8 * pow(clefts, 6.0);
+        let far = pow(1.0 - k, 1.6);
+        c = mix(c, mix(rock, glow, min(far * 1.15, 1.0)), smoothstep(0.0, 0.012 / wide, up));
+    }
+
+    // Clouds of mist coming up past the lens, each spreading as it nears.
+    for (var i = 0; i < 4; i++) {
+        let k = fract(f32(i) * 0.25 + t * 0.55);
+        let near = exp2(k * 3.2);
+        let spin = 0.5 * f32(i) + 0.35 * k;
+        let turn = mat2x2<f32>(cos(spin), sin(spin), -sin(spin), cos(spin));
+        let q = turn * p / near * 1.15 + vec2<f32>(0.37, 0.19) * f32(i);
+        let puffs = smoothstep(0.02, 0.24, billows(q));
+        let shown = smoothstep(0.0, 0.3, k) * smoothstep(1.0, 0.55, k);
+        // They part around where one falls.
+        let hole = smoothstep(0.05, 0.45, flat / (0.35 + k));
+        c = mix(c, vec3<f32>(0.17, 0.125, 0.30) * (0.12 + 1.5 * exp(-flat * 3.4)), puffs * shown * hole * 0.5);
+    }
+    let shafts = smoothstep(0.46, 0.72, layer(vec2<f32>(a * 3.0, t * 0.035)) * 0.6 + layer(vec2<f32>(a * 8.0, 0.4 - t * 0.05)) * 0.4);
+    c += vec3<f32>(0.42, 0.27, 0.40) * shafts * smoothstep(0.02, 0.30, flat) * exp(-flat * 4.2) * 0.4;
+    c *= 1.0 - 0.45 * smoothstep(0.4, 1.0, flat);
+    let g = sqrt(max(c, vec3<f32>(0.0))) + (fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    return g * g;
+}
+
+/// The finished world at a pixel, which needn't be whole.
+fn picture(at: vec2<f32>) -> vec4<f32> {
+    let p = vec2<i32>(at);
     let hi = vec2<i32>(textureDimensions(world)) - 1;
-    let e = textureLoad(world, p, 0).rgb;
+    let e = textureSampleLevel(world, smp, at / vec2<f32>(textureDimensions(world)), 0.0).rgb;
     var c = e;
     if scene.look.w > 0.0 {
         let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
@@ -3531,9 +3682,10 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     // The view left behind goes out of focus in an arrival's gust, the new one comes into it.
-    let soft = smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
+    let chasm_opens = scene.arrival.x > 1.5;
+    let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
     if soft > 0.01 {
-        c = focusing(pos.xy, vec2<f32>(textureDimensions(world)), soft);
+        c = focusing(at, vec2<f32>(textureDimensions(world)), soft);
     }
 
     // A shaken view smears along its travel.
@@ -3549,14 +3701,14 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     let size = vec2<f32>(textureDimensions(world));
-    let w = world_at(pos.xy);
+    let w = world_at(at);
     let t = scene.view.w;
     // Cloud shadows are pre-evaluated once per frame into a 512x512 LUT.
     if scene.look.y > 0.0 {
         let shade = textureSampleLevel(
             cloud_shade,
             smp,
-            clamp(pos.xy / size, vec2<f32>(0.5 / 512.0), vec2<f32>(511.5 / 512.0)),
+            clamp(at / size, vec2<f32>(0.5 / 512.0), vec2<f32>(511.5 / 512.0)),
             0.0,
         ).r;
         let k = shade * scene.look.y;
@@ -3565,18 +3717,18 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let lit = mix(c * mix(vec3<f32>(1.0), sky, k), sky * luma, 0.2 * k);
         c = lit * (1.0 + 0.06 * scene.look.y * (1.0 - shade));
     }
-    let uv = pos.xy / size * 2.0 - 1.0;
+    let uv = at / size * 2.0 - 1.0;
     let sand = scene.map.x;
     let come = scene.motion.y;
     let gone = scene.motion.z;
     if sand > 0.0 {
-        c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+        c = sandstorm(c, at / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
     }
-    if come > 0.0 {
+    if come > 0.0 && !chasm_opens {
         if scene.arrival.x > 0.5 {
-            c = canopy(c, pos.xy, size, t, come, gone);
+            c = canopy(c, at, size, t, come, gone);
         } else {
-            c = gust(c, pos.xy, size, t, come, gone);
+            c = gust(c, at, size, t, come, gone);
         }
     }
 
@@ -3591,10 +3743,73 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
     if sand > 0.0 || come > 0.0 {
         // Smooth dust would band without a dither.
-        g += (fract(52.9829189 * fract(dot(pos.xy, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+        g += (fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     }
     g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(g * g, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    if scene.motion.y > 0.0 && scene.arrival.x > 1.5 {
+        return vec4<f32>(chasm(pos.xy, vec2<f32>(textureDimensions(world)), scene.view.w), 1.0);
+    }
+    return picture(pos.xy);
+}
+
+struct Slab {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) painted: vec2<f32>,
+    @location(1) lit: vec4<f32>,
+    @location(2) loose: f32,
+};
+
+@vertex
+fn vs_slab(@location(0) at: vec3<f32>, @location(1) painted: vec2<f32>, @location(2) lit: vec4<f32>, @location(3) loose: f32) -> Slab {
+    return Slab(vec4<f32>(at.xy * at.z, 0.0, at.z), painted, lit, loose);
+}
+
+/// A slab of ground over the void (`chasm.rs`): the world as painted on top, cliff below.
+@fragment
+fn fs_slab(in: Slab) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(textureDimensions(world));
+    let unit = size.y * 0.2;
+    let rim = in.lit.x;
+    let step = max(fwidth(rim), 1e-3);
+    let haze = in.lit.z;
+    let deep = mist(in.pos.xy, size);
+    if rim < -0.5 {
+        // Cliff: beds of rock lying across it, split by cracks running down.
+        let q = in.painted / unit;
+        let bend = layer(q * vec2<f32>(0.11, 0.09)) - 0.5;
+        let beds = layer(vec2<f32>(q.x * 0.05, q.y * 0.62 + bend * 0.5));
+        let cracks = pow(1.0 - abs(layer(vec2<f32>(q.x * 0.42 + bend * 0.3, q.y * 0.07)) * 2.0 - 1.0), 5.0);
+        let grain = layer(q * vec2<f32>(0.9, 1.3)) - 0.5;
+        let tone = clamp(0.5 + (beds - 0.5) * 2.4 + grain * 1.3, 0.0, 1.0);
+        var rock = mix(vec3<f32>(0.050, 0.030, 0.020), vec3<f32>(0.40, 0.255, 0.135), tone);
+        rock *= (0.30 + 1.7 * in.lit.y) * (1.0 - 0.72 * cracks);
+        // The void's own light from below.
+        let low = smoothstep(0.25, 1.1, q.y);
+        rock = rock * (1.0 - 0.55 * low) + vec3<f32>(0.065, 0.04, 0.14) * (0.10 + low) * (0.4 + tone);
+        return vec4<f32>(mix(rock, deep, haze * 0.92), in.lit.w);
+    }
+    // Past the screen's edge the ground goes on as its mirror image.
+    let turned = size - abs(size - abs(in.painted));
+    var c = picture(clamp(turned, vec2<f32>(0.5), size - 0.5)).rgb;
+    if in.loose <= 0.0 && haze <= 0.0 {
+        return vec4<f32>(c, in.lit.w);
+    }
+    c *= in.lit.y;
+    // The broken edge: a lip catching the light, then shade, and the void's glow through it.
+    let wide = unit * 0.022 * in.loose;
+    let ragged = rim + (layer(in.painted / unit * 1.7) - 0.5) * wide * 2.2;
+    let lip = smoothstep(wide * 3.0, wide * 1.2, ragged) * in.loose;
+    c += vec3<f32>(0.13, 0.085, 0.045) * lip * (0.35 + 1.4 * dot(c, vec3<f32>(0.333)));
+    let crack = smoothstep(wide * 1.3, wide * 0.3, ragged) * in.loose;
+    c = mix(c, vec3<f32>(0.035, 0.018, 0.022), crack * 0.9);
+    c = mix(c, deep, haze * 0.92);
+    let edge = mix(1.0, clamp(rim / step + 0.3, 0.0, 1.0), smoothstep(0.0, 0.2, in.loose));
+    return vec4<f32>(c, in.lit.w * edge);
 }
 "#;
 
