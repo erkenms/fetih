@@ -5816,7 +5816,7 @@ mod tests {
         let Some(mut world) = test_world() else {
             return;
         };
-        let _inbox = join(&mut world, 1, "Rebel");
+        let inbox = join(&mut world, 1, "Rebel");
         let desert = map("desert_city");
         let guard = lone_guard(&mut world, desert, DOOR);
         world.relocate(1, desert, (DOOR + IVec2::X).to_array());
@@ -5841,6 +5841,15 @@ mod tests {
         );
         assert_eq!(swing(&mut world, net::PkMode::Pk, false), (false, false));
         assert_eq!(swing(&mut world, net::PkMode::Pk, true), (true, true));
+        assert!(
+            inbox
+                .try_iter()
+                .any(|m| matches!(m, Down::GuardChase { id, on: true } if id == guard))
+        );
+        // Once it's after the hero, the hero fights it back without Ctrl.
+        let hp = world.monsters[&guard].hp;
+        swing(&mut world, net::PkMode::Pk, false);
+        assert!(world.monsters[&guard].hp < hp);
         assert_eq!(world.players[&1].hero.pk_points, 0);
         world.monsters.get_mut(&guard).unwrap().hp = 1;
         swing(&mut world, net::PkMode::Pk, true);

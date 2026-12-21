@@ -377,7 +377,7 @@ impl World {
                             && rules::pk::may_attack_monster(
                                 p.hero.pk_mode,
                                 self.kinds[&self.spawns[m.spawn].kind].guard,
-                                p.fight.guards,
+                                p.fight.guards || m.duty.after(by),
                             )
                     })
             }

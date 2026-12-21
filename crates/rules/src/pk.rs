@@ -89,7 +89,8 @@ pub fn may_attack(mode: Mode, ally: bool, target: Infamy) -> bool {
 }
 
 /// Whether a hero in `mode` may attack a monster: guards only in free PK mode, and only when
-/// the player `meant` them (held Ctrl), so none is hit by a slip.
+/// the player `meant` them (held Ctrl, or the guard is already after the hero), so none is
+/// drawn into a fight by a slip.
 pub fn may_attack_monster(mode: Mode, guard: bool, meant: bool) -> bool {
     !guard || mode == Mode::Pk && meant
 }

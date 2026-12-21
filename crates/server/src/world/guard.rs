@@ -94,6 +94,11 @@ pub(super) struct Duty {
 }
 
 impl Duty {
+    /// Whether it is after hero `q`, who may then hit it back without Ctrl.
+    pub fn after(&self, q: u32) -> bool {
+        self.target == Some(Target::Hero(q))
+    }
+
     /// Of a guard standing the way of `dir`.
     pub fn facing(dir: u8) -> Self {
         Self {
@@ -242,9 +247,25 @@ impl World {
 
     /// Lets its target be.
     fn forget(&mut self, id: u32) {
+        self.aim_at(id, None);
         let d = self.duty(id);
-        (d.target, d.seen, d.airborne) = (None, None, None);
+        (d.seen, d.airborne) = (None, None);
         (d.moving, d.pace) = (false, Vec2::ZERO);
+    }
+
+    /// Sets what guard `id` is after, telling a hero it leaves or goes for.
+    fn aim_at(&mut self, id: u32, target: Option<Target>) {
+        let was = std::mem::replace(&mut self.duty(id).target, target);
+        if was == target {
+            return;
+        }
+        for (hero, on) in [(was, false), (target, true)] {
+            if let Some(Target::Hero(q)) = hero
+                && let Some(p) = self.players.get(&q)
+            {
+                p.tell(Down::GuardChase { id, on });
+            }
+        }
     }
 
     /// Looks for the hero most worth going for, else a monster no other guard is after.
@@ -302,8 +323,9 @@ impl World {
         let Some(at) = self.target_cell(target) else {
             return;
         };
+        self.aim_at(id, Some(target));
         let d = self.duty(id);
-        (d.target, d.reacts, d.roused) = (Some(target), now + wait, true);
+        (d.reacts, d.roused) = (now + wait, true);
         (d.seen, d.airborne) = (Some((at, now)), None);
         (d.moving, d.pace) = (false, Vec2::ZERO);
         (d.lost, d.stroll, d.watches) = (None, None, None);
