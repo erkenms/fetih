@@ -817,7 +817,7 @@ represent = 1
 levels = 5
 power = { base = 30080, step = 5 }
 distance = 10
-range = [4, 4, 5, 6, 6]
+range = [3, 3, 4, 5, 5]
 percent = 100
 wound_delay = 500
 

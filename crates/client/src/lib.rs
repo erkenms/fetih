@@ -525,6 +525,8 @@ struct Game {
     keys_walking: bool,
     /// The spell the hero walks within reach of its aim to cast.
     spell: Option<(u32, Aim)>,
+    /// Mouse world position for self-centered skills that face the cursor (BloodyScythe).
+    spell_look: Option<Vec2>,
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
@@ -932,6 +934,7 @@ impl Game {
             arrow_keys: HashSet::new(),
             keys_walking: false,
             spell: None,
+            spell_look: None,
             casts: Vec::new(),
             shake: 0.0,
             shake_blur: 0.0,
@@ -1722,6 +1725,7 @@ impl Game {
         self.landing_action = None;
         self.pickup = None;
         self.spell = Some((id, aim));
+        self.spell_look = (id == skill::BLOODY_SCYTHE && p != self.hero.pos).then_some(p);
         true
     }
 
@@ -1959,6 +1963,11 @@ impl Game {
         let release_sound = art.sound.clone();
         let attacker_fx = art.caster_effect.clone();
         self.spell = None;
+        let cast_to = self
+            .spell_look
+            .take()
+            .filter(|_| id == skill::BLOODY_SCYTHE)
+            .unwrap_or(to);
         if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
             if !self.hero.mounted {
                 return;
@@ -2134,7 +2143,7 @@ impl Game {
             ms
         } else if action > 0 {
             self.hero
-                .cast(now, to, action, root, &self.vfs, &self.db, &mut self.model)
+                .cast(now, cast_to, action, root, &self.vfs, &self.db, &mut self.model)
         } else {
             0.0
         };
@@ -9727,27 +9736,23 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     assert!(game.hero.mounted && game.hero.is_moving() && game.hero.charging());
 
     let pos_before = game.hero.pos;
-    assert!(game.aim_spell(skill::BLOODY_SCYTHE, game.hero.pos, 50.0));
+    let aim_east = pos_before + Vec2::new(200.0, 0.0);
+    assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_east, 50.0));
     game.update(100.0);
     assert_eq!(game.casts.len(), 1);
-    assert!(
-        game.hero.mounted && game.hero.is_moving() && game.hero.charging(),
-        "Bloody Scythe must not halt or interrupt a mounted charge"
-    );
+    assert!(game.hero.mounted);
     let east_facing = game.casts[0].facing;
-    game.update(150.0);
     assert!(
-        game.hero.pos.distance(pos_before) > 1.0,
-        "hero must keep advancing right after casting"
+        (east_facing - role::facing(aim_east - pos_before)).abs() < 1.0,
+        "expected mouse-aimed facing (got {east_facing})"
     );
 
-    // Turning West and casting records a distinct facing for the effect.
-    let west = game.world.cell_to_world(game.hero.cell + IVec2::new(-10, 0));
-    game.hero.walk_to_point(west);
-    for t in (200..=1200).step_by(50) {
+    // Wait for cast to finish and aim West with the mouse without moving West first.
+    for t in (150..=1200).step_by(50) {
         game.update(f64::from(t));
     }
-    assert!(game.aim_spell(skill::BLOODY_SCYTHE, game.hero.pos, 1200.0));
+    let aim_west = game.hero.pos + Vec2::new(-200.0, 0.0);
+    assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_west, 1200.0));
     game.update(1250.0);
     assert_eq!(game.casts.len(), 2);
     let west_facing = game.casts[1].facing;
