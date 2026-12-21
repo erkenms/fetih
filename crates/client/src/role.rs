@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part};
@@ -803,7 +803,7 @@ impl Model {
             .filter(|u| self.mount.is_empty() && u.weight > 0.0 && hold_tracks.is_none())
             .and_then(|u| Some((u, self.clips.get(&u.action).and_then(Option::as_ref)?)));
         let mut upper_scratch = Vec::new();
-        let (upper_rig, upper_shift, upper_pivots) = if let Some((u, uclip)) = upper
+        let (upper_rig, upper_shift, upper_pivots, hip_turn) = if let Some((u, uclip)) = upper
             && let Some((bi, body_sm)) = self
                 .body
                 .iter()
@@ -835,9 +835,70 @@ impl Model {
                     delta.is_finite().then(|| Mat4::from_translation(delta))
                 })
                 .unwrap_or(Mat4::IDENTITY);
-            (rig, shift, pivots)
+            let hip_turn = rig
+                .as_ref()
+                .zip(pivots.as_deref())
+                .and_then(|(r, p)| {
+                    let lower_yaw = shoulder_yaw(&scratch, p, r)?;
+                    let upper_yaw = shoulder_yaw(&upper_scratch, p, r)?;
+                    let delta_yaw = wrap_rad(upper_yaw - lower_yaw);
+                    // Natural hip-shoulder lag: peaks at ±28° at ±90°, 0° at 0°/180°/360° (C∞ continuous).
+                    let max_lag = 28.0_f32.to_radians();
+                    let yaw = wrap_rad(delta_yaw - max_lag * delta_yaw.sin()) * u.weight;
+                    if yaw.abs() < 1e-4 {
+                        return None;
+                    }
+                    let spine_bind = p[r.spine].or(p[r.pelvis])?;
+                    let spine_pos = scratch[r.spine].transform_point3(spine_bind);
+                    if !spine_pos.is_finite() {
+                        return None;
+                    }
+                    let mut stand_bones = Vec::new();
+                    let stand_motion = stand
+                        .and_then(|c| c.tracks.get(bi))
+                        .or(body_sm.own_motion.as_ref());
+                    sample_skin(stand_motion, 0.0, body_sm.mesh.initial, &mut stand_bones);
+                    let stand_ok = stand_bones.len() == scratch.len();
+                    let joints = leg_joints(body_sm, r, p);
+                    let leg_data = [
+                        (
+                            r.l_thigh,
+                            r.l_calf,
+                            r.l_foot,
+                            r.l_toes.clone(),
+                            joints.0,
+                            stand_ok.then(|| {
+                                let (h, _, a) = joints.0;
+                                (
+                                    stand_bones[r.l_thigh].transform_point3(h),
+                                    stand_bones[r.l_calf].transform_point3(a),
+                                )
+                            }),
+                        ),
+                        (
+                            r.r_thigh,
+                            r.r_calf,
+                            r.r_foot,
+                            r.r_toes.clone(),
+                            joints.1,
+                            stand_ok.then(|| {
+                                let (h, _, a) = joints.1;
+                                (
+                                    stand_bones[r.r_thigh].transform_point3(h),
+                                    stand_bones[r.r_calf].transform_point3(a),
+                                )
+                            }),
+                        ),
+                    ];
+                    Some(HipTurn {
+                        yaw,
+                        rot: rot_around(spine_pos, Vec3::Z, yaw),
+                        legs: leg_data,
+                    })
+                });
+            (rig, shift, pivots, hip_turn)
         } else {
-            (None, Mat4::IDENTITY, None)
+            (None, Mat4::IDENTITY, None, None)
         };
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
@@ -987,6 +1048,18 @@ impl Model {
                     if scratch.len() == upper_scratch.len() {
                         if is_body {
                             if let Some(rig) = &upper_rig {
+                                let lower_copy = hip_turn.as_ref().map(|_| scratch.clone());
+                                if let Some(ht) = &hip_turn {
+                                    // Rotate root, pelvis, waist, and skirt to follow the spin.
+                                    for (b, lb) in scratch.iter_mut().enumerate() {
+                                        if rig.is_hip_or_skirt(b) {
+                                            *lb = ht.rot * *lb;
+                                        }
+                                    }
+                                    if let Some(lower) = &lower_copy {
+                                        ht.apply_legs(lower, &mut scratch);
+                                    }
+                                }
                                 for (b, (lb, ub)) in scratch
                                     .iter_mut()
                                     .zip(upper_scratch.iter())
@@ -1656,6 +1729,154 @@ fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec
     }
 }
 
+fn wrap_rad(a: f32) -> f32 {
+    (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+fn shoulder_yaw(bones: &[Mat4], pivots: &[Option<Vec3>], rig: &Rig) -> Option<f32> {
+    let l = bones[rig.l_upper].transform_point3(pivots[rig.l_upper]?);
+    let r = bones[rig.r_upper].transform_point3(pivots[rig.r_upper]?);
+    let d = (r - l).truncate();
+    (d.length_squared() > 1e-4).then(|| d.y.atan2(d.x))
+}
+
+fn joint_pivot_any(sm: &SubMesh, parents: &[usize], child: usize, pivots: &[Option<Vec3>]) -> Vec3 {
+    let (mut sum, mut w_sum) = (Vec3::ZERO, 0.0);
+    for v in &sm.mesh.vertices {
+        let (b0, b1) = (v.bones[0] as usize, v.bones[1] as usize);
+        if (parents.contains(&b0) && b1 == child) || (b0 == child && parents.contains(&b1)) {
+            let w = (v.weights[0] + v.weights[1]).max(0.0);
+            if w > 0.0 {
+                sum += v.pos * w;
+                w_sum += w;
+            }
+        }
+    }
+    if w_sum > 0.0 {
+        sum / w_sum
+    } else {
+        pivots.get(child).copied().flatten().unwrap_or(Vec3::ZERO)
+    }
+}
+
+type LegJoints = (Vec3, Vec3, Vec3);
+
+fn leg_joints(sm: &SubMesh, r: &Rig, pivots: &[Option<Vec3>]) -> (LegJoints, LegJoints) {
+    let one = |thigh, calf, foot| {
+        let hip = joint_pivot_any(sm, &[r.pelvis, r.pelvis_hi], thigh, pivots);
+        let knee = joint_pivot_any(sm, &[thigh], calf, pivots);
+        let ankle = joint_pivot_any(sm, &[calf], foot, pivots);
+        (hip, knee, ankle)
+    };
+    (
+        one(r.l_thigh, r.l_calf, r.l_foot),
+        one(r.r_thigh, r.r_calf, r.r_foot),
+    )
+}
+
+struct HipTurn {
+    yaw: f32,
+    rot: Mat4,
+    legs: [(
+        usize,
+        usize,
+        usize,
+        std::ops::RangeInclusive<usize>,
+        LegJoints,
+        Option<(Vec3, Vec3)>,
+    ); 2],
+}
+
+impl HipTurn {
+    /// Turns each leg with the pelvis while keeping the foot stride aligned with travel via 2-bone IK.
+    fn apply_legs(&self, lower: &[Mat4], out: &mut [Mat4]) {
+        let (sin_y, cos_y) = self.yaw.sin_cos();
+        // Compact the step smoothly when turned sideways so crossover/shuffle steps look grounded.
+        let stride_scale = 0.55 + 0.45 * cos_y.abs();
+        for (thigh, calf, foot, toes, (hip_b, knee_b, ankle_b), stand_ab) in &self.legs {
+            let (thigh, calf, foot) = (*thigh, *calf, *foot);
+            let hip_lo = lower[thigh].transform_point3(*hip_b);
+            let knee_lo = lower[thigh].transform_point3(*knee_b);
+            let ankle_lo = lower[calf].transform_point3(*ankle_b);
+            let hip_new = self.rot.transform_point3(hip_lo);
+
+            let stand_xy = stand_ab
+                .map(|(sh, sa)| (sa - sh).truncate())
+                .unwrap_or(Vec2::ZERO);
+            let swing_xy = (ankle_lo - hip_lo).truncate() - stand_xy;
+            let rot_stand_xy = Vec2::new(
+                stand_xy.x * cos_y - stand_xy.y * sin_y,
+                stand_xy.x * sin_y + stand_xy.y * cos_y,
+            );
+            let foot_xy = hip_new.truncate() + rot_stand_xy + swing_xy * stride_scale;
+            let ankle_target = Vec3::new(foot_xy.x, foot_xy.y, ankle_lo.z);
+
+            let len1 = (knee_lo - hip_lo).length();
+            let len2 = (ankle_lo - knee_lo).length();
+            if len1 < 1e-3 || len2 < 1e-3 {
+                continue;
+            }
+            let to_ankle = ankle_target - hip_new;
+            let min_d = (len1 - len2).abs() + 0.5;
+            let max_d = (len1 + len2 - 0.5).max(min_d);
+            let d = to_ankle.length().clamp(min_d, max_d);
+            let dir = to_ankle.normalize_or_zero();
+            if dir.length_squared() < 0.5 {
+                continue;
+            }
+            let cos_a = ((len1 * len1 + d * d - len2 * len2) / (2.0 * len1 * d)).clamp(-1.0, 1.0);
+            let sin_a = (1.0 - cos_a * cos_a).max(0.0).sqrt();
+
+            let thigh_dir0 = self.rot.transform_vector3(knee_lo - hip_lo);
+            let mut bend = thigh_dir0 - dir * thigh_dir0.dot(dir);
+            if bend.length_squared() < 1e-4 {
+                bend = self.rot.transform_vector3(Vec3::NEG_Y);
+                bend -= dir * bend.dot(dir);
+            }
+            let bend = bend.normalize_or_zero();
+            let knee_new = hip_new + (dir * cos_a + bend * sin_a) * len1;
+            let ankle_ik = hip_new + dir * d;
+
+            let d_t0 = thigh_dir0.normalize_or_zero();
+            let d_t1 = (knee_new - hip_new).normalize_or_zero();
+            let q_thigh = if d_t0.length_squared() > 0.5 && d_t1.length_squared() > 0.5 {
+                Quat::from_rotation_arc(d_t0, d_t1)
+            } else {
+                Quat::IDENTITY
+            };
+            let m_thigh = Mat4::from_translation(hip_new)
+                * Mat4::from_quat(q_thigh)
+                * Mat4::from_translation(-hip_new);
+            out[thigh] = m_thigh * self.rot * lower[thigh];
+
+            let knee_rot0 = self.rot.transform_point3(knee_lo);
+            let d_c0 = self
+                .rot
+                .transform_vector3(ankle_lo - knee_lo)
+                .normalize_or_zero();
+            let d_c1 = (ankle_ik - knee_new).normalize_or_zero();
+            let q_calf = if d_c0.length_squared() > 0.5 && d_c1.length_squared() > 0.5 {
+                Quat::from_rotation_arc(d_c0, d_c1)
+            } else {
+                Quat::IDENTITY
+            };
+            let m_calf = Mat4::from_translation(knee_new)
+                * Mat4::from_quat(q_calf)
+                * Mat4::from_translation(-knee_rot0);
+            out[calf] = m_calf * self.rot * lower[calf];
+
+            let ankle_rot0 = self.rot.transform_point3(ankle_lo);
+            let foot_shift = Mat4::from_translation(ankle_ik - ankle_rot0);
+            out[foot] = foot_shift * self.rot * lower[foot];
+            for toe in toes.clone() {
+                if let (Some(lb), Some(ob)) = (lower.get(toe), out.get_mut(toe)) {
+                    *ob = foot_shift * self.rot * *lb;
+                }
+            }
+        }
+    }
+}
+
 fn bone_pivots(sm: &SubMesh, count: usize) -> Vec<Option<Vec3>> {
     let mut sum = vec![Vec3::ZERO; count];
     let mut n = vec![0.0f32; count];
@@ -1835,6 +2056,13 @@ impl Rig {
         } else {
             0.0
         }
+    }
+
+    /// Lower-body non-leg bones (root, pelvis, belt, skirt) that follow the spin yaw directly.
+    fn is_hip_or_skirt(&self, bone: usize) -> bool {
+        bone <= self.pelvis_hi
+            || (bone > *self.cape.end() && bone < self.l_thigh)
+            || self.skirt.contains(&bone)
     }
 }
 
