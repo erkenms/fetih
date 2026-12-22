@@ -155,12 +155,13 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         return Ok(None);
     };
     {
-        let mut stmt = tx.prepare("SELECT slot,type,amount FROM item WHERE hero=? AND worn=1")?;
+        let mut stmt =
+            tx.prepare("SELECT slot,type,amount,bless FROM item WHERE hero=? AND worn=1")?;
         let mut rows = stmt.query([&name])?;
         while let Some(row) = rows.next()? {
             let slot: usize = row.get(0)?;
             if let Some(dest) = ch.worn.iter_mut().chain(&mut ch.alt).nth(slot) {
-                *dest = Some([store::item_id(row.get(1)?), row.get(2)?]);
+                *dest = Some([store::item_id(row.get(1)?), row.get(2)?, row.get(3)?]);
             }
         }
     }
@@ -187,14 +188,14 @@ mod tests {
             INSERT INTO hero(name,account,profession,level,exp,map,x,y,hp,mp) VALUES
             ('GM',2,15,139,0,'',0,0,0,0),('Banned',3,15,138,0,'',0,0,0,0),
             ('Ada',1,25,90,2,'',0,0,0,0),('İpek',1,15,90,1,'',0,0,0,0);
-            INSERT INTO item VALUES ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
+            INSERT INTO item(hero,worn,slot,type,amount) VALUES ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
         )?;
         let board = rankings(&c, "ara=ipek&sinif=trojan")?;
         assert_eq!(board.get_attr("count")?, Value::from(1));
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
         assert_eq!(first.get_attr("place")?, Value::from(2));
         let mut worn = vec![None; net::WORN_SLOTS];
-        worn[0] = Some([151269, 1]);
+        worn[0] = Some([151269, 1, 0]);
         let ch = Character {
             profession: 15,
             body: 3,

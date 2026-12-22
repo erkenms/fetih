@@ -22,6 +22,7 @@ use crate::text::{Font, PX};
 use crate::world::World;
 
 mod bank;
+mod bless;
 mod booth;
 mod broadcast;
 pub mod bar;
@@ -200,12 +201,13 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 17] = [
+const GROUPS: [(&str, &[&str]); 18] = [
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("booth", &["booth"]),
     ("broadcast", &["broadcast"]),
     ("212", &["212"]),
+    ("426", &["426"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("258", &["258"]),
     ("152", &["152"]),
@@ -360,6 +362,9 @@ const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
+/// `CItemTipBase::CombineAttrReduceDamage`'s colour.
+const BLESS_TIP: [f32; 4] = [0.973, 0.455, 0.035, 1.0];
+
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
     if id >= 1_000_000
         || (700_000..=800_000).contains(&id)
@@ -452,7 +457,11 @@ mod inventory_tests {
     }
 
     fn stack(id: u32) -> Option<Stack> {
-        Some(Stack { id, amount: 1 })
+        Some(Stack {
+            id,
+            amount: 1,
+            bless: 0,
+        })
     }
 
     #[test]
@@ -2132,6 +2141,9 @@ pub struct Ui {
     booth: Option<booth::BoothUi>,
     face: Option<face::FaceUi>,
     pub face_pick: Option<u16>,
+    bless: Option<bless::BlessUi>,
+    /// The bag slot whose stack is to be blessed.
+    pub bless_ask: Option<(usize, Stack)>,
     pub nobility: nobility::Nobility,
     pub bank_acts: Vec<net::BankAction>,
     pub booth_acts: Vec<net::BoothAction>,
@@ -2596,6 +2608,8 @@ impl Ui {
             booth: None,
             face: None,
             face_pick: None,
+            bless: None,
+            bless_ask: None,
             nobility: Default::default(),
             bank_acts: vec![],
             booth_acts: vec![],
@@ -3117,6 +3131,10 @@ impl Ui {
         let face_at = self.at("0-212");
         snap_window(f, face_at, &mut |f| {
             self.face_window(gfx, f, dpi);
+        });
+        let bless_at = self.at("0-426");
+        snap_window(f, bless_at, &mut |f| {
+            self.bless_window(gfx, f, effects, models.0, dpi, now);
         });
         let noble_at = self.at("0-noble");
         snap_window(f, noble_at, &mut |f| {
@@ -4500,12 +4518,11 @@ impl Ui {
     }
 
     pub fn trade_offered(&mut self, slot: Option<usize>, stack: net::Stack, revision: u64) {
-        let [id, amount] = stack;
         let Some(t) = &mut self.trade else { return };
         if let Some(slot) = slot {
             t.offered.push(slot);
         } else {
-            t.theirs.push(Stack { id, amount });
+            t.theirs.push(stack.into());
         }
         (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
     }
@@ -4517,6 +4534,18 @@ impl Ui {
             } else {
                 t.they_agreed = true;
             }
+        }
+    }
+
+    fn trade_item_under_mouse(&self) -> Option<Stack> {
+        let t = self.trade.as_ref()?;
+        let key = self.hit(self.mouse)?;
+        let cell = ((self.mouse - self.at(key)?) / CELL).floor();
+        let i = cell.y as usize * TRADE_COLUMNS + (cell.x as usize).min(TRADE_COLUMNS - 1);
+        match key {
+            "137-1140" => t.theirs.get(i).copied(),
+            "137-1141" => self.inv.bag[*t.offered.get(i)?],
+            _ => None,
         }
     }
 
@@ -4618,6 +4647,7 @@ impl Ui {
     pub fn open_shop(&mut self, npc: u32, items: Vec<u32>, profession: Profession) {
         let opened = self.npc_opens_bag();
         self.close_bank();
+        self.bless = None;
         let shop = ShopUi::new(npc, items, profession);
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
         for (key, x, y) in [
@@ -4658,13 +4688,14 @@ impl Ui {
 
     pub fn close_shop(&mut self) {
         self.close_bank();
-        if self.shop.take().is_some() && std::mem::take(&mut self.shop_bag) {
+        let open = self.shop.take().is_some() | self.bless.take().is_some();
+        if open && std::mem::take(&mut self.shop_bag) {
             self.bag = false;
         }
     }
 
     pub fn shop_open(&self) -> bool {
-        self.bank.is_some() || self.shop.is_some()
+        self.bank.is_some() || self.shop.is_some() || self.bless.is_some()
     }
 
     fn shop_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
@@ -4721,7 +4752,18 @@ impl Ui {
             let key = format!("shop {idx}");
             self.hot.push((key.clone(), pos, size, false));
             let hovered = self.drag.is_none() && self.hit(self.mouse) == Some(&key);
-            self.grid_item(gfx, f, Stack { id, amount: 500 }, pos, size, hovered);
+            self.grid_item(
+                gfx,
+                f,
+                Stack {
+                    id,
+                    amount: 500,
+                    bless: 0,
+                },
+                pos,
+                size,
+                hovered,
+            );
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -6283,7 +6325,7 @@ impl Ui {
                 size,
                 !self.dragging() && hovered == Some(Spot::Bag(i)),
             );
-            if self.booth_locked(net::BankSlot::Bag(i)) {
+            if self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) {
                 let (lp, ls) = grid_rect(f, pos, size);
                 kit::fill(gfx, f, lp, ls, [0.0, 0.0, 0.0, 0.45]);
                 kit::outline(gfx, f, lp, ls, kit::BRASS);
@@ -6763,7 +6805,7 @@ impl Ui {
         match self.bar_under_mouse() {
             Some(bar::Quick::Item(id)) => {
                 if let Some(item) = data::get().item(id) {
-                    self.item_tip(gfx, f, hero, item, None, dpi);
+                    self.item_tip(gfx, f, hero, item, 0, None, dpi);
                 }
                 return;
             }
@@ -6801,38 +6843,37 @@ impl Ui {
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
-        let (item, price_line) =
-            if let Some(item) = self.view_item_under_mouse() {
-                (item, None)
-            } else if let Some((item, price)) = self.booth_item_under_mouse() {
-                (
-                    item,
-                    Some(data::text("tip_price").replace("%s", &data::number(price))),
-                )
-            } else if let Some(stack) = self.bank_item().and_then(|(_, s)| data::get().item(s.id)) {
-                (stack, None)
-            } else if let Some(item) = shop_item {
-                (
-                    item,
-                    (item.price > 0)
-                        .then(|| data::text("tip_price").replace("%s", &data::number(item.price))),
-                )
-            } else {
-                let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
-                    return;
-                };
-                let Some(item) = self
-                    .inv
-                    .get(spot)
-                    .and_then(|stack| data::get().item(stack.id))
-                else {
-                    return;
-                };
-                let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && item.price >= 3)
-                    .then(|| data::text("tip_sell").replace("%s", &data::number(item.price / 3)));
-                (item, sell)
+        let price = |n: u32| data::text("tip_price").replace("%s", &data::number(n));
+        let (stack, price_line) = if let Some(stack) = self
+            .view_item_under_mouse()
+            .or_else(|| self.trade_item_under_mouse())
+            .or_else(|| self.bless_item_under_mouse())
+        {
+            (stack, None)
+        } else if let Some((stack, asked)) = self.booth_item_under_mouse() {
+            (stack, Some(price(asked)))
+        } else if let Some((_, stack)) = self.bank_item() {
+            (stack, None)
+        } else if let Some(item) = shop_item {
+            let stack = [item.id, 1, 0].into();
+            (stack, (item.price > 0).then(|| price(item.price)))
+        } else {
+            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
+                return;
             };
-        self.item_tip(gfx, f, hero, item, price_line, dpi);
+            let Some(stack) = self.inv.get(spot) else {
+                return;
+            };
+            let worth = data::get().item(stack.id).map_or(0, |item| item.price);
+            let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && worth >= 3)
+                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)));
+            (stack, sell)
+        };
+        let Some(item) = data::get().item(stack.id) else {
+            return;
+        };
+        let bless = stack.bless;
+        self.item_tip(gfx, f, hero, item, bless, price_line, dpi);
     }
 
     fn item_tip(
@@ -6841,6 +6882,7 @@ impl Ui {
         f: &mut Frame,
         hero: &Hero,
         item: &Item,
+        bless: u32,
         price_line: Option<String>,
         dpi: f32,
     ) -> (Vec2, Vec2) {
@@ -6922,6 +6964,10 @@ impl Ui {
                 ),
                 CYAN,
             ));
+        }
+        if bless > 0 {
+            let cut = data::percent(bless);
+            lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP));
         }
         if let Some(price) = price_line {
             lines.push((price, MSG_BODY));
@@ -7165,6 +7211,12 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        if let Some(key) = down.as_deref().filter(|k| k.starts_with("426-")) {
+            if self.hit(self.mouse) == Some(key) {
+                self.bless_click(key);
+            }
+            return Hit::Click;
+        }
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("tree-")) {
             return self.tree_release(key);
         }
@@ -7221,6 +7273,12 @@ impl Ui {
                 npc: shop.npc,
                 slot: i,
             });
+            return Hit::Handled;
+        }
+        if let Spot::Bag(i) = from
+            && self.over_bless()
+        {
+            self.bless_put(i);
             return Hit::Handled;
         }
         if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
@@ -7415,6 +7473,13 @@ impl Ui {
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
             return Hit::Handled;
         };
+        if let Spot::Bag(slot) = spot
+            && self.bless.is_some()
+            && bless::goes_in(id)
+        {
+            self.bless_put(slot);
+            return Hit::Click;
+        }
         if let Spot::Bag(slot) = spot
             && let Some(hit) = self.use_bagged(slot, id)
         {

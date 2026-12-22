@@ -342,6 +342,8 @@ pub enum Job {
     Barber,
     /// A market booth carpet with its displayed booth number.
     Booth(u32),
+    /// Blesses equipment for Super Tortoise Gems.
+    Blesses,
     /// Performs marriage; `divorce` also grants divorce for 3 Meteors (Love Stone).
     Marriage {
         divorce: bool,
@@ -1629,6 +1631,8 @@ struct RawNpc {
     matchmaker: bool,
     #[serde(default)]
     love_stone: bool,
+    #[serde(default)]
+    blesses: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -1947,6 +1951,21 @@ fn load(lang: Lang) -> Result<Data, String> {
             return Err(format!("{file}: no {line} in lang/en/text.toml"));
         }
         let job = match (n.sells, n.destinations.is_empty()) {
+            (None, true)
+                if n.blesses
+                    && n.promotes.is_none()
+                    && !n.bank
+                    && !n.beautician
+                    && !n.barber
+                    && !n.matchmaker
+                    && !n.love_stone
+                    && n.booth.is_none() =>
+            {
+                Some(Job::Blesses)
+            }
+            _ if n.blesses => {
+                return Err(format!("{file}: who blesses does nothing else"));
+            }
             (None, true)
                 if n.promotes.is_some()
                     && !n.bank

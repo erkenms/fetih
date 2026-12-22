@@ -430,10 +430,16 @@ mod tests {
         let mut stances = std::collections::BTreeSet::new();
         let look_stance = |right: Option<u32>, left: Option<u32>| {
             let mut inv = rules::gear::Inventory::default();
-            inv.worn[rules::gear::Gear::Right as usize] =
-                right.map(|id| rules::gear::Stack { id, amount: 1 });
-            inv.worn[rules::gear::Gear::Left as usize] =
-                left.map(|id| rules::gear::Stack { id, amount: 1 });
+            inv.worn[rules::gear::Gear::Right as usize] = right.map(|id| rules::gear::Stack {
+                id,
+                amount: 1,
+                bless: 0,
+            });
+            inv.worn[rules::gear::Gear::Left as usize] = left.map(|id| rules::gear::Stack {
+                id,
+                amount: 1,
+                bless: 0,
+            });
             rules::hero::look(&inv, 3, 0).stance
         };
         stances.insert(look_stance(None, None));

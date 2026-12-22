@@ -316,19 +316,19 @@ impl Db {
             )
             .optional()?
             .map(|mut hero| -> Result<_> {
-                let mut items = self.0.prepare("SELECT worn, slot, type, amount, col, row FROM item WHERE hero = ?1")?;
+                let mut items = self.0.prepare("SELECT worn, slot, type, amount, bless, col, row FROM item WHERE hero = ?1")?;
                 let rows = items.query_map([name], |r| {
                     Ok((
                         r.get::<_, bool>(0)?,
                         r.get::<_, usize>(1)?,
-                        [r.get(2)?, r.get(3)?],
-                        [r.get::<_, u8>(4)?, r.get::<_, u8>(5)?],
+                        [r.get(2)?, r.get(3)?, r.get(4)?],
+                        [r.get::<_, u8>(5)?, r.get::<_, u8>(6)?],
                     ))
                 })?;
                 for row in rows {
-                    let (worn, slot, [id, amount], pos) = row?;
+                    let (worn, slot, [id, amount, bless], pos) = row?;
                     let id = store::item_id(id);
-                    let stack = [id, amount];
+                    let stack = [id, amount, bless];
                     let (slots, positions, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
                         (false, _) => (&mut hero.bag, None, slot),
                         (true, None) => (&mut hero.worn, Some(&mut hero.worn_pos), slot),
@@ -388,7 +388,7 @@ impl Db {
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
             let mut add = tx.prepare_cached(
-                "INSERT INTO item (hero, worn, slot, type, amount, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO item (hero, worn, slot, type, amount, bless, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             for (worn, first, slots, positions) in [
                 (false, 0, &hero.bag, None),
@@ -396,11 +396,20 @@ impl Db {
                 (true, net::WORN_SLOTS, &hero.alt, Some(&hero.alt_pos)),
             ] {
                 for (slot, stack) in slots.iter().enumerate() {
-                    if let Some([id, amount]) = stack {
+                    if let Some([id, amount, bless]) = stack {
                         let [col, row] = positions
                             .and_then(|p| p.get(slot).copied())
                             .unwrap_or([0, 0]);
-                        add.execute(params![hero.name, worn, first + slot, id, amount, col, row])?;
+                        add.execute(params![
+                            hero.name,
+                            worn,
+                            first + slot,
+                            id,
+                            amount,
+                            bless,
+                            col,
+                            row
+                        ])?;
                     }
                 }
             }
