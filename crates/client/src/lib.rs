@@ -197,7 +197,8 @@ impl Target {
 #[derive(Clone, Copy, PartialEq)]
 enum Aim {
     Role(Target),
-    Cell(IVec2),
+    /// A point on the ground, in cells.
+    Ground(Vec2),
     Hero,
 }
 
@@ -211,7 +212,10 @@ impl Aim {
     ) -> Option<(Vec2, f32)> {
         match self {
             Self::Hero => Some((hero.pos, hero.lift())),
-            Self::Cell(cell) => Some((world.cell_to_world(cell), world.stacked(cell) as f32)),
+            Self::Ground(at) => Some((
+                world.point_at(at),
+                world.stacked(at.round().as_ivec2()) as f32,
+            )),
             Self::Role(target) => target.point(monsters, peers),
         }
     }
@@ -219,7 +223,7 @@ impl Aim {
     fn target(self) -> Option<Target> {
         match self {
             Self::Role(target) => Some(target),
-            Self::Cell(_) | Self::Hero => None,
+            Self::Ground(_) | Self::Hero => None,
         }
     }
 }
@@ -576,9 +580,14 @@ enum Pointer {
     Pickup,
     Button,
     View,
+    /// Picking a spell's target: over none it takes, and over one.
+    Sight,
+    Locked,
 }
 
-fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 5] {
+const POINTERS: usize = Pointer::Locked as usize + 1;
+
+fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     // Cursor.ini maps the button (12) and view-equipment (20) commands.
     let ini = vfs.read("ini/Cursor.ini").unwrap_or_default();
     let ini_text = String::from_utf8_lossy(&ini);
@@ -595,7 +604,7 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 5] {
     };
     let button = find_cmd("12");
     let view = find_cmd("20");
-    [
+    let [normal, attack, pickup, button, view] = [
         "Data/Cursor/Normal.ani",
         "Data/Cursor/pk.ani",
         "Data/Cursor/pickup.ani",
@@ -606,7 +615,10 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; 5] {
         CursorArt::load(vfs, path)
             .map_err(|err| eprintln!("{path}: {err:#}"))
             .ok()
-    })
+    });
+    let sights = [false, true].map(|on| Some(reach::sight(on)));
+    let [sight, locked] = sights;
+    [normal, attack, pickup, button, view, sight, locked]
 }
 
 /// Plays the original `region.ini` 3D map and area entrance title effects (`CGameMap::ProcessRegion`).
@@ -698,7 +710,7 @@ impl RegionTitle {
 }
 
 struct Game {
-    cursors: [Option<CursorArt>; 5],
+    cursors: [Option<CursorArt>; POINTERS],
     pointer: (Pointer, f64),
     vfs: Arc<Vfs>,
     db: RoleDb,
@@ -883,17 +895,6 @@ fn the_hud_fits_any_window_the_game_allows() {
     }
 }
 const MELEE_TARGET_RANGE: i32 = 6;
-/// How far off a line skill's aim is sent, so its way is exact to half a degree.
-const AIM_CELLS: f32 = 64.0;
-
-/// Skills aimed as a way from the hero, sent as a far cell along it.
-fn is_line(sort: u32) -> bool {
-    matches!(
-        sort,
-        skill::LINE | skill::CROSS | skill::DANCE | skill::RADIANT_PALM
-    )
-}
-
 /// The view's offset `age` ms after a skill with `EarthQuakeTimes` is cast: one soft push up
 /// and back down, eased so it never jerks. The original's `EarthQuakeEffect.ini` steps (-10, 5,
 /// -5, 2 px every 200 ms, again each 500 ms) read as a bounce, so only its first push and
@@ -1750,20 +1751,22 @@ impl Game {
             )
     }
 
+    /// The hostiles where they are drawn, in cells.
+    fn spans(&self) -> impl Iterator<Item = (Target, Vec2, Vec2)> + '_ {
+        self.hostiles().map(|(t, _, pos)| {
+            let at = self.world.cell_at(pos);
+            (t, at, at)
+        })
+    }
+
     fn around(
         &self,
-        centre: IVec2,
+        centre: Vec2,
         reach: i32,
         limit: usize,
         except: Option<Target>,
     ) -> Vec<Target> {
-        rules::geo::around(
-            self.hostiles().map(|(t, cell, _)| (t, cell)),
-            centre,
-            reach,
-            limit,
-            except,
-        )
+        rules::geo::around(self.spans(), centre, reach, limit, except)
     }
 
     /// Walks cell-by-cell from `from` along `dir` up to `steps` cells, stopping before blocked ground.
@@ -1773,13 +1776,9 @@ impl Game {
 
     /// Those in the line `reach` cells long from `from` toward `at`, as they are drawn,
     /// nearest first, with how far along.
-    fn in_line(&self, from: Vec2, at: IVec2, reach: f32, width: f32) -> Vec<(Target, f32)> {
-        let dir = (at.as_vec2() - from).normalize_or_zero();
-        let spans = self.hostiles().map(|(t, _, pos)| {
-            let at = self.world.cell_at(pos);
-            (t, at, at)
-        });
-        rules::geo::in_line(spans, from, dir, reach, width)
+    fn in_line(&self, from: Vec2, at: Vec2, reach: f32, width: f32) -> Vec<(Target, f32)> {
+        let dir = (at - from).normalize_or_zero();
+        rules::geo::in_line(self.spans(), from, dir, reach, width)
     }
 
     /// What it reaches with a blow, with the tree's reach or, shooting, its range.
@@ -1993,54 +1992,12 @@ impl Game {
                 None => return false,
             },
             skill::STATUS => Aim::Hero,
-            sort if is_line(sort) => {
-                if self.world.tile(self.world.world_to_cell(p)).is_none() {
-                    return false;
-                }
-                // A role is aimed at as it is when cast; the ground from where the hero lands.
-                match self.hostile_at(p, meant) {
-                    Some(target) => Aim::Role(target),
-                    None => match self.far_cell(self.hero.landing(), p) {
-                        Some(cell) => Aim::Cell(cell),
-                        None => return false,
-                    },
-                }
-            }
-            skill::WAVE | skill::KRAKENS_REVENGE | skill::BLADE_TEMPEST => {
-                if let Some(target) = self.hostile_at(p, meant) {
-                    Aim::Role(target)
-                } else {
-                    let cell = self.world.world_to_cell(p);
-                    if self.world.tile(cell).is_none() {
-                        return false;
-                    }
-                    Aim::Cell(cell)
-                }
-            }
-            skill::FAN
-            | skill::FOG
-            | skill::STORM
-            | skill::CHARGING_VORTEX
-            | skill::SCURVY_BOMB
-            | skill::GALE_BOMB
-            | skill::DRAGON_WHIRL
-            | skill::CANNON_BARRAGE => {
-                let ground = self.world.world_to_cell(p);
-                let cell = match magic.sort {
-                    skill::FAN => self
-                        .hostile_at(p, meant)
-                        .and_then(|target| self.target_cell(target))
-                        .unwrap_or(ground),
-                    _ => ground,
-                };
-                if self.world.tile(cell).is_none() {
-                    return false;
-                }
-                Aim::Cell(cell)
-            }
-            skill::AREA if magic.target & skill::AT_CELL != 0 => {
-                Aim::Cell(self.world.world_to_cell(p))
-            }
+            // A role is aimed at as it is when cast.
+            sort if skill::directional(sort) => match self.hostile_at(p, meant) {
+                Some(target) => Aim::Role(target),
+                None => Aim::Ground(self.world.cell_at(p)),
+            },
+            _ if skill::placed(magic) => Aim::Ground(self.world.cell_at(p)),
             skill::AREA => Aim::Hero,
             skill::ATTACK
             | skill::SHADE
@@ -2096,7 +2053,7 @@ impl Game {
         }
         let xp = magic.tab == skill::Tab::Xp;
         let (hero, pos, cell) = (target.id, target.hero.pos, target.hero.cell);
-        if (cell - self.hero.cell).abs().max_element() > reach {
+        if !rules::geo::near(cell, self.hero.cell, reach) {
             return false;
         }
         self.hero.mp -= mana;
@@ -2157,18 +2114,18 @@ impl Game {
         Some((skill, magic, magic.ranks.get(skill.level)?))
     }
 
-    /// The exact way from `from` to a world point, as a far cell.
-    fn far_cell(&self, from: IVec2, toward: Vec2) -> Option<IVec2> {
-        let dir = (self.world.cell_at(toward) - from.as_vec2()).normalize_or_zero();
-        (dir != Vec2::ZERO).then(|| from + (dir * AIM_CELLS).round().as_ivec2())
-    }
-
     fn aim_cell(&self, aim: Aim) -> Option<IVec2> {
         match aim {
             Aim::Role(target) => self.target_cell(target),
-            Aim::Cell(cell) => Some(cell),
+            Aim::Ground(at) => Some(at.round().as_ivec2()),
             Aim::Hero => Some(self.hero.cell),
         }
+    }
+
+    /// Where an aim is as drawn, in cells.
+    fn aim_point(&self, aim: Aim) -> Option<Vec2> {
+        aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers)
+            .map(|(pos, _)| self.world.cell_at(pos))
     }
 
     fn aim_valid(&self, aim: Aim) -> bool {
@@ -2181,7 +2138,7 @@ impl Game {
                 self.peer(id).is_some()
             }
             Aim::Role(target) => self.target_alive(target),
-            Aim::Cell(_) | Aim::Hero => true,
+            Aim::Ground(_) | Aim::Hero => true,
         }
     }
 
@@ -2212,14 +2169,8 @@ impl Game {
         damage.max(1) as u32
     }
 
-    fn in_fan(&self, origin: IVec2, aim: IVec2, reach: i32, half: f32) -> Vec<Target> {
-        rules::geo::in_fan(
-            self.hostiles().map(|(t, cell, _)| (t, cell)),
-            origin,
-            aim,
-            reach,
-            half,
-        )
+    fn in_fan(&self, origin: Vec2, aim: Vec2, reach: i32, half: f32) -> Vec<Target> {
+        rules::geo::in_fan(self.spans(), origin, aim, reach, half)
     }
 
     /// Casts the chosen spell once its aim is within reach, the hero free and the spell cool.
@@ -2227,22 +2178,22 @@ impl Game {
         let Some((id, mut aim)) = self.spell else {
             return;
         };
-        if let Aim::Role(target) = aim
-            && self
-                .spell_rank(id)
-                .is_some_and(|(_, magic, _)| is_line(magic.sort))
-        {
-            let far = target
-                .point(&self.monsters, &self.online.peers)
-                .and_then(|(pos, _)| self.far_cell(self.hero.cell, pos));
-            let Some(cell) = far else {
+        let origin = self.world.cell_at(self.hero.pos);
+        let (Some(spot), Some((skill, magic, rank))) = (self.aim_point(aim), self.spell_rank(id))
+        else {
+            self.spell = None;
+            return;
+        };
+        if skill::directional(magic.sort) {
+            if spot == origin {
                 self.spell = None;
                 return;
-            };
-            aim = Aim::Cell(cell);
+            }
+            aim = Aim::Ground(spot);
+        } else if skill::placed(magic) {
+            aim = Aim::Ground(skill::place(origin, spot, rank.distance));
         }
-        let (Some(cell), Some((skill, magic, rank))) = (self.aim_cell(aim), self.spell_rank(id))
-        else {
+        let (Some(cell), Some(spot)) = (self.aim_cell(aim), self.aim_point(aim)) else {
             self.spell = None;
             return;
         };
@@ -2272,7 +2223,7 @@ impl Game {
         let is_xp = magic.tab == skill::Tab::Xp;
         let duration = (rank.step_secs as f64 * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
-        let direction_only = skill::directional(sort);
+        let any_way = skill::directional(sort) || skill::placed(magic);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
         let airborne_dash = (sort == skill::BLADE_TEMPEST && !self.hero.mounted)
             .then(|| self.hero.below(&self.world))
@@ -2288,7 +2239,7 @@ impl Game {
         } else {
             self.hero.busy()
         };
-        if (!direction_only && (cell - origin_cell).abs().max_element() > reach)
+        if (!any_way && !rules::geo::near(cell, origin_cell, reach))
             || (busy && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
@@ -2312,7 +2263,7 @@ impl Game {
             let Some(net_aim) = (match aim {
                 Aim::Hero => Some(net::Aim::Me),
                 Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
-                Aim::Cell(_) => None,
+                Aim::Ground(_) => None,
             }) else {
                 return;
             };
@@ -2348,9 +2299,7 @@ impl Game {
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
         let mut shots = match (represent, aim.target()) {
             (skill::VOLLEY, Some(target)) => vec![target; skill::volley_shots(skill_level)],
-            (skill::FAN_ARROWS, _) if sort == skill::FAN => {
-                self.in_fan(self.hero.cell, cell, reach, 120.0)
-            }
+            (skill::FAN_ARROWS, _) if sort == skill::FAN => self.in_fan(origin, spot, reach, 120.0),
             _ => Vec::new(),
         };
         let quiver = match weapon {
@@ -2381,7 +2330,7 @@ impl Game {
         }
         let net_aim = match aim {
             Aim::Hero => Some(net::Aim::Me),
-            Aim::Cell(cell) => Some(net::Aim::Cell(cell.to_array())),
+            Aim::Ground(at) => Some(net::Aim::Ground(at.to_array())),
             Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
         };
         if let Some(cell) = airborne_dash {
@@ -2473,7 +2422,7 @@ impl Game {
         let look = (id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos)
             .then(|| role::facing(cast_to - self.hero.pos));
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
-            let dash = self.world.dash(sort, self.hero.cell, cell);
+            let dash = self.world.dash(self.hero.cell, origin, spot, reach);
             dest = Some(dash.0);
             let ms = self
                 .hero
@@ -2504,9 +2453,8 @@ impl Game {
         // it is the last cast's direction and the effect plays the wrong way.
         let cast_facing = look.unwrap_or_else(|| self.hero.facing());
         if sort == skill::MORTAL_DRAG {
-            // Swing target up to 6 paces behind the Ninja.
             let back = (self.hero.cell - cell).as_vec2();
-            dest = Some(self.walkable_line(self.hero.cell, back, 6));
+            dest = Some(self.walkable_line(self.hero.cell, back, skill::DRAG_PACES));
         }
 
         self.chanted(now, root);
@@ -2648,7 +2596,7 @@ impl Game {
         count: usize,
         now: f64,
     ) {
-        let Some(centre) = self.target_cell(first) else {
+        let Some(centre) = self.aim_point(Aim::Role(first)) else {
             return;
         };
         let mut chain = vec![first];
@@ -2687,7 +2635,7 @@ impl Game {
         };
         let (chance, reach, count) = (rank.percent, rank.range, rank.times as usize);
         let represent = magic.represent;
-        let Some(centre) = self.target_cell(hit) else {
+        let Some(centre) = self.aim_point(Aim::Role(hit)) else {
             return;
         };
         let near = self.around(centre, reach, count, Some(hit));
@@ -2770,7 +2718,7 @@ impl Game {
             return;
         }
         let from = cast.from;
-        let origin = self.world.world_to_cell(from);
+        let origin = self.world.cell_at(from);
         let forward = Vec2::from_angle(-cast.forward_angle().to_radians());
         // Keep the length of a visible blade behind the leading edge for targets stepping in.
         let trailing = if wave && back >= 0.0 {
@@ -2781,10 +2729,10 @@ impl Game {
         let leading = if wave { front + 24.0 } else { front };
         let hits: Vec<_> = self
             .hostiles()
-            .filter(|&(hit, cell, pos)| {
+            .filter(|&(hit, _, pos)| {
                 let delta = (pos - from) * Vec2::new(1.0, 2.0);
                 let distance = delta.length();
-                (cell - origin).abs().max_element() <= reach
+                rules::geo::within(self.world.cell_at(pos), origin, reach)
                     && trailing < distance
                     && distance <= leading
                     && (!wave || forward.dot(delta) >= distance * 0.5)
@@ -2804,8 +2752,7 @@ impl Game {
             }
             self.casts[c].struck.push((Some(target), now));
         }
-        // The far corner of a square of tiles is 64 world pixels per tile away.
-        let reach = 64.0 * reach as f32;
+        let reach = rules::geo::front(Vec2::X * rules::geo::edge(reach));
         if (wave && age >= skill::WAVE_MS) || (!wave && front >= reach.min(skill::FLURRY_RADIUS)) {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
@@ -2883,16 +2830,16 @@ impl Game {
         let back = self.casts[c].front;
         if front > back {
             let from = self.casts[c].from;
-            let origin = self.world.world_to_cell(from);
+            let origin = self.world.cell_at(from);
             let struck_now = self.casts[c]
                 .struck
                 .iter()
                 .filter(|&&(_, at)| at >= pulse_at)
                 .count();
             let hits: Vec<_> = self.hostiles()
-                .filter(|&(hit, cell, pos)| {
+                .filter(|&(hit, _, pos)| {
                     !matches!(hit, Target::Peer(id) if self.peer(id).is_some_and(|p| p.hero.flying(now)))
-                        && (cell - origin).abs().max_element() <= reach
+                        && rules::geo::within(self.world.cell_at(pos), origin, reach)
                         && ((pos - from) * Vec2::new(1.0, 2.0)).length() <= front
                         && !self.casts[c].struck.iter().any(|&(target, at)| target == Some(hit) && at >= pulse_at)
                 })
@@ -2929,7 +2876,7 @@ impl Game {
         if cast.wounded {
             return;
         }
-        let Some(aim_c) = self.aim_cell(cast.aim) else {
+        let Some(aim_c) = self.aim_point(cast.aim) else {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
             return;
@@ -2944,7 +2891,7 @@ impl Game {
             skill::LINE_IMPACT_MS
         };
         let start_c = self.world.cell_at(from);
-        let dir = (aim_c.as_vec2() - start_c).normalize_or_zero();
+        let dir = (aim_c - start_c).normalize_or_zero();
         let reach = reach as f32;
         let front = |along: f32| {
             if cross {
@@ -3078,9 +3025,9 @@ impl Game {
                 share = Some(skill::dance_share(level, self.casts[c].pulses));
             }
             if id == skill::SUPER_TWOFOLD
-                && self.aim_cell(aim).is_some_and(|cell| {
-                    (cell - self.world.world_to_cell(from)).abs().max_element() <= 3
-                })
+                && self
+                    .aim_point(aim)
+                    .is_some_and(|at| rules::geo::within(at, self.world.cell_at(from), 3))
             {
                 share = Some(rank.close_share);
             }
@@ -3220,7 +3167,7 @@ impl Game {
                         .map(Some)
                         .collect()
                 };
-                let targets = match (sort, self.aim_cell(aim)) {
+                let targets = match (sort, self.aim_point(aim)) {
                     _ if settled => direct(),
                     (skill::HEAL, _) if matches!(id, skill::HEALING_RAIN | skill::NECTAR) => {
                         self.team_spell_targets(aim, distance)
@@ -3254,21 +3201,16 @@ impl Game {
                     (skill::DANCE, Some(aim_c)) => {
                         let wave = times.max(1).saturating_sub(self.casts[c].pulses);
                         around(
-                            skill::dance_wave_cell(
-                                self.world.world_to_cell(from),
-                                aim_c,
-                                wave,
-                                reach,
-                            ),
+                            skill::dance_wave(self.world.cell_at(from), aim_c, wave, reach),
                             28,
                         )
                     }
-                    (skill::DANCE, None) => around(self.world.world_to_cell(from), 28),
+                    (skill::DANCE, None) => around(self.world.cell_at(from), 28),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => {
                         let centre = if id == skill::BLOODY_SCYTHE {
-                            self.hero.cell
+                            self.world.cell_at(self.hero.pos)
                         } else {
-                            self.world.world_to_cell(from)
+                            self.world.cell_at(from)
                         };
                         around(centre, 28)
                     }
@@ -3280,7 +3222,9 @@ impl Game {
                         | skill::SCURVY_BOMB,
                         Some(centre),
                     ) => around(centre, 28),
-                    (skill::DRAGON_WHIRL, Some(centre)) => around(dest.unwrap_or(centre), 28),
+                    (skill::DRAGON_WHIRL, Some(centre)) => {
+                        around(dest.map_or(centre, |c| c.as_vec2()), 28)
+                    }
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
                     (skill::KRAKENS_REVENGE, Some(centre)) => {
                         around(centre, [3, 3, 4, 4, 5][level.min(4)])
@@ -3504,7 +3448,7 @@ impl Game {
                 .filter(|p| {
                     !p.hero.dead()
                         && self.ui.teammate(p.id)
-                        && (p.hero.cell - self.hero.cell).abs().max_element() <= reach
+                        && rules::geo::near(p.hero.cell, self.hero.cell, reach)
                 })
                 .map(|p| Target::Peer(p.id))
                 .filter(|&peer| Some(peer) != primary)
@@ -3597,7 +3541,7 @@ impl Game {
                 if self.target_alive(strike.target)
                     && self
                         .target_cell(strike.target)
-                        .is_some_and(|to| (to - cell).abs().max_element() <= strike.range)
+                        .is_some_and(|to| rules::geo::near(to, cell, strike.range))
                 {
                     let damage = self.blow(100, strike.target, now);
                     if let Target::Monster(i) = strike.target {
@@ -3680,7 +3624,7 @@ impl Game {
             };
             if landing.is_none()
                 || !self.monsters[i].alive()
-                || (cell - self.hero.cell).abs().max_element() > reach
+                || !rules::geo::near(cell, self.hero.cell, reach)
             {
                 return;
             }
@@ -3707,7 +3651,7 @@ impl Game {
             return;
         };
         if !self.target_alive(target)
-            || (cell - self.hero.cell).abs().max_element() > range
+            || !rules::geo::near(cell, self.hero.cell, range)
             || self.hero.busy()
             || self.status.held(now)
             || now < self.next_swing
@@ -3888,7 +3832,7 @@ impl Game {
                 ready,
                 self.aim_cell(aim),
                 self.spell_rank(id).map(|(_, magic, rank)| {
-                    if skill::directional(magic.sort) {
+                    if skill::directional(magic.sort) || skill::placed(magic) {
                         i32::MAX
                     } else {
                         rank.distance
@@ -3897,7 +3841,7 @@ impl Game {
             ) {
                 (false, _, _) => self.spell = None,
                 (true, Some(cell), Some(reach))
-                    if self.aim_valid(aim) && (cell - source).abs().max_element() > reach =>
+                    if self.aim_valid(aim) && !rules::geo::near(cell, source, reach) =>
                 {
                     chase = Some((cell, reach));
                 }
@@ -3919,7 +3863,8 @@ impl Game {
             && let Some(target) = self.attack_target()
             && let Some(cell) = self.target_cell(target)
         {
-            let dist = (cell - self.hero.cell).abs().max_element();
+            let from = self.hero.cell;
+            let near = |range| rules::geo::near(cell, from, range);
             if !self.target_alive(target)
                 || (bow.is_some() && ammo.is_none() && self.arrows.is_empty())
             {
@@ -3930,10 +3875,10 @@ impl Game {
                 && let Some((reach, _)) = self.fatal_strike(now)
             {
                 self.hero.halt();
-                if dist > reach {
+                if !near(reach) {
                     self.target = None;
                 }
-            } else if dist <= range {
+            } else if near(range) {
                 self.hero.halt();
             } else if bow.is_none() || ammo.is_some() {
                 chase = Some((cell, range));
@@ -4030,7 +3975,7 @@ impl Game {
         }
         if let Some((cell, range)) = chase
             && !self.hero.busy()
-            && (cell - self.hero.cell).abs().max_element() > range
+            && !rules::geo::near(cell, self.hero.cell, range)
         {
             self.hero.halt();
             self.target = None;
@@ -5000,8 +4945,7 @@ impl Game {
                 if magic.sort == skill::DANCE {
                     self.effects.prepare(gfx, "Evendanceapp");
                     let gap = art.trace_delay.max(1.0);
-                    let from_cell = w.world_to_cell(cast.from);
-                    let aim_cell = w.world_to_cell(target);
+                    let (from, aim) = (w.cell_at(cast.from), w.cell_at(target));
                     let reach = magic.ranks[cast.level].range;
                     let waves = magic.ranks[cast.level].times.max(1);
                     let facing = cast.forward_angle();
@@ -5020,8 +4964,7 @@ impl Game {
                         }
                     };
                     for wave in 0..waves {
-                        let cell = skill::dance_wave_cell(from_cell, aim_cell, wave, reach);
-                        let pos = w.cell_to_world(cell);
+                        let pos = w.point_at(skill::dance_wave(from, aim, wave, reach));
                         let warn_age = landed - f64::from(wave) * gap;
                         if (0.0..gap).contains(&warn_age) {
                             lay("Evendanceapp", pos, warn_age);
@@ -5035,8 +4978,9 @@ impl Game {
                     }
                 } else if magic.sort == skill::STORM {
                     if landed < f64::from(skill::STORM_PULSES) * skill::STORM_PULSE_MS
-                        && let Aim::Cell(cell) = cast.aim
+                        && let Aim::Ground(at) = cast.aim
                     {
+                        let cell = at.round().as_ivec2();
                         wraps.push((bases.len(), cell));
                         storms.push((bases.len(), art.terrain_effect(), to, landed));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
@@ -6506,6 +6450,14 @@ impl Game {
             Pointer::Button
         } else if self.ui.over_ui() {
             Pointer::Normal
+        } else if let Some((id, _)) = self.aiming
+            && self.reach_shape(id).is_some_and(reach::Shape::picks)
+        {
+            if self.picked(id, world_mouse).is_some() {
+                Pointer::Locked
+            } else {
+                Pointer::Sight
+            }
         } else if let Some(u) = self.unit_at(world_mouse, |u| self.clickable(u, self.ctrl)) {
             match u {
                 Unit::Monster(_) => Pointer::Attack,
@@ -6887,17 +6839,57 @@ impl Game {
         reach::shape(id, magic, rank)
     }
 
+    /// The role at `p` a spell for one role would take.
+    fn picked(&self, id: u32, p: Vec2) -> Option<Target> {
+        let (_, magic, _) = self.spell_rank(id)?;
+        let peer = |fits: &dyn Fn(&online::Peer) -> bool| {
+            let peer = &self.online.peers[self.peer_at(p)?];
+            fits(peer).then_some(Target::Peer(peer.id))
+        };
+        if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
+            return peer(&|p| p.hero.dead());
+        }
+        match magic.sort {
+            skill::TRANQUILITY => peer(&|_| true),
+            skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
+            skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
+            _ => self.hostile_at(p, self.ctrl).filter(|target| {
+                !matches!(id, skill::POISON_STAR | skill::ARCHER_BANE)
+                    || matches!(target, Target::Peer(_))
+            }),
+        }
+    }
+
     /// The reach to draw: the spell aimed, else the one whose key is under the mouse.
     fn reach_view(&self, mouse: Option<Vec2>) -> Option<reach::View> {
-        let (id, aim) = match self.aiming {
-            Some((id, _)) => (id, Some(self.world.cell_at(mouse?))),
+        let (id, mouse) = match self.aiming {
+            Some((id, _)) => (id, Some(mouse?)),
             None => (self.ui.hovered_spell()?, None),
         };
+        let mut shape = self.reach_shape(id)?;
+        let (_, magic, _) = self.spell_rank(id)?;
+        // As `aim_spell` aims it: what goes one way goes for the role under the mouse.
+        let target = mouse.and_then(|p| {
+            if shape.picks() {
+                self.picked(id, p)
+            } else if skill::directional(magic.sort) {
+                self.hostile_at(p, self.ctrl)
+            } else {
+                None
+            }
+        });
+        if let (reach::Shape::Hook(reach), Some(Target::Monster(i))) = (shape, target)
+            && self.monsters[i].kind.immovable()
+        {
+            shape = reach::Shape::Target(reach);
+        }
+        let target = target.and_then(|target| self.aim_point(Aim::Role(target)));
         Some(reach::View {
-            shape: self.reach_shape(id)?,
+            shape,
             hero: self.world.cell_at(self.hero.pos),
-            aim,
-            lift: self.world.stacked(self.hero.cell) as f32,
+            cell: self.hero.visual_cell(&self.world),
+            aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
+            target: target.filter(|_| shape.picks()),
         })
     }
 
@@ -8141,7 +8133,7 @@ struct Launcher {
     front: Front,
     /// The title's music, which goes on under the bars into the game.
     sound: Option<Sound>,
-    cursors: [Option<CursorArt>; 5],
+    cursors: [Option<CursorArt>; POINTERS],
     state: Option<WindowState>,
     start: Instant,
     frame: Frame,
@@ -9053,7 +9045,7 @@ fn settle(
 fn open_window(
     el: &ActiveEventLoop,
     vfs: Arc<Vfs>,
-    cursor_art: &[Option<CursorArt>; 5],
+    cursor_art: &[Option<CursorArt>; POINTERS],
 ) -> WindowState {
     let attributes = Window::default_attributes()
         .with_title(APP_NAME)
@@ -9144,7 +9136,7 @@ fn open_window(
 
 struct WindowState {
     adapter: wgpu::Adapter,
-    cursors: [Vec<CustomCursor>; 5],
+    cursors: [Vec<CustomCursor>; POINTERS],
     cursor: Option<(usize, usize)>,
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -10440,7 +10432,7 @@ fn scatter_shoots_each_monster_in_its_fan_and_not_behind() {
         ],
     );
     let aim = game.hero.cell + IVec2::new(8, 0);
-    game.spell = Some((8001, Aim::Cell(aim)));
+    game.spell = Some((8001, Aim::Ground(aim.as_vec2())));
     game.update(0.0);
     let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
     assert_eq!(shots, [Target::Monster(1), Target::Monster(0)]);
@@ -10452,7 +10444,10 @@ fn scatter_shoots_only_the_nearest_it_has_arrows_for() {
     let Some(mut game) = test_game() else { return };
     archer(&mut game, 1);
     place(&mut game, &[IVec2::new(6, 0), IVec2::new(4, 3)]);
-    game.spell = Some((8001, Aim::Cell(game.hero.cell + IVec2::new(8, 0))));
+    game.spell = Some((
+        8001,
+        Aim::Ground((game.hero.cell + IVec2::new(8, 0)).as_vec2()),
+    ));
     game.update(0.0);
     let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
     assert_eq!(shots, [Target::Monster(1)]);
@@ -10594,7 +10589,10 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
 
     // Dagger Storm lands four times, a second apart, on those around its cell.
     let hp = [0, 1, 2].map(|i| game.monsters[i].hp);
-    game.spell = Some((11600, Aim::Cell(game.hero.cell + IVec2::new(6, 1))));
+    game.spell = Some((
+        11600,
+        Aim::Ground((game.hero.cell + IVec2::new(6, 1)).as_vec2()),
+    ));
     game.update(10_000.0);
     let mut landed = 0;
     for t in 1..60 {
@@ -10953,7 +10951,7 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
     );
     let hurt = |game: &Game| [0, 1, 2].map(|i| game.monsters[i].hp < 10_000);
     let aim = game.hero.cell + IVec2::new(4, 0);
-    game.spell = Some((10381, Aim::Cell(aim)));
+    game.spell = Some((10381, Aim::Ground(aim.as_vec2())));
     game.update(0.0);
     game.update(499.0);
     assert_eq!(hurt(&game), [false; 3]);
@@ -11005,7 +11003,7 @@ fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
         &[IVec2::new(3, 0), IVec2::new(6, 0), IVec2::new(15, 0)],
     );
     game.cooldowns.insert(skill::EAGLE_EYE, 99_999.0);
-    game.spell = Some((11110, Aim::Cell(origin + IVec2::new(8, 0))));
+    game.spell = Some((11110, Aim::Ground((origin + IVec2::new(8, 0)).as_vec2())));
     game.update(0.0);
     game.update(300.0);
     assert!(game.hero.cell.x > origin.x);
@@ -11029,7 +11027,10 @@ fn gale_bomb_throws_back_those_it_hits() {
     game.become_class(5, gm::Preset::Skilled);
     place(&mut game, &[IVec2::new(4, 0), IVec2::new(14, 0)]);
     let before = [0, 1].map(|i| game.monsters[i].cell);
-    game.spell = Some((11070, Aim::Cell(game.hero.cell + IVec2::new(3, 0))));
+    game.spell = Some((
+        11070,
+        Aim::Ground((game.hero.cell + IVec2::new(3, 0)).as_vec2()),
+    ));
     for t in 0..25 {
         game.update(f64::from(t) * 100.0);
     }
@@ -11769,7 +11770,7 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     let over = game.hero.below(&game.world).unwrap();
     assert!(over != from && over != to);
     // Back the way it came.
-    game.spell = Some((11110, Aim::Cell(over - IVec2::new(0, 6))));
+    game.spell = Some((11110, Aim::Ground((over - IVec2::new(0, 6)).as_vec2())));
     game.update(400.0);
     assert!(!game.hero.airborne());
     let end = game.hero.dash_dest().expect("it dashes at once");

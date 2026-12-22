@@ -504,13 +504,20 @@ impl World {
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
-    /// Where Blade Tempest's dash from `from` toward `aim` lands, and the cells it leaps from and onto.
-    pub fn dash(&self, sort: u32, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
+    /// Where a dash of at most `distance` from `cell`, standing at `from`, toward `aim` lands,
+    /// and the cells it leaps from and onto.
+    pub fn dash(
+        &self,
+        cell: IVec2,
+        from: Vec2,
+        aim: Vec2,
+        distance: i32,
+    ) -> (IVec2, Option<(IVec2, IVec2)>) {
         use rules::geo::Ground;
         rules::geo::dash(
-            from,
-            (aim - from).as_vec2(),
-            rules::skill::dash_paces(sort, from, aim),
+            cell,
+            aim - from,
+            rules::skill::dash_paces(from, aim, distance),
             |c| match self.at(c) {
                 Some(i) if !self.blocked[i] => Ground::Open {
                     height: self.altitude(c),
@@ -962,8 +969,11 @@ impl World {
         };
         let h = |c: IVec2| {
             let left = goals.iter().map(|&to| {
+                if rules::geo::near(c, to, range) {
+                    return 0;
+                }
                 let d = ((c - to).abs() - IVec2::splat(range)).max(IVec2::ZERO);
-                10 * d.x.max(d.y) + 4 * d.x.min(d.y)
+                (10 * d.x.max(d.y) + 4 * d.x.min(d.y)).max(10)
             });
             left.min().unwrap_or(0)
         };
@@ -1590,6 +1600,10 @@ pub(crate) mod tests {
         );
     }
 
+    fn dash(world: &World, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
+        world.dash(from, from.as_vec2(), aim.as_vec2(), 14)
+    }
+
     #[test]
     fn blade_tempest_leaps_a_rail_but_not_water() {
         let mut world = flat_world(16);
@@ -1597,7 +1611,7 @@ pub(crate) mod tests {
         world.blocked[rail] = true;
         let from = IVec2::new(1, 1);
         assert_eq!(
-            world.dash(rules::skill::BLADE_TEMPEST, from, IVec2::new(11, 1)),
+            dash(&world, from, IVec2::new(11, 1)),
             (
                 IVec2::new(11, 1),
                 Some((IVec2::new(2, 1), IVec2::new(4, 1)))
@@ -1605,7 +1619,7 @@ pub(crate) mod tests {
         );
         world.surface[rail] = 1;
         assert_eq!(
-            world.dash(rules::skill::BLADE_TEMPEST, from, IVec2::new(11, 1)),
+            dash(&world, from, IVec2::new(11, 1)),
             (IVec2::new(2, 1), None)
         );
     }
@@ -1624,7 +1638,7 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(
-            world.dash(rules::skill::BLADE_TEMPEST, center, IVec2::new(15, 5)),
+            dash(&world, center, IVec2::new(15, 5)),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(5, 5), IVec2::new(7, 5)))
@@ -1634,18 +1648,14 @@ pub(crate) mod tests {
         let ci = world.at(center).unwrap();
         world.altitude[ci] = 100;
         assert_eq!(
-            world.dash(rules::skill::BLADE_TEMPEST, center, IVec2::new(15, 5)),
+            dash(&world, center, IVec2::new(15, 5)),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(5, 5), IVec2::new(7, 5)))
             )
         );
         assert_eq!(
-            world.dash(
-                rules::skill::BLADE_TEMPEST,
-                IVec2::new(3, 5),
-                IVec2::new(15, 5)
-            ),
+            dash(&world, IVec2::new(3, 5), IVec2::new(15, 5)),
             (
                 IVec2::new(15, 5),
                 Some((IVec2::new(3, 5), IVec2::new(7, 5)))

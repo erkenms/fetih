@@ -1,5 +1,6 @@
-//! Who stands where a skill reaches, cell by cell. `hostiles` are the roles that may be hit,
-//! each with its cell.
+//! Who stands where a skill reaches. Points are in cells, and areas are round on the ground,
+//! not cell by cell. `hostiles` are the roles that may be hit, each as the way it walks between
+//! two points, so one drawn mid-step into an area is in it.
 
 use glam::{DVec2, IVec2, Vec2};
 
@@ -11,31 +12,68 @@ pub fn paces(a: IVec2, b: IVec2) -> i32 {
     (a - b).abs().max_element()
 }
 
+/// How far past a cell's middle a role's body reaches, in cells.
+pub const BODY: f32 = 0.5;
+
+/// How far a reach of `cells` goes on the ground: to the far side of its last cell.
+pub fn edge(cells: i32) -> f32 {
+    cells as f32 + BODY
+}
+
+/// Whether `at` is in the circle `reach` cells around `centre`.
+pub fn within(at: Vec2, centre: Vec2, reach: i32) -> bool {
+    at.distance(centre) <= edge(reach)
+}
+
+/// `within` for two cells' middles.
+pub fn near(a: IVec2, b: IVec2, reach: i32) -> bool {
+    within(a.as_vec2(), b.as_vec2(), reach)
+}
+
+/// The points on a role's way from `a` to `b` it may be hit at.
+fn way(a: Vec2, b: Vec2) -> impl Iterator<Item = Vec2> {
+    (0..=4).map(move |k| a.lerp(b, k as f32 / 4.0))
+}
+
 /// Up to `limit` of `hostiles` within `reach` of `centre`, nearest first, but `except`.
 pub fn around<T: Copy + PartialEq>(
-    hostiles: impl IntoIterator<Item = (T, IVec2)>,
-    centre: IVec2,
+    hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
+    centre: Vec2,
     reach: i32,
     limit: usize,
     except: Option<T>,
 ) -> Vec<T> {
-    let mut near: Vec<_> = hostiles
+    let near = hostiles
         .into_iter()
-        .filter(|&(target, cell)| Some(target) != except && paces(cell, centre) <= reach)
-        .collect();
-    near.sort_by_key(|&(_, cell)| (cell - centre).length_squared());
-    near.into_iter()
-        .take(limit)
-        .map(|(target, _)| target)
-        .collect()
+        .filter(|&(target, ..)| Some(target) != except)
+        .filter_map(|(target, a, b)| {
+            way(a, b)
+                .filter(|&at| within(at, centre, reach))
+                .map(|at| at.distance_squared(centre))
+                .min_by(f32::total_cmp)
+                .map(|far| (target, far))
+        });
+    nearest(near, limit)
 }
 
-/// How far past a cell's middle a role's body reaches, in cells.
-const BODY: f32 = 0.5;
+fn nearest<T>(hits: impl Iterator<Item = (T, f32)>, limit: usize) -> Vec<T> {
+    let mut hits: Vec<_> = hits.collect();
+    hits.sort_by(|a, b| a.1.total_cmp(&b.1));
+    hits.truncate(limit);
+    hits.into_iter().map(|(target, _)| target).collect()
+}
+
+/// How long a line's point is for each cell the line is wide either side.
+const POINT: f32 = 0.6;
+
+/// Where a line `reach` cells long and `width` wide either side starts to narrow, in cells
+/// along it: it ends in a point, like a blade.
+pub fn line_shoulder(reach: f32, width: f32) -> f32 {
+    (reach + BODY - POINT * width).max(0.0)
+}
 
 /// Those of `hostiles` within `width` cells of the line `reach` cells long from `from` along
-/// unit `dir`, nearest first, each with how far along it stands. Each hostile is the way it
-/// walks between two points, so one drawn mid-step on the line is on it.
+/// unit `dir`, nearest first, each with how far along it stands.
 pub fn in_line<T: Copy>(
     hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
     from: Vec2,
@@ -46,14 +84,16 @@ pub fn in_line<T: Copy>(
     if dir == Vec2::ZERO {
         return Vec::new();
     }
+    let shoulder = line_shoulder(reach, width);
     let mut hits: Vec<_> = hostiles
         .into_iter()
         .filter_map(|(target, a, b)| {
-            (0..=4)
-                .map(|k| a.lerp(b, k as f32 / 4.0) - from)
-                .filter(|off| off.perp_dot(dir).abs() <= width)
-                .map(|off| off.dot(dir))
-                .filter(|&along| (-BODY..=reach + BODY).contains(&along))
+            way(a, b)
+                .map(|at| Vec2::new((at - from).dot(dir), (at - from).perp_dot(dir)))
+                .filter(|at| {
+                    at.x >= -BODY && at.y.abs() <= width - (at.x - shoulder).max(0.0) / POINT
+                })
+                .map(|at| at.x)
                 .min_by(f32::total_cmp)
                 .map(|along| (target, along.max(0.0)))
         })
@@ -65,30 +105,28 @@ pub fn in_line<T: Copy>(
 
 /// Those of `hostiles` within `reach` of `origin` and `half` degrees of the way to `aim`.
 pub fn in_fan<T: Copy>(
-    hostiles: impl IntoIterator<Item = (T, IVec2)>,
-    origin: IVec2,
-    aim: IVec2,
+    hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
+    origin: Vec2,
+    aim: Vec2,
     reach: i32,
     half: f32,
 ) -> Vec<T> {
     let half = half.to_radians();
-    let toward = (aim - origin).as_vec2();
+    let toward = aim - origin;
     if toward == Vec2::ZERO {
         return Vec::new();
     }
-    let mut near: Vec<_> = hostiles
-        .into_iter()
-        .filter(|&(_, cell)| {
-            let off = (cell - origin).as_vec2();
-            off.abs().max_element() <= reach as f32
-                && (off == Vec2::ZERO || toward.angle_to(off).abs() <= half)
-        })
-        .collect();
-    near.sort_by_key(|&(_, cell)| (cell - origin).length_squared());
-    near.into_iter()
-        .take(MOST)
-        .map(|(target, _)| target)
-        .collect()
+    let hits = hostiles.into_iter().filter_map(|(target, a, b)| {
+        way(a, b)
+            .map(|at| at - origin)
+            .filter(|&off| off.length() <= edge(reach))
+            // One on the hero's own cell is hit whichever way it leans.
+            .filter(|&off| off.length() <= BODY || toward.angle_to(off).abs() <= half)
+            .map(Vec2::length_squared)
+            .min_by(f32::total_cmp)
+            .map(|far| (target, far))
+    });
+    nearest(hits, MOST)
 }
 
 /// The last cell `steps` cells from `from` along `dir` before blocked ground.
@@ -334,9 +372,10 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     )
 }
 
-/// The unit way from `from` toward `to` on screen, its height counted twice as the waves do.
-pub fn direction(from: IVec2, to: IVec2) -> Vec2 {
-    (offset(from, to) * Vec2::new(1.0, 2.0)).normalize_or_zero()
+/// How far out a skill's front has gone when it gets `off` cells away, in pixels across the
+/// screen.
+pub fn front(off: Vec2) -> f32 {
+    (screen(off) * Vec2::new(1.0, 2.0)).length()
 }
 
 /// A walk charged by the stretch: each step pays only for how far it takes the stretch on,
@@ -652,28 +691,28 @@ mod tests {
             let hostiles: Vec<(usize, IVec2)> = (0..n)
                 .map(|i| (i, IVec2::new(rng.range(-15, 15), rng.range(-15, 15))))
                 .collect();
-            let origin = IVec2::new(rng.range(-5, 5), rng.range(-5, 5));
-            let aim = IVec2::new(rng.range(-10, 10), rng.range(-10, 10));
+            let spans = || hostiles.iter().map(|&(i, c)| (i, c.as_vec2(), c.as_vec2()));
+            let point = |rng: &mut crate::Rng, r: i32| {
+                IVec2::new(rng.range(-r, r), rng.range(-r, r)).as_vec2() / 4.0
+            };
+            let (origin, aim) = (point(&mut rng, 20), point(&mut rng, 40));
+            let far = |id: usize| hostiles[id].1.as_vec2().distance(origin);
             let reach = rng.range(1, 12);
             let limit = rng.usize(25);
             let except = (rng.usize(2) == 0).then(|| rng.usize(n.max(1)));
 
-            let a = around(hostiles.iter().copied(), origin, reach, limit, except);
+            let a = around(spans(), origin, reach, limit, except);
             assert!(a.len() <= limit);
             for w in a.windows(2) {
-                assert!(
-                    (hostiles[w[0]].1 - origin).length_squared()
-                        <= (hostiles[w[1]].1 - origin).length_squared()
-                );
+                assert!(far(w[0]) <= far(w[1]));
             }
             for &id in &a {
                 assert_ne!(Some(id), except);
-                assert!(paces(hostiles[id].1, origin) <= reach);
+                assert!(far(id) <= edge(reach));
             }
 
-            let dir = (aim - origin).as_vec2().normalize_or_zero();
-            let spans = hostiles.iter().map(|&(i, c)| (i, c.as_vec2(), c.as_vec2()));
-            let l = in_line(spans, origin.as_vec2(), dir, reach as f32, 1.5);
+            let dir = (aim - origin).normalize_or_zero();
+            let l = in_line(spans(), origin, dir, reach as f32, 1.5);
             assert!(l.len() <= MOST && l.windows(2).all(|w| w[0].1 <= w[1].1));
             if origin == aim {
                 assert!(l.is_empty());
@@ -682,15 +721,49 @@ mod tests {
                 assert!((0.0..=reach as f32 + BODY).contains(&along));
             }
 
-            let f = in_fan(hostiles.iter().copied(), origin, aim, reach, 60.0);
+            let f = in_fan(spans(), origin, aim, reach, 60.0);
             assert!(f.len() <= MOST);
             if origin == aim {
                 assert!(f.is_empty());
             }
             for &id in &f {
-                assert!(paces(hostiles[id].1, origin) <= reach);
+                assert!(far(id) <= edge(reach));
             }
         }
+    }
+
+    #[test]
+    fn areas_are_as_far_every_way() {
+        let centre = Vec2::new(0.3, -0.2);
+        for k in 0..32 {
+            let way = Vec2::from_angle(k as f32 * std::f32::consts::TAU / 32.0);
+            let at = |d: f32| [((), centre + way * d, centre + way * d)];
+            assert!(!around(at(5.45), centre, 5, MOST, None).is_empty());
+            assert!(around(at(5.55), centre, 5, MOST, None).is_empty());
+            let fan = |d| {
+                in_fan(
+                    at(d),
+                    centre,
+                    centre + way.rotate(Vec2::from_angle(0.9)),
+                    5,
+                    60.0,
+                )
+            };
+            assert!(!fan(5.45).is_empty() && fan(5.55).is_empty());
+        }
+        // Halfway through its step in, it is in.
+        let step = [((), Vec2::new(8.0, 0.0), Vec2::new(5.0, 0.0))];
+        assert_eq!(around(step, Vec2::ZERO, 5, MOST, None).len(), 1);
+    }
+
+    #[test]
+    fn a_line_ends_in_a_point() {
+        let hit = |x: f32, y: f32| {
+            let p = Vec2::new(x, y);
+            !in_line([((), p, p)], Vec2::ZERO, Vec2::X, 8.0, 2.0).is_empty()
+        };
+        assert!(hit(7.2, 1.9) && hit(8.4, 0.0) && hit(7.8, 1.0) && hit(-0.4, 1.9));
+        assert!(!hit(8.6, 0.0) && !hit(8.0, 1.0) && !hit(6.0, 2.1) && !hit(-0.6, 0.0));
     }
 
     #[test]

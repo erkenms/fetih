@@ -1,5 +1,7 @@
 //! What skills do, by number: their sorts, the skills the rules single out, and their timing.
 
+use glam::Vec2;
+
 /// Time from the start of a normal swing to its first hit, which frees the hero to move or
 /// cast: the rest of the swing is for show.
 pub const BLOW_MS: f64 = 280.0;
@@ -84,23 +86,18 @@ pub const BLADE_TEMPEST: u32 = 61;
 /// How far past where Blade Tempest lands its slash hits, and either side, in cells.
 pub const TEMPEST_REACH: f32 = 3.0;
 pub const TEMPEST_WIDTH: f32 = 1.8;
-/// Minimum and maximum paces Blade Tempest dashes toward the aimed cell.
-pub const DASH_MIN_PACES: i32 = 6;
-pub const DASH_MAX_PACES: i32 = 14;
 
-/// How many paces Blade Tempest dashes from `from` toward `aim`; Dragon Whirl goes all the way.
-pub fn dash_paces(sort: u32, from: glam::IVec2, aim: glam::IVec2) -> i32 {
-    let way = (aim - from).as_vec2().length().round() as i32;
-    if sort == DRAGON_WHIRL {
-        way
-    } else {
-        way.clamp(DASH_MIN_PACES, DASH_MAX_PACES)
-    }
+/// How many paces Blade Tempest and Dragon Whirl dash from `from` toward `aim`: all the way,
+/// but at most their `distance`.
+pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
+    (aim.distance(from).round() as i32).min(distance)
 }
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
+/// How far behind the ninja Mortal Drag swings its target, in cells.
+pub const DRAG_PACES: i32 = 6;
 pub const FLURRY: u32 = 68;
 pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
@@ -191,6 +188,8 @@ pub const CHARGE: u32 = 28;
 pub const SPARK: u32 = 67;
 /// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
 pub const WAVE: u32 = 69;
+/// Half of its fan, in degrees.
+pub const WAVE_HALF: f32 = 60.0;
 pub const CLONE: u32 = 23;
 pub const CHARGING_VORTEX: u32 = 64;
 pub const CROSS: u32 = 71;
@@ -272,15 +271,10 @@ pub fn dance_share(level: usize, remaining: u32) -> u32 {
     waves[level.min(4)][3 - remaining.clamp(1, 3) as usize]
 }
 
-/// Center cell of Twilight Dance's `wave` (0-based); waves of radius `range` sit edge to edge along the aim.
-pub fn dance_wave_cell(from: glam::IVec2, aim: glam::IVec2, wave: u32, range: i32) -> glam::IVec2 {
-    let dir = (aim - from).as_vec2().normalize_or_zero();
-    if dir == glam::Vec2::ZERO {
-        return from;
-    }
-    from + (dir * (range.max(1) as f32 * (2 * wave + 1) as f32))
-        .round()
-        .as_ivec2()
+/// The middle of Twilight Dance's `wave` (0-based); waves of radius `range` sit edge to edge along the aim.
+pub fn dance_wave(from: Vec2, aim: Vec2, wave: u32, range: i32) -> Vec2 {
+    let dir = (aim - from).normalize_or_zero();
+    from + dir * (range.max(1) as f32 * (2 * wave + 1) as f32)
 }
 
 /// Outward throw distance of Fatal Cross in cells (`close` is one leg, `distance` is out and back).
@@ -313,6 +307,25 @@ pub fn directional(sort: u32) -> bool {
         sort,
         FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE
     )
+}
+
+/// Skills that land around the spot aimed at, at most their `distance` away.
+pub fn placed(s: &data::Skill) -> bool {
+    matches!(
+        s.sort,
+        FOG | STORM
+            | CHARGING_VORTEX
+            | SCURVY_BOMB
+            | GALE_BOMB
+            | CANNON_BARRAGE
+            | KRAKENS_REVENGE
+            | DRAGON_WHIRL
+    ) || s.sort == AREA && s.target & AT_CELL != 0
+}
+
+/// Where a `placed` skill aimed from `from` at `aim` lands: no farther than it reaches.
+pub fn place(from: Vec2, aim: Vec2, distance: i32) -> Vec2 {
+    from + (aim - from).clamp_length_max(crate::geo::edge(distance))
 }
 
 /// Skills that can be cast while moving or charging without stopping the caster.
