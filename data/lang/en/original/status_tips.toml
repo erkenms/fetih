@@ -26,11 +26,6 @@ Note = "The second rebirth character should use bless skill to store lucky time.
 [31]
 Name = "Online Training"
 
-[44]
-Name = "Mentor Battle Power Shared"
-Num = "Mentor current Battle Power: %u, and you can share %u Battle Power from the Mentor."
-Note = "The Apprentice can share the Battle Power from their Mentor. Mentor must be online and have more Battle Power than the Apprentice.(If both the Mentor Battle Power and the Clan Battle Power exist, you'll share the higher value.)"
-
 [45]
 Name = "Send Flower"
 Note = "You have a flower. Click this icon and choose a female player whom you would like to send flower to."
@@ -64,17 +59,11 @@ Name = "Counter-Kill switch is on."
 [55]
 Name = "Enlighten Point"
 
-[56]
-Name = "Guild Enlighten Point"
-
 [57]
 Name = "Enlighten"
 
 [58]
 Name = "Mounting"
-
-[59]
-Name = "Clan Battle Power shared"
 
 [60]
 Name = "No Battle Power shared"

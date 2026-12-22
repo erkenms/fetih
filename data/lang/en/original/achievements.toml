@@ -60,14 +60,6 @@ about = "Change the color of your clothes."
 name = "Plastic surgery!"
 about = "Change your avatar."
 
-[10017]
-name = "A brave, new world!"
-about = "Used the guild portal."
-
-[10018]
-name = "Good luck!"
-about = "Receive a treasure from the Lottery."
-
 [10019]
 name = "Security!"
 about = "Summon a guard."
@@ -83,14 +75,6 @@ about = "Dance in the market."
 [10100]
 name = "You are not alone!"
 about = "Added a friend."
-
-[10101]
-name = "Good teacher!"
-about = "Added an Apprentice."
-
-[10102]
-name = "Good student!"
-about = "Added a Mentor."
 
 [10103]
 name = "Another client!"
@@ -128,93 +112,17 @@ about = "Enlighten another person."
 name = "You got it!"
 about = "Receive enlightenment."
 
-[10300]
-name = "This is your home!"
-about = "Join a guild."
-
-[10301]
-name = "I'm the king!"
-about = "Become a guild leader."
-
 [10303]
 name = "It's an Honor!"
 about = "Appointed as an Honorary Officer."
-
-[10304]
-name = "No.2 in the guild!"
-about = "Become the Deputy Leader of a guild."
-
-[10305]
-name = "Respectable!"
-about = "Become the Manager of a guild."
-
-[10306]
-name = "Reverential!"
-about = "Become the Supervisor of a guild."
-
-[10307]
-name = "Feels good!"
-about = "Become the Steward of a guild."
-
-[10308]
-name = "Martial Arsenal!"
-about = "Inscribed your equipment in the Martial Arsenal."
-
-[10309]
-name = "Hero!"
-about = "Kill a member of an enemy guild."
-
-[10310]
-name = "Contributor!"
-about = "Receive guild rewards."
-
-[10312]
-name = "Stand forever!"
-about = "Plant a flag successfully in Capture the Flag."
 
 [10313]
 name = "Ruin the city!"
 about = "Use a Bomb on the castle gates."
 
-[10314]
-name = "Touch the pillar!"
-about = "Attack the pillar during a Guild War."
-
-[10315]
-name = "Owner of the flag!"
-about = "Win a round of Capture the Flag."
-
 [10316]
 name = "The arena is mine!"
 about = "Occupy the arena."
-
-[10317]
-name = "Beast killer!"
-about = "Killed the Guild Beast."
-
-[10400]
-name = "We are a family!"
-about = "Join a Clan."
-
-[10401]
-name = "Twin City is my home!"
-about = "Your Clan occupied Twin City."
-
-[10402]
-name = "Desert City is my home!"
-about = "Your Clan occupied Desert City."
-
-[10403]
-name = "Bird Island is my home!"
-about = "Your Clan occupied Bird Island."
-
-[10404]
-name = "Ape City is my home!"
-about = "Your Clan occupied Ape City."
-
-[10405]
-name = "Phoenix City is my home!"
-about = "Your Clan occupied Phoenix City."
 
 [20000]
 name = "Level 130!"
@@ -767,10 +675,6 @@ about = "Travel to the Orchid Garden."
 [40702]
 name = "Moon Platform!"
 about = "Travel to the Moon Platform."
-
-[40703]
-name = "Guild Area!"
-about = "Travel to the Guild Area."
 
 [40706]
 name = "Market!"
