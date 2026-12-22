@@ -488,8 +488,12 @@ fn the_menu_lists_a_maps_shops_grounds_and_doors() {
     assert_eq!(of(&groups(map("job_center")), "path_masters").len(), 7);
     assert_eq!(of(&groups(map("subclass_center")), "path_masters").len(), 7);
     // No booths among the market's, and nothing on a map that has nothing.
-    let market: usize = groups(map("market")).iter().map(|g| g.rows.len()).sum();
-    assert_eq!(market, 4);
+    let market = places(map("market"));
+    assert!(!market.is_empty());
+    assert!(!market.iter().any(|goal| {
+        matches!(goal.spot, Spot::Npc(key)
+            if matches!(data::get().npc(key).unwrap().job, Some(Job::Booth(_))))
+    }));
     assert!(Menu::new(map("star_land"), map("star_land")).is_none());
     // The desert's twin shops say which levels they sell for.
     for g in groups(map("desert_city"))
