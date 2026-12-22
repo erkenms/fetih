@@ -4657,16 +4657,38 @@ impl Game {
         }
         let look = *gfx.look();
         prepare_monsters(f, &mut jobs, look);
-        for (i, p) in self.online.peers.iter().enumerate() {
+        let mut skins = Vec::new();
+        for (i, p) in self.online.peers.iter_mut().enumerate() {
+            p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
+                let mut pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                if p.hero.busy() || !Counter::substitute(&self.counters, p.id, &mut pose, now) {
+                    skins.push((&mut p.model, pose));
+                }
             }
         }
-        for (i, n) in self.online.npcs.iter().enumerate() {
+        for (i, n) in self.online.npcs.iter_mut().enumerate() {
+            n.model.ready = None;
             if in_view(n.pos) {
                 roles.push((n.cell, Role::Npc(i)));
+                let pose = n.pose(now, &self.vfs, &self.db);
+                skins.push((&mut n.model, pose));
             }
         }
+        in_threads(&mut skins, |(model, pose)| {
+            let mut mesh = std::mem::take(&mut model.mesh);
+            mesh.clear();
+            model.build(
+                pose,
+                &look,
+                &mut mesh.vertices,
+                &mut mesh.indices,
+                &mut mesh.batches,
+            );
+            model.ready = Some((pose.feet, hull(&mesh)));
+            model.mesh = mesh;
+        });
         for (i, s) in self.online.steeds.iter().enumerate() {
             if in_view(s.pos) {
                 roles.push((s.cell, Role::Steed(i)));
@@ -7291,40 +7313,48 @@ fn prepare_monsters(f: &mut Frame, jobs: &mut [(&mut Monster, Pose)], look: gfx:
     let meshes = &mut f.monsters;
     meshes.resize_with(jobs.len(), Default::default);
 
-    let prepare = |jobs: &mut [(&mut Monster, Pose)], outputs: &mut [gfx::MonsterMesh]| {
-        for ((m, pose), output) in jobs.iter_mut().zip(outputs) {
-            let mesh = &mut output.mesh;
-            mesh.clear();
-            m.model().build(
-                pose,
-                &look,
-                &mut mesh.vertices,
-                &mut mesh.indices,
-                &mut mesh.batches,
-            );
-            output.hull = hull(mesh);
-            output.min = Vec2::splat(f32::INFINITY);
-            output.max = Vec2::splat(f32::NEG_INFINITY);
-            for v in &mesh.vertices {
-                let p = Vec2::new(v.pos[0], v.pos[1]);
-                output.min = output.min.min(p);
-                output.max = output.max.max(p);
-            }
+    let mut jobs: Vec<_> = jobs.iter_mut().zip(meshes).collect();
+    in_threads(&mut jobs, |((m, pose), output)| {
+        let mesh = &mut output.mesh;
+        mesh.clear();
+        m.model().build(
+            pose,
+            &look,
+            &mut mesh.vertices,
+            &mut mesh.indices,
+            &mut mesh.batches,
+        );
+        output.hull = hull(mesh);
+        output.min = Vec2::splat(f32::INFINITY);
+        output.max = Vec2::splat(f32::NEG_INFINITY);
+        for v in &mesh.vertices {
+            let p = Vec2::new(v.pos[0], v.pos[1]);
+            output.min = output.min.min(p);
+            output.max = output.max.max(p);
+        }
+    });
+}
+
+/// Does each job, four at once when there are enough to be worth it.
+fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
+    if jobs.len() < 6 {
+        jobs.iter_mut().for_each(work);
+        return;
+    }
+    let next = std::sync::Mutex::new(jobs.iter_mut());
+    let turn = || {
+        loop {
+            let job = next.lock().unwrap().next();
+            let Some(job) = job else { break };
+            work(job);
         }
     };
-    if jobs.len() < 6 {
-        prepare(jobs, meshes);
-    } else {
-        let chunk = jobs.len().div_ceil(4);
-        std::thread::scope(|scope| {
-            let mut groups = jobs.chunks_mut(chunk).zip(meshes.chunks_mut(chunk));
-            let (first, output) = groups.next().unwrap();
-            for (group, output) in groups {
-                scope.spawn(move || prepare(group, output));
-            }
-            prepare(first, output);
-        });
-    }
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(turn);
+        }
+        turn();
+    });
 }
 
 /// Picking triangles in the same space as the mesh.
@@ -7488,15 +7518,20 @@ fn draw_model_with(
     keep_shadow: bool,
     need_hull: bool,
 ) -> (f32, role::Hull) {
-    let look = *gfx.look();
-    let v0 = f.role.vertices.len();
-    model.build(
-        pose,
-        &look,
-        &mut f.role.vertices,
-        &mut f.role.indices,
-        &mut f.role.batches,
-    );
+    let ready = model.ready.take_if(|(feet, _)| *feet == pose.feet);
+    let ahead = ready.is_some();
+    if ahead {
+        std::mem::swap(&mut f.role, &mut model.mesh);
+    } else {
+        let look = *gfx.look();
+        model.build(
+            pose,
+            &look,
+            &mut f.role.vertices,
+            &mut f.role.indices,
+            &mut f.role.batches,
+        );
+    }
     if !keep_shadow {
         f.role.batches.retain(|b| !b.shadow);
     }
@@ -7506,22 +7541,25 @@ fn draw_model_with(
                 b.opaque = 0;
             }
         }
-        for v in &mut f.role.vertices[v0..] {
+        for v in &mut f.role.vertices {
             for (c, t) in v.color.iter_mut().zip(tint) {
                 *c *= t;
             }
         }
     }
-    let h = if need_hull {
-        hull(&f.role)
-    } else {
-        role::Hull::default()
+    let h = match ready {
+        Some((_, hull)) => hull,
+        None if need_hull => hull(&f.role),
+        None => role::Hull::default(),
     };
     for b in &f.role.batches {
         gfx.texture_size(&b.texture);
     }
     let depth = gfx::ground_depth(pose.feet, pose.lift);
     f.take_role(depth);
+    if ahead {
+        std::mem::swap(&mut f.role, &mut model.mesh);
+    }
     (depth, h)
 }
 

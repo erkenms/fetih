@@ -6,7 +6,7 @@ use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part};
 
-use crate::gfx::{Batch, Graphics, Vertex};
+use crate::gfx::{Batch, Graphics, RoleMesh, Vertex};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
@@ -380,6 +380,9 @@ pub struct Model {
     pub dangle: Option<Dangle>,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
+    /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
+    pub ready: Option<(Vec2, Hull)>,
+    pub mesh: RoleMesh,
 }
 
 fn load_mount_parts(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Vec<(usize, SubMesh)> {
@@ -430,6 +433,8 @@ impl Model {
             gaze: 0.0,
             dangle: None,
             last_rider_lift: 0.0,
+            ready: None,
+            mesh: RoleMesh::default(),
         })
     }
 
@@ -482,6 +487,8 @@ impl Model {
             gaze: 0.0,
             dangle: None,
             last_rider_lift: 0.0,
+            ready: None,
+            mesh: RoleMesh::default(),
         })
     }
 
@@ -568,6 +575,8 @@ impl Model {
             gaze: 0.0,
             dangle: None,
             last_rider_lift: 0.0,
+            ready: None,
+            mesh: RoleMesh::default(),
         })
     }
 
