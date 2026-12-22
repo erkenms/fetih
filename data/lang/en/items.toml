@@ -6264,15 +6264,12 @@ about = "Limited edition. This garment is made for those who have the courage to
 
 [armorof_holy_light]
 name = "ArmorofHolyLight"
-about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
 
 [warrior_armor]
 name = "WarriorArmor"
-about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
 
 [fighter_armor]
 name = "FighterArmor"
-about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
 
 [ancient_beauty]
 name = "AncientBeauty"
@@ -6424,15 +6421,12 @@ about = "Limited. Once wearing it, you will feel like standing in front of the b
 
 [holy_armor]
 name = "HolyArmor"
-about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
 
 [warrior_armor_2]
 name = "WarriorArmor"
-about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
 
 [fighter_armor_2]
 name = "FighterArmor"
-about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
 
 [beach_suit_7]
 name = "BeachSuit"
@@ -6548,15 +6542,12 @@ about = "Embroidered with chinese traditional design, this black garment perfect
 
 [holy_armor_2]
 name = "HolyArmor"
-about = "Provided for the leader of the winning guild of the Cross-server Capture the Flag Contest."
 
 [warrior_armor_3]
 name = "WarriorArmor"
-about = "Provided for the leader of the second place guild of the Cross-server Capture the Flag Contest."
 
 [fighter_armor_3]
 name = "FighterArmor"
-about = "Provided for the leader of the third place guild of the Cross-server Capture the Flag Contest."
 
 [good_luck_white]
 name = "GoodLuck"

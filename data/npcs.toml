@@ -146,32 +146,6 @@ destinations = [
 ]
 leave = "market_stay"
 
-[guild_gatekeeper]
-look = 113
-map = "guild_arena"
-at = [354, 345]
-dir = 1
-face = 7
-fare = 0
-text = ["guild_offer"]
-destinations = [
-    { text = "yes", map = "twin_city", at = [430, 380] },
-]
-leave = "guild_wait"
-
-[ice_crypt_guild_conductor]
-look = 148
-map = "ice_crypt_4"
-at = [383, 454]
-dir = 7
-face = 130
-fare = 500
-text = ["guild_arena_offer"]
-destinations = [
-    { text = "guild_arena_go", map = "guild_arena", at = [350, 339] },
-]
-leave = "passing_by"
-
 [barber]
 look = 2
 map = "lottery_house"

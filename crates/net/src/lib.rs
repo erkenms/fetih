@@ -362,9 +362,9 @@ pub struct Brief {
 pub const TALK_CHAT: u8 = 0;
 pub const WHISPER_CHAT: u8 = 1;
 pub const TEAM_CHAT: u8 = 2;
-pub const BROADCAST_CHAT: u8 = 5;
-pub const WORLD_CHAT: u8 = 6;
-pub const GHOST_CHAT: u8 = 7;
+pub const BROADCAST_CHAT: u8 = 3;
+pub const WORLD_CHAT: u8 = 4;
+pub const GHOST_CHAT: u8 = 5;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
 /// Broadcast queue rules: silver costs, queue paging, length limit, and release interval.

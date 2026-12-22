@@ -457,27 +457,6 @@ delay = 5
 [[market.titles]]
 effect = "Market"
 
-[guild_arena]
-art = "faction"
-
-[[guild_arena.music]]
-areas = [[[3, 0], [398, 233]]]
-intro = { track = "music03", duration = 30 }
-tracks = [
-    { track = "DeadorHealth", duration = 92 },
-    { track = "BigMap", duration = 60 },
-    { track = "Desert", duration = 83 },
-    { track = "Mountain", duration = 67 },
-    { track = "Snow", duration = 70 },
-    { track = "Shore", duration = 78 },
-]
-delay = 5
-
-[[guild_arena.music]]
-areas = [[[151, 243], [393, 396]]]
-tracks = [{ track = "Shore", duration = 92 }]
-delay = 5
-
 [star_land]
 art = "star"
 

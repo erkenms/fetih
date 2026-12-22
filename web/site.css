@@ -19,14 +19,13 @@
 
   --center-width: 562px;
   --left-width: 200px;
-  --right-width: 210px;
   --gap: 10px;
 
   --frame: 0 0 0 3px var(--leather), 0 0 0 4px var(--night);
 }
 
 body {
-  max-width: calc(var(--left-width) + var(--center-width) + var(--right-width) + 2 * var(--gap));
+  max-width: calc(var(--left-width) + var(--center-width) + var(--gap));
   margin: auto;
   padding: 0 8px 30px;
   color: var(--gold);
@@ -103,7 +102,7 @@ nav a + a { box-shadow: -2px 0 var(--night); }
 
 .columns {
   display: grid;
-  grid-template-columns: var(--left-width) 1fr var(--right-width);
+  grid-template-columns: var(--left-width) 1fr;
   align-items: start;
   gap: var(--gap);
 }
@@ -220,9 +219,8 @@ button {
   opacity: 1;
 }
 
-.guild, footer { text-align: center; }
-
 footer {
+  text-align: center;
   margin-top: 24px;
   padding: 10px 0;
   border-top: 1px solid var(--leather);

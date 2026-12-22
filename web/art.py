@@ -30,7 +30,7 @@ with Image.open(client / "autopatch/1.bmp") as banner:
     banner.crop((0, 172, 640, 334)).save(out / "hero.jpg", quality=96)
 
 for name, icon in [
-    ("welcome", 2000096), ("guild", 350003), ("rank", 119340),
+    ("welcome", 2000096), ("rank", 119340),
     ("package", 713029), ("scroll", 1020010), ("quill", 711006),
     ("rules", 2000095), ("terms", 2000207), ("privacy", 2000168),
     ("key", 2000166), ("change", 2000165), ("account", 2000039), ("contact", 1041000),
