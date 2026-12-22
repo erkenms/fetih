@@ -31,6 +31,55 @@ impl Db {
             .collect::<rusqlite::Result<_>>()?)
     }
 
+    /// What each hero was given of each present, ever.
+    pub fn present_totals(&self) -> Result<Vec<(String, data::Present, u64)>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT receiver, kind, sum(amount) FROM present GROUP BY receiver, kind")?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(name, kind, n)| Some((name, data::Present::by_key(&kind)?, n)))
+            .collect())
+    }
+
+    /// What was given on `day`: to whom, by whom, what and how many.
+    pub fn presents_on(&self, day: i64) -> Result<Vec<(String, String, data::Present, u64)>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT receiver, sender, kind, amount FROM present WHERE day = ?1")?;
+        let rows = stmt
+            .query_map([day], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get(3)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(to, from, kind, n)| Some((to, from, data::Present::by_key(&kind)?, n)))
+            .collect())
+    }
+
+    /// Saves `hero`, without what it gave, and the present together.
+    pub fn save_present(
+        &mut self,
+        hero: &net::Hero,
+        to: &str,
+        what: data::PresentStack,
+        day: i64,
+    ) -> Result<()> {
+        let tx = self.0.transaction()?;
+        Self::write_hero(&tx, hero)?;
+        tx.execute(
+            "INSERT INTO present (receiver, sender, kind, day, amount) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT DO UPDATE SET amount = amount + excluded.amount",
+            params![to, hero.name, what.kind.key(), day, what.count],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
         let mut stmt = self.0.prepare(
             "SELECT id, position, sender, addition, body FROM broadcast ORDER BY position ASC",
@@ -302,7 +351,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth
+                    subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth, gift_day
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -331,6 +380,7 @@ impl Db {
                         mp: r.get(8)?,
                         silver: r.get(9)?,
                         donated: r.get(23)?,
+                        gift_day: r.get(28)?,
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -442,12 +492,12 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23, hair = ?24, spouse = ?25, last_booth = ?26 WHERE name = ?1",
+                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23, hair = ?24, spouse = ?25, last_booth = ?26, gift_day = ?27 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?, hero.gift_day],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

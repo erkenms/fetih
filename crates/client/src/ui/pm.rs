@@ -623,6 +623,12 @@ impl Ui {
             return;
         }
         w.input.clear();
+        self.whisper(i, body);
+    }
+
+    /// Says `body` in PM session `i`.
+    pub(super) fn whisper(&mut self, i: usize, body: String) {
+        let w = &mut self.pm.sessions[i];
         w.scroll = 0;
         w.unread = false;
         let name = w.name.clone();

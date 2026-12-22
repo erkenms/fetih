@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 13;
+const SCHEMA: i64 = 14;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -106,6 +106,8 @@ pub fn open(path: &Path) -> Result<Connection> {
             mp INTEGER NOT NULL,
             silver INTEGER NOT NULL DEFAULT 0,
             donated INTEGER NOT NULL DEFAULT 0,
+            -- The day it last sent its free flower or kiss, counted as `present.day` is.
+            gift_day INTEGER NOT NULL DEFAULT 0,
             died_at INTEGER NOT NULL DEFAULT 0,
             shackled_until INTEGER NOT NULL DEFAULT 0,
             protected_until INTEGER NOT NULL DEFAULT 0,
@@ -151,6 +153,16 @@ pub fn open(path: &Path) -> Result<Connection> {
             body TEXT NOT NULL,
             addition INTEGER NOT NULL DEFAULT 0
         );
+        -- Flowers and gifts given: data::Present's key, and the day in Istanbul since 1970.
+        CREATE TABLE IF NOT EXISTS present (
+            receiver TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            sender TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            kind TEXT NOT NULL,
+            day INTEGER NOT NULL,
+            amount INTEGER NOT NULL,
+            PRIMARY KEY (receiver, sender, kind, day)
+        );
+        CREATE INDEX IF NOT EXISTS present_day ON present(day);
         CREATE TABLE IF NOT EXISTS arena (
             hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
             -- net::ArenaMode's number: 0 solo, 1 team.
