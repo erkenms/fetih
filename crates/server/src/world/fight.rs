@@ -1180,6 +1180,7 @@ impl World {
                 cut,
             )
         };
+        let damage = reduce(damage, self.players[&id].worn_inv().blessing());
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage
@@ -2101,6 +2102,7 @@ impl World {
                 }
                 let damage = mitigate(self.range(lo, hi), defense);
                 let damage = self.block(id, damage, now);
+                let damage = reduce(damage, self.players[&id].worn_inv().blessing());
                 self.take_blow(id, Target::Monster(monster), damage, now);
                 self.send_back(id, Target::Monster(monster), damage, now);
                 self.strike_back(id, Target::Monster(monster), damage, now);

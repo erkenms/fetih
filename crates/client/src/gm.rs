@@ -1347,12 +1347,22 @@ impl Game {
                 && self
                     .ui
                     .inv
-                    .room_for(&[], &vec![Stack { id, amount: each }; count])
+                    .room_for(
+                        &[],
+                        &vec![
+                            Stack {
+                                id,
+                                amount: each,
+                                bless: 0
+                            };
+                            count
+                        ]
+                    )
                     .is_some(),
             "Not enough room in the bag"
         );
         for _ in 0..count {
-            self.send_command(net::Command::Give([id, each]));
+            self.send_command(net::Command::Give([id, each, 0]));
         }
         Ok(())
     }
@@ -1365,7 +1375,13 @@ impl Game {
                     let other = inv.bag[i].as_mut().unwrap();
                     other.amount = other.amount.checked_add(1).context("The stack is full")?;
                 }
-                _ if inv.fits(cell, id) => inv.bag[cell] = Some(Stack { id, amount: 1 }),
+                _ if inv.fits(cell, id) => {
+                    inv.bag[cell] = Some(Stack {
+                        id,
+                        amount: 1,
+                        bless: 0,
+                    })
+                }
                 _ => bail!("No room there in the bag"),
             }
             self.send_outfit();
@@ -1379,7 +1395,7 @@ impl Game {
             "An item lies there already"
         );
         self.send_command(net::Command::SpawnItem {
-            stack: [id, 1],
+            stack: [id, 1, 0],
             cell: cell.to_array(),
         });
         Ok(())
@@ -1419,6 +1435,7 @@ impl Game {
         let stack = |id: u32| Stack {
             id,
             amount: if is_arrow(id) { 500 } else { 1 },
+            bless: 0,
         };
         let worn = class
             .gear
@@ -2346,6 +2363,7 @@ mod tests {
         game.ui.inv.bag[0] = Some(Stack {
             id: 410009,
             amount: 1,
+            bless: 0,
         });
         game.gm_action(Action::ClearBag, 0.0);
         assert!(game.ui.inv.bag[0].is_some());

@@ -100,7 +100,7 @@ impl Ui {
         self.hot.push((BTN_KEY.into(), at, BTN_SIZE, true));
     }
 
-    pub(super) fn view_item_under_mouse(&self) -> Option<&Item> {
+    pub(super) fn view_item_under_mouse(&self) -> Option<Stack> {
         let view = self.view_equip.as_ref()?;
         let i = self
             .hit(self.mouse)?
@@ -108,8 +108,7 @@ impl Ui {
             .parse::<usize>()
             .ok()?;
         let gear = DOLL.get(i)?.0;
-        let stack = view.inv.worn[gear as usize]?;
-        data::get().item(stack.id)
+        view.inv.worn[gear as usize]
     }
 
     pub(super) fn view_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {

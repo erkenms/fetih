@@ -256,6 +256,28 @@ impl Gear {
     }
 }
 
+/// What blessing follows `bless`, and the Super Tortoise Gems it takes
+/// (`CDlgReduceDmg::OnRefreshWindow`); none after the last.
+pub fn next_bless(bless: u32) -> Option<(u32, u32)> {
+    match bless {
+        0 => Some((1, 5)),
+        1 => Some((3, 1)),
+        3 => Some((5, 3)),
+        5 => Some((7, 5)),
+        _ => None,
+    }
+}
+
+/// Whether an item can be blessed: what is worn to fight, but arrows.
+pub fn can_bless(id: u32) -> bool {
+    !is_arrow(id) && Gear::of(id).is_some_and(|g| ALT_GEAR.contains(&g))
+}
+
+/// Whether item `id` can have blessing `bless`.
+pub fn valid_bless(id: u32, bless: u32) -> bool {
+    bless == 0 || can_bless(id) && matches!(bless, 1 | 3 | 5 | 7)
+}
+
 /// A place in the bag or on the body.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Spot {
@@ -269,6 +291,20 @@ pub enum Spot {
 pub struct Stack {
     pub id: u32,
     pub amount: u32,
+    /// Percent of any blow its blessing takes off its wearer.
+    pub bless: u32,
+}
+
+impl From<[u32; 3]> for Stack {
+    fn from([id, amount, bless]: [u32; 3]) -> Self {
+        Self { id, amount, bless }
+    }
+}
+
+impl From<Stack> for [u32; 3] {
+    fn from(s: Stack) -> Self {
+        [s.id, s.amount, s.bless]
+    }
 }
 
 /// A hero wears its main set, or its alternate set (`CDlgSubWeapon`) and the main set's piece
@@ -296,21 +332,20 @@ impl Default for Inventory {
     }
 }
 
-/// A stack as it is sent and stored: its item and how many.
-pub type Slot = Option<[u32; 2]>;
+/// A stack as it is sent and stored: its item, how many and its blessing.
+pub type Slot = Option<[u32; 3]>;
 
 impl Inventory {
     /// Bag, main and alternate sets as they are sent and stored.
     pub fn stacks(&self) -> (Vec<Slot>, Vec<Slot>, Vec<Slot>) {
-        let out =
-            |slots: &[Option<Stack>]| slots.iter().map(|s| s.map(|s| [s.id, s.amount])).collect();
+        let out = |slots: &[Option<Stack>]| slots.iter().map(|s| s.map(Into::into)).collect();
         (out(&self.bag), out(&self.worn), out(&self.alt))
     }
 
     /// From slots as they are sent and stored; none for a hero yet to play. A stack that
     /// doesn't fit where it was kept (a bag from before the grid) goes where it fits.
     pub fn from_stacks(bag: &[Slot], main: &[Slot], alt: &[Slot], alt_on: bool) -> Self {
-        let stack = |s: &Slot| s.map(|[id, amount]| Stack { id, amount });
+        let stack = |s: &Slot| s.map(Stack::from);
         let worn = std::array::from_fn(|i| main.get(i).and_then(stack));
         let alt = std::array::from_fn(|i| {
             alt.get(i)
@@ -414,6 +449,17 @@ impl Inventory {
             Spot::Worn(g) => self.worn[g as usize] = stack,
             Spot::Alt(g) => self.alt[g as usize] = stack,
         }
+    }
+
+    /// Percent of any blow the blessings of what it wears take off.
+    pub fn blessing(&self) -> u32 {
+        self.outfit().iter().flatten().map(|s| s.bless).sum()
+    }
+
+    /// How many of `id` the bag holds.
+    pub fn count(&self, id: u32) -> u32 {
+        let held = self.bag.iter().flatten().filter(|s| s.id == id);
+        held.map(|s| s.amount).sum()
     }
 
     /// What it wears, as items.
@@ -809,7 +855,11 @@ mod tests {
     use super::*;
 
     fn stack(id: u32) -> Option<Stack> {
-        Some(Stack { id, amount: 1 })
+        Some(Stack {
+            id,
+            amount: 1,
+            bless: 0,
+        })
     }
 
     #[test]
@@ -906,6 +956,7 @@ mod tests {
             Some(Stack {
                 id: 1050000,
                 amount: 2,
+                bless: 0,
             }),
         );
         inv.bag[0] = stack(111019);
@@ -924,7 +975,8 @@ mod tests {
             inv.arrows(),
             Some(Stack {
                 id: 1050000,
-                amount: 1
+                amount: 1,
+                bless: 0,
             }),
             "from the main set's quiver"
         );
@@ -981,6 +1033,7 @@ mod tests {
             Some(Stack {
                 id: 1050000,
                 amount: 2,
+                bless: 0,
             }),
         );
         inv.set(bow, stack(500209));
@@ -1038,7 +1091,11 @@ mod tests {
         for &id in &pool {
             let amount = if is_arrow(id) { 50 } else { 1 };
             let cell = inv.free_spot(id).unwrap();
-            inv.bag[cell] = Some(Stack { id, amount });
+            inv.bag[cell] = Some(Stack {
+                id,
+                amount,
+                bless: 0,
+            });
         }
         let multiset = |inv: &Inventory| {
             let mut items: Vec<(u32, u32)> = inv
@@ -1186,5 +1243,37 @@ mod tests {
         assert_eq!(default_gear_pos(Gear::Left, 1050000), [0, 0]);
         assert_eq!(default_gear_pos(Gear::Right, 613009), [1, 0]);
         assert_eq!(clamp_gear_pos(Gear::Left, 900009, [1, 2]), [0, 1]);
+    }
+
+    #[test]
+    fn blessings_rise_to_seven_and_add_up_over_what_is_worn() {
+        let (mut bless, mut gems) = (0, 0);
+        while let Some((next, needed)) = next_bless(bless) {
+            assert!(next > bless && valid_bless(130009, next));
+            (bless, gems) = (next, gems + needed);
+        }
+        assert_eq!((bless, gems), (7, 14));
+        assert!(!valid_bless(130009, 2));
+        for plain in [1050000, 300000, 203009, 181305, 1088001] {
+            assert!(!can_bless(plain), "{plain}");
+        }
+
+        let blessed = |id, bless| {
+            Some(Stack {
+                id,
+                amount: 1,
+                bless,
+            })
+        };
+        let mut inv = Inventory::default();
+        inv.worn[Gear::Body as usize] = blessed(130009, 7);
+        inv.worn[Gear::Ring as usize] = blessed(150009, 3);
+        inv.bag[0] = blessed(150009, 5);
+        inv.alt[Gear::Ring as usize] = blessed(150009, 1);
+        assert_eq!(inv.blessing(), 10);
+        inv.alt_on = true;
+        assert_eq!(inv.blessing(), 8, "the alternate ring is worn instead");
+        let (bag, worn, alt) = inv.stacks();
+        assert_eq!(Inventory::from_stacks(&bag, &worn, &alt, true), inv);
     }
 }

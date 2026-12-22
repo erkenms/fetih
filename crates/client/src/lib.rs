@@ -125,7 +125,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -1828,6 +1828,7 @@ impl Game {
                 Some(Stack {
                     id: knife,
                     amount: 1,
+                    bless: 0,
                 }),
             )
         } else if let Some(bow) = self.bow() {
@@ -2335,6 +2336,7 @@ impl Game {
                     Stack {
                         id,
                         amount: u32::MAX,
+                        bless: 0,
                     },
                 )
             }),
@@ -2541,6 +2543,7 @@ impl Game {
                 self.held_arrows = Some(Stack {
                     id: quiver.id,
                     amount: spent,
+                    bless: 0,
                 });
             } else if !knife {
                 for _ in 0..spent {
@@ -3847,6 +3850,7 @@ impl Game {
             Some(knife) if !is_bow(knife) => Some(Stack {
                 id: knife,
                 amount: 1,
+                bless: 0,
             }),
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
@@ -8823,6 +8827,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "give" => game.send_command(net::Command::Give([
                     target.x as u32,
                     target.y.max(1) as u32,
+                    n.get(2).map_or(0, |&b| b as u32),
                 ])),
                 "pickup" => {
                     anyhow::ensure!(
@@ -9793,6 +9798,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300000,
         amount: 1,
+        bless: 0,
     });
     let goal = game.hero.cell + IVec2::new(0, 6);
     game.hero.walk_to(&game.world, goal);
@@ -9843,6 +9849,7 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300172,
         amount: 1,
+        bless: 0,
     });
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -9951,6 +9958,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300172,
         amount: 1,
+        bless: 0,
     });
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
@@ -10073,6 +10081,7 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300000,
         amount: 1,
+        bless: 0,
     });
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
@@ -10246,8 +10255,13 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let ammo = Stack {
         id: 1050000,
         amount: 1,
+        bless: 0,
     };
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+        id: bow,
+        amount: 1,
+        bless: 0,
+    });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
@@ -10330,10 +10344,12 @@ fn archer(game: &mut Game, arrows: u32) {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 500209,
         amount: 1,
+        bless: 0,
     });
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 1050000,
         amount: arrows,
+        bless: 0,
     });
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -10433,6 +10449,7 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 410309,
         amount: 1,
+        bless: 0,
     });
     place(
         &mut game,
@@ -10454,11 +10471,13 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 601309,
         amount: 1,
+        bless: 0,
     });
     assert!(!game.aim_spell(6000, at, 0.0));
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 601309,
         amount: 1,
+        bless: 0,
     });
     assert!(game.aim_spell(6000, at, 0.0));
     assert!(game.aim_spell(6001, at, 0.0));
@@ -10835,6 +10854,7 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     game.ui.inv.worn[Gear::Crop as usize] = Some(Stack {
         id: 203009,
         amount: 1,
+        bless: 0,
     });
     game.hero.mounted = true;
     game.hero.run = true;
@@ -11547,7 +11567,11 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
 
 #[cfg(test)]
 fn wield(game: &mut Game, id: u32) {
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id, amount: 1 });
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+        id,
+        amount: 1,
+        bless: 0,
+    });
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -11626,7 +11650,11 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
-        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack { id, amount: 1 });
+        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack {
+            id,
+            amount: 1,
+            bless: 0,
+        });
         game.refresh_model();
         let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
         let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);

@@ -319,3 +319,9 @@ data/interface/style01/Arena/Tip9Pic.dds
 data/interface/style01/Arena/VictoryBG.dds
 data/interface/style01/Arena/VSLPic.dds
 data/interface/style01/Arena/VSPic.dds
+data/interface/Complex/GodblessBG.dds
+data/interface/style01/Equipgod/AllenterBtnNormal.dds
+data/interface/style01/Equipgod/AllenterBtnClick.dds
+data/interface/style01/Equipgod/PormptBtnNormal.dds
+data/interface/style01/Equipgod/PormptBtnClick.dds
+data/interface/style01/Equipgod/PormptBtnUnClick.dds

@@ -260,7 +260,7 @@ impl Ui {
         Some(self.booth.as_ref()?.drag?.1)
     }
 
-    pub(super) fn booth_item_under_mouse(&self) -> Option<(&Item, u32)> {
+    pub(super) fn booth_item_under_mouse(&self) -> Option<(Stack, u32)> {
         let b = self.booth.as_ref()?;
         let cell: usize = self
             .hit(self.mouse)?
@@ -268,7 +268,7 @@ impl Ui {
             .parse()
             .ok()?;
         let entry = b.data.items.iter().find(|e| e.cell == cell)?;
-        Some((data::get().item(entry.stack[0])?, entry.price))
+        Some((entry.stack.into(), entry.price))
     }
 
     pub(super) fn booth_right_click(&mut self) -> bool {
@@ -354,10 +354,7 @@ impl Ui {
             if drag.is_some_and(|(cell, _)| cell == entry.cell) {
                 continue;
             }
-            let stack = Stack {
-                id: entry.stack[0],
-                amount: entry.stack[1],
-            };
+            let stack = Stack::from(entry.stack);
             let pos = grid + cell_pos(entry.cell, COLS) * GRID;
             let sz = footprint(stack.id);
             let key = format!("booth-item {}", entry.cell);
@@ -635,10 +632,7 @@ impl Ui {
                 return true;
             }
             if let Some(entry) = b.data.items.iter().find(|e| e.cell == cell) {
-                let stack = Stack {
-                    id: entry.stack[0],
-                    amount: entry.stack[1],
-                };
+                let stack = Stack::from(entry.stack);
                 if b.data.mine {
                     b.drag = Some((cell, stack));
                     b.drag_start = Some(self.mouse);
@@ -715,7 +709,7 @@ impl Ui {
                         self.booth_acts.push(BoothAction::Add {
                             cell,
                             source,
-                            stack: [stack.id, stack.amount],
+                            stack: stack.into(),
                             price,
                         });
                     }
@@ -732,7 +726,7 @@ impl Ui {
                     self.booth_acts.push(BoothAction::Buy {
                         owner: b.data.owner,
                         cell,
-                        stack: [stack.id, stack.amount],
+                        stack: stack.into(),
                         price,
                     });
                 }
