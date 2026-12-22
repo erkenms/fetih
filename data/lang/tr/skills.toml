@@ -10,7 +10,7 @@ about = "Vuruş oranını yükseltir"
 
 [hercules]
 name = "Herkül"
-about = "Kullanmak için iki elinde aynı silah olamlı. {range} adım içindeki herbir hedefe %{share} hasar veirir. Harcanım: 30DP"
+about = "Kullanmak için iki elinde aynı silah olmalı. {range} adım içindeki her bir hedefe %{share} hasar verir. Harcanım: 30 DP"
 
 [spirit_healing]
 name = "CanTazeleyici"
@@ -18,63 +18,63 @@ about = "CP Tazeler"
 
 [fast_blade]
 name = "HızlıKılıç"
-about = "Kullanmak için kılıç tut. {range} adım içindeki arka arkaya duran herbir hedefe %{share} hasar yapar.Harcanım: 20 DP"
+about = "Kullanmak için kılıç tut. {range} adım içindeki arka arkaya duran her bir hedefe %{share} hasar yapar. Harcanım: 20 DP"
 
 [scent_sword]
 name = "UzunPala"
-about = "Kullanmak için pala tut. {range} adım içindeki arka arkaya duran herbir hedefe %{share} hasar yapar.Harcanım: 20 DP"
+about = "Kullanmak için pala tut. {range} adım içindeki arka arkaya duran her bir hedefe %{share} hasar yapar. Harcanım: 20 DP"
 
 [cruel_shade]
 name = "ZalimGölge"
 about = "Direnç harcayarak düşmana CP kaybettirir"
 
 [super_cyclone]
-# name = "SuperCyclone"
-# about = "XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for {secs} seconds. Note: Cannot recover XP while in use."
+name = "SüperKasırga"
+about = "EG yeteneği. Hareket ve saldırı hızını artırır, diğer yeteneklerin Direnç harcamasını yarıya indirir. {secs} saniye sürer. Not: Etkiliyken EG dolmaz."
 
 [fatal_cross]
-# name = "FatalCross"
-# about = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting {share}% of normal damage on all the targets within {range} paces along its attack path. Cost: 25 Stamina."
+name = "ÖlümcülHaç"
+about = "Aktif yetenek. Yalnızca Truvan'ın Destan Silahı ile. İki Destan Silahı kuşanıp Çapraz Pala'yı hedef yönüne fırlat; yolu üzerinde {range} adım içindeki tüm hedeflere %{share} normal hasar verir. Harcanım: 25 Direnç."
 
 [mortal_strike]
-# name = "MortalStrike"
-# about = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to cause {share}% of normal damage on human targets within a certain range. {share}% damage to monsters."
+name = "FaniDarbe"
+about = "Pasif yetenek. İki Truvan Destan Silahı kuşanmalısın. Saldırırken %{percent} şansla yakındaki oyunculara %{share} normal hasar verir. Canavarlara %{share} hasar."
 
 [twilight_dance]
-# name = "TwilightDance"
-# about = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast {times} waves of blade cyclone in a row, inflicting more damage on all the targets within range with each wave. The cyclone vanishes if the caster dies. Cooldown: {cool} seconds. No Stamina cost."
+name = "AlacakaranlıkDansı"
+about = "Yalnızca Truvan'ın Destan Silahı ile. İki Destan Silahı kuşanıp art arda {times} kılıç kasırgası dalgası estir; her dalga menzildeki tüm hedeflere daha çok hasar verir. Kullanan ölürse kasırga diner. Soğuma: {cool} saniye. Direnç harcamaz."
 
 [phoenix]
 name = "Anka"
-about = "Pasif yetenek. Pala ile kullanılmalı. Hedefe {share}% hasar yapma şansın {percent}% olacak, ve Canavar İçin {monsters}% Hasar Verecek."
+about = "Pasif yetenek. Pala ile kullanılmalı. Hedefe %{share} hasar yapma şansın %{percent} olacak, ve Canavar İçin %{monsters} Hasar Verecek."
 
 [penetration]
 name = "Penetrasyon"
-# about = "Passive skill. Must have a dagger equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Pasif yetenek. Hançer kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
 
 [rage]
 name = "Gazap"
-# about = "Passive skill. Must have a club equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within {range} paces."
+about = "Pasif yetenek. Gürz kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere %{share} hasar verir."
 
 [seizer]
 name = "Tutucu"
-# about = "Passive skill. Must have a hook equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Pasif yetenek. Kanca kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
 
 [earthquake]
 name = "Deprem"
-# about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chance to cause your target unable to attack."
+about = "Pasif yetenek. Balta kuşanmalısın. %{percent} şansla hedefi saldıramaz hale getirir."
 
 [dragon_whirl]
 name = "EjderGirdabı"
-about = "{distance} adım içindeki noktaya saldırabilir. Noktanın {range} adımlık dairesi içindeki hedeflere {share}% hasar yapar. 30 Direnç tüketir."
+about = "{distance} adım içindeki noktaya saldırabilir. Noktanın {range} adımlık dairesi içindeki hedeflere %{share} hasar yapar. 30 Direnç tüketir."
 
 [breath_focus]
-# name = "BreathFocus"
-# about = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a {percent}% chance to recover Stamina."
+name = "NefesOdağı"
+about = "Pasif yetenek. Aktif bir yetenek hedefi ıskalarsa (Yeniden Doğuş yetenekleri hariç) %{percent} şansla Direnç geri kazanılır."
 
 [superman]
 name = "Süpermen"
-# about = "XP skill. Increases the damage on monsters by 10 times while under XP status."
+about = "EG yeteneği. EG durumundayken canavarlara verilen hasarı 10 katına çıkarır."
 
 [shield]
 name = "Kalkan"
@@ -82,7 +82,7 @@ about = "Savunmayı artırır"
 
 [roar]
 name = "Kükre"
-about = "Bütün takım arkadaşlarının EG’sini artır"
+about = "Bütün takım arkadaşlarının EG'sini artır"
 
 [dash]
 name = "Savur"
@@ -98,19 +98,19 @@ about = "+Fiziksel Savunma"
 
 [shield_block]
 name = "KalkanBloğu"
-about = "Kalkan blok oranını %{power} arttırır. Harcanım:50DP. Süre: {secs} saniye."
+about = "Kalkan blok oranını %{power} arttırır. Harcanım: 50 DP. Süre: {secs} saniye."
 
 [defensive_stance]
 name = "SavunurDurum"
-about = "Kalkansız yapılamaz. Savunma durumuna sokulacaksınız (zıplayamaz, koşamaz, binemezsiniz) ve {secs} saniye boyunca {share}% F-Savunma verektir. Bir daha kullanarak kaldırabilirsiniz. Klan savaşında geçersiz."
+about = "Kalkansız yapılamaz. Savunma durumuna sokulacaksınız (zıplayamaz, koşamaz, binemezsiniz) ve {secs} saniye boyunca %{share} F-Savunma verir. Bir daha kullanarak kaldırabilirsiniz. Klan savaşında geçersiz."
 
 [magic_defender]
 name = "BüyüKalkanı"
-# about = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: {cool} seconds."
+about = "Kalkan kuşanmalısın. Seni ve içindeki takım arkadaşlarını büyü saldırılarından koruyan bir büyü kalkanı açar. SG'si senden 20'den fazla yüksek olanlar kalkanı deler. Hareket edersen yetenek bozulur. Soğuma: {cool} saniye."
 
 [charging_vortex]
 name = "CezaiGirdap"
-# about = "Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast. Generates a powerful storm within {distance} spaces, causing {share}% damage on all targets within {range} spaces. Cost: 30 SP."
+about = "2 elli silah ve At Tılsımı kuşanıp binek üzerinde kullanılır. {distance} adım içinde güçlü bir fırtına koparır, {range} adım içindeki tüm hedeflere %{share} hasar verir. Harcanım: 30 DP."
 
 [speed_gun]
 name = "HızlıSilah"
@@ -118,15 +118,15 @@ about = "Pasif yetenek"
 
 [wide_strike]
 name = "GenişDarbe"
-# about = "Passive skill. Should have a Glaive equipped. Has a {percent}% chance to cause {share}% damage on the targets within the front sector."
+about = "Pasif yetenek. Kazıklı Kılıç kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} hasar verir."
 
 [halt]
 name = "Durdurma"
-# about = "Passive skill. Should have a Long Hammer equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+about = "Pasif yetenek. Uzun Tokmak kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
 
 [boreas]
 name = "Boreas"
-# about = "Passive skill. Should have a Poleaxe equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+about = "Pasif yetenek. Uzun Balta kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
 
 [stranded_monster]
 name = "ÇaresizCanavar"
@@ -134,67 +134,67 @@ about = "Alan saldırısı"
 
 [viper_fang]
 name = "EngerekDişi"
-about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20DP. Elde mızrak olmalı."
+about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20 DP. Elde mızrak olmalı."
 
 [perseverance]
 name = "Azim"
-about = "Pasif yetenek. 2-elli silah ile kalkanı beraber giymene izin verir. 2-elli silahın Bonus SG'si katlanmıyor."
+about = "Pasif yetenek. 2 elli silah ile kalkanı beraber giymene izin verir. 2 elli silahın Bonus SG'si katlanmıyor."
 
 [reflect]
-# name = "Reflect"
+name = "Yansıtma"
 about = "Gelen Hasar hedefe yansır"
 
 [scatter]
 name = "ÇokluOkAteş"
-# about = "Requires a bow to be equipped. Inflict {share}% normal damage on targets within the range of {range}."
+about = "Yay kuşanmalısın. {range} adım içindeki hedeflere %{share} normal hasar verir."
 
 [rapid_fire]
 name = "HızlıAteş"
-# about = "Requires a bow to be equipped. Inflict {share}% normal damage."
+about = "Yay kuşanmalısın. %{share} normal hasar verir."
 
 [arrow_rain]
 name = "OkYağmuru"
-# about = "XP skill. Requires a bow to be equipped. Cast powerful arrows to attack."
+about = "EG yeteneği. Yay kuşanmalısın. Güçlü oklarla saldırır."
 
 [elementary_fly]
 name = "Uç"
-# about = "XP skill. Fly for {secs} seconds and dodge physical damage."
+about = "EG yeteneği. {secs} saniye uçar ve fiziksel hasardan korunursun."
 
 [intensify]
 name = "Yoğunlaş"
-# about = "Requires a bow to be equipped. Inflict {share}% damage on a target."
+about = "Yay kuşanmalısın. Hedefe %{share} hasar verir."
 
 [path_of_shadow]
-# name = "PathOfShadow"
-# about = "Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal."
+name = "GölgeYolu"
+about = "Kuşandığın Fırlatma Bıçağı'nı ölümcül kullanan bir Doğu Suikastçısı'na dönüşürsün. Bu haldeyken yay isteyen yetenekleri kullanamazsın. Normale dönmek için yeniden tıkla."
 
 [mortal_wound]
-# name = "MortalWound"
-# about = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting {share}% of damage. Cost: 15 Stamina."
+name = "ÖlümcülYara"
+about = "Doğu Suikastçısı'na özel. Tek hedefin can alıcı noktalarına hızla birkaç bıçak fırlatır, %{share} hasar verir. Harcanım: 15 Direnç."
 
 [spirit_focus]
-# name = "SpiritFocus"
-# about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound."
+name = "RuhOdağı"
+about = "Doğu Suikastçısı'na özel. İç gücünü 5 saniye toplayarak Saldırı Gücü'nü %{share} yapar. Güç toplarken hareket edemezsin. Ölümcül Yara ile kullanıldığında ek etkisi vardır."
 
 [blistering_wave]
-# name = "BlisteringWave"
-# about = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict {share}% of normal damage on all targets within {range} spaces. Cost: 30 SP."
+name = "KavurucuDalga"
+about = "Doğu Suikastçısı'na özel. Kadim büyüyle bıçaklarını kızdırır, {range} adım içindeki tüm hedeflere %{share} normal hasar verir. Harcanım: 30 DP."
 
 [dagger_storm]
-# name = "DaggerStorm"
-# about = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict {share}% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: {cool} seconds."
+name = "HançerFırtınası"
+about = "Doğu Suikastçısı'na özel. Suikastçı yoldaşlarını çağırıp hançer yağmuru indirir, menzildeki tüm hedeflere %{share} normal hasar verir. 4 saniye sürer. Soğuma: {cool} saniye."
 
 [kinetic_spark]
-# name = "KineticSpark"
-# about = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a {percent}% chance to fragment upon impact and cause extra damage on up to {times} nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+name = "KinetikKıvılcım"
+about = "Doğu Suikastçısı'na özel. Çi enerjisini ellerinde toplar; bıçaklar isabet edince %{percent} şansla parçalanıp yakındaki en çok {times} düşmana ek hasar verir. Hasar her ek hedefte %20 azalır. Kapatmak için yeniden tıkla."
 
 [blade_flurry]
-# name = "BladeFlurry"
-# about = "XP skill. Exclusive for Oriental Assassins. Focus the inner energy for {secs} seconds to enhance the movement speed by 50%. The assassin is able to throw spinning blades in all directions, causing {share}% of damage to all monsters around the caster, while {close}% of normal damage on human targets."
+name = "KılıçSağanağı"
+about = "EG yeteneği. Doğu Suikastçısı'na özel. {secs} saniye boyunca iç enerjini toplayıp hareket hızını %50 artırır. Her yöne dönen bıçaklar fırlatır; çevredeki tüm canavarlara %{share}, oyunculara %{close} normal hasar verir."
 
 [fly]
 name = "Uç"
-# about = "Requires a bow to be equipped. Fly for {secs} seconds and dodge physical damage. Cost 100 Stamina."
+about = "Yay kuşanmalısın. {secs} saniye uçar ve fiziksel hasardan korunursun. Harcanım: 100 Direnç."
 
 [freezing_arrow]
 name = "DondurucuOk"
@@ -210,23 +210,23 @@ about = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe {distance} içerisin
 
 [twofold_blades]
 name = "İkiliKılıç"
-# about = "Equip Katanas in both hands to cast. Double hits single target within {range} spaces, inflicting {share}% damage. Cost: 30 Stamina."
+about = "İki elinde de katana olmalı. {range} adım içindeki tek hedefe iki kez vurur, %{share} hasar verir. Harcanım: 30 Direnç."
 
 [archer_bane]
 name = "OkçuKabusu"
-about = "Bu yetenek hedefin Uçma yeteneğini engeller. Etki: Hedefin mevcut CP’sinin %{share}u azalır. Savaş gücün hedeften ne kadar azsa o kadar isabet o kadar azalır. Direnç Harcanımı:50."
+about = "Bu yetenek hedefin Uçma yeteneğini engeller. Etki: Hedefin mevcut CP'si %{share} azalır. Savaş gücün hedeften ne kadar azsa isabet o kadar azalır. Direnç Harcanım: 50."
 
 [toxic_fog]
 name = "ZehirliSis"
-# about = "Poisons targets within {range} spaces, reducing {share}% of their current HP every {secs} seconds, {times} times. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+about = "{range} adım içindeki hedefleri zehirler; {times} kez, her {secs} saniyede mevcut CP'lerini %{share} azaltır. Harcanım: 35 Direnç. Hedefle aranızdaki SG farkı açıldıkça isabet düşer. Hedefin CP'si 1'e inince etkisi kalmaz."
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
-about = "EG yeteneği. Ninja yıldızlar atarak hedeflerin arasında döner. Aynı zamanda, Ninjalara karşı olan bütün hasar 1de sabitlenir. 20 Saniye sürer. Ninja bunu kullandığında zıplayamaz."
+about = "EG yeteneği. Ninja yıldızlar atarak hedeflerin arasında döner. Aynı zamanda, Ninjalara karşı olan bütün hasar 1'de sabitlenir. 20 Saniye sürer. Ninja bunu kullandığında zıplayamaz."
 
 [fatal_strike]
 name = "ÖlümcülVuruş"
-about = "EG yeteneği. Aktive edildiğinde Ninja hedefin yanında belirir. Etki: Normal hasarın %{share}’ü, ve {secs} saniye sürer. Sadece canavarlara karşı etkilidir."
+about = "EG yeteneği. Aktive edildiğinde Ninja hedefin yanında belirir. Etki: %{share} normal hasar, {secs} saniye sürer. Sadece canavarlara karşı etkilidir."
 
 [poison_star]
 name = "ZehirYıldızı"
@@ -234,31 +234,31 @@ about = "{secs} saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün
 
 [gaping_wounds]
 name = "YoğunHasar"
-about = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP’nı {share}% azaltmak için {percent}% şans sağlar. İkili Kılıç ile bu şans iki katına çıkarılabilir."
+about = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP'sini %{share} azaltmak için %{percent} şans sağlar. Bu şans İkili Kılıç ile iki katına çıkar."
 
 [bloody_scythe]
 name = "KanlıTırpan"
-about = "Tırnap tutulmalı. {range} adım içindeki tüm hedefe saldırır ve her birine {share}% hasar yapar. 30 Direnç tüketir."
+about = "Tırpan tutulmalı. {range} adım içindeki tüm hedefe saldırır ve her birine %{share} hasar yapar. 30 Direnç tüketir."
 
 [mortal_drag]
 name = "CanKancası"
-about = "Tırnap tutulmalı. Hedefi kancalayarak, arka tarafa {distance} adım ötesine fırlatacak. Böylece {share}% hasar yapar. 20 Direnç tüketir. Soğuma: {cool} saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını 5% azaltacak. (En düşük oranı: 5%)"
+about = "Tırpan tutulmalı. Hedefi kancalayarak, arka tarafa {distance} adım ötesine fırlatacak. Böylece %{share} hasar yapar. 20 Direnç tüketir. Soğuma: {cool} saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını %5 azaltacak. (En düşük oranı: %5)"
 
 [counter_kill]
 name = "KarşıÖlüm"
-about = "Aktif edildiğinde, saldırılardan korunmak için %{percent} oranında bir şamaroğlanı çıkarma şansın ve düşmana normal saldırının %{share}’si kadar hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+about = "Aktif edildiğinde, saldırılardan korunmak için %{percent} oranında bir şamaroğlanı çıkarma şansın ve düşmana %{share} normal hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
 
 [super_twofold_blade]
-# name = "SuperTwofoldBlade"
-# about = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: {distance} paces. Double hits single target within 3 spaces and inflicts {close}% of normal damage, while it drops to {share}% if the target is beyond 3 paces. Cost: 15 Stamina."
+name = "SüperİkiliKılıç"
+about = "İki Katana ya da Ninja Destan Silahı kuşanmalısın. Etkili menzil: {distance} adım. Tek hedefe iki kez vurur; 3 adım içinde %{close}, daha uzakta %{share} normal hasar verir. Harcanım: 15 Direnç."
 
 [shadow_clone]
-# name = "ShadowClone"
-# about = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting {share}% of normal damage. Click again to deactivate."
+name = "GölgeKlon"
+about = "Ninja bir yetenek kullandıktan sonra düşmanı şaşırtmak için klonunu çağırır. Klon onunla birlikte hareket edip saldırır, %{share} normal hasar verir. Kapatmak için yeniden tıkla."
 
 [fatal_spin]
-# name = "FatalSpin"
-# about = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to slay all targets within {distance} paces in a square, causing {share}% of normal damage on human targets. {share}% damage to monsters."
+name = "ÖlümcülDönüş"
+about = "Pasif yetenek. İki Ninja Destan Silahı kuşanmalısın. Saldırırken %{percent} şansla {distance} adımlık kare içindeki tüm hedefleri biçer; oyunculara %{share} normal hasar verir. Canavarlara %{share} hasar."
 
 [triple_attack]
 name = "ÜçlüSaldırı"
@@ -294,11 +294,11 @@ about = "Canlı yada ölü, hedefin üzerindeki bütün etkileri tersine çevir.
 
 [soul_shackle]
 name = "RuhPrangası"
-about = "Ölü bir savaşçının ruhunu sabitleyerek dirilmesini {secs} saniye engelleyebilirsiniz. Düşük Savaş Gücüne sahip hedefleri sabitlemede 100% başarı oranı vardır.. Hedefin senden her 1 Savaş Gücü puanı yüksek olduğunda başarı oranı %5 düşecektir."
+about = "Ölü bir savaşçının ruhunu sabitleyerek dirilmesini {secs} saniye engelleyebilirsiniz. Düşük Savaş Gücüne sahip hedefleri sabitlemede %100 başarı oranı vardır. Hedefin senden her 1 Savaş Gücü puanı yüksek olduğunda başarı oranı %5 düşecektir."
 
 [compassion]
 name = "Şefkat"
-about = "{range} adım içindeki bütün takım üyelerinin tüm olumsuz statü efektlerini (Ruh Prangası hariç) giderir. Harcanım: 75DP ve {mana}MP. Sıklık: {cool}sn."
+about = "{range} adım içindeki bütün takım üyelerinin tüm olumsuz statü efektlerini (Ruh Prangası hariç) giderir. Harcanım: 75 DP ve {mana}MP. Sıklık: {cool}sn."
 
 [metal_aura]
 name = "DoğalAuraMetal"
@@ -322,10 +322,10 @@ about = "{range} adım içerisindeki bütün takımdaşlara +{power} Toprak Dire
 
 [celestial]
 name = "Gökçe"
-# about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Pasif yetenek. Kral Asası kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
 
 [crippling_palm]
-# name = "CripplingPalm"
+name = "SakatlayanAvuç"
 about = "Kullanmak için her iki elinde tespih olması gerekiyor. {distance} adım içerisindeki tek hedefi yanına çeker, %{percent} şansla {secs} saniyeliğine şoke eder. Harcanım: 40 Direnç. Sıklık: {cool} saniye. Hedef zıplama mesafende olmadığında kullanılmaz."
 
 [windstorm]
@@ -342,7 +342,7 @@ about = "EG yeteneği. Bütün canavarlar (Patronlar üstünde %100 hasar) üst�
 
 [gale_bomb]
 name = "FırtınaBombası"
-about = "{range} adım uzaklıktaki 3 rakibe {share}% hasar verir, ve onları {close} adım geri ittirir. 20 Direnç harcar ve bekleme süresi {cool} saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı 100% olacaktır. Eğer değilse her 1 Savaş Gücünde oran 2% düşecektir. (En fazla 20% düşebilir)."
+about = "{range} adım uzaklıktaki 3 rakibe %{share} hasar verir, ve onları {close} adım geri ittirir. 20 Direnç harcar ve bekleme süresi {cool} saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı %100 olacaktır. Eğer değilse her 1 Savaş Gücünde oran %2 düşecektir. (En fazla %20 düşebilir)."
 
 [eagle_eye]
 name = "KartalGözü"
@@ -366,11 +366,11 @@ about = "EG yeteneği. En fazla {times} hedefe birden vur. Canavarlar üstünde 
 
 [krakens_revenge]
 name = "Krake'inİntikamı"
-about = "Sana {range} adım uzaklıkta ki 3 rakibine {secs} saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar.Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+about = "Sana {range} adım uzaklıkta ki 3 rakibine {secs} saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar. Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
 
 [roamer]
 name = "Serseri"
-# about = "Passive skill. Must have a whip equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within the fan area in front of you."
+about = "Pasif yetenek. Kamçı kuşanmalısın. %{percent} şansla önündeki yelpaze alandaki tüm hedeflere %{share} hasar verir."
 
 [boom]
 name = "Bum"
@@ -406,7 +406,7 @@ about = "Canlandır"
 
 [healing_rain]
 name = "ŞifaYağmuru"
-about = "Bütün takımdaşlarının CP’sini artırır"
+about = "Bütün takımdaşlarının CP'sini artırır"
 
 [invisibility]
 name = "Görünmezlik"
@@ -422,7 +422,7 @@ about = "CP Tazeler"
 
 [nectar]
 name = "Nektar"
-about = "Takımdaşlarının CP’sini tazeler"
+about = "Takımdaşlarının CP'sini tazeler"
 
 [volcano]
 name = "Volkan"
@@ -446,30 +446,30 @@ about = "Büyülü saldırı"
 
 [fire_of_hell]
 name = "CehennemAteşi"
-# about = "Attack all targets within {range} spaces, increasing M-Attack by {power}. Cost: {mana} MP."
+about = "{range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [tornado]
 name = "Yıldırım"
-# about = "Attack single target. M-Attack: +{power}. Cost: {mana} MP."
+about = "Tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [restore]
 name = "Doldur"
-# about = "Revive"
+about = "Diriltir"
 
 [snow]
 name = "Kar"
-# about = "Passive Skill. Equip a wand to cast. Has a {percent}% chance of attacking all targets within {range} spaces, causing {share}% damage."
+about = "Pasif yetenek. Asa kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere saldırır, %{share} hasar verir."
 
 [dragon_tail]
 name = "EjderKuyruğu"
-about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20DP. Elde asa olmalı."
+about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20 DP. Elde asa olmalı."
 
 [heaven_blade]
 name = "CennetKılıcı"
-about = "Tek hedefe saldırmak için tayfsal pala çıkarır. +{power} B-Sal. {percent}% Vuruş Oranı. {mana} BP ve 30 Direnç tutar."
+about = "Tek hedefe saldırmak için tayfsal pala çıkarır. +{power} B-Sal. %{percent} Vuruş Oranı. {mana} BP ve 30 Direnç tutar."
 
 [pervade]
-# name = "Pervade"
+name = "Yayılma"
 about = "Alan saldırısı"
 
 [azure_shield]
@@ -477,7 +477,7 @@ name = "GökmavisiKalkan"
 about = "Hedef üzerine kalkan atar ve {secs} saniye boyunca {power} Hsr yok eder. {mana} Mana ve 30 Direnç tutar."
 
 [dispel]
-# name = "Dispel"
+name = "Arındırma"
 about = "Hedefteki olumsuz etkileri giderir"
 
 [bless]

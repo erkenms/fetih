@@ -79,7 +79,7 @@ name = "AcımasızMiğfer"
 name = "AcımasızMiğfer"
 
 [steel_helmet_136]
-# name = "SteelHelmet"
+name = "ÇelikMiğfer"
 
 [steel_helmet_137]
 name = "ÇelikMiğfer"
@@ -358,7 +358,7 @@ name = "ŞahaneBaşlık"
 name = "ŞahaneBaşlık"
 
 [distinct_cap_136]
-# name = "DistinctCap"
+name = "SeçkinBaşlık"
 
 [distinct_cap_137]
 name = "BarizBaşlık"
@@ -709,7 +709,7 @@ name = "KudretliKapşon"
 name = "KudretliKapşon"
 
 [brilliant_hood_126]
-# name = "BrilliantHood"
+name = "IşıltılıKapşon"
 
 [brilliant_hood_127]
 name = "GörkemliKapşon"
@@ -1200,7 +1200,7 @@ name = "ÖfkeliYelek"
 name = "ÖfkeliYelek"
 
 [dusk_vest_131]
-# name = "DuskVest"
+name = "AlacakaranlıkYeleği"
 
 [dusk_vest_132]
 name = "GölgeliYelek"
@@ -1243,7 +1243,7 @@ name = "İpekFrak"
 
 [radiant_frock]
 name = "IşıyanFrak"
-# about = "A traditional habit worn by Monks and Saints."
+about = "Rahip ve Rahibelerin giydiği geleneksel cübbe."
 
 [friar_s_frock]
 name = "RahipFrağı"
@@ -1620,7 +1620,7 @@ name = "ŞimşekKuştüyü"
 name = "ŞimşekKuştüyü"
 
 [heaven_plume_136]
-# name = "HeavenPlume"
+name = "CennetKuştüyü"
 
 [heaven_plume_137]
 name = "CennetKuştüyü"
@@ -1648,7 +1648,7 @@ name = "İtaatKafabandı"
 
 [spiked_headband]
 name = "DikenliKafabandı"
-# about = "A traditional Headband worn by Monks and Saints."
+about = "Rahip ve Rahibelerin taktığı geleneksel kafa bandı."
 
 [pure_headband]
 name = "SaltKafabandı"
@@ -4480,7 +4480,7 @@ name = "AlevTeber"
 name = "AlevTeber"
 
 [metal_katana]
-# name = "MetalKatana"
+name = "MetalKatana"
 
 [iron_katana]
 name = "DemirKatana"
@@ -4522,13 +4522,13 @@ name = "AkınKatana"
 name = "YağmurKatana"
 
 [lunar_katana]
-# name = "LunarKatana"
+name = "AyışığıKatana"
 
 [maya_katana]
-# name = "MayaKatana"
+name = "MayaKatana"
 
 [aster_katana]
-# name = "AsterKatana"
+name = "YıldızçiçeğiKatana"
 
 [ise_katana]
 name = "İseKatana"
@@ -4537,7 +4537,7 @@ name = "İseKatana"
 name = "ÜrpertiKatana"
 
 [lord_katana]
-# name = "LordKatana"
+name = "LordKatana"
 
 [fog_katana]
 name = "SisKatana"
@@ -4597,19 +4597,19 @@ name = "HayaletKatana"
 name = "HayaletKatana"
 
 [hanzo_katana_136]
-# name = "HanzoKatana"
+name = "HanzoKatana"
 
 [hanzo_katana_137]
-# name = "HanzoKatana"
+name = "HanzoKatana"
 
 [hanzo_katana_138]
-# name = "HanzoKatana"
+name = "HanzoKatana"
 
 [hanzo_katana_139]
-# name = "HanzoKatana"
+name = "HanzoKatana"
 
 [hanzo_katana_140]
-# name = "HanzoKatana"
+name = "HanzoKatana"
 
 [willow_prayer_beads]
 name = "GökçeağacıTespih"
@@ -4640,7 +4640,7 @@ name = "CilalıTespih"
 
 [jeweled_prayer_beads]
 name = "TaşSüslüTespih"
-# about = "A traditional weapon used by Monks and Saints."
+about = "Rahip ve Rahibelerin kullandığı geleneksel silah."
 
 [beads_of_truth]
 name = "HakikatTespihi"
@@ -5009,272 +5009,272 @@ name = "LordTabanca"
 name = "LordTabanca"
 
 [petal_knife]
-# name = "PetalKnife"
+name = "TaçyaprağıBıçak"
 
 [spiked_knife]
-# name = "SpikedKnife"
+name = "DikenliBıçak"
 
 [trailing_knife]
-# name = "TrailingKnife"
+name = "İzSürenBıçak"
 
 [leopard_knife]
-# name = "LeopardKnife"
+name = "LeoparBıçak"
 
 [shark_knife]
-# name = "SharkKnife"
+name = "KöpekbalığıBıçak"
 
 [snake_knife]
-# name = "SnakeKnife"
+name = "YılanBıçak"
 
 [nothosaur_knife]
-# name = "NothosaurKnife"
+name = "NotozorBıçak"
 
 [secret_knife]
-# name = "SecretKnife"
+name = "SırBıçak"
 
 [sparky_knife]
-# name = "SparkyKnife"
+name = "KıvılcımBıçak"
 
 [solar_knife]
-# name = "SolarKnife"
+name = "GüneşBıçak"
 
 [flame_knife]
-# name = "FlameKnife"
+name = "AlevBıçak"
 
 [hooked_knife]
-# name = "HookedKnife"
+name = "KancalıBıçak"
 
 [shadow_flying_knife]
-# name = "ShadowFlyingKnife"
+name = "GölgeUçanBıçak"
 
 [cloud_knife]
-# name = "CloudKnife"
+name = "BulutBıçak"
 
 [mighty_knife]
-# name = "MightyKnife"
+name = "KudretliBıçak"
 
 [thunder_knife]
-# name = "ThunderKnife"
+name = "GürleyenBıçak"
 
 [violet_torch]
-# name = "VioletTorch"
+name = "MenekşeMeşale"
 
 [peak_knife]
-# name = "PeakKnife"
+name = "DorukBıçak"
 
 [hades_knife]
-# name = "HadesKnife"
+name = "HadesBıçağı"
 
 [justice_knife]
-# name = "JusticeKnife"
+name = "AdilBıçak"
 
 [frozen_knife]
-# name = "FrozenKnife"
+name = "DonmuşBıçak"
 
 [frosty_knife]
-# name = "FrostyKnife"
+name = "KırağıBıçak"
 
 [polar_knife]
-# name = "PolarKnife"
+name = "KutupBıçak"
 
 [luna_knife]
-# name = "LunaKnife"
+name = "AyBıçak"
 
 [luna_knife_122]
-# name = "LunaKnife"
+name = "AyBıçak"
 
 [luna_knife_123]
-# name = "LunaKnife"
+name = "AyBıçak"
 
 [luna_knife_124]
-# name = "LunaKnife"
+name = "AyBıçak"
 
 [valiant_knife_125]
-# name = "ValiantKnife"
+name = "YiğitBıçak"
 
 [valiant_knife_126]
-# name = "ValiantKnife"
+name = "YiğitBıçak"
 
 [valiant_knife_127]
-# name = "ValiantKnife"
+name = "YiğitBıçak"
 
 [valiant_knife_128]
-# name = "ValiantKnife"
+name = "YiğitBıçak"
 
 [valiant_knife_129]
-# name = "ValiantKnife"
+name = "YiğitBıçak"
 
 [royal_blood_knife_130]
-# name = "RoyalBloodKnife"
+name = "AsilKanBıçak"
 
 [royal_blood_knife_131]
-# name = "RoyalBloodKnife"
+name = "AsilKanBıçak"
 
 [royal_blood_knife_132]
-# name = "RoyalBloodKnife"
+name = "AsilKanBıçak"
 
 [royal_blood_knife_133]
-# name = "RoyalBloodKnife"
+name = "AsilKanBıçak"
 
 [royal_blood_knife_134]
-# name = "RoyalBloodKnife"
+name = "AsilKanBıçak"
 
 [fantasy_knife_135]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [fantasy_knife_136]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [fantasy_knife_137]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [fantasy_knife_138]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [fantasy_knife_139]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [fantasy_knife_140]
-# name = "FantasyKnife"
+name = "DüşBıçak"
 
 [night_edge]
-# name = "NightEdge"
+name = "GeceninUcu"
 
 [shadow_cross_saber_5]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_10]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_15]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_20]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_25]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_30]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_35]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_40]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_45]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_50]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_55]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_60]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_65]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_70]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_75]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_80]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_85]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_90]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_95]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [shadow_cross_saber_100]
-# name = "ShadowCrossSaber"
+name = "GölgeÇaprazPala"
 
 [thunder_cross_saber_105]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_110]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_115]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_120]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_121]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_122]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_123]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_124]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_125]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_126]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_127]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_128]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_129]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_130]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_131]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_132]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_133]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_134]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_135]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_136]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_137]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_138]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [thunder_cross_saber_139]
-# name = "ThunderCrossSaber"
+name = "GürleyenÇaprazPala"
 
 [fang_cross_saber]
-# name = "FangCrossSaber"
+name = "UzundişÇaprazPala"
 
 [rice_paper]
-# name = "RicePaper"
-# about = "High quality paper, which can be widely used."
+name = "PirinçKâğıdı"
+about = "Pek çok işte kullanılan, yüksek kaliteli kâğıt."
 
 [endless_love]
 name = "SonsuzAşk"
@@ -5390,7 +5390,7 @@ name = "AğrıKesici"
 name = "Nektar"
 
 [life_potion]
-# name = "LifePotion"
+name = "Hayatİksiri"
 
 [agrypnotic]
 name = "Agripnotik"
@@ -5541,11 +5541,11 @@ about = "Saçlarını beyaza boyamak için kullan"
 
 [dragon_ball]
 name = "EjderTopu"
-# about = "Used to upgrade quality of items on the Forging interface."
+about = "Dövme ekranında eşyaların kalitesini yükseltmek için kullanılır."
 
 [emerald]
 name = "Zümrüt"
-# about = "[Lv.70 Promotion] This item is required to get promoted when you reach Level 70. Collect it from the Hill Monsters in Desert."
+about = "[Svy.70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gerekir. Çöldeki Dağ Canavarlarından topla."
 
 [moon_box]
 name = "AyKutusu"
@@ -5557,7 +5557,7 @@ about = "Kutsanmış öznitelik eklemek için gerekli item."
 
 [meteor]
 name = "Meteor"
-# about = "Used to upgrade level of items on the Forging interface."
+about = "Dövme ekranında eşyaların seviyesini yükseltmek için kullanılır."
 
 [silver_coins]
 name = "Gümüş"
@@ -5578,26 +5578,26 @@ name = "AltınBar"
 name = "AltınBarlar"
 
 [maroon_steed]
-# name = "MaroonSteed"
+name = "BordoBinek"
 
 [red_steed]
-# name = "RedSteed"
+name = "KırmızıBinek"
 
 [golden_steed]
-# name = "GoldenSteed"
+name = "AltınBinek"
 
 [snowy_steed]
-# name = "SnowySteed"
+name = "KarBinek"
 
 [black_steed]
-# name = "BlackSteed"
+name = "SiyahBinek"
 
 [riding_crop]
 name = "Kırbaç"
 about = "At üzerinde savaşmak ve attan düşürülme şansını en aza indirmek için giy."
 
 [performer_suit]
-# name = "PerformerSuit"
+name = "GösteriKıyafeti"
 
 [white_phoenix]
 name = "BeyazAnka"
@@ -6036,65 +6036,65 @@ name = "GölgeliAşk"
 about = "Bu güneş ışınları gibi ışıl ışıl parlar! Dizayn ortaya çıkmak üzere olan romantik bir hikayeyi ima eder..."
 
 [right_star_suit]
-# name = "RightStarSuit"
-# about = "This garment perfectly represents the spirit of justice."
+name = "SağYıldızKıyafeti"
+about = "Bu giysi adalet ruhunu kusursuz temsil eder."
 
 [taekwondo_uniform]
-# name = "TaekwondoUniform"
-# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+name = "TekvandoKıyafeti"
+about = "Bu giysi tekvando felsefesini anlatır: adaletin, özgürlüğün ve aydınlığın savunucusu ol."
 
 [party_dress_lady]
-# name = "PartyDress(Lady)"
-# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!"
+name = "PartiElbisesi(Kadın)"
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel, göz alıcı bir gece elbisesi. Seni kesinlikle partinin yıldızı yapar!"
 
 [caribbean_pirate]
 name = "KarayipKorsanı"
 
 [doctors_jacket]
-# name = "Doctor'sJacket"
-# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+name = "DoktorÖnlüğü"
+about = "Bu önlüğü giy, hemen lupus teşhisi koymaya başla!"
 
 [delight_of_speed]
-# name = "Delight of Speed"
-# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+name = "Hızın Keyfi"
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini hisset!"
 
 [nobody_suit]
-# name = "NobodySuit"
-# about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+name = "HiçkimseKıyafeti"
+about = "Özenle dikilmiş bu giysi öyle göz alıcı ki kimse bu değişime hayır diyemez."
 
 [fancy_azure]
-# name = "FancyAzure"
-# about = "Embroidered with chinese traditional design, this blue garment shows the royal style."
+name = "GösterişliGökmavisi"
+about = "Geleneksel Çin desenleri işlenmiş bu mavi giysi saray üslubunu yansıtır."
 
 [christmas_suit]
-# name = "ChristmasSuit"
-# about = "A blue Santa Claus suit for male players, or a green warm jacket suit for female players."
+name = "NoelTakımı"
+about = "Erkekler için mavi Noel Baba kıyafeti, kadınlar için yeşil sıcacık bir ceket takımı."
 
 [flame_robe]
-# name = "FlameRobe"
-# about = "This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power."
+name = "AlevKaftanı"
+about = "Bu kırmızı kaftanı gizemli bir hava sarar. Giyersen seni mistik bir güç korur."
 
 [charming_suit]
-# name = "CharmingSuit"
-# about = "Wear this suit to show your charm and attract your lover's eyes."
+name = "BüyüleyiciTakım"
+about = "Bu takımı giy, cazibeni göster ve sevdiğinin gözlerini üzerine çek."
 
 [caribbean_pirate_2]
-# name = "CaribbeanPirate"
+name = "KarayipKorsanı"
 
 [fatal_allure]
 name = "ÖlümcülCazibe"
 
 [christmas_costume]
-# name = "ChristmasCostume"
-# about = "A classic Santa Claus suit for male players, or a purple warm jacket suit for female players."
+name = "NoelKostümü"
+about = "Erkekler için klasik Noel Baba kıyafeti, kadınlar için mor sıcacık bir ceket takımı."
 
 [evernight]
 name = "SonsuzGece"
 about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı bunu Cadılar Bayramının en moda kostümü yapmıştır!"
 
 [punk_rocker]
-# name = "PunkRocker"
-# about = "This handmade clothing absolutely makes you special and unique."
+name = "PunkRocker"
+about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [beach_suit]
 name = "PlajGiysisi"
@@ -6105,16 +6105,16 @@ name = "GeceGiysisi"
 about = "Erkek ve kadın için. Romantik gece maceralarınızın tümü için uygun şık bir giysi. Yüzde yüzi bir daha baktırabilir!"
 
 [white_collar_suit]
-# name = "WhiteCollarSuit"
-# about = "It's specially designed for white-collar elites, and it shows your grace and wisdom."
+name = "BeyazYakaTakımı"
+about = "Beyaz yakalı seçkinler için tasarlandı; zarafetini ve bilgeliğini gösterir."
 
 [spartans_pride]
 name = "SpartaGururu"
 about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı."
 
 [shanghai_blood_oath]
-# name = "ShanghaiBloodOath"
-# about = "It's the best time of Shanghai. It's the worst time of Shanghai."
+name = "ŞanghayKanYemini"
+about = "Şanghay'ın en iyi zamanıydı. Şanghay'ın en kötü zamanıydı."
 
 [spartans_pride_2]
 name = "SpartaGururu"
@@ -6122,7 +6122,7 @@ about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı
 
 [family_business]
 name = "ShanghaiÇetesiGiysisi"
-# about = "It reminds people of the years when the many families competed for control of the underground."
+about = "Ailelerin yeraltı dünyası için kapıştığı yılları hatırlatır."
 
 [phoenix_gown]
 name = "AnkaKaftan"
@@ -6133,11 +6133,11 @@ name = "KırlangıçKaftan"
 about = "Saray dansçıları için özel kaftan. İlhamının kırlangıç-kuyruk kelebekten alındığı söylenir."
 
 [white_celestial_2]
-# name = "WhiteCelestial"
+name = "BeyazSemavi"
 
 [wedding_gown_2]
-# name = "WeddingGown"
-# about = "Wear it on the most joyous occasion in your life for celebrating your marriage."
+name = "Gelinlik"
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [miao_dress]
 name = "MiaoKıyafeti"
@@ -6152,8 +6152,8 @@ name = "MoğolKıyafeti"
 about = "Moğol stili güzel bir giysi."
 
 [uyghur_dress]
-# name = "UyghurDress"
-# about = "A beautiful Uyghur style garment."
+name = "UygurElbisesi"
+about = "Uygur tarzı güzel bir giysi."
 
 [manchu_dress_garment]
 name = "MancuKıyafeti"
@@ -6164,55 +6164,55 @@ name = "KoreceElibise"
 about = "Kore stili güzel bir giysi."
 
 [brown_celestial_2]
-# name = "BrownCelestial"
+name = "KahverengiSemavi"
 
 [celetial_robe]
 name = "GökçeKaftan"
 about = "Bir kahramanın dünyaya bırakıp gittiği Gökçe Kaftan! Üzerindeyken sıradanlıktan kurtulup yüceliğe yükselirsin."
 
 [red_phoenix_2]
-# name = "RedPhoenix"
+name = "KızılAnka"
 
 [red_elegance_2]
-# name = "RedElegance"
+name = "KırmızıZarafet"
 
 [red_celestial_2]
-# name = "RedCelestial"
+name = "KırmızıSemavi"
 
 [green_phoenix_2]
-# name = "GreenPhoenix"
+name = "YeşilAnka"
 
 [green_elegance_2]
-# name = "GreenElegance"
+name = "YeşilZarafet"
 
 [cyan_celestial_2]
-# name = "CyanCelestial"
+name = "CamgöbeğiSemavi"
 
 [blue_celestial_2]
-# name = "BlueCelestial"
+name = "MaviSemavi"
 
 [phoenix_gown_2]
-# name = "PhoenixGown"
-# about = "Many beautiful pieces of jade are embroidered on this purple dress!"
+name = "AnkaElbisesi"
+about = "Bu mor elbiseye birçok güzel yeşim taşı işlenmiştir!"
 
 [swallow_robe]
-# name = "SwallowRobe"
-# about = "A splendid outfit that follows the design of the ancient royal dance garments!"
+name = "KırlangıçKaftan"
+about = "Eski saray dans giysilerinin desenini taşıyan görkemli bir kıyafet!"
 
 [purple_celestial_2]
-# name = "PurpleCelestial"
+name = "MorSemavi"
 
 [southof_cloud_2]
-# name = "SouthofCloud"
-# about = "Traditional dress of Jing-po Nationality living in the South of Cloud."
+name = "BulutunGüneyi"
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_2]
-# name = "BonfireNight"
-# about = "The Tajik people usually wear it in the ceremony night with Bonfire."
+name = "ŞenlikAteşiGecesi"
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_2]
-# name = "AngelicalDress"
-# about = "This dress suits those sweet girl and lovely boy."
+name = "MelekElbisesi"
+about = "Bu kıyafet tatlı kızlara ve sevimli oğlanlara yakışır."
 
 [blue_dream_2]
 name = "MaviRüya"
@@ -6243,8 +6243,8 @@ name = "PekinGeneralı"
 about = "Pekin operasının en saygın generalı için özel görkemli kıyafet."
 
 [monkey_king_gown]
-# name = "MonkeyKingGown"
-# about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+name = "MaymunKralKaftanı"
+about = "Gök İmparatoru'nun Maymun Kral'a verdiği kaftan örnek alınarak yapılmıştır."
 
 [golden_storm]
 name = "AltınFırtına"
@@ -6255,299 +6255,299 @@ name = "ÖzelKaftan"
 about = "Sınırlı item. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
 
 [beach_suit_2]
-# name = "BeachSuit"
-# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+name = "PlajKıyafeti"
+about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [pure_punk]
 name = "SafPank"
 about = "Sınırlı item. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
 
 [armorof_holy_light]
-# name = "ArmorofHolyLight"
+name = "KutsalIşıkZırhı"
 
 [warrior_armor]
-# name = "WarriorArmor"
+name = "SavaşçıZırhı"
 
 [fighter_armor]
-# name = "FighterArmor"
+name = "DövüşçüZırhı"
 
 [ancient_beauty]
-# name = "AncientBeauty"
-# about = "A beautiful garment for charming ladies."
+name = "KadimGüzellik"
+about = "Çekici hanımlar için güzel bir giysi."
 
 [ancient_general]
-# name = "AncientGeneral"
-# about = "A special garment for the man with invincible power."
+name = "KadimGeneral"
+about = "Yenilmez güce sahip olanlar için özel bir giysi."
 
 [blood_thirst]
 name = "Kana-susan"
 about = "Giydiğinizde zarafet, cazibe ve gizem duygusuna dalacaksınız."
 
 [christmas_garment]
-# name = "ChristmasGarment"
-# about = "Cute garment which is a necessity for Christmas."
+name = "NoelGiysisi"
+about = "Noel'in olmazsa olmazı sevimli bir giysi."
 
 [anniversary_suit_female]
-# name = "AnniversarySuit(Female)"
-# about = "Limited edition. Specially made for 9th anniversary."
+name = "YıldönümüKıyafeti(Kadın)"
+about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
 
 [graceful_beauty]
 name = "NazlıGüzel"
 about = "Bu giysi kadınların nezaketini tamamıyla sergiler."
 
 [anniversary_suit_female_2]
-# name = "AnniversarySuit(Female)"
-# about = "Limited edition. Specially made for 9th anniversary."
+name = "YıldönümüKıyafeti(Kadın)"
+about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
 
 [sober_dark]
-# name = "SoberDark"
-# about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+name = "AğırbaşlıKaranlık"
+about = "Geleneksel Çin desenleri işlenmiş bu siyah giysi saray üslubunu kusursuz yansıtır."
 
 [cherry_rose]
-# name = "CherryRose"
-# about = "An elegant suit for evening parties. You will attract enviable eyes, no matter where you go with it."
+name = "KirazGülü"
+about = "Gece davetleri için zarif bir takım. Onunla nereye gitsen kıskanan gözler üzerinde olur."
 
 [beach_suit_3]
-# name = "BeachSuit"
-# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+name = "PlajKıyafeti"
+about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [fairy_garment]
-# name = "FairyGarment"
-# about = "A gorgeous looking fairy dress."
+name = "PeriGiysisi"
+about = "Göz alıcı bir peri elbisesi."
 
 [beach_suit_4]
-# name = "BeachSuit"
-# about = "Limited. Once wearing it, you will feel like enjoying the beautiful sea and the pleasant sunshine."
+name = "PlajKıyafeti"
+about = "Sınırlı üretim. Giydiğinde güzel denizin ve tatlı güneşin tadını çıkarır gibi olursun."
 
 [fairy_tale]
-# name = "FairyTale"
-# about = "A Fairy Tale garment for the most charming ladies."
+name = "PeriMasalı"
+about = "En çekici hanımlar için bir peri masalı giysisi."
 
 [unique_fairy_tale]
-# name = "UniqueFairyTale"
-# about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying on the sky."
+name = "EşsizPeriMasalı"
+about = "VIP5 kahramanlara sunulur. Giydiğinde gökyüzünde uçar gibi olursun."
 
 [splendid_fairy_tale]
-# name = "SplendidFairyTale"
-# about = "Presented to VIP6 heroes. Made of splendid feathers, this garment perfectly reveals the elegance of super heroes."
+name = "GörkemliPeriMasalı"
+about = "VIP6 kahramanlara sunulur. Görkemli tüylerden yapılan bu giysi büyük kahramanların zarafetini gösterir."
 
 [right_star_suit_2]
-# name = "RightStarSuit"
-# about = "This garment perfectly represents the spirit of justice."
+name = "SağYıldızKıyafeti"
+about = "Bu giysi adalet ruhunu kusursuz temsil eder."
 
 [blood_thirst_2]
-# name = "BloodThirst"
-# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+name = "KanaSusamış"
+about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 
 [blood_thirst_3]
-# name = "BloodThirst"
-# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+name = "KanaSusamış"
+about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 
 [blood_thirst_4]
-# name = "BloodThirst"
-# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+name = "KanaSusamış"
+about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 
 [blood_thirst_5]
-# name = "BloodThirst"
-# about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
+name = "KanaSusamış"
+about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 
 [delightof_speed]
-# name = "DelightofSpeed"
-# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+name = "HızınKeyfi"
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini hisset!"
 
 [doctors_jacket_2]
-# name = "Doctor'sJacket"
-# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+name = "DoktorÖnlüğü"
+about = "Bu önlüğü giy, hemen lupus teşhisi koymaya başla!"
 
 [evening_wear_2]
-# name = "EveningWear"
-# about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+name = "GeceKıyafeti"
+about = "Kadın ve erkek için. Romantik akşamların için zarif bir takım. Nereye gitsen başları çevireceksin!"
 
 [party_dress_lady_2]
-# name = "PartyDress(Lady)"
-# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+name = "PartiElbisesi(Kadın)"
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel, göz alıcı bir gece elbisesi. Seni partinin yıldızı yapar!"
 
 [taekwondo_uniform_2]
-# name = "TaekwondoUniform"
-# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+name = "TekvandoKıyafeti"
+about = "Bu giysi tekvando felsefesini anlatır: adaletin, özgürlüğün ve aydınlığın savunucusu ol."
 
 [beach_suit_5]
-# name = "BeachSuit"
-# about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+name = "PlajKıyafeti"
+about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [delightof_speed_2]
-# name = "DelightofSpeed"
-# about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
+name = "HızınKeyfi"
+about = "En yüksek hızın peşindekiler için sürücü tulumu. Hızın keyfini hisset!"
 
 [doctors_jacket_3]
-# name = "Doctor'sJacket"
-# about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
+name = "DoktorÖnlüğü"
+about = "Bu önlüğü giy, hemen lupus teşhisi koymaya başla!"
 
 [evening_wear_3]
-# name = "EveningWear"
-# about = "For male and female. An elegant suit, for all of your romantic evening adventures. You're sure to turn heads, everywhere you go!"
+name = "GeceKıyafeti"
+about = "Kadın ve erkek için. Romantik akşamların için zarif bir takım. Nereye gitsen başları çevireceksin!"
 
 [feather_dress_3]
-# name = "FeatherDress"
-# about = "Made of feathers. You will feel slim and graceful like flying feathers wearing it."
+name = "TüyElbise"
+about = "Tüylerden yapılmıştır. Giydiğinde uçuşan tüyler gibi ince ve zarif hissedersin."
 
 [monkey_king_gown_2]
-# name = "MonkeyKingGown"
-# about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emperor."
+name = "MaymunKralKaftanı"
+about = "Gök İmparatoru'nun Maymun Kral'a verdiği kaftan örnek alınarak yapılmıştır."
 
 [party_dress_lady_3]
-# name = "PartyDress(Lady)"
-# about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+name = "PartiElbisesi(Kadın)"
+about = "Yalnızca kadınlar için. Sevgililer Günü'ne özel, göz alıcı bir gece elbisesi. Seni partinin yıldızı yapar!"
 
 [punk_rocker_2]
-# name = "PunkRocker"
-# about = "This handmade clothing absolutely makes you special and unique."
+name = "PunkRocker"
+about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [taekwondo_uniform_3]
-# name = "TaekwondoUniform"
-# about = "This garment expresses the taekwondo philosophy: be a champion of justice, freedom and brightness."
+name = "TekvandoKıyafeti"
+about = "Bu giysi tekvando felsefesini anlatır: adaletin, özgürlüğün ve aydınlığın savunucusu ol."
 
 [peking_general_2]
-# name = "PekingGeneral"
-# about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+name = "PekinGenerali"
+about = "Yalnızca Pekin operasının en saygın generallerine yaraşır, muhteşem bir kıyafet."
 
 [spartans_pride_3]
-# name = "Spartan'sPride"
-# about = "The bronze armor of the ultimate ancient warriors, the defenders of Sparta!"
+name = "SpartalınınGururu"
+about = "Eski çağın en büyük savaşçılarının, Sparta savunucularının tunç zırhı!"
 
 [beach_suit_6]
-# name = "BeachSuit"
-# about = "Limited. Once wearing it, you will feel like standing in front of the beautiful sea and enjoying pleasant sunshine."
+name = "PlajKıyafeti"
+about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [holy_armor]
-# name = "HolyArmor"
+name = "KutsalZırh"
 
 [warrior_armor_2]
-# name = "WarriorArmor"
+name = "SavaşçıZırhı"
 
 [fighter_armor_2]
-# name = "FighterArmor"
+name = "DövüşçüZırhı"
 
 [beach_suit_7]
-# name = "BeachSuit"
-# about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
+name = "PlajKıyafeti"
+about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [chinese_wedding_gown]
-# name = "ChineseWeddingGown"
-# about = "For wedding ceremony."
+name = "ÇinGelinliği"
+about = "Düğün töreni için."
 
 [errantry_robe]
-# name = "ErrantryRobe"
-# about = "Made for knights-errant, which stands for justice."
+name = "GezginŞövalyeKaftanı"
+about = "Gezgin şövalyeler için yapıldı; adaleti temsil eder."
 
 [matador_suit]
-# name = "MatadorSuit"
-# about = "Matador's favorite, which is made of denim."
+name = "MatadorKıyafeti"
+about = "Matadorun gözdesi, kot kumaşından."
 
 [ivory_robe]
-# name = "IvoryRobe"
-# about = "With delicate pattern, this robe in pure white is well tailored to show off the wearer's grace and dignity."
+name = "FildişiKaftan"
+about = "İnce desenli bu bembeyaz kaftan, giyenin zarafetini ve ağırbaşlılığını göstermek için özenle dikilmiştir."
 
 [christmas_carnival]
-# name = "ChristmasCarnival"
+name = "NoelKarnavalı"
 
 [christmas_garment_2]
-# name = "ChristmasGarment"
-# about = "Cute garment which is a necessity for Christmas."
+name = "NoelGiysisi"
+about = "Noel'in olmazsa olmazı sevimli bir giysi."
 
 [western_wedding_gown]
-# name = "WesternWeddingGown"
-# about = "For wedding ceremony."
+name = "BatıGelinliği"
+about = "Düğün töreni için."
 
 [police_uniform]
-# name = "PoliceUniform"
-# about = "A dark and neat uniform."
+name = "PolisÜniforması"
+about = "Koyu renkli, derli toplu bir üniforma."
 
 [dream_garment]
-# name = "DreamGarment"
-# about = "Specially designed for you. Thank you for sharing CO with your friends."
+name = "RüyaGiysisi"
+about = "Senin için özel tasarlandı. Oyunu arkadaşlarınla paylaştığın için teşekkürler."
 
 [dancing_dress]
-# name = "DancingDress"
-# about = "A casual dress with youthful vigor."
+name = "DansElbisesi"
+about = "Gençlik enerjisi taşıyan rahat bir elbise."
 
 [classy_suit]
-# name = "ClassySuit"
-# about = "Perfectly tailored, this formal suit uses classical black to show off the wearer's grace."
+name = "ŞıkTakım"
+about = "Kusursuz dikilmiş bu resmi takım, klasik siyahıyla giyenin zarafetini ortaya koyar."
 
 [featered_robe_2]
-# name = "FeateredRobe"
-# about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+name = "TüylüKaftan"
+about = "Sınırlı üretim. Tavus kuşu tüylerinden dokunan bu giysi cesaret ve gururu simgeler."
 
 [nobody_suit_2]
-# name = "NobodySuit"
-# about = "This well tailored garment is so gorgeous that nobody will decline this style makeover."
+name = "HiçkimseKıyafeti"
+about = "Özenle dikilmiş bu giysi öyle göz alıcı ki kimse bu değişime hayır diyemez."
 
 [family_business_2]
-# name = "FamilyBusiness"
-# about = "It reminds people of the years when the many families competed for control of the underground."
+name = "Aileİşi"
+about = "Ailelerin yeraltı dünyası için kapıştığı yılları hatırlatır."
 
 [pure_punk_2]
-# name = "PurePunk"
-# about = "Limited edition. This garment is made for those who have the courage to say NO."
+name = "SafPunk"
+about = "Sınırlı üretim. HAYIR diyecek cesareti olanlar için."
 
 [fairy_tale_2]
-# name = "FairyTale"
-# about = "A Fairy Tale garment for the most charming ladies."
+name = "PeriMasalı"
+about = "En çekici hanımlar için bir peri masalı giysisi."
 
 [christmas_suit_2]
-# name = "ChristmasSuit"
-# about = "Cute garment which is a necessity for Christmas."
+name = "NoelTakımı"
+about = "Noel'in olmazsa olmazı sevimli bir giysi."
 
 [dark_wizard_2]
-# name = "DarkWizard"
+name = "KaraBüyücü"
 
 [good_luck_2]
-# name = "GoodLuck"
+name = "BolŞans"
 
 [peking_general_3]
-# name = "PekingGeneral"
-# about = "A magnificent outfit for only the most reputable generals of Beijing opera."
+name = "PekinGenerali"
+about = "Yalnızca Pekin operasının en saygın generallerine yaraşır, muhteşem bir kıyafet."
 
 [sand_raider_2]
-# name = "SandRaider"
+name = "KumAkıncısı"
 
 [dusk_romance_2]
-# name = "DuskRomance"
-# about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+name = "AlacakaranlıkAşkı"
+about = "Güneş ışınları gibi parlar! Deseni henüz yaşanmamış romantik bir hikâyeyi fısıldar..."
 
 [punk_rocker_3]
-# name = "PunkRocker"
-# about = "This handmade clothing absolutely makes you special and unique."
+name = "PunkRocker"
+about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [supreme_fairy_tale]
-# name = "SupremeFairyTale"
-# about = "Presented to VIP7 heroes. This celestial garment delivers a sense of usual dignity."
+name = "YücePeriMasalı"
+about = "VIP7 kahramanlara sunulur. Bu semavi giysi ağırbaşlı bir soyluluk taşır."
 
 [indian_legend]
-# name = "IndianLegend"
-# about = "A special Indian-style garment."
+name = "KızılderiliEfsanesi"
+about = "Kızılderili tarzında özel bir giysi."
 
 [wizard_robe]
-# name = "WizardRobe"
-# about = "A robe embroidered with ancient wizard spells."
+name = "BüyücüKaftanı"
+about = "Kadim büyücü sözleri işlenmiş bir kaftan."
 
 [golden_dream]
-# name = "GoldenDream"
-# about = "Made of rare materials, this garment in golden perfectly show the owner's elegance."
+name = "AltınDüş"
+about = "Nadir kumaşlardan yapılan bu altın renkli giysi sahibinin zarafetini kusursuz gösterir."
 
 [sober_dark_2]
-# name = "SoberDark"
-# about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+name = "AğırbaşlıKaranlık"
+about = "Geleneksel Çin desenleri işlenmiş bu siyah giysi saray üslubunu kusursuz yansıtır."
 
 [holy_armor_2]
-# name = "HolyArmor"
+name = "KutsalZırh"
 
 [warrior_armor_3]
-# name = "WarriorArmor"
+name = "SavaşçıZırhı"
 
 [fighter_armor_3]
-# name = "FighterArmor"
+name = "DövüşçüZırhı"
 
 [good_luck_white]
 name = "İyiŞans"
@@ -6579,105 +6579,105 @@ name = "HayalPerisiGiysisi"
 about = "Bu nadir giysi, antik peri masallarına göre ve en yumuşak kumaşlardan dikilmiştir. Giy ve hayallerini kur!"
 
 [anniversary_suit_male]
-# name = "AnniversarySuit(Male)"
-# about = "Limited edition. Specially made for 9th anniversary."
+name = "YıldönümüKıyafeti(Erkek)"
+about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
 
 [assassin_suit]
 name = "SuikastForması"
 about = "Acımasız katillere özel çekici bir giysi."
 
 [anniversary_suit_male_2]
-# name = "AnniversarySuit(Male)"
-# about = "Limited edition. Specially made for 9th anniversary."
+name = "YıldönümüKıyafeti(Erkek)"
+about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
 
 [beggars_rags]
-# name = "Beggar'sRags"
-# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+name = "DilenciPaçavrası"
+about = "Bazen dilenci olmak bile moda olabilir, biraz tuhaf koksa da..."
 
 [school_uniform]
-# name = "SchoolUniform"
-# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+name = "OkulÜniforması"
+about = "Artık okulda olmasan da bu taze kampüs havası seni her gün moda tutar!"
 
 [fairy_garment_2]
-# name = "FairyGarment"
-# about = "A gorgeous looking fairy dress."
+name = "PeriGiysisi"
+about = "Göz alıcı bir peri elbisesi."
 
 [beggars_rags_2]
-# name = "Beggar'sRags"
-# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+name = "DilenciPaçavrası"
+about = "Bazen dilenci olmak bile moda olabilir, biraz tuhaf koksa da..."
 
 [school_uniform_2]
-# name = "SchoolUniform"
-# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+name = "OkulÜniforması"
+about = "Artık okulda olmasan da bu taze kampüs havası seni her gün moda tutar!"
 
 [fairy_garment_3]
-# name = "FairyGarment"
-# about = "A gorgeous looking fairy dress."
+name = "PeriGiysisi"
+about = "Göz alıcı bir peri elbisesi."
 
 [fairy_garment_4]
-# name = "FairyGarment"
-# about = "A gorgeous looking fairy dress."
+name = "PeriGiysisi"
+about = "Göz alıcı bir peri elbisesi."
 
 [college_suit]
-# name = "CollegeSuit"
-# about = "A neat suit with plaid pattern, which reminds you of the school days."
+name = "KolejKıyafeti"
+about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [wizard_robe_2]
-# name = "WizardRobe"
-# about = "A robe embroidered with ancient wizard spells."
+name = "BüyücüKaftanı"
+about = "Kadim büyücü sözleri işlenmiş bir kaftan."
 
 [frost_wizard]
-# name = "FrostWizard"
+name = "AyazBüyücüsü"
 
 [wizard_robe_3]
-# name = "WizardRobe"
-# about = "A robe embroidered with ancient wizard spells."
+name = "BüyücüKaftanı"
+about = "Kadim büyücü sözleri işlenmiş bir kaftan."
 
 [fox_spirit]
-# name = "FoxSpirit"
+name = "TilkiRuhu"
 
 [foxy_goblin]
-# name = "FoxyGoblin"
-# about = "To memorialize the beauty of a charming fox lady in the designer's dream, he spent a life time designing this garment."
+name = "TilkiGoblin"
+about = "Tasarımcısı, düşünde gördüğü büyüleyici tilki kadının güzelliğini yaşatmak için ömrünü bu giysiye verdi."
 
 [frost_wizard_2]
-# name = "FrostWizard"
+name = "AyazBüyücüsü"
 
 [college_suit_2]
-# name = "CollegeSuit"
-# about = "A neat suit with plaid pattern, which reminds you of the school days."
+name = "KolejKıyafeti"
+about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [college_suit_3]
-# name = "CollegeSuit"
-# about = "A neat suit with plaid pattern, which reminds you of the school days."
+name = "KolejKıyafeti"
+about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [color_of_wind]
-# name = "ColorOfWind"
-# about = "It's a special grament made for the anniversary. Thank you for everything."
+name = "RüzgârınRengi"
+about = "Yıldönümüne özel bir giysi. Her şey için teşekkürler."
 
 [cogsofthe_heart]
-# name = "CogsoftheHeart"
-# about = "It presents dignified love in black, speaking out the promise of never making the lover cry."
+name = "KalbinÇarkları"
+about = "Siyahlar içinde ağırbaşlı bir aşk: sevgiliyi hiç ağlatmama sözü."
 
 [twin_bliss]
-# name = "TwinBliss"
-# about = "The classic will never fade away."
+name = "İkizSaadet"
+about = "Klasikler asla eskimez."
 
 [winner_take_all]
-# name = "Winner-take-all"
-# about = "It's a well-made garment for the honorable winners. Yes, winner takes all, always."
+name = "KazananHepsiniAlır"
+about = "Onurlu kazananlar için özenle dikilmiş bir giysi. Evet, kazanan her zaman hepsini alır."
 
 [wizard_robe_4]
-# name = "WizardRobe"
-# about = "A robe embroidered with ancient wizard spells."
+name = "BüyücüKaftanı"
+about = "Kadim büyücü sözleri işlenmiş bir kaftan."
 
 [beggars_rags_3]
-# name = "Beggar'sRags"
-# about = "Sometimes being a beggar can become a stylish fashion, though it does smell a little funny..."
+name = "DilenciPaçavrası"
+about = "Bazen dilenci olmak bile moda olabilir, biraz tuhaf koksa da..."
 
 [school_uniform_3]
-# name = "SchoolUniform"
-# about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+name = "OkulÜniforması"
+about = "Artık okulda olmasan da bu taze kampüs havası seni her gün moda tutar!"
 
 [broom]
 name = "Süpürge"
@@ -6688,8 +6688,8 @@ name = "MaviGitar"
 about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
 
 [iron_will_flag]
-# name = "IronWillFlag"
-# about = "For people with an iron will."
+name = "DemirİradeBayrağı"
+about = "Demir iradeliler için."
 
 [dragon_bone]
 name = "EjderKemiği"
@@ -6728,8 +6728,8 @@ name = "MaviGitar"
 about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
 
 [iron_will_flag_2]
-# name = "IronWillFlag"
-# about = "For people with an iron will."
+name = "DemirİradeBayrağı"
+about = "Demir iradeliler için."
 
 [dragon_bone_2]
 name = "EjderKemiği"
@@ -6760,48 +6760,48 @@ name = "BuzSopası"
 about = "İlginç bir çubuk. Belki bununla buz hokeyi oynarsın."
 
 [broom_3]
-# name = "Broom"
-# about = "It's a common broom with a long handle."
+name = "Süpürge"
+about = "Uzun saplı sıradan bir süpürge."
 
 [blue_guitar_3]
-# name = "BlueGuitar"
-# about = "It's a blue guitar, a must for singers."
+name = "MaviGitar"
+about = "Şarkıcıların olmazsa olmazı mavi bir gitar."
 
 [iron_will_flag_3]
-# name = "IronWillFlag"
-# about = "For people with an iron will."
+name = "DemirİradeBayrağı"
+about = "Demir iradeliler için."
 
 [dragon_bone_3]
-# name = "DragonBone"
-# about = "It's a dragon bone that is as hard as iron."
+name = "EjderKemiği"
+about = "Demir gibi sert bir ejder kemiği."
 
 [oar_3]
-# name = "Oar"
-# about = "It's an Oar made of first-class mahogony."
+name = "Kürek"
+about = "Birinci sınıf maundan yapılmış bir kürek."
 
 [pipa_3]
-# name = "Pipa"
-# about = "A traditional music instrument of Twin City."
+name = "Pipa"
+about = "İkiz Şehir'in geleneksel çalgısı."
 
 [palm_leaf_fan_3]
-# name = "PalmLeafFan"
-# about = "A delicate and beautiful fan made of palm leaves."
+name = "PalmiyeYelpazesi"
+about = "Palmiye yapraklarından yapılmış zarif bir yelpaze."
 
 [iron_shovel_3]
-# name = "IronShovel"
-# about = "An iron shovel may come in handy in winter, when you need to shovel paths through snow."
+name = "DemirKürek"
+about = "Kışın karda yol açmak gerektiğinde demir bir kürek işine yarar."
 
 [frozen_tuna_3]
-# name = "FrozenTuna"
-# about = "It's a strangely-shaped tuna from Bird Island."
+name = "DonmuşOrkinos"
+about = "Kuş Adası'ndan gelen tuhaf biçimli bir orkinos."
 
 [ice_stick_3]
-# name = "IceStick"
-# about = "A strange stick. Maybe you can play ice hockey with it."
+name = "BuzSopası"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."
 
 [vikings_flag]
 name = "KorsanBayrağı"
-# about = "It used to belong to the Vikings."
+about = "Bir zamanlar Vikinglere aitti."
 
 [black_pearl_flag]
 name = "SiyahİnciBayrağı"
@@ -6820,50 +6820,50 @@ name = "DrakeBayrağı"
 about = "Drake denizleri fethederken gemisinde işbu bayrak vardı."
 
 [vikings_flag_2]
-# name = "Viking'sFlag"
-# about = "It used to belong to the Vikings."
+name = "VikingBayrağı"
+about = "Bir zamanlar Vikinglere aitti."
 
 [black_pearl_flag_2]
-# name = "BlackPearlFlag"
-# about = "It was the flag of the Black Pearl."
+name = "SiyahİnciBayrağı"
+about = "Siyah İnci'nin bayrağıydı."
 
 [crazy_jacks_flag_2]
-# name = "CrazyJack'sFlag"
-# about = "Only a real pirate knows the power of it."
+name = "ÇılgınJackBayrağı"
+about = "Gücünü yalnızca gerçek bir korsan bilir."
 
 [captain_kidds_flag_2]
-# name = "CaptainKidd'sFlag"
-# about = "The famous Captain Kidd once used this flag on his boat."
+name = "KaptanKiddBayrağı"
+about = "Ünlü Kaptan Kidd bir zamanlar gemisinde bu bayrağı kullandı."
 
 [drakes_flag_2]
-# name = "Drake'sFlag"
-# about = "Drake used to own this flag and conquered the sea."
+name = "DrakeBayrağı"
+about = "Drake bu bayrağın altında denizlere hükmetti."
 
 [broom_4]
-# name = "Broom"
-# about = "It's a common broom with a long handle."
+name = "Süpürge"
+about = "Uzun saplı sıradan bir süpürge."
 
 [palm_leaf_fan_4]
-# name = "PalmLeafFan"
-# about = "A delicate and beautiful fan made of palm leaves."
+name = "PalmiyeYelpazesi"
+about = "Palmiye yapraklarından yapılmış zarif bir yelpaze."
 
 [divine_gun]
-# name = "DivineGun"
-# about = "This powerful gun was designed for a team of ancient royal guards."
+name = "İlahiTüfek"
+about = "Bu güçlü tüfek eski saray muhafızları için tasarlandı."
 
 [rodof_roses]
-# name = "RodofRoses"
-# about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+name = "GüllüDeğnek"
+about = "Romantizm ve gizem saçar; keskin kokusu düşmana ölümcül bir darbe vurabilir."
 
 [floral_heart]
-# name = "FloralHeart"
-# about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+name = "ÇiçekliKalp"
+about = "Kalp biçimindeki bu yaban gülleri güzel aşkların kutsaması sayılır. Ama en tehlikeli tehdit de olabilir."
 
 [carp_fish_pole]
-# name = "CarpFishPole"
+name = "SazanOltası"
 
 [special_oar]
-# name = "SpecialOar"
+name = "ÖzelKürek"
 
 [wrench]
 name = "İngilizAnahtarı"
@@ -6885,7 +6885,7 @@ about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığ�
 name = "DeriBez"
 
 [spatula]
-# name = "Spatula"
+name = "Spatula"
 
 [invincible_fist]
 name = "YenilmezYumruk"
@@ -6922,7 +6922,7 @@ name = "AğırTokmak"
 
 [light_saber]
 name = "İnceKılıç"
-# about = "This shiny saber will help you catch people's eyes around you."
+about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 
 [tennis_racket]
 name = "TenisRaketi"
@@ -6950,7 +6950,7 @@ about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığ�
 name = "DeriBez"
 
 [spatula_2]
-# name = "Spatula"
+name = "Spatula"
 
 [invincible_fist_2]
 name = "YenilmezYumruk"
@@ -6995,13 +6995,13 @@ name = "TenisRaketi"
 name = "MaymunŞehirButu"
 
 [charming_rose]
-# name = "CharmingRose"
+name = "BüyüleyiciGül"
 
 [fish_pole_3]
-# name = "FishPole"
+name = "Olta"
 
 [tennis_racket_3]
-# name = "TennisRacket"
+name = "TenisRaketi"
 
 [caribbean_flag]
 name = "KarayipBayrağı"
@@ -7009,7 +7009,7 @@ about = "Ünlü korsan bayraklarından biri."
 
 [blackbeards_flag]
 name = "SiyahbıyıkBayrağı"
-# about = "It used to belong to the evil Blackbeard."
+about = "Bir zamanlar kötü Kara Sakal'a aitti."
 
 [pirate_kings_flag]
 name = "KralKorsanBayrağı"
@@ -7024,140 +7024,140 @@ name = "ErikBayrağı"
 about = "Kırmızı Erik denizleri fethederken gemisinde işbu bayrak vardı."
 
 [wrench_3]
-# name = "Wrench"
-# about = "It's a heavy wrench."
+name = "İngilizAnahtarı"
+about = "Ağır bir İngiliz anahtarı."
 
 [wooden_club_3]
-# name = "WoodenClub"
-# about = "This wooden club often gives off a sweet odor."
+name = "TahtaGürz"
+about = "Bu tahta gürz çoğu zaman tatlı bir koku yayar."
 
 [umbrella_3]
-# name = "Umbrella"
-# about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
+name = "Şemsiye"
+about = "Kırılmaz bir şemsiye, seni kuru da tutan gizli bir silahtır."
 
 [blowfish_3]
-# name = "Blowfish"
-# about = "Dried in the bright sunlight over the Desert, the blowfish makes a good weapon for it's as hard as iron."
+name = "BalonBalığı"
+about = "Çöl güneşinde kurutulmuş balon balığı demir gibi sert olduğundan iyi bir silahtır."
 
 [feather_duster_3]
-# name = "FeatherDuster"
+name = "TüySüpürge"
 
 [spatula_3]
-# name = "Spatula"
+name = "Spatula"
 
 [invincible_fist_3]
-# name = "InvincibleFist"
+name = "YenilmezYumruk"
 
 [fish_pole_4]
-# name = "FishPole"
+name = "Olta"
 
 [pan_3]
-# name = "Pan"
+name = "Tava"
 
 [handbag_3]
-# name = "Handbag"
+name = "ElÇantası"
 
 [backpack_3]
-# name = "Backpack"
+name = "SırtÇantası"
 
 [sports_bag_3]
-# name = "SportsBag"
+name = "SporÇantası"
 
 [bunny_3]
-# name = "Bunny"
+name = "Tavşan"
 
 [good_evening_bear_3]
-# name = "GoodEveningBear"
+name = "İyiAkşamlarAyısı"
 
 [rod_3]
-# name = "Rod"
+name = "Değnek"
 
 [clap_3]
-# name = "Clap"
+name = "Alkış"
 
 [heavy_hammer_3]
-# name = "HeavyHammer"
+name = "AğırTokmak"
 
 [light_saber_3]
-# name = "LightSaber"
-# about = "This shiny saber will help you catch people's eyes around you."
+name = "IşıkPalası"
+about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 
 [tennis_racket_4]
-# name = "TennisRacket"
+name = "TenisRaketi"
 
 [ape_city_ham_3]
-# name = "ApeCityHam"
+name = "MaymunŞehirJambonu"
 
 [caribbean_flag_2]
-# name = "CaribbeanFlag"
-# about = "One of the most famous pirate flag."
+name = "KarayipBayrağı"
+about = "En ünlü korsan bayraklarından biri."
 
 [blackbeards_flag_2]
-# name = "Blackbeard'sFlag"
-# about = "It used to belong to the evil Blackbeard."
+name = "KaraSakalBayrağı"
+about = "Bir zamanlar kötü Kara Sakal'a aitti."
 
 [pirate_kings_flag_2]
-# name = "PirateKing'sFlag"
-# about = "Only a real pirate knows the power of it."
+name = "KorsanKralBayrağı"
+about = "Gücünü yalnızca gerçek bir korsan bilir."
 
 [captain_morgans_flag_2]
-# name = "CaptainMorgan'sFlag"
-# about = "The famous Captain Morgan once used this flag on his boat."
+name = "KaptanMorganBayrağı"
+about = "Ünlü Kaptan Morgan bir zamanlar gemisinde bu bayrağı kullandı."
 
 [eriks_flag_2]
-# name = "Erik'sFlag"
-# about = "Eric the Red used to own this flag and conquered the sea."
+name = "ErikBayrağı"
+about = "Kızıl Erik bu bayrağın altında denizlere hükmetti."
 
 [sports_bag_4]
-# name = "SportsBag"
-# about = "A colorful bag that is useful while hunting outside."
+name = "SporÇantası"
+about = "Dışarıda avlanırken işe yarayan renkli bir çanta."
 
 [light_saber_4]
-# name = "LightSaber"
-# about = "This shiny saber will help you catch people's eyes around you."
+name = "IşıkPalası"
+about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 
 [cunning_spirit]
-# name = "CunningSpirit"
-# about = "It belonged to a cattle spirit in the heaven before."
+name = "KurnazRuh"
+about = "Bir zamanlar göklerdeki bir sığır ruhuna aitti."
 
 [cloud_dragon]
-# name = "CloudDragon"
-# about = "It was the dragon spirit's favorite."
+name = "BulutEjderi"
+about = "Ejder ruhunun gözdesiydi."
 
 [love_confession]
-# name = "LoveConfession"
-# about = "Be brave to confess your love!"
+name = "Aşkİtirafı"
+about = "Aşkını itiraf edecek kadar cesur ol!"
 
 [love_blossom]
-# name = "LoveBlossom"
-# about = "Hope your passion never fade and the blossom of love never wither."
+name = "AşkÇiçeği"
+about = "Tutkun hiç sönmesin, aşk çiçeğin hiç solmasın."
 
 [cloudy_dragon]
-# name = "CloudyDragon"
+name = "BulutluEjder"
 
 [golden_dragon_hammer]
-# name = "GoldenDragonHammer"
-# about = "By gathering the spirits of the Divine Dragons inside, this hammer can break any blocks into scrap."
+name = "AltınEjderTokmağı"
+about = "İlahi Ejderlerin ruhunu içinde toplayan bu tokmak her engeli hurdaya çevirir."
 
 [rodof_roses_2]
-# name = "RodofRoses"
-# about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+name = "GüllüDeğnek"
+about = "Romantizm ve gizem saçar; keskin kokusu düşmana ölümcül bir darbe vurabilir."
 
 [floral_heart_2]
-# name = "FloralHeart"
-# about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+name = "ÇiçekliKalp"
+about = "Kalp biçimindeki bu yaban gülleri güzel aşkların kutsaması sayılır. Ama en tehlikeli tehdit de olabilir."
 
 [cucumber_hammer]
-# name = "CucumberHammer"
+name = "SalatalıkTokmak"
 
 [cat_hammer]
-# name = "CatHammer"
+name = "KediTokmağı"
 
 [racoon_racket]
-# name = "RacoonRacket"
+name = "RakunRaket"
 
 [ultra_racket]
-# name = "UltraRacket"
+name = "UltraRaket"
 
 [wooden_bow]
 name = "Sapan"
@@ -7169,15 +7169,15 @@ name = "AşkYayı"
 name = "DenizAtı"
 
 [harp]
-# name = "Harp"
-# about = "This is a delicate harp and also a sharp weapon."
+name = "Arp"
+about = "Hem zarif bir arp hem keskin bir silah."
 
 [force_bow]
 name = "GüçYayı"
 
 [conqueror_bow]
-# name = "ConquerorBow"
-# about = "Wear it to stimulate the desire of conquest deeply in your mind."
+name = "FatihYayı"
+about = "Giy ve içindeki fetih tutkusunu uyandır."
 
 [wooden_bow_2]
 name = "Sapan"
@@ -7189,33 +7189,33 @@ name = "AşıkYayı"
 name = "DenizAtı"
 
 [harp_2]
-# name = "Harp"
+name = "Arp"
 
 [force_bow_2]
 name = "GüçYayı"
 
 [sea_horse_3]
-# name = "SeaHorse"
+name = "DenizAtı"
 
 [wooden_bow_3]
-# name = "WoodenBow"
+name = "TahtaYay"
 
 [love_bow_3]
-# name = "LoveBow"
+name = "AşkYayı"
 
 [harp_3]
-# name = "Harp"
-# about = "This is a delicate harp and also a sharp weapon."
+name = "Arp"
+about = "Hem zarif bir arp hem keskin bir silah."
 
 [force_bow_3]
-# name = "ForceBow"
+name = "KudretYayı"
 
 [harp_4]
-# name = "Harp"
-# about = "This is a delicate harp and also a sharp weapon."
+name = "Arp"
+about = "Hem zarif bir arp hem keskin bir silah."
 
 [sea_horse_4]
-# name = "SeaHorse"
+name = "DenizAtı"
 
 [wok]
 name = "DerinTava"
@@ -7237,8 +7237,8 @@ name = "HayretKalkan"
 about = "Göz yorucu bir yüz çizili tahta kalkan."
 
 [beard_mask]
-# name = "BeardMask"
-# about = "This mask gives a sense of righteousness, holding the function of exorcism."
+name = "SakallıMaske"
+about = "Bu maske doğruluk hissi verir ve kötü ruhları kovar."
 
 [wok_2]
 name = "DerinTava"
@@ -7256,55 +7256,55 @@ name = "AyÇiçeği"
 name = "Dümen"
 
 [arcane_shield]
-# name = "ArcaneShield"
-# about = "A rough shield with a weird word on it."
+name = "GizemliKalkan"
+about = "Üzerinde garip bir sözcük olan kaba bir kalkan."
 
 [turtle_shell_3]
-# name = "TurtleShell"
+name = "KaplumbağaKabuğu"
 
 [love_shield_3]
-# name = "LoveShield"
+name = "AşkKalkanı"
 
 [sun_flower_3]
-# name = "SunFlower"
+name = "Ayçiçeği"
 
 [wheel_3]
-# name = "Wheel"
+name = "Tekerlek"
 
 [puzzle_shield_2]
-# name = "PuzzleShield"
+name = "BilmeceKalkan"
 
 [frozen_tuna_4]
-# name = "FrozenTuna"
-# about = "It's a strangely-shaped tuna from Bird Island."
+name = "DonmuşOrkinos"
+about = "Kuş Adası'ndan gelen tuhaf biçimli bir orkinos."
 
 [ice_stick_4]
-# name = "IceStick"
-# about = "A strange stick. Maybe you can play ice hockey with it."
+name = "BuzSopası"
+about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."
 
 [wrench_4]
-# name = "Wrench"
-# about = "It's a heavy wrench."
+name = "İngilizAnahtarı"
+about = "Ağır bir İngiliz anahtarı."
 
 [wooden_club_4]
-# name = "WoodenClub"
-# about = "This wooden club often gives off a sweet odor."
+name = "TahtaGürz"
+about = "Bu tahta gürz çoğu zaman tatlı bir koku yayar."
 
 [harp_5]
-# name = "Harp"
+name = "Arp"
 
 [turtle_shell_4]
-# name = "TurtleShell"
+name = "KaplumbağaKabuğu"
 
 [door_panel]
-# name = "DoorPanel"
-# about = "A rough door panel with a strange character on it."
+name = "KapıKanadı"
+about = "Üzerinde tuhaf bir harf olan kaba bir kapı kanadı."
 
 [wok_3]
-# name = "Wok"
+name = "ÇinTavası"
 
 [wheel_4]
-# name = "Wheel"
+name = "Tekerlek"
 
 [red_rose]
 name = "1KırmızıGül"
