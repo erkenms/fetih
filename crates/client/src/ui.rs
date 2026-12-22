@@ -4901,14 +4901,14 @@ impl Ui {
         }
     }
 
-    /// `CDlgTask` (window 173, `Dialog23`): 544 px wide, top-centered, portrait at (10, 30) 64×64,
-    /// yellow text at x=84 (wrap 420), 2-column white/red-hover links at x=22 and x=282 from y≥104.
+    /// `CDlgTask` (window 173, `Dialog23`): 544 px wide, top-centered, portrait at (10, 12) 64×64
+    /// (the client's, at 30, stands in the middle of a short window), yellow text at x=84 (wrap 420), 2-column white/red-hover links at x=22 and x=282 from y≥104.
     fn npc_dialog_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         let Some(dlg) = self.npc_dialog.as_ref() else {
             return;
         };
         const W: f32 = 544.0;
-        const FACE_POS: Vec2 = Vec2::new(10.0, 30.0);
+        const FACE_POS: Vec2 = Vec2::new(10.0, 12.0);
         const FACE_SIZE: Vec2 = Vec2::splat(64.0);
         const TEXT_X: f32 = 84.0;
         const TEXT_Y: f32 = 30.0;
