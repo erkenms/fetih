@@ -4375,6 +4375,9 @@ impl Game {
         } else if map.feathers {
             self.sound.play(&self.vfs, "sound/bird.wav");
             Some(air::Gust::Feathers)
+        } else if map.dragon {
+            self.sound.play(&self.vfs, "sound/dragon.mp3");
+            Some(air::Gust::Dragon)
         } else if map.chasm {
             Some(air::Gust::Chasm)
         } else {

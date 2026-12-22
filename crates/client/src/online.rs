@@ -2295,7 +2295,8 @@ mod tests {
         let place = |map, cell, scroll| net::Down::Place { map, cell, scroll };
         let twin = net::MapId::by_key("twin_city").unwrap();
         let desert = net::MapId::by_key("desert_city").unwrap();
-        g.apply(place(twin, [310, 277], true), 0.);
+        let center = net::MapId::by_key("job_center").unwrap();
+        g.apply(place(center, [51, 71], true), 0.);
         assert!(g.front.is_none());
         // Through a portal or a guide, no gust.
         g.apply(place(desert, [900, 640], false), 0.);
@@ -2309,6 +2310,8 @@ mod tests {
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
         g.apply(place(twin, [310, 277], true), 0.);
+        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Dragon);
+        g.apply(place(center, [51, 71], true), 0.);
         assert!(g.front.is_none());
     }
 

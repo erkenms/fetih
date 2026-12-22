@@ -24,6 +24,7 @@ SCALE = 4
 
 # Only made smaller, to this size.
 RESIZED = {
+    "dragon": (2048, 2048),
     "feathers": (2048, 2048),
     "leaves": (1280, 1280),
     "nobility_button": (864, 288),

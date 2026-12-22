@@ -2880,9 +2880,12 @@ impl Gfx {
             && layers
                 .first()
                 .is_some_and(|(camera, _)| self.finish_on(camera));
-        let [gathered, passed] = front.map_or([0.0; 2], |(_, sweep)| sweep);
+        // A dragon is all in front of the world.
+        let [gathered, passed] = front
+            .filter(|(gust, _)| *gust != Gust::Dragon)
+            .map_or([0.0; 2], |(_, sweep)| sweep);
         let arrival = front.map_or(0.0, |(gust, _)| match gust {
-            Gust::Sand => 0.0,
+            Gust::Sand | Gust::Dragon => 0.0,
             Gust::Leaves => 1.0,
             Gust::Feathers => 2.0,
             Gust::Chasm => 3.0,

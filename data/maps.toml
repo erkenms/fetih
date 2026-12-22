@@ -5,6 +5,7 @@
 # pollen `within` these areas; `glades` are where its back layers show through the ground, each
 # with where the sun stands on their picture, in its pixels. `leaves`: heroes arrive in
 # sunlight and blown leaves. `feathers`: they arrive through high cloud and falling feathers.
+# `dragon`: one rushes by, very near, as they arrive.
 # `chasm`: the ground breaks up over the void as they arrive, and the map's own rises.
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
@@ -94,6 +95,7 @@ effect = "AncientMaze"
 [twin_city]
 art = "n-newplain"
 clouds = true
+dragon = true
 peaceful = true
 revive = { map = "twin_city", at = [310, 277] }
 exits = [

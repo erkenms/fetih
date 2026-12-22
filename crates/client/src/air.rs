@@ -20,6 +20,8 @@ const BOKEH: &str = "air bokeh";
 const LEAVES: &str = "art/leaves.png";
 /// Our own, as the leaves: two white feathers, a black-tipped one and a kingfisher's.
 const FEATHERS: &str = "art/feathers.png";
+/// Our own: a stretch of a dragon's side that repeats along it, its head to the right.
+const DRAGON: &str = "art/dragon.png";
 
 /// How far past its edges, in cells, a map's air thins out.
 const RIM: f32 = 9.0;
@@ -244,6 +246,8 @@ pub enum Gust {
     Leaves,
     /// High cloud and feathers.
     Feathers,
+    /// A dragon's side, from very near.
+    Dragon,
     /// The void the ground breaks up over.
     Chasm,
 }
@@ -282,6 +286,7 @@ impl Front {
         match self.gust {
             Gust::Sand => 420.0,
             Gust::Leaves | Gust::Feathers => 480.0,
+            Gust::Dragon => 400.0,
             Gust::Chasm => 980.0,
         }
     }
@@ -291,6 +296,7 @@ impl Front {
             Gust::Sand => 1500.0,
             Gust::Leaves => 2100.0,
             Gust::Feathers => 2200.0,
+            Gust::Dragon => 1350.0,
             Gust::Chasm => 2750.0,
         }
     }
@@ -298,7 +304,7 @@ impl Front {
     /// The last leaves and feathers are still falling a while after the view has cleared.
     fn gone_ms(&self) -> f64 {
         match self.gust {
-            Gust::Sand | Gust::Chasm => self.whole_ms(),
+            Gust::Sand | Gust::Chasm | Gust::Dragon => self.whole_ms(),
             Gust::Leaves => 3400.0,
             Gust::Feathers => 4200.0,
         }
@@ -366,6 +372,7 @@ impl Front {
             Gust::Sand | Gust::Chasm => {}
             Gust::Leaves => leaves(gfx, f, view, t, end),
             Gust::Feathers => feathers(gfx, f, view, t, end),
+            Gust::Dragon => dragon(gfx, f, view, self, now),
         }
     }
 }
@@ -528,6 +535,89 @@ fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
         sheet(&mut verts, 10, at, smear, size * 0.05, 0.97 * shown, corner);
     }
     f.soft(FEATHERS, Soft::Over, &verts);
+}
+
+/// A dragon rushes by so near that there's only its side to see: its crest comes up over the view
+/// left behind, its hide covers that, and the new one is there under its belly.
+fn dragon(gfx: &mut Gfx, f: &mut Frame, view: Vec2, front: &Front, now: f64) {
+    if gfx.texture_size(DRAGON).is_none() {
+        return;
+    }
+    make(gfx);
+    /// How much of the picture is over its back.
+    const CREST: f32 = 0.13;
+    /// Across it, from the crest's tips to the belly; its body is -1 to 1.
+    const TOP: f32 = 1.0 - 2.0 / (1.0 - CREST);
+    const ROWS: usize = 14;
+    const COLUMNS: i32 = 12;
+    // It flies up to the right.
+    let ahead = Vec2::new(0.94, -0.34).normalize();
+    let down = ahead.perp();
+    let reach = |way: Vec2| view.dot(way.abs()) / 2.0;
+    let body = reach(down) * 1.24;
+    let tile = body * (1.0 - TOP);
+    let middle = (front.landed + front.whole_ms() / 2.0) / 1000.0;
+
+    /// A shutter's worth of moments, laid over each other evenly.
+    const MOMENTS: u32 = 14;
+    // Its shade on the ground, and it.
+    let (mut shade, mut verts) = (Vec::new(), Vec::new());
+    for n in 0..MOMENTS {
+        let now = now + 4.5 * ((n as f64 + 0.5) / MOMENTS as f64 - 0.5);
+        let [come, gone] = front.sweep(now);
+        let t = (now / 1000.0 - middle) as f32;
+        // Slower while it's all there is to see.
+        let flown = view.y * (2.3 * t + 6.0 * t * t * t);
+        let far = reach(down) * 1.12 + body * -TOP;
+        let across = far * (1.0 - come).powf(1.7) - far * gone.powf(1.7);
+        let wide = body * (1.0 - 0.22 * gone * gone);
+        let place = |s: f32, y: f32| {
+            let wave =
+                0.055 * (1.5 * s / view.y - 5.0 * t).sin() + 0.05 * (s / reach(ahead)).powi(2);
+            view / 2.0 + ahead * s + down * (across + body * wave + wide * y)
+        };
+        let strip = |texture: Option<f32>, s: [f32; 2], y: [f32; 2], a: [f32; 2]| {
+            let v = y.map(|y| (y - TOP) / (1.0 - TOP));
+            let color = |y: f32, a: f32| {
+                // Round: brightest where it faces the sun, in its own shade under the belly.
+                let lit = 0.50 + 0.72 * smooth(-1.05, -0.45, y)
+                    - 0.30 * smooth(-0.2, 0.55, y)
+                    - 0.66 * smooth(0.52, 1.0, y).powi(2);
+                if texture.is_some() {
+                    [lit, lit, lit, a]
+                } else {
+                    [0.05, 0.06, 0.08, a]
+                }
+            };
+            let u = texture.map_or([0.5; 2], |u| [u, u + 1.0 / COLUMNS as f32]);
+            [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(i, j)| {
+                let at = place(s[i], y[j]);
+                Vertex {
+                    pos: [at.x, at.y, 0.0],
+                    uv: [u[i], if texture.is_some() { v[j] } else { 0.5 }],
+                    color: color(y[j], a[j]),
+                }
+            })
+        };
+        let long = tile / COLUMNS as f32;
+        let from = ((-reach(ahead) * 1.1 - flown) / long).floor() as i32;
+        let to = ((reach(ahead) * 1.1 - flown) / long).ceil() as i32;
+        let share = 1.0 / (n + 1) as f32;
+        for column in from..to {
+            let s = [column, column + 1].map(|c| c as f32 * long + flown);
+            let u = column.rem_euclid(COLUMNS) as f32 / COLUMNS as f32;
+            for row in 0..ROWS {
+                let y = [row, row + 1].map(|r| TOP + (1.0 - TOP) * r as f32 / ROWS as f32);
+                verts.extend(strip(Some(u), s, y, [share; 2]));
+            }
+            if n == MOMENTS / 2 {
+                shade.extend(strip(None, s, [0.9, 1.9], [0.8, 0.0]));
+                shade.extend(strip(None, s, [-1.7, -0.9], [0.0, 0.35]));
+            }
+        }
+    }
+    f.soft(BOKEH, Soft::Over, &shade);
+    f.soft(DRAGON, Soft::Over, &verts);
 }
 
 /// A corner of something bent in space, `size` big, seen from a little above it.
