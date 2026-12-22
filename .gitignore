@@ -3,5 +3,6 @@ build/
 state/
 .DS_Store
 art
+sources
 
 __pycache__/
