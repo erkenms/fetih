@@ -322,14 +322,13 @@ fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool)
     }
 }
 
+type Surface = softbuffer::Surface<OwnedDisplayHandle, Arc<Window>>;
+
 struct App {
     shared: Arc<Shared>,
     jobs: Sender<Action>,
     art: Art,
-    shown: Option<(
-        Arc<Window>,
-        softbuffer::Surface<OwnedDisplayHandle, Arc<Window>>,
-    )>,
+    shown: Option<(Arc<Window>, Surface)>,
     context: softbuffer::Context<OwnedDisplayHandle>,
     /// In the window's own pixels.
     pointer: (f32, f32),

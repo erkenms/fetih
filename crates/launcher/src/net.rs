@@ -80,8 +80,17 @@ impl Source {
         loop {
             progress.stopped()?;
             let had = packed.len();
-            let read = self.read(part, again, &mut packed, progress);
-            if read.is_ok() {
+            if let Err(problem) = self.read(part, again, &mut packed, progress) {
+                if packed.len() > had {
+                    tries = 0;
+                }
+                tries += 1;
+                if tries == TRIES || matches!(problem, Problem::Damaged) {
+                    progress.done.fetch_sub(packed.len() as u64, Relaxed);
+                    return Err(problem);
+                }
+                std::thread::sleep(self.patience * 2u32.pow(tries - 1));
+            } else {
                 if let Some(data) = unpack(part, &packed) {
                     return Ok(data);
                 }
@@ -91,16 +100,6 @@ impl Source {
                 if std::mem::replace(&mut damaged, true) {
                     return Err(Problem::Damaged);
                 }
-            } else {
-                if packed.len() > had {
-                    tries = 0;
-                }
-                tries += 1;
-                if tries == TRIES || matches!(read, Err(Problem::Damaged)) {
-                    progress.done.fetch_sub(packed.len() as u64, Relaxed);
-                    return Err(read.unwrap_err());
-                }
-                std::thread::sleep(self.patience * 2u32.pow(tries - 1));
             }
             again += 1;
         }

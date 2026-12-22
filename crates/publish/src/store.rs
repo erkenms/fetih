@@ -63,6 +63,7 @@ pub fn walk(dir: &Path) -> Result<BTreeMap<String, PathBuf>> {
     Ok(out)
 }
 
+#[allow(clippy::result_large_err)]
 impl Store {
     /// The bucket `name` at `R2_ENDPOINT`, with the token in `R2_KEY_ID` and `R2_SECRET`; or a
     /// folder, for a name with a `/`.
