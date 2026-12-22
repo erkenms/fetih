@@ -3,12 +3,16 @@
 //! lock around them. Each slab is the finished world as painted (`gfx::FINISH`'s `fs_slab`) on
 //! a lump of cliff; the void behind them is `chasm` there.
 
+use std::collections::HashMap;
+
 use glam::{IVec2, Quat, Vec2, Vec3};
 
 use crate::air::{hash, smooth};
 
 /// A slab's corner: clip x, y and w; the painted pixel, or on cliff how far around and down;
-/// px from the rim (under 0 on cliff), light, haze and alpha; how loose it is, 0 to 1.
+/// px from the rim, light, haze and alpha; how loose it is, 0 to 1, or more while it turns into
+/// other ground; and which way it faces. What isn't a slab's top has its own rim: `CLIFF`,
+/// `EMBER` or `DUST`, the last two squares from -1 to 1.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Corner {
@@ -16,13 +20,41 @@ pub struct Corner {
     pub painted: [f32; 2],
     pub lit: [f32; 4],
     pub loose: f32,
+    pub normal: [f32; 3],
 }
 
-/// The slabs of the view left behind, then those of the new one.
+const CLIFF: f32 = -1.0;
+const EMBER: f32 = -2.0;
+const DUST: f32 = -3.0;
+
+/// What's far down the void, then the slabs of the view left behind, those of the new one, and
+/// what flies before them all; each starts at `starts`.
 #[derive(Default)]
 pub struct Slabs {
     pub corners: Vec<Corner>,
-    pub left: u32,
+    pub starts: [u32; 3],
+}
+
+/// Slabs' rims from where the hero landed, kept while the ground is cut the same.
+#[derive(Default)]
+pub struct Rims {
+    unit: f32,
+    rims: HashMap<IVec2, Vec<Vec2>>,
+}
+
+impl Rims {
+    fn of(&mut self, cut: Cut, id: IVec2) -> Vec<Vec2> {
+        if self.unit != cut.unit {
+            self.unit = cut.unit;
+            self.rims.clear();
+        }
+        let home = Cut {
+            land: Vec2::ZERO,
+            ..cut
+        };
+        let rim = self.rims.entry(id).or_insert_with(|| outline(home, id));
+        rim.iter().map(|&p| p + cut.land).collect()
+    }
 }
 
 /// Ground cut up around where the hero landed: that point and a slab's width, in screen px.
@@ -38,6 +70,8 @@ pub struct Times {
     pub now: f64,
     /// When the new ground starts to come.
     pub opens: f64,
+    /// When it has all come.
+    pub whole: f64,
 }
 
 /// The way down on screen, z into it: the view looks down at a slant, as the client's does.
@@ -57,15 +91,46 @@ struct Pose {
     loose: f32,
 }
 
+/// How long the hero's slab takes to burn from the old ground to the new.
+const BURN: f32 = 300.0;
+
+/// The camera: drawn back, in views' heights, while the ground is away, and shaken as it goes
+/// and as it locks.
 struct Lens {
     size: Vec2,
+    back: f32,
+    pan: Vec2,
+    shake: Vec2,
+    roll: Vec2,
 }
 
 impl Lens {
+    fn new(size: Vec2, times: Times) -> Self {
+        let (now, opens) = (times.now as f32, times.opens as f32);
+        let end = times.whole as f32;
+        let out = smooth(180.0, 900.0, now) * (1.0 - smooth(opens + 250.0, end - 260.0, now));
+        let hard = smooth(0.0, 60.0, now) * (1.0 - smooth(120.0, 330.0, now))
+            + 0.8 * smooth(240.0, 480.0, now) * (1.0 - smooth(600.0, opens, now))
+            + 0.55
+                * smooth(opens + 330.0, opens + 600.0, now)
+                * (1.0 - smooth(end - 700.0, end - 200.0, now));
+        let sway = |a: f32, b: f32| (now * a).sin() * 0.6 + (now * b + 1.7).sin() * 0.4;
+        Self {
+            size,
+            back: 0.26 * out,
+            pan: Vec2::ZERO,
+            shake: Vec2::new(sway(0.071, 0.113), sway(0.083, 0.127)) * 0.0045 * hard * size.y,
+            roll: Vec2::from_angle(
+                0.004 * hard * sway(0.047, 0.091) + 0.022 * out * (now * 0.0011).sin(),
+            ),
+        }
+    }
+
     fn clip(&self, p: Vec3) -> [f32; 3] {
-        let w = (1.0 + p.z / (1.1 * self.size.y)).max(0.08);
+        let w = (1.0 + (p.z / self.size.y + self.back) / 1.1).max(0.08);
         let mid = self.size / 2.0;
-        let at = (p.truncate() - mid) / mid;
+        // About the hero, who is in the middle.
+        let at = (self.roll.rotate(p.truncate() + self.pan - mid) + self.shake) / mid;
         [at.x, -at.y, w]
     }
 
@@ -80,31 +145,163 @@ impl Lens {
 
 /// `hero` is where the hero is on the new ground; `hold`, whether there's a view left behind to
 /// break up.
-pub fn slabs(size: Vec2, old: Cut, new: Cut, hero: Vec2, times: Times, hold: bool) -> Slabs {
-    let lens = Lens { size };
+pub fn slabs(
+    size: Vec2,
+    old: Cut,
+    new: Cut,
+    hero: Vec2,
+    times: Times,
+    hold: bool,
+    rims: &mut Rims,
+) -> Slabs {
+    let lens = Lens::new(size, times);
     let mut out = Slabs::default();
-    if hold {
-        let pose = |id: IVec2, r: f32| breaking(id, r, times.now as f32);
-        ground(&lens, old, pose, &mut out.corners);
-        pebbles(&lens, old, times.now as f32, &mut out.corners);
-    }
-    out.left = out.corners.len() as u32;
+    let now = times.now as f32;
+    drifting(&lens, new.unit, times, &mut out.corners);
+    out.starts[0] = out.corners.len() as u32;
     let since = (times.now - times.opens) as f32;
+    if hold {
+        let burnt = since >= BURN;
+        let pose = |id: IVec2, r: f32| breaking(id, r, now).filter(|_| id != IVec2::ZERO || !burnt);
+        // Under a hero who has moved, the old ground slides to where the new comes up.
+        let lens = Lens {
+            pan: (new.land - old.land) * smooth(-250.0, 0.0, since),
+            ..lens
+        };
+        ground(&lens, old, rims, pose, &mut out.corners);
+        pebbles(&lens, old, now, &mut out.corners);
+    }
+    out.starts[1] = out.corners.len() as u32;
     if since >= 0.0 || !hold {
+        let gone = smooth(0.0, 1.2, hero.distance(new.land) / new.unit);
         let pose = |id: IVec2, r: f32| {
             let off = site(new, id).distance(hero) / new.unit;
-            let gone = smooth(0.0, 1.2, hero.distance(new.land) / new.unit);
-            rising(
-                id,
-                r,
-                1.0 - gone * (1.0 - smooth(0.8, 2.6, off)),
-                since,
-                hold,
-            )
+            let off = 1.0 - gone * (1.0 - smooth(0.8, 2.6, off));
+            rising(id, r, off, since, hold)
         };
-        ground(&lens, new, pose, &mut out.corners);
+        ground(&lens, new, rims, pose, &mut out.corners);
+        dust(&lens, new, since, &mut out.corners);
     }
+    out.starts[2] = out.corners.len() as u32;
+    embers(&lens, new.land, times, &mut out.corners);
     out
+}
+
+/// When the new ground's slab locks, after it opens: the nearest first.
+fn locks(id: IVec2, r: f32) -> f32 {
+    330.0 + 700.0 * r + 170.0 * chance(id, 25)
+}
+
+/// Lumps of rock far down the void and around it, going up past.
+fn drifting(lens: &Lens, unit: f32, times: Times, out: &mut Vec<Corner>) {
+    let (now, end) = (times.now as f32, times.whole as f32);
+    let shown = smooth(300.0, 700.0, now) * (1.0 - smooth(end - 700.0, end - 200.0, now));
+    if shown <= 0.0 {
+        return;
+    }
+    let mut lumps: Vec<_> = (0..46)
+        .map(|i| {
+            let h = |k| hash(i + 5200, k);
+            let come = (h(1) + now / 1000.0 * (0.16 + 0.10 * h(2))).fract();
+            (4.6 * (1.0 - come), i)
+        })
+        .collect();
+    lumps.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (deep, i) in lumps {
+        let h = |k| hash(i + 5200, k);
+        let way = Vec2::from_angle(6.28 * h(3)) * Vec2::new(1.25, 0.95);
+        let off = way * (0.55 + 1.5 * h(4)) * lens.size.y;
+        let at = (lens.size * Vec2::new(0.5, 0.56) + off).extend(deep * lens.size.y);
+        let size = unit * (0.10 + 0.42 * h(5).powi(2));
+        let axis = Vec3::new(h(6) - 0.5, h(7) - 0.5, h(8) - 0.5).normalize_or(Vec3::X);
+        let pose = Pose {
+            fall: 0.0,
+            turn: Quat::from_axis_angle(axis, 6.28 * h(9) + now / 1000.0 * (0.4 + 0.9 * h(10))),
+            haze: smooth(0.2, 4.0, deep),
+            alpha: shown * (1.0 - smooth(3.8, 4.5, deep)) * smooth(0.0, 0.35, deep),
+            loose: 1.0,
+        };
+        lump(lens, i + 5200, at, size, &pose, out);
+    }
+}
+
+/// Sparks that come up out of the cracks and the void on its light.
+fn embers(lens: &Lens, land: Vec2, times: Times, out: &mut Vec<Corner>) {
+    let (now, end) = (times.now as f32 / 1000.0, times.whole as f32 / 1000.0);
+    for i in 0..170 {
+        let h = |k| hash(i + 6100, k);
+        let life = 0.7 + 0.9 * h(1);
+        let born = 0.12 + (end - 0.9) * h(2);
+        let age = (now - born) / life;
+        if !(0.0..1.0).contains(&age) {
+            continue;
+        }
+        let near = h(3).powi(3);
+        let way = Vec2::from_angle(6.28 * h(4));
+        let home = land + way * Vec2::new(1.25, 0.9) * (0.10 + 0.75 * h(5).sqrt()) * lens.size.y;
+        let sway = |k| (now * (2.0 + 3.0 * h(k)) + 6.28 * h(k + 1)).sin() * 0.022;
+        let up = age * life * (0.16 + 0.34 * h(6) + 0.3 * near);
+        let at = home + (way * 0.12 * age + Vec2::new(sway(7), sway(9) - up)) * lens.size.y;
+        let z = (0.35 - (0.5 + 0.7 * near) * age) * lens.size.y;
+        let size = lens.size.y * (0.0014 + 0.0026 * h(11) + 0.0045 * near);
+        let glow = smooth(0.0, 0.15, age) * (1.0 - smooth(0.45, 1.0, age));
+        let twinkle = 0.65 + 0.35 * (now * (9.0 + 14.0 * h(12)) + 6.28 * h(13)).sin();
+        // Its halo is most of the square.
+        square(
+            lens,
+            at.extend(z),
+            Vec2::splat(size * 5.0),
+            [EMBER, h(14), 0.0, glow * twinkle],
+            out,
+        );
+    }
+}
+
+/// Dust squeezed out where slabs lock.
+fn dust(lens: &Lens, cut: Cut, since: f32, out: &mut Vec<Corner>) {
+    for y in -4..=4 {
+        for x in -5..=5 {
+            let id = IVec2::new(x, y);
+            let mid = site(cut, id);
+            let lands = locks(id, mid.distance(cut.land) / (lens.size.length() * 0.5));
+            for n in 0..3u32 {
+                let h = |k| chance(id, 200 + n * 10 + k);
+                let age = (since - lands + 60.0 - 90.0 * h(1)) / (480.0 + 260.0 * h(2));
+                if id == IVec2::ZERO || !(0.0..1.0).contains(&age) {
+                    continue;
+                }
+                let way = Vec2::from_angle(6.28 * (n as f32 + h(3)) / 3.0);
+                let open = 1.0 - (1.0 - age).powi(3);
+                let at = mid + way * Vec2::new(0.62, 0.44) * cut.unit * (0.85 + 0.35 * open)
+                    - Vec2::Y * 0.12 * open * cut.unit;
+                let size = Vec2::new(1.0, 0.72) * cut.unit * (0.16 + 0.42 * open);
+                let alpha = 0.42 * smooth(0.0, 0.12, age) * (1.0 - smooth(0.2, 1.0, age));
+                square(lens, at.extend(0.0), size, [DUST, h(4), 0.0, alpha], out);
+            }
+        }
+    }
+}
+
+/// Something round: a square facing the lens, `half` big.
+fn square(lens: &Lens, at: Vec3, half: Vec2, lit: [f32; 4], out: &mut Vec<Corner>) {
+    let corner = |x: f32, y: f32| Corner {
+        at: lens.clip(at + (Vec2::new(x, y) * half).extend(0.0)),
+        painted: [x, y],
+        lit,
+        loose: 1.0,
+        normal: [0.0, 0.0, -1.0],
+    };
+    out.extend(
+        [
+            (-1., -1.),
+            (1., -1.),
+            (1., 1.),
+            (-1., -1.),
+            (1., 1.),
+            (-1., 1.),
+        ]
+        .map(|(x, y)| corner(x, y)),
+    );
 }
 
 fn chance(id: IVec2, k: u32) -> f32 {
@@ -146,17 +343,25 @@ fn breaking(id: IVec2, r: f32, now: f32) -> Option<Pose> {
 /// under them wherever they go meanwhile: `off` is 0 there, 1 well away or while they stand.
 fn rising(id: IVec2, r: f32, off: f32, since: f32, hold: bool) -> Option<Pose> {
     const RISE: f32 = 640.0;
-    let shown = if hold { smooth(0.0, 220.0, since) } else { 1.0 };
+    let shown = if hold {
+        (since / BURN).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
     if id == IVec2::ZERO {
         return Some(Pose {
             fall: 0.0,
             turn: Quat::IDENTITY,
             haze: 0.0,
             alpha: shown,
-            loose: 1.0 - smooth(420.0, 700.0, since),
+            loose: match shown {
+                // It burns through to the new ground.
+                ..1.0 => 2.0,
+                _ => 1.0 - smooth(420.0, 760.0, since),
+            },
         });
     }
-    let lands = 330.0 + 620.0 * r + 150.0 * chance(id, 25);
+    let lands = locks(id, r);
     let left = (lands - since) / RISE * off;
     if left >= 1.0 {
         return None;
@@ -169,8 +374,8 @@ fn rising(id: IVec2, r: f32, off: f32, since: f32, hold: bool) -> Option<Pose> {
         fall,
         turn: tumble(id, 1.1 * (chance(id, 26) + 0.4) * far.powf(1.5)),
         haze: smooth(0.1, 2.4, fall),
-        alpha: shown * (1.0 - smooth(0.86, 1.0, far)),
-        loose: 1.0 - smooth(0.0, 300.0, since - lands),
+        alpha: 1.0 - smooth(0.86, 1.0, far),
+        loose: 1.0 - smooth(0.0, 420.0, since - lands),
     })
 }
 
@@ -187,7 +392,13 @@ fn site(cut: Cut, id: IVec2) -> Vec2 {
     hero + off * (1.18 / off.length()).max(1.0) * unit
 }
 
-fn ground(lens: &Lens, cut: Cut, pose: impl Fn(IVec2, f32) -> Option<Pose>, out: &mut Vec<Corner>) {
+fn ground(
+    lens: &Lens,
+    cut: Cut,
+    rims: &mut Rims,
+    pose: impl Fn(IVec2, f32) -> Option<Pose>,
+    out: &mut Vec<Corner>,
+) {
     let unit = Vec2::new(1.2, 0.86) * cut.unit;
     let min = ((Vec2::ZERO - cut.land) / unit).floor().as_ivec2() - 2;
     let max = ((lens.size - cut.land) / unit).ceil().as_ivec2() + 2;
@@ -199,7 +410,7 @@ fn ground(lens: &Lens, cut: Cut, pose: impl Fn(IVec2, f32) -> Option<Pose>, out:
             let mid = site(cut, id);
             let r = mid.distance(cut.land) / (lens.size.length() * 0.5);
             let Some(pose) = pose(id, r) else { continue };
-            let rim = outline(cut, id);
+            let rim = rims.of(cut, id);
             // The hero's goes the deepest.
             let deep = match id {
                 IVec2::ZERO => 1.25,
@@ -223,6 +434,7 @@ fn ground(lens: &Lens, cut: Cut, pose: impl Fn(IVec2, f32) -> Option<Pose>, out:
                 painted: p.to_array(),
                 lit: [inside, light, pose.haze, pose.alpha],
                 loose: pose.loose,
+                normal: normal.to_array(),
             };
             let mut top = Vec::new();
             for (i, &a) in rim.iter().enumerate() {
@@ -311,8 +523,9 @@ fn face(lens: &Lens, p: [Vec3; 3], from: [[f32; 2]; 3], pose: &Pose, out: &mut V
     out.extend([0, 1, 2].map(|k| Corner {
         at: lens.clip(p[k]),
         painted: from[k],
-        lit: [-1.0, light, pose.haze, pose.alpha],
+        lit: [CLIFF, light, pose.haze, pose.alpha],
         loose: pose.loose,
+        normal: normal.to_array(),
     }));
 }
 
@@ -349,7 +562,7 @@ fn outline(cut: Cut, id: IVec2) -> Vec<Vec2> {
             rim = kept;
         }
     }
-    const PARTS: u32 = 5;
+    const PARTS: u32 = 8;
     let mut jagged = Vec::with_capacity(rim.len() * PARTS as usize);
     for (i, &(a, other)) in rim.iter().enumerate() {
         let b = rim[(i + 1) % rim.len()].0;
@@ -360,7 +573,7 @@ fn outline(cut: Cut, id: IVec2) -> Vec<Vec2> {
         jagged.push(a);
         for n in 1..PARTS {
             let k = if first { n } else { PARTS - n };
-            let off = (chance(key, 40 + k) - 0.5) * 0.24 * from.distance(to).min(cut.unit);
+            let off = (chance(key, 40 + k) - 0.5) * 0.17 * from.distance(to).min(cut.unit);
             let t = (k as f32 + 0.5 * (chance(key, 50 + k) - 0.5)) / PARTS as f32;
             jagged.push(from + (to - from) * t + (to - from).normalize_or_zero().perp() * off);
         }
@@ -371,7 +584,7 @@ fn outline(cut: Cut, id: IVec2) -> Vec<Vec2> {
 /// Bits of rock thrown up as the slabs go, and down after them.
 fn pebbles(lens: &Lens, cut: Cut, now: f32, out: &mut Vec<Corner>) {
     let mut far = Vec::new();
-    for i in 0..90 {
+    for i in 0..110 {
         let h = |k| hash(i + 4000, k);
         let way = Vec2::from_angle(6.28 * h(1));
         let r = 0.18 + 0.85 * h(2);
@@ -402,24 +615,52 @@ fn pebbles(lens: &Lens, cut: Cut, now: f32, out: &mut Vec<Corner>) {
             alpha: 1.0 - smooth(1.8, 2.6, fall),
             loose: 1.0,
         };
-        const SIDES: u32 = 6;
-        let ring = |n: u32| {
-            let n = n % SIDES;
-            let long = 0.7 + 0.6 * hash(i + 4000, 60 + n);
-            let p = Vec2::from_angle(n as f32 / SIDES as f32 * std::f32::consts::TAU) * long;
-            at + turn * (p.extend(0.5 * hash(i + 4000, 70 + n) - 0.25) * size)
-        };
-        let tip = |z: f32| at + turn * (Vec3::Z * z * size);
-        for n in 0..SIDES {
-            let from = [
-                [n as f32, 0.0],
-                [n as f32 + 1.0, 0.0],
-                [n as f32 + 0.5, 1.0],
-            ]
-            .map(|p| p.map(|v| v * size));
-            face(lens, [ring(n), ring(n + 1), tip(0.7)], from, &pose, out);
-            face(lens, [ring(n + 1), ring(n), tip(-0.6)], from, &pose, out);
-        }
+        lump(lens, i + 4000, at, size, &pose, out);
+    }
+}
+
+/// A loose rock.
+fn lump(lens: &Lens, seed: u32, at: Vec3, size: f32, pose: &Pose, out: &mut Vec<Corner>) {
+    const SIDES: u32 = 7;
+    let ring = |n: u32, up: f32, wide: f32| {
+        let k = n % SIDES + SIDES * (up > 0.0) as u32;
+        let angle = (n as f32 + 0.5 * hash(seed, 80 + k)) / SIDES as f32 * std::f32::consts::TAU;
+        let p = Vec2::from_angle(angle) * wide * (0.75 + 0.5 * hash(seed, 60 + k));
+        at + pose.turn * (p.extend(up + 0.3 * hash(seed, 100 + k) - 0.15) * size)
+    };
+    let tip = |z: f32| at + pose.turn * (Vec3::new(0.15, -0.1, z) * size);
+    for n in 0..SIDES {
+        let (a, b) = (ring(n, -0.28, 0.9), ring(n + 1, -0.28, 0.9));
+        let (c, d) = (ring(n, 0.32, 0.75), ring(n + 1, 0.32, 0.75));
+        let along = |x: f32, y: f32| [(n as f32 + x) * size, y * size];
+        face(
+            lens,
+            [tip(-0.62), a, b],
+            [along(0.5, 0.0), along(0.0, 0.5), along(1.0, 0.5)],
+            pose,
+            out,
+        );
+        face(
+            lens,
+            [a, c, d],
+            [along(0.0, 0.5), along(0.0, 1.0), along(1.0, 1.0)],
+            pose,
+            out,
+        );
+        face(
+            lens,
+            [a, d, b],
+            [along(0.0, 0.5), along(1.0, 1.0), along(1.0, 0.5)],
+            pose,
+            out,
+        );
+        face(
+            lens,
+            [tip(0.8), d, c],
+            [along(0.5, 1.6), along(1.0, 1.0), along(0.0, 1.0)],
+            pose,
+            out,
+        );
     }
 }
 

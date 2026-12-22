@@ -235,6 +235,7 @@ pub struct Front {
     at: Vec2,
     /// How the view left behind is cut up.
     cut: Option<chasm::Cut>,
+    rims: chasm::Rims,
     /// Whether the renderer has kept the view left behind.
     pub kept: bool,
 }
@@ -245,6 +246,7 @@ impl Front {
             gust,
             at,
             cut: None,
+            rims: chasm::Rims::default(),
             landed: now,
             opens: now,
             kept: false,
@@ -257,7 +259,7 @@ impl Front {
         match self.gust {
             Gust::Sand => 420.0,
             Gust::Leaves | Gust::Feathers => 480.0,
-            Gust::Chasm => 900.0,
+            Gust::Chasm => 980.0,
         }
     }
 
@@ -266,7 +268,7 @@ impl Front {
             Gust::Sand => 1500.0,
             Gust::Leaves => 2100.0,
             Gust::Feathers => 2200.0,
-            Gust::Chasm => 2480.0,
+            Gust::Chasm => 2750.0,
         }
     }
 
@@ -319,8 +321,18 @@ impl Front {
         let times = chasm::Times {
             now: now - self.landed,
             opens: self.opens - self.landed,
+            whole: self.whole_ms(),
         };
-        Some(chasm::slabs(size, old, cut, on_screen(hero), times, hold))
+        let hero = on_screen(hero);
+        Some(chasm::slabs(
+            size,
+            old,
+            cut,
+            hero,
+            times,
+            hold,
+            &mut self.rims,
+        ))
     }
 
     /// Over the finished world, `view` big in the interface's units: what flies by on the wind.
