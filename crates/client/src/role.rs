@@ -1445,7 +1445,7 @@ impl Model {
                         } else {
                             let pj = rider_extra.max(0.0) / pose.scale;
                             (
-                                pose.feet + m.rider_feet,
+                                pose.feet,
                                 pose.ground + rider_extra,
                                 pj,
                                 Vec2::new(light.x, light.y) * (pj / light.z),
@@ -2933,13 +2933,11 @@ pub struct UpperPose {
     pub weight: f32,
 }
 
-/// Independent mount/rider placement during mount transitions (air drop, ground summon, vault).
+/// Independent mount/rider placement during mount transitions (air drop, ground leap).
 #[derive(Clone, Copy, Debug)]
 pub struct MountOffset {
     /// Screen offset from `pose.feet` to the horse's ground feet.
     pub feet: Vec2,
-    /// Screen offset from `pose.feet` to the rider's ground feet (used when vaulting onto a parked steed).
-    pub rider_feet: Vec2,
     /// Horse opacity (0..=1) while arriving.
     pub alpha: f32,
     /// Vertical settle offset on the horse in screen pixels (positive = up, negative = dip).
@@ -2964,7 +2962,6 @@ impl Default for MountOffset {
     fn default() -> Self {
         Self {
             feet: Vec2::ZERO,
-            rider_feet: Vec2::ZERO,
             alpha: 1.0,
             horse_lift: 0.0,
             horse_pitch: 0.0,

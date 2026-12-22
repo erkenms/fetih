@@ -1667,6 +1667,17 @@ impl TextInput {
     }
 }
 
+/// How full the hero's vigor bar is, and its fill: grey while the steed is winded.
+pub(crate) fn vigor(hero: &Hero) -> (f32, [f32; 4]) {
+    let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+    let color = if hero.winded {
+        [0.55, 0.55, 0.55, 1.0]
+    } else {
+        vigor_color(ratio)
+    };
+    (ratio, color)
+}
+
 /// The vigor bar's fill: red when spent, through orange and yellow, to green when full.
 fn vigor_color(ratio: f32) -> [f32; 4] {
     const STOPS: [(f32, [f32; 3]); 4] = [
@@ -3510,10 +3521,10 @@ impl Ui {
             );
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
-            let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+            let (ratio, color) = self::vigor(hero);
             if ratio > 0.0 {
                 let fill = Vec2::new(vigor.x * ratio, vigor.y);
-                kit::fill(gfx, f, vigor_at, fill, vigor_color(ratio));
+                kit::fill(gfx, f, vigor_at, fill, color);
             }
             let edge = if hero.mounted { RIDING } else { kit::BRASS };
             bar::brass(gfx, f, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);

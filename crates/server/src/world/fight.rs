@@ -107,10 +107,9 @@ pub(super) struct Fighter {
     pub next_cast: f64,
     visible: net::Effects,
     pub xp_at: f64,
-    /// Its last step, blow or spell; its last vigor regained; when galloping spent the last.
-    pub busy_at: f64,
+    /// When its steed last charged or regained vigor, and when it was last winded.
     pub vigor_at: f64,
-    pub vigor_out: f64,
+    pub winded_at: f64,
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
     pub bleed: Option<Bleed>,
@@ -138,6 +137,16 @@ impl Fighter {
         self.next_cast = self.next_cast.max(now + hit);
     }
 
+    /// Its steed charges, spending `vigor`.
+    pub(super) fn spend_vigor(&mut self, vigor: u32, now: f64) {
+        let st = &mut self.status;
+        st.vigor = st.vigor.saturating_sub(vigor);
+        if !st.winded && st.vigor < rules::gear::CHARGE_VIGOR {
+            (st.winded, self.winded_at) = (true, now);
+        }
+        self.vigor_at = now;
+    }
+
     /// Nothing ails it any more.
     pub(super) fn cleanse(&mut self) {
         self.status.cleanse();
@@ -162,9 +171,8 @@ impl Fighter {
             next_swing: 0.0,
             next_cast: 0.0,
             xp_at: now,
-            busy_at: now,
             vigor_at: now,
-            vigor_out: f64::NEG_INFINITY,
+            winded_at: f64::NEG_INFINITY,
             poisoner: None,
             bleed: None,
             broken_until: 0.0,
@@ -876,6 +884,8 @@ impl World {
         if dealt == 0 {
             return;
         }
+        self.remove_steed(by, false);
+        let m = self.monsters.get_mut(&id).unwrap();
         m.hp -= dealt;
         if m.hp == 0 {
             (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
@@ -1081,7 +1091,10 @@ impl World {
                 .cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
+        // No parked steed stays in a fight.
+        self.remove_steed(id, false);
         if let Target::Hero(by) = by {
+            self.remove_steed(by, false);
             self.leech(by, dealt);
             self.arena_hit(by, id, dealt);
             self.pk_attack(by, id, now);
@@ -1445,7 +1458,7 @@ impl World {
                 self.cancel_pending(id);
             }
             Displace { cell, motion } => {
-                self.dismount(id);
+                self.dismount(id, rules::gear::KNOCKED_OFF_MS);
                 let to = IVec2::from_array(cell);
                 let q = self.place_player(id, map, cell);
                 q.displaced_until = now + f64::from(motion.duration());
@@ -1475,7 +1488,8 @@ impl World {
         true
     }
 
-    fn dismount(&mut self, id: u32) -> bool {
+    /// Takes hero `id` off its steed, not to ride again for `lock` ms.
+    pub(super) fn dismount(&mut self, id: u32, lock: f64) -> bool {
         let now = self.now();
         let Some(p) = self.players.get_mut(&id) else {
             return false;
@@ -1484,10 +1498,9 @@ impl World {
             return false;
         }
         p.fight.status.mounted = false;
-        p.fight.status.cool(
-            rules::skill::RIDING_ID,
-            now + rules::gear::RIDING_COOLDOWN_MS,
-        );
+        if lock > 0.0 {
+            p.fight.status.cool(RIDING_ID, now + lock);
+        }
         self.refresh_look(id);
         self.send_me(id);
         true
@@ -1763,7 +1776,7 @@ impl World {
                 return;
             };
             if self.players[&id].inv().crop().is_none() {
-                self.dismount(id);
+                self.dismount(id, rules::gear::FOUGHT_OFF_MS);
             }
             if landing != cell {
                 self.place_player(id, map, landing.to_array());
@@ -1828,7 +1841,7 @@ impl World {
         p.gesture = 0;
         p.fight.swung(now, gap, hit);
         if no_crop {
-            self.dismount(id);
+            self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
         self.tell_watchers(
             id,
@@ -2158,16 +2171,6 @@ impl World {
         };
         if s.sort == RIDING_SORT {
             if st.mounted {
-                self.dismount(id);
-                self.tell_watchers(
-                    id,
-                    Down::Cast {
-                        by: id,
-                        skill: skill_id,
-                        level,
-                        aim: Aim::Me,
-                    },
-                );
                 return;
             }
             if p.booth.is_some() {
@@ -2180,61 +2183,10 @@ impl World {
             if st.flying(now) {
                 return;
             }
-            if let Some(steed) = self
-                .steeds
-                .get(&id)
-                .filter(|s| s.map == p.hero.map)
-                .cloned()
-            {
-                if paces(steed.cell, p.cell()) <= rules::gear::STEED_VAULT_CELLS {
-                    let move_owner = steed.cell != p.cell() && self.walkable(steed.map, steed.cell);
-                    self.remove_steed(id, true);
-                    if move_owner {
-                        let cell = steed.cell.to_array();
-                        self.place_player(id, steed.map, cell);
-                        self.tell_watchers(
-                            id,
-                            Down::Moved {
-                                id,
-                                cell,
-                                step: net::Step::Jump,
-                            },
-                        );
-                        self.refresh(id);
-                    }
-                    let p = self.players.get_mut(&id).unwrap();
-                    p.gesture = 0;
-                    p.fight.status.mounted = true;
-                    self.tell_watchers(
-                        id,
-                        Down::Cast {
-                            by: id,
-                            skill: skill_id,
-                            level,
-                            aim: Aim::Me,
-                        },
-                    );
-                    self.refresh_look(id);
-                    self.send_me(id);
-                } else {
-                    if let Some(st) = self.steeds.get_mut(&id) {
-                        st.charging = true;
-                        st.sitting = false;
-                        st.next_step_at = now;
-                    }
-                    self.tell_steed_watchers(
-                        id,
-                        Down::SteedSit {
-                            owner: id,
-                            sitting: false,
-                        },
-                    );
-                }
-                return;
-            }
             if now + SLACK_MS < st.cooldown(skill_id) {
                 return;
             }
+            self.remove_steed(id, true);
             let p = self.players.get_mut(&id).unwrap();
             p.gesture = 0;
             p.fight.status.mounted = true;
@@ -2328,7 +2280,7 @@ impl World {
                         .map_or(0, rules::gear::crop_lineage_bonus);
                 let target_name = target.hero.name.clone();
                 if target_mounted && caster_lineage > target_lineage {
-                    self.dismount(q);
+                    self.dismount(q, rules::gear::KNOCKED_OFF_MS);
                     self.tell_near(
                         q,
                         Down::SpellEffect {
@@ -2420,7 +2372,7 @@ impl World {
         let st = &mut p.fight.status;
         if (dismounts_on_cast(skill_id, s.sort) || !has_crop) && st.mounted {
             st.mounted = false;
-            st.cool(RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
+            st.cool(RIDING_ID, now + rules::gear::FOUGHT_OFF_MS);
         }
         if is_xp && !continued {
             st.consume_xp();
@@ -2872,7 +2824,7 @@ impl World {
             p.fight.status.consume_xp();
         }
         if no_crop {
-            self.dismount(id);
+            self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
         self.tell_watchers(
             id,
@@ -3604,23 +3556,16 @@ impl World {
         let max = p.stats();
         let detox = p.share(data::Gift::Detoxication);
         let f = &mut p.fight;
-        // A second of rest at a time, counted from when it began, as the client's bar fills;
-        // an unridden steed rests whatever its hero does.
-        let mounted = f.status.mounted;
-        let rest = if mounted {
-            f.vigor_at.max(f.busy_at + rules::gear::REST_MS)
-        } else {
-            f.vigor_at
-        };
-        let ticks = ((now - rest) / 1000.0).max(0.0) as u32;
+        // A second at a time, counted from its last charge, as the client's bar fills.
+        let ticks = ((now - f.vigor_at) / 1000.0).max(0.0) as u32;
         if steed.is_none() {
             f.vigor_at = now;
         } else if ticks > 0 {
-            let gain = rules::gear::vigor_regen(!mounted || gesture == hero::SIT);
-            f.status.vigor = (f.status.vigor + ticks.saturating_mul(gain)).min(max_vigor);
-            f.vigor_at = rest + f64::from(ticks) * 1000.0;
-        } else if now < rest {
-            f.vigor_at = now;
+            let st = &mut f.status;
+            let gain = rules::gear::vigor_regen(max_vigor, !st.mounted || gesture == hero::SIT);
+            st.vigor = (st.vigor + ticks.saturating_mul(gain)).min(max_vigor);
+            st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+            f.vigor_at += f64::from(ticks) * 1000.0;
         }
         let in_market = p.hero.map.key() == "market";
         let st = &mut f.status;
