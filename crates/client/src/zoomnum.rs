@@ -229,6 +229,9 @@ impl KillCount {
         screen: Vec2,
         now: f64,
     ) {
+        if self.shown == "0" && self.since.is_none() {
+            return;
+        }
         let right = (screen.x - KILL_RIGHT).trunc();
         let y = (screen.y - KILL_BOTTOM - KILL_STEP).trunc();
         let x0 = (right - KILL_STEP * self.shown.len() as f32 - KILL_GAP).trunc();
