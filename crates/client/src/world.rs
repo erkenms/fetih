@@ -672,7 +672,7 @@ impl World {
     }
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
-    fn reach(&self, from: Vec2, to: Vec2) -> f32 {
+    pub fn reach(&self, from: Vec2, to: Vec2) -> f32 {
         self.trace(from, to, |cell, next, corner| {
             // Through a corner, a walker rounds into either cell beside it.
             if let Some(step) = corner
