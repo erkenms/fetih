@@ -4791,7 +4791,7 @@ mod tests {
 
     fn test_world() -> Option<World> {
         let path = tq::client_dir();
-        if !path.join("c3.wdf").exists() {
+        if !path.exists() {
             return None;
         }
         let db = Db::open(Path::new(":memory:")).unwrap();

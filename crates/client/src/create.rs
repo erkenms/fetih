@@ -914,7 +914,7 @@ mod tests {
     use super::*;
 
     fn screen() -> Option<Creation> {
-        if !tq::client_dir().join("c3.wdf").exists()
+        if !tq::client_dir().exists()
             || !std::path::Path::new(crate::PACK_DIR)
                 .join("files/fonts/Caladea-Bold.ttf")
                 .exists()

@@ -8,31 +8,21 @@ pub mod vfs;
 pub use vfs::Vfs;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// The Mac client (1383), whose `data/role` has the hero creation screens' art the Windows
-/// client keeps in Flash: `FETIH_MAC_CLIENT`, else under `~/Developer/co-clients/mac/1383`.
-pub fn mac_client_dir() -> PathBuf {
-    std::env::var_os("FETIH_MAC_CLIENT").map_or_else(
-        || {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(
-                "Developer/co-clients/mac/1383/Conquer.app/Contents/ConquerGameExe.app/Contents/Resources",
-            )
-        },
+/// The original files we use of the Windows client (5939): `FETIH_CLIENT`, else
+/// `build/originals`, unpacked from the archive `pack originals` made.
+pub fn client_dir() -> PathBuf {
+    std::env::var_os("FETIH_CLIENT").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/originals"),
         PathBuf::from,
     )
 }
 
-/// The Windows client (5939) whose art the game draws: `FETIH_CLIENT`, else
-/// `~/Developer/co-clients/win/5939`.
-pub fn client_dir() -> PathBuf {
-    std::env::var_os("FETIH_CLIENT").map_or_else(
-        || {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join("Developer/co-clients/win/5939")
-        },
-        PathBuf::from,
-    )
+/// The Mac client (1383), whose `data/role` has the hero creation screens' art the Windows
+/// client keeps in Flash: `FETIH_MAC_CLIENT`, else beside the originals.
+pub fn mac_client_dir() -> PathBuf {
+    std::env::var_os("FETIH_MAC_CLIENT").map_or_else(|| client_dir().join("mac"), PathBuf::from)
 }
 
 /// An `.ini` as sections of lowercase keys; a section's name ends at its `]`.

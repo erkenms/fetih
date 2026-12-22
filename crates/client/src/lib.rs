@@ -9634,7 +9634,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
 #[cfg(test)]
 fn test_game_on(server: String) -> Option<Game> {
     let client = tq::client_dir();
-    if !client.join("c3.wdf").exists() {
+    if !client.exists() {
         return None;
     }
     Some(

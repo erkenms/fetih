@@ -1876,7 +1876,7 @@ pub(crate) mod tests {
         use crate::role::{Look, Model, RoleDb};
 
         let root = tq::client_dir();
-        if !root.join("c3.wdf").exists() {
+        if !root.exists() {
             return;
         }
         let vfs = Vfs::open(&root).unwrap();
@@ -1932,7 +1932,7 @@ pub(crate) mod tests {
         use crate::role::{Look, Model, RoleDb};
 
         let root = tq::client_dir();
-        if !root.join("c3.wdf").exists() {
+        if !root.exists() {
             return;
         }
         let vfs = Vfs::open(&root).unwrap();
@@ -2020,7 +2020,7 @@ pub(crate) mod tests {
     #[test]
     fn client_portals_resolve_and_trigger() {
         let root = tq::client_dir();
-        if !root.join("c3.wdf").exists() {
+        if !root.exists() {
             return;
         }
         let vfs = Vfs::open(&root).unwrap();

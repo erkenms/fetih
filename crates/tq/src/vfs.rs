@@ -56,7 +56,8 @@ pub const BLOBS: [(&str, &str); 3] = [
     ("roles.bc7", "roles.txt"),
 ];
 
-/// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages.
+/// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages, which our
+/// copy of the originals (`tq::client_dir`) doesn't have.
 pub struct Vfs {
     /// Loose files from the pack (`build/pack/files`), and on case-sensitive filesystems also
     /// the client folder's loose files.
@@ -100,19 +101,27 @@ struct Package {
 
 impl Vfs {
     pub fn open(root: &Path) -> Result<Self> {
-        if !root.join("c3.wdf").exists() {
-            bail!("{} is not a client folder (no c3.wdf)", root.display());
+        let packages: Vec<_> = ["c3.wdf", "data.wdf"]
+            .iter()
+            .map(|name| root.join(name))
+            .filter(|path| path.exists())
+            .collect();
+        if packages.is_empty() && !root.join("ini/gui.ini").exists() {
+            bail!(
+                "no client files in {} (unpack originals.zip there)",
+                root.display()
+            );
         }
         let mut loose = HashMap::new();
-        let client_root = if root.join("C3.WDF").exists() {
+        let client_root = if root.join("C3.WDF").exists() || root.join("INI/GUI.INI").exists() {
             Some(root.to_path_buf())
         } else {
             index_dir(root, root, &mut loose)?;
             None
         };
-        let packages = ["c3.wdf", "data.wdf"]
+        let packages = packages
             .iter()
-            .map(|name| Package::open(&root.join(name)))
+            .map(|path| Package::open(path))
             .collect::<Result<_>>()?;
         Ok(Self {
             loose,

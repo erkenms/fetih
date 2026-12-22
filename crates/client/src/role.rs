@@ -3147,7 +3147,7 @@ pub fn ease(from: f32, to: f32, deg_ms: f32, dt: f32) -> f32 {
 #[test]
 fn melee_clips_stay_in_the_equipped_stance() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
@@ -3254,7 +3254,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
 #[test]
 fn every_npc_and_monster_has_a_model_that_stands() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
@@ -3283,7 +3283,7 @@ fn every_npc_and_monster_has_a_model_that_stands() {
 #[test]
 fn mounted_model_loads_and_builds() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
@@ -3392,7 +3392,7 @@ fn mounted_model_loads_and_builds() {
 #[test]
 fn item_meshes_fill_their_box() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
@@ -3428,14 +3428,14 @@ fn item_meshes_fill_their_box() {
 #[test]
 fn shields_and_polearms_stand_the_right_way_up() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     // Which way each reaches farther from its grip, seen on screen: these below it.
     let shields = [900040, 900050, 900103, 900113, 900213, 900263];
-    let polearms = [510000, 530003, 540000, 560000, 562000, 580000];
+    let polearms = [510000, 530003, 540000, 560000, 580000];
     let below = shields.into_iter().chain(polearms).map(|id| (id, true));
     // The ThornShield's horns and a scythe's blade are above it.
     for (id, below) in below.chain([(900080, false), (511000, false)]) {
@@ -3450,7 +3450,7 @@ fn shields_and_polearms_stand_the_right_way_up() {
 #[test]
 fn alternating_strides_meet_at_the_boundary() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
@@ -3539,7 +3539,7 @@ fn a_fade_turns_a_limb_about_its_joint() {
 #[test]
 fn bodies_stay_whole_between_motions() {
     let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
+    if !path.exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();

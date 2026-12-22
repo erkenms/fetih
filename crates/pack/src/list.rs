@@ -173,7 +173,8 @@ impl Need<'_> {
 }
 
 /// Writes `build/assets.tsv`, a line a file: its state, what needs it, its size and its path.
-pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<()> {
+/// Returns the client's files needed.
+pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<String>> {
     let names = Names::read(root)?;
     let data = data::get();
     let mut need = Need {
@@ -556,11 +557,12 @@ pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<()> 
         need.all("effect", parts.iter().filter_map(|p| texture(p.texture)));
     }
 
-    save(need, &sizes, client, root, local)
+    save(&need, &sizes, client, root, local)?;
+    Ok(need.files.into_keys().collect())
 }
 
 fn save(
-    need: Need,
+    need: &Need,
     loose: &HashMap<String, u64>,
     client: &Path,
     root: &Path,

@@ -1119,7 +1119,7 @@ mod tests {
 
     fn screen(heroes: &[&str]) -> Option<Select> {
         let pack = std::path::Path::new(crate::PACK_DIR);
-        if !tq::client_dir().join("c3.wdf").exists() || !pack.join("files/fonts").exists() {
+        if !tq::client_dir().exists() || !pack.join("files/fonts").exists() {
             return None;
         }
         let vfs = Vfs::open(&tq::client_dir()).unwrap().with_pack(pack);

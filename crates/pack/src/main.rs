@@ -7,6 +7,7 @@
 //! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack list` writes `build/assets.tsv`, every file the game needs and what it is;
+//! `pack originals` copies those of the installed clients into `build/originals` and iCloud;
 //! `pack picker` draws every map to choose from.
 
 // intel_tex_2 ships objects without a platform, which ld mentions at each link.
@@ -74,7 +75,14 @@ fn main() -> Result<()> {
         Some("files") => files(&client, &root, &local)?,
         Some("ui") => ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?,
         Some("roles") => roles(&vfs, &tool, &local)?,
-        Some("list") => list::write(&vfs.with_pack(&local.join("pack")), &client, &root, &local)?,
+        Some("list") => {
+            list::write(&vfs.with_pack(&local.join("pack")), &client, &root, &local)?;
+        }
+        Some("originals") => {
+            let packed = Vfs::open(&client)?.with_pack(&local.join("pack"));
+            let needed = list::write(&packed, &client, &root, &local)?;
+            originals(&vfs, &needed, &client, &root, &local)?;
+        }
         None => {
             icon(&vfs, &local, ICON_GAP)?;
             files(&client, &root, &local)?;
@@ -368,14 +376,13 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
 const ICON_GAP: u32 = 14;
 
 fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
-    const SOURCE: &str = "data/main/DialogRoleChoose1024.dds";
     let art = tq::tex::decode(
-        &vfs.read(SOURCE)
-            .with_context(|| format!("missing {SOURCE}"))?,
+        &vfs.read(ICON_ART)
+            .with_context(|| format!("missing {ICON_ART}"))?,
     )?;
     anyhow::ensure!(
         (art.width, art.height) == (1024, 1024),
-        "unexpected size for {SOURCE}"
+        "unexpected size for {ICON_ART}"
     );
     let art =
         RgbaImage::from_raw(art.width, art.height, art.pixels).context("invalid icon artwork")?;
@@ -441,6 +448,93 @@ const FONT_FILES: [(&str, &str); 4] = [
     ("arimo/OFL.txt", "Arimo-OFL.txt"),
     ("caladea/OFL.txt", "Caladea-OFL.txt"),
 ];
+
+/// The picture whose engraved ring is the desktop icon.
+const ICON_ART: &str = "data/main/DialogRoleChoose1024.dds";
+/// Flash that `swf::login_art` reads.
+const LOGIN_FLASH: [&str; 2] = [
+    "data/main/flash/loginFlash.swf",
+    "data/main/flash/Group1/server2.swf",
+];
+/// What `web/art.py` shows on the website.
+const WEB_ART: [&str; 14] = [
+    "autopatch/1.bmp",
+    "data/itemminicon/2000096.dds",
+    "data/itemminicon/350003.dds",
+    "data/itemminicon/119340.dds",
+    "data/itemminicon/713029.dds",
+    "data/itemminicon/1020010.dds",
+    "data/itemminicon/711006.dds",
+    "data/itemminicon/2000095.dds",
+    "data/itemminicon/2000207.dds",
+    "data/itemminicon/2000168.dds",
+    "data/itemminicon/2000166.dds",
+    "data/itemminicon/2000165.dds",
+    "data/itemminicon/2000039.dds",
+    "data/itemminicon/1041000.dds",
+];
+
+/// Copies the original files `needed` from the installed clients into `build/originals`, and
+/// all there is there into `originals.zip` in iCloud Drive. What is there stays as it is, also
+/// when nothing needs it any more.
+fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &Path) -> Result<()> {
+    let out = local.join("originals");
+    std::fs::create_dir_all(&out)?;
+    anyhow::ensure!(
+        client.canonicalize()? != out.canonicalize()?,
+        "FETIH_CLIENT and FETIH_MAC_CLIENT name the installed clients to copy from"
+    );
+    let mut copied = 0;
+    let mut keep = |path: &str, bytes: Vec<u8>| -> Result<()> {
+        let to = out.join(path);
+        std::fs::create_dir_all(to.parent().unwrap())?;
+        std::fs::write(to, bytes)?;
+        copied += 1;
+        Ok(())
+    };
+    let extra = WEB_ART.iter().chain(&LOGIN_FLASH).chain([&ICON_ART]);
+    for path in needed.iter().map(String::as_str).chain(extra.copied()) {
+        if out.join(path).exists() {
+            continue;
+        }
+        match vfs.read(path) {
+            Some(bytes) => keep(path, bytes)?,
+            // Made by `files`, from the Mac client and the Flash.
+            None => anyhow::ensure!(
+                path.starts_with("data/role/") || path.starts_with("data/login/"),
+                "no {path}"
+            ),
+        }
+    }
+    let mac = tq::mac_client_dir();
+    for dir in CREATION_ART {
+        let files = std::fs::read_dir(mac.join(dir))
+            .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
+        for file in files.flatten().filter(|f| f.path().is_file()) {
+            let path = format!("mac/{dir}/{}", file.file_name().to_string_lossy());
+            if !out.join(&path).exists() {
+                keep(&path, std::fs::read(file.path())?)?;
+            }
+        }
+    }
+    println!("{copied} files copied into {}", out.display());
+
+    let store = root.join("art").canonicalize()?.with_file_name("originals");
+    std::fs::create_dir_all(&store)?;
+    let made = local.join("originals.zip");
+    let _ = std::fs::remove_file(&made);
+    let ok = std::process::Command::new("zip")
+        .args(["-qrX", "../originals.zip", ".", "-x", "*.DS_Store"])
+        .current_dir(&out)
+        .status()?
+        .success();
+    anyhow::ensure!(ok, "zip failed");
+    let zip = store.join("originals.zip");
+    std::fs::copy(&made, &zip)?;
+    std::fs::remove_file(&made)?;
+    println!("{}", zip.display());
+    Ok(())
+}
 
 /// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`, and
 /// our own art, under `art/`.

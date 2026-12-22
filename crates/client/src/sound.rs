@@ -365,7 +365,7 @@ mod tests {
     #[test]
     fn client_sounds_parse_and_decode() {
         let root = tq::client_dir();
-        if !root.join("c3.wdf").exists() {
+        if !root.exists() {
             return;
         }
         let vfs = Vfs::open(&root).unwrap();
@@ -411,7 +411,7 @@ mod tests {
     #[test]
     fn every_weapon_stance_has_decodable_attack_sounds() {
         let root = tq::client_dir();
-        if !root.join("c3.wdf").exists() {
+        if !root.exists() {
             return;
         }
         let vfs = Vfs::open(&root).unwrap();
