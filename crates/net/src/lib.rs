@@ -614,12 +614,15 @@ pub enum Target {
     Monster(u32),
 }
 
-/// What a spell is aimed at: the caster, a role, or a cell.
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+/// A point on the ground, in cells and between them.
+pub type Point = [f32; 2];
+
+/// What a spell is aimed at: the caster, a role, or a point.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub enum Aim {
     Me,
     Role(Target),
-    Cell(Cell),
+    Ground(Point),
 }
 
 /// What a game master's panel asks of the server for its hero.
@@ -868,10 +871,11 @@ pub enum Up {
     },
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
     CutJump(Cell),
-    /// Casts skill `skill` (a magic type) at `aim`; `guards` as for `Swing`.
+    /// Casts skill `skill` (a magic type) at `aim`, standing at `from`; `guards` as for `Swing`.
     Cast {
         skill: u32,
         aim: Aim,
+        from: Point,
         guards: bool,
     },
     /// A gesture begun (sit, bow, …), or 0 for none.

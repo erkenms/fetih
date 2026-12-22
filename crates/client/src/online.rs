@@ -978,7 +978,13 @@ impl Game {
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
         let guards = self.spell_guards;
-        self.send_synced(Up::Cast { skill, aim, guards });
+        let from = self.world.cell_at(self.hero.pos).to_array();
+        self.send_synced(Up::Cast {
+            skill,
+            aim,
+            from,
+            guards,
+        });
     }
 
     pub(crate) fn net_target(&self, target: crate::Target) -> Option<net::Target> {
@@ -1655,7 +1661,7 @@ impl Game {
                     return;
                 }
                 let aim = match aim {
-                    net::Aim::Cell(cell) => Aim::Cell(IVec2::from_array(cell)),
+                    net::Aim::Ground(at) => Aim::Ground(Vec2::from_array(at)),
                     net::Aim::Role(net::Target::Monster(id)) => {
                         let Some(&i) = o.monsters.get(&id) else {
                             return;
@@ -1724,8 +1730,8 @@ impl Game {
                         magic.sort,
                         crate::skill::BLADE_TEMPEST | crate::skill::DRAGON_WHIRL
                     ) {
-                        let aim = self.world.world_to_cell(to);
-                        let dash = self.world.dash(magic.sort, p.hero.cell, aim);
+                        let (from, aim) = (p.hero.cell, self.world.cell_at(to));
+                        let dash = self.world.dash(from, from.as_vec2(), aim, rank.distance);
                         p.hero
                             .dash(now, to, dash, art.action, &self.vfs, &self.db, &mut p.model);
                     } else if art.action > 0 && !magic.passive() {
@@ -2642,14 +2648,14 @@ mod tests {
                 by: 2,
                 skill: 1120,
                 level: 0,
-                aim: net::Aim::Cell(origin.to_array()),
+                aim: net::Aim::Ground(origin.as_vec2().to_array()),
             },
             0.0,
         );
         let cast = game.casts.last().unwrap();
         assert_eq!(cast.replay, Some(2));
         assert_eq!(cast.from, pos);
-        assert!(matches!(cast.aim, Aim::Cell(c) if c == origin));
+        assert!(matches!(cast.aim, Aim::Ground(at) if at == origin.as_vec2()));
         game.spells_land(2000.0);
         assert_eq!((game.hero.hp, game.hero.mp), before);
         game.online.peers[0].hull = vec![[
@@ -2671,20 +2677,23 @@ mod tests {
             Some((1000, Aim::Role(Target::Peer(2))))
         ));
         assert!(
-            game.in_fan(origin, cell, 6, 45.0)
+            game.in_fan(origin.as_vec2(), cell.as_vec2(), 6, 45.0)
                 .contains(&Target::Peer(2))
         );
         assert!(
             !game
-                .in_fan(origin, cell, 4, 45.0)
+                .in_fan(origin.as_vec2(), cell.as_vec2(), 4, 45.0)
                 .contains(&Target::Peer(2))
         );
         assert!(
-            game.in_line(origin.as_vec2(), cell, 6.0, 1.5)
+            game.in_line(origin.as_vec2(), cell.as_vec2(), 6.0, 1.5)
                 .iter()
                 .any(|&(t, _)| t == Target::Peer(2))
         );
-        assert!(game.around(cell, 1, 28, None).contains(&Target::Peer(2)));
+        assert!(
+            game.around(cell.as_vec2(), 1, 28, None)
+                .contains(&Target::Peer(2))
+        );
 
         game.apply(
             Down::Entered(net::MapId::by_key("phoenix_castle").unwrap()),

@@ -1150,7 +1150,7 @@ represent = 3
 levels = 5
 power = { base = 30095, step = 5 }
 close = 10
-distance = 20
+distance = 14
 range = 1
 percent = 100
 secs = { base = 8, step = 1 }

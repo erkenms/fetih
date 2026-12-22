@@ -3354,12 +3354,17 @@ impl World {
                 (f.busy_at, f.guards) = (now, guards);
                 self.swing(conn, target, action);
             }
-            Up::Cast { skill, aim, guards } => {
+            Up::Cast {
+                skill,
+                aim,
+                from,
+                guards,
+            } => {
                 self.close_booth(conn);
                 let now = self.now();
                 let f = &mut self.players.get_mut(&conn).unwrap().fight;
                 (f.busy_at, f.guards) = (now, guards);
-                self.cast(conn, skill, aim);
+                self.cast(conn, skill, aim, from);
             }
             Up::ParkSteed { facing } => {
                 self.close_booth(conn);
@@ -4726,6 +4731,9 @@ mod tests {
     use std::net::TcpListener;
     use std::path::Path;
     use std::sync::mpsc;
+
+    /// Too far off to be true: a caster is taken to stand in the middle of its cell.
+    const HERE: net::Point = [-9.0; 2];
 
     fn map(key: &str) -> MapId {
         MapId::by_key(key).unwrap()
@@ -6514,6 +6522,7 @@ mod tests {
             Up::Cast {
                 skill,
                 aim,
+                from: HERE,
                 guards: false,
             },
         );
@@ -6691,6 +6700,7 @@ mod tests {
             Up::Cast {
                 skill: BLESS,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -6760,6 +6770,7 @@ mod tests {
                 Up::Cast {
                     skill,
                     aim,
+                    from: HERE,
                     guards: false,
                 },
             );
@@ -6770,6 +6781,7 @@ mod tests {
             Up::Cast {
                 skill: 3050,
                 aim,
+                from: HERE,
                 guards: false,
             },
         );
@@ -6794,6 +6806,7 @@ mod tests {
                 Up::Cast {
                     skill: id,
                     aim: net::Aim::Me,
+                    from: HERE,
                     guards: false,
                 },
             );
@@ -6838,7 +6851,8 @@ mod tests {
             1,
             Up::Cast {
                 skill: 1120,
-                aim: net::Aim::Cell(at.to_array()),
+                aim: net::Aim::Ground(at.as_vec2().to_array()),
+                from: HERE,
                 guards: false,
             },
         );
@@ -6848,6 +6862,7 @@ mod tests {
             Up::Cast {
                 skill: 1005,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -6865,6 +6880,7 @@ mod tests {
         let thunder = net::Up::Cast {
             skill: 1000,
             aim: net::Aim::Role(net::Target::Hero(2)),
+            from: HERE,
             guards: false,
         };
         // Where heroes may not fight, it hurts no one.
@@ -6928,6 +6944,7 @@ mod tests {
             net::Up::Cast {
                 skill: 1045,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -6954,6 +6971,7 @@ mod tests {
             net::Up::Cast {
                 skill: 1005,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -7641,6 +7659,7 @@ mod tests {
             Up::Cast {
                 skill: 10405,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -7663,6 +7682,7 @@ mod tests {
             Up::Cast {
                 skill: 1100,
                 aim: net::Aim::Role(net::Target::Hero(3)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -7683,6 +7703,7 @@ mod tests {
             Up::Cast {
                 skill: 1100,
                 aim: net::Aim::Role(net::Target::Hero(3)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -9048,6 +9069,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9070,6 +9092,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9078,6 +9101,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9148,6 +9172,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::SPOOK_ID,
                 aim: net::Aim::Role(net::Target::Hero(1)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -9159,6 +9184,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::SPOOK_ID,
                 aim: net::Aim::Role(net::Target::Hero(2)),
+                from: HERE,
                 guards: false,
             },
         );
@@ -9179,6 +9205,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9198,6 +9225,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9208,6 +9236,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::WARCRY_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9274,6 +9303,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9316,6 +9346,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9359,6 +9390,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9386,6 +9418,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9413,6 +9446,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9447,6 +9481,7 @@ mod tests {
             Up::Cast {
                 skill: rules::skill::RIDING_ID,
                 aim: net::Aim::Me,
+                from: HERE,
                 guards: false,
             },
         );
@@ -9776,7 +9811,8 @@ mod tests {
             1,
             Up::Cast {
                 skill: 12070,
-                aim: net::Aim::Cell((from + IVec2::new(12, 0)).to_array()),
+                aim: net::Aim::Ground((from + IVec2::new(12, 0)).as_vec2().to_array()),
+                from: HERE,
                 guards: false,
             },
         );
@@ -9815,7 +9851,8 @@ mod tests {
             1,
             Up::Cast {
                 skill: 11980,
-                aim: net::Aim::Cell((from + IVec2::new(20, 0)).to_array()),
+                aim: net::Aim::Ground((from + IVec2::new(20, 0)).as_vec2().to_array()),
+                from: HERE,
                 guards: false,
             },
         );

@@ -20,11 +20,7 @@ impl CursorArt {
     pub fn load(vfs: &Vfs, path: &str) -> Result<Self> {
         let data = vfs.read(path).with_context(|| format!("missing {path}"))?;
         if !data.starts_with(b"RIFF") {
-            return Ok(Self {
-                frames: vec![cur(&data)?],
-                steps: vec![(0, 1)],
-                duration: 1,
-            });
+            return Ok(Self::still(cur(&data)?));
         }
         ensure!(data.get(8..12) == Some(b"ACON"), "expected RIFF ACON");
         let mut frames = Vec::new();
@@ -79,6 +75,15 @@ impl CursorArt {
             steps,
             duration,
         })
+    }
+
+    /// One that never moves.
+    pub fn still(frame: Frame) -> Self {
+        Self {
+            frames: vec![frame],
+            steps: vec![(0, 1)],
+            duration: 1,
+        }
     }
 
     pub fn frame_at(&self, elapsed_ms: f64) -> usize {
