@@ -824,6 +824,9 @@ pub struct Gfx {
     water_mask: Option<WaterMask>,
     finish_layout: wgpu::BindGroupLayout,
     daylight_passes: Vec<wgpu::RenderPipeline>,
+    veil: wgpu::RenderPipeline,
+    /// The finish's inputs for the veil, which reads none of them.
+    veil_inputs: wgpu::BindGroup,
     /// Water mask, noise, and precomputed sandstorm carried factor.
     mask_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
@@ -1163,6 +1166,10 @@ const STREAKS: usize = 1;
 const BEAMS: usize = 2;
 const RIM: usize = 3;
 const SPILL: usize = 4;
+/// What a wood's arrival does to the view, at half its size: what the world is multiplied by
+/// (and how bright the shafts are), and the foliage put over it.
+const VEIL: usize = 5;
+const VEIL_WOOD: usize = 6;
 /// The passes after [`OPEN`]: what each reads, what it makes, and how (in [`LIGHT`]).
 const DAYLIGHT_PASSES: [(usize, usize, &str); 4] = [
     (OPEN, STREAKS, "streaks"),
@@ -1833,7 +1840,7 @@ impl Gfx {
         });
         let finish_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[0, 1, 2, 3, 4, 5].map(texture_entry),
+            entries: &[0, 1, 2, 3, 4, 5, 6, 7].map(texture_entry),
         });
         let light_src = format!("{COMMON}{DAYLIGHT}");
         let daylight_passes = DAYLIGHT_PASSES
@@ -1935,6 +1942,15 @@ impl Gfx {
         let void = light_pass("fs_void", 1);
         let fill = light_pass("fs_fill", SAMPLES);
         let show = light_pass("fs_show", 1);
+        let veil = screen_pass(
+            &finish_src,
+            &finish_layouts,
+            1,
+            false,
+            false,
+            "fs_veil",
+            &[LIGHT, LIGHT],
+        );
         let light = ["fs_bright", "fs_rays", "fs_glow"].map(|entry| light_pass(entry, 1));
         let slab_corners = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Slabs"),
@@ -1970,6 +1986,14 @@ impl Gfx {
             CLOUD_SHADE_SIZE,
             wgpu::TextureFormat::Rgba8Unorm,
         );
+        let veil_inputs = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &finish_layout,
+            entries: &[0, 1, 2, 3, 4, 5, 6, 7].map(|binding| wgpu::BindGroupEntry {
+                binding,
+                resource: wgpu::BindingResource::TextureView(&cloud_shade),
+            }),
+        });
         let water_sky = make_lut(
             "Water sky LUT",
             WATER_SKY_SIZE,
@@ -2106,6 +2130,8 @@ impl Gfx {
             water_mask: None,
             finish_layout,
             daylight_passes,
+            veil,
+            veil_inputs,
             mask_layout,
             noise,
             heights,
@@ -2430,17 +2456,18 @@ impl Gfx {
         }
     }
 
-    /// Quarter-size: all that's read from them is smooth.
+    /// Quarter-size, the veil half: all that's read from them is smooth.
     fn light_targets(&self, size: (u32, u32)) -> Vec<(wgpu::TextureView, wgpu::BindGroup)> {
-        [OPEN, STREAKS, BEAMS, RIM, SPILL]
+        [OPEN, STREAKS, BEAMS, RIM, SPILL, VEIL, VEIL_WOOD]
             .map(|i| {
+                let part = if i >= VEIL { 2 } else { 4 };
                 let view = self
                     .device
                     .create_texture(&wgpu::TextureDescriptor {
                         label: Some("Daylight"),
                         size: wgpu::Extent3d {
-                            width: size.0.div_ceil(4),
-                            height: size.1.div_ceil(4),
+                            width: size.0.div_ceil(part),
+                            height: size.1.div_ceil(part),
                             depth_or_array_layers: 1,
                         },
                         mip_level_count: 1,
@@ -2498,6 +2525,8 @@ impl Gfx {
                 (3, &light[BEAMS].0),
                 (4, &light[RIM].0),
                 (5, &light[SPILL].0),
+                (6, &light[VEIL].0),
+                (7, &light[VEIL_WOOD].0),
             ]
             .map(|(binding, view)| wgpu::BindGroupEntry {
                 binding,
@@ -2602,7 +2631,7 @@ impl Gfx {
                 label: None,
                 layout: &self.finish_layout,
                 // No daylight is read on the stage.
-                entries: &[0, 1, 2, 3, 4, 5].map(|i| wgpu::BindGroupEntry {
+                entries: &[0, 1, 2, 3, 4, 5, 6, 7].map(|i| wgpu::BindGroupEntry {
                     binding: i as u32,
                     resource: wgpu::BindingResource::TextureView(
                         views.get(i).copied().unwrap_or(&self.cloud_shade),
@@ -3005,6 +3034,9 @@ impl Gfx {
             }
             if finish && daylight.is_some() {
                 self.draw_daylight(&mut encoder, n, frame);
+            }
+            if finish && arrival == 1.0 && gathered > 0.0 {
+                self.draw_veil(&mut encoder);
             }
             if world && water_sky_stale {
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -3513,6 +3545,30 @@ impl Gfx {
             }
         }
         self.queue.submit([encoder.finish()]);
+    }
+
+    /// What a wood's arrival does to the view: soft and slow to change, so drawn at half size.
+    fn draw_veil(&self, encoder: &mut wgpu::CommandEncoder) {
+        let light = &self.targets.as_ref().unwrap().light;
+        let attach = |view| {
+            Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })
+        };
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Veil"),
+            color_attachments: &[attach(&light[VEIL].0), attach(&light[VEIL_WOOD].0)],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.veil);
+        self.bind_finish(&mut pass, &self.veil_inputs);
+        pass.draw(0..3, 0..1);
     }
 
     /// Fills the daylight's textures for layer `n`: the back layers with all that stands before
@@ -4128,6 +4184,8 @@ const FINISH: &str = r#"
 @group(0) @binding(3) var beams: texture_2d<f32>;
 @group(0) @binding(4) var rim: texture_2d<f32>;
 @group(0) @binding(5) var spill: texture_2d<f32>;
+@group(0) @binding(6) var veil: texture_2d<f32>;
+@group(0) @binding(7) var veil_wood: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(2) @binding(2) var carried_tex: texture_2d<f32>;
@@ -4351,6 +4409,10 @@ fn gaps(p: vec2<f32>, size: f32, t: f32) -> f32 {
         let h = scatter(id + size * 531.0);
         let r = 0.42 + 0.30 * h.z;
         let d = length(q - id - h.xy) / r;
+        // Most of the nine are too far to reach here.
+        if d >= 1.0 {
+            continue;
+        }
         let twinkle = 0.7 + 0.3 * sin(t * (1.5 + 2.5 * h.x) + h.y * 6.28);
         sum += smoothstep(1.0, 0.78, d) * (0.80 + 0.20 * smoothstep(0.4, 0.95, d)) * pow(h.w, 5.0) * twinkle;
     }
@@ -4360,8 +4422,14 @@ fn gaps(p: vec2<f32>, size: f32, t: f32) -> f32 {
 /// The wood a hero arrives through: sunlit mist and foliage too near to focus on roll over the
 /// view on the wind and off again, and the sun's shafts fall through all of it from the upper
 /// left, as in the map's own paint, onto the ground they leave behind. `come` and `gone` as in
-/// `gust`.
-fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+/// `gust`. It doesn't depend on the view, so `fs_veil` draws it at half size and `veiled` puts it
+/// on: what the world is multiplied by and the shafts' brightness, and the foliage over it.
+struct Veil {
+    @location(0) over: vec4<f32>,
+    @location(1) wood: vec4<f32>,
+}
+
+fn canopy(px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> Veil {
     let p = (px - size * 0.5) / size.y;
     let wind = normalize(vec2<f32>(1.0, 0.34));
     let across = dot(p, wind) / (size.x / size.y * wind.x + wind.y) + 0.5;
@@ -4379,11 +4447,13 @@ fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone:
     let mist = 0.45 + 1.1 * smoothstep(0.30, 0.70, layer((p - wind * t * 0.05) * vec2<f32>(0.22, 0.30)));
     let light = smoothstep(0.1, 1.0, come) * (1.0 - smoothstep(0.40, 1.0, gone));
     let beam = shafts * mist * smoothstep(0.95, -0.55, down);
-    let gold = vec3<f32>(1.0, 0.76, 0.36);
 
     // On the ground the light lies in patches, warm, between cool shade.
     let patches = smoothstep(0.36, 0.66, layer(p * vec2<f32>(0.34, 0.62) + slow)) * smoothstep(0.0, 0.5, shafts + 0.15);
-    var col = c * mix(vec3<f32>(1.0), mix(vec3<f32>(0.62, 0.70, 0.66), vec3<f32>(1.65, 1.42, 0.98), patches), light * 0.75);
+    let tint = mix(vec3<f32>(1.0), mix(vec3<f32>(0.62, 0.70, 0.66), vec3<f32>(1.65, 1.42, 0.98), patches), light * 0.75);
+    // What's left of the world, and the foliage over it.
+    var keep = 1.0;
+    var leaves = vec3<f32>(0.0);
 
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
@@ -4408,13 +4478,31 @@ fn canopy(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone:
         wood = mix(wood, vec3<f32>(0.62, 0.50, 0.11), smoothstep(0.45, 1.05, lit) * (0.25 + 0.75 * sunny));
         // Light between the leaves, thrown out of focus.
         let open = smoothstep(0.40, 0.70, layer(drift * 0.42 + 0.37 * k)) * (0.35 + 0.65 * sunny);
-        let discs = gaps(drift + 0.31 * k, 0.075 + 0.055 * k, t);
-        wood += mix(vec3<f32>(0.42, 0.52, 0.12), vec3<f32>(1.05, 0.86, 0.42), open) * discs * open * (0.80 - 0.18 * k);
-        col = mix(col, wood * (1.0 - 0.14 * k), thick * (0.94 - 0.10 * k));
+        if open > 0.0 {
+            let discs = gaps(drift + 0.31 * k, 0.075 + 0.055 * k, t);
+            wood += mix(vec3<f32>(0.42, 0.52, 0.12), vec3<f32>(1.05, 0.86, 0.42), open) * discs * open * (0.80 - 0.18 * k);
+        }
+        let a = thick * (0.94 - 0.10 * k);
+        leaves = mix(leaves, wood * (1.0 - 0.14 * k), a);
+        keep *= 1.0 - a;
     }
-    // The shafts stand in front of it all.
     let bright = beam * light * mix(0.66, 0.46, smoothstep(0.0, 0.6, gone));
-    return col + gold * bright * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return Veil(vec4<f32>(tint * keep, bright), vec4<f32>(leaves, 1.0));
+}
+
+@fragment
+fn fs_veil(@builtin(position) pos: vec4<f32>) -> Veil {
+    return canopy(pos.xy * 2.0, scene.size.xy, scene.view.w, scene.motion.y, scene.motion.z);
+}
+
+fn veiled(c: vec3<f32>, px: vec2<f32>) -> vec3<f32> {
+    let half = vec2<f32>(textureDimensions(veil));
+    let uv = clamp(px / (2.0 * half), 0.5 / half, 1.0 - 0.5 / half);
+    let over = textureSampleLevel(veil, smp, uv, 0.0);
+    let col = c * over.rgb + textureSampleLevel(veil_wood, smp, uv, 0.0).rgb;
+    // The shafts stand in front of it all.
+    let gold = vec3<f32>(1.0, 0.76, 0.36);
+    return col + gold * over.a * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
 /// The sky a hero arrives through: up into turquoise air and sunlit cloud, then down out
@@ -4572,7 +4660,13 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
     let hi = vec2<i32>(textureDimensions(world)) - 1;
     let e = textureSampleLevel(world, smp, at / vec2<f32>(textureDimensions(world)), 0.0).rgb;
     var c = e;
-    if scene.look.w > 0.0 {
+    // The view left behind goes out of focus in an arrival's gust, the new one comes into it;
+    // what's out of focus needs no sharpening.
+    let chasm_opens = scene.arrival.x > 2.5;
+    let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
+    if soft > 0.01 {
+        c = focusing(at, vec2<f32>(textureDimensions(world)), soft);
+    } else if scene.look.w > 0.0 {
         let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
         let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
         let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
@@ -4584,13 +4678,6 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
         let lobes = max(-hit_min, hit_max);
         let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
         c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
-    }
-
-    // The view left behind goes out of focus in an arrival's gust, the new one comes into it.
-    let chasm_opens = scene.arrival.x > 2.5;
-    let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
-    if soft > 0.01 {
-        c = focusing(at, vec2<f32>(textureDimensions(world)), soft);
     }
 
     // A shaken view smears along its travel.
@@ -4625,7 +4712,7 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
         if scene.arrival.x > 1.5 {
             c = heights(c, at, size, t, come, gone);
         } else if scene.arrival.x > 0.5 {
-            c = canopy(c, at, size, t, come, gone);
+            c = veiled(c, at);
         } else {
             c = gust(c, at, size, t, come, gone);
         }
