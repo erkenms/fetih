@@ -26,7 +26,7 @@ mod world;
 mod zoomnum;
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -8435,7 +8435,12 @@ fn launch_macos_bundle() -> Result<()> {
     use std::os::unix::{fs::symlink, process::CommandExt};
 
     let executable = std::env::current_exe()?;
-    if executable.ancestors().nth(3).and_then(Path::extension) == Some("app".as_ref()) {
+    if executable
+        .ancestors()
+        .nth(3)
+        .and_then(|app| app.extension())
+        == Some("app".as_ref())
+    {
         return Ok(());
     }
 
