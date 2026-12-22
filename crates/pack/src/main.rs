@@ -20,6 +20,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use anyhow::{Context, Result};
 use image::{GenericImageView, RgbaImage, imageops};
@@ -248,7 +249,8 @@ fn roles(vfs: &Vfs, tool: &Path, local: &Path) -> Result<()> {
 }
 
 /// Writes the copies of `paths` there are, in BC7, into `out`'s `blob` file, and its index, a
-/// line a texture: the client's path, then where its copy is (see `Vfs::with_pack`).
+/// line a texture: the client's path, then where its copy is (see `Vfs::with_pack`). Both take
+/// their names once whole, so a stopped run leaves the last pack as it was.
 fn write(
     paths: &[String],
     baked: &std::collections::HashMap<String, bake::Baked>,
@@ -256,7 +258,11 @@ fn write(
     (blob, index): (&str, &str),
 ) -> Result<()> {
     std::fs::create_dir_all(out)?;
-    let mut file = std::io::BufWriter::new(std::fs::File::create(out.join(blob))?);
+    let (new_blob, new_index) = (
+        out.join(format!("{blob}.tmp")),
+        out.join(format!("{index}.tmp")),
+    );
+    let mut file = std::io::BufWriter::new(std::fs::File::create(&new_blob)?);
     let (mut index_text, mut at) = (String::new(), 0u64);
     let copies: Vec<_> = paths
         .iter()
@@ -268,7 +274,11 @@ fn write(
             let parts: Vec<_> = chunk
                 .chunks(chunk.len().div_ceil(threads))
                 .map(|part| {
-                    s.spawn(move || part.iter().map(|(_, b)| bc7(&b.file)).collect::<Vec<_>>())
+                    s.spawn(move || {
+                        part.iter()
+                            .map(|(_, b)| compressed(&b.file))
+                            .collect::<Vec<_>>()
+                    })
                 })
                 .collect();
             parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
@@ -286,7 +296,10 @@ fn write(
         }
     }
     file.flush()?;
-    std::fs::write(out.join(index), index_text)?;
+    drop(file);
+    std::fs::write(&new_index, index_text)?;
+    std::fs::rename(new_blob, out.join(blob))?;
+    std::fs::rename(new_index, out.join(index))?;
     println!(
         "{} textures, {} MB, in {}",
         copies.len(),
@@ -294,6 +307,31 @@ fn write(
         out.display()
     );
     Ok(())
+}
+
+/// `bc7` of a copy, kept in `build/upscale/bc7` after its width and height, and made again only
+/// when the copy is newer. Delete the folder when `bc7` changes.
+fn compressed(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
+    let dir = file.parent().unwrap().with_file_name("bc7");
+    let kept = dir.join(file.file_name().unwrap()).with_extension("bc7");
+    let made = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified());
+    if made(&kept).is_ok_and(|at| made(file).is_ok_and(|copy| copy <= at)) {
+        let mut data = std::fs::read(&kept)?;
+        let side = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        let (width, height) = (side(0), side(4));
+        data.drain(..8);
+        return Ok((width, height, data));
+    }
+    let (width, height, data) = bc7(file)?;
+    std::fs::create_dir_all(&dir)?;
+    // Textures with the same pixels share a copy, and two threads may keep it at once.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let next = NEXT.fetch_add(1, Ordering::Relaxed);
+    let new = dir.join(format!("{}.{next}.tmp", std::process::id()));
+    let head = [width.to_le_bytes(), height.to_le_bytes()].concat();
+    std::fs::write(&new, [&head, &data[..]].concat())?;
+    std::fs::rename(new, kept)?;
+    Ok((width, height, data))
 }
 
 /// The copy's levels in BC7, each padded out to whole 4×4 blocks with its edge texels.
