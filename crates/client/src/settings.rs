@@ -339,6 +339,9 @@ enum Tab {
     Bars,
 }
 
+/// From one shortcut's row to the next.
+const ROW_STEP: f32 = 29.;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Control {
     Drag,
@@ -387,7 +390,10 @@ impl Window {
             506.,
             match self.tab {
                 Tab::General => 376.,
-                Tab::Controls => 445.,
+                Tab::Controls => {
+                    let rows = control(Action::Skill(0)) - control(Action::Attack);
+                    145. + ROW_STEP * rows as f32
+                }
                 Tab::Bars => 362.,
             },
         );
@@ -717,7 +723,7 @@ impl Game {
             let pos = content + Vec2::X * (column as f32 * 242.);
             heading(&mut p, title, pos, 216.);
             for (r, i) in range.enumerate() {
-                let row = pos + Vec2::Y * (23. + r as f32 * 29.);
+                let row = pos + Vec2::Y * (23. + r as f32 * ROW_STEP);
                 let active = matches!(w.pending, Some(Pending::Listen(n)) if n == i);
                 let swap = matches!(w.pending, Some(Pending::Swap(a, b)) if i == a || i == b);
                 p.text(
@@ -731,13 +737,20 @@ impl Game {
                 } else {
                     prefs.binding(i).label(false)
                 };
+                // The buttons' font has no arrows.
+                let arrow = key.contains(['↑', '↓', '←', '→']);
+                let place = row + Vec2::X * 102.;
                 p.pill(
-                    &key,
+                    if arrow { "" } else { &key },
                     Control::Bind(i),
-                    row + Vec2::X * 102.,
+                    place,
                     114.,
                     active || swap,
                 );
+                if arrow {
+                    let x = ((114. - p.width(&key)) / 2.).round();
+                    p.text(&key, place + Vec2::new(x, 4.), PX, CREAM);
+                }
             }
         }
         if w.tab == Tab::Bars {

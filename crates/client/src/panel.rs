@@ -299,6 +299,8 @@ impl<A: Copy + PartialEq> Board<A> {
     }
 }
 
+/// A slider's track up to its knob: the lit buttons' glass.
+const TRACK: [f32; 4] = kit::rgb(0x2c, 0xb4, 0xc4);
 const KNOB: f32 = 15.0;
 
 pub(crate) struct Panel<'a, A = Action> {
@@ -723,23 +725,14 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
     /// The crystal on its track, `along` of `width`.
     pub fn slider(&mut self, action: A, at: Vec2, width: f32, along: f32) {
         let over = self.control(action, at, Vec2::new(width, ROW));
-        // The track's two ends (it is 1..111 × 7), and the glow between them drawn out.
-        if let Some(path) = self.ui.picture("am_sliderbg", 0)
-            && let Some(tex) = self.gfx.texture_size(path)
-        {
-            for (x, w, u0, u1) in [
-                (0.0, 10.0, 1.0, 11.0),
-                (10.0, width - 20.0, 11.0, 101.0),
-                (width - 10.0, 10.0, 101.0, 111.0),
-            ] {
-                let uv = [u0 / tex.x, 0.0, u1 / tex.x, 7.0 / tex.y];
-                let at = at + Vec2::new(x, 9.0);
-                self.f.quad(path, at, Vec2::new(w, 7.0), uv, [1.0; 4]);
-            }
-        }
+        let along = along.clamp(0.0, 1.0);
+        let track = (at + Vec2::Y * 9.0, Vec2::new(width, 6.0));
+        kit::inset(self.gfx, self.f, track.0, track.1);
+        let run = Vec2::new((along * (width - KNOB) + KNOB / 2.0).round(), 4.0);
+        kit::fill(self.gfx, self.f, track.0 + 1.0, run, TRACK);
         let held = self.board.pressed == Some(action);
         let frame = if held { 2 } else { over as usize };
-        let x = (along.clamp(0.0, 1.0) * (width - KNOB)).round();
+        let x = (along * (width - KNOB)).round();
         self.picture("am_slider", frame, at + Vec2::new(x - 3.0, 0.0));
     }
 }

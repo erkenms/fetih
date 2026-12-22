@@ -5592,8 +5592,7 @@ impl Ui {
 
     /// A small window: the border on its dark blue.
     pub(crate) fn small_window(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        kit::fill(gfx, f, at + 4.0, size - 8.0, SMALL_WINDOW);
-        self.frame(gfx, f, at, size);
+        self.panel(gfx, f, at, size);
     }
 
     /// Clears the interface: what is drawn next is all that is on the screen.
